@@ -408,6 +408,19 @@ void checkFlag8(std::string const& gman, std::string const& ribDir) {
   check(small.ok && small.maxval == 15, "flag 8 with Quantize max 15: maxval reads 15");
 }
 
+void checkPpmExtension(std::string const& gman, std::string const& ribDir) {
+  const auto pnm = render(gman, ribDir, "bitdepth_pnm", "pnm", {});
+  check(pnm.exitStatus == 0, "pnm: renders");
+  const auto pnmBytes = readBytes("bitdepth_pnm.pnm");
+
+  const auto ppm = render(gman, ribDir, "bitdepth_pnm", "ppm", {});
+  check(ppm.exitStatus == 0, "ppm: renders");
+  const auto ppmBytes = readBytes("bitdepth_pnm.ppm");
+  check(!ppmBytes.empty() && ppmBytes == pnmBytes, "ppm: byte-identical to pnm");
+
+  std::remove("bitdepth_pnm.ppm");
+}
+
 void checkRefusal(std::string const& gman, std::string const& ribDir, std::string const& label,
                   std::string const& fixture, std::string const& extension, std::string const& driver,
                   Flags const& flags, std::string const& code, std::string const& message) {
@@ -516,6 +529,7 @@ int main(int argc, char* argv[]) {
   checkExplicit16(gman, ribDir, {}, "Quantize 65535");
   checkExplicit16(gman, ribDir, {"--bit-depth", "16"}, "Quantize 65535 and flag 16");
   checkFlag8(gman, ribDir);
+  checkPpmExtension(gman, ribDir);
   checkConflicts(gman, ribDir);
   checkNegativeOne(gman, ribDir);
   checkEveryRIB(gman, ribDir);
