@@ -211,7 +211,6 @@ template <typename V> void testMembersAreGone() {
   static_assert(!requires(V v) { v.normalize(); });
   static_assert(!requires(V v) { v.magnitude(); });
   static_assert(!requires(V const& v) { v.magnitude(); });
-  check(true, label<V>("normalize and magnitude", "no member of either name"));
 }
 
 template <typename V> void testMagnitudeAtEveryScale() {

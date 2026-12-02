@@ -173,8 +173,6 @@ void checkTerminatorCallDefaultsToTransmission() {
         "transmissionFromTerminator's default passes transmission the Ng and distance it received");
 }
 
-} // namespace
-
 // A point at the eye has no view direction, so no highlight: specular() of a
 // zero view vector is black where the light, seen along the normal, lights it.
 void checkSpecularWithoutAViewDirectionIsBlack() {
@@ -190,6 +188,8 @@ void checkSpecularWithoutAViewDirectionIsBlack() {
   check(colorNear(env.specular(n, GMANVector(0.0f, 0.0f, 0.0f), roughness), GMANColor(0.0f, 0.0f, 0.0f), kTol),
         "specular: a zero view vector contributes black");
 }
+
+} // namespace
 
 int main() {
   auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(0.2f, 0.2f, 0.2f), GMANPoint(), GMANVector());

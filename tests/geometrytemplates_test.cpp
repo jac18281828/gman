@@ -185,14 +185,14 @@ template <typename T> void checkDotKeepsItsScalarWidth(std::string const& scalar
                     measured));
 }
 
-template <typename T> void checkNormalizeKeepsItsScalarWidth(std::string const& scalar) {
+template <typename T> void checkNormalizedKeepsItsScalarWidth(std::string const& scalar) {
   auto diagonal = gman::Vector<T>(1, 1, 1);
   diagonal = gman::normalized(diagonal).value_or(diagonal);
   constexpr T expected = std::numbers::inv_sqrt3_v<T>;
   const auto measured = diagonal.getX();
   const auto error = std::abs(measured - expected);
   check(error <= 4 * std::numeric_limits<T>::epsilon() * expected,
-        std::format("{}: Vector normalize works in its own scalar, expected {}, measured {}", scalar, expected,
+        std::format("{}: gman::normalized works in its own scalar, expected {}, measured {}", scalar, expected,
                     measured));
 }
 
@@ -382,8 +382,8 @@ int main() {
   checkPrecision<Partner>("PartnerReal");
   checkDotKeepsItsScalarWidth<Real>("RtFloat");
   checkDotKeepsItsScalarWidth<Partner>("PartnerReal");
-  checkNormalizeKeepsItsScalarWidth<Real>("RtFloat");
-  checkNormalizeKeepsItsScalarWidth<Partner>("PartnerReal");
+  checkNormalizedKeepsItsScalarWidth<Real>("RtFloat");
+  checkNormalizedKeepsItsScalarWidth<Partner>("PartnerReal");
 
   checkKind<VectorKind>("Vector");
   checkKind<PointKind>("Point");

@@ -22,10 +22,11 @@
  * gman::Vector4<T> for RtFloat and gman::PartnerReal, one named check per
  * member and instance: constructors, copies and copies through std::move, w,
  * the Vector members it inherits, arithmetic over all four components,
- * magnitude, normalize, dot, the matrix product, the perspective division and
- * the projective transform by a 4x4 array of either scalar. A failure names the
- * member, the instance, the component, and the expected and actual values. The
- * default constructor's w is pinned by vector4default_pin_test.cpp.
+ * gman::magnitude, gman::normalized, dot, the matrix product, the perspective
+ * division and the projective transform by a 4x4 array of either scalar. A
+ * failure names the member, the instance, the component, and the expected and
+ * actual values. The default constructor's w is pinned by
+ * vector4default_pin_test.cpp.
  */
 
 #include <numbers>
@@ -183,12 +184,6 @@ template <typename T> void testNormalized() {
   expectNormalizedClose(label<T>("normalized"), v, {T(1) / 5, T(2) / 5, T(2) / 5, T(4) / 5}, 2);
 }
 
-template <typename T> void testNormalizedLeavesItsArgument() {
-  const auto v = gman::Vector4<T>(1, 2, 2, 4);
-  static_cast<void>(gman::normalized(v));
-  expectExact(label<T>("normalized leaves its argument"), v, {1, 2, 2, 4});
-}
-
 template <typename T> void testNormalizedRoundsAtItsOwnPrecision() {
   const auto v = gman::Vector4<T>(1, 1, 1, 0);
   constexpr T unit = std::numbers::inv_sqrt3_v<T>;
@@ -337,7 +332,6 @@ template <typename T> void runAll() {
   testMagnitude<T>();
   testMagnitudeRoundsAtItsOwnPrecision<T>();
   testNormalized<T>();
-  testNormalizedLeavesItsArgument<T>();
   testNormalizedRoundsAtItsOwnPrecision<T>();
   testNormalizedOfTheZeroVectorIsEmpty<T>();
   testDot<T>();

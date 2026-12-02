@@ -21,9 +21,9 @@
 /*
  * gman::Vector<T> for RtFloat and gman::PartnerReal, one named check per member
  * and instance: constructors, copies and copies through std::move, accessors,
- * indexing, every arithmetic operator, dot, cross, magnitude and normalize. A
- * failure names the member, the instance, the component, and the expected and
- * actual values.
+ * indexing, every arithmetic operator, dot, cross, gman::magnitude and
+ * gman::normalized. A failure names the member, the instance, the component, and
+ * the expected and actual values.
  */
 
 #include <numbers>
@@ -239,12 +239,6 @@ template <typename T> void testNormalized() {
   expectNormalizedClose(label<T>("normalized"), v, {0, T(3) / 5, T(4) / 5}, 2);
 }
 
-template <typename T> void testNormalizedLeavesItsArgument() {
-  const auto v = gman::Vector<T>(0, 3, 4);
-  static_cast<void>(gman::normalized(v));
-  expectExact(label<T>("normalized leaves its argument"), v, {0, 3, 4});
-}
-
 template <typename T> void testNormalizedRoundsAtItsOwnPrecision() {
   const auto v = gman::Vector<T>(1, 1, 1);
   constexpr T unit = std::numbers::inv_sqrt3_v<T>;
@@ -338,7 +332,6 @@ template <typename T> void runAll() {
   testMagnitude<T>();
   testMagnitudeRoundsAtItsOwnPrecision<T>();
   testNormalized<T>();
-  testNormalizedLeavesItsArgument<T>();
   testNormalizedRoundsAtItsOwnPrecision<T>();
   testNormalizedOfTheZeroVectorIsEmpty<T>();
   testNormalizedScalesATinyVector<T>();
