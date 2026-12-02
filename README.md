@@ -69,7 +69,7 @@ That writes `vase.png` to the current directory, a quick ray-traced preview of
 the picture above, in a few seconds.
 
 The scene sets its own render options: `Format 1280 800`, `PixelSamples 2 2`,
-`PixelFilter "catmull-rom" 3 3` and `Quantize "rgba" 255 0 255 0`. Catmull-Rom keeps edges sharper
+`PixelFilter "catmull-rom" 4 4` and `Quantize "rgba" 255 0 255 0`. Catmull-Rom keeps edges sharper
 than gman's default Gaussian filter, and the zero dither amplitude keeps the PNG small.
 
 ## Path trace it
@@ -85,10 +85,10 @@ Option "pathtracer" "integer samples" [64]
 gman -r gmanpathtracer samples/vase.rib
 ```
 
-That overwrites `vase.png` with the picture at the top. Sixty-four paths through each of the four
-subpixels follow the light as it bounces off the walls, floor and table. The path tracer renders
-rows on every core, about 40 seconds on a modern machine, where the ray tracer
-takes two. The path tracer needs far more samples than this for a high-quality result.
+That overwrites `vase.png` with a grainier version of the picture at the top. Sixty-four paths
+through each of the four subpixels follow the light as it bounces off the walls, floor and table.
+The path tracer renders rows on every core, about 40 seconds on a modern machine, where the ray
+tracer takes two. The picture at the top traces 2,048 paths a subpixel, about half an hour.
 
 ## Light it with area lights
 
