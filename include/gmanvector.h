@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <type_traits>
 
 #include "gman/export.h"
@@ -39,6 +40,11 @@
 #include "ri.h"
 
 namespace gman {
+
+template <typename T> class GMAN_EXPORT Normal;
+template <typename T> class GMAN_EXPORT Vector4;
+
+struct VectorScaling;
 
 /// A physical simulation vector, i.e., magnitude and direction, not to be confused with the stl "vector" template. It
 /// is a template over the real scalar T; GMANVector names the instance for the RenderMan scalar. A pointer to any
@@ -51,6 +57,8 @@ template <typename T> class GMAN_EXPORT Vector {
 public:
   // public type
   typedef enum { X = 0, Y = 1, Z = 2, NCOORDS } CoordType;
+
+  friend struct VectorScaling;
 
 protected:
   // point spatial coordinates
@@ -218,6 +226,95 @@ public:
   /// The vector transformed by m: the matrix times the column (x, y, z, 1), translation from column 3.
   Vector operator*(Matrix4<T> const& m) const;
 };
+
+/// The component type and component count of each vector type that has a length: Vector, Normal and Vector4.
+template <typename V> struct VectorTraits {};
+
+template <typename T> struct VectorTraits<Vector<T>> {
+  using Scalar = T;
+  static constexpr std::size_t components = 3;
+};
+
+template <typename T> struct VectorTraits<Normal<T>> {
+  using Scalar = T;
+  static constexpr std::size_t components = 3;
+};
+
+template <typename T> struct VectorTraits<Vector4<T>> {
+  using Scalar = T;
+  static constexpr std::size_t components = 4;
+};
+
+template <typename V>
+concept LengthVector = requires { typename VectorTraits<V>::Scalar; };
+
+template <LengthVector V> using VectorScalar = typename VectorTraits<V>::Scalar;
+
+struct VectorScaling {
+  template <LengthVector V> static std::array<VectorScalar<V>, VectorTraits<V>::components> parts(V const& v) {
+    if constexpr (VectorTraits<V>::components == 4) {
+      return {v.getX(), v.getY(), v.getZ(), v.getW()};
+    } else {
+      return {v.getX(), v.getY(), v.getZ()};
+    }
+  }
+
+  template <LengthVector V> static VectorScalar<V> squaredSum(V const& v) {
+    const auto x = v.getX();
+    const auto y = v.getY();
+    const auto z = v.getZ();
+    if constexpr (VectorTraits<V>::components == 4) {
+      const auto w = v.getW();
+      return x * x + y * y + z * z + w * w;
+    } else {
+      return x * x + y * y + z * z;
+    }
+  }
+
+  template <LengthVector V> static V divided(V const& v, VectorScalar<V> divisor) {
+    if constexpr (VectorTraits<V>::components == 4) {
+      return V(v.getX() / divisor, v.getY() / divisor, v.getZ() / divisor, v.getW() / divisor);
+    } else {
+      return V(v.getX() / divisor, v.getY() / divisor, v.getZ() / divisor);
+    }
+  }
+
+  template <typename T, std::size_t N> static T finitePeak(std::array<T, N> const& parts) {
+    return Vector<T>::finitePeak(parts);
+  }
+
+  template <typename T, std::size_t N> static T scaledLength(std::array<T, N> const& parts, T squaredSum) {
+    return Vector<T>::scaledLength(parts, squaredSum);
+  }
+};
+
+/// The Euclidean length of v, within 4 ulps for a finite vector at any scale: zero only for the zero vector and
+/// infinite only when the true length exceeds the largest finite value. A vector with a non-finite component has the
+/// root of its squared sum: infinity for an infinite component and NaN when any component is NaN. Defined for Vector,
+/// Normal and Vector4, which counts its fourth component.
+template <LengthVector V> VectorScalar<V> magnitude(V const& v) {
+  const auto squaredSum = VectorScaling::squaredSum(v);
+  if (std::isnormal(squaredSum)) {
+    return std::sqrt(squaredSum);
+  }
+  return VectorScaling::scaledLength(VectorScaling::parts(v), squaredSum);
+}
+
+/// v scaled to unit length, of v's own type, or empty when v has no direction: the zero vector or a vector with a
+/// non-finite component, so no NaN forms. Every other vector becomes a unit vector, however short or long, a length
+/// that overflows included. Defined for Vector, Normal and Vector4, which scales its fourth component too.
+template <LengthVector V> std::optional<V> normalized(V const& v) {
+  const auto length = magnitude(v);
+  if (std::isnormal(length)) {
+    return VectorScaling::divided(v, length);
+  }
+  const auto peak = VectorScaling::finitePeak(VectorScaling::parts(v));
+  if (!(peak > 0)) {
+    return std::nullopt;
+  }
+  const auto reduced = VectorScaling::divided(v, peak);
+  return VectorScaling::divided(reduced, magnitude(reduced));
+}
 
 } // namespace gman
 

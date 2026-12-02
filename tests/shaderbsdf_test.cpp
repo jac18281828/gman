@@ -124,7 +124,7 @@ private:
   GMANColor second;
 };
 
-GMANVector normalized(GMANVector v) {
+GMANVector unitOf(GMANVector v) {
   v.normalize();
   return v;
 }
@@ -374,9 +374,9 @@ void checkMatteNormal() {
   se.N = kScaledN;
   se.Ng = kCrossNg;
 
-  GMANVector const wo = normalized(kWoUnnormalized);
-  GMANVector const wi = normalized(kWiUnnormalized);
-  GMANVector const unitN = normalized(kScaledN);
+  GMANVector const wo = unitOf(kWoUnnormalized);
+  GMANVector const wi = unitOf(kWiUnnormalized);
+  GMANVector const unitN = unitOf(kScaledN);
   gman::BSDF const closure = matte->bsdf(se);
 
   GMANColor expectedEval = kdCs(kMatteKd, kCs);

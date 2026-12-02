@@ -607,6 +607,13 @@ set_tests_properties(normalizescale PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+add_executable(gman_normalized normalized_test.cpp)
+target_link_libraries(gman_normalized PRIVATE gman)
+add_test(NAME normalized COMMAND gman_normalized)
+set_tests_properties(normalized PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 add_executable(gman_matrixgeneric matrixgeneric_test.cpp)
 target_link_libraries(gman_matrixgeneric PRIVATE gman)
 add_test(NAME matrixgeneric COMMAND gman_matrixgeneric)
