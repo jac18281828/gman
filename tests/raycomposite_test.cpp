@@ -30,9 +30,10 @@
  * within 0.01, with no path tracer to add noise. The bare twins also prove the
  * directly seen panel composites at half of its twin's wall and the slab passes
  * the two faces' transmittance. raycomposite_ambient runs under the ray tracer
- * alone, since the path tracer reads no ambientlight: a translucent red sphere
- * before a green wall, seen directly and in a mirror of Kr 0.8, whose mirrored
- * block reads 0.8 times its direct block in every channel.
+ * alone, since the path tracer lights ambientlight as a dome of its own: a
+ * translucent red sphere before a green wall, seen directly and in a mirror of
+ * Kr 0.8, whose mirrored block reads 0.8 times its direct block in every
+ * channel.
  */
 
 #include <array>

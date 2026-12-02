@@ -4479,8 +4479,8 @@ set_tests_properties(pathtracerdirect PROPERTIES
   TIMEOUT 30)
 
 # Next-event estimation on the floor scene: two point lights sum their own
-# terms, and the path tracer skips ambientlight, with a warning naming it and
-# the count skipped. Linked against gman_pathtracer_objects, which still
+# terms, and Option "pathtracer" "string ambient" ["none"] skips ambientlight,
+# with a warning naming it and the count skipped. Linked against gman_pathtracer_objects, which still
 # compiles GMANPathtraceRenderer itself. See
 # tests/pathtracerdirectsum_test.cpp.
 add_executable(gman_pathtracerdirectsum pathtracerdirectsum_test.cpp)
@@ -4489,6 +4489,22 @@ add_dependencies(gman_pathtracerdirectsum gman_matte)
 
 add_test(NAME pathtracerdirectsum COMMAND gman_pathtracerdirectsum)
 set_tests_properties(pathtracerdirectsum PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
+# ambientlight lights every scattered, escaping path as a uniform dome: a floor
+# under two ambient lights reads its reflectance times their summed radiance
+# and no more, a clear card and a closed shell read zero, and Option
+# "pathtracer" "string ambient" switches the dome off or warns on a value it
+# does not know. Linked against gman_pathtracer_objects, which still compiles
+# GMANPathtraceRenderer itself. See tests/pathtracerambientdome_test.cpp.
+add_executable(gman_pathtracerambientdome pathtracerambientdome_test.cpp)
+target_link_libraries(gman_pathtracerambientdome PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+add_dependencies(gman_pathtracerambientdome gman_matte)
+
+add_test(NAME pathtracerambientdome COMMAND gman_pathtracerambientdome)
+set_tests_properties(pathtracerambientdome PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 30)

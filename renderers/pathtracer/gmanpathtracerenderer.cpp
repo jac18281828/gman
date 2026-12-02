@@ -163,6 +163,9 @@ constexpr RtFloat kRouletteCap = (RtFloat)0.95;
 constexpr char const* kDenoiseAtrous = "atrous";
 constexpr char const* kDenoiseNone = "none";
 
+constexpr char const* kAmbientDome = "dome";
+constexpr char const* kAmbientNone = "none";
+
 GMANColor const kWhite(1.0f, 1.0f, 1.0f);
 GMANColor const kBlack(0.0f, 0.0f, 0.0f);
 
@@ -581,9 +584,9 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 // pattern; every random draw is a pure function of seed, these four and a
 // per-vertex dimension, so no state passes between paths or slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
-                     GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
-                     GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
-                     bool misEnabled, bool guided) {
+                     GMANMatrix4 const& cameraToWorld, GMANColor const& background, GMANColor const& dome,
+                     gman::TextureCache* textureCache, GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy,
+                     std::uint32_t i, std::uint32_t N, bool misEnabled, bool guided) {
   auto state = PathState(cameraRay, emitters.size(), guided);
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
@@ -596,6 +599,9 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     }
     if (!hitFound) {
       state.result.L += state.beta * background;
+      if (state.hasScattered) {
+        state.result.L += state.beta * dome;
+      }
       escaped = true;
       break;
     }
@@ -651,6 +657,7 @@ struct SlotTrace {
   GMANViewingSystem const* viewingSys;
   GMANMatrix4 const& cameraToWorld;
   GMANColor const& background;
+  GMANColor const& dome;
   gman::TextureCache* textureCache;
   RtInt sx;
   RtInt sy;
@@ -672,8 +679,8 @@ PathResult tracePathInSlot(SlotTrace const& slot, std::uint32_t seed, std::uint3
   const auto rasterX = ((RtFloat)slot.sx + uv0.u1) / (RtFloat)slot.xsamples;
   const auto rasterY = ((RtFloat)slot.sy + uv0.u2) / (RtFloat)slot.ysamples;
   const auto cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
-  return tracePath(slot.bvh, slot.emitters, slot.cameraToWorld, slot.background, slot.textureCache, cameraRay, seed,
-                   slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided);
+  return tracePath(slot.bvh, slot.emitters, slot.cameraToWorld, slot.background, slot.dome, slot.textureCache,
+                   cameraRay, seed, slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided);
 }
 
 void accumulateEstimate(SlotResult& result, PathResult const& path) {
@@ -752,6 +759,22 @@ bool denoiseRequested(GMANOptions const& options) {
             kDenoiseAtrous, kDenoiseNone);
   }
   return false;
+}
+
+bool ambientDomeRequested(GMANOptions const& options) {
+  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "ambient");
+  if (named == nullptr) {
+    return true;
+  }
+  auto const* const names = std::get_if<std::vector<std::string>>(named);
+  if (names != nullptr && !names->empty() && names->front() == kAmbientNone) {
+    return false;
+  }
+  if (names == nullptr || names->empty() || names->front() != kAmbientDome) {
+    warning("gmanpathtracer: Option \"pathtracer\" \"ambient\" must be \"{}\" or \"{}\"; rendering the dome.",
+            kAmbientDome, kAmbientNone);
+  }
+  return true;
 }
 
 int denoiseIterations(GMANOptions const& options, int fallback) {
@@ -848,8 +871,9 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
 void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, GMANViewingSystem const* viewingSys,
                GMANMatrix4 const& cameraToWorld, GMANOptions::RasterInfo const& raster, RtInt width, int xsamples,
                int ysamples, std::uint32_t N, SamplingPlan const& plan, GMANColor const& background,
-               gman::TextureCache& textureCache, int py, GMANSampleBuffer& sampleBuffer, GuideSamples const& guides,
-               std::vector<std::uint32_t>& slotPaths, std::size_t& dropped, bool misEnabled) {
+               GMANColor const& dome, gman::TextureCache& textureCache, int py, GMANSampleBuffer& sampleBuffer,
+               GuideSamples const& guides, std::vector<std::uint32_t>& slotPaths, std::size_t& dropped,
+               bool misEnabled) {
   const auto subsPerColumn = xsamples * ysamples;
   for (auto px = 0; px < width; ++px) {
     for (auto sub = 0; sub < subsPerColumn; ++sub) {
@@ -860,8 +884,9 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
       const auto sx = raster.rxmin * xsamples + sampleX;
       const auto sy = raster.rymin * ysamples + sampleY;
 
-      const auto trace = SlotTrace{bvh, emitters, viewingSys, cameraToWorld, background, &textureCache,
-                                   sx,  sy,       xsamples,   ysamples,      misEnabled, guides.albedo != nullptr};
+      const auto trace =
+          SlotTrace{bvh,      emitters, viewingSys, cameraToWorld,           background, dome, &textureCache, sx, sy,
+                    xsamples, ysamples, misEnabled, guides.albedo != nullptr};
       const auto slot = renderSlot(trace, N, plan);
       slotPaths[static_cast<std::size_t>(sampleY) * static_cast<std::size_t>(width * xsamples) +
                 static_cast<std::size_t>(sampleX)] = slot.paths;
@@ -885,10 +910,19 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
 
 } // namespace
 
-void GMANPathtraceRenderer::gatherLights(GMANWorld const& world) {
+GMANColor GMANPathtraceRenderer::gatherLights(GMANWorld const& world, bool ambientDome) {
   auto ambientLights = std::vector<GMANLight const*>();
   emitters = gman::emitters(world, &ambientLights);
-  skippedAmbientLights = ambientLights.size();
+  if (!ambientDome) {
+    skippedAmbientLights = ambientLights.size();
+    return kBlack;
+  }
+  skippedAmbientLights = 0;
+  auto radiance = kBlack;
+  for (auto const* light : ambientLights) {
+    radiance += light->getCl();
+  }
+  return radiance;
 }
 
 GMANPathtraceRenderer::GMANPathtraceRenderer() : GMANRenderer() {};
@@ -902,7 +936,7 @@ void GMANPathtraceRenderer::setWorkers(RtInt workers) { requestedWorkers = worke
 void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    GMANOptions const& options, GMANAttributes const& /*attributes*/) {
   bvh.build(world);
-  gatherLights(world);
+  GMANColor const dome = gatherLights(world, ambientDomeRequested(options));
   droppedPaths = 0;
   guided = gman::GuidedImage();
   const auto denoise = denoiseRequested(options);
@@ -941,7 +975,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   auto const renderRowAt = [&](RtInt row, RtInt worker) {
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
-    renderRow(bvh, emitters, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
+    renderRow(bvh, emitters, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background, dome,
               textureCaches[static_cast<std::size_t>(worker)], row, *sampleBuffer, guides, slotPaths,
               droppedPerRow[rowIndex], misEnabled);
   };
@@ -964,7 +998,8 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     info("gmanpathtracer: traced {} of {} paths.", traced, static_cast<std::size_t>(N) * slotCount);
   }
   if (skippedAmbientLights != 0) {
-    warning("gmanpathtracer: skipped {} ambientlight(s): the path tracer has no ambient term.", skippedAmbientLights);
+    warning("gmanpathtracer: skipped {} ambientlight(s): Option \"pathtracer\" \"ambient\" is \"{}\".",
+            skippedAmbientLights, kAmbientNone);
   }
   if (!options.getIndirectPass().empty()) {
     warning("gmanpathtracer: the path tracer computes indirect light itself; indirect pass \"{}\" not loaded.",

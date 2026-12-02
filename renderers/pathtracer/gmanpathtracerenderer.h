@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "gman/export.h"
+#include "gmancolor.h"
 #include "gmandenoise.h"
 #include "gmanemitter.h"
 #include "gmanoptions.h"
@@ -56,9 +57,11 @@
  * evaluates next-event estimation against one emitter chosen by its
  * contribution, then samples the surface's own BSDF (gman::bsdf) for its
  * next direction, subject to Russian roulette from its fourth vertex on. An
- * escaped ray adds beta times the background and ends the path. The
+ * escaped ray adds beta times the background, and beta times the ambient
+ * dome's radiance once the path has scattered, and ends the path. The
  * emitter set is gman::emitters(world), gathered once at the top of
- * render(); the path tracer skips ambientlight. A non-finite path -- a NaN or
+ * render(); an ambientlight is no emitter and lights escaping paths as the
+ * dome. A non-finite path -- a NaN or
  * infinite channel anywhere in its throughput, radiance or coverage estimate
  * -- is dropped: it contributes zero to the slot's sums and is counted rather
  * than filtered. render() runs its rows through gman::parallelFor; each row is
@@ -84,6 +87,18 @@
  * a slot traces, the pilot included, and the pilot is skipped when 2m
  * reaches it: the slot then draws what a PixelVariance of 0 draws. The
  * image and each slot's path count stay the same at every worker count.
+ *
+ * Option "pathtracer" "string ambient" ["none"] turns off the dome that lights
+ * the scene with its ambientlights by default. Absent or "dome", the sum of
+ * Cl over the distinct ambient lights anywhere in the scene, whatever a hit
+ * primitive's own light list says, is the radiance of a uniform dome that
+ * every path escaping after scattering sees: a Lambert surface of reflectance
+ * rho under it reads rho times that sum. A camera ray, or a run of
+ * pass-throughs, that escapes before any scattering sees the background
+ * alone, and alpha is as it was. The dome takes no next-event estimate, since
+ * the BSDF's own draws reach it on every escape. "none" skips ambientlight,
+ * with one warning naming the count skipped; any other value, or a value of
+ * another type, warns once and renders the dome.
  *
  * Option "pathtracer" "string denoise" ["atrous"] filters the resolved image
  * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter, as
@@ -121,8 +136,8 @@ private:
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite
-  // channel, and of ambientlight lights its light-gathering walk
-  // skipped.
+  // channel, and of ambientlights it skipped under Option "pathtracer"
+  // "ambient" "none"; 0 under the dome, which lights with them.
   std::size_t droppedPaths = 0;
   std::size_t skippedAmbientLights = 0;
 
@@ -154,9 +169,10 @@ private:
   // the denoise stage; empty otherwise.
   gman::GuidedImage guided;
 
-  // Fills emitters from world and skippedAmbientLights from the ambient
-  // lights gman::emitters reports beside them.
-  void gatherLights(GMANWorld const& world);
+  // Fills emitters from world, and answers the dome's radiance, the sum of
+  // the distinct ambient lights' Cl gman::emitters reports beside them, or
+  // black and skippedAmbientLights their count when ambientDome is false.
+  GMANColor gatherLights(GMANWorld const& world, bool ambientDome);
 
   // Filters guided.color through gman::atrousDenoise, writes the result into
   // frameBuffer's pixels, leaving its alpha, and logs the parameters used.

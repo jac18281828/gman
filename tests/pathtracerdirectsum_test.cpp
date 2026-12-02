@@ -20,11 +20,12 @@
 
 /*
  * Next-event estimation on the floor scene: two point lights sum their own
- * terms, and the path tracer skips ambientlight, with a warning naming it and
- * the count skipped.
+ * terms, and Option "pathtracer" "string ambient" ["none"] skips ambientlight,
+ * with a warning naming it and the count skipped.
  */
 
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -82,7 +83,13 @@ std::size_t countOccurrences(std::string const& haystack, std::string const& nee
   return count;
 }
 
-// the path tracer skips ambientlight: one warning names it and the count skipped.
+std::string skipWarning(std::size_t count) {
+  return std::format("gmanpathtracer: skipped {} ambientlight(s): Option \"pathtracer\" \"ambient\" is \"none\".",
+                     count);
+}
+
+// Option "pathtracer" "string ambient" ["none"] skips ambientlight: one warning
+// names it and the count skipped.
 void testAmbientLightSkipped() {
   std::string const logPath = "pathtracerdirectsum_ambient.log";
   std::remove(logPath.c_str());
@@ -97,6 +104,7 @@ void testAmbientLightSkipped() {
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
+  options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
 
   GMANMatrix4 const identity;
   gman::VSPerspective viewingSys(16, 16, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
@@ -136,8 +144,7 @@ void testAmbientLightSkipped() {
   std::ostringstream contents1;
   contents1 << in1.rdbuf();
   std::string const log1 = contents1.str();
-  check(countOccurrences(log1, "the path tracer has no ambient term") == 1 &&
-            log1.find("skipped 1 ambientlight(s)") != std::string::npos,
+  check(countOccurrences(log1, skipWarning(1)) == 1 && countOccurrences(log1, "ambientlight") == 1,
         "ambientlight: exactly one warning logs, naming ambientlight and the count 1");
 
   // Two ambient lights: one warning naming 2.
@@ -168,8 +175,7 @@ void testAmbientLightSkipped() {
   std::ostringstream contents2;
   contents2 << in2.rdbuf();
   std::string const log2 = contents2.str();
-  check(countOccurrences(log2, "the path tracer has no ambient term") == 1 &&
-            log2.find("skipped 2 ambientlight(s)") != std::string::npos,
+  check(countOccurrences(log2, skipWarning(2)) == 1 && countOccurrences(log2, "ambientlight") == 1,
         "ambientlight: two ambient lights log exactly one warning naming the count 2");
 }
 
@@ -180,5 +186,5 @@ int main() {
   testAmbientLightSkipped();
 
   return checkSummary(
-      "next-event estimation on the floor scene sums two lights' own terms, and the path tracer skips ambientlight");
+      "next-event estimation on the floor scene sums two lights' own terms, and ambient \"none\" skips ambientlight");
 }
