@@ -1509,7 +1509,7 @@ if(GMAN_WITH_EXR)
 endif()
 
 add_executable(gman_filedrivers filedrivers_test.cpp)
-target_link_libraries(gman_filedrivers PRIVATE gman)
+target_link_libraries(gman_filedrivers PRIVATE gman gman_internal_headers)
 
 set(GMAN_FILEDRIVERS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/filedrivers-run")
 file(MAKE_DIRECTORY "${GMAN_FILEDRIVERS_WORKDIR}")
