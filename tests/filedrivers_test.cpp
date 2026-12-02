@@ -46,7 +46,7 @@ namespace {
 
 // The line beginning "drivers:" among captured lines, or "" if absent.
 std::string driversLine(std::string const& text) {
-  std::size_t pos = 0;
+  auto pos = std::size_t{0};
   while (pos < text.size()) {
     const auto eol = text.find('\n', pos);
     const auto line = text.substr(pos, eol - pos);
@@ -103,8 +103,8 @@ void checkPpmLookup() {
 }
 
 void checkPpmRender(std::string const& gman, GMANRunOptions const& options) {
-  const std::string ppm = "filedrivers.ppm";
-  const std::string pnm = "filedrivers.pnm";
+  const auto ppm = std::string("filedrivers.ppm");
+  const auto pnm = std::string("filedrivers.pnm");
   std::remove(ppm.c_str());
   std::remove(pnm.c_str());
   writeFile("filedrivers_ppm.rib", displayScene(ppm));
@@ -124,12 +124,12 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <expected driver list>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string expected = "drivers: " + std::string(argv[2]);
+  const auto gman = std::string(argv[1]);
+  const auto expected = "drivers: " + std::string(argv[2]);
 
-  GMANRunOptions options;
+  auto options = GMANRunOptions{};
   options.capture = GMANRunOptions::Capture::stdoutOnly;
-  GMANRunResult const run = runGman(gman, {"--version"}, options);
+  const auto run = runGman(gman, {"--version"}, options);
   check(run.exitStatus == 0, "gman --version exits 0");
   check(run.output.rfind("gman ", 0) == 0, "gman --version's first line names the program");
   check(driversLine(run.output) == expected,
