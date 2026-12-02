@@ -6,6 +6,8 @@ Begun in [1999](https://gman-toolkit.sourceforge.net), revived in [2026](https:/
 
 [![gman's path-traced render of samples/vase.rib](samples/vase.png)](https://2ad.com/gman.html)
 
+*GMAN is at it again!* — `samples/vase.rib`, path traced by `gman`.
+
 ## Install
 
 GMAN ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64 on the
