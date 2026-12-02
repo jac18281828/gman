@@ -154,9 +154,8 @@ private:
   // the denoise stage; empty otherwise.
   gman::GuidedImage guided;
 
-  // Fills emitters from world and skippedAmbientLights from its own
-  // separate count -- gman::emitters excludes ambient lights silently,
-  // with no count of its own to report.
+  // Fills emitters from world and skippedAmbientLights from the ambient
+  // lights gman::emitters reports beside them.
   void gatherLights(GMANWorld const& world);
 
   // Filters guided.color through gman::atrousDenoise, writes the result into

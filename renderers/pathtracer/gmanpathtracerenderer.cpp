@@ -42,6 +42,7 @@
 #include "gmandenoise.h"
 #include "gmanemitter.h"
 #include "gmanframebuffer.h"
+#include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -885,9 +886,9 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
 } // namespace
 
 void GMANPathtraceRenderer::gatherLights(GMANWorld const& world) {
-  auto ambientCount = std::size_t{0};
-  emitters = gman::emitters(world, &ambientCount);
-  skippedAmbientLights = ambientCount;
+  auto ambientLights = std::vector<GMANLight const*>();
+  emitters = gman::emitters(world, &ambientLights);
+  skippedAmbientLights = ambientLights.size();
 }
 
 GMANPathtraceRenderer::GMANPathtraceRenderer() : GMANRenderer() {};

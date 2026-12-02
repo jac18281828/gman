@@ -139,10 +139,12 @@ struct GMANRAY_EXPORT EmitterPoint {
 // holding a face with a hole, a reflex vertex or a non-finite vertex, or
 // with no area, is ineligible. Counts and warns once, naming the
 // count, when an Appearance::areaLight-tagged primitive is ineligible or
-// unsupported. ambientCount, when non-null, receives the same walk's own
-// count of distinct ambient lights -- a caller that also needs that count
-// takes it from this one pass over world rather than walking it again.
-GMANRAY_EXPORT std::vector<Emitter> emitters(GMANWorld const& world, std::size_t* ambientCount = nullptr);
+// unsupported. ambientLights, when non-null, receives the same walk's own
+// distinct ambient lights, deduplicated by pointer in first-seen order and
+// replacing its contents -- a caller that also needs them takes them from
+// this one pass over world rather than walking it again.
+GMANRAY_EXPORT std::vector<Emitter> emitters(GMANWorld const& world,
+                                             std::vector<GMANLight const*>* ambientLights = nullptr);
 
 // The index in emitters of the first emitter a ray that hit hitPrimitive has
 // met: the one whose shape is hitPrimitive itself or, when hitPrimitive is a

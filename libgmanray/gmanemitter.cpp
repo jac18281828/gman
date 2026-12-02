@@ -29,6 +29,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1309,7 +1310,7 @@ std::optional<RtFloat> areaEmitterPower(GMANRayPrimitive const& shape, GMANLight
 
 } // namespace
 
-std::vector<Emitter> emitters(GMANWorld const& world, std::size_t* ambientCount) {
+std::vector<Emitter> emitters(GMANWorld const& world, std::vector<GMANLight const*>* ambientLights) {
   auto result = std::vector<Emitter>();
   auto deltaSeen = std::vector<GMANLight const*>();
   auto ambientSeen = std::vector<GMANLight const*>();
@@ -1320,7 +1321,7 @@ std::vector<Emitter> emitters(GMANWorld const& world, std::size_t* ambientCount)
 
     for (auto const* light : appearance.lights) {
       if (light->getType() == GMAN_LIGHT_AMBIENT) {
-        if (ambientCount != nullptr && std::find(ambientSeen.begin(), ambientSeen.end(), light) == ambientSeen.end()) {
+        if (ambientLights != nullptr && std::find(ambientSeen.begin(), ambientSeen.end(), light) == ambientSeen.end()) {
           ambientSeen.push_back(light);
         }
         continue;
@@ -1342,8 +1343,8 @@ std::vector<Emitter> emitters(GMANWorld const& world, std::size_t* ambientCount)
     result.push_back({appearance.areaLight, &primitive, *power});
   }
 
-  if (ambientCount != nullptr) {
-    *ambientCount = ambientSeen.size();
+  if (ambientLights != nullptr) {
+    *ambientLights = std::move(ambientSeen);
   }
   if (ineligibleCount != 0) {
     warning("gman::emitters: {} area-light primitive(s) are ineligible or unsupported; skipped.", ineligibleCount);
