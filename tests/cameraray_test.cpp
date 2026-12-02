@@ -98,7 +98,7 @@ void testPerspectiveCornersMatchScreenWindow() {
     auto sy = corner[1];
     vs.rasterToScreen(sx, sy);
     auto expected = GMANVector(sx, sy, 1.0);
-    expected.normalize();
+    expected = gman::normalized(expected).value_or(expected);
 
     auto ray = vs.cameraRay(corner[0], corner[1]);
     check(near(ray.getDirection().getX(), expected.getX()) && near(ray.getDirection().getY(), expected.getY()) &&
@@ -154,7 +154,7 @@ void testWorldRayIsCameraRayTransformed() {
   c2w.p3m(1, srcThrough, dstThrough);
   GMANPoint const expectedOrigin(dstOrigin[0], dstOrigin[1], dstOrigin[2]);
   auto expectedDirection = GMANVector(expectedOrigin, GMANPoint(dstThrough[0], dstThrough[1], dstThrough[2]));
-  expectedDirection.normalize();
+  expectedDirection = gman::normalized(expectedDirection).value_or(expectedDirection);
 
   check(near(world.getOrigin().getX(), expectedOrigin.getX()) &&
             near(world.getOrigin().getY(), expectedOrigin.getY()) &&
@@ -201,7 +201,7 @@ void testFovScalesDirection() {
 
   const auto tanHalfFov = (RtFloat)std::tan(fov / 2.0 * std::numbers::pi / 180.0);
   auto expected = GMANVector(sx * tanHalfFov, sy * tanHalfFov, 1.0);
-  expected.normalize();
+  expected = gman::normalized(expected).value_or(expected);
 
   auto ray = vs.cameraRay((RtFloat)kXRes, (RtFloat)kYRes / 2.0f);
   check(near(ray.getDirection().getX(), expected.getX()) && near(ray.getDirection().getY(), expected.getY()) &&

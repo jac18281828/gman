@@ -79,7 +79,7 @@ RtVoid plastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMA
 GMANColor plastic::computeCi(GMANSurfaceEnv const& se) const {
   GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
   GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
-  vf.normalize();
+  vf = gman::normalized(vf).value_or(vf);
 
   GMANColor diffuseTerm = se.ambient();
   diffuseTerm.scale(ka);

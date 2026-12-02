@@ -102,7 +102,7 @@ gman::Owned<GMANRaySphere> sphereAt(RtFloat radius, RtFloat cx, RtFloat cy, RtFl
 GMANVector anyPerpendicular(GMANVector const& n) {
   const auto arbitrary = (std::fabs(n.getZ()) < 0.9f) ? GMANVector(0.0f, 0.0f, 1.0f) : GMANVector(1.0f, 0.0f, 0.0f);
   auto t = n.cross(arbitrary);
-  t.normalize();
+  t = gman::normalized(t).value_or(t);
   return t;
 }
 
@@ -443,7 +443,7 @@ void checkSelfShadowSweepAppliesOffset() {
       GMANVector const ng(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
       const auto tangent = anyPerpendicular(ng);
       auto grazeR = tangent * std::cos(grazingAngle) + ng * std::sin(grazingAngle);
-      grazeR.normalize();
+      grazeR = gman::normalized(grazeR).value_or(grazeR);
       if (ng.dot(grazeR) <= 0.0f) {
         ++notOutwardCount;
         continue;
@@ -489,7 +489,7 @@ void checkDepthCountsCorrectly() {
   GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 0);
 
   auto r0 = GMANVector(0.6f, 0.3f, 0.75f);
-  r0.normalize();
+  r0 = gman::normalized(r0).value_or(r0);
   const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), r0, GMANVector(), 0.0f);
 
   check(shader.computeCiCallCount == 4,
@@ -698,7 +698,7 @@ void checkIndirectPassReachesChildTracer() {
 
   GMANVector const n(mirrorHit.normal.getX(), mirrorHit.normal.getY(), mirrorHit.normal.getZ());
   auto reflected = r0 - n * (r0.dot(n) * 2.0f);
-  reflected.normalize();
+  reflected = gman::normalized(reflected).value_or(reflected);
 
   const auto farDistance = 8.0f;
   const auto farRadius = 2.0f;

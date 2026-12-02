@@ -89,8 +89,8 @@ bool pointsNear(GMANPoint const& a, GMANPoint const& b, double tol) {
 // the expected sign.
 bool normalsParallel(GMANVector const& a, GMANVector const& b, double tol, bool sameSign) {
   GMANVector am = a, bm = b;
-  double amag = am.magnitude();
-  double bmag = bm.magnitude();
+  double amag = gman::magnitude(am);
+  double bmag = gman::magnitude(bm);
   if (amag == 0.0 || bmag == 0.0) {
     return false;
   }

@@ -842,7 +842,7 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
     auto camFrom = transform.apply(from);
     auto camTo = transform.apply(to);
     direction = GMANVector(camFrom, camTo);
-    direction.normalize();
+    direction = gman::normalized(direction).value_or(direction);
   } else if (lightName == "pointlight") {
     type = GMAN_LIGHT_POINT;
     auto from = GMANPoint(0.0, 0.0, 0.0);
@@ -857,7 +857,7 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
     position = transform.apply(from);
     auto camTo = transform.apply(to);
     direction = GMANVector(position, camTo);
-    direction.normalize();
+    direction = gman::normalized(direction).value_or(direction);
 
     // RISpec defaults: 30 degrees, 5 degrees and 2 -- radians throughout
     // per the RISpec, not degrees: a scene's "coneangle" [30] means 30

@@ -114,7 +114,7 @@ constexpr std::uint32_t kDimClampEval = 92u;     // 4 wo * 2
 constexpr std::uint32_t kDimNoAlloc = 104u;      // 2
 
 GMANVector normalized(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 
@@ -327,9 +327,9 @@ void checkSides() {
 void checkUnderflowGuard() {
   gman::BSDF const closure = singleGgx(kAxisNormal, kR, kReferenceAlpha);
   GMANVector wo(1.0f, 0.0f, kUnderflowingCosine);
-  wo.normalize();
+  wo = gman::normalized(wo).value_or(wo);
   GMANVector wi(0.0f, 1.0f, kUnderflowingCosine);
-  wi.normalize();
+  wi = gman::normalized(wi).value_or(wi);
   GMANColor const f = closure.eval(wo, wi);
   bool const finite = std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue());
   check(finite && colorExactly(f, kBlack),

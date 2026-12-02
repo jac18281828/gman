@@ -69,7 +69,7 @@ GMANVector torusNormalAt(double thetaDeg, double phiDeg) {
   double const theta = thetaDeg * DEGTORAD, phi = phiDeg * DEGTORAD;
   const auto cosPhi = std::cos(phi);
   auto n = GMANVector((RtFloat)(cosPhi * std::cos(theta)), (RtFloat)(cosPhi * std::sin(theta)), (RtFloat)std::sin(phi));
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -125,7 +125,7 @@ void testRoundTrip() {
         "round trip: getLocation(hit.u, hit.v) reproduces hit.point");
 
   auto expectedNormal = gman::transformNormal(gman::InvertibleMatrix(), torus.getNormal(hit.u, hit.v));
-  expectedNormal.normalize();
+  expectedNormal = gman::normalized(expectedNormal).value_or(expectedNormal);
   check(near(hit.normal.getX(), expectedNormal.getX()) && near(hit.normal.getY(), expectedNormal.getY()) &&
             near(hit.normal.getZ(), expectedNormal.getZ()),
         "round trip: hit.normal matches getNormal(hit.u, hit.v)");

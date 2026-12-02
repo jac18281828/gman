@@ -179,7 +179,7 @@ void testPolygon() {
 
   check(!polygon.isDegenerate(), "polygon: a real quad is not degenerate");
 
-  const auto expectedNormal = gman::newellNormal(verts) / gman::newellNormal(verts).magnitude();
+  const auto expectedNormal = gman::newellNormal(verts) / gman::magnitude(gman::newellNormal(verts));
   const auto normal = polygon.getPlaneNormal();
   constexpr RtFloat kEpsilon = 1e-6f;
   check(std::fabs(normal.getX() - expectedNormal.getX()) < kEpsilon &&

@@ -144,10 +144,10 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     // radius, unlike dividing by radius, which points inward when it is
     // negative.
     GMANVector objNormal((RtFloat)root.px, (RtFloat)root.py, (RtFloat)root.pz);
-    objNormal.normalize();
+    objNormal = gman::normalized(objNormal).value_or(objNormal);
 
     GMANVector normal = gman::transformNormal(placement, objNormal);
-    normal.normalize();
+    normal = gman::normalized(normal).value_or(normal);
 
     GMANVector objDPdu;
     GMANVector objDPdv;

@@ -28,6 +28,7 @@
 #include "gmanmath.h"
 #include "gmannoise.h"
 #include "gmanpoint.h"
+#include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
 
@@ -94,9 +95,9 @@ Noise::Noise() : rng(808) {
   i = 0;
   while (i != kN * 4) {
     GMANVector4 a(rn(), rn(), rn(), rn());
-    if (a.magnitude() > 1.0 || a.magnitude() < 0.1)
+    if (gman::magnitude(a) > 1.0 || gman::magnitude(a) < 0.1)
       continue;
-    a.normalize();
+    a = gman::normalized(a).value_or(a);
     vect[i + 0] = a.getX();
     vect[i + 1] = a.getY();
     vect[i + 2] = a.getZ();

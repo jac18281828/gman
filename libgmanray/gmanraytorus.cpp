@@ -193,12 +193,12 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     // The outward normal: the unit vector from the tube's centre circle
     // (radius R around z) to the hit point. cos(theta) == px/radial,
     // sin(theta) == py/radial, cos(phi) == (radial-R)/r, sin(phi) == pz/r
-    // -- GMANTorus::getNormal's own formula before its normalize().
+    // -- GMANTorus::getNormal's own formula before its normalization.
     double const cosPhi = (radial - R) / r;
     GMANVector objNormal((RtFloat)(cosPhi * root.px / radial), (RtFloat)(cosPhi * root.py / radial),
                          (RtFloat)(root.pz / r));
     GMANVector normal = gman::transformNormal(placement, objNormal);
-    normal.normalize();
+    normal = gman::normalized(normal).value_or(normal);
 
     GMANVector objDPdu;
     GMANVector objDPdv;

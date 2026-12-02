@@ -272,7 +272,7 @@ void testBeyondTerminatorDiffuse() {
 void testBeyondTerminatorSpecular() {
   GMANVector const toLight = towardDegrees(100.0);
   GMANVector halfway = toLight + vec(0.0, 0.0, 1.0);
-  halfway.normalize();
+  halfway = gman::normalized(halfway).value_or(halfway);
   Direction const bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
   check(dot(bent, halfway) > 0.0, "beyond the terminator, specular: the bent normal faces the half vector");
 
@@ -311,7 +311,7 @@ void testDegenerateFrame() {
 void testClosure() {
   GMANVector const wo = vec(0.0, 0.0, 1.0);
   GMANVector wi = vec(-1.0, 0.0, 0.3);
-  wi.normalize();
+  wi = gman::normalized(wi).value_or(wi);
   Card mapped(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
   Card unmapped(Setup{"", std::nullopt, Frame{}, alongX()});
   GMANColor const mappedF = mapped.closure().eval(wo, wi);

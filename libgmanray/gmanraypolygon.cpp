@@ -171,7 +171,7 @@ std::optional<GMANVector> interpolateNormal(std::vector<GMANVector> const& norma
     return std::nullopt;
 
   auto blend = normals[0] * fan.wa + normals[fan.b] * fan.wb + normals[fan.c] * fan.wc;
-  const auto magnitude = blend.magnitude();
+  const auto magnitude = gman::magnitude(blend);
   if (!(magnitude > (RtFloat)0.0) || !std::isfinite(magnitude))
     return std::nullopt;
   return blend / magnitude;
@@ -338,7 +338,7 @@ void GMANRayPolygon::initGeometry() {
     return;
 
   normal = gman::newellNormal(vertices);
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
 }
 
 bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {

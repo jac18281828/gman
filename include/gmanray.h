@@ -48,10 +48,9 @@ class GMANRay {
 public:
   GMANRay(GMANPoint const& o, GMANVector const& d, RtFloat tMin = RI_EPSILON, RtFloat tMax = RI_INFINITY)
       : origin(o), direction(d), tmin(tMin), tmax(tMax) {
-    // GMANVector::normalize leaves a zero vector unchanged, so a
-    // zero-length direction survives construction silently rather than
-    // being rejected.
-    direction.normalize();
+    // A zero-length direction has no unit vector and stays as given: it
+    // survives construction silently rather than being rejected.
+    direction = gman::normalized(direction).value_or(direction);
   }
 
   GMANPoint const& getOrigin(RtVoid) const { return origin; }

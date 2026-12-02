@@ -152,9 +152,9 @@ void testPartialSphereClips() {
 // Check 8, the plugin links, is proven by the $GMAN_BUILD_RAYTRACER gate
 // build in CMakeLists.txt, not by anything this executable can assert.
 
-// ---- normal.normalize() pins on a non-unit sphere ----
+// ---- the hit normal is normalized on a non-unit sphere ----
 // Every sphere above is radius 1, where the raw radial vector is already
-// unit length and dropping normalize() would change nothing. A radius-2
+// unit length and dropping the normalization would change nothing. A radius-2
 // sphere makes the call observable.
 void testNormalIsNormalized() {
   GMANRaySphere sphere(2.0, -2.0, 2.0, 360.0, GMANParameterList());
@@ -206,8 +206,8 @@ void testNegativeRadiusNormalOutward() {
 }
 
 // ---- dirSq's own guard pins on a zero-length direction ----
-// GMANVector::normalize leaves a zero vector unchanged, so a
-// zero-length direction survives GMANRay's constructor and must miss at
+// GMANRay's constructor leaves a zero vector as it is, so a
+// zero-length direction survives it and must miss at
 // gman::shiftIntoBoundingSphere's own dirSq == 0.0 check, before
 // boundingSphereShift's divide by it, rather than reach a spurious a == 1
 // solve.

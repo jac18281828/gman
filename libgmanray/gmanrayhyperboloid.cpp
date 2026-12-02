@@ -291,7 +291,7 @@ bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   GMANVector normal = gman::transformNormal(placement, found.objNormal);
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
 
   GMANVector objDPdu;
   GMANVector objDPdv;

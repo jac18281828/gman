@@ -19,13 +19,13 @@
  */
 
 /*
- * normalize() and magnitude() of gman::Vector<T> and gman::Vector4<T> at every
- * scale, for RtFloat and gman::PartnerReal. A finite nonzero vector normalizes
- * to a unit vector from the smallest subnormal to the largest finite value,
- * vectors whose true length overflows included; a zero vector and a vector with
- * a non-finite component stay as they are; magnitude() is within 4 ulps of the
- * true length across the same range. GMANRay's constructor normalizes through
- * the same member.
+ * gman::normalized and gman::magnitude of gman::Vector<T> and gman::Vector4<T>
+ * at every scale, for RtFloat and gman::PartnerReal. A finite nonzero vector
+ * normalizes to a unit vector from the smallest subnormal to the largest
+ * finite value, vectors whose true length overflows included; a zero vector
+ * and a vector with a non-finite component have no unit vector; magnitude is
+ * within 4 ulps of the true length across the same range. GMANRay's
+ * constructor normalizes through the same template.
  */
 
 #include <cmath>
@@ -137,41 +137,19 @@ template <typename T> std::vector<T> allScales() {
   return scales;
 }
 
-template <typename T> bool sameOrBothNaN(T got, T want) { return got == want || (std::isnan(got) && std::isnan(want)); }
-
-template <typename V> bool unchanged(V const& got, std::vector<ScalarOf<V>> const& want) {
-  const auto parts = partsOf(got);
-  for (std::size_t i = 0; i < parts.size(); ++i) {
-    if (!sameOrBothNaN(parts[i], want[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
-template <typename V> bool formsNoNaN(V const& got, std::vector<ScalarOf<V>> const& before) {
-  const auto parts = partsOf(got);
-  for (std::size_t i = 0; i < parts.size(); ++i) {
-    if (std::isnan(parts[i]) && !std::isnan(before[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
 template <typename V>
 void expectNormalizesTo(std::string const& what, std::vector<ScalarOf<V>> const& parts,
                         std::vector<ScalarOf<V>> const& want, int ulps) {
-  auto v = build<V>(parts);
-  v.normalize();
-  expectClose(label<V>("normalize", what), v, want, ulps);
+  const auto unit = gman::normalized(build<V>(parts));
+  check(unit.has_value(), std::format("{} : has a direction", label<V>("normalized", what)));
+  if (unit) {
+    expectClose(label<V>("normalized", what), *unit, want, ulps);
+  }
 }
 
-template <typename V> void expectLeftAlone(std::string const& what, std::vector<ScalarOf<V>> const& parts) {
-  auto v = build<V>(parts);
-  v.normalize();
-  check(unchanged(v, parts), std::format("{} : left unchanged", label<V>("normalize", what)));
-  check(formsNoNaN(v, parts), std::format("{} : forms no NaN", label<V>("normalize", what)));
+template <typename V> void expectNoDirection(std::string const& what, std::vector<ScalarOf<V>> const& parts) {
+  const auto unit = gman::normalized(build<V>(parts));
+  check(!unit.has_value(), std::format("{} : empty", label<V>("normalized", what)));
 }
 
 template <typename T> void expectLength(std::string const& what, T got, long double reference) {
@@ -187,21 +165,14 @@ template <typename T> void expectLength(std::string const& what, T got, long dou
 
 template <typename V> void testZero() {
   using T = ScalarOf<V>;
-  auto zero = build<V>(filled<V>(0));
-  auto const& returned = zero.normalize();
-  expectBool(label<V>("normalize", "the zero vector returns itself"), &returned == &zero, true);
-  expectExact(label<V>("normalize", "the zero vector"), zero, filled<V>(0));
+  expectNoDirection<V>("the zero vector", filled<V>(0));
 
   auto parts = filled<V>(0);
   parts[0] = -T(0);
-  auto negativeZero = build<V>(parts);
-  negativeZero.normalize();
-  expectExact(label<V>("normalize", "a vector of zeros with a negative zero"), negativeZero, filled<V>(0));
+  expectNoDirection<V>("a vector of zeros with a negative zero", parts);
 
   if constexpr (hasW<V>) {
-    auto unitW = build<V>(onAxis<V>(3, 1));
-    unitW.normalize();
-    expectExact(label<V>("normalize", "(0, 0, 0, 1)"), unitW, onAxis<V>(3, 1));
+    expectNormalizesTo<V>("(0, 0, 0, 1)", onAxis<V>(3, 1), onAxis<V>(3, 1), 0);
   }
 }
 
@@ -211,11 +182,11 @@ template <typename V> void testNonFinite() {
   constexpr T notANumber = std::numeric_limits<T>::quiet_NaN();
   for (std::size_t axis = 0; axis < arity<V>; ++axis) {
     const auto where = std::format("on axis {}", axis);
-    expectLeftAlone<V>(std::format("an infinite component {}", where), onAxis<V>(axis, infinity));
-    expectLeftAlone<V>(std::format("a negative infinite component {}", where), onAxis<V>(axis, -infinity));
+    expectNoDirection<V>(std::format("an infinite component {}", where), onAxis<V>(axis, infinity));
+    expectNoDirection<V>(std::format("a negative infinite component {}", where), onAxis<V>(axis, -infinity));
     auto withNaN = onAxis<V>((axis + 1) % arity<V>, 1);
     withNaN[axis] = notANumber;
-    expectLeftAlone<V>(std::format("a NaN component {}", where), withNaN);
+    expectNoDirection<V>(std::format("a NaN component {}", where), withNaN);
   }
 }
 
@@ -266,20 +237,20 @@ template <typename V> void testOrdinary() {
   auto three = filled<V>(0);
   three[0] = 3;
   three[1] = 4;
-  auto v = build<V>(three);
-  expectExact(label<V>("magnitude", "(3, 4, 0)"), v.magnitude(), 5);
+  const auto v = build<V>(three);
+  expectExact(label<V>("magnitude", "(3, 4, 0)"), gman::magnitude(v), 5);
 }
 
 template <typename V> void testMagnitude() {
   using T = ScalarOf<V>;
-  auto zero = build<V>(filled<V>(0));
-  expectExact(label<V>("magnitude", "the zero vector"), zero.magnitude(), 0);
+  const auto zero = build<V>(filled<V>(0));
+  expectExact(label<V>("magnitude", "the zero vector"), gman::magnitude(zero), 0);
   for (const auto scale : allScales<T>()) {
-    auto axis = build<V>(onAxis<V>(0, scale));
-    expectLength<T>(label<V>("magnitude", std::format("{} on one axis", scale)), axis.magnitude(),
+    const auto axis = build<V>(onAxis<V>(0, scale));
+    expectLength<T>(label<V>("magnitude", std::format("{} on one axis", scale)), gman::magnitude(axis),
                     static_cast<long double>(scale));
-    auto all = build<V>(filled<V>(scale));
-    expectLength<T>(label<V>("magnitude", std::format("{} in every component", scale)), all.magnitude(),
+    const auto all = build<V>(filled<V>(scale));
+    expectLength<T>(label<V>("magnitude", std::format("{} in every component", scale)), gman::magnitude(all),
                     static_cast<long double>(scale) * lengthFactor(arity<V>));
   }
 }
@@ -290,22 +261,22 @@ template <typename V> void testMagnitudeNonFinite() {
   constexpr T notANumber = std::numeric_limits<T>::quiet_NaN();
   for (std::size_t axis = 0; axis < arity<V>; ++axis) {
     const auto next = (axis + 1) % arity<V>;
-    auto positive = build<V>(onAxis<V>(axis, infinity));
+    const auto positive = build<V>(onAxis<V>(axis, infinity));
     expectBool(label<V>("magnitude", std::format("an infinite component on axis {}", axis)),
-               std::isinf(positive.magnitude()), true);
-    auto negative = build<V>(onAxis<V>(axis, -infinity));
+               std::isinf(gman::magnitude(positive)), true);
+    const auto negative = build<V>(onAxis<V>(axis, -infinity));
     expectBool(label<V>("magnitude", std::format("a negative infinite component on axis {}", axis)),
-               std::isinf(negative.magnitude()), true);
+               std::isinf(gman::magnitude(negative)), true);
     auto withNaN = onAxis<V>(next, 1);
     withNaN[axis] = notANumber;
-    auto nan = build<V>(withNaN);
-    expectBool(label<V>("magnitude", std::format("a NaN component on axis {}", axis)), std::isnan(nan.magnitude()),
+    const auto nan = build<V>(withNaN);
+    expectBool(label<V>("magnitude", std::format("a NaN component on axis {}", axis)), std::isnan(gman::magnitude(nan)),
                true);
     auto both = onAxis<V>(axis, infinity);
     both[next] = notANumber;
-    auto infiniteAndNaN = build<V>(both);
+    const auto infiniteAndNaN = build<V>(both);
     expectBool(label<V>("magnitude", std::format("infinity and NaN on axes {} and {}", axis, next)),
-               std::isnan(infiniteAndNaN.magnitude()), true);
+               std::isnan(gman::magnitude(infiniteAndNaN)), true);
   }
 }
 

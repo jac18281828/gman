@@ -333,7 +333,7 @@ void testSampledNormal() {
     GMANVector normal;
     GMANPoint const p = fullSphere.samplePoint(uv.u1, uv.u2, normal);
     GMANVector expected(p.getX(), p.getY(), p.getZ());
-    expected.normalize();
+    expected = gman::normalized(expected).value_or(expected);
     double const d = std::fabs((double)normal.dot(expected) - 1.0);
     if (!(d < 1e-6)) {
       sphereNormalOk = false;
@@ -467,11 +467,11 @@ void testPolygonNormal() {
   std::vector<GMANPoint> const tilted = {corner(-1.0f, -1.5f), corner(-1.0f, 1.5f), corner(1.0f, 1.5f),
                                          corner(1.0f, -1.5f)};
   GMANVector expected = GMANVector(tilted[0], tilted[1]).cross(GMANVector(tilted[0], tilted[2]));
-  expected.normalize();
+  expected = gman::normalized(expected).value_or(expected);
   double extent = 0.0;
   for (GMANPoint const& vertex : tilted) {
     GMANVector offset(tilted[0], vertex);
-    extent = std::max(extent, (double)offset.magnitude());
+    extent = std::max(extent, (double)gman::magnitude(offset));
   }
 
   MeshWorld tiltedWorld({solidFace(tilted)});

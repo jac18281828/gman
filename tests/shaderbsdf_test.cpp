@@ -125,7 +125,7 @@ private:
 };
 
 GMANVector unitOf(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 

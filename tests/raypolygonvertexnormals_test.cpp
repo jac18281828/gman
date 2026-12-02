@@ -318,7 +318,7 @@ void testInterpolation() {
     const auto expected = normalizedBlend(normals, probe.triangle, probe.x, probe.y);
     check(near(*hit->shadingNormal, expected), name + "the shading normal is the normalized barycentric blend");
     auto shading = *hit->shadingNormal;
-    check(near(shading.magnitude(), 1.0), name + "the shading normal is unit length");
+    check(near(gman::magnitude(shading), 1.0), name + "the shading normal is unit length");
     check(near(hit->normal, {0.0, 0.0, -1.0}), name + "the hit normal stays the face normal");
   }
 }

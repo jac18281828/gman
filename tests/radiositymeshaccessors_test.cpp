@@ -244,7 +244,7 @@ void testSphereDensity() {
         worstRadius = GMANMax(worstRadius, std::fabs(pointDistance(point.P, centre) - radius) / radius);
 
         auto radial = GMANVector(centre, point.P);
-        radial.normalize();
+        radial = gman::normalized(radial).value_or(radial);
         worstRadial = GMANMax(worstRadial, 1.0 - (double)radial.dot(point.N));
         ++checked;
       }

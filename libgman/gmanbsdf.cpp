@@ -143,7 +143,7 @@ struct GGXGeometry {
 
 GGXGeometry ggxGeometry(RtFloat alpha, GMANVector const& woLocal, GMANVector const& wiLocal) {
   auto h = woLocal + wiLocal;
-  h.normalize();
+  h = gman::normalized(h).value_or(h);
   const auto cosThetaH = h.getZ();
   const auto alpha2 = alpha * alpha;
   const auto denom = cosThetaH * cosThetaH * (alpha2 - 1.0f) + 1.0f;
@@ -183,7 +183,7 @@ RtFloat ggxPdf(Lobe const& lobe, GMANVector const& woLocal, GMANVector const& wi
 // distribution is uniform on, sample a disk, and unstretch back.
 GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1, RtFloat u2) {
   auto vh = GMANVector(alpha * woLocal.getX(), alpha * woLocal.getY(), woLocal.getZ());
-  vh.normalize();
+  vh = gman::normalized(vh).value_or(vh);
 
   const auto lengthSq = vh.getX() * vh.getX() + vh.getY() * vh.getY();
   const auto t1 = lengthSq > 0.0f ? GMANVector(-vh.getY(), vh.getX(), 0.0f) * (1.0f / std::sqrt(lengthSq))
@@ -201,7 +201,7 @@ GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1
   const auto nh = t1 * t1Coord + t2 * t2Coord + vh * nz;
 
   auto ne = GMANVector(alpha * nh.getX(), alpha * nh.getY(), std::fmax(0.0f, nh.getZ()));
-  ne.normalize();
+  ne = gman::normalized(ne).value_or(ne);
   return ne;
 }
 
@@ -322,7 +322,7 @@ BSDFSample dielectricSample(GMANVector const& normal, GMANVector const& wo, RtFl
 
 } // namespace
 
-BSDF::BSDF(GMANVector const& shadingNormal) : normal(shadingNormal) { normal.normalize(); }
+BSDF::BSDF(GMANVector const& shadingNormal) : normal(gman::normalized(shadingNormal).value_or(shadingNormal)) {}
 
 void BSDF::addLambert(GMANColor const& reflectance) {
   if (count == kMaxLobes) {

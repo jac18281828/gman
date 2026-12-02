@@ -113,7 +113,7 @@ glass::glass(GMANParameterList const& parameters)
 
 GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
   GMANVector n(se.N.getX(), se.N.getY(), se.N.getZ());
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   GMANVector const nf = se.faceforward(n, se.I, se.Ng);
 
   GMANVector const ng(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());

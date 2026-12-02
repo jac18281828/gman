@@ -104,7 +104,7 @@ GMANParameterList glassParams(RtFloat eta, RtFloat kr, RtFloat kt) {
 }
 
 GMANVector normalized(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 

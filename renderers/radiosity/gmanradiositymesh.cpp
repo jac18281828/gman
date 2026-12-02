@@ -243,7 +243,7 @@ void appendParametricNodes(GMANParametric const& parametric, gman::InvertibleMat
       double const u = (double)i / (double)nu;
       GMANVector const objNormal = parametric.getNormal(u, v);
       GMANVector normal = gman::transformNormal(objectToCamera, objNormal);
-      normal.normalize();
+      normal = gman::normalized(normal).value_or(normal);
 
       GMANRadiosityNode node;
       node.position = grid.positions[j * (nu + 1) + i];
@@ -308,7 +308,7 @@ PolygonBasis computePolygonBasis(std::vector<GMANPoint> const& loop, GMANVector 
   basis.origin = loop[0];
   basis.e0 = firstEdgeDirection(loop);
   basis.e1 = normal.cross(basis.e0);
-  basis.e1.normalize();
+  basis.e1 = gman::normalized(basis.e1).value_or(basis.e1);
   return basis;
 }
 
@@ -947,7 +947,7 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
   GMANRadiositySurfacePoint found;
   found.P = location(u, v);
   found.N = gman::transformNormal(mesh.objectToCamera, mesh.parametric->getNormal(u, v));
-  found.N.normalize();
+  found.N = gman::normalized(found.N).value_or(found.N);
 
   // The stencil stays inside the primitive's own [0, 1]^2, one-sided at
   // its border.

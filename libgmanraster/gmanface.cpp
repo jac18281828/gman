@@ -65,10 +65,10 @@ RtVoid GMANFace::calcArea(RtVoid) {
   auto vc = GMANVector(vertices[3]->getLocation(), vertices[0]->getLocation());
 
   result = va.cross(vb);
-  area = result.magnitude() / 2.0;
+  area = gman::magnitude(result) / 2.0;
 
   result = vb.cross(vc);
-  area += result.magnitude() / 2.0;
+  area += gman::magnitude(result) / 2.0;
 }
 
 RtVoid GMANFace::calcNormal(RtVoid) {
@@ -77,7 +77,7 @@ RtVoid GMANFace::calcNormal(RtVoid) {
 
   normal = va.cross(vb);
 
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
 }
 
 namespace gman {

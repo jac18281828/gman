@@ -148,7 +148,7 @@ GMANNormal normalPointingAt(GMANPoint const& p, GMANPoint const& hit) {
   auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(p.getX()) - static_cast<WideReal>(hit.getX()),
                                            static_cast<WideReal>(p.getY()) - static_cast<WideReal>(hit.getY()),
                                            static_cast<WideReal>(p.getZ()) - static_cast<WideReal>(hit.getZ()));
-  toReceiver.normalize();
+  toReceiver = gman::normalized(toReceiver).value_or(toReceiver);
   return GMANNormal(static_cast<RtFloat>(toReceiver.getX()), static_cast<RtFloat>(toReceiver.getY()),
                     static_cast<RtFloat>(toReceiver.getZ()));
 }

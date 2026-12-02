@@ -180,7 +180,7 @@ VeachScene buildVeachScene(GMANWorld& world, GMANLight const& areaLight) {
   // own normal is v cross u (matching buildFloor's own winding
   // convention, tests/pathtracerscene.h).
   GMANVector normal = v.cross(u);
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   GMANVector const boresight(0.0f, 0.0f, 1.0f);
   RtFloat const cosIn = boresight.dot(normal);
   GMANVector const reflected = boresight - normal * ((RtFloat)2.0 * cosIn);
@@ -250,12 +250,12 @@ void testVeachPlatesMisReducesVariance() {
   check(boresightHits, "Veach's plates: the boresight camera ray hits the plate");
 
   GMANVector boresightDir = boresightRay.getDirection();
-  boresightDir.normalize();
+  boresightDir = gman::normalized(boresightDir).value_or(boresightDir);
   RtFloat const cosIn = boresightDir.dot(plane1.normal);
   GMANVector reflected = boresightDir - plane1.normal * ((RtFloat)2.0 * cosIn);
-  reflected.normalize();
+  reflected = gman::normalized(reflected).value_or(reflected);
   GMANVector toLight(hit, lightCentre1);
-  toLight.normalize();
+  toLight = gman::normalized(toLight).value_or(toLight);
   double const cosAngle = GMANMax((RtFloat)-1.0, GMANMin((RtFloat)1.0, reflected.dot(toLight)));
   double const angleDegrees = std::acos(cosAngle) * 180.0 / std::numbers::pi;
   std::printf("Veach's plates: alignment angle %.4f degrees\n", angleDegrees);

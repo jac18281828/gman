@@ -237,8 +237,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   }
 
   GMANColor diffuse(const GMANVector& n) const {
-    GMANVector nn(n);
-    nn.normalize();
+    const auto nn = gman::normalized(n).value_or(n);
     GMANColor sum;
     for (std::size_t i = 0; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
@@ -248,7 +247,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       GMANColor cl;
       lights[i]->sample(P, l, cl);
       RtFloat const distance = lightDistance(*lights[i], l);
-      l.normalize();
+      l = gman::normalized(l).value_or(l);
       RtFloat nDotL = nn.dot(l);
       if (nDotL > 0.0) {
         RtFloat const bump = gman::bumpShadowing(N, nn, l);
@@ -264,10 +263,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   }
 
   GMANColor specular(const GMANVector& n, const GMANVector& v, RtFloat roughness) const {
-    GMANVector nn(n);
-    nn.normalize();
-    GMANVector vv(v);
-    vv.normalize();
+    const auto nn = gman::normalized(n).value_or(n);
+    const auto vv = gman::normalized(v).value_or(v);
     GMANColor sum;
     for (std::size_t i = 0; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
@@ -277,9 +274,9 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       GMANColor cl;
       lights[i]->sample(P, l, cl);
       RtFloat const distance = lightDistance(*lights[i], l);
-      l.normalize();
+      l = gman::normalized(l).value_or(l);
       GMANVector h(l.getX() + vv.getX(), l.getY() + vv.getY(), l.getZ() + vv.getZ());
-      h.normalize();
+      h = gman::normalized(h).value_or(h);
       RtFloat nDotH = nn.dot(h);
       if (nDotH > 0.0) {
         RtFloat const bump = gman::bumpShadowing(N, nn, l);
@@ -306,11 +303,9 @@ private:
 
   // RI_INFINITY for a distant light, whose sample()'s l has the length of
   // its from-to vector, not a useful distance; otherwise l's own
-  // magnitude, read before a caller's normalize() discards it.
-  // GMANVector::magnitude() is not const-qualified, hence l by non-const
-  // reference rather than const&.
-  static RtFloat lightDistance(GMANLight const& light, GMANVector& l) {
-    return light.getType() == GMAN_LIGHT_DISTANT ? RI_INFINITY : l.magnitude();
+  // magnitude, read before a caller normalizes it.
+  static RtFloat lightDistance(GMANLight const& light, GMANVector const& l) {
+    return light.getType() == GMAN_LIGHT_DISTANT ? RI_INFINITY : gman::magnitude(l);
   }
 
   // cl scaled by this env's occluder, if it has one; cl unchanged

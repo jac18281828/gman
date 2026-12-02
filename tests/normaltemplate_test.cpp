@@ -157,26 +157,23 @@ template <typename T> void testCross() {
 
 template <typename T> void testMagnitude() {
   auto n = gman::Normal<T>(3, 4, 12);
-  expectExact(label<T>("magnitude"), n.magnitude(), 13);
+  expectExact(label<T>("magnitude"), gman::magnitude(n), 13);
 }
 
-template <typename T> void testNormalize() {
-  auto n = gman::Normal<T>(0, 3, 4);
-  n.normalize();
-  expectClose(label<T>("normalize"), n, {0, T(3) / 5, T(4) / 5}, 2);
+template <typename T> void testNormalized() {
+  const auto n = gman::Normal<T>(0, 3, 4);
+  expectNormalizedClose(label<T>("normalized"), n, {0, T(3) / 5, T(4) / 5}, 2);
 }
 
-template <typename T> void testNormalizeRoundsAtItsOwnPrecision() {
-  auto n = gman::Normal<T>(1, 1, 1);
-  n.normalize();
+template <typename T> void testNormalizedRoundsAtItsOwnPrecision() {
+  const auto n = gman::Normal<T>(1, 1, 1);
   constexpr T unit = std::numbers::inv_sqrt3_v<T>;
-  expectClose(label<T>("normalize of (1, 1, 1)"), n, {unit, unit, unit}, 4);
+  expectNormalizedClose(label<T>("normalized of (1, 1, 1)"), n, {unit, unit, unit}, 4);
 }
 
-template <typename T> void testNormalizeLeavesTheZeroNormal() {
-  auto n = gman::Normal<T>(0, 0, 0);
-  n.normalize();
-  expectExact(label<T>("normalize of the zero normal"), n, {0, 0, 0});
+template <typename T> void testNormalizedOfTheZeroNormalIsEmpty() {
+  const auto n = gman::Normal<T>(0, 0, 0);
+  expectBool(label<T>("normalized of the zero normal"), gman::normalized(n).has_value(), false);
 }
 
 template <typename T> void runAll() {
@@ -200,9 +197,9 @@ template <typename T> void runAll() {
   testDot<T>();
   testCross<T>();
   testMagnitude<T>();
-  testNormalize<T>();
-  testNormalizeRoundsAtItsOwnPrecision<T>();
-  testNormalizeLeavesTheZeroNormal<T>();
+  testNormalized<T>();
+  testNormalizedRoundsAtItsOwnPrecision<T>();
+  testNormalizedOfTheZeroNormalIsEmpty<T>();
 }
 
 } // namespace

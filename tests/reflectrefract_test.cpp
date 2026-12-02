@@ -93,7 +93,7 @@ constexpr ClampPinCandidate kClampPinCandidates[] = {
 bool findClampPinPastOne(GMANVector& v, GMANVector& n) {
   for (ClampPinCandidate const& c : kClampPinCandidates) {
     GMANVector candidate(c.x, c.y, c.z);
-    candidate.normalize();
+    candidate = gman::normalized(candidate).value_or(candidate);
     GMANVector const negated(-candidate.getX(), -candidate.getY(), -candidate.getZ());
     if (std::fabs(candidate.dot(negated)) > 1.0f) {
       v = candidate;
@@ -323,9 +323,9 @@ void checkFresnelClampGuards() {
   check(near(kr, 0.04f, kTol), "clamp: the 1-ulp-over normalized pair lands at the normal-incidence kr");
 
   GMANVector i3(0.6f, 0.0f, 0.8f);
-  i3.normalize();
+  i3 = gman::normalized(i3).value_or(i3);
   GMANVector n3(0.5f, 0.0f, 0.866025f);
-  n3.normalize();
+  n3 = gman::normalized(n3).value_or(n3);
   check(i3.dot(n3) > 0.0f, "clamp: the second pin is genuinely i.dot(n) > 0");
   RtFloat kr3 = 0.0f, kt3 = 0.0f;
   env.fresnel(i3, n3, 1.5f, kr3, kt3);

@@ -122,7 +122,7 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
     // exactly: both are the same outward radial direction.
     GMANVector const objNormal((RtFloat)root.px, (RtFloat)root.py, 0.0);
     GMANVector normal = gman::transformNormal(placement, objNormal);
-    normal.normalize();
+    normal = gman::normalized(normal).value_or(normal);
 
     GMANVector objDPdu;
     GMANVector objDPdv;

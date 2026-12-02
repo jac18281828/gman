@@ -141,7 +141,7 @@ void checkStep(std::string const& name, GMANRayPrimitive const& primitive, GMANH
 
 void checkTangency(std::string const& name, GMANHit const& hit) {
   auto normal = hit.normal;
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   const auto lengthU = lengthOf(hit.dPdu);
   const auto lengthV = lengthOf(hit.dPdv);
   check(lengthU > 0.0 && lengthV > 0.0, name + ": both tangents are non-zero");

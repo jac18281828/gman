@@ -89,10 +89,10 @@ GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
 // conversion; the shader picks the space R is given in, as RSL's does.
 GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const& R) const {
   GMANVector r(R);
-  if (r.magnitude() == 0) {
+  if (gman::magnitude(r) == 0) {
     return GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
   }
-  r.normalize();
+  r = gman::normalized(r).value_or(r);
 
   RtFloat lat = (RtFloat)std::asin(r.getZ());
   RtFloat lon = (RtFloat)std::atan2(r.getY(), r.getX());

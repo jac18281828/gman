@@ -120,7 +120,7 @@ RtFloat uniform(std::uint32_t index, std::uint32_t dimension) {
 }
 
 GMANVector normalized(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 
@@ -639,8 +639,8 @@ void checkBumpParallel() {
 
   GMANVector const v(-0.00430628425f, -0.961476743f, 0.274852514f);
   GMANVector twiceNormalized = v;
-  twiceNormalized.normalize();
-  twiceNormalized.normalize();
+  twiceNormalized = gman::normalized(twiceNormalized).value_or(twiceNormalized);
+  twiceNormalized = gman::normalized(twiceNormalized).value_or(twiceNormalized);
   check(twiceNormalized.getX() != v.getX() || twiceNormalized.getY() != v.getY() || twiceNormalized.getZ() != v.getZ(),
         "bumpShadowing: normalize(normalize(v)) differs from v in float");
   GMANVector const grazing(-4.30628475e-08f, 0.274845451f, 0.961488426f);

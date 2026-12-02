@@ -187,7 +187,7 @@ template <typename T> void checkDotKeepsItsScalarWidth(std::string const& scalar
 
 template <typename T> void checkNormalizeKeepsItsScalarWidth(std::string const& scalar) {
   auto diagonal = gman::Vector<T>(1, 1, 1);
-  diagonal.normalize();
+  diagonal = gman::normalized(diagonal).value_or(diagonal);
   constexpr T expected = std::numbers::inv_sqrt3_v<T>;
   const auto measured = diagonal.getX();
   const auto error = std::abs(measured - expected);

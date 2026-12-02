@@ -268,7 +268,7 @@ GMANVector GMANCone::getNormal(double u, double /*v*/) const {
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
 
   auto n = GMANVector(cos(theta), sin(theta), radius / height);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -329,7 +329,7 @@ GMANVector GMANCylinder::getNormal(double u, double /*v*/) const {
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
 
   auto n = GMANVector(cos(theta), sin(theta), 0.0);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -451,7 +451,7 @@ GMANVector GMANHyperboloid::getNormal(double u, double v) const {
 
   auto n = GMANVector(orientation * std::cos(angle) * dz, orientation * std::sin(angle) * dz,
                       -orientation * (std::cos(phi) * dx + std::sin(phi) * dy));
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -625,7 +625,7 @@ GMANVector GMANNuPatch::getNormal(double u, double v) const {
   evaluate(u, v, S, Su, Sv);
 
   auto n = Su.cross(Sv);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -724,13 +724,12 @@ GMANVector GMANPatch::getNormal(double u, double v) const {
     // come back bit-identical and a tangent underflows to exactly zero
     // regardless of normalization -- most of what survives this fix is
     // that (a step-size limit, not fixed here), not genuine surface
-    // degeneracy. Either way, GMANVector::normalize on a zero-magnitude
-    // vector returns it unchanged rather than dividing by zero, so the
-    // normal stays finite.
-    dU.normalize();
-    dV.normalize();
+    // degeneracy. Either way, a zero-magnitude vector has no unit vector, so
+    // the normal keeps it rather than dividing by zero and stays finite.
+    dU = gman::normalized(dU).value_or(dU);
+    dV = gman::normalized(dV).value_or(dV);
     auto n = dU.cross(dV);
-    n.normalize();
+    n = gman::normalized(n).value_or(n);
     return n;
   }
 
@@ -746,7 +745,7 @@ GMANVector GMANPatch::getNormal(double u, double v) const {
   const auto dV = ev0 * (1 - uu) + ev1 * uu;
 
   auto n = dU.cross(dV);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -837,10 +836,10 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
     const auto pv1 = basis.bicubicMesh((RtFloat)u, (RtFloat)(v + h), nu, uPeriodic, nv, vPeriodic, pts);
     auto dU = GMANVector(pu0, pu1);
     auto dV = GMANVector(pv0, pv1);
-    dU.normalize();
-    dV.normalize();
+    dU = gman::normalized(dU).value_or(dU);
+    dV = gman::normalized(dV).value_or(dV);
     auto n = dU.cross(dV);
-    n.normalize();
+    n = gman::normalized(n).value_or(n);
     return n;
   }
 
@@ -857,7 +856,7 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
   const auto dV = ev0 * (1 - newU) + ev1 * newU;
 
   auto n = dU.cross(dV);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -1029,7 +1028,7 @@ GMANVector GMANSphere::getNormal(double u, double v) const {
   // simply the radial direction: normalize(P).
   const auto p = getLocation(u, v);
   auto n = GMANVector(p.getX(), p.getY(), p.getZ());
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
@@ -1054,7 +1053,7 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
 
   const auto point = GMANPoint((RtFloat)(r * cos(theta)), (RtFloat)(r * sin(theta)), (RtFloat)z);
   normal = GMANVector(point.getX(), point.getY(), point.getZ());
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   return point;
 }
 
@@ -1155,7 +1154,7 @@ GMANVector GMANTorus::getNormal(double u, double v) const {
   const auto cosPhi = cos(phi);
 
   auto n = GMANVector(cosPhi * cos(theta), cosPhi * sin(theta), sin(phi));
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 

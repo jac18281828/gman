@@ -63,7 +63,7 @@ constexpr RtInt kBilinearMeshDim = 4;
 
 double gridValue(int index) { return index / static_cast<double>(kGridSegments); }
 
-double distance(GMANPoint const& a, GMANPoint const& b) { return GMANVector(a, b).magnitude(); }
+double distance(GMANPoint const& a, GMANPoint const& b) { return gman::magnitude(GMANVector(a, b)); }
 
 double closingColumnGap(GMANParametric const& surface) {
   auto gap = 0.0;

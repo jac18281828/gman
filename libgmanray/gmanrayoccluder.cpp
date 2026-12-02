@@ -125,7 +125,7 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
     return false;
   }
   GMANBBox const& box = origin.getBBox();
-  return hit.t <= GMANVector(box.getMin(), box.getMax()).magnitude();
+  return hit.t <= gman::magnitude(GMANVector(box.getMin(), box.getMax()));
 }
 
 ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance, bool isDelta,
@@ -167,8 +167,8 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
     if (toTarget.dot(wi) <= 0.0f) {
       return result;
     }
-    remaining = toTarget.magnitude();
-    toTarget.normalize();
+    remaining = gman::magnitude(toTarget);
+    toTarget = gman::normalized(toTarget).value_or(toTarget);
     origin = newOrigin;
     wi = toTarget;
   }

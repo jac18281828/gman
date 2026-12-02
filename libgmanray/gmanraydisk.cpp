@@ -113,7 +113,7 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   // does not depend on u or v, so there is no per-hit case to compute.
   GMANVector const objNormal(0.0, 0.0, -1.0);
   GMANVector normal = gman::transformNormal(placement, objNormal);
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
 
   GMANPoint const objPoint((RtFloat)x, (RtFloat)y, height);
 

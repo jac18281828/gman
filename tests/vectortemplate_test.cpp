@@ -226,43 +226,39 @@ template <typename T> void testCrossFollowsTheRightHandRule() {
 
 template <typename T> void testMagnitude() {
   auto v = gman::Vector<T>(3, 4, 12);
-  expectExact(label<T>("magnitude"), v.magnitude(), 13);
+  expectExact(label<T>("magnitude"), gman::magnitude(v), 13);
 }
 
 template <typename T> void testMagnitudeRoundsAtItsOwnPrecision() {
   auto v = gman::Vector<T>(1, 1, 1);
-  expectClose(label<T>("magnitude of (1, 1, 1)"), v.magnitude(), std::numbers::sqrt3_v<T>, 2);
+  expectClose(label<T>("magnitude of (1, 1, 1)"), gman::magnitude(v), std::numbers::sqrt3_v<T>, 2);
 }
 
-template <typename T> void testNormalize() {
-  auto v = gman::Vector<T>(0, 3, 4);
-  v.normalize();
-  expectClose(label<T>("normalize"), v, {0, T(3) / 5, T(4) / 5}, 2);
+template <typename T> void testNormalized() {
+  const auto v = gman::Vector<T>(0, 3, 4);
+  expectNormalizedClose(label<T>("normalized"), v, {0, T(3) / 5, T(4) / 5}, 2);
 }
 
-template <typename T> void testNormalizeReturnsSelf() {
-  auto v = gman::Vector<T>(0, 3, 4);
-  auto const& result = v.normalize();
-  expectBool(label<T>("normalize returns *this"), &result == &v, true);
+template <typename T> void testNormalizedLeavesItsArgument() {
+  const auto v = gman::Vector<T>(0, 3, 4);
+  static_cast<void>(gman::normalized(v));
+  expectExact(label<T>("normalized leaves its argument"), v, {0, 3, 4});
 }
 
-template <typename T> void testNormalizeRoundsAtItsOwnPrecision() {
-  auto v = gman::Vector<T>(1, 1, 1);
-  v.normalize();
+template <typename T> void testNormalizedRoundsAtItsOwnPrecision() {
+  const auto v = gman::Vector<T>(1, 1, 1);
   constexpr T unit = std::numbers::inv_sqrt3_v<T>;
-  expectClose(label<T>("normalize of (1, 1, 1)"), v, {unit, unit, unit}, 4);
+  expectNormalizedClose(label<T>("normalized of (1, 1, 1)"), v, {unit, unit, unit}, 4);
 }
 
-template <typename T> void testNormalizeLeavesTheZeroVector() {
-  auto v = gman::Vector<T>(0, 0, 0);
-  v.normalize();
-  expectExact(label<T>("normalize of the zero vector"), v, {0, 0, 0});
+template <typename T> void testNormalizedOfTheZeroVectorIsEmpty() {
+  const auto v = gman::Vector<T>(0, 0, 0);
+  expectBool(label<T>("normalized of the zero vector"), gman::normalized(v).has_value(), false);
 }
 
-template <typename T> void testNormalizeScalesATinyVector() {
-  auto v = gman::Vector<T>(T(1e-11), 0, 0);
-  v.normalize();
-  expectClose(label<T>("normalize of (1e-11, 0, 0)"), v, {1, 0, 0}, 2);
+template <typename T> void testNormalizedScalesATinyVector() {
+  const auto v = gman::Vector<T>(T(1e-11), 0, 0);
+  expectNormalizedClose(label<T>("normalized of (1e-11, 0, 0)"), v, {1, 0, 0}, 2);
 }
 
 template <typename T> gman::Vector<T> firstWitness() {
@@ -341,11 +337,11 @@ template <typename T> void runAll() {
   testCrossFollowsTheRightHandRule<T>();
   testMagnitude<T>();
   testMagnitudeRoundsAtItsOwnPrecision<T>();
-  testNormalize<T>();
-  testNormalizeReturnsSelf<T>();
-  testNormalizeRoundsAtItsOwnPrecision<T>();
-  testNormalizeLeavesTheZeroVector<T>();
-  testNormalizeScalesATinyVector<T>();
+  testNormalized<T>();
+  testNormalizedLeavesItsArgument<T>();
+  testNormalizedRoundsAtItsOwnPrecision<T>();
+  testNormalizedOfTheZeroVectorIsEmpty<T>();
+  testNormalizedScalesATinyVector<T>();
   testAdditionRoundsAtItsOwnPrecision<T>();
   testSubtractionRoundsAtItsOwnPrecision<T>();
   testAddScalarRoundsAtItsOwnPrecision<T>();

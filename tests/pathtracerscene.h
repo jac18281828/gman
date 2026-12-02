@@ -175,7 +175,7 @@ inline GMANColor analyticExpected(gman::VSPerspective& viewingSys, int px, int p
         GMANVector l;
         GMANColor cl;
         light->sample(p, l, cl);
-        l.normalize();
+        l = gman::normalized(l).value_or(l);
         double const cosTheta = std::fabs((double)l.getY());
         sum[0] += (double)kReflectance * (double)cl.getRed() * cosTheta;
         sum[1] += (double)kReflectance * (double)cl.getGreen() * cosTheta;

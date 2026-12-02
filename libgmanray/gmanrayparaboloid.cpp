@@ -139,7 +139,7 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
     // is needed, and the apex (r == 0) is not a special case here.
     const auto objNormal = GMANVector((RtFloat)(2.0 * root.px), (RtFloat)(2.0 * root.py), (RtFloat)(-k));
     auto normal = gman::transformNormal(placement, objNormal);
-    normal.normalize();
+    normal = gman::normalized(normal).value_or(normal);
 
     const auto v = (z - zmin) / (zmax - zmin);
     GMANVector objDPdu;

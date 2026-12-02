@@ -121,7 +121,7 @@ bool isDegeneratePolygon(std::vector<GMANPoint> const& ring) {
     return true; // every vertex identical: degenerate by definition
   }
   auto normal = newellNormal(ring);
-  return normal.magnitude() < kDegeneracyTolerance * extent * extent;
+  return gman::magnitude(normal) < kDegeneracyTolerance * extent * extent;
 }
 
 GMANDictionary& standardDictionary() {
@@ -178,7 +178,7 @@ std::vector<GMANVector> cameraSpacePointNormals(GMANParameterList const& paramet
   auto normals = std::vector<GMANVector>(pointCount);
   for (auto i = std::size_t{0}; i < pointCount; i++) {
     normals[i] = gman::transformNormal(*placement, GMANVector(n[3 * i], n[3 * i + 1], n[3 * i + 2]));
-    normals[i].normalize();
+    normals[i] = gman::normalized(normals[i]).value_or(normals[i]);
   }
   return normals;
 }

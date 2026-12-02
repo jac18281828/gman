@@ -119,7 +119,7 @@ constexpr std::uint32_t kDimHistogramDraws = 48u; // 2 alphas * 4 wo * 2
 constexpr std::uint32_t kDimTwoLobeDraws = 100u;  // 2 wo * 2
 
 GMANVector normalized(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 

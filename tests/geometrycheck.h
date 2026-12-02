@@ -212,6 +212,15 @@ void expectClose(std::string const& what, G const& got, std::vector<ScalarOf<G>>
   expectParts(what, got, want, ulps);
 }
 
+template <Geometry G>
+void expectNormalizedClose(std::string const& what, G const& v, std::vector<ScalarOf<G>> const& want, int ulps) {
+  const auto unit = gman::normalized(v);
+  check(unit.has_value(), std::format("{} : has a direction", what));
+  if (unit) {
+    expectClose(what, *unit, want, ulps);
+  }
+}
+
 template <typename E, typename F> void expectThrows(std::string const& what, F&& action) {
   auto thrown = false;
   try {

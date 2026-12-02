@@ -207,7 +207,7 @@ void placeEmitterPoint(InvertibleMatrix const& objectToCamera, GMANPoint const& 
                        GMANVector const& objectNormal, GMANPoint& cameraPoint, GMANVector& cameraNormal) {
   cameraPoint = gman::transformPoint(objectToCamera, objectPoint);
   cameraNormal = gman::transformNormal(objectToCamera, objectNormal);
-  cameraNormal.normalize();
+  cameraNormal = gman::normalized(cameraNormal).value_or(cameraNormal);
 }
 
 // The camera-space area element's own Jacobian at a point whose object-space
@@ -218,8 +218,8 @@ void placeEmitterPoint(InvertibleMatrix const& objectToCamera, GMANPoint const& 
 // invertible affine placement; 1 within float rounding for a rigid one.
 RtFloat areaJacobian(InvertibleMatrix const& objectToCamera, GMANVector const& objectNormal) {
   const auto linearDet = objectToCamera.determinant();
-  auto nPrime = gman::transformNormal(objectToCamera, objectNormal); // magnitude() is non-const
-  return static_cast<RtFloat>(std::fabs(linearDet) * nPrime.magnitude());
+  const auto nPrime = gman::transformNormal(objectToCamera, objectNormal);
+  return static_cast<RtFloat>(std::fabs(linearDet) * gman::magnitude(nPrime));
 }
 
 // Whether every coordinate of p is finite.
@@ -247,29 +247,20 @@ struct Heading {
 // with a non-finite component and for a length that overflows, which has no
 // finite length to report.
 std::optional<Heading> headingOf(WideVector v) {
-  const auto length = v.magnitude();
+  const auto length = gman::magnitude(v);
   if (!(length > 0.0) || !std::isfinite(length)) {
     return std::nullopt;
   }
   return Heading{v / length, length};
 }
 
-// v over its length; empty where headingOf is.
-std::optional<WideVector> unitVector(WideVector const& v) {
-  const auto heading = headingOf(v);
-  if (!heading) {
-    return std::nullopt;
-  }
-  return heading->direction;
-}
-
 // The angle between unit vectors u and v, accurate near 0 and near pi; not a
 // number when either is not.
 WideReal angleBetween(WideVector const& u, WideVector const& v) {
   if (u.dot(v) < 0.0) {
-    return std::numbers::pi_v<WideReal> - 2.0 * std::asin(std::clamp((u + v).magnitude() / 2.0, 0.0, 1.0));
+    return std::numbers::pi_v<WideReal> - 2.0 * std::asin(std::clamp(gman::magnitude(u + v) / 2.0, 0.0, 1.0));
   }
-  return 2.0 * std::asin(std::clamp((v - u).magnitude() / 2.0, 0.0, 1.0));
+  return 2.0 * std::asin(std::clamp(gman::magnitude(v - u) / 2.0, 0.0, 1.0));
 }
 
 // The spherical triangle a triangle subtends from a point: the unit
@@ -290,15 +281,15 @@ struct SphericalTriangle {
 // the corners' unit vectors cross to a rounding residue.
 std::optional<SphericalTriangle> sphericalTriangle(WideVector const& p, WideVector const& v0, WideVector const& v1,
                                                    WideVector const& v2) {
-  const auto a = unitVector(v0 - p);
-  const auto b = unitVector(v1 - p);
-  const auto c = unitVector(v2 - p);
+  const auto a = gman::normalized(v0 - p);
+  const auto b = gman::normalized(v1 - p);
+  const auto c = gman::normalized(v2 - p);
   if (!a || !b || !c) {
     return std::nullopt;
   }
-  const auto ab = unitVector((v0 - p).cross(v1 - p));
-  const auto bc = unitVector((v1 - p).cross(v2 - p));
-  const auto ca = unitVector((v2 - p).cross(v0 - p));
+  const auto ab = gman::normalized((v0 - p).cross(v1 - p));
+  const auto bc = gman::normalized((v1 - p).cross(v2 - p));
+  const auto ca = gman::normalized((v2 - p).cross(v0 - p));
   if (!ab || !bc || !ca) {
     return std::nullopt;
   }
@@ -334,13 +325,13 @@ std::optional<WideVector> sphericalTriangleDirection(SphericalTriangle const& tr
   const auto u = t - cosAlpha;
   const auto v = s + sinAlpha * triangle.a.dot(triangle.b);
   const auto q = std::clamp(((v * t - u * s) * cosAlpha - v) / ((v * s + u * t) * sinAlpha), -1.0, 1.0);
-  const auto awayFromA = unitVector(triangle.c - triangle.a * triangle.c.dot(triangle.a));
+  const auto awayFromA = gman::normalized(triangle.c - triangle.a * triangle.c.dot(triangle.a));
   if (!awayFromA) {
     return std::nullopt;
   }
   const auto cPrime = triangle.a * q + *awayFromA * std::sqrt((1.0 - q) * (1.0 + q));
   const auto oneMinusZ = u2 * (1.0 - cPrime.dot(triangle.b));
-  const auto awayFromB = unitVector(cPrime - triangle.b * cPrime.dot(triangle.b));
+  const auto awayFromB = gman::normalized(cPrime - triangle.b * cPrime.dot(triangle.b));
   if (!awayFromB) {
     return std::nullopt;
   }
@@ -490,7 +481,7 @@ void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, RtFl
   centre = GMANPoint((low.getX() + high.getX()) / (RtFloat)2.0, (low.getY() + high.getY()) / (RtFloat)2.0,
                      (low.getZ() + high.getZ()) / (RtFloat)2.0);
   auto diagonal = GMANVector(low, high);
-  radius = diagonal.magnitude() / (RtFloat)2.0;
+  radius = gman::magnitude(diagonal) / (RtFloat)2.0;
 }
 
 // The solid angle from p of face's fan triangle (v0, v[i], v[i + 1]): 0
@@ -671,7 +662,7 @@ DiskStrategy diskStrategy(GMANRayDisk const& disk, InvertibleMatrix const& objec
   const auto bounds = sectorBounds(disk);
   const auto dx = q.getX() - std::clamp(q.getX(), bounds.xMin, bounds.xMax);
   const auto dy = q.getY() - std::clamp(q.getY(), bounds.yMin, bounds.yMax);
-  const auto distance = WideVector(dx, dy, q.getZ() - height).magnitude();
+  const auto distance = gman::magnitude(WideVector(dx, dy, q.getZ() - height));
   const auto equivalentRadius =
       static_cast<WideReal>(disk.getRadius()) * std::sqrt(clampedDegrees(disk.getThetaMax()) / 360.0);
   if (distance < kDiskNearField * equivalentRadius) {
@@ -773,7 +764,7 @@ std::optional<SolidAngleDraw> drawDiskBySolidAngle(GMANRayDisk const& disk, Inve
     return std::nullopt;
   }
   auto normal = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, -1.0f));
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   return SolidAngleDraw{*point, normal, 1.0 / *total};
 }
 
@@ -793,7 +784,7 @@ enum class SphereStrategy { none, cone, area };
 // the same density at the same p.
 SphereStrategy sphereStrategy(GMANRaySphere const& sphere, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
   const auto radius = static_cast<WideReal>(sphere.getRadius());
-  const auto distance = objectPoint(objectToCamera, p).magnitude();
+  const auto distance = gman::magnitude(objectPoint(objectToCamera, p));
   if (!(distance > radius)) {
     return SphereStrategy::none;
   }
@@ -836,7 +827,7 @@ std::optional<SphereCone> sphereCone(WideVector const& q, WideReal radius) {
 WideReal directionDensityScale(InvertibleMatrix const& objectToCamera, WideVector const& w) {
   auto linear = Matrix4<WideReal>(objectToCamera.forward());
   const auto direction = Vector4<WideReal>(w.getX(), w.getY(), w.getZ(), 0.0) * linear;
-  const auto placed = WideVector(direction).magnitude();
+  const auto placed = gman::magnitude(WideVector(direction));
   return placed * placed * placed / std::fabs(objectToCamera.determinant());
 }
 
@@ -845,7 +836,7 @@ WideReal directionDensityScale(InvertibleMatrix const& objectToCamera, WideVecto
 // where that direction has no unit vector.
 std::optional<WideReal> coneDensity(InvertibleMatrix const& objectToCamera, SphereCone const& cone, WideVector const& q,
                                     WideVector const& onSphere) {
-  const auto direction = unitVector(onSphere - q);
+  const auto direction = gman::normalized(onSphere - q);
   if (!direction) {
     return std::nullopt;
   }
@@ -908,7 +899,7 @@ std::optional<SolidAngleDraw> drawSphereByCone(GMANRaySphere const& sphere, Inve
     return std::nullopt;
   }
   auto normal = gman::transformNormal(objectToCamera, GMANVector(onSphere / radius));
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   return SolidAngleDraw{placedPoint(Matrix4<WideReal>(objectToCamera.forward()), onSphere), normal, *density};
 }
 
@@ -1094,8 +1085,8 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   auto const& draw = *drawn;
 
   auto toEmitter = GMANVector(p, draw.point);
-  const auto distance = toEmitter.magnitude();
-  toEmitter.normalize();
+  const auto distance = gman::magnitude(toEmitter);
+  toEmitter = gman::normalized(toEmitter).value_or(toEmitter);
   result.wi = toEmitter;
   result.distance = distance;
 
@@ -1201,7 +1192,7 @@ RtFloat areaPdf(Emitter const& emitter, GMANNormal const& hitNormal, RtFloat dis
   // one -- exact for the point a real draw or a real ray hit actually
   // placed, which hitPoint always is.
   auto objectNormal = gman::transformNormal(objectToCamera.inverse(), hitNormal);
-  objectNormal.normalize();
+  objectNormal = gman::normalized(objectNormal).value_or(objectNormal);
   const auto jacobian = areaJacobian(objectToCamera, objectNormal);
 
   return (distance * distance) / (area * jacobian * cosTheta);
@@ -1385,9 +1376,9 @@ EmitterSample sample(Emitter const& emitter, GMANPoint const& p, RtFloat u1, RtF
   if (emitter.light->getType() == GMAN_LIGHT_DISTANT) {
     result.distance = RI_INFINITY;
   } else {
-    result.distance = l.magnitude();
+    result.distance = gman::magnitude(l);
   }
-  l.normalize();
+  l = gman::normalized(l).value_or(l);
   result.wi = l;
   result.Cl = GMANColor(cl.getRed() * std::numbers::pi_v<RtFloat>, cl.getGreen() * std::numbers::pi_v<RtFloat>,
                         cl.getBlue() * std::numbers::pi_v<RtFloat>);
@@ -1401,11 +1392,11 @@ RtFloat lightSolidAnglePdf(Emitter const& emitter, GMANPoint const& p, GMANPoint
   assert(emitter.shape != nullptr);
 
   auto toHit = GMANVector(p, hitPoint);
-  const auto distance = toHit.magnitude();
+  const auto distance = gman::magnitude(toHit);
   if (!(distance > 0.0f)) {
     return 0.0f;
   }
-  toHit.normalize();
+  toHit = gman::normalized(toHit).value_or(toHit);
 
   const auto cosTheta = hitNormal.dot(-toHit);
   if (!(cosTheta > 0.0f)) {

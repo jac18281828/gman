@@ -128,8 +128,8 @@ gman::Appearance floorAppearance() {
 GMANColor paneTransmittanceToward(GMANRayPolygon* pane, GMANMatrix4 const& cameraToWorld, GMANPoint const& from,
                                   GMANPoint const& toward) {
   GMANVector dir(from, toward);
-  RtFloat const dist = dir.magnitude();
-  dir.normalize();
+  RtFloat const dist = gman::magnitude(dir);
+  dir = gman::normalized(dir).value_or(dir);
   GMANRay const ray(from, dir, RI_EPSILON, dist);
   GMANHit hit;
   if (!pane->intersect(ray, hit)) {

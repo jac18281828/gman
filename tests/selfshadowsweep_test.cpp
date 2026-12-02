@@ -126,7 +126,7 @@ struct Cell {
     world.add(std::move(prim));
     bvh.build(world);
     towardLight = gman::transformDirection(placement, objectTowardLight);
-    towardLight.normalize();
+    towardLight = gman::normalized(towardLight).value_or(towardLight);
     center = placementCenter(placement);
   }
 };

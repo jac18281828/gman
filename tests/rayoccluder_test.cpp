@@ -196,8 +196,8 @@ void testPointLightDistanceBoundsTheShadowRay() {
   GMANPoint const lightPos(0.0f, 0.0f, 10.0f);
   GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
   auto towardLight = GMANVector(P, lightPos);
-  const auto distance = towardLight.magnitude();
-  towardLight.normalize();
+  const auto distance = gman::magnitude(towardLight);
+  towardLight = gman::normalized(towardLight).value_or(towardLight);
 
   {
     // GMANWorld owns what it holds and destroys it with itself,
@@ -249,7 +249,7 @@ void testSelfShadowAtScale(RtFloat scale) {
   GMANRayOccluder const occluder(bvh);
 
   auto lightDir = GMANVector(1.0f, 0.6f, 0.3f); // off-axis, so many samples graze
-  lightDir.normalize();
+  lightDir = gman::normalized(lightDir).value_or(lightDir);
   GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
                         GMANVector(-lightDir.getX(), -lightDir.getY(), -lightDir.getZ()));
 
@@ -303,8 +303,8 @@ void testBlockerRelightsAtScale(RtFloat scale) {
   GMANPoint const lightPos(0.0f, 0.0f, 10.0f * scale);
   GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
   auto towardLight = GMANVector(P, lightPos);
-  const auto distance = towardLight.magnitude();
-  towardLight.normalize();
+  const auto distance = gman::magnitude(towardLight);
+  towardLight = gman::normalized(towardLight).value_or(towardLight);
 
   GMANWorld world;
   world.add(sphereAt(scale, 0.4f * scale, 0.0f, 5.0f * scale)); // between P and the light, off-axis

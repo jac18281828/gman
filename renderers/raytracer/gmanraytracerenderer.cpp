@@ -165,8 +165,8 @@ private:
     GMANPoint const origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
     GMANPoint const& target = light.getPosition();
     GMANVector toTarget(origin, target);
-    RtFloat const distance = toTarget.magnitude();
-    toTarget.normalize();
+    RtFloat const distance = gman::magnitude(toTarget);
+    toTarget = gman::normalized(toTarget).value_or(toTarget);
     return gman::shadowWalk(bvh, origin, toTarget, distance, false, target, cameraToWorld, textureCache,
                             terminatorOrigin)
         .v;

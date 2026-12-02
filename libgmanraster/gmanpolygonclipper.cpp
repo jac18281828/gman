@@ -30,6 +30,7 @@
 #include "gmanoptions.h"
 #include "gmanoutputpolygon.h"
 #include "gmanpolygonclipper.h"
+#include "gmanvector.h"
 #include "gmanvector4.h"
 #include "gmanvertex.h"
 #include "gmanvertex4.h"
@@ -67,22 +68,22 @@ GMANPolygonClipper::GMANPolygonClipper() {
   // FRONT/BACK (z, near/far) are correct for both, so clip() leaves them
   // as set.
   vec = GMANVector4(0.0, 0.0, 1.0, 1.0);
-  clipper[GMANFRONT].setNormal(vec.normalize());
+  clipper[GMANFRONT].setNormal(gman::normalized(vec).value_or(vec));
 
   vec = GMANVector4(0.0, 0.0, -1.0, 1.0);
-  clipper[GMANBACK].setNormal(vec.normalize());
+  clipper[GMANBACK].setNormal(gman::normalized(vec).value_or(vec));
 
   vec = GMANVector4(1.0, 0.0, 0.0, 1.0);
-  clipper[GMANLEFT].setNormal(vec.normalize());
+  clipper[GMANLEFT].setNormal(gman::normalized(vec).value_or(vec));
 
   vec = GMANVector4(-1.0, 0.0, 0.0, 1.0);
-  clipper[GMANRIGHT].setNormal(vec.normalize());
+  clipper[GMANRIGHT].setNormal(gman::normalized(vec).value_or(vec));
 
   vec = GMANVector4(0.0, -1.0, 0.0, 1.0);
-  clipper[GMANTOP].setNormal(vec.normalize());
+  clipper[GMANTOP].setNormal(gman::normalized(vec).value_or(vec));
 
   vec = GMANVector4(0.0, 1.0, 0.0, 1.0);
-  clipper[GMANBOTTOM].setNormal(vec.normalize());
+  clipper[GMANBOTTOM].setNormal(gman::normalized(vec).value_or(vec));
 };
 
 // default destructor
@@ -98,10 +99,14 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   // agree by construction. A window wider than the canonical +-1 square
   // must show more of the projected scene, not less.
   const GMANOptions::ScreenWindowStruct& sw = vs->getScreenWindow();
-  clipper[GMANLEFT].setNormal(GMANVector4(1.0, 0.0, 0.0, -sw.left).normalize());
-  clipper[GMANRIGHT].setNormal(GMANVector4(-1.0, 0.0, 0.0, sw.right).normalize());
-  clipper[GMANTOP].setNormal(GMANVector4(0.0, -1.0, 0.0, sw.top).normalize());
-  clipper[GMANBOTTOM].setNormal(GMANVector4(0.0, 1.0, 0.0, -sw.bottom).normalize());
+  const auto leftPlane = GMANVector4(1.0, 0.0, 0.0, -sw.left);
+  clipper[GMANLEFT].setNormal(gman::normalized(leftPlane).value_or(leftPlane));
+  const auto rightPlane = GMANVector4(-1.0, 0.0, 0.0, sw.right);
+  clipper[GMANRIGHT].setNormal(gman::normalized(rightPlane).value_or(rightPlane));
+  const auto topPlane = GMANVector4(0.0, -1.0, 0.0, sw.top);
+  clipper[GMANTOP].setNormal(gman::normalized(topPlane).value_or(topPlane));
+  const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -sw.bottom);
+  clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
 
   int nVerts = face->getNumVerts();
   for (int i = 0; i < nVerts; i++) {

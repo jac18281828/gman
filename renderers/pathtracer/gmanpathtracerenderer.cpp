@@ -215,7 +215,7 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
                   GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
   result.albedo = finiteOrBlack(gman::albedo(appearance, point, cameraToWorld, textureCache));
   GMANNormal facing = point.N;
-  facing.normalize();
+  facing = gman::normalized(facing).value_or(facing);
   RtFloat const side = facing.dot(point.I) > 0.0f ? -1.0f : 1.0f;
   result.normal = finiteOrBlack(GMANColor(side * facing.getX(), side * facing.getY(), side * facing.getZ()));
 }
@@ -295,8 +295,8 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
     return {es.wi, es.distance};
   }
   GMANVector toTarget(origin, es.shadowTarget);
-  RtFloat const distance = toTarget.magnitude();
-  toTarget.normalize();
+  RtFloat const distance = gman::magnitude(toTarget);
+  toTarget = gman::normalized(toTarget).value_or(toTarget);
   return {toTarget, distance};
 }
 

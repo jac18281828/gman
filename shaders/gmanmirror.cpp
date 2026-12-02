@@ -62,7 +62,7 @@ private:
 
 GMANColor mirror::computeCi(GMANSurfaceEnv const& se) const {
   GMANVector n(se.N.getX(), se.N.getY(), se.N.getZ());
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   GMANVector const nf = se.faceforward(n, se.I, se.Ng);
   GMANVector const r = se.reflect(se.I, nf);
   GMANColor const traced = se.trace(r);

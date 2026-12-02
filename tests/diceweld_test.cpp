@@ -197,7 +197,7 @@ GMANAttributes bezierBasis() { return basisAttributes(RiBezierBasis, kBezierStep
 
 std::string labelled(Placement const& placement, std::string const& name) { return name + " (" + placement.name + ")"; }
 
-double length(GMANVector vector) { return vector.magnitude(); }
+double length(GMANVector vector) { return gman::magnitude(vector); }
 
 double distance(GMANPoint const& a, GMANPoint const& b) { return length(GMANVector(a, b)); }
 
@@ -238,7 +238,7 @@ GMANVector transformedOutward(GMANMatrix4 const& matrix, double axisSign) {
   const auto y = gman::transformDirection(matrix, GMANVector(0.0, 1.0, 0.0));
   const auto outward = gman::transformDirection(matrix, GMANVector(0.0, 0.0, axisSign));
   auto normal = x.cross(y);
-  normal.normalize();
+  normal = gman::normalized(normal).value_or(normal);
   if (normal.dot(outward) < 0.0) {
     return -normal;
   }

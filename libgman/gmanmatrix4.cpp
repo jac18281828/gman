@@ -89,10 +89,10 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b) {
   T rx, ry;
   T alpha;
 
-  n2 = b.normalize();
+  n2 = gman::normalized(b).value_or(b);
   a1 = n2 * a.dot(n2);
   a2 = a - a1;
-  n1 = a2.normalize();
+  n1 = gman::normalized(a2).value_or(a2);
 
   an1 = a.dot(n1);
   an2 = a.dot(n2);

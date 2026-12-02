@@ -49,17 +49,17 @@ GMANRenderer::~GMANRenderer() {};
 bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, GMANPoint pos2, GMANVector axis2,
                               RtFloat angle2) {
   GMANVector p1p2(pos1, pos2);
-  p1p2.normalize();
+  p1p2 = gman::normalized(p1p2).value_or(p1p2);
   GMANVector p2p1(-p1p2);
 
-  axis1.normalize();
+  axis1 = gman::normalized(axis1).value_or(axis1);
   RtFloat alpha;
 
   alpha = p1p2.dot(axis1);
   if (cos(angle1) > alpha)
     return false;
 
-  axis2.normalize();
+  axis2 = gman::normalized(axis2).value_or(axis2);
   alpha = p2p1.dot(axis2);
   if (cos(angle2) > alpha)
     return false;
@@ -74,8 +74,8 @@ bool GMANRenderer::solarBeams(GMANVector axis1, RtFloat angle1, GMANVector axis2
   if (angle > std::numbers::pi)
     angle = std::numbers::pi;
 
-  axis1.normalize();
-  axis2.normalize();
+  axis1 = gman::normalized(axis1).value_or(axis1);
+  axis2 = gman::normalized(axis2).value_or(axis2);
   if (-axis1.dot(axis2) < cos(angle))
     return false;
   return true;

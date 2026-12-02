@@ -28,6 +28,7 @@
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanslapi.h"
+#include "gmanvector.h"
 #include "ri.h"
 
 /*
@@ -58,13 +59,13 @@ RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value) {
 // distance, ptlined, rotate, faceforward, reflect, refract, fresnel
 RtFloat GMANDistance(GMANPoint const& p1, GMANPoint const& p2) {
   auto res = GMANVector(p1, p2);
-  return res.magnitude();
+  return gman::magnitude(res);
 }
 
 RtFloat GMANPTLined(const GMANPoint& p0, const GMANPoint& p1, const GMANPoint& q) {
   auto p0q = GMANVector(p0, q);
   if (p0 == p1)
-    return p0q.magnitude();
+    return gman::magnitude(p0q);
 
   RtFloat u;
   auto p0p1 = GMANVector(p0, p1);
@@ -72,13 +73,13 @@ RtFloat GMANPTLined(const GMANPoint& p0, const GMANPoint& p1, const GMANPoint& q
   u = p0p1.dot(p0q) / p0p1.dot(p0p1);
   if (u < 0) {
     auto res = GMANVector(p0, q);
-    return res.magnitude();
+    return gman::magnitude(res);
   } else if (u > 1) {
     auto res = GMANVector(p1, q);
-    return res.magnitude();
+    return gman::magnitude(res);
   } else {
     auto res = GMANVector(p1 + p0p1 * u, q);
-    return res.magnitude();
+    return gman::magnitude(res);
   }
 }
 

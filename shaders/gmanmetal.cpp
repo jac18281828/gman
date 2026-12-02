@@ -76,7 +76,7 @@ RtVoid metal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANC
 GMANColor metal::computeCi(GMANSurfaceEnv const& se) const {
   GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
   GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
-  vf.normalize();
+  vf = gman::normalized(vf).value_or(vf);
 
   GMANColor lit = se.ambient();
   lit.scale(ka);

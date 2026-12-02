@@ -230,7 +230,7 @@ bool isFinite(GMANPoint const& p) {
 }
 
 bool isUsableNormal(GMANVector normal) {
-  RtFloat const magnitude = normal.magnitude();
+  RtFloat const magnitude = gman::magnitude(normal);
   return magnitude > (RtFloat)0.0 && std::isfinite(magnitude);
 }
 
@@ -296,7 +296,7 @@ std::optional<std::vector<GridVertex>> gridVertices(std::string_view request, GM
       GMANVector normal;
       if (placement) {
         normal = gman::transformNormal(*placement, surface.getNormal(u, v));
-        normal.normalize();
+        normal = gman::normalized(normal).value_or(normal);
       }
       grid.push_back({position, normal, texCoordAt(u, v)});
     }

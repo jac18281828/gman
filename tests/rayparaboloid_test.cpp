@@ -79,7 +79,7 @@ void testOffAxisRoundTrip() {
   check(hit.v >= 0.0 && hit.v <= 1.0, "off-axis: 0 <= v <= 1");
 
   auto expectedNormal = gman::transformNormal(gman::InvertibleMatrix(), paraboloid.getNormal(hit.u, hit.v));
-  expectedNormal.normalize();
+  expectedNormal = gman::normalized(expectedNormal).value_or(expectedNormal);
   check(near(hit.normal.getX(), expectedNormal.getX()) && near(hit.normal.getY(), expectedNormal.getY()) &&
             near(hit.normal.getZ(), expectedNormal.getZ()),
         "off-axis: hit.normal matches getNormal(hit.u, hit.v)");

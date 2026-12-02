@@ -168,7 +168,7 @@ RtFloat uniform(std::uint32_t index, std::uint32_t dimension) {
 }
 
 GMANVector normalized(GMANVector v) {
-  v.normalize();
+  v = gman::normalized(v).value_or(v);
   return v;
 }
 

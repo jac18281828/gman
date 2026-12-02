@@ -131,7 +131,7 @@ bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
     // coordinate, so well-defined at the apex too.
     GMANVector objNormal((RtFloat)cos(theta), (RtFloat)sin(theta), radius / height);
     GMANVector normal = gman::transformNormal(placement, objNormal);
-    normal.normalize();
+    normal = gman::normalized(normal).value_or(normal);
 
     GMANVector objDPdu;
     GMANVector objDPdv;

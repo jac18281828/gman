@@ -361,7 +361,7 @@ void testSampleDelta() {
   GMANVector directL;
   GMANColor directCl;
   pointLight.sample(p, directL, directCl);
-  directL.normalize();
+  directL = gman::normalized(directL).value_or(directL);
 
   constexpr std::uint32_t kDraws = 1u << 8;
   auto allMatch = true;
@@ -531,8 +531,8 @@ void testScaledDisk() {
 
   // |n'|: the disk's own fixed (0, 0, -1) normal transformed by
   // transformNormal by the placement, before normalizing.
-  auto nPrime = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, -1.0f));
-  const auto nPrimeMagnitude = (double)nPrime.magnitude();
+  const auto nPrime = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, -1.0f));
+  const auto nPrimeMagnitude = (double)gman::magnitude(nPrime);
   std::printf("scaled disk: |n'| %.6f\n", nPrimeMagnitude);
   checkNear(nPrimeMagnitude, 0.791, 0.0, 0.01, "scaled disk: |n'| is close to 0.791, off 1 by the tilt and scale");
 

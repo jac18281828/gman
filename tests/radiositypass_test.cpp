@@ -811,7 +811,8 @@ void testSilhouetteSideFollowsHitNormal() {
   for (auto thetaDeg = 0; thetaDeg < 360; thetaDeg += kRimAzimuthStepDeg) {
     for (int phiDeg = kRimPolarStepDeg; phiDeg < 180; phiDeg += kRimPolarStepDeg) {
       const auto dir = directionAt(thetaDeg, phiDeg);
-      const auto across = dir.cross(GMANVector(0.0f, 0.0f, 1.0f)).normalize();
+      const auto crossed = dir.cross(GMANVector(0.0f, 0.0f, 1.0f));
+      const auto across = gman::normalized(crossed).value_or(crossed);
       const auto up = dir.cross(across);
       for (auto offsetDeg = 0; offsetDeg < 360; offsetDeg += kRimOffsetStepDeg) {
         const auto offset = offsetDeg * std::numbers::pi / 180.0;

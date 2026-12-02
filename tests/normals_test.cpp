@@ -61,13 +61,13 @@ GMANVector finiteDifferenceNormal(GMANParametric& p, double u, double v, double 
   auto dPdu = GMANVector(pu0, pu1);
   auto dPdv = GMANVector(pv0, pv1);
   auto n = dPdu.cross(dPdv);
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   return n;
 }
 
 void checkAnalyticMatchesFiniteDifference(GMANParametric& p, double u, double v, const std::string& name) {
   auto analytic = p.getNormal(u, v);
-  analytic.normalize();
+  analytic = gman::normalized(analytic).value_or(analytic);
   auto numeric = finiteDifferenceNormal(p, u, v, 1e-4);
 
   auto agreement = analytic.dot(numeric);
@@ -246,13 +246,13 @@ void testInverseTransposeUnderNonUniformScale() {
     auto dPdv = GMANVector(pv0, pv1);
 
     auto n = vtx->getNormal();
-    auto magnitude = n.magnitude();
+    auto magnitude = gman::magnitude(n);
     if (magnitude < 1e-6) {
       continue;
     }
 
-    auto duDot = n.dot(dPdu) / (magnitude * dPdu.magnitude());
-    auto dvDot = n.dot(dPdv) / (magnitude * dPdv.magnitude());
+    auto duDot = n.dot(dPdu) / (magnitude * gman::magnitude(dPdu));
+    auto dvDot = n.dot(dPdv) / (magnitude * gman::magnitude(dPdv));
     check(near(duDot, 0.0, 0.01), "inverse-transpose: shading normal stays perpendicular to "
                                   "dP/du under a non-uniform scale (u=" +
                                       std::to_string(u) + " v=" + std::to_string(v) + ")");
@@ -287,7 +287,7 @@ void testBicubicPatchNormalUnitLengthFarFromOrigin() {
   auto patch = GMANPatch((RtToken) "bicubic", p, basis, pl);
 
   auto n = patch.getNormal(0.5, 0.5);
-  auto magnitude = n.magnitude();
+  auto magnitude = gman::magnitude(n);
   check(near(magnitude, 1.0, 1e-3), "bicubic Patch: getNormal is unit length far from the origin "
                                     "(magnitude=" +
                                         std::to_string(magnitude) + ")");

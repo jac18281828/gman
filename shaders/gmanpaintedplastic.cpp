@@ -106,7 +106,7 @@ constexpr RtFloat kFrameTolerance = 1.0e-4;
 GMANVector withoutComponent(GMANVector const& v, GMANVector const& unitAxis) { return v - unitAxis * v.dot(unitAxis); }
 
 std::optional<GMANVector> unitVector(GMANVector v, RtFloat originalLength) {
-  RtFloat const length = v.magnitude();
+  RtFloat const length = gman::magnitude(v);
   if (!(length > kFrameTolerance * originalLength)) {
     return std::nullopt;
   }
@@ -121,15 +121,15 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
   }
 
   GMANVector n = se.N;
-  n.normalize();
+  n = gman::normalized(n).value_or(n);
   GMANVector dPdu = se.dPdu;
   GMANVector dPdv = se.dPdv;
-  std::optional<GMANVector> const tangent = unitVector(withoutComponent(dPdu, n), dPdu.magnitude());
+  std::optional<GMANVector> const tangent = unitVector(withoutComponent(dPdu, n), gman::magnitude(dPdu));
   if (!tangent) {
     return se.N;
   }
   std::optional<GMANVector> const bitangent =
-      unitVector(withoutComponent(withoutComponent(dPdv, n), *tangent), dPdv.magnitude());
+      unitVector(withoutComponent(withoutComponent(dPdv, n), *tangent), gman::magnitude(dPdv));
   if (!bitangent) {
     return se.N;
   }
@@ -141,7 +141,7 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
   RtFloat const alongBitangent = normalgreendown ? alongGreen : -alongGreen;
 
   GMANVector bent = *tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal;
-  bent.normalize();
+  bent = gman::normalized(bent).value_or(bent);
   return gman::ensureValidReflection(se.Ng, -se.I, bent);
 }
 
@@ -156,7 +156,7 @@ GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
 
   GMANVector nf = se.faceforward(shadingNormal(se), se.I, se.Ng);
   GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
-  vf.normalize();
+  vf = gman::normalized(vf).value_or(vf);
 
   GMANColor diffuseTerm = se.ambient();
   diffuseTerm.scale(ka);

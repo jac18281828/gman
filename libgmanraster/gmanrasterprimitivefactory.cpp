@@ -199,7 +199,7 @@ gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal cons
   point.N = shadingNormal;
   point.Ng = GMANNormal(geometric.getX(), geometric.getY(), geometric.getZ());
   point.I = GMANVector(location.getX(), location.getY(), location.getZ());
-  point.I.normalize();
+  point.I = gman::normalized(point.I).value_or(point.I);
   point.E = GMANPoint(0.0, 0.0, 0.0);
   point.u = u;
   point.v = v;
@@ -231,8 +231,8 @@ GMANAlpha vertexAlpha(GMANColor const& oi) {
 // vanishing vector cannot have a turn or a side of, which is what both
 // callers below already treat a zero-length input as.
 RtFloat dimensionlessCross(GMANVector a, GMANVector b, const GMANVector& normal) {
-  auto lenA = a.magnitude();
-  auto lenB = b.magnitude();
+  auto lenA = gman::magnitude(a);
+  auto lenB = gman::magnitude(b);
   if (lenA == (RtFloat)0.0 || lenB == (RtFloat)0.0) {
     return (RtFloat)0.0;
   }
@@ -411,7 +411,7 @@ void shadeVertex(GMANVertex& vertex, GMANNormal const& shadingNormal, GMANNormal
 }
 
 GMANNormal shadingNormalOf(GMANVector blend, GMANNormal const& faceNormal) {
-  const auto magnitude = blend.magnitude();
+  const auto magnitude = gman::magnitude(blend);
   if (!(magnitude > (RtFloat)0.0) || !std::isfinite(magnitude)) {
     return faceNormal;
   }
@@ -864,7 +864,7 @@ PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& no
   auto longestEdge = (RtFloat)0.0;
   for (std::size_t i = 0; i < outer.size() && !foundEdge; i++) {
     auto edge = GMANVector(outer[i], outer[(i + 1) % outer.size()]);
-    auto len = edge.magnitude();
+    auto len = gman::magnitude(edge);
     if (len > kTriangulationTolerance * outerBboxSide) {
       uDir = edge / len;
       foundEdge = true;
@@ -984,10 +984,10 @@ RtInt chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vec
   const auto coincideTol = kTriangulationTolerance * outerBboxSide;
   auto distToA = GMANVector(iPoint, a);
   auto distToB = GMANVector(iPoint, b);
-  if (distToA.magnitude() <= coincideTol) {
+  if (gman::magnitude(distToA) <= coincideTol) {
     return aId;
   }
-  if (distToB.magnitude() <= coincideTol) {
+  if (gman::magnitude(distToB) <= coincideTol) {
     return bId;
   }
 
@@ -1010,7 +1010,7 @@ RtInt chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vec
       continue;
     }
     auto toV = GMANVector(m, v);
-    auto dist = toV.magnitude();
+    auto dist = gman::magnitude(toV);
     if (dist == (RtFloat)0.0) {
       continue;
     }
@@ -1187,7 +1187,7 @@ bool buildFace(std::vector<std::vector<GMANPoint>> const& loops, std::vector<std
   }
   auto outerBboxSide = gman::boundingBoxExtent(outer);
   auto normalVec = gman::newellNormal(outer);
-  normalVec.normalize();
+  normalVec = gman::normalized(normalVec).value_or(normalVec);
 
   std::vector<GMANPoint> vertexLocations;
   std::vector<RtInt> vertexSlots;
@@ -1585,7 +1585,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
           ctmInv[0][0] * objectNormal.getX() + ctmInv[0][1] * objectNormal.getY() + ctmInv[0][2] * objectNormal.getZ(),
           ctmInv[1][0] * objectNormal.getX() + ctmInv[1][1] * objectNormal.getY() + ctmInv[1][2] * objectNormal.getZ(),
           ctmInv[2][0] * objectNormal.getX() + ctmInv[2][1] * objectNormal.getY() + ctmInv[2][2] * objectNormal.getZ());
-      normal.normalize();
+      normal = gman::normalized(normal).value_or(normal);
       const auto index = (gman::kParametricDiceCount + 1) * i + j;
       auto* vertex = vertices[index];
       if (representatives[index] == index) {

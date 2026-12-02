@@ -529,8 +529,8 @@ void testLitFromOutside() {
   for (std::size_t e = 0; e < sphereEnd; ++e) {
     const auto receiver = gman::radiosityReceiver(mesh, e);
     auto toLight = GMANVector(receiver.P, lightPosition);
-    double const d = toLight.magnitude();
-    toLight.normalize();
+    double const d = gman::magnitude(toLight);
+    toLight = gman::normalized(toLight).value_or(toLight);
     double const cosTheta = receiver.N.dot(toLight);
     if (cosTheta <= 0) {
       continue;

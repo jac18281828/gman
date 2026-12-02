@@ -96,7 +96,7 @@ SweepResult sweepShape(Shape& shape, double scale, double D, Residual residual) 
 
       GMANPoint const surface = shape.getLocation(u, v);
       GMANVector normal = shape.getNormal(u, v);
-      normal.normalize();
+      normal = gman::normalized(normal).value_or(normal);
 
       GMANPoint const target(surface.getX() - (RtFloat)(0.01 * scale) * normal.getX(),
                              surface.getY() - (RtFloat)(0.01 * scale) * normal.getY(),
@@ -140,7 +140,7 @@ SweepResult sweepShapePlaneOblique(Shape& shape, double D, Residual residual) {
 
       GMANPoint const surface = shape.getLocation(u, v);
       GMANVector normal = shape.getNormal(u, v);
-      normal.normalize();
+      normal = gman::normalized(normal).value_or(normal);
 
       double const sx = surface.getX(), sy = surface.getY();
       double const radialLen = std::sqrt((double)sx * sx + (double)sy * sy);

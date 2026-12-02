@@ -470,7 +470,7 @@ GMANHit castAt(RayPrimitive& primitive, gman::InvertibleMatrix const& objectToCa
   auto objNormal = primitive.getNormal(u, v);
   const auto camPoint = gman::transformPoint(objectToCamera, objPoint);
   auto camNormal = gman::transformNormal(objectToCamera, objNormal);
-  camNormal.normalize();
+  camNormal = gman::normalized(camNormal).value_or(camNormal);
 
   const auto origin =
       GMANPoint(camPoint.getX() + camNormal.getX() * offset, camPoint.getY() + camNormal.getY() * offset,
@@ -913,7 +913,7 @@ void testNonUniformScaleNormal() {
 
   auto objNormal = sphere->getNormal(u, v);
   auto expectedNormal = gman::transformNormal(objectToCamera, objNormal);
-  expectedNormal.normalize();
+  expectedNormal = gman::normalized(expectedNormal).value_or(expectedNormal);
 
   const auto dot = blendedNormal.dot(expectedNormal);
   std::printf("non-uniform scale normal: dot(blended, expected)=%.6g\n", dot);
