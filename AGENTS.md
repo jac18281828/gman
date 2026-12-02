@@ -175,3 +175,9 @@ If a gate stays red after a genuine fix attempt, stop and report the error.
 - A `CHANGELOG.md` entry follows `CONTRIBUTING.md`'s Changelog section: a
   **Breaking.** or **Incremental.** verdict, then **Breaking changes**,
   **New** and **Fixed**, one present-tense change a user meets per bullet.
+
+## Release
+- The version lives in `CMakeLists.txt`'s `project(gman VERSION X.Y.Z)` and in
+  the `CHANGELOG.md` heading.
+- `README.md` names no version: its tarball names read `gman-X.Y.Z-…`, so a
+  release leaves it alone.
