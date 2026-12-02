@@ -44,8 +44,6 @@ namespace gman {
 template <typename T> class GMAN_EXPORT Normal;
 template <typename T> class GMAN_EXPORT Vector4;
 
-struct VectorScaling;
-
 /// A physical simulation vector, i.e., magnitude and direction, not to be confused with the stl "vector" template. It
 /// is a template over the real scalar T; GMANVector names the instance for the RenderMan scalar. A pointer to any
 /// arithmetic type builds a Vector, and Vector<U> converts explicitly to Vector<T>.
@@ -58,41 +56,9 @@ public:
   // public type
   typedef enum { X = 0, Y = 1, Z = 2, NCOORDS } CoordType;
 
-  friend struct VectorScaling;
-
 protected:
   // point spatial coordinates
   T x, y, z;
-
-  /* The largest component magnitude of parts when every component is finite,
-   * else NaN. */
-  template <std::size_t N> static T finitePeak(std::array<T, N> const& parts) {
-    auto peak = T{0};
-    for (const auto part : parts) {
-      if (!std::isfinite(part)) {
-        return std::numeric_limits<T>::quiet_NaN();
-      }
-      peak = std::max(peak, std::abs(part));
-    }
-    return peak;
-  }
-
-  /* The length of parts, whose squared sum is squaredSum, scaled by the largest
-   * component so that neither the squares underflow nor the sum overflow. The
-   * zero vector and a vector with a non-finite component take the root of
-   * squaredSum. */
-  template <std::size_t N> static T scaledLength(std::array<T, N> const& parts, T squaredSum) {
-    const auto peak = finitePeak(parts);
-    if (!(peak > 0)) {
-      return std::sqrt(squaredSum);
-    }
-    auto scaledSum = T{0};
-    for (const auto part : parts) {
-      const auto ratio = part / peak;
-      scaledSum += ratio * ratio;
-    }
-    return peak * std::sqrt(scaledSum);
-  }
 
 public:
   Vector() : x(0.0), y(0.0), z(0.0) {}
@@ -154,38 +120,6 @@ public:
     y = p.getY();
     z = p.getZ();
 
-    return *this;
-  }
-
-  /* The Euclidean length, within 4 ulps for a finite vector at any scale: zero
-   * only for the zero vector and infinite only when the true length exceeds
-   * the largest finite value. A vector with a non-finite component has the
-   * root of its squared sum: infinity for an infinite component and NaN when
-   * any component is NaN. */
-  T magnitude() {
-    const auto squaredSum = x * x + y * y + z * z;
-    if (std::isnormal(squaredSum)) {
-      return std::sqrt(squaredSum);
-    }
-    return scaledLength(std::array<T, 3>{x, y, z}, squaredSum);
-  }
-
-  /* Scales this to unit length and returns it. The zero vector and a vector
-   * with a non-finite component stay as they are, so no NaN forms. Every other
-   * vector becomes a unit vector, however short or long, a length that
-   * overflows included. */
-  Vector& normalize() {
-    const auto length = magnitude();
-    if (std::isnormal(length)) {
-      *this = *this / length;
-      return *this;
-    }
-    const auto peak = finitePeak(std::array<T, 3>{x, y, z});
-    if (!(peak > 0)) {
-      return *this;
-    }
-    *this = *this / peak;
-    *this = *this / magnitude();
     return *this;
   }
 
@@ -279,12 +213,34 @@ struct VectorScaling {
     }
   }
 
+  /* The largest component magnitude of parts when every component is finite,
+   * else NaN. */
   template <typename T, std::size_t N> static T finitePeak(std::array<T, N> const& parts) {
-    return Vector<T>::finitePeak(parts);
+    auto peak = T{0};
+    for (const auto part : parts) {
+      if (!std::isfinite(part)) {
+        return std::numeric_limits<T>::quiet_NaN();
+      }
+      peak = std::max(peak, std::abs(part));
+    }
+    return peak;
   }
 
+  /* The length of parts, whose squared sum is squaredSum, scaled by the largest
+   * component so that neither the squares underflow nor the sum overflow. The
+   * zero vector and a vector with a non-finite component take the root of
+   * squaredSum. */
   template <typename T, std::size_t N> static T scaledLength(std::array<T, N> const& parts, T squaredSum) {
-    return Vector<T>::scaledLength(parts, squaredSum);
+    const auto peak = finitePeak(parts);
+    if (!(peak > 0)) {
+      return std::sqrt(squaredSum);
+    }
+    auto scaledSum = T{0};
+    for (const auto part : parts) {
+      const auto ratio = part / peak;
+      scaledSum += ratio * ratio;
+    }
+    return peak * std::sqrt(scaledSum);
   }
 };
 

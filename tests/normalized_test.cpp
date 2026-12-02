@@ -33,7 +33,6 @@
 #include <format>
 #include <limits>
 #include <optional>
-#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,7 +52,6 @@ using namespace geometrycheck;
 
 constexpr int kLengthUlps = 4;
 constexpr int kDirectionUlps = 8;
-constexpr int kRandomVectors = 20000;
 
 template <typename V> constexpr bool hasW = requires(V const& v) { v.getW(); };
 
@@ -114,17 +112,6 @@ template <typename T> std::vector<T> allScales() {
           largest / 4,
           largest / 2,
           largest};
-}
-
-template <typename T> bool sameOrBothNaN(T got, T want) { return got == want || (std::isnan(got) && std::isnan(want)); }
-
-template <typename T> bool samePartsOrBothNaN(std::vector<T> const& got, std::vector<T> const& want) {
-  for (std::size_t i = 0; i < got.size(); ++i) {
-    if (!sameOrBothNaN(got[i], want[i])) {
-      return false;
-    }
-  }
-  return true;
 }
 
 template <typename V> void testTypes() {
@@ -220,68 +207,11 @@ template <typename V> void testUnitAtEveryScale() {
   }
 }
 
-template <typename T> T randomComponent(std::mt19937_64& random) {
-  constexpr int lowest = std::numeric_limits<T>::min_exponent - std::numeric_limits<T>::digits;
-  constexpr int highest = std::numeric_limits<T>::max_exponent - 1;
-  auto exponents = std::uniform_int_distribution<int>(lowest, highest);
-  auto mantissas = std::uniform_real_distribution<double>(1.0, 2.0);
-  auto signs = std::uniform_int_distribution<int>(0, 1);
-  auto zeros = std::uniform_int_distribution<int>(0, 9);
-  if (zeros(random) == 0) {
-    return 0;
-  }
-  const auto value = static_cast<T>(std::ldexp(mantissas(random), exponents(random)));
-  return signs(random) == 0 ? value : -value;
-}
-
-template <typename V> std::vector<std::vector<ScalarOf<V>>> bitIdentityInputs() {
-  using T = ScalarOf<V>;
-  auto inputs = std::vector<std::vector<T>>();
-  for (const auto scale : allScales<T>()) {
-    inputs.push_back(unequal<V>(scale));
-    inputs.push_back(filled<V>(scale));
-    for (std::size_t axis = 0; axis < arity<V>; ++axis) {
-      inputs.push_back(onAxis<V>(axis, scale));
-    }
-  }
-  inputs.push_back(filled<V>(0));
-  inputs.push_back(onAxis<V>(0, std::numeric_limits<T>::infinity()));
-  inputs.push_back(onAxis<V>(arity<V> - 1, -std::numeric_limits<T>::infinity()));
-  inputs.push_back(onAxis<V>(1, std::numeric_limits<T>::quiet_NaN()));
-  auto random = std::mt19937_64(20261201);
-  for (int i = 0; i < kRandomVectors; ++i) {
-    auto parts = filled<V>(0);
-    for (auto& part : parts) {
-      part = randomComponent<T>(random);
-    }
-    inputs.push_back(parts);
-  }
-  return inputs;
-}
-
-template <typename V> void testBitIdentityWithMembers() {
-  auto mismatches = 0;
-  auto lengthMismatches = 0;
-  const auto inputs = bitIdentityInputs<V>();
-  for (auto const& parts : inputs) {
-    auto inPlace = build<V>(parts);
-    const auto original = inPlace;
-    inPlace.normalize();
-    const auto viaFree = gman::normalized(original).value_or(original);
-    if (!samePartsOrBothNaN(partsOf(viaFree), partsOf(inPlace))) {
-      ++mismatches;
-    }
-    auto measured = build<V>(parts);
-    if (!sameOrBothNaN(gman::magnitude(original), measured.magnitude())) {
-      ++lengthMismatches;
-    }
-  }
-  check(mismatches == 0,
-        std::format("{} : {} of {} inputs differ", label<V>("normalized", "bit identity with normalize()"), mismatches,
-                    inputs.size()));
-  check(lengthMismatches == 0,
-        std::format("{} : {} of {} inputs differ", label<V>("magnitude", "bit identity with magnitude()"),
-                    lengthMismatches, inputs.size()));
+template <typename V> void testMembersAreGone() {
+  static_assert(!requires(V v) { v.normalize(); });
+  static_assert(!requires(V v) { v.magnitude(); });
+  static_assert(!requires(V const& v) { v.magnitude(); });
+  check(true, label<V>("normalize and magnitude", "no member of either name"));
 }
 
 template <typename V> void testMagnitudeAtEveryScale() {
@@ -308,7 +238,7 @@ template <typename V> void runAll() {
   testEmpty<V>();
   testUnitAtEveryScale<V>();
   testMagnitudeAtEveryScale<V>();
-  testBitIdentityWithMembers<V>();
+  testMembersAreGone<V>();
 }
 
 } // namespace

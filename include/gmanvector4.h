@@ -25,8 +25,6 @@
 
 #pragma once
 
-#include <array>
-#include <cmath>
 #include <type_traits>
 
 #include "gman/export.h"
@@ -81,19 +79,6 @@ public:
   Vector4 withZ(T zv) const { return Vector4(this->x, this->y, zv, w); }
   Vector4 withW(T wv) const { return Vector4(this->x, this->y, this->z, wv); }
 
-  /* The Euclidean length over four components, within 4 ulps for a finite
-   * vector at any scale: zero only for the zero vector and infinite only when
-   * the true length exceeds the largest finite value. A vector with a
-   * non-finite component has the root of its squared sum: infinity for an
-   * infinite component and NaN when any component is NaN. */
-  T magnitude() {
-    const auto squaredSum = this->x * this->x + this->y * this->y + this->z * this->z + w * w;
-    if (std::isnormal(squaredSum)) {
-      return std::sqrt(squaredSum);
-    }
-    return Vector<T>::scaledLength(std::array<T, 4>{this->x, this->y, this->z, w}, squaredSum);
-  }
-
   // add this vector and another
   Vector4 operator+(Vector4 const& v) const {
     auto res = Vector4(this->x + v.x, this->y + v.y, this->z + v.z, w + v.w);
@@ -137,25 +122,6 @@ public:
     auto res = HPoint<T>(this->getX(), this->getY(), this->getZ(), getW());
 
     return res;
-  }
-
-  /* Scales this to unit length and returns it. The zero vector and a vector
-   * with a non-finite component stay as they are, so no NaN forms. Every other
-   * vector becomes a unit vector, however short or long, a length that
-   * overflows included. */
-  Vector4& normalize() {
-    const auto length = magnitude();
-    if (std::isnormal(length)) {
-      *this = *this / length;
-      return *this;
-    }
-    const auto peak = Vector<T>::finitePeak(std::array<T, 4>{this->x, this->y, this->z, w});
-    if (!(peak > 0)) {
-      return *this;
-    }
-    *this = *this / peak;
-    *this = *this / magnitude();
-    return *this;
   }
 
   // compute the dot product of this vector with another
