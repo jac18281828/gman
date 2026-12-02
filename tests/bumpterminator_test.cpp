@@ -29,7 +29,7 @@
 #include <tiffio.h>
 
 #include "check.h"
-#include "gmanbsdf.h"
+#include "gmanshadingnormal.h"
 #include "gmanvector.h"
 #include "goldenimage.h"
 #include "ri.h"

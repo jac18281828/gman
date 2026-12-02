@@ -195,27 +195,4 @@ private:
   std::size_t count = 0;
 };
 
-// The factor that scales the response a bent shading normal gives light or
-// a draw toward w: 1 across most of the lit side, falling continuously to 0
-// as w passes below baseNormal's horizon, the smooth surface's own
-// terminator (Chiang, Li and Burley, "Taming the Shadow Terminator",
-// SIGGRAPH 2019). baseNormal is the surface's interpolated normal and
-// shadingNormal the bent one; neither needs unit length, nor w. A
-// shadingNormal parallel to baseNormal, either way round, returns exactly
-// 1, as does a zero-length normal or a w perpendicular to shadingNormal;
-// a baseNormal perpendicular to shadingNormal returns exactly 0. w may lie
-// on either side of the surface.
-GMAN_EXPORT RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w);
-
-// The shading normal a bent normal becomes where it faces away from the
-// viewer: N unchanged when the reflection of wo about it lies above the
-// geometric normal Ng by at least min(0.9 * (wo . Ng), 0.01), else the
-// nearest normal in the plane of N and Ng that does (Cycles'
-// ensure_valid_reflection). The result has wo . N > 0 on wo's side, so a
-// two-sided lobe built on it sees wo and a light there on one side. Ng, wo
-// and N need not be unit length. A wo behind Ng is handled on that side of
-// the surface, and N on either side of Ng keeps its side. A zero-length
-// argument returns N. A valid N comes back bit-identical.
-GMAN_EXPORT GMANVector ensureValidReflection(GMANVector const& Ng, GMANVector const& wo, GMANVector const& N);
-
 } // namespace gman

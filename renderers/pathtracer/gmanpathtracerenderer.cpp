@@ -62,6 +62,7 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
+#include "gmanshadingnormal.h"
 #include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"

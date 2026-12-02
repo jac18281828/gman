@@ -34,7 +34,6 @@
 #include <vector>
 
 #include "gman/export.h"
-#include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
@@ -42,6 +41,7 @@
 #include "gmannormal.h"
 #include "gmanocclude.h"
 #include "gmanpoint.h"
+#include "gmanshadingnormal.h"
 #include "gmanslapi.h"
 #include "gmantrace.h"
 #include "gmanvector.h"

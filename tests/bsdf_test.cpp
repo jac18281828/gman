@@ -46,6 +46,7 @@
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmansampling.h"
+#include "gmanshadingnormal.h"
 #include "gmanvector.h"
 #include "ri.h"
 #include "samplingstats.h"

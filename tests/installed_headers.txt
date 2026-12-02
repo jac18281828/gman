@@ -74,6 +74,7 @@ gmanshader.h
 gmanshaderenvironment.h
 gmanshaderparams.h
 gmanshading.h
+gmanshadingnormal.h
 gmanslapi.h
 gmansurface.h
 gmansurfaceshader.h
