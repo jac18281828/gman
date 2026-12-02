@@ -48,9 +48,9 @@ GMANRenderer::~GMANRenderer() {};
 // and vice-versa
 bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, GMANPoint pos2, GMANVector axis2,
                               RtFloat angle2) {
-  GMANVector p1p2(pos1, pos2);
+  auto p1p2 = GMANVector(pos1, pos2);
   p1p2 = gman::normalized(p1p2).value_or(p1p2);
-  GMANVector p2p1(-p1p2);
+  auto p2p1 = GMANVector(-p1p2);
 
   axis1 = gman::normalized(axis1).value_or(axis1);
   RtFloat alpha;
@@ -70,7 +70,7 @@ bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, 
 // test if an illuminance statement can receive light
 // from a solar lightsource.
 bool GMANRenderer::solarBeams(GMANVector axis1, RtFloat angle1, GMANVector axis2, RtFloat angle2) {
-  RtFloat angle = angle1 + angle2;
+  auto angle = angle1 + angle2;
   if (angle > std::numbers::pi)
     angle = std::numbers::pi;
 

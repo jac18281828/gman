@@ -55,14 +55,14 @@ bool vectorNear(GMANVector const& a, GMANVector const& b, RtFloat tol) {
 // GMANFresnel itself uses. cosI is the incidence angle's own cosine,
 // non-negative.
 RtFloat closedFormKr(RtFloat cosI, RtFloat eta) {
-  RtFloat const sinI = std::sqrt(std::max((RtFloat)0.0, 1 - cosI * cosI));
-  RtFloat const sinT = sinI * eta;
+  const auto sinI = std::sqrt(std::max((RtFloat)0.0, 1 - cosI * cosI));
+  const auto sinT = sinI * eta;
   if (sinT >= 1.0f) {
     return 1.0f; // total internal reflection
   }
-  RtFloat const cosT = std::sqrt(1 - sinT * sinT);
-  RtFloat const rs = (eta * cosI - cosT) / (eta * cosI + cosT);
-  RtFloat const rp = (eta * cosT - cosI) / (eta * cosT + cosI);
+  const auto cosT = std::sqrt(1 - sinT * sinT);
+  const auto rs = (eta * cosI - cosT) / (eta * cosI + cosT);
+  const auto rp = (eta * cosT - cosI) / (eta * cosT + cosI);
   return (RtFloat)0.5 * (rs * rs + rp * rp);
 }
 
@@ -92,9 +92,9 @@ constexpr ClampPinCandidate kClampPinCandidates[] = {
 // every candidate rounds to exactly 1 on this platform.
 bool findClampPinPastOne(GMANVector& v, GMANVector& n) {
   for (ClampPinCandidate const& c : kClampPinCandidates) {
-    GMANVector candidate(c.x, c.y, c.z);
+    auto candidate = GMANVector(c.x, c.y, c.z);
     candidate = gman::normalized(candidate).value_or(candidate);
-    GMANVector const negated(-candidate.getX(), -candidate.getY(), -candidate.getZ());
+    const auto negated = GMANVector(-candidate.getX(), -candidate.getY(), -candidate.getZ());
     if (std::fabs(candidate.dot(negated)) > 1.0f) {
       v = candidate;
       n = negated;
@@ -108,7 +108,7 @@ bool findClampPinPastOne(GMANVector& v, GMANVector& n) {
 // (sin(deg), 0, -cos(deg)). Its dot with N is -cos(deg), so this is
 // entering at incidence angle deg under the i.dot(n) <= 0 convention.
 GMANVector obliqueDirection(RtFloat degrees) {
-  RtFloat const radians = degrees * kDegToRad;
+  const auto radians = degrees * kDegToRad;
   return GMANVector(std::sin(radians), (RtFloat)0.0, -std::cos(radians));
 }
 
@@ -150,21 +150,21 @@ std::vector<FresnelPin> const& fresnelPins() {
 // -I, and at 45 degrees returns the hand-computed mirrored direction, not
 // merely one at the right angle to N.
 void checkReflectPins() {
-  GMANSurfaceEnv env;
-  GMANVector const n(0.0f, 0.0f, 1.0f);
+  auto env = GMANSurfaceEnv();
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
 
-  GMANVector const iNormal(0.0f, 0.0f, -1.0f);
-  GMANVector const gotNormal = env.reflect(iNormal, n);
-  GMANVector const wantNormal = -iNormal;
+  const auto iNormal = GMANVector(0.0f, 0.0f, -1.0f);
+  const auto gotNormal = env.reflect(iNormal, n);
+  const auto wantNormal = -iNormal;
   check(vectorNear(gotNormal, wantNormal, kTol), "reflect: normal incidence returns -I");
 
   // I at 45 degrees off -N in the x-z plane; the hand-computed mirror of
   // (sin45, 0, -cos45) about n = (0,0,1) is (sin45, 0, cos45) -- the x
   // component unchanged, the z component flipped.
-  RtFloat const s45 = (RtFloat)(std::numbers::sqrt2 / 2.0);
-  GMANVector const i45(s45, 0.0f, -s45);
-  GMANVector const got45 = env.reflect(i45, n);
-  GMANVector const want45(s45, 0.0f, s45);
+  const auto s45 = (RtFloat)(std::numbers::sqrt2 / 2.0);
+  const auto i45 = GMANVector(s45, 0.0f, -s45);
+  const auto got45 = env.reflect(i45, n);
+  const auto want45 = GMANVector(s45, 0.0f, s45);
   check(vectorNear(got45, want45, kTol), "reflect: 45 degrees returns the hand-computed mirrored direction");
 }
 
@@ -172,18 +172,18 @@ void checkReflectPins() {
 // incidence angle short of the critical angle -- lands at the expected
 // refraction angle off -N.
 void checkRefractSnellCase() {
-  GMANSurfaceEnv env;
-  GMANVector const n(0.0f, 0.0f, 1.0f);
-  RtFloat const ior = 1.5f;
-  RtFloat const incidenceDegrees = 30.0f;
+  auto env = GMANSurfaceEnv();
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto ior = 1.5f;
+  const auto incidenceDegrees = 30.0f;
 
-  GMANVector const i = obliqueDirection(incidenceDegrees);
-  GMANVector const refracted = env.refract(i, n, 1.0f / ior);
+  const auto i = obliqueDirection(incidenceDegrees);
+  const auto refracted = env.refract(i, n, 1.0f / ior);
 
-  RtFloat const wantAngleRad = std::asin(std::sin(incidenceDegrees * kDegToRad) / ior);
-  GMANVector const negN(-n.getX(), -n.getY(), -n.getZ());
-  RtFloat const cosGotAngle = refracted.dot(negN);
-  RtFloat const gotAngleRad = std::acos(cosGotAngle);
+  const auto wantAngleRad = std::asin(std::sin(incidenceDegrees * kDegToRad) / ior);
+  const auto negN = GMANVector(-n.getX(), -n.getY(), -n.getZ());
+  const auto cosGotAngle = refracted.dot(negN);
+  const auto gotAngleRad = std::acos(cosGotAngle);
   check(near(gotAngleRad, wantAngleRad, (RtFloat)1.0e-3),
         "refract: a known Snell's-law case lands at the expected angle off -N");
 }
@@ -191,13 +191,13 @@ void checkRefractSnellCase() {
 // Check 3: refract() past the critical angle (exiting glass into air)
 // returns exactly the zero vector, not merely a small one.
 void checkRefractTotalInternalReflection() {
-  GMANSurfaceEnv env;
-  GMANVector const n(0.0f, 0.0f, 1.0f);
-  RtFloat const ior = 1.5f;
-  RtFloat const incidenceDegrees = 60.0f; // past asin(1/1.5) =~ 41.81 degrees
+  auto env = GMANSurfaceEnv();
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto ior = 1.5f;
+  const auto incidenceDegrees = 60.0f; // past asin(1/1.5) =~ 41.81 degrees
 
-  GMANVector const i = obliqueDirection(incidenceDegrees);
-  GMANVector const refracted = env.refract(i, n, ior);
+  const auto i = obliqueDirection(incidenceDegrees);
+  const auto refracted = env.refract(i, n, ior);
   check(refracted.getX() == 0.0f && refracted.getY() == 0.0f && refracted.getZ() == 0.0f,
         "refract: past the critical angle returns exactly the zero vector");
 }
@@ -205,9 +205,10 @@ void checkRefractTotalInternalReflection() {
 // Check 4: GMANSurfaceEnv::fresnel at the seven pins above, kt == 1 - kr
 // throughout and kr/kt exactly 1/0 at the three guarded cases.
 void checkFresnelPins() {
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   for (FresnelPin const& pin : fresnelPins()) {
-    RtFloat kr = 0.0f, kt = 0.0f;
+    auto kr = 0.0f;
+    auto kt = 0.0f;
     env.fresnel(pin.i, pin.n, pin.eta, kr, kt);
     check(kt == 1.0f - kr, pin.label + ": kt == 1 - kr exactly");
     if (pin.exact) {
@@ -227,23 +228,24 @@ void checkFresnelPins() {
 // short of the guard's own grazing regime) fails somewhere in the sweep
 // rather than passing unnoticed.
 void checkFresnelNoNaNAcrossSweep() {
-  GMANSurfaceEnv env;
-  GMANVector const n(0.0f, 0.0f, 1.0f);
+  auto env = GMANSurfaceEnv();
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
   RtFloat const etas[2] = {(RtFloat)(1.0 / 1.5), (RtFloat)1.5};
   constexpr RtFloat kSweepTol = (RtFloat)1.0e-4;
-  int badCount = 0;
-  int sampleCount = 0;
-  int mismatchCount = 0;
+  auto badCount = 0;
+  auto sampleCount = 0;
+  auto mismatchCount = 0;
   for (RtFloat eta : etas) {
-    for (RtFloat degrees = 0.0f; degrees <= 90.0f; degrees += 0.5f) {
-      RtFloat kr = 0.0f, kt = 0.0f;
+    for (auto degrees = 0.0f; degrees <= 90.0f; degrees += 0.5f) {
+      auto kr = 0.0f;
+      auto kt = 0.0f;
       env.fresnel(obliqueDirection(degrees), n, eta, kr, kt);
       ++sampleCount;
       if (!std::isfinite(kr) || !std::isfinite(kt)) {
         ++badCount;
         continue;
       }
-      RtFloat const cosI = std::cos(degrees * kDegToRad);
+      const auto cosI = std::cos(degrees * kDegToRad);
       if (!near(kr, closedFormKr(cosI, eta), kSweepTol)) {
         ++mismatchCount;
       }
@@ -260,11 +262,14 @@ void checkFresnelNoNaNAcrossSweep() {
 // GMANSurfaceEnv wrapper exists for it), at each of check 4's seven pins.
 void checkFresnelSixArgParity() {
   for (FresnelPin const& pin : fresnelPins()) {
-    RtFloat kr4 = 0.0f, kt4 = 0.0f;
+    auto kr4 = 0.0f;
+    auto kt4 = 0.0f;
     GMANFresnel(pin.i, pin.n, pin.eta, kr4, kt4);
 
-    RtFloat kr6 = 0.0f, kt6 = 0.0f;
-    GMANVector r, t;
+    auto kr6 = 0.0f;
+    auto kt6 = 0.0f;
+    auto r = GMANVector();
+    auto t = GMANVector();
     GMANFresnel(pin.i, pin.n, pin.eta, kr6, kt6, r, t);
 
     check(near(kr6, kr4, kTol), pin.label + ": six-arg kr agrees with the four-arg overload");
@@ -279,7 +284,7 @@ void checkFresnelSixArgParity() {
     // GMANReflect(i, n) directly, and the general path's inline
     // r = i - n*cosphi*2 is the identical expression on the identical
     // operands GMANReflect itself computes, in the same order.
-    GMANVector const wantR = GMANReflect(pin.i, pin.n);
+    const auto wantR = GMANReflect(pin.i, pin.n);
     check(r.getX() == wantR.getX() && r.getY() == wantR.getY() && r.getZ() == wantR.getZ(),
           pin.label + ": six-arg r matches GMANReflect(i, n) exactly");
 
@@ -287,7 +292,7 @@ void checkFresnelSixArgParity() {
       check(t.getX() == 0.0f && t.getY() == 0.0f && t.getZ() == 0.0f,
             pin.label + ": six-arg t is exactly the zero vector at TIR");
     } else {
-      GMANVector const wantT = GMANRefract(pin.i, pin.n, pin.eta);
+      const auto wantT = GMANRefract(pin.i, pin.n, pin.eta);
       check(vectorNear(t, wantT, kTol), pin.label + ": six-arg t matches GMANRefract(i, n, eta)");
     }
   }
@@ -306,28 +311,30 @@ void checkFresnelSixArgParity() {
 // unclamped formula's sign-dependent near-cancellation in
 // sinapb/tanapb; clamped, it lands at its own closed-form value.
 void checkFresnelClampGuards() {
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
 
-  GMANVector v;
-  GMANVector n;
-  bool const foundPastOne = findClampPinPastOne(v, n);
+  auto v = GMANVector();
+  auto n = GMANVector();
+  const auto foundPastOne = findClampPinPastOne(v, n);
   check(foundPastOne,
         "clamp: the candidate search found a pair whose i.dot(n) genuinely rounds past 1 in float32 on this "
         "platform");
   if (!foundPastOne) {
     return;
   }
-  RtFloat kr = 0.0f, kt = 0.0f;
+  auto kr = 0.0f;
+  auto kt = 0.0f;
   env.fresnel(v, n, 1.5f, kr, kt);
   check(std::isfinite(kr) && std::isfinite(kt), "clamp: the 1-ulp-over normalized pair produces no NaN");
   check(near(kr, 0.04f, kTol), "clamp: the 1-ulp-over normalized pair lands at the normal-incidence kr");
 
-  GMANVector i3(0.6f, 0.0f, 0.8f);
+  auto i3 = GMANVector(0.6f, 0.0f, 0.8f);
   i3 = gman::normalized(i3).value_or(i3);
-  GMANVector n3(0.5f, 0.0f, 0.866025f);
+  auto n3 = GMANVector(0.5f, 0.0f, 0.866025f);
   n3 = gman::normalized(n3).value_or(n3);
   check(i3.dot(n3) > 0.0f, "clamp: the second pin is genuinely i.dot(n) > 0");
-  RtFloat kr3 = 0.0f, kt3 = 0.0f;
+  auto kr3 = 0.0f;
+  auto kt3 = 0.0f;
   env.fresnel(i3, n3, 1.5f, kr3, kt3);
   // A range check ([0, 1]) passes for the wrong reason too: without the
   // fabs, a positive i.dot(n) clamps to a negative cosine, the grazing

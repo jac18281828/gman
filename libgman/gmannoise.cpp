@@ -94,7 +94,7 @@ Noise::Noise() : rng(808) {
 
   i = 0;
   while (i != kN * 4) {
-    GMANVector4 a(rn(), rn(), rn(), rn());
+    auto a = GMANVector4(rn(), rn(), rn(), rn());
     if (gman::magnitude(a) > 1.0 || gman::magnitude(a) < 0.1)
       continue;
     a = gman::normalized(a).value_or(a);
@@ -148,7 +148,7 @@ RtFloat Noise::noise(RtFloat v) {
   if (!wrapLattice(v, kN)) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(v);
+  auto i = (RtInt)floor(v);
 
   RtFloat f0, f1, st;
   f0 = v - i;
@@ -165,8 +165,8 @@ RtFloat Noise::noise(RtFloat u, RtFloat v) {
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN))) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -178,10 +178,10 @@ RtFloat Noise::noise(RtFloat u, RtFloat v) {
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtInt id0 = 4 * RND2(i, j);
-  RtInt id1 = 4 * RND2(i + 1, j);
-  RtInt id2 = 4 * RND2(i, j + 1);
-  RtInt id3 = 4 * RND2(i + 1, j + 1);
+  auto id0 = 4 * RND2(i, j);
+  auto id1 = 4 * RND2(i + 1, j);
+  auto id2 = 4 * RND2(i, j + 1);
+  auto id3 = 4 * RND2(i + 1, j + 1);
 
   RtFloat t1, t2, t3, t4;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1];
@@ -197,16 +197,16 @@ RtFloat Noise::noise(RtFloat u, RtFloat v) {
 
 /* 3D noise */
 RtFloat Noise::noise(GMANPoint const& p) {
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
 
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN) && wrapLattice(w, kN))) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
-  RtInt k = (RtInt)floor(w);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
+  auto k = (RtInt)floor(w);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -223,14 +223,14 @@ RtFloat Noise::noise(GMANPoint const& p) {
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
 
-  RtInt id0 = 4 * RND3(i, j, k);
-  RtInt id1 = 4 * RND3(i + 1, j, k);
-  RtInt id2 = 4 * RND3(i, j + 1, k);
-  RtInt id3 = 4 * RND3(i + 1, j + 1, k);
-  RtInt id4 = 4 * RND3(i, j, k + 1);
-  RtInt id5 = 4 * RND3(i + 1, j, k + 1);
-  RtInt id6 = 4 * RND3(i, j + 1, k + 1);
-  RtInt id7 = 4 * RND3(i + 1, j + 1, k + 1);
+  auto id0 = 4 * RND3(i, j, k);
+  auto id1 = 4 * RND3(i + 1, j, k);
+  auto id2 = 4 * RND3(i, j + 1, k);
+  auto id3 = 4 * RND3(i + 1, j + 1, k);
+  auto id4 = 4 * RND3(i, j, k + 1);
+  auto id5 = 4 * RND3(i + 1, j, k + 1);
+  auto id6 = 4 * RND3(i, j + 1, k + 1);
+  auto id7 = 4 * RND3(i + 1, j + 1, k + 1);
 
   RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2];
@@ -256,17 +256,17 @@ RtFloat Noise::noise(GMANPoint const& p) {
 
 /* 4D noise */
 RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
 
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN) && wrapLattice(w, kN) && wrapLattice(t, kN))) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
-  RtInt k = (RtInt)floor(w);
-  RtInt l = (RtInt)floor(t);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
+  auto k = (RtInt)floor(w);
+  auto l = (RtInt)floor(t);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -288,23 +288,23 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
   ft1 = ft0 - 1.0;
   stt = SMOOTH(ft0);
 
-  RtInt id0 = 4 * RND4(i, j, k, l);
-  RtInt id1 = 4 * RND4(i + 1, j, k, l);
-  RtInt id2 = 4 * RND4(i, j + 1, k, l);
-  RtInt id3 = 4 * RND4(i + 1, j + 1, k, l);
-  RtInt id4 = 4 * RND4(i, j, k + 1, l);
-  RtInt id5 = 4 * RND4(i + 1, j, k + 1, l);
-  RtInt id6 = 4 * RND4(i, j + 1, k + 1, l);
-  RtInt id7 = 4 * RND4(i + 1, j + 1, k + 1, l);
+  auto id0 = 4 * RND4(i, j, k, l);
+  auto id1 = 4 * RND4(i + 1, j, k, l);
+  auto id2 = 4 * RND4(i, j + 1, k, l);
+  auto id3 = 4 * RND4(i + 1, j + 1, k, l);
+  auto id4 = 4 * RND4(i, j, k + 1, l);
+  auto id5 = 4 * RND4(i + 1, j, k + 1, l);
+  auto id6 = 4 * RND4(i, j + 1, k + 1, l);
+  auto id7 = 4 * RND4(i + 1, j + 1, k + 1, l);
 
-  RtInt id8 = 4 * RND4(i, j, k, l + 1);
-  RtInt id9 = 4 * RND4(i + 1, j, k, l + 1);
-  RtInt id10 = 4 * RND4(i, j + 1, k, l + 1);
-  RtInt id11 = 4 * RND4(i + 1, j + 1, k, l + 1);
-  RtInt id12 = 4 * RND4(i, j, k + 1, l + 1);
-  RtInt id13 = 4 * RND4(i + 1, j, k + 1, l + 1);
-  RtInt id14 = 4 * RND4(i, j + 1, k + 1, l + 1);
-  RtInt id15 = 4 * RND4(i + 1, j + 1, k + 1, l + 1);
+  auto id8 = 4 * RND4(i, j, k, l + 1);
+  auto id9 = 4 * RND4(i + 1, j, k, l + 1);
+  auto id10 = 4 * RND4(i, j + 1, k, l + 1);
+  auto id11 = 4 * RND4(i + 1, j + 1, k, l + 1);
+  auto id12 = 4 * RND4(i, j, k + 1, l + 1);
+  auto id13 = 4 * RND4(i + 1, j, k + 1, l + 1);
+  auto id14 = 4 * RND4(i, j + 1, k + 1, l + 1);
+  auto id15 = 4 * RND4(i + 1, j + 1, k + 1, l + 1);
 
   RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
   RtFloat t9, t10, t11, t12, t13, t14, t15, t16;
@@ -338,7 +338,7 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
 
   e = LERP(stv, a, b);
   f = LERP(stv, c, d);
-  RtFloat g = LERP(stw, e, f);
+  auto g = LERP(stw, e, f);
 
   aa = LERP(stu, t9, t10);
   bb = LERP(stu, t11, t12);
@@ -347,7 +347,7 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
 
   ee = LERP(stv, aa, bb);
   ff = LERP(stv, cc, dd);
-  RtFloat h = LERP(stw, ee, ff);
+  auto h = LERP(stw, ee, ff);
   return 0.5 + 0.5 * LERP(stt, g, h);
 }
 
@@ -400,7 +400,7 @@ RtFloat Noise::periodic(RtFloat v, RtFloat pv) {
   if (!wrapPeriodic(v, pv, kN)) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(v);
+  auto i = (RtInt)floor(v);
 
   RtFloat f0, f1, st;
   f0 = v - i;
@@ -419,8 +419,8 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
   if (!(wrapPeriodic(u, pu, kN) && wrapPeriodic(v, pv, kN))) {
     return kNaN;
   }
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -441,10 +441,10 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
     wj = 0;
   else
     wj = j + 1;
-  RtInt id0 = 4 * RND2(i, j);
-  RtInt id1 = 4 * RND2(wi, j);
-  RtInt id2 = 4 * RND2(i, wj);
-  RtInt id3 = 4 * RND2(wi, wj);
+  auto id0 = 4 * RND2(i, j);
+  auto id1 = 4 * RND2(wi, j);
+  auto id2 = 4 * RND2(i, wj);
+  auto id3 = 4 * RND2(wi, wj);
 
   RtFloat t1, t2, t3, t4;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1];
@@ -458,19 +458,19 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
   return 0.5 + 0.5 * LERP(stv, a, b);
 }
 RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
-  RtFloat pu = pp.getX();
-  RtFloat pv = pp.getY();
-  RtFloat pw = pp.getZ();
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto pu = pp.getX();
+  auto pv = pp.getY();
+  auto pw = pp.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
   if (!(wrapPeriodic(u, pu, kN) && wrapPeriodic(v, pv, kN) && wrapPeriodic(w, pw, kN))) {
     return kNaN;
   }
 
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
-  RtInt k = (RtInt)floor(w);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
+  auto k = (RtInt)floor(w);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -500,14 +500,14 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
     wk = 0;
   else
     wk = k + 1;
-  RtInt id0 = 4 * RND3(i, j, k);
-  RtInt id1 = 4 * RND3(wi, j, k);
-  RtInt id2 = 4 * RND3(i, wj, k);
-  RtInt id3 = 4 * RND3(wi, wj, k);
-  RtInt id4 = 4 * RND3(i, j, wk);
-  RtInt id5 = 4 * RND3(wi, j, wk);
-  RtInt id6 = 4 * RND3(i, wj, wk);
-  RtInt id7 = 4 * RND3(wi, wj, wk);
+  auto id0 = 4 * RND3(i, j, k);
+  auto id1 = 4 * RND3(wi, j, k);
+  auto id2 = 4 * RND3(i, wj, k);
+  auto id3 = 4 * RND3(wi, wj, k);
+  auto id4 = 4 * RND3(i, j, wk);
+  auto id5 = 4 * RND3(wi, j, wk);
+  auto id6 = 4 * RND3(i, wj, wk);
+  auto id7 = 4 * RND3(wi, wj, wk);
 
   RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2];
@@ -531,20 +531,20 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   return 0.5 + 0.5 * LERP(stw, e, f);
 }
 RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt) {
-  RtFloat pu = pp.getX();
-  RtFloat pv = pp.getY();
-  RtFloat pw = pp.getZ();
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto pu = pp.getX();
+  auto pv = pp.getY();
+  auto pw = pp.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
   if (!(wrapPeriodic(u, pu, kN) && wrapPeriodic(v, pv, kN) && wrapPeriodic(w, pw, kN) && wrapPeriodic(t, pt, kN))) {
     return kNaN;
   }
 
-  RtInt i = (RtInt)floor(u);
-  RtInt j = (RtInt)floor(v);
-  RtInt k = (RtInt)floor(w);
-  RtInt l = (RtInt)floor(t);
+  auto i = (RtInt)floor(u);
+  auto j = (RtInt)floor(v);
+  auto k = (RtInt)floor(w);
+  auto l = (RtInt)floor(t);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -583,23 +583,23 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
     wl = 0;
   else
     wl = l + 1;
-  RtInt id0 = 4 * RND4(i, j, k, l);
-  RtInt id1 = 4 * RND4(wi, j, k, l);
-  RtInt id2 = 4 * RND4(i, wj, k, l);
-  RtInt id3 = 4 * RND4(wi, wj, k, l);
-  RtInt id4 = 4 * RND4(i, j, wk, l);
-  RtInt id5 = 4 * RND4(wi, j, wk, l);
-  RtInt id6 = 4 * RND4(i, wj, wk, l);
-  RtInt id7 = 4 * RND4(wi, wj, wk, l);
+  auto id0 = 4 * RND4(i, j, k, l);
+  auto id1 = 4 * RND4(wi, j, k, l);
+  auto id2 = 4 * RND4(i, wj, k, l);
+  auto id3 = 4 * RND4(wi, wj, k, l);
+  auto id4 = 4 * RND4(i, j, wk, l);
+  auto id5 = 4 * RND4(wi, j, wk, l);
+  auto id6 = 4 * RND4(i, wj, wk, l);
+  auto id7 = 4 * RND4(wi, wj, wk, l);
 
-  RtInt id8 = 4 * RND4(i, j, k, wl);
-  RtInt id9 = 4 * RND4(wi, j, k, wl);
-  RtInt id10 = 4 * RND4(i, wj, k, wl);
-  RtInt id11 = 4 * RND4(wi, wj, k, wl);
-  RtInt id12 = 4 * RND4(i, j, wk, wl);
-  RtInt id13 = 4 * RND4(wi, j, wk, wl);
-  RtInt id14 = 4 * RND4(i, wj, wk, wl);
-  RtInt id15 = 4 * RND4(wi, wj, wk, wl);
+  auto id8 = 4 * RND4(i, j, k, wl);
+  auto id9 = 4 * RND4(wi, j, k, wl);
+  auto id10 = 4 * RND4(i, wj, k, wl);
+  auto id11 = 4 * RND4(wi, wj, k, wl);
+  auto id12 = 4 * RND4(i, j, wk, wl);
+  auto id13 = 4 * RND4(wi, j, wk, wl);
+  auto id14 = 4 * RND4(i, wj, wk, wl);
+  auto id15 = 4 * RND4(wi, wj, wk, wl);
 
   RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
   RtFloat t9, t10, t11, t12, t13, t14, t15, t16;
@@ -633,7 +633,7 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
 
   e = LERP(stv, a, b);
   f = LERP(stv, c, d);
-  RtFloat g = LERP(stw, e, f);
+  auto g = LERP(stw, e, f);
 
   aa = LERP(stu, t9, t10);
   bb = LERP(stu, t11, t12);
@@ -642,7 +642,7 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
 
   ee = LERP(stv, aa, bb);
   ff = LERP(stv, cc, dd);
-  RtFloat h = LERP(stw, ee, ff);
+  auto h = LERP(stw, ee, ff);
   return 0.5 + 0.5 * LERP(stt, g, h);
 }
 
@@ -697,40 +697,40 @@ RtFloat Noise::cellnoise(RtFloat v) {
   if (!wrapLattice(v, CN)) {
     return kNaN;
   }
-  RtInt a = (RtInt)floor(v);
+  auto a = (RtInt)floor(v);
   return cvect[RND1(a)];
 }
 RtFloat Noise::cellnoise(RtFloat u, RtFloat v) {
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN))) {
     return kNaN;
   }
-  RtInt a = (RtInt)floor(u);
-  RtInt b = (RtInt)floor(v);
+  auto a = (RtInt)floor(u);
+  auto b = (RtInt)floor(v);
   return cvect[RND2(a, b)];
 }
 RtFloat Noise::cellnoise(GMANPoint const& p) {
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN) && wrapLattice(w, CN))) {
     return kNaN;
   }
-  RtInt a = (RtInt)floor(u);
-  RtInt b = (RtInt)floor(v);
-  RtInt c = (RtInt)floor(w);
+  auto a = (RtInt)floor(u);
+  auto b = (RtInt)floor(v);
+  auto c = (RtInt)floor(w);
   return cvect[RND3(a, b, c)];
 }
 RtFloat Noise::cellnoise(GMANPoint const& p, RtFloat t) {
-  RtFloat u = p.getX();
-  RtFloat v = p.getY();
-  RtFloat w = p.getZ();
+  auto u = p.getX();
+  auto v = p.getY();
+  auto w = p.getZ();
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN) && wrapLattice(w, CN) && wrapLattice(t, CN))) {
     return kNaN;
   }
-  RtInt a = (RtInt)floor(u);
-  RtInt b = (RtInt)floor(v);
-  RtInt c = (RtInt)floor(w);
-  RtInt d = (RtInt)floor(t);
+  auto a = (RtInt)floor(u);
+  auto b = (RtInt)floor(v);
+  auto c = (RtInt)floor(w);
+  auto d = (RtInt)floor(t);
   return cvect[RND4(a, b, c, d)];
 }
 

@@ -92,7 +92,7 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   const auto rParaboloid = std::fabs((double)rmax) * std::sqrt(GMANMax(1.0, (double)zmin / zmax));
   const auto boundingRadius = std::sqrt(rParaboloid * rParaboloid + GMANMax((double)zmin * zmin, (double)zmax * zmax));
 
-  gman::ShiftedRay shifted;
+  auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))
     return false;
 
@@ -117,7 +117,7 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   double const roots[2] = {t0, t1};
   const auto thetamaxRad = GMANRadians(thetamax);
 
-  for (int i = 0; i < numRoots; ++i) {
+  for (auto i = 0; i < numRoots; ++i) {
     const auto tLocal = roots[i];
     const auto root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
@@ -142,13 +142,13 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
     normal = gman::normalized(normal).value_or(normal);
 
     const auto v = (z - zmin) / (zmax - zmin);
-    GMANVector objDPdu;
-    GMANVector objDPdv;
+    auto objDPdu = GMANVector();
+    auto objDPdv = GMANVector();
     if (((RtFloat)root.px != 0.0 || (RtFloat)root.py != 0.0) && z != 0.0)
       paraboloidTangents(zmax - zmin, thetamaxRad, theta, root.px, root.py,
                          std::sqrt(root.px * root.px + root.py * root.py), z, objDPdu, objDPdv);
 
-    GMANHit candidate;
+    auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;

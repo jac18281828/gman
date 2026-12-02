@@ -72,11 +72,11 @@ constexpr RtFloat kPaneHalfExtent = 50.0f;
 constexpr RtFloat kHorizontalPaneY = 1.0f;
 
 gman::Owned<GMANRayPolygon> buildGlassPane(RtFloat os) {
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(kPaneX, -kPaneHalfExtent, -kPaneHalfExtent), GMANPoint(kPaneX, -kPaneHalfExtent, kPaneHalfExtent),
       GMANPoint(kPaneX, kPaneHalfExtent, kPaneHalfExtent), GMANPoint(kPaneX, kPaneHalfExtent, -kPaneHalfExtent)};
   auto pane = gman::make<GMANRayPolygon>(verts, GMANParameterList());
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("glass", GMANParameterList());
   appearance.Os = GMANColor(os, os, os);
   pane->setAppearance(appearance);
@@ -87,12 +87,12 @@ gman::Owned<GMANRayPolygon> buildGlassPane(RtFloat os) {
 // either side of the floor's centre in x and z.
 gman::Owned<GMANRayPolygon> buildHorizontalGlassPane(RtFloat os) {
   const auto zMid = (kFloorZMin + kFloorZMax) / 2.0f;
-  const std::vector<GMANPoint> verts = {GMANPoint(-kPaneHalfExtent, kHorizontalPaneY, zMid - kPaneHalfExtent),
-                                        GMANPoint(-kPaneHalfExtent, kHorizontalPaneY, zMid + kPaneHalfExtent),
-                                        GMANPoint(kPaneHalfExtent, kHorizontalPaneY, zMid + kPaneHalfExtent),
-                                        GMANPoint(kPaneHalfExtent, kHorizontalPaneY, zMid - kPaneHalfExtent)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(-kPaneHalfExtent, kHorizontalPaneY, zMid - kPaneHalfExtent),
+                                            GMANPoint(-kPaneHalfExtent, kHorizontalPaneY, zMid + kPaneHalfExtent),
+                                            GMANPoint(kPaneHalfExtent, kHorizontalPaneY, zMid + kPaneHalfExtent),
+                                            GMANPoint(kPaneHalfExtent, kHorizontalPaneY, zMid - kPaneHalfExtent)};
   auto pane = gman::make<GMANRayPolygon>(verts, GMANParameterList());
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("glass", GMANParameterList());
   appearance.Os = GMANColor(os, os, os);
   pane->setAppearance(appearance);
@@ -127,16 +127,16 @@ gman::Appearance floorAppearance() {
 // truth for the render check below.
 GMANColor paneTransmittanceToward(GMANRayPolygon* pane, GMANMatrix4 const& cameraToWorld, GMANPoint const& from,
                                   GMANPoint const& toward) {
-  GMANVector dir(from, toward);
-  RtFloat const dist = gman::magnitude(dir);
+  auto dir = GMANVector(from, toward);
+  const auto dist = gman::magnitude(dir);
   dir = gman::normalized(dir).value_or(dir);
-  GMANRay const ray(from, dir, RI_EPSILON, dist);
-  GMANHit hit;
+  const auto ray = GMANRay(from, dir, RI_EPSILON, dist);
+  auto hit = GMANHit();
   if (!pane->intersect(ray, hit)) {
     return GMANColor(1.0f, 1.0f, 1.0f);
   }
-  gman::SurfacePoint const point = gman::hitSurfacePoint(ray, hit);
-  gman::BSDF const closure = gman::bsdf(pane->getAppearance(), point, cameraToWorld);
+  const auto point = gman::hitSurfacePoint(ray, hit);
+  const auto closure = gman::bsdf(pane->getAppearance(), point, cameraToWorld);
   return closure.shadowTransmittance(dir);
 }
 
@@ -150,31 +150,31 @@ GMANColor analyticPaneTransmittedExpected(gman::VSPerspective& viewingSys, int p
                                           GMANMatrix4 const& cameraToWorld) {
   constexpr int kMidGrid = 16;
   constexpr RtFloat kReflectance = 0.5f;
-  GMANPoint const centre(centreX, centreY, centreZ);
-  double sum = 0.0;
-  for (int sy = 0; sy < kMidGrid; ++sy) {
-    for (int sx = 0; sx < kMidGrid; ++sx) {
-      RtFloat const rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
-      RtFloat const ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
-      GMANRay const ray = viewingSys.cameraRay(rx, ry);
+  const auto centre = GMANPoint(centreX, centreY, centreZ);
+  auto sum = 0.0;
+  for (auto sy = 0; sy < kMidGrid; ++sy) {
+    for (auto sx = 0; sx < kMidGrid; ++sx) {
+      const auto rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
+      const auto ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
+      const auto ray = viewingSys.cameraRay(rx, ry);
       double x, z;
       if (!intersectFloorPlane(ray, x, z)) {
         continue;
       }
-      GMANPoint const floorPoint((RtFloat)x, kFloorY, (RtFloat)z);
-      GMANColor const transmittance = paneTransmittanceToward(pane, cameraToWorld, floorPoint, centre);
+      const auto floorPoint = GMANPoint((RtFloat)x, kFloorY, (RtFloat)z);
+      const auto transmittance = paneTransmittanceToward(pane, cameraToWorld, floorPoint, centre);
 
-      double const dx = x - (double)centreX;
-      double const dy = (double)kFloorY - (double)centreY;
-      double const dz = z - (double)centreZ;
-      double const dist2 = dx * dx + dy * dy + dz * dz;
-      double const dist = std::sqrt(dist2);
-      double const term =
+      const auto dx = x - (double)centreX;
+      const auto dy = (double)kFloorY - (double)centreY;
+      const auto dz = z - (double)centreZ;
+      const auto dist2 = dx * dx + dy * dy + dz * dz;
+      const auto dist = std::sqrt(dist2);
+      const auto term =
           (double)kReflectance * (double)le * (double)radius * (double)radius * std::fabs(dy) / (dist2 * dist);
       sum += term * (double)transmittance.getRed();
     }
   }
-  RtFloat const value = (RtFloat)(sum / (double)(kMidGrid * kMidGrid));
+  const auto value = (RtFloat)(sum / (double)(kMidGrid * kMidGrid));
   return GMANColor(value, value, value);
 }
 
@@ -192,42 +192,42 @@ void testGlassPaneCountsOnce() {
   constexpr std::size_t kMinMeasuredPixels = 400;
   constexpr double kResidualFloor = 1e-4;
 
-  GMANOptions const options = renderOptions(kFloorRes, kFloorSamples);
+  const auto options = renderOptions(kFloorRes, kFloorSamples);
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto renderer = GMANPathtraceRenderer();
+  auto world = GMANWorld();
   auto floor = buildFloor();
   floor->setAppearance(floorAppearance());
   world.add(std::move(floor));
 
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addEmittingSphere(world, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
 
   auto paneOwner = buildGlassPane(1.0f);
   auto* const pane = paneOwner.get();
   world.add(std::move(paneOwner));
 
-  GMANFrameBuffer frameBuffer(kFloorRes, kFloorRes, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
+  const auto attr = GMANAttributes();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "glass pane: droppedPathCount() is 0");
 
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
-  std::size_t measuredCount = 0;
-  for (int py = 0; py < kFloorRes; ++py) {
-    for (int px = 0; px < kFloorRes; ++px) {
+  auto measuredCount = std::size_t{0};
+  for (auto py = 0; py < kFloorRes; ++py) {
+    for (auto px = 0; px < kFloorRes; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {
         continue;
       }
       ++measuredCount;
-      GMANColor const expected = analyticPaneTransmittedExpected(
-          viewingSys, px, py, kAreaLe, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ, pane, identity);
-      GMANColor const actual = frameBuffer.getPixel(px, py);
-      for (int c = 0; c < 3; ++c) {
+      const auto expected = analyticPaneTransmittedExpected(viewingSys, px, py, kAreaLe, kSphereRadius, kSphereCentreX,
+                                                            kSphereCentreY, kSphereCentreZ, pane, identity);
+      const auto actual = frameBuffer.getPixel(px, py);
+      for (auto c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));
         expectedByChannel[c].push_back(channel(expected, c));
       }
@@ -256,26 +256,27 @@ constexpr RtInt kPairRes = 41;
 constexpr std::uint32_t kPairSamples = 32u;
 
 std::unique_ptr<GMANFrameBuffer> renderGlassPanePair(bool misEnabled) {
-  GMANOptions const options = renderOptions(kPairRes, (RtInt)kPairSamples);
+  const auto options = renderOptions(kPairRes, (RtInt)kPairSamples);
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   auto renderer = std::make_unique<GMANPathtraceRenderer>();
-  GMANWorld world;
+  auto world = GMANWorld();
   renderer->setMultipleImportanceSampling(misEnabled);
 
   auto floor = buildFloor();
   floor->setAppearance(floorAppearance());
   world.add(std::move(floor));
 
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
   addEmittingSphere(world, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
 
   world.add(buildHorizontalGlassPane(kPairPaneOs));
 
   auto frameBuffer = std::make_unique<GMANFrameBuffer>(kPairRes, kPairRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   renderer->render(world, frameBuffer.get(), &viewingSys, options, attr);
   check(renderer->droppedPathCount() == 0, "glass pane pair: droppedPathCount() is 0");
   return frameBuffer;
@@ -291,24 +292,25 @@ std::unique_ptr<GMANFrameBuffer> renderGlassPanePair(bool misEnabled) {
 void checkNextEventWeightWellBelowOne() {
   constexpr std::uint32_t kDraws = 1024u;
 
-  GMANWorld world;
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
+  auto world = GMANWorld();
+  const auto areaLight =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
   addEmittingSphere(world, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
-  std::vector<gman::Emitter> const emitters = gman::emitters(world);
+  const auto emitters = gman::emitters(world);
   check(emitters.size() == 1, "glass pane pair: the validity check's own world has exactly one emitter");
 
-  GMANPoint const floorCentre(0.0f, kFloorY, 9.0f);
-  double weightSum = 0.0;
-  std::uint32_t contributing = 0;
-  for (std::uint32_t s = 0; s < kDraws; ++s) {
-    gman::Sample2D const uv = gman::sample2D(1u, 0, 0, s, kDraws, 0u);
-    gman::EmitterSample const es = gman::sample(emitters[0], floorCentre, uv.u1, uv.u2);
+  const auto floorCentre = GMANPoint(0.0f, kFloorY, 9.0f);
+  auto weightSum = 0.0;
+  auto contributing = std::uint32_t{0};
+  for (auto s = std::uint32_t{0}; s < kDraws; ++s) {
+    const auto uv = gman::sample2D(1u, 0, 0, s, kDraws, 0u);
+    const auto es = gman::sample(emitters[0], floorCentre, uv.u1, uv.u2);
     if (!(es.pdf > 0.0f) || (es.Cl.getRed() == 0.0f && es.Cl.getGreen() == 0.0f && es.Cl.getBlue() == 0.0f)) {
       continue;
     }
-    RtFloat const pLight = es.pdf;                    // pChoice is 1: the validity check's only light.
-    RtFloat const cosTheta = std::fabs(es.wi.getY()); // the floor's own normal is (0, 1, 0).
-    RtFloat const pBsdf = cosTheta / std::numbers::pi_v<RtFloat>;
+    const auto pLight = es.pdf;                    // pChoice is 1: the validity check's only light.
+    const auto cosTheta = std::fabs(es.wi.getY()); // the floor's own normal is (0, 1, 0).
+    const auto pBsdf = cosTheta / std::numbers::pi_v<RtFloat>;
     weightSum += (double)gman::powerHeuristic(pLight, pBsdf);
     ++contributing;
   }
@@ -322,31 +324,31 @@ void checkNextEventWeightWellBelowOne() {
 void testGlassPaneMisOnOffPairing() {
   checkNextEventWeightWellBelowOne();
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  std::unique_ptr<GMANFrameBuffer> const misOn = renderGlassPanePair(true);
-  std::unique_ptr<GMANFrameBuffer> const misOff = renderGlassPanePair(false);
+  const auto misOn = renderGlassPanePair(true);
+  const auto misOff = renderGlassPanePair(false);
 
   std::vector<double> paired[3];
-  std::size_t measuredCount = 0;
-  for (int py = 0; py < kPairRes; ++py) {
-    for (int px = 0; px < kPairRes; ++px) {
+  auto measuredCount = std::size_t{0};
+  for (auto py = 0; py < kPairRes; ++py) {
+    for (auto px = 0; px < kPairRes; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {
         continue;
       }
       ++measuredCount;
-      GMANColor const onPixel = misOn->getPixel(px, py);
-      GMANColor const offPixel = misOff->getPixel(px, py);
-      for (int c = 0; c < 3; ++c) {
+      const auto onPixel = misOn->getPixel(px, py);
+      const auto offPixel = misOff->getPixel(px, py);
+      for (auto c = 0; c < 3; ++c) {
         paired[c].push_back(channel(onPixel, c) - channel(offPixel, c));
       }
     }
   }
   check(measuredCount >= 400, "glass pane pair: at least 400 measured pixels");
 
-  for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const stat = meanStderr(paired[c]);
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(paired[c]);
     std::printf("glass pane pair channel %d: paired residual mean %.6f (%.3f sigma)\n", c, stat.mean,
                 stat.stderrOfMean > 0.0 ? stat.mean / stat.stderrOfMean : 0.0);
     checkNear(stat.mean, 0.0, stat.stderrOfMean, 1e-4,

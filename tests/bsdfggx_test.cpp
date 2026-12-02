@@ -121,14 +121,14 @@ GMANVector normalized(GMANVector v) {
 GMANVector n0() { return normalized(kN0Unnormalized); }
 
 GMANVector woAt(double degrees) {
-  double const theta = degrees * std::numbers::pi / 180.0;
-  GMANVector const local(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
+  const auto theta = degrees * std::numbers::pi / 180.0;
+  const auto local = GMANVector(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
   return gman::tangentFrame(n0()).toWorld(local);
 }
 
 // N0 flipped to wo's side.
 GMANVector woNormal(GMANVector const& wo) {
-  GMANVector const n = n0();
+  const auto n = n0();
   return n.dot(wo) < 0.0f ? -n : n;
 }
 
@@ -148,7 +148,7 @@ bool nearRelOrAbs(double value, double expected, double rel, double abs) {
 }
 
 bool colorNearRelOrAbs(GMANColor const& a, GMANColor const& b, double rel, double abs) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRelOrAbs(channel(a, c), channel(b, c), rel, abs)) {
       return false;
     }
@@ -161,13 +161,13 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF singleGgx(GMANVector const& normal, GMANColor const& weight, RtFloat alpha) {
-  gman::BSDF bsdf(normal);
+  auto bsdf = gman::BSDF(normal);
   bsdf.addGGX(weight, alpha);
   return bsdf;
 }
 
 gman::BSDF twoLobe() {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addLambert(kR1);
   bsdf.addGGX(kR2, kTwoLobeAlpha);
   return bsdf;
@@ -187,7 +187,7 @@ Vec3 vAdd(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 double vDot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 Vec3 vNeg(Vec3 a) { return {-a.x, -a.y, -a.z}; }
 Vec3 vNormalize(Vec3 a) {
-  double const m = std::sqrt(vDot(a, a));
+  const auto m = std::sqrt(vDot(a, a));
   return {a.x / m, a.y / m, a.z / m};
 }
 Vec3 toVec3(GMANVector const& v) { return {v.getX(), v.getY(), v.getZ()}; }
@@ -196,14 +196,14 @@ Vec3 toVec3(GMANVector const& v) { return {v.getX(), v.getY(), v.getZ()}; }
 // independent of libgman. ----
 
 double refD(double alpha, double cosThetaH) {
-  double const alpha2 = alpha * alpha;
-  double const denom = cosThetaH * cosThetaH * (alpha2 - 1.0) + 1.0;
+  const auto alpha2 = alpha * alpha;
+  const auto denom = cosThetaH * cosThetaH * (alpha2 - 1.0) + 1.0;
   return alpha2 / (std::numbers::pi * denom * denom);
 }
 
 double refLambda(double alpha, double cosTheta) {
-  double const sinTheta2 = std::max(0.0, 1.0 - cosTheta * cosTheta);
-  double const tanTheta2 = sinTheta2 / (cosTheta * cosTheta);
+  const auto sinTheta2 = std::max(0.0, 1.0 - cosTheta * cosTheta);
+  const auto tanTheta2 = sinTheta2 / (cosTheta * cosTheta);
   return 0.5 * (-1.0 + std::sqrt(1.0 + alpha * alpha * tanTheta2));
 }
 
@@ -213,53 +213,53 @@ struct RefFactor {
 };
 
 RefFactor refFactor(double alpha, Vec3 n, Vec3 wo, Vec3 wi) {
-  Vec3 const nf = vDot(n, wo) < 0.0 ? vNeg(n) : n;
-  double const cosThetaO = vDot(nf, wo);
-  double const cosThetaI = vDot(nf, wi);
+  const auto nf = vDot(n, wo) < 0.0 ? vNeg(n) : n;
+  const auto cosThetaO = vDot(nf, wo);
+  const auto cosThetaI = vDot(nf, wi);
   if (!(cosThetaO > 0.0) || !(cosThetaI > 0.0)) {
     return {false, 0.0};
   }
-  Vec3 const h = vNormalize(vAdd(wo, wi));
-  double const cosThetaH = vDot(nf, h);
-  double const d = refD(alpha, cosThetaH);
-  double const g2 = 1.0 / (1.0 + refLambda(alpha, cosThetaO) + refLambda(alpha, cosThetaI));
+  const auto h = vNormalize(vAdd(wo, wi));
+  const auto cosThetaH = vDot(nf, h);
+  const auto d = refD(alpha, cosThetaH);
+  const auto g2 = 1.0 / (1.0 + refLambda(alpha, cosThetaO) + refLambda(alpha, cosThetaI));
   return {true, d * g2 / (4.0 * cosThetaO * cosThetaI)};
 }
 
 // The height-correlated Smith GGX reference, in double, independent of
 // libgman.
 void checkReference() {
-  GMANVector const wo = n0();
-  gman::BSDF const bsdf = singleGgx(wo, kR, kReferenceAlpha);
-  double const expectedFactor = 1.0 / (4.0 * std::numbers::pi * kReferenceAlpha * kReferenceAlpha);
+  const auto wo = n0();
+  const auto bsdf = singleGgx(wo, kR, kReferenceAlpha);
+  const auto expectedFactor = 1.0 / (4.0 * std::numbers::pi * kReferenceAlpha * kReferenceAlpha);
 
-  GMANColor const evalResult = bsdf.eval(wo, wo);
-  RtFloat const pdfResult = bsdf.pdf(wo, wo);
-  bool evalOk = true;
-  for (int c = 0; c < 3; ++c) {
+  const auto evalResult = bsdf.eval(wo, wo);
+  const auto pdfResult = bsdf.pdf(wo, wo);
+  auto evalOk = true;
+  for (auto c = 0; c < 3; ++c) {
     evalOk = evalOk && nearRel(channel(evalResult, c), channel(kR, c) * expectedFactor, kReferenceRelTol);
   }
   check(evalOk, "reference: eval at wo = wi = N0, alpha 0.3 is R / (4 pi alpha^2) within 1e-5 relative");
   check(nearRel(pdfResult, expectedFactor, kReferenceRelTol),
         "reference: pdf at wo = wi = N0, alpha 0.3 is 1 / (4 pi alpha^2) within 1e-5 relative");
 
-  Vec3 const n0d = toVec3(n0());
-  for (std::size_t a = 0; a < 3; ++a) {
-    RtFloat const alpha = kEnergyAlphas[a];
-    gman::BSDF const closure = singleGgx(n0(), kR, alpha);
-    std::uint32_t const dim = kDimReferencePairs + 4u * static_cast<std::uint32_t>(a);
-    bool ok = true;
-    for (std::uint32_t i = 0; i < kReferencePairs; ++i) {
-      GMANVector const wo2 = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
-      GMANVector const wi2 = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
-      RefFactor const ref = refFactor(alpha, n0d, toVec3(wo2), toVec3(wi2));
-      GMANColor const actual = closure.eval(wo2, wi2);
+  const auto n0d = toVec3(n0());
+  for (auto a = std::size_t{0}; a < 3; ++a) {
+    const auto alpha = kEnergyAlphas[a];
+    const auto closure = singleGgx(n0(), kR, alpha);
+    const auto dim = kDimReferencePairs + 4u * static_cast<std::uint32_t>(a);
+    auto ok = true;
+    for (auto i = std::uint32_t{0}; i < kReferencePairs; ++i) {
+      const auto wo2 = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
+      const auto wi2 = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
+      const auto ref = refFactor(alpha, n0d, toVec3(wo2), toVec3(wi2));
+      const auto actual = closure.eval(wo2, wi2);
       if (!ref.sideOk) {
         ok = ok && colorExactly(actual, kBlack);
         continue;
       }
-      for (int c = 0; c < 3; ++c) {
-        double const expected = channel(kR, c) * ref.factor;
+      for (auto c = 0; c < 3; ++c) {
+        const auto expected = channel(kR, c) * ref.factor;
         ok = ok && nearRelOrAbs(channel(actual, c), expected, kReferencePairRelTol, kReferencePairAbsTol);
       }
     }
@@ -271,11 +271,11 @@ void checkReference() {
 
 // Reciprocity: eval(wo, wi) == eval(wi, wo), for the two-lobe closure.
 void checkReciprocity() {
-  gman::BSDF const closure = twoLobe();
-  bool ok = true;
-  for (std::uint32_t i = 0; i < kPairs; ++i) {
-    GMANVector const wo = gman::uniformSphere(uniform(i, kDimReciprocity), uniform(i, kDimReciprocity + 1u));
-    GMANVector const wi = gman::uniformSphere(uniform(i, kDimReciprocity + 2u), uniform(i, kDimReciprocity + 3u));
+  const auto closure = twoLobe();
+  auto ok = true;
+  for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+    const auto wo = gman::uniformSphere(uniform(i, kDimReciprocity), uniform(i, kDimReciprocity + 1u));
+    const auto wi = gman::uniformSphere(uniform(i, kDimReciprocity + 2u), uniform(i, kDimReciprocity + 3u));
     ok = ok && colorNearRelOrAbs(closure.eval(wo, wi), closure.eval(wi, wo), kRelTol, kAbsTol);
   }
   check(ok, "reciprocity: eval(wo, wi) equals eval(wi, wo) within 1e-6 relative or 1e-7 absolute, two-lobe closure");
@@ -283,39 +283,39 @@ void checkReciprocity() {
 
 // Sides, and a closure built at 2 * N0 answering as one at N0.
 void checkSides() {
-  gman::BSDF const atN0 = singleGgx(n0(), kR, kReferenceAlpha);
-  gman::BSDF const atTwiceN0 = singleGgx(n0() * 2.0f, kR, kReferenceAlpha);
+  const auto atN0 = singleGgx(n0(), kR, kReferenceAlpha);
+  const auto atTwiceN0 = singleGgx(n0() * 2.0f, kR, kReferenceAlpha);
 
-  for (std::size_t k = 0; k < kWoCount; ++k) {
-    GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-    GMANVector const normal = woNormal(wo);
-    std::string const name = "sides, " + woName(k);
+  for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto normal = woNormal(wo);
+    const auto name = "sides, " + woName(k);
 
-    std::uint32_t const farDim = kDimSidesFar + 2u * static_cast<std::uint32_t>(k);
-    bool farSideOk = true;
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      GMANVector const raw = gman::uniformSphere(uniform(i, farDim), uniform(i, farDim + 1u));
-      GMANVector const wi = normal.dot(raw) > 0.0f ? -raw : raw;
+    const auto farDim = kDimSidesFar + 2u * static_cast<std::uint32_t>(k);
+    auto farSideOk = true;
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto raw = gman::uniformSphere(uniform(i, farDim), uniform(i, farDim + 1u));
+      const auto wi = normal.dot(raw) > 0.0f ? -raw : raw;
       farSideOk = farSideOk && colorExactly(atN0.eval(wo, wi), kBlack) && atN0.pdf(wo, wi) == 0.0f;
     }
     check(farSideOk, name + ": eval is black and pdf is 0 on the far side of wo's normal");
 
-    std::uint32_t const normDim = kDimSidesNorm + 2u * static_cast<std::uint32_t>(k);
-    bool normalizedOk = true;
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      GMANVector const wi = gman::uniformSphere(uniform(i, normDim), uniform(i, normDim + 1u));
-      GMANColor const f = atN0.eval(wo, wi);
-      RtFloat const p = atN0.pdf(wo, wi);
+    const auto normDim = kDimSidesNorm + 2u * static_cast<std::uint32_t>(k);
+    auto normalizedOk = true;
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto wi = gman::uniformSphere(uniform(i, normDim), uniform(i, normDim + 1u));
+      const auto f = atN0.eval(wo, wi);
+      const auto p = atN0.pdf(wo, wi);
       normalizedOk = normalizedOk && colorNearRelOrAbs(atTwiceN0.eval(wo, wi), f, kRelTol, kAbsTol) &&
                      nearRelOrAbs(atTwiceN0.pdf(wo, wi), p, kRelTol, kAbsTol);
     }
     check(normalizedOk, name + ": a closure built at 2 * N0 answers eval and pdf as one at N0 within 1e-6 relative");
   }
 
-  gman::BSDF const grazing = singleGgx(kAxisNormal, kR, kReferenceAlpha);
-  bool grazingOk = true;
-  for (std::uint32_t i = 0; i < kFailedDraws; ++i) {
-    gman::BSDFSample const s = grazing.sample(kTangentWo, uniform(i, kDimGrazing), uniform(i, kDimGrazing + 1u));
+  const auto grazing = singleGgx(kAxisNormal, kR, kReferenceAlpha);
+  auto grazingOk = true;
+  for (auto i = std::uint32_t{0}; i < kFailedDraws; ++i) {
+    const auto s = grazing.sample(kTangentWo, uniform(i, kDimGrazing), uniform(i, kDimGrazing + 1u));
     grazingOk = grazingOk && s.pdf == 0.0f;
   }
   check(grazingOk, "sides: wo in the tangent plane answers pdf 0 from 256 draws");
@@ -325,27 +325,27 @@ void checkSides() {
 // subnormal, each Lambda is infinite, so G2 is 0, and the cosine product
 // underflows to 0; eval answers black instead of 0/0's NaN.
 void checkUnderflowGuard() {
-  gman::BSDF const closure = singleGgx(kAxisNormal, kR, kReferenceAlpha);
-  GMANVector wo(1.0f, 0.0f, kUnderflowingCosine);
+  const auto closure = singleGgx(kAxisNormal, kR, kReferenceAlpha);
+  auto wo = GMANVector(1.0f, 0.0f, kUnderflowingCosine);
   wo = gman::normalized(wo).value_or(wo);
-  GMANVector wi(0.0f, 1.0f, kUnderflowingCosine);
+  auto wi = GMANVector(0.0f, 1.0f, kUnderflowingCosine);
   wi = gman::normalized(wi).value_or(wi);
-  GMANColor const f = closure.eval(wo, wi);
-  bool const finite = std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue());
+  const auto f = closure.eval(wo, wi);
+  const auto finite = std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue());
   check(finite && colorExactly(f, kBlack),
         "underflow: eval at cosThetaO and cosThetaI whose squares underflow is finite and black");
 }
 
 // Clamps, failed draws and capacity.
 void checkClampsAndCapacity() {
-  RtFloat const nan = std::nanf("");
+  const auto nan = std::nanf("");
 
-  gman::BSDF const clamped = singleGgx(n0(), kOutOfRange, kReferenceAlpha);
+  const auto clamped = singleGgx(n0(), kOutOfRange, kReferenceAlpha);
   check(clamped.lobeCount() == 1 && clamped.lobe(0).kind == gman::LobeKind::ggx &&
             colorExactly(clamped.lobe(0).weight, kOutOfRangeClamped),
         "addGGX((1.4, 0.2, -0.3), 0.3) yields one ggx lobe of weight exactly (1, 0.2, 0)");
 
-  gman::BSDF const nanWeight = singleGgx(n0(), GMANColor(nan, 0.2f, -0.3f), kReferenceAlpha);
+  const auto nanWeight = singleGgx(n0(), GMANColor(nan, 0.2f, -0.3f), kReferenceAlpha);
   check(nanWeight.lobe(0).weight.getRed() == 0.0f, "a NaN weight channel stores 0");
 
   struct AlphaCase {
@@ -356,41 +356,41 @@ void checkClampsAndCapacity() {
                                   {-1.0f, gman::BSDF::kMinGGXAlpha},
                                   {nan, gman::BSDF::kMinGGXAlpha},
                                   {5.0f, 1.0f}};
-  bool alphaOk = true;
+  auto alphaOk = true;
   for (auto const& c : alphaCases) {
-    gman::BSDF const b = singleGgx(n0(), kR, c.input);
+    const auto b = singleGgx(n0(), kR, c.input);
     alphaOk = alphaOk && b.lobe(0).alpha == c.expected;
   }
   check(alphaOk, "alpha 0, -1 and NaN store kMinGGXAlpha exactly; alpha 5 stores 1");
 
-  gman::BSDF const atMin = singleGgx(n0(), kR, gman::BSDF::kMinGGXAlpha);
-  bool finiteOk = true;
-  for (std::size_t k = 0; k < kWoCount; ++k) {
-    GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-    std::uint32_t const sampleDim = kDimClampSample + 2u * static_cast<std::uint32_t>(k);
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      gman::BSDFSample const s = atMin.sample(wo, uniform(i, sampleDim), uniform(i, sampleDim + 1u));
+  const auto atMin = singleGgx(n0(), kR, gman::BSDF::kMinGGXAlpha);
+  auto finiteOk = true;
+  for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto sampleDim = kDimClampSample + 2u * static_cast<std::uint32_t>(k);
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto s = atMin.sample(wo, uniform(i, sampleDim), uniform(i, sampleDim + 1u));
       finiteOk = finiteOk && std::isfinite(s.pdf) && std::isfinite(s.f.getRed()) && std::isfinite(s.f.getGreen()) &&
                  std::isfinite(s.f.getBlue());
     }
-    std::uint32_t const evalDim = kDimClampEval + 2u * static_cast<std::uint32_t>(k);
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      GMANVector const wi = gman::uniformSphere(uniform(i, evalDim), uniform(i, evalDim + 1u));
-      GMANColor const f = atMin.eval(wo, wi);
-      RtFloat const p = atMin.pdf(wo, wi);
+    const auto evalDim = kDimClampEval + 2u * static_cast<std::uint32_t>(k);
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto wi = gman::uniformSphere(uniform(i, evalDim), uniform(i, evalDim + 1u));
+      const auto f = atMin.eval(wo, wi);
+      const auto p = atMin.pdf(wo, wi);
       finiteOk = finiteOk && std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue()) &&
                  std::isfinite(p);
     }
   }
   check(finiteOk, "at kMinGGXAlpha, sample, eval and pdf are all finite over 2^12 draws and directions per wo");
 
-  gman::BSDF lambertOnly(n0());
+  auto lambertOnly = gman::BSDF(n0());
   lambertOnly.addLambert(kR);
   check(lambertOnly.lobe(0).alpha == 0.0f, "a lambert lobe's alpha reads 0");
 
-  gman::BSDF full(n0());
-  bool addsOk = true;
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  auto addsOk = true;
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
       if (i % 2 == 0) {
         full.addLambert(kR);
@@ -403,7 +403,7 @@ void checkClampsAndCapacity() {
   }
   check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing addLambert and addGGX succeed");
 
-  bool threwLimit = false;
+  auto threwLimit = false;
   try {
     full.addGGX(kR, kReferenceAlpha);
   } catch (GMANError const& e) {
@@ -424,8 +424,8 @@ void checkAllocationDelta(bool holds, char const* message) {
 
 // No heap allocation.
 void checkNoAllocation() {
-  gman::BSDF full(n0());
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     if (i % 2 == 0) {
       full.addLambert(kR);
     } else {
@@ -433,27 +433,27 @@ void checkNoAllocation() {
     }
   }
 
-  GMANVector const wo = woAt(kWoAnglesDegrees[1]);
-  GMANVector const wi = woAt(kWoAnglesDegrees[0]);
+  const auto wo = woAt(kWoAnglesDegrees[1]);
+  const auto wi = woAt(kWoAnglesDegrees[0]);
   RtFloat u1[kNoAllocCalls];
   RtFloat u2[kNoAllocCalls];
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     u1[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc);
     u2[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc + 1u);
   }
 
-  double sink = 0.0;
-  long const before = raybvhAllocationCount();
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  auto sink = 0.0;
+  const auto before = raybvhAllocationCount();
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.eval(wo, wi).getRed();
   }
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.pdf(wo, wi);
   }
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.sample(wo, u1[i], u2[i]).pdf;
   }
-  long const after = raybvhAllocationCount();
+  const auto after = raybvhAllocationCount();
 
   check(sink >= 0.0, "the counted calls answered");
   checkAllocationDelta(after == before, "1000 calls each of eval, pdf and sample on a full closure allocate nothing");

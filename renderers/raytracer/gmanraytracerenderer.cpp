@@ -113,10 +113,9 @@ std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint con
   if (!(es.pdf > 0.0f && std::isfinite(es.pdf)) || colorBlack(es.Cl)) {
     return std::nullopt;
   }
-  GMANVector const toTarget(P, es.shadowTarget);
-  RtFloat const weight =
-      toTarget.dot(toTarget) / (std::numbers::pi_v<RtFloat> * es.pdf * static_cast<RtFloat>(drawCount));
-  GMANColor const colour(es.Cl.getRed() * weight, es.Cl.getGreen() * weight, es.Cl.getBlue() * weight);
+  const auto toTarget = GMANVector(P, es.shadowTarget);
+  const auto weight = toTarget.dot(toTarget) / (std::numbers::pi_v<RtFloat> * es.pdf * static_cast<RtFloat>(drawCount));
+  const auto colour = GMANColor(es.Cl.getRed() * weight, es.Cl.getGreen() * weight, es.Cl.getBlue() * weight);
   if (!colorFinite(colour)) {
     return std::nullopt;
   }
@@ -162,10 +161,10 @@ private:
 
   GMANColor walkToDraw(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
                        RtFloat surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const {
-    GMANPoint const origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
-    GMANPoint const& target = light.getPosition();
-    GMANVector toTarget(origin, target);
-    RtFloat const distance = gman::magnitude(toTarget);
+    const auto origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
+    auto const& target = light.getPosition();
+    auto toTarget = GMANVector(origin, target);
+    const auto distance = gman::magnitude(toTarget);
     toTarget = gman::normalized(toTarget).value_or(toTarget);
     return gman::shadowWalk(bvh, origin, toTarget, distance, false, target, cameraToWorld, textureCache,
                             terminatorOrigin)
@@ -182,19 +181,18 @@ private:
 } // namespace
 
 std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive) {
-  std::vector<gman::Emitter> const& emitters = lights.emitters;
-  std::uint32_t const emitterCount = static_cast<std::uint32_t>(emitters.size());
-  std::uint32_t const site = nextSite++;
+  auto const& emitters = lights.emitters;
+  const auto emitterCount = static_cast<std::uint32_t>(emitters.size());
+  const auto site = nextSite++;
   std::vector<GMANLight> draws;
-  for (std::uint32_t e = 0; e < emitterCount; ++e) {
+  for (auto e = std::uint32_t{0}; e < emitterCount; ++e) {
     if (emitters[e].shape == &hitPrimitive) {
       continue;
     }
-    std::uint32_t const dimension = site * emitterCount + e;
-    for (std::uint32_t i = 0; i < lights.drawsPerEmitter; ++i) {
-      gman::Sample2D const uv = gman::sample2D(kAreaLightSeed, gridX, gridY, i, lights.drawsPerEmitter, dimension);
-      std::optional<GMANLight> const light =
-          drawnLight(gman::sample(emitters[e], P, uv.u1, uv.u2), P, lights.drawsPerEmitter);
+    const auto dimension = site * emitterCount + e;
+    for (auto i = std::uint32_t{0}; i < lights.drawsPerEmitter; ++i) {
+      const auto uv = gman::sample2D(kAreaLightSeed, gridX, gridY, i, lights.drawsPerEmitter, dimension);
+      const auto light = drawnLight(gman::sample(emitters[e], P, uv.u1, uv.u2), P, lights.drawsPerEmitter);
       if (light) {
         draws.push_back(*light);
       }
@@ -210,26 +208,26 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
     return background;
   }
 
-  GMANPoint const origin = gman::offsetOrigin(P, Ng, R, surfaceMagnitude);
-  GMANRay const ray(origin, R, RI_EPSILON, RI_INFINITY);
-  GMANHit hit;
+  const auto origin = gman::offsetOrigin(P, Ng, R, surfaceMagnitude);
+  const auto ray = GMANRay(origin, R, RI_EPSILON, RI_INFINITY);
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
     return background;
   }
 
-  GMANRayTracer const child(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, textureCache,
-                            areaSample);
+  const auto child =
+      GMANRayTracer(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, textureCache, areaSample);
   const auto composited = child.compositeLayers(ray, hit, *hitPrimitive);
-  GMANColor result = composited.colour;
+  auto result = composited.colour;
   result += composited.transmission * background;
   return result;
 }
 
 gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
                                       GMANColor const* indirect) const {
-  gman::Appearance const& appearance = hitPrimitive.getAppearance();
-  std::vector<GMANLight> draws;
+  auto const& appearance = hitPrimitive.getAppearance();
+  auto draws = std::vector<GMANLight>();
   if (areaSample != nullptr) {
     draws = areaSample->draw(point.P, hitPrimitive);
   }
@@ -237,11 +235,11 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
     return gman::shade(appearance, point, cameraToWorld, &occluder, this, textureCache, indirect);
   }
 
-  gman::Appearance lit = appearance;
+  auto lit = appearance;
   for (GMANLight const& draw : draws) {
     lit.lights.push_back(&draw);
   }
-  AreaDrawOccluder const drawOccluder(occluder, bvh, cameraToWorld, textureCache, draws);
+  const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, textureCache, draws);
   return gman::shade(lit, point, cameraToWorld, &drawOccluder, this, textureCache, indirect);
 }
 
@@ -250,12 +248,12 @@ std::optional<GMANColor> GMANRayTracer::emitterRadiance(GMANRayPrimitive const& 
   if (areaSample == nullptr) {
     return std::nullopt;
   }
-  std::vector<gman::Emitter> const& emitters = areaSample->emitters();
-  std::optional<std::size_t> const emitter = gman::emitterIndex(emitters, &hitPrimitive);
+  auto const& emitters = areaSample->emitters();
+  const auto emitter = gman::emitterIndex(emitters, &hitPrimitive);
   if (!emitter || !(hit.normal.dot(-ray.getDirection()) > 0.0f)) {
     return std::nullopt;
   }
-  GMANColor const& radiance = emitters[*emitter].light->getCl();
+  auto const& radiance = emitters[*emitter].light->getCl();
   if (!colorFinite(radiance)) {
     return std::nullopt;
   }
@@ -264,9 +262,9 @@ std::optional<GMANColor> GMANRayTracer::emitterRadiance(GMANRayPrimitive const& 
 
 gman::Shading GMANRayTracer::shadeHit(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray,
                                       GMANHit const& hit) const {
-  PassIrradiance const indirect(indirectPass, hit, ray.getDirection());
-  gman::Shading shading = shadeLit(hitPrimitive, gman::hitSurfacePoint(ray, hit), indirect.ptr);
-  std::optional<GMANColor> const radiance = emitterRadiance(hitPrimitive, ray, hit);
+  const auto indirect = PassIrradiance(indirectPass, hit, ray.getDirection());
+  auto shading = shadeLit(hitPrimitive, gman::hitSurfacePoint(ray, hit), indirect.ptr);
+  const auto radiance = emitterRadiance(hitPrimitive, ray, hit);
   if (radiance) {
     shading.Ci += *radiance;
   }
@@ -276,11 +274,11 @@ gman::Shading GMANRayTracer::shadeHit(GMANRayPrimitive const& hitPrimitive, GMAN
 gman::Composite GMANRayTracer::compositeLayers(GMANRay const& ray, GMANHit const& hit,
                                                GMANRayPrimitive const& hitPrimitive) const {
   auto running = gman::Composite{};
-  GMANRay layerRay = ray;
-  GMANHit layerHit = hit;
-  GMANRayPrimitive const* layerPrimitive = &hitPrimitive;
+  auto layerRay = ray;
+  auto layerHit = hit;
+  auto const* layerPrimitive = &hitPrimitive;
 
-  for (int layer = 0; layer < gman::kMaxCompositeLayers && layerPrimitive != nullptr; ++layer) {
+  for (auto layer = 0; layer < gman::kMaxCompositeLayers && layerPrimitive != nullptr; ++layer) {
     const auto shading = shadeHit(*layerPrimitive, layerRay, layerHit);
     running = gman::composeBehind(running, shading.Ci, shading.Oi);
     if (gman::transmissionNegligible(running.transmission)) {
@@ -340,20 +338,20 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   // this differs from the z-buffer's post-projection depth). The first
   // hit owns the sample's depth even when it is only partly opaque:
   // getDepth answers "what is nearest", not "what is opaque".
-  RtFloat const sampleDepth = hit.hit.point.getZ();
+  const auto sampleDepth = hit.hit.point.getZ();
 
   // Depth 0: a primary ray's own hit. A shader's trace() call recurses
   // into a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()),
   // carrying indirectPass, textureCache and areaSample forward so a
   // reflected or refracted hit gets indirect light too, samples through this
   // worker's cache and draws on the same sample's area emitters.
-  GMANRayTracer const tracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, textureCache,
-                             &areaSample);
+  const auto tracer =
+      GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, textureCache, &areaSample);
 
   const auto composited = tracer.compositeLayers(ray, hit.hit, *hit.primitive);
-  GMANColor accumulated = composited.colour;
+  auto accumulated = composited.colour;
   const auto coverage = GMANColor(1) - composited.transmission;
-  GMANAlpha const alpha(coverage.getRed(), coverage.getGreen(), coverage.getBlue());
+  const auto alpha = GMANAlpha(coverage.getRed(), coverage.getGreen(), coverage.getBlue());
   accumulated += composited.transmission * background;
   sampleBuffer->zTestAndSet(sampleX, sampleY, sampleDepth, accumulated, alpha);
 }
@@ -363,20 +361,20 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
                                     int xsamples, int ysamples, int py, gman::IndirectPass const* indirectPass,
                                     GMANRayOccluder const& shadingOccluder, gman::TextureCache* textureCache,
                                     GMANAreaLights const& areaLights) const {
-  for (int px = 0; px < width; px++) {
-    for (int subY = 0; subY < ysamples; subY++) {
-      for (int subX = 0; subX < xsamples; subX++) {
+  for (auto px = 0; px < width; px++) {
+    for (auto subY = 0; subY < ysamples; subY++) {
+      for (auto subX = 0; subX < xsamples; subX++) {
         // The raster point at this sample's centre, in the full
         // (uncropped) raster grid GMANViewingSystem::cameraRay expects --
         // raster.rxmin/rymin place this (possibly cropped) buffer's
         // local (px, py) there, the same origin the z-buffer's render
         // reads.
-        int const sampleX = px * xsamples + subX;
-        int const sampleY = py * ysamples + subY;
-        RtFloat const rasterX = gman::sampleCentre(raster.rxmin, sampleX, xsamples);
-        RtFloat const rasterY = gman::sampleCentre(raster.rymin, sampleY, ysamples);
-        GMANAreaLightSample areaSample(areaLights, raster.rxmin * xsamples + sampleX,
-                                       raster.rymin * ysamples + sampleY);
+        const auto sampleX = px * xsamples + subX;
+        const auto sampleY = py * ysamples + subY;
+        const auto rasterX = gman::sampleCentre(raster.rxmin, sampleX, xsamples);
+        const auto rasterY = gman::sampleCentre(raster.rymin, sampleY, ysamples);
+        auto areaSample =
+            GMANAreaLightSample(areaLights, raster.rxmin * xsamples + sampleX, raster.rymin * ysamples + sampleY);
         shadeSample(viewingSys, cameraToWorld, background, rasterX, rasterY, sampleX, sampleY, indirectPass,
                     shadingOccluder, textureCache, areaSample);
       }
@@ -395,7 +393,7 @@ gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMA
   if (options.getIndirectPass().empty()) {
     return {nullptr, [](gman::IndirectPass*) {}};
   }
-  gman::IndirectPassPtr pass = gman::loadIndirectPass(options.getIndirectPass());
+  auto pass = gman::loadIndirectPass(options.getIndirectPass());
   if (pass != nullptr) {
     pass->prepare(world, occluder, options);
   }
@@ -455,42 +453,42 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   // Gathered once per render() call from the same world bvh was built from,
   // so the emitters name primitives the tree holds.
-  GMANAreaLights const areaLights = areaLightsOf(world, options);
+  const auto areaLights = areaLightsOf(world, options);
 
   // Loaded, prepared and released here, once per render() call: a pass
   // kept across calls would answer for a scene that no longer exists,
   // since bvh above is rebuilt every time too.
-  gman::IndirectPassPtr const ownedIndirectPass = loadAndPrepareIndirectPass(options, world, occluder);
+  const auto ownedIndirectPass = loadAndPrepareIndirectPass(options, world, occluder);
   gman::IndirectPass* const indirectPass = ownedIndirectPass.get();
 
-  RtInt const width = frameBuffer->getWidth();
-  RtInt const height = frameBuffer->getHeight();
+  const auto width = frameBuffer->getWidth();
+  const auto height = frameBuffer->getHeight();
 
-  GMANOptions::RasterInfo const raster = options.getRasterInfo();
+  const auto raster = options.getRasterInfo();
 
   // GMANRenderManImpl::RiPixelSamples already rounds to an integer count
   // and clamps to [1,16]; GMANMax here is just the floor this renderer
   // itself relies on for a default-constructed GMANOptions.
   GMANOptions::PixelSamplesStruct const& ps = options.getPixelSamples();
-  int const xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
-  int const ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
+  const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
+  const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
 
   // Every sample starts at the frame's background colour and infinite
   // depth, so an uncovered sample resolves to background rather than to
   // indeterminate or black; frameBuffer is already erased to background
   // at construction. shadeSample composites the same colour under
   // whatever transmission a sample's own layers leave.
-  GMANColor const background = frameBuffer->getPixel(0, 0);
+  const auto background = frameBuffer->getPixel(0, 0);
   sampleBuffer.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, background));
 
-  GMANMatrix4 const& cameraToWorld = options.getCameraToWorld();
+  auto const& cameraToWorld = options.getCameraToWorld();
 
   // One cache per worker, cold at the start of every render: a worker's
   // rows are the only code that touches its cache. Each worker shades
   // through an occluder built on its own cache.
-  std::vector<gman::TextureCache> textureCaches(
-      static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
-  std::vector<GMANRayOccluder> const shadingOccluders = shadingOccludersFor(bvh, cameraToWorld, textureCaches);
+  auto textureCaches =
+      std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
+  const auto shadingOccluders = shadingOccludersFor(bvh, cameraToWorld, textureCaches);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
 
   auto const shadeRowAt = [&](RtInt row, RtInt worker) {

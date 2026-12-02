@@ -162,7 +162,8 @@ FresnelReflectance fresnelReflectance(RtFloat cosphi, RtFloat eta) {
   const auto tant = sint / cost;
   const auto tanapb = (tanphi + tant) / (1 - tanphi * tant);
   const auto tanamb = (tanphi - tant) / (1 + tanphi * tant);
-  RtFloat const kr = 0.5 * ((sinamb * sinamb) / (sinapb * sinapb) + (tanamb * tanamb) / (tanapb * tanapb));
+  const auto kr =
+      static_cast<RtFloat>(0.5 * ((sinamb * sinamb) / (sinapb * sinapb) + (tanamb * tanamb) / (tanapb * tanapb)));
   return {kr, 1 - kr, cost, FresnelCase::general};
 }
 

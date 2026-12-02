@@ -90,8 +90,8 @@ void checkColorNear(GMANColor const& got, GMANColor const& want, RtFloat tol, st
 // world x axis onto -z", i.e. (1,0,0) -> (0,0,-1) under this same matrix).
 // At a=90 degrees, (0,0,1) -> (1,0,0).
 void testToWorldRotatesDirection() {
-  GMANSurfaceEnv env;
-  GMANMatrix4 m;
+  auto env = GMANSurfaceEnv();
+  auto m = GMANMatrix4();
   m = m * gman::rot<RtFloat>((RtFloat)(std::numbers::pi / 2.0), 0, 1, 0);
   // A translation must not move a direction: toWorld is RSL's
   // vtransform("current", "world", v), which reads only cameraToWorld's
@@ -110,18 +110,18 @@ void testToWorldRotatesDirection() {
 // channel a dlopen'd module and its caller share. For the rotation above,
 // [0][0]=cos(90)=0, [0][2]=-sin(90)=-1, [2][0]=sin(90)=1.
 void testMatrixReachesShader() {
-  GMANOptions options;
-  GMANMatrix4 m;
+  auto options = GMANOptions();
+  auto m = GMANMatrix4();
   m = m * gman::rot<RtFloat>((RtFloat)(std::numbers::pi / 2.0), 0, 1, 0);
   options.setCameraToWorld(m);
 
-  GMANAttributes attr;
-  GMANParameterList emptyPl;
+  auto attr = GMANAttributes();
+  auto emptyPl = GMANParameterList();
   attr.setSurface("camerashader", emptyPl);
 
-  GMANRasterPrimitiveFactory mgr;
-  GMANParameterList spherePl;
-  GMANTransform transform; // identity
+  auto mgr = GMANRasterPrimitiveFactory();
+  auto spherePl = GMANParameterList();
+  auto transform = GMANTransform(); // identity
 
   auto prim =
       mgr.getRSSphere((RtFloat)1.0, (RtFloat)-1.0, (RtFloat)1.0, (RtFloat)360.0, spherePl, options, attr, transform);
@@ -236,7 +236,7 @@ bool fileExists(std::string const& path) { return std::filesystem::exists(path);
 // texel's colour, independent of R's own length (RISpec: "the length of
 // this vector is unimportant").
 void testDirectLookups(std::string const& map) {
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   for (auto i = 0; i < kLatLongWidth; ++i) {
     for (auto j = 0; j < kLatLongHeight; ++j) {
       auto r = texelCentreDirection(i, j);
@@ -259,7 +259,7 @@ void testDirectLookups(std::string const& map) {
 // gman::Texture::sample's bilinear weights are exactly 0.75 on texel 7 and
 // 0.25 on texel 0 (wrapped from column 8).
 void testLongitudeWraps(std::string const& map) {
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   const auto j = 1;
   auto lat = (RtFloat)(std::numbers::pi / 2.0 - std::numbers::pi * (j + 0.5) / kLatLongHeight);
   auto lon = (RtFloat)(2.0 * std::numbers::pi * (31.0 / 32.0));
@@ -284,14 +284,14 @@ void testWriterTagsAndFailures(std::string const& picture, std::string const& ma
   check(readAsciiTag(map, TIFFTAG_PIXAR_TEXTUREFORMAT) == "LatLong Environment",
         map + "'s TIFFTAG_PIXAR_TEXTUREFORMAT is \"LatLong Environment\"");
 
-  const std::string emptyTarget = "made_empty_name.env";
+  const auto emptyTarget = std::string("made_empty_name.env");
   std::remove(emptyTarget.c_str());
   check(!gman::makeLatLongEnvironment(picture.c_str(), ""),
         "gman::makeLatLongEnvironment with an empty texture name returns "
         "false");
   check(!fileExists(emptyTarget), emptyTarget + " is not written");
 
-  const std::string missingPictureTarget = "made_missing_picture.env";
+  const auto missingPictureTarget = std::string("made_missing_picture.env");
   std::remove(missingPictureTarget.c_str());
   check(!gman::makeLatLongEnvironment("environment_test_missing_9f3ab2.tif", missingPictureTarget.c_str()),
         "gman::makeLatLongEnvironment with a missing picture returns false");
@@ -391,7 +391,8 @@ void testMirrorView(std::string const& gman, std::string const& ribDir, std::str
   if (!img.ok) {
     return;
   }
-  uint32_t cx = img.width / 2, cy = img.height / 2;
+  auto cx = img.width / 2;
+  auto cy = img.height / 2;
   auto px = img.at(cx, cy);
   auto got = GMANColor((RtFloat)TIFFGetR(px) / (RtFloat)255.0, (RtFloat)TIFFGetG(px) / (RtFloat)255.0,
                        (RtFloat)TIFFGetB(px) / (RtFloat)255.0);
@@ -415,8 +416,8 @@ int main(int argc, char* argv[]) {
   testToWorldRotatesDirection();
   testMatrixReachesShader();
 
-  const std::string picture = "latlong_picture.tif";
-  const std::string map = "latlong.env";
+  const auto picture = std::string("latlong_picture.tif");
+  const auto map = std::string("latlong.env");
   check(writeLatLongPicture(picture), picture + " writes for gman::makeLatLongEnvironment");
   check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str()), map + " writes via gman::makeLatLongEnvironment");
   testDirectLookups(map);
@@ -427,8 +428,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   check(writeSixRegionPicture("sixregion_picture.tif"),
         "sixregion_picture.tif writes for gman::makeLatLongEnvironment");

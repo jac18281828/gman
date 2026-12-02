@@ -110,7 +110,7 @@ bool matchOptionToken(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtP
 // a parameter list lacking that exact token.
 void handleRenderOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
                         GMANOptions& options) {
-  GMANParameterList p;
+  auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kIndirectPassToken, p)) {
     return;
   }
@@ -125,7 +125,7 @@ void handleRenderOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], R
 // nothing.
 void handleRadiosityOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
                            GMANOptions& options) {
-  GMANParameterList p;
+  auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kElementSizeToken, p)) {
     return;
   }
@@ -145,7 +145,7 @@ void handleRadiosityOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[]
 // changes nothing.
 void handlePathtracerOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
                             GMANOptions& options) {
-  GMANParameterList p;
+  auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kSamplesToken, p)) {
     return;
   }
@@ -170,7 +170,7 @@ bool isTypedOption(std::string const& option, std::string const& identifier) {
 
 // The token's name without class, type or quantity.
 std::string optionParameterIdentifier(std::string const& token) {
-  gman::InlineParse parse;
+  auto parse = gman::InlineParse();
   parse.parse(token);
   return parse.isInline() ? parse.getIdentifier() : token;
 }
@@ -182,9 +182,9 @@ GMANOptions::NamedOptionValue copyOptionValue(GMANDictionary& dictionary, GMANTo
   switch (dictionary.getType(id)) {
   case GMANTokenEntry::STRING: {
     auto const* const source = static_cast<char const* const*>(parm);
-    std::vector<std::string> strings;
+    auto strings = std::vector<std::string>();
     strings.reserve(count);
-    for (std::size_t i = 0; i < count; ++i) {
+    for (auto i = std::size_t{0}; i < count; ++i) {
       strings.emplace_back(source[i] != nullptr ? source[i] : "");
     }
     return strings;
@@ -261,7 +261,7 @@ GMANRenderManImpl::~GMANRenderManImpl() {};
 
 // declare shading language variable
 RtToken GMANRenderManImpl::RiDeclare(const char* name, const char* declaration) {
-  gman::InlineParse ip;
+  auto ip = gman::InlineParse();
   auto a = std::string(name);
   auto b = std::string(declaration);
 
@@ -285,7 +285,7 @@ RtVoid GMANRenderManImpl::RiBegin(RtToken name) {
 
   //
   // Load the renderer from a shared object by name
-  std::string objectName = "lib";
+  auto objectName = std::string("lib");
   objectName += name;
   objectName += ".so";
   renderer = std::make_unique<GMANLoadableRenderer>(objectName.c_str());
@@ -340,11 +340,11 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   // fallible step below (including viewing-system construction, which can
   // throw on a singular worldToCamera) has succeeded, so a GMANError
   // unwinding through here can't leak the driver.
-  std::unique_ptr<GMANOutput> newOutput;
+  auto newOutput = std::unique_ptr<GMANOutput>();
 
   if (getOptions().getDisplay().type == "file") {
     auto startExt = getOptions().getDisplay().name.rfind(".");
-    std::string ext;
+    auto ext = std::string();
     if (startExt != std::string::npos) {
       ext = getOptions().getDisplay().name.substr(startExt + 1);
     }
@@ -591,7 +591,7 @@ RtVoid GMANRenderManImpl::RiPixelFilter(RtFilterFunc filterfunc, RtFloat xwidth,
   // guaranteed to cover at least one full pixel of sample offsets
   // regardless of sample count, so floor any width below it, not
   // just non-positive ones.
-  const RtFloat kMinFilterWidth = 1.0;
+  const auto kMinFilterWidth = RtFloat{1.0};
   if (xwidth < kMinFilterWidth) {
     warning("PixelFilter xwidth {:.3f} is non-positive or too narrow, "
             "clamping to {:.1f}.",
@@ -705,7 +705,7 @@ RtVoid GMANRenderManImpl::RiRelativeDetail(RtFloat relativedetail) {
 // resolve is dropped silently. No allowed(cmdOption) call: that mask is all
 // zero, so it would reject every Option the corpus already relies on.
 RtVoid GMANRenderManImpl::RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
-  std::string const optionName(name);
+  const auto optionName = std::string(name);
   if (optionName == "render") {
     handleRenderOption(dictionary, n, tokens, parms, getOptions());
   } else if (optionName == "radiosity") {
@@ -770,7 +770,7 @@ RtVoid readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, 
 // RiLightSourceV and RiAreaLightSourceV's own shared draw: lightcolor times
 // intensity, each defaulting to white and 1 where absent.
 GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
-  RtFloat intensity = 1.0;
+  auto intensity = RtFloat{1.0};
   auto color = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
   readCommonLightParams(dictionary, pl, intensity, color);
   return GMANColor(color.getRed() * intensity, color.getGreen() * intensity, color.getBlue() * intensity);
@@ -830,7 +830,9 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
   GMANLightType type;
   auto position = GMANPoint(0.0, 0.0, 0.0);
   auto direction = GMANVector(0.0, 0.0, 1.0);
-  RtFloat coneAngle = 0.0, coneDeltaAngle = 0.0, beamDistribution = 0.0;
+  auto coneAngle = RtFloat{0.0};
+  auto coneDeltaAngle = RtFloat{0.0};
+  auto beamDistribution = RtFloat{0.0};
 
   if (lightName == "ambientlight") {
     type = GMAN_LIGHT_AMBIENT;
@@ -1060,7 +1062,7 @@ RtVoid GMANRenderManImpl::RiIdentity(RtVoid) {
   if (!allowed(cmdIdentity)) {
     return;
   }
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   setTransform(m);
 }
 RtVoid GMANRenderManImpl::RiTransform(RtMatrix transform) {
@@ -1277,7 +1279,8 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   // RIB-supplied "P" array actually holds nu*nv points, and stops the file
   // with RIE_CONSISTENCY when it holds fewer. Clamping a negative count to
   // zero here only keeps this sizing arithmetic itself from going negative.
-  RtInt uStep = 1, vStep = 1;
+  auto uStep = 1;
+  auto vStep = 1;
   if (bicubicType) {
     auto basis = getAttributes().getUVBasis();
     uStep = basis.getUStep();
@@ -1296,10 +1299,12 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   // The counts below run in 64 bits and reach the parameter list saturated
   // at INT_MAX rather than wrapped, so the list's sizing rejects any
   // parameter a mesh too large to count sizes.
-  const std::int64_t u = nu;
-  const std::int64_t v = nv;
-  std::int64_t nupatches = bicubicType ? (uPeriodic ? u / uStep : 1 + (u - 4) / uStep) : (uPeriodic ? u : u - 1);
-  std::int64_t nvpatches = bicubicType ? (vPeriodic ? v / vStep : 1 + (v - 4) / vStep) : (vPeriodic ? v : v - 1);
+  const auto u = static_cast<std::int64_t>(nu);
+  const auto v = static_cast<std::int64_t>(nv);
+  auto nupatches =
+      static_cast<std::int64_t>(bicubicType ? (uPeriodic ? u / uStep : 1 + (u - 4) / uStep) : (uPeriodic ? u : u - 1));
+  auto nvpatches =
+      static_cast<std::int64_t>(bicubicType ? (vPeriodic ? v / vStep : 1 + (v - 4) / vStep) : (vPeriodic ? v : v - 1));
   if (nupatches < 0) {
     nupatches = 0;
   }
@@ -1311,8 +1316,8 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   // count (patches+1 on a nonperiodic axis, patches on a periodic one,
   // wrapping the last strip back to row/column 0), multiplied; uniform is
   // the patch count outright.
-  const std::int64_t uVarying = uPeriodic ? nupatches : nupatches + 1;
-  const std::int64_t vVarying = vPeriodic ? nvpatches : nvpatches + 1;
+  const auto uVarying = static_cast<std::int64_t>(uPeriodic ? nupatches : nupatches + 1);
+  const auto vVarying = static_cast<std::int64_t>(vPeriodic ? nvpatches : nvpatches + 1);
 
   const auto vertex = saturatedCount(u * v);
   const auto varying = saturatedCount(uVarying * vVarying);
@@ -1441,9 +1446,9 @@ RtVoid GMANRenderManImpl::RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], Rt
   // RiSpec's NuPatch sizing: vertex nu*nv; with nusegments = nu-uorder+1
   // and nvsegments = nv-vorder+1, varying (nusegments+1)*(nvsegments+1),
   // uniform nusegments*nvsegments, facevarying 1.
-  const std::int64_t nusegments = std::int64_t{nu} - uorder + 1;
-  const std::int64_t nvsegments = std::int64_t{nv} - vorder + 1;
-  const RtInt vertex = saturatedCount(std::int64_t{nu} * nv);
+  const auto nusegments = std::int64_t{nu} - uorder + 1;
+  const auto nvsegments = std::int64_t{nv} - vorder + 1;
+  const auto vertex = saturatedCount(std::int64_t{nu} * nv);
   const auto varying = saturatedCount((nusegments + 1) * (nvsegments + 1));
   const auto uniform = saturatedCount(nusegments * nvsegments);
 

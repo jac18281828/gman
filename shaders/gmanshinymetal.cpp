@@ -82,20 +82,20 @@ RtVoid shinymetal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, 
 }
 
 GMANColor shinymetal::computeCi(GMANSurfaceEnv const& se) const {
-  GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
-  GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
+  auto nf = se.faceforward(se.N, se.I, se.Ng);
+  auto vf = GMANVector(-se.I.getX(), -se.I.getY(), -se.I.getZ());
   vf = gman::normalized(vf).value_or(vf);
 
-  GMANColor lit = se.ambient();
+  auto lit = se.ambient();
   lit.scale(ka);
 
-  GMANColor specularTerm = se.specular(nf, vf, roughness);
+  auto specularTerm = se.specular(nf, vf, roughness);
   specularTerm.scale(ks);
   lit += specularTerm;
 
   if (!texturename.empty()) {
-    GMANVector reflected = se.reflect(se.I, nf);
-    GMANColor env = se.environment(texturename, se.toWorld(reflected));
+    auto reflected = se.reflect(se.I, nf);
+    auto env = se.environment(texturename, se.toWorld(reflected));
     env.scale(kr);
     lit += env;
   }
@@ -111,8 +111,8 @@ GMANColor shinymetal::computeOi(GMANSurfaceEnv const& se) const { return se.Os; 
 // of. No diffuse term, so albedo (the base default's bsdf(se).rhoD()) is
 // exactly black.
 gman::BSDF shinymetal::bsdf(GMANSurfaceEnv const& se) const {
-  gman::BSDF closure(se.N);
-  GMANColor const weight = clampAlbedo(GMANColor(ks * se.Cs.getRed(), ks * se.Cs.getGreen(), ks * se.Cs.getBlue()));
+  auto closure = gman::BSDF(se.N);
+  const auto weight = clampAlbedo(GMANColor(ks * se.Cs.getRed(), ks * se.Cs.getGreen(), ks * se.Cs.getBlue()));
   closure.addGGX(weight, alphaFromRoughness(roughness));
   return closure;
 }

@@ -92,7 +92,7 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 // Opaque (Os = white), matching rayoccluder_test.cpp's own sphereAt: a
 // bare GMANRayPrimitive's appearance defaults to black/transparent.
 gman::Owned<GMANRaySphere> sphereAt(RtFloat radius, RtFloat cx, RtFloat cy, RtFloat cz) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(cx, cy, cz);
   const auto transform = makeTransform(place);
   return gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
@@ -132,7 +132,7 @@ private:
 class LambertianTestShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
-    GMANVector const n(se.N.getX(), se.N.getY(), se.N.getZ());
+    const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
     const auto lit = se.diffuse(n);
     return GMANColor(se.Cs.getRed() * lit.getRed(), se.Cs.getGreen() * lit.getGreen(), se.Cs.getBlue() * lit.getBlue());
   }
@@ -220,7 +220,7 @@ public:
   explicit LambertianHitFixture(GMANVector const& lightDirection)
       : occluder(bvh), light_(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), lightDirection) {
     auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = asAppearanceShader(shader);
     appearance.Cs = GMANColor(0.8f, 0.3f, 0.2f);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -266,11 +266,11 @@ gman::SurfacePoint surfacePointFromHit(GMANHit const& hit, GMANVector const& r0,
 class LayerStack {
 public:
   void addLayer(RtFloat z, GMANSurfaceShader const& shader, GMANColor const& os) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::trans<RtFloat>(0.0f, 0.0f, z);
     const auto transform = makeTransform(place);
     auto disk = gman::make<GMANRayDisk>(0.0f, kLayerRadius, 360.0f, GMANParameterList(), transform);
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = asAppearanceShader(shader);
     appearance.Os = os;
     disk->setAppearance(appearance);
@@ -278,10 +278,10 @@ public:
   }
 
   GMANColor trace(GMANColor const& background) {
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     bvh.build(world_);
     const auto occluder = GMANRayOccluder(bvh);
-    const GMANMatrix4 cameraToWorld;
+    const auto cameraToWorld = GMANMatrix4();
     const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
     return tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f);
   }
@@ -303,21 +303,21 @@ GMANColor sum(GMANColor const& a, GMANColor const& b) {
 // without touching the sentinel shader at all: a mutated depth guard
 // would reach it and return the sentinel colour instead.
 void checkDepthLimitTermination() {
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
   auto shader = FixedColorShader(GMANColor(0.9f, 0.1f, 0.1f));
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
   world.add(std::move(sphere));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.2f, 0.2f, 0.8f);
-  GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 4);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.2f, 0.2f, 0.8f);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 4);
 
   const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f);
   check(colorExactly(result, background), "check 1: depth == kMaxTraceDepth returns exactly background");
@@ -326,21 +326,21 @@ void checkDepthLimitTermination() {
 // Check 2: a GMANRayTracer at depth == 0, trace()ing a direction that
 // clears every primitive, returns background, not black.
 void checkEscapeReturnsBackground() {
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
   auto shader = FixedColorShader(GMANColor(0.9f, 0.1f, 0.1f));
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
   world.add(std::move(sphere));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.2f, 0.2f, 0.8f);
-  GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.2f, 0.2f, 0.8f);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
   // Away from the sphere entirely (it sits at +z).
   const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, -1.0f), GMANVector(), 0.0f);
@@ -361,16 +361,16 @@ void checkRealHitMatchesDirectShade() {
   auto fixture = LambertianHitFixture(GMANVector(0.0f, 0.0f, 1.0f));
   fixture.build();
 
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.1f, 0.1f, 0.1f);
-  GMANRayTracer const tracer(fixture.bvh, fixture.occluder, cameraToWorld, background, 0);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.1f, 0.1f, 0.1f);
+  const auto tracer = GMANRayTracer(fixture.bvh, fixture.occluder, cameraToWorld, background, 0);
 
-  GMANPoint const p0(0.0f, 0.0f, 0.0f);
-  GMANVector const r0(0.0f, 0.0f, 1.0f);
+  const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
   const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
 
-  GMANRay const ray(p0, r0, RI_EPSILON, RI_INFINITY);
-  GMANHit hit;
+  const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   const auto gotHit = fixture.bvh.nearestHit(ray, hit, hitPrimitive);
   check(gotHit, "check 3 setup: the hand-built ray hits the sphere");
@@ -379,8 +379,7 @@ void checkRealHitMatchesDirectShade() {
   }
 
   const auto point = surfacePointFromHit(hit, r0, p0);
-  gman::Shading const direct =
-      gman::shade(hitPrimitive->getAppearance(), point, cameraToWorld, &fixture.occluder, nullptr);
+  const auto direct = gman::shade(hitPrimitive->getAppearance(), point, cameraToWorld, &fixture.occluder, nullptr);
 
   check(colorNear(traced, direct.Ci, kTol),
         "check 3: trace()'s single-hit shading matches gman::shade called directly");
@@ -398,25 +397,25 @@ void checkRealHitMatchesDirectShade() {
 // distinguishable from a genuine escape to a distinct background.
 void checkSelfShadowSweepAppliesOffset() {
   const auto radius = 3.0f;
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphereOwner = sphereAt(radius, 0.0f, 0.0f, 0.0f);
   auto* const sphere = sphereOwner.get();
-  AmbientTestShader shader;
-  gman::Appearance appearance;
+  auto shader = AmbientTestShader();
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Cs = GMANColor(0.4f, 0.6f, 0.2f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
-  GMANLight const ambient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   appearance.lights = {&ambient};
   sphere->setAppearance(appearance);
   world.add(std::move(sphereOwner));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(1.0f, 1.0f, 1.0f); // white, distinct from the sphere's dim ambient Ci
-  GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(1.0f, 1.0f, 1.0f); // white, distinct from the sphere's dim ambient Ci
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
   constexpr int kThetaSteps = 72;
   constexpr int kPhiSteps = 36;
@@ -429,18 +428,18 @@ void checkSelfShadowSweepAppliesOffset() {
     const auto theta = (RtFloat)ti / (RtFloat)kThetaSteps * 2.0f * std::numbers::pi_v<RtFloat>;
     for (auto pi = 1; pi < kPhiSteps; ++pi) { // skip the poles: theta is undefined there
       const auto phi = (RtFloat)pi / (RtFloat)kPhiSteps * std::numbers::pi_v<RtFloat>;
-      GMANVector const dir((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
-                           (RtFloat)std::cos(phi));
-      GMANPoint const origin(dir.getX() * 5.0f * radius, dir.getY() * 5.0f * radius, dir.getZ() * 5.0f * radius);
-      GMANVector const direction(origin, GMANPoint(0.0f, 0.0f, 0.0f));
-      GMANRay const ray(origin, direction);
-      GMANHit hit;
+      const auto dir = GMANVector((RtFloat)(std::sin(phi) * std::cos(theta)),
+                                  (RtFloat)(std::sin(phi) * std::sin(theta)), (RtFloat)std::cos(phi));
+      const auto origin = GMANPoint(dir.getX() * 5.0f * radius, dir.getY() * 5.0f * radius, dir.getZ() * 5.0f * radius);
+      const auto direction = GMANVector(origin, GMANPoint(0.0f, 0.0f, 0.0f));
+      const auto ray = GMANRay(origin, direction);
+      auto hit = GMANHit();
       if (!sphere->intersect(ray, hit)) {
         continue;
       }
       ++sampleCount;
 
-      GMANVector const ng(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
+      const auto ng = GMANVector(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
       const auto tangent = anyPerpendicular(ng);
       auto grazeR = tangent * std::cos(grazingAngle) + ng * std::sin(grazingAngle);
       grazeR = gman::normalized(grazeR).value_or(grazeR);
@@ -472,21 +471,21 @@ void checkSelfShadowSweepAppliesOffset() {
 // (depths 0-3) before the depth-4 trace() call short-circuits.
 void checkDepthCountsCorrectly() {
   const auto radius = 5.0f;
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphere = sphereAt(radius, 0.0f, 0.0f, 0.0f);
-  RecursionCountingMirror shader;
-  gman::Appearance appearance;
+  auto shader = RecursionCountingMirror();
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
   world.add(std::move(sphere));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(1.0f, 1.0f, 0.0f);
-  GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(1.0f, 1.0f, 0.0f);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
   auto r0 = GMANVector(0.6f, 0.3f, 0.75f);
   r0 = gman::normalized(r0).value_or(r0);
@@ -519,23 +518,23 @@ void checkNestedOccluderShadowsBlocker() {
   // radius 1.
   auto blocker = sphereAt(1.0f, -4.0f, 0.0f, 1.0f);
   auto blockerShader = FixedColorShader(GMANColor(0.0f, 0.0f, 0.0f));
-  gman::Appearance blockerAppearance;
+  auto blockerAppearance = gman::Appearance();
   blockerAppearance.shader = asAppearanceShader(blockerShader);
   blockerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f); // fully opaque
   blocker->setAppearance(blockerAppearance);
   fixture.addPrimitive(std::move(blocker));
   fixture.build();
 
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.1f, 0.1f, 0.1f);
-  GMANRayTracer const tracer(fixture.bvh, fixture.occluder, cameraToWorld, background, 0);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.1f, 0.1f, 0.1f);
+  const auto tracer = GMANRayTracer(fixture.bvh, fixture.occluder, cameraToWorld, background, 0);
 
-  GMANPoint const p0(0.0f, 0.0f, 0.0f);
-  GMANVector const r0(0.0f, 0.0f, 1.0f);
+  const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
   const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
 
-  GMANRay const ray(p0, r0, RI_EPSILON, RI_INFINITY);
-  GMANHit hit;
+  const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   const auto gotHit = fixture.bvh.nearestHit(ray, hit, hitPrimitive);
   check(gotHit, "check 6 setup: the hand-built ray hits the sphere, not the blocker");
@@ -545,10 +544,9 @@ void checkNestedOccluderShadowsBlocker() {
 
   const auto point = surfacePointFromHit(hit, r0, p0);
 
-  gman::Shading const withOccluder =
+  const auto withOccluder =
       gman::shade(hitPrimitive->getAppearance(), point, cameraToWorld, &fixture.occluder, nullptr);
-  gman::Shading const withoutOccluder =
-      gman::shade(hitPrimitive->getAppearance(), point, cameraToWorld, nullptr, nullptr);
+  const auto withoutOccluder = gman::shade(hitPrimitive->getAppearance(), point, cameraToWorld, nullptr, nullptr);
 
   check(colorExactly(withOccluder.Ci, GMANColor(0.0f, 0.0f, 0.0f)),
         "check 6 setup: the blocker leaves the occluded reference exactly black (no ambient term)");
@@ -573,11 +571,11 @@ void checkNestedOccluderShadowsBlocker() {
 void checkLargeSphereRendererPathAppliesMagnitude() {
   const auto radius = 1000.0f;
   const auto centreZ = radius + 5.0f;
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphereOwner = sphereAt(radius, 0.0f, 0.0f, centreZ);
   auto* const sphere = sphereOwner.get();
-  LambertianTestShader shader;
-  gman::Appearance appearance;
+  auto shader = LambertianTestShader();
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Cs = GMANColor(0.8f, 0.3f, 0.2f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -586,21 +584,21 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
   // shadow ray, the case selfshadowsweep_test.cpp's own large-primitive
   // row uses too.
   const auto grazeAngle = GMANRadians(87.0f);
-  GMANVector const towardLight((RtFloat)std::sin(grazeAngle), 0.0f, (RtFloat)-std::cos(grazeAngle));
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
-                        GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
+  const auto towardLight = GMANVector((RtFloat)std::sin(grazeAngle), 0.0f, (RtFloat)-std::cos(grazeAngle));
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
+                               GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
   appearance.lights = {&light};
   sphere->setAppearance(appearance);
   world.add(std::move(sphereOwner));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(1.0f, 1.0f, 0.0f); // unreached: every sampled ray hits the sphere
-  GMANRayTracer const tracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(1.0f, 1.0f, 0.0f); // unreached: every sampled ray hits the sphere
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
-  GMANPoint const p0(0.0f, 0.0f, 0.0f);
+  const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
   constexpr int kThetaSteps = 36;
   constexpr int kConeSteps = 12;
   // Keeps every sampled hit's own max|P| close to 5, the large-primitive
@@ -613,9 +611,9 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
     const auto theta = (RtFloat)ti / (RtFloat)kThetaSteps * 2.0f * std::numbers::pi_v<RtFloat>;
     for (auto ci = 1; ci <= kConeSteps; ++ci) {
       const auto phi = (RtFloat)ci / (RtFloat)kConeSteps * kMaxConeAngle;
-      GMANVector const r0((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
-                          (RtFloat)std::cos(phi));
-      GMANHit hit;
+      const auto r0 = GMANVector((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
+                                 (RtFloat)std::cos(phi));
+      auto hit = GMANHit();
       if (!sphere->intersect(GMANRay(p0, r0), hit)) {
         continue;
       }
@@ -626,8 +624,7 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
       const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
 
       const auto point = surfacePointFromHit(hit, r0, p0);
-      gman::Shading const withoutOccluder =
-          gman::shade(sphere->getAppearance(), point, cameraToWorld, nullptr, nullptr);
+      const auto withoutOccluder = gman::shade(sphere->getAppearance(), point, cameraToWorld, nullptr, nullptr);
       if (!colorNear(traced, withoutOccluder.Ci, kTol)) {
         ++mismatched;
       }
@@ -647,29 +644,29 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
 // bound -- the primary-hit wiring GMANRayTracer::trace's own
 // gman::shade call carries.
 void checkIndirectPassReachesPrimaryHit() {
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
-  AmbientTestShader shader;
-  gman::Appearance appearance;
+  auto shader = AmbientTestShader();
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
   world.add(std::move(sphere));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.1f, 0.1f, 0.1f);
-  GMANColor const c(0.05f, 0.07f, 0.09f);
-  ConstantIndirectPassFixture const pass(c);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.1f, 0.1f, 0.1f);
+  const auto c = GMANColor(0.05f, 0.07f, 0.09f);
+  const auto pass = ConstantIndirectPassFixture(c);
 
-  GMANRayTracer const unbound(bvh, occluder, cameraToWorld, background, 0);
-  GMANRayTracer const bound(bvh, occluder, cameraToWorld, background, 0, &pass);
+  const auto unbound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto bound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0, &pass);
 
-  GMANPoint const p0(0.0f, 0.0f, 0.0f);
-  GMANVector const r0(0.0f, 0.0f, 1.0f);
+  const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
   const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
   const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
 
@@ -689,51 +686,51 @@ void checkIndirectPassReachesChildTracer() {
   // A throwaway probe, outside every world, purely to find
   // where the primary ray will hit the mirror sphere before the real
   // fixture below is built around that hit.
-  std::unique_ptr<GMANRaySphere> const mirrorProbe(sphereAt(1.0f, 0.3f, 0.0f, 5.0f));
-  GMANPoint const p0(0.0f, 0.0f, 0.0f);
-  GMANVector const r0(0.0f, 0.0f, 1.0f);
-  GMANRay const primaryRay(p0, r0);
-  GMANHit mirrorHit;
+  const auto mirrorProbe = std::unique_ptr<GMANRaySphere>(sphereAt(1.0f, 0.3f, 0.0f, 5.0f));
+  const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto primaryRay = GMANRay(p0, r0);
+  auto mirrorHit = GMANHit();
   check(mirrorProbe->intersect(primaryRay, mirrorHit), "check 8 setup: the primary ray hits the mirror sphere");
 
-  GMANVector const n(mirrorHit.normal.getX(), mirrorHit.normal.getY(), mirrorHit.normal.getZ());
+  const auto n = GMANVector(mirrorHit.normal.getX(), mirrorHit.normal.getY(), mirrorHit.normal.getZ());
   auto reflected = r0 - n * (r0.dot(n) * 2.0f);
   reflected = gman::normalized(reflected).value_or(reflected);
 
   const auto farDistance = 8.0f;
   const auto farRadius = 2.0f;
-  GMANPoint const farCentre(mirrorHit.point.getX() + reflected.getX() * farDistance,
-                            mirrorHit.point.getY() + reflected.getY() * farDistance,
-                            mirrorHit.point.getZ() + reflected.getZ() * farDistance);
+  const auto farCentre = GMANPoint(mirrorHit.point.getX() + reflected.getX() * farDistance,
+                                   mirrorHit.point.getY() + reflected.getY() * farDistance,
+                                   mirrorHit.point.getZ() + reflected.getZ() * farDistance);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   auto mirrorSphere = sphereAt(1.0f, 0.3f, 0.0f, 5.0f);
-  PerfectMirrorShader mirrorShader;
-  gman::Appearance mirrorAppearance;
+  auto mirrorShader = PerfectMirrorShader();
+  auto mirrorAppearance = gman::Appearance();
   mirrorAppearance.shader = asAppearanceShader(mirrorShader);
   mirrorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   mirrorSphere->setAppearance(mirrorAppearance);
   world.add(std::move(mirrorSphere));
 
   auto farSphere = sphereAt(farRadius, farCentre.getX(), farCentre.getY(), farCentre.getZ());
-  AmbientTestShader farShader;
-  gman::Appearance farAppearance;
+  auto farShader = AmbientTestShader();
+  auto farAppearance = gman::Appearance();
   farAppearance.shader = asAppearanceShader(farShader);
   farAppearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   farAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   farSphere->setAppearance(farAppearance);
   world.add(std::move(farSphere));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANMatrix4 const cameraToWorld;
-  GMANColor const background(0.1f, 0.1f, 0.1f);
-  GMANColor const c(0.05f, 0.07f, 0.09f);
-  ConstantIndirectPassFixture const pass(c);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.1f, 0.1f, 0.1f);
+  const auto c = GMANColor(0.05f, 0.07f, 0.09f);
+  const auto pass = ConstantIndirectPassFixture(c);
 
-  GMANRayTracer const unbound(bvh, occluder, cameraToWorld, background, 0);
-  GMANRayTracer const bound(bvh, occluder, cameraToWorld, background, 0, &pass);
+  const auto unbound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto bound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0, &pass);
 
   const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
   const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
@@ -752,7 +749,7 @@ void checkPartlyOpaqueLayerShowsWallBehind() {
   const auto wallColor = GMANColor(0.2f, 0.4f, 0.6f);
   auto layerShader = FixedColorShader(layerColor);
   auto wallShader = FixedColorShader(wallColor);
-  LayerStack stack;
+  auto stack = LayerStack();
   stack.addLayer(kFirstLayerZ, layerShader, GMANColor(0.5f, 0.5f, 0.5f));
   stack.addLayer(kFirstLayerZ + kLayerSpacing, wallShader, GMANColor(1.0f, 1.0f, 1.0f));
 
@@ -768,7 +765,7 @@ void checkPartlyOpaqueLayerOverBackground() {
   const auto layerColor = GMANColor(0.3f, 0.2f, 0.1f);
   const auto background = GMANColor(0.1f, 0.5f, 0.9f);
   auto layerShader = FixedColorShader(layerColor);
-  LayerStack stack;
+  auto stack = LayerStack();
   stack.addLayer(kFirstLayerZ, layerShader, GMANColor(0.5f, 0.5f, 0.5f));
 
   const auto traced = stack.trace(background);
@@ -784,7 +781,7 @@ void checkPerChannelOpacityComposites() {
   const auto passed = GMANColor(0.5f, 0.75f, 0.25f);
   auto layerShader = FixedColorShader(layerColor);
   auto wallShader = FixedColorShader(wallColor);
-  LayerStack stack;
+  auto stack = LayerStack();
   stack.addLayer(kFirstLayerZ, layerShader, GMANColor(0.5f, 0.25f, 0.75f));
   stack.addLayer(kFirstLayerZ + kLayerSpacing, wallShader, GMANColor(1.0f, 1.0f, 1.0f));
 
@@ -796,7 +793,7 @@ void checkPerChannelOpacityComposites() {
 
 GMANColor traceThinStack(int layerCount) {
   auto shader = FixedColorShader(GMANColor(0.1f, 0.05f, 0.02f));
-  LayerStack stack;
+  auto stack = LayerStack();
   for (auto layer = 0; layer < layerCount; ++layer) {
     stack.addLayer(kFirstLayerZ + static_cast<RtFloat>(layer) * kLayerSpacing, shader,
                    GMANColor(kThinLayerOpacity, kThinLayerOpacity, kThinLayerOpacity));
@@ -822,7 +819,7 @@ void checkOpaqueLayerStopsTheComposite() {
   auto frontShader = FixedColorShader(GMANColor(0.3f, 0.2f, 0.1f));
 
   auto behindOpaque = CountingColorShader(GMANColor(0.2f, 0.4f, 0.6f));
-  LayerStack opaqueStack;
+  auto opaqueStack = LayerStack();
   opaqueStack.addLayer(kFirstLayerZ, frontShader, white);
   opaqueStack.addLayer(kFirstLayerZ + kLayerSpacing, behindOpaque, white);
   opaqueStack.trace(GMANColor(0.1f, 0.1f, 0.1f));
@@ -830,7 +827,7 @@ void checkOpaqueLayerStopsTheComposite() {
                                                   std::to_string(behindOpaque.computeCiCallCount));
 
   auto behindPartlyOpaque = CountingColorShader(GMANColor(0.2f, 0.4f, 0.6f));
-  LayerStack partlyOpaqueStack;
+  auto partlyOpaqueStack = LayerStack();
   partlyOpaqueStack.addLayer(kFirstLayerZ, frontShader, GMANColor(0.5f, 0.5f, 0.5f));
   partlyOpaqueStack.addLayer(kFirstLayerZ + kLayerSpacing, behindPartlyOpaque, white);
   partlyOpaqueStack.trace(GMANColor(0.1f, 0.1f, 0.1f));

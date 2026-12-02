@@ -68,12 +68,12 @@ constexpr int kMeshBinsPerSide = 8;
 // gman::emitters' own count for it -- the eligibility gman::emitters itself
 // applies, not a copy of it.
 template <class Shape> std::size_t emittedCount(gman::Owned<Shape> shape) {
-  GMANLight light(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   shape->setAppearance(appearance);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(shape));
   return gman::emitters(world).size();
 }
@@ -81,16 +81,16 @@ template <class Shape> std::size_t emittedCount(gman::Owned<Shape> shape) {
 // Central-difference |dP/du x dP/dv| at (u, v), step h -- an
 // implementation of the Jacobian independent of area()'s own closed form.
 template <class Parametric> double jacobianAt(Parametric& shape, double u, double v, double h) {
-  GMANPoint const pu1 = shape.getLocation(u + h, v);
-  GMANPoint const pu0 = shape.getLocation(u - h, v);
-  GMANPoint const pv1 = shape.getLocation(u, v + h);
-  GMANPoint const pv0 = shape.getLocation(u, v - h);
+  const auto pu1 = shape.getLocation(u + h, v);
+  const auto pu0 = shape.getLocation(u - h, v);
+  const auto pv1 = shape.getLocation(u, v + h);
+  const auto pv0 = shape.getLocation(u, v - h);
 
-  GMANVector const dpdu((pu1.getX() - pu0.getX()) / (2.0 * h), (pu1.getY() - pu0.getY()) / (2.0 * h),
-                        (pu1.getZ() - pu0.getZ()) / (2.0 * h));
-  GMANVector const dpdv((pv1.getX() - pv0.getX()) / (2.0 * h), (pv1.getY() - pv0.getY()) / (2.0 * h),
-                        (pv1.getZ() - pv0.getZ()) / (2.0 * h));
-  GMANVector const cross = dpdu.cross(dpdv);
+  const auto dpdu = GMANVector((pu1.getX() - pu0.getX()) / (2.0 * h), (pu1.getY() - pu0.getY()) / (2.0 * h),
+                               (pu1.getZ() - pu0.getZ()) / (2.0 * h));
+  const auto dpdv = GMANVector((pv1.getX() - pv0.getX()) / (2.0 * h), (pv1.getY() - pv0.getY()) / (2.0 * h),
+                               (pv1.getZ() - pv0.getZ()) / (2.0 * h));
+  const auto cross = dpdu.cross(dpdv);
   return std::sqrt(cross.dot(cross));
 }
 
@@ -99,11 +99,11 @@ template <class Parametric> double jacobianAt(Parametric& shape, double u, doubl
 // shape, independent of area()'s own formula.
 template <class Parametric> double quadratureArea(Parametric& shape, int n) {
   constexpr double kStep = 1.0 / 1024.0;
-  double sum = 0.0;
-  for (int j = 0; j < n; ++j) {
-    double const v = ((double)j + 0.5) / (double)n;
-    for (int i = 0; i < n; ++i) {
-      double const u = ((double)i + 0.5) / (double)n;
+  auto sum = 0.0;
+  for (auto j = 0; j < n; ++j) {
+    const auto v = ((double)j + 0.5) / (double)n;
+    for (auto i = 0; i < n; ++i) {
+      const auto u = ((double)i + 0.5) / (double)n;
       sum += jacobianAt(shape, u, v, kStep);
     }
   }
@@ -112,33 +112,33 @@ template <class Parametric> double quadratureArea(Parametric& shape, int n) {
 
 // Closed-form area.
 void testAreaClosedForm() {
-  GMANSphere fullSphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  double const expectedFullSphere = 4.0 * std::numbers::pi * 2.0 * 2.0;
+  auto fullSphere = GMANSphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
+  const auto expectedFullSphere = 4.0 * std::numbers::pi * 2.0 * 2.0;
   check(std::fabs(fullSphere.area() - expectedFullSphere) < 1e-5,
         "area: a full sphere's area is within 1e-5 of 4*pi*radius^2");
 
-  GMANSphere zone(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
-  double const expectedZone = 2.0 * (1.0 - (-1.0)) * std::numbers::pi;
+  auto zone = GMANSphere(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
+  const auto expectedZone = 2.0 * (1.0 - (-1.0)) * std::numbers::pi;
   check(std::fabs(zone.area() - expectedZone) < 1e-5, "area: a zone's area is exactly radius*(zmax-zmin)*pi");
 
-  GMANDisk fullDisk(0.0f, 3.0f, 360.0f, GMANParameterList());
-  double const expectedFullDisk = std::numbers::pi * 3.0 * 3.0;
+  auto fullDisk = GMANDisk(0.0f, 3.0f, 360.0f, GMANParameterList());
+  const auto expectedFullDisk = std::numbers::pi * 3.0 * 3.0;
   check(std::fabs(fullDisk.area() - expectedFullDisk) < 1e-5, "area: a full disk's area is within 1e-5 of pi*radius^2");
 
-  GMANDisk halfDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
+  auto halfDisk = GMANDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
   check(std::fabs(halfDisk.area() - expectedFullDisk * 0.5) < 1e-5, "area: a half disk's area is half the full disk's");
 }
 
 // The thetamax clamp in area(): a value above 360 degrees reads as a full
 // sweep.
 void testThetaMaxAreaClamp() {
-  GMANSphere sphere(1.0f, -1.0f, 1.0f, 720.0f, GMANParameterList());
-  double const expectedSphere = 4.0 * std::numbers::pi;
+  auto sphere = GMANSphere(1.0f, -1.0f, 1.0f, 720.0f, GMANParameterList());
+  const auto expectedSphere = 4.0 * std::numbers::pi;
   check(std::fabs(sphere.area() - expectedSphere) / expectedSphere < 1e-5,
         "thetamax clamp: a sphere at thetamax 720 still reads area 4*pi");
 
-  GMANDisk disk(0.0f, 1.0f, 720.0f, GMANParameterList());
-  double const expectedDisk = std::numbers::pi;
+  auto disk = GMANDisk(0.0f, 1.0f, 720.0f, GMANParameterList());
+  const auto expectedDisk = std::numbers::pi;
   check(std::fabs(disk.area() - expectedDisk) / expectedDisk < 1e-5,
         "thetamax clamp: a unit disk at thetamax 720 still reads area pi");
 }
@@ -150,28 +150,28 @@ void testThetaMaxAreaClamp() {
 void testThetaMaxSampleClamp() {
   constexpr std::uint32_t kDraws = 1u << 16;
   constexpr int kBins = 4;
-  double const expectedPerBin = (double)kDraws / (double)kBins;
-  double const sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
+  const auto expectedPerBin = (double)kDraws / (double)kBins;
+  const auto sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
 
   auto azimuthBin = [](GMANPoint const& p) {
-    double theta = std::atan2((double)p.getY(), (double)p.getX());
+    auto theta = std::atan2((double)p.getY(), (double)p.getX());
     if (theta < 0.0) {
       theta += 2.0 * std::numbers::pi;
     }
-    int bin = (int)(theta / (2.0 * std::numbers::pi) * kBins);
+    auto bin = (int)(theta / (2.0 * std::numbers::pi) * kBins);
     return bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
   };
 
-  GMANSphere sphere(2.0f, -2.0f, 2.0f, 540.0f, GMANParameterList());
-  std::vector<std::uint32_t> sphereBins(kBins, 0);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 4, 0, i, kDraws, 0u);
-    GMANVector normal;
-    GMANPoint const p = sphere.samplePoint(uv.u1, uv.u2, normal);
+  auto sphere = GMANSphere(2.0f, -2.0f, 2.0f, 540.0f, GMANParameterList());
+  auto sphereBins = std::vector<std::uint32_t>(kBins, 0);
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 4, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = sphere.samplePoint(uv.u1, uv.u2, normal);
     ++sphereBins[azimuthBin(p)];
   }
-  bool sphereBinsOk = true;
-  for (int b = 0; b < kBins; ++b) {
+  auto sphereBinsOk = true;
+  for (auto b = 0; b < kBins; ++b) {
     if (std::fabs((double)sphereBins[b] - expectedPerBin) > 5.0 * sigma) {
       sphereBinsOk = false;
     }
@@ -179,16 +179,16 @@ void testThetaMaxSampleClamp() {
   check(sphereBinsOk,
         "thetamax clamp: a sphere at thetamax 540 draws four equal azimuth bins, each within 5 sigma of N/4");
 
-  GMANDisk disk(0.0f, 3.0f, 540.0f, GMANParameterList());
-  std::vector<std::uint32_t> diskBins(kBins, 0);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 5, 0, i, kDraws, 0u);
-    GMANVector normal;
-    GMANPoint const p = disk.samplePoint(uv.u1, uv.u2, normal);
+  auto disk = GMANDisk(0.0f, 3.0f, 540.0f, GMANParameterList());
+  auto diskBins = std::vector<std::uint32_t>(kBins, 0);
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 5, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = disk.samplePoint(uv.u1, uv.u2, normal);
     ++diskBins[azimuthBin(p)];
   }
-  bool diskBinsOk = true;
-  for (int b = 0; b < kBins; ++b) {
+  auto diskBinsOk = true;
+  for (auto b = 0; b < kBins; ++b) {
     if (std::fabs((double)diskBins[b] - expectedPerBin) > 5.0 * sigma) {
       diskBinsOk = false;
     }
@@ -200,15 +200,15 @@ void testThetaMaxSampleClamp() {
 void testQuadratureCrossCheck() {
   constexpr int kGrid = 512;
 
-  GMANSphere zone(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
-  double const quadZone = quadratureArea(zone, kGrid);
-  double const relZone = std::fabs(quadZone - zone.area()) / zone.area();
+  auto zone = GMANSphere(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
+  const auto quadZone = quadratureArea(zone, kGrid);
+  const auto relZone = std::fabs(quadZone - zone.area()) / zone.area();
   std::printf("quadrature: zone area %.6f vs closed form %.6f (%.2e relative)\n", quadZone, zone.area(), relZone);
   check(relZone < 1e-3, "quadrature: the zone's quadrature area is within 1e-3 relative of area()");
 
-  GMANDisk halfDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
-  double const quadHalfDisk = quadratureArea(halfDisk, kGrid);
-  double const relHalfDisk = std::fabs(quadHalfDisk - halfDisk.area()) / halfDisk.area();
+  auto halfDisk = GMANDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
+  const auto quadHalfDisk = quadratureArea(halfDisk, kGrid);
+  const auto relHalfDisk = std::fabs(quadHalfDisk - halfDisk.area()) / halfDisk.area();
   std::printf("quadrature: half disk area %.6f vs closed form %.6f (%.2e relative)\n", quadHalfDisk, halfDisk.area(),
               relHalfDisk);
   check(relHalfDisk < 1e-3, "quadrature: the half disk's quadrature area is within 1e-3 relative of area()");
@@ -220,21 +220,21 @@ void testUniformByArea() {
   constexpr std::uint32_t kDraws = 1u << 16;
   constexpr int kBins = 16;
 
-  GMANSphere zone(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
-  std::vector<std::uint32_t> zBins(kBins, 0);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 0, 0, i, kDraws, 0u);
-    GMANVector normal;
-    GMANPoint const p = zone.samplePoint(uv.u1, uv.u2, normal);
-    double const t = ((double)p.getZ() - (-1.0)) / (1.0 - (-1.0));
-    int bin = (int)(t * kBins);
+  auto zone = GMANSphere(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
+  auto zBins = std::vector<std::uint32_t>(kBins, 0);
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 0, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = zone.samplePoint(uv.u1, uv.u2, normal);
+    const auto t = ((double)p.getZ() - (-1.0)) / (1.0 - (-1.0));
+    auto bin = (int)(t * kBins);
     bin = bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
     ++zBins[bin];
   }
-  double const expectedPerBin = (double)kDraws / (double)kBins;
-  double const sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
-  bool zoneBinsOk = true;
-  for (int b = 0; b < kBins; ++b) {
+  const auto expectedPerBin = (double)kDraws / (double)kBins;
+  const auto sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
+  auto zoneBinsOk = true;
+  for (auto b = 0; b < kBins; ++b) {
     if (std::fabs((double)zBins[b] - expectedPerBin) > 5.0 * sigma) {
       zoneBinsOk = false;
     }
@@ -247,33 +247,33 @@ void testUniformByArea() {
   // r = radius * sqrt(u1) itself rests on) -- theta alone leaves that
   // identity untested, since a bug confined to the radial draw changes no
   // angle.
-  GMANDisk halfDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
-  double const diskRadius = 3.0;
-  double const thetaMaxRadians = 180.0 / 360.0 * 2.0 * std::numbers::pi;
-  std::vector<std::uint32_t> thetaBins(kBins, 0);
-  std::vector<std::uint32_t> rSquaredBins(kBins, 0);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 1, 0, i, kDraws, 0u);
-    GMANVector normal;
-    GMANPoint const p = halfDisk.samplePoint(uv.u1, uv.u2, normal);
-    double theta = std::atan2((double)p.getY(), (double)p.getX());
+  auto halfDisk = GMANDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
+  const auto diskRadius = 3.0;
+  const auto thetaMaxRadians = 180.0 / 360.0 * 2.0 * std::numbers::pi;
+  auto thetaBins = std::vector<std::uint32_t>(kBins, 0);
+  auto rSquaredBins = std::vector<std::uint32_t>(kBins, 0);
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 1, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = halfDisk.samplePoint(uv.u1, uv.u2, normal);
+    auto theta = std::atan2((double)p.getY(), (double)p.getX());
     if (theta < 0.0) {
       theta += 2.0 * std::numbers::pi;
     }
-    double const t = theta / thetaMaxRadians;
-    int bin = (int)(t * kBins);
+    const auto t = theta / thetaMaxRadians;
+    auto bin = (int)(t * kBins);
     bin = bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
     ++thetaBins[bin];
 
-    double const rSquared = (double)p.getX() * (double)p.getX() + (double)p.getY() * (double)p.getY();
-    double const tr = rSquared / (diskRadius * diskRadius);
-    int rBin = (int)(tr * kBins);
+    const auto rSquared = (double)p.getX() * (double)p.getX() + (double)p.getY() * (double)p.getY();
+    const auto tr = rSquared / (diskRadius * diskRadius);
+    auto rBin = (int)(tr * kBins);
     rBin = rBin < 0 ? 0 : (rBin >= kBins ? kBins - 1 : rBin);
     ++rSquaredBins[rBin];
   }
-  bool thetaBinsOk = true;
-  bool rSquaredBinsOk = true;
-  for (int b = 0; b < kBins; ++b) {
+  auto thetaBinsOk = true;
+  auto rSquaredBinsOk = true;
+  for (auto b = 0; b < kBins; ++b) {
     if (std::fabs((double)thetaBins[b] - expectedPerBin) > 5.0 * sigma) {
       thetaBinsOk = false;
     }
@@ -315,7 +315,7 @@ void testDegeneratePrimitives() {
   check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, 360.0f, GMANParameterList())) == 1,
         "degenerate: a full disk stays eligible, as a control");
 
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  const auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
   check(emittedCount(gman::make<GMANRaySphere>(nan, -1.0f, 1.0f, 360.0f, GMANParameterList())) == 0,
         "degenerate: a NaN sphere radius is ineligible");
   check(emittedCount(gman::make<GMANRayDisk>(0.0f, nan, 360.0f, GMANParameterList())) == 0,
@@ -326,26 +326,26 @@ void testDegeneratePrimitives() {
 void testSampledNormal() {
   constexpr std::uint32_t kDraws = 1u << 8;
 
-  GMANSphere fullSphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  bool sphereNormalOk = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 2, 0, i, kDraws, 0u);
-    GMANVector normal;
-    GMANPoint const p = fullSphere.samplePoint(uv.u1, uv.u2, normal);
-    GMANVector expected(p.getX(), p.getY(), p.getZ());
+  auto fullSphere = GMANSphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
+  auto sphereNormalOk = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 2, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = fullSphere.samplePoint(uv.u1, uv.u2, normal);
+    auto expected = GMANVector(p.getX(), p.getY(), p.getZ());
     expected = gman::normalized(expected).value_or(expected);
-    double const d = std::fabs((double)normal.dot(expected) - 1.0);
+    const auto d = std::fabs((double)normal.dot(expected) - 1.0);
     if (!(d < 1e-6)) {
       sphereNormalOk = false;
     }
   }
   check(sphereNormalOk, "normal: a full sphere's sampled normal is normalize(point) within 1e-6");
 
-  GMANDisk fullDisk(0.0f, 3.0f, 360.0f, GMANParameterList());
-  bool diskNormalOk = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 3, 0, i, kDraws, 0u);
-    GMANVector normal;
+  auto fullDisk = GMANDisk(0.0f, 3.0f, 360.0f, GMANParameterList());
+  auto diskNormalOk = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 3, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
     fullDisk.samplePoint(uv.u1, uv.u2, normal);
     if (normal.getX() != 0.0f || normal.getY() != 0.0f || normal.getZ() != -1.0f) {
       diskNormalOk = false;
@@ -355,24 +355,24 @@ void testSampledNormal() {
 }
 
 std::size_t meshEmitterCount(std::vector<FaceSpec> const& specs) {
-  MeshWorld w(specs);
+  auto w = MeshWorld(specs);
   return gman::emitters(w.world).size();
 }
 
 void testPolygonArea() {
-  MeshWorld w({solidFace({GMANPoint(-1.0f, 0.0f, -1.5f), GMANPoint(-1.0f, 0.0f, 1.5f), GMANPoint(1.0f, 0.0f, 1.5f),
-                          GMANPoint(1.0f, 0.0f, -1.5f)})});
-  std::optional<gman::Emitter> const emitter = soleEmitter(w, "polygon area");
+  auto w = MeshWorld({solidFace({GMANPoint(-1.0f, 0.0f, -1.5f), GMANPoint(-1.0f, 0.0f, 1.5f),
+                                 GMANPoint(1.0f, 0.0f, 1.5f), GMANPoint(1.0f, 0.0f, -1.5f)})});
+  const auto emitter = soleEmitter(w, "polygon area");
   if (!emitter) {
     return;
   }
 
   constexpr std::uint32_t kDraws = 1u << 8;
-  bool areaMatches = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 6, 0, i, kDraws, 0u);
-    gman::EmitterPoint const ep = gman::samplePoint(*emitter, uv.u1, uv.u2);
-    double const area = 1.0 / (double)ep.pdf;
+  auto areaMatches = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 6, 0, i, kDraws, 0u);
+    const auto ep = gman::samplePoint(*emitter, uv.u1, uv.u2);
+    const auto area = 1.0 / (double)ep.pdf;
     if (!(std::fabs(area - 6.0) / 6.0 < 1e-5)) {
       areaMatches = false;
     }
@@ -384,23 +384,23 @@ void testPolygonArea() {
 // draws fill an 8 x 8 grid over it, each bin within 5 sigma of N / 64.
 bool drawsFillSquareEvenly(gman::Emitter const& emitter, RtInt dim) {
   constexpr int kBins = kMeshBinsPerSide * kMeshBinsPerSide;
-  std::vector<std::uint32_t> bins(kBins, 0);
-  bool onSquare = true;
-  for (std::uint32_t i = 0; i < kMeshDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, dim, 0, i, kMeshDraws, 0u);
-    gman::EmitterPoint const ep = gman::samplePoint(emitter, uv.u1, uv.u2);
-    double const x = ep.point.getX();
-    double const z = ep.point.getZ();
+  auto bins = std::vector<std::uint32_t>(kBins, 0);
+  auto onSquare = true;
+  for (auto i = std::uint32_t{0}; i < kMeshDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, dim, 0, i, kMeshDraws, 0u);
+    const auto ep = gman::samplePoint(emitter, uv.u1, uv.u2);
+    const auto x = static_cast<double>(ep.point.getX());
+    const auto z = static_cast<double>(ep.point.getZ());
     if (std::fabs(x) > 1.0 + 1e-5 || std::fabs(z) > 1.0 + 1e-5) {
       onSquare = false;
     }
-    int const column = std::clamp((int)((x + 1.0) / 2.0 * kMeshBinsPerSide), 0, kMeshBinsPerSide - 1);
-    int const row = std::clamp((int)((z + 1.0) / 2.0 * kMeshBinsPerSide), 0, kMeshBinsPerSide - 1);
+    const auto column = std::clamp((int)((x + 1.0) / 2.0 * kMeshBinsPerSide), 0, kMeshBinsPerSide - 1);
+    const auto row = std::clamp((int)((z + 1.0) / 2.0 * kMeshBinsPerSide), 0, kMeshBinsPerSide - 1);
     ++bins[row * kMeshBinsPerSide + column];
   }
-  double const expectedPerBin = (double)kMeshDraws / (double)kBins;
-  double const sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
-  bool evenly = true;
+  const auto expectedPerBin = (double)kMeshDraws / (double)kBins;
+  const auto sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
+  auto evenly = true;
   for (std::uint32_t count : bins) {
     if (std::fabs((double)count - expectedPerBin) > 5.0 * sigma) {
       evenly = false;
@@ -410,8 +410,8 @@ bool drawsFillSquareEvenly(gman::Emitter const& emitter, RtInt dim) {
 }
 
 void testPolygonUniformDraw() {
-  MeshWorld w({solidFace(squareLoop(1.0f, 0.5f))});
-  std::optional<gman::Emitter> const emitter = soleEmitter(w, "polygon uniform draw");
+  auto w = MeshWorld({solidFace(squareLoop(1.0f, 0.5f))});
+  const auto emitter = soleEmitter(w, "polygon uniform draw");
   if (!emitter) {
     return;
   }
@@ -424,72 +424,72 @@ bool insideTriangle(double px, double pz, GMANPoint const& a, GMANPoint const& b
     return ((double)to.getX() - from.getX()) * (pz - from.getZ()) -
            ((double)to.getZ() - from.getZ()) * (px - from.getX());
   };
-  double const ab = side(a, b);
-  double const bc = side(b, c);
-  double const ca = side(c, a);
+  const auto ab = side(a, b);
+  const auto bc = side(b, c);
+  const auto ca = side(c, a);
   return (ab > 0.0 && bc > 0.0 && ca > 0.0) || (ab < 0.0 && bc < 0.0 && ca < 0.0);
 }
 
 void testPolygonTriangleChoice() {
-  GMANPoint const a(0.0f, 0.5f, 0.0f);
-  GMANPoint const b(1.0f, 0.5f, 0.0f);
-  GMANPoint const c(1.0f, 0.5f, 1.0f);
-  GMANPoint const d(-1.0f, 0.5f, 2.0f);
-  MeshWorld w({solidFace({a, b, c, d})});
-  std::optional<gman::Emitter> const emitter = soleEmitter(w, "polygon triangle choice");
+  const auto a = GMANPoint(0.0f, 0.5f, 0.0f);
+  const auto b = GMANPoint(1.0f, 0.5f, 0.0f);
+  const auto c = GMANPoint(1.0f, 0.5f, 1.0f);
+  const auto d = GMANPoint(-1.0f, 0.5f, 2.0f);
+  auto w = MeshWorld({solidFace({a, b, c, d})});
+  const auto emitter = soleEmitter(w, "polygon triangle choice");
   if (!emitter) {
     return;
   }
 
-  std::uint32_t inFirst = 0;
-  for (std::uint32_t i = 0; i < kMeshDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 8, 0, i, kMeshDraws, 0u);
-    gman::EmitterPoint const ep = gman::samplePoint(*emitter, uv.u1, uv.u2);
+  auto inFirst = std::uint32_t{0};
+  for (auto i = std::uint32_t{0}; i < kMeshDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 8, 0, i, kMeshDraws, 0u);
+    const auto ep = gman::samplePoint(*emitter, uv.u1, uv.u2);
     if (insideTriangle(ep.point.getX(), ep.point.getZ(), a, b, c)) {
       ++inFirst;
     }
   }
-  double const share = (double)inFirst / (double)kMeshDraws;
-  double const sigma = std::sqrt(0.25 * 0.75 / (double)kMeshDraws);
+  const auto share = (double)inFirst / (double)kMeshDraws;
+  const auto sigma = std::sqrt(0.25 * 0.75 / (double)kMeshDraws);
   std::printf("polygon triangle choice: the first fan triangle holds %.6f of the draws, expected 0.25\n", share);
   checkNear(share, 0.25, sigma, 0.0,
             "polygon triangle choice: the first of two fan triangles of areas 1 : 3 takes 1/4 of the draws");
 }
 
 void testPolygonNormal() {
-  GMANPoint const origin(0.5f, -0.25f, 2.0f);
-  GMANVector const u(1.0f, 0.5f, -0.25f);
-  GMANVector const v(-0.25f, 1.0f, 0.5f);
+  const auto origin = GMANPoint(0.5f, -0.25f, 2.0f);
+  const auto u = GMANVector(1.0f, 0.5f, -0.25f);
+  const auto v = GMANVector(-0.25f, 1.0f, 0.5f);
   auto const corner = [&](RtFloat s, RtFloat t) {
     return GMANPoint(origin.getX() + s * u.getX() + t * v.getX(), origin.getY() + s * u.getY() + t * v.getY(),
                      origin.getZ() + s * u.getZ() + t * v.getZ());
   };
-  std::vector<GMANPoint> const tilted = {corner(-1.0f, -1.5f), corner(-1.0f, 1.5f), corner(1.0f, 1.5f),
-                                         corner(1.0f, -1.5f)};
-  GMANVector expected = GMANVector(tilted[0], tilted[1]).cross(GMANVector(tilted[0], tilted[2]));
+  const auto tilted =
+      std::vector<GMANPoint>{corner(-1.0f, -1.5f), corner(-1.0f, 1.5f), corner(1.0f, 1.5f), corner(1.0f, -1.5f)};
+  auto expected = GMANVector(tilted[0], tilted[1]).cross(GMANVector(tilted[0], tilted[2]));
   expected = gman::normalized(expected).value_or(expected);
-  double extent = 0.0;
+  auto extent = 0.0;
   for (GMANPoint const& vertex : tilted) {
-    GMANVector offset(tilted[0], vertex);
+    auto offset = GMANVector(tilted[0], vertex);
     extent = std::max(extent, (double)gman::magnitude(offset));
   }
 
-  MeshWorld tiltedWorld({solidFace(tilted)});
-  std::optional<gman::Emitter> const tiltedEmitter = soleEmitter(tiltedWorld, "polygon normal");
+  auto tiltedWorld = MeshWorld({solidFace(tilted)});
+  const auto tiltedEmitter = soleEmitter(tiltedWorld, "polygon normal");
   if (!tiltedEmitter) {
     return;
   }
-  bool normalMatches = true;
-  bool onPlane = true;
+  auto normalMatches = true;
+  auto onPlane = true;
   constexpr std::uint32_t kDraws = 1u << 8;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::Sample2D const uv = gman::sample2D(kSeed, 9, 0, i, kDraws, 0u);
-    gman::EmitterPoint const ep = gman::samplePoint(*tiltedEmitter, uv.u1, uv.u2);
-    GMANVector const drawn(ep.normal.getX(), ep.normal.getY(), ep.normal.getZ());
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 9, 0, i, kDraws, 0u);
+    const auto ep = gman::samplePoint(*tiltedEmitter, uv.u1, uv.u2);
+    const auto drawn = GMANVector(ep.normal.getX(), ep.normal.getY(), ep.normal.getZ());
     if (!((drawn - expected).dot(drawn - expected) < 1e-12)) {
       normalMatches = false;
     }
-    double const height = expected.dot(GMANVector(tilted[0], ep.point));
+    const auto height = static_cast<double>(expected.dot(GMANVector(tilted[0], ep.point)));
     if (!(std::fabs(height) <= 1e-5 * extent)) {
       onPlane = false;
     }
@@ -497,17 +497,17 @@ void testPolygonNormal() {
   check(normalMatches, "polygon normal: every draw on a tilted quad carries the face's plane normal within 1e-6");
   check(onPlane, "polygon normal: every draw lies on the face's plane within 1e-5 of its extent");
 
-  std::vector<GMANPoint> const up = squareLoop(1.0f, 1.5f);
-  MeshWorld upWorld({solidFace(up)});
-  std::optional<gman::Emitter> const upEmitter = soleEmitter(upWorld, "polygon normal, up winding");
-  std::vector<GMANPoint> const down(up.rbegin(), up.rend());
-  MeshWorld downWorld({solidFace(down)});
-  std::optional<gman::Emitter> const downEmitter = soleEmitter(downWorld, "polygon normal, down winding");
+  const auto up = squareLoop(1.0f, 1.5f);
+  auto upWorld = MeshWorld({solidFace(up)});
+  const auto upEmitter = soleEmitter(upWorld, "polygon normal, up winding");
+  const auto down = std::vector<GMANPoint>(up.rbegin(), up.rend());
+  auto downWorld = MeshWorld({solidFace(down)});
+  const auto downEmitter = soleEmitter(downWorld, "polygon normal, down winding");
   if (!upEmitter || !downEmitter) {
     return;
   }
-  GMANNormal const upNormal = gman::samplePoint(*upEmitter, 0.3f, 0.6f).normal;
-  GMANNormal const downNormal = gman::samplePoint(*downEmitter, 0.3f, 0.6f).normal;
+  const auto upNormal = gman::samplePoint(*upEmitter, 0.3f, 0.6f).normal;
+  const auto downNormal = gman::samplePoint(*downEmitter, 0.3f, 0.6f).normal;
   check(std::fabs(upNormal.getX()) < 1e-6 && std::fabs(upNormal.getY() - 1.0) < 1e-6 &&
             std::fabs(upNormal.getZ()) < 1e-6,
         "polygon normal: a square wound (-a, y, -b) (-a, y, b) (a, y, b) (a, y, -b) reports (0, 1, 0)");
@@ -517,23 +517,23 @@ void testPolygonNormal() {
 }
 
 void testPolygonEligibility() {
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  RtFloat const infinity = std::numeric_limits<RtFloat>::infinity();
+  const auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  const auto infinity = std::numeric_limits<RtFloat>::infinity();
 
-  FaceSpec const holed{squareLoop(2.0f, 0.0f), {squareLoop(0.5f, 0.0f)}, {}};
+  const auto holed = FaceSpec{squareLoop(2.0f, 0.0f), {squareLoop(0.5f, 0.0f)}, {}};
   check(meshEmitterCount({holed}) == 0, "polygon eligibility: a face with a hole is ineligible");
 
-  FaceSpec const concave = solidFace({GMANPoint(4.0f, 0.0f, 0.0f), GMANPoint(1.0f, 0.0f, 1.0f),
-                                      GMANPoint(0.0f, 0.0f, 4.0f), GMANPoint(0.0f, 0.0f, 0.0f)});
+  const auto concave = solidFace({GMANPoint(4.0f, 0.0f, 0.0f), GMANPoint(1.0f, 0.0f, 1.0f), GMANPoint(0.0f, 0.0f, 4.0f),
+                                  GMANPoint(0.0f, 0.0f, 0.0f)});
   check(meshEmitterCount({concave}) == 0,
         "polygon eligibility: a concave face whose fan leaves the face is ineligible");
 
-  FaceSpec const sound = solidFace(squareLoop(1.0f, 0.0f));
-  std::vector<GMANPoint> withNan = squareLoop(1.0f, 1.0f);
+  const auto sound = solidFace(squareLoop(1.0f, 0.0f));
+  auto withNan = squareLoop(1.0f, 1.0f);
   withNan[3] = GMANPoint(1.0f, nan, -1.0f);
   check(meshEmitterCount({sound, solidFace(withNan)}) == 0,
         "polygon eligibility: a second face holding a NaN vertex makes the mesh ineligible");
-  std::vector<GMANPoint> withInfinity = squareLoop(1.0f, 1.0f);
+  auto withInfinity = squareLoop(1.0f, 1.0f);
   withInfinity[3] = GMANPoint(1.0f, infinity, -1.0f);
   check(meshEmitterCount({sound, solidFace(withInfinity)}) == 0,
         "polygon eligibility: a second face holding an infinite vertex makes the mesh ineligible");
@@ -541,12 +541,11 @@ void testPolygonEligibility() {
   check(meshEmitterCount({sound, solidFace(squareLoop(1.0f, 1.0f))}) == 1,
         "polygon eligibility: a two-face mesh of sound faces is one emitter");
 
-  std::vector<GMANPoint> repeated = squareLoop(1.0f, 0.0f);
-  GMANPoint const second = repeated[1];
+  auto repeated = squareLoop(1.0f, 0.0f);
+  const auto second = repeated[1];
   repeated.insert(repeated.begin() + 2, second);
-  MeshWorld repeatedWorld({solidFace(repeated)});
-  std::optional<gman::Emitter> const repeatedEmitter =
-      soleEmitter(repeatedWorld, "polygon eligibility, repeated vertex");
+  auto repeatedWorld = MeshWorld({solidFace(repeated)});
+  const auto repeatedEmitter = soleEmitter(repeatedWorld, "polygon eligibility, repeated vertex");
   if (!repeatedEmitter) {
     return;
   }

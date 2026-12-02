@@ -73,10 +73,10 @@ constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
 // surfaceMagnitude is the hit primitive's own M (0 for a free point, no
 // surface known), so max|P| alone applies there.
 RtFloat selfShadowOffsetMagnitude(GMANPoint const& hitPoint, RtFloat surfaceMagnitude) {
-  RtFloat const maxP =
+  const auto maxP =
       GMANMax(GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY())), std::fabs(hitPoint.getZ()));
-  RtFloat const keyMagnitude = GMANMax(maxP, surfaceMagnitude);
-  RtFloat const scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, kSelfShadowOffsetScale * keyMagnitude);
+  const auto keyMagnitude = GMANMax(maxP, surfaceMagnitude);
+  const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, kSelfShadowOffsetScale * keyMagnitude);
   return GMANMax(kSelfShadowOffsetFloor, scaled);
 }
 
@@ -92,19 +92,19 @@ namespace gman {
 
 GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVector const& reference,
                        RtFloat surfaceMagnitude) {
-  RtFloat const magnitude = selfShadowOffsetMagnitude(hitPoint, surfaceMagnitude);
-  RtFloat const offset = (Ng.dot(reference) < (RtFloat)0.0) ? -magnitude : magnitude;
+  const auto magnitude = selfShadowOffsetMagnitude(hitPoint, surfaceMagnitude);
+  const auto offset = (Ng.dot(reference) < (RtFloat)0.0) ? -magnitude : magnitude;
   return GMANPoint(hitPoint.getX() + Ng.getX() * offset, hitPoint.getY() + Ng.getY() * offset,
                    hitPoint.getZ() + Ng.getZ() * offset);
 }
 
 BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance,
                                           GMANMatrix4 const& cameraToWorld, TextureCache* textureCache) {
-  SurfacePoint const point = hitSurfacePoint(shadowRay, hit);
+  const auto point = hitSurfacePoint(shadowRay, hit);
   BlockerTransmittance result;
   result.coverage = clampCoverage(opacity(appearance, point, cameraToWorld, textureCache));
-  BSDF const closure = bsdf(appearance, point, cameraToWorld, textureCache);
-  GMANColor const t = closure.shadowTransmittance(shadowRay.getDirection());
+  const auto closure = bsdf(appearance, point, cameraToWorld, textureCache);
+  const auto t = closure.shadowTransmittance(shadowRay.getDirection());
   result.transmittance = GMANColor(1) - result.coverage;
   result.transmittance += result.coverage * t;
   result.transmittance =
@@ -124,28 +124,28 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
   if (!hit.shadingNormal || !(hit.shadingNormal->dot(towardLight) > (RtFloat)0.0)) {
     return false;
   }
-  GMANBBox const& box = origin.getBBox();
+  auto const& box = origin.getBBox();
   return hit.t <= gman::magnitude(GMANVector(box.getMin(), box.getMax()));
 }
 
 ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance, bool isDelta,
                             GMANPoint const& shadowTarget, GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,
                             GMANPrimitive const* terminatorOrigin) {
-  ShadowWalkResult result;
-  RtFloat remaining = maxDistance;
+  auto result = ShadowWalkResult();
+  auto remaining = maxDistance;
 
-  for (int layer = 0; layer < kMaxCompositeLayers; ++layer) {
-    GMANRay const shadowRay(origin, wi, RI_EPSILON, remaining);
-    GMANHit hit;
+  for (auto layer = 0; layer < kMaxCompositeLayers; ++layer) {
+    const auto shadowRay = GMANRay(origin, wi, RI_EPSILON, remaining);
+    auto hit = GMANHit();
     GMANRayPrimitive const* hitPrimitive = nullptr;
     if (!bvh.nearestHit(shadowRay, hit, hitPrimitive)) {
       return result;
     }
 
-    bool const passesTerminator =
+    const auto passesTerminator =
         layer == 0 && terminatorOrigin != nullptr && passesTerminatorExit(hit, *hitPrimitive, wi, *terminatorOrigin);
     if (!passesTerminator) {
-      BlockerTransmittance const blocker =
+      const auto blocker =
           blockerTransmittance(shadowRay, hit, hitPrimitive->getAppearance(), cameraToWorld, textureCache);
       result.v = result.v * blocker.transmittance;
       result.p = result.p * (GMANColor(1) - blocker.coverage);
@@ -154,8 +154,8 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
       }
     }
 
-    RtFloat const magnitude = primitiveMagnitude(hitPrimitive->getBBox());
-    GMANPoint const newOrigin = offsetOrigin(hit.point, hit.normal, wi, magnitude);
+    const auto magnitude = primitiveMagnitude(hitPrimitive->getBBox());
+    const auto newOrigin = offsetOrigin(hit.point, hit.normal, wi, magnitude);
 
     if (isDelta) {
       origin = newOrigin;
@@ -163,7 +163,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
       continue;
     }
 
-    GMANVector toTarget(newOrigin, shadowTarget);
+    auto toTarget = GMANVector(newOrigin, shadowTarget);
     if (toTarget.dot(wi) <= 0.0f) {
       return result;
     }
@@ -175,11 +175,11 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
 
   // A (kMaxCompositeLayers + 1)th blocker reads as opaque rather than as a
   // leak of light through a wall deeper than the cap.
-  GMANRay const capRay(origin, wi, RI_EPSILON, remaining);
-  GMANHit capHit;
+  const auto capRay = GMANRay(origin, wi, RI_EPSILON, remaining);
+  auto capHit = GMANHit();
   GMANRayPrimitive const* capPrimitive = nullptr;
   if (bvh.nearestHit(capRay, capHit, capPrimitive)) {
-    GMANColor const black(0.0f, 0.0f, 0.0f);
+    const auto black = GMANColor(0.0f, 0.0f, 0.0f);
     return {black, black};
   }
   return result;
@@ -210,12 +210,12 @@ GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const
 GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
                                 RtFloat distance, RtFloat surfaceMagnitude,
                                 GMANPrimitive const* terminatorOrigin) const {
-  GMANColor transmission(1.0f, 1.0f, 1.0f);
-  GMANPoint origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
-  RtFloat remaining = distance;
+  auto transmission = GMANColor(1.0f, 1.0f, 1.0f);
+  auto origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
+  auto remaining = distance;
   // The surface origin currently sits on: the caller's own P until the
   // walk crosses a blocker, then that blocker's own M.
-  RtFloat currentMagnitude = surfaceMagnitude;
+  auto currentMagnitude = surfaceMagnitude;
 
   // A closed solid contributes one factor per surface the shadow
   // ray crosses, not per blocker: bvh.nearestHit keeps one hit per call,
@@ -226,19 +226,19 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
   // own normal produced it. The cap bounds its cost, because a zero-opacity
   // stack leaves transmission undecayed and would otherwise be walked in
   // full.
-  for (int layer = 0; layer < gman::kMaxCompositeLayers; ++layer) {
+  for (auto layer = 0; layer < gman::kMaxCompositeLayers; ++layer) {
     // A light nearer than the offset itself ends the walk, though at this
     // offset's scale that is vanishingly rare.
     if (selfShadowOffsetMagnitude(origin, currentMagnitude) >= remaining) {
       break;
     }
-    GMANRay const shadowRay(origin, towardLight, RI_EPSILON, remaining);
-    GMANHit hit;
+    const auto shadowRay = GMANRay(origin, towardLight, RI_EPSILON, remaining);
+    auto hit = GMANHit();
     GMANRayPrimitive const* hitPrimitive = nullptr;
     if (!bvh.nearestHit(shadowRay, hit, hitPrimitive)) {
       break;
     }
-    bool const passesTerminator = layer == 0 && terminatorOrigin != nullptr &&
+    const auto passesTerminator = layer == 0 && terminatorOrigin != nullptr &&
                                   gman::passesTerminatorExit(hit, *hitPrimitive, towardLight, *terminatorOrigin);
     if (!passesTerminator) {
       transmission = transmission * blockerFactor(shadowRay, hit, *hitPrimitive);

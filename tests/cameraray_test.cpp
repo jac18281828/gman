@@ -135,7 +135,8 @@ void testOrthographicRaysAreParallel() {
 void testWorldRayIsCameraRayTransformed() {
   auto vs = gman::VSPerspective(kXRes, kYRes, squareWindow(), nonIdentityWorldToCamera(), 90.0, 1.0, 100.0);
 
-  RtFloat const x = 137.0, y = 63.0;
+  const auto x = RtFloat{137.0};
+  const auto y = RtFloat{63.0};
   auto cam = vs.cameraRay(x, y);
   auto world = vs.ray(x, y);
 
@@ -152,7 +153,7 @@ void testWorldRayIsCameraRayTransformed() {
   auto c2w = vs.getCameraToWorld();
   c2w.p3m(1, srcOrigin, dstOrigin);
   c2w.p3m(1, srcThrough, dstThrough);
-  GMANPoint const expectedOrigin(dstOrigin[0], dstOrigin[1], dstOrigin[2]);
+  const auto expectedOrigin = GMANPoint(dstOrigin[0], dstOrigin[1], dstOrigin[2]);
   auto expectedDirection = GMANVector(expectedOrigin, GMANPoint(dstThrough[0], dstThrough[1], dstThrough[2]));
   expectedDirection = gman::normalized(expectedDirection).value_or(expectedDirection);
 
@@ -193,10 +194,11 @@ void testIntervalDefaults() {
 // wrong direction rather than passing by coincidence -- see the file
 // comment.
 void testFovScalesDirection() {
-  RtFloat const fov = 60.0;
+  const auto fov = RtFloat{60.0};
   auto vs = gman::VSPerspective(kXRes, kYRes, squareWindow(), nonIdentityWorldToCamera(), fov, 1.0, 100.0);
 
-  RtFloat sx = (RtFloat)kXRes, sy = (RtFloat)kYRes / 2.0f; // an edge point, not the centre (unscaled there too)
+  auto sx = (RtFloat)kXRes;
+  auto sy = (RtFloat)kYRes / 2.0f; // an edge point, not the centre (unscaled there too)
   vs.rasterToScreen(sx, sy);
 
   const auto tanHalfFov = (RtFloat)std::tan(fov / 2.0 * std::numbers::pi / 180.0);

@@ -42,7 +42,7 @@
 namespace {
 
 void cylinderTangents(RtFloat thetamaxRad, RtFloat zSpan, double px, double py, GMANVector& dPdu, GMANVector& dPdv) {
-  double const alongU = (double)thetamaxRad;
+  const auto alongU = (double)thetamaxRad;
   dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
   dPdv = GMANVector(0.0, 0.0, zSpan);
 }
@@ -73,15 +73,15 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (zmin == zmax || thetamax == 0.0 || radius == 0.0)
     return false;
 
-  GMANPoint const objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
-  GMANVector const objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
+  const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
+  const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
 
   // Every surface point satisfies x^2+y^2+z^2 <= radius^2 + max(zmin^2,
   // zmax^2), gmanraybbox.h's revolutionBBox's own r, z0, z1 bound
   // (radius, zmin, zmax here).
-  double const boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
+  const auto boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
 
-  gman::ShiftedRay shifted;
+  auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))
     return false;
 
@@ -90,29 +90,30 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
   // y component at all -- straight down the axis, which either lies
   // outside the wall for its whole length or runs along it, neither a
   // transverse hit.
-  double const a = shifted.dx * shifted.dx + shifted.dy * shifted.dy;
-  double const b = 2.0 * (shifted.dx * shifted.ox + shifted.dy * shifted.oy);
-  double const c = shifted.ox * shifted.ox + shifted.oy * shifted.oy - (double)radius * (double)radius;
+  const auto a = shifted.dx * shifted.dx + shifted.dy * shifted.dy;
+  const auto b = 2.0 * (shifted.dx * shifted.ox + shifted.dy * shifted.oy);
+  const auto c = shifted.ox * shifted.ox + shifted.oy * shifted.oy - (double)radius * (double)radius;
 
-  double t0 = 0.0, t1 = 0.0;
-  int const numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
+  auto t0 = 0.0;
+  auto t1 = 0.0;
+  const auto numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
   if (numRoots == 0)
     return false;
 
   double const roots[2] = {t0, t1};
-  RtFloat const thetamaxRad = GMANRadians(thetamax);
+  const auto thetamaxRad = GMANRadians(thetamax);
 
-  for (int i = 0; i < numRoots; ++i) {
-    double const tLocal = roots[i];
-    gman::ShiftedRootPoint const root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
+  for (auto i = 0; i < numRoots; ++i) {
+    const auto tLocal = roots[i];
+    const auto root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    RtFloat const z = (RtFloat)root.pz;
+    const auto z = (RtFloat)root.pz;
     if (!(zmin <= z && z <= zmax))
       continue;
 
-    RtFloat const theta =
+    const auto theta =
         GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
     if (!(theta <= thetamaxRad))
       continue;
@@ -120,15 +121,15 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
     // The wall's implicit gradient (2x, 2y, 0) points radially outward,
     // matching GMANCylinder::getNormal's (cos theta, sin theta, 0)
     // exactly: both are the same outward radial direction.
-    GMANVector const objNormal((RtFloat)root.px, (RtFloat)root.py, 0.0);
-    GMANVector normal = gman::transformNormal(placement, objNormal);
+    const auto objNormal = GMANVector((RtFloat)root.px, (RtFloat)root.py, 0.0);
+    auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
-    GMANVector objDPdu;
-    GMANVector objDPdv;
+    auto objDPdu = GMANVector();
+    auto objDPdv = GMANVector();
     cylinderTangents(thetamaxRad, zmax - zmin, root.px, root.py, objDPdu, objDPdv);
 
-    GMANHit candidate;
+    auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;

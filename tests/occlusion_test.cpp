@@ -83,7 +83,7 @@ public:
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& /*P*/, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat /*surfaceMagnitude*/) const override {
-    Record& record = (phase_ == Phase::kDiffuse) ? diffuseRecord_ : specularRecord_;
+    auto& record = (phase_ == Phase::kDiffuse) ? diffuseRecord_ : specularRecord_;
     record.ng = Ng;
     if (light.getType() == GMAN_LIGHT_POINT) {
       record.pointTowardLight = towardLight;
@@ -109,18 +109,18 @@ RecordingOccluder checkScaledByTransmission(GMANSurfaceEnv& env, GMANVector cons
                                             RtFloat roughness, GMANColor const& ambientBaseline,
                                             GMANColor const& diffuseBaseline, GMANColor const& specularBaseline,
                                             GMANColor const& transmission, std::string const& label) {
-  RecordingOccluder occluder(transmission);
+  auto occluder = RecordingOccluder(transmission);
   env.occluder = &occluder;
 
   check(colorNear(env.ambient(), ambientBaseline, kTol), label + ": ambient() is unchanged");
 
   occluder.setPhase(RecordingOccluder::Phase::kDiffuse);
-  GMANColor const diffuseResult = env.diffuse(n);
+  const auto diffuseResult = env.diffuse(n);
   check(colorNear(diffuseResult, scaledPerChannel(diffuseBaseline, transmission), kTol),
         label + ": diffuse() scales the baseline per channel");
 
   occluder.setPhase(RecordingOccluder::Phase::kSpecular);
-  GMANColor const specularResult = env.specular(n, v, roughness);
+  const auto specularResult = env.specular(n, v, roughness);
   check(colorNear(specularResult, scaledPerChannel(specularBaseline, transmission), kTol),
         label + ": specular() scales the baseline per channel");
 
@@ -132,18 +132,18 @@ RecordingOccluder checkScaledByTransmission(GMANSurfaceEnv& env, GMANVector cons
 // vector env.N holds, not env.Ng, so a call recording env.Ng cannot be
 // mistaken for a caller that simply passed diffuse() its own Ng.
 void checkOccluderReceivesNg() {
-  GMANLight point(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
+  auto point = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
 
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   env.P = GMANPoint(0.0f, 0.0f, 0.0f);
   env.lights = {&point};
   env.N = GMANNormal(0.0f, 0.0f, 1.0f);
   env.Ng = GMANNormal(1.0f, 0.0f, 0.0f);
 
-  RecordingOccluder occluder(GMANColor(1.0f, 1.0f, 1.0f));
+  auto occluder = RecordingOccluder(GMANColor(1.0f, 1.0f, 1.0f));
   env.occluder = &occluder;
 
-  GMANVector const n(env.N.getX(), env.N.getY(), env.N.getZ());
+  const auto n = GMANVector(env.N.getX(), env.N.getY(), env.N.getZ());
   env.diffuse(n);
 
   RecordingOccluder::Record const& record = occluder.diffuseRecord();
@@ -156,15 +156,15 @@ void checkOccluderReceivesNg() {
 }
 
 void checkTerminatorCallDefaultsToTransmission() {
-  GMANLight point(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
-  GMANColor const fixed(0.25f, 0.5f, 0.75f);
-  RecordingOccluder occluder(fixed);
+  auto point = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
+  const auto fixed = GMANColor(0.25f, 0.5f, 0.75f);
+  auto occluder = RecordingOccluder(fixed);
   gman::Occluder const& base = occluder;
-  GMANPrimitive const origin;
-  GMANVector const ng(0.0f, 1.0f, 0.0f);
+  const auto origin = GMANPrimitive();
+  const auto ng = GMANVector(0.0f, 1.0f, 0.0f);
 
-  GMANColor const result = base.transmissionFromTerminator(point, GMANPoint(0.0f, 0.0f, 0.0f),
-                                                           GMANVector(0.0f, 0.0f, 1.0f), ng, 7.0f, 3.0f, origin);
+  const auto result = base.transmissionFromTerminator(point, GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f),
+                                                      ng, 7.0f, 3.0f, origin);
 
   RecordingOccluder::Record const& record = occluder.diffuseRecord();
   check(colorNear(result, fixed, kTol), "transmissionFromTerminator's default returns the occluder's transmission");
@@ -176,25 +176,25 @@ void checkTerminatorCallDefaultsToTransmission() {
 } // namespace
 
 int main() {
-  GMANLight ambient(GMAN_LIGHT_AMBIENT, GMANColor(0.2f, 0.2f, 0.2f), GMANPoint(), GMANVector());
+  auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(0.2f, 0.2f, 0.2f), GMANPoint(), GMANVector());
   // direction is light -> scene; (0,0,-1) makes toward-light (0,0,1), the
   // same side as the point light below, so both pass diffuse's N.L and
   // specular's N.H gate against n = (0,0,1).
-  GMANLight distant(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
-  GMANPoint const pointLightPos(0.0f, 0.0f, 5.0f);
-  GMANLight point(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), pointLightPos, GMANVector());
+  auto distant = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
+  const auto pointLightPos = GMANPoint(0.0f, 0.0f, 5.0f);
+  auto point = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), pointLightPos, GMANVector());
 
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   env.P = GMANPoint(0.0f, 0.0f, 0.0f);
   env.lights = {&ambient, &distant, &point};
 
-  GMANVector const n(0.0f, 0.0f, 1.0f);
-  GMANVector const v(0.0f, 0.0f, 1.0f);
-  RtFloat const roughness = 0.5f;
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto v = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto roughness = 0.5f;
 
-  GMANColor const ambientBaseline = env.ambient();
-  GMANColor const diffuseBaseline = env.diffuse(n);
-  GMANColor const specularBaseline = env.specular(n, v, roughness);
+  const auto ambientBaseline = env.ambient();
+  const auto diffuseBaseline = env.diffuse(n);
+  const auto specularBaseline = env.specular(n, v, roughness);
 
   check(diffuseBaseline.getRed() > 0.0f, "setup: the null-occluder diffuse baseline is lit");
   check(specularBaseline.getRed() > 0.0f, "setup: the null-occluder specular baseline is lit");
@@ -208,13 +208,13 @@ int main() {
   // Non-grey: a per-channel bug that applies one channel's own value to
   // every channel (e.g. red's alone) fails this where a grey transmission
   // could not tell the difference.
-  RecordingOccluder const nonGrey =
+  const auto nonGrey =
       checkScaledByTransmission(env, n, v, roughness, ambientBaseline, diffuseBaseline, specularBaseline,
                                 GMANColor(1.0f, 0.5f, 0.0f), "non-grey transmission");
 
   // ---- per-light distance and direction, from diffuse()'s and
   // specular()'s own records ----
-  GMANVector const expectedTowardLight(0.0f, 0.0f, 1.0f);
+  const auto expectedTowardLight = GMANVector(0.0f, 0.0f, 1.0f);
 
   RecordingOccluder::Record const& diffuseRecord = nonGrey.diffuseRecord();
   check(diffuseRecord.distantDistance == RI_INFINITY,

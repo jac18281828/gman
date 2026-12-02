@@ -48,7 +48,7 @@ GMANRayCone unitCone() { return GMANRayCone(1.0, 1.0, 360.0, GMANParameterList()
 void testAxialHit() {
   auto cone = unitCone();
   auto ray = GMANRay(GMANPoint(0.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound, "axial: a ray down +z grazes the unit cone's apex");
@@ -68,7 +68,7 @@ void testAxialHit() {
 void testGeneratrixParallelHit() {
   auto cone = unitCone();
   auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.0), GMANVector(-1.0, 0.0, 1.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound, "generatrix-parallel: a ray parallel to the theta == 0 generatrix hits");
@@ -84,10 +84,10 @@ void testGeneratrixParallelHit() {
 void testOffAxisRoundTrip() {
   auto cone = GMANRayCone(2.0, 1.0, 90.0, GMANParameterList());
   const auto target = cone.getLocation(0.5, 0.5);
-  GMANPoint const origin(5.0, 5.0, target.getZ());
-  GMANVector const direction(origin, target);
+  const auto origin = GMANPoint(5.0, 5.0, target.getZ());
+  const auto direction = GMANVector(origin, target);
   auto ray = GMANRay(origin, direction);
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound, "off-axis: the ray hits the partial cone");
@@ -111,25 +111,26 @@ void testBoundsBite() {
   auto cone = GMANRayCone(2.0, 1.0, 90.0, GMANParameterList());
 
   auto belowHeight = GMANRay(GMANPoint(5.0, 0.0, -0.5), GMANVector(-1.0, 0.0, 0.0));
-  GMANHit belowHit;
+  auto belowHit = GMANHit();
   check(!cone.intersect(belowHeight, belowHit), "height: z == -0.5 is below 0 and misses");
 
   auto insideHeight = GMANRay(GMANPoint(5.0, 0.0, 0.1), GMANVector(-1.0, 0.0, 0.0));
-  GMANHit insideHit;
+  auto insideHit = GMANHit();
   check(cone.intersect(insideHeight, insideHit) && near(insideHit.point.getZ(), 0.1),
         "height: z == 0.1 is just inside 0 and hits");
 
   const auto insideWedgeTarget = cone.getLocation(0.5, 0.5); // theta == 45 degrees
-  GMANPoint const outsideWedgeTarget(-insideWedgeTarget.getX(), insideWedgeTarget.getY(), insideWedgeTarget.getZ());
-  GMANPoint const wedgeOrigin(-5.0, 5.0, insideWedgeTarget.getZ());
+  const auto outsideWedgeTarget =
+      GMANPoint(-insideWedgeTarget.getX(), insideWedgeTarget.getY(), insideWedgeTarget.getZ());
+  const auto wedgeOrigin = GMANPoint(-5.0, 5.0, insideWedgeTarget.getZ());
 
   auto outsideWedge = GMANRay(wedgeOrigin, GMANVector(wedgeOrigin, outsideWedgeTarget));
-  GMANHit wedgeMiss;
+  auto wedgeMiss = GMANHit();
   check(!cone.intersect(outsideWedge, wedgeMiss), "wedge: theta == 135 degrees is outside a 90-degree wedge");
 
-  GMANPoint const insideOrigin(5.0, 5.0, insideWedgeTarget.getZ());
+  const auto insideOrigin = GMANPoint(5.0, 5.0, insideWedgeTarget.getZ());
   auto insideWedgeRay = GMANRay(insideOrigin, GMANVector(insideOrigin, insideWedgeTarget));
-  GMANHit wedgeHit;
+  auto wedgeHit = GMANHit();
   check(cone.intersect(insideWedgeRay, wedgeHit), "wedge: theta == 45 degrees is inside a 90-degree wedge");
 }
 
@@ -139,7 +140,7 @@ void testBoundsBite() {
 void testFarRootFromInside() {
   auto cone = unitCone();
   auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.5), GMANVector(1.0, 0.0, 0.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound && near(hit.t, 0.5), "far root: a ray from inside the cone hits the far wall at t == 0.5");
@@ -152,13 +153,13 @@ void testFarRootFromInside() {
 // so its normal -- too sensitive to rot()'s own floating-point noise to
 // predict by hand. ----
 void testRotatingTransform() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::rot<RtFloat>(GMANRadians(90.0), 0.0, 1.0, 0.0);
   auto transform = makeTransform(matrix);
 
   auto cone = GMANRayCone(1.0, 1.0, 360.0, GMANParameterList(), transform);
   auto ray = GMANRay(GMANPoint(0.5, 0.0, 5.0), GMANVector(0.0, 0.0, -1.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound && near(hit.t, 4.5), "rotation: t == 4.5");
@@ -178,7 +179,7 @@ void testShearTransform() {
 
   auto cone = GMANRayCone(1.0, 1.0, 360.0, GMANParameterList(), transform);
   auto ray = GMANRay(GMANPoint(0.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound && near(hit.t, 16.0 / 3.0), "shear: t == 16/3");
@@ -194,13 +195,13 @@ void testShearTransform() {
 
 // ---- check 5c: a uniform scale leaves t a camera-space distance ----
 void testUniformScale() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::scale<RtFloat>(2.0, 2.0, 2.0);
   auto transform = makeTransform(matrix);
 
   auto cone = GMANRayCone(1.0, 1.0, 360.0, GMANParameterList(), transform);
   auto ray = GMANRay(GMANPoint(0.0, 0.0, -10.0), GMANVector(0.0, 0.0, 1.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   const auto hitFound = cone.intersect(ray, hit);
   check(hitFound && near(hit.t, 12.0), "uniform scale: t == 12, the camera-space distance to the doubled apex");
@@ -213,13 +214,13 @@ void testUniformScale() {
 
 // ---- check 6: a singular transform misses ----
 void testSingularTransform() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto transform = makeTransform(matrix);
 
   auto cone = GMANRayCone(1.0, 1.0, 360.0, GMANParameterList(), transform);
   auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.5), GMANVector(1.0, 0.0, 0.0));
-  GMANHit hit;
+  auto hit = GMANHit();
 
   check(!cone.intersect(ray, hit), "singular transform: a cone with no invertible object space misses");
 }
@@ -228,9 +229,9 @@ void testSingularTransform() {
 // tmax ----
 void testIntervalRejects() {
   auto cone = unitCone();
-  GMANPoint const origin(0.0, 0.0, -5.0);
-  GMANVector const direction(0.0, 0.0, 1.0);
-  GMANHit hit;
+  const auto origin = GMANPoint(0.0, 0.0, -5.0);
+  const auto direction = GMANVector(0.0, 0.0, 1.0);
+  auto hit = GMANHit();
 
   auto shortRay = GMANRay(origin, direction, RI_EPSILON, 5.0);
   check(!cone.intersect(shortRay, hit), "interval: tmax below the apex hit (6) rejects it");
@@ -241,9 +242,9 @@ void testIntervalRejects() {
 
 // ---- degenerate cones miss instead of filling NaN ----
 void testDegenerateConesMiss() {
-  GMANPoint const origin(0.0, 0.0, -5.0);
-  GMANVector const direction(0.0, 0.0, 1.0);
-  GMANHit hit;
+  const auto origin = GMANPoint(0.0, 0.0, -5.0);
+  const auto direction = GMANVector(0.0, 0.0, 1.0);
+  auto hit = GMANHit();
 
   auto nullWedge = GMANRayCone(1.0, 1.0, 0.0, GMANParameterList());
   check(!nullWedge.intersect(GMANRay(origin, direction), hit), "degenerate: thetamax == 0 misses");

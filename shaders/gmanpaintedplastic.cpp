@@ -106,7 +106,7 @@ constexpr RtFloat kFrameTolerance = 1.0e-4;
 GMANVector withoutComponent(GMANVector const& v, GMANVector const& unitAxis) { return v - unitAxis * v.dot(unitAxis); }
 
 std::optional<GMANVector> unitVector(GMANVector v, RtFloat originalLength) {
-  RtFloat const length = gman::magnitude(v);
+  const auto length = gman::magnitude(v);
   if (!(length > kFrameTolerance * originalLength)) {
     return std::nullopt;
   }
@@ -120,27 +120,26 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
     return se.N;
   }
 
-  GMANVector n = se.N;
+  auto n = GMANVector(se.N);
   n = gman::normalized(n).value_or(n);
-  GMANVector dPdu = se.dPdu;
-  GMANVector dPdv = se.dPdv;
-  std::optional<GMANVector> const tangent = unitVector(withoutComponent(dPdu, n), gman::magnitude(dPdu));
+  auto dPdu = se.dPdu;
+  auto dPdv = se.dPdv;
+  const auto tangent = unitVector(withoutComponent(dPdu, n), gman::magnitude(dPdu));
   if (!tangent) {
     return se.N;
   }
-  std::optional<GMANVector> const bitangent =
-      unitVector(withoutComponent(withoutComponent(dPdv, n), *tangent), gman::magnitude(dPdv));
+  const auto bitangent = unitVector(withoutComponent(withoutComponent(dPdv, n), *tangent), gman::magnitude(dPdv));
   if (!bitangent) {
     return se.N;
   }
 
-  GMANColor const texel = se.texture(normalname, se.s, se.t);
-  RtFloat const alongTangent = (RtFloat)2.0 * texel.getRed() - (RtFloat)1.0;
-  RtFloat const alongGreen = (RtFloat)2.0 * texel.getGreen() - (RtFloat)1.0;
-  RtFloat const alongNormal = (RtFloat)2.0 * texel.getBlue() - (RtFloat)1.0;
-  RtFloat const alongBitangent = normalgreendown ? alongGreen : -alongGreen;
+  const auto texel = se.texture(normalname, se.s, se.t);
+  const auto alongTangent = (RtFloat)2.0 * texel.getRed() - (RtFloat)1.0;
+  const auto alongGreen = (RtFloat)2.0 * texel.getGreen() - (RtFloat)1.0;
+  const auto alongNormal = (RtFloat)2.0 * texel.getBlue() - (RtFloat)1.0;
+  const auto alongBitangent = normalgreendown ? alongGreen : -alongGreen;
 
-  GMANVector bent = *tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal;
+  auto bent = *tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal;
   bent = gman::normalized(bent).value_or(bent);
   return gman::ensureValidReflection(se.Ng, -se.I, bent);
 }
@@ -151,32 +150,33 @@ RtVoid paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl
 }
 
 GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
-  GMANColor tex =
+  auto tex =
       texturename.empty() ? GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0) : se.texture(texturename, se.s, se.t);
 
-  GMANVector nf = se.faceforward(shadingNormal(se), se.I, se.Ng);
-  GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
+  auto nf = se.faceforward(shadingNormal(se), se.I, se.Ng);
+  auto vf = GMANVector(-se.I.getX(), -se.I.getY(), -se.I.getZ());
   vf = gman::normalized(vf).value_or(vf);
 
-  GMANColor diffuseTerm = se.ambient();
+  auto diffuseTerm = se.ambient();
   diffuseTerm.scale(ka);
-  GMANColor d = se.diffuse(nf);
+  auto d = se.diffuse(nf);
   d.scale(kd);
   diffuseTerm += d;
 
-  GMANColor specularTerm = se.specular(nf, vf, roughness);
+  auto specularTerm = se.specular(nf, vf, roughness);
   specularTerm.scale(ks);
-  GMANColor tintedSpecular(specularcolor.getRed() * specularTerm.getRed(),
-                           specularcolor.getGreen() * specularTerm.getGreen(),
-                           specularcolor.getBlue() * specularTerm.getBlue());
+  auto tintedSpecular =
+      GMANColor(specularcolor.getRed() * specularTerm.getRed(), specularcolor.getGreen() * specularTerm.getGreen(),
+                specularcolor.getBlue() * specularTerm.getBlue());
 
-  GMANColor paint(se.Cs.getRed() * tex.getRed(), se.Cs.getGreen() * tex.getGreen(), se.Cs.getBlue() * tex.getBlue());
+  auto paint =
+      GMANColor(se.Cs.getRed() * tex.getRed(), se.Cs.getGreen() * tex.getGreen(), se.Cs.getBlue() * tex.getBlue());
 
-  GMANColor lit(paint.getRed() * diffuseTerm.getRed() + tintedSpecular.getRed(),
-                paint.getGreen() * diffuseTerm.getGreen() + tintedSpecular.getGreen(),
-                paint.getBlue() * diffuseTerm.getBlue() + tintedSpecular.getBlue());
+  auto lit = GMANColor(paint.getRed() * diffuseTerm.getRed() + tintedSpecular.getRed(),
+                       paint.getGreen() * diffuseTerm.getGreen() + tintedSpecular.getGreen(),
+                       paint.getBlue() * diffuseTerm.getBlue() + tintedSpecular.getBlue());
 
-  GMANColor const oi = computeOi(se);
+  const auto oi = computeOi(se);
   return GMANColor(oi.getRed() * lit.getRed(), oi.getGreen() * lit.getGreen(), oi.getBlue() * lit.getBlue());
 }
 
@@ -184,7 +184,7 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
   if (opacityname.empty()) {
     return se.Os;
   }
-  RtFloat const coverage = se.texture(opacityname, se.s, se.t).getRed();
+  const auto coverage = se.texture(opacityname, se.s, se.t).getRed();
   return GMANColor(se.Os.getRed() * coverage, se.Os.getGreen() * coverage, se.Os.getBlue() * coverage);
 }
 
@@ -192,13 +192,13 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
 // texture, white when texturename is empty; the headroom the GGX lobe
 // takes is fitted to that textured diffuse, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
-  GMANColor const tex =
+  const auto tex =
       texturename.empty() ? GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0) : se.texture(texturename, se.s, se.t);
 
-  gman::BSDF closure(shadingNormal(se));
-  GMANColor const d = clampAlbedo(GMANColor(kd * se.Cs.getRed() * tex.getRed(), kd * se.Cs.getGreen() * tex.getGreen(),
-                                            kd * se.Cs.getBlue() * tex.getBlue()));
-  GMANColor const s =
+  auto closure = gman::BSDF(shadingNormal(se));
+  const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed() * tex.getRed(), kd * se.Cs.getGreen() * tex.getGreen(),
+                                       kd * se.Cs.getBlue() * tex.getBlue()));
+  const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
   addPlasticLobes(closure, d, s, roughness);
   return closure;

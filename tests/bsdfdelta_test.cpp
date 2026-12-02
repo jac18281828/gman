@@ -176,14 +176,14 @@ GMANVector n0() { return normalized(kN0Unnormalized); }
 
 // tangentFrame(N0).toWorld((sin(theta), 0, cos(theta))).
 GMANVector woAt(double degrees) {
-  double const theta = degrees * std::numbers::pi / 180.0;
-  GMANVector const local(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
+  const auto theta = degrees * std::numbers::pi / 180.0;
+  const auto local = GMANVector(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
   return gman::tangentFrame(n0()).toWorld(local);
 }
 
 // N0 flipped to wo's side.
 GMANVector woNormal(GMANVector const& wo) {
-  GMANVector const n = n0();
+  const auto n = n0();
   return n.dot(wo) < 0.0f ? -n : n;
 }
 
@@ -218,7 +218,7 @@ bool nearRelOrAbs(double value, double expected, double rel, double abs) {
 }
 
 bool colorNearRelOrAbs(GMANColor const& a, GMANColor const& b, double rel, double abs) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRelOrAbs(channelD(a, c), channelD(b, c), rel, abs)) {
       return false;
     }
@@ -227,7 +227,7 @@ bool colorNearRelOrAbs(GMANColor const& a, GMANColor const& b, double rel, doubl
 }
 
 bool colorNearRel(GMANColor const& a, GMANColor const& b, double rel) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRel(channelD(a, c), channelD(b, c), rel)) {
       return false;
     }
@@ -237,7 +237,7 @@ bool colorNearRel(GMANColor const& a, GMANColor const& b, double rel) {
 
 // Every channel of a near a single scalar, relatively.
 bool colorNearRelScalar(GMANColor const& a, double expected, double rel) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRel(channelD(a, c), expected, rel)) {
       return false;
     }
@@ -246,7 +246,7 @@ bool colorNearRelScalar(GMANColor const& a, double expected, double rel) {
 }
 
 bool colorNearAbs(GMANColor const& a, GMANColor const& b, double abs) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (std::fabs(channelD(a, c) - channelD(b, c)) > abs) {
       return false;
     }
@@ -259,25 +259,25 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF buildMirror(GMANColor const& weight) {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addMirror(weight);
   return bsdf;
 }
 
 gman::BSDF buildDielectric(GMANColor const& weight, RtFloat eta) {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addDielectric(weight, eta);
   return bsdf;
 }
 
 gman::BSDF buildDielectricPair(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addDielectric(reflectWeight, transmitWeight, eta);
   return bsdf;
 }
 
 gman::BSDF buildMixture() {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addLambert(kMixtureLambert);
   bsdf.addMirror(kMixtureMirror);
   bsdf.addDielectric(kMixtureDielectric, kEta);
@@ -305,7 +305,7 @@ bool vectorNear(GMANVector const& a, Vec3 const& b, double tol) {
 
 // wo reflected about n: invariant to n's sign.
 Vec3 refReflect(Vec3 const& n, Vec3 const& wo) {
-  double const cosThetaO = vDot(n, wo);
+  const auto cosThetaO = vDot(n, wo);
   return vSub(vScale(n, 2.0 * cosThetaO), wo);
 }
 
@@ -319,8 +319,8 @@ struct RefGeometry {
 };
 
 RefGeometry refGeometry(Vec3 const& normal, Vec3 const& wo, double eta) {
-  double const cosWoN = vDot(normal, wo);
-  bool const entering = cosWoN > 0.0;
+  const auto cosWoN = vDot(normal, wo);
+  const auto entering = cosWoN > 0.0;
   return {entering ? 1.0 : eta, entering ? eta : 1.0, entering ? normal : vNeg(normal), std::fabs(cosWoN)};
 }
 
@@ -340,15 +340,15 @@ struct FRef {
 // cosine, from the two sides' relative indices and wo's cosine against
 // the normal oriented onto wo's side.
 FRef refFresnelFromCos(double etaO, double etaI, double cosThetaO) {
-  double const sinThetaO2 = std::max(0.0, 1.0 - cosThetaO * cosThetaO);
-  double const ratio = etaO / etaI;
-  double const sinThetaT2 = ratio * ratio * sinThetaO2;
+  const auto sinThetaO2 = std::max(0.0, 1.0 - cosThetaO * cosThetaO);
+  const auto ratio = etaO / etaI;
+  const auto sinThetaT2 = ratio * ratio * sinThetaO2;
   if (sinThetaT2 >= 1.0) {
     return {1.0, 0.0, true};
   }
-  double const cosThetaT = std::sqrt(1.0 - sinThetaT2);
-  double const rs = (etaO * cosThetaO - etaI * cosThetaT) / (etaO * cosThetaO + etaI * cosThetaT);
-  double const rp = (etaI * cosThetaO - etaO * cosThetaT) / (etaI * cosThetaO + etaO * cosThetaT);
+  const auto cosThetaT = std::sqrt(1.0 - sinThetaT2);
+  const auto rs = (etaO * cosThetaO - etaI * cosThetaT) / (etaO * cosThetaO + etaI * cosThetaT);
+  const auto rp = (etaI * cosThetaO - etaO * cosThetaT) / (etaI * cosThetaO + etaO * cosThetaT);
   return {0.5 * (rs * rs + rp * rp), cosThetaT, false};
 }
 
@@ -356,11 +356,11 @@ FRef refFresnelFromCos(double etaO, double etaI, double cosThetaO) {
 // relative index: checkReference's own self-check uses this apart from any
 // float wo.
 FRef refFAtAngle(double degrees, double eta) {
-  double const theta = degrees * std::numbers::pi / 180.0;
-  double const cosWoN = std::cos(theta);
-  bool const entering = cosWoN > 0.0;
-  double const etaO = entering ? 1.0 : eta;
-  double const etaI = entering ? eta : 1.0;
+  const auto theta = degrees * std::numbers::pi / 180.0;
+  const auto cosWoN = std::cos(theta);
+  const auto entering = cosWoN > 0.0;
+  const auto etaO = entering ? 1.0 : eta;
+  const auto etaI = entering ? eta : 1.0;
   return refFresnelFromCos(etaO, etaI, std::fabs(cosWoN));
 }
 
@@ -375,24 +375,24 @@ void checkReference() {
       {0.0, 0.04},         {45.0, 0.05023991},  {60.0, 0.08918671}, {89.0, 0.90418495},
       {139.0, 0.37975127}, {150.0, 0.05519017}, {180.0, 0.04},
   };
-  bool fOk = true;
+  auto fOk = true;
   for (auto const& c : cases) {
     fOk = fOk && std::fabs(refFAtAngle(c.angleDeg, kEta).f - c.expectedF) <= kReferenceTol;
   }
   check(fOk, "reference: F at 0, 45, 60, 89, 139, 150 and 180 degrees matches the pinned values within 1e-7");
 
-  FRef const tir = refFAtAngle(kTirAngleDeg, kEta);
+  const auto tir = refFAtAngle(kTirAngleDeg, kEta);
   check(tir.tir && tir.f == 1.0, "reference: F at 120 degrees is total internal reflection, F exactly 1");
 
-  FRef const enter41 = refFresnelFromCos(1.0, kEta, std::cos(41.0 * std::numbers::pi / 180.0));
-  FRef const enter30 = refFresnelFromCos(1.0, kEta, std::cos(30.0 * std::numbers::pi / 180.0));
+  const auto enter41 = refFresnelFromCos(1.0, kEta, std::cos(41.0 * std::numbers::pi / 180.0));
+  const auto enter30 = refFresnelFromCos(1.0, kEta, std::cos(30.0 * std::numbers::pi / 180.0));
   check(std::fabs(enter41.f - 0.04646058) <= kReferenceTol,
         "reference: F entering from index 1 at 41 degrees incidence matches 0.04646058 within 1e-7");
   check(std::fabs(enter30.f - 0.04152263) <= kReferenceTol,
         "reference: F entering from index 1 at 30 degrees incidence matches 0.04152263 within 1e-7");
 
-  double const scaleAt0 = 1.0 / (static_cast<double>(kEta) * static_cast<double>(kEta));
-  double const scaleAt180 = static_cast<double>(kEta) * static_cast<double>(kEta);
+  const auto scaleAt0 = 1.0 / (static_cast<double>(kEta) * static_cast<double>(kEta));
+  const auto scaleAt180 = static_cast<double>(kEta) * static_cast<double>(kEta);
   check(std::fabs(scaleAt0 - 0.44444444) <= kReferenceTol,
         "reference: the scale at 0 degrees is 0.44444444 within 1e-7");
   check(std::fabs(scaleAt180 - 2.25) <= kReferenceTol, "reference: the scale at 180 degrees is 2.25 within 1e-7");
@@ -401,7 +401,7 @@ void checkReference() {
   check(std::fabs((1.0 - 0.04) * scaleAt180 - 2.16) <= kReferenceTol,
         "reference: a white transmission's c at 180 degrees is 2.16 within 1e-7");
 
-  double const criticalAngleDeg = std::asin(1.0 / static_cast<double>(kEta)) * 180.0 / std::numbers::pi;
+  const auto criticalAngleDeg = std::asin(1.0 / static_cast<double>(kEta)) * 180.0 / std::numbers::pi;
   check(std::fabs(criticalAngleDeg - 41.8103149) <= kReferenceTol,
         "reference: the critical angle inside is 41.8103149 degrees within 1e-7");
 }
@@ -409,22 +409,26 @@ void checkReference() {
 // ---- The mirror. ----
 
 void checkMirror() {
-  gman::BSDF const closure = buildMirror(kR);
-  Vec3 const n0d = toVec3(n0());
+  const auto closure = buildMirror(kR);
+  const auto n0d = toVec3(n0());
 
-  for (std::size_t k = 0; k < kMirrorAngleCount; ++k) {
-    double const angle = kMirrorAnglesDeg[k];
-    GMANVector const wo = woAt(angle);
-    Vec3 const woD = toVec3(wo);
-    Vec3 const reflectedD = refReflect(n0d, woD);
-    std::string const name = "mirror, " + angleName(angle);
-    std::uint32_t const dim = kDimMirrorMain + 2u * static_cast<std::uint32_t>(k);
+  for (auto k = std::size_t{0}; k < kMirrorAngleCount; ++k) {
+    const auto angle = kMirrorAnglesDeg[k];
+    const auto wo = woAt(angle);
+    const auto woD = toVec3(wo);
+    const auto reflectedD = refReflect(n0d, woD);
+    const auto name = "mirror, " + angleName(angle);
+    const auto dim = kDimMirrorMain + 2u * static_cast<std::uint32_t>(k);
 
-    bool succOk = true, deltaOk = true, dirOk = true, pdfOk = true, cOk = true;
-    std::vector<GMANVector> wis;
+    auto succOk = true;
+    auto deltaOk = true;
+    auto dirOk = true;
+    auto pdfOk = true;
+    auto cOk = true;
+    auto wis = std::vector<GMANVector>();
     wis.reserve(kMirrorDraws);
-    for (std::uint32_t i = 0; i < kMirrorDraws; ++i) {
-      gman::BSDFSample const s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    for (auto i = std::uint32_t{0}; i < kMirrorDraws; ++i) {
+      const auto s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
       succOk = succOk && s.pdf > 0.0f;
       if (!(s.pdf > 0.0f)) {
         continue;
@@ -441,16 +445,16 @@ void checkMirror() {
     check(pdfOk, name + ": every draw's pdf is 1 within 1e-6");
     check(cOk, name + ": every draw's c equals R within 1e-5 relative per channel");
 
-    bool ownOffOk = true;
+    auto ownOffOk = true;
     for (auto const& wi : wis) {
       ownOffOk = ownOffOk && colorExactly(closure.eval(wo, wi), kBlack) && closure.pdf(wo, wi) == 0.0f;
     }
     check(ownOffOk, name + ": eval is black and pdf is 0 at each draw's own wi");
 
-    std::uint32_t const sphereDim = kDimMirrorSphere + 2u * static_cast<std::uint32_t>(k);
-    bool sphereOffOk = true;
-    for (std::uint32_t i = 0; i < kSphereDraws; ++i) {
-      GMANVector const dir = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
+    const auto sphereDim = kDimMirrorSphere + 2u * static_cast<std::uint32_t>(k);
+    auto sphereOffOk = true;
+    for (auto i = std::uint32_t{0}; i < kSphereDraws; ++i) {
+      const auto dir = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
       sphereOffOk = sphereOffOk && colorExactly(closure.eval(wo, dir), kBlack) && closure.pdf(wo, dir) == 0.0f;
     }
     check(sphereOffOk, name + ": eval is black and pdf is 0 at 2^12 uniformSphere directions");
@@ -459,14 +463,14 @@ void checkMirror() {
 
 // The mirror's own reciprocity: the draw from wi returns wo with the same c.
 void checkMirrorReciprocity() {
-  gman::BSDF const closure = buildMirror(kR);
-  bool ok = true;
-  for (std::size_t k = 0; k < kMirrorAngleCount; ++k) {
-    GMANVector const wo = woAt(kMirrorAnglesDeg[k]);
-    gman::BSDFSample const forward = closure.sample(wo, kFixedU1, kFixedU2);
-    GMANColor const c1 = drawC(forward.f, n0().dot(forward.wi));
-    gman::BSDFSample const backward = closure.sample(forward.wi, kFixedU1, kFixedU2);
-    GMANColor const c2 = drawC(backward.f, n0().dot(backward.wi));
+  const auto closure = buildMirror(kR);
+  auto ok = true;
+  for (auto k = std::size_t{0}; k < kMirrorAngleCount; ++k) {
+    const auto wo = woAt(kMirrorAnglesDeg[k]);
+    const auto forward = closure.sample(wo, kFixedU1, kFixedU2);
+    const auto c1 = drawC(forward.f, n0().dot(forward.wi));
+    const auto backward = closure.sample(forward.wi, kFixedU1, kFixedU2);
+    const auto c2 = drawC(backward.f, n0().dot(backward.wi));
     ok = ok && vectorNear(backward.wi, toVec3(wo), kDirTol) && colorNearRel(c2, c1, kWeightRelTol);
   }
   check(ok, "reciprocity, mirror: at each of the mirror's own wo angles, the draw from wi returns wo within 1e-5 "
@@ -490,43 +494,50 @@ struct DielectricAngleResult {
 // those same draws.
 DielectricAngleResult checkDielectricAngle(double angle, RefGeometry const& geo, FRef const& fr, double scale,
                                            std::size_t angleIndex) {
-  GMANVector const wo = woAt(angle);
-  RtFloat const cosThetaO = n0().dot(wo);
-  std::string const name = "dielectric, " + angleName(angle);
-  bool const pairedCheck = angle == 60.0;
-  std::uint32_t const dim = kDimDielectricMain + 2u * static_cast<std::uint32_t>(angleIndex);
-  std::uint32_t const sphereDim = kDimDielectricSphere + 2u * static_cast<std::uint32_t>(angleIndex);
+  const auto wo = woAt(angle);
+  const auto cosThetaO = n0().dot(wo);
+  const auto name = "dielectric, " + angleName(angle);
+  const auto pairedCheck = angle == 60.0;
+  const auto dim = kDimDielectricMain + 2u * static_cast<std::uint32_t>(angleIndex);
+  const auto sphereDim = kDimDielectricSphere + 2u * static_cast<std::uint32_t>(angleIndex);
 
-  gman::BSDF const closure = buildDielectric(kWhite, kEta);
-  gman::BSDF const closureR = buildDielectric(kR, kEta);
-  Vec3 const n0d = toVec3(n0());
-  Vec3 const woD = toVec3(wo);
-  Vec3 const reflectedD = refReflect(n0d, woD);
-  Vec3 const transmittedD =
+  const auto closure = buildDielectric(kWhite, kEta);
+  const auto closureR = buildDielectric(kR, kEta);
+  const auto n0d = toVec3(n0());
+  const auto woD = toVec3(wo);
+  const auto reflectedD = refReflect(n0d, woD);
+  const auto transmittedD =
       fr.tir ? Vec3{0.0, 0.0, 0.0} : refRefract(geo.nOriented, woD, geo.etaO / geo.etaI, geo.cosThetaO, fr.cosThetaT);
 
   DielectricAngleResult result;
-  std::uint32_t successes = 0, reflected = 0;
-  bool deltaOk = true;
-  bool reflectDirOk = true, reflectPdfOk = true, reflectCOk = true;
-  bool transmitDirOk = true, transmitPdfOk = true, transmitCOk = true;
-  bool ownOffOk = true, energyRatioOk = true, pairedOk = true;
+  auto successes = std::uint32_t{0};
+  auto reflected = std::uint32_t{0};
+  auto deltaOk = true;
+  auto reflectDirOk = true;
+  auto reflectPdfOk = true;
+  auto reflectCOk = true;
+  auto transmitDirOk = true;
+  auto transmitPdfOk = true;
+  auto transmitCOk = true;
+  auto ownOffOk = true;
+  auto energyRatioOk = true;
+  auto pairedOk = true;
 
-  for (std::uint32_t i = 0; i < kDielectricDraws; ++i) {
-    RtFloat const u1 = uniform(i, dim);
-    RtFloat const u2 = uniform(i, dim + 1u);
-    gman::BSDFSample const s = closure.sample(wo, u1, u2);
+  for (auto i = std::uint32_t{0}; i < kDielectricDraws; ++i) {
+    const auto u1 = uniform(i, dim);
+    const auto u2 = uniform(i, dim + 1u);
+    const auto s = closure.sample(wo, u1, u2);
     if (!(s.pdf > 0.0f)) {
       continue;
     }
     ++successes;
     deltaOk = deltaOk && s.isDelta && s.lobeIndex == 0;
 
-    RtFloat const cosThetaI = n0().dot(s.wi);
-    bool const isReflected = cosThetaO * cosThetaI > 0.0f;
-    GMANColor const c = drawC(s.f, cosThetaI);
-    double const drawScale = isReflected ? 1.0 : scale;
-    for (int ch = 0; ch < 3; ++ch) {
+    const auto cosThetaI = n0().dot(s.wi);
+    const auto isReflected = cosThetaO * cosThetaI > 0.0f;
+    const auto c = drawC(s.f, cosThetaI);
+    const auto drawScale = isReflected ? 1.0 : scale;
+    for (auto ch = 0; ch < 3; ++ch) {
       energyRatioOk =
           energyRatioOk && nearRel(channelD(c, ch) / static_cast<double>(s.pdf) / drawScale, 1.0, kEnergyRatioRelTol);
     }
@@ -553,11 +564,11 @@ DielectricAngleResult checkDielectricAngle(double angle, RefGeometry const& geo,
     ownOffOk = ownOffOk && colorExactly(closure.eval(wo, s.wi), kBlack) && closure.pdf(wo, s.wi) == 0.0f;
 
     if (pairedCheck) {
-      gman::BSDFSample const sR = closureR.sample(wo, u1, u2);
-      GMANColor const cR = drawC(sR.f, n0().dot(sR.wi));
-      GMANColor const expectedCR(static_cast<RtFloat>(channelD(c, 0) * kR.getRed()),
-                                 static_cast<RtFloat>(channelD(c, 1) * kR.getGreen()),
-                                 static_cast<RtFloat>(channelD(c, 2) * kR.getBlue()));
+      const auto sR = closureR.sample(wo, u1, u2);
+      const auto cR = drawC(sR.f, n0().dot(sR.wi));
+      const auto expectedCR = GMANColor(static_cast<RtFloat>(channelD(c, 0) * kR.getRed()),
+                                        static_cast<RtFloat>(channelD(c, 1) * kR.getGreen()),
+                                        static_cast<RtFloat>(channelD(c, 2) * kR.getBlue()));
       pairedOk = pairedOk && sR.pdf > 0.0f && colorNearRel(cR, expectedCR, kWeightRelTol);
     }
   }
@@ -581,18 +592,18 @@ DielectricAngleResult checkDielectricAngle(double angle, RefGeometry const& geo,
     check(reflected == successes && successes == kDielectricDraws,
           name + ": at total internal reflection, every draw reflects");
   } else {
-    double const n = static_cast<double>(successes);
-    double const fraction = static_cast<double>(reflected) / n;
-    double const sigma = std::sqrt(fr.f * (1.0 - fr.f) / n);
+    const auto n = static_cast<double>(successes);
+    const auto fraction = static_cast<double>(reflected) / n;
+    const auto sigma = std::sqrt(fr.f * (1.0 - fr.f) / n);
     std::printf("info: %s: reflected fraction %.6f against F %.6f, sigma %.6f (%.3f sigma)\n", name.c_str(), fraction,
                 fr.f, sigma, sigma > 0.0 ? std::fabs(fraction - fr.f) / sigma : 0.0);
     check(std::fabs(fraction - fr.f) <= std::max(5.0 * sigma, kFractionFloor),
           name + ": the reflected fraction of all draws is within 5sigma of F");
   }
 
-  bool sphereOffOk = true;
-  for (std::uint32_t i = 0; i < kSphereDraws; ++i) {
-    GMANVector const dir = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
+  auto sphereOffOk = true;
+  for (auto i = std::uint32_t{0}; i < kSphereDraws; ++i) {
+    const auto dir = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
     sphereOffOk = sphereOffOk && colorExactly(closure.eval(wo, dir), kBlack) && closure.pdf(wo, dir) == 0.0f;
   }
   check(sphereOffOk, name + ": eval is black and pdf is 0 at 2^12 uniformSphere directions");
@@ -603,19 +614,19 @@ DielectricAngleResult checkDielectricAngle(double angle, RefGeometry const& geo,
 // Energy, from the same first-reflected/first-transmitted draws the
 // dielectric's own checks captured.
 void checkDielectricEnergy(DielectricAngleResult const& result, FRef const& fr, double scale, double angle) {
-  std::string const name = "energy, dielectric, " + angleName(angle);
+  const auto name = "energy, dielectric, " + angleName(angle);
   if (fr.tir) {
     check(result.hasFirstReflected && colorNearAbs(result.firstReflectedC, kWhite, kWeightRelTol),
           name + ": at total internal reflection, the reflected c alone is 1 within 1e-5");
     return;
   }
-  bool const bothOccurred = result.hasFirstReflected && result.hasFirstTransmitted;
+  const auto bothOccurred = result.hasFirstReflected && result.hasFirstTransmitted;
   check(bothOccurred, name + ": both a reflected and a transmitted draw occur");
   if (!bothOccurred) {
     return;
   }
-  GMANColor const transmittedOverScale = scaled(result.firstTransmittedC, 1.0 / scale);
-  GMANColor const sum = summed(result.firstReflectedC, transmittedOverScale);
+  const auto transmittedOverScale = scaled(result.firstTransmittedC, 1.0 / scale);
+  const auto sum = summed(result.firstReflectedC, transmittedOverScale);
   check(colorNearAbs(sum, kWhite, kWeightRelTol),
         name + ": the first reflected draw's c plus the first transmitted draw's c divided by its scale is 1 "
                "within 1e-5");
@@ -627,24 +638,26 @@ void checkDielectricEnergy(DielectricAngleResult const& result, FRef const& fr, 
 // reflected pdf, and Veach's generalized reciprocity on c and c'.
 void checkDielectricReciprocity(DielectricAngleResult const& result, RefGeometry const& geo, FRef const& fr,
                                 double angle, std::uint32_t dim) {
-  std::string const name = "reciprocity, dielectric, " + angleName(angle);
+  const auto name = "reciprocity, dielectric, " + angleName(angle);
   if (!result.hasFirstTransmitted) {
     check(false, name + ": a transmitted draw exists to test reciprocity from");
     return;
   }
-  gman::BSDF const closure = buildDielectric(kWhite, kEta);
-  GMANVector const wi = result.firstTransmittedWi;
-  Vec3 const woRef = toVec3(woAt(angle));
+  const auto closure = buildDielectric(kWhite, kEta);
+  const auto wi = result.firstTransmittedWi;
+  const auto woRef = toVec3(woAt(angle));
 
-  bool backDirOk = true, reflectPdfOk = true, foundBack = false;
-  GMANColor cPrime(0.0f, 0.0f, 0.0f);
-  for (std::uint32_t i = 0; i < kReciprocityDraws; ++i) {
-    gman::BSDFSample const s = closure.sample(wi, uniform(i, dim), uniform(i, dim + 1u));
+  auto backDirOk = true;
+  auto reflectPdfOk = true;
+  auto foundBack = false;
+  auto cPrime = GMANColor(0.0f, 0.0f, 0.0f);
+  for (auto i = std::uint32_t{0}; i < kReciprocityDraws; ++i) {
+    const auto s = closure.sample(wi, uniform(i, dim), uniform(i, dim + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
-    RtFloat const cosThetaO2 = n0().dot(wi);
-    RtFloat const cosThetaI2 = n0().dot(s.wi);
+    const auto cosThetaO2 = n0().dot(wi);
+    const auto cosThetaI2 = n0().dot(s.wi);
     if (cosThetaO2 * cosThetaI2 > 0.0f) {
       reflectPdfOk = reflectPdfOk && std::fabs(static_cast<double>(s.pdf) - fr.f) <= kFAbsTol;
     } else {
@@ -661,32 +674,32 @@ void checkDielectricReciprocity(DielectricAngleResult const& result, RefGeometry
   if (!foundBack) {
     return;
   }
-  double const lhsFactor = (geo.etaI / geo.etaO) * (geo.etaI / geo.etaO);
-  double const rhsFactor = (geo.etaO / geo.etaI) * (geo.etaO / geo.etaI);
-  bool reciprocityOk = true;
-  for (int ch = 0; ch < 3; ++ch) {
-    double const lhs = channelD(result.firstTransmittedC, ch) * lhsFactor;
-    double const rhs = channelD(cPrime, ch) * rhsFactor;
+  const auto lhsFactor = (geo.etaI / geo.etaO) * (geo.etaI / geo.etaO);
+  const auto rhsFactor = (geo.etaO / geo.etaI) * (geo.etaO / geo.etaI);
+  auto reciprocityOk = true;
+  for (auto ch = 0; ch < 3; ++ch) {
+    const auto lhs = channelD(result.firstTransmittedC, ch) * lhsFactor;
+    const auto rhs = channelD(cPrime, ch) * rhsFactor;
     reciprocityOk = reciprocityOk && nearRel(lhs, rhs, kWeightRelTol);
   }
   check(reciprocityOk, name + ": c * (eta_i / eta_o)^2 equals c' * (eta_o / eta_i)^2 within 1e-5 relative");
 }
 
 void checkDielectric() {
-  Vec3 const n0d = toVec3(n0());
+  const auto n0d = toVec3(n0());
   DielectricAngleResult results[kDielectricAngleCount];
   RefGeometry geos[kDielectricAngleCount];
   FRef frs[kDielectricAngleCount];
   double scales[kDielectricAngleCount];
 
-  for (std::size_t k = 0; k < kDielectricAngleCount; ++k) {
-    double const angle = kDielectricAnglesDeg[k];
-    GMANVector const wo = woAt(angle);
-    Vec3 const woD = toVec3(wo);
-    RefGeometry const geo = refGeometry(n0d, woD, static_cast<double>(kEta));
-    FRef const fr = refFresnelFromCos(geo.etaO, geo.etaI, geo.cosThetaO);
-    double const ratio = geo.etaO / geo.etaI;
-    double const scale = ratio * ratio;
+  for (auto k = std::size_t{0}; k < kDielectricAngleCount; ++k) {
+    const auto angle = kDielectricAnglesDeg[k];
+    const auto wo = woAt(angle);
+    const auto woD = toVec3(wo);
+    const auto geo = refGeometry(n0d, woD, static_cast<double>(kEta));
+    const auto fr = refFresnelFromCos(geo.etaO, geo.etaI, geo.cosThetaO);
+    const auto ratio = geo.etaO / geo.etaI;
+    const auto scale = ratio * ratio;
 
     geos[k] = geo;
     frs[k] = fr;
@@ -694,16 +707,16 @@ void checkDielectric() {
     results[k] = checkDielectricAngle(angle, geo, fr, scale, k);
   }
 
-  for (std::size_t k = 0; k < kDielectricAngleCount; ++k) {
+  for (auto k = std::size_t{0}; k < kDielectricAngleCount; ++k) {
     checkDielectricEnergy(results[k], frs[k], scales[k], kDielectricAnglesDeg[k]);
   }
 
-  std::uint32_t backCounter = 0;
-  for (std::size_t k = 0; k < kDielectricAngleCount; ++k) {
+  auto backCounter = std::uint32_t{0};
+  for (auto k = std::size_t{0}; k < kDielectricAngleCount; ++k) {
     if (kDielectricAnglesDeg[k] == kTirAngleDeg || kDielectricAnglesDeg[k] == kNearCriticalAngleDeg) {
       continue;
     }
-    std::uint32_t const dim = kDimReciprocityBack + 2u * backCounter;
+    const auto dim = kDimReciprocityBack + 2u * backCounter;
     ++backCounter;
     checkDielectricReciprocity(results[k], geos[k], frs[k], kDielectricAnglesDeg[k], dim);
   }
@@ -717,44 +730,51 @@ void checkDielectric() {
 // real sample() run's counts from N * mass, over the 64 Lambert bins plus
 // one pooled delta bin, bins below 20 expected pooled into one.
 void checkMixtureAngle(double angle, std::uint32_t dim) {
-  GMANVector const wo = woAt(angle);
-  gman::BSDF const closure = buildMixture();
-  RtFloat const cosThetaO = n0().dot(wo);
-  std::string const name = "mixture, " + angleName(angle);
+  const auto wo = woAt(angle);
+  const auto closure = buildMixture();
+  const auto cosThetaO = n0().dot(wo);
+  const auto name = "mixture, " + angleName(angle);
 
-  Vec3 const n0d = toVec3(n0());
-  Vec3 const woD = toVec3(wo);
-  RefGeometry const geo = refGeometry(n0d, woD, static_cast<double>(kEta));
-  FRef const fr = refFresnelFromCos(geo.etaO, geo.etaI, geo.cosThetaO);
-  double const ratio = geo.etaO / geo.etaI;
-  double const scale = ratio * ratio;
+  const auto n0d = toVec3(n0());
+  const auto woD = toVec3(wo);
+  const auto geo = refGeometry(n0d, woD, static_cast<double>(kEta));
+  const auto fr = refFresnelFromCos(geo.etaO, geo.etaI, geo.cosThetaO);
+  const auto ratio = geo.etaO / geo.etaI;
+  const auto scale = ratio * ratio;
 
   check(colorExactly(closure.rhoD(), kMixtureLambert), name + ": rhoD is exactly (0.3, 0.2, 0.1)");
   check(closure.lobeCount() == 3, name + ": lobeCount is 3");
-  GMANColor const expectedEval = scaled(kMixtureLambert, std::numbers::inv_pi);
+  const auto expectedEval = scaled(kMixtureLambert, std::numbers::inv_pi);
   check(colorNearRel(closure.eval(wo, wo), expectedEval, kTightRelTol),
         name + ": eval on wo's side is (0.3, 0.2, 0.1)/pi within 1e-6 relative");
-  double const expectedPdf = 0.2 * std::fabs(static_cast<double>(cosThetaO)) / std::numbers::pi;
+  const auto expectedPdf = 0.2 * std::fabs(static_cast<double>(cosThetaO)) / std::numbers::pi;
   check(nearRel(static_cast<double>(closure.pdf(wo, wo)), expectedPdf, kTightRelTol),
         name + ": pdf is 0.2 * |cos(theta_i)| / pi within 1e-6 relative");
 
-  std::uint32_t successes = 0, lobe0 = 0, lobe1 = 0, lobe2Reflected = 0, lobe2Transmitted = 0, deltaSuccesses = 0;
-  bool lambertReportOk = true, mirrorReportOk = true, dielectricReportOk = true;
-  std::vector<GMANVector> lambertWis;
+  auto successes = std::uint32_t{0};
+  auto lobe0 = std::uint32_t{0};
+  auto lobe1 = std::uint32_t{0};
+  auto lobe2Reflected = std::uint32_t{0};
+  auto lobe2Transmitted = std::uint32_t{0};
+  auto deltaSuccesses = std::uint32_t{0};
+  auto lambertReportOk = true;
+  auto mirrorReportOk = true;
+  auto dielectricReportOk = true;
+  auto lambertWis = std::vector<GMANVector>();
   std::vector<double> energyTerms[3];
   for (auto& t : energyTerms) {
     t.assign(kMixtureDraws, 0.0);
   }
 
-  for (std::uint32_t i = 0; i < kMixtureDraws; ++i) {
-    gman::BSDFSample const s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+  for (auto i = std::uint32_t{0}; i < kMixtureDraws; ++i) {
+    const auto s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
     ++successes;
-    RtFloat const cosThetaI = n0().dot(s.wi);
-    double const cosThetaIAbs = std::fabs(static_cast<double>(cosThetaI));
-    for (int ch = 0; ch < 3; ++ch) {
+    const auto cosThetaI = n0().dot(s.wi);
+    const auto cosThetaIAbs = std::fabs(static_cast<double>(cosThetaI));
+    for (auto ch = 0; ch < 3; ++ch) {
       energyTerms[ch][i] = channelD(s.f, ch) * cosThetaIAbs / static_cast<double>(s.pdf);
     }
 
@@ -767,13 +787,13 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
     } else if (s.lobeIndex == 1) {
       ++lobe1;
       ++deltaSuccesses;
-      GMANColor const c = drawC(s.f, cosThetaI);
+      const auto c = drawC(s.f, cosThetaI);
       mirrorReportOk = mirrorReportOk && s.isDelta && std::fabs(static_cast<double>(s.pdf) - 0.2) <= kDeltaPdfTol &&
                        colorNearRel(c, kMixtureMirror, kWeightRelTol);
     } else {
       ++deltaSuccesses;
-      GMANColor const c = drawC(s.f, cosThetaI);
-      bool const isReflected = cosThetaO * cosThetaI > 0.0f;
+      const auto c = drawC(s.f, cosThetaI);
+      const auto isReflected = cosThetaO * cosThetaI > 0.0f;
       if (isReflected) {
         ++lobe2Reflected;
         dielectricReportOk = dielectricReportOk && s.isDelta &&
@@ -796,7 +816,7 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
                "relative");
   check(dielectricReportOk, name + ": a dielectric draw reports isDelta true and its branch's pdf and c within 1e-5");
 
-  double const n = static_cast<double>(kMixtureDraws);
+  const auto n = static_cast<double>(kMixtureDraws);
   struct FractionCase {
     std::uint32_t count;
     double p;
@@ -809,8 +829,8 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
       {lobe2Transmitted, 0.6 * (1.0 - fr.f), "lobeIndex 2 transmitted"},
   };
   for (auto const& fc : fractionCases) {
-    double const fraction = static_cast<double>(fc.count) / n;
-    double const sigma = std::sqrt(fc.p * (1.0 - fc.p) / n);
+    const auto fraction = static_cast<double>(fc.count) / n;
+    const auto sigma = std::sqrt(fc.p * (1.0 - fc.p) / n);
     std::printf("info: %s, %s: fraction %.7f against %.7f, sigma %.7f (%.3f sigma)\n", name.c_str(), fc.label, fraction,
                 fc.p, sigma, sigma > 0.0 ? std::fabs(fraction - fc.p) / sigma : 0.0);
     check(std::fabs(fraction - fc.p) <= std::max(5.0 * sigma, kFractionFloor),
@@ -818,52 +838,53 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
   }
 
   // The 64 Lambert bins plus the delta successes' pooled bin.
-  GMANVector const normal = woNormal(wo);
-  gman::TangentFrame const frame = gman::tangentFrame(normal);
-  double const dCos = 1.0 / kBins;
-  double const dPhi = 2.0 * std::numbers::pi / kBins;
-  double const cellArea = (dCos / kMassPoints) * (dPhi / kMassPoints);
+  const auto normal = woNormal(wo);
+  const auto frame = gman::tangentFrame(normal);
+  const auto dCos = 1.0 / kBins;
+  const auto dPhi = 2.0 * std::numbers::pi / kBins;
+  const auto cellArea = (dCos / kMassPoints) * (dPhi / kMassPoints);
 
-  std::vector<double> counts(static_cast<std::size_t>(kBins) * static_cast<std::size_t>(kBins), 0.0);
+  auto counts = std::vector<double>(static_cast<std::size_t>(kBins) * static_cast<std::size_t>(kBins), 0.0);
   for (auto const& wi : lambertWis) {
-    GMANVector const local = frame.toLocal(wi);
-    double phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
+    const auto local = frame.toLocal(wi);
+    auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
     if (phi < 0.0) {
       phi += 2.0 * std::numbers::pi;
     }
-    int const cosBin = std::clamp(static_cast<int>(static_cast<double>(local.getZ()) / dCos), 0, kBins - 1);
-    int const phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
+    const auto cosBin = std::clamp(static_cast<int>(static_cast<double>(local.getZ()) / dCos), 0, kBins - 1);
+    const auto phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
     counts[static_cast<std::size_t>(cosBin * kBins + phiBin)] += 1.0;
   }
 
-  double const nSuccesses = static_cast<double>(successes);
-  double lambertMassSum = 0.0;
-  double pooledMass = 0.0, pooledCount = 0.0;
-  bool binsOk = true;
-  double maxDeviationSigma = 0.0;
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
-      double mass = 0.0;
-      for (int a = 0; a < kMassPoints; ++a) {
-        double const cosTheta = (i + (a + 0.5) / kMassPoints) * dCos;
-        double const sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
-        for (int b = 0; b < kMassPoints; ++b) {
-          double const phi = (j + (b + 0.5) / kMassPoints) * dPhi;
-          GMANVector const local(static_cast<RtFloat>(sinTheta * std::cos(phi)),
-                                 static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
+  const auto nSuccesses = static_cast<double>(successes);
+  auto lambertMassSum = 0.0;
+  auto pooledMass = 0.0;
+  auto pooledCount = 0.0;
+  auto binsOk = true;
+  auto maxDeviationSigma = 0.0;
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
+      auto mass = 0.0;
+      for (auto a = 0; a < kMassPoints; ++a) {
+        const auto cosTheta = (i + (a + 0.5) / kMassPoints) * dCos;
+        const auto sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
+        for (auto b = 0; b < kMassPoints; ++b) {
+          const auto phi = (j + (b + 0.5) / kMassPoints) * dPhi;
+          const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
+                                        static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
           mass += static_cast<double>(closure.pdf(wo, frame.toWorld(local))) * cellArea;
         }
       }
       lambertMassSum += mass;
-      double const expected = nSuccesses * mass;
-      double const count = counts[static_cast<std::size_t>(i * kBins + j)];
+      const auto expected = nSuccesses * mass;
+      const auto count = counts[static_cast<std::size_t>(i * kBins + j)];
       if (expected < kMinBinCount) {
         pooledMass += mass;
         pooledCount += count;
         continue;
       }
-      double const sigma = std::sqrt(expected * (1.0 - mass));
-      double const deviation = std::fabs(count - expected);
+      const auto sigma = std::sqrt(expected * (1.0 - mass));
+      const auto deviation = std::fabs(count - expected);
       binsOk = binsOk && deviation <= 5.0 * sigma;
       if (sigma > 0.0) {
         maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
@@ -871,24 +892,24 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
     }
   }
 
-  double const deltaMass = 0.8;
-  double const deltaExpected = nSuccesses * deltaMass;
-  double const deltaCount = static_cast<double>(deltaSuccesses);
+  const auto deltaMass = 0.8;
+  const auto deltaExpected = nSuccesses * deltaMass;
+  const auto deltaCount = static_cast<double>(deltaSuccesses);
   if (deltaExpected < kMinBinCount) {
     pooledMass += deltaMass;
     pooledCount += deltaCount;
   } else {
-    double const sigma = std::sqrt(deltaExpected * (1.0 - deltaMass));
-    double const deviation = std::fabs(deltaCount - deltaExpected);
+    const auto sigma = std::sqrt(deltaExpected * (1.0 - deltaMass));
+    const auto deviation = std::fabs(deltaCount - deltaExpected);
     binsOk = binsOk && deviation <= 5.0 * sigma;
     if (sigma > 0.0) {
       maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
     }
   }
   if (pooledMass > 0.0) {
-    double const expected = nSuccesses * pooledMass;
-    double const sigma = std::sqrt(expected * (1.0 - pooledMass));
-    double const deviation = std::fabs(pooledCount - expected);
+    const auto expected = nSuccesses * pooledMass;
+    const auto sigma = std::sqrt(expected * (1.0 - pooledMass));
+    const auto deviation = std::fabs(pooledCount - expected);
     binsOk = binsOk && deviation <= 5.0 * sigma;
     if (sigma > 0.0) {
       maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
@@ -899,9 +920,9 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
   check(std::fabs(lambertMassSum - 0.2) <= kMassSumTol, name + ": the lambert masses sum to 0.2 within 1e-4");
   check(binsOk, name + ": every bin count, the delta bin included, is within 5sigma of N * mass");
 
-  double const expectedMean = angle == kMixtureAnglesDeg[0] ? kMixtureExpectedMean[0] : kMixtureExpectedMean[1];
-  for (int ch = 0; ch < 3; ++ch) {
-    GmanMeanStderr const stat = meanStderr(energyTerms[ch]);
+  const auto expectedMean = angle == kMixtureAnglesDeg[0] ? kMixtureExpectedMean[0] : kMixtureExpectedMean[1];
+  for (auto ch = 0; ch < 3; ++ch) {
+    const auto stat = meanStderr(energyTerms[ch]);
     std::printf("info: %s, channel %d: mean %.7f, sigma %.7f, expected %.7f\n", name.c_str(), ch, stat.mean,
                 stat.stderrOfMean, expectedMean);
     checkNear(stat.mean, expectedMean, stat.stderrOfMean, kEnergyFloor,
@@ -911,8 +932,8 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
 }
 
 void checkMixture() {
-  for (std::size_t k = 0; k < 2; ++k) {
-    std::uint32_t const dim = kDimMixtureMain + 2u * static_cast<std::uint32_t>(k);
+  for (auto k = std::size_t{0}; k < 2; ++k) {
+    const auto dim = kDimMixtureMain + 2u * static_cast<std::uint32_t>(k);
     checkMixtureAngle(kMixtureAnglesDeg[k], dim);
   }
 }
@@ -920,24 +941,24 @@ void checkMixture() {
 // ---- Clamps, eta, capacity and failed draws. ----
 
 void checkClampsEtaCapacityFailedDraws() {
-  gman::BSDF mirrorClosure(n0());
+  auto mirrorClosure = gman::BSDF(n0());
   mirrorClosure.addMirror(kOutOfRangeWeight);
   check(mirrorClosure.lobeCount() == 1 && mirrorClosure.lobe(0).kind == gman::LobeKind::mirror &&
             colorExactly(mirrorClosure.lobe(0).weight, kOutOfRangeClamped) && mirrorClosure.lobe(0).alpha == 0.0f &&
             mirrorClosure.lobe(0).eta == 0.0f,
         "addMirror((1.4, 0.2, -0.3)) yields weight exactly (1, 0.2, 0), alpha 0 and eta 0");
 
-  gman::BSDF dielectricClosure(n0());
+  auto dielectricClosure = gman::BSDF(n0());
   dielectricClosure.addDielectric(kOutOfRangeWeight, kEta);
   check(dielectricClosure.lobeCount() == 1 && dielectricClosure.lobe(0).kind == gman::LobeKind::dielectric &&
             colorExactly(dielectricClosure.lobe(0).weight, kOutOfRangeClamped) &&
             dielectricClosure.lobe(0).alpha == 0.0f && dielectricClosure.lobe(0).eta == kEta,
         "addDielectric((1.4, 0.2, -0.3), 1.5) yields weight exactly (1, 0.2, 0), alpha 0 and eta exactly 1.5");
 
-  RtFloat const nan = std::nanf("");
-  gman::BSDF mirrorNaN(n0());
+  const auto nan = std::nanf("");
+  auto mirrorNaN = gman::BSDF(n0());
   mirrorNaN.addMirror(GMANColor(nan, 0.2f, -0.3f));
-  gman::BSDF dielectricNaN(n0());
+  auto dielectricNaN = gman::BSDF(n0());
   dielectricNaN.addDielectric(GMANColor(nan, 0.2f, -0.3f), kEta);
   check(mirrorNaN.lobe(0).weight.getRed() == 0.0f && dielectricNaN.lobe(0).weight.getRed() == 0.0f,
         "a NaN weight channel stores 0 in both addMirror and addDielectric");
@@ -950,20 +971,22 @@ void checkClampsEtaCapacityFailedDraws() {
       {nan, 1.0f},    {0.0f, 1.0f},   {-1.0f, 1.0f},
       {1e-3f, 0.01f}, {1e3f, 100.0f}, {std::numeric_limits<RtFloat>::infinity(), 100.0f},
   };
-  bool etaOk = true;
+  auto etaOk = true;
   for (auto const& c : etaCases) {
-    gman::BSDF closure(n0());
+    auto closure = gman::BSDF(n0());
     closure.addDielectric(kWhite, c.input);
     etaOk = etaOk && closure.lobe(0).eta == c.expected;
   }
   check(etaOk, "eta of NaN, 0 and -1 store exactly 1; 1e-3 stores exactly 0.01; 1e3 and infinity store exactly 100");
 
-  gman::BSDF const indexMatched = buildDielectric(kR, 1.0f);
-  GMANVector const wo60 = woAt(60.0);
-  Vec3 const negWo60D = vNeg(toVec3(wo60));
-  bool transmitOk = true, pdfOneOk = true, cOk = true;
-  for (std::uint32_t i = 0; i < kEtaOneDraws; ++i) {
-    gman::BSDFSample const s = indexMatched.sample(wo60, uniform(i, kDimEtaOne), uniform(i, kDimEtaOne + 1u));
+  const auto indexMatched = buildDielectric(kR, 1.0f);
+  const auto wo60 = woAt(60.0);
+  const auto negWo60D = vNeg(toVec3(wo60));
+  auto transmitOk = true;
+  auto pdfOneOk = true;
+  auto cOk = true;
+  for (auto i = std::uint32_t{0}; i < kEtaOneDraws; ++i) {
+    const auto s = indexMatched.sample(wo60, uniform(i, kDimEtaOne), uniform(i, kDimEtaOne + 1u));
     transmitOk = transmitOk && s.pdf > 0.0f && s.isDelta && vectorNear(s.wi, negWo60D, kDirTol);
     pdfOneOk = pdfOneOk && std::fabs(static_cast<double>(s.pdf) - 1.0) <= kPdfExactTol;
     cOk = cOk && colorNearRel(drawC(s.f, n0().dot(s.wi)), kR, kWeightRelTol);
@@ -972,15 +995,15 @@ void checkClampsEtaCapacityFailedDraws() {
   check(pdfOneOk, "at eta 1 and the 60-degree wo, every draw's pdf is 1 within 1e-6");
   check(cOk, "at eta 1 and the 60-degree wo, every draw's c is the weight within 1e-5 relative");
 
-  gman::BSDF lambertOnly(n0());
+  auto lambertOnly = gman::BSDF(n0());
   lambertOnly.addLambert(kR);
-  gman::BSDF ggxOnly(n0());
+  auto ggxOnly = gman::BSDF(n0());
   ggxOnly.addGGX(kR, 0.3f);
   check(lambertOnly.lobe(0).eta == 0.0f && ggxOnly.lobe(0).eta == 0.0f, "a lambert and a ggx lobe each read eta 0");
 
-  gman::BSDF full(n0());
-  bool addsOk = true;
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  auto addsOk = true;
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
       switch (i % 4) {
       case 0:
@@ -1002,7 +1025,8 @@ void checkClampsEtaCapacityFailedDraws() {
   }
   check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing all four adders succeed");
 
-  bool mirrorThrew = false, dielectricThrew = false;
+  auto mirrorThrew = false;
+  auto dielectricThrew = false;
   try {
     full.addMirror(kR);
   } catch (GMANError const& e) {
@@ -1017,16 +1041,16 @@ void checkClampsEtaCapacityFailedDraws() {
         "one more addMirror and one more addDielectric each throw GMANError RIE_LIMIT, and lobeCount stays "
         "kMaxLobes");
 
-  gman::BSDF tangentMirror(kAxisNormal);
+  auto tangentMirror = gman::BSDF(kAxisNormal);
   tangentMirror.addMirror(kR);
-  gman::BSDF tangentDielectric(kAxisNormal);
+  auto tangentDielectric = gman::BSDF(kAxisNormal);
   tangentDielectric.addDielectric(kWhite, kEta);
-  bool mirrorZero = true, dielectricZero = true;
-  for (std::uint32_t i = 0; i < kTangentDraws; ++i) {
-    gman::BSDFSample const s1 =
-        tangentMirror.sample(kTangentWo, uniform(i, kDimTangentMirror), uniform(i, kDimTangentMirror + 1u));
+  auto mirrorZero = true;
+  auto dielectricZero = true;
+  for (auto i = std::uint32_t{0}; i < kTangentDraws; ++i) {
+    const auto s1 = tangentMirror.sample(kTangentWo, uniform(i, kDimTangentMirror), uniform(i, kDimTangentMirror + 1u));
     mirrorZero = mirrorZero && s1.pdf == 0.0f;
-    gman::BSDFSample const s2 =
+    const auto s2 =
         tangentDielectric.sample(kTangentWo, uniform(i, kDimTangentDielectric), uniform(i, kDimTangentDielectric + 1u));
     dielectricZero = dielectricZero && s2.pdf == 0.0f;
   }
@@ -1038,23 +1062,23 @@ void checkClampsEtaCapacityFailedDraws() {
 // ---- Shadow transmittance. ----
 
 double fAir(GMANVector const& w) {
-  double const cosTheta = std::fabs(n0().dot(w));
+  const auto cosTheta = static_cast<double>(std::fabs(n0().dot(w)));
   return refFresnelFromCos(1.0, static_cast<double>(kEta), cosTheta).f;
 }
 
 void checkShadowTransmittance() {
-  gman::BSDF const white = buildDielectric(kWhite, kEta);
-  gman::BSDF const withR = buildDielectric(kR, kEta);
+  const auto white = buildDielectric(kWhite, kEta);
+  const auto withR = buildDielectric(kR, kEta);
 
-  for (std::size_t k = 0; k < kDielectricAngleCount; ++k) {
-    double const angle = kDielectricAnglesDeg[k];
-    GMANVector const w = woAt(angle);
-    double const transmittance = 1.0 - fAir(w);
-    GMANColor const expected = scaled(kWhite, transmittance);
+  for (auto k = std::size_t{0}; k < kDielectricAngleCount; ++k) {
+    const auto angle = kDielectricAnglesDeg[k];
+    const auto w = woAt(angle);
+    const auto transmittance = 1.0 - fAir(w);
+    const auto expected = scaled(kWhite, transmittance);
     check(colorNearAbs(white.shadowTransmittance(w), expected, kShadowAbsTol),
           "shadow, " + angleName(angle) + ": a white dielectric answers 1 - F_air within 1e-5 absolute");
     if (angle == 60.0) {
-      GMANColor const expectedR = scaled(kR, transmittance);
+      const auto expectedR = scaled(kR, transmittance);
       check(colorNearRel(withR.shadowTransmittance(w), expectedR, kWeightRelTol),
             "shadow, " + angleName(angle) +
                 ": at weight R, the answer is R times the white answer within 1e-5 "
@@ -1062,27 +1086,27 @@ void checkShadowTransmittance() {
     }
   }
 
-  gman::BSDF const indexMatched = buildDielectric(kWhite, 1.0f);
+  const auto indexMatched = buildDielectric(kWhite, 1.0f);
   check(colorNearAbs(indexMatched.shadowTransmittance(woAt(60.0)), kWhite, kShadowTightTol),
         "shadow: a dielectric of eta 1 answers white within 1e-6");
 
-  gman::BSDF axisWhite(kAxisNormal);
+  auto axisWhite = gman::BSDF(kAxisNormal);
   axisWhite.addDielectric(kWhite, kEta);
   check(colorExactly(axisWhite.shadowTransmittance(kTangentWo), kBlack),
         "shadow: at normal (0, 0, 1) with w = (1, 0, 0), a white dielectric answers black exactly");
 
-  gman::BSDF noDielectric(n0());
+  auto noDielectric = gman::BSDF(n0());
   noDielectric.addLambert(kR);
   noDielectric.addGGX(kR, 0.3f);
   noDielectric.addMirror(kR);
   check(colorExactly(noDielectric.shadowTransmittance(woAt(0.0)), kBlack),
         "shadow: a closure of lambert, ggx and mirror lobes answers black exactly");
 
-  gman::BSDF const mixture = buildMixture();
-  for (std::size_t k = 0; k < 2; ++k) {
-    double const angle = kMixtureAnglesDeg[k];
-    GMANVector const w = woAt(angle);
-    double const expected = 0.6 * (1.0 - fAir(w));
+  const auto mixture = buildMixture();
+  for (auto k = std::size_t{0}; k < 2; ++k) {
+    const auto angle = kMixtureAnglesDeg[k];
+    const auto w = woAt(angle);
+    const auto expected = 0.6 * (1.0 - fAir(w));
     check(colorNearAbs(
               mixture.shadowTransmittance(w),
               GMANColor(static_cast<RtFloat>(expected), static_cast<RtFloat>(expected), static_cast<RtFloat>(expected)),
@@ -1090,11 +1114,11 @@ void checkShadowTransmittance() {
           "shadow: the mixture answers 0.6 * (1 - F_air) within 1e-5 at " + angleName(angle));
   }
 
-  gman::BSDF twoDielectric(n0());
+  auto twoDielectric = gman::BSDF(n0());
   twoDielectric.addDielectric(GMANColor(0.5f, 0.5f, 0.5f), kEta);
   twoDielectric.addDielectric(GMANColor(0.3f, 0.3f, 0.3f), kEta);
-  GMANVector const w60 = woAt(60.0);
-  double const expectedTwo = 0.8 * (1.0 - fAir(w60));
+  const auto w60 = woAt(60.0);
+  const auto expectedTwo = 0.8 * (1.0 - fAir(w60));
   check(colorNearAbs(twoDielectric.shadowTransmittance(w60),
                      GMANColor(static_cast<RtFloat>(expectedTwo), static_cast<RtFloat>(expectedTwo),
                                static_cast<RtFloat>(expectedTwo)),
@@ -1124,7 +1148,7 @@ RtFloat gridU1(std::uint32_t index, std::uint32_t steps) {
 }
 
 gman::BSDF buildForwardClosure() {
-  gman::BSDF closure(n0());
+  auto closure = gman::BSDF(n0());
   closure.addLambert(kMixtureLambert);
   closure.addGGX(kR, 0.3f);
   return closure;
@@ -1139,12 +1163,15 @@ void checkOneWeightForwards() {
   auto twoWeights = buildForwardClosure();
   twoWeights.addDielectric(kR, kR, kEta);
 
-  bool samplesOk = true, evalOk = true, pdfOk = true, shadowOk = true;
+  auto samplesOk = true;
+  auto evalOk = true;
+  auto pdfOk = true;
+  auto shadowOk = true;
   for (const auto angle : kDielectricAnglesDeg) {
     const auto wo = woAt(angle);
     shadowOk = shadowOk && sameBits(oneWeight.shadowTransmittance(wo), twoWeights.shadowTransmittance(wo));
-    for (std::uint32_t i = 0; i < kForwardU1Steps; ++i) {
-      for (std::uint32_t j = 0; j < kForwardU2Steps; ++j) {
+    for (auto i = std::uint32_t{0}; i < kForwardU1Steps; ++i) {
+      for (auto j = std::uint32_t{0}; j < kForwardU2Steps; ++j) {
         const auto u1 = gridU1(i, kForwardU1Steps);
         const auto u2 = gridU1(j, kForwardU2Steps);
         samplesOk = samplesOk && sameSample(oneWeight.sample(wo, u1, u2), twoWeights.sample(wo, u1, u2));
@@ -1176,7 +1203,7 @@ struct BranchTally {
 BranchTally tallyBranches(gman::BSDF const& closure, GMANVector const& wo, std::size_t lobeIndex, std::uint32_t draws) {
   BranchTally tally;
   const auto cosThetaO = n0().dot(wo);
-  for (std::uint32_t i = 0; i < draws; ++i) {
+  for (auto i = std::uint32_t{0}; i < draws; ++i) {
     const auto s = closure.sample(wo, gridU1(i, draws), kFixedU2);
     if (!(s.pdf > 0.0f) || s.lobeIndex != lobeIndex) {
       continue;
@@ -1185,7 +1212,7 @@ BranchTally tallyBranches(gman::BSDF const& closure, GMANVector const& wo, std::
     const auto c = drawC(s.f, cosThetaI);
     const auto isReflected = cosThetaO * cosThetaI > 0.0f;
     auto& sum = isReflected ? tally.reflectedSum : tally.transmittedSum;
-    for (int ch = 0; ch < 3; ++ch) {
+    for (auto ch = 0; ch < 3; ++ch) {
       sum[ch] += channelD(c, ch) / static_cast<double>(s.pdf);
     }
     if (isReflected) {
@@ -1217,8 +1244,8 @@ BranchReference branchReferenceAt(double angle) {
 // N), plus 1e-5 relative for float rounding.
 bool branchMeansMatch(BranchTally const& tally, std::uint32_t draws, BranchReference const& ref, double pick) {
   const auto n = static_cast<double>(draws);
-  bool ok = true;
-  for (int ch = 0; ch < 3; ++ch) {
+  auto ok = true;
+  for (auto ch = 0; ch < 3; ++ch) {
     const auto reflectW = channelD(kReflectWeight, ch);
     const auto transmitW = channelD(kTransmitWeight, ch) * ref.scale;
     const auto reflectWant = ref.reflectance * reflectW;
@@ -1236,7 +1263,10 @@ bool branchMeansMatch(BranchTally const& tally, std::uint32_t draws, BranchRefer
 // one draw of the grid, and the shadow answer follows the transmit weight.
 void checkBlackBranch(gman::BSDF const& closure, bool reflectBlack, std::string const& label) {
   const auto white = buildDielectric(kWhite, kEta);
-  bool onlyLiveBranchOk = true, countOk = true, anySucceeds = false, shadowOk = true;
+  auto onlyLiveBranchOk = true;
+  auto countOk = true;
+  auto anySucceeds = false;
+  auto shadowOk = true;
   for (const auto angle : kDielectricAnglesDeg) {
     const auto wo = woAt(angle);
     const auto tally = tallyBranches(closure, wo, 0, kBranchDraws);
@@ -1266,7 +1296,7 @@ void checkBlackBranch(gman::BSDF const& closure, bool reflectBlack, std::string 
 // closure's total.
 void checkUnequalWeightsUnbiased() {
   const auto alone = buildDielectricPair(kReflectWeight, kTransmitWeight, kEta);
-  bool aloneOk = true;
+  auto aloneOk = true;
   for (const auto angle : kDielectricAnglesDeg) {
     const auto tally = tallyBranches(alone, woAt(angle), 0, kBranchDraws);
     aloneOk = aloneOk && branchMeansMatch(tally, kBranchDraws, branchReferenceAt(angle), 1.0);
@@ -1274,12 +1304,12 @@ void checkUnequalWeightsUnbiased() {
   check(aloneOk, "unequal weights alone: each branch's mean of f * |cos(theta_i)| / pdf over a regular u1 grid "
                  "equals its coefficient at 8 wo");
 
-  gman::BSDF mixture(n0());
+  auto mixture = gman::BSDF(n0());
   mixture.addLambert(kMixtureLambert);
   mixture.addDielectric(kReflectWeight, kTransmitWeight, kEta);
   const auto dielectricShare = 0.5 * (kReflectWeightMean + kTransmitWeightMean);
   const auto pick = dielectricShare / (kMixtureLambertMean + dielectricShare);
-  bool mixtureOk = true;
+  auto mixtureOk = true;
   for (const auto angle : kMixtureAnglesDeg) {
     const auto tally = tallyBranches(mixture, woAt(angle), 1, kMixtureBranchDraws);
     mixtureOk = mixtureOk && branchMeansMatch(tally, kMixtureBranchDraws, branchReferenceAt(angle), pick);
@@ -1295,10 +1325,11 @@ void checkUnequalWeightsUnbiased() {
 // Both weights black: the lobe is picked with probability zero and its closure draws nothing.
 void checkBothBranchesBlack() {
   const auto alone = buildDielectricPair(kBlack, kBlack, kEta);
-  bool aloneFails = true, shadowBlack = true;
+  auto aloneFails = true;
+  auto shadowBlack = true;
   for (const auto angle : kDielectricAnglesDeg) {
     const auto wo = woAt(angle);
-    for (std::uint32_t i = 0; i < kBranchDraws; ++i) {
+    for (auto i = std::uint32_t{0}; i < kBranchDraws; ++i) {
       aloneFails = aloneFails && !(alone.sample(wo, gridU1(i, kBranchDraws), kFixedU2).pdf > 0.0f);
     }
     shadowBlack = shadowBlack && colorExactly(alone.shadowTransmittance(wo), kBlack);
@@ -1306,11 +1337,11 @@ void checkBothBranchesBlack() {
   check(aloneFails, "both dielectric weights black: every draw of the lone lobe fails at 8 wo");
   check(shadowBlack, "both dielectric weights black: shadowTransmittance is black exactly");
 
-  gman::BSDF mixture(n0());
+  auto mixture = gman::BSDF(n0());
   mixture.addLambert(kMixtureLambert);
   mixture.addDielectric(kBlack, kBlack, kEta);
-  bool lambertOnly = true;
-  for (std::uint32_t i = 0; i < kBranchDraws; ++i) {
+  auto lambertOnly = true;
+  for (auto i = std::uint32_t{0}; i < kBranchDraws; ++i) {
     const auto s = mixture.sample(woAt(60.0), gridU1(i, kBranchDraws), kFixedU2);
     lambertOnly = lambertOnly && s.pdf > 0.0f && s.lobeIndex == 0;
   }
@@ -1321,34 +1352,34 @@ void checkBothBranchesBlack() {
 // addLambert's reflectance does, the one-weight overload copies weight, and
 // the capacity throw is addDielectric's own.
 void checkLobeTransmitWeight() {
-  gman::BSDF lambert(n0());
+  auto lambert = gman::BSDF(n0());
   lambert.addLambert(kR);
-  gman::BSDF ggx(n0());
+  auto ggx = gman::BSDF(n0());
   ggx.addGGX(kR, 0.3f);
-  gman::BSDF mirror(n0());
+  auto mirror = gman::BSDF(n0());
   mirror.addMirror(kR);
   check(colorExactly(lambert.lobe(0).transmitWeight, kBlack) && colorExactly(ggx.lobe(0).transmitWeight, kBlack) &&
             colorExactly(mirror.lobe(0).transmitWeight, kBlack),
         "a lambert, a ggx and a mirror lobe each store transmitWeight black");
 
   const auto nan = std::nanf("");
-  gman::BSDF pair(n0());
+  auto pair = gman::BSDF(n0());
   pair.addDielectric(kOutOfRangeWeight, GMANColor(0.3f, nan, 2.0f), 1e3f);
   check(colorExactly(pair.lobe(0).weight, kOutOfRangeClamped) &&
             colorExactly(pair.lobe(0).transmitWeight, GMANColor(0.3f, 0.0f, 1.0f)) && pair.lobe(0).eta == 100.0f,
         "addDielectric clamps each weight as addLambert does and eta to 100: (1.4, 0.2, -0.3) stores (1, 0.2, 0) and "
         "(0.3, NaN, 2) stores (0.3, 0, 1)");
 
-  gman::BSDF single(n0());
+  auto single = gman::BSDF(n0());
   single.addDielectric(kOutOfRangeWeight, kEta);
   check(colorExactly(single.lobe(0).weight, single.lobe(0).transmitWeight),
         "addDielectric(weight, eta) stores transmitWeight equal to weight");
 
-  gman::BSDF full(n0());
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     full.addDielectric(kReflectWeight, kTransmitWeight, kEta);
   }
-  bool threw = false;
+  auto threw = false;
   try {
     full.addDielectric(kReflectWeight, kTransmitWeight, kEta);
   } catch (GMANError const& e) {
@@ -1380,8 +1411,8 @@ void checkAllocationDelta(bool holds, char const* message) {
 }
 
 void checkNoAllocation() {
-  gman::BSDF full(n0());
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     switch (i % 4) {
     case 0:
       full.addLambert(kR);
@@ -1398,30 +1429,30 @@ void checkNoAllocation() {
     }
   }
 
-  GMANVector const wo = woAt(60.0);
-  GMANVector const wi = woAt(0.0);
+  const auto wo = woAt(60.0);
+  const auto wi = woAt(0.0);
   RtFloat u1[kNoAllocCalls];
   RtFloat u2[kNoAllocCalls];
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     u1[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc);
     u2[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc + 1u);
   }
 
-  double sink = 0.0;
-  long const before = raybvhAllocationCount();
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  auto sink = 0.0;
+  const auto before = raybvhAllocationCount();
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.eval(wo, wi).getRed();
   }
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.pdf(wo, wi);
   }
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.sample(wo, u1[i], u2[i]).pdf;
   }
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     sink += full.shadowTransmittance(wo).getRed();
   }
-  long const after = raybvhAllocationCount();
+  const auto after = raybvhAllocationCount();
 
   check(sink >= 0.0, "the counted calls answered");
   checkAllocationDelta(after == before, "1000 calls each of eval, pdf, sample and shadowTransmittance on a full "

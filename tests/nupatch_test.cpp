@@ -65,9 +65,12 @@ namespace {
 // ---- geometry helpers ----
 
 double hullExtent(std::vector<GMANPoint> const& points) {
-  double minX = 1e300, maxX = -1e300;
-  double minY = 1e300, maxY = -1e300;
-  double minZ = 1e300, maxZ = -1e300;
+  auto minX = 1e300;
+  auto maxX = -1e300;
+  auto minY = 1e300;
+  auto maxY = -1e300;
+  auto minZ = 1e300;
+  auto maxZ = -1e300;
   for (GMANPoint const& p : points) {
     minX = std::min(minX, (double)p.getX());
     maxX = std::max(maxX, (double)p.getX());
@@ -88,13 +91,14 @@ bool pointsNear(GMANPoint const& a, GMANPoint const& b, double tol) {
 // (not its absolute value) meets that bound, for cases that also derive
 // the expected sign.
 bool normalsParallel(GMANVector const& a, GMANVector const& b, double tol, bool sameSign) {
-  GMANVector am = a, bm = b;
-  double amag = gman::magnitude(am);
-  double bmag = gman::magnitude(bm);
+  auto am = a;
+  auto bm = b;
+  auto amag = static_cast<double>(gman::magnitude(am));
+  auto bmag = static_cast<double>(gman::magnitude(bm));
   if (amag == 0.0 || bmag == 0.0) {
     return false;
   }
-  double dot = (a.getX() * b.getX() + a.getY() * b.getY() + a.getZ() * b.getZ()) / (amag * bmag);
+  auto dot = static_cast<double>((a.getX() * b.getX() + a.getY() * b.getY() + a.getZ() * b.getZ()) / (amag * bmag));
   return sameSign ? dot >= 1.0 - tol : std::fabs(dot) >= 1.0 - tol;
 }
 
@@ -103,8 +107,8 @@ bool normalsParallel(GMANVector const& a, GMANVector const& b, double tol, bool 
 // untouched so the represented cartesian point still scales correctly:
 // Pw's xyz is cartesian*weight, so scaling xyz alone scales the point).
 std::vector<RtFloat> scaled(std::vector<RtFloat> const& base, double scale, int pntSize) {
-  std::vector<RtFloat> out(base);
-  for (std::size_t i = 0; i + 2 < out.size(); i += pntSize) {
+  auto out = std::vector<RtFloat>(base);
+  for (auto i = std::size_t{0}; i + 2 < out.size(); i += pntSize) {
     out[i + 0] = (RtFloat)(base[i + 0] * scale);
     out[i + 1] = (RtFloat)(base[i + 1] * scale);
     out[i + 2] = (RtFloat)(base[i + 2] * scale);
@@ -120,13 +124,13 @@ const double kScales[] = {1e-3, 1.0, 1e3};
 // layout): a shallow saddle, curved enough that dP/du x dP/dv stays
 // nonzero across the sample grid below.
 std::vector<RtFloat> bezierGrid() {
-  std::vector<RtFloat> p(48);
-  for (int j = 0; j < 4; j++) {
-    for (int i = 0; i < 4; i++) {
-      const double x = (i - 1.5) * 0.3;
-      const double y = (j - 1.5) * 0.3;
-      const double z = 0.05 * ((i - 1.5) * (i - 1.5) - (j - 1.5) * (j - 1.5));
-      const int idx = i + 4 * j;
+  auto p = std::vector<RtFloat>(48);
+  for (auto j = 0; j < 4; j++) {
+    for (auto i = 0; i < 4; i++) {
+      const auto x = (i - 1.5) * 0.3;
+      const auto y = (j - 1.5) * 0.3;
+      const auto z = 0.05 * ((i - 1.5) * (i - 1.5) - (j - 1.5) * (j - 1.5));
+      const auto idx = i + 4 * j;
       p[3 * idx + 0] = (RtFloat)x;
       p[3 * idx + 1] = (RtFloat)y;
       p[3 * idx + 2] = (RtFloat)z;
@@ -137,7 +141,7 @@ std::vector<RtFloat> bezierGrid() {
 
 std::vector<GMANPoint> asPoints3(std::vector<RtFloat> const& p) {
   std::vector<GMANPoint> pts;
-  for (std::size_t i = 0; i + 2 < p.size(); i += 3) {
+  for (auto i = std::size_t{0}; i + 2 < p.size(); i += 3) {
     pts.emplace_back(p[i], p[i + 1], p[i + 2]);
   }
   return pts;
@@ -151,23 +155,23 @@ std::vector<GMANPoint> asPoints3(std::vector<RtFloat> const& p) {
 void testBezierEquivalence() {
   RtFloat uknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
   RtFloat vknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
-  const std::vector<RtFloat> base = bezierGrid();
+  const auto base = bezierGrid();
 
   for (double scale : kScales) {
-    std::vector<RtFloat> p = scaled(base, scale, 3);
-    const double tol = 1e-5 * hullExtent(asPoints3(p));
+    auto p = scaled(base, scale, 3);
+    const auto tol = 1e-5 * hullExtent(asPoints3(p));
 
-    GMANParameterList pl;
-    GMANNuPatch nupatch(4, 4, uknot, 0, 1, 4, 4, vknot, 0, 1, p.data(), false, pl);
-    GMANBasis basis; // default: Bezier.
-    GMANPatch patch((RtToken)RI_BICUBIC, p.data(), basis, pl);
+    auto pl = GMANParameterList();
+    auto nupatch = GMANNuPatch(4, 4, uknot, 0, 1, 4, 4, vknot, 0, 1, p.data(), false, pl);
+    auto basis = GMANBasis(); // default: Bezier.
+    auto patch = GMANPatch((RtToken)RI_BICUBIC, p.data(), basis, pl);
 
-    for (int iu = 0; iu <= 4; iu++) {
-      for (int iv = 0; iv <= 4; iv++) {
-        const double u = iu / 4.0;
-        const double v = iv / 4.0;
-        GMANPoint a = nupatch.getLocation(u, v);
-        GMANPoint b = patch.getLocation(u, v);
+    for (auto iu = 0; iu <= 4; iu++) {
+      for (auto iv = 0; iv <= 4; iv++) {
+        const auto u = iu / 4.0;
+        const auto v = iv / 4.0;
+        auto a = nupatch.getLocation(u, v);
+        auto b = patch.getLocation(u, v);
         check(pointsNear(a, b, tol), "Bezier equivalence: getLocation(" + std::to_string(u) + "," + std::to_string(v) +
                                          ") matches GMANPatch at scale " + std::to_string(scale));
 
@@ -175,8 +179,8 @@ void testBezierEquivalence() {
         // the other two scales on its own -- compare normals at scale 1
         // only.
         if (scale == 1.0) {
-          GMANVector na = nupatch.getNormal(u, v);
-          GMANVector nb = patch.getNormal(u, v);
+          auto na = nupatch.getNormal(u, v);
+          auto nb = patch.getNormal(u, v);
           check(normalsParallel(na, nb, 1e-4, true),
                 "Bezier equivalence: getNormal(" + std::to_string(u) + "," + std::to_string(v) + ") matches GMANPatch");
         }
@@ -191,16 +195,16 @@ void testBezierEquivalence() {
 void testClosedRightEnd() {
   RtFloat uknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
   RtFloat vknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
-  const std::vector<RtFloat> base = bezierGrid();
+  const auto base = bezierGrid();
 
   for (double scale : kScales) {
-    std::vector<RtFloat> p = scaled(base, scale, 3);
-    const double tol = 1e-5 * hullExtent(asPoints3(p));
+    auto p = scaled(base, scale, 3);
+    const auto tol = 1e-5 * hullExtent(asPoints3(p));
 
-    GMANParameterList pl;
-    GMANNuPatch nupatch(4, 4, uknot, 0, 1, 4, 4, vknot, 0, 1, p.data(), false, pl);
-    GMANPoint last(p[3 * 15], p[3 * 15 + 1], p[3 * 15 + 2]);
-    GMANPoint got = nupatch.getLocation(1.0, 1.0);
+    auto pl = GMANParameterList();
+    auto nupatch = GMANNuPatch(4, 4, uknot, 0, 1, 4, 4, vknot, 0, 1, p.data(), false, pl);
+    auto last = GMANPoint(p[3 * 15], p[3 * 15 + 1], p[3 * 15 + 2]);
+    auto got = nupatch.getLocation(1.0, 1.0);
     check(pointsNear(got, last, tol), "Closed right end: getLocation(1,1) is the last control point "
                                       "at scale " +
                                           std::to_string(scale));
@@ -234,12 +238,12 @@ Cylinder buildCylinder(double r, double h) {
   c.r = r;
   c.h = h;
   c.pw.resize(9 * 2 * 4);
-  const double sqrt2over2 = std::numbers::sqrt2 / 2.0;
-  for (int j = 0; j < 2; j++) {
-    for (int i = 0; i < 9; i++) {
-      const double theta = i * 45.0 * std::numbers::pi / 180.0;
-      const double w = (i % 2 == 0) ? 1.0 : sqrt2over2;
-      const int idx = i + 9 * j;
+  const auto sqrt2over2 = std::numbers::sqrt2 / 2.0;
+  for (auto j = 0; j < 2; j++) {
+    for (auto i = 0; i < 9; i++) {
+      const auto theta = i * 45.0 * std::numbers::pi / 180.0;
+      const auto w = (i % 2 == 0) ? 1.0 : sqrt2over2;
+      const auto idx = i + 9 * j;
       c.pw[4 * idx + 0] = (RtFloat)(r * std::cos(theta));
       c.pw[4 * idx + 1] = (RtFloat)(r * std::sin(theta));
       c.pw[4 * idx + 2] = (RtFloat)(h * j * w);
@@ -251,8 +255,8 @@ Cylinder buildCylinder(double r, double h) {
 
 std::vector<GMANPoint> cylinderHull(Cylinder const& c) {
   std::vector<GMANPoint> pts;
-  for (std::size_t i = 0; i + 3 < c.pw.size(); i += 4) {
-    const RtFloat w = c.pw[i + 3];
+  for (auto i = std::size_t{0}; i + 3 < c.pw.size(); i += 4) {
+    const auto w = c.pw[i + 3];
     pts.emplace_back(c.pw[i] / w, c.pw[i + 1] / w, c.pw[i + 2] / w);
   }
   return pts;
@@ -261,29 +265,30 @@ std::vector<GMANPoint> cylinderHull(Cylinder const& c) {
 void testRationalCylinder() {
   RtFloat uknot[12] = {0, 0, 0, 0.25f, 0.25f, 0.5f, 0.5f, 0.75f, 0.75f, 1, 1, 1};
   RtFloat vknot[4] = {0, 0, 1, 1};
-  const double baseR = 2.0, baseH = 3.0;
+  const auto baseR = 2.0;
+  const auto baseH = 3.0;
 
   for (double scale : kScales) {
-    Cylinder c = buildCylinder(baseR * scale, baseH * scale);
-    const double tol = 1e-5 * hullExtent(cylinderHull(c));
+    auto c = buildCylinder(baseR * scale, baseH * scale);
+    const auto tol = 1e-5 * hullExtent(cylinderHull(c));
 
-    GMANParameterList pl;
-    GMANNuPatch cyl(9, 3, uknot, 0, 1, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
+    auto pl = GMANParameterList();
+    auto cyl = GMANNuPatch(9, 3, uknot, 0, 1, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
 
     const double us[] = {0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0};
     const double vs[] = {0.0, 0.5, 1.0};
     for (double u : us) {
       for (double v : vs) {
-        GMANPoint loc = cyl.getLocation(u, v);
-        const double dist = std::sqrt((double)loc.getX() * loc.getX() + (double)loc.getY() * loc.getY());
+        auto loc = cyl.getLocation(u, v);
+        const auto dist = std::sqrt((double)loc.getX() * loc.getX() + (double)loc.getY() * loc.getY());
         check(std::fabs(dist - c.r) <= tol, "Rational cylinder: distance from z axis is r at u=" + std::to_string(u) +
                                                 " v=" + std::to_string(v) + " scale=" + std::to_string(scale));
         check(std::fabs((double)loc.getZ() - c.h * v) <= tol, "Rational cylinder: z = h*v at u=" + std::to_string(u) +
                                                                   " v=" + std::to_string(v) +
                                                                   " scale=" + std::to_string(scale));
 
-        GMANVector n = cyl.getNormal(u, v);
-        GMANVector expected((RtFloat)loc.getX(), (RtFloat)loc.getY(), 0.0f);
+        auto n = cyl.getNormal(u, v);
+        auto expected = GMANVector((RtFloat)loc.getX(), (RtFloat)loc.getY(), 0.0f);
         check(normalsParallel(n, expected, 1e-4, true),
               "Rational cylinder: normal is radial, outward, at u=" + std::to_string(u) + " v=" + std::to_string(v) +
                   " scale=" + std::to_string(scale));
@@ -298,15 +303,16 @@ void testRationalCylinder() {
 void testSubRange() {
   RtFloat uknot[12] = {0, 0, 0, 0.25f, 0.25f, 0.5f, 0.5f, 0.75f, 0.75f, 1, 1, 1};
   RtFloat vknot[4] = {0, 0, 1, 1};
-  const double baseR = 2.0, baseH = 3.0;
+  const auto baseR = 2.0;
+  const auto baseH = 3.0;
 
   for (double scale : kScales) {
-    Cylinder c = buildCylinder(baseR * scale, baseH * scale);
-    const double tol = 1e-5 * hullExtent(cylinderHull(c));
+    auto c = buildCylinder(baseR * scale, baseH * scale);
+    const auto tol = 1e-5 * hullExtent(cylinderHull(c));
 
-    GMANParameterList pl;
-    GMANNuPatch full(9, 3, uknot, 0, 1, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
-    GMANNuPatch sub(9, 3, uknot, 0.25, 0.75, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
+    auto pl = GMANParameterList();
+    auto full = GMANNuPatch(9, 3, uknot, 0, 1, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
+    auto sub = GMANNuPatch(9, 3, uknot, 0.25, 0.75, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
 
     const double vs[] = {0.0, 0.5, 1.0};
     for (double v : vs) {
@@ -337,8 +343,8 @@ bool pixelIdentical(GmanImage const& a, GmanImage const& b) {
   if (!a.ok || !b.ok || a.width != b.width || a.height != b.height) {
     return false;
   }
-  for (uint32_t y = 0; y < a.height; ++y) {
-    for (uint32_t x = 0; x < a.width; ++x) {
+  for (auto y = static_cast<uint32_t>(0); y < a.height; ++y) {
+    for (auto x = static_cast<uint32_t>(0); x < a.width; ++x) {
       if (a.at(x, y) != b.at(x, y)) {
         return false;
       }
@@ -353,8 +359,8 @@ void testTextureCoordinatesNoOp(std::string const& gman, std::string const& ribD
   check(runGman(gman, ribDir + "/nupatch_texturecoordinates_default.rib") == 0,
         "nupatch_texturecoordinates_default.rib renders");
 
-  GmanImage withCoords = readGmanTIFF("nupatch_texturecoordinates.tif");
-  GmanImage defaultCoords = readGmanTIFF("nupatch_texturecoordinates_default.tif");
+  auto withCoords = readGmanTIFF("nupatch_texturecoordinates.tif");
+  auto defaultCoords = readGmanTIFF("nupatch_texturecoordinates_default.tif");
   check(withCoords.ok && defaultCoords.ok, "both renders read back");
   check(pixelIdentical(withCoords, defaultCoords), "TextureCoordinates leaves a NuPatch's render unchanged: "
                                                    "nupatch_texturecoordinates.rib and "
@@ -365,11 +371,11 @@ void testTextureCoordinatesNoOp(std::string const& gman, std::string const& ribD
   // texture.rib's own frame projecting (u,v)=(0.25,0.25) to raster
   // (90,110) [red] and (0.75,0.25) to (110,110) [green].
   if (defaultCoords.ok && defaultCoords.width > 110 && defaultCoords.height > 110) {
-    uint32_t px1 = defaultCoords.at(90, 110);
-    uint32_t px2 = defaultCoords.at(110, 110);
-    int dr = std::abs((int)TIFFGetR(px1) - (int)TIFFGetR(px2));
-    int dg = std::abs((int)TIFFGetG(px1) - (int)TIFFGetG(px2));
-    int db = std::abs((int)TIFFGetB(px1) - (int)TIFFGetB(px2));
+    auto px1 = defaultCoords.at(90, 110);
+    auto px2 = defaultCoords.at(110, 110);
+    auto dr = std::abs((int)TIFFGetR(px1) - (int)TIFFGetR(px2));
+    auto dg = std::abs((int)TIFFGetG(px1) - (int)TIFFGetG(px2));
+    auto db = std::abs((int)TIFFGetB(px1) - (int)TIFFGetB(px2));
     check(dr > GOLDEN_CHANNEL_TOL || dg > GOLDEN_CHANNEL_TOL || db > GOLDEN_CHANNEL_TOL,
           "nupatch_texturecoordinates_default.rib is not uniform: two "
           "pixels in different checker quadrants differ");
@@ -383,7 +389,7 @@ void testTextureCoordinatesNoOp(std::string const& gman, std::string const& ribD
 
 GMANRunResult runCapturingOutput(std::string const& gman, std::string const& rib, int timeoutSeconds,
                                  bool debug = false) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.timeoutSeconds = timeoutSeconds;
   return debug ? runGman(gman, {"-d", rib}, options) : runGman(gman, {rib}, options);
 }
@@ -423,8 +429,8 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
   };
 
   for (Fixture const& fixture : fixtures) {
-    const std::string rib = malformedDir + "/" + fixture.file;
-    GMANRunResult r = runCapturingOutput(gman, rib, 10);
+    const auto rib = malformedDir + "/" + fixture.file;
+    auto r = runCapturingOutput(gman, rib, 10);
     check(!r.timedOut, std::string(fixture.file) + ": does not hang (10s bound)");
     check(!r.crashed, std::string(fixture.file) + ": does not crash");
     check(r.exitStatus == (fixture.stopsFile ? EXIT_FAILURE : 0),
@@ -435,7 +441,7 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
                                                            "both lengths"
                                                          : ": warns naming the rule and its values"));
     if (fixture.stopsFile) {
-      GMANRunResult debugRun = runCapturingOutput(gman, rib, 10, /*debug=*/true);
+      auto debugRun = runCapturingOutput(gman, rib, 10, /*debug=*/true);
       check(debugRun.output.find("Keyword token: Sphere") == std::string::npos,
             std::string(fixture.file) + ": the file stops before the Sphere that follows");
     }
@@ -445,8 +451,8 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
   // above already pins that the vorder warning fires. This pins the other
   // half: the uknot check is skipped, so its warning stays silent.
   {
-    const std::string rib = malformedDir + "/nupatch_rule_order.rib";
-    GMANRunResult r = runCapturingOutput(gman, rib, 10);
+    const auto rib = malformedDir + "/nupatch_rule_order.rib";
+    auto r = runCapturingOutput(gman, rib, 10);
     check(!r.timedOut, "nupatch_rule_order.rib: does not hang (10s bound)");
     check(!r.crashed, "nupatch_rule_order.rib: does not crash");
     check(r.output.find("uknot") == std::string::npos,
@@ -460,18 +466,18 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
 // warning, not silently. The render runs in a directory of its own, so the
 // ray-traced image never overwrites the golden comparison's nupatch_bilinear.tif.
 void testRayTracerWarnsOnceForNuPatch(std::string const& gman, std::string const& ribDir) {
-  const std::string workingDirectory = "nupatch_raytracer";
+  const auto workingDirectory = std::string("nupatch_raytracer");
   mkdir(workingDirectory.c_str(), 0755);
 
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.workingDirectory = workingDirectory;
   options.timeoutSeconds = 10;
   const auto r = ::runGman(gman, {"-r", "gmanraytracer", ribDir + "/nupatch_bilinear.rib"}, options);
   check(!r.timedOut && !r.crashed && r.exitStatus == 0, "nupatch_bilinear.rib under gmanraytracer exits 0");
 
-  const std::string text = "NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.";
-  std::size_t count = 0;
-  for (std::size_t at = r.output.find(text); at != std::string::npos; at = r.output.find(text, at + text.size())) {
+  const auto text = std::string("NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.");
+  auto count = std::size_t{0};
+  for (auto at = r.output.find(text); at != std::string::npos; at = r.output.find(text, at + text.size())) {
     ++count;
   }
   check(count == 1, "nupatch_bilinear.rib under gmanraytracer: the ray factory's NuPatch warning appears once, not " +
@@ -481,12 +487,12 @@ void testRayTracerWarnsOnceForNuPatch(std::string const& gman, std::string const
 // ---- Exception safety (commit 1) ----
 
 void testIllegalBlockLeaksNothing(std::string const& gman, std::string const& malformedDir) {
-  const std::string rib = malformedDir + "/nupatch_illegal_block.rib";
-  GMANRunResult r = runCapturingOutput(gman, rib, 10);
+  const auto rib = malformedDir + "/nupatch_illegal_block.rib";
+  auto r = runCapturingOutput(gman, rib, 10);
   check(!r.timedOut, "nupatch_illegal_block.rib: does not hang (10s bound)");
   check(!r.crashed, "nupatch_illegal_block.rib: does not crash");
   check(r.exitStatus == 0, "nupatch_illegal_block.rib: exits 0, the request ignored");
-  const std::size_t warning = r.output.find("WARNING: RIE_ILLSTATE");
+  const auto warning = r.output.find("WARNING: RIE_ILLSTATE");
   check(warning != std::string::npos && r.output.rfind("WARNING: RIE_ILLSTATE") == warning,
         "nupatch_illegal_block.rib: reports WARNING: RIE_ILLSTATE exactly once");
   check(r.output.find("LeakSanitizer") == std::string::npos, "nupatch_illegal_block.rib: no LeakSanitizer report");
@@ -497,8 +503,8 @@ void testIllegalBlockLeaksNothing(std::string const& gman, std::string const& ma
 // primitive requests share. The check asserts the run's own output carries
 // no LeakSanitizer report, the proof that bites on the Linux ASan leg.
 void testSingularCtmLeaksNothing(std::string const& gman, std::string const& malformedDir) {
-  const std::string rib = malformedDir + "/nupatch_singular_ctm.rib";
-  GMANRunResult r = runCapturingOutput(gman, rib, 10);
+  const auto rib = malformedDir + "/nupatch_singular_ctm.rib";
+  auto r = runCapturingOutput(gman, rib, 10);
   check(!r.timedOut, "nupatch_singular_ctm.rib: does not hang (10s bound)");
   check(!r.crashed, "nupatch_singular_ctm.rib: does not crash");
   check(r.exitStatus == 1, "nupatch_singular_ctm.rib: exits 1 through GMANHandleError, RIE_MATH");
@@ -513,9 +519,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
-  const std::string malformedDir = ribDir + "/malformed";
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
+  const auto malformedDir = ribDir + "/malformed";
 
   testBezierEquivalence();
   testClosedRightEnd();

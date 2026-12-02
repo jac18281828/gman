@@ -77,16 +77,16 @@ GMANMatrix4 translatedPlacement(RtFloat scale) {
 GMANMatrix4 skewedPlacement(RtFloat scale) {
   GMANMatrix4 m;
   m = m * gman::trans<RtFloat>(3.0 * scale, 0.0, 0.0);
-  GMANMatrix4 rx;
+  auto rx = GMANMatrix4();
   rx = rx * gman::rot<RtFloat>(GMANRadians(25.0), 1.0, 0.0, 0.0);
   m = m * rx;
-  GMANMatrix4 ry;
+  auto ry = GMANMatrix4();
   ry = ry * gman::rot<RtFloat>(GMANRadians(35.0), 0.0, 1.0, 0.0);
   m = m * ry;
-  GMANMatrix4 rz;
+  auto rz = GMANMatrix4();
   rz = rz * gman::rot<RtFloat>(GMANRadians(15.0), 0.0, 0.0, 1.0);
   m = m * rz;
-  GMANMatrix4 s;
+  auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(1.0, 2.0, 0.5);
   m = m * s;
   return m;
@@ -120,7 +120,7 @@ struct Cell {
     // transparent, rayoccluder_test.cpp's own sphereAt comment): opaque
     // white here so a real self-hit actually attenuates transmission
     // rather than passing through unnoticed.
-    gman::Appearance opaque;
+    auto opaque = gman::Appearance();
     opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
     primitive->setAppearance(opaque);
     world.add(std::move(prim));
@@ -172,13 +172,13 @@ gman::Owned<GMANRayTorus> buildTorus(RtFloat scale, GMANMatrix4 const& placement
 // placement by hand, the way every other ray primitive's own transform
 // argument would.
 gman::Owned<GMANRayPolygon> buildPolygon(RtFloat scale, GMANMatrix4 const& placement) {
-  std::vector<GMANPoint> const objectVerts = {
+  const auto objectVerts = std::vector<GMANPoint>{
       GMANPoint(-scale, -scale, 0.0f),
       GMANPoint(scale, -scale, 0.0f),
       GMANPoint(scale, scale, 0.0f),
       GMANPoint(-scale, scale, 0.0f),
   };
-  std::vector<GMANPoint> verts;
+  auto verts = std::vector<GMANPoint>();
   verts.reserve(objectVerts.size());
   for (auto const& v : objectVerts) {
     verts.push_back(gman::transformPoint(placement, v));
@@ -239,9 +239,9 @@ GMANPoint probeOffset(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVecto
 // above still hits the same primitive) and asserts every remaining sample
 // transmits white toward the light.
 void sweepCell(Cell& cell) {
-  GMANRayOccluder const occluder(cell.bvh);
+  const auto occluder = GMANRayOccluder(cell.bvh);
   auto lightToScene = GMANVector(-cell.towardLight.getX(), -cell.towardLight.getY(), -cell.towardLight.getZ());
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), lightToScene);
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), lightToScene);
 
   constexpr int kThetaSteps = 48;
   constexpr int kPhiSteps = 24;
@@ -255,13 +255,13 @@ void sweepCell(Cell& cell) {
     const auto theta = (RtFloat)ti / (RtFloat)kThetaSteps * 2.0f * std::numbers::pi_v<RtFloat>;
     for (auto pi = 1; pi < kPhiSteps; ++pi) {
       const auto phi = (RtFloat)pi / (RtFloat)kPhiSteps * std::numbers::pi_v<RtFloat>;
-      GMANVector const dir((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
-                           (RtFloat)std::cos(phi));
-      GMANPoint const origin(cell.center.getX() + dir.getX() * radius, cell.center.getY() + dir.getY() * radius,
-                             cell.center.getZ() + dir.getZ() * radius);
-      GMANVector const direction(origin, cell.center);
-      GMANRay const ray(origin, direction);
-      GMANHit hit;
+      const auto dir = GMANVector((RtFloat)(std::sin(phi) * std::cos(theta)),
+                                  (RtFloat)(std::sin(phi) * std::sin(theta)), (RtFloat)std::cos(phi));
+      const auto origin = GMANPoint(cell.center.getX() + dir.getX() * radius, cell.center.getY() + dir.getY() * radius,
+                                    cell.center.getZ() + dir.getZ() * radius);
+      const auto direction = GMANVector(origin, cell.center);
+      const auto ray = GMANRay(origin, direction);
+      auto hit = GMANHit();
       if (!cell.primitive->intersect(ray, hit)) {
         continue;
       }
@@ -272,8 +272,8 @@ void sweepCell(Cell& cell) {
       ++litSamples;
 
       const auto probeOrigin = probeOffset(hit.point, hit.normal, cell.towardLight, cell.scale);
-      GMANRay const probeRay(probeOrigin, cell.towardLight, RI_EPSILON, RI_INFINITY);
-      GMANHit probeHit;
+      const auto probeRay = GMANRay(probeOrigin, cell.towardLight, RI_EPSILON, RI_INFINITY);
+      auto probeHit = GMANHit();
       if (cell.primitive->intersect(probeRay, probeHit)) {
         ++excluded;
         continue;
@@ -326,20 +326,20 @@ void sweepAllCells() {
 // rule (the primitive's own M) and max|P| alone (surfaceMagnitude forced
 // to 0), so both readings come from the one production code path.
 void sweepLargePrimitiveRow(RtFloat radius) {
-  GMANMatrix4 placement;
+  auto placement = GMANMatrix4();
   placement = placement * gman::trans<RtFloat>(0.0, 0.0, (double)radius + 5.0);
   auto sphereOwner =
       gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), makeTransform(placement));
   auto* const sphere = sphereOwner.get();
-  gman::Appearance opaque;
+  auto opaque = gman::Appearance();
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(opaque);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(sphereOwner));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
+  const auto occluder = GMANRayOccluder(bvh);
 
   // The near cap's own outward normal is close to (0,0,-1); towardLight
   // sits 87 degrees off it, close enough to graze that N.L stays small
@@ -347,12 +347,12 @@ void sweepLargePrimitiveRow(RtFloat radius) {
   // toward a grazing shadow ray (gmanraytracerenderer.cpp's own comment),
   // so a light aimed straight down the normal would not stress it.
   const auto kGrazeAngle = GMANRadians(89.9f);
-  GMANVector const towardLight((RtFloat)std::sin(kGrazeAngle), 0.0f, (RtFloat)-std::cos(kGrazeAngle));
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
-                        GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
+  const auto towardLight = GMANVector((RtFloat)std::sin(kGrazeAngle), 0.0f, (RtFloat)-std::cos(kGrazeAngle));
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
+                               GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
   const auto magnitude = gman::primitiveMagnitude(sphere->getBBox());
 
-  GMANPoint const origin(0.0f, 0.0f, 0.0f);
+  const auto origin = GMANPoint(0.0f, 0.0f, 0.0f);
   constexpr int kThetaSteps = 36;
   constexpr int kConeSteps = 12;
   // Keeps every sampled hit's own max|P| close to 5: a wider cone would
@@ -367,10 +367,10 @@ void sweepLargePrimitiveRow(RtFloat radius) {
     const auto theta = (RtFloat)ti / (RtFloat)kThetaSteps * 2.0f * std::numbers::pi_v<RtFloat>;
     for (auto ci = 1; ci <= kConeSteps; ++ci) {
       const auto phi = (RtFloat)ci / (RtFloat)kConeSteps * kMaxConeAngle;
-      GMANVector const dir((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
-                           (RtFloat)std::cos(phi));
-      GMANRay const ray(origin, dir);
-      GMANHit hit;
+      const auto dir = GMANVector((RtFloat)(std::sin(phi) * std::cos(theta)),
+                                  (RtFloat)(std::sin(phi) * std::sin(theta)), (RtFloat)std::cos(phi));
+      const auto ray = GMANRay(origin, dir);
+      auto hit = GMANHit();
       if (!sphere->intersect(ray, hit)) {
         continue;
       }

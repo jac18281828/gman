@@ -87,10 +87,10 @@ GMANColor const kOpaqueOs(1.0f, 1.0f, 1.0f);
 GMANParameterList plasticParams() {
   static GMANDictionary dictionary;
   RtToken tokens[4] = {RI_KD, RI_KS, RI_SPECULARCOLOR, RI_ROUGHNESS};
-  RtFloat kd = kPlasticKd;
-  RtFloat ks = kPlasticKs;
+  auto kd = kPlasticKd;
+  auto ks = kPlasticKs;
   RtFloat sc[3] = {1.0f, 1.0f, 1.0f};
-  RtFloat roughness = kPlasticRoughness;
+  auto roughness = kPlasticRoughness;
   RtPointer parms[4] = {&kd, &ks, sc, &roughness};
   return GMANParameterList(dictionary, 4, tokens, parms);
 }
@@ -117,7 +117,7 @@ bool nearRel(double value, double expected, double rel) {
 }
 
 bool colorNearRel(GMANColor const& a, GMANColor const& b, double rel) {
-  for (int i = 0; i < 3; ++i) {
+  for (auto i = 0; i < 3; ++i) {
     if (!nearRel(channel(a, i), channel(b, i), rel)) {
       return false;
     }
@@ -131,7 +131,7 @@ bool closuresMatch(gman::BSDF const& a, gman::BSDF const& b) {
   if (a.lobeCount() != b.lobeCount()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.lobeCount(); ++i) {
+  for (auto i = std::size_t{0}; i < a.lobeCount(); ++i) {
     gman::Lobe const& la = a.lobe(i);
     gman::Lobe const& lb = b.lobe(i);
     if (la.kind != lb.kind || !colorExactly(la.weight, lb.weight) || la.alpha != lb.alpha || la.eta != lb.eta ||
@@ -165,16 +165,16 @@ void checkPlasticMatchesHandBuilt() {
     return;
   }
 
-  gman::Appearance const appearance = appearanceFor(plastic, kPlasticCs);
-  gman::SurfacePoint const point = pointAt(GMANNormal(0.0f, 0.0f, 1.0f), GMANNormal(0.0f, 0.0f, 1.0f));
-  gman::BSDF const viaFreeFunction = gman::bsdf(appearance, point, kIdentity);
+  const auto appearance = appearanceFor(plastic, kPlasticCs);
+  const auto point = pointAt(GMANNormal(0.0f, 0.0f, 1.0f), GMANNormal(0.0f, 0.0f, 1.0f));
+  const auto viaFreeFunction = gman::bsdf(appearance, point, kIdentity);
 
-  GMANSurfaceEnv handEnv;
+  auto handEnv = GMANSurfaceEnv();
   handEnv.Cs = kPlasticCs;
   handEnv.Os = kOpaqueOs;
   handEnv.N = point.N;
   handEnv.Ng = point.Ng;
-  gman::BSDF const handBuilt = plastic->bsdf(handEnv);
+  const auto handBuilt = plastic->bsdf(handEnv);
 
   check(closuresMatch(viaFreeFunction, handBuilt),
         "plastic: gman::bsdf matches shader->bsdf(env) on an env filled by hand, lobe for lobe");
@@ -188,14 +188,15 @@ void checkMatteBuildsAtShadingNormal() {
     return;
   }
 
-  gman::Appearance const appearance = appearanceFor(matte, kMatteCs);
-  gman::SurfacePoint const point = pointAt(kMatteN, kMatteNg);
-  gman::BSDF const closure = gman::bsdf(appearance, point, kIdentity);
+  const auto appearance = appearanceFor(matte, kMatteCs);
+  const auto point = pointAt(kMatteN, kMatteNg);
+  const auto closure = gman::bsdf(appearance, point, kIdentity);
 
-  GMANVector const wo = normalized(kWoUnnormalized);
-  GMANVector const wi = normalized(kWiUnnormalized);
+  const auto wo = normalized(kWoUnnormalized);
+  const auto wi = normalized(kWiUnnormalized);
 
-  GMANColor expectedEval(kMatteKd * kMatteCs.getRed(), kMatteKd * kMatteCs.getGreen(), kMatteKd * kMatteCs.getBlue());
+  auto expectedEval =
+      GMANColor(kMatteKd * kMatteCs.getRed(), kMatteKd * kMatteCs.getGreen(), kMatteKd * kMatteCs.getBlue());
   expectedEval.scale(std::numbers::inv_pi_v<RtFloat>);
 
   check(colorNearRel(closure.eval(wo, wi), expectedEval, kTol),
@@ -205,12 +206,12 @@ void checkMatteBuildsAtShadingNormal() {
 
 // An appearance with no shader answers one Lambert lobe of Cs.
 void checkNullShaderAnswersLambertOfCs() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Cs = kFreeCs;
   appearance.Os = kOpaqueOs;
 
-  gman::SurfacePoint const point = pointAt(GMANNormal(0.0f, 0.0f, 1.0f), GMANNormal(0.0f, 0.0f, 1.0f));
-  gman::BSDF const closure = gman::bsdf(appearance, point, kIdentity);
+  const auto point = pointAt(GMANNormal(0.0f, 0.0f, 1.0f), GMANNormal(0.0f, 0.0f, 1.0f));
+  const auto closure = gman::bsdf(appearance, point, kIdentity);
 
   check(closure.lobeCount() == 1 && closure.lobe(0).kind == gman::LobeKind::lambert &&
             colorExactly(closure.lobe(0).weight, kFreeClamped),
@@ -260,7 +261,9 @@ void checkGlassParametersReachTheLobe() {
 // Out of range values clamp: Kr and Kt to [0, 1], a NaN to 0, and an eta
 // that is not finite or not above 0 to 1.5, any other eta to [0.01, 100].
 void checkGlassClampsOutOfRange() {
-  bool krOk = true, ktOk = true, etaOk = true;
+  auto krOk = true;
+  auto ktOk = true;
+  auto etaOk = true;
   for (auto const& c : kScaleCases) {
     krOk = krOk && lobeIs(glassLobe(glassParams(kGlassIor, c.input, 1.0f)), c.expected, 1.0f, kGlassIor);
     ktOk = ktOk && lobeIs(glassLobe(glassParams(kGlassIor, 1.0f, c.input)), 1.0f, c.expected, kGlassIor);

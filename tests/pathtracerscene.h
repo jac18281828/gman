@@ -79,21 +79,21 @@ inline GMANOptions::ScreenWindowStruct squareScreenWindow() {
 }
 
 inline gman::Owned<GMANRayPolygon> buildFloor() {
-  std::vector<GMANPoint> const verts = {
-      GMANPoint(kFloorXMin, kFloorY, kFloorZMin), GMANPoint(kFloorXMin, kFloorY, kFloorZMax),
-      GMANPoint(kFloorXMax, kFloorY, kFloorZMax), GMANPoint(kFloorXMax, kFloorY, kFloorZMin)};
+  const auto verts =
+      std::vector<GMANPoint>{GMANPoint(kFloorXMin, kFloorY, kFloorZMin), GMANPoint(kFloorXMin, kFloorY, kFloorZMax),
+                             GMANPoint(kFloorXMax, kFloorY, kFloorZMax), GMANPoint(kFloorXMax, kFloorY, kFloorZMin)};
   return gman::make<GMANRayPolygon>(verts, GMANParameterList());
 }
 
 // The ray-plane intersection with y = kFloorY, in double; false when the
 // ray is parallel to the floor or the plane lies behind its origin.
 inline bool intersectFloorPlane(GMANRay const& ray, double& outX, double& outZ) {
-  double const oy = (double)ray.getOrigin().getY();
-  double const dy = (double)ray.getDirection().getY();
+  const auto oy = (double)ray.getOrigin().getY();
+  const auto dy = (double)ray.getDirection().getY();
   if (dy == 0.0) {
     return false;
   }
-  double const t = ((double)kFloorY - oy) / dy;
+  const auto t = ((double)kFloorY - oy) / dy;
   if (!(t > 0.0)) {
     return false;
   }
@@ -110,9 +110,9 @@ inline bool withinFloor(double x, double z, double margin) {
 // A pixel is measured when its cell's four corner rays all hit the floor,
 // clear of its edge by kEdgeMargin.
 inline bool pixelMeasured(gman::VSPerspective& viewingSys, int px, int py) {
-  for (int dy = 0; dy <= 1; ++dy) {
-    for (int dx = 0; dx <= 1; ++dx) {
-      GMANRay const corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+  for (auto dy = 0; dy <= 1; ++dy) {
+    for (auto dx = 0; dx <= 1; ++dx) {
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
       double x, z;
       if (!intersectFloorPlane(corner, x, z) || !withinFloor(x, z, kEdgeMargin)) {
         return false;
@@ -140,7 +140,7 @@ inline double channel(GMANAlpha const& a, int i) {
 // the returned shader outlives the GMANAttributes that loaded it, since
 // getSurface's shared_ptr aliases the plugin module itself.
 inline std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(name, params);
   return attributes.getSurface(0.0);
 }
@@ -161,29 +161,29 @@ inline GMANColor analyticExpected(gman::VSPerspective& viewingSys, int px, int p
   constexpr int kMidGrid = 16;
   constexpr RtFloat kReflectance = 0.5f;
   double sum[3] = {0.0, 0.0, 0.0};
-  for (int sy = 0; sy < kMidGrid; ++sy) {
-    for (int sx = 0; sx < kMidGrid; ++sx) {
-      RtFloat const rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
-      RtFloat const ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
-      GMANRay const ray = viewingSys.cameraRay(rx, ry);
+  for (auto sy = 0; sy < kMidGrid; ++sy) {
+    for (auto sx = 0; sx < kMidGrid; ++sx) {
+      const auto rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
+      const auto ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
+      const auto ray = viewingSys.cameraRay(rx, ry);
       double x, z;
       if (!intersectFloorPlane(ray, x, z)) {
         continue;
       }
-      GMANPoint const p((RtFloat)x, kFloorY, (RtFloat)z);
+      const auto p = GMANPoint((RtFloat)x, kFloorY, (RtFloat)z);
       for (GMANLight const* light : lights) {
-        GMANVector l;
-        GMANColor cl;
+        auto l = GMANVector();
+        auto cl = GMANColor();
         light->sample(p, l, cl);
         l = gman::normalized(l).value_or(l);
-        double const cosTheta = std::fabs((double)l.getY());
+        const auto cosTheta = std::fabs((double)l.getY());
         sum[0] += (double)kReflectance * (double)cl.getRed() * cosTheta;
         sum[1] += (double)kReflectance * (double)cl.getGreen() * cosTheta;
         sum[2] += (double)kReflectance * (double)cl.getBlue() * cosTheta;
       }
     }
   }
-  double const n = (double)(kMidGrid * kMidGrid);
+  const auto n = (double)(kMidGrid * kMidGrid);
   return GMANColor((RtFloat)(sum[0] / n), (RtFloat)(sum[1] / n), (RtFloat)(sum[2] / n));
 }
 
@@ -197,19 +197,19 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
   constexpr RtFloat kReflectance = 0.5f;
   constexpr RtInt kSamples = 64;
 
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto renderer = GMANPathtraceRenderer();
+  auto world = GMANWorld();
   auto floor = buildFloor();
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -217,21 +217,21 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
   floor->setAppearance(appearance);
   world.add(std::move(floor));
 
-  GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  const auto attr = GMANAttributes();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   droppedCount = renderer.droppedPathCount();
 
   measuredCount = 0;
-  for (int py = 0; py < kRes; ++py) {
-    for (int px = 0; px < kRes; ++px) {
+  for (auto py = 0; py < kRes; ++py) {
+    for (auto px = 0; px < kRes; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {
         continue;
       }
       ++measuredCount;
-      GMANColor const expected = analyticExpected(viewingSys, px, py, lights);
-      GMANColor const actual = frameBuffer.getPixel(px, py);
-      for (int c = 0; c < 3; ++c) {
+      const auto expected = analyticExpected(viewingSys, px, py, lights);
+      const auto actual = frameBuffer.getPixel(px, py);
+      for (auto c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));
         expectedByChannel[c].push_back(channel(expected, c));
       }
@@ -244,10 +244,10 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
 inline void checkResiduals(std::vector<double> residuals[3], std::vector<double> expectedByChannel[3],
                            double relativeFloor, std::string const& label) {
   char const* const channelName[3] = {"red", "green", "blue"};
-  for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const residualStat = meanStderr(residuals[c]);
-    GmanMeanStderr const expectedStat = meanStderr(expectedByChannel[c]);
-    double const floorAbs = relativeFloor * std::fabs(expectedStat.mean);
+  for (auto c = 0; c < 3; ++c) {
+    const auto residualStat = meanStderr(residuals[c]);
+    const auto expectedStat = meanStderr(expectedByChannel[c]);
+    const auto floorAbs = relativeFloor * std::fabs(expectedStat.mean);
     std::printf("%s %s: residual mean %.6f (%.3f sigma), expected mean %.6f\n", label.c_str(), channelName[c],
                 residualStat.mean,
                 residualStat.stderrOfMean > 0.0 ? residualStat.mean / residualStat.stderrOfMean : 0.0,

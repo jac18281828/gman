@@ -120,7 +120,7 @@ template <typename V> void testTypes() {
   static_assert(std::same_as<decltype(gman::magnitude(std::declval<V const&>())), T>);
   static_assert(!requires(gman::Point<T> const& p) { gman::normalized(p); });
   static_assert(!requires(gman::Point<T> const& p) { gman::magnitude(p); });
-  const V constant = build<V>(filled<V>(1));
+  const auto constant = build<V>(filled<V>(1));
   check(gman::normalized(constant).has_value(), label<V>("normalized", "a const argument"));
   check(gman::magnitude(constant) > 0, label<V>("magnitude", "a const argument"));
 }

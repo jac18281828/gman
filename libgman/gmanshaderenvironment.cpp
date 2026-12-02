@@ -88,18 +88,18 @@ GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
 // top of the picture is the north pole. environment() does no space
 // conversion; the shader picks the space R is given in, as RSL's does.
 GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const& R) const {
-  GMANVector r(R);
+  auto r = GMANVector(R);
   if (gman::magnitude(r) == 0) {
     return GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
   }
   r = gman::normalized(r).value_or(r);
 
-  RtFloat lat = (RtFloat)std::asin(r.getZ());
-  RtFloat lon = (RtFloat)std::atan2(r.getY(), r.getX());
+  auto lat = (RtFloat)std::asin(r.getZ());
+  auto lon = (RtFloat)std::atan2(r.getY(), r.getX());
   if (lon < 0) {
     lon += RtFloat(2.0) * std::numbers::pi_v<RtFloat>;
   }
-  RtFloat s = lon / (RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
-  RtFloat t = (std::numbers::pi_v<RtFloat> / RtFloat(2.0) - lat) / std::numbers::pi_v<RtFloat>;
+  auto s = lon / (RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+  auto t = (std::numbers::pi_v<RtFloat> / RtFloat(2.0) - lat) / std::numbers::pi_v<RtFloat>;
   return (textureCache ? *textureCache : gman::textureCache()).sample(name, s, t);
 }

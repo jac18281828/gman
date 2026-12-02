@@ -183,7 +183,7 @@ void testPatchMeshes() {
   for (const auto uPeriodic : {false, true}) {
     for (const auto vPeriodic : {false, true}) {
       const auto wraps = "u " + wrapName(uPeriodic) + " v " + wrapName(vPeriodic);
-      const gman::ParametricEdges expected{.uClosed = uPeriodic, .vClosed = vPeriodic};
+      const auto expected = gman::ParametricEdges{.uClosed = uPeriodic, .vClosed = vPeriodic};
 
       auto bilinearNet = ringnet::ringNet(kBilinearMeshDim, kBilinearMeshDim);
       check(gman::validBilinearMeshDim(kBilinearMeshDim), "bilinear mesh dimension is valid");

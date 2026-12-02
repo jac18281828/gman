@@ -61,11 +61,11 @@ private:
 };
 
 GMANColor mirror::computeCi(GMANSurfaceEnv const& se) const {
-  GMANVector n(se.N.getX(), se.N.getY(), se.N.getZ());
+  auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   n = gman::normalized(n).value_or(n);
-  GMANVector const nf = se.faceforward(n, se.I, se.Ng);
-  GMANVector const r = se.reflect(se.I, nf);
-  GMANColor const traced = se.trace(r);
+  const auto nf = se.faceforward(n, se.I, se.Ng);
+  const auto r = se.reflect(se.I, nf);
+  const auto traced = se.trace(r);
 
   return GMANColor(se.Os.getRed() * se.Cs.getRed() * kr * traced.getRed(),
                    se.Os.getGreen() * se.Cs.getGreen() * kr * traced.getGreen(),
@@ -79,7 +79,7 @@ GMANColor mirror::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // not reach the path tracer's closure. albedo (the base default's
 // bsdf(se).rhoD()) is exactly black, since rhoD counts only Lambert lobes.
 gman::BSDF mirror::bsdf(GMANSurfaceEnv const& se) const {
-  gman::BSDF closure(se.N);
+  auto closure = gman::BSDF(se.N);
   closure.addMirror(GMANColor(kr * se.Cs.getRed(), kr * se.Cs.getGreen(), kr * se.Cs.getBlue()));
   return closure;
 }

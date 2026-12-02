@@ -128,14 +128,14 @@ GMANVector n0() { return normalized(kN0Unnormalized); }
 
 // tangentFrame(N0).toWorld((sin(theta), 0, cos(theta))).
 GMANVector woAt(double degrees) {
-  double const theta = degrees * std::numbers::pi / 180.0;
-  GMANVector const local(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
+  const auto theta = degrees * std::numbers::pi / 180.0;
+  const auto local = GMANVector(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
   return gman::tangentFrame(n0()).toWorld(local);
 }
 
 // N0 flipped to wo's side.
 GMANVector woNormal(GMANVector const& wo) {
-  GMANVector const n = n0();
+  const auto n = n0();
   return n.dot(wo) < 0.0f ? -n : n;
 }
 
@@ -165,7 +165,7 @@ bool nearRelOrAbs(double value, double expected, double rel, double abs) {
 }
 
 bool colorNearRel(GMANColor const& a, GMANColor const& b, double rel) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRel(channel(a, c), channel(b, c), rel)) {
       return false;
     }
@@ -174,7 +174,7 @@ bool colorNearRel(GMANColor const& a, GMANColor const& b, double rel) {
 }
 
 bool colorNearRelOrAbs(GMANColor const& a, GMANColor const& b, double rel, double abs) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRelOrAbs(channel(a, c), channel(b, c), rel, abs)) {
       return false;
     }
@@ -191,13 +191,13 @@ bool enoughSuccesses(std::uint32_t successes, std::uint32_t draws) {
 }
 
 gman::BSDF singleLobe(GMANVector const& normal, GMANColor const& weight) {
-  gman::BSDF bsdf(normal);
+  auto bsdf = gman::BSDF(normal);
   bsdf.addLambert(weight);
   return bsdf;
 }
 
 gman::BSDF twoLobe() {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addLambert(kR1);
   bsdf.addLambert(kR2);
   return bsdf;
@@ -212,51 +212,49 @@ std::string woName(std::size_t woIndex) {
 // spanning both sides, converges to the weight.
 void checkEnergy() {
   GMANColor const weights[] = {kR, kWhite};
-  for (std::size_t w = 0; w < 2; ++w) {
-    gman::BSDF const bsdf = singleLobe(n0(), weights[w]);
-    std::string const closureName = w == 0 ? "R" : "white";
-    for (std::size_t k = 0; k < kWoCount; ++k) {
-      GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-      std::string const name = "energy, " + closureName + ", " + woName(k);
-      std::uint32_t const dim =
-          kDimEnergySample + 8u * static_cast<std::uint32_t>(w) + 2u * static_cast<std::uint32_t>(k);
+  for (auto w = std::size_t{0}; w < 2; ++w) {
+    const auto bsdf = singleLobe(n0(), weights[w]);
+    const auto closureName = std::string(w == 0 ? "R" : "white");
+    for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+      const auto wo = woAt(kWoAnglesDegrees[k]);
+      const auto name = "energy, " + closureName + ", " + woName(k);
+      const auto dim = kDimEnergySample + 8u * static_cast<std::uint32_t>(w) + 2u * static_cast<std::uint32_t>(k);
 
-      std::uint32_t successes = 0;
-      bool ratioOk = true;
-      for (std::uint32_t i = 0; i < kDraws; ++i) {
-        gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      auto successes = std::uint32_t{0};
+      auto ratioOk = true;
+      for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+        const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
         if (!(s.pdf > 0.0f)) {
           continue;
         }
         ++successes;
-        double const cosThetaI = std::fabs(n0().dot(s.wi));
+        const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(s.wi)));
         if (cosThetaI < kEnergyCosFloor) {
           continue;
         }
-        for (int c = 0; c < 3; ++c) {
-          double const ratio = channel(s.f, c) * cosThetaI / s.pdf;
+        for (auto c = 0; c < 3; ++c) {
+          const auto ratio = channel(s.f, c) * cosThetaI / s.pdf;
           ratioOk = ratioOk && nearRel(ratio, channel(weights[w], c), kEnergyRelTol);
         }
       }
       check(enoughSuccesses(successes, kDraws), name + ": at least 99.99% of sample draws succeed");
       check(ratioOk, name + ": f * |cos(theta_i)| / pdf equals the weight within 1e-5 relative");
 
-      std::uint32_t const sphereDim =
-          kDimEnergySphere + 8u * static_cast<std::uint32_t>(w) + 2u * static_cast<std::uint32_t>(k);
+      const auto sphereDim = kDimEnergySphere + 8u * static_cast<std::uint32_t>(w) + 2u * static_cast<std::uint32_t>(k);
       std::vector<double> terms[3];
       for (auto& t : terms) {
         t.resize(kDraws);
       }
-      for (std::uint32_t i = 0; i < kDraws; ++i) {
-        GMANVector const wi = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
-        GMANColor const f = bsdf.eval(wo, wi);
-        double const cosThetaI = std::fabs(n0().dot(wi));
-        for (int c = 0; c < 3; ++c) {
+      for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+        const auto wi = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
+        const auto f = bsdf.eval(wo, wi);
+        const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(wi)));
+        for (auto c = 0; c < 3; ++c) {
           terms[c][i] = channel(f, c) * cosThetaI / gman::uniformSpherePdf();
         }
       }
-      for (int c = 0; c < 3; ++c) {
-        GmanMeanStderr const stat = meanStderr(terms[c]);
+      for (auto c = 0; c < 3; ++c) {
+        const auto stat = meanStderr(terms[c]);
         std::printf("info: %s, channel %d: sphere estimate %.6f, sigma %.6f, expected %.6f\n", name.c_str(), c,
                     stat.mean, stat.stderrOfMean, channel(weights[w], c));
         checkNear(stat.mean, channel(weights[w], c), stat.stderrOfMean, kSphereFloor,
@@ -270,12 +268,12 @@ void checkEnergy() {
 // Reciprocity: eval(wo, wi) == eval(wi, wo).
 void checkReciprocity() {
   gman::BSDF const closures[] = {singleLobe(n0(), kR), twoLobe()};
-  for (std::size_t n = 0; n < 2; ++n) {
-    std::uint32_t const dim = kDimReciprocity + 4u * static_cast<std::uint32_t>(n);
-    bool ok = true;
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      GMANVector const wo = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
-      GMANVector const wi = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
+  for (auto n = std::size_t{0}; n < 2; ++n) {
+    const auto dim = kDimReciprocity + 4u * static_cast<std::uint32_t>(n);
+    auto ok = true;
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto wo = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
+      const auto wi = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
       ok = ok && colorNearRelOrAbs(closures[n].eval(wo, wi), closures[n].eval(wi, wo), kRelTol, kAbsTol);
     }
     check(ok, std::string("reciprocity, ") + (n == 0 ? "R" : "two-lobe") +
@@ -286,24 +284,24 @@ void checkReciprocity() {
 // R / pi on wo's side, black with pdf 0 on the far side, and a closure
 // built at 2 * N0 answering as one built at N0.
 void checkSides() {
-  gman::BSDF const atN0 = singleLobe(n0(), kR);
-  gman::BSDF const atTwiceN0 = singleLobe(n0() * 2.0f, kR);
-  GMANColor const expected = scaled(kR, std::numbers::inv_pi);
+  const auto atN0 = singleLobe(n0(), kR);
+  const auto atTwiceN0 = singleLobe(n0() * 2.0f, kR);
+  const auto expected = scaled(kR, std::numbers::inv_pi);
 
-  for (std::size_t k = 0; k < kWoCount; ++k) {
-    GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-    std::string const name = "sides, " + woName(k);
-    std::uint32_t const dim = kDimSides + 2u * static_cast<std::uint32_t>(k);
-    RtFloat const cosThetaO = n0().dot(wo);
+  for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto name = "sides, " + woName(k);
+    const auto dim = kDimSides + 2u * static_cast<std::uint32_t>(k);
+    const auto cosThetaO = n0().dot(wo);
 
-    bool nearSideOk = true;
-    bool farSideOk = true;
-    bool normalizedOk = true;
-    for (std::uint32_t i = 0; i < kPairs; ++i) {
-      GMANVector const wi = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
-      RtFloat const side = cosThetaO * n0().dot(wi);
-      GMANColor const f = atN0.eval(wo, wi);
-      RtFloat const p = atN0.pdf(wo, wi);
+    auto nearSideOk = true;
+    auto farSideOk = true;
+    auto normalizedOk = true;
+    for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
+      const auto wi = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
+      const auto side = cosThetaO * n0().dot(wi);
+      const auto f = atN0.eval(wo, wi);
+      const auto p = atN0.pdf(wo, wi);
       if (side > 0.0f) {
         nearSideOk = nearSideOk && colorNearRel(f, expected, kRelTol);
       } else if (side < 0.0f) {
@@ -328,42 +326,42 @@ struct HistogramResult {
 // with N * mass, mass integrated from bsdf.pdf by a midpoint rule of
 // kMassPoints^2 points per bin.
 HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vector<GMANVector> const& wis) {
-  gman::TangentFrame const frame = gman::tangentFrame(woNormal(wo));
-  double const dCos = 1.0 / kBins;
-  double const dPhi = 2.0 * std::numbers::pi / kBins;
+  const auto frame = gman::tangentFrame(woNormal(wo));
+  const auto dCos = 1.0 / kBins;
+  const auto dPhi = 2.0 * std::numbers::pi / kBins;
 
-  std::vector<double> counts(kBins * kBins, 0.0);
+  auto counts = std::vector<double>(kBins * kBins, 0.0);
   for (GMANVector const& wi : wis) {
-    GMANVector const local = frame.toLocal(wi);
-    double phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
+    const auto local = frame.toLocal(wi);
+    auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
     if (phi < 0.0) {
       phi += 2.0 * std::numbers::pi;
     }
-    int const cosBin = std::clamp(static_cast<int>(local.getZ() / dCos), 0, kBins - 1);
-    int const phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
+    const auto cosBin = std::clamp(static_cast<int>(local.getZ() / dCos), 0, kBins - 1);
+    const auto phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
     counts[cosBin * kBins + phiBin] += 1.0;
   }
 
-  double const n = static_cast<double>(wis.size());
-  double const cellArea = (dCos / kMassPoints) * (dPhi / kMassPoints);
-  HistogramResult result{true, 0.0, 0.0};
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
-      double mass = 0.0;
-      for (int a = 0; a < kMassPoints; ++a) {
-        double const cosTheta = (i + (a + 0.5) / kMassPoints) * dCos;
-        double const sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
-        for (int b = 0; b < kMassPoints; ++b) {
-          double const phi = (j + (b + 0.5) / kMassPoints) * dPhi;
-          GMANVector const local(static_cast<RtFloat>(sinTheta * std::cos(phi)),
-                                 static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
+  const auto n = static_cast<double>(wis.size());
+  const auto cellArea = (dCos / kMassPoints) * (dPhi / kMassPoints);
+  auto result = HistogramResult{true, 0.0, 0.0};
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
+      auto mass = 0.0;
+      for (auto a = 0; a < kMassPoints; ++a) {
+        const auto cosTheta = (i + (a + 0.5) / kMassPoints) * dCos;
+        const auto sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
+        for (auto b = 0; b < kMassPoints; ++b) {
+          const auto phi = (j + (b + 0.5) / kMassPoints) * dPhi;
+          const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
+                                        static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
           mass += static_cast<double>(bsdf.pdf(wo, frame.toWorld(local))) * cellArea;
         }
       }
       result.massSum += mass;
-      double const expected = n * mass;
-      double const sigma = std::sqrt(n * mass * (1.0 - mass));
-      double const deviation = std::fabs(counts[i * kBins + j] - expected);
+      const auto expected = n * mass;
+      const auto sigma = std::sqrt(n * mass * (1.0 - mass));
+      const auto deviation = std::fabs(counts[i * kBins + j] - expected);
       result.binsOk = result.binsOk && deviation <= 5.0 * sigma;
       if (sigma > 0.0) {
         result.maxDeviationSigma = std::max(result.maxDeviationSigma, deviation / sigma);
@@ -378,34 +376,34 @@ HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vec
 // and pdf at its wi.
 bool successHolds(gman::BSDF const& bsdf, GMANVector const& wo, gman::BSDFSample const& s, bool checkLobe,
                   std::size_t expectedLobe) {
-  GMANVector const n = n0();
-  bool const onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
-  bool const unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
-  bool const lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
-  bool const reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
-  bool const reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
+  const auto n = n0();
+  const auto onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
+  const auto unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
+  const auto lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
+  const auto reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
+  const auto reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
   return onWoSide && unit && !s.isDelta && lobeOk && reportsEval && reportsPdf;
 }
 
 // sample's directions match pdf by histogram.
 void checkSamplingMatchesPdf() {
-  gman::BSDF const bsdf = singleLobe(n0(), kR);
-  for (std::size_t k = 0; k < kWoCount; ++k) {
-    GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-    std::string const name = "sampling, " + woName(k);
-    std::uint32_t const dim = kDimHistogram + 2u * static_cast<std::uint32_t>(k);
+  const auto bsdf = singleLobe(n0(), kR);
+  for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto name = "sampling, " + woName(k);
+    const auto dim = kDimHistogram + 2u * static_cast<std::uint32_t>(k);
 
-    std::vector<GMANVector> wis;
-    bool successesOk = true;
-    for (std::uint32_t i = 0; i < kDraws; ++i) {
-      gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    auto wis = std::vector<GMANVector>();
+    auto successesOk = true;
+    for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
       wis.push_back(s.wi);
       successesOk = successesOk && successHolds(bsdf, wo, s, true, 0);
     }
-    HistogramResult const h = histogram(bsdf, wo, wis);
+    const auto h = histogram(bsdf, wo, wis);
     std::printf("info: %s: %zu successes, mass sum %.8f, largest bin deviation %.3f sigma\n", name.c_str(), wis.size(),
                 h.massSum, h.maxDeviationSigma);
 
@@ -421,20 +419,20 @@ void checkSamplingMatchesPdf() {
 // Two lobes at N0, wo at 60 degrees: selection follows the weights, and
 // each lobe alone samples the closure's pdf.
 void checkTwoLobes() {
-  gman::BSDF const bsdf = twoLobe();
-  GMANVector const wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
-  GMANColor const sum = summed(kR1, kR2);
-  GMANColor const expectedEval = scaled(sum, std::numbers::inv_pi);
+  const auto bsdf = twoLobe();
+  const auto wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
+  const auto sum = summed(kR1, kR2);
+  const auto expectedEval = scaled(sum, std::numbers::inv_pi);
 
   check(colorExactly(bsdf.rhoD(), sum), "two lobes: rhoD is R1 + R2");
   check(bsdf.lobeCount() == 2, "two lobes: lobeCount is 2");
 
   std::vector<GMANVector> byLobe[2];
-  std::uint32_t successes = 0;
-  bool successesOk = true;
-  bool evalOk = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::BSDFSample const s = bsdf.sample(wo, uniform(i, kDimTwoLobe), uniform(i, kDimTwoLobe + 1u));
+  auto successes = std::uint32_t{0};
+  auto successesOk = true;
+  auto evalOk = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto s = bsdf.sample(wo, uniform(i, kDimTwoLobe), uniform(i, kDimTwoLobe + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
@@ -449,15 +447,15 @@ void checkTwoLobes() {
   check(evalOk, "two lobes: eval on wo's side is (R1 + R2) / pi within 1e-6 relative");
   check(successesOk, "two lobes: every success reports the closure's eval and pdf at its wi");
 
-  double const n = static_cast<double>(successes);
-  double const fraction = static_cast<double>(byLobe[0].size()) / n;
-  double const sigma = std::sqrt(kLobe0Probability * (1.0 - kLobe0Probability) / n);
+  const auto n = static_cast<double>(successes);
+  const auto fraction = static_cast<double>(byLobe[0].size()) / n;
+  const auto sigma = std::sqrt(kLobe0Probability * (1.0 - kLobe0Probability) / n);
   std::printf("info: two lobes: lobe 0 fraction %.6f against %.6f, sigma %.6f\n", fraction, kLobe0Probability, sigma);
   check(std::fabs(fraction - kLobe0Probability) <= 5.0 * sigma,
         "two lobes: the fraction of successes from lobe 0 is within 5sigma of 1/6");
 
-  for (std::size_t lobe = 0; lobe < 2; ++lobe) {
-    HistogramResult const h = histogram(bsdf, wo, byLobe[lobe]);
+  for (auto lobe = std::size_t{0}; lobe < 2; ++lobe) {
+    const auto h = histogram(bsdf, wo, byLobe[lobe]);
     std::printf("info: two lobes, lobe %zu: %zu successes, largest bin deviation %.3f sigma\n", lobe,
                 byLobe[lobe].size(), h.maxDeviationSigma);
     check(h.binsOk, "two lobes, lobe " + std::to_string(lobe) +
@@ -466,9 +464,9 @@ void checkTwoLobes() {
 }
 
 bool everyDrawFails(gman::BSDF const& bsdf, GMANVector const& wo, std::uint32_t dim) {
-  bool ok = true;
-  for (std::uint32_t i = 0; i < kFailedDraws; ++i) {
-    gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+  auto ok = true;
+  for (auto i = std::uint32_t{0}; i < kFailedDraws; ++i) {
+    const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
     ok = ok && s.pdf == 0.0f && colorExactly(s.f, kBlack);
   }
   return ok;
@@ -476,30 +474,30 @@ bool everyDrawFails(gman::BSDF const& bsdf, GMANVector const& wo, std::uint32_t 
 
 // The clamp, failed draws and capacity.
 void checkClampFailuresCapacity() {
-  GMANVector const wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
+  const auto wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
 
-  gman::BSDF const clamped = singleLobe(n0(), kOutOfRange);
+  const auto clamped = singleLobe(n0(), kOutOfRange);
   check(clamped.lobeCount() == 1 && clamped.lobe(0).kind == gman::LobeKind::lambert &&
             colorExactly(clamped.lobe(0).weight, kOutOfRangeClamped),
         "addLambert((1.4, 0.2, -0.3)) yields one lambert lobe of weight exactly (1, 0.2, 0)");
 
-  gman::BSDF const empty(n0());
+  const auto empty = gman::BSDF(n0());
   check(colorExactly(empty.rhoD(), kBlack), "an empty closure's rhoD is black");
   check(colorExactly(empty.eval(wo, wo), kBlack), "an empty closure's eval is black");
   check(empty.pdf(wo, wo) == 0.0f, "an empty closure's pdf is 0");
   check(everyDrawFails(empty, wo, kDimFailedDraws), "an empty closure's 256 draws all answer pdf 0");
 
-  gman::BSDF const zeroWeight = singleLobe(n0(), kBlack);
+  const auto zeroWeight = singleLobe(n0(), kBlack);
   check(everyDrawFails(zeroWeight, wo, kDimFailedDraws + 2u),
         "a closure of one zero-weight lobe answers pdf 0 from 256 draws");
 
-  gman::BSDF const grazing = singleLobe(kAxisNormal, kR);
+  const auto grazing = singleLobe(kAxisNormal, kR);
   check(everyDrawFails(grazing, kTangentWo, kDimFailedDraws + 4u),
         "wo in the tangent plane answers pdf 0 from 256 draws");
 
-  gman::BSDF full(n0());
-  bool addsOk = true;
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  auto addsOk = true;
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
       full.addLambert(kR);
     } catch (GMANError const&) {
@@ -508,7 +506,7 @@ void checkClampFailuresCapacity() {
   }
   check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls to addLambert succeed");
 
-  bool threwLimit = false;
+  auto threwLimit = false;
   try {
     full.addLambert(kR);
   } catch (GMANError const& e) {
@@ -531,45 +529,45 @@ void checkAllocationDelta(bool holds, char const* message) {
 // allocation. The counter is first shown to see libgman's own: a refused
 // addLambert builds its GMANError's message there.
 void checkNoAllocation() {
-  gman::BSDF full(n0());
-  for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+  auto full = gman::BSDF(n0());
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     full.addLambert(kR);
   }
-  long const beforeThrow = raybvhAllocationCount();
+  const auto beforeThrow = raybvhAllocationCount();
   try {
     full.addLambert(kR);
   } catch (GMANError const&) {
   }
-  long const afterThrow = raybvhAllocationCount();
+  const auto afterThrow = raybvhAllocationCount();
 
-  GMANVector const normal = n0();
-  GMANVector const wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
-  GMANVector const wi = woAt(kWoAnglesDegrees[0]);
+  const auto normal = n0();
+  const auto wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
+  const auto wi = woAt(kWoAnglesDegrees[0]);
   RtFloat u1[kNoAllocCalls];
   RtFloat u2[kNoAllocCalls];
-  for (int i = 0; i < kNoAllocCalls; ++i) {
+  for (auto i = 0; i < kNoAllocCalls; ++i) {
     u1[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc);
     u2[i] = uniform(static_cast<std::uint32_t>(i), kDimNoAlloc + 1u);
   }
 
-  double sink = 0.0;
-  long const before = raybvhAllocationCount();
+  auto sink = 0.0;
+  const auto before = raybvhAllocationCount();
   {
-    gman::BSDF bsdf(normal);
-    for (std::size_t i = 0; i < gman::BSDF::kMaxLobes; ++i) {
+    auto bsdf = gman::BSDF(normal);
+    for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
       bsdf.addLambert(kR);
     }
-    for (int i = 0; i < kNoAllocCalls; ++i) {
+    for (auto i = 0; i < kNoAllocCalls; ++i) {
       sink += bsdf.eval(wo, wi).getRed();
     }
-    for (int i = 0; i < kNoAllocCalls; ++i) {
+    for (auto i = 0; i < kNoAllocCalls; ++i) {
       sink += bsdf.pdf(wo, wi);
     }
-    for (int i = 0; i < kNoAllocCalls; ++i) {
+    for (auto i = 0; i < kNoAllocCalls; ++i) {
       sink += bsdf.sample(wo, u1[i], u2[i]).pdf;
     }
   }
-  long const after = raybvhAllocationCount();
+  const auto after = raybvhAllocationCount();
 
   check(sink > 0.0, "the counted calls answered");
   checkAllocationDelta(afterThrow > beforeThrow, "the counter sees an allocation libgman makes");
@@ -592,7 +590,7 @@ GMANVector toVector(Vec3 const& v) {
 double dot3(Vec3 const& a, Vec3 const& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 Vec3 unit3(Vec3 const& v) {
-  double const length = std::sqrt(dot3(v, v));
+  const auto length = std::sqrt(dot3(v, v));
   return {v.x / length, v.y / length, v.z / length};
 }
 
@@ -605,13 +603,13 @@ Vec3 cross3(Vec3 const& a, Vec3 const& b) {
 }
 
 Vec3 inPlane(double degrees, Vec3 const& along, Vec3 const& across) {
-  double const radians = degrees * std::numbers::pi / 180.0;
+  const auto radians = degrees * std::numbers::pi / 180.0;
   return sum3(scaled3(along, std::cos(radians)), scaled3(across, std::sin(radians)));
 }
 
 double unclampedRatio(Vec3 const& base, Vec3 const& shading, Vec3 const& w) {
-  Vec3 const b = unit3(base);
-  Vec3 const s = unit3(shading);
+  const auto b = unit3(base);
+  const auto s = unit3(shading);
   return dot3(b, w) / (dot3(s, w) * dot3(b, s));
 }
 
@@ -630,20 +628,20 @@ constexpr double kBumpTol = 1e-5;
 Vec3 const kBumpBase{0.0, 0.0, 1.0};
 
 void checkBumpParallel() {
-  GMANVector const shading = n0();
-  GMANVector const w = woAt(70.0);
+  const auto shading = n0();
+  const auto w = woAt(70.0);
   check(gman::bumpShadowing(shading, shading, w) == 1.0f, "bumpShadowing: a base equal to the shading normal is 1");
   check(gman::bumpShadowing(-shading, shading, w) == 1.0f, "bumpShadowing: a base opposite the shading normal is 1");
   check(gman::bumpShadowing(shading * 3.0f, shading, w) == 1.0f,
         "bumpShadowing: a base three times the shading normal's length is 1");
 
-  GMANVector const v(-0.00430628425f, -0.961476743f, 0.274852514f);
-  GMANVector twiceNormalized = v;
+  const auto v = GMANVector(-0.00430628425f, -0.961476743f, 0.274852514f);
+  auto twiceNormalized = v;
   twiceNormalized = gman::normalized(twiceNormalized).value_or(twiceNormalized);
   twiceNormalized = gman::normalized(twiceNormalized).value_or(twiceNormalized);
   check(twiceNormalized.getX() != v.getX() || twiceNormalized.getY() != v.getY() || twiceNormalized.getZ() != v.getZ(),
         "bumpShadowing: normalize(normalize(v)) differs from v in float");
-  GMANVector const grazing(-4.30628475e-08f, 0.274845451f, 0.961488426f);
+  const auto grazing = GMANVector(-4.30628475e-08f, 0.274845451f, 0.961488426f);
   check(unclampedRatio(toVec3(v), toVec3(twiceNormalized), toVec3(grazing)) < 1.0 - 1e-3,
         "bumpShadowing: the unclamped ratio of that pair at the grazing direction falls below 1");
   check(gman::bumpShadowing(v, twiceNormalized, grazing) == 1.0f,
@@ -651,42 +649,43 @@ void checkBumpParallel() {
 }
 
 void checkBumpBeyondHorizon() {
-  Vec3 const shading = inPlane(30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
-  Vec3 const w = inPlane(100.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto shading = inPlane(30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto w = inPlane(100.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
   check(dot3(kBumpBase, w) < 0.0 && dot3(shading, w) > 0.0, "bumpShadowing: w lies beyond the base's horizon only");
   check(gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(w)) == 0.0f,
         "bumpShadowing: a w beyond the base's horizon is 0");
 }
 
 void checkBumpFade() {
-  Vec3 const shading = inPlane(30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
-  Vec3 const w = inPlane(60.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
-  double const g = unclampedRatio(kBumpBase, shading, w);
+  const auto shading = inPlane(30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto w = inPlane(60.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto g = unclampedRatio(kBumpBase, shading, w);
   check(g > 0.0 && g < 1.0, "bumpShadowing: the fade triple's ratio lies in (0, 1), got " + std::to_string(g));
-  double const got = gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(w));
+  const auto got = static_cast<double>(gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(w)));
   check(std::fabs(got - chiangTerm(g)) <= kBumpTol, "bumpShadowing: the fade follows -G^3 + G^2 + G, got " +
                                                         std::to_string(got) + " vs " + std::to_string(chiangTerm(g)));
   check(got > 0.0f && got < 1.0f, "bumpShadowing: the fade lies strictly between 0 and 1");
 
-  Vec3 const scaledW = scaled3(w, 7.5);
-  double const gotScaled = gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(scaledW));
+  const auto scaledW = scaled3(w, 7.5);
+  const auto gotScaled =
+      static_cast<double>(gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(scaledW)));
   check(std::fabs(gotScaled - got) <= kBumpTol, "bumpShadowing: a w of any length gives the same term");
 }
 
 void checkBumpTiltedAway() {
-  Vec3 const shading = inPlane(-30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
-  Vec3 const w = inPlane(45.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto shading = inPlane(-30.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
+  const auto w = inPlane(45.0, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0});
   check(unclampedRatio(kBumpBase, shading, w) >= 1.0, "bumpShadowing: the tilted-away triple's ratio reaches 1");
   check(gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(w)) == 1.0f,
         "bumpShadowing: a shading normal tilted away from w is 1");
 }
 
 void checkBumpTurnedBase() {
-  Vec3 const shading = unit3({0.3, -0.5, 0.8});
-  Vec3 const across = unit3(cross3(shading, {0.0, 0.0, 1.0}));
-  Vec3 const out = unit3(cross3(shading, across));
-  Vec3 const base = scaled3(inPlane(0.05, shading, across), -1.0);
-  Vec3 const w = sum3(sum3(scaled3(shading, 0.01), scaled3(across, -0.5)), scaled3(out, 0.8));
+  const auto shading = unit3({0.3, -0.5, 0.8});
+  const auto across = unit3(cross3(shading, {0.0, 0.0, 1.0}));
+  const auto out = unit3(cross3(shading, across));
+  const auto base = scaled3(inPlane(0.05, shading, across), -1.0);
+  const auto w = sum3(sum3(scaled3(shading, 0.01), scaled3(across, -0.5)), scaled3(out, 0.8));
 
   check(dot3(base, shading) < -(1.0 - 1e-6) && dot3(base, shading) > -1.0,
         "bumpShadowing: the turned base lies within 0.08 degrees of the shading normal's opposite");
@@ -697,9 +696,9 @@ void checkBumpTurnedBase() {
 }
 
 void checkBumpDegenerate() {
-  GMANVector const zero(0.0f, 0.0f, 0.0f);
-  GMANVector const tilted(0.3f, 0.0f, 1.0f);
-  GMANVector const w(0.6f, 0.2f, 0.7f);
+  const auto zero = GMANVector(0.0f, 0.0f, 0.0f);
+  const auto tilted = GMANVector(0.3f, 0.0f, 1.0f);
+  const auto w = GMANVector(0.6f, 0.2f, 0.7f);
   check(gman::bumpShadowing(zero, tilted, w) == 1.0f, "bumpShadowing: a zero base is 1");
   check(gman::bumpShadowing(tilted, zero, w) == 1.0f, "bumpShadowing: a zero shading normal is 1");
   check(gman::bumpShadowing(tilted, kAxisNormal, GMANVector(1.0f, 0.0f, 0.0f)) == 1.0f,
@@ -718,54 +717,54 @@ bool sameVector(GMANVector const& a, GMANVector const& b) {
 }
 
 void checkValidReflectionUnchanged() {
-  Vec3 const up{0.0, 0.0, 1.0};
-  Vec3 const wo = inPlane(20.0, up, {1.0, 0.0, 0.0});
-  Vec3 const bent = inPlane(30.0, up, {1.0, 0.0, 0.0});
+  const auto up = Vec3{0.0, 0.0, 1.0};
+  const auto wo = inPlane(20.0, up, {1.0, 0.0, 0.0});
+  const auto bent = inPlane(30.0, up, {1.0, 0.0, 0.0});
   check(dot3(reflected(wo, bent), up) > kReflectionFloor,
         "ensureValidReflection: the valid triple's reflection lies above Ng");
-  GMANVector const n = toVector(bent);
+  const auto n = toVector(bent);
   check(sameVector(gman::ensureValidReflection(toVector(up), toVector(wo), n), n),
         "ensureValidReflection: a valid normal comes back bit-identical");
-  GMANVector const unnormalized = n * 3.0f;
+  const auto unnormalized = n * 3.0f;
   check(sameVector(gman::ensureValidReflection(toVector(up) * 2.0f, toVector(wo) * 5.0f, unnormalized), unnormalized),
         "ensureValidReflection: a valid normal of any length comes back bit-identical");
 }
 
 void checkValidReflectionBent() {
-  Vec3 const up{0.0, 0.0, 1.0};
-  Vec3 const across{1.0, 0.0, 0.0};
-  Vec3 const wo = unit3(sum3(inPlane(-50.0, up, across), {0.0, 0.3, 0.0}));
-  Vec3 const bent = inPlane(80.0, up, across);
+  const auto up = Vec3{0.0, 0.0, 1.0};
+  const auto across = Vec3{1.0, 0.0, 0.0};
+  const auto wo = unit3(sum3(inPlane(-50.0, up, across), {0.0, 0.3, 0.0}));
+  const auto bent = inPlane(80.0, up, across);
   check(dot3(bent, wo) < 0.0, "ensureValidReflection: the invalid normal faces away from the viewer");
 
-  Vec3 const result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
+  const auto result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
   check(dot3(result, wo) > 0.0, "ensureValidReflection: the bent normal faces the viewer");
   check(std::fabs(dot3(result, result) - 1.0) <= kPlaneTol, "ensureValidReflection: the result has unit length");
   check(std::fabs(dot3(result, cross3(bent, up))) <= kPlaneTol,
         "ensureValidReflection: the result stays in the plane of the normal and Ng");
   check(dot3(result, up) > dot3(bent, up), "ensureValidReflection: the result turns toward Ng");
-  double const floor = std::fmin(0.9 * dot3(wo, up), kReflectionFloor);
+  const auto floor = std::fmin(0.9 * dot3(wo, up), kReflectionFloor);
   check(std::fabs(dot3(reflected(wo, result), up) - floor) <= 1e-5,
         "ensureValidReflection: the reflection sits at the floor above Ng, the least turn that clears it");
 }
 
 void checkValidReflectionGrazing() {
-  Vec3 const up{0.0, 0.0, 1.0};
-  Vec3 const across{1.0, 0.0, 0.0};
-  double const elevation = 0.005;
-  Vec3 const wo{-std::sqrt(1.0 - elevation * elevation), 0.0, elevation};
-  Vec3 const bent = inPlane(40.0, up, across);
-  double const floor = 0.9 * dot3(wo, up);
+  const auto up = Vec3{0.0, 0.0, 1.0};
+  const auto across = Vec3{1.0, 0.0, 0.0};
+  const auto elevation = 0.005;
+  const auto wo = Vec3{-std::sqrt(1.0 - elevation * elevation), 0.0, elevation};
+  const auto bent = inPlane(40.0, up, across);
+  const auto floor = 0.9 * dot3(wo, up);
   check(floor < kReflectionFloor, "ensureValidReflection: the grazing wo's floor lies below the fixed floor");
   check(dot3(reflected(wo, bent), up) < floor, "ensureValidReflection: the grazing normal is invalid");
 
-  double const viewAngle = std::atan2(dot3(wo, across), dot3(wo, up));
-  double const reach = std::acos(floor);
-  double const nearTilt = 0.5 * (viewAngle + reach);
-  double const farTilt = 0.5 * (viewAngle - reach);
-  Vec3 const farSolution = sum3(scaled3(up, std::cos(farTilt)), scaled3(across, std::sin(farTilt)));
+  const auto viewAngle = std::atan2(dot3(wo, across), dot3(wo, up));
+  const auto reach = std::acos(floor);
+  const auto nearTilt = 0.5 * (viewAngle + reach);
+  const auto farTilt = 0.5 * (viewAngle - reach);
+  const auto farSolution = sum3(scaled3(up, std::cos(farTilt)), scaled3(across, std::sin(farTilt)));
 
-  Vec3 const result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
+  const auto result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
   check(std::fabs(dot3(reflected(wo, result), up) - floor) <= 1e-5,
         "ensureValidReflection: a grazing wo puts the reflection at 0.9 (wo . Ng) above Ng");
   check(dot3(result, wo) > 0.0, "ensureValidReflection: the grazing result faces the viewer");
@@ -776,24 +775,24 @@ void checkValidReflectionGrazing() {
 }
 
 void checkValidReflectionSides() {
-  Vec3 const up{0.0, 0.0, 1.0};
-  Vec3 const across{1.0, 0.0, 0.0};
-  Vec3 const wo = inPlane(-50.0, up, across);
-  Vec3 const bent = inPlane(80.0, up, across);
-  Vec3 const result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
+  const auto up = Vec3{0.0, 0.0, 1.0};
+  const auto across = Vec3{1.0, 0.0, 0.0};
+  const auto wo = inPlane(-50.0, up, across);
+  const auto bent = inPlane(80.0, up, across);
+  const auto result = toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(bent)));
 
-  Vec3 const flippedNormal =
+  const auto flippedNormal =
       toVec3(gman::ensureValidReflection(toVector(up), toVector(wo), toVector(scaled3(bent, -1.0))));
   check(std::fabs(flippedNormal.x + result.x) <= kPlaneTol && std::fabs(flippedNormal.z + result.z) <= kPlaneTol,
         "ensureValidReflection: a normal on the far side of Ng keeps its side");
 
-  Vec3 const behind =
+  const auto behind =
       toVec3(gman::ensureValidReflection(toVector(scaled3(up, -1.0)), toVector(wo), toVector(scaled3(bent, -1.0))));
   check(std::fabs(behind.x + result.x) <= kPlaneTol && std::fabs(behind.z + result.z) <= kPlaneTol,
         "ensureValidReflection: a wo behind Ng bends the normal on that side");
 
-  GMANVector const zero(0.0f, 0.0f, 0.0f);
-  GMANVector const n = toVector(bent);
+  const auto zero = GMANVector(0.0f, 0.0f, 0.0f);
+  const auto n = toVector(bent);
   check(sameVector(gman::ensureValidReflection(zero, toVector(wo), n), n),
         "ensureValidReflection: a zero Ng returns N");
   check(sameVector(gman::ensureValidReflection(toVector(up), zero, n), n),

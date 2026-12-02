@@ -42,8 +42,9 @@ namespace {
 
 void diskTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat theta, double x, double y, GMANVector& dPdu,
                   GMANVector& dPdv) {
-  double const cosTheta = std::cos((double)theta), sinTheta = std::sin((double)theta);
-  double const alongU = (double)thetamaxRad;
+  const auto cosTheta = std::cos((double)theta);
+  const auto sinTheta = std::sin((double)theta);
+  const auto alongU = (double)thetamaxRad;
   dPdu = GMANVector((RtFloat)(-alongU * y), (RtFloat)(alongU * x), 0.0);
   dPdv = GMANVector((RtFloat)((double)radius * cosTheta), (RtFloat)((double)radius * sinTheta), 0.0);
 }
@@ -79,50 +80,53 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (thetamax == 0.0 || radius == 0.0)
     return false;
 
-  GMANPoint const objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
-  GMANVector const objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
+  const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
+  const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
 
-  double const dz = objDirection.getZ();
+  const auto dz = static_cast<double>(objDirection.getZ());
   // The plane z == height, in object space. A ray exactly parallel to it
   // is a miss, whatever its origin.
   if (dz == 0.0)
     return false;
 
-  double const ox = objOrigin.getX(), oy = objOrigin.getY(), oz = objOrigin.getZ();
-  double const dx = objDirection.getX(), dy = objDirection.getY();
+  const auto ox = static_cast<double>(objOrigin.getX());
+  const auto oy = static_cast<double>(objOrigin.getY());
+  const auto oz = static_cast<double>(objOrigin.getZ());
+  const auto dx = static_cast<double>(objDirection.getX());
+  const auto dy = static_cast<double>(objDirection.getY());
 
   // A plane solve has no discriminant to cancel, so it runs in double
   // from the unshifted origin: no bounding-sphere shift applies here.
-  double const tLocal = ((double)height - oz) / dz;
-  RtFloat const t = (RtFloat)tLocal;
+  const auto tLocal = ((double)height - oz) / dz;
+  const auto t = (RtFloat)tLocal;
   if (!(ray.getTMin() <= t && t <= ray.getTMax()))
     return false;
 
-  double const x = ox + dx * tLocal;
-  double const y = oy + dy * tLocal;
-  double const r = std::sqrt(x * x + y * y);
+  const auto x = ox + dx * tLocal;
+  const auto y = oy + dy * tLocal;
+  const auto r = std::sqrt(x * x + y * y);
   if (!(r <= (double)radius))
     return false;
 
-  RtFloat const thetamaxRad = GMANRadians(thetamax);
-  RtFloat const theta = GMANMod(GMANAtan((RtFloat)y, (RtFloat)x), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+  const auto thetamaxRad = GMANRadians(thetamax);
+  const auto theta = GMANMod(GMANAtan((RtFloat)y, (RtFloat)x), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
   if (!(theta <= thetamaxRad))
     return false;
 
   // (0, 0, -1), GMANDisk::getNormal's own value: this flat plate's normal
   // does not depend on u or v, so there is no per-hit case to compute.
-  GMANVector const objNormal(0.0, 0.0, -1.0);
-  GMANVector normal = gman::transformNormal(placement, objNormal);
+  const auto objNormal = GMANVector(0.0, 0.0, -1.0);
+  auto normal = gman::transformNormal(placement, objNormal);
   normal = gman::normalized(normal).value_or(normal);
 
-  GMANPoint const objPoint((RtFloat)x, (RtFloat)y, height);
+  const auto objPoint = GMANPoint((RtFloat)x, (RtFloat)y, height);
 
-  GMANVector objDPdu;
-  GMANVector objDPdv;
+  auto objDPdu = GMANVector();
+  auto objDPdv = GMANVector();
   if ((RtFloat)x != 0.0 || (RtFloat)y != 0.0)
     diskTangents(radius, thetamaxRad, theta, x, y, objDPdu, objDPdv);
 
-  GMANHit candidate;
+  auto candidate = GMANHit();
   candidate.t = t;
   candidate.point = gman::transformPoint(placement, objPoint);
   candidate.normal = normal;

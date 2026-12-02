@@ -41,7 +41,7 @@ namespace gman {
 
 // near=1 far=+infinity (The RenderMan Companion)
 template <typename T> Matrix4<T> persp(T fov) {
-  const T t = tan((fov / 2) * DEGTORAD);
+  const auto t = T(tan((fov / 2) * DEGTORAD));
   const T entries[4][4] = {{1, 0, 0, t}, {0, 1, 0, -t}, {0, 0, 1, t}, {0, 0, 0, 0}};
   return Matrix4<T>(entries);
 }
@@ -83,8 +83,10 @@ template <typename T> Matrix4<T> scale(T sx, T sy, T sz) {
 }
 
 template <typename T> Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b) {
-  Vector<T> n1, n2;
-  Vector<T> a1, a2;
+  auto n1 = Vector<T>();
+  auto n2 = Vector<T>();
+  auto a1 = Vector<T>();
+  auto a2 = Vector<T>();
   T an1, an2;
   T rx, ry;
   T alpha;
@@ -130,7 +132,7 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b) {
 // transform command builds the same way). w is placed in row 3 so it carries
 // z directly (RenderMan's camera looks down +z) instead of a constant.
 template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {
-  const T invT = 1.0 / tan((fov / 2) * DEGTORAD);
+  const auto invT = T(1.0 / tan((fov / 2) * DEGTORAD));
   const T entries[4][4] = {{invT, 0, 0, 0},
                            {0, invT, 0, 0},
                            {0, 0, (farDist + nearDist) / (farDist - nearDist),
@@ -162,7 +164,7 @@ template <typename T> void Matrix4<T>::p3m(int nbpts, T* src, T* dest) const {
     auto rz = x * mtrx[0][2] + y * mtrx[1][2] + z * mtrx[2][2] + mtrx[3][2];
     const auto rw = x * mtrx[0][3] + y * mtrx[1][3] + z * mtrx[2][3] + mtrx[3][3];
     if (rw != 1.0 && rw != 0.0) {
-      const T invw = 1.0 / rw;
+      const auto invw = T(1.0 / rw);
       rx *= invw;
       ry *= invw;
       rz *= invw;

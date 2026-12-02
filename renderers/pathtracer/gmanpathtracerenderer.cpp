@@ -71,9 +71,9 @@ namespace gman {
 
 RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
                            GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight) {
-  RtFloat totalWeight = 0.0f;
-  for (std::size_t j = 0; j < emitters.size(); ++j) {
-    RtFloat const w = (emitters[j].shape == primitive) ? 0.0f : gman::lightChoiceWeight(emitters[j], p);
+  auto totalWeight = 0.0f;
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
+    const auto w = (emitters[j].shape == primitive) ? 0.0f : gman::lightChoiceWeight(emitters[j], p);
     lightWeight[j] = w;
     totalWeight += w;
   }
@@ -83,7 +83,7 @@ RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, GMANPoint
 RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
                                GMANRayPrimitive const* primitive, std::size_t index,
                                std::vector<RtFloat>& lightWeight) {
-  RtFloat const totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
+  const auto totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
   return (totalWeight > 0.0f) ? lightWeight[index] / totalWeight : 0.0f;
 }
 
@@ -116,12 +116,12 @@ EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, b
 }
 
 void addPath(SlotStatistics& stats, GMANColor const& L, GMANColor const& alphaHat) {
-  std::array<double, SlotStatistics::kChannels> const values = {
+  const auto values = std::array<double, SlotStatistics::kChannels>{
       L.getRed(), L.getGreen(), L.getBlue(), alphaHat.getRed(), alphaHat.getGreen(), alphaHat.getBlue()};
   ++stats.paths;
-  double const count = static_cast<double>(stats.paths);
-  for (std::size_t q = 0; q < SlotStatistics::kChannels; ++q) {
-    double const delta = values[q] - stats.mean[q];
+  const auto count = static_cast<double>(stats.paths);
+  for (auto q = std::size_t{0}; q < SlotStatistics::kChannels; ++q) {
+    const auto delta = values[q] - stats.mean[q];
     stats.mean[q] += delta / count;
     stats.sumSquaredDeviations[q] += delta * (values[q] - stats.mean[q]);
   }
@@ -132,17 +132,17 @@ std::uint32_t requiredPaths(SlotStatistics const& pilot, RtFloat tolerance, std:
   if (pilot.paths < 2 || !(tolerance > 0.0f)) {
     return maxPaths;
   }
-  double const degrees = static_cast<double>(pilot.paths) - 1.0;
-  double variance = 0.0;
+  const auto degrees = static_cast<double>(pilot.paths) - 1.0;
+  auto variance = 0.0;
   for (double const sumSquares : pilot.sumSquaredDeviations) {
-    double const channelVariance = sumSquares / degrees;
+    const auto channelVariance = sumSquares / degrees;
     if (!std::isfinite(channelVariance)) {
       return maxPaths;
     }
     variance = std::max(variance, channelVariance);
   }
-  double const squaredTolerance = static_cast<double>(tolerance) * static_cast<double>(tolerance);
-  double const required = std::floor(variance / squaredTolerance) + 1.0;
+  const auto squaredTolerance = static_cast<double>(tolerance) * static_cast<double>(tolerance);
+  const auto required = std::floor(variance / squaredTolerance) + 1.0;
   return static_cast<std::uint32_t>(std::clamp(required, static_cast<double>(minPaths), static_cast<double>(maxPaths)));
 }
 
@@ -214,9 +214,9 @@ GMANColor finiteOrBlack(GMANColor const& c) { return colorFinite(c) ? c : kBlack
 void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::SurfacePoint const& point,
                   GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
   result.albedo = finiteOrBlack(gman::albedo(appearance, point, cameraToWorld, textureCache));
-  GMANNormal facing = point.N;
+  auto facing = point.N;
   facing = gman::normalized(facing).value_or(facing);
-  RtFloat const side = facing.dot(point.I) > 0.0f ? -1.0f : 1.0f;
+  const auto side = facing.dot(point.I) > 0.0f ? -1.0f : 1.0f;
   result.normal = finiteOrBlack(GMANColor(side * facing.getX(), side * facing.getY(), side * facing.getZ()));
 }
 
@@ -230,7 +230,7 @@ bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor 
   if (passThroughRun > gman::kMaxCompositeLayers) {
     return false;
   }
-  GMANPoint const origin = gman::offsetOrigin(hit.point, point.Ng, ray.getDirection(), surfaceMagnitude);
+  const auto origin = gman::offsetOrigin(hit.point, point.Ng, ray.getDirection(), surfaceMagnitude);
   ray = GMANRay(origin, ray.getDirection());
   return true;
 }
@@ -247,18 +247,18 @@ bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor 
 bool chooseLight(std::vector<gman::Emitter> const& emitters, GMANPoint const& p, GMANRayPrimitive const* primitive,
                  std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
                  std::vector<RtFloat>& lightWeight, std::size_t& chosen, RtFloat& pj) {
-  RtFloat const totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
+  const auto totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
   if (!(totalWeight > 0.0f) || !std::isfinite(totalWeight)) {
     return false;
   }
 
-  RtFloat const lightU = gman::sample1D(seed, sx, sy, i, N, 2u + 5u * k);
-  RtFloat const target = lightU * totalWeight;
-  RtFloat cumulative = 0.0f;
-  std::size_t lastPositive = 0;
-  bool found = false;
+  const auto lightU = gman::sample1D(seed, sx, sy, i, N, 2u + 5u * k);
+  const auto target = lightU * totalWeight;
+  auto cumulative = 0.0f;
+  auto lastPositive = std::size_t{0};
+  auto found = false;
   chosen = 0;
-  for (std::size_t j = 0; j < emitters.size(); ++j) {
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
     if (lightWeight[j] > 0.0f) {
       lastPositive = j;
     }
@@ -294,8 +294,8 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
   if (es.isDelta) {
     return {es.wi, es.distance};
   }
-  GMANVector toTarget(origin, es.shadowTarget);
-  RtFloat const distance = gman::magnitude(toTarget);
+  auto toTarget = GMANVector(origin, es.shadowTarget);
+  const auto distance = gman::magnitude(toTarget);
   toTarget = gman::normalized(toTarget).value_or(toTarget);
   return {toTarget, distance};
 }
@@ -311,13 +311,13 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat pLight, RtFloat weight,
                                GMANColor const& cl, gman::ShadowWalkResult const& walk) {
   if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
-    GMANColor term = scaleColor(betaF, weight * cosTerm / pLight);
+    auto term = scaleColor(betaF, weight * cosTerm / pLight);
     term = term * cl;
     return term * walk.v;
   }
 
-  GMANColor const term = scaleColor(betaF, cosTerm / pLight) * cl;
-  GMANColor combined = subtractColor(walk.v, walk.p);
+  const auto term = scaleColor(betaF, cosTerm / pLight) * cl;
+  auto combined = subtractColor(walk.v, walk.p);
   combined += scaleColor(walk.p, weight);
   return term * combined;
 }
@@ -345,37 +345,36 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
     return kBlack;
   }
 
-  std::size_t chosen = 0;
-  RtFloat pj = 0.0f;
+  auto chosen = std::size_t{0};
+  auto pj = 0.0f;
   if (!chooseLight(emitters, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
     return kBlack;
   }
 
-  gman::Sample2D const uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
-  gman::EmitterSample const es = gman::sample(emitters[chosen], hit.point, uv.u1, uv.u2);
+  const auto uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
+  const auto es = gman::sample(emitters[chosen], hit.point, uv.u1, uv.u2);
   if (!(es.pdf > 0.0f) || colorBlack(es.Cl)) {
     return kBlack;
   }
 
-  GMANColor const f = scaleColor(closure.eval(wo, es.wi), gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi));
+  const auto f = scaleColor(closure.eval(wo, es.wi), gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi));
   if (colorBlack(f)) {
     return kBlack;
   }
 
-  RtFloat const pLight = pj * es.pdf;
-  RtFloat const pBsdf = closure.pdf(wo, es.wi);
-  RtFloat const weight = gman::nextEventWeight(es.isDelta, misEnabled, pLight, pBsdf);
+  const auto pLight = pj * es.pdf;
+  const auto pBsdf = closure.pdf(wo, es.wi);
+  const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, pLight, pBsdf);
 
-  RtFloat const cosTerm = std::fabs(closure.shadingNormal().dot(es.wi));
-  bool const shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
-  GMANPoint const shadowStart = shadowStartsAtOrigin ? *point.shadowOrigin : hit.point;
-  GMANPoint const origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, surfaceMagnitude);
-  ShadowWalkStart const walkStart = shadowWalkStart(origin, es);
-  bool const startsInsideFacets =
+  const auto cosTerm = std::fabs(closure.shadingNormal().dot(es.wi));
+  const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
+  const auto shadowStart = shadowStartsAtOrigin ? *point.shadowOrigin : hit.point;
+  const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, surfaceMagnitude);
+  const auto walkStart = shadowWalkStart(origin, es);
+  const auto startsInsideFacets =
       shadowStartsAtOrigin && es.wi.dot(point.Ng) < (RtFloat)0.0 && point.primitive != nullptr;
-  gman::ShadowWalkResult const walk =
-      gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, es.isDelta, es.shadowTarget, cameraToWorld,
-                       textureCache, startsInsideFacets ? point.primitive : nullptr);
+  const auto walk = gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, es.isDelta, es.shadowTarget,
+                                     cameraToWorld, textureCache, startsInsideFacets ? point.primitive : nullptr);
 
   return weightedShadowedTerm(beta * f, cosTerm, pLight, weight, es.Cl, walk);
 }
@@ -402,14 +401,14 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
                                                 gman::SurfacePoint const& point, std::uint32_t seed, RtInt sx, RtInt sy,
                                                 std::uint32_t i, std::uint32_t N, std::uint32_t k, GMANColor& beta,
                                                 RtFloat& etaScale, bool& finite) {
-  gman::Sample2D const uvBsdf = gman::sample2D(seed, sx, sy, i, N, 4u + 5u * k);
-  gman::BSDFSample const sample = closure.sample(wo, uvBsdf.u1, uvBsdf.u2);
+  const auto uvBsdf = gman::sample2D(seed, sx, sy, i, N, 4u + 5u * k);
+  const auto sample = closure.sample(wo, uvBsdf.u1, uvBsdf.u2);
   if (!(sample.pdf > 0.0f)) {
     return std::nullopt;
   }
 
-  RtFloat const cosI = std::fabs(closure.shadingNormal().dot(sample.wi));
-  GMANColor const f = scaleColor(sample.f, gman::bumpShadowing(point.N, closure.shadingNormal(), sample.wi));
+  const auto cosI = std::fabs(closure.shadingNormal().dot(sample.wi));
+  const auto f = scaleColor(sample.f, gman::bumpShadowing(point.N, closure.shadingNormal(), sample.wi));
   beta = beta * scaleColor(f, cosI / sample.pdf);
   if (!colorFinite(beta)) {
     finite = false;
@@ -417,11 +416,11 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
   }
 
   if (sample.isDelta && closure.lobe(sample.lobeIndex).kind == gman::LobeKind::dielectric) {
-    RtFloat const woDotN = wo.dot(point.N);
-    RtFloat const wiDotN = sample.wi.dot(point.N);
-    bool const transmitted = (woDotN > 0.0f) != (wiDotN > 0.0f);
+    const auto woDotN = wo.dot(point.N);
+    const auto wiDotN = sample.wi.dot(point.N);
+    const auto transmitted = (woDotN > 0.0f) != (wiDotN > 0.0f);
     if (transmitted) {
-      RtFloat const eta = closure.lobe(sample.lobeIndex).eta;
+      const auto eta = closure.lobe(sample.lobeIndex).eta;
       if (woDotN > 0.0f) {
         etaScale *= eta * eta;
       } else {
@@ -431,8 +430,8 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
   }
 
   if (k >= 3) {
-    RtFloat const q = GMANMin(kRouletteCap, maxChannel(scaleColor(beta, etaScale)));
-    RtFloat const rouletteU = gman::sample1D(seed, sx, sy, i, N, 5u + 5u * k);
+    const auto q = GMANMin(kRouletteCap, maxChannel(scaleColor(beta, etaScale)));
+    const auto rouletteU = gman::sample1D(seed, sx, sy, i, N, 5u + 5u * k);
     if (!(rouletteU < q)) {
       return std::nullopt;
     }
@@ -442,7 +441,7 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
   // The geometric normal, not the shading one: the emitter-hit chain rule
   // asks whether a crossing left the surface's own geometric side, not
   // whether a bump-perturbed shading normal did.
-  bool const isTransmission = (point.Ng.dot(wo) > 0.0f) != (point.Ng.dot(sample.wi) > 0.0f);
+  const auto isTransmission = (point.Ng.dot(wo) > 0.0f) != (point.Ng.dot(sample.wi) > 0.0f);
   return BSDFStepDraw{sample.wi, sample.pdf, sample.isDelta, isTransmission};
 }
 
@@ -472,23 +471,23 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
   if (appearance.areaLight == nullptr || eligibility == gman::EmitterHitEligibility::suppressed) {
     return kBlack;
   }
-  std::optional<std::size_t> const emitter = gman::emitterIndex(emitters, hitPrimitive);
+  const auto emitter = gman::emitterIndex(emitters, hitPrimitive);
   if (!emitter) {
     return kBlack;
   }
-  std::size_t const j = *emitter;
-  GMANNormal const geometricNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
-  RtFloat const cosTheta = geometricNormal.dot(-point.I);
+  const auto j = *emitter;
+  const auto geometricNormal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
+  const auto cosTheta = geometricNormal.dot(-point.I);
   if (!(cosTheta > 0.0f)) {
     return kBlack;
   }
-  bool const rayEligible = eligibility == gman::EmitterHitEligibility::eligible;
-  RtFloat pLight = 0.0f;
+  const auto rayEligible = eligibility == gman::EmitterHitEligibility::eligible;
+  auto pLight = 0.0f;
   if (misEnabled && !rayEligible) {
     pLight = gman::lightChoiceProbability(emitters, departureP, departurePrimitive, j, lightWeight) *
              gman::lightSolidAnglePdf(emitters[j], departureP, point.P, geometricNormal);
   }
-  RtFloat const weight = gman::emitterHitWeight(rayEligible, misEnabled, departurePdf, pLight);
+  const auto weight = gman::emitterHitWeight(rayEligible, misEnabled, departurePdf, pLight);
   return scaleColor(emitters[j].light->getCl(), weight);
 }
 
@@ -528,9 +527,9 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
                      GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache, GMANHit const& hit,
                      GMANRayPrimitive const* hitPrimitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                      std::uint32_t N, std::uint32_t k, bool misEnabled, PathState& state) {
-  gman::SurfacePoint const point = gman::hitSurfacePoint(state.ray, hit);
-  gman::Appearance const& appearance = hitPrimitive->getAppearance();
-  RtFloat const surfaceMagnitude = point.surfaceMagnitude;
+  const auto point = gman::hitSurfacePoint(state.ray, hit);
+  auto const& appearance = hitPrimitive->getAppearance();
+  const auto surfaceMagnitude = point.surfaceMagnitude;
 
   if (k == 0 && state.guided) {
     recordGuides(state.result, appearance, point, cameraToWorld, textureCache);
@@ -540,9 +539,9 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
       state.beta * emitterHitLe(emitters, hitPrimitive, appearance, hit, point, state.eligibility, misEnabled,
                                 state.departureP, state.departurePrimitive, state.departurePdf, state.lightWeight);
 
-  GMANColor const os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld, textureCache));
-  RtFloat const qPass = meanChannel(GMANColor(1) - os);
-  RtFloat const coverageU = gman::sample1D(seed, sx, sy, i, N, 1u + 5u * k);
+  const auto os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld, textureCache));
+  const auto qPass = meanChannel(GMANColor(1) - os);
+  const auto coverageU = gman::sample1D(seed, sx, sy, i, N, 1u + 5u * k);
   if (coverageU < qPass) {
     return passThrough(hit, point, os, qPass, surfaceMagnitude, state.beta, state.passThroughRun, state.ray);
   }
@@ -551,12 +550,12 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.passThroughRun = 0;
   state.hasScattered = true;
   state.beta = state.beta * divideColor(os, (RtFloat)1.0 - qPass);
-  gman::BSDF const closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
-  GMANVector const wo = -point.I;
+  const auto closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
+  const auto wo = -point.I;
   state.result.L +=
       nextEventEstimation(bvh, emitters, hit, hitPrimitive, point, closure, wo, state.beta, surfaceMagnitude,
                           cameraToWorld, textureCache, seed, sx, sy, i, N, k, state.lightWeight, misEnabled);
-  std::optional<BSDFStepDraw> const draw =
+  const auto draw =
       bsdfStepAndRoulette(closure, wo, point, seed, sx, sy, i, N, k, state.beta, state.etaScale, state.result.finite);
   if (!draw) {
     return false;
@@ -567,7 +566,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     state.departurePrimitive = hitPrimitive;
     state.departurePdf = draw->pdf;
   }
-  GMANPoint const origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
+  const auto origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
   state.ray = GMANRay(origin, draw->wi);
   return true;
 }
@@ -584,12 +583,12 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
                      bool misEnabled, bool guided) {
-  PathState state(cameraRay, emitters.size(), guided);
-  bool escaped = false;
-  for (std::uint32_t k = 0;; ++k) {
-    GMANHit hit;
+  auto state = PathState(cameraRay, emitters.size(), guided);
+  auto escaped = false;
+  for (auto k = std::uint32_t{0};; ++k) {
+    auto hit = GMANHit();
     GMANRayPrimitive const* hitPrimitive = nullptr;
-    bool const hitFound = bvh.nearestHit(state.ray, hit, hitPrimitive);
+    const auto hitFound = bvh.nearestHit(state.ray, hit, hitPrimitive);
     if (k == 0 && hitFound) {
       state.result.hasFirstHit = true;
       state.result.firstHitZ = hit.point.getZ();
@@ -668,10 +667,10 @@ struct GuideSamples {
 };
 
 PathResult tracePathInSlot(SlotTrace const& slot, std::uint32_t seed, std::uint32_t i, std::uint32_t patternSize) {
-  gman::Sample2D const uv0 = gman::sample2D(seed, slot.sx, slot.sy, i, patternSize, 0u);
-  RtFloat const rasterX = ((RtFloat)slot.sx + uv0.u1) / (RtFloat)slot.xsamples;
-  RtFloat const rasterY = ((RtFloat)slot.sy + uv0.u2) / (RtFloat)slot.ysamples;
-  GMANRay const cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
+  const auto uv0 = gman::sample2D(seed, slot.sx, slot.sy, i, patternSize, 0u);
+  const auto rasterX = ((RtFloat)slot.sx + uv0.u1) / (RtFloat)slot.xsamples;
+  const auto rasterY = ((RtFloat)slot.sy + uv0.u2) / (RtFloat)slot.ysamples;
+  const auto cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
   return tracePath(slot.bvh, slot.emitters, slot.cameraToWorld, slot.background, slot.textureCache, cameraRay, seed,
                    slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided);
 }
@@ -694,15 +693,15 @@ void accumulateEstimate(SlotResult& result, PathResult const& path) {
 }
 
 void traceEstimate(SlotTrace const& slot, std::uint32_t seed, std::uint32_t count, SlotResult& result) {
-  for (std::uint32_t i = 0; i < count; ++i) {
+  for (auto i = std::uint32_t{0}; i < count; ++i) {
     accumulateEstimate(result, tracePathInSlot(slot, seed, i, count));
   }
 }
 
 gman::SlotStatistics tracePilot(SlotTrace const& slot, std::uint32_t pilotSize, std::uint32_t N, SlotResult& result) {
   gman::SlotStatistics pilot;
-  for (std::uint32_t i = 0; i < pilotSize; ++i) {
-    PathResult const path = tracePathInSlot(slot, kSeed, i, N);
+  for (auto i = std::uint32_t{0}; i < pilotSize; ++i) {
+    const auto path = tracePathInSlot(slot, kSeed, i, N);
     ++result.paths;
     if (!path.finite) {
       ++result.dropped;
@@ -715,7 +714,7 @@ gman::SlotStatistics tracePilot(SlotTrace const& slot, std::uint32_t pilotSize, 
 }
 
 std::uint32_t defaultPilotSize(std::uint32_t N) {
-  std::uint32_t root = static_cast<std::uint32_t>(std::sqrt(static_cast<double>(N)));
+  auto root = static_cast<std::uint32_t>(std::sqrt(static_cast<double>(N)));
   while (static_cast<std::uint64_t>(root) * root < N) {
     ++root;
   }
@@ -724,7 +723,7 @@ std::uint32_t defaultPilotSize(std::uint32_t N) {
 
 std::uint32_t pilotSize(GMANOptions const& options, std::uint32_t N) {
   GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "minsamples");
-  std::uint32_t const fallback = defaultPilotSize(N);
+  const auto fallback = defaultPilotSize(N);
   if (named == nullptr) {
     return fallback;
   }
@@ -783,7 +782,7 @@ std::optional<RtFloat> denoiseSigma(GMANOptions const& options, char const* para
 }
 
 gman::AtrousParameters atrousParameters(GMANOptions const& options) {
-  gman::AtrousParameters const defaults;
+  const auto defaults = gman::AtrousParameters();
   gman::AtrousParameters parameters;
   parameters.iterations = denoiseIterations(options, defaults.iterations);
   parameters.sigmaColor = denoiseSigma(options, "denoisecolor", "the median color norm in the image");
@@ -795,12 +794,12 @@ gman::AtrousParameters atrousParameters(GMANOptions const& options) {
 }
 
 std::vector<GMANColor> readPixels(GMANFrameBuffer const& frameBuffer) {
-  RtInt const width = frameBuffer.getWidth();
-  RtInt const height = frameBuffer.getHeight();
+  const auto width = frameBuffer.getWidth();
+  const auto height = frameBuffer.getHeight();
   std::vector<GMANColor> pixels;
   pixels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-  for (RtInt y = 0; y < height; ++y) {
-    for (RtInt x = 0; x < width; ++x) {
+  for (auto y = 0; y < height; ++y) {
+    for (auto x = 0; x < width; ++x) {
       pixels.push_back(frameBuffer.getPixel(x, y));
     }
   }
@@ -833,8 +832,8 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
     traceEstimate(slot, kSeed, N, result);
     return result;
   }
-  gman::SlotStatistics const pilot = tracePilot(slot, plan.pilotSize, N, result);
-  std::uint32_t const fresh = gman::requiredPaths(pilot, plan.pixelVariance, plan.pilotSize, N - plan.pilotSize);
+  const auto pilot = tracePilot(slot, plan.pilotSize, N, result);
+  const auto fresh = gman::requiredPaths(pilot, plan.pixelVariance, plan.pilotSize, N - plan.pilotSize);
   traceEstimate(slot, kFreshSeed, fresh, result);
   return result;
 }
@@ -850,28 +849,28 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
                int ysamples, std::uint32_t N, SamplingPlan const& plan, GMANColor const& background,
                gman::TextureCache& textureCache, int py, GMANSampleBuffer& sampleBuffer, GuideSamples const& guides,
                std::vector<std::uint32_t>& slotPaths, std::size_t& dropped, bool misEnabled) {
-  int const subsPerColumn = xsamples * ysamples;
-  for (int px = 0; px < width; ++px) {
-    for (int sub = 0; sub < subsPerColumn; ++sub) {
-      int const subX = sub % xsamples;
-      int const subY = sub / xsamples;
-      int const sampleX = px * xsamples + subX;
-      int const sampleY = py * ysamples + subY;
-      RtInt const sx = raster.rxmin * xsamples + sampleX;
-      RtInt const sy = raster.rymin * ysamples + sampleY;
+  const auto subsPerColumn = xsamples * ysamples;
+  for (auto px = 0; px < width; ++px) {
+    for (auto sub = 0; sub < subsPerColumn; ++sub) {
+      const auto subX = sub % xsamples;
+      const auto subY = sub / xsamples;
+      const auto sampleX = px * xsamples + subX;
+      const auto sampleY = py * ysamples + subY;
+      const auto sx = raster.rxmin * xsamples + sampleX;
+      const auto sy = raster.rymin * ysamples + sampleY;
 
-      SlotTrace const trace{bvh, emitters, viewingSys, cameraToWorld, background, &textureCache,
-                            sx,  sy,       xsamples,   ysamples,      misEnabled, guides.albedo != nullptr};
-      SlotResult const slot = renderSlot(trace, N, plan);
+      const auto trace = SlotTrace{bvh, emitters, viewingSys, cameraToWorld, background, &textureCache,
+                                   sx,  sy,       xsamples,   ysamples,      misEnabled, guides.albedo != nullptr};
+      const auto slot = renderSlot(trace, N, plan);
       slotPaths[static_cast<std::size_t>(sampleY) * static_cast<std::size_t>(width * xsamples) +
                 static_cast<std::size_t>(sampleX)] = slot.paths;
       dropped += slot.dropped;
       if (!slot.anyHit) {
         continue;
       }
-      GMANColor const meanL = divideColor(slot.sumL, (RtFloat)slot.estimatePaths);
-      GMANColor const meanAlpha = divideColor(slot.sumAlpha, (RtFloat)slot.estimatePaths);
-      GMANAlpha const alpha(meanAlpha.getRed(), meanAlpha.getGreen(), meanAlpha.getBlue());
+      const auto meanL = divideColor(slot.sumL, (RtFloat)slot.estimatePaths);
+      const auto meanAlpha = divideColor(slot.sumAlpha, (RtFloat)slot.estimatePaths);
+      const auto alpha = GMANAlpha(meanAlpha.getRed(), meanAlpha.getGreen(), meanAlpha.getBlue());
       sampleBuffer.zTestAndSet(sampleX, sampleY, slot.minZ, meanL, alpha);
       if (guides.albedo != nullptr) {
         guides.albedo->zTestAndSet(sampleX, sampleY, slot.minZ,
@@ -886,7 +885,7 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
 } // namespace
 
 void GMANPathtraceRenderer::gatherLights(GMANWorld const& world) {
-  std::size_t ambientCount = 0;
+  auto ambientCount = std::size_t{0};
   emitters = gman::emitters(world, &ambientCount);
   skippedAmbientLights = ambientCount;
 }
@@ -905,38 +904,37 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   gatherLights(world);
   droppedPaths = 0;
   guided = gman::GuidedImage();
-  bool const denoise = denoiseRequested(options);
+  const auto denoise = denoiseRequested(options);
 
-  RtInt const width = frameBuffer->getWidth();
-  RtInt const height = frameBuffer->getHeight();
+  const auto width = frameBuffer->getWidth();
+  const auto height = frameBuffer->getHeight();
 
-  GMANOptions::RasterInfo const raster = options.getRasterInfo();
+  const auto raster = options.getRasterInfo();
   GMANOptions::PixelSamplesStruct const& ps = options.getPixelSamples();
-  int const xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
-  int const ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
-  std::uint32_t const N = (std::uint32_t)GMANMax(1, options.getPathtracerSamples());
-  RtFloat const pixelVariance = options.getPixelVariance();
-  SamplingPlan const plan{pixelVariance, pilotSize(options, N)};
+  const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
+  const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
+  const auto N = (std::uint32_t)GMANMax(1, options.getPathtracerSamples());
+  const auto pixelVariance = options.getPixelVariance();
+  const auto plan = SamplingPlan{pixelVariance, pilotSize(options, N)};
 
-  GMANColor const background = options.getBackground();
+  const auto background = options.getBackground();
   sampleBuffer.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, background));
-  std::unique_ptr<GMANSampleBuffer> albedoSamples;
-  std::unique_ptr<GMANSampleBuffer> normalSamples;
+  auto albedoSamples = std::unique_ptr<GMANSampleBuffer>();
+  auto normalSamples = std::unique_ptr<GMANSampleBuffer>();
   if (denoise) {
     albedoSamples.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, kBlack));
     normalSamples.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, kBlack));
   }
-  GuideSamples const guides{albedoSamples.get(), normalSamples.get()};
+  const auto guides = GuideSamples{albedoSamples.get(), normalSamples.get()};
 
-  GMANMatrix4 const& cameraToWorld = options.getCameraToWorld();
-  bool const misEnabled = multipleImportanceSamplingEnabled;
+  auto const& cameraToWorld = options.getCameraToWorld();
+  const auto misEnabled = multipleImportanceSamplingEnabled;
 
-  std::vector<gman::TextureCache> textureCaches(
-      static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
-  std::vector<std::size_t> droppedPerRow(static_cast<std::size_t>(height), 0);
+  auto textureCaches =
+      std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
+  auto droppedPerRow = std::vector<std::size_t>(static_cast<std::size_t>(height), 0);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
-  std::size_t const slotCount =
-      static_cast<std::size_t>(width * xsamples) * static_cast<std::size_t>(height * ysamples);
+  const auto slotCount = static_cast<std::size_t>(width * xsamples) * static_cast<std::size_t>(height * ysamples);
   slotPaths.assign(slotCount, 0);
 
   auto const renderRowAt = [&](RtInt row, RtInt worker) {
@@ -961,7 +959,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     warning("gmanpathtracer: dropped {} path(s) for a non-finite channel.", droppedPaths);
   }
   if (pixelVariance > 0.0f) {
-    std::size_t const traced = std::accumulate(slotPaths.begin(), slotPaths.end(), std::size_t{0});
+    const auto traced = std::accumulate(slotPaths.begin(), slotPaths.end(), std::size_t{0});
     info("gmanpathtracer: traced {} of {} paths.", traced, static_cast<std::size_t>(N) * slotCount);
   }
   if (skippedAmbientLights != 0) {
@@ -983,9 +981,9 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
 }
 
 void GMANPathtraceRenderer::denoiseFrame(GMANFrameBuffer* frameBuffer, gman::AtrousParameters const& parameters) {
-  std::vector<GMANColor> const filtered = gman::atrousDenoise(guided, parameters, requestedWorkers);
-  for (RtInt y = 0; y < guided.height; ++y) {
-    for (RtInt x = 0; x < guided.width; ++x) {
+  const auto filtered = gman::atrousDenoise(guided, parameters, requestedWorkers);
+  for (auto y = 0; y < guided.height; ++y) {
+    for (auto x = 0; x < guided.width; ++x) {
       frameBuffer->setPixel(x, y, filtered[static_cast<std::size_t>(y) * static_cast<std::size_t>(guided.width) + x]);
     }
   }

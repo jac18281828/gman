@@ -76,11 +76,11 @@ bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat con
                    std::vector<std::pair<RtFloat, RtFloat>> const& pointTexCoords,
                    std::vector<GMANVector> const& pointNormals, GMANTransform const& t,
                    std::unique_ptr<GMANRayPolygon>& outFace) {
-  std::vector<std::vector<GMANPoint>> loops(loopVerts.size());
-  for (std::size_t li = 0; li < loopVerts.size(); li++) {
+  auto loops = std::vector<std::vector<GMANPoint>>(loopVerts.size());
+  for (auto li = std::size_t{0}; li < loopVerts.size(); li++) {
     loops[li].resize(loopVerts[li].size());
-    for (std::size_t j = 0; j < loopVerts[li].size(); j++) {
-      RtInt const pointIndex = loopVerts[li][j];
+    for (auto j = std::size_t{0}; j < loopVerts[li].size(); j++) {
+      const auto pointIndex = loopVerts[li][j];
       loops[li][j] = t.apply(GMANPoint(p[3 * pointIndex], p[3 * pointIndex + 1], p[3 * pointIndex + 2]));
     }
   }
@@ -88,12 +88,12 @@ bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat con
     return false;
   }
 
-  std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords(loopVerts[0].size());
-  for (std::size_t j = 0; j < loopVerts[0].size(); j++) {
+  auto outerTexCoords = std::vector<std::pair<RtFloat, RtFloat>>(loopVerts[0].size());
+  for (auto j = std::size_t{0}; j < loopVerts[0].size(); j++) {
     outerTexCoords[j] = pointTexCoords[loopVerts[0][j]];
   }
 
-  std::vector<GMANVector> outerNormals;
+  auto outerNormals = std::vector<GMANVector>();
   if (!pointNormals.empty()) {
     outerNormals.reserve(loopVerts[0].size());
     for (RtInt const pointIndex : loopVerts[0]) {
@@ -101,9 +101,9 @@ bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat con
     }
   }
 
-  std::vector<GMANPoint> outer = std::move(loops[0]);
-  std::vector<std::vector<GMANPoint>> holes(std::make_move_iterator(loops.begin() + 1),
-                                            std::make_move_iterator(loops.end()));
+  auto outer = std::move(loops[0]);
+  auto holes = std::vector<std::vector<GMANPoint>>(std::make_move_iterator(loops.begin() + 1),
+                                                   std::make_move_iterator(loops.end()));
   outFace = std::make_unique<GMANRayPolygon>(std::move(outer), std::move(holes), std::move(outerTexCoords),
                                              std::move(outerNormals));
   return true;
@@ -161,8 +161,8 @@ RtInt bicubicPatchCount(RtInt n, bool periodic, RtInt step) {
 }
 
 MeshCell locate(MeshAxis const& axis, double parameter) {
-  RtInt const start = std::clamp((RtInt)std::floor(parameter * axis.patches), 0, axis.patches - 1);
-  RtInt next = start + 1;
+  const auto start = std::clamp((RtInt)std::floor(parameter * axis.patches), 0, axis.patches - 1);
+  auto next = start + 1;
   if (next >= axis.corners()) {
     next -= axis.corners();
   }
@@ -171,11 +171,11 @@ MeshCell locate(MeshAxis const& axis, double parameter) {
 
 std::span<RtFloat const> varyingValues(GMANParameterList const& pl, std::string_view name, std::size_t perCorner,
                                        std::size_t corners) {
-  std::optional<GMANTokenEntry::TokenClass> const storage = pl.storageClass(name);
+  const auto storage = pl.storageClass(name);
   if (!storage || *storage != GMANTokenEntry::VARYING) {
     return {};
   }
-  std::span<RtFloat const> const values = pl.floats(name);
+  const auto values = pl.floats(name);
   if (values.size() < perCorner * corners) {
     warning("PatchMesh \"{}\" holds {} floats, {} expected; ignoring it.", name, values.size(), perCorner * corners);
     return {};
@@ -185,7 +185,7 @@ std::span<RtFloat const> varyingValues(GMANParameterList const& pl, std::string_
 
 PatchMeshTexture patchMeshTexture(GMANParameterList const& pl, GMANAttributes const& attr, MeshAxis const& uAxis,
                                   MeshAxis const& vAxis) {
-  std::size_t const corners = (std::size_t)uAxis.corners() * (std::size_t)vAxis.corners();
+  const auto corners = (std::size_t)uAxis.corners() * (std::size_t)vAxis.corners();
   return {attr.getTextureCoordinates(),
           uAxis,
           vAxis,
@@ -201,17 +201,17 @@ RtFloat blendVarying(std::span<RtFloat const> values, std::size_t stride, std::s
 }
 
 TexCoord patchMeshTexCoord(PatchMeshTexture const& texture, double u, double v) {
-  MeshCell const uCell = locate(texture.uAxis, u);
-  MeshCell const vCell = locate(texture.vAxis, v);
-  std::size_t const columns = (std::size_t)texture.uAxis.corners();
-  std::array<std::size_t, 4> const corner = {
+  const auto uCell = locate(texture.uAxis, u);
+  const auto vCell = locate(texture.vAxis, v);
+  const auto columns = (std::size_t)texture.uAxis.corners();
+  const auto corner = std::array<std::size_t, 4>{
       (std::size_t)uCell.first + columns * (std::size_t)vCell.first,
       (std::size_t)uCell.second + columns * (std::size_t)vCell.first,
       (std::size_t)uCell.first + columns * (std::size_t)vCell.second,
       (std::size_t)uCell.second + columns * (std::size_t)vCell.second,
   };
 
-  TexCoord texCoord = cornerTexCoord(texture.corners, u, v);
+  auto texCoord = cornerTexCoord(texture.corners, u, v);
   if (!texture.st.empty()) {
     texCoord.first = blendVarying(texture.st, 2, 0, corner, uCell.local, vCell.local);
     texCoord.second = blendVarying(texture.st, 2, 1, corner, uCell.local, vCell.local);
@@ -230,18 +230,18 @@ bool isFinite(GMANPoint const& p) {
 }
 
 bool isUsableNormal(GMANVector normal) {
-  RtFloat const magnitude = gman::magnitude(normal);
+  const auto magnitude = gman::magnitude(normal);
   return magnitude > (RtFloat)0.0 && std::isfinite(magnitude);
 }
 
 std::optional<std::vector<RtFloat>> controlPoints(std::string_view request, GMANParameterList const& pl,
                                                   std::size_t floatCount) {
-  std::span<RtFloat const> const p = pl.floats("P");
+  const auto p = pl.floats("P");
   if (p.size() < floatCount) {
     warning("{}: \"P\" holds {} floats, {} expected; ignoring.", request, p.size(), floatCount);
     return std::nullopt;
   }
-  std::span<RtFloat const> const used = p.first(floatCount);
+  const auto used = p.first(floatCount);
   if (!std::ranges::all_of(used, [](RtFloat value) { return std::isfinite(value); })) {
     warning("{}: \"P\" holds a non-finite value; ignoring.", request);
     return std::nullopt;
@@ -250,11 +250,11 @@ std::optional<std::vector<RtFloat>> controlPoints(std::string_view request, GMAN
 }
 
 std::unique_ptr<GMANRayPolygon> triangleFace(GridVertex const& a, GridVertex const& b, GridVertex const& c) {
-  std::vector<GMANPoint> ring = {a.position, b.position, c.position};
+  auto ring = std::vector<GMANPoint>{a.position, b.position, c.position};
   if (gman::isDegeneratePolygon(ring)) {
     return nullptr;
   }
-  std::vector<GMANVector> normals;
+  auto normals = std::vector<GMANVector>();
   if (isUsableNormal(a.normal) && isUsableNormal(b.normal) && isUsableNormal(c.normal)) {
     normals = {a.normal, b.normal, c.normal};
   }
@@ -266,16 +266,16 @@ std::unique_ptr<GMANRayPolygon> triangleFace(GridVertex const& a, GridVertex con
 template <typename TexCoordAt>
 std::optional<std::vector<GridVertex>> gridVertices(std::string_view request, GMANParametric& surface, Wrap wrap,
                                                     TexCoordAt const& texCoordAt, GMANTransform const& t) {
-  std::optional<gman::InvertibleMatrix> const placement = gman::InvertibleMatrix::of(t.interpolate(0.0));
+  const auto placement = gman::InvertibleMatrix::of(t.interpolate(0.0));
 
-  std::vector<GridVertex> grid;
+  auto grid = std::vector<GridVertex>();
   grid.reserve((std::size_t)kGridLines * (std::size_t)kGridLines);
-  for (RtInt i = 0; i < kGridLines; i++) {
-    for (RtInt j = 0; j < kGridLines; j++) {
-      double const u = i / (double)gman::kParametricDiceCount;
-      double const v = j / (double)gman::kParametricDiceCount;
-      RtInt firstI = i;
-      RtInt firstJ = j;
+  for (auto i = 0; i < kGridLines; i++) {
+    for (auto j = 0; j < kGridLines; j++) {
+      const auto u = i / (double)gman::kParametricDiceCount;
+      const auto v = j / (double)gman::kParametricDiceCount;
+      auto firstI = i;
+      auto firstJ = j;
       if (wrap.u && i == gman::kParametricDiceCount) {
         firstI = 0;
       }
@@ -283,17 +283,17 @@ std::optional<std::vector<GridVertex>> gridVertices(std::string_view request, GM
         firstJ = 0;
       }
       if (firstI != i || firstJ != j) {
-        GridVertex closing = grid[(std::size_t)firstI * (std::size_t)kGridLines + (std::size_t)firstJ];
+        auto closing = grid[(std::size_t)firstI * (std::size_t)kGridLines + (std::size_t)firstJ];
         closing.texCoord = texCoordAt(u, v);
         grid.push_back(closing);
         continue;
       }
-      GMANPoint const position = t.apply(surface.getLocation(u, v));
+      const auto position = t.apply(surface.getLocation(u, v));
       if (!isFinite(position)) {
         warning("{}: the surface holds a non-finite point; ignoring.", request);
         return std::nullopt;
       }
-      GMANVector normal;
+      auto normal = GMANVector();
       if (placement) {
         normal = gman::transformNormal(*placement, surface.getNormal(u, v));
         normal = gman::normalized(normal).value_or(normal);
@@ -308,7 +308,7 @@ template <typename TexCoordAt>
 std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANParametric& surface, Wrap wrap,
                                                TexCoordAt const& texCoordAt, GMANAttributes const& attr,
                                                GMANTransform const& t) {
-  std::optional<std::vector<GridVertex>> const grid = gridVertices(request, surface, wrap, texCoordAt, t);
+  const auto grid = gridVertices(request, surface, wrap, texCoordAt, t);
   if (!grid) {
     return nullptr;
   }
@@ -316,20 +316,20 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
     return (*grid)[(std::size_t)i * (std::size_t)kGridLines + (std::size_t)j];
   };
 
-  gman::Appearance const appearance = gman::appearanceOf(attr);
-  std::vector<std::unique_ptr<GMANRayPolygon>> faces;
+  const auto appearance = gman::appearanceOf(attr);
+  auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   auto const addFace = [&](std::unique_ptr<GMANRayPolygon> face) {
     if (face) {
       face->setAppearance(appearance);
       faces.push_back(std::move(face));
     }
   };
-  for (RtInt i = 0; i < gman::kParametricDiceCount; i++) {
-    for (RtInt j = 0; j < gman::kParametricDiceCount; j++) {
-      GridVertex const& a = vertexAt(i, j);
-      GridVertex const& b = vertexAt(i + 1, j);
-      GridVertex const& c = vertexAt(i, j + 1);
-      GridVertex const& d = vertexAt(i + 1, j + 1);
+  for (auto i = 0; i < gman::kParametricDiceCount; i++) {
+    for (auto j = 0; j < gman::kParametricDiceCount; j++) {
+      auto const& a = vertexAt(i, j);
+      auto const& b = vertexAt(i + 1, j);
+      auto const& c = vertexAt(i, j + 1);
+      auto const& d = vertexAt(i + 1, j + 1);
       addFace(triangleFace(a, b, c));
       addFace(triangleFace(b, d, c));
     }
@@ -345,7 +345,7 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
 std::unique_ptr<GMANRayPolygonMesh> tessellatePatchMesh(GMANParametric& surface, MeshAxis const& uAxis,
                                                         MeshAxis const& vAxis, GMANParameterList const& pl,
                                                         GMANAttributes const& attr, GMANTransform const& t) {
-  PatchMeshTexture const texture = patchMeshTexture(pl, attr, uAxis, vAxis);
+  const auto texture = patchMeshTexture(pl, attr, uAxis, vAxis);
   auto const texCoordAt = [&texture](double u, double v) { return patchMeshTexCoord(texture, u, v); };
   return tessellate("PatchMesh", surface, {uAxis.periodic, vAxis.periodic}, texCoordAt, attr, t);
 }
@@ -372,23 +372,23 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
                                                                      GMANOptions const& /*opt*/,
                                                                      GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
-  std::span<RtFloat const> const p = mesh.points();
-  std::size_t const pointCount = p.size() / 3;
+  const auto p = mesh.points();
+  const auto pointCount = p.size() / 3;
 
-  std::vector<std::pair<RtFloat, RtFloat>> pointTexCoords = gman::resolvePointTexCoords(mesh.parameters(), pointCount);
-  std::vector<GMANVector> const normals = gman::cameraSpacePointNormals(mesh.parameters(), pointCount, t);
-  gman::Appearance const appearance = gman::appearanceOf(attr);
+  auto pointTexCoords = gman::resolvePointTexCoords(mesh.parameters(), pointCount);
+  const auto normals = gman::cameraSpacePointNormals(mesh.parameters(), pointCount, t);
+  const auto appearance = gman::appearanceOf(attr);
 
-  std::vector<std::unique_ptr<GMANRayPolygon>> faces;
-  for (std::size_t i = 0; i < mesh.faceCount(); i++) {
-    std::span<RtInt const> const faceLoops = mesh.face(i);
-    std::vector<std::vector<RtInt>> loopVerts(faceLoops.size());
-    for (std::size_t li = 0; li < faceLoops.size(); li++) {
-      std::span<RtInt const> const indices = mesh.loop(i, li);
+  auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
+  for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
+    const auto faceLoops = mesh.face(i);
+    auto loopVerts = std::vector<std::vector<RtInt>>(faceLoops.size());
+    for (auto li = std::size_t{0}; li < faceLoops.size(); li++) {
+      const auto indices = mesh.loop(i, li);
       loopVerts[li].assign(indices.begin(), indices.end());
     }
 
-    std::unique_ptr<GMANRayPolygon> face;
+    auto face = std::unique_ptr<GMANRayPolygon>();
     if (buildMeshFace(loopVerts, p.data(), pointTexCoords, normals, t, face)) {
       face->setAppearance(appearance);
       faces.push_back(std::move(face));
@@ -410,23 +410,23 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatch(RtToken type, GMA
     return nullptr;
   }
 
-  GMANTextureCoordinates const corners = gman::resolveParametricCorners(pl, attr);
+  const auto corners = gman::resolveParametricCorners(pl, attr);
   auto const texCoordAt = [&corners](double u, double v) { return cornerTexCoord(corners, u, v); };
-  std::unique_ptr<GMANRayPolygonMesh> mesh;
+  auto mesh = std::unique_ptr<GMANRayPolygonMesh>();
   if (std::string_view(type) == RI_BILINEAR) {
-    std::optional<std::vector<RtFloat>> points = controlPoints("Patch \"bilinear\"", pl, 12);
+    auto points = controlPoints("Patch \"bilinear\"", pl, 12);
     if (!points) {
       return nullptr;
     }
-    GMANPatch patch(type, points->data(), pl);
+    auto patch = GMANPatch(type, points->data(), pl);
     mesh = tessellate("Patch \"bilinear\"", patch, {false, false}, texCoordAt, attr, t);
   } else if (std::string_view(type) == RI_BICUBIC) {
-    std::optional<std::vector<RtFloat>> points = controlPoints("Patch \"bicubic\"", pl, 48);
+    auto points = controlPoints("Patch \"bicubic\"", pl, 48);
     if (!points) {
       return nullptr;
     }
-    GMANBasis const basis = attr.getUVBasis();
-    GMANPatch patch(type, points->data(), basis, pl);
+    const auto basis = attr.getUVBasis();
+    auto patch = GMANPatch(type, points->data(), basis, pl);
     mesh = tessellate("Patch \"bicubic\"", patch, {false, false}, texCoordAt, attr, t);
   }
   return mesh;
@@ -440,9 +440,9 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
     return nullptr;
   }
 
-  bool const uPeriodic = std::string_view(uwrap) == RI_PERIODIC;
-  bool const vPeriodic = std::string_view(vwrap) == RI_PERIODIC;
-  std::unique_ptr<GMANRayPolygonMesh> mesh;
+  const auto uPeriodic = std::string_view(uwrap) == RI_PERIODIC;
+  const auto vPeriodic = std::string_view(vwrap) == RI_PERIODIC;
+  auto mesh = std::unique_ptr<GMANRayPolygonMesh>();
   if (std::string_view(type) == RI_BILINEAR) {
     if (!gman::validBilinearMeshDim(nu) || !gman::validBilinearMeshDim(nv)) {
       warning("PatchMesh \"bilinear\": nu={} nv={} cannot form a patch; "
@@ -450,16 +450,15 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
               nu, nv);
       return nullptr;
     }
-    std::optional<std::vector<RtFloat>> points =
-        controlPoints("PatchMesh \"bilinear\"", pl, (std::size_t)nu * (std::size_t)nv * 3);
+    auto points = controlPoints("PatchMesh \"bilinear\"", pl, (std::size_t)nu * (std::size_t)nv * 3);
     if (!points) {
       return nullptr;
     }
-    GMANPatchMesh patchMesh(type, points->data(), nu, uwrap, nv, vwrap, pl);
+    auto patchMesh = GMANPatchMesh(type, points->data(), nu, uwrap, nv, vwrap, pl);
     mesh = tessellatePatchMesh(patchMesh, {bilinearPatchCount(nu, uPeriodic), uPeriodic},
                                {bilinearPatchCount(nv, vPeriodic), vPeriodic}, pl, attr, t);
   } else if (std::string_view(type) == RI_BICUBIC) {
-    GMANBasis const basis = attr.getUVBasis();
+    const auto basis = attr.getUVBasis();
     if (!gman::validBicubicMeshDim(nu, uPeriodic, basis.getUStep()) ||
         !gman::validBicubicMeshDim(nv, vPeriodic, basis.getVStep())) {
       warning("PatchMesh \"bicubic\": nu={} nv={} does not align to the "
@@ -467,12 +466,11 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
               nu, nv);
       return nullptr;
     }
-    std::optional<std::vector<RtFloat>> points =
-        controlPoints("PatchMesh \"bicubic\"", pl, (std::size_t)nu * (std::size_t)nv * 3);
+    auto points = controlPoints("PatchMesh \"bicubic\"", pl, (std::size_t)nu * (std::size_t)nv * 3);
     if (!points) {
       return nullptr;
     }
-    GMANPatchMesh patchMesh(type, points->data(), nu, uwrap, nv, vwrap, basis, pl);
+    auto patchMesh = GMANPatchMesh(type, points->data(), nu, uwrap, nv, vwrap, basis, pl);
     mesh = tessellatePatchMesh(patchMesh, {bicubicPatchCount(nu, uPeriodic, basis.getUStep()), uPeriodic},
                                {bicubicPatchCount(nv, vPeriodic, basis.getVStep()), vPeriodic}, pl, attr, t);
   }

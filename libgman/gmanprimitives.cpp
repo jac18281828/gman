@@ -570,7 +570,8 @@ void GMANNuPatch::evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMA
   const auto spanU = findSpan(nu - 1, uorder - 1, uu, uknot);
   const auto spanV = findSpan(nv - 1, vorder - 1, vv, vknot);
 
-  std::vector<std::vector<double>> Nu, Nv;
+  auto Nu = std::vector<std::vector<double>>();
+  auto Nv = std::vector<std::vector<double>>();
   dersBasisFuns(spanU, uu, uorder - 1, 1, uknot, Nu);
   dersBasisFuns(spanV, vv, vorder - 1, 1, vknot, Nv);
 
@@ -614,14 +615,16 @@ void GMANNuPatch::evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMA
 
 GMANPoint GMANNuPatch::getLocation(double u, double v) const {
   GMANPoint S;
-  GMANVector Su, Sv;
+  auto Su = GMANVector();
+  auto Sv = GMANVector();
   evaluate(u, v, S, Su, Sv);
   return S;
 }
 
 GMANVector GMANNuPatch::getNormal(double u, double v) const {
-  GMANPoint S;
-  GMANVector Su, Sv;
+  auto S = GMANPoint();
+  auto Su = GMANVector();
+  auto Sv = GMANVector();
   evaluate(u, v, S, Su, Sv);
 
   auto n = Su.cross(Sv);
@@ -807,7 +810,10 @@ GMANPoint GMANPatchMesh::getLocation(double u, double v) const {
     return basis.bicubicMesh((RtFloat)u, (RtFloat)v, nu, uPeriodic, nv, vPeriodic, cpts.data());
   }
 
-  GMANPoint p00, p10, p01, p11;
+  auto p00 = GMANPoint();
+  auto p10 = GMANPoint();
+  auto p01 = GMANPoint();
+  auto p11 = GMANPoint();
   RtFloat newU, newV;
   bilinearPatch(u, v, p00, p10, p01, p11, newU, newV);
 
@@ -843,7 +849,10 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
     return n;
   }
 
-  GMANPoint p00, p10, p01, p11;
+  auto p00 = GMANPoint();
+  auto p10 = GMANPoint();
+  auto p01 = GMANPoint();
+  auto p11 = GMANPoint();
   RtFloat newU, newV;
   bilinearPatch(u, v, p00, p10, p01, p11, newU, newV);
 

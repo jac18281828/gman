@@ -126,14 +126,14 @@ GMANVector normalized(GMANVector v) {
 GMANVector n0() { return normalized(kN0Unnormalized); }
 
 GMANVector woAt(double degrees) {
-  double const theta = degrees * std::numbers::pi / 180.0;
-  GMANVector const local(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
+  const auto theta = degrees * std::numbers::pi / 180.0;
+  const auto local = GMANVector(static_cast<RtFloat>(std::sin(theta)), 0.0f, static_cast<RtFloat>(std::cos(theta)));
   return gman::tangentFrame(n0()).toWorld(local);
 }
 
 // N0 flipped to wo's side.
 GMANVector woNormal(GMANVector const& wo) {
-  GMANVector const n = n0();
+  const auto n = n0();
   return n.dot(wo) < 0.0f ? -n : n;
 }
 
@@ -153,7 +153,7 @@ bool nearRelOrAbs(double value, double expected, double rel, double abs) {
 }
 
 bool colorNearRelOrAbs(GMANColor const& a, GMANColor const& b, double rel, double abs) {
-  for (int c = 0; c < 3; ++c) {
+  for (auto c = 0; c < 3; ++c) {
     if (!nearRelOrAbs(channel(a, c), channel(b, c), rel, abs)) {
       return false;
     }
@@ -166,13 +166,13 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF singleGgx(GMANVector const& normal, GMANColor const& weight, RtFloat alpha) {
-  gman::BSDF bsdf(normal);
+  auto bsdf = gman::BSDF(normal);
   bsdf.addGGX(weight, alpha);
   return bsdf;
 }
 
 gman::BSDF twoLobe() {
-  gman::BSDF bsdf(n0());
+  auto bsdf = gman::BSDF(n0());
   bsdf.addLambert(kR1);
   bsdf.addGGX(kR2, kTwoLobeAlpha);
   return bsdf;
@@ -195,7 +195,7 @@ Vec3 vNeg(Vec3 a) { return {-a.x, -a.y, -a.z}; }
 double vDot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 Vec3 vCross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 Vec3 vNormalize(Vec3 a) {
-  double const m = std::sqrt(vDot(a, a));
+  const auto m = std::sqrt(vDot(a, a));
   return {a.x / m, a.y / m, a.z / m};
 }
 Vec3 toVec3(GMANVector const& v) { return {v.getX(), v.getY(), v.getZ()}; }
@@ -210,9 +210,9 @@ struct Basis {
 };
 
 Basis buildBasis(Vec3 n) {
-  Vec3 const seed = std::fabs(n.z) < 0.9 ? Vec3{0.0, 0.0, 1.0} : Vec3{1.0, 0.0, 0.0};
-  Vec3 const b = vNormalize(vCross(n, seed));
-  Vec3 const t = vCross(b, n);
+  const auto seed = std::fabs(n.z) < 0.9 ? Vec3{0.0, 0.0, 1.0} : Vec3{1.0, 0.0, 0.0};
+  const auto b = vNormalize(vCross(n, seed));
+  const auto t = vCross(b, n);
   return {t, b};
 }
 
@@ -225,14 +225,14 @@ Vec3 toWorld(Basis const& frame, Vec3 n, Vec3 v) {
 // independent of libgman. ----
 
 double refD(double alpha, double cosThetaH) {
-  double const alpha2 = alpha * alpha;
-  double const denom = cosThetaH * cosThetaH * (alpha2 - 1.0) + 1.0;
+  const auto alpha2 = alpha * alpha;
+  const auto denom = cosThetaH * cosThetaH * (alpha2 - 1.0) + 1.0;
   return alpha2 / (std::numbers::pi * denom * denom);
 }
 
 double refLambda(double alpha, double cosTheta) {
-  double const sinTheta2 = std::max(0.0, 1.0 - cosTheta * cosTheta);
-  double const tanTheta2 = sinTheta2 / (cosTheta * cosTheta);
+  const auto sinTheta2 = std::max(0.0, 1.0 - cosTheta * cosTheta);
+  const auto tanTheta2 = sinTheta2 / (cosTheta * cosTheta);
   return 0.5 * (-1.0 + std::sqrt(1.0 + alpha * alpha * tanTheta2));
 }
 
@@ -241,20 +241,20 @@ double refLambda(double alpha, double cosTheta) {
 // sampling-matches-pdf histogram checks against these integrals. ----
 
 Vec3 visibleNormalLocal(Vec3 woLocal, double alpha, double u1, double u2) {
-  Vec3 vh = vNormalize({alpha * woLocal.x, alpha * woLocal.y, woLocal.z});
-  double const lengthSq = vh.x * vh.x + vh.y * vh.y;
-  Vec3 const t1 = lengthSq > 0.0 ? vScale({-vh.y, vh.x, 0.0}, 1.0 / std::sqrt(lengthSq)) : Vec3{1.0, 0.0, 0.0};
-  Vec3 const t2 = vCross(vh, t1);
+  auto vh = vNormalize({alpha * woLocal.x, alpha * woLocal.y, woLocal.z});
+  const auto lengthSq = vh.x * vh.x + vh.y * vh.y;
+  const auto t1 = lengthSq > 0.0 ? vScale({-vh.y, vh.x, 0.0}, 1.0 / std::sqrt(lengthSq)) : Vec3{1.0, 0.0, 0.0};
+  const auto t2 = vCross(vh, t1);
 
-  double const r = std::sqrt(u1);
-  double const phi = 2.0 * std::numbers::pi * u2;
-  double const t1Coord = r * std::cos(phi);
-  double t2Coord = r * std::sin(phi);
-  double const s = 0.5 * (1.0 + vh.z);
+  const auto r = std::sqrt(u1);
+  const auto phi = 2.0 * std::numbers::pi * u2;
+  const auto t1Coord = r * std::cos(phi);
+  auto t2Coord = r * std::sin(phi);
+  const auto s = 0.5 * (1.0 + vh.z);
   t2Coord = (1.0 - s) * std::sqrt(std::max(0.0, 1.0 - t1Coord * t1Coord)) + s * t2Coord;
 
-  double const nz = std::sqrt(std::max(0.0, 1.0 - t1Coord * t1Coord - t2Coord * t2Coord));
-  Vec3 const nh = vAdd(vAdd(vScale(t1, t1Coord), vScale(t2, t2Coord)), vScale(vh, nz));
+  const auto nz = std::sqrt(std::max(0.0, 1.0 - t1Coord * t1Coord - t2Coord * t2Coord));
+  const auto nh = vAdd(vAdd(vScale(t1, t1Coord), vScale(t2, t2Coord)), vScale(vh, nz));
   return vNormalize({alpha * nh.x, alpha * nh.y, std::max(0.0, nh.z)});
 }
 
@@ -271,47 +271,47 @@ struct Channels3 {
 
 Channels3 quadratureEnergy(gman::BSDF const& bsdf, GMANVector const& normal, GMANVector const& wo, RtFloat alpha,
                            int n1, int n2) {
-  Vec3 const nD = toVec3(normal);
-  Vec3 const woD = toVec3(wo);
-  Vec3 const nf = vDot(nD, woD) < 0.0 ? vNeg(nD) : nD;
-  Basis const frame = buildBasis(nf);
-  Vec3 const woLocal = toLocal(frame, nf, woD);
-  double const cosThetaO = woLocal.z;
-  double const g1O = 1.0 / (1.0 + refLambda(alpha, cosThetaO));
+  const auto nD = toVec3(normal);
+  const auto woD = toVec3(wo);
+  const auto nf = vDot(nD, woD) < 0.0 ? vNeg(nD) : nD;
+  const auto frame = buildBasis(nf);
+  const auto woLocal = toLocal(frame, nf, woD);
+  const auto cosThetaO = woLocal.z;
+  const auto g1O = 1.0 / (1.0 + refLambda(alpha, cosThetaO));
 
   double sum[3] = {0.0, 0.0, 0.0};
-  double const dv1 = 1.0 / n1;
-  double const du2 = 1.0 / n2;
-  for (int i = 0; i < n1; ++i) {
-    double const v1 = (i + 0.5) * dv1;
-    double const u1 = 1.0 - std::pow(1.0 - v1, kQuadPower);
-    double const jacobian = kQuadPower * std::pow(1.0 - v1, kQuadPower - 1.0);
-    for (int j = 0; j < n2; ++j) {
-      double const u2 = (j + 0.5) * du2;
-      Vec3 const hLocal = visibleNormalLocal(woLocal, alpha, u1, u2);
-      double const woDotH = vDot(woLocal, hLocal);
+  const auto dv1 = 1.0 / n1;
+  const auto du2 = 1.0 / n2;
+  for (auto i = 0; i < n1; ++i) {
+    const auto v1 = (i + 0.5) * dv1;
+    const auto u1 = 1.0 - std::pow(1.0 - v1, kQuadPower);
+    const auto jacobian = kQuadPower * std::pow(1.0 - v1, kQuadPower - 1.0);
+    for (auto j = 0; j < n2; ++j) {
+      const auto u2 = (j + 0.5) * du2;
+      const auto hLocal = visibleNormalLocal(woLocal, alpha, u1, u2);
+      const auto woDotH = vDot(woLocal, hLocal);
       if (!(woDotH > 0.0)) {
         continue;
       }
-      Vec3 const wiLocal = vSub(vScale(hLocal, 2.0 * woDotH), woLocal);
-      double const cosThetaI = wiLocal.z;
+      const auto wiLocal = vSub(vScale(hLocal, 2.0 * woDotH), woLocal);
+      const auto cosThetaI = wiLocal.z;
       if (!(cosThetaI > 0.0)) {
         continue;
       }
-      double const d = refD(alpha, hLocal.z);
-      double const pdfNode = g1O * d / (4.0 * cosThetaO);
+      const auto d = refD(alpha, hLocal.z);
+      const auto pdfNode = g1O * d / (4.0 * cosThetaO);
       if (!(pdfNode > 0.0)) {
         continue;
       }
-      GMANVector const wi = toGMANVector(toWorld(frame, nf, wiLocal));
-      GMANColor const f = bsdf.eval(wo, wi);
-      double const weight = jacobian / pdfNode;
-      for (int c = 0; c < 3; ++c) {
+      const auto wi = toGMANVector(toWorld(frame, nf, wiLocal));
+      const auto f = bsdf.eval(wo, wi);
+      const auto weight = jacobian / pdfNode;
+      for (auto c = 0; c < 3; ++c) {
         sum[c] += channel(f, c) * cosThetaI * weight;
       }
     }
   }
-  double const norm = 1.0 / (static_cast<double>(n1) * static_cast<double>(n2));
+  const auto norm = 1.0 / (static_cast<double>(n1) * static_cast<double>(n2));
   return {{sum[0] * norm, sum[1] * norm, sum[2] * norm}};
 }
 
@@ -324,23 +324,23 @@ struct BinMasses {
 };
 
 BinMasses computeBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, int massPoints) {
-  GMANVector const normal = woNormal(wo);
-  gman::TangentFrame const frame = gman::tangentFrame(normal);
-  double const dCos = 1.0 / kBins;
-  double const dPhi = 2.0 * std::numbers::pi / kBins;
-  double const cellArea = (dCos / massPoints) * (dPhi / massPoints);
+  const auto normal = woNormal(wo);
+  const auto frame = gman::tangentFrame(normal);
+  const auto dCos = 1.0 / kBins;
+  const auto dPhi = 2.0 * std::numbers::pi / kBins;
+  const auto cellArea = (dCos / massPoints) * (dPhi / massPoints);
 
-  BinMasses result{};
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
-      double mass = 0.0;
-      for (int a = 0; a < massPoints; ++a) {
-        double const cosTheta = (i + (a + 0.5) / massPoints) * dCos;
-        double const sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
-        for (int b = 0; b < massPoints; ++b) {
-          double const phi = (j + (b + 0.5) / massPoints) * dPhi;
-          GMANVector const local(static_cast<RtFloat>(sinTheta * std::cos(phi)),
-                                 static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
+  auto result = BinMasses{};
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
+      auto mass = 0.0;
+      for (auto a = 0; a < massPoints; ++a) {
+        const auto cosTheta = (i + (a + 0.5) / massPoints) * dCos;
+        const auto sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
+        for (auto b = 0; b < massPoints; ++b) {
+          const auto phi = (j + (b + 0.5) / massPoints) * dPhi;
+          const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
+                                        static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
           mass += static_cast<double>(bsdf.pdf(wo, frame.toWorld(local))) * cellArea;
         }
       }
@@ -351,9 +351,9 @@ BinMasses computeBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, int mas
 }
 
 double maxAbsDiff(BinMasses const& a, BinMasses const& b) {
-  double worst = 0.0;
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
+  auto worst = 0.0;
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
       worst = std::max(worst, std::fabs(a.mass[i][j] - b.mass[i][j]));
     }
   }
@@ -361,9 +361,9 @@ double maxAbsDiff(BinMasses const& a, BinMasses const& b) {
 }
 
 double sumMasses(BinMasses const& m) {
-  double total = 0.0;
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
+  auto total = 0.0;
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
       total += m.mass[i][j];
     }
   }
@@ -376,11 +376,11 @@ int massPointsFor(std::size_t woIndex) { return woIndex == kRefinedWoIndex ? kMa
 // rule agrees with the base one, then returns the finer table.
 BinMasses convergedBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, std::size_t woIndex,
                              std::string const& label) {
-  int const base = massPointsFor(woIndex);
-  BinMasses const coarse = computeBinMasses(bsdf, wo, base);
-  BinMasses const fine = computeBinMasses(bsdf, wo, base * 2);
-  double const maxDiff = maxAbsDiff(coarse, fine);
-  double const sumDiff = std::fabs(sumMasses(coarse) - sumMasses(fine));
+  const auto base = massPointsFor(woIndex);
+  const auto coarse = computeBinMasses(bsdf, wo, base);
+  const auto fine = computeBinMasses(bsdf, wo, base * 2);
+  const auto maxDiff = maxAbsDiff(coarse, fine);
+  const auto sumDiff = std::fabs(sumMasses(coarse) - sumMasses(fine));
   check(maxDiff <= kMassDoubleTol, label + ": doubling the bin-mass submesh agrees on every mass within 1e-5");
   check(sumDiff <= kMassSumDoubleTol, label + ": doubling the bin-mass submesh agrees on the sum within 1e-4");
   return fine;
@@ -390,12 +390,12 @@ BinMasses convergedBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, std::
 // carries expectedLobe, and reports the closure's eval and pdf at its wi.
 bool successHolds(gman::BSDF const& bsdf, GMANVector const& wo, gman::BSDFSample const& s, bool checkLobe,
                   std::size_t expectedLobe) {
-  GMANVector const n = n0();
-  bool const onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
-  bool const unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
-  bool const lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
-  bool const reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
-  bool const reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
+  const auto n = n0();
+  const auto onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
+  const auto unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
+  const auto lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
+  const auto reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
+  const auto reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
   return onWoSide && unit && !s.isDelta && lobeOk && reportsEval && reportsPdf;
 }
 
@@ -404,56 +404,56 @@ bool successHolds(gman::BSDF const& bsdf, GMANVector const& wo, gman::BSDFSample
 // below 20 into one.
 void checkHistogramAgainstMasses(gman::BSDF const& bsdf, GMANVector const& wo, BinMasses const& masses,
                                  std::uint32_t dim, std::string const& name, bool checkLobe, std::size_t expectedLobe) {
-  GMANVector const normal = woNormal(wo);
-  gman::TangentFrame const frame = gman::tangentFrame(normal);
-  double const dCos = 1.0 / kBins;
-  double const dPhi = 2.0 * std::numbers::pi / kBins;
+  const auto normal = woNormal(wo);
+  const auto frame = gman::tangentFrame(normal);
+  const auto dCos = 1.0 / kBins;
+  const auto dPhi = 2.0 * std::numbers::pi / kBins;
 
-  std::vector<double> counts(kBins * kBins, 0.0);
-  std::uint32_t successes = 0;
-  bool successesOk = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+  auto counts = std::vector<double>(kBins * kBins, 0.0);
+  auto successes = std::uint32_t{0};
+  auto successesOk = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
     ++successes;
     successesOk = successesOk && successHolds(bsdf, wo, s, checkLobe, expectedLobe);
-    GMANVector const local = frame.toLocal(s.wi);
-    double cosTheta = static_cast<double>(local.getZ());
-    double phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
+    const auto local = frame.toLocal(s.wi);
+    auto cosTheta = static_cast<double>(local.getZ());
+    auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
     if (phi < 0.0) {
       phi += 2.0 * std::numbers::pi;
     }
-    int const cosBin = std::clamp(static_cast<int>(cosTheta / dCos), 0, kBins - 1);
-    int const phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
+    const auto cosBin = std::clamp(static_cast<int>(cosTheta / dCos), 0, kBins - 1);
+    const auto phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kBins - 1);
     counts[cosBin * kBins + phiBin] += 1.0;
   }
   check(successesOk, name + ": every success lies strictly on wo's side, has unit length, is no delta and reports "
                             "eval and pdf at its wi");
 
-  double const n = static_cast<double>(kDraws);
-  double const massSum = sumMasses(masses);
+  const auto n = static_cast<double>(kDraws);
+  const auto massSum = sumMasses(masses);
   check(massSum <= 1.0 + kMassSumTol, name + ": the pdf's bin masses sum to at most 1 within 1e-4");
 
-  double failureCount = n - static_cast<double>(successes);
-  double failureMass = std::max(0.0, 1.0 - massSum);
+  auto failureCount = n - static_cast<double>(successes);
+  auto failureMass = std::max(0.0, 1.0 - massSum);
 
-  double pooledCount = 0.0;
-  double pooledMass = 0.0;
-  bool binsOk = true;
-  double maxDeviationSigma = 0.0;
-  for (int i = 0; i < kBins; ++i) {
-    for (int j = 0; j < kBins; ++j) {
-      double const mass = masses.mass[i][j];
-      double const expected = n * mass;
+  auto pooledCount = 0.0;
+  auto pooledMass = 0.0;
+  auto binsOk = true;
+  auto maxDeviationSigma = 0.0;
+  for (auto i = 0; i < kBins; ++i) {
+    for (auto j = 0; j < kBins; ++j) {
+      const auto mass = masses.mass[i][j];
+      const auto expected = n * mass;
       if (expected < kMinSuccessBinCount) {
         pooledCount += counts[i * kBins + j];
         pooledMass += mass;
         continue;
       }
-      double const sigma = std::sqrt(expected * (1.0 - mass));
-      double const deviation = std::fabs(counts[i * kBins + j] - expected);
+      const auto sigma = std::sqrt(expected * (1.0 - mass));
+      const auto deviation = std::fabs(counts[i * kBins + j] - expected);
       binsOk = binsOk && deviation <= 5.0 * sigma;
       if (sigma > 0.0) {
         maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
@@ -464,18 +464,18 @@ void checkHistogramAgainstMasses(gman::BSDF const& bsdf, GMANVector const& wo, B
     pooledCount += failureCount;
     pooledMass += failureMass;
   } else {
-    double const expected = n * failureMass;
-    double const sigma = std::sqrt(expected * (1.0 - failureMass));
-    double const deviation = std::fabs(failureCount - expected);
+    const auto expected = n * failureMass;
+    const auto sigma = std::sqrt(expected * (1.0 - failureMass));
+    const auto deviation = std::fabs(failureCount - expected);
     binsOk = binsOk && deviation <= 5.0 * sigma;
     if (sigma > 0.0) {
       maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
     }
   }
   if (pooledMass > 0.0 || pooledCount > 0.0) {
-    double const expected = n * pooledMass;
-    double const sigma = std::sqrt(expected * (1.0 - pooledMass));
-    double const deviation = std::fabs(pooledCount - expected);
+    const auto expected = n * pooledMass;
+    const auto sigma = std::sqrt(expected * (1.0 - pooledMass));
+    const auto deviation = std::fabs(pooledCount - expected);
     binsOk = binsOk && deviation <= 5.0 * sigma;
     if (sigma > 0.0) {
       maxDeviationSigma = std::max(maxDeviationSigma, deviation / sigma);
@@ -489,53 +489,52 @@ void checkHistogramAgainstMasses(gman::BSDF const& bsdf, GMANVector const& wo, B
 
 // Energy, by per-draw bound, quadrature and Monte Carlo agreement.
 void checkEnergy() {
-  for (std::size_t a = 0; a < 3; ++a) {
-    RtFloat const alpha = kEnergyAlphas[a];
-    gman::BSDF const bsdf = singleGgx(n0(), kWhite, alpha);
-    for (std::size_t k = 0; k < kWoCount; ++k) {
-      GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-      std::string const name = "energy, alpha " + std::to_string(alpha) + ", " + woName(k);
+  for (auto a = std::size_t{0}; a < 3; ++a) {
+    const auto alpha = kEnergyAlphas[a];
+    const auto bsdf = singleGgx(n0(), kWhite, alpha);
+    for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+      const auto wo = woAt(kWoAnglesDegrees[k]);
+      const auto name = "energy, alpha " + std::to_string(alpha) + ", " + woName(k);
 
-      Channels3 const coarse = quadratureEnergy(bsdf, n0(), wo, alpha, kQuadN1, kQuadN2);
-      Channels3 const fine = quadratureEnergy(bsdf, n0(), wo, alpha, 2 * kQuadN1, 2 * kQuadN2);
-      bool quadConverged = true;
-      for (int c = 0; c < 3; ++c) {
+      const auto coarse = quadratureEnergy(bsdf, n0(), wo, alpha, kQuadN1, kQuadN2);
+      const auto fine = quadratureEnergy(bsdf, n0(), wo, alpha, 2 * kQuadN1, 2 * kQuadN2);
+      auto quadConverged = true;
+      for (auto c = 0; c < 3; ++c) {
         quadConverged = quadConverged && std::fabs(coarse.c[c] - fine.c[c]) <= kQuadDoubleTol;
       }
       check(quadConverged, name + ": doubling the energy quadrature's resolution agrees within 1e-4 absolute");
-      bool albedoBoundOk = true;
-      for (int c = 0; c < 3; ++c) {
+      auto albedoBoundOk = true;
+      for (auto c = 0; c < 3; ++c) {
         albedoBoundOk = albedoBoundOk && fine.c[c] <= 1.0 + kAlbedoBoundTol;
       }
       check(albedoBoundOk, name + ": the quadrature estimate E is at most 1 + 1e-4 per channel");
 
-      std::uint32_t const dim =
-          kDimEnergyMC + 2u * (4u * static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(k));
-      std::uint32_t successes = 0;
-      bool perDrawOk = true;
+      const auto dim = kDimEnergyMC + 2u * (4u * static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(k));
+      auto successes = std::uint32_t{0};
+      auto perDrawOk = true;
       std::vector<double> terms[3];
       for (auto& t : terms) {
         t.resize(kDraws, 0.0);
       }
-      for (std::uint32_t i = 0; i < kDraws; ++i) {
-        gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+        const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
         if (!(s.pdf > 0.0f)) {
           continue;
         }
         ++successes;
-        double const cosThetaI = std::fabs(n0().dot(s.wi));
-        for (int c = 0; c < 3; ++c) {
-          double const ratio = channel(s.f, c) * cosThetaI / s.pdf;
+        const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(s.wi)));
+        for (auto c = 0; c < 3; ++c) {
+          const auto ratio = channel(s.f, c) * cosThetaI / s.pdf;
           perDrawOk = perDrawOk && ratio <= 1.0 + kPerDrawBoundTol;
           terms[c][i] = ratio;
         }
       }
       check(perDrawOk, name + ": every successful draw's f * |cos(theta_i)| / pdf is at most 1 + 1e-5 per channel");
 
-      bool mcOk = true;
-      bool mcBoundOk = true;
-      for (int c = 0; c < 3; ++c) {
-        GmanMeanStderr const stat = meanStderr(terms[c]);
+      auto mcOk = true;
+      auto mcBoundOk = true;
+      for (auto c = 0; c < 3; ++c) {
+        const auto stat = meanStderr(terms[c]);
         std::printf("info: %s, channel %d: quadrature E coarse %.6f, fine %.6f, Monte Carlo estimate %.6f, sigma "
                     "%.6f\n",
                     name.c_str(), c, coarse.c[c], fine.c[c], stat.mean, stat.stderrOfMean);
@@ -551,15 +550,14 @@ void checkEnergy() {
 
 // sample()'s directions match pdf() by histogram.
 void checkSamplingMatchesPdf() {
-  for (std::size_t a = 0; a < 2; ++a) {
-    RtFloat const alpha = kHistogramAlphas[a];
-    gman::BSDF const bsdf = singleGgx(n0(), kR, alpha);
-    for (std::size_t k = 0; k < kWoCount; ++k) {
-      GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-      std::string const name = "sampling, alpha " + std::to_string(alpha) + ", " + woName(k);
-      BinMasses const masses = convergedBinMasses(bsdf, wo, k, name);
-      std::uint32_t const dim =
-          kDimHistogramDraws + 2u * (4u * static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(k));
+  for (auto a = std::size_t{0}; a < 2; ++a) {
+    const auto alpha = kHistogramAlphas[a];
+    const auto bsdf = singleGgx(n0(), kR, alpha);
+    for (auto k = std::size_t{0}; k < kWoCount; ++k) {
+      const auto wo = woAt(kWoAnglesDegrees[k]);
+      const auto name = "sampling, alpha " + std::to_string(alpha) + ", " + woName(k);
+      const auto masses = convergedBinMasses(bsdf, wo, k, name);
+      const auto dim = kDimHistogramDraws + 2u * (4u * static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(k));
       checkHistogramAgainstMasses(bsdf, wo, masses, dim, name, true, 0);
     }
   }
@@ -567,32 +565,32 @@ void checkSamplingMatchesPdf() {
 
 // A two-lobe closure -- Lambert then GGX.
 void checkTwoLobes() {
-  gman::BSDF const bsdf = twoLobe();
+  const auto bsdf = twoLobe();
   check(colorExactly(bsdf.rhoD(), kR1), "two lobes: rhoD is exactly R1");
   check(bsdf.lobeCount() == 2, "two lobes: lobeCount is 2");
 
-  for (std::size_t idx = 0; idx < 2; ++idx) {
-    std::size_t const k = kTwoLobeWoIndices[idx];
-    GMANVector const wo = woAt(kWoAnglesDegrees[k]);
-    std::string const name = "two lobes, " + woName(k);
+  for (auto idx = std::size_t{0}; idx < 2; ++idx) {
+    const auto k = kTwoLobeWoIndices[idx];
+    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto name = "two lobes, " + woName(k);
 
-    BinMasses const masses = convergedBinMasses(bsdf, wo, k, name);
-    std::uint32_t const dim = kDimTwoLobeDraws + 2u * static_cast<std::uint32_t>(idx);
+    const auto masses = convergedBinMasses(bsdf, wo, k, name);
+    const auto dim = kDimTwoLobeDraws + 2u * static_cast<std::uint32_t>(idx);
 
     // A histogram-compatible pass counting lobe-0 successes, matching
     // checkHistogramAgainstMasses' own draws exactly (same dimension). A
     // failed draw's lobeIndex carries no meaning, so the denominator is
     // every draw, not just the successful ones.
-    std::uint32_t lobe0 = 0;
-    for (std::uint32_t i = 0; i < kDraws; ++i) {
-      gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    auto lobe0 = std::uint32_t{0};
+    for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
       if (s.pdf > 0.0f && s.lobeIndex == 0) {
         ++lobe0;
       }
     }
-    double const n = static_cast<double>(kDraws);
-    double const fraction = static_cast<double>(lobe0) / n;
-    double const sigma = std::sqrt(kLobe0Probability * (1.0 - kLobe0Probability) / n);
+    const auto n = static_cast<double>(kDraws);
+    const auto fraction = static_cast<double>(lobe0) / n;
+    const auto sigma = std::sqrt(kLobe0Probability * (1.0 - kLobe0Probability) / n);
     std::printf("info: %s: lobe 0 fraction %.6f against %.6f, sigma %.6f\n", name.c_str(), fraction, kLobe0Probability,
                 sigma);
     check(std::fabs(fraction - kLobe0Probability) <= 5.0 * sigma,
@@ -600,10 +598,10 @@ void checkTwoLobes() {
 
     checkHistogramAgainstMasses(bsdf, wo, masses, dim, name, false, 0);
 
-    Channels3 const coarse = quadratureEnergy(bsdf, n0(), wo, kTwoLobeAlpha, kQuadN1, kQuadN2);
-    Channels3 const fine = quadratureEnergy(bsdf, n0(), wo, kTwoLobeAlpha, 2 * kQuadN1, 2 * kQuadN2);
-    bool quadConverged = true;
-    for (int c = 0; c < 3; ++c) {
+    const auto coarse = quadratureEnergy(bsdf, n0(), wo, kTwoLobeAlpha, kQuadN1, kQuadN2);
+    const auto fine = quadratureEnergy(bsdf, n0(), wo, kTwoLobeAlpha, 2 * kQuadN1, 2 * kQuadN2);
+    auto quadConverged = true;
+    for (auto c = 0; c < 3; ++c) {
       quadConverged = quadConverged && std::fabs(coarse.c[c] - fine.c[c]) <= kQuadDoubleTol;
     }
     check(quadConverged, name + ": doubling the energy quadrature's resolution agrees within 1e-4 absolute");
@@ -612,19 +610,19 @@ void checkTwoLobes() {
     for (auto& t : terms) {
       t.resize(kDraws, 0.0);
     }
-    for (std::uint32_t i = 0; i < kDraws; ++i) {
-      gman::BSDFSample const s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
-      double const cosThetaI = std::fabs(n0().dot(s.wi));
-      for (int c = 0; c < 3; ++c) {
+      const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(s.wi)));
+      for (auto c = 0; c < 3; ++c) {
         terms[c][i] = channel(s.f, c) * cosThetaI / s.pdf;
       }
     }
-    bool mcOk = true;
-    for (int c = 0; c < 3; ++c) {
-      GmanMeanStderr const stat = meanStderr(terms[c]);
+    auto mcOk = true;
+    for (auto c = 0; c < 3; ++c) {
+      const auto stat = meanStderr(terms[c]);
       mcOk = mcOk && std::fabs(stat.mean - fine.c[c]) <= std::max(5.0 * stat.stderrOfMean, kEnergyFloor);
       if (c == 0) { // red: weights sum to exactly 1
         mcOk = mcOk && stat.mean <= 1.0 + 5.0 * stat.stderrOfMean;

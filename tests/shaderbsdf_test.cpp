@@ -113,7 +113,7 @@ public:
   GMANColor computeOi(GMANSurfaceEnv const&) const override { return kBlack; }
 
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    gman::BSDF closure(se.N);
+    auto closure = gman::BSDF(se.N);
     closure.addLambert(first);
     closure.addLambert(second);
     return closure;
@@ -175,7 +175,7 @@ bool sameClosure(gman::BSDF const& a, gman::BSDF const& b) {
   if (a.lobeCount() != b.lobeCount()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.lobeCount(); ++i) {
+  for (auto i = std::size_t{0}; i < a.lobeCount(); ++i) {
     if (a.lobe(i).kind != b.lobe(i).kind || !colorExactly(a.lobe(i).weight, b.lobe(i).weight)) {
       return false;
     }
@@ -188,7 +188,7 @@ bool sameClosureExactly(gman::BSDF const& a, gman::BSDF const& b) {
   if (a.lobeCount() != b.lobeCount()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.lobeCount(); ++i) {
+  for (auto i = std::size_t{0}; i < a.lobeCount(); ++i) {
     if (a.lobe(i).kind != b.lobe(i).kind || !colorExactly(a.lobe(i).weight, b.lobe(i).weight) ||
         a.lobe(i).alpha != b.lobe(i).alpha || a.lobe(i).eta != b.lobe(i).eta) {
       return false;
@@ -221,7 +221,7 @@ RtFloat alphaFromRoughness(RtFloat roughness) {
   if (!(roughness > 0.0f)) {
     return 0.0f;
   }
-  double const cosSquaredHalfMax = std::pow(4.0, -(double)roughness);
+  const auto cosSquaredHalfMax = std::pow(4.0, -(double)roughness);
   return (RtFloat)std::sqrt((1.0 - cosSquaredHalfMax) / (std::numbers::sqrt2 - cosSquaredHalfMax));
 }
 
@@ -267,7 +267,7 @@ GMANParameterList paintedplasticParams(RtFloat kd, RtFloat ks, GMANColor const& 
   static GMANDictionary dictionary;
   RtToken tokens[5] = {RI_KD, RI_KS, RI_SPECULARCOLOR, RI_ROUGHNESS, RI_TEXTURENAME};
   RtFloat sc[3] = {specularcolor.getRed(), specularcolor.getGreen(), specularcolor.getBlue()};
-  char* textureCStr = const_cast<char*>(texturename.c_str());
+  auto* textureCStr = const_cast<char*>(texturename.c_str());
   RtPointer parms[5] = {&kd, &ks, sc, &roughness, &textureCStr};
   return GMANParameterList(dictionary, 5, tokens, parms);
 }
@@ -290,7 +290,7 @@ GMANParameterList shinymetalParams(RtFloat ks = 1.0f, RtFloat kr = 1.0f, RtFloat
 
 // A shader loaded through setSurface; null when the plugin failed to load.
 std::shared_ptr<GMANSurfaceShader const> loadSurface(std::string const& name, GMANParameterList const& params) {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(name, params);
   return attributes.getSurface(0.0);
 }
@@ -298,8 +298,8 @@ std::shared_ptr<GMANSurfaceShader const> loadSurface(std::string const& name, GM
 // The base default: one Lambert lobe of Cs, clamped, and albedo equal to
 // it; a shipped shader overriding albedo alone inherits it.
 void checkDefault() {
-  Plain const plain;
-  GMANSurfaceEnv const se = envWith(kOutOfRangeCs, kOpaqueOs);
+  const auto plain = Plain();
+  const auto se = envWith(kOutOfRangeCs, kOpaqueOs);
   check(isLambertOf(plain.bsdf(se), kOutOfRangeClamped),
         "default: bsdf at Cs = (1.4, 0.2, -0.3) is one lambert lobe of weight exactly (1, 0.2, 0)");
   check(colorExactly(plain.albedo(se), kOutOfRangeClamped), "default: albedo at Cs = (1.4, 0.2, -0.3) is (1, 0.2, 0)");
@@ -320,14 +320,14 @@ void checkLoadedDefault() {
 
 // albedo is the BSDF's rhoD, clamped; rhoD itself stays unclamped.
 void checkAlbedoFollowsBsdf() {
-  GMANSurfaceEnv const se = envWith(kTwoLobeCs, kOpaqueOs);
-  GMANColor sum = kR1;
+  const auto se = envWith(kTwoLobeCs, kOpaqueOs);
+  auto sum = kR1;
   sum += kR2;
 
-  TwoLobe const light(kR1, kR2);
+  const auto light = TwoLobe(kR1, kR2);
   check(colorNear(light.albedo(se), sum, kTol), "albedo: a two-lobe bsdf's albedo is R1 + R2 within 1e-6");
 
-  TwoLobe const heavy(kHeavyLobe1, kHeavyLobe2);
+  const auto heavy = TwoLobe(kHeavyLobe1, kHeavyLobe2);
   check(colorExactly(heavy.albedo(se), kWhite), "albedo: lobes summing past 1 answer albedo exactly (1, 1, 1)");
   check(colorNear(heavy.bsdf(se).rhoD(), kHeavySum, kTol),
         "albedo: the same closure's rhoD is (1.3, 1.3, 1.3) within 1e-6, unclamped");
@@ -340,8 +340,8 @@ void checkMatte() {
   if (matte == nullptr) {
     return;
   }
-  GMANSurfaceEnv const se = envWith(kCs, kOpaqueOs);
-  gman::BSDF const closure = matte->bsdf(se);
+  const auto se = envWith(kCs, kOpaqueOs);
+  const auto closure = matte->bsdf(se);
   check(closure.lobeCount() == 1 && closure.lobe(0).kind == gman::LobeKind::lambert &&
             colorNear(closure.lobe(0).weight, kdCs(kMatteKd, kCs), kTol),
         "matte: bsdf is one lambert lobe of Kd * Cs within 1e-6");
@@ -370,18 +370,18 @@ void checkMatteNormal() {
   if (matte == nullptr) {
     return;
   }
-  GMANSurfaceEnv se = envWith(kCs, kOpaqueOs);
+  auto se = envWith(kCs, kOpaqueOs);
   se.N = kScaledN;
   se.Ng = kCrossNg;
 
-  GMANVector const wo = unitOf(kWoUnnormalized);
-  GMANVector const wi = unitOf(kWiUnnormalized);
-  GMANVector const unitN = unitOf(kScaledN);
-  gman::BSDF const closure = matte->bsdf(se);
+  const auto wo = unitOf(kWoUnnormalized);
+  const auto wi = unitOf(kWiUnnormalized);
+  const auto unitN = unitOf(kScaledN);
+  const auto closure = matte->bsdf(se);
 
-  GMANColor expectedEval = kdCs(kMatteKd, kCs);
+  auto expectedEval = kdCs(kMatteKd, kCs);
   expectedEval.scale(std::numbers::inv_pi_v<RtFloat>);
-  double const expectedPdf = unitN.dot(wi) / std::numbers::pi;
+  const auto expectedPdf = unitN.dot(wi) / std::numbers::pi;
 
   check(colorNearRel(closure.eval(wo, wi), expectedEval, kTol),
         "matte normal: eval is Kd * Cs / pi within 1e-6 relative, wo and wi straddling Ng");
@@ -396,11 +396,11 @@ void checkPlasticDefaults() {
   if (plastic == nullptr) {
     return;
   }
-  GMANSurfaceEnv const se = envWith(kCs, kOpaqueOs);
-  gman::BSDF const closure = plastic->bsdf(se);
-  GMANColor const expectedLambert(0.25f, 0.2f, 0.15f);
-  GMANColor const expectedGgx(0.5f, 0.5f, 0.5f);
-  RtFloat const expectedAlpha = alphaFromRoughness(kDefaultRoughness);
+  const auto se = envWith(kCs, kOpaqueOs);
+  const auto closure = plastic->bsdf(se);
+  const auto expectedLambert = GMANColor(0.25f, 0.2f, 0.15f);
+  const auto expectedGgx = GMANColor(0.5f, 0.5f, 0.5f);
+  const auto expectedAlpha = alphaFromRoughness(kDefaultRoughness);
   check(closure.lobeCount() == 2 && lobeNear(closure.lobe(0), gman::LobeKind::lambert, expectedLambert, 0.0f, kTol) &&
             lobeNear(closure.lobe(1), gman::LobeKind::ggx, expectedGgx, expectedAlpha, kTol),
         "plastic: at defaults, lobe 0 is lambert of Kd*Cs = (0.25, 0.2, 0.15) and lobe 1 is ggx of (0.5, 0.5, 0.5) "
@@ -434,14 +434,14 @@ void checkPlasticHeadroom() {
        GMANColor(0.2f, 0.2f, 0.2f)},
       {0.5f, kWhite, 1.0f, GMANColor(1.0f, 0.5f, 0.0f), GMANColor(0.5f, 0.5f, 0.5f), GMANColor(0.5f, 0.25f, 0.0f)},
   };
-  bool namedOk = true;
+  auto namedOk = true;
   for (auto const& c : cases) {
     auto const plastic = loadSurface("plastic", plasticParams(c.kd, c.ks, c.specularcolor, kDefaultRoughness));
     if (plastic == nullptr) {
       namedOk = false;
       continue;
     }
-    gman::BSDF const closure = plastic->bsdf(envWith(c.cs, kOpaqueOs));
+    const auto closure = plastic->bsdf(envWith(c.cs, kOpaqueOs));
     namedOk =
         namedOk && colorNear(closure.lobe(0).weight, c.lambert, kTol) && colorNear(closure.lobe(1).weight, c.ggx, kTol);
   }
@@ -452,7 +452,7 @@ void checkPlasticHeadroom() {
   if (saturated == nullptr) {
     return;
   }
-  gman::BSDF const saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs));
+  const auto saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs));
   check(colorExactly(saturatedClosure.lobe(0).weight, kWhite) && colorExactly(saturatedClosure.lobe(1).weight, kBlack),
         "plastic headroom: Kd = 2 at Cs = 0.9 clamps lambert to exactly (1, 1, 1) and zeroes ggx exactly");
   check(colorExactly(saturated->albedo(envWith(kHighCs, kOpaqueOs)), kWhite),
@@ -461,7 +461,7 @@ void checkPlasticHeadroom() {
   RtFloat const sweepValues[] = {0.0f, 0.5f, 1.0f, 2.0f};
   GMANColor const csValues[] = {kCs, GMANColor(1.0f, 0.0f, 0.0f), kWhite};
   GMANColor const specularValues[] = {kWhite, GMANColor(1.0f, 0.5f, 0.0f)};
-  bool sweepOk = true;
+  auto sweepOk = true;
   for (RtFloat kd : sweepValues) {
     for (RtFloat ks : sweepValues) {
       for (auto const& cs : csValues) {
@@ -471,10 +471,10 @@ void checkPlasticHeadroom() {
             sweepOk = false;
             continue;
           }
-          gman::BSDF const closure = shader->bsdf(envWith(cs, kOpaqueOs));
-          GMANColor const expectedLambert = clampToUnit(kdCs(kd, cs));
+          const auto closure = shader->bsdf(envWith(cs, kOpaqueOs));
+          const auto expectedLambert = clampToUnit(kdCs(kd, cs));
           sweepOk = sweepOk && colorNear(closure.lobe(0).weight, expectedLambert, kTol);
-          for (int c = 0; c < 3; ++c) {
+          for (auto c = 0; c < 3; ++c) {
             sweepOk = sweepOk && channel(closure.lobe(0).weight, c) + channel(closure.lobe(1).weight, c) <= 1.0 + kTol;
           }
         }
@@ -497,9 +497,9 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty at plastic's default parameters, its closure equals plastic's lobe "
         "for lobe, in kind, weight and alpha");
 
-  RtFloat const kd = 0.8f;
-  GMANColor const cs(1.0f, 0.0f, 0.0f);
-  RtFloat const ks = 0.5f;
+  const auto kd = 0.8f;
+  const auto cs = GMANColor(1.0f, 0.0f, 0.0f);
+  const auto ks = 0.5f;
   auto const painted = loadSurface(
       "paintedplastic", paintedplasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness, std::string()));
   auto const plastic = loadSurface("plastic", plasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness));
@@ -508,13 +508,13 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty, its closure equals plastic's lobe for lobe, in kind, weight and "
         "alpha");
 
-  RtFloat const texturedKd = 0.8f;
-  RtFloat const texturedKs = 0.5f;
-  GMANColor const texturedCs(1.0f, 0.5f, 1.0f);
+  const auto texturedKd = 0.8f;
+  const auto texturedKs = 0.5f;
+  const auto texturedCs = GMANColor(1.0f, 0.5f, 1.0f);
   check(writeCheckerTexture(kCheckerTextureName),
         "paintedplastic: " + kCheckerTextureName + " writes into the test's own working directory");
 
-  GMANSurfaceEnv texturedSe = envWith(texturedCs, kOpaqueOs);
+  auto texturedSe = envWith(texturedCs, kOpaqueOs);
   texturedSe.s = 0.75f;
   texturedSe.t = 0.25f;
   auto const textured =
@@ -522,7 +522,7 @@ void checkPaintedPlasticGGX() {
                                                          kDefaultRoughness, kCheckerTextureName));
   check(textured != nullptr, "paintedplastic: textured shader loads through setSurface");
   if (textured != nullptr) {
-    gman::BSDF const closure = textured->bsdf(texturedSe);
+    const auto closure = textured->bsdf(texturedSe);
     check(colorNear(closure.lobe(0).weight, GMANColor(0.0f, 0.4f, 0.0f), kTol) &&
               colorNear(closure.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
           "paintedplastic: at the checker's green texel, lambert (0, 0.4, 0) and ggx (0.5, 0.5, 0.5) within 1e-6");
@@ -533,7 +533,7 @@ void checkPaintedPlasticGGX() {
                                                          kDefaultRoughness, std::string()));
   check(untextured != nullptr, "paintedplastic: untextured shader loads through setSurface");
   if (untextured != nullptr) {
-    gman::BSDF const closure = untextured->bsdf(texturedSe);
+    const auto closure = untextured->bsdf(texturedSe);
     check(colorNear(closure.lobe(0).weight, GMANColor(0.8f, 0.4f, 0.8f), kTol) &&
               colorNear(closure.lobe(1).weight, GMANColor(0.2f, 0.2f, 0.2f), kTol),
           "paintedplastic: with the same parameters and an empty texturename, lambert (0.8, 0.4, 0.8) and ggx "
@@ -548,9 +548,9 @@ void checkMetalGGX() {
   if (metal == nullptr) {
     return;
   }
-  GMANSurfaceEnv const se = envWith(kMetalShinyCs, kOpaqueOs);
-  gman::BSDF const closure = metal->bsdf(se);
-  RtFloat const expectedAlpha = alphaFromRoughness(kDefaultRoughness);
+  const auto se = envWith(kMetalShinyCs, kOpaqueOs);
+  const auto closure = metal->bsdf(se);
+  const auto expectedAlpha = alphaFromRoughness(kDefaultRoughness);
   check(closure.lobeCount() == 1 && lobeNear(closure.lobe(0), gman::LobeKind::ggx, kMetalShinyCs, expectedAlpha, kTol),
         "metal: at defaults, one ggx lobe of weight Cs and alpha 0.487961, within 1e-6");
 
@@ -572,9 +572,9 @@ void checkShinyMetalGGX() {
   if (shiny == nullptr) {
     return;
   }
-  GMANSurfaceEnv const se = envWith(kMetalShinyCs, kOpaqueOs);
-  gman::BSDF const closure = shiny->bsdf(se);
-  RtFloat const expectedAlpha = alphaFromRoughness(kDefaultRoughness);
+  const auto se = envWith(kMetalShinyCs, kOpaqueOs);
+  const auto closure = shiny->bsdf(se);
+  const auto expectedAlpha = alphaFromRoughness(kDefaultRoughness);
   check(closure.lobeCount() == 1 && lobeNear(closure.lobe(0), gman::LobeKind::ggx, kMetalShinyCs, expectedAlpha, kTol),
         "shinymetal: at defaults, one ggx lobe of weight Cs and alpha 0.487961, within 1e-6");
 
@@ -619,7 +619,7 @@ void checkGlassBsdf() {
   if (glass == nullptr) {
     return;
   }
-  gman::BSDF const base = glass->bsdf(envWith(kCs, kOpaqueOs));
+  const auto base = glass->bsdf(envWith(kCs, kOpaqueOs));
   check(isDielectricOf(base, kWhite, kGlassIor),
         "glass: at Cs = (0.5, 0.4, 0.3), one dielectric lobe of weight exactly (1, 1, 1) and eta exactly 1.5");
 
@@ -642,7 +642,7 @@ void checkGlassOrientsByNg() {
   if (glass == nullptr) {
     return;
   }
-  GMANVector const wo(0.0f, 0.0f, 1.0f);
+  const auto wo = GMANVector(0.0f, 0.0f, 1.0f);
   struct NgCase {
     GMANNormal ng;
     double expectedC;
@@ -653,24 +653,27 @@ void checkGlassOrientsByNg() {
       {GMANNormal(0.0f, 0.0f, -1.0f), 2.16, "Ng down"},
       {GMANNormal(), 0.4266667, "Ng zero"},
   };
-  for (std::size_t idx = 0; idx < 3; ++idx) {
-    NgCase const& c = cases[idx];
-    GMANSurfaceEnv se = envWith(kCs, kOpaqueOs);
+  for (auto idx = std::size_t{0}; idx < 3; ++idx) {
+    auto const& c = cases[idx];
+    auto se = envWith(kCs, kOpaqueOs);
     se.N = kUpNormal;
     se.Ng = c.ng;
-    gman::BSDF const closure = glass->bsdf(se);
+    const auto closure = glass->bsdf(se);
 
-    std::uint32_t const dim = 2u * static_cast<std::uint32_t>(idx);
-    bool transmitOccurred = false, transmitDirOk = true, transmitCOk = true, reflectPdfOk = true;
-    for (std::uint32_t i = 0; i < kOrientDraws; ++i) {
-      gman::BSDFSample const s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    const auto dim = 2u * static_cast<std::uint32_t>(idx);
+    auto transmitOccurred = false;
+    auto transmitDirOk = true;
+    auto transmitCOk = true;
+    auto reflectPdfOk = true;
+    for (auto i = std::uint32_t{0}; i < kOrientDraws; ++i) {
+      const auto s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
       if (s.wi.getZ() < 0.0f) {
         transmitOccurred = true;
         transmitDirOk = transmitDirOk && vectorNear(s.wi, GMANVector(0.0f, 0.0f, -1.0f), 1e-5);
-        double const cVal = (double)s.f.getRed() * std::fabs((double)s.wi.getZ());
+        const auto cVal = (double)s.f.getRed() * std::fabs((double)s.wi.getZ());
         transmitCOk = transmitCOk && std::fabs(cVal - c.expectedC) <= 1e-5 * c.expectedC;
       } else {
         reflectPdfOk = reflectPdfOk && std::fabs((double)s.pdf - 0.04) <= 1e-5;
@@ -692,14 +695,14 @@ void checkGlassOrientsByNg() {
 // perpendicular to N in both envs, so the orientation cannot differ
 // between them; checkGlassOrientsByNg pins the orientation itself.
 void checkInputsOnly() {
-  GMANColor const cs(0.5f, 0.4f, 0.3f);
-  GMANLight const light(GMAN_LIGHT_POINT, kWhite, GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
+  const auto cs = GMANColor(0.5f, 0.4f, 0.3f);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, kWhite, GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
 
   struct ShaderCase {
     char const* name;
     GMANParameterList params;
   };
-  std::vector<ShaderCase> const cases = [] {
+  const auto cases = [] {
     std::vector<ShaderCase> v;
     v.push_back({"plastic", plasticParams()});
     v.push_back(
@@ -717,11 +720,11 @@ void checkInputsOnly() {
       check(false, std::string(c.name) + ": inputs only: loads through setSurface");
       continue;
     }
-    GMANSurfaceEnv minimal;
+    auto minimal = GMANSurfaceEnv();
     minimal.N = kUpNormal;
     minimal.Cs = cs;
 
-    GMANSurfaceEnv full;
+    auto full = GMANSurfaceEnv();
     full.N = kUpNormal;
     full.Cs = cs;
     full.I = GMANVector(0.2f, 0.1f, -1.0f);

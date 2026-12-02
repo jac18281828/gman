@@ -115,7 +115,7 @@ RasterProjection rasterProjectionFor(GMANOptions const& opt, GMANAttributes cons
   // but not coverage.
   const auto vsi = gman::resolveViewingSystemInputs(opt, gman::standardDictionary());
   const auto perspective = vsi.projectionName != "orthographic";
-  GMANMatrix4 const worldToCamera;
+  const auto worldToCamera = GMANMatrix4();
   return RasterProjection{gman::makeViewingSystem(vsi, worldToCamera), perspective, shadingRate};
 }
 
@@ -290,9 +290,9 @@ bool pointInTriangle(const GMANPoint& a, const GMANPoint& b, const GMANPoint& c,
 std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<RtInt> const& remaining,
                     std::vector<RtFloat> const& orient, std::vector<RtInt> const& reflex, GMANVector const& normal) {
   const auto m = remaining.size();
-  std::size_t fallbackAt = 0;
+  auto fallbackAt = std::size_t{0};
   auto fallbackOrient = orient[0];
-  for (std::size_t i = 0; i < m; i++) {
+  for (auto i = std::size_t{0}; i < m; i++) {
     if (orient[i] > fallbackOrient) {
       fallbackOrient = orient[i];
       fallbackAt = i;
@@ -341,10 +341,10 @@ std::vector<std::array<RtInt, 3>> triangulateEarClipping(const std::vector<GMANP
     remaining[i] = i;
   }
 
-  for (std::size_t m = remaining.size(); m > 3; m = remaining.size()) {
-    std::vector<RtInt> reflex;
+  for (auto m = remaining.size(); m > 3; m = remaining.size()) {
+    auto reflex = std::vector<RtInt>();
     auto orient = std::vector<RtFloat>(m);
-    for (std::size_t i = 0; i < m; i++) {
+    for (auto i = std::size_t{0}; i < m; i++) {
       const auto iPrev = remaining[(i + m - 1) % m];
       const auto iCur = remaining[i];
       const auto iNext = remaining[(i + 1) % m];
@@ -681,7 +681,7 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
   auto const& tc0 = texCoords[i0];
   auto const& tc1 = texCoords[i1];
   auto const& tc2 = texCoords[i2];
-  std::optional<std::array<GMANVector, 3>> cornerNormals;
+  auto cornerNormals = std::optional<std::array<GMANVector, 3>>();
   if (!vertexNormals.empty()) {
     cornerNormals = std::array<GMANVector, 3>{vertexNormals[i0], vertexNormals[i1], vertexNormals[i2]};
   }
@@ -766,7 +766,7 @@ FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std
   }
 
   auto ringPoints = std::vector<GMANPoint>(ring.size());
-  for (std::size_t i = 0; i < ring.size(); i++) {
+  for (auto i = std::size_t{0}; i < ring.size(); i++) {
     ringPoints[i] = vertexLocations[ring[i]];
   }
   auto triangles = triangulateEarClipping(ringPoints, normalVec);
@@ -774,8 +774,8 @@ FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std
   // Each triangle's edge counts, found before any dicing so faceList reserves
   // its exact total instead of every triangle's worst case at the cap.
   auto diceCounts = std::vector<std::array<RtInt, 3>>(triangles.size());
-  std::size_t totalFaces = 0;
-  for (std::size_t i = 0; i < triangles.size(); i++) {
+  auto totalFaces = std::size_t{0};
+  for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
     auto const& a = vertexLocations[ring[tri[0]]];
     auto const& b = vertexLocations[ring[tri[1]]];
@@ -786,17 +786,17 @@ FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std
 
   std::vector<GMANFace*> faceList;
   faceList.reserve(totalFaces);
-  for (std::size_t i = 0; i < triangles.size(); i++) {
+  for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
     dicePolygonTriangle(ring[tri[0]], ring[tri[1]], ring[tri[2]], vertexLocations, texCoords, vertexNormals, normal,
                         normalVec, appearance, cameraToWorld, sides, orientation, surface, vertices, faceList,
                         diceCounts[i]);
   }
 
-  for (std::size_t i = 0; i + 1 < vertices.size(); i++) {
+  for (auto i = std::size_t{0}; i + 1 < vertices.size(); i++) {
     vertices[i]->setNext(vertices[i + 1]);
   }
-  for (std::size_t i = 0; i + 1 < faceList.size(); i++) {
+  for (auto i = std::size_t{0}; i + 1 < faceList.size(); i++) {
     faceList[i]->setNext(faceList[i + 1]);
   }
   surface->setFace(faceList.empty() ? NULL : faceList[0]);
@@ -859,10 +859,10 @@ struct Hole {
 // that guard already requires a non-negligible area, but cheap insurance
 // against a zero uDir all the same.
 PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& normalVec, RtFloat outerBboxSide) {
-  GMANVector uDir;
+  auto uDir = GMANVector();
   auto foundEdge = false;
   auto longestEdge = (RtFloat)0.0;
-  for (std::size_t i = 0; i < outer.size() && !foundEdge; i++) {
+  for (auto i = std::size_t{0}; i < outer.size() && !foundEdge; i++) {
     auto edge = GMANVector(outer[i], outer[(i + 1) % outer.size()]);
     auto len = gman::magnitude(edge);
     if (len > kTriangulationTolerance * outerBboxSide) {
@@ -890,14 +890,14 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
                                PlanarFrame const& frame) {
   std::vector<Hole> holes;
 
-  for (std::size_t loopIndex = 1; loopIndex < loops.size(); loopIndex++) {
+  for (auto loopIndex = std::size_t{1}; loopIndex < loops.size(); loopIndex++) {
     auto const& loop = loops[loopIndex];
     if (gman::isDegeneratePolygon(loop)) {
       continue; // too few points, or degenerate against its own extent: dropped
     }
     auto holeNewell = gman::newellNormal(loop);
 
-    Hole hole;
+    auto hole = Hole();
     hole.loopIndex = (RtInt)loopIndex;
     hole.points = loop;
     hole.slots = loopSlots[loopIndex];
@@ -908,7 +908,7 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
 
     hole.rightmostLocal = 0;
     hole.rightmostU = frame.projU(loop[0]);
-    for (std::size_t j = 1; j < loop.size(); j++) {
+    for (auto j = std::size_t{1}; j < loop.size(); j++) {
       auto u = frame.projU(loop[j]);
       if (u > hole.rightmostU) {
         hole.rightmostU = u;
@@ -935,7 +935,7 @@ RtInt nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vec
   const auto mu = frame.projU(m);
   const auto mv = frame.projV(m);
   auto edgeStart = -1;
-  RtFloat nearestU = 0;
+  auto nearestU = RtFloat{0};
   const auto ringSize = (RtInt)ring.size();
   for (auto e = 0; e < ringSize; e++) {
     auto const& a = vertexPositions[ring[e]];
@@ -993,8 +993,8 @@ RtInt chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vec
 
   auto const& pPoint = vertexPositions[pId];
   auto best = -1;
-  RtFloat bestCos = 0;
-  RtFloat bestDist = 0;
+  auto bestCos = RtFloat{0};
+  auto bestDist = RtFloat{0};
   for (auto e = 0; e < ringSize; e++) {
     auto vId = ring[e];
     if (vId == aId || vId == bId) {
@@ -1074,7 +1074,7 @@ void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vert
   vertexSlots.insert(vertexSlots.end(), hole.slots.begin(), hole.slots.end());
   const auto mId = ids[hole.rightmostLocal];
 
-  std::vector<RtInt> bridged;
+  auto bridged = std::vector<RtInt>();
   bridged.reserve(ringSize + n + 2);
   for (auto e = 0; e <= targetSlot; e++) {
     bridged.push_back(ring[e]);
@@ -1086,7 +1086,7 @@ void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vert
   }
   bridged.push_back(mId);
   bridged.push_back(bridgeTarget);
-  for (RtInt e = targetSlot + 1; e < ringSize; e++) {
+  for (auto e = targetSlot + 1; e < ringSize; e++) {
     bridged.push_back(ring[e]);
   }
   ring = bridged;
@@ -1126,7 +1126,7 @@ void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::ve
   vertexPositions = outer;
   vertexSlots = loopSlots[0];
   ring.resize(outer.size());
-  for (std::size_t i = 0; i < outer.size(); i++) {
+  for (auto i = std::size_t{0}; i < outer.size(); i++) {
     ring[i] = (RtInt)i;
   }
 
@@ -1189,13 +1189,13 @@ bool buildFace(std::vector<std::vector<GMANPoint>> const& loops, std::vector<std
   auto normalVec = gman::newellNormal(outer);
   normalVec = gman::normalized(normalVec).value_or(normalVec);
 
-  std::vector<GMANPoint> vertexLocations;
-  std::vector<RtInt> vertexSlots;
-  std::vector<RtInt> ring;
+  auto vertexLocations = std::vector<GMANPoint>();
+  auto vertexSlots = std::vector<RtInt>();
+  auto ring = std::vector<RtInt>();
   bridgeHoles(loops, loopSlots, normalVec, outerBboxSide, vertexLocations, vertexSlots, ring);
 
   auto texCoords = std::vector<PolygonVertexTexCoord>(vertexLocations.size());
-  for (std::size_t i = 0; i < vertexSlots.size(); i++) {
+  for (auto i = std::size_t{0}; i < vertexSlots.size(); i++) {
     texCoords[i] = pointTexCoords[vertexSlots[i]];
   }
 
@@ -1332,15 +1332,15 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
   GMANBody *bodyHead = NULL, *bodyTail = NULL;
   GMANVertex *vertHead = NULL, *vertTail = NULL;
 
-  for (std::size_t i = 0; i < mesh.faceCount(); i++) {
+  for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
     const auto faceLoops = mesh.face(i);
     auto loops = std::vector<std::vector<GMANPoint>>(faceLoops.size());
     auto loopSlots = std::vector<std::vector<RtInt>>(faceLoops.size());
-    for (std::size_t li = 0; li < faceLoops.size(); li++) {
+    for (auto li = std::size_t{0}; li < faceLoops.size(); li++) {
       const auto indices = mesh.loop(i, li);
       loops[li].resize(indices.size());
       loopSlots[li].resize(indices.size());
-      for (std::size_t j = 0; j < indices.size(); j++) {
+      for (auto j = std::size_t{0}; j < indices.size(); j++) {
         const auto pointIndex = indices[j];
         loops[li][j] = t.apply(GMANPoint(p[3 * pointIndex], p[3 * pointIndex + 1], p[3 * pointIndex + 2]));
         loopSlots[li][j] = pointIndex;

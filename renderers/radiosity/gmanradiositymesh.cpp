@@ -112,10 +112,10 @@ ParametricGrid buildParametricGrid(GMANParametric const& parametric, GMANMatrix4
   grid.nu = nu;
   grid.nv = nv;
   grid.positions.resize((nu + 1) * (nv + 1));
-  for (std::size_t j = 0; j <= nv; ++j) {
-    double const v = (double)j / (double)nv;
-    for (std::size_t i = 0; i <= nu; ++i) {
-      double const u = (double)i / (double)nu;
+  for (auto j = std::size_t{0}; j <= nv; ++j) {
+    const auto v = (double)j / (double)nv;
+    for (auto i = std::size_t{0}; i <= nu; ++i) {
+      const auto u = (double)i / (double)nu;
       grid.positions[j * (nu + 1) + i] = gman::transformPoint(objectToCamera, parametric.getLocation(u, v));
     }
   }
@@ -132,33 +132,33 @@ ParametricGrid buildParametricGrid(GMANParametric const& parametric, GMANMatrix4
 // midpoint is far from both ends, so twice its own half-edge distance
 // measures the real extent the naive endpoint distance missed.
 RtFloat effectiveEdgeLength(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& mid) {
-  RtFloat const halfA = pointDistance(p0, mid);
-  RtFloat const halfB = pointDistance(mid, p1);
+  const auto halfA = pointDistance(p0, mid);
+  const auto halfB = pointDistance(mid, p1);
   return GMANMax(pointDistance(p0, p1), GMANMax(halfA, halfB) * (RtFloat)2.0);
 }
 
 void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& objectToCamera, ParametricGrid const& grid,
                         RtFloat& maxU, RtFloat& maxV) {
-  std::size_t const nu = grid.nu;
-  std::size_t const nv = grid.nv;
+  const auto nu = grid.nu;
+  const auto nv = grid.nv;
   auto at = [&](std::size_t i, std::size_t j) -> GMANPoint const& { return grid.positions[j * (nu + 1) + i]; };
 
   maxU = 0;
-  for (std::size_t j = 0; j <= nv; ++j) {
-    double const v = (double)j / (double)nv;
-    for (std::size_t i = 0; i < nu; ++i) {
-      double const uMid = ((double)i + 0.5) / (double)nu;
-      GMANPoint const mid = gman::transformPoint(objectToCamera, parametric.getLocation(uMid, v));
+  for (auto j = std::size_t{0}; j <= nv; ++j) {
+    const auto v = (double)j / (double)nv;
+    for (auto i = std::size_t{0}; i < nu; ++i) {
+      const auto uMid = ((double)i + 0.5) / (double)nu;
+      const auto mid = gman::transformPoint(objectToCamera, parametric.getLocation(uMid, v));
       maxU = GMANMax(maxU, effectiveEdgeLength(at(i, j), at(i + 1, j), mid));
     }
   }
 
   maxV = 0;
-  for (std::size_t i = 0; i <= nu; ++i) {
-    double const u = (double)i / (double)nu;
-    for (std::size_t j = 0; j < nv; ++j) {
-      double const vMid = ((double)j + 0.5) / (double)nv;
-      GMANPoint const mid = gman::transformPoint(objectToCamera, parametric.getLocation(u, vMid));
+  for (auto i = std::size_t{0}; i <= nu; ++i) {
+    const auto u = (double)i / (double)nu;
+    for (auto j = std::size_t{0}; j < nv; ++j) {
+      const auto vMid = ((double)j + 0.5) / (double)nv;
+      const auto mid = gman::transformPoint(objectToCamera, parametric.getLocation(u, vMid));
       maxV = GMANMax(maxV, effectiveEdgeLength(at(i, j), at(i, j + 1), mid));
     }
   }
@@ -173,7 +173,7 @@ void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& obj
 // measure, against one per unit step.
 template <class Measure> std::size_t resolveAxisCount(std::size_t cap, RtFloat threshold, Measure measure) {
   std::size_t hi = 1;
-  bool hiHolds = measure(hi) <= threshold;
+  auto hiHolds = measure(hi) <= threshold;
   while (!hiHolds && hi < cap) {
     hi = hi > cap / 2 ? cap : hi * 2;
     hiHolds = measure(hi) <= threshold;
@@ -201,23 +201,23 @@ template <class Measure> std::size_t resolveAxisCount(std::size_t cap, RtFloat t
 // rather than one step per unit.
 ParametricGrid chooseParametricResolution(GMANParametric const& parametric, GMANMatrix4 const& objectToCamera,
                                           RtFloat maxEdgeLength) {
-  std::size_t const cap = GMANRadiosityMesh::kMaxDivisions;
-  std::size_t nu = 1;
-  std::size_t nv = 1;
+  const auto cap = GMANRadiosityMesh::kMaxDivisions;
+  auto nu = std::size_t{1};
+  auto nv = std::size_t{1};
 
-  for (std::size_t round = 0; round < kMaxResolutionRounds; ++round) {
-    std::size_t const prevNu = nu;
-    std::size_t const prevNv = nv;
+  for (auto round = std::size_t{0}; round < kMaxResolutionRounds; ++round) {
+    const auto prevNu = static_cast<std::size_t>(nu);
+    const auto prevNv = static_cast<std::size_t>(nv);
 
     nu = resolveAxisCount(cap, maxEdgeLength, [&](std::size_t candidate) {
-      ParametricGrid const grid = buildParametricGrid(parametric, objectToCamera, candidate, nv);
+      const auto grid = buildParametricGrid(parametric, objectToCamera, candidate, nv);
       RtFloat maxU = 0, maxV = 0;
       maxGridEdgeLengths(parametric, objectToCamera, grid, maxU, maxV);
       return maxU;
     });
 
     nv = resolveAxisCount(cap, maxEdgeLength, [&](std::size_t candidate) {
-      ParametricGrid const grid = buildParametricGrid(parametric, objectToCamera, nu, candidate);
+      const auto grid = buildParametricGrid(parametric, objectToCamera, nu, candidate);
       RtFloat maxU = 0, maxV = 0;
       maxGridEdgeLengths(parametric, objectToCamera, grid, maxU, maxV);
       return maxV;
@@ -235,17 +235,17 @@ ParametricGrid chooseParametricResolution(GMANParametric const& parametric, GMAN
 // node's normal from getNormal through objectToCamera's inverse transpose.
 void appendParametricNodes(GMANParametric const& parametric, gman::InvertibleMatrix const& objectToCamera,
                            ParametricGrid const& grid, std::vector<GMANRadiosityNode>& nodes) {
-  std::size_t const nu = grid.nu;
-  std::size_t const nv = grid.nv;
-  for (std::size_t j = 0; j <= nv; ++j) {
-    double const v = (double)j / (double)nv;
-    for (std::size_t i = 0; i <= nu; ++i) {
-      double const u = (double)i / (double)nu;
-      GMANVector const objNormal = parametric.getNormal(u, v);
-      GMANVector normal = gman::transformNormal(objectToCamera, objNormal);
+  const auto nu = grid.nu;
+  const auto nv = grid.nv;
+  for (auto j = std::size_t{0}; j <= nv; ++j) {
+    const auto v = (double)j / (double)nv;
+    for (auto i = std::size_t{0}; i <= nu; ++i) {
+      const auto u = (double)i / (double)nu;
+      const auto objNormal = parametric.getNormal(u, v);
+      auto normal = gman::transformNormal(objectToCamera, objNormal);
       normal = gman::normalized(normal).value_or(normal);
 
-      GMANRadiosityNode node;
+      auto node = GMANRadiosityNode();
       node.position = grid.positions[j * (nu + 1) + i];
       node.normal = normal;
       node.inside = true;
@@ -283,10 +283,10 @@ bool getQuadricObjectToCamera(GMANPrimitive const* primitive, std::optional<gman
 // having already ruled out a polygon with none -- normalized.
 GMANVector firstEdgeDirection(std::vector<GMANPoint> const& loop) {
   constexpr RtFloat kMinEdgeLength = (RtFloat)1e-9;
-  std::size_t const n = loop.size();
-  for (std::size_t i = 0; i < n; ++i) {
-    GMANVector const edge(loop[i], loop[(i + 1) % n]);
-    RtFloat const len = length(edge);
+  const auto n = loop.size();
+  for (auto i = std::size_t{0}; i < n; ++i) {
+    const auto edge = GMANVector(loop[i], loop[(i + 1) % n]);
+    const auto len = length(edge);
     if (len > kMinEdgeLength) {
       return edge / len;
     }
@@ -324,10 +324,10 @@ struct PolygonExtent {
 PolygonExtent projectPolygonExtent(std::vector<GMANPoint> const& loop, PolygonBasis const& basis) {
   PolygonExtent extent;
   extent.loopST.resize(loop.size());
-  for (std::size_t i = 0; i < loop.size(); ++i) {
-    GMANVector const rel(basis.origin, loop[i]);
-    double const s = (double)rel.dot(basis.e0);
-    double const t = (double)rel.dot(basis.e1);
+  for (auto i = std::size_t{0}; i < loop.size(); ++i) {
+    const auto rel = GMANVector(basis.origin, loop[i]);
+    const auto s = (double)rel.dot(basis.e0);
+    const auto t = (double)rel.dot(basis.e1);
     extent.loopST[i] = {s, t};
     if (i == 0) {
       extent.sMin = extent.sMax = s;
@@ -347,9 +347,9 @@ PolygonExtent projectPolygonExtent(std::vector<GMANPoint> const& loop, PolygonBa
 // extent: a hole is assumed inside the outer loop's own bounds, so it
 // contributes no grid sizing of its own.
 std::vector<Point2> projectLoopST(std::vector<GMANPoint> const& loop, PolygonBasis const& basis) {
-  std::vector<Point2> loopST(loop.size());
-  for (std::size_t i = 0; i < loop.size(); ++i) {
-    GMANVector const rel(basis.origin, loop[i]);
+  auto loopST = std::vector<Point2>(loop.size());
+  for (auto i = std::size_t{0}; i < loop.size(); ++i) {
+    const auto rel = GMANVector(basis.origin, loop[i]);
     loopST[i] = {(double)rel.dot(basis.e0), (double)rel.dot(basis.e1)};
   }
   return loopST;
@@ -369,7 +369,7 @@ std::size_t resolutionFromExtent(RtFloat extent, RtFloat maxEdgeLength) {
   if (extent <= (RtFloat)0) {
     return 1;
   }
-  double const raw = std::ceil((double)(extent / maxEdgeLength));
+  const auto raw = std::ceil((double)(extent / maxEdgeLength));
   if (!(raw >= 1.0)) {
     return 1;
   }
@@ -393,13 +393,15 @@ std::size_t cellOf(double position, std::size_t cells) {
 // in-plane basis -- gmanraypolygon.cpp's insidePolygon, projected through
 // that basis instead of a dominant coordinate plane.
 bool insidePolygonST(std::vector<Point2> const& loopST, double s, double t) {
-  bool inside = false;
-  std::size_t const n = loopST.size();
+  auto inside = false;
+  const auto n = loopST.size();
   for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
-    double const si = loopST[i][0], ti = loopST[i][1];
-    double const sj = loopST[j][0], tj = loopST[j][1];
+    const auto si = loopST[i][0];
+    const auto ti = loopST[i][1];
+    const auto sj = loopST[j][0];
+    const auto tj = loopST[j][1];
     if ((ti > t) != (tj > t)) {
-      double const sCross = si + (sj - si) * (t - ti) / (tj - ti);
+      const auto sCross = si + (sj - si) * (t - ti) / (tj - ti);
       if (s < sCross) {
         inside = !inside;
       }
@@ -409,9 +411,9 @@ bool insidePolygonST(std::vector<Point2> const& loopST, double s, double t) {
 }
 
 Point2 clipIntersection(Point2 const& a, Point2 const& b, int axis, double bound) {
-  double const da = a[axis] - bound;
-  double const db = b[axis] - bound;
-  double const t = da / (da - db);
+  const auto da = a[axis] - bound;
+  const auto db = b[axis] - bound;
+  const auto t = da / (da - db);
   return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t};
 }
 
@@ -421,15 +423,15 @@ Point2 clipIntersection(Point2 const& a, Point2 const& b, int axis, double bound
 // centroid; the subject polygon (an outer loop or a hole) can be concave.
 std::vector<Point2> clipHalfPlane(std::vector<Point2> const& poly, int axis, double bound, bool keepAbove) {
   std::vector<Point2> out;
-  std::size_t const n = poly.size();
+  const auto n = poly.size();
   if (n == 0) {
     return out;
   }
-  for (std::size_t i = 0; i < n; ++i) {
+  for (auto i = std::size_t{0}; i < n; ++i) {
     Point2 const& curr = poly[i];
     Point2 const& prev = poly[(i + n - 1) % n];
-    bool const currIn = keepAbove ? curr[axis] >= bound : curr[axis] <= bound;
-    bool const prevIn = keepAbove ? prev[axis] >= bound : prev[axis] <= bound;
+    const auto currIn = keepAbove ? curr[axis] >= bound : curr[axis] <= bound;
+    const auto prevIn = keepAbove ? prev[axis] >= bound : prev[axis] <= bound;
     if (currIn != prevIn) {
       out.push_back(clipIntersection(prev, curr, axis, bound));
     }
@@ -442,7 +444,7 @@ std::vector<Point2> clipHalfPlane(std::vector<Point2> const& poly, int axis, dou
 
 std::vector<Point2> clipCellAgainstPolygon(std::vector<Point2> const& loopST, double sLo, double sHi, double tLo,
                                            double tHi) {
-  std::vector<Point2> result = loopST;
+  auto result = loopST;
   result = clipHalfPlane(result, 0, sLo, true);
   result = clipHalfPlane(result, 0, sHi, false);
   result = clipHalfPlane(result, 1, tLo, true);
@@ -459,11 +461,11 @@ void polygon2DAreaAndMoments(std::vector<Point2> const& poly, double& signedArea
   signedArea = 0;
   momentX = 0;
   momentY = 0;
-  std::size_t const n = poly.size();
-  for (std::size_t i = 0; i < n; ++i) {
+  const auto n = poly.size();
+  for (auto i = std::size_t{0}; i < n; ++i) {
     Point2 const& a = poly[i];
     Point2 const& b = poly[(i + 1) % n];
-    double const cross = a[0] * b[1] - b[0] * a[1];
+    const auto cross = a[0] * b[1] - b[0] * a[1];
     signedArea += cross;
     momentX += (a[0] + b[0]) * cross;
     momentY += (a[1] + b[1]) * cross;
@@ -483,17 +485,19 @@ struct ClippedMoments {
 };
 
 ClippedMoments clipCellMoments(std::vector<Point2> const& loopST, double sLo, double sHi, double tLo, double tHi) {
-  std::vector<Point2> const clipped = clipCellAgainstPolygon(loopST, sLo, sHi, tLo, tHi);
-  double signedArea = 0, sumX = 0, sumY = 0;
+  const auto clipped = clipCellAgainstPolygon(loopST, sLo, sHi, tLo, tHi);
+  auto signedArea = double{0};
+  auto sumX = double{0};
+  auto sumY = double{0};
   polygon2DAreaAndMoments(clipped, signedArea, sumX, sumY);
-  double const sign = signedArea < 0.0 ? -1.0 : 1.0;
+  const auto sign = signedArea < 0.0 ? -1.0 : 1.0;
   return {std::fabs(signedArea), sign * sumX, sign * sumY};
 }
 
 PolygonGrid choosePolygonGrid(PolygonExtent const& extent, RtFloat maxEdgeLength) {
   PolygonGrid grid;
-  double const extentU = GMANMax(extent.sMax - extent.sMin, 0.0);
-  double const extentV = GMANMax(extent.tMax - extent.tMin, 0.0);
+  const auto extentU = GMANMax(extent.sMax - extent.sMin, 0.0);
+  const auto extentV = GMANMax(extent.tMax - extent.tMin, 0.0);
   grid.nu = resolutionFromExtent((RtFloat)extentU, maxEdgeLength);
   grid.nv = resolutionFromExtent((RtFloat)extentV, maxEdgeLength);
   grid.duStep = extentU / (double)grid.nu;
@@ -508,18 +512,18 @@ PolygonGrid choosePolygonGrid(PolygonExtent const& extent, RtFloat maxEdgeLength
 void appendPolygonNodes(PolygonBasis const& basis, PolygonExtent const& extent, PolygonGrid const& grid,
                         std::vector<std::vector<Point2>> const& holesST, GMANVector const& normal,
                         std::vector<GMANRadiosityNode>& nodes) {
-  for (std::size_t j = 0; j <= grid.nv; ++j) {
-    double const t = extent.tMin + grid.dvStep * (double)j;
-    for (std::size_t i = 0; i <= grid.nu; ++i) {
-      double const s = extent.sMin + grid.duStep * (double)i;
-      bool inside = insidePolygonST(extent.loopST, s, t);
+  for (auto j = std::size_t{0}; j <= grid.nv; ++j) {
+    const auto t = extent.tMin + grid.dvStep * (double)j;
+    for (auto i = std::size_t{0}; i <= grid.nu; ++i) {
+      const auto s = extent.sMin + grid.duStep * (double)i;
+      auto inside = insidePolygonST(extent.loopST, s, t);
       for (std::vector<Point2> const& holeST : holesST) {
         if (inside && insidePolygonST(holeST, s, t)) {
           inside = false;
         }
       }
 
-      GMANRadiosityNode node;
+      auto node = GMANRadiosityNode();
       node.position = basis.origin + basis.e0 * (RtFloat)s + basis.e1 * (RtFloat)t;
       node.normal = normal;
       node.inside = inside;
@@ -539,16 +543,16 @@ void appendPolygonElements(PolygonBasis const& basis, PolygonExtent const& exten
                            std::vector<std::vector<Point2>> const& holesST, GMANVector const& normal,
                            std::size_t nodeOffset, std::vector<GMANRadiosityElement>& elements,
                            std::vector<std::size_t>& cellToElement) {
-  for (std::size_t j = 0; j < grid.nv; ++j) {
-    double const tLo = extent.tMin + grid.dvStep * (double)j;
-    double const tHi = tLo + grid.dvStep;
-    for (std::size_t i = 0; i < grid.nu; ++i) {
-      double const sLo = extent.sMin + grid.duStep * (double)i;
-      double const sHi = sLo + grid.duStep;
+  for (auto j = std::size_t{0}; j < grid.nv; ++j) {
+    const auto tLo = extent.tMin + grid.dvStep * (double)j;
+    const auto tHi = tLo + grid.dvStep;
+    for (auto i = std::size_t{0}; i < grid.nu; ++i) {
+      const auto sLo = extent.sMin + grid.duStep * (double)i;
+      const auto sHi = sLo + grid.duStep;
 
-      ClippedMoments net = clipCellMoments(extent.loopST, sLo, sHi, tLo, tHi);
+      auto net = clipCellMoments(extent.loopST, sLo, sHi, tLo, tHi);
       for (std::vector<Point2> const& holeST : holesST) {
-        ClippedMoments const hole = clipCellMoments(holeST, sLo, sHi, tLo, tHi);
+        const auto hole = clipCellMoments(holeST, sLo, sHi, tLo, tHi);
         net.area -= hole.area;
         net.momentX -= hole.momentX;
         net.momentY -= hole.momentY;
@@ -557,23 +561,23 @@ void appendPolygonElements(PolygonBasis const& basis, PolygonExtent const& exten
         continue; // outside the outer loop, or a hole erased the cell
       }
 
-      double const cx = net.momentX / (6.0 * net.area);
-      double const cy = net.momentY / (6.0 * net.area);
+      const auto cx = net.momentX / (6.0 * net.area);
+      const auto cy = net.momentY / (6.0 * net.area);
 
-      std::array<std::size_t, 4> const corners = {
+      const auto corners = std::array<std::size_t, 4>{
           nodeOffset + j * (grid.nu + 1) + i,
           nodeOffset + j * (grid.nu + 1) + i + 1,
           nodeOffset + (j + 1) * (grid.nu + 1) + i + 1,
           nodeOffset + (j + 1) * (grid.nu + 1) + i,
       };
 
-      GMANRadiosityElement element;
+      auto element = GMANRadiosityElement();
       element.area = (RtFloat)net.area;
       element.normal = normal;
       element.centre = basis.origin + basis.e0 * (RtFloat)cx + basis.e1 * (RtFloat)cy;
       element.corners = corners;
 
-      std::size_t const cell = j * grid.nu + i;
+      const auto cell = j * grid.nu + i;
       cellToElement[cell] = elements.size();
       elements.push_back(element);
     }
@@ -581,9 +585,9 @@ void appendPolygonElements(PolygonBasis const& basis, PolygonExtent const& exten
 }
 
 double pointDistanceDouble(GMANPoint const& a, GMANPoint const& b) {
-  double const dx = (double)b.getX() - (double)a.getX();
-  double const dy = (double)b.getY() - (double)a.getY();
-  double const dz = (double)b.getZ() - (double)a.getZ();
+  const auto dx = (double)b.getX() - (double)a.getX();
+  const auto dy = (double)b.getY() - (double)a.getY();
+  const auto dz = (double)b.getZ() - (double)a.getZ();
   return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
@@ -593,9 +597,9 @@ std::array<double, 3> pointDifference(GMANPoint const& hi, GMANPoint const& lo, 
 }
 
 double crossMagnitude(std::array<double, 3> const& a, std::array<double, 3> const& b) {
-  double const x = a[1] * b[2] - a[2] * b[1];
-  double const y = a[2] * b[0] - a[0] * b[2];
-  double const z = a[0] * b[1] - a[1] * b[0];
+  const auto x = a[1] * b[2] - a[2] * b[1];
+  const auto y = a[2] * b[0] - a[0] * b[2];
+  const auto z = a[0] * b[1] - a[1] * b[0];
   return std::sqrt(x * x + y * y + z * z);
 }
 
@@ -652,43 +656,43 @@ GMANRadiosityMesh::GMANRadiosityMesh(GMANRadiosityMesh&&) noexcept = default;
 GMANRadiosityMesh& GMANRadiosityMesh::operator=(GMANRadiosityMesh&&) noexcept = default;
 
 GMANRadiosityElement GMANRadiosityMesh::buildFacetElement(std::array<std::size_t, 4> const& corners) const {
-  GMANPoint const& p0 = nodes[corners[0]].position;
-  GMANPoint const& p1 = nodes[corners[1]].position;
-  GMANPoint const& p2 = nodes[corners[2]].position;
-  GMANPoint const& p3 = nodes[corners[3]].position;
+  auto const& p0 = nodes[corners[0]].position;
+  auto const& p1 = nodes[corners[1]].position;
+  auto const& p2 = nodes[corners[2]].position;
+  auto const& p3 = nodes[corners[3]].position;
 
   // The quad's two triangles, split along the (corner 0, corner 2)
   // diagonal. A pole cell -- p0 == p1 or p0 == p3, say -- degrades one
   // triangle's own area to zero on its own, so a one-triangle pole cell
   // falls out of the general two-triangle formula with no special case.
-  GMANVector const areaVec1 = GMANVector(p0, p1).cross(GMANVector(p0, p2)) * (RtFloat)0.5;
-  GMANVector const areaVec2 = GMANVector(p0, p2).cross(GMANVector(p0, p3)) * (RtFloat)0.5;
-  RtFloat const area1 = length(areaVec1);
-  RtFloat const area2 = length(areaVec2);
-  RtFloat const totalArea = area1 + area2;
+  const auto areaVec1 = GMANVector(p0, p1).cross(GMANVector(p0, p2)) * (RtFloat)0.5;
+  const auto areaVec2 = GMANVector(p0, p2).cross(GMANVector(p0, p3)) * (RtFloat)0.5;
+  const auto area1 = length(areaVec1);
+  const auto area2 = length(areaVec2);
+  const auto totalArea = area1 + area2;
 
-  GMANVector const areaVecSum = areaVec1 + areaVec2;
-  GMANVector const cornerNormalSum =
+  const auto areaVecSum = areaVec1 + areaVec2;
+  const auto cornerNormalSum =
       nodes[corners[0]].normal + nodes[corners[1]].normal + nodes[corners[2]].normal + nodes[corners[3]].normal;
 
   GMANRadiosityElement element;
   element.area = totalArea;
   element.corners = corners;
 
-  RtFloat const areaVecLength = length(areaVecSum);
+  const auto areaVecLength = length(areaVecSum);
   if (areaVecLength > (RtFloat)0) {
-    GMANVector normal = areaVecSum / areaVecLength;
+    auto normal = areaVecSum / areaVecLength;
     if (normal.dot(cornerNormalSum) < (RtFloat)0) {
       normal = -normal;
     }
     element.normal = normal;
   } else {
-    RtFloat const cornerNormalLength = length(cornerNormalSum);
+    const auto cornerNormalLength = length(cornerNormalSum);
     element.normal = cornerNormalLength > (RtFloat)0 ? cornerNormalSum / cornerNormalLength : GMANVector(0, 0, 0);
   }
 
-  GMANPoint const centroid1 = (p0 + p1 + p2) * (RtFloat)(1.0 / 3.0);
-  GMANPoint const centroid2 = (p0 + p2 + p3) * (RtFloat)(1.0 / 3.0);
+  const auto centroid1 = (p0 + p1 + p2) * (RtFloat)(1.0 / 3.0);
+  const auto centroid2 = (p0 + p2 + p3) * (RtFloat)(1.0 / 3.0);
   if (totalArea > (RtFloat)0) {
     element.centre = (centroid1 * area1 + centroid2 * area2) * ((RtFloat)1.0 / totalArea);
   } else {
@@ -700,15 +704,15 @@ GMANRadiosityElement GMANRadiosityMesh::buildFacetElement(std::array<std::size_t
 
 void GMANRadiosityMesh::appendParametricElements(std::size_t nu, std::size_t nv, std::size_t nodeOffset,
                                                  std::vector<std::size_t>& cellToElement) {
-  for (std::size_t j = 0; j < nv; ++j) {
-    for (std::size_t i = 0; i < nu; ++i) {
-      std::array<std::size_t, 4> const corners = {
+  for (auto j = std::size_t{0}; j < nv; ++j) {
+    for (auto i = std::size_t{0}; i < nu; ++i) {
+      const auto corners = std::array<std::size_t, 4>{
           nodeOffset + j * (nu + 1) + i,
           nodeOffset + j * (nu + 1) + i + 1,
           nodeOffset + (j + 1) * (nu + 1) + i + 1,
           nodeOffset + (j + 1) * (nu + 1) + i,
       };
-      std::size_t const cell = j * nu + i;
+      const auto cell = j * nu + i;
       cellToElement[cell] = elements.size();
       elements.push_back(buildFacetElement(corners));
     }
@@ -717,17 +721,17 @@ void GMANRadiosityMesh::appendParametricElements(std::size_t nu, std::size_t nv,
 
 void GMANRadiosityMesh::diceParametric(GMANPrimitive const* primitive, GMANParametric const& parametric,
                                        gman::InvertibleMatrix const& objectToCamera, RtFloat maxEdgeLength) {
-  ParametricGrid const grid = chooseParametricResolution(parametric, objectToCamera.forward(), maxEdgeLength);
-  std::size_t const nu = grid.nu;
-  std::size_t const nv = grid.nv;
+  const auto grid = chooseParametricResolution(parametric, objectToCamera.forward(), maxEdgeLength);
+  const auto nu = grid.nu;
+  const auto nv = grid.nv;
   if (nu == kMaxDivisions || nv == kMaxDivisions) {
     ++cappedCount;
   }
-  std::size_t const nodeOffset = nodes.size();
-  std::size_t const elementOffset = elements.size();
+  const auto nodeOffset = nodes.size();
+  const auto elementOffset = elements.size();
   appendParametricNodes(parametric, objectToCamera, grid, nodes);
 
-  PrimitiveMesh mesh;
+  auto mesh = PrimitiveMesh();
   mesh.primitive = primitive;
   mesh.rayPrimitive = dynamic_cast<GMANRayPrimitive const*>(primitive);
   mesh.isPolygon = false;
@@ -775,27 +779,27 @@ void GMANRadiosityMesh::dicePolygon(GMANRayPolygon const& polygon, RtFloat maxEd
     return;
   }
 
-  std::vector<GMANPoint> const& loop = polygon.getOuterLoop();
-  std::vector<std::vector<GMANPoint>> const& holes = polygon.getHoles();
-  GMANVector const normal = polygon.getPlaneNormal();
+  auto const& loop = polygon.getOuterLoop();
+  auto const& holes = polygon.getHoles();
+  const auto normal = polygon.getPlaneNormal();
 
-  PolygonBasis const basis = computePolygonBasis(loop, normal);
-  PolygonExtent const extent = projectPolygonExtent(loop, basis);
-  PolygonGrid const grid = choosePolygonGrid(extent, maxEdgeLength);
+  const auto basis = computePolygonBasis(loop, normal);
+  const auto extent = projectPolygonExtent(loop, basis);
+  const auto grid = choosePolygonGrid(extent, maxEdgeLength);
   if (grid.nu == kMaxDivisions || grid.nv == kMaxDivisions) {
     ++cappedCount;
   }
 
-  std::vector<std::vector<Point2>> holesST(holes.size());
-  for (std::size_t h = 0; h < holes.size(); ++h) {
+  auto holesST = std::vector<std::vector<Point2>>(holes.size());
+  for (auto h = std::size_t{0}; h < holes.size(); ++h) {
     holesST[h] = projectLoopST(holes[h], basis);
   }
 
-  std::size_t const nodeOffset = nodes.size();
-  std::size_t const elementOffset = elements.size();
+  const auto nodeOffset = nodes.size();
+  const auto elementOffset = elements.size();
   appendPolygonNodes(basis, extent, grid, holesST, normal, nodes);
 
-  PrimitiveMesh mesh;
+  auto mesh = PrimitiveMesh();
   fillPolygonPrimitiveMesh(polygon, basis.origin, basis.e0, basis.e1, normal, extent.sMin, extent.tMin, grid.nu,
                            grid.nv, grid.duStep, grid.dvStep, nodeOffset, elementOffset, mesh);
   appendPolygonElements(basis, extent, grid, holesST, normal, nodeOffset, elements, mesh.cellToElement);
@@ -807,7 +811,7 @@ void GMANRadiosityMesh::dicePolygon(GMANRayPolygon const& polygon, RtFloat maxEd
 }
 
 void GMANRadiosityMesh::diceMesh(GMANRayPolygonMesh const& mesh, RtFloat maxEdgeLength) {
-  for (std::size_t i = 0; i < mesh.getFaceCount(); ++i) {
+  for (auto i = std::size_t{0}; i < mesh.getFaceCount(); ++i) {
     dicePolygon(mesh.getFace(i), maxEdgeLength);
   }
 }
@@ -822,7 +826,7 @@ bool GMANRadiosityMesh::diceOne(GMANPrimitive const* primitive, RtFloat maxEdgeL
     return true;
   }
 
-  std::optional<gman::InvertibleMatrix> objectToCamera;
+  auto objectToCamera = std::optional<gman::InvertibleMatrix>();
   if (!getQuadricObjectToCamera(primitive, objectToCamera)) {
     return false;
   }
@@ -872,7 +876,7 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
   double s, t;
   double originU, originV, stepU, stepV;
   if (mesh.isPolygon) {
-    GMANVector const rel(mesh.basisOrigin, hit.point);
+    const auto rel = GMANVector(mesh.basisOrigin, hit.point);
     s = (double)rel.dot(mesh.basisE0);
     t = (double)rel.dot(mesh.basisE1);
     originU = mesh.uMin;
@@ -888,19 +892,19 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
     stepV = 1.0 / (double)mesh.nv;
   }
 
-  double const fu = (s - originU) / stepU;
-  double const fv = (t - originV) / stepV;
+  const auto fu = (s - originU) / stepU;
+  const auto fv = (t - originV) / stepV;
 
-  std::size_t const i = cellOf(fu, mesh.nu);
-  std::size_t const j = cellOf(fv, mesh.nv);
+  const auto i = cellOf(fu, mesh.nu);
+  const auto j = cellOf(fv, mesh.nv);
 
-  std::size_t const elementIndex = mesh.cellToElement[j * mesh.nu + i];
+  const auto elementIndex = mesh.cellToElement[j * mesh.nu + i];
   if (elementIndex == kNoElement) {
     return false;
   }
 
-  RtFloat const localU = GMANClamp((RtFloat)(fu - (double)i), (RtFloat)0, (RtFloat)1);
-  RtFloat const localV = GMANClamp((RtFloat)(fv - (double)j), (RtFloat)0, (RtFloat)1);
+  const auto localU = GMANClamp((RtFloat)(fu - (double)i), (RtFloat)0, (RtFloat)1);
+  const auto localV = GMANClamp((RtFloat)(fv - (double)j), (RtFloat)0, (RtFloat)1);
 
   GMANRadiosityElement const& element = elements[elementIndex];
   location.element = elementIndex;
@@ -918,8 +922,8 @@ GMANRayPrimitive const* GMANRadiosityMesh::getElementPrimitive(std::size_t eleme
 
 bool GMANRadiosityMesh::polygonSurfacePoint(PrimitiveMesh const& mesh, ElementCell const& cell, double s, double t,
                                             GMANRadiositySurfacePoint& point) const {
-  double const planeS = mesh.uMin + mesh.duStep * ((double)cell.i + s);
-  double const planeT = mesh.vMin + mesh.dvStep * ((double)cell.j + t);
+  const auto planeS = mesh.uMin + mesh.duStep * ((double)cell.i + s);
+  const auto planeT = mesh.vMin + mesh.dvStep * ((double)cell.j + t);
   if (!insidePolygonST(mesh.outerST, planeS, planeT)) {
     return false;
   }
@@ -936,10 +940,10 @@ bool GMANRadiosityMesh::polygonSurfacePoint(PrimitiveMesh const& mesh, ElementCe
 
 GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh const& mesh, ElementCell const& cell,
                                                                  double s, double t) const {
-  double const nu = (double)mesh.nu;
-  double const nv = (double)mesh.nv;
-  double const u = ((double)cell.i + s) / nu;
-  double const v = ((double)cell.j + t) / nv;
+  const auto nu = (double)mesh.nu;
+  const auto nv = (double)mesh.nv;
+  const auto u = ((double)cell.i + s) / nu;
+  const auto v = ((double)cell.j + t) / nv;
   auto const location = [&](double atU, double atV) {
     return gman::transformPoint(mesh.objectToCamera, mesh.parametric->getLocation(atU, atV));
   };
@@ -951,12 +955,12 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 
   // The stencil stays inside the primitive's own [0, 1]^2, one-sided at
   // its border.
-  double const uLo = GMANMax(u - kDensityStep / nu, 0.0);
-  double const uHi = GMANMin(u + kDensityStep / nu, 1.0);
-  double const vLo = GMANMax(v - kDensityStep / nv, 0.0);
-  double const vHi = GMANMin(v + kDensityStep / nv, 1.0);
-  std::array<double, 3> const dPdu = pointDifference(location(uHi, v), location(uLo, v), uHi - uLo);
-  std::array<double, 3> const dPdv = pointDifference(location(u, vHi), location(u, vLo), vHi - vLo);
+  const auto uLo = GMANMax(u - kDensityStep / nu, 0.0);
+  const auto uHi = GMANMin(u + kDensityStep / nu, 1.0);
+  const auto vLo = GMANMax(v - kDensityStep / nv, 0.0);
+  const auto vHi = GMANMin(v + kDensityStep / nv, 1.0);
+  const auto dPdu = pointDifference(location(uHi, v), location(uLo, v), uHi - uLo);
+  const auto dPdv = pointDifference(location(u, vHi), location(u, vLo), vHi - vLo);
   found.density = (RtFloat)(crossMagnitude(dPdu, dPdv) / (nu * nv));
   return found;
 }
@@ -964,7 +968,7 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const {
   ElementCell const& cell = elementCells[element];
   PrimitiveMesh const& mesh = primitiveMeshes[cell.primitiveMesh];
-  GMANRadiositySurfacePoint found;
+  auto found = GMANRadiositySurfacePoint();
 
   if (mesh.isPolygon) {
     if (!polygonSurfacePoint(mesh, cell, s, t, found)) {
@@ -974,7 +978,7 @@ bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GM
     found = quadricSurfacePoint(mesh, cell, s, t);
   }
 
-  GMANVector const& front = elements[element].normal;
+  auto const& front = elements[element].normal;
   if (found.N.dot(found.N) == (RtFloat)0) {
     found.N = front;
   } else if (found.N.dot(front) < (RtFloat)0) {
@@ -993,11 +997,11 @@ void GMANRadiosityMesh::finishPrimitiveMesh() {
 }
 
 void GMANRadiosityMesh::recordElementCells() {
-  std::size_t const meshIndex = primitiveMeshes.size() - 1;
+  const auto meshIndex = primitiveMeshes.size() - 1;
   PrimitiveMesh const& mesh = primitiveMeshes.back();
   elementCells.resize(elements.size());
-  for (std::size_t cell = 0; cell < mesh.cellToElement.size(); ++cell) {
-    std::size_t const element = mesh.cellToElement[cell];
+  for (auto cell = std::size_t{0}; cell < mesh.cellToElement.size(); ++cell) {
+    const auto element = mesh.cellToElement[cell];
     if (element == kNoElement) {
       continue;
     }
@@ -1007,30 +1011,30 @@ void GMANRadiosityMesh::recordElementCells() {
 
 void GMANRadiosityMesh::groupCoincidentNodes() {
   PrimitiveMesh const& mesh = primitiveMeshes.back();
-  std::size_t const begin = mesh.nodeOffset;
-  std::size_t const count = nodes.size() - begin;
-  double const magnitude = (double)gman::primitiveMagnitude(mesh.rayPrimitive->getBBox());
-  double const tolerance = kSameNodeScale * magnitude;
-  double extent = 0.0;
-  for (std::size_t local = 0; local < count; ++local) {
+  const auto begin = mesh.nodeOffset;
+  const auto count = nodes.size() - begin;
+  const auto magnitude = (double)gman::primitiveMagnitude(mesh.rayPrimitive->getBBox());
+  const auto tolerance = kSameNodeScale * magnitude;
+  auto extent = 0.0;
+  for (auto local = std::size_t{0}; local < count; ++local) {
     extent = GMANMax(extent, gman::maxAbsCoordinate(nodes[begin + local].position));
   }
-  double const window = tolerance + kSweepSlack * extent;
+  const auto window = tolerance + kSweepSlack * extent;
 
-  std::vector<std::pair<double, std::size_t>> order;
+  auto order = std::vector<std::pair<double, std::size_t>>();
   order.reserve(count);
-  for (std::size_t local = 0; local < count; ++local) {
+  for (auto local = std::size_t{0}; local < count; ++local) {
     order.push_back({gman::nodeGroupSweepProjection(nodes[begin + local].position), local});
   }
   std::sort(order.begin(), order.end());
 
-  std::vector<std::size_t> parent(count);
-  for (std::size_t local = 0; local < count; ++local) {
+  auto parent = std::vector<std::size_t>(count);
+  for (auto local = std::size_t{0}; local < count; ++local) {
     parent[local] = local;
   }
-  for (std::size_t i = 0; i < count; ++i) {
-    GMANPoint const& a = nodes[begin + order[i].second].position;
-    for (std::size_t j = i + 1; j < count && order[j].first - order[i].first <= window; ++j) {
+  for (auto i = std::size_t{0}; i < count; ++i) {
+    auto const& a = nodes[begin + order[i].second].position;
+    for (auto j = static_cast<std::size_t>(i + 1); j < count && order[j].first - order[i].first <= window; ++j) {
       if (pointDistanceDouble(a, nodes[begin + order[j].second].position) <= tolerance) {
         gman::uniteGroups(parent, order[i].second, order[j].second);
       }
@@ -1038,7 +1042,7 @@ void GMANRadiosityMesh::groupCoincidentNodes() {
   }
 
   nodeGroups.resize(nodes.size());
-  for (std::size_t local = 0; local < count; ++local) {
+  for (auto local = std::size_t{0}; local < count; ++local) {
     nodeGroups[begin + local] = begin + gman::findGroupRoot(parent, local);
   }
 }

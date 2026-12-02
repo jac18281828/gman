@@ -98,7 +98,7 @@ GMANMatrix4 placementMatrix() {
 GMANTransform placement() { return makeTransform(placementMatrix()); }
 
 GMANTransform translation() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::trans<RtFloat>(0.0f, 0.0f, 5.0f);
   return makeTransform(matrix);
 }
@@ -114,10 +114,10 @@ GMANRay rayTo(GMANPoint const& target) { return GMANRay(kCameraOrigin, GMANVecto
 void checkStep(std::string const& name, GMANRayPrimitive const& primitive, GMANHit const& hit,
                GMANVector const& tangent, bool alongU) {
   const auto label = name + (alongU ? ": dPdu" : ": dPdv");
-  GMANPoint const target(hit.point.getX() + (RtFloat)(kStep * tangent.getX()),
-                         hit.point.getY() + (RtFloat)(kStep * tangent.getY()),
-                         hit.point.getZ() + (RtFloat)(kStep * tangent.getZ()));
-  GMANHit moved;
+  const auto target = GMANPoint(hit.point.getX() + (RtFloat)(kStep * tangent.getX()),
+                                hit.point.getY() + (RtFloat)(kStep * tangent.getY()),
+                                hit.point.getZ() + (RtFloat)(kStep * tangent.getZ()));
+  auto moved = GMANHit();
   const auto hitMoved = primitive.intersect(rayTo(target), moved);
   check(hitMoved, label + ": a ray aimed at P + h*tangent hits");
   if (!hitMoved) {
@@ -159,7 +159,7 @@ void checkTangency(std::string const& name, GMANHit const& hit) {
 }
 
 void checkSurface(std::string const& name, GMANRayPrimitive const& primitive, GMANPoint const& aim) {
-  GMANHit hit;
+  auto hit = GMANHit();
   const auto hitSurface = primitive.intersect(rayTo(aim), hit);
   check(hitSurface, name + ": the ray hits");
   if (!hitSurface) {
@@ -172,34 +172,34 @@ void checkSurface(std::string const& name, GMANRayPrimitive const& primitive, GM
 
 void checkQuadrics() {
   const auto transform = placement();
-  GMANParameterList const none;
+  const auto none = GMANParameterList();
 
-  GMANRaySphere const sphere(1.0f, -0.8f, 0.9f, kThetamax, none, transform);
+  const auto sphere = GMANRaySphere(1.0f, -0.8f, 0.9f, kThetamax, none, transform);
   checkSurface("sphere", sphere, cameraPoint(-0.17f, 0.96f, 0.2f));
 
-  GMANRayCylinder const cylinder(1.0f, -0.5f, 1.5f, kThetamax, none, transform);
+  const auto cylinder = GMANRayCylinder(1.0f, -0.5f, 1.5f, kThetamax, none, transform);
   checkSurface("cylinder", cylinder, cameraPoint(-0.17f, 0.98f, 0.4f));
 
-  GMANRayCone const cone(1.5f, 1.0f, kThetamax, none, transform);
+  const auto cone = GMANRayCone(1.5f, 1.0f, kThetamax, none, transform);
   checkSurface("cone", cone, cameraPoint(-0.1f, 0.55f, 0.5f));
 
-  GMANRayDisk const disk(0.3f, 1.0f, kThetamax, none, transform);
+  const auto disk = GMANRayDisk(0.3f, 1.0f, kThetamax, none, transform);
   checkSurface("disk", disk, cameraPoint(-0.2f, 0.6f, 0.3f));
 
   RtPoint spanningStart = {1.0f, 0.0f, -0.5f};
   RtPoint spanningEnd = {0.6f, 0.4f, 1.0f};
-  GMANRayHyperboloid const spanning(spanningStart, spanningEnd, kThetamax, none, transform);
+  const auto spanning = GMANRayHyperboloid(spanningStart, spanningEnd, kThetamax, none, transform);
   checkSurface("hyperboloid spanning", spanning, cameraPoint(-0.3f, 0.85f, 0.3f));
 
   RtPoint annulusStart = {0.4f, 0.0f, 0.3f};
   RtPoint annulusEnd = {1.2f, 0.3f, 0.3f};
-  GMANRayHyperboloid const annulus(annulusStart, annulusEnd, kThetamax, none, transform);
+  const auto annulus = GMANRayHyperboloid(annulusStart, annulusEnd, kThetamax, none, transform);
   checkSurface("hyperboloid annulus", annulus, cameraPoint(-0.2f, 0.7f, 0.3f));
 
-  GMANRayParaboloid const paraboloid(2.0f, 0.5f, 1.0f, kThetamax, none, transform);
+  const auto paraboloid = GMANRayParaboloid(2.0f, 0.5f, 1.0f, kThetamax, none, transform);
   checkSurface("paraboloid", paraboloid, cameraPoint(-0.4f, 1.45f, 0.6f));
 
-  GMANRayTorus const torus(1.0f, 0.3f, -120.0f, 160.0f, kThetamax, none, transform);
+  const auto torus = GMANRayTorus(1.0f, 0.3f, -120.0f, 160.0f, kThetamax, none, transform);
   checkSurface("torus", torus, cameraPoint(-0.2f, 1.2f, 0.1f));
 }
 
@@ -245,8 +245,8 @@ void checkPolygons() {
   const auto vertices = quadAt(kQuadCorner, kEdgeA, kEdgeB, kQuadSize);
   auto const polygon = quadWithSt(kSquareP, kBentSt, vertices);
   const auto upperLeft = pointOnQuad(0.25f, 0.75f);
-  GMANHit hit;
-  bool const hitPolygon = polygon->intersect(rayTo(upperLeft), hit);
+  auto hit = GMANHit();
+  const auto hitPolygon = polygon->intersect(rayTo(upperLeft), hit);
   check(hitPolygon, "polygon: the ray hits the second fan triangle");
   if (hitPolygon) {
     check(std::fabs(hit.u - 0.5f) < 1.0e-5 && std::fabs(hit.v - 1.0f) < 1.0e-5,
@@ -255,10 +255,10 @@ void checkPolygons() {
   checkSurface("polygon second fan triangle", *polygon, upperLeft);
   checkSurface("polygon first fan triangle", *polygon, pointOnQuad(0.75f, 0.25f));
 
-  std::vector<std::unique_ptr<GMANRayPolygon>> faces;
+  auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   faces.emplace_back(quadWithSt(kSquareP, kBentSt, quadAt(GMANPoint(-3.0f, -1.0f, 5.0f), kEdgeA, kEdgeB, kQuadSize)));
   faces.emplace_back(quadWithSt(kSquareP, kBentSt, vertices));
-  GMANRayPolygonMesh const mesh(std::move(faces));
+  const auto mesh = GMANRayPolygonMesh(std::move(faces));
   checkSurface("polygon mesh face", mesh, upperLeft);
 }
 
@@ -276,24 +276,24 @@ void checkZero(std::string const& name, GMANHit const& hit) {
 
 void checkUndefinedAxisPoints() {
   const auto transform = translation();
-  GMANParameterList const none;
+  const auto none = GMANParameterList();
 
-  GMANRaySphere const sphere(1.0f, -1.0f, 1.0f, kThetamax, none, transform);
+  const auto sphere = GMANRaySphere(1.0f, -1.0f, 1.0f, kThetamax, none, transform);
   auto hit = axisHit("sphere pole", sphere);
   check(hit.v == 0.0f, "sphere pole: the ray reaches the pole");
   checkZero("sphere pole", hit);
 
-  GMANRayDisk const disk(0.0f, 1.0f, kThetamax, none, transform);
+  const auto disk = GMANRayDisk(0.0f, 1.0f, kThetamax, none, transform);
   hit = axisHit("disk centre", disk);
   check(hit.v == 0.0f, "disk centre: the ray reaches the centre");
   checkZero("disk centre", hit);
 
-  GMANRayCone const cone(1.0f, 1.0f, kThetamax, none, transform);
+  const auto cone = GMANRayCone(1.0f, 1.0f, kThetamax, none, transform);
   hit = axisHit("cone apex", cone);
   check(hit.v == 1.0f, "cone apex: the ray reaches the apex");
   checkZero("cone apex", hit);
 
-  GMANRayParaboloid const paraboloid(2.0f, 0.0f, 1.0f, kThetamax, none, transform);
+  const auto paraboloid = GMANRayParaboloid(2.0f, 0.0f, 1.0f, kThetamax, none, transform);
   hit = axisHit("paraboloid apex", paraboloid);
   check(hit.v == 0.0f, "paraboloid apex: the ray reaches the apex");
   checkZero("paraboloid apex", hit);
@@ -301,8 +301,8 @@ void checkUndefinedAxisPoints() {
   const auto vertices = quadAt(kQuadCorner, GMANVector(1.0f, 0.2f, 0.5f), GMANVector(-0.1f, 1.0f, 0.1f), kQuadSize);
   RtFloat const parallelToZ[] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f};
   auto const polygon = quadWithoutSt(parallelToZ, vertices);
-  GMANHit polygonHit;
-  bool const hitPolygon = polygon->intersect(rayTo(pointOnQuad(0.5f, 0.5f)), polygonHit);
+  auto polygonHit = GMANHit();
+  const auto hitPolygon = polygon->intersect(rayTo(pointOnQuad(0.5f, 0.5f)), polygonHit);
   check(hitPolygon, "polygon without st, parallel to z: the ray hits");
   if (hitPolygon) {
     checkZero("polygon without st, parallel to z", polygonHit);
@@ -310,8 +310,8 @@ void checkUndefinedAxisPoints() {
 
   RtFloat const nearlyCollinear[] = {0.0f, 0.0f, 0.0f, 3.0f, 0.3f, 0.0f, 3.0f, 0.3f, 1.0f, 1.0f, 0.1f, 1.0f};
   auto const collapsed = quadWithoutSt(nearlyCollinear, quadAt(kQuadCorner, kEdgeA, kEdgeB, kQuadSize));
-  GMANHit collapsedHit;
-  bool const hitCollapsed = collapsed->intersect(rayTo(pointOnQuad(0.25f, 0.75f)), collapsedHit);
+  auto collapsedHit = GMANHit();
+  const auto hitCollapsed = collapsed->intersect(rayTo(pointOnQuad(0.25f, 0.75f)), collapsedHit);
   check(hitCollapsed, "polygon without st, collapsing in float: the ray hits");
   if (hitCollapsed) {
     check(
@@ -320,8 +320,8 @@ void checkUndefinedAxisPoints() {
     checkZero("polygon without st, collapsing in float", collapsedHit);
   }
 
-  GMANRayParaboloid const nearApex(2.0f, 0.0f, 1.0f, kThetamax, none, transform);
-  GMANHit nearApexHit;
+  const auto nearApex = GMANRayParaboloid(2.0f, 0.0f, 1.0f, kThetamax, none, transform);
+  auto nearApexHit = GMANHit();
   const auto nearApexOffset = (RtFloat)std::sqrt(0.1 * std::numeric_limits<RtFloat>::denorm_min());
   const auto hitNearApex = nearApex.intersect(rayTo(GMANPoint(nearApexOffset, 0.0f, 5.0f)), nearApexHit);
   check(hitNearApex, "paraboloid near its apex: the ray hits");
@@ -333,7 +333,7 @@ void checkUndefinedAxisPoints() {
 
   RtPoint crossingStart = {-1.0f, 0.0f, 0.3f};
   RtPoint crossingEnd = {1.0f, 0.0f, 0.3f};
-  GMANRayHyperboloid const crossing(crossingStart, crossingEnd, kThetamax, none, transform);
+  const auto crossing = GMANRayHyperboloid(crossingStart, crossingEnd, kThetamax, none, transform);
   hit = axisHit("hyperboloid annulus crossing the axis", crossing);
   check(std::fabs(hit.v - 0.5f) < 1.0e-6f, "hyperboloid annulus crossing the axis: the ray reaches v = 0.5");
   checkZero("hyperboloid annulus crossing the axis", hit);
@@ -350,17 +350,17 @@ public:
 };
 
 void checkShaderSeesTangents() {
-  GMANRaySphere const sphere(1.0f, -0.8f, 0.9f, kThetamax, GMANParameterList(), placement());
+  const auto sphere = GMANRaySphere(1.0f, -0.8f, 0.9f, kThetamax, GMANParameterList(), placement());
   const auto ray = rayTo(cameraPoint(-0.17f, 0.96f, 0.2f));
-  GMANHit hit;
+  auto hit = GMANHit();
   const auto hitSphere = sphere.intersect(ray, hit);
   check(hitSphere, "shader: the ray hits the sphere");
   if (!hitSphere) {
     return;
   }
 
-  TangentShader const shader;
-  gman::Appearance appearance;
+  const auto shader = TangentShader();
+  auto appearance = gman::Appearance();
   appearance.shader = std::shared_ptr<GMANSurfaceShader const>(&shader, [](GMANSurfaceShader const*) {});
   const auto point = gman::hitSurfacePoint(ray, hit);
   const auto shading = gman::shade(appearance, point, GMANMatrix4());

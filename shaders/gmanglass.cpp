@@ -112,27 +112,28 @@ glass::glass(GMANParameterList const& parameters)
       transmitScale(sanitizedScale(getFloatParam(parameters, "Kt", 1.0f))) {}
 
 GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
-  GMANVector n(se.N.getX(), se.N.getY(), se.N.getZ());
+  auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   n = gman::normalized(n).value_or(n);
-  GMANVector const nf = se.faceforward(n, se.I, se.Ng);
+  const auto nf = se.faceforward(n, se.I, se.Ng);
 
-  GMANVector const ng(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  RtFloat const eta = (ng.dot(se.I) < (RtFloat)0.0) ? ((RtFloat)1.0 / indexOfRefraction) : indexOfRefraction;
+  const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
+  const auto eta = (ng.dot(se.I) < (RtFloat)0.0) ? ((RtFloat)1.0 / indexOfRefraction) : indexOfRefraction;
 
-  GMANVector const rr = se.reflect(se.I, nf);
-  GMANVector const rt = se.refract(se.I, nf, eta);
+  const auto rr = se.reflect(se.I, nf);
+  const auto rt = se.refract(se.I, nf, eta);
 
-  RtFloat kr = 0.0, kt = 0.0;
+  auto kr = RtFloat{0.0};
+  auto kt = RtFloat{0.0};
   se.fresnel(se.I, nf, eta, kr, kt);
   kr *= reflectScale;
   kt *= transmitScale;
 
-  GMANColor const tracedR = se.trace(rr);
-  GMANColor const tracedT = se.trace(rt);
+  const auto tracedR = se.trace(rr);
+  const auto tracedT = se.trace(rt);
 
-  GMANColor const combined(kr * tracedR.getRed() + kt * tracedT.getRed(),
-                           kr * tracedR.getGreen() + kt * tracedT.getGreen(),
-                           kr * tracedR.getBlue() + kt * tracedT.getBlue());
+  const auto combined =
+      GMANColor(kr * tracedR.getRed() + kt * tracedT.getRed(), kr * tracedR.getGreen() + kt * tracedT.getGreen(),
+                kr * tracedR.getBlue() + kt * tracedT.getBlue());
   return GMANColor(se.Os.getRed() * combined.getRed(), se.Os.getGreen() * combined.getGreen(),
                    se.Os.getBlue() * combined.getBlue());
 }
@@ -147,9 +148,9 @@ GMANColor glass::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // it is. albedo (the base default's bsdf(se).rhoD()) is exactly black, since
 // rhoD counts only Lambert lobes.
 gman::BSDF glass::bsdf(GMANSurfaceEnv const& se) const {
-  GMANVector const n(se.N.getX(), se.N.getY(), se.N.getZ());
-  GMANVector const ng(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  gman::BSDF closure(n.dot(ng) < 0.0f ? -n : n);
+  const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
+  const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
+  auto closure = gman::BSDF(n.dot(ng) < 0.0f ? -n : n);
   closure.addDielectric(GMANColor(reflectScale, reflectScale, reflectScale),
                         GMANColor(transmitScale, transmitScale, transmitScale), indexOfRefraction);
   return closure;

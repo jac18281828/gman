@@ -70,7 +70,7 @@ double dot(GMANVector const& a, GMANVector const& b) {
 }
 
 bool writeMap(std::string const& path, Texel texel) {
-  TIFF* tif = TIFFOpen(path.c_str(), "w");
+  auto* tif = TIFFOpen(path.c_str(), "w");
   if (tif == nullptr) {
     return false;
   }
@@ -83,7 +83,7 @@ bool writeMap(std::string const& path, Texel texel) {
   TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
   TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, 1);
   unsigned char row[3] = {texel.r, texel.g, texel.b};
-  bool const ok = TIFFWriteScanline(tif, row, 0, 0) >= 0;
+  const auto ok = TIFFWriteScanline(tif, row, 0, 0) >= 0;
   TIFFClose(tif);
   return ok;
 }
@@ -97,23 +97,23 @@ struct Direction {
 };
 
 Direction bentNormal(Texel texel, GMANVector const& tangent, GMANVector const& greenAxis, GMANVector const& normal) {
-  double const x = decode(texel.r);
-  double const y = decode(texel.g);
-  double const z = decode(texel.b);
-  double const nx = x * tangent.getX() + y * greenAxis.getX() + z * normal.getX();
-  double const ny = x * tangent.getY() + y * greenAxis.getY() + z * normal.getY();
-  double const nz = x * tangent.getZ() + y * greenAxis.getZ() + z * normal.getZ();
-  double const length = std::sqrt(nx * nx + ny * ny + nz * nz);
+  const auto x = decode(texel.r);
+  const auto y = decode(texel.g);
+  const auto z = decode(texel.b);
+  const auto nx = x * tangent.getX() + y * greenAxis.getX() + z * normal.getX();
+  const auto ny = x * tangent.getY() + y * greenAxis.getY() + z * normal.getY();
+  const auto nz = x * tangent.getZ() + y * greenAxis.getZ() + z * normal.getZ();
+  const auto length = std::sqrt(nx * nx + ny * ny + nz * nz);
   return {nx / length, ny / length, nz / length};
 }
 
 double dot(Direction const& a, GMANVector const& b) { return a.x * b.getX() + a.y * b.getY() + a.z * b.getZ(); }
 
 double bumpTerm(GMANVector const& base, Direction const& bent, GMANVector const& toLight) {
-  double const baseDotLight = dot(Direction{base.getX(), base.getY(), base.getZ()}, toLight);
-  double const bentDotLight = dot(bent, toLight);
-  double const baseDotBent = dot(bent, base);
-  double const g = baseDotLight / (bentDotLight * baseDotBent);
+  const auto baseDotLight = dot(Direction{base.getX(), base.getY(), base.getZ()}, toLight);
+  const auto bentDotLight = dot(bent, toLight);
+  const auto baseDotBent = dot(bent, base);
+  const auto g = baseDotLight / (bentDotLight * baseDotBent);
   if (g <= 0.0) {
     return 0.0;
   }
@@ -125,22 +125,22 @@ double bumpTerm(GMANVector const& base, Direction const& bent, GMANVector const&
 
 double predictedRed(Texel texel, GMANVector const& tangent, GMANVector const& greenAxis, GMANVector const& normal,
                     GMANVector const& toLight) {
-  Direction const bent = bentNormal(texel, tangent, greenAxis, normal);
+  const auto bent = bentNormal(texel, tangent, greenAxis, normal);
   return std::max(0.0, dot(bent, toLight)) * bumpTerm(normal, bent, toLight);
 }
 
 GMANParameterList paintedParams(Setup const& setup) {
   static GMANDictionary dictionary;
-  RtFloat ka = (RtFloat)0.0;
-  RtFloat kd = setup.kd;
-  RtFloat ks = setup.ks;
+  auto ka = (RtFloat)0.0;
+  auto kd = setup.kd;
+  auto ks = setup.ks;
   char emptyName[1] = {'\0'};
-  char* texturename = emptyName;
-  char* normalname = const_cast<char*>(setup.normalname.c_str());
-  RtFloat greenDown = setup.normalgreendown.value_or((RtFloat)0.0);
+  auto* texturename = emptyName;
+  auto* normalname = const_cast<char*>(setup.normalname.c_str());
+  auto greenDown = setup.normalgreendown.value_or((RtFloat)0.0);
 
-  std::vector<RtToken> tokens = {RI_KA, RI_KD, RI_KS, RI_TEXTURENAME};
-  std::vector<RtPointer> values = {&ka, &kd, &ks, &texturename};
+  auto tokens = std::vector<RtToken>{RI_KA, RI_KD, RI_KS, RI_TEXTURENAME};
+  auto values = std::vector<RtPointer>{&ka, &kd, &ks, &texturename};
   if (!setup.normalname.empty()) {
     tokens.push_back("string normalname");
     values.push_back(&normalname);
@@ -196,7 +196,7 @@ GMANVector minusY() { return vec(0.0, -1.0, 0.0); }
 GMANVector alongX() { return vec(1.0, 0.0, 1.0) * (RtFloat)(std::numbers::sqrt2 / 2.0); }
 GMANVector alongY() { return vec(0.0, 1.0, 1.0) * (RtFloat)(std::numbers::sqrt2 / 2.0); }
 GMANVector towardDegrees(double degrees) {
-  double const radians = degrees * std::numbers::pi / 180.0;
+  const auto radians = degrees * std::numbers::pi / 180.0;
   return vec(std::sin(radians), 0.0, std::cos(radians));
 }
 
@@ -205,117 +205,117 @@ bool sameColor(GMANColor const& a, GMANColor const& b) {
 }
 
 void checkDegenerate(Frame const& frame, std::string const& what) {
-  Card unmapped(Setup{"", std::nullopt, Frame{}, alongX()});
-  Card degenerate(Setup{"normalmap_redtilt.tif", std::nullopt, frame, alongX()});
+  auto unmapped = Card(Setup{"", std::nullopt, Frame{}, alongX()});
+  auto degenerate = Card(Setup{"normalmap_redtilt.tif", std::nullopt, frame, alongX()});
   check(sameColor(degenerate.ci(), unmapped.ci()), what + ": computeCi equals the no-map value channel for channel");
 }
 
 void testNoMap() {
-  Card card(Setup{"", std::nullopt, Frame{}, alongX()});
+  auto card = Card(Setup{"", std::nullopt, Frame{}, alongX()});
   checkNear(card.ci().getRed(), dot(normalAxis(), alongX()), "no map: computeCi is n . L for n = N");
   checkNear(card.ci().getRed(), std::numbers::sqrt2 / 2.0, "no map: computeCi is 0.7071");
 }
 
 void testRedTilt() {
-  Card card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
-  double const want = predictedRed(kRedTilt, plusX(), minusY(), normalAxis(), alongX());
+  auto card = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
+  const auto want = predictedRed(kRedTilt, plusX(), minusY(), normalAxis(), alongX());
   checkNear(card.ci().getRed(), want, "red tilt: computeCi follows the bent normal");
   check(want > 0.92 && want < 0.925, "red tilt: the prediction is about 0.9225");
 }
 
 void testMirroredTangent() {
-  Frame frame;
+  auto frame = Frame();
   frame.dPdu = minusX();
-  Card card(Setup{"normalmap_redtilt.tif", std::nullopt, frame, alongX()});
-  double const want = predictedRed(kRedTilt, minusX(), minusY(), normalAxis(), alongX());
+  auto card = Card(Setup{"normalmap_redtilt.tif", std::nullopt, frame, alongX()});
+  const auto want = predictedRed(kRedTilt, minusX(), minusY(), normalAxis(), alongX());
   checkNear(card.ci().getRed(), want, "mirrored tangent: the red channel bends along the mirrored dPdu");
   check(want > 0.25 && want < 0.27, "mirrored tangent: the prediction is about 0.2608");
 }
 
 void testGreenDefault() {
-  Card card(Setup{"normalmap_greentilt.tif", std::nullopt, Frame{}, alongY()});
-  double const want = predictedRed(kGreenTilt, plusX(), minusY(), normalAxis(), alongY());
+  auto card = Card(Setup{"normalmap_greentilt.tif", std::nullopt, Frame{}, alongY()});
+  const auto want = predictedRed(kGreenTilt, plusX(), minusY(), normalAxis(), alongY());
   checkNear(card.ci().getRed(), want, "green, default: green bends toward -dPdv");
   check(want > 0.25 && want < 0.27, "green, default: the prediction is about 0.2608");
 }
 
 void testGreenDirectX() {
-  Card card(Setup{"normalmap_greentilt.tif", (RtFloat)1.0, Frame{}, alongY()});
-  double const want = predictedRed(kGreenTilt, plusX(), plusY(), normalAxis(), alongY());
+  auto card = Card(Setup{"normalmap_greentilt.tif", (RtFloat)1.0, Frame{}, alongY()});
+  const auto want = predictedRed(kGreenTilt, plusX(), plusY(), normalAxis(), alongY());
   checkNear(card.ci().getRed(), want, "green, DirectX: green bends toward +dPdv");
   check(want > 0.92 && want < 0.925, "green, DirectX: the prediction is about 0.9225");
 
-  Card nonzero(Setup{"normalmap_greentilt.tif", (RtFloat)7.0, Frame{}, alongY()});
+  auto nonzero = Card(Setup{"normalmap_greentilt.tif", (RtFloat)7.0, Frame{}, alongY()});
   checkNear(nonzero.ci().getRed(), want, "green, DirectX: any nonzero normalgreendown counts as 1");
 }
 
 void testMirroredBitangent() {
-  Frame frame;
+  auto frame = Frame();
   frame.dPdv = minusY();
-  Card card(Setup{"normalmap_greentilt.tif", std::nullopt, frame, alongY()});
-  double const want = predictedRed(kGreenTilt, plusX(), plusY(), normalAxis(), alongY());
+  auto card = Card(Setup{"normalmap_greentilt.tif", std::nullopt, frame, alongY()});
+  const auto want = predictedRed(kGreenTilt, plusX(), plusY(), normalAxis(), alongY());
   checkNear(card.ci().getRed(), want, "mirrored bitangent: green bends toward the mirrored -dPdv");
   check(want > 0.92 && want < 0.925, "mirrored bitangent: the prediction is about 0.9225");
 }
 
 void testBeyondTerminatorDiffuse() {
-  GMANVector const toLight = towardDegrees(100.0);
-  Direction const bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
+  const auto toLight = towardDegrees(100.0);
+  const auto bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
   check(dot(bent, toLight) > 0.3, "beyond the terminator, diffuse: the bent normal faces the light");
   check(dot(Direction{0.0, 0.0, 1.0}, toLight) < 0.0, "beyond the terminator, diffuse: N faces away from it");
 
-  Card card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight});
+  auto card = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight});
   check(card.ci().getRed() == 0.0f,
         "beyond the terminator, diffuse: computeCi is exactly 0, got " + std::to_string(card.ci().getRed()));
 }
 
 void testBeyondTerminatorSpecular() {
-  GMANVector const toLight = towardDegrees(100.0);
-  GMANVector halfway = toLight + vec(0.0, 0.0, 1.0);
+  const auto toLight = towardDegrees(100.0);
+  auto halfway = toLight + vec(0.0, 0.0, 1.0);
   halfway = gman::normalized(halfway).value_or(halfway);
-  Direction const bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
+  const auto bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
   check(dot(bent, halfway) > 0.0, "beyond the terminator, specular: the bent normal faces the half vector");
 
-  Card card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight, (RtFloat)0.0, (RtFloat)1.0});
+  auto card = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight, (RtFloat)0.0, (RtFloat)1.0});
   check(card.ci().getRed() == 0.0f,
         "beyond the terminator, specular: computeCi is exactly 0, got " + std::to_string(card.ci().getRed()));
 }
 
 void testFadeNearTerminator() {
-  GMANVector const toLight = towardDegrees(80.0);
-  Direction const bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
-  double const term = bumpTerm(normalAxis(), bent, toLight);
+  const auto toLight = towardDegrees(80.0);
+  const auto bent = bentNormal(kRedTilt, plusX(), minusY(), normalAxis());
+  const auto term = bumpTerm(normalAxis(), bent, toLight);
   check(term > 0.0 && term < 1.0, "fade: the term lies strictly between 0 and 1, got " + std::to_string(term));
 
-  Card card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight});
+  auto card = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, toLight});
   checkNear(card.ci().getRed(), dot(bent, toLight) * term, "fade: computeCi is s . L times the term");
   check(card.ci().getRed() < dot(bent, toLight) - kTol, "fade: computeCi sits below the unscaled s . L");
 }
 
 void testFlatMap() {
-  Card card(Setup{"normalmap_flat.tif", std::nullopt, Frame{}, normalAxis()});
+  auto card = Card(Setup{"normalmap_flat.tif", std::nullopt, Frame{}, normalAxis()});
   checkNear(card.ci().getRed(), 1.0, "flat map: computeCi equals the unbent value");
 }
 
 void testDegenerateFrame() {
-  Frame zero;
+  auto zero = Frame();
   zero.dPdu = vec(0.0, 0.0, 0.0);
   zero.dPdv = vec(0.0, 0.0, 0.0);
   checkDegenerate(zero, "degenerate frame");
 
-  Frame nearlyParallel;
+  auto nearlyParallel = Frame();
   nearlyParallel.dPdu = vec(1.0e-5, 0.0, 1.0);
   checkDegenerate(nearlyParallel, "near-degenerate frame, dPdu 1e-5 off N");
 }
 
 void testClosure() {
-  GMANVector const wo = vec(0.0, 0.0, 1.0);
-  GMANVector wi = vec(-1.0, 0.0, 0.3);
+  const auto wo = vec(0.0, 0.0, 1.0);
+  auto wi = vec(-1.0, 0.0, 0.3);
   wi = gman::normalized(wi).value_or(wi);
-  Card mapped(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
-  Card unmapped(Setup{"", std::nullopt, Frame{}, alongX()});
-  GMANColor const mappedF = mapped.closure().eval(wo, wi);
-  GMANColor const unmappedF = unmapped.closure().eval(wo, wi);
+  auto mapped = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
+  auto unmapped = Card(Setup{"", std::nullopt, Frame{}, alongX()});
+  const auto mappedF = mapped.closure().eval(wo, wi);
+  const auto unmappedF = unmapped.closure().eval(wo, wi);
   check(mappedF.getRed() == 0.0f && mappedF.getGreen() == 0.0f && mappedF.getBlue() == 0.0f,
         "closure: wi below the bent normal evaluates to zero");
   check(unmappedF.getRed() > 0.0f, "closure: the same wi above N evaluates nonzero without the map");

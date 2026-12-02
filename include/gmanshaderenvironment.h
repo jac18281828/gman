@@ -221,12 +221,12 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // Ka = Kd.
   GMANColor ambient(RtVoid) const {
     GMANColor sum;
-    for (std::size_t i = 0; i < lights.size(); ++i) {
+    for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() != GMAN_LIGHT_AMBIENT) {
         continue;
       }
-      GMANVector l;
-      GMANColor cl;
+      auto l = GMANVector();
+      auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
       sum += cl;
     }
@@ -239,18 +239,18 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
     GMANColor sum;
-    for (std::size_t i = 0; i < lights.size(); ++i) {
+    for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
         continue;
       }
-      GMANVector l;
-      GMANColor cl;
+      auto l = GMANVector();
+      auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
-      RtFloat const distance = lightDistance(*lights[i], l);
+      const auto distance = lightDistance(*lights[i], l);
       l = gman::normalized(l).value_or(l);
-      RtFloat nDotL = nn.dot(l);
+      auto nDotL = nn.dot(l);
       if (nDotL > 0.0) {
-        RtFloat const bump = gman::bumpShadowing(N, nn, l);
+        const auto bump = gman::bumpShadowing(N, nn, l);
         if (!(bump > 0.0)) {
           continue;
         }
@@ -266,25 +266,25 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     const auto nn = gman::normalized(n).value_or(n);
     const auto vv = gman::normalized(v).value_or(v);
     GMANColor sum;
-    for (std::size_t i = 0; i < lights.size(); ++i) {
+    for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
         continue;
       }
-      GMANVector l;
-      GMANColor cl;
+      auto l = GMANVector();
+      auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
-      RtFloat const distance = lightDistance(*lights[i], l);
+      const auto distance = lightDistance(*lights[i], l);
       l = gman::normalized(l).value_or(l);
-      GMANVector h(l.getX() + vv.getX(), l.getY() + vv.getY(), l.getZ() + vv.getZ());
+      auto h = GMANVector(l.getX() + vv.getX(), l.getY() + vv.getY(), l.getZ() + vv.getZ());
       h = gman::normalized(h).value_or(h);
-      RtFloat nDotH = nn.dot(h);
+      auto nDotH = nn.dot(h);
       if (nDotH > 0.0) {
-        RtFloat const bump = gman::bumpShadowing(N, nn, l);
+        const auto bump = gman::bumpShadowing(N, nn, l);
         if (!(bump > 0.0)) {
           continue;
         }
         cl = occludedContribution(*lights[i], l, distance, cl);
-        RtFloat exponent = (roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON);
+        auto exponent = static_cast<RtFloat>((roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON));
         cl.scale((RtFloat)pow(nDotH, exponent) * bump);
         sum += cl;
       }

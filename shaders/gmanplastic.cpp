@@ -77,25 +77,25 @@ RtVoid plastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMA
 }
 
 GMANColor plastic::computeCi(GMANSurfaceEnv const& se) const {
-  GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
-  GMANVector vf(-se.I.getX(), -se.I.getY(), -se.I.getZ());
+  auto nf = se.faceforward(se.N, se.I, se.Ng);
+  auto vf = GMANVector(-se.I.getX(), -se.I.getY(), -se.I.getZ());
   vf = gman::normalized(vf).value_or(vf);
 
-  GMANColor diffuseTerm = se.ambient();
+  auto diffuseTerm = se.ambient();
   diffuseTerm.scale(ka);
-  GMANColor d = se.diffuse(nf);
+  auto d = se.diffuse(nf);
   d.scale(kd);
   diffuseTerm += d;
 
-  GMANColor specularTerm = se.specular(nf, vf, roughness);
+  auto specularTerm = se.specular(nf, vf, roughness);
   specularTerm.scale(ks);
-  GMANColor tintedSpecular(specularcolor.getRed() * specularTerm.getRed(),
-                           specularcolor.getGreen() * specularTerm.getGreen(),
-                           specularcolor.getBlue() * specularTerm.getBlue());
+  auto tintedSpecular =
+      GMANColor(specularcolor.getRed() * specularTerm.getRed(), specularcolor.getGreen() * specularTerm.getGreen(),
+                specularcolor.getBlue() * specularTerm.getBlue());
 
-  GMANColor lit(se.Cs.getRed() * diffuseTerm.getRed() + tintedSpecular.getRed(),
-                se.Cs.getGreen() * diffuseTerm.getGreen() + tintedSpecular.getGreen(),
-                se.Cs.getBlue() * diffuseTerm.getBlue() + tintedSpecular.getBlue());
+  auto lit = GMANColor(se.Cs.getRed() * diffuseTerm.getRed() + tintedSpecular.getRed(),
+                       se.Cs.getGreen() * diffuseTerm.getGreen() + tintedSpecular.getGreen(),
+                       se.Cs.getBlue() * diffuseTerm.getBlue() + tintedSpecular.getBlue());
 
   return GMANColor(se.Os.getRed() * lit.getRed(), se.Os.getGreen() * lit.getGreen(), se.Os.getBlue() * lit.getBlue());
 }
@@ -108,9 +108,9 @@ GMANColor plastic::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // (the base default's bsdf(se).rhoD()) answers Kd*Cs exactly, unaffected by
 // the specular term.
 gman::BSDF plastic::bsdf(GMANSurfaceEnv const& se) const {
-  gman::BSDF closure(se.N);
-  GMANColor const d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
-  GMANColor const s =
+  auto closure = gman::BSDF(se.N);
+  const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
+  const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
   addPlasticLobes(closure, d, s, roughness);
   return closure;

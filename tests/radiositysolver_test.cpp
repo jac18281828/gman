@@ -153,7 +153,7 @@ constexpr RtInt kScalingWorkers[] = {1, 8, 0};
 double relativeError(double measured, double expected) { return std::fabs(measured - expected) / std::fabs(expected); }
 
 GMANTransform translation(double x, double y, double z) {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::trans<RtFloat>((RtFloat)x, (RtFloat)y, (RtFloat)z);
   return makeTransform(matrix);
 }
@@ -193,7 +193,7 @@ gman::Owned<GMANRayPolygon> polygon(std::vector<GMANPoint> vertices, gman::Appea
 // An axis-aligned square in the plane z, spanning [x0, x1] x [y0, y1],
 // counter-clockwise seen from +z unless reversed.
 std::vector<GMANPoint> squareXY(double x0, double x1, double y0, double y1, double z, bool reversed = false) {
-  std::vector<GMANPoint> corners = {
+  auto corners = std::vector<GMANPoint>{
       GMANPoint((RtFloat)x0, (RtFloat)y0, (RtFloat)z), GMANPoint((RtFloat)x1, (RtFloat)y0, (RtFloat)z),
       GMANPoint((RtFloat)x1, (RtFloat)y1, (RtFloat)z), GMANPoint((RtFloat)x0, (RtFloat)y1, (RtFloat)z)};
   if (reversed) {
@@ -207,7 +207,7 @@ template <class Value>
 GMANColor areaMean(GMANRadiositySolution const& solution, std::size_t begin, std::size_t end, Value value) {
   double weight = 0;
   double sum[3] = {0, 0, 0};
-  for (std::size_t e = begin; e < end; ++e) {
+  for (auto e = begin; e < end; ++e) {
     const auto c = value(e);
     double const area = solution.getArea(e);
     weight += area;
@@ -245,14 +245,14 @@ bool solutionsBitwiseEqual(GMANRadiositySolution const& a, GMANRadiositySolution
     return false;
   }
   for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
-    for (std::size_t e = 0; e < a.getElementCount(); ++e) {
+    for (auto e = std::size_t{0}; e < a.getElementCount(); ++e) {
       if (!bitwiseEqual(a.getDirect(e, side), b.getDirect(e, side)) ||
           !bitwiseEqual(a.getIrradiance(e, side), b.getIrradiance(e, side)) ||
           !bitwiseEqual(a.getIndirect(e, side), b.getIndirect(e, side))) {
         return false;
       }
     }
-    for (std::size_t n = 0; n < a.getNodeCount(); ++n) {
+    for (auto n = std::size_t{0}; n < a.getNodeCount(); ++n) {
       if (!bitwiseEqual(a.getNodeIndirect(n, side), b.getNodeIndirect(n, side))) {
         return false;
       }
@@ -268,14 +268,14 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
   const auto expectedDirect = kSphereIntensity / (kSphereRadius * kSphereRadius);
   const auto expectedIndirect = rho * expectedDirect / (1 - rho);
 
-  double worstElement = 0;
-  double weightedSum = 0;
-  double areaSum = 0;
+  auto worstElement = double{0};
+  auto weightedSum = double{0};
+  auto areaSum = double{0};
   auto outerDark = true;
-  for (std::size_t e = 0; e < mesh.getElementCount(); ++e) {
+  for (auto e = std::size_t{0}; e < mesh.getElementCount(); ++e) {
     const auto inner = sideFacing(mesh, e, centre);
-    double const direct = solution.getDirect(e, inner).getRed();
-    double const indirect = solution.getIndirect(e, inner).getRed();
+    const auto direct = static_cast<double>(solution.getDirect(e, inner).getRed());
+    const auto indirect = static_cast<double>(solution.getIndirect(e, inner).getRed());
     worstElement = GMANMax(worstElement, relativeError(indirect, rho * direct / (1 - rho)));
     weightedSum += solution.getArea(e) * indirect;
     areaSum += solution.getArea(e);
@@ -287,8 +287,8 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
 
   // Every element touching a node shares its inner side index.
   const auto inner = sideFacing(mesh, 0, centre);
-  double worstNode = 0;
-  for (std::size_t n = 0; n < mesh.getNodeCount(); ++n) {
+  auto worstNode = double{0};
+  for (auto n = std::size_t{0}; n < mesh.getNodeCount(); ++n) {
     worstNode = GMANMax(worstNode, relativeError(solution.getNodeIndirect(n, inner).getRed(), expectedIndirect));
   }
 
@@ -301,29 +301,29 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
 }
 
 void testClosedSphere() {
-  GMANPoint const centre(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
+  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
   const auto light = pointLight(centre, kSphereIntensity);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphere = gman::make<GMANRaySphere>((RtFloat)kSphereRadius, (RtFloat)-kSphereRadius, (RtFloat)kSphereRadius,
                                           360.0f, GMANParameterList(), translation(0, 0, kSphereCentreZ));
   sphere->setAppearance(opaqueAppearance({&light}));
   world.add(std::move(sphere));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, kSphereMaxEdge);
 
-  GMANRadiositySolver const solver;
+  const auto solver = GMANRadiositySolver();
   const auto elementCount = mesh.getElementCount();
   const auto half = solver.solve(mesh, occluder, uniformReflectance(elementCount, 0.5));
   report("closed sphere rho=0.5", half);
 
-  double areaSum = 0;
-  double worstDirect = 0;
+  auto areaSum = double{0};
+  auto worstDirect = double{0};
   const auto expectedDirect = kSphereIntensity / (kSphereRadius * kSphereRadius);
-  for (std::size_t e = 0; e < elementCount; ++e) {
+  for (auto e = std::size_t{0}; e < elementCount; ++e) {
     areaSum += half.getArea(e);
     const auto inner = sideFacing(mesh, e, centre);
     worstDirect = GMANMax(worstDirect, relativeError(half.getDirect(e, inner).getRed(), expectedDirect));
@@ -350,39 +350,39 @@ void testClosedSphere() {
 void testCubeClosure() {
   const auto h = kCubeEdge / 2;
   const auto cz = 5.0;
-  GMANPoint const centre(0.0f, 0.0f, (RtFloat)cz);
+  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)cz);
   const auto opaque = opaqueAppearance({});
   auto const at = [&](double x, double y, double z) { return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(cz + z)); };
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, opaque));
   world.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, opaque));
   world.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, opaque));
   world.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, opaque));
   world.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, opaque));
   world.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, opaque));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, kCubeMaxEdge);
 
   const auto count = mesh.getElementCount();
   const auto samples = GMANRadiositySolver::kDefaultSamples;
   auto shooters = std::vector<std::vector<gman::RadiositySample>>(count);
   auto inner = std::vector<GMANRadiositySide>(count);
-  for (std::size_t e = 0; e < count; ++e) {
+  for (auto e = std::size_t{0}; e < count; ++e) {
     shooters[e] = gman::placeRadiositySamples(mesh, e, gman::radiosityElementArea(mesh, e, samples), samples);
     inner[e] = sideFacing(mesh, e, centre);
   }
 
-  double worst = 0;
-  double lowest = 2;
-  double highest = 0;
-  for (std::size_t r = 0; r < count; ++r) {
+  auto worst = double{0};
+  auto lowest = double{2};
+  auto highest = double{0};
+  for (auto r = std::size_t{0}; r < count; ++r) {
     const auto receiver = gman::radiosityReceiver(mesh, r);
-    double closure = 0;
-    for (std::size_t s = 0; s < count; ++s) {
+    auto closure = double{0};
+    for (auto s = std::size_t{0}; s < count; ++s) {
       if (s == r) {
         continue;
       }
@@ -404,7 +404,7 @@ void testCubeClosure() {
 // opacity covering every A-B segment. Returns B's facing-side mean H_ind.
 GMANColor transmittedIndirect(bool withMiddle, GMANColor const& middleOs) {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.25f), 1.0);
-  GMANWorld world;
+  auto world = GMANWorld();
   auto squareAOwner = polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light}));
   auto* const squareA = squareAOwner.get();
   auto squareBOwner = polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({}));
@@ -416,22 +416,22 @@ GMANColor transmittedIndirect(bool withMiddle, GMANColor const& middleOs) {
     middle.Os = middleOs;
     world.add(polygon(squareXY(-0.5, 1.5, -0.5, 1.5, 5.5), middle));
   }
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, kSquareMaxEdge);
 
   const auto endA = runEnd(mesh, 0, squareA);
   const auto endB = runEnd(mesh, endA, squareB);
   auto reflectance = std::vector<GMANColor>(mesh.getElementCount(), GMANColor(0.0f, 0.0f, 0.0f));
-  for (std::size_t e = 0; e < endA; ++e) {
+  for (auto e = std::size_t{0}; e < endA; ++e) {
     reflectance[e] = GMANColor(0.5f, 0.5f, 0.5f);
   }
   const auto solution = GMANRadiositySolver().solve(mesh, occluder, reflectance);
   report(withMiddle ? "transmission with middle" : "transmission without middle", solution);
 
-  GMANPoint const facingA(0.5f, 0.5f, 5.0f);
+  const auto facingA = GMANPoint(0.5f, 0.5f, 5.0f);
   return areaMean(solution, endA, endB,
                   [&](std::size_t e) { return solution.getIndirect(e, sideFacing(mesh, e, facingA)); });
 }
@@ -461,14 +461,14 @@ struct LitSquare {
 };
 
 LitSquare solveLitSquare(bool reversed) {
-  GMANPoint const lightPosition(0.3f, 0.6f, 6.0f);
+  const auto lightPosition = GMANPoint(0.3f, 0.6f, 6.0f);
   const auto light = pointLight(lightPosition, 1.0);
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(polygon(squareXY(0, 1, 0, 1, 5, reversed), opaqueAppearance({&light})));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, 0.25f);
 
   const auto count = mesh.getElementCount();
@@ -479,7 +479,7 @@ LitSquare solveLitSquare(bool reversed) {
   result.litSide = sideFacing(mesh, 0, lightPosition);
   result.litMeanDirect =
       areaMean(solution, 0, count, [&](std::size_t e) { return solution.getDirect(e, result.litSide); }).getRed();
-  for (std::size_t e = 0; e < count; ++e) {
+  for (auto e = std::size_t{0}; e < count; ++e) {
     auto const& unlit = solution.getIrradiance(e, otherSide(result.litSide));
     result.unlitDark = result.unlitDark && unlit.getRed() == 0 && unlit.getGreen() == 0 && unlit.getBlue() == 0;
   }
@@ -499,24 +499,24 @@ void testTwoSides() {
 }
 
 void testLitFromOutside() {
-  GMANPoint const centre(0.0f, 0.0f, 5.0f);
+  const auto centre = GMANPoint(0.0f, 0.0f, 5.0f);
   // On the +x side, where the sphere's u = 0 meridian runs.
-  GMANPoint const lightPosition(3.0f, 2.0f, 5.5f);
+  const auto lightPosition = GMANPoint(3.0f, 2.0f, 5.5f);
   const auto light = pointLight(lightPosition, kOutsideIntensity);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   auto sphereOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), translation(0, 0, 5));
   auto* const sphere = sphereOwner.get();
   sphere->setAppearance(opaqueAppearance({&light}));
   world.add(std::move(sphereOwner));
-  std::vector<GMANPoint> const floorCorners = {GMANPoint(-1.4f, -1.3f, 3.6f), GMANPoint(1.4f, -1.3f, 3.6f),
-                                               GMANPoint(1.4f, -1.3f, 6.4f), GMANPoint(-1.4f, -1.3f, 6.4f)};
+  const auto floorCorners = std::vector<GMANPoint>{GMANPoint(-1.4f, -1.3f, 3.6f), GMANPoint(1.4f, -1.3f, 3.6f),
+                                                   GMANPoint(1.4f, -1.3f, 6.4f), GMANPoint(-1.4f, -1.3f, 6.4f)};
   auto floor = polygon(floorCorners, opaqueAppearance({&light}));
   world.add(std::move(floor));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, kOutsideSphereMaxEdge);
 
   const auto count = mesh.getElementCount();
@@ -524,14 +524,14 @@ void testLitFromOutside() {
   report("lit from outside", solution);
 
   const auto sphereEnd = runEnd(mesh, 0, sphere);
-  double worstDirect = 0;
+  auto worstDirect = double{0};
   auto facing = 0;
-  for (std::size_t e = 0; e < sphereEnd; ++e) {
+  for (auto e = std::size_t{0}; e < sphereEnd; ++e) {
     const auto receiver = gman::radiosityReceiver(mesh, e);
     auto toLight = GMANVector(receiver.P, lightPosition);
-    double const d = gman::magnitude(toLight);
+    const auto d = static_cast<double>(gman::magnitude(toLight));
     toLight = gman::normalized(toLight).value_or(toLight);
-    double const cosTheta = receiver.N.dot(toLight);
+    const auto cosTheta = static_cast<double>(receiver.N.dot(toLight));
     if (cosTheta <= 0) {
       continue;
     }
@@ -541,19 +541,19 @@ void testLitFromOutside() {
     worstDirect = GMANMax(worstDirect, relativeError(solution.getDirect(e, outer).getRed(), expected));
   }
 
-  GMANPoint const above(0.0f, 0.0f, 5.0f);
-  double const floorIndirect = areaMean(solution, sphereEnd, count, [&](std::size_t e) {
-                                 return solution.getIndirect(e, sideFacing(mesh, e, above));
-                               }).getRed();
+  const auto above = GMANPoint(0.0f, 0.0f, 5.0f);
+  const auto floorIndirect = static_cast<double>(areaMean(solution, sphereEnd, count, [&](std::size_t e) {
+                                                   return solution.getIndirect(e, sideFacing(mesh, e, above));
+                                                 }).getRed());
 
   // The sphere's grid: nu from element 0's corners, row-major nodes.
   auto const& first = mesh.getElement(0);
   const auto nu = first.corners[3] - first.corners[0] - 1;
   const auto nv = sphereEnd / nu;
-  double worstSeamNode = 0;
-  double leastSeamElement = 1;
+  auto worstSeamNode = double{0};
+  auto leastSeamElement = double{1};
   auto joined = true;
-  for (std::size_t j = 1; j < nv; ++j) {
+  for (auto j = std::size_t{1}; j < nv; ++j) {
     const auto seamStart = j * (nu + 1);
     const auto seamEnd = seamStart + nu;
     joined = joined && mesh.sameNode(seamStart, seamEnd);
@@ -562,12 +562,12 @@ void testLitFromOutside() {
     const auto leftElement = j * nu;
     const auto rightElement = j * nu + nu - 1;
     const auto outer = otherSide(sideFacing(mesh, leftElement, centre));
-    double const a = solution.getNodeIndirect(seamStart, outer).getRed();
-    double const b = solution.getNodeIndirect(seamEnd, outer).getRed();
+    const auto a = static_cast<double>(solution.getNodeIndirect(seamStart, outer).getRed());
+    const auto b = static_cast<double>(solution.getNodeIndirect(seamEnd, outer).getRed());
     worstSeamNode = GMANMax(worstSeamNode, relativeError(a, b));
 
-    double const left = solution.getIndirect(leftElement, outer).getRed();
-    double const right = solution.getIndirect(rightElement, outer).getRed();
+    const auto left = static_cast<double>(solution.getIndirect(leftElement, outer).getRed());
+    const auto right = static_cast<double>(solution.getIndirect(rightElement, outer).getRed());
     leastSeamElement = GMANMin(leastSeamElement, relativeError(left, right));
   }
 
@@ -586,14 +586,14 @@ void testLitFromOutside() {
 // A lit square with rho = 0 on every element: unshot starts and stays at
 // 0, so the solve returns before its first shot.
 void testNoDirectPower() {
-  GMANPoint const lightPosition(0.5f, 0.5f, 6.0f);
+  const auto lightPosition = GMANPoint(0.5f, 0.5f, 6.0f);
   const auto light = pointLight(lightPosition, 1.0);
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, kNoDirectPowerMaxEdge);
 
   const auto count = mesh.getElementCount();
@@ -601,10 +601,10 @@ void testNoDirectPower() {
   report("no direct power", solution);
 
   const auto lit = sideFacing(mesh, 0, lightPosition);
-  double litDirect = 0;
+  auto litDirect = double{0};
   auto everyHEqualsHd = true;
   auto everyIndirectZero = true;
-  for (std::size_t e = 0; e < count; ++e) {
+  for (auto e = std::size_t{0}; e < count; ++e) {
     litDirect = GMANMax(litDirect, (double)solution.getDirect(e, lit).getRed());
     for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       everyHEqualsHd = everyHEqualsHd && bitwiseEqual(solution.getDirect(e, side), solution.getIrradiance(e, side));
@@ -615,7 +615,7 @@ void testNoDirectPower() {
   }
 
   auto everyNodeIndirectZero = true;
-  for (std::size_t n = 0; n < mesh.getNodeCount(); ++n) {
+  for (auto n = std::size_t{0}; n < mesh.getNodeCount(); ++n) {
     for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       auto const& nodeIndirect = solution.getNodeIndirect(n, side);
       everyNodeIndirectZero = everyNodeIndirectZero && nodeIndirect.getRed() == 0 && nodeIndirect.getGreen() == 0 &&
@@ -643,12 +643,12 @@ bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std
 
 void testRejectsBadInput() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 6.0f), 1.0);
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANRadiosityMesh mesh;
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
   mesh.build(world, 0.5f);
 
   const auto count = mesh.getElementCount();
@@ -730,7 +730,7 @@ TimedSolve timedSolve(Enclosure const& enclosure, RtInt workers) {
 }
 
 bool hasNonzeroIndirect(GMANRadiositySolution const& solution) {
-  for (std::size_t e = 0; e < solution.getElementCount(); ++e) {
+  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
     for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       auto const& indirect = solution.getIndirect(e, side);
       if (indirect.getRed() != 0 || indirect.getGreen() != 0 || indirect.getBlue() != 0) {
@@ -742,7 +742,7 @@ bool hasNonzeroIndirect(GMANRadiositySolution const& solution) {
 }
 
 void testWorkerCountIdentity() {
-  Enclosure const enclosure(kIdentityMaxEdge);
+  const auto enclosure = Enclosure(kIdentityMaxEdge);
   const auto serial = timedSolve(enclosure, 1);
   std::printf("worker identity: elements=%zu shots=%zu workers=1 seconds=%.3f\n", enclosure.elementCount(),
               serial.solution.getShotCount(), serial.seconds);
@@ -765,10 +765,10 @@ void testWorkerCountIdentity() {
 // One solve per worker count after a discarded one, the hardware default
 // beside the fixed counts.
 void runScaling() {
-  Enclosure const enclosure(kScalingMaxEdge);
+  const auto enclosure = Enclosure(kScalingMaxEdge);
   std::printf("scaling: elements=%zu hardwareWorkers=%d\n", enclosure.elementCount(),
               (int)gman::parallelWorkers((RtInt)enclosure.elementCount(), 0));
-  double serialSeconds = 0;
+  auto serialSeconds = double{0};
   for (const auto workers : kScalingWorkers) {
     timedSolve(enclosure, workers);
     const auto timed = timedSolve(enclosure, workers);

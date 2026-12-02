@@ -84,7 +84,7 @@ const GMANColor kPanelRadiance(2.0f, 4.0f, 6.0f);
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -114,30 +114,30 @@ std::unique_ptr<EmitterWorld> buildEmitterWorld() {
 
   auto sphere = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
   w->sphere = sphere.get();
-  gman::Appearance sphereAppearance;
+  auto sphereAppearance = gman::Appearance();
   sphereAppearance.areaLight = &w->sphereLight;
   w->sphere->setAppearance(sphereAppearance);
   w->world.add(std::move(sphere));
 
-  std::vector<GMANPoint> const polyVerts = {GMANPoint(-1.0f, -1.0f, 10.0f), GMANPoint(1.0f, -1.0f, 10.0f),
-                                            GMANPoint(1.0f, 1.0f, 10.0f), GMANPoint(-1.0f, 1.0f, 10.0f)};
+  const auto polyVerts = std::vector<GMANPoint>{GMANPoint(-1.0f, -1.0f, 10.0f), GMANPoint(1.0f, -1.0f, 10.0f),
+                                                GMANPoint(1.0f, 1.0f, 10.0f), GMANPoint(-1.0f, 1.0f, 10.0f)};
   auto polygon = gman::make<GMANRayPolygon>(polyVerts, GMANParameterList());
   w->polygon = polygon.get();
-  gman::Appearance polygonAppearance;
+  auto polygonAppearance = gman::Appearance();
   polygonAppearance.areaLight = &w->polygonLight;
   w->polygon->setAppearance(polygonAppearance);
   w->world.add(std::move(polygon));
 
   auto degenerate = gman::make<GMANRaySphere>(0.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   w->degenerate = degenerate.get();
-  gman::Appearance degenerateAppearance;
+  auto degenerateAppearance = gman::Appearance();
   degenerateAppearance.areaLight = &w->degenerateLight;
   w->degenerate->setAppearance(degenerateAppearance);
   w->world.add(std::move(degenerate));
 
   auto ordinary = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   w->ordinary = ordinary.get();
-  gman::Appearance ordinaryAppearance;
+  auto ordinaryAppearance = gman::Appearance();
   ordinaryAppearance.lights = {&w->pointLight};
   w->ordinary->setAppearance(ordinaryAppearance);
   w->world.add(std::move(ordinary));
@@ -152,7 +152,7 @@ std::unique_ptr<EmitterWorld> buildEmitterWorld() {
 
 // Enumeration, and the one warning naming both ineligible primitives.
 void testEnumeration() {
-  std::string const logPath = "emitter_enumeration.log";
+  const auto logPath = std::string("emitter_enumeration.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
@@ -166,7 +166,8 @@ void testEnumeration() {
   check(list.size() == 2, "enumeration: exactly two emitters, the ineligible polygon and degenerate sphere excluded "
                           "and the shared point light deduplicated");
 
-  bool foundDelta = false, foundArea = false;
+  auto foundDelta = false;
+  auto foundArea = false;
   for (auto const& e : list) {
     if (e.shape == nullptr && e.light == &w->pointLight) {
       foundDelta = true;
@@ -178,18 +179,18 @@ void testEnumeration() {
   check(foundDelta, "enumeration: the point light is one delta emitter");
   check(foundArea, "enumeration: the sphere is one area emitter naming its own light");
 
-  std::string const needle = "2 area-light primitive(s)";
+  const auto needle = std::string("2 area-light primitive(s)");
   const auto log = readFile(logPath);
-  std::size_t occurrences = 0;
-  for (std::size_t pos = log.find(needle); pos != std::string::npos; pos = log.find(needle, pos + 1)) {
+  auto occurrences = std::size_t{0};
+  for (auto pos = log.find(needle); pos != std::string::npos; pos = log.find(needle, pos + 1)) {
     ++occurrences;
   }
   check(occurrences == 1, "enumeration: the warning names the count, 2 area-light primitive(s), exactly once");
 }
 
 std::size_t countOccurrences(std::string const& text, std::string const& needle) {
-  std::size_t occurrences = 0;
-  for (std::size_t pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) {
+  auto occurrences = std::size_t{0};
+  for (auto pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) {
     ++occurrences;
   }
   return occurrences;
@@ -198,26 +199,26 @@ std::size_t countOccurrences(std::string const& text, std::string const& needle)
 // gman::emitters skips an area-light sphere or disk whose placement is
 // singular, counting each in its one warning.
 void testSingularEnumeration() {
-  std::string const logPath = "emitter_singular_enumeration.log";
+  const auto logPath = std::string("emitter_singular_enumeration.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  GMANMatrix4 flat;
+  auto flat = GMANMatrix4();
   flat = flat * gman::scale<RtFloat>(1.0f, 1.0f, 0.0f);
   const auto singular = makeTransform(flat);
 
-  GMANLight const regularLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  GMANLight const flatSphereLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  GMANLight const flatDiskLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance regularAppearance;
+  const auto regularLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto flatSphereLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto flatDiskLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto regularAppearance = gman::Appearance();
   regularAppearance.areaLight = &regularLight;
-  gman::Appearance flatSphereAppearance;
+  auto flatSphereAppearance = gman::Appearance();
   flatSphereAppearance.areaLight = &flatSphereLight;
-  gman::Appearance flatDiskAppearance;
+  auto flatDiskAppearance = gman::Appearance();
   flatDiskAppearance.areaLight = &flatDiskLight;
 
-  GMANWorld world;
+  auto world = GMANWorld();
   auto regularOwner = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
   auto* const regular = regularOwner.get();
   regular->setAppearance(regularAppearance);
@@ -249,8 +250,8 @@ bool isBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() == 
 // An area emitter whose shape's placement is singular answers weight 0, pdf
 // 0 and zeroed fields, whatever the receiving point.
 void checkSingularEmitter(gman::Emitter const& emitter, std::string const& label, std::uint32_t dim) {
-  GMANPoint const closeBy(0.0f, 0.0f, -3.0f);
-  GMANPoint const distant(40.0f, -25.0f, -900.0f);
+  const auto closeBy = GMANPoint(0.0f, 0.0f, -3.0f);
+  const auto distant = GMANPoint(40.0f, -25.0f, -900.0f);
 
   check(gman::lightChoiceWeight(emitter, closeBy) == 0.0f, label + ": lightChoiceWeight near the shape is exactly 0");
   check(gman::lightChoiceWeight(emitter, distant) == 0.0f,
@@ -260,7 +261,7 @@ void checkSingularEmitter(gman::Emitter const& emitter, std::string const& label
   auto sampleZeroed = true;
   auto pointZeroed = true;
   for (GMANPoint const& receiver : {closeBy, distant}) {
-    for (std::uint32_t i = 0; i < kDraws; ++i) {
+    for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
       const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
       const auto s = gman::sample(emitter, receiver, uv.u1, uv.u2);
       if (!isZero(s.wi) || s.distance != 0.0f || !isZero(s.shadowTarget) || !isBlack(s.Cl) || s.pdf != 0.0f ||
@@ -276,23 +277,23 @@ void checkSingularEmitter(gman::Emitter const& emitter, std::string const& label
   check(sampleZeroed, label + ": sample returns a zero wi, distance and shadowTarget, black Cl, pdf 0, not delta");
   check(pointZeroed, label + ": samplePoint returns a zero point and normal, black Le, pdf 0, not delta");
 
-  GMANPoint const hitPoint(0.0f, 0.0f, -2.0f);
-  GMANNormal const facing(0.0f, 0.0f, -1.0f);
+  const auto hitPoint = GMANPoint(0.0f, 0.0f, -2.0f);
+  const auto facing = GMANNormal(0.0f, 0.0f, -1.0f);
   check(gman::lightSolidAnglePdf(emitter, closeBy, hitPoint, facing) == 0.0f,
         label + ": lightSolidAnglePdf toward a front-facing hit is exactly 0");
 }
 
 void testSingularEmitters() {
-  GMANMatrix4 flat;
+  auto flat = GMANMatrix4();
   flat = flat * gman::scale<RtFloat>(1.0f, 1.0f, 0.0f);
   const auto singular = makeTransform(flat);
 
-  GMANLight const sphereLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto sphereLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
   auto sphere = GMANRaySphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList(), singular);
   check(!sphere.getObjectToCamera().has_value(), "singular emitters: the sphere's placement is empty");
   checkSingularEmitter({&sphereLight, &sphere, 1.0f}, "singular sphere", 13u);
 
-  GMANLight const diskLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto diskLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
   auto disk = GMANRayDisk(0.0f, 1.0f, 360.0f, GMANParameterList(), singular);
   check(!disk.getObjectToCamera().has_value(), "singular emitters: the disk's placement is empty");
   checkSingularEmitter({&diskLight, &disk, 1.0f}, "singular disk", 14u);
@@ -303,12 +304,12 @@ void testPower() {
   // GMANWorld owns and deletes what it is given, so the
   // sphere here is heap-allocated.
   auto fullSphere = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  GMANLight const light(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   fullSphere->setAppearance(appearance);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(fullSphere));
   const auto list = gman::emitters(world);
   check(list.size() == 1, "power: one area emitter enumerated");
@@ -326,7 +327,7 @@ void testPower() {
   // formula without going through it.
   constexpr std::uint32_t kDraws = 1u << 16;
   auto sum = 0.0;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 0, 0, i, kDraws, 0u);
     const auto dir = gman::uniformHemisphere(uv.u1, uv.u2);
     const auto cosTheta = (double)dir.getZ();
@@ -340,12 +341,12 @@ void testPower() {
 
   // A delta emitter's power is exactly 0, from gman::emitters itself.
   auto deltaSphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
-  gman::Appearance deltaAppearance;
+  const auto pointLight = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  auto deltaAppearance = gman::Appearance();
   deltaAppearance.lights = {&pointLight};
   deltaSphere->setAppearance(deltaAppearance);
 
-  GMANWorld deltaWorld;
+  auto deltaWorld = GMANWorld();
   deltaWorld.add(std::move(deltaSphere));
   const auto deltaList = gman::emitters(deltaWorld);
   check(deltaList.size() == 1, "power: one delta emitter enumerated");
@@ -354,18 +355,19 @@ void testPower() {
 
 // sample, delta.
 void testSampleDelta() {
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
-  gman::Emitter const emitter{&pointLight, nullptr, 0.0f};
-  GMANPoint const p(1.0f, 0.0f, 0.0f);
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
+  const auto emitter = gman::Emitter{&pointLight, nullptr, 0.0f};
+  const auto p = GMANPoint(1.0f, 0.0f, 0.0f);
 
-  GMANVector directL;
-  GMANColor directCl;
+  auto directL = GMANVector();
+  auto directCl = GMANColor();
   pointLight.sample(p, directL, directCl);
   directL = gman::normalized(directL).value_or(directL);
 
   constexpr std::uint32_t kDraws = 1u << 8;
   auto allMatch = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 1, 0, i, kDraws, 0u);
     const auto s = gman::sample(emitter, p, uv.u1, uv.u2);
     const auto wiMatches = std::fabs(s.wi.getX() - directL.getX()) < 1e-6 &&
@@ -384,24 +386,24 @@ void testSampleDelta() {
 // sample, area.
 void testSampleArea() {
   auto sphere = GMANRaySphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  GMANLight const light(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   sphere.setAppearance(appearance);
-  gman::Emitter const emitter{&light, &sphere, 0.0f};
+  const auto emitter = gman::Emitter{&light, &sphere, 0.0f};
 
   // p outside the sphere, along -z: the sphere's own centre is at the
   // origin, radius 2, so d = 10 and N (p -> centre) is +z.
-  GMANPoint const p(0.0f, 0.0f, -10.0f);
+  const auto p = GMANPoint(0.0f, 0.0f, -10.0f);
   const auto d = 10.0;
   const auto radius = 2.0;
-  GMANVector const receiverNormal(0.0f, 0.0f, 1.0f);
+  const auto receiverNormal = GMANVector(0.0f, 0.0f, 1.0f);
 
   constexpr std::uint32_t kDraws = 1u << 16;
-  std::vector<double> terms;
+  auto terms = std::vector<double>();
   terms.reserve(kDraws);
   auto wiWithinBoundingRegion = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 2, 0, i, kDraws, 0u);
     const auto s = gman::sample(emitter, p, uv.u1, uv.u2);
     if (!(s.distance >= d - radius - 1e-4 && s.distance <= d + radius + 1e-4)) {
@@ -425,9 +427,9 @@ void testSampleArea() {
   // p at the sphere's own centre: every sampled normal points radially
   // outward, directly away from p, so cosTheta is negative everywhere and
   // Cl is black on every draw.
-  GMANPoint const centre(0.0f, 0.0f, 0.0f);
+  const auto centre = GMANPoint(0.0f, 0.0f, 0.0f);
   auto allBlack = true;
-  for (std::uint32_t i = 0; i < 1024; ++i) {
+  for (auto i = std::uint32_t{0}; i < 1024; ++i) {
     const auto uv = gman::sample2D(kSeed, 3, 0, i, 1024u, 0u);
     const auto s = gman::sample(emitter, centre, uv.u1, uv.u2);
     if (s.Cl.getRed() != 0.0f || s.Cl.getGreen() != 0.0f || s.Cl.getBlue() != 0.0f) {
@@ -442,28 +444,28 @@ void testSampleArea() {
 // radius alone.
 void testScaledSphere(RtFloat scale, std::uint32_t dim) {
   constexpr RtFloat kLe = 10.0f;
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::scale<RtFloat>(scale, scale, scale);
   const auto transform = makeTransform(place);
   auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform);
-  GMANLight const light(GMAN_LIGHT_AREA, GMANColor(kLe, kLe, kLe), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(kLe, kLe, kLe), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   sphere->setAppearance(appearance);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(sphere));
   const auto list = gman::emitters(world);
   check(list.size() == 1, "scaled sphere: one area emitter enumerated");
 
-  GMANPoint const p(0.0f, 0.0f, -10.0f);
-  GMANVector const receiverNormal(0.0f, 0.0f, 1.0f);
+  const auto p = GMANPoint(0.0f, 0.0f, -10.0f);
+  const auto receiverNormal = GMANVector(0.0f, 0.0f, 1.0f);
   const auto d = 10.0;
 
   constexpr std::uint32_t kDraws = 1u << 16;
-  std::vector<double> terms;
+  auto terms = std::vector<double>();
   terms.reserve(kDraws);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
     const auto s = gman::sample(list[0], p, uv.u1, uv.u2);
     const auto term = (s.pdf > 0.0f)
@@ -496,18 +498,18 @@ void testScaledSphere(RtFloat scale, std::uint32_t dim) {
 // object-space area alone.
 void testScaledDisk() {
   constexpr RtFloat kLe = 10.0f;
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::rot<RtFloat>(GMANRadians(45.0f), 0.0f, 1.0f, 0.0f);
   place = place * gman::scale<RtFloat>(2.0f, 1.0f, 1.0f);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, 1.0f, 360.0f, GMANParameterList(), transform);
   auto* const disk = diskOwner.get();
-  GMANLight const light(GMAN_LIGHT_AREA, GMANColor(kLe, kLe, kLe), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(kLe, kLe, kLe), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   disk->setAppearance(appearance);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(diskOwner));
   const auto list = gman::emitters(world);
   check(list.size() == 1, "scaled disk: one area emitter enumerated");
@@ -524,8 +526,8 @@ void testScaledDisk() {
   const auto origin = gman::transformPoint(objectToCamera, GMANPoint(0.0f, 0.0f, 0.0f));
   const auto xTip = gman::transformPoint(objectToCamera, GMANPoint(1.0f, 0.0f, 0.0f));
   const auto yTip = gman::transformPoint(objectToCamera, GMANPoint(0.0f, 1.0f, 0.0f));
-  GMANVector const placedX(origin, xTip);
-  GMANVector const placedY(origin, yTip);
+  const auto placedX = GMANVector(origin, xTip);
+  const auto placedY = GMANVector(origin, yTip);
   const auto crossed = placedX.cross(placedY);
   const auto aCam = std::numbers::pi * std::sqrt((double)crossed.dot(crossed));
 
@@ -543,9 +545,9 @@ void testScaledDisk() {
   check(relPower < 1e-4, "scaled disk: power is within 1e-4 relative of pi*Le*A_cam");
 
   constexpr std::uint32_t kDraws = 1u << 16;
-  std::vector<double> inversePdf;
+  auto inversePdf = std::vector<double>();
   inversePdf.reserve(kDraws);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 6, 0, i, kDraws, 0u);
     const auto ep = gman::samplePoint(list[0], uv.u1, uv.u2);
     inversePdf.push_back((ep.pdf > 0.0f) ? 1.0 / (double)ep.pdf : 0.0);
@@ -560,18 +562,18 @@ void testScaledDisk() {
 // origin, rigidly placed -- the reference value and its own sidedness.
 void testLightSolidAnglePdfReference() {
   auto sphere = GMANRaySphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  GMANLight const light(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance appearance;
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   sphere.setAppearance(appearance);
-  gman::Emitter const emitter{&light, &sphere, 0.0f};
+  const auto emitter = gman::Emitter{&light, &sphere, 0.0f};
 
   // The near pole: hitNormal (0, 0, -1) faces p exactly. A sphere draws
   // uniformly in the cone it subtends from p, sin theta_max = 2 / 10, so the
   // density is 1 / (2 pi (1 - sqrt(0.96))) at every point it shows p.
-  GMANPoint const p(0.0f, 0.0f, -10.0f);
-  GMANPoint const hitPoint(0.0f, 0.0f, -2.0f);
-  GMANNormal const hitNormal(0.0f, 0.0f, -1.0f);
+  const auto p = GMANPoint(0.0f, 0.0f, -10.0f);
+  const auto hitPoint = GMANPoint(0.0f, 0.0f, -2.0f);
+  const auto hitNormal = GMANNormal(0.0f, 0.0f, -1.0f);
 
   const auto pdf = gman::lightSolidAnglePdf(emitter, p, hitPoint, hitNormal);
   const auto expected = 1.0 / (2.0 * std::numbers::pi * (1.0 - std::sqrt(0.96)));
@@ -580,7 +582,7 @@ void testLightSolidAnglePdfReference() {
   check(relError < 1e-5,
         "lightSolidAnglePdf: the near-pole reference value matches 1 / (2 pi (1 - sqrt(0.96))) within 1e-5 relative");
 
-  GMANNormal const awayNormal(0.0f, 0.0f, 1.0f);
+  const auto awayNormal = GMANNormal(0.0f, 0.0f, 1.0f);
   const auto awayPdf = gman::lightSolidAnglePdf(emitter, p, hitPoint, awayNormal);
   check(awayPdf == 0.0f, "lightSolidAnglePdf: a hitNormal facing away from p reports exactly 0");
 }
@@ -594,9 +596,9 @@ void checkLightSolidAnglePdfConsistency(gman::Emitter const& emitter, GMANPoint 
                                         std::string const& label) {
   constexpr std::uint32_t kDraws = 1u << 12;
   constexpr std::uint32_t kMinFrontFacing = 1u << 10;
-  std::uint32_t frontFacing = 0;
+  auto frontFacing = std::uint32_t{0};
   auto allMatch = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
     const auto s = gman::sample(emitter, p, uv.u1, uv.u2);
     const auto black = s.Cl.getRed() == 0.0f && s.Cl.getGreen() == 0.0f && s.Cl.getBlue() == 0.0f;
@@ -605,7 +607,7 @@ void checkLightSolidAnglePdfConsistency(gman::Emitter const& emitter, GMANPoint 
     }
     ++frontFacing;
 
-    GMANHit hit;
+    auto hit = GMANHit();
     if (!emitter.shape->intersect(GMANRay(p, s.wi), hit)) {
       allMatch = false;
       continue;
@@ -624,22 +626,22 @@ void checkLightSolidAnglePdfConsistency(gman::Emitter const& emitter, GMANPoint 
 }
 
 void testLightSolidAnglePdfConsistency() {
-  GMANPoint const p(0.0f, 0.0f, -10.0f);
+  const auto p = GMANPoint(0.0f, 0.0f, -10.0f);
 
   auto rigidSphere = GMANRaySphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
-  GMANLight const rigidLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance rigidAppearance;
+  const auto rigidLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto rigidAppearance = gman::Appearance();
   rigidAppearance.areaLight = &rigidLight;
   rigidSphere.setAppearance(rigidAppearance);
   checkLightSolidAnglePdfConsistency({&rigidLight, &rigidSphere, 0.0f}, p, 10u, "lightSolidAnglePdf consistency");
 
   // The same sphere, scaled non-uniformly: J varies pointwise over it.
-  GMANMatrix4 spherePlace;
+  auto spherePlace = GMANMatrix4();
   spherePlace = spherePlace * gman::scale<RtFloat>(2.0f, 1.0f, 1.0f);
   const auto sphereTransform = makeTransform(spherePlace);
   auto scaledSphere = GMANRaySphere(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList(), sphereTransform);
-  GMANLight const scaledSphereLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance scaledSphereAppearance;
+  const auto scaledSphereLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto scaledSphereAppearance = gman::Appearance();
   scaledSphereAppearance.areaLight = &scaledSphereLight;
   scaledSphere.setAppearance(scaledSphereAppearance);
   checkLightSolidAnglePdfConsistency({&scaledSphereLight, &scaledSphere, 0.0f}, p, 11u,
@@ -647,13 +649,13 @@ void testLightSolidAnglePdfConsistency() {
 
   // A unit disk, rotated then scaled as testScaledDisk's own placement is:
   // |n'| differs from 1.
-  GMANMatrix4 diskPlace;
+  auto diskPlace = GMANMatrix4();
   diskPlace = diskPlace * gman::rot<RtFloat>(GMANRadians(45.0f), 0.0f, 1.0f, 0.0f);
   diskPlace = diskPlace * gman::scale<RtFloat>(2.0f, 1.0f, 1.0f);
   const auto diskTransform = makeTransform(diskPlace);
   auto disk = GMANRayDisk(0.0f, 1.0f, 360.0f, GMANParameterList(), diskTransform);
-  GMANLight const diskLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  gman::Appearance diskAppearance;
+  const auto diskLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto diskAppearance = gman::Appearance();
   diskAppearance.areaLight = &diskLight;
   disk.setAppearance(diskAppearance);
   checkLightSolidAnglePdfConsistency({&diskLight, &disk, 0.0f}, p, 12u, "lightSolidAnglePdf consistency, scaled disk");
@@ -674,12 +676,12 @@ std::vector<std::vector<GMANPoint>> unevenPanel(RtFloat y) {
 // A tagged two-face mesh beside a world's other emitters is one area emitter,
 // and the warning still names only the bare polygon and degenerate sphere.
 void testPolygonEnumeration() {
-  std::string const logPath = "emitter_polygon_enumeration.log";
+  const auto logPath = std::string("emitter_polygon_enumeration.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  GMANLight const meshLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto meshLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
   const auto w = buildEmitterWorld();
   auto mesh = buildTaggedMesh(solidFaces(unevenPanel(0.0f)), areaLightAppearance(meshLight));
   auto const* const meshShape = mesh.get();
@@ -690,7 +692,7 @@ void testPolygonEnumeration() {
   setScreenOutput(true);
 
   check(list.size() == 3, "polygon enumeration: the point light, the sphere and the mesh are three emitters");
-  std::size_t meshEmitters = 0;
+  auto meshEmitters = std::size_t{0};
   for (auto const& e : list) {
     if (e.shape == meshShape && e.light == &meshLight) {
       ++meshEmitters;
@@ -720,8 +722,8 @@ void testPolygonFaceChoice() {
   if (!emitter) {
     return;
   }
-  std::uint32_t onSmaller = 0;
-  for (std::uint32_t i = 0; i < kPanelDraws; ++i) {
+  auto onSmaller = std::uint32_t{0};
+  for (auto i = std::uint32_t{0}; i < kPanelDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 15, 0, i, kPanelDraws, 0u);
     if (gman::samplePoint(*emitter, uv.u1, uv.u2).point.getX() < 0.0f) {
       ++onSmaller;
@@ -741,8 +743,8 @@ void testPolygonPdfIntegratesToOne() {
   if (!emitter) {
     return;
   }
-  GMANPoint const receiver(0.3f, 0.0f, -0.2f);
-  GMANNormal const panelNormal(0.0f, -1.0f, 0.0f);
+  const auto receiver = GMANPoint(0.3f, 0.0f, -0.2f);
+  const auto panelNormal = GMANNormal(0.0f, -1.0f, 0.0f);
   constexpr int kGrid = 128;
   const auto cell = 2.0 / (double)kGrid;
   auto total = 0.0;
@@ -750,8 +752,8 @@ void testPolygonPdfIntegratesToOne() {
     for (auto column = 0; column < kGrid; ++column) {
       const auto x = -1.0 + ((double)column + 0.5) * cell;
       const auto z = -1.0 + ((double)row + 0.5) * cell;
-      GMANPoint const hit((RtFloat)x, 2.0f, (RtFloat)z);
-      double const pdf = gman::lightSolidAnglePdf(*emitter, receiver, hit, panelNormal);
+      const auto hit = GMANPoint((RtFloat)x, 2.0f, (RtFloat)z);
+      const auto pdf = static_cast<double>(gman::lightSolidAnglePdf(*emitter, receiver, hit, panelNormal));
       const auto dx = x - (double)receiver.getX();
       const auto dy = 2.0 - (double)receiver.getY();
       const auto dz = z - (double)receiver.getZ();
@@ -789,17 +791,17 @@ void testPolygonOneSided() {
   if (!emitter) {
     return;
   }
-  GMANPoint const lit(0.3f, 0.0f, -0.2f);
-  GMANPoint const dark(0.3f, 4.0f, -0.2f);
+  const auto lit = GMANPoint(0.3f, 0.0f, -0.2f);
+  const auto dark = GMANPoint(0.3f, 4.0f, -0.2f);
   const auto radiance = w.light.getCl();
-  GMANColor const black(0.0f, 0.0f, 0.0f);
+  const auto black = GMANColor(0.0f, 0.0f, 0.0f);
 
   constexpr std::uint32_t kDraws = 1u << 8;
   auto litSideLit = true;
   auto litSidePdfPositive = true;
   auto darkSideBlack = true;
   auto darkSidePdfZero = true;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 17, 0, i, kDraws, 0u);
     litSideLit = litSideLit && colorsEqual(gman::sample(*emitter, lit, uv.u1, uv.u2).Cl, radiance);
     darkSideBlack = darkSideBlack && colorsEqual(gman::sample(*emitter, dark, uv.u1, uv.u2).Cl, black);
@@ -833,11 +835,12 @@ void testPolygonLightChoiceWeight() {
 // untagged sphere, a bare polygon with no mesh or a null primitive, which a
 // delta emitter's null shape must not match.
 void testEmitterIndex() {
-  GMANLight const sphereLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  GMANLight const meshLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
+  const auto sphereLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto meshLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
 
-  GMANWorld world;
+  auto world = GMANWorld();
   auto taggedOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   auto* const taggedSphere = taggedOwner.get();
   taggedSphere->setAppearance(areaLightAppearance(sphereLight));
@@ -848,7 +851,7 @@ void testEmitterIndex() {
   auto untaggedOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   auto* const untaggedSphere = untaggedOwner.get();
   world.add(std::move(untaggedOwner));
-  GMANRayPolygon const bare(upRectangle(-1.0f, 1.0f, -1.0f, 1.0f, 3.0f), GMANParameterList());
+  const auto bare = GMANRayPolygon(upRectangle(-1.0f, 1.0f, -1.0f, 1.0f, 3.0f), GMANParameterList());
 
   auto list = gman::emitters(world);
   check(list.size() == 2 && list[0].shape == taggedSphere && list[1].shape == meshShape,
@@ -861,7 +864,7 @@ void testEmitterIndex() {
   check(sphereHit && *sphereHit == 0, "emitter index: the tagged sphere names its own emitter");
   const auto meshHit = gman::emitterIndex(list, meshShape);
   check(meshHit && *meshHit == 1, "emitter index: the mesh names its own emitter");
-  for (std::size_t f = 0; f < meshShape->getFaceCount(); ++f) {
+  for (auto f = std::size_t{0}; f < meshShape->getFaceCount(); ++f) {
     const auto faceHit = gman::emitterIndex(list, &meshShape->getFace(f));
     check(faceHit && *faceHit == 1,
           "emitter index: face " + std::to_string(f) + " of the mesh names the mesh's emitter");
@@ -875,8 +878,9 @@ void testEmitterIndex() {
 
 // samplePoint, delta.
 void testSamplePointDelta() {
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
-  gman::Emitter const emitter{&pointLight, nullptr, 0.0f};
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
+  const auto emitter = gman::Emitter{&pointLight, nullptr, 0.0f};
 
   const auto ep = gman::samplePoint(emitter, 0.25f, 0.75f);
   check(ep.point.getX() == 0.0f && ep.point.getY() == 0.0f && ep.point.getZ() == -5.0f,
@@ -890,7 +894,7 @@ void testSamplePointDelta() {
 // appearance.lights excludes an illuminated area light, whatever else
 // illuminates the same primitive.
 void testAppearanceExcludesAreaLight() {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   auto areaLightOwner = gman::make<GMANLight>(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
   auto* const areaLight = areaLightOwner.get();
   const auto areaHandle = gmanLightSourceMgr().add(std::move(areaLightOwner));

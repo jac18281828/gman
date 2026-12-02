@@ -57,18 +57,18 @@ namespace {
 GMANMatrix4 representativePlacement() {
   GMANMatrix4 m;
   m = m * gman::trans<RtFloat>(3.0, -2.0, 7.0);
-  GMANMatrix4 r;
+  auto r = GMANMatrix4();
   r = r * gman::rot<RtFloat>(GMANRadians(25.0), 1.0, 0.0, 0.0);
   m = m * r;
-  GMANMatrix4 s;
+  auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(1.3, 0.7, 2.1);
   m = m * s;
   return m;
 }
 
 bool matricesEqual(GMANMatrix4 const& a, GMANMatrix4 const& b) {
-  for (std::size_t i = 0; i < 4; ++i) {
-    for (std::size_t j = 0; j < 4; ++j) {
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
       if (a[i][j] != b[i][j]) {
         return false;
       }
@@ -83,47 +83,47 @@ bool placementEquals(std::optional<gman::InvertibleMatrix> const& held, GMANMatr
 
 void checkSingularMisses(std::string const& shape, GMANRayPrimitive const& identityBuild,
                          GMANRayPrimitive const& singularBuild, GMANRay const& ray) {
-  GMANHit identityHit;
+  auto identityHit = GMANHit();
   check(identityBuild.intersect(ray, identityHit), shape + ": the ray hits the identity placement");
-  GMANHit singularHit;
+  auto singularHit = GMANHit();
   check(!singularBuild.intersect(ray, singularHit), shape + ": the same ray misses a Scale 1 1 0 placement");
 }
 
 void testSingularPlacement() {
-  GMANMatrix4 flat;
+  auto flat = GMANMatrix4();
   flat = flat * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   const auto transform = makeTransform(flat);
   const auto identity = makeTransform(GMANMatrix4());
-  GMANRay const sideways(GMANPoint(-10.0, 0.0, 0.25), GMANVector(1.0, 0.0, 0.0));
-  GMANRay const downAxis(GMANPoint(0.5, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+  const auto sideways = GMANRay(GMANPoint(-10.0, 0.0, 0.25), GMANVector(1.0, 0.0, 0.0));
+  const auto downAxis = GMANRay(GMANPoint(0.5, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
 
-  GMANRaySphere const sphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), transform);
+  const auto sphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), transform);
   check(!sphere.getObjectToCamera().has_value(), "sphere: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("sphere", GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), identity), sphere, sideways);
-  GMANRayCone const cone(3.0, 1.5, 360.0, GMANParameterList(), transform);
+  const auto cone = GMANRayCone(3.0, 1.5, 360.0, GMANParameterList(), transform);
   check(!cone.getObjectToCamera().has_value(), "cone: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("cone", GMANRayCone(3.0, 1.5, 360.0, GMANParameterList(), identity), cone, sideways);
-  GMANRayCylinder const cylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), transform);
+  const auto cylinder = GMANRayCylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), transform);
   check(!cylinder.getObjectToCamera().has_value(),
         "cylinder: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("cylinder", GMANRayCylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), identity), cylinder,
                       sideways);
-  GMANRayDisk const disk(1.0, 1.0, 360.0, GMANParameterList(), transform);
+  const auto disk = GMANRayDisk(1.0, 1.0, 360.0, GMANParameterList(), transform);
   check(!disk.getObjectToCamera().has_value(), "disk: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("disk", GMANRayDisk(1.0, 1.0, 360.0, GMANParameterList(), identity), disk, downAxis);
-  GMANRayParaboloid const paraboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), transform);
+  const auto paraboloid = GMANRayParaboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), transform);
   check(!paraboloid.getObjectToCamera().has_value(),
         "paraboloid: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("paraboloid", GMANRayParaboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), identity), paraboloid,
                       sideways);
   RtPoint point1 = {0.5, 0.0, -1.0};
   RtPoint point2 = {1.2, 0.0, 2.0};
-  GMANRayHyperboloid const hyperboloid(point1, point2, 360.0, GMANParameterList(), transform);
+  const auto hyperboloid = GMANRayHyperboloid(point1, point2, 360.0, GMANParameterList(), transform);
   check(!hyperboloid.getObjectToCamera().has_value(),
         "hyperboloid: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("hyperboloid", GMANRayHyperboloid(point1, point2, 360.0, GMANParameterList(), identity),
                       hyperboloid, sideways);
-  GMANRayTorus const torus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), transform);
+  const auto torus = GMANRayTorus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), transform);
   check(!torus.getObjectToCamera().has_value(), "torus: a Scale 1 1 0 placement has an empty getObjectToCamera()");
   checkSingularMisses("torus", GMANRayTorus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), identity), torus,
                       sideways);
@@ -133,45 +133,45 @@ void testQuadrics() {
   const auto placement = representativePlacement();
   const auto transform = makeTransform(placement);
 
-  GMANRaySphere const sphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), transform);
+  const auto sphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), transform);
   check(placementEquals(sphere.getObjectToCamera(), placement), "sphere: getObjectToCamera() is the built transform");
 
-  GMANRayCone const cone(3.0, 1.5, 360.0, GMANParameterList(), transform);
+  const auto cone = GMANRayCone(3.0, 1.5, 360.0, GMANParameterList(), transform);
   check(placementEquals(cone.getObjectToCamera(), placement), "cone: getObjectToCamera() is the built transform");
 
-  GMANRayCylinder const cylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), transform);
+  const auto cylinder = GMANRayCylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), transform);
   check(placementEquals(cylinder.getObjectToCamera(), placement),
         "cylinder: getObjectToCamera() is the built transform");
 
-  GMANRayDisk const disk(1.0, 1.0, 360.0, GMANParameterList(), transform);
+  const auto disk = GMANRayDisk(1.0, 1.0, 360.0, GMANParameterList(), transform);
   check(placementEquals(disk.getObjectToCamera(), placement), "disk: getObjectToCamera() is the built transform");
 
-  GMANRayParaboloid const paraboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), transform);
+  const auto paraboloid = GMANRayParaboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), transform);
   check(placementEquals(paraboloid.getObjectToCamera(), placement),
         "paraboloid: getObjectToCamera() is the built transform");
 
   RtPoint point1 = {0.5, 0.0, -1.0};
   RtPoint point2 = {1.2, 0.0, 2.0};
-  GMANRayHyperboloid const hyperboloid(point1, point2, 360.0, GMANParameterList(), transform);
+  const auto hyperboloid = GMANRayHyperboloid(point1, point2, 360.0, GMANParameterList(), transform);
   check(placementEquals(hyperboloid.getObjectToCamera(), placement),
         "hyperboloid: getObjectToCamera() is the built transform");
 
-  GMANRayTorus const torus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), transform);
+  const auto torus = GMANRayTorus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), transform);
   check(placementEquals(torus.getObjectToCamera(), placement), "torus: getObjectToCamera() is the built transform");
 }
 
 void testPolygon() {
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(0.0, 0.0, 0.0),
       GMANPoint(4.0, 0.0, 0.0),
       GMANPoint(4.0, 3.0, 0.0),
       GMANPoint(0.0, 3.0, 0.0),
   };
-  GMANRayPolygon const polygon(verts, GMANParameterList());
+  const auto polygon = GMANRayPolygon(verts, GMANParameterList());
 
   auto const& loop = polygon.getOuterLoop();
   auto sameVertices = loop.size() == verts.size();
-  for (std::size_t i = 0; sameVertices && i < verts.size(); ++i) {
+  for (auto i = std::size_t{0}; sameVertices && i < verts.size(); ++i) {
     sameVertices =
         loop[i].getX() == verts[i].getX() && loop[i].getY() == verts[i].getY() && loop[i].getZ() == verts[i].getZ();
   }
@@ -190,12 +190,12 @@ void testPolygon() {
   // Two coincident vertices: the ring still holds three entries, so
   // isDegeneratePolygon's sliver-area clause, not its "fewer than three
   // vertices" clause, rejects it.
-  std::vector<GMANPoint> const sliver = {
+  const auto sliver = std::vector<GMANPoint>{
       GMANPoint(0.0, 0.0, 0.0),
       GMANPoint(0.0, 0.0, 0.0),
       GMANPoint(1.0, 0.0, 0.0),
   };
-  GMANRayPolygon const degenerate(sliver, GMANParameterList());
+  const auto degenerate = GMANRayPolygon(sliver, GMANParameterList());
   check(degenerate.isDegenerate(), "polygon: a sliver ring is degenerate");
 }
 

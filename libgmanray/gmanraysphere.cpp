@@ -45,11 +45,13 @@ namespace {
 
 void sphereTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat phiSpan, RtFloat theta, RtFloat phi, double px,
                     double py, GMANVector& dPdu, GMANVector& dPdv) {
-  double const cosTheta = std::cos((double)theta), sinTheta = std::sin((double)theta);
-  double const cosPhi = std::cos((double)phi), sinPhi = std::sin((double)phi);
-  double const absRadius = std::fabs((double)radius);
-  double const alongU = (double)thetamaxRad;
-  double const alongV = (double)phiSpan;
+  const auto cosTheta = std::cos((double)theta);
+  const auto sinTheta = std::sin((double)theta);
+  const auto cosPhi = std::cos((double)phi);
+  const auto sinPhi = std::sin((double)phi);
+  const auto absRadius = std::fabs((double)radius);
+  const auto alongU = (double)thetamaxRad;
+  const auto alongV = (double)phiSpan;
   dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
   dPdv = GMANVector((RtFloat)(-alongV * absRadius * sinPhi * cosTheta),
                     (RtFloat)(-alongV * absRadius * sinPhi * sinTheta), (RtFloat)(alongV * (double)radius * cosPhi));
@@ -88,73 +90,74 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
   // through placement.backward(). transformDirection keeps the length
   // placement.backward() gives it, so a root along objDirection is already a
   // camera-space distance, with no rescaling needed for hit.t.
-  GMANPoint const objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
-  GMANVector const objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
+  const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
+  const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
 
   // Every surface point satisfies x^2+y^2+z^2 <= radius^2 + max(zmin^2,
   // zmax^2), gmanraybbox.h's revolutionBBox's own r, z0, z1 bound
   // (radius, zmin, zmax here).
-  double const boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
+  const auto boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
 
-  gman::ShiftedRay shifted;
+  auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))
     return false;
 
   // The shifted origin's own distance from the centre and the ray's
   // direction give the sphere quadratic directly: no separate deltaP is
   // needed once the centre sits at the object-space origin.
-  double const a = shifted.dirSq;
-  double const b = 2.0 * (shifted.ox * shifted.dx + shifted.oy * shifted.dy + shifted.oz * shifted.dz);
-  double const c =
+  const auto a = shifted.dirSq;
+  const auto b = 2.0 * (shifted.ox * shifted.dx + shifted.oy * shifted.dy + shifted.oz * shifted.dz);
+  const auto c =
       shifted.ox * shifted.ox + shifted.oy * shifted.oy + shifted.oz * shifted.oz - (double)radius * (double)radius;
 
-  double t0 = 0.0, t1 = 0.0;
-  int const numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
+  auto t0 = 0.0;
+  auto t1 = 0.0;
+  const auto numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
   if (numRoots == 0)
     return false;
 
   double const roots[2] = {t0, t1};
-  RtFloat const phimin = (RtFloat)asin(GMANClamp<double>(zmin / radius, -1.0, 1.0));
-  RtFloat const phimax = (RtFloat)asin(GMANClamp<double>(zmax / radius, -1.0, 1.0));
-  RtFloat const thetamaxRad = GMANRadians(thetamax);
+  const auto phimin = (RtFloat)asin(GMANClamp<double>(zmin / radius, -1.0, 1.0));
+  const auto phimax = (RtFloat)asin(GMANClamp<double>(zmax / radius, -1.0, 1.0));
+  const auto thetamaxRad = GMANRadians(thetamax);
 
   // Test the near root first and fall through to the far one rather than
   // choosing a root and then validating it: a root can fail on the ray's
   // own interval, on zmin/zmax, or on thetamax, and a ray from inside the
   // sphere or one grazing a clipped cap can still hit on its far root.
-  for (int i = 0; i < numRoots; ++i) {
-    double const tLocal = roots[i];
-    gman::ShiftedRootPoint const root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
+  for (auto i = 0; i < numRoots; ++i) {
+    const auto tLocal = roots[i];
+    const auto root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    RtFloat const z = (RtFloat)root.pz;
+    const auto z = (RtFloat)root.pz;
     if (!(zmin <= z && z <= zmax))
       continue;
 
-    RtFloat const theta =
+    const auto theta =
         GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
     if (!(theta <= thetamaxRad))
       continue;
 
-    RtFloat const phi = (RtFloat)asin(GMANClamp<double>(root.pz / radius, -1.0, 1.0));
+    const auto phi = (RtFloat)asin(GMANClamp<double>(root.pz / radius, -1.0, 1.0));
 
     // The sphere is centred at the object-space origin, so the outward
     // normal is the point itself, normalized: valid for either sign of
     // radius, unlike dividing by radius, which points inward when it is
     // negative.
-    GMANVector objNormal((RtFloat)root.px, (RtFloat)root.py, (RtFloat)root.pz);
+    auto objNormal = GMANVector((RtFloat)root.px, (RtFloat)root.py, (RtFloat)root.pz);
     objNormal = gman::normalized(objNormal).value_or(objNormal);
 
-    GMANVector normal = gman::transformNormal(placement, objNormal);
+    auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
-    GMANVector objDPdu;
-    GMANVector objDPdv;
+    auto objDPdu = GMANVector();
+    auto objDPdv = GMANVector();
     if ((RtFloat)root.px != 0.0 || (RtFloat)root.py != 0.0)
       sphereTangents(radius, thetamaxRad, phimax - phimin, theta, phi, root.px, root.py, objDPdu, objDPdv);
 
-    GMANHit candidate;
+    auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;

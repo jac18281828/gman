@@ -80,7 +80,7 @@ void checkAnalyticMatchesFiniteDifference(GMANParametric& p, double u, double v,
 
 // ---- proof item 1: analytic normals against finite differences ----
 void testFiniteDifferences() {
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
 
   auto cone = GMANCone(2.0, 1.0, 360.0, pl);
   auto cylinder = GMANCylinder(1.0, -1.0, 1.0, 360.0, pl);
@@ -113,7 +113,7 @@ void testFiniteDifferences() {
 
 // ---- proof item 2: every primitive agrees on which way is outward ----
 void testOrientationConsistency() {
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
 
   // Sphere, cylinder, cone and torus all have an unambiguous physical
   // "outward": away from the center (sphere), away from the axis
@@ -138,7 +138,7 @@ void testOrientationConsistency() {
   double us[] = {0.1, 0.4, 0.6, 0.9};
   double vs[] = {0.2, 0.4, 0.6, 0.8};
 
-  GMANVector diskNormal0;
+  auto diskNormal0 = GMANVector();
   auto haveDiskNormal0 = false;
 
   for (auto u : us) {
@@ -193,16 +193,16 @@ void testOrientationConsistency() {
 
 // ---- proof item 3: inverse-transpose under a non-uniform scale ----
 void testInverseTransposeUnderNonUniformScale() {
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANRasterPrimitiveFactory mgr;
-  GMANParameterList pl;
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto mgr = GMANRasterPrimitiveFactory();
+  auto pl = GMANParameterList();
 
   // A deliberately non-uniform scale: a plain forward transform of the
   // normal (instead of the inverse transpose) stays perpendicular under a
   // uniform scale by coincidence, which is why this has to be non-uniform
   // to catch the bug.
-  GMANMatrix4 scale;
+  auto scale = GMANMatrix4();
   scale = scale * gman::scale<RtFloat>(3.0, 1.0, 0.5);
   auto transform = makeTransform(scale);
 
@@ -219,10 +219,11 @@ void testInverseTransposeUnderNonUniformScale() {
   // u=i/16, v=j/16. Skip the pole rows (j=0, j=16): the sphere's own (u,v)
   // parameterization is coordinate-singular there (dP/du -> 0), which is a
   // property of the parameterization, not of this transform.
-  const int URES = 16, VRES = 16;
+  const auto URES = 16;
+  const auto VRES = 16;
   auto k = 0;
-  int checkedSome = false;
-  for (GMANVertex* vtx = object->getVert(); vtx != nullptr; vtx = vtx->getNext(), ++k) {
+  auto checkedSome = static_cast<int>(false);
+  for (auto* vtx = object->getVert(); vtx != nullptr; vtx = vtx->getNext(), ++k) {
     auto i = k / (VRES + 1);
     auto j = k % (VRES + 1);
     if (j == 0 || j == VRES) {
@@ -282,8 +283,8 @@ void testBicubicPatchNormalUnitLengthFarFromOrigin() {
                    -7.278, -2.329, -0.005, -7.278, -2.329, -0.025, -7.274, -2.346, -0.041, -7.269, -2.365, -0.041,
                    -7.284, -2.331, -0.005, -7.284, -2.331, -0.025, -7.280, -2.347, -0.041, -7.275, -2.366, -0.041,
                    -7.282, -2.330, -0.005, -7.282, -2.330, -0.025, -7.278, -2.346, -0.041, -7.273, -2.366, -0.041};
-  GMANParameterList pl;
-  GMANBasis basis;
+  auto pl = GMANParameterList();
+  auto basis = GMANBasis();
   auto patch = GMANPatch((RtToken) "bicubic", p, basis, pl);
 
   auto n = patch.getNormal(0.5, 0.5);

@@ -43,7 +43,7 @@
 
 // default constructor
 GMANPolygonClipper::GMANPolygonClipper() {
-  GMANVector4 vec;
+  auto vec = GMANVector4();
 
   pclip = &(clipper[GMANFRONT]);
 
@@ -90,15 +90,15 @@ GMANPolygonClipper::GMANPolygonClipper() {
 GMANPolygonClipper::~GMANPolygonClipper() {};
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
-  const GMANVertex* vert; // 3-D world space vertex
-  GMANVertex4 hv;         // 4-D homogeneous coord vertex
+  const GMANVertex* vert;  // 3-D world space vertex
+  auto hv = GMANVertex4(); // 4-D homogeneous coord vertex
 
   // Both projections clip against RiScreenWindow: the same window
   // GMANViewingSystem::screenToRaster maps to the raster, so the bound
   // that discards geometry here and the bound that lays out pixels there
   // agree by construction. A window wider than the canonical +-1 square
   // must show more of the projected scene, not less.
-  const GMANOptions::ScreenWindowStruct& sw = vs->getScreenWindow();
+  auto const& sw = vs->getScreenWindow();
   const auto leftPlane = GMANVector4(1.0, 0.0, 0.0, -sw.left);
   clipper[GMANLEFT].setNormal(gman::normalized(leftPlane).value_or(leftPlane));
   const auto rightPlane = GMANVector4(-1.0, 0.0, 0.0, sw.right);
@@ -108,8 +108,8 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -sw.bottom);
   clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
 
-  int nVerts = face->getNumVerts();
-  for (int i = 0; i < nVerts; i++) {
+  auto nVerts = face->getNumVerts();
+  for (auto i = 0; i < nVerts; i++) {
     // get world space vertex position pointer
     vert = face->getVertex(i);
 

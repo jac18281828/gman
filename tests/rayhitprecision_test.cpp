@@ -61,18 +61,23 @@ template <typename Residual>
 void recordHit(SweepResult& result, GMANRay const& ray, GMANHit const& hit, Residual residual) {
   ++result.hits;
 
-  double const res = std::fabs(residual(hit.point));
+  const auto res = std::fabs(residual(hit.point));
   result.worstResidual = std::max(result.worstResidual, res);
 
-  double const ox = (double)ray.getOrigin().getX(), oy = (double)ray.getOrigin().getY(),
-               oz = (double)ray.getOrigin().getZ();
-  double const dx = (double)ray.getDirection().getX(), dy = (double)ray.getDirection().getY(),
-               dz = (double)ray.getDirection().getZ();
-  double const rayDirSq = dx * dx + dy * dy + dz * dz;
-  double const px = (double)hit.point.getX() - ox, py = (double)hit.point.getY() - oy,
-               pz = (double)hit.point.getZ() - oz;
-  double const proj = (px * dx + py * dy + pz * dz) / rayDirSq;
-  double const rx = px - proj * dx, ry = py - proj * dy, rz = pz - proj * dz;
+  const auto ox = (double)ray.getOrigin().getX();
+  const auto oy = (double)ray.getOrigin().getY();
+  const auto oz = (double)ray.getOrigin().getZ();
+  const auto dx = (double)ray.getDirection().getX();
+  const auto dy = (double)ray.getDirection().getY();
+  const auto dz = (double)ray.getDirection().getZ();
+  const auto rayDirSq = dx * dx + dy * dy + dz * dz;
+  const auto px = (double)hit.point.getX() - ox;
+  const auto py = (double)hit.point.getY() - oy;
+  const auto pz = (double)hit.point.getZ() - oz;
+  const auto proj = (px * dx + py * dy + pz * dz) / rayDirSq;
+  const auto rx = px - proj * dx;
+  const auto ry = py - proj * dy;
+  const auto rz = pz - proj * dz;
   result.worstOnRay = std::max(result.worstOnRay, std::sqrt(rx * rx + ry * ry + rz * rz));
 }
 
@@ -89,24 +94,24 @@ SweepResult sweepShape(Shape& shape, double scale, double D, Residual residual) 
   constexpr int kGrid = 16;
   constexpr double kLo = 0.1, kHi = 0.9;
 
-  for (int i = 0; i < kGrid; ++i) {
-    for (int j = 0; j < kGrid; ++j) {
-      double const u = kLo + (kHi - kLo) * (i + 0.5) / kGrid;
-      double const v = kLo + (kHi - kLo) * (j + 0.5) / kGrid;
+  for (auto i = 0; i < kGrid; ++i) {
+    for (auto j = 0; j < kGrid; ++j) {
+      const auto u = kLo + (kHi - kLo) * (i + 0.5) / kGrid;
+      const auto v = kLo + (kHi - kLo) * (j + 0.5) / kGrid;
 
-      GMANPoint const surface = shape.getLocation(u, v);
-      GMANVector normal = shape.getNormal(u, v);
+      const auto surface = shape.getLocation(u, v);
+      auto normal = shape.getNormal(u, v);
       normal = gman::normalized(normal).value_or(normal);
 
-      GMANPoint const target(surface.getX() - (RtFloat)(0.01 * scale) * normal.getX(),
-                             surface.getY() - (RtFloat)(0.01 * scale) * normal.getY(),
-                             surface.getZ() - (RtFloat)(0.01 * scale) * normal.getZ());
-      GMANPoint const origin(surface.getX() + (RtFloat)(D * normal.getX()),
-                             surface.getY() + (RtFloat)(D * normal.getY()),
-                             surface.getZ() + (RtFloat)(D * normal.getZ()));
-      GMANVector const direction(origin, target);
-      GMANRay const ray(origin, direction);
-      GMANHit hit;
+      const auto target = GMANPoint(surface.getX() - (RtFloat)(0.01 * scale) * normal.getX(),
+                                    surface.getY() - (RtFloat)(0.01 * scale) * normal.getY(),
+                                    surface.getZ() - (RtFloat)(0.01 * scale) * normal.getZ());
+      const auto origin =
+          GMANPoint(surface.getX() + (RtFloat)(D * normal.getX()), surface.getY() + (RtFloat)(D * normal.getY()),
+                    surface.getZ() + (RtFloat)(D * normal.getZ()));
+      const auto direction = GMANVector(origin, target);
+      const auto ray = GMANRay(origin, direction);
+      auto hit = GMANHit();
 
       ++result.total;
       if (!shape.intersect(ray, hit))
@@ -133,25 +138,26 @@ SweepResult sweepShapePlaneOblique(Shape& shape, double D, Residual residual) {
   constexpr double kLo = 0.1, kHi = 0.9;
   constexpr double kCos45 = 0.70710678118654752;
 
-  for (int i = 0; i < kGrid; ++i) {
-    for (int j = 0; j < kGrid; ++j) {
-      double const u = kLo + (kHi - kLo) * (i + 0.5) / kGrid;
-      double const v = kLo + (kHi - kLo) * (j + 0.5) / kGrid;
+  for (auto i = 0; i < kGrid; ++i) {
+    for (auto j = 0; j < kGrid; ++j) {
+      const auto u = kLo + (kHi - kLo) * (i + 0.5) / kGrid;
+      const auto v = kLo + (kHi - kLo) * (j + 0.5) / kGrid;
 
-      GMANPoint const surface = shape.getLocation(u, v);
-      GMANVector normal = shape.getNormal(u, v);
+      const auto surface = shape.getLocation(u, v);
+      auto normal = shape.getNormal(u, v);
       normal = gman::normalized(normal).value_or(normal);
 
       double const sx = surface.getX(), sy = surface.getY();
-      double const radialLen = std::sqrt((double)sx * sx + (double)sy * sy);
-      double const radialX = (double)sx / radialLen, radialY = (double)sy / radialLen;
+      const auto radialLen = std::sqrt((double)sx * sx + (double)sy * sy);
+      const auto radialX = (double)sx / radialLen;
+      const auto radialY = (double)sy / radialLen;
 
-      GMANPoint const origin(surface.getX() + (RtFloat)(D * kCos45 * (normal.getX() - radialX)),
-                             surface.getY() + (RtFloat)(D * kCos45 * (normal.getY() - radialY)),
-                             surface.getZ() + (RtFloat)(D * kCos45 * normal.getZ()));
-      GMANVector const direction(origin, surface);
-      GMANRay const ray(origin, direction);
-      GMANHit hit;
+      const auto origin = GMANPoint(surface.getX() + (RtFloat)(D * kCos45 * (normal.getX() - radialX)),
+                                    surface.getY() + (RtFloat)(D * kCos45 * (normal.getY() - radialY)),
+                                    surface.getZ() + (RtFloat)(D * kCos45 * normal.getZ()));
+      const auto direction = GMANVector(origin, surface);
+      const auto ray = GMANRay(origin, direction);
+      auto hit = GMANHit();
 
       ++result.total;
       if (!shape.intersect(ray, hit))
@@ -163,10 +169,10 @@ SweepResult sweepShapePlaneOblique(Shape& shape, double D, Residual residual) {
 }
 
 void checkSweep(char const* surfaceName, double D, SweepResult const& r, double minFractionAt1e6 = 0.95) {
-  double const minFraction = (D >= 1e6) ? minFractionAt1e6 : 1.0;
-  int const minHits = (int)std::ceil(minFraction * r.total);
-  std::string const label = std::string(surfaceName) + ", D == " + std::format("{:g}", D);
-  std::string const hits = std::to_string(r.hits) + "/" + std::to_string(r.total) + " rays hit";
+  const auto minFraction = (D >= 1e6) ? minFractionAt1e6 : 1.0;
+  const auto minHits = (int)std::ceil(minFraction * r.total);
+  const auto label = std::string(surfaceName) + ", D == " + std::format("{:g}", D);
+  const auto hits = std::to_string(r.hits) + "/" + std::to_string(r.total) + " rays hit";
 
   check(r.hits >= minHits, label + ": " + hits + ", worst residual " + std::format("{:.3e}", r.worstResidual) +
                                ", worst on-ray distance " + std::format("{:.3e}", r.worstOnRay));
@@ -177,7 +183,7 @@ void checkSweep(char const* surfaceName, double D, SweepResult const& r, double 
 }
 
 void testSphere() {
-  GMANRaySphere sphere(1.0, -1.0, 1.0, 360.0, GMANParameterList());
+  auto sphere = GMANRaySphere(1.0, -1.0, 1.0, 360.0, GMANParameterList());
   auto const residual = [](GMANPoint const& p) {
     double const x = p.getX(), y = p.getY(), z = p.getZ();
     return x * x + y * y + z * z - 1.0;
@@ -187,7 +193,7 @@ void testSphere() {
 }
 
 void testCylinder() {
-  GMANRayCylinder cylinder(1.0, -1.0, 1.0, 360.0, GMANParameterList());
+  auto cylinder = GMANRayCylinder(1.0, -1.0, 1.0, 360.0, GMANParameterList());
   auto const residual = [](GMANPoint const& p) {
     double const x = p.getX(), y = p.getY();
     return x * x + y * y - 1.0;
@@ -197,11 +203,12 @@ void testCylinder() {
 }
 
 void testCone() {
-  double const height = 1.0, radius = 1.0;
-  GMANRayCone cone(height, radius, 360.0, GMANParameterList());
+  const auto height = 1.0;
+  const auto radius = 1.0;
+  auto cone = GMANRayCone(height, radius, 360.0, GMANParameterList());
   auto const residual = [=](GMANPoint const& p) {
     double const x = p.getX(), y = p.getY(), z = p.getZ();
-    double const r = radius * (1.0 - z / height);
+    const auto r = radius * (1.0 - z / height);
     return x * x + y * y - r * r;
   };
   for (double const D : {5.0, 1e4, 1e6})
@@ -209,9 +216,11 @@ void testCone() {
 }
 
 void testParaboloid() {
-  double const rmax = 1.0, zmin = 0.0, zmax = 1.0;
-  GMANRayParaboloid paraboloid(rmax, zmin, zmax, 360.0, GMANParameterList());
-  double const k = rmax * rmax / (zmax * (zmax - zmin));
+  const auto rmax = 1.0;
+  const auto zmin = 0.0;
+  const auto zmax = 1.0;
+  auto paraboloid = GMANRayParaboloid(rmax, zmin, zmax, 360.0, GMANParameterList());
+  const auto k = rmax * rmax / (zmax * (zmax - zmin));
   auto const residual = [=](GMANPoint const& p) {
     double const x = p.getX(), y = p.getY(), z = p.getZ();
     return x * x + y * y - k * (z - zmin);
@@ -223,17 +232,19 @@ void testParaboloid() {
 void testHyperboloidSpanning() {
   RtPoint p1 = {1.0, 0.0, -1.0};
   RtPoint p2 = {0.0, 1.0, 1.0};
-  GMANRayHyperboloid hyperboloid(p1, p2, 360.0, GMANParameterList());
+  auto hyperboloid = GMANRayHyperboloid(p1, p2, 360.0, GMANParameterList());
 
-  double const dxSeg = p2[0] - p1[0], dySeg = p2[1] - p1[1], dzSeg = p2[2] - p1[2];
-  double const p0sq = p1[0] * p1[0] + p1[1] * p1[1];
-  double const pDot = p1[0] * dxSeg + p1[1] * dySeg;
-  double const dSq = dxSeg * dxSeg + dySeg * dySeg;
-  double const z1 = p1[2];
+  const auto dxSeg = static_cast<double>(p2[0] - p1[0]);
+  const auto dySeg = static_cast<double>(p2[1] - p1[1]);
+  const auto dzSeg = static_cast<double>(p2[2] - p1[2]);
+  const auto p0sq = static_cast<double>(p1[0] * p1[0] + p1[1] * p1[1]);
+  const auto pDot = static_cast<double>(p1[0] * dxSeg + p1[1] * dySeg);
+  const auto dSq = static_cast<double>(dxSeg * dxSeg + dySeg * dySeg);
+  const auto z1 = static_cast<double>(p1[2]);
   auto const residual = [=](GMANPoint const& p) {
     double const x = p.getX(), y = p.getY(), z = p.getZ();
     double const v = (z - z1) / dzSeg;
-    double const r2 = p0sq + 2.0 * pDot * v + dSq * v * v;
+    const auto r2 = p0sq + 2.0 * pDot * v + dSq * v * v;
     return x * x + y * y - r2;
   };
   for (double const D : {5.0, 1e4, 1e6})
@@ -244,8 +255,9 @@ void testHyperboloidSpanning() {
 // aligned ray does exact float arithmetic, and an intersector that solves
 // t, x or y in float instead of double would pass this sweep vacuously.
 void testDisk() {
-  double const height = 0.3, radius = 1.0;
-  GMANRayDisk disk(height, radius, 360.0, GMANParameterList());
+  const auto height = 0.3;
+  const auto radius = 1.0;
+  auto disk = GMANRayDisk(height, radius, 360.0, GMANParameterList());
   auto const residual = [=](GMANPoint const& p) { return (double)p.getZ() - height; };
   for (double const D : {5.0, 1e4, 1e6})
     checkSweep("disk", D, sweepShape(disk, 1.0, D, residual));
@@ -255,8 +267,9 @@ void testDisk() {
 // normal is the z-axis; the oblique sweep exercises the intersector's
 // double t, x and y instead.
 void testDiskOblique() {
-  double const height = 0.3, radius = 1.0;
-  GMANRayDisk disk(height, radius, 360.0, GMANParameterList());
+  const auto height = 0.3;
+  const auto radius = 1.0;
+  auto disk = GMANRayDisk(height, radius, 360.0, GMANParameterList());
   auto const residual = [=](GMANPoint const& p) { return (double)p.getZ() - height; };
   for (double const D : {5.0, 1e4, 1e6})
     checkSweep("disk oblique", D, sweepShapePlaneOblique(disk, D, residual), 0.90);
@@ -269,8 +282,8 @@ void testDiskOblique() {
 void testFlatAnnulus() {
   RtPoint p1 = {1.0, 0.0, 0.3};
   RtPoint p2 = {0.2, 0.4, 0.3};
-  GMANRayHyperboloid flatAnnulus(p1, p2, 360.0, GMANParameterList());
-  double const z1 = p1[2];
+  auto flatAnnulus = GMANRayHyperboloid(p1, p2, 360.0, GMANParameterList());
+  const auto z1 = static_cast<double>(p1[2]);
   auto const residual = [=](GMANPoint const& p) { return (double)p.getZ() - z1; };
   for (double const D : {5.0, 1e4, 1e6})
     checkSweep("flat annulus", D, sweepShape(flatAnnulus, 1.0, D, residual));
@@ -281,8 +294,8 @@ void testFlatAnnulus() {
 void testFlatAnnulusOblique() {
   RtPoint p1 = {1.0, 0.0, 0.3};
   RtPoint p2 = {0.2, 0.4, 0.3};
-  GMANRayHyperboloid flatAnnulus(p1, p2, 360.0, GMANParameterList());
-  double const z1 = p1[2];
+  auto flatAnnulus = GMANRayHyperboloid(p1, p2, 360.0, GMANParameterList());
+  const auto z1 = static_cast<double>(p1[2]);
   auto const residual = [=](GMANPoint const& p) { return (double)p.getZ() - z1; };
   for (double const D : {5.0, 1e4, 1e6})
     checkSweep("flat annulus oblique", D, sweepShapePlaneOblique(flatAnnulus, D, residual), 0.90);

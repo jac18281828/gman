@@ -43,9 +43,10 @@ namespace {
 
 void coneTangents(RtFloat height, RtFloat radius, RtFloat thetamaxRad, RtFloat theta, double px, double py,
                   GMANVector& dPdu, GMANVector& dPdv) {
-  double const cosTheta = std::cos((double)theta), sinTheta = std::sin((double)theta);
-  double const absRadius = std::fabs((double)radius);
-  double const alongU = (double)thetamaxRad;
+  const auto cosTheta = std::cos((double)theta);
+  const auto sinTheta = std::sin((double)theta);
+  const auto absRadius = std::fabs((double)radius);
+  const auto alongU = (double)thetamaxRad;
   dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
   dPdv = GMANVector((RtFloat)(-absRadius * cosTheta), (RtFloat)(-absRadius * sinTheta), height);
 }
@@ -78,67 +79,68 @@ bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (thetamax == 0.0 || radius == 0.0 || height == 0.0)
     return false;
 
-  GMANPoint const objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
-  GMANVector const objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
+  const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
+  const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
 
   // Every surface point satisfies x^2+y^2+z^2 <= radius^2 + height^2,
   // gmanraybbox.h's revolutionBBox's own r, z0, z1 bound (radius, 0,
   // height here).
-  double const boundingRadius = std::sqrt((double)radius * radius + (double)height * height);
+  const auto boundingRadius = std::sqrt((double)radius * radius + (double)height * height);
 
-  gman::ShiftedRay shifted;
+  auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))
     return false;
 
   // x^2 + y^2 == g(z)^2, g(z) = radius*(1 - z/height) (GMANCone::getLocation's
   // own radial factor). g(z(u)) is affine in the ray parameter t, g(z(t)) ==
   // A + B*t, so substituting collects into an ordinary a*t^2+b*t+c == 0.
-  double const A = (double)radius * (1.0 - shifted.oz / (double)height);
-  double const B = -(double)radius * shifted.dz / (double)height;
+  const auto A = (double)radius * (1.0 - shifted.oz / (double)height);
+  const auto B = -(double)radius * shifted.dz / (double)height;
 
-  double const a = shifted.dx * shifted.dx + shifted.dy * shifted.dy - B * B;
-  double const b = 2.0 * (shifted.dx * shifted.ox + shifted.dy * shifted.oy - A * B);
-  double const c = shifted.ox * shifted.ox + shifted.oy * shifted.oy - A * A;
+  const auto a = shifted.dx * shifted.dx + shifted.dy * shifted.dy - B * B;
+  const auto b = 2.0 * (shifted.dx * shifted.ox + shifted.dy * shifted.oy - A * B);
+  const auto c = shifted.ox * shifted.ox + shifted.oy * shifted.oy - A * A;
 
   // a vanishes for a ray parallel to a generatrix: an ordinary ray with no
   // quadratic term left to solve, not a degenerate direction.
   // gman::solveRayQuadratic's own comment covers the linear case and why a
   // near-degenerate a needs no case of its own.
-  double t0 = 0.0, t1 = 0.0;
-  int const numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
+  auto t0 = 0.0;
+  auto t1 = 0.0;
+  const auto numRoots = gman::solveRayQuadratic(a, b, c, t0, t1);
   if (numRoots == 0)
     return false;
 
   double const roots[2] = {t0, t1};
-  RtFloat const thetamaxRad = GMANRadians(thetamax);
+  const auto thetamaxRad = GMANRadians(thetamax);
 
-  for (int i = 0; i < numRoots; ++i) {
-    double const tLocal = roots[i];
-    gman::ShiftedRootPoint const root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
+  for (auto i = 0; i < numRoots; ++i) {
+    const auto tLocal = roots[i];
+    const auto root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    RtFloat const z = (RtFloat)root.pz;
+    const auto z = (RtFloat)root.pz;
     if (!(0.0 <= z && z <= height))
       continue;
 
-    RtFloat const theta =
+    const auto theta =
         GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
     if (!(theta <= thetamaxRad))
       continue;
 
     // GMANCone::getNormal's own closed form: independent of the radial
     // coordinate, so well-defined at the apex too.
-    GMANVector objNormal((RtFloat)cos(theta), (RtFloat)sin(theta), radius / height);
-    GMANVector normal = gman::transformNormal(placement, objNormal);
+    auto objNormal = GMANVector((RtFloat)cos(theta), (RtFloat)sin(theta), radius / height);
+    auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
-    GMANVector objDPdu;
-    GMANVector objDPdv;
+    auto objDPdu = GMANVector();
+    auto objDPdv = GMANVector();
     if ((RtFloat)root.px != 0.0 || (RtFloat)root.py != 0.0)
       coneTangents(height, radius, thetamaxRad, theta, root.px, root.py, objDPdu, objDPdv);
 
-    GMANHit candidate;
+    auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;

@@ -50,16 +50,16 @@ namespace {
 // x^2+y^2+z^2), and (U(t))^2 - 4*R^2*Q(t) == 0, Q(t) == x(t)^2+y(t)^2.
 void torusQuarticCoefficients(double sox, double soy, double soz, double dx, double dy, double dz, double dirSq,
                               double R, double r, double& a, double& b, double& c, double& d, double& e) {
-  double const K = R * R - r * r;
-  double const S0 = sox * sox + soy * soy + soz * soz;
-  double const S1 = sox * dx + soy * dy + soz * dz;
-  double const Q0 = sox * sox + soy * soy;
-  double const Q1 = sox * dx + soy * dy;
-  double const Q2 = dx * dx + dy * dy;
+  const auto K = R * R - r * r;
+  const auto S0 = sox * sox + soy * soy + soz * soz;
+  const auto S1 = sox * dx + soy * dy + soz * dz;
+  const auto Q0 = sox * sox + soy * soy;
+  const auto Q1 = sox * dx + soy * dy;
+  const auto Q2 = dx * dx + dy * dy;
 
-  double const U0 = S0 + K;
-  double const U1 = 2.0 * S1;
-  double const U2 = dirSq;
+  const auto U0 = S0 + K;
+  const auto U1 = 2.0 * S1;
+  const auto U2 = dirSq;
 
   a = U2 * U2;
   b = 2.0 * U1 * U2;
@@ -78,7 +78,7 @@ void torusQuarticCoefficients(double sox, double soy, double soz, double dx, dou
 // past hiBound; otherwise writes v, computed from it through
 // GMANTorus::getLocation's own inverse (phimin and phimax unsorted).
 bool torusBandParameter(double phiDeg, double loBound, double hiBound, double phimin, double phimax, double& v) {
-  double const candidate = loBound + std::fmod(std::fmod(phiDeg - loBound, 360.0) + 360.0, 360.0);
+  const auto candidate = loBound + std::fmod(std::fmod(phiDeg - loBound, 360.0) + 360.0, 360.0);
   if (!(candidate <= hiBound))
     return false;
   v = (candidate - phimin) / (phimax - phimin);
@@ -87,9 +87,11 @@ bool torusBandParameter(double phiDeg, double loBound, double hiBound, double ph
 
 void torusTangents(double R, double r, double thetamaxRad, double phiSpanDeg, double px, double py, double pz,
                    double radial, GMANVector& dPdu, GMANVector& dPdv) {
-  double const cosTheta = px / radial, sinTheta = py / radial;
-  double const cosPhi = (radial - R) / r, sinPhi = pz / r;
-  double const alongV = phiSpanDeg * DEGTORAD * r;
+  const auto cosTheta = px / radial;
+  const auto sinTheta = py / radial;
+  const auto cosPhi = (radial - R) / r;
+  const auto sinPhi = pz / r;
+  const auto alongV = phiSpanDeg * DEGTORAD * r;
   dPdu = GMANVector((RtFloat)(-thetamaxRad * py), (RtFloat)(thetamaxRad * px), 0.0);
   dPdv = GMANVector((RtFloat)(-alongV * sinPhi * cosTheta), (RtFloat)(-alongV * sinPhi * sinTheta),
                     (RtFloat)(alongV * cosPhi));
@@ -109,8 +111,8 @@ GMANRayTorus::GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phi
   // full revolution. Absolute values keep the box finite and well-ordered
   // even for a majorradius/minorradius pair intersect() itself rejects
   // (the spindle/horn torus, a negative radius).
-  RtFloat const majorAbs = (RtFloat)std::fabs(majorradius);
-  RtFloat const minorAbs = (RtFloat)std::fabs(minorradius);
+  const auto majorAbs = (RtFloat)std::fabs(majorradius);
+  const auto minorAbs = (RtFloat)std::fabs(minorradius);
   bbox = gman::revolutionBBox(objectToCamera->forward(), majorAbs + minorAbs, -minorAbs, minorAbs);
 }
 
@@ -145,48 +147,53 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
   // hits nothing here, while GMANTorus::getLocation sweeps a real
   // clockwise wedge for one. Which behavior is right is undecided.
 
-  GMANPoint const objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
-  GMANVector const objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
+  const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
+  const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
 
-  gman::ShiftedRay shifted;
+  auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, majorradius + minorradius, shifted))
     return false;
 
-  double const R = majorradius, r = minorradius;
-  double a = 0.0, b = 0.0, c = 0.0, d = 0.0, e = 0.0;
+  const auto R = static_cast<double>(majorradius);
+  const auto r = static_cast<double>(minorradius);
+  auto a = 0.0;
+  auto b = 0.0;
+  auto c = 0.0;
+  auto d = 0.0;
+  auto e = 0.0;
   torusQuarticCoefficients(shifted.ox, shifted.oy, shifted.oz, shifted.dx, shifted.dy, shifted.dz, shifted.dirSq, R, r,
                            a, b, c, d, e);
 
   double localRoots[4];
-  int const numRoots = gman::solveQuartic(a, b, c, d, e, localRoots);
+  const auto numRoots = gman::solveQuartic(a, b, c, d, e, localRoots);
   if (numRoots == 0)
     return false;
 
-  double const thetamaxRad = thetamax / 360.0 * 2.0 * std::numbers::pi;
-  double const loBound = GMANMin<double>(phimin, phimax);
-  double const hiBound = GMANMax<double>(phimin, phimax);
+  const auto thetamaxRad = thetamax / 360.0 * 2.0 * std::numbers::pi;
+  const auto loBound = GMANMin<double>(phimin, phimax);
+  const auto hiBound = GMANMax<double>(phimin, phimax);
 
   // Roots nearest first, falling through on a wedge, band or interval
   // miss: a root can fail any of the three while a later one is still the
   // hit (GMANRaySphere's own pattern).
-  for (int i = 0; i < numRoots; ++i) {
-    double const tLocal = localRoots[i];
-    gman::ShiftedRootPoint const root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
+  for (auto i = 0; i < numRoots; ++i) {
+    const auto tLocal = localRoots[i];
+    const auto root = gman::shiftedRootPoint(shifted, tLocal, placement.forward());
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    double rawTheta = std::atan2(root.py, root.px);
+    auto rawTheta = std::atan2(root.py, root.px);
     if (rawTheta < 0.0)
       rawTheta += 2.0 * std::numbers::pi;
     if (!(rawTheta <= thetamaxRad))
       continue;
 
-    double const radial =
+    const auto radial =
         std::sqrt(root.px * root.px + root.py * root.py); // > 0: minorradius < majorradius, guarded above.
-    double const phiRad = std::atan2(root.pz, radial - R);
-    double const phiDeg0 = phiRad / DEGTORAD;
+    const auto phiRad = std::atan2(root.pz, radial - R);
+    const auto phiDeg0 = phiRad / DEGTORAD;
 
-    double v = 0.0;
+    auto v = 0.0;
     if (!torusBandParameter(phiDeg0, loBound, hiBound, phimin, phimax, v))
       continue;
 
@@ -194,17 +201,17 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     // (radius R around z) to the hit point. cos(theta) == px/radial,
     // sin(theta) == py/radial, cos(phi) == (radial-R)/r, sin(phi) == pz/r
     // -- GMANTorus::getNormal's own formula before its normalization.
-    double const cosPhi = (radial - R) / r;
-    GMANVector objNormal((RtFloat)(cosPhi * root.px / radial), (RtFloat)(cosPhi * root.py / radial),
-                         (RtFloat)(root.pz / r));
-    GMANVector normal = gman::transformNormal(placement, objNormal);
+    const auto cosPhi = (radial - R) / r;
+    auto objNormal =
+        GMANVector((RtFloat)(cosPhi * root.px / radial), (RtFloat)(cosPhi * root.py / radial), (RtFloat)(root.pz / r));
+    auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
-    GMANVector objDPdu;
-    GMANVector objDPdv;
+    auto objDPdu = GMANVector();
+    auto objDPdv = GMANVector();
     torusTangents(R, r, thetamaxRad, (double)phimax - phimin, root.px, root.py, root.pz, radial, objDPdu, objDPdv);
 
-    GMANHit candidate;
+    auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;

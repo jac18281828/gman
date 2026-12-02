@@ -76,11 +76,11 @@ GMANColor const kShaderWeight(1.0f, 0.5f, 0.25f);
 // black, and the occluder attenuates by Os rather than by the hit
 // alone, so a blocker meant to fully occlude has to say so.
 gman::Owned<GMANRaySphere> sphereAt(RtFloat radius, RtFloat cx, RtFloat cy, RtFloat cz) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(cx, cy, cz);
   const auto transform = makeTransform(place);
   auto sphere = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
-  gman::Appearance opaque;
+  auto opaque = gman::Appearance();
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(opaque);
   return sphere;
@@ -98,7 +98,7 @@ public:
 };
 
 gman::Owned<GMANRaySphere> sphereWith(gman::Appearance const& appearance) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeTransform(place));
   sphere->setAppearance(appearance);
   return sphere;
@@ -122,20 +122,21 @@ bool near(RtFloat a, RtFloat b) { return std::fabs(a - b) <= kRelativeTolerance 
 // origin to a point light at x = 5, crossing the sphere's two surfaces at
 // normal incidence.
 GMANColor walkThroughCentre(GMANRayOccluder const& occluder) {
-  GMANPoint const P(-5.0f, 0.0f, 0.0f);
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(5.0f, 0.0f, 0.0f), GMANVector());
+  const auto P = GMANPoint(-5.0f, 0.0f, 0.0f);
+  const auto light =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(5.0f, 0.0f, 0.0f), GMANVector());
   return occluder.transmission(light, P, GMANVector(1.0f, 0.0f, 0.0f), GMANVector(), 10.0f, 0.0f);
 }
 
 // ---- a shading occluder composites each blocker's shader-evaluated factor ----
 void testShadingOccluderMultipliesTwoCrossings() {
-  DielectricShader const shader;
-  GMANWorld world;
+  const auto shader = DielectricShader();
+  auto world = GMANWorld();
   world.add(sphereWith(shadedAppearance(shader)));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  gman::TextureCache textureCache;
-  GMANRayOccluder const occluder(bvh, GMANMatrix4(), textureCache);
+  auto textureCache = gman::TextureCache();
+  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
 
   const auto result = walkThroughCentre(occluder);
   const auto red = crossingFactor(kShaderOpacity.getRed(), kShaderWeight.getRed());
@@ -148,13 +149,13 @@ void testShadingOccluderMultipliesTwoCrossings() {
 
 // ---- a bvh-only occluder keeps 1 - Os per crossing ----
 void testBvhOnlyOccluderIgnoresTheShader() {
-  DielectricShader const shader;
+  const auto shader = DielectricShader();
   {
-    GMANWorld world;
+    auto world = GMANWorld();
     world.add(sphereWith(shadedAppearance(shader)));
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
 
     const auto result = walkThroughCentre(occluder);
     check(result.getRed() == 0.0f && result.getGreen() == 0.0f && result.getBlue() == 0.0f,
@@ -164,11 +165,11 @@ void testBvhOnlyOccluderIgnoresTheShader() {
   {
     auto partial = shadedAppearance(shader);
     partial.Os = GMANColor(0.5f, 0.25f, 0.0f);
-    GMANWorld world;
+    auto world = GMANWorld();
     world.add(sphereWith(partial));
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
 
     const auto result = walkThroughCentre(occluder);
     check(near(result.getRed(), 0.25f) && near(result.getGreen(), 0.5625f) && near(result.getBlue(), 1.0f),
@@ -178,12 +179,12 @@ void testBvhOnlyOccluderIgnoresTheShader() {
 
 // ---- a shading occluder still blocks an opaque null-shader sphere ----
 void testShadingOccluderBlocksOpaqueNullShader() {
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(sphereAt(1.0f, 0.0f, 0.0f, 0.0f));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  gman::TextureCache textureCache;
-  GMANRayOccluder const occluder(bvh, GMANMatrix4(), textureCache);
+  auto textureCache = gman::TextureCache();
+  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
 
   const auto result = walkThroughCentre(occluder);
   check(result.getRed() == 0.0f && result.getGreen() == 0.0f && result.getBlue() == 0.0f,
@@ -192,9 +193,9 @@ void testShadingOccluderBlocksOpaqueNullShader() {
 
 // ---- a point light's own distance bounds the shadow ray ----
 void testPointLightDistanceBoundsTheShadowRay() {
-  GMANPoint const P(0.0f, 0.0f, 0.0f);
-  GMANPoint const lightPos(0.0f, 0.0f, 10.0f);
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
+  const auto P = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto lightPos = GMANPoint(0.0f, 0.0f, 10.0f);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
   auto towardLight = GMANVector(P, lightPos);
   const auto distance = gman::magnitude(towardLight);
   towardLight = gman::normalized(towardLight).value_or(towardLight);
@@ -202,11 +203,11 @@ void testPointLightDistanceBoundsTheShadowRay() {
   {
     // GMANWorld owns what it holds and destroys it with itself,
     // so no primitive is deleted here.
-    GMANWorld world;
+    auto world = GMANWorld();
     world.add(sphereAt(1.0f, 0.0f, 0.0f, 15.0f)); // beyond the light
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
 
     // P is a free-space point, not on any primitive: Ng is the zero
     // vector and surfaceMagnitude is 0.0, the header's own contract for
@@ -217,11 +218,11 @@ void testPointLightDistanceBoundsTheShadowRay() {
   }
 
   {
-    GMANWorld world;
+    auto world = GMANWorld();
     world.add(sphereAt(1.0f, 0.0f, 0.0f, 5.0f)); // between P and the light
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
 
     const auto result = occluder.transmission(light, P, towardLight, GMANVector(), distance, 0.0f);
     check(result.getRed() < 0.01f && result.getGreen() < 0.01f && result.getBlue() < 0.01f,
@@ -238,20 +239,20 @@ void testPointLightDistanceBoundsTheShadowRay() {
 // hit points carry that scale's coordinate magnitude, the way a scaled
 // RIB scene would.
 void testSelfShadowAtScale(RtFloat scale) {
-  GMANWorld world;
+  auto world = GMANWorld();
   // sphereAt returns an owner that world takes over; the world destroys
   // the sphere with itself.
   auto sphereOwner = sphereAt(scale, 0.0f, 0.0f, 0.0f);
   auto* const sphere = sphereOwner.get();
   world.add(std::move(sphereOwner));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
+  const auto occluder = GMANRayOccluder(bvh);
 
   auto lightDir = GMANVector(1.0f, 0.6f, 0.3f); // off-axis, so many samples graze
   lightDir = gman::normalized(lightDir).value_or(lightDir);
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
-                        GMANVector(-lightDir.getX(), -lightDir.getY(), -lightDir.getZ()));
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
+                               GMANVector(-lightDir.getX(), -lightDir.getY(), -lightDir.getZ()));
 
   constexpr int kThetaSteps = 72;
   constexpr int kPhiSteps = 36;
@@ -261,12 +262,12 @@ void testSelfShadowAtScale(RtFloat scale) {
     const auto theta = (RtFloat)ti / (RtFloat)kThetaSteps * 2.0f * std::numbers::pi_v<RtFloat>;
     for (auto pi = 1; pi < kPhiSteps; ++pi) { // skip the poles: theta is undefined there
       const auto phi = (RtFloat)pi / (RtFloat)kPhiSteps * std::numbers::pi_v<RtFloat>;
-      GMANVector const dir((RtFloat)(std::sin(phi) * std::cos(theta)), (RtFloat)(std::sin(phi) * std::sin(theta)),
-                           (RtFloat)std::cos(phi));
-      GMANPoint const origin(dir.getX() * 5.0f * scale, dir.getY() * 5.0f * scale, dir.getZ() * 5.0f * scale);
-      GMANVector const direction(origin, GMANPoint(0.0f, 0.0f, 0.0f));
-      GMANRay const ray(origin, direction);
-      GMANHit hit;
+      const auto dir = GMANVector((RtFloat)(std::sin(phi) * std::cos(theta)),
+                                  (RtFloat)(std::sin(phi) * std::sin(theta)), (RtFloat)std::cos(phi));
+      const auto origin = GMANPoint(dir.getX() * 5.0f * scale, dir.getY() * 5.0f * scale, dir.getZ() * 5.0f * scale);
+      const auto direction = GMANVector(origin, GMANPoint(0.0f, 0.0f, 0.0f));
+      const auto ray = GMANRay(origin, direction);
+      auto hit = GMANHit();
       if (!sphere->intersect(ray, hit)) {
         continue;
       }
@@ -299,18 +300,18 @@ void testSelfShadowAtScale(RtFloat scale) {
 // zmin/zmax band check is precision-fragile at small radius -- a separate,
 // pre-existing concern this test does not need to exercise.
 void testBlockerRelightsAtScale(RtFloat scale) {
-  GMANPoint const P(0.0f, 0.0f, 0.0f);
-  GMANPoint const lightPos(0.0f, 0.0f, 10.0f * scale);
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
+  const auto P = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto lightPos = GMANPoint(0.0f, 0.0f, 10.0f * scale);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), lightPos, GMANVector());
   auto towardLight = GMANVector(P, lightPos);
   const auto distance = gman::magnitude(towardLight);
   towardLight = gman::normalized(towardLight).value_or(towardLight);
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(sphereAt(scale, 0.4f * scale, 0.0f, 5.0f * scale)); // between P and the light, off-axis
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
+  const auto occluder = GMANRayOccluder(bvh);
 
   // P is a free-space point, not on any primitive -- Ng is the zero vector
   // the header's own contract names for that case. No offset scale would

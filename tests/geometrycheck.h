@@ -86,8 +86,8 @@ template <typename T> std::vector<T> partsOf(gman::Vector4<T> const& v) {
 
 template <typename T, std::size_t N> std::vector<T> partsOf(gman::Matrix<T, N> const& m) {
   auto all = std::vector<T>();
-  for (std::size_t i = 0; i < N; ++i) {
-    for (std::size_t j = 0; j < N; ++j) {
+  for (auto i = std::size_t{0}; i < N; ++i) {
+    for (auto j = std::size_t{0}; j < N; ++j) {
       all.push_back(m[i][j]);
     }
   }
@@ -126,8 +126,8 @@ template <typename T> std::vector<T> partsOf(std::vector<T> const& values) { ret
 
 template <typename T> std::vector<T> partsOf(T const (&m)[4][4]) {
   auto all = std::vector<T>();
-  for (std::size_t i = 0; i < 4; ++i) {
-    for (std::size_t j = 0; j < 4; ++j) {
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
       all.push_back(m[i][j]);
     }
   }
