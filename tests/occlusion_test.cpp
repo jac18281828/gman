@@ -175,6 +175,22 @@ void checkTerminatorCallDefaultsToTransmission() {
 
 } // namespace
 
+// A point at the eye has no view direction, so no highlight: specular() of a
+// zero view vector is black where the light, seen along the normal, lights it.
+void checkSpecularWithoutAViewDirectionIsBlack() {
+  auto point = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, 5.0f), GMANVector());
+  auto env = GMANSurfaceEnv();
+  env.P = GMANPoint(0.0f, 0.0f, 0.0f);
+  env.lights = {&point};
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto roughness = 0.5f;
+
+  check(env.specular(n, GMANVector(0.0f, 0.0f, 1.0f), roughness).getRed() > 0.0f,
+        "specular: the light highlights a point seen along the normal");
+  check(colorNear(env.specular(n, GMANVector(0.0f, 0.0f, 0.0f), roughness), GMANColor(0.0f, 0.0f, 0.0f), kTol),
+        "specular: a zero view vector contributes black");
+}
+
 int main() {
   auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(0.2f, 0.2f, 0.2f), GMANPoint(), GMANVector());
   // direction is light -> scene; (0,0,-1) makes toward-light (0,0,1), the
@@ -238,6 +254,7 @@ int main() {
 
   checkOccluderReceivesNg();
   checkTerminatorCallDefaultsToTransmission();
+  checkSpecularWithoutAViewDirectionIsBlack();
 
   return checkSummary(
       "GMANSurfaceEnv's occlusion hook: diffuse()/specular() consult it per channel, ambient() does not");

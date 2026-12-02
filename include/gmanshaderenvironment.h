@@ -262,9 +262,15 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     return sum;
   }
 
+  // Black where v has no direction: a point with no view direction has no
+  // highlight.
   GMANColor specular(const GMANVector& n, const GMANVector& v, RtFloat roughness) const {
+    const auto view = gman::normalized(v);
+    if (!view) {
+      return GMANColor();
+    }
     const auto nn = gman::normalized(n).value_or(n);
-    const auto vv = gman::normalized(v).value_or(v);
+    auto const& vv = *view;
     GMANColor sum;
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
