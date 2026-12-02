@@ -184,68 +184,69 @@ concept LengthVector = requires { typename VectorTraits<V>::Scalar; };
 
 template <LengthVector V> using VectorScalar = typename VectorTraits<V>::Scalar;
 
-struct VectorScaling {
-  template <LengthVector V> static std::array<VectorScalar<V>, VectorTraits<V>::components> parts(V const& v) {
-    if constexpr (VectorTraits<V>::components == 4) {
-      return {v.getX(), v.getY(), v.getZ(), v.getW()};
-    } else {
-      return {v.getX(), v.getY(), v.getZ()};
-    }
-  }
+namespace vectormath {
 
-  template <LengthVector V> static VectorScalar<V> squaredSum(V const& v) {
-    const auto x = v.getX();
-    const auto y = v.getY();
-    const auto z = v.getZ();
-    if constexpr (VectorTraits<V>::components == 4) {
-      const auto w = v.getW();
-      return x * x + y * y + z * z + w * w;
-    } else {
-      return x * x + y * y + z * z;
-    }
+template <LengthVector V> std::array<VectorScalar<V>, VectorTraits<V>::components> parts(V const& v) {
+  if constexpr (VectorTraits<V>::components == 4) {
+    return {v.getX(), v.getY(), v.getZ(), v.getW()};
+  } else {
+    return {v.getX(), v.getY(), v.getZ()};
   }
+}
 
-  /* The largest component magnitude of parts when every component is finite,
-   * else NaN. */
-  template <typename T, std::size_t N> static T finitePeak(std::array<T, N> const& parts) {
-    auto peak = T{0};
-    for (const auto part : parts) {
-      if (!std::isfinite(part)) {
-        return std::numeric_limits<T>::quiet_NaN();
-      }
-      peak = std::max(peak, std::abs(part));
-    }
-    return peak;
+template <LengthVector V> VectorScalar<V> squaredSum(V const& v) {
+  const auto x = v.getX();
+  const auto y = v.getY();
+  const auto z = v.getZ();
+  if constexpr (VectorTraits<V>::components == 4) {
+    const auto w = v.getW();
+    return x * x + y * y + z * z + w * w;
+  } else {
+    return x * x + y * y + z * z;
   }
+}
 
-  /* The length of parts, whose squared sum is squaredSum, scaled by the largest
-   * component so that neither the squares underflow nor the sum overflow. The
-   * zero vector and a vector with a non-finite component take the root of
-   * squaredSum. */
-  template <typename T, std::size_t N> static T scaledLength(std::array<T, N> const& parts, T squaredSum) {
-    const auto peak = finitePeak(parts);
-    if (!(peak > 0)) {
-      return std::sqrt(squaredSum);
+/* The largest component magnitude of parts when every component is finite,
+ * else NaN. */
+template <typename T, std::size_t N> T finitePeak(std::array<T, N> const& parts) {
+  auto peak = T{0};
+  for (const auto part : parts) {
+    if (!std::isfinite(part)) {
+      return std::numeric_limits<T>::quiet_NaN();
     }
-    auto scaledSum = T{0};
-    for (const auto part : parts) {
-      const auto ratio = part / peak;
-      scaledSum += ratio * ratio;
-    }
-    return peak * std::sqrt(scaledSum);
+    peak = std::max(peak, std::abs(part));
   }
-};
+  return peak;
+}
+
+/* The length of parts, whose squared sum is squaredSum, scaled by the largest
+ * component so that neither the squares underflow nor the sum overflow. The
+ * zero vector and a vector with a non-finite component take the root of
+ * squaredSum. */
+template <typename T, std::size_t N> T scaledLength(std::array<T, N> const& parts, T squaredSum) {
+  const auto peak = finitePeak(parts);
+  if (!(peak > 0)) {
+    return std::sqrt(squaredSum);
+  }
+  auto scaledSum = T{0};
+  for (const auto part : parts) {
+    const auto ratio = part / peak;
+    scaledSum += ratio * ratio;
+  }
+  return peak * std::sqrt(scaledSum);
+}
+} // namespace vectormath
 
 /// The Euclidean length of v, within 4 ulps for a finite vector at any scale: zero only for the zero vector and
 /// infinite only when the true length exceeds the largest finite value. A vector with a non-finite component has the
 /// root of its squared sum: infinity for an infinite component and NaN when any component is NaN. Defined for Vector,
 /// Normal and Vector4, which counts its fourth component.
 template <LengthVector V> VectorScalar<V> magnitude(V const& v) {
-  const auto squaredSum = VectorScaling::squaredSum(v);
+  const auto squaredSum = vectormath::squaredSum(v);
   if (std::isnormal(squaredSum)) {
     return std::sqrt(squaredSum);
   }
-  return VectorScaling::scaledLength(VectorScaling::parts(v), squaredSum);
+  return vectormath::scaledLength(vectormath::parts(v), squaredSum);
 }
 
 /// v scaled to unit length, of v's own type, or empty when v has no direction: the zero vector or a vector with a
@@ -256,7 +257,7 @@ template <LengthVector V> std::optional<V> normalized(V const& v) {
   if (std::isnormal(length)) {
     return v / length;
   }
-  const auto peak = VectorScaling::finitePeak(VectorScaling::parts(v));
+  const auto peak = vectormath::finitePeak(vectormath::parts(v));
   if (!(peak > 0)) {
     return std::nullopt;
   }
