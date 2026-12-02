@@ -87,15 +87,16 @@ GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
 // t = (pi/2 - lat) / pi, since t=0 is gman::Texture's own top row and the
 // top of the picture is the north pole. environment() does no space
 // conversion; the shader picks the space R is given in, as RSL's does.
+// An R with no direction, the zero vector or one with a non-finite
+// component, looks up black.
 GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const& R) const {
-  auto r = GMANVector(R);
-  if (gman::magnitude(r) == 0) {
+  const auto unit = gman::normalized(R);
+  if (!unit) {
     return GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
   }
-  r = gman::normalized(r).value_or(r);
 
-  auto lat = (RtFloat)std::asin(r.getZ());
-  auto lon = (RtFloat)std::atan2(r.getY(), r.getX());
+  auto lat = (RtFloat)std::asin(unit->getZ());
+  auto lon = (RtFloat)std::atan2(unit->getY(), unit->getX());
   if (lon < 0) {
     lon += RtFloat(2.0) * std::numbers::pi_v<RtFloat>;
   }

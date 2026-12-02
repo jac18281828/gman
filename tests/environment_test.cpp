@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -251,6 +252,13 @@ void testDirectLookups(std::string const& map) {
   checkColorNear(env.environment(map, GMANVector((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0)),
                  GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0), (RtFloat)1.0e-6,
                  "environment: R=0 returns black");
+  const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+  const auto infinity = std::numeric_limits<RtFloat>::infinity();
+  const auto notANumber = std::numeric_limits<RtFloat>::quiet_NaN();
+  checkColorNear(env.environment(map, GMANVector(infinity, (RtFloat)0.0, (RtFloat)0.0)), black, (RtFloat)1.0e-6,
+                 "environment: R=(inf, 0, 0) returns black");
+  checkColorNear(env.environment(map, GMANVector(notANumber, (RtFloat)0.0, (RtFloat)0.0)), black, (RtFloat)1.0e-6,
+                 "environment: R=(NaN, 0, 0) returns black");
 }
 
 // A direction at lon just below 2*pi blends texel (7, j) with (0, j) --
