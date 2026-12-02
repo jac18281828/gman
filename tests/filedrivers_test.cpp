@@ -62,7 +62,7 @@ std::string driversLine(std::string const& text) {
 }
 
 // The name of the driver `extension` selects, or "" when the lookup throws.
-std::string driverNamed(std::string const& extension) {
+std::string driverFor(std::string const& extension) {
   try {
     const auto output = gman::makeFileOutput(extension, "filedrivers_lookup.out", 1, 1);
     auto const* const entry = gman::fileDriverEntry(*output);
@@ -90,13 +90,31 @@ std::string displayScene(std::string const& output) {
          "\" \"file\" \"rgb\"\n"
          "Format 16 16 1\n"
          "Projection \"perspective\" \"fov\" [45]\n"
+         "Translate 0 0 5\n"
          "WorldBegin\n"
          "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
-         "AttributeBegin\n"
-         "  Translate 0 0 5\n"
-         "  Sphere 1 -1 1 360\n"
-         "AttributeEnd\n"
+         "Sphere 1 -1 1 360\n"
          "WorldEnd\n";
+}
+
+void checkPpmLookup() {
+  check(driverFor("pnm") == "pnm", "extension pnm selects the pnm driver");
+  check(driverFor("ppm") == "pnm", "extension ppm selects the pnm driver");
+}
+
+void checkPpmRender(std::string const& gman, GMANRunOptions const& options) {
+  const std::string ppm = "filedrivers.ppm";
+  const std::string pnm = "filedrivers.pnm";
+  std::remove(ppm.c_str());
+  std::remove(pnm.c_str());
+  writeFile("filedrivers_ppm.rib", displayScene(ppm));
+  writeFile("filedrivers_pnm.rib", displayScene(pnm));
+  check(runGman(gman, {"filedrivers_ppm.rib"}, options).exitStatus == 0, "a .ppm Display renders");
+  check(runGman(gman, {"filedrivers_pnm.rib"}, options).exitStatus == 0, "a .pnm Display renders");
+  const auto ppmBytes = readFile(ppm);
+  check(!ppmBytes.empty(), "the .ppm file is non-empty");
+  check(ppmBytes.rfind("P6", 0) == 0, "the .ppm file begins P6");
+  check(ppmBytes == readFile(pnm), "a .ppm Display writes the same bytes as a .pnm Display");
 }
 
 } // namespace
@@ -117,21 +135,8 @@ int main(int argc, char* argv[]) {
   check(driversLine(run.output) == expected,
         "gman --version's drivers: line matches this build (\"" + expected + "\")");
 
-  check(driverNamed("pnm") == "pnm", "extension pnm selects the pnm driver");
-  check(driverNamed("ppm") == "pnm", "extension ppm selects the pnm driver");
-
-  const std::string ppm = "filedrivers.ppm";
-  const std::string pnm = "filedrivers.pnm";
-  std::remove(ppm.c_str());
-  std::remove(pnm.c_str());
-  writeFile("filedrivers_ppm.rib", displayScene(ppm));
-  writeFile("filedrivers_pnm.rib", displayScene(pnm));
-  check(runGman(gman, {"filedrivers_ppm.rib"}, options).exitStatus == 0, "a .ppm Display renders");
-  check(runGman(gman, {"filedrivers_pnm.rib"}, options).exitStatus == 0, "a .pnm Display renders");
-  const auto ppmBytes = readFile(ppm);
-  check(!ppmBytes.empty(), "the .ppm file is non-empty");
-  check(ppmBytes.rfind("P6", 0) == 0, "the .ppm file begins P6");
-  check(ppmBytes == readFile(pnm), "a .ppm Display writes the same bytes as a .pnm Display");
+  checkPpmLookup();
+  checkPpmRender(gman, options);
 
   return checkSummary("gman --version reports this build's file drivers; ppm selects the pnm driver");
 }
