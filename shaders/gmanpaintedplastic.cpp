@@ -139,9 +139,11 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
   const auto alongNormal = (RtFloat)2.0 * texel.getBlue() - (RtFloat)1.0;
   const auto alongBitangent = normalgreendown ? alongGreen : -alongGreen;
 
-  auto bent = *tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal;
-  bent = gman::normalized(bent).value_or(bent);
-  return gman::ensureValidReflection(se.Ng, -se.I, bent);
+  const auto bent = gman::normalized(*tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal);
+  if (!bent) {
+    return se.N;
+  }
+  return gman::ensureValidReflection(se.Ng, -se.I, *bent);
 }
 
 RtVoid paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {

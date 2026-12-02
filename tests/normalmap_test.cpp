@@ -69,12 +69,12 @@ double dot(GMANVector const& a, GMANVector const& b) {
   return (double)a.getX() * b.getX() + (double)a.getY() * b.getY() + (double)a.getZ() * b.getZ();
 }
 
-bool writeMap(std::string const& path, Texel texel) {
+bool writeRow(std::string const& path, std::vector<Texel> const& texels) {
   auto* tif = TIFFOpen(path.c_str(), "w");
   if (tif == nullptr) {
     return false;
   }
-  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, (uint32_t)1);
+  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, (uint32_t)texels.size());
   TIFFSetField(tif, TIFFTAG_IMAGELENGTH, (uint32_t)1);
   TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
   TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, 3);
@@ -82,11 +82,16 @@ bool writeMap(std::string const& path, Texel texel) {
   TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
   TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
   TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, 1);
-  unsigned char row[3] = {texel.r, texel.g, texel.b};
-  const auto ok = TIFFWriteScanline(tif, row, 0, 0) >= 0;
+  auto row = std::vector<unsigned char>();
+  for (auto const& texel : texels) {
+    row.insert(row.end(), {texel.r, texel.g, texel.b});
+  }
+  const auto ok = TIFFWriteScanline(tif, row.data(), 0, 0) >= 0;
   TIFFClose(tif);
   return ok;
 }
+
+bool writeMap(std::string const& path, Texel texel) { return writeRow(path, {texel}); }
 
 double decode(unsigned char channel) { return 2.0 * (channel / 255.0) - 1.0; }
 
@@ -187,6 +192,8 @@ void checkNear(double got, double want, std::string const& what) {
 Texel const kRedTilt{191, 128, 238};
 Texel const kGreenTilt{128, 191, 238};
 Texel const kFlat{128, 128, 255};
+Texel const kBlack{0, 0, 0};
+Texel const kWhite{255, 255, 255};
 
 GMANVector normalAxis() { return vec(0.0, 0.0, 1.0); }
 GMANVector plusX() { return vec(1.0, 0.0, 0.0); }
@@ -308,6 +315,14 @@ void testDegenerateFrame() {
   checkDegenerate(nearlyParallel, "near-degenerate frame, dPdu 1e-5 off N");
 }
 
+void testZeroLengthBentNormal() {
+  auto mapped = Card(Setup{"normalmap_midgrey.tif", std::nullopt, Frame{}, alongX()});
+  auto unmapped = Card(Setup{"", std::nullopt, Frame{}, alongX()});
+  check(unmapped.ci().getRed() > 0.0f, "zero-length bent normal: the no-map value is lit");
+  check(sameColor(mapped.ci(), unmapped.ci()),
+        "zero-length bent normal: computeCi equals the no-map value channel for channel");
+}
+
 void testClosure() {
   const auto wo = vec(0.0, 0.0, 1.0);
   auto wi = vec(-1.0, 0.0, 0.3);
@@ -328,6 +343,7 @@ int main() {
   check(writeMap("normalmap_redtilt.tif", kRedTilt), "the red-tilt map writes");
   check(writeMap("normalmap_greentilt.tif", kGreenTilt), "the green-tilt map writes");
   check(writeMap("normalmap_flat.tif", kFlat), "the flat map writes");
+  check(writeRow("normalmap_midgrey.tif", {kBlack, kWhite}), "the black-and-white map writes");
 
   testNoMap();
   testRedTilt();
@@ -340,6 +356,7 @@ int main() {
   testFadeNearTerminator();
   testFlatMap();
   testDegenerateFrame();
+  testZeroLengthBentNormal();
   testClosure();
 
   return checkSummary("paintedplastic bends its shading normal by a tangent-space map in computeCi and bsdf");
