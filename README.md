@@ -8,7 +8,7 @@ Begun in [1999](https://gman-toolkit.sourceforge.net), revived in [2026](https:/
 
 ## Install
 
-GMAN 1.5.0 ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64 on the
+GMAN ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64 on the
 [releases page](https://github.com/jac18281828/gman/releases). gman links libtiff, libpng, libjpeg
 and zlib at run time. On Linux:
 
@@ -25,38 +25,35 @@ brew install libtiff libpng jpeg
 Download the tarball for your platform, unpack it, `cd` into the folder and run the installer:
 
 ```sh
-tar xzf gman-1.5.0-linux-x86_64.tar.gz
-cd gman-1.5.0-linux-x86_64
-sudo ./install.sh
+tar xzf gman-X.Y.Z-linux-x86_64.tar.gz
+cd gman-X.Y.Z-linux-x86_64
+./install.sh
 ```
 
-`install.sh` installs `bin/`, `lib/` and `include/`, that is the `gman` program, its renderer and
-shader plugins, the three libraries below and their headers, into `/usr/local`, which needs `sudo`.
-It then runs the installed `gman --version`, and on macOS clears the download quarantine from the
-files it wrote.
+`install.sh` installs `bin/`, `lib/` and `include/`: the `gman` program, its plugins, three
+libraries and their headers. The default install location is `/usr/local`. The installer runs the
+installed `gman --version`, and on macOS clears the download quarantine from the files it wrote.
 
-- `./install.sh --prefix "$HOME/.local"` installs into a directory of your own, with no `sudo`.
-- `sudo ./install.sh --uninstall` removes exactly the files the install wrote, and each directory
-  it created that is now empty. `--prefix` names the same directory in both commands. The list of
-  files is `share/gman/install_manifest.txt` under the prefix, and installing over an earlier
-  install removes that one first.
-- `install.sh` leaves your `PATH` and shell profile alone. When the prefix's `bin` is not on
-  `PATH`, it says so and you add it.
-- `samples/` stays in the unpacked folder: `install.sh` does not install it, and the next section
-  renders from it.
+- `--prefix DIR` installs into `DIR`, for example `./install.sh --prefix "$HOME/.local"`.
+- `./install.sh --uninstall` removes every file the install wrote and each directory it left empty.
+- The list of installed files is saved in `share/gman/install_manifest.txt` under the prefix;
+  installing over an earlier install first uninstalls it.
+- `install.sh` leaves your `PATH` alone. When the prefix's `bin` is not on `PATH`, it says so.
+- `samples/` stays in the unpacked folder, and the next sections render from it.
 
 `lib/` holds three shared libraries; `libgman_ray` and `libgman_raster` build on `libgman`:
 
 - `libgman`, the RenderMan interface, the RIB parser, the shader and renderer contracts and the
-  image writers. Every program that links gman needs it.
+  image writers.
 - `libgman_ray`, the ray geometry, the BVH, the emitters and the indirect-light pass seam that the
   ray tracer, the path tracer and the radiosity pass share.
 - `libgman_raster`, the body, face and vertex model, the patch and polygon object manager and the
   polygon clipper that the z-buffer renderer uses.
 
-The renderers and shaders sit beside them as `lib<name>.so` plugins, which `gman` loads by bare
-name. On macOS a `lib<name>.so` in the directory you run `gman` from wins over the installed one, so
-run `gman` from a folder that holds no older gman `lib*.so`.
+The renderers and shaders sit beside them as `lib<name>.so` plugins, which `gman` loads by
+name. On macOS a `lib<name>.so` in the directory you run `gman` from is loaded
+before any installed version, so run `gman` on macOS from a folder that holds no older or
+development build of gman.
 
 To build gman yourself and install it with CMake, see [Build from source](#build-from-source).
 
@@ -68,11 +65,10 @@ From the unpacked folder:
 gman -r gmanraytracer samples/vase.rib
 ```
 
-That writes `vase.png` to the current directory, a quick ray-traced preview of the picture at the
-top, in a few seconds. The floor tiles come from `samples/floor16.tif`, a 16-bit TIFF that gman
-reads at full depth.
+That writes `vase.png` to the current directory, a quick ray-traced preview of
+the picture above, in a few seconds.
 
-The scene sets its own render: `Format 1280 800`, `PixelSamples 2 2`,
+The scene sets its own render options: `Format 1280 800`, `PixelSamples 2 2`,
 `PixelFilter "catmull-rom" 3 3` and `Quantize "rgba" 255 0 255 0`. Catmull-Rom keeps edges sharper
 than gman's default Gaussian filter, and the zero dither amplitude keeps the PNG small.
 
@@ -91,13 +87,8 @@ gman -r gmanpathtracer samples/vase.rib
 
 That overwrites `vase.png` with the picture at the top. Sixty-four paths through each of the four
 subpixels follow the light as it bounces off the walls, floor and table. The path tracer renders
-rows on every core, about 40 seconds on an Apple M3 Max, where the ray tracer takes two. It
-computes the bounce light the scene's `ambientlight` stood in for, so it skips that light and says
-so:
-
-```
-gmanpathtracer: skipped 1 ambientlight(s): the path tracer has no ambient term.
-```
+rows on every core, about 40 seconds on a modern machine, where the ray tracer
+takes two. The path tracer needs far more samples than this for a high-quality result.
 
 ## Light it with area lights
 
@@ -113,20 +104,16 @@ From the left: gold `shinymetal`, `glass`, a `mirror` that takes the wall's clay
 subpixel at 640 by 400, set by `Format` and `Option "pathtracer" "integer samples"` at the top of
 the file.
 
-The same materials make a still life in 
-[still-life-material](https://github.com/jac18281828/still-life-material), with a marble floor, a
-generated cactus and a glass ball that lenses it:
+The materials scene grew into its own example,
+[still-life-material](https://github.com/jac18281828/still-life-material).
 
 [![gman's path-traced still life: a gold-leaf ball, a glass ball, a potted cactus, a mirror ball and a blue torus on a marble floor](samples/still-life.png)](https://github.com/jac18281828/still-life-material)
 
-The picture is `make hq`'s render in that repository, 2,048 paths a pixel at 1920 by 1200, scaled to
-1280 by 800. A shader built there turns the gold ball to gold leaf.
+The picture is from `make hq` in that repository, 2,048 paths a pixel at 1920 by 1200, scaled to
+1280 by 800. `still-life-material` also demonstrates a custom shader for the gold leaf.
 
-The ray tracer lights the same scene from its area lights in about a second, without the bounce
-light: `gman -r gmanraytracer samples/materials.rib`. `Option "raytracer" "integer arealightsamples"`
-sets its draws per light, 4 by default.
-`Option "statistics" "integer progress" [1]` makes either tracer log one line per whole percent of rows
-finished, with the time elapsed and an estimate of the time left.
+`Option "statistics" "integer progress" [1]` tells the renderer to log one line per
+whole percent of rows finished, with the time elapsed and an estimate of the time left.
 
 ## Poke it
 
@@ -357,7 +344,17 @@ doc/           the 1999 design document
 
 `tests/rib/` holds 242 more scenes, the test suite's own and its corpus.
 
-## Related
+## Related projects
+
+Two scene repositories build against an installed gman and show a RenderMan project end to end,
+from RIB to finished render:
+
+- [still-life-material](https://github.com/jac18281828/still-life-material), the path-traced still
+  life above, with its procedural textures and an out-of-tree gold-leaf shader.
+- [venus](https://github.com/jac18281828/venus), the Birth of Venus as a dense triangle mesh, with
+  several shots, a turntable animation and a timing of the z-buffer against the ray tracer.
+
+## Further reading
 
 - [The RenderMan Interface Specification 3.2](https://paulbourke.net/dataformats/rib/RISpec3_2.pdf),
   the RIB and C API gman implements.
