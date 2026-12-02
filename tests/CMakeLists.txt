@@ -4480,9 +4480,9 @@ set_tests_properties(pathtracerdirect PROPERTIES
 
 # Next-event estimation on the floor scene: two point lights sum their own
 # terms, and Option "pathtracer" "string ambient" ["none"] skips ambientlight,
-# with a warning naming it and the count skipped. Linked against gman_pathtracer_objects, which still
-# compiles GMANPathtraceRenderer itself. See
-# tests/pathtracerdirectsum_test.cpp.
+# with a warning naming it and the count skipped. Linked against
+# gman_pathtracer_objects, which still compiles GMANPathtraceRenderer itself.
+# See tests/pathtracerdirectsum_test.cpp.
 add_executable(gman_pathtracerdirectsum pathtracerdirectsum_test.cpp)
 target_link_libraries(gman_pathtracerdirectsum PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 add_dependencies(gman_pathtracerdirectsum gman_matte)

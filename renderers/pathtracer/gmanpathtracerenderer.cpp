@@ -762,7 +762,7 @@ bool denoiseRequested(GMANOptions const& options) {
 }
 
 bool ambientDomeRequested(GMANOptions const& options) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "ambient");
+  auto const* const named = options.getNamedOption("pathtracer", "ambient");
   if (named == nullptr) {
     return true;
   }
@@ -936,7 +936,7 @@ void GMANPathtraceRenderer::setWorkers(RtInt workers) { requestedWorkers = worke
 void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    GMANOptions const& options, GMANAttributes const& /*attributes*/) {
   bvh.build(world);
-  GMANColor const dome = gatherLights(world, ambientDomeRequested(options));
+  auto const dome = gatherLights(world, ambientDomeRequested(options));
   droppedPaths = 0;
   guided = gman::GuidedImage();
   const auto denoise = denoiseRequested(options);

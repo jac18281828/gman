@@ -1,5 +1,5 @@
 ## A translucent red sphere before a green wall, seen directly and in a mirror of Kr 0.8; under the ray tracer alone,
-## since the path tracer reads no ambientlight. Not third-party.
+## since the path tracer lights ambientlight only as a dome for escaping paths. Not third-party.
 Display "raycomposite_ambient.tif" "file" "rgba"
 Format 64 48 1
 PixelSamples 2 2

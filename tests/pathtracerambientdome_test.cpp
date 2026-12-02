@@ -212,6 +212,9 @@ bool everyPixelBlack(Frame const& frame) {
 }
 
 bool samePixels(Frame const& a, Frame const& b) {
+  if (a.pixels.size() != b.pixels.size()) {
+    return false;
+  }
   for (std::size_t i = 0; i < a.pixels.size(); ++i) {
     for (int c = 0; c < 3; ++c) {
       if (channel(a.pixels[i], c) != channel(b.pixels[i], c)) {
@@ -219,7 +222,7 @@ bool samePixels(Frame const& a, Frame const& b) {
       }
     }
   }
-  return a.pixels.size() == b.pixels.size();
+  return true;
 }
 
 void testOpenDome(AmbientPair const& pair, Frame const& frame) {

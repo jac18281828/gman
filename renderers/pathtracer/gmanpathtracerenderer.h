@@ -61,12 +61,12 @@
  * dome's radiance once the path has scattered, and ends the path. The
  * emitter set is gman::emitters(world), gathered once at the top of
  * render(); an ambientlight is no emitter and lights escaping paths as the
- * dome. A non-finite path -- a NaN or
- * infinite channel anywhere in its throughput, radiance or coverage estimate
- * -- is dropped: it contributes zero to the slot's sums and is counted rather
- * than filtered. render() runs its rows through gman::parallelFor; each row is
- * its own unit of work, reading the BVH, the emitter set, the viewing system,
- * the options and the background as const and writing only its own slots of
+ * dome. A non-finite path -- a NaN or infinite channel anywhere in its
+ * throughput, radiance or coverage estimate -- is dropped: it contributes
+ * zero to the slot's sums and is counted rather than filtered. render() runs
+ * its rows through gman::parallelFor; each row is its own unit of work,
+ * reading the BVH, the emitter set, the viewing system, the options, the
+ * background and the ambient dome as const and writing only its own slots of
  * the sample buffer, its own dropped-path count and the gman::TextureCache of
  * the worker that runs it. Every random draw is a pure function of its slot,
  * so the image, its alpha, its depth and droppedPathCount() are the same at
@@ -169,9 +169,10 @@ private:
   // the denoise stage; empty otherwise.
   gman::GuidedImage guided;
 
-  // Fills emitters from world, and answers the dome's radiance, the sum of
-  // the distinct ambient lights' Cl gman::emitters reports beside them, or
-  // black and skippedAmbientLights their count when ambientDome is false.
+  // Fills emitters from world. Under ambientDome, answers the summed Cl of
+  // the distinct ambient lights gman::emitters reports and zeroes
+  // skippedAmbientLights; otherwise answers black and sets
+  // skippedAmbientLights to their count.
   GMANColor gatherLights(GMANWorld const& world, bool ambientDome);
 
   // Filters guided.color through gman::atrousDenoise, writes the result into
