@@ -188,6 +188,38 @@ void testEnumeration() {
   check(occurrences == 1, "enumeration: the warning names the count, 2 area-light primitive(s), exactly once");
 }
 
+// gman::emitters reports a world's distinct ambient lights in first-seen
+// order, replacing what the caller's vector held and keeping them out of the
+// emitters themselves.
+void testAmbientLightsFirstSeen() {
+  GMANLight const first(GMAN_LIGHT_AMBIENT, GMANColor(0.6f, 0.2f, 0.1f), GMANPoint(), GMANVector());
+  GMANLight const second(GMAN_LIGHT_AMBIENT, GMANColor(0.1f, 0.4f, 0.7f), GMANPoint(), GMANVector());
+  GMANLight const stale(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  GMANLight const point(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
+
+  auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
+  gman::Appearance sphereAppearance;
+  sphereAppearance.lights = {&first, &point, &second, &first};
+  sphere->setAppearance(sphereAppearance);
+
+  auto otherSphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
+  gman::Appearance otherAppearance;
+  otherAppearance.lights = {&second, &first};
+  otherSphere->setAppearance(otherAppearance);
+
+  GMANWorld world;
+  world.add(std::move(sphere));
+  world.add(std::move(otherSphere));
+
+  auto ambientLights = std::vector<GMANLight const*>{&stale};
+  check(ambientLights.size() == 1, "ambient lights: the vector holds an entry before the call");
+  auto const list = gman::emitters(world, &ambientLights);
+
+  check(ambientLights == std::vector<GMANLight const*>{&first, &second},
+        "ambient lights: the two distinct lights arrive in first-seen order, the stale entry replaced");
+  check(list.size() == 1 && list[0].light == &point, "ambient lights: only the point light is an emitter");
+}
+
 std::size_t countOccurrences(std::string const& text, std::string const& needle) {
   auto occurrences = std::size_t{0};
   for (auto pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) {
@@ -925,6 +957,7 @@ void testAppearanceExcludesAreaLight() {
 
 int main() {
   testEnumeration();
+  testAmbientLightsFirstSeen();
   testSingularEnumeration();
   testSingularEmitters();
   testPower();
