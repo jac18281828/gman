@@ -26,6 +26,7 @@
  * instance, the component, and the expected and actual values.
  */
 
+#include <concepts>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -142,7 +143,10 @@ template <typename T> void testMultiplyScalar() {
 
 template <typename T> void testDivideScalar() {
   const auto scaled = gman::Normal<T>(1, 2, 3) / T(2);
+  static_assert(std::same_as<decltype(gman::Normal<T>() / T(1)), gman::Normal<T>>);
   expectExact(label<T>("operator/(T)"), scaled, {T(1) / 2, 1, T(3) / 2});
+  const auto thirds = gman::Normal<T>(1, 2, 7) / T(3);
+  expectExact(label<T>("operator/(T) by 3 divides each component"), thirds, {T(1) / 3, T(2) / 3, T(7) / 3});
 }
 
 template <typename T> void testDot() {

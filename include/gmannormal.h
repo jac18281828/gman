@@ -50,6 +50,9 @@ public:
 
   ~Normal() {}
 
+  /// The normal with each component divided by f; unlike the inherited Vector::operator/, it stays a Normal.
+  Normal operator/(T f) const { return Normal(this->x / f, this->y / f, this->z / f); }
+
   Normal withX(T xv) const { return Normal(xv, this->y, this->z); }
   Normal withY(T yv) const { return Normal(this->x, yv, this->z); }
   Normal withZ(T zv) const { return Normal(this->x, this->y, zv); }

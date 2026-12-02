@@ -205,14 +205,6 @@ struct VectorScaling {
     }
   }
 
-  template <LengthVector V> static V divided(V const& v, VectorScalar<V> divisor) {
-    if constexpr (VectorTraits<V>::components == 4) {
-      return V(v.getX() / divisor, v.getY() / divisor, v.getZ() / divisor, v.getW() / divisor);
-    } else {
-      return V(v.getX() / divisor, v.getY() / divisor, v.getZ() / divisor);
-    }
-  }
-
   /* The largest component magnitude of parts when every component is finite,
    * else NaN. */
   template <typename T, std::size_t N> static T finitePeak(std::array<T, N> const& parts) {
@@ -262,14 +254,14 @@ template <LengthVector V> VectorScalar<V> magnitude(V const& v) {
 template <LengthVector V> std::optional<V> normalized(V const& v) {
   const auto length = magnitude(v);
   if (std::isnormal(length)) {
-    return VectorScaling::divided(v, length);
+    return v / length;
   }
   const auto peak = VectorScaling::finitePeak(VectorScaling::parts(v));
   if (!(peak > 0)) {
     return std::nullopt;
   }
-  const auto reduced = VectorScaling::divided(v, peak);
-  return VectorScaling::divided(reduced, magnitude(reduced));
+  const auto reduced = v / peak;
+  return reduced / magnitude(reduced);
 }
 
 } // namespace gman
