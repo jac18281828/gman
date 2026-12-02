@@ -174,8 +174,8 @@ void checkReflectPins() {
 void checkRefractSnellCase() {
   auto env = GMANSurfaceEnv();
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto ior = 1.5f;
-  const auto incidenceDegrees = 30.0f;
+  constexpr RtFloat ior = 1.5f;
+  constexpr RtFloat incidenceDegrees = 30.0f;
 
   const auto i = obliqueDirection(incidenceDegrees);
   const auto refracted = env.refract(i, n, 1.0f / ior);
@@ -193,8 +193,8 @@ void checkRefractSnellCase() {
 void checkRefractTotalInternalReflection() {
   auto env = GMANSurfaceEnv();
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto ior = 1.5f;
-  const auto incidenceDegrees = 60.0f; // past asin(1/1.5) =~ 41.81 degrees
+  constexpr RtFloat ior = 1.5f;
+  constexpr RtFloat incidenceDegrees = 60.0f; // past asin(1/1.5) =~ 41.81 degrees
 
   const auto i = obliqueDirection(incidenceDegrees);
   const auto refracted = env.refract(i, n, ior);
@@ -207,8 +207,8 @@ void checkRefractTotalInternalReflection() {
 void checkFresnelPins() {
   auto env = GMANSurfaceEnv();
   for (FresnelPin const& pin : fresnelPins()) {
-    auto kr = 0.0f;
-    auto kt = 0.0f;
+    auto kr = RtFloat{0};
+    auto kt = RtFloat{0};
     env.fresnel(pin.i, pin.n, pin.eta, kr, kt);
     check(kt == 1.0f - kr, pin.label + ": kt == 1 - kr exactly");
     if (pin.exact) {
@@ -236,9 +236,9 @@ void checkFresnelNoNaNAcrossSweep() {
   auto sampleCount = 0;
   auto mismatchCount = 0;
   for (RtFloat eta : etas) {
-    for (auto degrees = 0.0f; degrees <= 90.0f; degrees += 0.5f) {
-      auto kr = 0.0f;
-      auto kt = 0.0f;
+    for (auto degrees = RtFloat{0}; degrees <= 90.0f; degrees += 0.5f) {
+      auto kr = RtFloat{0};
+      auto kt = RtFloat{0};
       env.fresnel(obliqueDirection(degrees), n, eta, kr, kt);
       ++sampleCount;
       if (!std::isfinite(kr) || !std::isfinite(kt)) {
@@ -262,12 +262,12 @@ void checkFresnelNoNaNAcrossSweep() {
 // GMANSurfaceEnv wrapper exists for it), at each of check 4's seven pins.
 void checkFresnelSixArgParity() {
   for (FresnelPin const& pin : fresnelPins()) {
-    auto kr4 = 0.0f;
-    auto kt4 = 0.0f;
+    auto kr4 = RtFloat{0};
+    auto kt4 = RtFloat{0};
     GMANFresnel(pin.i, pin.n, pin.eta, kr4, kt4);
 
-    auto kr6 = 0.0f;
-    auto kt6 = 0.0f;
+    auto kr6 = RtFloat{0};
+    auto kt6 = RtFloat{0};
     auto r = GMANVector();
     auto t = GMANVector();
     GMANFresnel(pin.i, pin.n, pin.eta, kr6, kt6, r, t);
@@ -322,8 +322,8 @@ void checkFresnelClampGuards() {
   if (!foundPastOne) {
     return;
   }
-  auto kr = 0.0f;
-  auto kt = 0.0f;
+  auto kr = RtFloat{0};
+  auto kt = RtFloat{0};
   env.fresnel(v, n, 1.5f, kr, kt);
   check(std::isfinite(kr) && std::isfinite(kt), "clamp: the 1-ulp-over normalized pair produces no NaN");
   check(near(kr, 0.04f, kTol), "clamp: the 1-ulp-over normalized pair lands at the normal-incidence kr");
@@ -333,8 +333,8 @@ void checkFresnelClampGuards() {
   auto n3 = GMANVector(0.5f, 0.0f, 0.866025f);
   n3 = gman::normalized(n3).value_or(n3);
   check(i3.dot(n3) > 0.0f, "clamp: the second pin is genuinely i.dot(n) > 0");
-  auto kr3 = 0.0f;
-  auto kt3 = 0.0f;
+  auto kr3 = RtFloat{0};
+  auto kt3 = RtFloat{0};
   env.fresnel(i3, n3, 1.5f, kr3, kt3);
   // A range check ([0, 1]) passes for the wrong reason too: without the
   // fabs, a positive i.dot(n) clamps to a negative cosine, the grazing

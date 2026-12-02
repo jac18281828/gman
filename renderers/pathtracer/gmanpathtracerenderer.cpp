@@ -71,7 +71,7 @@ namespace gman {
 
 RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
                            GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight) {
-  auto totalWeight = 0.0f;
+  auto totalWeight = RtFloat{0};
   for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
     const auto w = (emitters[j].shape == primitive) ? 0.0f : gman::lightChoiceWeight(emitters[j], p);
     lightWeight[j] = w;
@@ -216,7 +216,7 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
   result.albedo = finiteOrBlack(gman::albedo(appearance, point, cameraToWorld, textureCache));
   auto facing = point.N;
   facing = gman::normalized(facing).value_or(facing);
-  const auto side = facing.dot(point.I) > 0.0f ? -1.0f : 1.0f;
+  const auto side = facing.dot(point.I) > 0.0f ? RtFloat{-1} : RtFloat{1};
   result.normal = finiteOrBlack(GMANColor(side * facing.getX(), side * facing.getY(), side * facing.getZ()));
 }
 
@@ -254,7 +254,7 @@ bool chooseLight(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
 
   const auto lightU = gman::sample1D(seed, sx, sy, i, N, 2u + 5u * k);
   const auto target = lightU * totalWeight;
-  auto cumulative = 0.0f;
+  auto cumulative = RtFloat{0};
   auto lastPositive = std::size_t{0};
   auto found = false;
   chosen = 0;
@@ -346,7 +346,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
   }
 
   auto chosen = std::size_t{0};
-  auto pj = 0.0f;
+  auto pj = RtFloat{0};
   if (!chooseLight(emitters, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
     return kBlack;
   }
@@ -482,7 +482,7 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
     return kBlack;
   }
   const auto rayEligible = eligibility == gman::EmitterHitEligibility::eligible;
-  auto pLight = 0.0f;
+  auto pLight = RtFloat{0};
   if (misEnabled && !rayEligible) {
     pLight = gman::lightChoiceProbability(emitters, departureP, departurePrimitive, j, lightWeight) *
              gman::lightSolidAnglePdf(emitters[j], departureP, point.P, geometricNormal);

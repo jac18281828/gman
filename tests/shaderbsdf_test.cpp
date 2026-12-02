@@ -497,9 +497,9 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty at plastic's default parameters, its closure equals plastic's lobe "
         "for lobe, in kind, weight and alpha");
 
-  const auto kd = 0.8f;
+  constexpr RtFloat kd = 0.8f;
   const auto cs = GMANColor(1.0f, 0.0f, 0.0f);
-  const auto ks = 0.5f;
+  constexpr RtFloat ks = 0.5f;
   auto const painted = loadSurface(
       "paintedplastic", paintedplasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness, std::string()));
   auto const plastic = loadSurface("plastic", plasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness));
@@ -508,8 +508,8 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty, its closure equals plastic's lobe for lobe, in kind, weight and "
         "alpha");
 
-  const auto texturedKd = 0.8f;
-  const auto texturedKs = 0.5f;
+  constexpr RtFloat texturedKd = 0.8f;
+  constexpr RtFloat texturedKs = 0.5f;
   const auto texturedCs = GMANColor(1.0f, 0.5f, 1.0f);
   check(writeCheckerTexture(kCheckerTextureName),
         "paintedplastic: " + kCheckerTextureName + " writes into the test's own working directory");

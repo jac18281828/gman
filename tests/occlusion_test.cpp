@@ -183,7 +183,7 @@ void checkSpecularWithoutAViewDirectionIsBlack() {
   env.P = GMANPoint(0.0f, 0.0f, 0.0f);
   env.lights = {&point};
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto roughness = 0.5f;
+  constexpr RtFloat roughness = 0.5f;
 
   check(env.specular(n, GMANVector(0.0f, 0.0f, 1.0f), roughness).getRed() > 0.0f,
         "specular: the light highlights a point seen along the normal");
@@ -206,7 +206,7 @@ int main() {
 
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
   const auto v = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto roughness = 0.5f;
+  constexpr RtFloat roughness = 0.5f;
 
   const auto ambientBaseline = env.ambient();
   const auto diffuseBaseline = env.diffuse(n);
