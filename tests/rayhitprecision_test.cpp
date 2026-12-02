@@ -147,7 +147,8 @@ SweepResult sweepShapePlaneOblique(Shape& shape, double D, Residual residual) {
       auto normal = shape.getNormal(u, v);
       normal = gman::normalized(normal).value_or(normal);
 
-      double const sx = surface.getX(), sy = surface.getY();
+      const auto sx = double{surface.getX()};
+      const auto sy = double{surface.getY()};
       const auto radialLen = std::sqrt((double)sx * sx + (double)sy * sy);
       const auto radialX = (double)sx / radialLen;
       const auto radialY = (double)sy / radialLen;
@@ -185,7 +186,9 @@ void checkSweep(char const* surfaceName, double D, SweepResult const& r, double 
 void testSphere() {
   auto sphere = GMANRaySphere(1.0, -1.0, 1.0, 360.0, GMANParameterList());
   auto const residual = [](GMANPoint const& p) {
-    double const x = p.getX(), y = p.getY(), z = p.getZ();
+    const auto x = double{p.getX()};
+    const auto y = double{p.getY()};
+    const auto z = double{p.getZ()};
     return x * x + y * y + z * z - 1.0;
   };
   for (double const D : {5.0, 1e4, 1e6})
@@ -195,7 +198,8 @@ void testSphere() {
 void testCylinder() {
   auto cylinder = GMANRayCylinder(1.0, -1.0, 1.0, 360.0, GMANParameterList());
   auto const residual = [](GMANPoint const& p) {
-    double const x = p.getX(), y = p.getY();
+    const auto x = double{p.getX()};
+    const auto y = double{p.getY()};
     return x * x + y * y - 1.0;
   };
   for (double const D : {5.0, 1e4, 1e6})
@@ -207,7 +211,9 @@ void testCone() {
   const auto radius = 1.0;
   auto cone = GMANRayCone(height, radius, 360.0, GMANParameterList());
   auto const residual = [=](GMANPoint const& p) {
-    double const x = p.getX(), y = p.getY(), z = p.getZ();
+    const auto x = double{p.getX()};
+    const auto y = double{p.getY()};
+    const auto z = double{p.getZ()};
     const auto r = radius * (1.0 - z / height);
     return x * x + y * y - r * r;
   };
@@ -222,7 +228,9 @@ void testParaboloid() {
   auto paraboloid = GMANRayParaboloid(rmax, zmin, zmax, 360.0, GMANParameterList());
   const auto k = rmax * rmax / (zmax * (zmax - zmin));
   auto const residual = [=](GMANPoint const& p) {
-    double const x = p.getX(), y = p.getY(), z = p.getZ();
+    const auto x = double{p.getX()};
+    const auto y = double{p.getY()};
+    const auto z = double{p.getZ()};
     return x * x + y * y - k * (z - zmin);
   };
   for (double const D : {5.0, 1e4, 1e6})
@@ -242,8 +250,10 @@ void testHyperboloidSpanning() {
   const auto dSq = static_cast<double>(dxSeg * dxSeg + dySeg * dySeg);
   const auto z1 = static_cast<double>(p1[2]);
   auto const residual = [=](GMANPoint const& p) {
-    double const x = p.getX(), y = p.getY(), z = p.getZ();
-    double const v = (z - z1) / dzSeg;
+    const auto x = double{p.getX()};
+    const auto y = double{p.getY()};
+    const auto z = double{p.getZ()};
+    const auto v = (z - z1) / dzSeg;
     const auto r2 = p0sq + 2.0 * pDot * v + dSq * v * v;
     return x * x + y * y - r2;
   };

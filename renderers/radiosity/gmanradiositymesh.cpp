@@ -172,7 +172,7 @@ void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& obj
 // step down to the exact smallest count that holds. O(log count) calls to
 // measure, against one per unit step.
 template <class Measure> std::size_t resolveAxisCount(std::size_t cap, RtFloat threshold, Measure measure) {
-  std::size_t hi = 1;
+  auto hi = std::size_t{1};
   auto hiHolds = measure(hi) <= threshold;
   while (!hiHolds && hi < cap) {
     hi = hi > cap / 2 ? cap : hi * 2;
@@ -181,9 +181,9 @@ template <class Measure> std::size_t resolveAxisCount(std::size_t cap, RtFloat t
   if (!hiHolds) {
     return cap;
   }
-  std::size_t lo = hi / 2;
+  auto lo = hi / 2;
   while (hi - lo > 1) {
-    std::size_t const mid = lo + (hi - lo) / 2;
+    const auto mid = lo + (hi - lo) / 2;
     if (measure(mid) <= threshold) {
       hi = mid;
     } else {
@@ -206,19 +206,21 @@ ParametricGrid chooseParametricResolution(GMANParametric const& parametric, GMAN
   auto nv = std::size_t{1};
 
   for (auto round = std::size_t{0}; round < kMaxResolutionRounds; ++round) {
-    const auto prevNu = static_cast<std::size_t>(nu);
-    const auto prevNv = static_cast<std::size_t>(nv);
+    const auto prevNu = nu;
+    const auto prevNv = nv;
 
     nu = resolveAxisCount(cap, maxEdgeLength, [&](std::size_t candidate) {
       const auto grid = buildParametricGrid(parametric, objectToCamera, candidate, nv);
-      RtFloat maxU = 0, maxV = 0;
+      auto maxU = RtFloat{0};
+      auto maxV = RtFloat{0};
       maxGridEdgeLengths(parametric, objectToCamera, grid, maxU, maxV);
       return maxU;
     });
 
     nv = resolveAxisCount(cap, maxEdgeLength, [&](std::size_t candidate) {
       const auto grid = buildParametricGrid(parametric, objectToCamera, nu, candidate);
-      RtFloat maxU = 0, maxV = 0;
+      auto maxU = RtFloat{0};
+      auto maxV = RtFloat{0};
       maxGridEdgeLengths(parametric, objectToCamera, grid, maxU, maxV);
       return maxV;
     });

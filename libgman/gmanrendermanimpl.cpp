@@ -1279,8 +1279,8 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   // RIB-supplied "P" array actually holds nu*nv points, and stops the file
   // with RIE_CONSISTENCY when it holds fewer. Clamping a negative count to
   // zero here only keeps this sizing arithmetic itself from going negative.
-  auto uStep = 1;
-  auto vStep = 1;
+  auto uStep = RtInt{1};
+  auto vStep = RtInt{1};
   if (bicubicType) {
     auto basis = getAttributes().getUVBasis();
     uStep = basis.getUStep();

@@ -205,11 +205,11 @@ std::vector<GMANPoint> squareXY(double x0, double x1, double y0, double y1, doub
 // The A_i-weighted mean of one side's value over elements [begin, end).
 template <class Value>
 GMANColor areaMean(GMANRadiositySolution const& solution, std::size_t begin, std::size_t end, Value value) {
-  double weight = 0;
+  auto weight = double{0};
   double sum[3] = {0, 0, 0};
   for (auto e = begin; e < end; ++e) {
     const auto c = value(e);
-    double const area = solution.getArea(e);
+    const auto area = double{solution.getArea(e)};
     weight += area;
     sum[0] += area * c.getRed();
     sum[1] += area * c.getGreen();
