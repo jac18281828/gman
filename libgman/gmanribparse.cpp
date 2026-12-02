@@ -329,11 +329,11 @@ RtVoid GMANRIBParse::parseStream(RtVoid) {
       debug("String token: \"{}\"", tok.getString().c_str());
       break;
     case GMANToken::REAL:
-      debug("Real token: {:f}", tok.getReal());
+    case GMANToken::LONGINT: {
+      GMANError error(RIE_SYNTAX, RIE_ERROR, "Unexpected number.");
+      GMANHandleError(error);
       break;
-    case GMANToken::LONGINT:
-      debug("Long token: {}", tok.getInt());
-      break;
+    }
     case GMANToken::RI_VERSION:
       debug("Keyword token: Version");
       nextFloat();

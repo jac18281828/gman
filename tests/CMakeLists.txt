@@ -1288,6 +1288,20 @@ set_tests_properties(ribmatrixlength PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A number after a complete RIB request is RIE_SYNTAX through RiErrorHandler,
+# and the next request still parses. See tests/ribstraynumber_test.cpp.
+add_executable(gman_ribstraynumber ribstraynumber_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgmanrib/gmanascii.cpp")
+target_include_directories(gman_ribstraynumber PRIVATE "${CMAKE_SOURCE_DIR}/libgmanrib")
+target_link_libraries(gman_ribstraynumber PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribstraynumber
+  COMMAND gman_ribstraynumber "${CMAKE_CURRENT_SOURCE_DIR}/rib")
+set_tests_properties(ribstraynumber PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
 # GMANRIBTokenize::consumeWhitespace, isKeyToken and isNumToken classify a
 # stream byte. See tests/ribctypeunsigned_test.cpp; it drives getNext
 # directly on an istringstream, so it dlopens nothing.
