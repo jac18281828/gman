@@ -63,10 +63,10 @@ constexpr RtFloat kNear = 0.5f;
 constexpr RtFloat kFar = 50.0f;
 
 gman::Owned<GMANRayPolygon> buildScaledFloor(RtFloat scale) {
-  std::vector<GMANPoint> const verts = {GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMin * scale),
-                                        GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMax * scale),
-                                        GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMax * scale),
-                                        GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMin * scale)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMin * scale),
+                                            GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMax * scale),
+                                            GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMax * scale),
+                                            GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMin * scale)};
   return gman::make<GMANRayPolygon>(verts, GMANParameterList());
 }
 

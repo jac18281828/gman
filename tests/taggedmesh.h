@@ -80,8 +80,8 @@ inline std::unique_ptr<GMANRayPolygonMesh> buildTaggedMesh(std::vector<FaceSpec>
                                                            gman::Appearance const& appearance) {
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   for (FaceSpec const& spec : specs) {
-    std::vector<std::pair<RtFloat, RtFloat>> const texCoords(spec.outer.size(),
-                                                             std::pair<RtFloat, RtFloat>(0.0f, 0.0f));
+    const auto texCoords =
+        std::vector<std::pair<RtFloat, RtFloat>>(spec.outer.size(), std::pair<RtFloat, RtFloat>(0.0f, 0.0f));
     auto face = std::make_unique<GMANRayPolygon>(spec.outer, spec.holes, texCoords, spec.vertexNormals);
     face->setAppearance(appearance);
     faces.push_back(std::move(face));
@@ -111,7 +111,7 @@ struct MeshWorld {
 // The one emitter gman::emitters enumerates for w; empty, and a failed check,
 // when it enumerates any other count.
 inline std::optional<gman::Emitter> soleEmitter(MeshWorld& w, std::string const& label) {
-  std::vector<gman::Emitter> const list = gman::emitters(w.world);
+  const auto list = gman::emitters(w.world);
   check(list.size() == 1 && list[0].shape == w.mesh && list[0].light == &w.light,
         label + ": the mesh is one area emitter naming its own light");
   if (list.size() != 1) {

@@ -221,7 +221,7 @@ std::string readFile(std::string const& path) {
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
   auto count = 0;
-  std::string::size_type pos = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -454,7 +454,7 @@ struct Snapshot {
 };
 
 Snapshot snapshotOf(TracedScene const& scene, FrameSize const& size) {
-  Snapshot snapshot;
+  auto snapshot = Snapshot();
   for (auto y = 0; y < size.height; ++y) {
     for (auto x = 0; x < size.width; ++x) {
       const auto color = scene.frameBuffer.getPixel(x, y);
@@ -590,10 +590,10 @@ gman::Appearance paintedPlasticAppearance(TracedScene const& scene, std::string 
 std::unique_ptr<TracedScene> missingTextureScene() {
   auto scene = std::make_unique<TracedScene>(kTextureSize, kSinglePixelSample, kTextureFov, kTextureNear, kTextureFar,
                                              kDirectLight, kDirectIntensity);
-  std::array<GMANPoint, 4> const quad = {GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
+  const auto quad = std::array<GMANPoint, 4>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
   scene->addPolygon(quad, paintedPlasticAppearance(*scene, kMissingTexture));
   return scene;
 }
@@ -672,17 +672,17 @@ void checkSecondReflectionCache() {
 std::unique_ptr<TracedScene> cardShadowScene(bool cardOnShadowPath) {
   auto scene = std::make_unique<TracedScene>(kTextureSize, kSinglePixelSample, kTextureFov, kTextureNear, kTextureFar,
                                              kCardLight, kDirectIntensity);
-  std::array<GMANPoint, 4> const quad = {GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                         GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
+  const auto quad = std::array<GMANPoint, 4>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                             GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
   scene->addPolygon(quad, scene->appearance(loadShader("matte", matteParams(1.0f, 1.0f)), kFloorColor, 1.0f));
 
   const auto rise = cardOnShadowPath ? 0.0f : kCardOffPathRise;
-  std::array<GMANPoint, 4> const card = {GMANPoint(kCardOuterX, rise - kCardHalfHeight, kCardDepth),
-                                         GMANPoint(kCardOuterX, rise + kCardHalfHeight, kCardDepth),
-                                         GMANPoint(kCardInnerX, rise + kCardHalfHeight, kCardDepth),
-                                         GMANPoint(kCardInnerX, rise - kCardHalfHeight, kCardDepth)};
+  const auto card = std::array<GMANPoint, 4>{GMANPoint(kCardOuterX, rise - kCardHalfHeight, kCardDepth),
+                                             GMANPoint(kCardOuterX, rise + kCardHalfHeight, kCardDepth),
+                                             GMANPoint(kCardInnerX, rise + kCardHalfHeight, kCardDepth),
+                                             GMANPoint(kCardInnerX, rise - kCardHalfHeight, kCardDepth)};
   auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, opacityNameParam(kMissingOpacityMap));
   auto look = gman::appearanceOf(attributes);

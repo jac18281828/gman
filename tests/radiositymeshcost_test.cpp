@@ -56,7 +56,9 @@ public:
 } // namespace
 
 int main() {
-  RtFloat const radius = 1.0f, zmin = -1.0f, zmax = 1.0f;
+  const auto radius = RtFloat{1.0f};
+  const auto zmin = RtFloat{-1.0f};
+  const auto zmax = RtFloat{1.0f};
 
   // Far below either the circumference (2*pi*radius) or the height (2.0)
   // divided by kMaxDivisions, so the search must drive both nu and nv to

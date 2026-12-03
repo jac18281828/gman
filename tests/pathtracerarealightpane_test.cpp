@@ -70,7 +70,7 @@ constexpr RtFloat kPaneX = 8.9f;
 constexpr RtFloat kPaneHalfExtent = 50.0f;
 
 gman::Owned<GMANRayPolygon> buildPane() {
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(kPaneX, -kPaneHalfExtent, -kPaneHalfExtent), GMANPoint(kPaneX, -kPaneHalfExtent, kPaneHalfExtent),
       GMANPoint(kPaneX, kPaneHalfExtent, kPaneHalfExtent), GMANPoint(kPaneX, kPaneHalfExtent, -kPaneHalfExtent)};
   return gman::make<GMANRayPolygon>(verts, GMANParameterList());
@@ -138,8 +138,8 @@ void testPaneBetweenSphereAndFloor() {
       ++measuredCount;
       const auto unblocked = analyticSphereLightExpected(viewingSys, px, py, kAreaLe, kSphereRadius, kSphereCentreX,
                                                          kSphereCentreY, kSphereCentreZ);
-      GMANColor const expected(unblocked.getRed() * kPaneOs, unblocked.getGreen() * kPaneOs,
-                               unblocked.getBlue() * kPaneOs);
+      const auto expected =
+          GMANColor(unblocked.getRed() * kPaneOs, unblocked.getGreen() * kPaneOs, unblocked.getBlue() * kPaneOs);
       const auto actual = frameBuffer.getPixel(px, py);
       for (auto c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));

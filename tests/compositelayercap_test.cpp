@@ -125,7 +125,7 @@ StackRender renderStack(int layerCount) {
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, background);
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
-  StackRender result;
+  auto result = StackRender();
   result.colour = frameBuffer.getPixel(kRes / 2, kRes / 2);
   result.depth = renderer.getDepth(kRes / 2, kRes / 2);
   result.alpha = frameBuffer.getAlpha(kRes / 2, kRes / 2);

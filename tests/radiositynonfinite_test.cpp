@@ -92,7 +92,7 @@ void testLocateFarBeyondThePolygon() {
     hit.primitive = polygon;
     hit.point = GMANPoint(far, 0.0f, 6.0f);
     auto location = GMANRadiosityLocation();
-    bool const located = mesh.locate(hit, location);
+    const auto located = mesh.locate(hit, location);
     check(located, "a hit at x of " + std::to_string(far) + " resolves to an element");
     check(!located || location.element < mesh.getElementCount(),
           "a hit at x of " + std::to_string(far) + " resolves to an element inside the mesh");

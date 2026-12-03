@@ -63,7 +63,7 @@ constexpr RtFloat kFirstLayerZ = 5.0f;
 constexpr RtFloat kOpacity = 0.1f; // low enough that 20 layers still clear kTransmissionCutoff
 
 gman::Owned<GMANRayPolygon> squareAt(RtFloat z) {
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(-10.0f, -10.0f, z),
       GMANPoint(-10.0f, 10.0f, z),
       GMANPoint(10.0f, 10.0f, z),
@@ -96,13 +96,13 @@ int main() {
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
 
   const auto P = GMANPoint(0.0f, 0.0f, 0.0f);
-  GMANVector const Ng(0.0f, 0.0f, -1.0f); // facing the shaded point away from the stack, toward the light
+  const auto Ng = GMANVector(0.0f, 0.0f, -1.0f); // facing the shaded point away from the stack, toward the light
   // P is a free-space point, not on any primitive: surfaceMagnitude 0.0,
   // the header's own contract for that case.
-  GMANColor const result = occluder.transmission(light, P, towardLight, Ng, RI_INFINITY, 0.0f);
+  const auto result = occluder.transmission(light, P, towardLight, Ng, RI_INFINITY, 0.0f);
 
-  RtFloat const cappedPrediction = std::pow(1.0f - kOpacity, (RtFloat)gman::kMaxCompositeLayers);
-  RtFloat const allLayersPrediction = std::pow(1.0f - kOpacity, (RtFloat)kLayerCount);
+  const auto cappedPrediction = std::pow(1.0f - kOpacity, (RtFloat)gman::kMaxCompositeLayers);
+  const auto allLayersPrediction = std::pow(1.0f - kOpacity, (RtFloat)kLayerCount);
   std::printf("check 7: result=%.6f capped(%d)=%.6f all(%d)=%.6f\n", result.getRed(), gman::kMaxCompositeLayers,
               cappedPrediction, kLayerCount, allLayersPrediction);
 

@@ -64,8 +64,8 @@ struct Probe {
 };
 
 Probe openProbe() {
-  void* const handle = dlopen("libworldprobe.so", RTLD_LAZY);
-  Probe probe;
+  auto* const handle = dlopen("libworldprobe.so", RTLD_LAZY);
+  auto probe = Probe();
   if (handle == nullptr) {
     return probe;
   }

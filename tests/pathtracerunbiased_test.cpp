@@ -143,7 +143,7 @@ struct HairlineScene {
     const auto attributes = GMANAttributes();
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
 
-    Frame frame;
+    auto frame = Frame();
     frame.counts = renderer.slotPathCounts();
     for (auto y = 0; y < kFrameSize; ++y) {
       for (auto x = 0; x < kFrameSize; ++x) {
@@ -227,7 +227,7 @@ void checkDepthFollowsCoverage(HairlineScene& scene) {
 }
 
 int runChecks() {
-  HairlineScene scene;
+  auto scene = HairlineScene();
   const auto fixed = scene.render(0.0f);
   const auto covered = slotsWithCoverage(fixed);
   check(covered >= kMinimumRingSlots,

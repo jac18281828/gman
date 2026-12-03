@@ -148,7 +148,7 @@ std::string readFile(std::string const& path) {
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
   auto count = 0;
-  std::string::size_type pos = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -470,10 +470,10 @@ struct MissingTextureQuad {
         frameBuffer(kTextureSize.width, kTextureSize.height, GMANColor(0.0f, 0.0f, 0.0f)) {
     options.setPixelSamples(1.0f, 1.0f);
 
-    std::vector<GMANPoint> const verts = {GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                          GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                          GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                          GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
+    const auto verts = std::vector<GMANPoint>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
+                                              GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                              GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                              GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
     auto quad = gman::make<GMANRayPolygon>(verts, GMANParameterList());
     quad->setAppearance(paintedPlasticAppearance(kMissingTexture));
     auto builder = gman::WorldBuilder();
@@ -534,7 +534,10 @@ void checkCameraCallsThrough(GMANViewingSystem const& view, GMANViewingSystem& t
   check(!raysIdentical(view.ray(x, y), view.cameraRay(x, y)),
         "E: ray carries the camera ray into world space through a const reference");
 
-  RtFloat constX = x, constY = y, twinX = x, twinY = y;
+  auto constX = x;
+  auto constY = y;
+  auto twinX = x;
+  auto twinY = y;
   view.rasterToScreen(constX, constY);
   twin.rasterToScreen(twinX, twinY);
   check(constX == twinX && constY == twinY, "E: rasterToScreen through a const reference matches the non-const call");

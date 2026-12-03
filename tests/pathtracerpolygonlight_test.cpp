@@ -109,13 +109,19 @@ std::vector<GMANPoint> overheadPanel() {
 double polygonIrradiance(std::vector<GMANPoint> const& ring, double x, double y, double z, double radiance) {
   auto sum = 0.0;
   for (std::size_t i = 0; i < ring.size(); ++i) {
-    GMANPoint const& from = ring[i];
-    GMANPoint const& to = ring[(i + 1) % ring.size()];
-    double const ax = (double)from.getX() - x, ay = (double)from.getY() - y, az = (double)from.getZ() - z;
-    double const bx = (double)to.getX() - x, by = (double)to.getY() - y, bz = (double)to.getZ() - z;
-    double const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
-    double const crossLength = std::sqrt(cx * cx + cy * cy + cz * cz);
-    double const theta = std::atan2(crossLength, ax * bx + ay * by + az * bz);
+    auto const& from = ring[i];
+    auto const& to = ring[(i + 1) % ring.size()];
+    const auto ax = (double)from.getX() - x;
+    const auto ay = (double)from.getY() - y;
+    const auto az = (double)from.getZ() - z;
+    const auto bx = (double)to.getX() - x;
+    const auto by = (double)to.getY() - y;
+    const auto bz = (double)to.getZ() - z;
+    const auto cx = ay * bz - az * by;
+    const auto cy = az * bx - ax * bz;
+    const auto cz = ax * by - ay * bx;
+    const auto crossLength = std::sqrt(cx * cx + cy * cy + cz * cz);
+    const auto theta = std::atan2(crossLength, ax * bx + ay * by + az * bz);
     sum += theta * cy / crossLength;
   }
   return 0.5 * radiance * std::fabs(sum);
@@ -128,8 +134,8 @@ GMANColor analyticPanelExpected(gman::VSPerspective& viewingSys, int px, int py,
   auto sum = 0.0;
   for (int sy = 0; sy < kMidGrid; ++sy) {
     for (int sx = 0; sx < kMidGrid; ++sx) {
-      RtFloat const rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
-      RtFloat const ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
+      const auto rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
+      const auto ry = (RtFloat)py + ((RtFloat)sy + 0.5f) / (RtFloat)kMidGrid;
       double x, z;
       if (!intersectFloorPlane(viewingSys.cameraRay(rx, ry), x, z)) {
         continue;
@@ -137,7 +143,7 @@ GMANColor analyticPanelExpected(gman::VSPerspective& viewingSys, int px, int py,
       sum += (double)kReflectance / std::numbers::pi * polygonIrradiance(ring, x, (double)kFloorY, z, (double)kAreaLe);
     }
   }
-  RtFloat const value = (RtFloat)(sum / (double)(kMidGrid * kMidGrid));
+  const auto value = (RtFloat)(sum / (double)(kMidGrid * kMidGrid));
   return GMANColor(value, value, value);
 }
 
@@ -168,7 +174,7 @@ void testPanelOverFloor() {
   builder.add(std::move(floor));
 
   const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  std::vector<GMANPoint> const panel = overheadPanel();
+  const auto panel = overheadPanel();
   addPanel(builder, areaLight, panel, {});
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
@@ -186,8 +192,8 @@ void testPanelOverFloor() {
         continue;
       }
       ++measuredCount;
-      GMANColor const expected = analyticPanelExpected(viewingSys, px, py, panel);
-      GMANColor const actual = frameBuffer.getPixel(px, py);
+      const auto expected = analyticPanelExpected(viewingSys, px, py, panel);
+      const auto actual = frameBuffer.getPixel(px, py);
       for (int c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));
         expectedByChannel[c].push_back(channel(expected, c));
@@ -203,9 +209,10 @@ void testPanelOverFloor() {
 // when toward is true, so its plane normal is -z, toward the camera at the
 // origin, and the reverse when it is false.
 std::vector<GMANPoint> directPanel(RtFloat centreX, bool toward) {
-  RtFloat const h = kDirectPanelHalfExtent;
-  std::vector<GMANPoint> loop = {GMANPoint(centreX - h, -h, kDirectPanelZ), GMANPoint(centreX - h, h, kDirectPanelZ),
-                                 GMANPoint(centreX + h, h, kDirectPanelZ), GMANPoint(centreX + h, -h, kDirectPanelZ)};
+  const auto h = kDirectPanelHalfExtent;
+  auto loop =
+      std::vector<GMANPoint>{GMANPoint(centreX - h, -h, kDirectPanelZ), GMANPoint(centreX - h, h, kDirectPanelZ),
+                             GMANPoint(centreX + h, h, kDirectPanelZ), GMANPoint(centreX + h, -h, kDirectPanelZ)};
   if (!toward) {
     loop = std::vector<GMANPoint>(loop.rbegin(), loop.rend());
   }
@@ -215,7 +222,7 @@ std::vector<GMANPoint> directPanel(RtFloat centreX, bool toward) {
 // The panel's own vertex normals: tilted kTiltDegrees from the plane normal
 // (0, 0, -1) toward +x.
 std::vector<GMANVector> tiltedNormals() {
-  RtFloat const tilt = GMANRadians(kTiltDegrees);
+  const auto tilt = GMANRadians(kTiltDegrees);
   return std::vector<GMANVector>(4, GMANVector(std::sin(tilt), 0.0f, -std::cos(tilt)));
 }
 
@@ -225,7 +232,7 @@ bool onPanelPlane(GMANVector const& direction, RtFloat centreX, double& offsetX,
   if (!(direction.getZ() > 0.0f)) {
     return false;
   }
-  double const t = (double)kDirectPanelZ / (double)direction.getZ();
+  const auto t = (double)kDirectPanelZ / (double)direction.getZ();
   offsetX = t * (double)direction.getX() - (double)centreX;
   offsetY = t * (double)direction.getY();
   return true;
@@ -235,16 +242,16 @@ bool onPanelPlane(GMANVector const& direction, RtFloat centreX, double& offsetX,
 // centred on centreX, shrunk by kSelectionMargin, or, when inside is false,
 // outside it grown by kSelectionMargin.
 bool cornersAllOnOrOff(gman::VSPerspective& viewingSys, int px, int py, RtFloat centreX, bool inside) {
-  double const margin = inside ? -kSelectionMargin : kSelectionMargin;
-  double const reach = (double)kDirectPanelHalfExtent * (1.0 + margin);
+  const auto margin = inside ? -kSelectionMargin : kSelectionMargin;
+  const auto reach = (double)kDirectPanelHalfExtent * (1.0 + margin);
   for (int dy = 0; dy <= 1; ++dy) {
     for (int dx = 0; dx <= 1; ++dx) {
-      GMANRay const corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
       double offsetX, offsetY;
       if (!onPanelPlane(corner.getDirection(), centreX, offsetX, offsetY)) {
         return false;
       }
-      bool const within = std::fabs(offsetX) <= reach && std::fabs(offsetY) <= reach;
+      const auto within = std::fabs(offsetX) <= reach && std::fabs(offsetY) <= reach;
       if (within != inside) {
         return false;
       }
@@ -257,11 +264,11 @@ bool cornersAllOnOrOff(gman::VSPerspective& viewingSys, int px, int py, RtFloat 
 // shading normal from behind and its plane normal from the front:
 // -I . N_shading < 0 < -I . N_geometric.
 bool cornersMeetTiltedPanelBehindShadingNormal(gman::VSPerspective& viewingSys, int px, int py) {
-  GMANVector const shading = tiltedNormals()[0];
+  const auto shading = tiltedNormals()[0];
   const auto geometric = GMANVector(0.0f, 0.0f, -1.0f);
   for (int dy = 0; dy <= 1; ++dy) {
     for (int dx = 0; dx <= 1; ++dx) {
-      GMANVector const incoming = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy)).getDirection();
+      const auto incoming = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy)).getDirection();
       if (!(-incoming.dot(shading) < 0.0f && 0.0f < -incoming.dot(geometric))) {
         return false;
       }
@@ -303,12 +310,18 @@ void testDirectHit() {
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
 
-  std::size_t towardCount = 0, awayCount = 0, tiltedCount = 0, offCount = 0;
-  bool towardExact = true, awayExact = true, tiltedExact = true, offExact = true;
+  auto towardCount = std::size_t{0};
+  auto awayCount = std::size_t{0};
+  auto tiltedCount = std::size_t{0};
+  auto offCount = std::size_t{0};
+  auto towardExact = true;
+  auto awayExact = true;
+  auto tiltedExact = true;
+  auto offExact = true;
   auto tiltedPremise = true;
   for (int py = 0; py < kDirectRes; ++py) {
     for (int px = 0; px < kDirectRes; ++px) {
-      GMANColor const actual = frameBuffer.getPixel(px, py);
+      const auto actual = frameBuffer.getPixel(px, py);
       if (cornersAllOnOrOff(viewingSys, px, py, kTowardPanelX, true)) {
         ++towardCount;
         towardExact = towardExact && readsLe(actual);

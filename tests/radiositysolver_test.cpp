@@ -479,7 +479,7 @@ LitSquare solveLitSquare(bool reversed) {
   const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.5));
   report(reversed ? "two sides reversed" : "two sides", solution);
 
-  LitSquare result;
+  auto result = LitSquare();
   result.litSide = sideFacing(mesh, 0, lightPosition);
   result.litMeanDirect =
       areaMean(solution, 0, count, [&](std::size_t e) { return solution.getDirect(e, result.litSide); }).getRed();

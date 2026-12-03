@@ -71,10 +71,10 @@ constexpr RtFloat kNear = 0.5f;
 constexpr RtFloat kFar = 50.0f;
 
 gman::Owned<GMANRayPolygon> buildScaledFloor(RtFloat scale) {
-  std::vector<GMANPoint> const verts = {GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMin * scale),
-                                        GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMax * scale),
-                                        GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMax * scale),
-                                        GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMin * scale)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMin * scale),
+                                            GMANPoint(kFloorXMin * scale, kFloorY * scale, kFloorZMax * scale),
+                                            GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMax * scale),
+                                            GMANPoint(kFloorXMax * scale, kFloorY * scale, kFloorZMin * scale)};
   return gman::make<GMANRayPolygon>(verts, GMANParameterList());
 }
 
@@ -88,8 +88,12 @@ bool cornersClearOccluder(gman::VSPerspective& viewingSys, int px, int py, RtFlo
     for (auto dx = 0; dx <= 1; ++dx) {
       const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
       const auto d = corner.getDirection();
-      double const ocx = -(double)cx, ocy = -(double)cy, ocz = -(double)cz;
-      double const dx3 = (double)d.getX(), dy3 = (double)d.getY(), dz3 = (double)d.getZ();
+      const auto ocx = -(double)cx;
+      const auto ocy = -(double)cy;
+      const auto ocz = -(double)cz;
+      const auto dx3 = (double)d.getX();
+      const auto dy3 = (double)d.getY();
+      const auto dz3 = (double)d.getZ();
       const auto b = 2.0 * (dx3 * ocx + dy3 * ocy + dz3 * ocz);
       const auto c = ocx * ocx + ocy * ocy + ocz * ocz - (double)radius * (double)radius;
       const auto disc = b * b - 4.0 * c;

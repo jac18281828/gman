@@ -76,8 +76,8 @@ void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_
   auto builder = gman::WorldBuilder();
 
   auto sphere = gman::make<GMANRaySphere>(kSphereRadius, -kSphereRadius, kSphereRadius, 360.0f, GMANParameterList());
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(kIntensity, kIntensity, kIntensity), GMANPoint(0.0f, 0.0f, 0.0f),
-                        GMANVector());
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(kIntensity, kIntensity, kIntensity),
+                               GMANPoint(0.0f, 0.0f, 0.0f), GMANVector());
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
@@ -93,11 +93,11 @@ void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_
 
   for (int y = 0; y < kRes; ++y) {
     for (int x = 0; x < kRes; ++x) {
-      GMANColor const p = frameBuffer.getPixel(x, y);
+      const auto p = frameBuffer.getPixel(x, y);
       outChannels[0].push_back(p.getRed());
       outChannels[1].push_back(p.getGreen());
       outChannels[2].push_back(p.getBlue());
-      GMANAlpha const a = frameBuffer.getAlpha(x, y);
+      const auto a = frameBuffer.getAlpha(x, y);
       check(a.getRed() == 1.0f && a.getGreen() == 1.0f && a.getBlue() == 1.0f,
             "furnace: every alpha is exactly 1, every camera ray staying inside the closed shell");
     }
@@ -115,7 +115,7 @@ void testFurnaceMean() {
 
   char const* const channelName[3] = {"red", "green", "blue"};
   for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const stat = meanStderr(byChannel[c]);
+    const auto stat = meanStderr(byChannel[c]);
     std::printf("furnace %s channel: mean %.6f, stderr %.6f\n", channelName[c], stat.mean, stat.stderrOfMean);
     checkNear(stat.mean, kExpectedRadiance, stat.stderrOfMean, kFloor,
               std::string("furnace: the ") + channelName[c] + " channel's mean is within 5 sigma of 3");
@@ -131,10 +131,10 @@ void testFurnaceConvergence() {
   renderFurnace(4, low, droppedLow);
   renderFurnace(64, high, droppedHigh);
 
-  GmanMeanStderr const lowStat = meanStderr(low[0]);
-  GmanMeanStderr const highStat = meanStderr(high[0]);
-  double const lowStdev = lowStat.stderrOfMean * std::sqrt((double)low[0].size());
-  double const highStdev = highStat.stderrOfMean * std::sqrt((double)high[0].size());
+  const auto lowStat = meanStderr(low[0]);
+  const auto highStat = meanStderr(high[0]);
+  const auto lowStdev = lowStat.stderrOfMean * std::sqrt((double)low[0].size());
+  const auto highStdev = highStat.stderrOfMean * std::sqrt((double)high[0].size());
 
   std::printf("furnace convergence: N=4 mean %.6f stdev %.6f; N=64 mean %.6f stdev %.6f\n", lowStat.mean, lowStdev,
               highStat.mean, highStdev);

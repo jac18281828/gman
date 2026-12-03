@@ -200,7 +200,7 @@ struct SphereGrid {
 };
 
 SphereGrid sphereGrid(GMANRadiosityMesh const& mesh) {
-  SphereGrid grid;
+  auto grid = SphereGrid();
   auto const& first = mesh.getElement(0);
   grid.nu = first.corners[3] - first.corners[0] - 1;
   grid.nv = mesh.getElementCount() / grid.nu;

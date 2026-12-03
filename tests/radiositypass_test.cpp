@@ -384,7 +384,7 @@ struct Reference {
 };
 
 Reference buildReference(GMANWorld const& world, GMANRayOccluder const& occluder, RtFloat elementSize) {
-  Reference ref;
+  auto ref = Reference();
   ref.mesh.build(world, elementSize);
   const auto reflectance = referenceReflectance(ref.mesh, ref.tiers);
   ref.solution = GMANRadiositySolver().solve(ref.mesh, occluder, reflectance);

@@ -68,8 +68,12 @@ constexpr double kSelectionMargin = 0.05;
 
 bool sphereHitDouble(GMANRay const& ray, double cx, double cy, double cz, double radius) {
   const auto d = ray.getDirection();
-  double const ocx = -cx, ocy = -cy, ocz = -cz; // ray origin is always the camera-space eye, (0, 0, 0)
-  double const dx = (double)d.getX(), dy = (double)d.getY(), dz = (double)d.getZ();
+  const auto ocx = -cx; // ray origin is always the camera-space eye, (0, 0, 0)
+  const auto ocy = -cy;
+  const auto ocz = -cz;
+  const auto dx = (double)d.getX();
+  const auto dy = (double)d.getY();
+  const auto dz = (double)d.getZ();
   const auto b = 2.0 * (dx * ocx + dy * ocy + dz * ocz);
   const auto c = ocx * ocx + ocy * ocy + ocz * ocz - radius * radius;
   const auto disc = b * b - 4.0 * c;
@@ -205,8 +209,12 @@ void testDirectHit() {
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
 
-  std::size_t onCount = 0, offCount = 0, backCount = 0;
-  bool onExact = true, offExact = true, backExact = true;
+  auto onCount = std::size_t{0};
+  auto offCount = std::size_t{0};
+  auto backCount = std::size_t{0};
+  auto onExact = true;
+  auto offExact = true;
+  auto backExact = true;
   for (auto py = 0; py < kDirectRes; ++py) {
     for (auto px = 0; px < kDirectRes; ++px) {
       const auto actual = frameBuffer.getPixel(px, py);
@@ -367,7 +375,7 @@ constexpr RtFloat kPaneZFar = 4.02f;
 constexpr RtFloat kPaneHalfExtent = 0.5f;
 
 std::vector<GMANPoint> paneAt(RtFloat z, bool reversedWinding) {
-  std::vector<GMANPoint> verts = {
+  auto verts = std::vector<GMANPoint>{
       GMANPoint(-kPaneHalfExtent, -kPaneHalfExtent, z), GMANPoint(-kPaneHalfExtent, kPaneHalfExtent, z),
       GMANPoint(kPaneHalfExtent, kPaneHalfExtent, z), GMANPoint(kPaneHalfExtent, -kPaneHalfExtent, z)};
   if (reversedWinding) {

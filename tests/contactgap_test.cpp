@@ -81,7 +81,7 @@ gman::Owned<GMANRaySphere> sphereAt(RtFloat radius, RtFloat centreZ) {
 // two, so an offset that carries an origin past its own thin gap finds no
 // second wall to still catch it.
 gman::Owned<GMANRayPolygon> squareAt(RtFloat z, RtFloat halfWidth) {
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(-halfWidth, -halfWidth, z),
       GMANPoint(-halfWidth, halfWidth, z),
       GMANPoint(halfWidth, halfWidth, z),
@@ -174,7 +174,7 @@ void checkLargeReceiver() {
   const auto maxP = 5.0f;
   const auto centreZ = radius + maxP;
   const auto hitPoint = GMANPoint(0.0f, 0.0f, maxP);
-  GMANVector const Ng(0.0f, 0.0f, -1.0f); // outward normal at the near pole, facing the camera
+  const auto Ng = GMANVector(0.0f, 0.0f, -1.0f); // outward normal at the near pole, facing the camera
   const auto towardLight = GMANVector(0.0f, 0.0f, -1.0f);
   const auto light =
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));

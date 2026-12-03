@@ -149,7 +149,7 @@ std::string readFile(std::string const& path) {
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
   auto count = 0;
-  std::string::size_type pos = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -209,7 +209,7 @@ public:
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
         viewingSys(kWidth, kHeight, squareScreenWindow(), identity, kViewFov, kSceneNear, kSceneFar) {
     auto builder = gman::WorldBuilder();
-    gman::Owned<GMANRayPolygon> floor;
+    auto floor = gman::Owned<GMANRayPolygon>();
     if (winding == Winding::reversed) {
       floor = buildReversedFloor();
     } else {
@@ -250,7 +250,7 @@ public:
     const auto attributes = GMANAttributes();
     beginLogCapture(kRenderLog);
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
-    Frame frame;
+    auto frame = Frame();
     frame.log = endLogCapture(kRenderLog);
     frame.guided = renderer.guidedImage();
     for (auto y = 0; y < kHeight; ++y) {
@@ -266,9 +266,9 @@ public:
 
 private:
   static gman::Owned<GMANRayPolygon> buildReversedFloor() {
-    std::vector<GMANPoint> const verts = {
-        GMANPoint(kFloorXMin, kFloorY, kFloorZMin), GMANPoint(kFloorXMax, kFloorY, kFloorZMin),
-        GMANPoint(kFloorXMax, kFloorY, kFloorZMax), GMANPoint(kFloorXMin, kFloorY, kFloorZMax)};
+    const auto verts =
+        std::vector<GMANPoint>{GMANPoint(kFloorXMin, kFloorY, kFloorZMin), GMANPoint(kFloorXMax, kFloorY, kFloorZMin),
+                               GMANPoint(kFloorXMax, kFloorY, kFloorZMax), GMANPoint(kFloorXMin, kFloorY, kFloorZMax)};
     return gman::make<GMANRayPolygon>(verts, GMANParameterList());
   }
 
@@ -356,10 +356,10 @@ bool guidesMatchFloor(FloorScene& scene, Frame const& frame, bool& sawMeasured, 
 RtFloat lowerMedianNorm(std::vector<GMANColor> const& colors) {
   auto norms = std::vector<double>();
   for (auto const& pixel : colors) {
-    double const r = pixel.getRed();
-    double const g = pixel.getGreen();
-    double const b = pixel.getBlue();
-    double const norm = std::sqrt(r * r + g * g + b * b);
+    const auto r = static_cast<double>(pixel.getRed());
+    const auto g = static_cast<double>(pixel.getGreen());
+    const auto b = static_cast<double>(pixel.getBlue());
+    const auto norm = std::sqrt(r * r + g * g + b * b);
     if (std::isfinite(norm) && norm > 0.0) {
       norms.push_back(norm);
     }
@@ -379,9 +379,9 @@ std::string infoLine(RtFloat sigmaColor, int iterations = kDefaultIterations, Rt
 
 void checkOff() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  Settings absent;
+  auto absent = Settings();
   const auto none = [&] {
-    Settings settings;
+    auto settings = Settings();
     settings.named = {{"denoise", text("none")}};
     return scene.render(settings);
   }();
@@ -393,14 +393,14 @@ void checkOff() {
             occurrences(missing, "must be") == 0 && occurrences(none, "must be") == 0,
         "absent and \"none\" log nothing about denoising");
 
-  Settings bogus;
+  auto bogus = Settings();
   bogus.named = {{"denoise", text("bogus")}};
   const auto bogusFrame = scene.render(bogus);
   check(occurrences(bogusFrame, kSwitchWarning) == 1, "an unknown filter name warns once");
   check(guideEmpty(bogusFrame.guided), "an unknown filter name renders without the stage");
   check(bitwiseEqual(bogusFrame.pixels, missing.pixels), "an unknown filter name renders the undenoised image");
 
-  Settings number;
+  auto number = Settings();
   number.named = {{"denoise", integer(1)}};
   const auto numberFrame = scene.render(number);
   check(occurrences(numberFrame, kSwitchWarning) == 1, "an integer for the filter name warns once");
@@ -409,7 +409,7 @@ void checkOff() {
 
 bool rendersReachAlbedo(NamedOptions const& named) {
   auto scene = FloorScene(Lighting::distant, Winding::forward, std::make_shared<ThrowingAlbedoShader>());
-  Settings settings;
+  auto settings = Settings();
   settings.workers = kWorkersFew;
   settings.named = named;
   try {
@@ -422,7 +422,7 @@ bool rendersReachAlbedo(NamedOptions const& named) {
 }
 
 void checkAlbedoOnlyWhenOn() {
-  NamedOptions const none = {{"denoise", text("none")}};
+  const auto none = NamedOptions{{"denoise", text("none")}};
   check(!rendersReachAlbedo(NamedOptions()), "a render without the option computes no albedo");
   check(!rendersReachAlbedo(none), "a render with \"none\" computes no albedo");
   check(rendersReachAlbedo(atrous()), "a denoised render computes the albedo guide");
@@ -430,7 +430,7 @@ void checkAlbedoOnlyWhenOn() {
 
 void checkGuides() {
   auto scene = FloorScene(Lighting::distant);
-  Settings settings;
+  auto settings = Settings();
   settings.named = atrous();
   const auto frame = scene.render(settings);
   auto sawMeasured = false;
@@ -446,7 +446,7 @@ void checkGuides() {
   check(guidesMatchFloor(reversed, reversedFrame, reversedMeasured, reversedSky),
         "a floor wound the other way reads the same camera-facing normal");
 
-  Settings adaptive;
+  auto adaptive = Settings();
   adaptive.paths = kPilotPaths;
   adaptive.variance = kPositiveVariance;
   adaptive.named = atrous();
@@ -459,13 +459,13 @@ void checkGuides() {
 
 void checkWiring() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  Settings reference;
+  auto reference = Settings();
   reference.paths = kReferencePaths;
   const auto referenceFrame = scene.render(reference);
 
-  Settings noisy;
+  auto noisy = Settings();
   const auto noisyFrame = scene.render(noisy);
-  Settings denoised;
+  auto denoised = Settings();
   denoised.named = atrous();
   const auto denoisedFrame = scene.render(denoised);
 
@@ -496,7 +496,7 @@ void checkWiring() {
 
 void checkInfoLine() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  Settings settings;
+  auto settings = Settings();
   settings.named = atrous();
   const auto frame = scene.render(settings);
   const auto sigmaColor = lowerMedianNorm(frame.guided.color);
@@ -505,7 +505,7 @@ void checkInfoLine() {
   check(occurrences(frame, infoLine(sigmaColor)) == 1,
         "the info line reports the lower median of the positive colour norms and the default parameters");
 
-  Settings given;
+  auto given = Settings();
   given.named = atrous();
   given.named.emplace_back("denoiseiterations", integer(3));
   given.named.emplace_back("denoisecolor", real(2.5f));
@@ -518,7 +518,7 @@ void checkInfoLine() {
 
 void checkParameters() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  Settings probe;
+  auto probe = Settings();
   probe.named = atrous();
   const auto sigmaColor = lowerMedianNorm(scene.render(probe).guided.color);
 
@@ -527,7 +527,7 @@ void checkParameters() {
     std::string warning;
     std::string name;
   };
-  std::vector<Case> const cases = {
+  const auto cases = std::vector<Case>{
       {atrousWith("denoiseiterations", integer(0)), kIterationsWarning, "denoiseiterations 0"},
       {atrousWith("denoiseiterations", real(3.0f)), kIterationsWarning, "a float denoiseiterations"},
       {atrousWith("denoisecolor", real(-1.0f)), kColorWarning, "denoisecolor -1"},
@@ -536,7 +536,7 @@ void checkParameters() {
        "denoisealbedo NaN"},
   };
   for (auto const& bad : cases) {
-    Settings settings;
+    auto settings = Settings();
     settings.named = bad.named;
     const auto frame = scene.render(settings);
     check(occurrences(frame, bad.warning) == 1, "a bad value warns once: " + bad.name);
@@ -547,9 +547,9 @@ void checkParameters() {
 
 void checkBlackFrame() {
   auto scene = FloorScene(Lighting::none);
-  Settings off;
+  auto off = Settings();
   const auto plain = scene.render(off);
-  Settings on;
+  auto on = Settings();
   on.named = atrous();
   const auto frame = scene.render(on);
   check(bitwiseEqual(frame.pixels, plain.pixels), "a black frame denoises to the same black frame");
@@ -558,10 +558,10 @@ void checkBlackFrame() {
 
 void checkWorkers() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  Settings few;
+  auto few = Settings();
   few.named = atrous();
   few.workers = kWorkersFew;
-  Settings many;
+  auto many = Settings();
   many.named = atrous();
   many.workers = kWorkersMany;
   const auto a = scene.render(few);

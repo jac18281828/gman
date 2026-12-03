@@ -55,7 +55,7 @@ namespace {
 int constantIndirectLiveCount() {
   using LiveCountFn = int (*)();
   static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen("libconstantindirect.so", RTLD_LAZY);
+    auto* const handle = dlopen("libconstantindirect.so", RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -74,7 +74,7 @@ bool isConstant(GMANColor const& c) {
 // answering black.
 void buildOneSphereWorld(gman::WorldBuilder& builder) {
   auto place = GMANMatrix4();
-  GMANTransform const transform = makeTransform(place);
+  const auto transform = makeTransform(place);
   builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform));
 }
 
@@ -95,7 +95,7 @@ void checkLoadAndPrepare() {
     return;
   }
 
-  GMANHit const hit = centreHit();
+  const auto hit = centreHit();
   const auto I = GMANVector(0.0f, 0.0f, -1.0f);
   check(isBlack(pass->irradiance(hit, I)), "before prepare(): irradiance() answers black");
 
@@ -125,7 +125,7 @@ void checkMissingAndWrongModule() {
 // cannot clear its file, so the check leaves the log on /dev/null with the
 // screen on, which prints what the default, no file and screen on, prints.
 void checkCreateReturningNullWarns() {
-  std::string const logPath = "indirectpass_nullcreate.log";
+  const auto logPath = std::string("indirectpass_nullcreate.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
@@ -139,7 +139,7 @@ void checkCreateReturningNullWarns() {
   auto in = std::ifstream(logPath, std::ios::binary);
   auto contents = std::ostringstream();
   contents << in.rdbuf();
-  std::string const log = contents.str();
+  const auto log = contents.str();
   check(log.find("libnullindirect.so") != std::string::npos, "the warning names libnullindirect.so");
   check(log.find("GMANCreateIndirectPass returned null") != std::string::npos,
         "the warning says the create function returned null");
@@ -162,7 +162,7 @@ void checkReloadAfterRelease() {
     return;
   }
 
-  GMANHit const hit = centreHit();
+  const auto hit = centreHit();
   const auto I = GMANVector(0.0f, 0.0f, -1.0f);
   check(isBlack(second->irradiance(hit, I)), "reload: the second instance answers black before its own prepare()");
 

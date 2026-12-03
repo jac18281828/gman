@@ -138,8 +138,8 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
 
   const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kDiskLe, kDiskLe, kDiskLe), GMANPoint(), GMANVector());
   const auto distantDirection = GMANVector(0.0f, 0.6f, 0.8f);
-  GMANLight const distantLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantCl, kDistantCl, kDistantCl), GMANPoint(),
-                               distantDirection);
+  const auto distantLight =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantCl, kDistantCl, kDistantCl), GMANPoint(), distantDirection);
 
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -237,8 +237,8 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
   auto* const disk = diskOwner.get();
 
-  GMANLight const diskLight(GMAN_LIGHT_AREA, GMANColor(kPairDiskLe, kPairDiskLe, kPairDiskLe), GMANPoint(),
-                            GMANVector());
+  const auto diskLight =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kPairDiskLe, kPairDiskLe, kPairDiskLe), GMANPoint(), GMANVector());
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
@@ -247,12 +247,12 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   disk->setAppearance(appearance);
   builder.add(std::move(diskOwner));
 
-  GMANLight const sphereLight(GMAN_LIGHT_AREA, GMANColor(kPairSphereLe, kPairSphereLe, kPairSphereLe), GMANPoint(),
-                              GMANVector());
+  const auto sphereLight =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kPairSphereLe, kPairSphereLe, kPairSphereLe), GMANPoint(), GMANVector());
   auto* const sphere =
       addEmittingSphere(builder, sphereLight, kPairSphereRadius, kPairSphereX, kPairSphereY, kPairSphereZ);
 
-  PairRender result;
+  auto result = PairRender();
   for (auto py = 0; py < kPairRes; ++py) {
     for (auto px = 0; px < kPairRes; ++px) {
       auto onDisk = true;
@@ -296,8 +296,8 @@ void testDiskAndSphereMisPairing() {
   std::vector<double> paired[3];
   auto onSum = 0.0;
   for (auto const& [px, py] : on.measured) {
-    GMANColor const onPixel = on.frameBuffer->getPixel(px, py);
-    GMANColor const offPixel = off.frameBuffer->getPixel(px, py);
+    const auto onPixel = on.frameBuffer->getPixel(px, py);
+    const auto offPixel = off.frameBuffer->getPixel(px, py);
     onSum += onPixel.getRed();
     for (auto c = 0; c < 3; ++c) {
       paired[c].push_back(channel(onPixel, c) - channel(offPixel, c));

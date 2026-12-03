@@ -100,15 +100,21 @@ GMANOptions::ScreenWindowStruct biasedScreenWindow() {
 // double: 0 when centre projects inside the segment and radius exceeds
 // that distance means centre's own sphere crosses the segment.
 double closestApproachDistance(GMANPoint const& origin, GMANPoint const& target, GMANPoint const& centre) {
-  double const ox = (double)origin.getX(), oy = (double)origin.getY(), oz = (double)origin.getZ();
-  double const dx = (double)target.getX() - ox, dy = (double)target.getY() - oy, dz = (double)target.getZ() - oz;
-  double const cx = (double)centre.getX() - ox, cy = (double)centre.getY() - oy, cz = (double)centre.getZ() - oz;
-  double const segLenSq = dx * dx + dy * dy + dz * dz;
-  double t = (segLenSq > 0.0) ? (cx * dx + cy * dy + cz * dz) / segLenSq : 0.0;
+  const auto ox = (double)origin.getX();
+  const auto oy = (double)origin.getY();
+  const auto oz = (double)origin.getZ();
+  const auto dx = (double)target.getX() - ox;
+  const auto dy = (double)target.getY() - oy;
+  const auto dz = (double)target.getZ() - oz;
+  const auto cx = (double)centre.getX() - ox;
+  const auto cy = (double)centre.getY() - oy;
+  const auto cz = (double)centre.getZ() - oz;
+  const auto segLenSq = dx * dx + dy * dy + dz * dz;
+  auto t = (segLenSq > 0.0) ? (cx * dx + cy * dy + cz * dz) / segLenSq : 0.0;
   t = (t < 0.0) ? 0.0 : ((t > 1.0) ? 1.0 : t);
-  double const px = ox + t * dx - (double)centre.getX();
-  double const py = oy + t * dy - (double)centre.getY();
-  double const pz = oz + t * dz - (double)centre.getZ();
+  const auto px = ox + t * dx - (double)centre.getX();
+  const auto py = oy + t * dy - (double)centre.getY();
+  const auto pz = oz + t * dz - (double)centre.getZ();
   return std::sqrt(px * px + py * py + pz * pz);
 }
 
@@ -125,8 +131,8 @@ void checkNoOcclusion() {
   const auto centre1 = GMANPoint(kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
   const auto centre2 = GMANPoint(kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
 
-  double const toSphere1ClearOfSphere2 = closestApproachDistance(floorPoint, centre1, centre2);
-  double const toSphere2ClearOfSphere1 = closestApproachDistance(floorPoint, centre2, centre1);
+  const auto toSphere1ClearOfSphere2 = closestApproachDistance(floorPoint, centre1, centre2);
+  const auto toSphere2ClearOfSphere1 = closestApproachDistance(floorPoint, centre2, centre1);
   std::printf("two area lights: floor-to-sphere1 clears sphere2 by %.4f, floor-to-sphere2 clears sphere1 by %.4f\n",
               toSphere1ClearOfSphere2 - (double)kSphere2Radius, toSphere2ClearOfSphere1 - (double)kSphere1Radius);
   check(toSphere1ClearOfSphere2 > (double)kSphere2Radius,
@@ -134,8 +140,8 @@ void checkNoOcclusion() {
   check(toSphere2ClearOfSphere1 > (double)kSphere1Radius,
         "two area lights: sphere 1 does not occlude the floor's own shadow ray to sphere 2");
 
-  double const cameraToFloorClearOfSphere1 = closestApproachDistance(origin, floorPoint, centre1);
-  double const cameraToFloorClearOfSphere2 = closestApproachDistance(origin, floorPoint, centre2);
+  const auto cameraToFloorClearOfSphere1 = closestApproachDistance(origin, floorPoint, centre1);
+  const auto cameraToFloorClearOfSphere2 = closestApproachDistance(origin, floorPoint, centre2);
   check(cameraToFloorClearOfSphere1 > (double)kSphere1Radius,
         "two area lights: sphere 1 does not cross the camera's own view of the floor");
   check(cameraToFloorClearOfSphere2 > (double)kSphere2Radius,
@@ -197,19 +203,21 @@ void testTwoAreaLightsSumToAnalytic() {
       if (!pixelMeasured(*viewingSys, px, py)) {
         continue;
       }
-      GMANRay const centreRay = viewingSys->cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
-      double centreX = 0.0, centreZ = 0.0;
+      const auto centreRay = viewingSys->cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
+      auto centreX = 0.0;
+      auto centreZ = 0.0;
       if (!intersectFloorPlane(centreRay, centreX, centreZ) || centreX >= kNearSphere2XBound) {
         continue;
       }
       ++measuredCount;
-      GMANColor const expected1 = analyticSphereLightExpected(*viewingSys, px, py, kAreaLe, kSphere1Radius,
-                                                              kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
-      GMANColor const expected2 = analyticSphereLightExpected(*viewingSys, px, py, kSphere2Le, kSphere2Radius,
-                                                              kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
-      GMANColor const expected(expected1.getRed() + expected2.getRed(), expected1.getGreen() + expected2.getGreen(),
-                               expected1.getBlue() + expected2.getBlue());
-      GMANColor const actual = frameBuffer->getPixel(px, py);
+      const auto expected1 = analyticSphereLightExpected(*viewingSys, px, py, kAreaLe, kSphere1Radius, kSphere1CentreX,
+                                                         kSphere1CentreY, kSphere1CentreZ);
+      const auto expected2 = analyticSphereLightExpected(*viewingSys, px, py, kSphere2Le, kSphere2Radius,
+                                                         kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
+      const auto expected =
+          GMANColor(expected1.getRed() + expected2.getRed(), expected1.getGreen() + expected2.getGreen(),
+                    expected1.getBlue() + expected2.getBlue());
+      const auto actual = frameBuffer->getPixel(px, py);
       for (int c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));
         expectedByChannel[c].push_back(channel(expected, c));
@@ -220,7 +228,7 @@ void testTwoAreaLightsSumToAnalytic() {
   std::printf("two area lights: %zu measured pixels near sphere 2\n", measuredCount);
   check(measuredCount >= kMinMeasuredPixels, "two area lights: at least 100 measured pixels near sphere 2");
 
-  GmanMeanStderr const actualStat = meanStderr(actualValues[0]);
+  const auto actualStat = meanStderr(actualValues[0]);
   std::printf("two area lights: floor mean (red channel) %.6f (stderr %.6f)\n", actualStat.mean,
               actualStat.stderrOfMean);
 

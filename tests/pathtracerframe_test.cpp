@@ -79,7 +79,7 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 bool pixelClearsAbove(gman::VSPerspective& viewingSys, int px, int py) {
   for (int dy = 0; dy <= 1; ++dy) {
     for (int dx = 0; dx <= 1; ++dx) {
-      GMANRay const corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
       if (!(corner.getDirection().getY() > 0.0f)) {
         return false;
       }
@@ -137,7 +137,7 @@ void checkEscape() {
       if (!colorExactly(frameBuffer.getPixel(x, y), kDefaultBackground)) {
         everyPixelBackground = false;
       }
-      GMANAlpha const a = frameBuffer.getAlpha(x, y);
+      const auto a = frameBuffer.getAlpha(x, y);
       if (a.getRed() != 0.0f || a.getGreen() != 0.0f || a.getBlue() != 0.0f) {
         everyAlphaZero = false;
       }
@@ -173,8 +173,9 @@ void checkEnvironment() {
   const auto attr = GMANAttributes();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
-  GMANColor const expected(reflectance * kDefaultBackground.getRed(), reflectance * kDefaultBackground.getGreen(),
-                           reflectance * kDefaultBackground.getBlue());
+  const auto expected =
+      GMANColor(reflectance * kDefaultBackground.getRed(), reflectance * kDefaultBackground.getGreen(),
+                reflectance * kDefaultBackground.getBlue());
 
   std::vector<double> residuals[3];
   auto measured = std::size_t{0};
@@ -184,7 +185,7 @@ void checkEnvironment() {
         continue;
       }
       ++measured;
-      GMANColor const p = frameBuffer.getPixel(px, py);
+      const auto p = frameBuffer.getPixel(px, py);
       for (int c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(p, c) - channel(expected, c));
       }
@@ -194,7 +195,7 @@ void checkEnvironment() {
 
   char const* const channelName[3] = {"red", "green", "blue"};
   for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const stat = meanStderr(residuals[c]);
+    const auto stat = meanStderr(residuals[c]);
     checkNear(stat.mean, 0.0, stat.stderrOfMean, 1e-5,
               std::string("environment: the ") + channelName[c] + " channel's residual mean is within 5 sigma of 0");
   }
@@ -208,7 +209,7 @@ void checkEnvironment() {
       foundClearPixel = true;
       check(colorExactly(frameBuffer.getPixel(px, py), kDefaultBackground),
             "environment: a pixel whose cell misses the floor equals B exactly");
-      GMANAlpha const a = frameBuffer.getAlpha(px, py);
+      const auto a = frameBuffer.getAlpha(px, py);
       check(a.getRed() == 0.0f && a.getGreen() == 0.0f && a.getBlue() == 0.0f, "environment: that pixel's alpha is 0");
     }
   }
@@ -245,8 +246,8 @@ void renderAndCheckCoverage(GMANColor const& cs, GMANColor const& os, std::vecto
         continue;
       }
       ++measured;
-      GMANColor const p = frameBuffer.getPixel(px, py);
-      GMANAlpha const a = frameBuffer.getAlpha(px, py);
+      const auto p = frameBuffer.getPixel(px, py);
+      const auto a = frameBuffer.getAlpha(px, py);
       for (int c = 0; c < 3; ++c) {
         colorResiduals[c].push_back(channel(p, c) - channel(expectedColor, c));
         alphaResiduals[c].push_back(channel(a, c) - channel(expectedAlpha, c));
@@ -258,10 +259,10 @@ void renderAndCheckCoverage(GMANColor const& cs, GMANColor const& os, std::vecto
 
   char const* const channelName[3] = {"red", "green", "blue"};
   for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const colorStat = meanStderr(colorResiduals[c]);
+    const auto colorStat = meanStderr(colorResiduals[c]);
     checkNear(colorStat.mean, 0.0, colorStat.stderrOfMean, colorFloor,
               label + ": the " + channelName[c] + " channel's colour residual is within 5 sigma of 0");
-    GmanMeanStderr const alphaStat = meanStderr(alphaResiduals[c]);
+    const auto alphaStat = meanStderr(alphaResiduals[c]);
     checkNear(alphaStat.mean, 0.0, alphaStat.stderrOfMean, colorFloor,
               label + ": the " + channelName[c] + " channel's alpha residual is within 5 sigma of 0");
   }
@@ -271,8 +272,8 @@ void renderAndCheckCoverage(GMANColor const& cs, GMANColor const& os, std::vecto
 void checkCoverageUnlit() {
   const auto noLights = std::vector<GMANLight const*>();
   const auto os = GMANColor(0.25f, 0.25f, 0.25f);
-  GMANColor const expectedColor(0.75f * kDefaultBackground.getRed(), 0.75f * kDefaultBackground.getGreen(),
-                                0.75f * kDefaultBackground.getBlue());
+  const auto expectedColor = GMANColor(0.75f * kDefaultBackground.getRed(), 0.75f * kDefaultBackground.getGreen(),
+                                       0.75f * kDefaultBackground.getBlue());
   renderAndCheckCoverage(GMANColor(0.0f, 0.0f, 0.0f), os, noLights, kDefaultBackground, expectedColor, os, 1e-4,
                          "coverage unlit");
 }
@@ -280,7 +281,7 @@ void checkCoverageUnlit() {
 void checkCoverageLitAndColoured() {
   const auto distant =
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(0.8f, 0.8f, 0.8f), GMANPoint(), GMANVector(0.0f, -1.0f, 0.0f));
-  std::vector<GMANLight const*> const lights = {&distant};
+  const auto lights = std::vector<GMANLight const*>{&distant};
   const auto os = GMANColor(0.1f, 0.25f, 0.5f);
   const auto black = GMANColor(0.0f, 0.0f, 0.0f);
   const auto expectedColor = GMANColor(0.4f * os.getRed(), 0.4f * os.getGreen(), 0.4f * os.getBlue());
@@ -298,9 +299,9 @@ void checkCappedCameraPath() {
   auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   for (int layer = 0; layer < kLayers; ++layer) {
-    RtFloat const z = (RtFloat)(layer + 1);
-    std::vector<GMANPoint> const verts = {GMANPoint(-100.0f, -100.0f, z), GMANPoint(-100.0f, 100.0f, z),
-                                          GMANPoint(100.0f, 100.0f, z), GMANPoint(100.0f, -100.0f, z)};
+    const auto z = (RtFloat)(layer + 1);
+    const auto verts = std::vector<GMANPoint>{GMANPoint(-100.0f, -100.0f, z), GMANPoint(-100.0f, 100.0f, z),
+                                              GMANPoint(100.0f, 100.0f, z), GMANPoint(100.0f, -100.0f, z)};
     auto wall = gman::make<GMANRayPolygon>(verts, GMANParameterList());
     auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -329,7 +330,7 @@ void checkCappedCameraPath() {
   auto everyPixelBlack = true;
   for (int y = 0; y < kRes; ++y) {
     for (int x = 0; x < kRes; ++x) {
-      GMANAlpha const a = frameBuffer.getAlpha(x, y);
+      const auto a = frameBuffer.getAlpha(x, y);
       if (a.getRed() != 1.0f || a.getGreen() != 1.0f || a.getBlue() != 1.0f) {
         everyAlphaOne = false;
       }
@@ -346,8 +347,8 @@ void checkCappedCameraPath() {
 void checkDepth() {
   constexpr RtInt kRes = 16;
   constexpr RtFloat kZ = 5.0f;
-  std::vector<GMANPoint> const verts = {GMANPoint(-10.0f, -10.0f, kZ), GMANPoint(-10.0f, 10.0f, kZ),
-                                        GMANPoint(10.0f, 10.0f, kZ), GMANPoint(10.0f, -10.0f, kZ)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(-10.0f, -10.0f, kZ), GMANPoint(-10.0f, 10.0f, kZ),
+                                            GMANPoint(10.0f, 10.0f, kZ), GMANPoint(10.0f, -10.0f, kZ)};
   auto wall = gman::make<GMANRayPolygon>(verts, GMANParameterList());
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -380,7 +381,7 @@ void checkDepth() {
       if (std::fabs(renderer.getDepth(x, y) - kZ) > 1e-4f) {
         everyDepthNear = false;
       }
-      GMANAlpha const a = frameBuffer.getAlpha(x, y);
+      const auto a = frameBuffer.getAlpha(x, y);
       if (a.getRed() != 1.0f || a.getGreen() != 1.0f || a.getBlue() != 1.0f) {
         everyAlphaOne = false;
       }
@@ -396,12 +397,12 @@ void checkAntialiasing() {
   static_assert(kRes >= 16, "the edge column must measure over at least 16 pixels");
   constexpr int kX0 = kRes / 2;
   constexpr RtFloat kZ0 = 10.0f;
-  RtFloat const ndcEdge = -1.0f + 2.0f * ((RtFloat)kX0 + 0.3f) / (RtFloat)kRes;
-  RtFloat const xEdge = ndcEdge * kZ0;
+  const auto ndcEdge = -1.0f + 2.0f * ((RtFloat)kX0 + 0.3f) / (RtFloat)kRes;
+  const auto xEdge = ndcEdge * kZ0;
 
-  std::vector<GMANPoint> const verts = {GMANPoint(xEdge, -100.0f, kZ0), GMANPoint(xEdge, 100.0f, kZ0),
-                                        GMANPoint(xEdge + 100.0f, 100.0f, kZ0),
-                                        GMANPoint(xEdge + 100.0f, -100.0f, kZ0)};
+  const auto verts =
+      std::vector<GMANPoint>{GMANPoint(xEdge, -100.0f, kZ0), GMANPoint(xEdge, 100.0f, kZ0),
+                             GMANPoint(xEdge + 100.0f, 100.0f, kZ0), GMANPoint(xEdge + 100.0f, -100.0f, kZ0)};
   auto wall = gman::make<GMANRayPolygon>(verts, GMANParameterList());
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -429,11 +430,11 @@ void checkAntialiasing() {
 
   auto alphaValues = std::vector<double>();
   for (int y = 0; y < kRes; ++y) {
-    GMANAlpha const a = frameBuffer.getAlpha(kX0, y);
+    const auto a = frameBuffer.getAlpha(kX0, y);
     alphaValues.push_back((double)a.getRed());
   }
 
-  GmanMeanStderr const stat = meanStderr(alphaValues);
+  const auto stat = meanStderr(alphaValues);
   checkNear(stat.mean, 0.7, stat.stderrOfMean, 1.0 / (double)kDefaultSamples,
             "antialiasing: the edge column's mean alpha is within 5 sigma of 0.7");
 }
@@ -479,8 +480,8 @@ bool framesMatch(GMANFrameBuffer const& a, GMANFrameBuffer const& b, int width, 
       if (!colorExactly(a.getPixel(x, y), b.getPixel(x, y))) {
         return false;
       }
-      GMANAlpha const aa = a.getAlpha(x, y);
-      GMANAlpha const ba = b.getAlpha(x, y);
+      const auto aa = a.getAlpha(x, y);
+      const auto ba = b.getAlpha(x, y);
       if (aa.getRed() != ba.getRed() || aa.getGreen() != ba.getGreen() || aa.getBlue() != ba.getBlue()) {
         return false;
       }
@@ -507,7 +508,7 @@ void checkRepeat() {
   GMANLight const *l1b, *l2b;
   buildTwoLightScene(builderB, lightsB, l1b, l2b);
 
-  GMANOptions const options = twoLightOptions();
+  const auto options = twoLightOptions();
   auto frameA = GMANFrameBuffer(kRepeatRes, kRepeatRes, options.getBackground());
   auto frameB = GMANFrameBuffer(kRepeatRes, kRepeatRes, options.getBackground());
   const auto attr = GMANAttributes();
@@ -538,17 +539,17 @@ void checkCrop() {
   GMANLight const *l1c, *l2c;
   buildTwoLightScene(builderCrop, lightsCrop, l1c, l2c);
 
-  GMANOptions const fullOptions = twoLightOptions();
+  const auto fullOptions = twoLightOptions();
   auto frameFull = GMANFrameBuffer(kRepeatRes, kRepeatRes, fullOptions.getBackground());
   const auto attr = GMANAttributes();
   const auto worldFull = std::move(builderFull).freeze();
   rendererFull.render(worldFull, &frameFull, &viewingSysFull, fullOptions, attr);
 
-  GMANOptions cropOptions = twoLightOptions();
+  auto cropOptions = twoLightOptions();
   cropOptions.setCropWindow(0.25f, 0.75f, 0.25f, 0.75f);
-  GMANOptions::RasterInfo const raster = cropOptions.getRasterInfo();
-  int const cropWidth = raster.rxmax - raster.rxmin + 1;
-  int const cropHeight = raster.rymax - raster.rymin + 1;
+  const auto raster = cropOptions.getRasterInfo();
+  const auto cropWidth = raster.rxmax - raster.rxmin + 1;
+  const auto cropHeight = raster.rymax - raster.rymin + 1;
   check(cropWidth > 0 && cropHeight > 0, "crop setup: the crop rectangle has a positive size");
 
   auto frameCrop = GMANFrameBuffer(cropWidth, cropHeight, cropOptions.getBackground());
@@ -558,13 +559,13 @@ void checkCrop() {
   auto everyCroppedPixelMatches = true;
   for (int y = 0; y < cropHeight; ++y) {
     for (int x = 0; x < cropWidth; ++x) {
-      int const fx = raster.rxmin + x;
-      int const fy = raster.rymin + y;
+      const auto fx = raster.rxmin + x;
+      const auto fy = raster.rymin + y;
       if (!colorExactly(frameCrop.getPixel(x, y), frameFull.getPixel(fx, fy))) {
         everyCroppedPixelMatches = false;
       }
-      GMANAlpha const ca = frameCrop.getAlpha(x, y);
-      GMANAlpha const fa = frameFull.getAlpha(fx, fy);
+      const auto ca = frameCrop.getAlpha(x, y);
+      const auto fa = frameFull.getAlpha(fx, fy);
       if (ca.getRed() != fa.getRed() || ca.getGreen() != fa.getGreen() || ca.getBlue() != fa.getBlue()) {
         everyCroppedPixelMatches = false;
       }
@@ -576,13 +577,13 @@ void checkCrop() {
 
 // No indirect pass: an unresolvable pass name changes nothing but the log.
 void checkNoIndirectPass() {
-  std::string const logPath = "pathtracerframe_indirect.log";
+  const auto logPath = std::string("pathtracerframe_indirect.log");
   std::remove(logPath.c_str());
 
   const auto point =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(0.0f, -2.0f, 8.0f), GMANVector());
-  std::vector<GMANLight const*> const lights = {&point};
-  std::shared_ptr<GMANSurfaceShader const> const shader = loadShader("matte", matteParams(1.0f));
+  const auto lights = std::vector<GMANLight const*>{&point};
+  const auto shader = loadShader("matte", matteParams(1.0f));
 
   const auto identity = GMANMatrix4();
   auto viewingSysA = gman::VSPerspective(kRepeatRes, kRepeatRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
@@ -602,12 +603,12 @@ void checkNoIndirectPass() {
   auto rendererB = GMANPathtraceRenderer();
   auto builderB = gman::WorldBuilder();
   auto floorB = buildFloor();
-  gman::Appearance appearanceB = appearanceA;
+  auto appearanceB = appearanceA;
   floorB->setAppearance(appearanceB);
   builderB.add(std::move(floorB));
 
-  GMANOptions const withoutPass = twoLightOptions();
-  GMANOptions withPass = twoLightOptions();
+  const auto withoutPass = twoLightOptions();
+  auto withPass = twoLightOptions();
   withPass.setIndirectPass("nosuchpass");
 
   auto frameA = GMANFrameBuffer(kRepeatRes, kRepeatRes, withoutPass.getBackground());
@@ -626,8 +627,8 @@ void checkNoIndirectPass() {
   check(framesMatch(frameA, frameB, kRepeatRes, kRepeatRes),
         "no indirect pass: rendering with an unresolvable indirect pass matches without it, bit for bit");
 
-  std::string const log = readFile(logPath);
-  std::size_t const firstHit = log.find("nosuchpass");
+  const auto log = readFile(logPath);
+  const auto firstHit = log.find("nosuchpass");
   check(firstHit != std::string::npos, "no indirect pass: the log names nosuchpass");
   check(firstHit == std::string::npos || log.find("nosuchpass", firstHit + 1) == std::string::npos,
         "no indirect pass: the log holds exactly one warning naming nosuchpass");
@@ -639,7 +640,7 @@ void checkDrops() {
   constexpr RtFloat kSphereRadius = 10.0f;
   constexpr RtFloat kReflectance = 0.75f;
   constexpr RtFloat kIntensity = 100.0f;
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  const auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
 
   auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
@@ -656,8 +657,8 @@ void checkDrops() {
   // zmin above -radius: the sphere's own missing cap opens behind the eye,
   // at negative z, where no camera ray ever looks.
   auto sphere = gman::make<GMANRaySphere>(kSphereRadius, -8.0f, kSphereRadius, 360.0f, GMANParameterList());
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(kIntensity, kIntensity, kIntensity), GMANPoint(0.0f, 0.0f, 0.0f),
-                        GMANVector());
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(kIntensity, kIntensity, kIntensity),
+                               GMANPoint(0.0f, 0.0f, 0.0f), GMANVector());
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
@@ -666,7 +667,7 @@ void checkDrops() {
   sphere->setAppearance(appearance);
   builder.add(std::move(sphere));
 
-  std::string const logPath = "pathtracerframe_drops.log";
+  const auto logPath = std::string("pathtracerframe_drops.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
@@ -679,8 +680,8 @@ void checkDrops() {
   setLogFile("/dev/null");
   setScreenOutput(true);
 
-  std::size_t const dropped = renderer.droppedPathCount();
-  std::size_t const totalPaths = (std::size_t)kRes * (std::size_t)kRes * (std::size_t)kDefaultSamples;
+  const auto dropped = renderer.droppedPathCount();
+  const auto totalPaths = (std::size_t)kRes * (std::size_t)kRes * (std::size_t)kDefaultSamples;
   check(dropped > 0, "drops: droppedPathCount() is above 0");
   check(dropped < totalPaths, "drops: droppedPathCount() is below the frame's path count");
 
@@ -688,21 +689,21 @@ void checkDrops() {
   auto alphaSum = 0.0;
   for (int y = 0; y < kRes; ++y) {
     for (int x = 0; x < kRes; ++x) {
-      GMANColor const p = frameBuffer.getPixel(x, y);
+      const auto p = frameBuffer.getPixel(x, y);
       if (!std::isfinite(p.getRed()) || !std::isfinite(p.getGreen()) || !std::isfinite(p.getBlue())) {
         everyPixelFinite = false;
       }
-      GMANAlpha const a = frameBuffer.getAlpha(x, y);
+      const auto a = frameBuffer.getAlpha(x, y);
       alphaSum += (double)a.getRed();
     }
   }
   check(everyPixelFinite, "drops: every pixel is finite");
 
-  double const dropSumFromAlpha = (double)kDefaultSamples * ((double)(kRes * kRes) - alphaSum);
+  const auto dropSumFromAlpha = (double)kDefaultSamples * ((double)(kRes * kRes) - alphaSum);
   check(std::fabs(dropSumFromAlpha - (double)dropped) <= 0.5,
         "drops: the sum over pixels of N*(1 - alpha) equals droppedPathCount() within 0.5");
 
-  std::string const log = readFile(logPath);
+  const auto log = readFile(logPath);
   check(log.find(std::to_string(dropped)) != std::string::npos,
         "drops: the log holds one warning naming the dropped count");
 }

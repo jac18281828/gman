@@ -114,10 +114,10 @@ void testSphereLightOverFloor() {
         continue;
       }
       ++measuredCount;
-      GMANColor const expected = analyticSphereLightExpected(*viewingSys, px, py, kAreaLe, kSphereRadius,
-                                                             kSphereCentreX, kSphereCentreY, kSphereCentreZ);
-      GMANColor const actual = frameBuffer->getPixel(px, py);
-      GMANAlpha const alpha = frameBuffer->getAlpha(px, py);
+      const auto expected = analyticSphereLightExpected(*viewingSys, px, py, kAreaLe, kSphereRadius, kSphereCentreX,
+                                                        kSphereCentreY, kSphereCentreZ);
+      const auto actual = frameBuffer->getPixel(px, py);
+      const auto alpha = frameBuffer->getAlpha(px, py);
       for (int c = 0; c < 3; ++c) {
         residuals[c].push_back(channel(actual, c) - channel(expected, c));
         expectedByChannel[c].push_back(channel(expected, c));
@@ -131,7 +131,7 @@ void testSphereLightOverFloor() {
   // The floor is opaque everywhere a camera ray measures it, so every
   // measured pixel's alpha stays 1, unaffected by the area-light wiring.
   for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const alphaStat = meanStderr(alphaValues[c]);
+    const auto alphaStat = meanStderr(alphaValues[c]);
     check(std::fabs(alphaStat.mean - 1.0) <= 1e-4, "sphere light over floor: alpha stays 1");
   }
 }

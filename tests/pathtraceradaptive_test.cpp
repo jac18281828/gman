@@ -177,7 +177,7 @@ std::string readFile(std::string const& path) {
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
   auto count = 0;
-  std::string::size_type pos = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -286,7 +286,7 @@ struct FloorScene {
     const auto attributes = GMANAttributes();
     beginLogCapture(kRenderLog);
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
-    Frame frame;
+    auto frame = Frame();
     frame.log = endLogCapture(kRenderLog);
     frame.counts = renderer.slotPathCounts();
     for (auto y = 0; y < kHeight; ++y) {
@@ -584,7 +584,7 @@ PathSample colourPath(RtFloat red, RtFloat green) { return {GMANColor(red, green
 PathSample coveragePath(RtFloat green) { return {GMANColor(0.0f, 0.0f, 0.0f), GMANColor(1.0f, green, 1.0f)}; }
 
 void checkRequiredPaths() {
-  std::vector<PathSample> const redSpread = {redPath(0.0f), redPath(2.0f), redPath(4.0f)};
+  const auto redSpread = std::vector<PathSample>{redPath(0.0f), redPath(2.0f), redPath(4.0f)};
   check(sizeOf(redSpread, kExactTolerance, kFewest, kUpperBound) == kSpreadPaths,
         "G: red 0, 2, 4, variance 4, at a tolerance of 0.5 needs 17 paths");
   check(sizeOf(redSpread, kExactTolerance, kLowerBound, kUpperBound) == kLowerBound,
@@ -594,21 +594,22 @@ void checkRequiredPaths() {
   check(sizeOf(redSpread, kTinyTolerance, kFewest, kUpperBound) == kUpperBound,
         "G: a tolerance of 1e-6 saturates at the upper bound");
 
-  std::vector<PathSample> const redUnit = {redPath(0.0f), redPath(1.0f), redPath(2.0f)};
+  const auto redUnit = std::vector<PathSample>{redPath(0.0f), redPath(1.0f), redPath(2.0f)};
   check(sizeOf(redUnit, kExactTolerance, kFewest, kUpperBound) == kUnitSpreadPaths,
         "G: red 0, 1, 2, variance 1, at a tolerance of 0.5 needs 5 paths");
 
-  std::vector<PathSample> const greenSpread = {colourPath(0.0f, 0.0f), colourPath(0.0f, 2.0f), colourPath(0.0f, 4.0f)};
+  const auto greenSpread =
+      std::vector<PathSample>{colourPath(0.0f, 0.0f), colourPath(0.0f, 2.0f), colourPath(0.0f, 4.0f)};
   check(sizeOf(greenSpread, kExactTolerance, kFewest, kUpperBound) == kSpreadPaths,
         "G: green 0, 2, 4 with red constant needs 17 paths");
-  std::vector<PathSample> const opposed = {colourPath(0.0f, 0.0f), colourPath(1.0f, 2.0f), colourPath(2.0f, 4.0f)};
+  const auto opposed = std::vector<PathSample>{colourPath(0.0f, 0.0f), colourPath(1.0f, 2.0f), colourPath(2.0f, 4.0f)};
   check(sizeOf(opposed, kExactTolerance, kFewest, kUpperBound) == kSpreadPaths,
         "G: red 0, 1, 2 with green 0, 2, 4 needs 17 paths, the largest variance governing");
-  std::vector<PathSample> const alphaOnly = {coveragePath(0.0f), coveragePath(2.0f), coveragePath(4.0f)};
+  const auto alphaOnly = std::vector<PathSample>{coveragePath(0.0f), coveragePath(2.0f), coveragePath(4.0f)};
   check(sizeOf(alphaOnly, kExactTolerance, kFewest, kUpperBound) == kSpreadPaths,
         "G: a coverage estimate that alone varies sizes the batch");
 
-  std::vector<PathSample> const identical = {redPath(0.75f), redPath(0.75f), redPath(0.75f)};
+  const auto identical = std::vector<PathSample>{redPath(0.75f), redPath(0.75f), redPath(0.75f)};
   check(sizeOf(identical, kExactTolerance, kFarLowerBound, kUpperBound) == kFarLowerBound,
         "G: paths that all agree need the lower bound");
 
@@ -635,10 +636,10 @@ std::optional<FloatImage> readFloatTIFF(std::string const& path) {
   if (tif == nullptr) {
     return std::nullopt;
   }
-  FloatImage image;
-  std::uint16_t bits = 0;
-  std::uint16_t samples = 0;
-  std::uint16_t format = 0;
+  auto image = FloatImage();
+  auto bits = std::uint16_t{0};
+  auto samples = std::uint16_t{0};
+  auto format = std::uint16_t{0};
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &image.width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &image.height);
   TIFFGetField(tif, TIFFTAG_BITSPERSAMPLE, &bits);
@@ -720,7 +721,7 @@ struct Bias {
 };
 
 ChannelTriple channelMeans(FloatImage const& image) {
-  ChannelTriple sums{};
+  auto sums = ChannelTriple{};
   for (std::size_t i = 0; i < image.rgb.size(); ++i) {
     sums[i % kColourChannels] += image.rgb[i];
   }
@@ -781,7 +782,7 @@ std::optional<double> fellPercent(FloatImage const& image, FloatImage const& bas
 }
 
 Bias biasAgainst(FloatImage const& image, FloatImage const& baseline) {
-  Bias bias{};
+  auto bias = Bias{};
   const auto imageMeans = channelMeans(image);
   const auto baselineMeans = channelMeans(baseline);
   for (std::size_t c = 0; c < kColourChannels; ++c) {

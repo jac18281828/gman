@@ -79,7 +79,7 @@ inline bool pixelShadowed(gman::VSPerspective& viewingSys, int px, int py) {
   }
   for (int dy = 0; dy <= 1; ++dy) {
     for (int dx = 0; dx <= 1; ++dx) {
-      GMANRay const corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
       double x, z;
       if (!intersectFloorPlane(corner, x, z) ||
           !withinRect(x, z, kShadowedXMin, kShadowedXMax, kShadowedZMin, kShadowedZMax, 0.05)) {
@@ -93,8 +93,9 @@ inline bool pixelShadowed(gman::VSPerspective& viewingSys, int px, int py) {
 // The blocker rectangle at height y, reversed winding for the pane's far
 // face.
 inline std::vector<GMANPoint> rectAt(RtFloat y, bool reversedWinding = false) {
-  std::vector<GMANPoint> verts = {GMANPoint(kBlockerXMin, y, kBlockerZMin), GMANPoint(kBlockerXMin, y, kBlockerZMax),
-                                  GMANPoint(kBlockerXMax, y, kBlockerZMax), GMANPoint(kBlockerXMax, y, kBlockerZMin)};
+  auto verts =
+      std::vector<GMANPoint>{GMANPoint(kBlockerXMin, y, kBlockerZMin), GMANPoint(kBlockerXMin, y, kBlockerZMax),
+                             GMANPoint(kBlockerXMax, y, kBlockerZMax), GMANPoint(kBlockerXMax, y, kBlockerZMin)};
   if (reversedWinding) {
     std::reverse(verts.begin(), verts.end());
   }
@@ -117,8 +118,8 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
   const auto identity = GMANMatrix4();
   viewingSysOut.reset(new gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(kLightIntensity, kLightIntensity, kLightIntensity), GMANPoint(),
-                        GMANVector(0.0f, -1.0f, 0.0f));
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(kLightIntensity, kLightIntensity, kLightIntensity),
+                               GMANPoint(), GMANVector(0.0f, -1.0f, 0.0f));
 
   auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
@@ -133,7 +134,7 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
 
   for (std::size_t i = 0; i < blockerVerts.size(); ++i) {
     auto blocker = gman::make<GMANRayPolygon>(blockerVerts[i], GMANParameterList());
-    gman::Appearance appearance = blockerAppearances[i];
+    auto appearance = blockerAppearances[i];
     appearance.lights = {&light};
     blocker->setAppearance(appearance);
     builder.add(std::move(blocker));

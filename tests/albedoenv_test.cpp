@@ -103,19 +103,19 @@ std::shared_ptr<GMANSurfaceShader const> asAppearanceShader(GMANSurfaceShader co
 constexpr std::size_t kFeatureCount = 26 + 16 + 1;
 
 std::array<double, kFeatureCount> envFeatures(GMANSurfaceEnv const& se) {
-  std::array<double, kFeatureCount> f = {se.Cs.getRed(),       se.Cs.getGreen(),
-                                         se.Cs.getBlue(),      se.Os.getRed(),
-                                         se.Os.getGreen(),     se.Os.getBlue(),
-                                         (double)se.P.getX(),  (double)se.P.getY(),
-                                         (double)se.P.getZ(),  (double)se.N.getX(),
-                                         (double)se.N.getY(),  (double)se.N.getZ(),
-                                         (double)se.Ng.getX(), (double)se.Ng.getY(),
-                                         (double)se.Ng.getZ(), (double)se.I.getX(),
-                                         (double)se.I.getY(),  (double)se.I.getZ(),
-                                         (double)se.E.getX(),  (double)se.E.getY(),
-                                         (double)se.E.getZ(),  (double)se.u,
-                                         (double)se.v,         (double)se.s,
-                                         (double)se.t,         (double)se.surfaceMagnitude};
+  auto f = std::array<double, kFeatureCount>{se.Cs.getRed(),       se.Cs.getGreen(),
+                                             se.Cs.getBlue(),      se.Os.getRed(),
+                                             se.Os.getGreen(),     se.Os.getBlue(),
+                                             (double)se.P.getX(),  (double)se.P.getY(),
+                                             (double)se.P.getZ(),  (double)se.N.getX(),
+                                             (double)se.N.getY(),  (double)se.N.getZ(),
+                                             (double)se.Ng.getX(), (double)se.Ng.getY(),
+                                             (double)se.Ng.getZ(), (double)se.I.getX(),
+                                             (double)se.I.getY(),  (double)se.I.getZ(),
+                                             (double)se.E.getX(),  (double)se.E.getY(),
+                                             (double)se.E.getZ(),  (double)se.u,
+                                             (double)se.v,         (double)se.s,
+                                             (double)se.t,         (double)se.surfaceMagnitude};
   auto index = std::size_t{26};
   for (std::size_t row = 0; row < 4; ++row) {
     for (std::size_t col = 0; col < 4; ++col) {
@@ -131,7 +131,9 @@ std::array<double, kFeatureCount> envFeatures(GMANSurfaceEnv const& se) {
 // channel.
 GMANColor probe(GMANSurfaceEnv const& se) {
   const auto f = envFeatures(se);
-  double red = 0, green = 0, blue = 0;
+  auto red = double{0};
+  auto green = double{0};
+  auto blue = double{0};
   for (std::size_t i = 0; i < f.size(); ++i) {
     red += f[i] * (double)(i + 1);
     green += f[i] * (double)(f.size() - i);
@@ -189,7 +191,7 @@ struct ParityResult {
 
 ParityResult parityAt(gman::Appearance const& appearance, gman::SurfacePoint const& point,
                       GMANMatrix4 const& cameraToWorld) {
-  ParityResult result;
+  auto result = ParityResult();
   result.albedoAnswer = gman::albedo(appearance, point, cameraToWorld);
   result.shadeCi = gman::shade(appearance, point, cameraToWorld).Ci;
   return result;
@@ -197,7 +199,7 @@ ParityResult parityAt(gman::Appearance const& appearance, gman::SurfacePoint con
 
 // ---- check 2: albedo/shade parity on a sphere hit ----
 void testParityOnSphere() {
-  EnvProbeShader const shader;
+  const auto shader = EnvProbeShader();
   const auto light =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
   auto appearance = gman::Appearance();
@@ -232,8 +234,8 @@ void testParityOnSphere() {
 // (gmanrendermanimpl.cpp): a real "P" and a real "st", not
 // GMANRayPolygon's default-constructed, "P"-less parameter list.
 gman::Owned<GMANRayPolygon> squareWithSt() {
-  std::vector<GMANPoint> verts = {GMANPoint(-1.0f, -1.0f, 0.0f), GMANPoint(1.0f, -1.0f, 0.0f),
-                                  GMANPoint(1.0f, 1.0f, 0.0f), GMANPoint(-1.0f, 1.0f, 0.0f)};
+  auto verts = std::vector<GMANPoint>{GMANPoint(-1.0f, -1.0f, 0.0f), GMANPoint(1.0f, -1.0f, 0.0f),
+                                      GMANPoint(1.0f, 1.0f, 0.0f), GMANPoint(-1.0f, 1.0f, 0.0f)};
   RtFloat p[] = {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
   // Each vertex's default (x, y) transposed to (y, x): plain "P" alone
   // would set (s, t) to (x, y), so this "st" instead makes the hit's
@@ -248,7 +250,7 @@ gman::Owned<GMANRayPolygon> squareWithSt() {
 
 // ---- check 3: albedo/shade parity on a polygon hit carrying "st" ----
 void testParityOnTexturedPolygon() {
-  EnvProbeShader const shader;
+  const auto shader = EnvProbeShader();
   const auto light =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
   auto appearance = gman::Appearance();

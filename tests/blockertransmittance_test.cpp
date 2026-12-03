@@ -60,7 +60,7 @@ constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
 constexpr RtFloat kInfinity = std::numeric_limits<RtFloat>::infinity();
 
 RtFloat normalIncidenceReflectance(RtFloat eta) {
-  RtFloat const root = (eta - (RtFloat)1.0) / (eta + (RtFloat)1.0);
+  const auto root = (eta - (RtFloat)1.0) / (eta + (RtFloat)1.0);
   return root * root;
 }
 
@@ -135,20 +135,20 @@ gman::Appearance shadedAppearance(GMANSurfaceShader const& shader) {
 void testShaderSetsCoverageAndTransmittance() {
   const auto oi = GMANColor(1.0f, 0.5f, 0.0f);
   const auto weight = GMANColor(1.0f, 0.5f, 0.25f);
-  StubShader const shader(oi, weight, false);
-  Blocker const blocker(shadedAppearance(shader));
+  const auto shader = StubShader(oi, weight, false);
+  const auto blocker = Blocker(shadedAppearance(shader));
   check(blocker.struck, "a: the ray hits the blocker");
   if (!blocker.struck) {
     return;
   }
 
-  gman::BlockerTransmittance const result = blocker.transmittance();
+  const auto result = blocker.transmittance();
   check(colorExactly(result.coverage, oi), "a: coverage is the shader's Oi, not Appearance::Os");
 
-  RtFloat const pass = (RtFloat)1.0 - normalIncidenceReflectance(kIndex);
-  GMANColor const expected((1.0f - oi.getRed()) + oi.getRed() * weight.getRed() * pass,
-                           (1.0f - oi.getGreen()) + oi.getGreen() * weight.getGreen() * pass,
-                           (1.0f - oi.getBlue()) + oi.getBlue() * weight.getBlue() * pass);
+  const auto pass = (RtFloat)1.0 - normalIncidenceReflectance(kIndex);
+  const auto expected = GMANColor((1.0f - oi.getRed()) + oi.getRed() * weight.getRed() * pass,
+                                  (1.0f - oi.getGreen()) + oi.getGreen() * weight.getGreen() * pass,
+                                  (1.0f - oi.getBlue()) + oi.getBlue() * weight.getBlue() * pass);
   check(colorNear(result.transmittance, expected), "a: the factor is (1 - c) + c * w * (1 - F) per channel");
   check(result.transmittance.getRed() != result.transmittance.getGreen() &&
             result.transmittance.getGreen() != result.transmittance.getBlue() &&
@@ -159,20 +159,20 @@ void testShaderSetsCoverageAndTransmittance() {
 void testNullShaderFactorIsOneMinusOs() {
   auto appearance = gman::Appearance();
   appearance.Os = GMANColor(0.25f, 0.5f, 0.75f);
-  Blocker const blocker(appearance);
+  const auto blocker = Blocker(appearance);
   check(blocker.struck, "b: the ray hits the blocker");
   if (!blocker.struck) {
     return;
   }
 
-  gman::BlockerTransmittance const result = blocker.transmittance();
+  const auto result = blocker.transmittance();
   check(colorExactly(result.coverage, appearance.Os), "b: a null shader's coverage is Appearance::Os");
   check(colorExactly(result.transmittance, GMANColor(1) - appearance.Os), "b: a null shader's factor is 1 - Os");
 }
 
 void testNaNAndOutOfRangeOpacityClamp() {
-  StubShader const shader(GMANColor(kNaN, 1.5f, -0.5f), GMANColor(1.0f, 1.0f, 1.0f), false);
-  Blocker const blocker(shadedAppearance(shader));
+  const auto shader = StubShader(GMANColor(kNaN, 1.5f, -0.5f), GMANColor(1.0f, 1.0f, 1.0f), false);
+  const auto blocker = Blocker(shadedAppearance(shader));
   check(blocker.struck, "c: the ray hits the blocker");
   if (!blocker.struck) {
     return;
@@ -183,7 +183,7 @@ void testNaNAndOutOfRangeOpacityClamp() {
 }
 
 void testClampCoverageMapsInfinities() {
-  GMANColor const clamped = gman::clampCoverage(GMANColor(kInfinity, -kInfinity, 0.5f));
+  const auto clamped = gman::clampCoverage(GMANColor(kInfinity, -kInfinity, 0.5f));
   check(colorExactly(clamped, GMANColor(1.0f, 0.0f, 0.5f)), "d: clampCoverage maps +inf to 1, -inf to 0, 0.5 to 0.5");
 }
 
@@ -191,13 +191,13 @@ void testNonFiniteTransmittanceBlocks() {
   const auto weight = GMANColor(1.0f, 1.0f, 1.0f);
   auto setup = gman::BSDF(GMANVector(kNaN, kNaN, kNaN));
   setup.addDielectric(weight, kIndex);
-  GMANColor const unguarded = setup.shadowTransmittance(GMANVector(1.0f, 0.0f, 0.0f));
+  const auto unguarded = setup.shadowTransmittance(GMANVector(1.0f, 0.0f, 0.0f));
   check(!std::isfinite(unguarded.getRed()) && !std::isfinite(unguarded.getGreen()) &&
             !std::isfinite(unguarded.getBlue()),
         "e: setup: a closure built on a NaN normal has a non-finite shadowTransmittance");
 
-  StubShader const shader(GMANColor(1.0f, 1.0f, 1.0f), weight, true);
-  Blocker const blocker(shadedAppearance(shader));
+  const auto shader = StubShader(GMANColor(1.0f, 1.0f, 1.0f), weight, true);
+  const auto blocker = Blocker(shadedAppearance(shader));
   check(blocker.struck, "e: the ray hits the blocker");
   if (!blocker.struck) {
     return;
