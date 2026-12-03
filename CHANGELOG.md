@@ -2,6 +2,42 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.6.0 (2026-12-03)
+
+**Breaking.** Rebuild every plugin and program that links gman and port code that changes geometry values in place or walks a raster object's bodies; path-traced scenes lit by an `ambientlight` render brighter, and z-buffer scenes with partly opaque surfaces composite as the ray tracer does.
+
+**Breaking changes**
+
+* The binary interface changes: `GMANOptions`, `GMANAttributes`, `GMANColorSamples`, `GMANTrimCurve` and `GMANSampleBuffer` change layout, and the geometry value types no longer export their destructors and copy assignments
+* The geometry types are values: `setX`, `setY`, `setZ`, `setW`, the compound assignments and `operator*=(Matrix4)` are gone; `withX`, `withY`, `withZ` and `withW` return a changed copy, and `p * m` transforms a point
+* `Vector::normalize()`, `Vector::magnitude()` and their `Vector4` forms are gone; `gman::normalized(v)` returns a `std::optional` of `v`'s type, empty for a zero or non-finite vector, and `gman::magnitude(v)` returns its length
+* `GMANPrimitive` gains a pure virtual `clone() const` that every primitive outside gman must implement, and `GMANObject::clone()` returns a `gman::Owned<GMANPrimitive>`
+* `GMANObject` owns its bodies and vertices: `bodies()` and `vertices()` replace `getBody`, `setBody`, `getVert` and `setVert`, and `addBody` and `addVertex` take a `gman::Owned`
+* `gman::emitters` reports the ambient lights it skips as a `std::vector<GMANLight const*>*` where it took a `std::size_t*` count
+* The path tracer lights a path that escapes after its first bounce with the scene's `ambientlight`s as a uniform dome; `Option "pathtracer" "string ambient" ["none"]` restores the old picture
+* Under the z-buffer, a surface with `Opacity` below 1 composites over the surface behind it, where it erased it
+
+**New**
+
+* `GMANWorld::clone()` returns an open copy of a world, cloning each primitive in order
+* `Display "x.ppm"` selects the PNM driver
+
+**Fixed**
+
+* A paraboloid draws the radius RenderMan defines in every renderer; one with `zmin` above 0 or `zmax` other than 1 was too narrow
+* A transparent z-buffer polygon shows no doubled samples or holes along the edges it shares with its neighbours
+* Under the z-buffer, a full sweep's closing seam and a periodic mesh's closing row and column meet without cracks
+* A periodic `PatchMesh` whose sub-patches never join, such as one in the power basis, draws once, where the z-buffer drew 15 of its 16 strips twice and lost the last
+* A hyperboloid with an end on the z axis has the cone's normal there, where it was zero
+* A composited layer clamps each opacity channel to [0, 1]
+* A stray number between RIB requests raises `RIE_SYNTAX`, where it was logged only at debug level
+* A copied `Blobby` or `SubdivisionMesh` owns its arrays, so copies no longer share them across threads
+* `environment` and `specular` return black for a direction that is zero or non-finite, and `paintedplastic` keeps the surface normal for a normal-map texel of exactly 0.5
+* A default-constructed `Vector4` has a `w` of 0
+* Five warnings and errors say what gman did, such as "request skipped"
+* A PNG write that libpng aborts no longer leaks its image and row buffers
+* A z-buffer polygon that a crop window cuts at the top no longer indexes outside the edge list
+
 1.5.0 (2026-11-30)
 
 **Breaking.** Rebuild every plugin and program that links gman and port code that uses the geometry, matrix or world types to their new forms; existing scenes render as before apart from a few pixels the fixes below move.
