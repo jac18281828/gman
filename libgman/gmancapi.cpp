@@ -918,8 +918,8 @@ extern "C" RtPoint* RiTransformPoints(RtToken fromspace, RtToken tospace, RtInt 
   try {
     return context.current().RiTransformPoints(fromspace, tospace, n, points);
   } catch (GMANError& error) {
-    throw(error); // Until I can figure out a reasonable return value here.
     GMANHandleError(error);
+    return nullptr;
   } catch (...) {
     reportException();
     return nullptr;
