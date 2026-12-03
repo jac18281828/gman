@@ -83,7 +83,8 @@ RtInt GMANOneMatrix::getSamplesQuantity() { return 1; }
 GMANMovingMatrix::GMANMovingMatrix(std::vector<RtFloat> tms) : times(std::move(tms)), storage(times.size()) {}
 GMANMatrix4& GMANMovingMatrix::get(RtInt nb) { return storage[nb]; }
 GMANMatrix4 GMANMovingMatrix::interpolate(RtFloat time) {
-  GMANMatrix4 temp, result;
+  auto temp = GMANMatrix4();
+  auto result = GMANMatrix4();
   if (time <= times[0]) {
     return (storage[0]);
   }
@@ -118,7 +119,7 @@ RtVoid GMANTransform::copy(GMANTransform const& t) {
   }
 }
 GMANTransform::GMANTransform() {
-  GMANMatrix4 a;
+  auto a = GMANMatrix4();
   storage = new GMANOneMatrix(a);
 }
 
@@ -145,7 +146,7 @@ GMANTransform const& GMANTransform::operator=(GMANTransform const& t) {
 GMANMatrix4 GMANTransform::interpolate(RtFloat tm) const { return storage->interpolate(tm); }
 RtVoid GMANTransform::concat(GMANTransform& t) {
   RtInt a, b;
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   a = storage->getSamplesQuantity();
   b = t.storage->getSamplesQuantity();
 
@@ -176,11 +177,11 @@ RtVoid GMANTransform::concat(GMANTransform& t) {
     t1 = dynamic_cast<GMANMovingMatrix*>(storage);
     t2 = dynamic_cast<GMANMovingMatrix*>(t.storage);
 
-    std::vector<RtFloat> tm;
+    auto tm = std::vector<RtFloat>();
     tm.reserve((std::size_t)t1->getSamplesQuantity() + (std::size_t)t2->getSamplesQuantity());
-    for (RtInt i = 0; i < t1->getSamplesQuantity(); i++)
+    for (auto i = 0; i < t1->getSamplesQuantity(); i++)
       tm.push_back(t1->getTime(i));
-    for (RtInt i = 0; i < t2->getSamplesQuantity(); i++)
+    for (auto i = 0; i < t2->getSamplesQuantity(); i++)
       tm.push_back(t2->getTime(i));
 
     const auto mm = new GMANMovingMatrix(tm);

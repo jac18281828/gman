@@ -77,9 +77,9 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // write a PNG file to 'fileName'
 
   // open jpeg output file for writing
-  FILE* pngFile = fopen(outputName.c_str(), "w");
+  auto* pngFile = fopen(outputName.c_str(), "w");
   if (pngFile == NULL) {
-    std::string errorMsg("Unable to open output file: ");
+    auto errorMsg = std::string("Unable to open output file: ");
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
@@ -128,9 +128,9 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // has no channel for -- writes RGB plus one coverage sample, the same
   // not-RGB bucket OutputTIFF uses; that colour is straight, divided by
   // coverage where coverage lies strictly between 0 and 1.
-  const int colorType = (mode == RGB) ? PNG_COLOR_TYPE_RGB
-                        : (mode == A) ? PNG_COLOR_TYPE_GRAY
-                                      : PNG_COLOR_TYPE_RGB_ALPHA;
+  const auto colorType = (mode == RGB) ? PNG_COLOR_TYPE_RGB
+                         : (mode == A) ? PNG_COLOR_TYPE_GRAY
+                                       : PNG_COLOR_TYPE_RGB_ALPHA;
 
   png_set_IHDR(png_ptr, info_ptr, xres, yres, bitsPerSample, colorType, PNG_INTERLACE_NONE,
                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
@@ -141,7 +141,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   png_set_tIME(png_ptr, info_ptr, &modtime);
 
   // set bgcolor black;
-  png_color_16 bgcolor{};
+  auto bgcolor = png_color_16{};
   bgcolor.red = 0x0;
   bgcolor.green = 0x0;
   bgcolor.blue = 0x0;
@@ -164,14 +164,14 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // make sure < 8-bit images are packed into pixels as much as possible
   png_set_packing(png_ptr);
 
-  png_uint_32 rowbytes = png_get_rowbytes(png_ptr, info_ptr);
+  auto rowbytes = static_cast<png_uint_32>(png_get_rowbytes(png_ptr, info_ptr));
 
   // One row of rowbytes per scanline -- yres of them, not xres. A square
   // Format hid this: the two are equal there, so the buffer happened to
   // be exactly right.
-  png_byte* image_data = new png_byte[rowbytes * yres];
+  auto* image_data = new png_byte[rowbytes * yres];
   if (image_data) {
-    png_bytep* row_pointers = new png_bytep[yres];
+    auto* row_pointers = new png_bytep[yres];
     if (row_pointers) {
 
       /* set the row_pointers to point at the correct offset */
@@ -183,21 +183,21 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
 
       // memory is contiguous by x not by y so order all x operations to
       // occur before y operations to take advantage of CPU cache
-      int rowoffset = 0;
+      auto rowoffset = 0;
 
-      for (int y = 0; y < yres; y++) {
+      for (auto y = 0; y < yres; y++) {
 
         // invert order data is written
         // so viewer sees map upright
-        unsigned char* src = image_data + rowoffset;
+        auto* src = image_data + rowoffset;
 
         // avoid a multiply
         rowoffset += rowbytes;
 
-        std::size_t colOff = 0;
+        auto colOff = std::size_t{0};
 
-        for (int x = 0; x < xres; x++) {
-          const std::size_t idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
+        for (auto x = 0; x < xres; x++) {
+          const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
 
           if (mode != A) {
             colOff += putSample(src + colOff, samples[idx + 0], bitsPerSample);
@@ -231,7 +231,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // stdio only flushes its last buffered block at fclose: a failure there
   // is still a write failure, not yet reported by anything above.
   if (fclose(pngFile) != 0) {
-    std::string errorMsg("Unable to write output file: ");
+    auto errorMsg = std::string("Unable to write output file: ");
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }

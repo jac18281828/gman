@@ -70,7 +70,7 @@ GMANAlpha asAlpha(GMANColor const& colour) { return GMANAlpha(colour.getRed(), c
 }
 
 int sampleExtent(int pixels, int samplesPerPixel) {
-  long long const extent = static_cast<long long>(pixels) * samplesPerPixel;
+  const auto extent = static_cast<long long>(pixels) * samplesPerPixel;
   if (extent < 0 || extent > static_cast<long long>(kMaxSamples)) {
     refuseSampleCount();
   }
@@ -87,22 +87,22 @@ GMANSampleBuffer::GMANSampleBuffer(int w, int h, int xs, int ys, const GMANColor
   // within realistic Format/PixelSamples inputs (see kMaxSamples' comment
   // above), and an overflowed, wrapped-negative count turned a too-large
   // request into a too-small allocation that render() then wrote past.
-  const std::size_t nSamples = (std::size_t)sampleWidth * (std::size_t)sampleHeight;
+  const auto nSamples = (std::size_t)sampleWidth * (std::size_t)sampleHeight;
   if (nSamples > kMaxSamples) {
     refuseSampleCount();
   }
   sampleColor = new GMANColor[nSamples];
   sampleAlpha = new GMANAlpha[nSamples];
   sampleDepth = new RtFloat[nSamples];
-  for (std::size_t i = 0; i < nSamples; i++) {
+  for (auto i = std::size_t{0}; i < nSamples; i++) {
     sampleColor[i] = background;
     sampleAlpha[i] = GMANAlpha(0.0);
     sampleDepth[i] = RI_INFINITY;
   }
 
-  const std::size_t nPixels = (std::size_t)width * (std::size_t)height;
+  const auto nPixels = (std::size_t)width * (std::size_t)height;
   resolvedDepth = new RtFloat[nPixels];
-  for (std::size_t i = 0; i < nPixels; i++) {
+  for (auto i = std::size_t{0}; i < nPixels; i++) {
     resolvedDepth[i] = RI_INFINITY;
   }
 }
@@ -115,7 +115,7 @@ GMANSampleBuffer::~GMANSampleBuffer() {
 }
 
 bool GMANSampleBuffer::zTestAndSet(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha) {
-  const int idx = sampleIndex(sx, sy);
+  const auto idx = sampleIndex(sx, sy);
   if (depth < sampleDepth[idx]) {
     sampleDepth[idx] = depth;
     sampleColor[idx] = gman::finiteChannels(color);
@@ -183,60 +183,60 @@ void GMANSampleBuffer::foldFragmentDepths(std::unordered_map<int, Composited> co
 
 RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth,
                                  RtFloat ywidth) {
-  const RtFloat xhalf = xwidth / 2.0;
-  const RtFloat yhalf = ywidth / 2.0;
+  const auto xhalf = static_cast<RtFloat>(xwidth / 2.0);
+  const auto yhalf = static_cast<RtFloat>(ywidth / 2.0);
   const auto composited = compositeFragments();
 
-  for (int py = 0; py < height; py++) {
-    for (int px = 0; px < width; px++) {
+  for (auto py = 0; py < height; py++) {
+    for (auto px = 0; px < width; px++) {
 
       // Pixel centre, in continuous pixel-space units (pixel px spans
       // [px, px+1)).
-      const RtFloat cx = px + 0.5;
-      const RtFloat cy = py + 0.5;
+      const auto cx = static_cast<RtFloat>(px + 0.5);
+      const auto cy = static_cast<RtFloat>(py + 0.5);
 
       // The sample-index range that can fall within the support box,
       // clamped to the sample grid that actually exists -- no sample
       // exists past the frame edge, so the weighted sum below
       // renormalizes over whatever support survives there rather than
       // assuming a full box every filter width implies.
-      int gxMin = indexBound(floor((cx - xhalf) * xsamples));
-      int gxMax = indexBound(ceil((cx + xhalf) * xsamples)) - 1;
-      int gyMin = indexBound(floor((cy - yhalf) * ysamples));
-      int gyMax = indexBound(ceil((cy + yhalf) * ysamples)) - 1;
+      auto gxMin = indexBound(floor((cx - xhalf) * xsamples));
+      auto gxMax = indexBound(ceil((cx + xhalf) * xsamples)) - 1;
+      auto gyMin = indexBound(floor((cy - yhalf) * ysamples));
+      auto gyMax = indexBound(ceil((cy + yhalf) * ysamples)) - 1;
       gxMin = GMANMax(gxMin, 0);
       gxMax = GMANMin(gxMax, sampleWidth - 1);
       gyMin = GMANMax(gyMin, 0);
       gyMax = GMANMin(gyMax, sampleHeight - 1);
 
-      GMANColor sum;
-      GMANAlpha alphaSum;
-      RtFloat weightSum = 0.0;
+      auto sum = GMANColor();
+      auto alphaSum = GMANAlpha();
+      auto weightSum = RtFloat{0.0};
 
-      for (int gy = gyMin; gy <= gyMax; gy++) {
+      for (auto gy = gyMin; gy <= gyMax; gy++) {
         // Sample j of n along an axis sits at (j+0.5)/n within its pixel;
         // gy is that sample's index in the full sample grid, so this is
         // its position in the same continuous pixel-space units as cx/cy
         // above, independent of which pixel it belongs to.
-        const RtFloat sy = (gy + 0.5) / (RtFloat)ysamples;
-        const RtFloat dy = sy - cy;
+        const auto sy = static_cast<RtFloat>((gy + 0.5) / (RtFloat)ysamples);
+        const auto dy = sy - cy;
         if (dy < -yhalf || dy > yhalf)
           continue;
 
-        for (int gx = gxMin; gx <= gxMax; gx++) {
-          const RtFloat sx = (gx + 0.5) / (RtFloat)xsamples;
-          const RtFloat dx = sx - cx;
+        for (auto gx = gxMin; gx <= gxMax; gx++) {
+          const auto sx = static_cast<RtFloat>((gx + 0.5) / (RtFloat)xsamples);
+          const auto dx = sx - cx;
           if (dx < -xhalf || dx > xhalf)
             continue;
 
           // The kernel has no notion of its own support (RiBoxFilter
           // returns 1.0 unconditionally) -- the dx/dy bounds above are
           // what give every filter a support region, not the call below.
-          const RtFloat filtered = filterfunc(dx, dy, xwidth, ywidth);
-          const RtFloat weight = std::isfinite(filtered) ? filtered : 0.0f;
+          const auto filtered = filterfunc(dx, dy, xwidth, ywidth);
+          const auto weight = std::isfinite(filtered) ? filtered : 0.0f;
           const auto idx = sampleIndex(gx, gy);
-          GMANColor weighted = sampleColor[idx];
-          GMANAlpha weightedAlpha = sampleAlpha[idx];
+          auto weighted = sampleColor[idx];
+          auto weightedAlpha = sampleAlpha[idx];
           const auto folded = composited.find(idx);
           if (folded != composited.end()) {
             weighted = folded->second.colour;
@@ -261,20 +261,20 @@ RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filt
       // pipeline clamps colour after Exposure.
       frameBuffer->setPixel(px, py, sum);
 
-      GMANAlpha clampedAlpha(GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getRed(), 1.0), 0.0),
-                             GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getGreen(), 1.0), 0.0),
-                             GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getBlue(), 1.0), 0.0));
+      auto clampedAlpha = GMANAlpha(GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getRed(), 1.0), 0.0),
+                                    GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getGreen(), 1.0), 0.0),
+                                    GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getBlue(), 1.0), 0.0));
       frameBuffer->setAlpha(px, py, clampedAlpha);
 
       // The resolved depth stands in for the pixel's z for
       // GMANRenderer::getDepth's existing contract -- the minimum among
       // the pixel's own samples, not the wider filter support a
       // width-2-and-up kernel reads for colour.
-      RtFloat pixelMinDepth = RI_INFINITY;
-      for (int j = 0; j < ysamples; j++) {
-        for (int i = 0; i < xsamples; i++) {
-          const int sxIdx = px * xsamples + i;
-          const int syIdx = py * ysamples + j;
+      auto pixelMinDepth = RI_INFINITY;
+      for (auto j = 0; j < ysamples; j++) {
+        for (auto i = 0; i < xsamples; i++) {
+          const auto sxIdx = px * xsamples + i;
+          const auto syIdx = py * ysamples + j;
           pixelMinDepth = GMANMin(pixelMinDepth, sampleDepth[sampleIndex(sxIdx, syIdx)]);
         }
       }

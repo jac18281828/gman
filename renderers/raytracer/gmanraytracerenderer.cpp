@@ -154,8 +154,8 @@ public:
 
 private:
   bool isDraw(GMANLight const& light) const {
-    std::less<GMANLight const*> const before;
-    GMANLight const* const first = draws.data();
+    const auto before = std::less<GMANLight const*>();
+    auto const* const first = draws.data();
     return !before(&light, first) && before(&light, first + draws.size());
   }
 
@@ -184,7 +184,7 @@ std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrim
   auto const& emitters = lights.emitters;
   const auto emitterCount = static_cast<std::uint32_t>(emitters.size());
   const auto site = nextSite++;
-  std::vector<GMANLight> draws;
+  auto draws = std::vector<GMANLight>();
   for (auto e = std::uint32_t{0}; e < emitterCount; ++e) {
     if (emitters[e].shape == &hitPrimitive) {
       continue;
@@ -236,7 +236,7 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
   }
 
   auto lit = appearance;
-  for (GMANLight const& draw : draws) {
+  for (auto const& draw : draws) {
     lit.lights.push_back(&draw);
   }
   const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, textureCache, draws);
@@ -315,7 +315,7 @@ GMANRaytraceRenderer::GMANRaytraceRenderer() : GMANRenderer(), occluder(bvh) {};
 GMANRaytraceRenderer::~GMANRaytraceRenderer() = default;
 
 GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray) const {
-  RayHit result;
+  auto result = RayHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   if (bvh.nearestHit(ray, result.hit, hitPrimitive)) {
     result.primitive = hitPrimitive;
@@ -404,7 +404,7 @@ gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMA
 // "integer arealightsamples", at least 1. Anything else, including a value of
 // another type, logs a warning and answers kDefaultAreaLightSamples.
 std::uint32_t areaLightSamples(GMANOptions const& options) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("raytracer", "arealightsamples");
+  auto const* const named = options.getNamedOption("raytracer", "arealightsamples");
   if (named == nullptr) {
     return kDefaultAreaLightSamples;
   }
@@ -421,7 +421,7 @@ std::uint32_t areaLightSamples(GMANOptions const& options) {
 // gman::emitters enumerates that has a shape. Warns once, through
 // gman::emitters, of each area-light primitive it skips.
 GMANAreaLights areaLightsOf(GMANWorld const& world, GMANOptions const& options) {
-  GMANAreaLights areaLights;
+  auto areaLights = GMANAreaLights();
   areaLights.emitters = gman::emitters(world);
   std::erase_if(areaLights.emitters, [](gman::Emitter const& emitter) { return emitter.shape == nullptr; });
   areaLights.drawsPerEmitter = areaLightSamples(options);
@@ -433,9 +433,9 @@ GMANAreaLights areaLightsOf(GMANWorld const& world, GMANOptions const& options) 
 // textures through the cache of the worker whose shadow ray crossed it.
 std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
                                                  std::vector<gman::TextureCache>& textureCaches) {
-  std::vector<GMANRayOccluder> shadingOccluders;
+  auto shadingOccluders = std::vector<GMANRayOccluder>();
   shadingOccluders.reserve(textureCaches.size());
-  for (gman::TextureCache& textureCache : textureCaches) {
+  for (auto& textureCache : textureCaches) {
     shadingOccluders.emplace_back(bvh, cameraToWorld, textureCache);
   }
   return shadingOccluders;
@@ -459,7 +459,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // kept across calls would answer for a scene that no longer exists,
   // since bvh above is rebuilt every time too.
   const auto ownedIndirectPass = loadAndPrepareIndirectPass(options, world, occluder);
-  gman::IndirectPass* const indirectPass = ownedIndirectPass.get();
+  auto* const indirectPass = ownedIndirectPass.get();
 
   const auto width = frameBuffer->getWidth();
   const auto height = frameBuffer->getHeight();
@@ -469,7 +469,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // GMANRenderManImpl::RiPixelSamples already rounds to an integer count
   // and clamps to [1,16]; GMANMax here is just the floor this renderer
   // itself relies on for a default-constructed GMANOptions.
-  GMANOptions::PixelSamplesStruct const& ps = options.getPixelSamples();
+  auto const& ps = options.getPixelSamples();
   const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
   const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
 
@@ -504,7 +504,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
     gman::parallelFor(height, shadeRowAt, requestedWorkers);
   }
 
-  GMANOptions::PixelFilterStruct const& pf = options.getPixelFilter();
+  auto const& pf = options.getPixelFilter();
   sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
 }
 

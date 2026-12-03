@@ -85,13 +85,13 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     warning("JPEG cannot carry alpha or depth samples for this display mode; writing RGB only.");
   }
 
-  FILE* jpegFile = fopen(outputName.c_str(), "w");
+  auto* jpegFile = fopen(outputName.c_str(), "w");
   if (jpegFile) {
     struct jpeg_compress_struct cinfo; // jpeg compression params
     JPEGErrorManager jerr;             // error handler
 
     /* 3 color samples per pixel */
-    JSAMPLE* row = new JSAMPLE[xres * 3];
+    auto* row = new JSAMPLE[xres * 3];
     if (row) {
       /* pointer to JSAMPLE row */
       JSAMPROW row_pointer[1] = {row};
@@ -131,10 +131,10 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
       jpeg_start_compress(&cinfo, TRUE);
 
       // copy frameBuffer to jpeg sample array
-      for (int y = 0; y < yres; y++) {
-        int colOff = 0;
-        for (int x = 0; x < xres; x++) {
-          const std::size_t idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
+      for (auto y = 0; y < yres; y++) {
+        auto colOff = 0;
+        for (auto x = 0; x < xres; x++) {
+          const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
 
           // default, (no reduction) is 24bit
 
@@ -160,12 +160,12 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     // output buffer and raises JERR_FILE_WRITE on a short write, but fclose
     // can still report a write error deferred until the file is closed.
     if (fclose(jpegFile) != 0) {
-      std::string errorMsg("Unable to write output file: ");
+      auto errorMsg = std::string("Unable to write output file: ");
       errorMsg.append(outputName);
       throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
     }
   } else {
-    std::string errorMsg("Unable to open output file: ");
+    auto errorMsg = std::string("Unable to open output file: ");
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }

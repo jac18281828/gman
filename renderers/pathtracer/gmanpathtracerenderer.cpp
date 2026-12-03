@@ -136,7 +136,7 @@ std::uint32_t requiredPaths(SlotStatistics const& pilot, RtFloat tolerance, std:
   }
   const auto degrees = static_cast<double>(pilot.paths) - 1.0;
   auto variance = 0.0;
-  for (double const sumSquares : pilot.sumSquaredDeviations) {
+  for (auto const sumSquares : pilot.sumSquaredDeviations) {
     const auto channelVariance = sumSquares / degrees;
     if (!std::isfinite(channelVariance)) {
       return maxPaths;
@@ -708,7 +708,7 @@ void traceEstimate(SlotTrace const& slot, std::uint32_t seed, std::uint32_t coun
 }
 
 gman::SlotStatistics tracePilot(SlotTrace const& slot, std::uint32_t pilotSize, std::uint32_t N, SlotResult& result) {
-  gman::SlotStatistics pilot;
+  auto pilot = gman::SlotStatistics();
   for (auto i = std::uint32_t{0}; i < pilotSize; ++i) {
     const auto path = tracePathInSlot(slot, kSeed, i, N);
     ++result.paths;
@@ -731,7 +731,7 @@ std::uint32_t defaultPilotSize(std::uint32_t N) {
 }
 
 std::uint32_t pilotSize(GMANOptions const& options, std::uint32_t N) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "minsamples");
+  auto const* const named = options.getNamedOption("pathtracer", "minsamples");
   const auto fallback = defaultPilotSize(N);
   if (named == nullptr) {
     return fallback;
@@ -746,7 +746,7 @@ std::uint32_t pilotSize(GMANOptions const& options, std::uint32_t N) {
 }
 
 bool denoiseRequested(GMANOptions const& options) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "denoise");
+  auto const* const named = options.getNamedOption("pathtracer", "denoise");
   if (named == nullptr) {
     return false;
   }
@@ -779,7 +779,7 @@ bool ambientDomeRequested(GMANOptions const& options) {
 }
 
 int denoiseIterations(GMANOptions const& options, int fallback) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", "denoiseiterations");
+  auto const* const named = options.getNamedOption("pathtracer", "denoiseiterations");
   if (named == nullptr) {
     return fallback;
   }
@@ -793,7 +793,7 @@ int denoiseIterations(GMANOptions const& options, int fallback) {
 }
 
 std::optional<RtFloat> denoiseSigma(GMANOptions const& options, char const* parameter, std::string const& fallback) {
-  GMANOptions::NamedOptionValue const* const named = options.getNamedOption("pathtracer", parameter);
+  auto const* const named = options.getNamedOption("pathtracer", parameter);
   if (named == nullptr) {
     return std::nullopt;
   }
@@ -808,7 +808,7 @@ std::optional<RtFloat> denoiseSigma(GMANOptions const& options, char const* para
 
 gman::AtrousParameters atrousParameters(GMANOptions const& options) {
   const auto defaults = gman::AtrousParameters();
-  gman::AtrousParameters parameters;
+  auto parameters = gman::AtrousParameters();
   parameters.iterations = denoiseIterations(options, defaults.iterations);
   parameters.sigmaColor = denoiseSigma(options, "denoisecolor", "the median color norm in the image");
   parameters.sigmaNormal =
@@ -821,7 +821,7 @@ gman::AtrousParameters atrousParameters(GMANOptions const& options) {
 std::vector<GMANColor> readPixels(GMANFrameBuffer const& frameBuffer) {
   const auto width = frameBuffer.getWidth();
   const auto height = frameBuffer.getHeight();
-  std::vector<GMANColor> pixels;
+  auto pixels = std::vector<GMANColor>();
   pixels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
   for (auto y = 0; y < height; ++y) {
     for (auto x = 0; x < width; ++x) {
@@ -840,11 +840,11 @@ std::vector<GMANColor> resolvePixels(GMANSampleBuffer& samples, GMANFrameBuffer*
 gman::GuidedImage resolveGuided(GMANFrameBuffer* frameBuffer, GMANOptions::PixelFilterStruct const& pf,
                                 GMANSampleBuffer& colorSamples, GMANSampleBuffer& albedoSamples,
                                 GMANSampleBuffer& normalSamples) {
-  gman::GuidedImage image;
+  auto image = gman::GuidedImage();
   image.width = frameBuffer->getWidth();
   image.height = frameBuffer->getHeight();
   image.albedo = resolvePixels(albedoSamples, frameBuffer, pf);
-  for (GMANColor const& pixel : resolvePixels(normalSamples, frameBuffer, pf)) {
+  for (auto const& pixel : resolvePixels(normalSamples, frameBuffer, pf)) {
     image.normal.emplace_back(pixel.getRed(), pixel.getGreen(), pixel.getBlue());
   }
   image.color = resolvePixels(colorSamples, frameBuffer, pf);
@@ -852,7 +852,7 @@ gman::GuidedImage resolveGuided(GMANFrameBuffer* frameBuffer, GMANOptions::Pixel
 }
 
 SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const& plan) {
-  SlotResult result;
+  auto result = SlotResult();
   if (!usesPilot(plan, N)) {
     traceEstimate(slot, kSeed, N, result);
     return result;
@@ -946,7 +946,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   const auto height = frameBuffer->getHeight();
 
   const auto raster = options.getRasterInfo();
-  GMANOptions::PixelSamplesStruct const& ps = options.getPixelSamples();
+  auto const& ps = options.getPixelSamples();
   const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
   const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
   const auto N = (std::uint32_t)GMANMax(1, options.getPathtracerSamples());
@@ -987,7 +987,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     gman::parallelFor(height, renderRowAt, requestedWorkers);
   }
 
-  for (std::size_t const rowDropped : droppedPerRow) {
+  for (auto const rowDropped : droppedPerRow) {
     droppedPaths += rowDropped;
   }
 
@@ -1007,7 +1007,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
             options.getIndirectPass());
   }
 
-  GMANOptions::PixelFilterStruct const& pf = options.getPixelFilter();
+  auto const& pf = options.getPixelFilter();
   if (!denoise) {
     sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
     return;

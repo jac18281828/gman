@@ -51,7 +51,6 @@
 #include "gmanfiledrivers.h"
 #include "gmangraphicstate.h"
 #include "gmanimagerpass.h"
-#include "gmanimagershader.h"
 #include "gmaninlineparse.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanloadablerenderer.h"
@@ -239,7 +238,7 @@ void requireRgbColorSamples(GMANOptions const& options, char const* request) {
 RtInt saturatedCount(std::int64_t count) { return static_cast<RtInt>(std::clamp<std::int64_t>(count, 0, INT_MAX)); }
 
 GMANWorld emptyFrozenWorld() {
-  GMANWorld world;
+  auto world = GMANWorld();
   world.freeze();
   return world;
 }
@@ -444,7 +443,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
 
   // Colour's own Quantize request serves every mode: no driver writes
   // depth, so no driver reads a "z" request stored by RiQuantize.
-  if (GMANImagerShader const* const imager = getOptions().getImager()) {
+  if (auto const* const imager = getOptions().getImager()) {
     gman::runImager(*output, *imager, getOptions());
     output->save(dMode, 1.0f, 1.0f, gman::quantizeRequest(*output, getOptions(), bitDepth));
   } else {

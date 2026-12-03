@@ -28,7 +28,7 @@
 #include "ri.h"
 
 RtVoid GMANColorSamples::copy(RtInt n, RtFloat* ncolor, RtFloat* colorn) {
-  for (int i = 0; i < n; i++) {
+  for (auto i = 0; i < n; i++) {
     nRGB[i] = ncolor[i];
     RGBn[i] = colorn[i];
   }
@@ -58,7 +58,7 @@ GMANColorSamples::GMANColorSamples() {
   number = DefaultColorSamples;
   nRGB = new RtFloat[DefaultColorSamples * 3];
   RGBn = new RtFloat[DefaultColorSamples * 3];
-  for (int i = 0; i < DefaultColorSamples * 3; i++) {
+  for (auto i = 0; i < DefaultColorSamples * 3; i++) {
     nRGB[i] = DefaultCSMatrixNRGB[i];
     RGBn[i] = DefaultCSMatrixRGBN[i];
   }
@@ -70,7 +70,7 @@ GMANColorSamples::GMANColorSamples(RtInt n, RtFloat* ncolor, RtFloat* colorn) {
   number = n;
   nRGB = new RtFloat[3 * n];
   RGBn = new RtFloat[3 * n];
-  for (int i = 0; i < 3 * n; i++) {
+  for (auto i = 0; i < 3 * n; i++) {
     nRGB[i] = ncolor[i];
     RGBn[i] = colorn[i];
   }

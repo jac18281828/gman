@@ -65,26 +65,26 @@ constexpr std::size_t RgbComponents = 3;
 namespace fs = std::filesystem;
 
 bool fileExists(const std::string& path) {
-  std::error_code ec;
+  auto ec = std::error_code();
   return fs::exists(path, ec);
 }
 
 std::string dirName(const std::string& path) {
-  fs::path p(path);
-  fs::path dir = p.parent_path();
+  auto p = fs::path(path);
+  auto dir = p.parent_path();
   return dir.empty() ? std::string(".") : dir.string();
 }
 
 std::string canonicalOrSelf(const std::string& path) {
-  std::error_code ec;
-  fs::path canonical = fs::canonical(path, ec);
+  auto ec = std::error_code();
+  auto canonical = fs::canonical(path, ec);
   return ec ? path : canonical.string();
 }
 
 // RiBasis's five standard bases, looked up by RISpec name.
 bool basisByName(const std::string& name, RtBasis& basis) {
-  std::string lower = name;
-  for (std::string::size_type i = 0; i < lower.size(); ++i) {
+  auto lower = name;
+  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
     lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
   }
   const RtBasis* match = nullptr;
@@ -110,8 +110,8 @@ bool basisByName(const std::string& name, RtBasis& basis) {
 // names GMANASCII::RiPixelFilter (libgmanrib/gmanascii.cpp) already writes
 // for the reverse direction.
 bool filterByName(const std::string& name, RtFilterFunc& filterfunc) {
-  std::string lower = name;
-  for (std::string::size_type i = 0; i < lower.size(); ++i) {
+  auto lower = name;
+  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
     lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
   }
   if (lower == "box") {
@@ -136,7 +136,7 @@ bool filterByName(const std::string& name, RtFilterFunc& filterfunc) {
 // exactly. A caller that needs a raw char* past this function's return
 // takes it with .release() and keeps releasing it with delete[] itself.
 std::unique_ptr<char[]> duplicateCString(std::string const& s) {
-  std::unique_ptr<char[]> dup = std::make_unique<char[]>(s.size() + 1);
+  auto dup = std::make_unique<char[]>(s.size() + 1);
   std::memcpy(dup.get(), s.c_str(), s.size() + 1);
   return dup;
 }
@@ -149,7 +149,7 @@ std::unique_ptr<char[]> duplicateCString(std::string const& s) {
 // lengths; the pack holds counts on the GMANRenderManImpl path and is empty
 // otherwise, so the same call expression resolves to either overload.
 template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, RtInt const* counts, Request&& request) {
-  if (GMANRenderManImpl* impl = dynamic_cast<GMANRenderManImpl*>(&renderMan)) {
+  if (auto* impl = dynamic_cast<GMANRenderManImpl*>(&renderMan)) {
     request(*impl, counts);
   } else {
     request(renderMan);
@@ -181,7 +181,7 @@ void requireOneColorSample(std::vector<RtFloat> const& nRGB) {
 }
 
 void requireFiniteColorSamples(std::vector<RtFloat> const& matrix, char const* name) {
-  for (std::size_t i = 0; i < matrix.size(); ++i) {
+  for (auto i = std::size_t{0}; i < matrix.size(); ++i) {
     if (!std::isfinite(matrix[i])) {
       throw GMANError(RIE_RANGE, RIE_ERROR, std::format("ColorSamples: {} element {} is not finite", name, i).c_str());
     }
@@ -197,9 +197,9 @@ struct Declaration {
 
 std::optional<Declaration> declarationOf(GMANDictionary& dictionary, std::string const& token) {
   try {
-    const GMANTokenId id = dictionary.getTokenId(token);
-    const GMANTokenEntry::TokenType type = dictionary.getType(id);
-    const std::int64_t width = dictionary.getTypeSize(type);
+    const auto id = dictionary.getTokenId(token);
+    const auto type = dictionary.getType(id);
+    const auto width = static_cast<std::int64_t>(dictionary.getTypeSize(type));
     return Declaration{type, width * dictionary.getQuantity(id)};
   } catch (GMANError&) {
     return std::nullopt;
@@ -207,7 +207,7 @@ std::optional<Declaration> declarationOf(GMANDictionary& dictionary, std::string
 }
 
 std::string contradiction(Declaration const& declaration, LiteralKind literal, std::int64_t supplied) {
-  const bool declaredString = declaration.type == GMANTokenEntry::STRING;
+  const auto declaredString = declaration.type == GMANTokenEntry::STRING;
   if (literal == LiteralKind::string && !declaredString) {
     return "a string was supplied for a numeric parameter";
   }
@@ -256,7 +256,7 @@ GMANRIBParse::~GMANRIBParse() { renderMan.RiEnd(); };
 RtBoolean GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
 
   // attempt to find keyword
-  TokenHandlerMap::iterator handlerIter = tokenHandlerMap.find(keyword);
+  auto handlerIter = tokenHandlerMap.find(keyword);
   if (handlerIter == tokenHandlerMap.end()) {
 
     tokenHandlerMap.insert(TokenHandlerMap::value_type(keyword, handler));
@@ -293,8 +293,8 @@ RtVoid GMANRIBParse::parse(RtVoid) {
   // than as a warning per occurrence -- a RIB with 40,000 calls to the
   // same unrecognized request must not produce 40,000 warnings.
   if (!skippedRequests.empty()) {
-    std::string list;
-    for (std::set<std::string>::const_iterator it = skippedRequests.begin(); it != skippedRequests.end(); ++it) {
+    auto list = std::string();
+    for (auto it = skippedRequests.begin(); it != skippedRequests.end(); ++it) {
       if (!list.empty()) {
         list += ", ";
       }
@@ -316,13 +316,13 @@ RtVoid GMANRIBParse::parseStream(RtVoid) {
   };
 
   while (true) {
-    const GMANToken& tok = nextToken();
+    auto const& tok = nextToken();
 
     if (tok.getType() == GMANToken::END_OF_FILE) {
       break;
     }
 
-    PendingParamGuard guard{this};
+    auto guard = PendingParamGuard{this};
 
     switch (tok.getType()) {
     case GMANToken::STRING:
@@ -330,7 +330,7 @@ RtVoid GMANRIBParse::parseStream(RtVoid) {
       break;
     case GMANToken::REAL:
     case GMANToken::LONGINT: {
-      GMANError error(RIE_SYNTAX, RIE_ERROR, "Unexpected number.");
+      auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "Unexpected number.");
       GMANHandleError(error);
       break;
     }
@@ -719,7 +719,7 @@ RtVoid GMANRIBParse::parseStream(RtVoid) {
       break;
     default:
       debug("Unknown token type: {}", static_cast<int>(tok.getType()));
-      GMANError error(RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
+      auto error = GMANError(RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
       throw(error);
       break;
     }
@@ -733,7 +733,7 @@ RtVoid GMANRIBParse::parseStream(RtVoid) {
 }
 
 RtFloat GMANRIBParse::nextFloat() {
-  const GMANToken& tok = nextToken();
+  auto const& tok = nextToken();
 
   RtFloat real;
 
@@ -742,7 +742,7 @@ RtFloat GMANRIBParse::nextFloat() {
   } else if (tok.getType() == GMANToken::LONGINT) {
     real = (RtFloat)tok.getInt();
   } else {
-    GMANError error(RIE_BADFILE, RIE_ERROR, "Expecting float token");
+    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting float token");
     throw(error);
   }
 
@@ -750,10 +750,10 @@ RtFloat GMANRIBParse::nextFloat() {
 }
 
 RtInt GMANRIBParse::nextInt() {
-  const GMANToken& tok = nextToken();
+  auto const& tok = nextToken();
 
   if (tok.getType() != GMANToken::LONGINT) {
-    GMANError error(RIE_BADFILE, RIE_ERROR, "Expecting int token");
+    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting int token");
     throw(error);
   }
 
@@ -761,10 +761,10 @@ RtInt GMANRIBParse::nextInt() {
 }
 
 std::string GMANRIBParse::copyStringToken() {
-  const GMANToken& tok = nextToken();
+  auto const& tok = nextToken();
 
   if (tok.getType() != GMANToken::STRING) {
-    GMANError error(RIE_BADFILE, RIE_ERROR, "Expecting string token");
+    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting string token");
     throw(error);
   }
 
@@ -792,9 +792,9 @@ RtVoid GMANRIBParse::parseDisplay(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseFormat(RtVoid) {
-  RtInt xresolution = nextInt();
-  RtInt yresolution = nextInt();
-  RtFloat pixelaspectratio = nextFloat();
+  auto xresolution = nextInt();
+  auto yresolution = nextInt();
+  auto pixelaspectratio = nextFloat();
 
   renderMan.RiFormat(xresolution, yresolution, pixelaspectratio);
 }
@@ -809,7 +809,7 @@ RtVoid GMANRIBParse::parseProjection(RtVoid) {
 
 RtVoid GMANRIBParse::parseGeometricApproximation(RtVoid) {
   const auto type = copyStringToken();
-  RtFloat value = nextFloat();
+  auto value = nextFloat();
 
   renderMan.RiGeometricApproximation(type.c_str(), value);
 }
@@ -823,7 +823,7 @@ RtVoid GMANRIBParse::parseShadingInterpolation(RtVoid) {
 
 RtVoid GMANRIBParse::parseShadingRate(RtVoid) {
 
-  RtFloat size = nextFloat();
+  auto size = nextFloat();
 
   renderMan.RiShadingRate(size);
 }
@@ -837,23 +837,23 @@ RtVoid GMANRIBParse::parseOrientation(RtVoid) {
 
 RtVoid GMANRIBParse::parsePixelSamples(RtVoid) {
 
-  RtFloat xsamples = nextFloat();
-  RtFloat ysamples = nextFloat();
+  auto xsamples = nextFloat();
+  auto ysamples = nextFloat();
 
   renderMan.RiPixelSamples(xsamples, ysamples);
 }
 
 RtVoid GMANRIBParse::parsePixelVariance(RtVoid) {
 
-  RtFloat variance = nextFloat();
+  auto variance = nextFloat();
 
   renderMan.RiPixelVariance(variance);
 }
 
 RtVoid GMANRIBParse::parseExposure(RtVoid) {
 
-  RtFloat gain = nextFloat();
-  RtFloat gamma = nextFloat();
+  auto gain = nextFloat();
+  auto gamma = nextFloat();
 
   renderMan.RiExposure(gain, gamma);
 }
@@ -861,27 +861,27 @@ RtVoid GMANRIBParse::parseExposure(RtVoid) {
 RtVoid GMANRIBParse::parseQuantize(RtVoid) {
 
   const auto type = copyStringToken();
-  RtInt one = nextInt();
-  RtInt min = nextInt();
-  RtInt max = nextInt();
-  RtFloat amplitude = nextFloat();
+  auto one = nextInt();
+  auto min = nextInt();
+  auto max = nextInt();
+  auto amplitude = nextFloat();
 
   renderMan.RiQuantize(type.c_str(), one, min, max, amplitude);
 }
 
 RtVoid GMANRIBParse::parseDepthOfField(RtVoid) {
 
-  RtFloat fstop = nextFloat();
-  RtFloat focallength = nextFloat();
-  RtFloat focaldistance = nextFloat();
+  auto fstop = nextFloat();
+  auto focallength = nextFloat();
+  auto focaldistance = nextFloat();
 
   renderMan.RiDepthOfField(fstop, focallength, focaldistance);
 }
 
 RtVoid GMANRIBParse::parseShutter(RtVoid) {
 
-  RtFloat min = nextFloat();
-  RtFloat max = nextFloat();
+  auto min = nextFloat();
+  auto max = nextFloat();
 
   renderMan.RiShutter(min, max);
 }
@@ -896,8 +896,8 @@ RtVoid GMANRIBParse::parseHider(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseColorSamples(RtVoid) {
-  std::vector<RtFloat> nRGB = parseArray().toRtFloatVector();
-  std::vector<RtFloat> RGBn = parseArray().toRtFloatVector();
+  auto nRGB = parseArray().toRtFloatVector();
+  auto RGBn = parseArray().toRtFloatVector();
 
   requireConsistentColorSamples(nRGB, RGBn);
   requireOneColorSample(nRGB);
@@ -909,28 +909,28 @@ RtVoid GMANRIBParse::parseColorSamples(RtVoid) {
 
 RtVoid GMANRIBParse::parseCropWindow(RtVoid) {
 
-  RtFloat xmin = nextFloat();
-  RtFloat xmax = nextFloat();
-  RtFloat ymin = nextFloat();
-  RtFloat ymax = nextFloat();
+  auto xmin = nextFloat();
+  auto xmax = nextFloat();
+  auto ymin = nextFloat();
+  auto ymax = nextFloat();
 
   renderMan.RiCropWindow(xmin, xmax, ymin, ymax);
 }
 
 RtVoid GMANRIBParse::parseScreenWindow(RtVoid) {
 
-  RtFloat left = nextFloat();
-  RtFloat right = nextFloat();
-  RtFloat bottom = nextFloat();
-  RtFloat top = nextFloat();
+  auto left = nextFloat();
+  auto right = nextFloat();
+  auto bottom = nextFloat();
+  auto top = nextFloat();
 
   renderMan.RiScreenWindow(left, right, bottom, top);
 }
 
 RtVoid GMANRIBParse::parseClipping(RtVoid) {
 
-  RtFloat nearDist = nextFloat();
-  RtFloat farDist = nextFloat();
+  auto nearDist = nextFloat();
+  auto farDist = nextFloat();
 
   renderMan.RiClipping(nearDist, farDist);
 }
@@ -953,16 +953,16 @@ RtVoid GMANRIBParse::parseAttribute(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseColor(RtVoid) {
-  const int number = renderMan.colorSampleCount();
+  const auto number = renderMan.colorSampleCount();
 
-  std::vector<RtFloat> color(number);
-  const GMANToken& lookAhead = peekToken();
+  auto color = std::vector<RtFloat>(number);
+  auto const& lookAhead = peekToken();
   if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-    GMANRIBParse::TokenVector tokenVector = parseArray();
+    auto tokenVector = parseArray();
     requireColorSampleCount("Color", tokenVector.size(), number);
     color = tokenVector.toRtFloatVector();
   } else {
-    for (int i = 0; i < number; i++) {
+    for (auto i = 0; i < number; i++) {
       color[i] = nextFloat();
     }
   }
@@ -971,16 +971,16 @@ RtVoid GMANRIBParse::parseColor(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseOpacity(RtVoid) {
-  const int number = renderMan.colorSampleCount();
+  const auto number = renderMan.colorSampleCount();
 
-  std::vector<RtFloat> color(number);
-  const GMANToken& lookAhead = peekToken();
+  auto color = std::vector<RtFloat>(number);
+  auto const& lookAhead = peekToken();
   if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-    GMANRIBParse::TokenVector tokenVector = parseArray();
+    auto tokenVector = parseArray();
     requireColorSampleCount("Opacity", tokenVector.size(), number);
     color = tokenVector.toRtFloatVector();
   } else {
-    for (int i = 0; i < number; i++) {
+    for (auto i = 0; i < number; i++) {
       color[i] = nextFloat();
     }
   }
@@ -991,11 +991,11 @@ RtVoid GMANRIBParse::parseOpacity(RtVoid) {
 RtVoid GMANRIBParse::parseLightRequest(std::string const& request,
                                        RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*)) {
   const auto shadername = copyStringToken();
-  int sequence = nextInt();
+  auto sequence = nextInt();
 
   auto [n, tokens, parms, counts] = parseParameterList(request);
 
-  RtLightHandle handle = (renderMan.*call)(shadername.c_str(), n, tokens, parms);
+  auto handle = (renderMan.*call)(shadername.c_str(), n, tokens, parms);
 
   lightHandleMap[sequence] = handle;
 }
@@ -1026,16 +1026,16 @@ RtVoid GMANRIBParse::parseCoordinateSystem(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseTransform(RtVoid) {
-  GMANRIBParse::TokenVector tokenVector = parseArray();
+  auto tokenVector = parseArray();
   if (tokenVector.size() != 16) {
-    GMANError error(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: Transform matrix must have 16 elements");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: Transform matrix must have 16 elements");
     throw error;
   }
-  std::vector<RtFloat> values = tokenVector.toRtFloatVector();
+  auto values = tokenVector.toRtFloatVector();
 
   RtMatrix transform;
-  for (int i = 0; i < 4; i++) {
-    for (int j = 0; j < 4; j++) {
+  for (auto i = 0; i < 4; i++) {
+    for (auto j = 0; j < 4; j++) {
       transform[i][j] = values[i * 4 + j];
     }
   }
@@ -1044,16 +1044,16 @@ RtVoid GMANRIBParse::parseTransform(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseConcatTransform(RtVoid) {
-  GMANRIBParse::TokenVector tokenVector = parseArray();
+  auto tokenVector = parseArray();
   if (tokenVector.size() != 16) {
-    GMANError error(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: ConcatTransform matrix must have 16 elements");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: ConcatTransform matrix must have 16 elements");
     throw error;
   }
-  std::vector<RtFloat> values = tokenVector.toRtFloatVector();
+  auto values = tokenVector.toRtFloatVector();
 
   RtMatrix transform;
-  for (int i = 0; i < 4; i++) {
-    for (int j = 0; j < 4; j++) {
+  for (auto i = 0; i < 4; i++) {
+    for (auto j = 0; j < 4; j++) {
       transform[i][j] = values[i * 4 + j];
     }
   }
@@ -1062,35 +1062,35 @@ RtVoid GMANRIBParse::parseConcatTransform(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseTranslate(RtVoid) {
-  RtFloat dx = nextFloat();
-  RtFloat dy = nextFloat();
-  RtFloat dz = nextFloat();
+  auto dx = nextFloat();
+  auto dy = nextFloat();
+  auto dz = nextFloat();
 
   renderMan.RiTranslate(dx, dy, dz);
 }
 
 RtVoid GMANRIBParse::parseRotate(RtVoid) {
-  RtFloat angle = nextFloat();
-  RtFloat dx = nextFloat();
-  RtFloat dy = nextFloat();
-  RtFloat dz = nextFloat();
+  auto angle = nextFloat();
+  auto dx = nextFloat();
+  auto dy = nextFloat();
+  auto dz = nextFloat();
 
   renderMan.RiRotate(angle, dx, dy, dz);
 }
 
 RtVoid GMANRIBParse::parseScale(RtVoid) {
-  RtFloat sx = nextFloat();
-  RtFloat sy = nextFloat();
-  RtFloat sz = nextFloat();
+  auto sx = nextFloat();
+  auto sy = nextFloat();
+  auto sz = nextFloat();
 
   renderMan.RiScale(sx, sy, sz);
 }
 
 RtVoid GMANRIBParse::parseSphere(RtVoid) {
-  RtFloat radius = nextFloat();
-  RtFloat zmin = nextFloat();
-  RtFloat zmax = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto radius = nextFloat();
+  auto zmin = nextFloat();
+  auto zmax = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Sphere");
 
@@ -1100,9 +1100,9 @@ RtVoid GMANRIBParse::parseSphere(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseCone(RtVoid) {
-  RtFloat height = nextFloat();
-  RtFloat radius = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto height = nextFloat();
+  auto radius = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Cone");
 
@@ -1112,10 +1112,10 @@ RtVoid GMANRIBParse::parseCone(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseCylinder(RtVoid) {
-  RtFloat radius = nextFloat();
-  RtFloat zmin = nextFloat();
-  RtFloat zmax = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto radius = nextFloat();
+  auto zmin = nextFloat();
+  auto zmax = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Cylinder");
 
@@ -1125,7 +1125,7 @@ RtVoid GMANRIBParse::parseCylinder(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseSides(RtVoid) {
-  RtInt sides = nextInt();
+  auto sides = nextInt();
 
   renderMan.RiSides(sides);
 }
@@ -1139,7 +1139,7 @@ RtVoid GMANRIBParse::parseHyperboloid(RtVoid) {
   point2[1] = nextFloat();
   point2[2] = nextFloat();
 
-  RtFloat thetamax = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Hyperboloid");
 
@@ -1149,10 +1149,10 @@ RtVoid GMANRIBParse::parseHyperboloid(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseParaboloid(RtVoid) {
-  RtFloat rmax = nextFloat();
-  RtFloat zmin = nextFloat();
-  RtFloat zmax = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto rmax = nextFloat();
+  auto zmin = nextFloat();
+  auto zmax = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Paraboloid");
 
@@ -1162,11 +1162,11 @@ RtVoid GMANRIBParse::parseParaboloid(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseTorus(RtVoid) {
-  RtFloat majorradius = nextFloat();
-  RtFloat minorradius = nextFloat();
-  RtFloat phimin = nextFloat();
-  RtFloat phimax = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto majorradius = nextFloat();
+  auto minorradius = nextFloat();
+  auto phimin = nextFloat();
+  auto phimax = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Torus");
 
@@ -1176,9 +1176,9 @@ RtVoid GMANRIBParse::parseTorus(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseDisk(RtVoid) {
-  RtFloat height = nextFloat();
-  RtFloat radius = nextFloat();
-  RtFloat thetamax = nextFloat();
+  auto height = nextFloat();
+  auto radius = nextFloat();
+  auto thetamax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("Disk");
 
@@ -1198,8 +1198,8 @@ RtVoid GMANRIBParse::parsePolygon(RtVoid) {
   // or a count not a multiple of 3, is malformed: leave nverts at 0 and let
   // RiPolygonV's own degenerate-input handling take it from there, the same
   // soft failure this codebase gives other malformed input.
-  int nverts = 0;
-  for (int i = 0; i < n; i++) {
+  auto nverts = 0;
+  for (auto i = 0; i < n; i++) {
     if (!strcmp(tokens[i], "P")) {
       for (const auto& pending : pendingParamValues) {
         if (pending.value == parms[i]) {
@@ -1220,12 +1220,12 @@ RtVoid GMANRIBParse::parsePolygon(RtVoid) {
 
 RtVoid GMANRIBParse::parseGeneralPolygon(RtVoid) {
 
-  GMANRIBParse::TokenVector nvertsVector = parseArray();
-  std::vector<RtInt> nverts = nvertsVector.toRtIntVector();
+  auto nvertsVector = parseArray();
+  auto nverts = nvertsVector.toRtIntVector();
 
   auto [n, tokens, parms, counts] = parseParameterList("GeneralPolygon");
 
-  RtInt nloops = (RtInt)nvertsVector.size();
+  auto nloops = (RtInt)nvertsVector.size();
 
   dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
     target.RiGeneralPolygonV(nloops, nverts.data(), n, tokens, parms, supplied...);
@@ -1242,8 +1242,8 @@ RtVoid GMANRIBParse::parsePoints(RtVoid) {
   // found by matching parms[i] rather than by index. No "P" at all, or a
   // count not a multiple of 3, is malformed: leave npoints at 0, the same
   // soft failure this codebase gives other malformed input.
-  int npoints = 0;
-  for (int i = 0; i < n; i++) {
+  auto npoints = 0;
+  for (auto i = 0; i < n; i++) {
     if (!strcmp(tokens[i], "P")) {
       for (const auto& pending : pendingParamValues) {
         if (pending.value == parms[i]) {
@@ -1262,23 +1262,23 @@ RtVoid GMANRIBParse::parsePoints(RtVoid) {
 
 RtVoid GMANRIBParse::parsePointsPolygons(RtVoid) {
 
-  GMANRIBParse::TokenVector nvertsVector = parseArray();
-  std::vector<RtInt> nverts = nvertsVector.toRtIntVector();
+  auto nvertsVector = parseArray();
+  auto nverts = nvertsVector.toRtIntVector();
 
-  GMANRIBParse::TokenVector vertsVector = parseArray();
-  std::vector<RtInt> verts = vertsVector.toRtIntVector();
+  auto vertsVector = parseArray();
+  auto verts = vertsVector.toRtIntVector();
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsPolygons");
 
-  RtInt npolys = (RtInt)nvertsVector.size();
+  auto npolys = (RtInt)nvertsVector.size();
 
   // The RI signature carries no array length, so a RIB file -- not a
   // trusted caller -- gets its own structural check here: a verts array
   // whose actual length disagrees with nverts' own sum would read past
   // (or short of) its own allocation inside RiPointsPolygonsV, which has
   // no way to know that length either.
-  long long expectedVerts = 0;
-  for (RtInt i = 0; i < npolys; i++) {
+  auto expectedVerts = 0LL;
+  for (auto i = 0; i < npolys; i++) {
     expectedVerts += nverts[i];
   }
   if ((long long)vertsVector.size() != expectedVerts) {
@@ -1295,24 +1295,24 @@ RtVoid GMANRIBParse::parsePointsPolygons(RtVoid) {
 
 RtVoid GMANRIBParse::parsePointsGeneralPolygons(RtVoid) {
 
-  GMANRIBParse::TokenVector nloopsVector = parseArray();
-  std::vector<RtInt> nloops = nloopsVector.toRtIntVector();
+  auto nloopsVector = parseArray();
+  auto nloops = nloopsVector.toRtIntVector();
 
-  GMANRIBParse::TokenVector nvertsVector = parseArray();
-  std::vector<RtInt> nverts = nvertsVector.toRtIntVector();
+  auto nvertsVector = parseArray();
+  auto nverts = nvertsVector.toRtIntVector();
 
-  GMANRIBParse::TokenVector vertsVector = parseArray();
-  std::vector<RtInt> verts = vertsVector.toRtIntVector();
+  auto vertsVector = parseArray();
+  auto verts = vertsVector.toRtIntVector();
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsGeneralPolygons");
 
-  RtInt npolys = (RtInt)nloopsVector.size();
+  auto npolys = (RtInt)nloopsVector.size();
 
   // nverts' own required length is nloops' sum, and verts' own required
   // length is nverts' sum -- two structural checks this request carries
   // that PointsPolygons does not, since it has no separate loop count.
-  long long expectedNverts = 0;
-  for (RtInt i = 0; i < npolys; i++) {
+  auto expectedNverts = 0LL;
+  for (auto i = 0; i < npolys; i++) {
     expectedNverts += nloops[i];
   }
   if ((long long)nvertsVector.size() != expectedNverts) {
@@ -1322,8 +1322,8 @@ RtVoid GMANRIBParse::parsePointsGeneralPolygons(RtVoid) {
                         .c_str());
   }
 
-  long long expectedVerts = 0;
-  for (std::size_t i = 0; i < nvertsVector.size(); i++) {
+  auto expectedVerts = 0LL;
+  for (auto i = std::size_t{0}; i < nvertsVector.size(); i++) {
     expectedVerts += nverts[i];
   }
   if ((long long)vertsVector.size() != expectedVerts) {
@@ -1351,18 +1351,18 @@ RtVoid GMANRIBParse::parsePatch(RtVoid) {
 
 RtVoid GMANRIBParse::parseNuPatch(RtVoid) {
 
-  RtInt nu = nextInt();
-  RtInt uorder = nextInt();
-  GMANRIBParse::TokenVector uknotVector = parseArray();
-  std::vector<RtFloat> uknot = uknotVector.toRtFloatVector();
-  RtFloat umin = nextFloat();
-  RtFloat umax = nextFloat();
-  RtInt nv = nextInt();
-  RtInt vorder = nextInt();
-  GMANRIBParse::TokenVector vknotVector = parseArray();
-  std::vector<RtFloat> vknot = vknotVector.toRtFloatVector();
-  RtFloat vmin = nextFloat();
-  RtFloat vmax = nextFloat();
+  auto nu = nextInt();
+  auto uorder = nextInt();
+  auto uknotVector = parseArray();
+  auto uknot = uknotVector.toRtFloatVector();
+  auto umin = nextFloat();
+  auto umax = nextFloat();
+  auto nv = nextInt();
+  auto vorder = nextInt();
+  auto vknotVector = parseArray();
+  auto vknot = vknotVector.toRtFloatVector();
+  auto vmin = nextFloat();
+  auto vmax = nextFloat();
 
   auto [n, tokens, parms, counts] = parseParameterList("NuPatch");
 
@@ -1392,9 +1392,9 @@ RtVoid GMANRIBParse::parseNuPatch(RtVoid) {
 RtVoid GMANRIBParse::parsePatchMesh(RtVoid) {
 
   const auto type = copyStringToken();
-  RtInt nu = nextInt();
+  auto nu = nextInt();
   const auto uwrap = copyStringToken();
-  RtInt nv = nextInt();
+  auto nv = nextInt();
   const auto vwrap = copyStringToken();
 
   auto [n, tokens, parms, counts] = parseParameterList("PatchMesh");
@@ -1405,14 +1405,14 @@ RtVoid GMANRIBParse::parsePatchMesh(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseTextureCoordinates(RtVoid) {
-  RtFloat s1 = nextFloat();
-  RtFloat t1 = nextFloat();
-  RtFloat s2 = nextFloat();
-  RtFloat t2 = nextFloat();
-  RtFloat s3 = nextFloat();
-  RtFloat t3 = nextFloat();
-  RtFloat s4 = nextFloat();
-  RtFloat t4 = nextFloat();
+  auto s1 = nextFloat();
+  auto t1 = nextFloat();
+  auto s2 = nextFloat();
+  auto t2 = nextFloat();
+  auto s3 = nextFloat();
+  auto t3 = nextFloat();
+  auto s4 = nextFloat();
+  auto t4 = nextFloat();
 
   renderMan.RiTextureCoordinates(s1, t1, s2, t2, s3, t3, s4, t4);
 }
@@ -1425,37 +1425,38 @@ RtVoid GMANRIBParse::parseReadArchive(RtVoid) {
   // path as given (relative to the process's working directory). There is
   // no wired RiOption "searchpath" "archive" to consult beyond that --
   // RiOptionV is an unwired stub (gmanrendermanimpl.cpp).
-  std::string resolved;
-  fs::path requestedPath(requested);
+  auto resolved = std::string();
+  auto requestedPath = fs::path(requested);
   if (requestedPath.is_absolute()) {
     resolved = requested;
   } else {
-    std::string candidate = includeDirs.empty() ? requested : includeDirs.back() + "/" + requested;
+    auto candidate = includeDirs.empty() ? requested : includeDirs.back() + "/" + requested;
     resolved = fileExists(candidate) ? candidate : requested;
   }
 
   if (!fileExists(resolved)) {
-    GMANError error(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot find archive \"" + requested + "\"").c_str());
+    auto error = GMANError(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot find archive \"" + requested + "\"").c_str());
     throw error;
   }
 
-  const std::string canonicalPath = canonicalOrSelf(resolved);
+  const auto canonicalPath = canonicalOrSelf(resolved);
 
   if (static_cast<int>(openArchives.size()) >= maxArchiveDepth) {
-    GMANError error(RIE_LIMIT, RIE_ERROR,
-                    "GMANRIBParse: ReadArchive nesting too deep "
-                    "(possible cycle)");
+    auto error = GMANError(RIE_LIMIT, RIE_ERROR,
+                           "GMANRIBParse: ReadArchive nesting too deep "
+                           "(possible cycle)");
     throw error;
   }
-  for (std::vector<std::string>::const_iterator it = openArchives.begin(); it != openArchives.end(); ++it) {
+  for (auto it = std::vector<std::string>::const_iterator(openArchives.begin()); it != openArchives.end(); ++it) {
     if (*it == canonicalPath) {
-      GMANError error(RIE_LIMIT, RIE_ERROR, ("GMANRIBParse: ReadArchive cycle at \"" + requested + "\"").c_str());
+      auto error =
+          GMANError(RIE_LIMIT, RIE_ERROR, ("GMANRIBParse: ReadArchive cycle at \"" + requested + "\"").c_str());
       throw error;
     }
   }
 
-  std::unique_ptr<std::istream> savedStream = std::move(ribStream);
-  const GMANToken savedLookAhead = lookAheadToken;
+  auto savedStream = std::move(ribStream);
+  const auto savedLookAhead = lookAheadToken;
   lookAheadToken = GMANToken();
 
   ribStream = openRibStream(resolved);
@@ -1479,10 +1480,10 @@ RtVoid GMANRIBParse::parseReadArchive(RtVoid) {
 }
 
 RtVoid GMANRIBParse::parseMotionBegin(RtVoid) {
-  GMANRIBParse::TokenVector tokenVector = parseArray();
+  auto tokenVector = parseArray();
 
-  int n = tokenVector.size();
-  std::vector<RtFloat> times = tokenVector.toRtFloatVector();
+  auto n = static_cast<int>(tokenVector.size());
+  auto times = tokenVector.toRtFloatVector();
 
   renderMan.RiMotionBeginV(n, times.data());
 }
@@ -1491,9 +1492,9 @@ RtVoid GMANRIBParse::parseMotionEnd(RtVoid) { renderMan.RiMotionEnd(); }
 
 RtVoid GMANRIBParse::parseObjectBegin(RtVoid) {
 
-  int sequence = nextInt();
+  auto sequence = nextInt();
 
-  RtObjectHandle handle = renderMan.RiObjectBegin();
+  auto handle = renderMan.RiObjectBegin();
   objectHandleMap[sequence] = handle;
 }
 
@@ -1501,9 +1502,9 @@ RtVoid GMANRIBParse::parseObjectEnd(RtVoid) { renderMan.RiObjectEnd(); }
 
 RtVoid GMANRIBParse::parseObjectInstance(RtVoid) {
 
-  int sequence = nextInt();
+  auto sequence = nextInt();
 
-  RtObjectHandle handle = objectHandleMap[sequence];
+  auto handle = objectHandleMap[sequence];
 
   renderMan.RiObjectInstance(handle);
 }
@@ -1513,53 +1514,53 @@ RtVoid GMANRIBParse::parseBasis(RtVoid) {
   RtBasis ubasis;
   RtBasis vbasis;
 
-  const GMANToken& uLook = peekToken();
+  auto const& uLook = peekToken();
   if (uLook.getType() == GMANToken::LEFT_BRACKET) {
-    GMANRIBParse::TokenVector tokenVector = parseArray();
+    auto tokenVector = parseArray();
     if (tokenVector.size() != 16) {
-      GMANError error(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
+      auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
       throw error;
     }
-    std::vector<RtFloat> values = tokenVector.toRtFloatVector();
-    for (int i = 0; i < 4; i++) {
-      for (int j = 0; j < 4; j++) {
+    auto values = tokenVector.toRtFloatVector();
+    for (auto i = 0; i < 4; i++) {
+      for (auto j = 0; j < 4; j++) {
         ubasis[i][j] = values[i * 4 + j];
       }
     }
   } else {
     const auto uname = copyStringToken();
-    bool found = basisByName(uname, ubasis);
+    auto found = basisByName(uname, ubasis);
     if (!found) {
-      std::string msg = std::string("GMANRIBParse: unknown basis \"") + uname + "\"";
-      GMANError error(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+      auto msg = std::string("GMANRIBParse: unknown basis \"") + uname + "\"";
+      auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
       throw error;
     }
   }
-  RtInt ustep = nextInt();
+  auto ustep = nextInt();
 
-  const GMANToken& vLook = peekToken();
+  auto const& vLook = peekToken();
   if (vLook.getType() == GMANToken::LEFT_BRACKET) {
-    GMANRIBParse::TokenVector tokenVector = parseArray();
+    auto tokenVector = parseArray();
     if (tokenVector.size() != 16) {
-      GMANError error(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
+      auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
       throw error;
     }
-    std::vector<RtFloat> values = tokenVector.toRtFloatVector();
-    for (int i = 0; i < 4; i++) {
-      for (int j = 0; j < 4; j++) {
+    auto values = tokenVector.toRtFloatVector();
+    for (auto i = 0; i < 4; i++) {
+      for (auto j = 0; j < 4; j++) {
         vbasis[i][j] = values[i * 4 + j];
       }
     }
   } else {
     const auto vname = copyStringToken();
-    bool found = basisByName(vname, vbasis);
+    auto found = basisByName(vname, vbasis);
     if (!found) {
-      std::string msg = std::string("GMANRIBParse: unknown basis \"") + vname + "\"";
-      GMANError error(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+      auto msg = std::string("GMANRIBParse: unknown basis \"") + vname + "\"";
+      auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
       throw error;
     }
   }
-  RtInt vstep = nextInt();
+  auto vstep = nextInt();
 
   renderMan.RiBasis(ubasis, ustep, vbasis, vstep);
 }
@@ -1593,10 +1594,10 @@ RtVoid GMANRIBParse::parseImager(RtVoid) {
 
 RtVoid GMANRIBParse::parseIlluminate(RtVoid) {
 
-  int sequence = nextInt();
-  int onoff = nextInt();
+  auto sequence = nextInt();
+  auto onoff = nextInt();
 
-  RtLightHandle handle = lightHandleMap[sequence];
+  auto handle = lightHandleMap[sequence];
   renderMan.RiIlluminate(handle, onoff == 0 ? false : true);
 }
 
@@ -1609,7 +1610,7 @@ RtVoid GMANRIBParse::parseIlluminate(RtVoid) {
 RtVoid GMANRIBParse::parseCurves(RtVoid) {
   // Curves type ncurves[] wrap paramlist
   (void)copyStringToken(); // type
-  GMANRIBParse::TokenVector ncurves = parseArray();
+  auto ncurves = parseArray();
   (void)copyStringToken(); // wrap
 
   parseParameterList("Curves");
@@ -1618,9 +1619,9 @@ RtVoid GMANRIBParse::parseCurves(RtVoid) {
 RtVoid GMANRIBParse::parseBlobby(RtVoid) {
   // Blobby nleaf code[] float[] str[] paramlist
   nextInt(); // nleaf
-  GMANRIBParse::TokenVector code = parseArray();
-  GMANRIBParse::TokenVector floats = parseArray();
-  GMANRIBParse::TokenVector strs = parseArray();
+  auto code = parseArray();
+  auto floats = parseArray();
+  auto strs = parseArray();
 
   parseParameterList("Blobby");
 }
@@ -1628,12 +1629,12 @@ RtVoid GMANRIBParse::parseBlobby(RtVoid) {
 RtVoid GMANRIBParse::parseSubdivisionMesh(RtVoid) {
   // SubdivisionMesh scheme nvertices[] vertices[] tags[] nargs[] intargs[] floatargs[] paramlist
   (void)copyStringToken(); // scheme
-  GMANRIBParse::TokenVector nvertices = parseArray();
-  GMANRIBParse::TokenVector vertices = parseArray();
-  GMANRIBParse::TokenVector tags = parseArray();
-  GMANRIBParse::TokenVector nargs = parseArray();
-  GMANRIBParse::TokenVector intargs = parseArray();
-  GMANRIBParse::TokenVector floatargs = parseArray();
+  auto nvertices = parseArray();
+  auto vertices = parseArray();
+  auto tags = parseArray();
+  auto nargs = parseArray();
+  auto intargs = parseArray();
+  auto floatargs = parseArray();
 
   parseParameterList("SubdivisionMesh");
 }
@@ -1641,8 +1642,8 @@ RtVoid GMANRIBParse::parseSubdivisionMesh(RtVoid) {
 RtVoid GMANRIBParse::parseProcedural(RtVoid) {
   // Procedural procname procargs[] bound[6] -- no trailing paramlist
   (void)copyStringToken(); // procname
-  GMANRIBParse::TokenVector procargs = parseArray();
-  GMANRIBParse::TokenVector bound = parseArray();
+  auto procargs = parseArray();
+  auto bound = parseArray();
 }
 
 RtVoid GMANRIBParse::parseSolidBegin(RtVoid) {
@@ -1656,7 +1657,7 @@ RtVoid GMANRIBParse::parseSolidEnd(RtVoid) {
 
 RtVoid GMANRIBParse::parseDetail(RtVoid) {
   // Detail [bound(6 floats)]
-  GMANRIBParse::TokenVector bound = parseArray();
+  auto bound = parseArray();
 }
 
 RtVoid GMANRIBParse::parseDetailRange(RtVoid) {
@@ -1674,7 +1675,7 @@ RtVoid GMANRIBParse::parseRelativeDetail(RtVoid) {
 
 RtVoid GMANRIBParse::parseSkew(RtVoid) {
   // Skew angle dx1 dy1 dz1 dx2 dy2 dz2
-  for (int i = 0; i < 7; i++) {
+  for (auto i = 0; i < 7; i++) {
     nextFloat();
   }
 }
@@ -1687,15 +1688,15 @@ RtVoid GMANRIBParse::parseMatte(RtVoid) {
 RtVoid GMANRIBParse::parseTrimCurve(RtVoid) {
   // TrimCurve nloops ncurves[] order[] knot[] min[] max[] n[] u[] v[] w[]
   nextInt(); // nloops
-  GMANRIBParse::TokenVector ncurves = parseArray();
-  GMANRIBParse::TokenVector order = parseArray();
-  GMANRIBParse::TokenVector knot = parseArray();
-  GMANRIBParse::TokenVector minv = parseArray();
-  GMANRIBParse::TokenVector maxv = parseArray();
-  GMANRIBParse::TokenVector npts = parseArray();
-  GMANRIBParse::TokenVector u = parseArray();
-  GMANRIBParse::TokenVector v = parseArray();
-  GMANRIBParse::TokenVector w = parseArray();
+  auto ncurves = parseArray();
+  auto order = parseArray();
+  auto knot = parseArray();
+  auto minv = parseArray();
+  auto maxv = parseArray();
+  auto npts = parseArray();
+  auto u = parseArray();
+  auto v = parseArray();
+  auto w = parseArray();
 }
 
 RtVoid GMANRIBParse::parseErrorHandler(RtVoid) {
@@ -1716,13 +1717,13 @@ RtVoid GMANRIBParse::parseMakeTexture(RtVoid) {
   const auto swrap = copyStringToken();
   const auto twrap = copyStringToken();
   const auto filterName = copyStringToken();
-  RtFloat swidth = nextFloat();
-  RtFloat twidth = nextFloat();
+  auto swidth = nextFloat();
+  auto twidth = nextFloat();
 
   RtFilterFunc filterfunc;
   if (!filterByName(filterName, filterfunc)) {
-    std::string msg = std::string("GMANRIBParse: unknown pixel filter \"") + filterName + "\"";
-    GMANError error(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+    auto msg = std::string("GMANRIBParse: unknown pixel filter \"") + filterName + "\"";
+    auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
     throw error;
   }
 
@@ -1752,13 +1753,13 @@ RtVoid GMANRIBParse::parseMakeLatLongEnvironment(RtVoid) {
   const auto picture = copyStringToken();
   const auto texture = copyStringToken();
   const auto filterName = copyStringToken();
-  RtFloat swidth = nextFloat();
-  RtFloat twidth = nextFloat();
+  auto swidth = nextFloat();
+  auto twidth = nextFloat();
 
   RtFilterFunc filterfunc;
   if (!filterByName(filterName, filterfunc)) {
-    std::string msg = std::string("GMANRIBParse: unknown pixel filter \"") + filterName + "\"";
-    GMANError error(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+    auto msg = std::string("GMANRIBParse: unknown pixel filter \"") + filterName + "\"";
+    auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
     throw error;
   }
 
@@ -1817,13 +1818,13 @@ RtVoid GMANRIBParse::parsePixelFilter(RtVoid) {
   // PixelFilter filterfunc xwidth ywidth -- filterfunc names one of the
   // built-in RtFilterFunc implementations.
   const auto name = copyStringToken();
-  RtFloat xwidth = nextFloat();
-  RtFloat ywidth = nextFloat();
+  auto xwidth = nextFloat();
+  auto ywidth = nextFloat();
 
   RtFilterFunc filterfunc;
   if (!filterByName(name, filterfunc)) {
-    std::string msg = std::string("GMANRIBParse: unknown pixel filter \"") + name + "\"";
-    GMANError error(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+    auto msg = std::string("GMANRIBParse: unknown pixel filter \"") + name + "\"";
+    auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
     throw error;
   }
 
@@ -1838,10 +1839,10 @@ RtVoid GMANRIBParse::skipUnknownRequest(const std::string& name) {
   // Consume everything up to the next request we do recognize, balancing
   // brackets so a parameter list spread across hundreds of lines does not
   // fool this into stopping early.
-  int depth = 0;
+  auto depth = 0;
   while (true) {
-    const GMANToken& tok = peekToken();
-    GMANToken::TokenType type = tok.getType();
+    auto const& tok = peekToken();
+    auto type = tok.getType();
 
     if (type == GMANToken::END_OF_FILE) {
       break;
@@ -1851,7 +1852,7 @@ RtVoid GMANRIBParse::skipUnknownRequest(const std::string& name) {
       break;
     }
 
-    const GMANToken consumed = nextToken();
+    const auto consumed = nextToken();
     if (consumed.getType() == GMANToken::LEFT_BRACKET) {
       ++depth;
     } else if (consumed.getType() == GMANToken::RIGHT_BRACKET) {
@@ -1863,9 +1864,9 @@ RtVoid GMANRIBParse::skipUnknownRequest(const std::string& name) {
 }
 
 GMANRIBParse::TokenVector GMANRIBParse::parseArray(RtVoid) {
-  GMANToken tok = nextToken(); // '['
+  auto tok = nextToken(); // '['
 
-  TokenVector tokens;
+  auto tokens = TokenVector();
 
   while (true) {
     tok = nextToken();
@@ -1873,7 +1874,7 @@ GMANRIBParse::TokenVector GMANRIBParse::parseArray(RtVoid) {
       break;
     }
     if (tok.getType() == GMANToken::END_OF_FILE) {
-      GMANError error(RIE_SYNTAX, RIE_ERROR, "GMANRIBParse: unterminated array (missing ']')");
+      auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "GMANRIBParse: unterminated array (missing ']')");
       throw error;
     }
     tokens.insert(tokens.end(), tok);
@@ -1891,7 +1892,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     unsigned int count;
   };
   typedef std::map<RtToken, ParamValue> ParamMap;
-  ParamMap paramMap;
+  auto paramMap = ParamMap();
 
   // Stores values in pendingParamValues, through intStorage for RtInt (a
   // parameter declared INTEGER must reach GMANParameterList's (RtInt*) read
@@ -1902,9 +1903,9 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   // take their own path below.
   auto pushValue = [this](auto values) -> RtPointer {
     using T = typename decltype(values)::value_type;
-    const unsigned int count = (unsigned int)values.size();
+    const auto count = (unsigned int)values.size();
     pendingParamValues.push_back({nullptr, false, count, {}, {}});
-    PendingParamValue& pending = pendingParamValues.back();
+    auto& pending = pendingParamValues.back();
     auto& storage = [&]() -> auto& {
       if constexpr (std::is_same_v<T, RtInt>) {
         return pending.intStorage;
@@ -1918,7 +1919,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   };
 
   while (true) {
-    const GMANToken& tok = peekToken();
+    auto const& tok = peekToken();
     if (tok.getType() != GMANToken::STRING) {
       break;
     }
@@ -1928,10 +1929,10 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     // onto the heap rather than kept as a pointer into a token that is
     // about to be destroyed. freePendingParams releases it once the
     // request that owns this parameter list has been dispatched.
-    GMANToken keyToken = nextToken();
-    const std::string& keyStr = keyToken.getString();
+    auto keyToken = nextToken();
+    auto const& keyStr = keyToken.getString();
     pendingParamKeys.push_back(duplicateCString(keyStr));
-    char* key = pendingParamKeys.back().get();
+    auto* key = pendingParamKeys.back().get();
 
     // Both sides of the Ri*V boundary must agree on a parameter's type, and
     // the dictionary is the only place that type lives -- resolved once per
@@ -1940,42 +1941,42 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     // key. An undeclared token -- getTokenId throws RIE_BADTOKEN -- falls
     // back to the float path; GMANParameterList already treats an unknown
     // token as "skip this parameter," so the request must not abort here.
-    const std::optional<Declaration> declaration = declarationOf(renderMan.getDictionary(), keyStr);
-    const bool isDeclaredInteger = declaration && declaration->type == GMANTokenEntry::INTEGER;
-    LiteralKind literal = LiteralKind::number;
+    const auto declaration = declarationOf(renderMan.getDictionary(), keyStr);
+    const auto isDeclaredInteger = declaration && declaration->type == GMANTokenEntry::INTEGER;
+    auto literal = LiteralKind::number;
 
-    const GMANToken& lookAhead = peekToken();
+    auto const& lookAhead = peekToken();
     if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-      GMANRIBParse::TokenVector tokenVector = parseArray();
-      const bool isStringArray = !tokenVector.empty() && tokenVector[0].getType() == GMANToken::STRING;
-      const unsigned int count = (unsigned int)tokenVector.size();
+      auto tokenVector = parseArray();
+      const auto isStringArray = !tokenVector.empty() && tokenVector[0].getType() == GMANToken::STRING;
+      const auto count = (unsigned int)tokenVector.size();
       if (tokenVector.empty()) {
         literal = LiteralKind::empty;
       } else if (isStringArray) {
         literal = LiteralKind::string;
       }
       if (isStringArray) {
-        RtPointer value = (RtPointer)tokenVector.toRtTokenArray();
+        auto value = (RtPointer)tokenVector.toRtTokenArray();
         paramMap[key] = {value, count};
         pendingParamValues.push_back({value, true, count, {}, {}});
       } else if (isDeclaredInteger) {
-        RtPointer value = pushValue(tokenVector.toRtIntVector());
+        auto value = pushValue(tokenVector.toRtIntVector());
         paramMap[key] = {value, count};
       } else {
-        RtPointer value = pushValue(tokenVector.toRtFloatVector());
+        auto value = pushValue(tokenVector.toRtFloatVector());
         paramMap[key] = {value, count};
       }
     } else if (lookAhead.getType() == GMANToken::LONGINT) {
-      GMANToken token = nextToken();
-      RtPointer value = isDeclaredInteger ? pushValue(std::vector<RtInt>{token.getInt()})
-                                          : pushValue(std::vector<RtFloat>{(RtFloat)token.getInt()});
+      auto token = nextToken();
+      auto value = isDeclaredInteger ? pushValue(std::vector<RtInt>{token.getInt()})
+                                     : pushValue(std::vector<RtFloat>{(RtFloat)token.getInt()});
       paramMap[key] = {value, 1};
     } else if (lookAhead.getType() == GMANToken::REAL) {
-      GMANToken token = nextToken();
+      auto token = nextToken();
       if (isDeclaredInteger) {
         throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
       }
-      RtPointer value = pushValue(std::vector<RtFloat>{token.getReal()});
+      auto value = pushValue(std::vector<RtFloat>{token.getReal()});
       paramMap[key] = {value, 1};
     } else {
       // This scalar string outlives the local, RAII-managed copyStringToken()
@@ -1985,8 +1986,8 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
       // arrays are, rather than kept as a std::string here.
       literal = LiteralKind::string;
       const auto str = copyStringToken();
-      char* dup = duplicateCString(str).release();
-      RtToken* value = new RtToken[1];
+      auto* dup = duplicateCString(str).release();
+      auto* value = new RtToken[1];
       value[0] = dup;
       paramMap[key] = {(RtPointer)value, 1};
       pendingParamValues.push_back({(RtPointer)value, true, 1, {}, {}});
@@ -1995,18 +1996,18 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     if (!declaration) {
       continue;
     }
-    const std::string reason = contradiction(*declaration, literal, paramMap.at(key).count);
+    const auto reason = contradiction(*declaration, literal, paramMap.at(key).count);
     if (!reason.empty()) {
       throw GMANError(RIE_CONSISTENCY, RIE_ERROR, std::format("{} \"{}\": {}.", request, keyStr, reason).c_str());
     }
   }
 
-  const RtInt n = (RtInt)paramMap.size();
+  const auto n = (RtInt)paramMap.size();
   const auto tokens = new RtToken[n];
   const auto parms = new RtPointer[n];
   const auto counts = new RtInt[n];
-  ParamMap::iterator cur = paramMap.begin();
-  for (unsigned int i = 0; cur != paramMap.end(); i++, cur++) {
+  auto cur = paramMap.begin();
+  for (auto i = 0u; cur != paramMap.end(); i++, cur++) {
     tokens[i] = cur->first;
     parms[i] = cur->second.value;
     counts[i] = (RtInt)cur->second.count;
@@ -2020,10 +2021,10 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
 RtVoid GMANRIBParse::freePendingParams(RtVoid) {
   pendingParamKeys.clear();
 
-  for (std::vector<PendingParamValue>::iterator it = pendingParamValues.begin(); it != pendingParamValues.end(); ++it) {
+  for (auto it = pendingParamValues.begin(); it != pendingParamValues.end(); ++it) {
     if (it->isStringArray) {
-      RtToken* strings = (RtToken*)it->value;
-      for (unsigned int i = 0; i < it->count; i++) {
+      auto* strings = (RtToken*)it->value;
+      for (auto i = 0u; i < it->count; i++) {
         delete[] (char*)strings[i];
       }
       delete[] strings;
@@ -2033,17 +2034,17 @@ RtVoid GMANRIBParse::freePendingParams(RtVoid) {
   }
   pendingParamValues.clear();
 
-  for (std::vector<RtToken*>::iterator it = pendingTokenArrays.begin(); it != pendingTokenArrays.end(); ++it) {
+  for (auto it = pendingTokenArrays.begin(); it != pendingTokenArrays.end(); ++it) {
     delete[] *it;
   }
   pendingTokenArrays.clear();
 
-  for (std::vector<RtPointer*>::iterator it = pendingParmArrays.begin(); it != pendingParmArrays.end(); ++it) {
+  for (auto it = pendingParmArrays.begin(); it != pendingParmArrays.end(); ++it) {
     delete[] *it;
   }
   pendingParmArrays.clear();
 
-  for (std::vector<RtInt*>::iterator it = pendingCountArrays.begin(); it != pendingCountArrays.end(); ++it) {
+  for (auto it = pendingCountArrays.begin(); it != pendingCountArrays.end(); ++it) {
     delete[] *it;
   }
   pendingCountArrays.clear();
@@ -2069,23 +2070,23 @@ const GMANToken& GMANRIBParse::peekToken() {
 }
 
 std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& path) {
-  std::ifstream probe(path, std::ios::binary);
+  auto probe = std::ifstream(path, std::ios::binary);
   if (!probe) {
-    GMANError error(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open \"" + path + "\"").c_str());
+    auto error = GMANError(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open \"" + path + "\"").c_str());
     throw error;
   }
   unsigned char magic[2] = {0, 0};
   probe.read(reinterpret_cast<char*>(magic), 2);
   probe.close();
 
-  const bool isGzip = (magic[0] == 0x1f) && (magic[1] == 0x8b);
+  const auto isGzip = (magic[0] == 0x1f) && (magic[1] == 0x8b);
   if (!isGzip) {
     return std::unique_ptr<std::istream>(new std::ifstream(path, std::ios::binary));
   }
 
-  gzFile gz = gzopen(path.c_str(), "rb");
+  auto gz = gzopen(path.c_str(), "rb");
   if (gz == nullptr) {
-    GMANError error(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open gzip archive \"" + path + "\"").c_str());
+    auto error = GMANError(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open gzip archive \"" + path + "\"").c_str());
     throw error;
   }
 
@@ -2093,30 +2094,30 @@ std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& pat
    * large expansion ratio would otherwise dictate how much this process
    * allocates. The cap bounds that: RIB is text, and the largest fixture
    * here (bikeData.rib.gz, ~5,300 lines) expands to well under a megabyte. */
-  const std::string::size_type maxDecompressed = 512u * 1024u * 1024u;
+  const auto maxDecompressed = static_cast<std::string::size_type>(512u * 1024u * 1024u);
 
-  std::string decompressed;
+  auto decompressed = std::string();
   char chunk[65536];
-  int bytesRead = 0;
+  auto bytesRead = 0;
   while ((bytesRead = gzread(gz, chunk, sizeof(chunk))) > 0) {
     if (decompressed.size() + static_cast<std::string::size_type>(bytesRead) > maxDecompressed) {
       gzclose(gz);
-      GMANError error(RIE_BADFILE, RIE_ERROR,
-                      ("GMANRIBParse: gzip archive \"" + path + "\" exceeds the decompression limit").c_str());
+      auto error = GMANError(RIE_BADFILE, RIE_ERROR,
+                             ("GMANRIBParse: gzip archive \"" + path + "\" exceeds the decompression limit").c_str());
       throw error;
     }
     decompressed.append(chunk, static_cast<std::string::size_type>(bytesRead));
   }
 
-  int gzErrNum = Z_OK;
-  const char* gzErrStr = gzerror(gz, &gzErrNum);
-  const bool hadError = (bytesRead < 0) || (gzErrNum != Z_OK);
-  std::string errMsg = hadError && gzErrStr != nullptr ? std::string(gzErrStr) : std::string();
+  auto gzErrNum = Z_OK;
+  auto const* gzErrStr = gzerror(gz, &gzErrNum);
+  const auto hadError = (bytesRead < 0) || (gzErrNum != Z_OK);
+  auto errMsg = hadError && gzErrStr != nullptr ? std::string(gzErrStr) : std::string();
   gzclose(gz);
 
   if (hadError) {
-    GMANError error(RIE_BADFILE, RIE_ERROR,
-                    ("GMANRIBParse: gzip decompression failed for \"" + path + "\": " + errMsg).c_str());
+    auto error = GMANError(RIE_BADFILE, RIE_ERROR,
+                           ("GMANRIBParse: gzip decompression failed for \"" + path + "\": " + errMsg).c_str());
     throw error;
   }
 
@@ -2124,7 +2125,7 @@ std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& pat
 }
 
 RtToken* GMANRIBParse::TokenVector::toRtTokenArray() {
-  for (unsigned int i = 0; i < size(); i++) {
+  for (auto i = 0u; i < size(); i++) {
     if ((*this)[i].getType() != GMANToken::STRING) {
       throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-string in array."));
     }
@@ -2133,24 +2134,24 @@ RtToken* GMANRIBParse::TokenVector::toRtTokenArray() {
   // Every element is a string at this point; each duplicate is held by a
   // unique_ptr until the raw RtToken array is built, so an allocation
   // failure part-way through releases what it already duplicated.
-  std::vector<std::unique_ptr<char[]>> owned;
+  auto owned = std::vector<std::unique_ptr<char[]>>();
   owned.reserve(size());
-  for (unsigned int i = 0; i < size(); i++) {
+  for (auto i = 0u; i < size(); i++) {
     owned.push_back(duplicateCString((*this)[i].getString()));
   }
 
-  RtToken* array = new RtToken[size()];
-  for (unsigned int i = 0; i < size(); i++) {
+  auto* array = new RtToken[size()];
+  for (auto i = 0u; i < size(); i++) {
     array[i] = owned[i].release();
   }
   return array;
 }
 
 std::vector<RtInt> GMANRIBParse::TokenVector::toRtIntVector() {
-  std::vector<RtInt> array(size());
+  auto array = std::vector<RtInt>(size());
 
-  for (unsigned int i = 0; i < size(); i++) {
-    GMANToken tok = (*this)[i];
+  for (auto i = 0u; i < size(); i++) {
+    auto tok = (*this)[i];
     if (tok.getType() == GMANToken::LONGINT) {
       array[i] = tok.getInt();
     } else {
@@ -2162,10 +2163,10 @@ std::vector<RtInt> GMANRIBParse::TokenVector::toRtIntVector() {
 }
 
 std::vector<RtFloat> GMANRIBParse::TokenVector::toRtFloatVector() {
-  std::vector<RtFloat> array(size());
+  auto array = std::vector<RtFloat>(size());
 
-  for (unsigned int i = 0; i < size(); i++) {
-    GMANToken tok = (*this)[i];
+  for (auto i = 0u; i < size(); i++) {
+    auto tok = (*this)[i];
     if (tok.getType() == GMANToken::LONGINT) {
       array[i] = (RtFloat)tok.getInt();
     } else if (tok.getType() == GMANToken::REAL) {
