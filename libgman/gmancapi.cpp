@@ -72,17 +72,24 @@ std::optional<Arguments> collectArguments(va_list args, char const* request) noe
 }
 
 // Reports the exception being handled, when it is not a GMANError, through
-// the error handler; none may cross the C ABI. Call only from a catch block.
-void reportException() {
-  auto message = std::string("unknown exception");
+// the error handler, naming request; none may cross the C ABI. Call only from
+// a catch block. std::bad_alloc is RIE_NOMEM, anything else RIE_BUG.
+void reportException(char const* request) {
   try {
     throw;
-  } catch (std::exception const& error) {
-    message = error.what();
+  } catch (std::bad_alloc const&) {
+    const auto message = std::format("{}: out of memory", request);
+    GMANError error(RIE_NOMEM, RIE_ERROR, message.c_str());
+    GMANHandleError(error);
+  } catch (std::exception const& e) {
+    const auto message = std::format("{}: {}", request, e.what());
+    GMANError error(RIE_BUG, RIE_SEVERE, message.c_str());
+    GMANHandleError(error);
   } catch (...) {
+    const auto message = std::format("{}: unknown exception", request);
+    GMANError error(RIE_BUG, RIE_SEVERE, message.c_str());
+    GMANHandleError(error);
   }
-  GMANError e(RIE_BUG, RIE_SEVERE, message.c_str());
-  GMANHandleError(e);
 }
 
 } // namespace
@@ -121,7 +128,7 @@ extern "C" RtContextHandle RiGetContext(RtVoid) {
     GMANHandleError(error);
     return nullptr;
   } catch (...) {
-    reportException();
+    reportException("RiGetContext");
     return nullptr;
   }
 };
@@ -132,7 +139,7 @@ extern "C" RtVoid RiContext(RtContextHandle ch) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiContext");
   }
 };
 
@@ -144,7 +151,7 @@ extern "C" RtToken RiDeclare(char* name, char* declaration) {
     GMANHandleError(error);
     return RI_NULL;
   } catch (...) {
-    reportException();
+    reportException("RiDeclare");
     return RI_NULL;
   }
 };
@@ -156,7 +163,7 @@ extern "C" RtVoid RiBegin(RtToken name) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiBegin");
   }
 }
 
@@ -168,7 +175,7 @@ extern "C" RtVoid RiEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiEnd");
   }
 }
 
@@ -179,7 +186,7 @@ extern "C" RtVoid RiFrameBegin(RtInt frame) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiFrameBegin");
   }
 };
 
@@ -190,7 +197,7 @@ extern "C" RtVoid RiFrameEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiFrameEnd");
   }
 };
 
@@ -201,7 +208,7 @@ extern "C" RtVoid RiWorldBegin(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiWorldBegin");
   }
 };
 
@@ -212,7 +219,7 @@ extern "C" RtVoid RiWorldEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiWorldEnd");
   }
 };
 
@@ -223,7 +230,7 @@ extern "C" RtVoid RiFormat(RtInt xres, RtInt yres, RtFloat aspect) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiFormat");
   }
 };
 
@@ -233,7 +240,7 @@ extern "C" RtVoid RiFrameAspectRatio(RtFloat aspect) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiFrameAspectRatio");
   }
 };
 
@@ -243,7 +250,7 @@ extern "C" RtVoid RiScreenWindow(RtFloat left, RtFloat right, RtFloat bot, RtFlo
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiScreenWindow");
   }
 };
 
@@ -253,7 +260,7 @@ extern "C" RtVoid RiCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiCropWindow");
   }
 };
 
@@ -275,7 +282,7 @@ extern "C" RtVoid RiProjectionV(RtToken name, RtInt n, RtToken tokens[], RtPoint
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiProjectionV");
   }
 };
 
@@ -285,7 +292,7 @@ extern "C" RtVoid RiClipping(RtFloat hither, RtFloat yon) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiClipping");
   }
 };
 
@@ -295,7 +302,7 @@ extern "C" RtVoid RiDepthOfField(RtFloat fstop, RtFloat focallength, RtFloat foc
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDepthOfField");
   }
 };
 
@@ -305,7 +312,7 @@ extern "C" RtVoid RiShutter(RtFloat min, RtFloat max) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiShutter");
   }
 };
 
@@ -315,7 +322,7 @@ extern "C" RtVoid RiPixelVariance(RtFloat variation) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPixelVariance");
   }
 };
 
@@ -325,7 +332,7 @@ extern "C" RtVoid RiPixelSamples(RtFloat xsamples, RtFloat ysamples) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPixelSamples");
   }
 };
 
@@ -335,7 +342,7 @@ extern "C" RtVoid RiPixelFilter(RtFilterFunc filterfunc, RtFloat xwidth, RtFloat
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPixelFilter");
   }
 };
 
@@ -345,7 +352,7 @@ extern "C" RtVoid RiExposure(RtFloat gain, RtFloat gamma) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiExposure");
   }
 };
 
@@ -367,7 +374,7 @@ extern "C" RtVoid RiImagerV(RtToken name, RtInt n, RtToken tokens[], RtPointer p
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiImagerV");
   }
 };
 
@@ -377,7 +384,7 @@ extern "C" RtVoid RiQuantize(RtToken type, RtInt one, RtInt min, RtInt max, RtFl
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiQuantize");
   }
 };
 
@@ -399,7 +406,7 @@ extern "C" RtVoid RiDisplayV(char* name, RtToken type, RtToken mode, RtInt n, Rt
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDisplayV");
   }
 };
 
@@ -423,7 +430,7 @@ extern "C" RtVoid RiHiderV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiHiderV");
   }
 };
 
@@ -433,7 +440,7 @@ extern "C" RtVoid RiColorSamples(RtInt n, RtFloat nRGB[], RtFloat RGBn[]) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiColorSamples");
   }
 };
 
@@ -443,7 +450,7 @@ extern "C" RtVoid RiRelativeDetail(RtFloat relativedetail) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiRelativeDetail");
   }
 };
 
@@ -465,7 +472,7 @@ extern "C" RtVoid RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer p
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiOptionV");
   }
 };
 
@@ -475,7 +482,7 @@ extern "C" RtVoid RiAttributeBegin(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiAttributeBegin");
   }
 };
 
@@ -485,7 +492,7 @@ extern "C" RtVoid RiAttributeEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiAttributeEnd");
   }
 };
 
@@ -496,7 +503,7 @@ extern "C" RtVoid RiColor(RtColor color) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiColor");
   }
 };
 
@@ -506,7 +513,7 @@ extern "C" RtVoid RiOpacity(RtColor color) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiOpacity");
   }
 };
 
@@ -517,7 +524,7 @@ extern "C" RtVoid RiTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFlo
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTextureCoordinates");
   }
 };
 
@@ -540,7 +547,7 @@ extern "C" RtLightHandle RiLightSourceV(RtToken name, RtInt n, RtToken tokens[],
     GMANHandleError(error);
     return nullptr;
   } catch (...) {
-    reportException();
+    reportException("RiLightSourceV");
     return nullptr;
   }
 };
@@ -564,7 +571,7 @@ extern "C" RtLightHandle RiAreaLightSourceV(RtToken name, RtInt n, RtToken token
     GMANHandleError(error);
     return nullptr;
   } catch (...) {
-    reportException();
+    reportException("RiAreaLightSourceV");
     return nullptr;
   }
 };
@@ -575,7 +582,7 @@ extern "C" GMAN_EXPORT RtVoid RiIlluminate(RtLightHandle light, RtBoolean onoff)
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiAreaLightSourceV");
   }
 };
 extern "C" RtVoid RiSurface(RtToken name, ...) {
@@ -596,7 +603,7 @@ extern "C" RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSurfaceV");
   }
 };
 
@@ -618,7 +625,7 @@ extern "C" RtVoid RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPoint
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiAtmosphereV");
   }
 };
 
@@ -640,7 +647,7 @@ extern "C" RtVoid RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiInteriorV");
   }
 };
 
@@ -662,7 +669,7 @@ extern "C" RtVoid RiExteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiExteriorV");
   }
 };
 
@@ -672,7 +679,7 @@ extern "C" RtVoid RiShadingRate(RtFloat size) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiShadingRate");
   }
 };
 
@@ -682,7 +689,7 @@ extern "C" RtVoid RiShadingInterpolation(RtToken type) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiShadingInterpolation");
   }
 };
 
@@ -692,7 +699,7 @@ extern "C" RtVoid RiMatte(RtBoolean onoff) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMatte");
   }
 };
 
@@ -702,7 +709,7 @@ extern "C" RtVoid RiBound(RtBound b) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiBound");
   }
 };
 
@@ -712,7 +719,7 @@ extern "C" RtVoid RiDetail(RtBound b) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDetail");
   }
 };
 
@@ -722,7 +729,7 @@ extern "C" RtVoid RiDetailRange(RtFloat minvis, RtFloat lowtran, RtFloat uptran,
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDetailRange");
   }
 };
 
@@ -732,7 +739,7 @@ extern "C" RtVoid RiGeometricApproximation(RtToken type, RtFloat value) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiGeometricApproximation");
   }
 };
 
@@ -742,7 +749,7 @@ extern "C" RtVoid RiOrientation(RtToken orientation) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiOrientation");
   }
 };
 
@@ -752,7 +759,7 @@ extern "C" RtVoid RiReverseOrientation(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiReverseOrientation");
   }
 };
 
@@ -762,7 +769,7 @@ extern "C" RtVoid RiSides(RtInt sides) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSides");
   }
 };
 
@@ -773,7 +780,7 @@ extern "C" RtVoid RiIdentity(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiIdentity");
   }
 };
 
@@ -783,7 +790,7 @@ extern "C" RtVoid RiTransform(RtMatrix transform) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTransform");
   }
 };
 
@@ -793,7 +800,7 @@ extern "C" RtVoid RiConcatTransform(RtMatrix transform) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiConcatTransform");
   }
 };
 
@@ -803,7 +810,7 @@ extern "C" RtVoid RiPerspective(RtFloat fov) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPerspective");
   }
 };
 
@@ -813,7 +820,7 @@ extern "C" RtVoid RiTranslate(RtFloat dx, RtFloat dy, RtFloat dz) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTranslate");
   }
 };
 
@@ -823,7 +830,7 @@ extern "C" RtVoid RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloat dz) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiRotate");
   }
 };
 
@@ -833,7 +840,7 @@ extern "C" RtVoid RiScale(RtFloat sx, RtFloat sy, RtFloat sz) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiScale");
   }
 };
 
@@ -845,7 +852,7 @@ extern "C" RtVoid RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloat dz1, R
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSkew");
   }
 };
 
@@ -867,7 +874,7 @@ extern "C" RtVoid RiDeformationV(RtToken name, RtInt n, RtToken tokens[], RtPoin
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDeformationV");
   }
 };
 
@@ -889,7 +896,7 @@ extern "C" RtVoid RiDisplacementV(RtToken name, RtInt n, RtToken tokens[], RtPoi
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDisplacementV");
   }
 };
 
@@ -899,7 +906,7 @@ extern "C" RtVoid RiCoordinateSystem(RtToken space) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiCoordinateSystem");
   }
 };
 
@@ -909,7 +916,7 @@ extern "C" RtVoid RiCoordSysTransform(RtToken space) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiCoordSysTransform");
   }
 };
 
@@ -921,7 +928,7 @@ extern "C" RtPoint* RiTransformPoints(RtToken fromspace, RtToken tospace, RtInt 
     GMANHandleError(error);
     return nullptr;
   } catch (...) {
-    reportException();
+    reportException("RiTransformPoints");
     return nullptr;
   }
 };
@@ -932,7 +939,7 @@ extern "C" RtVoid RiTransformBegin(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTransformBegin");
   }
 };
 
@@ -942,7 +949,7 @@ extern "C" GMAN_EXPORT RtVoid RiTransformEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTransformBegin");
   }
 };
 
@@ -964,7 +971,7 @@ extern "C" RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointe
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiAttributeV");
   }
 };
 
@@ -987,7 +994,7 @@ extern "C" RtVoid RiPolygonV(RtInt nverts, RtInt n, RtToken tokens[], RtPointer 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPolygonV");
   }
 };
 
@@ -1009,7 +1016,7 @@ extern "C" RtVoid RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtTok
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiGeneralPolygonV");
   }
 };
 
@@ -1032,7 +1039,7 @@ extern "C" RtVoid RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[],
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPointsPolygonsV");
   }
 };
 
@@ -1055,7 +1062,7 @@ extern "C" RtVoid RiPointsGeneralPolygonsV(RtInt npolys, RtInt nloops[], RtInt n
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPointsGeneralPolygonsV");
   }
 };
 
@@ -1065,7 +1072,7 @@ extern "C" RtVoid RiBasis(RtBasis ubasis, RtInt ustep, RtBasis vbasis, RtInt vst
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiBasis");
   }
 };
 
@@ -1087,7 +1094,7 @@ extern "C" RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPatchV");
   }
 };
 
@@ -1110,7 +1117,7 @@ extern "C" RtVoid RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPatchMeshV");
   }
 };
 
@@ -1135,7 +1142,7 @@ extern "C" RtVoid RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat um
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiNuPatchV");
   }
 };
 
@@ -1146,7 +1153,7 @@ extern "C" RtVoid RiTrimCurve(RtInt nloops, RtInt ncurves[], RtInt order[], RtFl
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTrimCurve");
   }
 };
 
@@ -1174,7 +1181,7 @@ extern "C" RtVoid RiSphereV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSphereV");
   }
 };
 
@@ -1196,7 +1203,7 @@ extern "C" RtVoid RiConeV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiConeV");
   }
 };
 
@@ -1219,7 +1226,7 @@ extern "C" RtVoid RiCylinderV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloa
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiCylinderV");
   }
 };
 
@@ -1242,7 +1249,7 @@ extern "C" RtVoid RiHyperboloidV(RtPoint point1, RtPoint point2, RtFloat tmax, R
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiHyperboloidV");
   }
 };
 
@@ -1265,7 +1272,7 @@ extern "C" RtVoid RiParaboloidV(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloa
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiParaboloidV");
   }
 };
 
@@ -1287,7 +1294,7 @@ extern "C" RtVoid RiDiskV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiDiskV");
   }
 };
 
@@ -1310,7 +1317,7 @@ extern "C" RtVoid RiTorusV(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFlo
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiTorusV");
   }
 };
 
@@ -1334,7 +1341,7 @@ extern "C" RtVoid RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiBlobbyV");
   }
 }
 
@@ -1356,7 +1363,7 @@ extern "C" RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer 
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiPointsV");
   }
 }
 
@@ -1379,7 +1386,7 @@ extern "C" RtVoid RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtTo
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiCurvesV");
   }
 }
 
@@ -1406,7 +1413,7 @@ extern "C" RtVoid RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSubdivisionMeshV");
   }
 }
 
@@ -1417,7 +1424,7 @@ extern "C" RtVoid RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiProcedural");
   }
 }
 extern "C" RtVoid RiGeometry(RtToken type, ...) {
@@ -1438,7 +1445,7 @@ extern "C" RtVoid RiGeometryV(RtToken type, RtInt n, RtToken tokens[], RtPointer
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiGeometryV");
   }
 };
 
@@ -1449,7 +1456,7 @@ extern "C" RtVoid RiSolidBegin(RtToken operation) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSolidBegin");
   }
 };
 
@@ -1459,7 +1466,7 @@ extern "C" RtVoid RiSolidEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiSolidEnd");
   }
 };
 
@@ -1471,7 +1478,7 @@ extern "C" RtObjectHandle RiObjectBegin(RtVoid) {
     GMANHandleError(error);
     return nullptr;
   } catch (...) {
-    reportException();
+    reportException("RiObjectBegin");
     return nullptr;
   }
 };
@@ -1482,7 +1489,7 @@ extern "C" RtVoid RiObjectEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiObjectEnd");
   }
 };
 
@@ -1492,7 +1499,7 @@ extern "C" RtVoid RiObjectInstance(RtObjectHandle handle) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiObjectInstance");
   }
 };
 
@@ -1514,7 +1521,7 @@ extern "C" RtVoid RiMotionBegin(RtInt n, ...) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMotionBegin");
   }
 };
 
@@ -1524,7 +1531,7 @@ extern "C" RtVoid RiMotionBeginV(RtInt n, RtFloat times[]) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMotionBeginV");
   }
 };
 
@@ -1534,7 +1541,7 @@ extern "C" RtVoid RiMotionEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMotionEnd");
   }
 };
 
@@ -1560,7 +1567,7 @@ extern "C" RtVoid RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken tw
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMakeTextureV");
   }
 };
 
@@ -1584,7 +1591,7 @@ extern "C" RtVoid RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMakeBumpV");
   }
 };
 
@@ -1608,7 +1615,7 @@ extern "C" RtVoid RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc f
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMakeLatLongEnvironmentV");
   }
 };
 
@@ -1635,7 +1642,7 @@ extern "C" RtVoid RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char*
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMakeCubeFaceEnvironmentV");
   }
 };
 
@@ -1657,7 +1664,7 @@ extern "C" RtVoid RiMakeShadowV(char* pic, char* tex, RtInt n, RtToken tokens[],
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException();
+    reportException("RiMakeShadowV");
   }
 };
 
