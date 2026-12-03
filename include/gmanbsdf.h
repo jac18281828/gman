@@ -36,6 +36,8 @@
  * How a surface scatters light at one hit: a closure of lobes a shader
  * returns from bsdf(env) and an integrator evaluates and samples. Every
  * lobe type lives here; a shader plugin combines lobes and defines none.
+ * BSDF's members fall under four uses: build a closure, scatter with it,
+ * summarize it and inspect it. Lobe lists the fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
  * the space of the normal the closure was built with (camera space for a
@@ -63,14 +65,21 @@ namespace gman {
 
 enum class LobeKind { lambert, ggx, mirror, dielectric };
 
-// A dielectric lobe's weight scales its reflection branch and
-// transmitWeight its transmission branch; every other kind holds black in
-// transmitWeight.
+// One lobe of a closure: a kind and the fields that kind reads. Every kind
+// reads kind.
+//   lambert     weight, the lobe's reflectance
+//   ggx         weight, its reflectance; alpha, its width
+//   mirror      weight, its reflectance
+//   dielectric  weight, the factor on the reflection branch; transmitWeight,
+//               the factor on the transmission branch and on
+//               shadowTransmittance; eta, the relative index
+// The adders store 0 in alpha and eta, and black in transmitWeight, for each
+// kind that does not read them.
 struct GMAN_EXPORT Lobe {
   LobeKind kind;
   GMANColor weight;
-  RtFloat alpha; // GGX's width; 0 for every other kind
-  RtFloat eta;   // the dielectric's relative index; 0 for every other kind
+  RtFloat alpha;
+  RtFloat eta;
   GMANColor transmitWeight;
 };
 
@@ -91,13 +100,11 @@ public:
   // territory; addGGX raises a lower alpha to it.
   static constexpr RtFloat kMinGGXAlpha = 0.01f;
 
+  // Build a closure: the constructor, then one adder per lobe. A closure
+  // holds at most kMaxLobes lobes.
+
   // Normalizes shadingNormal; every lobe measures its angles against it.
   explicit BSDF(GMANVector const& shadingNormal);
-
-  // The normal every lobe measures its angles against, the constructor's
-  // argument normalized. An integrator weights a sample by |wi . n| of this
-  // normal, not of the geometry's.
-  GMANVector const& shadingNormal() const { return normal; }
 
   // A two-sided Lambert lobe: reflectance / pi wherever wo and wi lie
   // strictly on one side of the normal. Each channel of reflectance clamps
@@ -135,15 +142,9 @@ public:
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, RtFloat eta);
 
-  std::size_t lobeCount() const;
-  // index < lobeCount() is a precondition, checked by assert.
-  Lobe const& lobe(std::size_t index) const;
-
-  // The sum of the Lambert lobes' weights alone, unclamped: the closure's
-  // diffuse reflectance, a glossy lobe's contribution excluded. Stays at
-  // or below 1 per channel when the Lambert weights sum to at most 1 per
-  // channel.
-  GMANColor rhoD() const;
+  // Scatter with a closure, for a renderer that samples: eval and pdf answer
+  // for a given wi, sample draws one, and shadingNormal is the normal that
+  // weights a draw.
 
   // The sum of every lobe's f.
   GMANColor eval(GMANVector const& wo, GMANVector const& wi) const;
@@ -167,6 +168,21 @@ public:
   // is black, or a wi whose cos(theta_i) is 0.
   BSDFSample sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const;
 
+  // The normal every lobe measures its angles against, the constructor's
+  // argument normalized. An integrator weights a sample by |wi . n| of this
+  // normal, not of the geometry's.
+  GMANVector const& shadingNormal() const { return normal; }
+
+  // Summarize a closure with answers that need no sampling: the diffuse
+  // reflectance a radiosity pass or a guide recording reads, and the
+  // transmittance a shadow ray reads.
+
+  // The sum of the Lambert lobes' weights alone, unclamped: the closure's
+  // diffuse reflectance, a glossy lobe's contribution excluded. Stays at
+  // or below 1 per channel when the Lambert weights sum to at most 1 per
+  // channel.
+  GMANColor rhoD() const;
+
   // The closure's straight-through thin transmittance along a unit
   // direction w: the sum over its dielectric lobes of transmitWeight *
   // (1 - F), F evaluated as though w always enters from index 1 into that
@@ -176,6 +192,12 @@ public:
   // (1 - Os) + Os * T, T this query. Unclamped; |w . shadingNormal| == 0
   // answers black.
   GMANColor shadowTransmittance(GMANVector const& w) const;
+
+  // Inspect a closure's lobes, in the order the adders added them.
+
+  std::size_t lobeCount() const;
+  // index < lobeCount() is a precondition, checked by assert.
+  Lobe const& lobe(std::size_t index) const;
 
 private:
   // The mean of lobe index's weight channels, a dielectric's averaged with

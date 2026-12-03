@@ -40,8 +40,9 @@
 /*
  * The base of every surface shader plugin. A subclass reads its parameters
  * in its constructor and answers computeCi and computeOi, the colour and
- * opacity at a hit; it overrides bsdf when the path tracer should see more
- * than a Lambert lobe of Cs. The plugin exports GMANGetLoadableInfo
+ * opacity at a hit, and overrides bsdf unless the material is one Lambert
+ * lobe of Cs, bsdf's default. bsdf defines the material; computeCi is its
+ * RenderMan-style preview. The plugin exports GMANGetLoadableInfo
  * (gmanloadable.h), GMANLoadShader and GMANDestroyShader (gmanshader.h).
  * gman's matte shader, shaders/matte/matte.cpp in the source tree, is a
  * complete example.
@@ -63,22 +64,35 @@ public:
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   /*
-   * Output of a surface shader. const: a shader instance is built fresh
-   * per Surface call and holds its own parameters, so shading only reads
-   * it.
+   * Output of a surface shader: computeCi and computeOi answer the colour
+   * and opacity the z-buffer and the ray tracer shade with, and bsdf, below,
+   * answers the closure the path tracer samples. const: a shader instance
+   * is built fresh per Surface call and holds its own parameters, so
+   * shading only reads it.
    */
 
+  // The colour at a hit, RenderMan-style: a preview of bsdf()'s material. A
+  // shader keeps the two in agreement on direct light by building both from
+  // the same parameters: computeCi's diffuse term lights the reflectance
+  // bsdf()'s Lambert lobes carry, and its highlight, shaped by an RSL
+  // illumination model such as specular(), takes the colour, weight and
+  // roughness bsdf()'s glossy lobe takes. bsdf()'s clamping, energy headroom
+  // and roughness-to-alpha mapping count as the same parameters. Ambient
+  // light and trace() belong to computeCi alone, and so does the surface's
+  // opacity Os, which bsdf() leaves out.
   virtual GMANColor computeCi(GMANSurfaceEnv const& se) const = 0;
   virtual GMANColor computeOi(GMANSurfaceEnv const& se) const = 0;
 
   // The diffuse reflectance, specular and Os excluded, each channel in
   // [0, 1]. Answered per hit, since a texture can vary it across one
   // surface. The default reports bsdf(se).rhoD(), each channel clamped to
-  // [0, 1], a NaN channel to 0.
+  // [0, 1], a NaN channel to 0. bsdf() defines it: an override reports the
+  // same reflectance.
   virtual GMANColor albedo(GMANSurfaceEnv const& se) const;
 
-  // How the surface scatters light at this hit, the closure the path
-  // tracer samples, built at se.N. The default holds one Lambert lobe of
+  // The material: how the surface scatters light at this hit, the closure
+  // the path tracer samples, built at se.N. computeCi previews it and
+  // agrees with it on direct light. The default holds one Lambert lobe of
   // Cs. An override must not call the base albedo, which calls bsdf.
   virtual gman::BSDF bsdf(GMANSurfaceEnv const& se) const;
 };
