@@ -27,6 +27,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 #include "gman/export.h"
 #include "gmanattributes.h"
@@ -93,7 +94,7 @@ private:
   };
 
   // private data
-  RtFloat* zbuffer; // the depth buffer.
+  std::vector<RtFloat> zbuffer; // the depth buffer.
 
   // private methods
 
@@ -137,7 +138,7 @@ private:
 
   int num_vert; // number of vertices
 
-  EdgeInfo* edge_list;
+  std::vector<EdgeInfo> edge_list;
 
   // Sutherland-Hodgman clipping a convex n-gon (faces are always
   // GMAN_NFACE_VERTS==4) against a convex region of k half-planes (the

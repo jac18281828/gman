@@ -25,6 +25,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <memory>
 
 #include "gmanarealightwarning.h"
 #include "gmanattributes.h"
@@ -149,25 +150,16 @@ gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactor
 GMANZBufferRenderer::GMANZBufferRenderer(int w, int h)
     : GMANRenderer(), width(w), height(h), xsamples(1), ysamples(1), sampleWidth(w), sampleHeight(h), rasterOriginX(0),
       rasterOriginY(0), fullResX(w), fullResY(h) {
-  zbuffer = NULL;
-  edge_list = NULL;
   viewingSys = NULL;
 };
 GMANZBufferRenderer::GMANZBufferRenderer()
     : GMANRenderer(), width(0), height(0), xsamples(1), ysamples(1), sampleWidth(0), sampleHeight(0), rasterOriginX(0),
       rasterOriginY(0), fullResX(0), fullResY(0) {
-  zbuffer = NULL;
-  edge_list = NULL;
   viewingSys = NULL;
 };
 
 // default destructor
-GMANZBufferRenderer::~GMANZBufferRenderer() {
-  if (zbuffer)
-    delete[] zbuffer;
-  if (edge_list)
-    delete[] edge_list;
-};
+GMANZBufferRenderer::~GMANZBufferRenderer() = default;
 
 /*
  * Initialize the Z-buffer.
@@ -175,34 +167,18 @@ GMANZBufferRenderer::~GMANZBufferRenderer() {
 bool GMANZBufferRenderer::initZBuffer(void) {
 
   if ((width > 0) && (height > 0)) {
+    zbuffer.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), RI_INFINITY);
 
-    if (zbuffer)
-      delete[] zbuffer;
+    // Sized to sampleHeight, not height: scanEdges/drawEdgeList walk the
+    // sample grid, not the pixel grid, while zbuffer above stays at
+    // pixel resolution.
+    // Value-initialized: buildEdgeList sets nisect over [ymin,ymax] and
+    // drawEdgeList reads no further, but zeroing here makes an
+    // indeterminate EdgeInfo unreachable by construction rather than by
+    // that argument holding.
+    edge_list.assign(static_cast<std::size_t>(sampleHeight), EdgeInfo());
 
-    zbuffer = new RtFloat[width * height];
-
-    if (zbuffer) {
-      for (auto x = 0; x < width; x++) {
-        for (auto y = 0; y < height; y++) {
-          setZBuffer(x, y, RI_INFINITY);
-        }
-      }
-
-      if (edge_list)
-        delete[] edge_list;
-      // Sized to sampleHeight, not height: scanEdges/drawEdgeList walk the
-      // sample grid, not the pixel grid, while zbuffer above stays at
-      // pixel resolution.
-      // Value-initialized: buildEdgeList sets nisect over [ymin,ymax] and
-      // drawEdgeList reads no further, but zeroing here makes an
-      // indeterminate EdgeInfo unreachable by construction rather than by
-      // that argument holding.
-      edge_list = new EdgeInfo[sampleHeight]();
-      if (edge_list == NULL)
-        return false;
-
-      return true;
-    }
+    return true;
   }
   return false;
 }
@@ -574,7 +550,7 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   // depth: frameBuffer is already erased to background at construction,
   // so this is a plain read of known-good state, not a new ordering
   // dependency.
-  sampleBuffer.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, frameBuffer->getPixel(0, 0)));
+  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, frameBuffer->getPixel(0, 0));
 
   debug("GMANZBufferRenderer::render");
 

@@ -479,7 +479,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // at construction. shadeSample composites the same colour under
   // whatever transmission a sample's own layers leave.
   const auto background = frameBuffer->getPixel(0, 0);
-  sampleBuffer.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, background));
+  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
 
   auto const& cameraToWorld = options.getCameraToWorld();
 

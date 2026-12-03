@@ -954,12 +954,12 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   const auto plan = SamplingPlan{pixelVariance, pilotSize(options, N)};
 
   const auto background = options.getBackground();
-  sampleBuffer.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, background));
+  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
   auto albedoSamples = std::unique_ptr<GMANSampleBuffer>();
   auto normalSamples = std::unique_ptr<GMANSampleBuffer>();
   if (denoise) {
-    albedoSamples.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, kBlack));
-    normalSamples.reset(new GMANSampleBuffer(width, height, xsamples, ysamples, kBlack));
+    albedoSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, kBlack);
+    normalSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, kBlack);
   }
   const auto guides = GuideSamples{albedoSamples.get(), normalSamples.get()};
 
