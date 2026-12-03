@@ -30,9 +30,39 @@
 #include "gman/export.h"
 #include "gmancontext.h"
 #include "gmanerror.h"
-#include "gmangetarguments.h"
 #include "gmanrenderman.h"
 #include "ri.h"
+
+namespace gman {
+
+namespace {
+
+// An ellipsis Ri* call's optional token/value pairs, owned by value. n
+// equals tokens.size() (== parms.size()).
+struct Arguments {
+  RtInt n;
+  std::vector<RtToken> tokens;
+  std::vector<RtPointer> parms;
+};
+
+// Walks args exactly once, reading RtToken/RtPointer pairs until RI_NULL.
+// The caller's va_list is consumed by this single pass; it must not be read
+// again.
+Arguments getArguments(va_list args) {
+  Arguments a;
+  RtToken t = va_arg(args, RtToken);
+  while (t != RI_NULL) {
+    a.tokens.push_back(t);
+    a.parms.push_back(va_arg(args, RtPointer));
+    t = va_arg(args, RtToken);
+  }
+  a.n = static_cast<RtInt>(a.tokens.size());
+  return a;
+}
+
+} // namespace
+
+} // namespace gman
 
 // Several RI requests end in an RtFloat before the ellipsis, and RtFloat is
 // subject to default argument promotion. Changing those signatures would

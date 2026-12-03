@@ -31,11 +31,14 @@
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	// "forwardPorts": [],
 
-	// Configures and builds on container creation, same as the host workflow
-	// in README's "Building" section. A checkout is expected to live on
-	// either the host or in the container, never both at once against the
-	// same build/ -- CMake's cache records an absolute source path, and
-	// reconfiguring the same checkout from the other side fails on that
-	// mismatch. Delete build/ first if you switch sides.
-	"postCreateCommand": "cmake --preset dev && cmake --build build --parallel"
+	// The checkout is bind-mounted from the host, and CMake's cache records an
+	// absolute source path, so a host build/ cannot be reused here. A named
+	// volume shadows build/ inside the container; the host's build/ is left alone.
+	"mounts": [
+		"source=gman-build,target=/workspaces/gman/build,type=volume"
+	],
+
+	// A new volume is root-owned, so hand it to the container user, then
+	// configure and build as in README's "Building" section.
+	"postCreateCommand": "sudo chown gman:gman build && cmake --preset dev && cmake --build build --parallel"
 }

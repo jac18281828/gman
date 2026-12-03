@@ -199,7 +199,6 @@ add_library(gman SHARED
   libgman/gmanerror.cpp
   libgman/gmanfilters.cpp
   libgman/gmanframebuffer.cpp
-  libgman/gmangetarguments.cpp
   libgman/gmangraphicstate.cpp
   libgman/gmanhpoint.cpp
   libgman/gmanimagerpass.cpp
