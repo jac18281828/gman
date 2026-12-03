@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Copyright (c) 2026 John Cairns <john@2ad.com>
+ */
+/*
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ */
+
+/*
+ * An ellipsis RI request that runs out of memory collecting its token/value
+ * pairs reports RIE_NOMEM through RiErrorHandler, naming the request, and
+ * returns to its C caller; no exception crosses the C API. A replaced
+ * operator new, armed to fail once, stands in for the allocation failure.
+ */
+
+#include <cstdlib>
+#include <new>
+#include <string>
+
+#include "check.h"
+#include "ri.h"
+
+namespace {
+
+bool armed = false;
+bool failed = false;
+
+RtInt lastCode = RIE_NOERROR;
+RtInt lastSeverity = RIE_INFO;
+std::string lastMessage;
+
+RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+  lastCode = code;
+  lastSeverity = severity;
+  lastMessage = message;
+}
+
+void forgetReport() {
+  lastCode = RIE_NOERROR;
+  lastSeverity = RIE_INFO;
+  lastMessage.clear();
+}
+
+} // namespace
+
+void* operator new(std::size_t size) {
+  if (armed) {
+    armed = false;
+    failed = true;
+    throw std::bad_alloc();
+  }
+  auto* const p = std::malloc(size == 0 ? 1 : size);
+  if (p == nullptr) {
+    throw std::bad_alloc();
+  }
+  return p;
+}
+
+void operator delete(void* p) noexcept { std::free(p); }
+
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+
+int main() {
+  RiErrorHandler(recordingErrorHandler);
+
+  RtColor color = {1, 0, 0};
+  auto thrown = false;
+  armed = true;
+  try {
+    RiSphere(1, -1, 1, 360, "Cs", color, RI_NULL);
+  } catch (...) {
+    thrown = true;
+  }
+  armed = false;
+
+  check(failed, "the allocation failure fired while RiSphere collected its parameter list");
+  check(!thrown, "RiSphere returns to its caller");
+  check(lastCode == RIE_NOMEM, "the failure is reported as RIE_NOMEM");
+  check(lastSeverity == RIE_ERROR, "the failure is reported at RIE_ERROR");
+  check(lastMessage == "RiSphere: out of memory reading its parameter list",
+        "the report names the request: \"" + lastMessage + "\"");
+
+  forgetReport();
+  RiSphere(1, -1, 1, 360, "Cs", color, RI_NULL);
+  check(lastMessage.find("out of memory") == std::string::npos, "with memory available RiSphere reports no NOMEM");
+
+  return checkSummary("an ellipsis request reports RIE_NOMEM instead of throwing");
+}
