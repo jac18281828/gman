@@ -48,11 +48,29 @@ GMANObject::GMANObject() : GMANPrimitive() { next = NULL; };
 // default destructor
 GMANObject::~GMANObject() = default;
 
+namespace {
+
+using VertexCopies = std::unordered_map<GMANVertex const*, GMANVertex*>;
+
+std::array<GMANVertex*, GMAN_NFACE_VERTS> copiedCorners(GMANFace const& face, VertexCopies const& copies) {
+  auto corners = std::array<GMANVertex*, GMAN_NFACE_VERTS>();
+  for (auto i = 0; i < GMAN_NFACE_VERTS; ++i) {
+    const auto found = copies.find(face.getVertex(i));
+    if (found == copies.end()) {
+      throw GMANError(RIE_BUG, RIE_SEVERE, "A face corner is not one of its object's vertices.");
+    }
+    corners[i] = found->second;
+  }
+  return corners;
+}
+
+} // namespace
+
 gman::Owned<GMANPrimitive> GMANObject::clone() const {
   auto copy = gman::make<GMANObject>();
   copy->bbox = bbox;
 
-  auto copiedVertex = std::unordered_map<GMANVertex const*, GMANVertex*>();
+  auto copiedVertex = VertexCopies();
   for (auto const& vertex : vertices()) {
     copiedVertex.emplace(&vertex, copy->addVertex(gman::make<GMANVertex>(vertex)));
   }
@@ -62,14 +80,7 @@ gman::Owned<GMANPrimitive> GMANObject::clone() const {
     for (auto const& surface : body.surfaces()) {
       auto* const surfaceCopy = bodyCopy->addSurface(gman::make<GMANSurface>(bodyCopy));
       for (auto const& face : surface.faces()) {
-        auto corners = std::array<GMANVertex*, GMAN_NFACE_VERTS>();
-        for (auto i = 0; i < GMAN_NFACE_VERTS; ++i) {
-          const auto found = copiedVertex.find(face.getVertex(i));
-          if (found == copiedVertex.end()) {
-            throw GMANError(RIE_BUG, RIE_SEVERE, "A face corner is not one of its object's vertices.");
-          }
-          corners[i] = found->second;
-        }
+        auto corners = copiedCorners(face, copiedVertex);
         surfaceCopy->addFace(gman::make<GMANFace>(face, corners.data(), surfaceCopy));
       }
     }
