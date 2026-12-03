@@ -376,11 +376,11 @@ void GMANZBufferRenderer::scanEdges(void) {
     da = colorDelta(ev->alpha, sv->alpha, y_dist);
 
     // scan convert edge
-    edge = edge_list.data() + sv->screen.y;
-
     for (j = sv->screen.y; j < ev->screen.y; j++) {
 
       if (j >= 0 && j < sampleHeight) { // FIXME: Not necessary if polygon is clipped
+        edge = &edge_list[j];
+
         // determine intersection info
         if (edge->nisect < 2) {
           scan = &(edge->isect[edge->nisect++]);
@@ -404,8 +404,6 @@ void GMANZBufferRenderer::scanEdges(void) {
       iz += dz;
       ic += dc;
       ia += da;
-
-      edge++; // go to next edge list element
     }
   }
 }
