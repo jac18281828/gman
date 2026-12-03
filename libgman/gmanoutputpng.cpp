@@ -90,7 +90,7 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
 #ifdef PNG_SETJMP_SUPPORTED
   if (setjmp(png_jmpbuf(png_ptr))) {
     // jump here on error
-    png_destroy_write_struct(&png_ptr, NULL);
+    png_destroy_write_struct(&png_ptr, &info_ptr);
     return false;
   }
 #endif
