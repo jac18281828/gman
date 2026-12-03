@@ -27,6 +27,7 @@
 
 #include "gman/export.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmanvector4.h"
 #include "ri.h"
@@ -66,7 +67,7 @@ public:
 
 class GMAN_EXPORT GMANTransform {
 private:
-  GMANMatrixStorage* storage;
+  gman::Owned<GMANMatrixStorage> storage;
 
   RtVoid copy(GMANTransform const& t);
 

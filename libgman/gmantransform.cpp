@@ -66,6 +66,7 @@
 
 #include "gmanlog.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmantransform.h"
 #include "gmanvector4.h"
@@ -110,35 +111,34 @@ RtFloat GMANMovingMatrix::getTime(RtInt t) { return times[t]; }
 
 // GMAN TRANSFORM ---
 RtVoid GMANTransform::copy(GMANTransform const& t) {
-  auto* om = dynamic_cast<GMANOneMatrix*>(t.storage);
-  auto* mm = dynamic_cast<GMANMovingMatrix*>(t.storage);
+  auto* om = dynamic_cast<GMANOneMatrix*>(t.storage.get());
+  auto* mm = dynamic_cast<GMANMovingMatrix*>(t.storage.get());
   if (om) {
-    storage = new GMANOneMatrix(*om);
+    storage = gman::make<GMANOneMatrix>(*om);
   } else if (mm) {
-    storage = new GMANMovingMatrix(*mm);
+    storage = gman::make<GMANMovingMatrix>(*mm);
   }
 }
 GMANTransform::GMANTransform() {
   auto a = GMANMatrix4();
-  storage = new GMANOneMatrix(a);
+  storage = gman::make<GMANOneMatrix>(a);
 }
 
 GMANTransform::GMANTransform(GMANMatrixStorage& m) {
   auto* om = dynamic_cast<GMANOneMatrix*>(&m);
   auto* mm = dynamic_cast<GMANMovingMatrix*>(&m);
   if (om) {
-    storage = new GMANOneMatrix(*om);
+    storage = gman::make<GMANOneMatrix>(*om);
   } else if (mm) {
-    storage = new GMANMovingMatrix(*mm);
+    storage = gman::make<GMANMovingMatrix>(*mm);
   }
 }
 
 GMANTransform::GMANTransform(GMANTransform const& t) { copy(t); }
 
-GMANTransform::~GMANTransform() { delete storage; }
+GMANTransform::~GMANTransform() = default;
 GMANTransform const& GMANTransform::operator=(GMANTransform const& t) {
   if (this != &t) {
-    delete storage;
     copy(t);
   }
   return *this;
@@ -154,28 +154,25 @@ RtVoid GMANTransform::concat(GMANTransform& t) {
     // FIXME: Change transform in place instead of replacing
     m = interpolate(0);
     m = m * t.storage->interpolate(0);
-    auto* om = new GMANOneMatrix(m);
-    delete storage;
-    storage = om;
+    storage = gman::make<GMANOneMatrix>(m);
   } else if (a == 1 && b > 1) { // =======
-    auto* t1 = dynamic_cast<GMANMovingMatrix*>(t.storage);
-    auto* mm = new GMANMovingMatrix(*t1);
+    auto* t1 = dynamic_cast<GMANMovingMatrix*>(t.storage.get());
+    auto mm = gman::make<GMANMovingMatrix>(*t1);
     m = interpolate(0);
     for (auto i = 0; i < mm->getSamplesQuantity(); i++) {
       mm->get(i) = m * t1->get(i);
     }
-    delete storage;
-    storage = mm;
+    storage = std::move(mm);
   } else if (b == 1 && a > 1) { // =======
-    auto* t1 = dynamic_cast<GMANMovingMatrix*>(storage);
+    auto* t1 = dynamic_cast<GMANMovingMatrix*>(storage.get());
     m = t.storage->interpolate(0);
     for (auto i = 0; i < t1->getSamplesQuantity(); i++) {
       t1->get(i) = t1->get(i) * m;
     }
   } else if (a > 1 && b > 1) { // =======
     GMANMovingMatrix *t1, *t2;
-    t1 = dynamic_cast<GMANMovingMatrix*>(storage);
-    t2 = dynamic_cast<GMANMovingMatrix*>(t.storage);
+    t1 = dynamic_cast<GMANMovingMatrix*>(storage.get());
+    t2 = dynamic_cast<GMANMovingMatrix*>(t.storage.get());
 
     auto tm = std::vector<RtFloat>();
     tm.reserve((std::size_t)t1->getSamplesQuantity() + (std::size_t)t2->getSamplesQuantity());
@@ -184,12 +181,11 @@ RtVoid GMANTransform::concat(GMANTransform& t) {
     for (auto i = 0; i < t2->getSamplesQuantity(); i++)
       tm.push_back(t2->getTime(i));
 
-    const auto mm = new GMANMovingMatrix(tm);
+    auto mm = gman::make<GMANMovingMatrix>(tm);
     for (auto j = 0; j < mm->getSamplesQuantity(); j++) {
       mm->get(j) = t1->interpolate(mm->getTime(j)) * t2->interpolate(mm->getTime(j));
     }
-    delete storage;
-    storage = mm;
+    storage = std::move(mm);
   }
 }
 
