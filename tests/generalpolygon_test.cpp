@@ -229,20 +229,20 @@ std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int chainLeng
 // counts give (earHoldsExpectedFacets).
 std::vector<std::vector<int>> checkPlacement(const std::string& label, const std::vector<std::vector<GMANPoint>>& loops,
                                              const std::vector<bool>& kept) {
-  GMANOptions oracleOptions; // same default GMANOptions runGetRSGeneralPolygon's own uses
-  GMANAttributes oracleAttr; // ShadingRate = 1, runGetRSGeneralPolygon's own default
+  auto oracleOptions = GMANOptions(); // same default GMANOptions runGetRSGeneralPolygon's own uses
+  auto oracleAttr = GMANAttributes(); // ShadingRate = 1, runGetRSGeneralPolygon's own default
 
   auto prim = runGetRSGeneralPolygon(loops);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
   if (object == nullptr) {
     return {};
   }
 
-  int chainLength = 0;
-  double expectedArea = ringArea(loops[0]);
-  int keptHoleCount = 0;
-  for (std::size_t i = 0; i < loops.size(); ++i) {
+  auto chainLength = 0;
+  auto expectedArea = ringArea(loops[0]);
+  auto keptHoleCount = 0;
+  for (auto i = std::size_t{0}; i < loops.size(); ++i) {
     if (i == 0 || kept[i]) {
       chainLength += (int)loops[i].size();
     }
@@ -251,35 +251,39 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
       ++keptHoleCount;
     }
   }
-  const int earCount = chainLength + 2 * keptHoleCount - 2;
+  const auto earCount = chainLength + 2 * keptHoleCount - 2;
 
-  std::array<double, 3> outerNormal = newellNormal(loops[0]);
+  auto outerNormal = newellNormal(loops[0]);
 
-  std::map<GMANVertex const*, int> index = indexVertices(object, chainLength);
-  std::vector<bool> covered(chainLength, false);
-  double summedArea = 0.0;
-  bool orientationOk = true;
+  auto index = indexVertices(object, chainLength);
+  auto covered = std::vector<bool>(chainLength, false);
+  auto summedArea = 0.0;
+  auto orientationOk = true;
 
-  for (GMANFace const* face : firstBodyFaces(*object)) {
-    const GMANPoint& v0 = face->getVertex(0)->getLocation();
-    const GMANPoint& v1 = face->getVertex(1)->getLocation();
-    const GMANPoint& v2 = face->getVertex(2)->getLocation();
+  for (auto const* face : firstBodyFaces(*object)) {
+    auto const& v0 = face->getVertex(0)->getLocation();
+    auto const& v1 = face->getVertex(1)->getLocation();
+    auto const& v2 = face->getVertex(2)->getLocation();
 
-    double e1x = v1.getX() - v0.getX(), e1y = v1.getY() - v0.getY(), e1z = v1.getZ() - v0.getZ();
-    double e2x = v2.getX() - v0.getX(), e2y = v2.getY() - v0.getY(), e2z = v2.getZ() - v0.getZ();
-    double crossX = e1y * e2z - e1z * e2y;
-    double crossY = e1z * e2x - e1x * e2z;
-    double crossZ = e1x * e2y - e1y * e2x;
-    double triArea = 0.5 * std::sqrt(crossX * crossX + crossY * crossY + crossZ * crossZ);
+    auto e1x = static_cast<double>(v1.getX() - v0.getX());
+    auto e1y = static_cast<double>(v1.getY() - v0.getY());
+    auto e1z = static_cast<double>(v1.getZ() - v0.getZ());
+    auto e2x = static_cast<double>(v2.getX() - v0.getX());
+    auto e2y = static_cast<double>(v2.getY() - v0.getY());
+    auto e2z = static_cast<double>(v2.getZ() - v0.getZ());
+    auto crossX = e1y * e2z - e1z * e2y;
+    auto crossY = e1z * e2x - e1x * e2z;
+    auto crossZ = e1x * e2y - e1y * e2x;
+    auto triArea = 0.5 * std::sqrt(crossX * crossX + crossY * crossY + crossZ * crossZ);
     summedArea += triArea;
 
-    double outerArea = ringArea(loops[0]);
-    double sign = crossX * outerNormal[0] + crossY * outerNormal[1] + crossZ * outerNormal[2];
+    auto outerArea = ringArea(loops[0]);
+    auto sign = crossX * outerNormal[0] + crossY * outerNormal[1] + crossZ * outerNormal[2];
     if (triArea > kOrientationAreaExemption * outerArea && sign < 0.0) {
       orientationOk = false;
     }
 
-    for (int k = 0; k < 3; ++k) {
+    for (auto k = 0; k < 3; ++k) {
       auto it = index.find(face->getVertex(k));
       if (it != index.end()) {
         covered[it->second] = true;
@@ -301,7 +305,7 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
     triples.push_back(triple);
   }
 
-  bool coverageOk = true;
+  auto coverageOk = true;
   for (bool c : covered) {
     coverageOk = coverageOk && c;
   }
@@ -338,10 +342,10 @@ void runCase(const std::string& name, const std::vector<std::vector<GMANPoint>>&
   auto haveReference = false;
 
   for (auto scale : kScales) {
-    for (bool rotated : {false, true}) {
+    for (auto rotated : {false, true}) {
       char buf[256];
       std::snprintf(buf, sizeof(buf), "%s (scale=%.0e, %s)", name.c_str(), scale, rotated ? "rotated" : "axis-aligned");
-      std::vector<std::vector<GMANPoint>> loops = placeLoops(canonical, scale, rotated);
+      auto loops = placeLoops(canonical, scale, rotated);
       auto triples = checkPlacement(buf, loops, kept);
 
       if (!assertTripleIdentity) {
@@ -403,47 +407,48 @@ void runTrapRings() {
 
 void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& canonical) {
   for (auto scale : kScales) {
-    for (bool rotated : {false, true}) {
+    for (auto rotated : {false, true}) {
       char buf[256];
       std::snprintf(buf, sizeof(buf), "%s one-loop parity (scale=%.0e, %s)", name.c_str(), scale,
                     rotated ? "rotated" : "axis-aligned");
-      std::vector<GMANPoint> ring = placeLoop(canonical, scale, rotated);
-      RtInt nverts = (RtInt)ring.size();
+      auto ring = placeLoop(canonical, scale, rotated);
+      auto nverts = (RtInt)ring.size();
 
-      std::vector<RtFloat> p(3 * nverts);
-      for (RtInt i = 0; i < nverts; ++i) {
+      auto p = std::vector<RtFloat>(3 * nverts);
+      for (auto i = RtInt{0}; i < nverts; ++i) {
         p[3 * i] = ring[i].getX();
         p[3 * i + 1] = ring[i].getY();
         p[3 * i + 2] = ring[i].getZ();
       }
 
-      GMANDictionary dict1, dict2;
+      auto dict1 = GMANDictionary();
+      auto dict2 = GMANDictionary();
       RtToken tokens[1] = {RI_P};
       RtPointer parms[1] = {p.data()};
-      std::optional<GMANPolygonMesh> const polyMesh = gman::polygonMesh(nverts, dict1, 1, tokens, parms, nullptr);
-      std::optional<GMANPolygonMesh> const generalMesh =
-          gman::generalPolygonMesh(1, &nverts, dict2, 1, tokens, parms, nullptr);
-      GMANOptions options;
-      GMANAttributes attr;
-      GMANTransform transform;
-      GMANRasterPrimitiveFactory mgr;
+      const auto polyMesh = gman::polygonMesh(nverts, dict1, 1, tokens, parms, nullptr);
+      const auto generalMesh = gman::generalPolygonMesh(1, &nverts, dict2, 1, tokens, parms, nullptr);
+      auto options = GMANOptions();
+      auto attr = GMANAttributes();
+      auto transform = GMANTransform();
+      auto mgr = GMANRasterPrimitiveFactory();
 
-      bool const builtBoth = polyMesh.has_value() && generalMesh.has_value();
+      const auto builtBoth = polyMesh.has_value() && generalMesh.has_value();
       check(builtBoth, std::string(buf) + ": the factory builds both meshes");
       if (!builtBoth) {
         continue;
       }
       auto polyPrim = mgr.getRSPolygonMesh(*polyMesh, options, attr, transform);
       auto generalPrim = mgr.getRSPolygonMesh(*generalMesh, options, attr, transform);
-      GMANObject* polyObj = dynamic_cast<GMANObject*>(polyPrim.get());
-      GMANObject* generalObj = dynamic_cast<GMANObject*>(generalPrim.get());
+      auto* polyObj = dynamic_cast<GMANObject*>(polyPrim.get());
+      auto* generalObj = dynamic_cast<GMANObject*>(generalPrim.get());
 
       check(polyObj != nullptr && generalObj != nullptr, std::string(buf) + ": both return an object");
       if (polyObj == nullptr || generalObj == nullptr) {
         continue;
       }
 
-      std::vector<GMANVertex const*> polyVerts, generalVerts;
+      auto polyVerts = std::vector<GMANVertex const*>();
+      auto generalVerts = std::vector<GMANVertex const*>();
       for (auto const& v : polyObj->vertices()) {
         polyVerts.push_back(&v);
       }
@@ -452,11 +457,11 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
       }
       check(polyVerts.size() == generalVerts.size(), std::string(buf) + ": same vertex count");
 
-      bool sameLocations = polyVerts.size() == generalVerts.size();
-      bool sameColors = sameLocations;
-      for (std::size_t i = 0; sameLocations && i < polyVerts.size(); ++i) {
-        const GMANPoint& a = polyVerts[i]->getLocation();
-        const GMANPoint& b = generalVerts[i]->getLocation();
+      auto sameLocations = polyVerts.size() == generalVerts.size();
+      auto sameColors = sameLocations;
+      for (auto i = std::size_t{0}; sameLocations && i < polyVerts.size(); ++i) {
+        auto const& a = polyVerts[i]->getLocation();
+        auto const& b = generalVerts[i]->getLocation();
         if (a.getX() != b.getX() || a.getY() != b.getY() || a.getZ() != b.getZ()) {
           sameLocations = false;
         }
@@ -465,19 +470,21 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
                                               "same order");
       check(sameColors, std::string(buf) + ": same vertex colours");
 
-      std::map<const GMANVertex*, int> polyIndex, generalIndex;
-      for (std::size_t i = 0; i < polyVerts.size(); ++i) {
+      auto polyIndex = std::map<const GMANVertex*, int>();
+      auto generalIndex = std::map<const GMANVertex*, int>();
+      for (auto i = std::size_t{0}; i < polyVerts.size(); ++i) {
         polyIndex[polyVerts[i]] = (int)i;
       }
-      for (std::size_t i = 0; i < generalVerts.size(); ++i) {
+      for (auto i = std::size_t{0}; i < generalVerts.size(); ++i) {
         generalIndex[generalVerts[i]] = (int)i;
       }
 
-      std::vector<std::array<int, 3>> polyTriples, generalTriples;
-      for (GMANFace const* f : firstBodyFaces(*polyObj)) {
+      auto polyTriples = std::vector<std::array<int, 3>>();
+      auto generalTriples = std::vector<std::array<int, 3>>();
+      for (auto const* f : firstBodyFaces(*polyObj)) {
         polyTriples.push_back({polyIndex[f->getVertex(0)], polyIndex[f->getVertex(1)], polyIndex[f->getVertex(2)]});
       }
-      for (GMANFace const* f : firstBodyFaces(*generalObj)) {
+      for (auto const* f : firstBodyFaces(*generalObj)) {
         generalTriples.push_back(
             {generalIndex[f->getVertex(0)], generalIndex[f->getVertex(1)], generalIndex[f->getVertex(2)]});
       }
@@ -492,7 +499,7 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
 std::vector<GMANPoint> squareOuter() { return {{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}}; }
 std::vector<GMANPoint> squareHoleOrderA() { return {{1, 1, 0}, {3, 1, 0}, {3, 3, 0}, {1, 3, 0}}; }
 std::vector<GMANPoint> squareHoleOrderB() {
-  std::vector<GMANPoint> hole = squareHoleOrderA();
+  auto hole = squareHoleOrderA();
   std::reverse(hole.begin(), hole.end());
   return hole;
 }
@@ -508,8 +515,8 @@ void runSquareHoleBothWindings() {
 // loop, so its ray meets no ring edge and it is dropped -- the result
 // equals the outer loop alone.
 void runHoleOutsideOuterLoop() {
-  std::vector<GMANPoint> outer = squareOuter();
-  std::vector<GMANPoint> hole = {{5, 1, 0}, {7, 1, 0}, {7, 3, 0}, {5, 3, 0}};
+  auto outer = squareOuter();
+  auto hole = std::vector<GMANPoint>{{5, 1, 0}, {7, 1, 0}, {7, 3, 0}, {5, 3, 0}};
   runCase("hole outside the outer loop", {outer, hole}, {true, false},
           /*assertTripleIdentity=*/false);
 }
@@ -517,12 +524,12 @@ void runHoleOutsideOuterLoop() {
 // A two-vertex hole and a collinear hole: both enclose no area and are
 // dropped -- the result equals the outer loop alone.
 void runTrivialHoles() {
-  std::vector<GMANPoint> outer = squareOuter();
-  std::vector<GMANPoint> twoVertex = {{1, 1, 0}, {2, 2, 0}};
+  auto outer = squareOuter();
+  auto twoVertex = std::vector<GMANPoint>{{1, 1, 0}, {2, 2, 0}};
   runCase("two-vertex hole", {outer, twoVertex}, {true, false},
           /*assertTripleIdentity=*/false);
 
-  std::vector<GMANPoint> collinear = {{1, 1, 0}, {2, 1, 0}, {3, 1, 0}};
+  auto collinear = std::vector<GMANPoint>{{1, 1, 0}, {2, 1, 0}, {3, 1, 0}};
   runCase("collinear hole", {outer, collinear}, {true, false},
           /*assertTripleIdentity=*/false);
 }
@@ -530,7 +537,7 @@ void runTrivialHoles() {
 // All outer vertices collinear: getRSPolygonMesh returns an empty owner,
 // not a crash, for a GeneralPolygon face exactly as for a Polygon.
 void runDegenerateOuterLoop() {
-  std::vector<std::vector<GMANPoint>> loops = {{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}}};
+  auto loops = std::vector<std::vector<GMANPoint>>{{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}}};
   auto prim = runGetRSGeneralPolygon(loops);
   check(prim == nullptr, "degenerate outer loop: getRSPolygonMesh returns an empty owner");
 }

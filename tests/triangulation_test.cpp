@@ -241,47 +241,51 @@ bool allEarsHoldExpectedFacets(std::vector<Ear> const& ears, GMANOptions const& 
 // each ear's facet count is checked against the count its three edges' own
 // counts give (earHoldsExpectedFacets).
 std::vector<std::vector<int>> checkPlacement(const std::string& label, const std::vector<GMANPoint>& ring) {
-  const int nverts = (int)ring.size();
-  GMANOptions oracleOptions; // same default GMANOptions runGetRSPolygon's own uses
-  GMANAttributes oracleAttr; // ShadingRate = 1, runGetRSPolygon's own default
+  const auto nverts = (int)ring.size();
+  auto oracleOptions = GMANOptions(); // same default GMANOptions runGetRSPolygon's own uses
+  auto oracleAttr = GMANAttributes(); // ShadingRate = 1, runGetRSPolygon's own default
 
   auto prim = runGetRSPolygon(ring);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
   if (object == nullptr) {
     return {};
   }
 
-  const int earCount = nverts - 2;
+  const auto earCount = nverts - 2;
 
-  std::array<double, 3> polyNormal = newellNormal(ring);
-  const double polyArea =
+  auto polyNormal = newellNormal(ring);
+  const auto polyArea =
       0.5 * std::sqrt(polyNormal[0] * polyNormal[0] + polyNormal[1] * polyNormal[1] + polyNormal[2] * polyNormal[2]);
 
-  std::map<GMANVertex const*, int> index = indexVertices(object, nverts);
-  std::vector<bool> covered(nverts, false);
-  double summedArea = 0.0;
-  bool orientationOk = true;
+  auto index = indexVertices(object, nverts);
+  auto covered = std::vector<bool>(nverts, false);
+  auto summedArea = 0.0;
+  auto orientationOk = true;
 
-  for (GMANFace const* face : firstBodyFaces(*object)) {
-    const GMANPoint& v0 = face->getVertex(0)->getLocation();
-    const GMANPoint& v1 = face->getVertex(1)->getLocation();
-    const GMANPoint& v2 = face->getVertex(2)->getLocation();
+  for (auto const* face : firstBodyFaces(*object)) {
+    auto const& v0 = face->getVertex(0)->getLocation();
+    auto const& v1 = face->getVertex(1)->getLocation();
+    auto const& v2 = face->getVertex(2)->getLocation();
 
-    double e1x = v1.getX() - v0.getX(), e1y = v1.getY() - v0.getY(), e1z = v1.getZ() - v0.getZ();
-    double e2x = v2.getX() - v0.getX(), e2y = v2.getY() - v0.getY(), e2z = v2.getZ() - v0.getZ();
-    double crossX = e1y * e2z - e1z * e2y;
-    double crossY = e1z * e2x - e1x * e2z;
-    double crossZ = e1x * e2y - e1y * e2x;
-    double triArea = 0.5 * std::sqrt(crossX * crossX + crossY * crossY + crossZ * crossZ);
+    auto e1x = static_cast<double>(v1.getX() - v0.getX());
+    auto e1y = static_cast<double>(v1.getY() - v0.getY());
+    auto e1z = static_cast<double>(v1.getZ() - v0.getZ());
+    auto e2x = static_cast<double>(v2.getX() - v0.getX());
+    auto e2y = static_cast<double>(v2.getY() - v0.getY());
+    auto e2z = static_cast<double>(v2.getZ() - v0.getZ());
+    auto crossX = e1y * e2z - e1z * e2y;
+    auto crossY = e1z * e2x - e1x * e2z;
+    auto crossZ = e1x * e2y - e1y * e2x;
+    auto triArea = 0.5 * std::sqrt(crossX * crossX + crossY * crossY + crossZ * crossZ);
     summedArea += triArea;
 
-    double sign = crossX * polyNormal[0] + crossY * polyNormal[1] + crossZ * polyNormal[2];
+    auto sign = crossX * polyNormal[0] + crossY * polyNormal[1] + crossZ * polyNormal[2];
     if (triArea > kOrientationAreaExemption * polyArea && sign < 0.0) {
       orientationOk = false;
     }
 
-    for (int k = 0; k < 3; ++k) {
+    for (auto k = 0; k < 3; ++k) {
       auto it = index.find(face->getVertex(k));
       if (it != index.end()) {
         covered[it->second] = true;
@@ -301,7 +305,7 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
     triples.push_back(triple);
   }
 
-  bool coverageOk = true;
+  auto coverageOk = true;
   for (bool c : covered) {
     coverageOk = coverageOk && c;
   }
@@ -337,10 +341,10 @@ void runRing(const std::string& name, const std::vector<GMANPoint>& canonical, b
   auto haveReference = false;
 
   for (auto scale : kScales) {
-    for (bool rotated : {false, true}) {
+    for (auto rotated : {false, true}) {
       char buf[256];
       std::snprintf(buf, sizeof(buf), "%s (scale=%.0e, %s)", name.c_str(), scale, rotated ? "rotated" : "axis-aligned");
-      std::vector<GMANPoint> ring = placeRing(canonical, scale, rotated);
+      auto ring = placeRing(canonical, scale, rotated);
       auto triples = checkPlacement(buf, ring);
 
       if (!assertTripleIdentity) {
@@ -405,7 +409,7 @@ std::vector<GMANPoint> concaveLDuplicate() {
 // simple: a notch wall flush with the outer boundary would make it
 // self-touching.
 std::vector<GMANPoint> comb() {
-  std::vector<GMANPoint> ring;
+  auto ring = std::vector<GMANPoint>();
   ring.push_back({0, 0, 0});
   ring.push_back({10, 0, 0});
   ring.push_back({10, 3, 0});
@@ -425,7 +429,7 @@ std::vector<GMANPoint> comb() {
 // total) -- inexactly collinear once scaled and rotated, sitting among
 // the reflex vertices rather than replacing them.
 std::vector<GMANPoint> combWithWallVertices() {
-  std::vector<GMANPoint> ring;
+  auto ring = std::vector<GMANPoint>();
   ring.push_back({0, 0, 0});
   ring.push_back({10, 0, 0});
   ring.push_back({10, 3, 0});
@@ -483,19 +487,19 @@ void runCaseTable() {
 // std::uniform_real_distribution, whose sequence is not specified to
 // match across standard library implementations.
 void runRandomizedStress() {
-  std::mt19937 rng(0xA11CE5EEu);
+  auto rng = std::mt19937(0xA11CE5EEu);
   const auto twoPi = 2.0 * std::numbers::pi;
 
   for (auto poly = 0; poly < 200; ++poly) {
     const auto n = 5 + (int)(rng() % 36);
-    std::vector<double> angles(n);
+    auto angles = std::vector<double>(n);
     const auto slice = twoPi / n;
     for (auto i = 0; i < n; ++i) {
       auto u = (double)rng() / (double)std::mt19937::max();
       angles[i] = (i + u) * slice;
     }
 
-    std::vector<GMANPoint> ring(n);
+    auto ring = std::vector<GMANPoint>(n);
     for (auto i = 0; i < n; ++i) {
       auto radius = 0.5 + (double)rng() / (double)std::mt19937::max() * 1.5;
       ring[i] = GMANPoint((RtFloat)(radius * std::cos(angles[i])), (RtFloat)(radius * std::sin(angles[i])), 0);
@@ -508,13 +512,13 @@ void runRandomizedStress() {
 void runDegenerateInput() {
   // All vertices collinear: getRSPolygonMesh returns an empty owner, not a
   // crash.
-  std::vector<GMANPoint> collinear = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
+  auto collinear = std::vector<GMANPoint>{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
   auto prim = runGetRSPolygon(collinear);
   check(prim == nullptr, "all-collinear input: getRSPolygonMesh returns an empty owner");
 
   // All vertices identical: the zero-extent case the ratio guard must not
   // divide by zero on.
-  std::vector<GMANPoint> identical = {{5, 5, 5}, {5, 5, 5}, {5, 5, 5}, {5, 5, 5}};
+  auto identical = std::vector<GMANPoint>{{5, 5, 5}, {5, 5, 5}, {5, 5, 5}, {5, 5, 5}};
   prim = runGetRSPolygon(identical);
   check(prim == nullptr, "all-identical input: getRSPolygonMesh returns an empty owner");
 
@@ -526,7 +530,7 @@ void runDegenerateInput() {
   // circuit. area / bboxSide^2 = height / width = 1e-8, two orders below
   // kTriangulationTolerance; reverting the ratio to a bare absolute
   // constant would not be caught by any other case in this file.
-  std::vector<GMANPoint> sliver = {{0, 0, 0}, {1, 0, 0}, {1, 1e-8f, 0}, {0, 1e-8f, 0}};
+  auto sliver = std::vector<GMANPoint>{{0, 0, 0}, {1, 0, 0}, {1, 1e-8f, 0}, {0, 1e-8f, 0}};
   prim = runGetRSPolygon(sliver);
   check(prim == nullptr, "sliver input: the area-to-extent ratio guard classifies it degenerate");
 
@@ -536,7 +540,7 @@ void runDegenerateInput() {
   // lobes are unequal so the Newell normal does not cancel to zero, which
   // would otherwise return an empty owner before the triangulator ever
   // runs.
-  std::vector<GMANPoint> bowtie = {{0, 0, 0}, {10, 10, 0}, {10, 0, 0}, {0, 3, 0}};
+  auto bowtie = std::vector<GMANPoint>{{0, 0, 0}, {10, 10, 0}, {10, 0, 0}, {0, 3, 0}};
   auto bowtieOptions = GMANOptions(); // same default GMANOptions runGetRSPolygon's own uses
   auto bowtieAttr = GMANAttributes(); // ShadingRate = 1, runGetRSPolygon's own default
   prim = runGetRSPolygon(bowtie);

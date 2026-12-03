@@ -236,7 +236,7 @@ int countFaces(GMANObject* object) {
 }
 
 std::vector<GMANVertex const*> vertexChain(GMANObject* object) {
-  std::vector<GMANVertex const*> chain;
+  auto chain = std::vector<GMANVertex const*>();
   for (auto const& v : object->vertices()) {
     chain.push_back(&v);
   }
@@ -247,9 +247,9 @@ bool sameLocationOrder(std::vector<GMANVertex const*> const& a, std::vector<GMAN
   if (a.size() != b.size()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    GMANPoint const& pa = a[i]->getLocation();
-    GMANPoint const& pb = b[i]->getLocation();
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
+    auto const& pa = a[i]->getLocation();
+    auto const& pb = b[i]->getLocation();
     if (pa.getX() != pb.getX() || pa.getY() != pb.getY() || pa.getZ() != pb.getZ()) {
       return false;
     }
@@ -258,7 +258,7 @@ bool sameLocationOrder(std::vector<GMANVertex const*> const& a, std::vector<GMAN
 }
 
 std::vector<std::array<int, 3>> triangleTriples(GMANObject* object, std::map<GMANVertex const*, int> const& index) {
-  std::vector<std::array<int, 3>> triples;
+  auto triples = std::vector<std::array<int, 3>>();
   for (auto const& body : object->bodies()) {
     for (auto const& surface : body.surfaces()) {
       for (auto const& face : surface.faces()) {
@@ -276,8 +276,8 @@ std::vector<std::array<int, 3>> triangleTriples(GMANObject* object, std::map<GMA
 }
 
 std::map<GMANVertex const*, int> indexVertices(std::vector<GMANVertex const*> const& chain) {
-  std::map<GMANVertex const*, int> index;
-  for (std::size_t i = 0; i < chain.size(); ++i) {
+  auto index = std::map<GMANVertex const*, int>();
+  for (auto i = std::size_t{0}; i < chain.size(); ++i) {
     index[chain[i]] = (int)i;
   }
   return index;
@@ -294,14 +294,14 @@ void checkFaceGeometry(std::string const& label, GMANBody const& body, double ex
   auto normalOk = true;
   for (auto const& surface : body.surfaces()) {
     for (auto const& face : surface.faces()) {
-      GMANPoint const& v0 = face.getVertex(0)->getLocation();
-      GMANPoint const& v1 = face.getVertex(1)->getLocation();
-      GMANPoint const& v2 = face.getVertex(2)->getLocation();
+      auto const& v0 = face.getVertex(0)->getLocation();
+      auto const& v1 = face.getVertex(1)->getLocation();
+      auto const& v2 = face.getVertex(2)->getLocation();
       summedArea += triangleArea(v0, v1, v2);
 
-      GMANVector const& n = face.getNormal();
-      double dot = n.getX() * expectedNormal[0] + n.getY() * expectedNormal[1] + n.getZ() * expectedNormal[2];
-      double nMag = std::sqrt(n.getX() * n.getX() + n.getY() * n.getY() + n.getZ() * n.getZ());
+      auto const& n = face.getNormal();
+      auto dot = n.getX() * expectedNormal[0] + n.getY() * expectedNormal[1] + n.getZ() * expectedNormal[2];
+      auto nMag = static_cast<double>(std::sqrt(n.getX() * n.getX() + n.getY() * n.getY() + n.getZ() * n.getZ()));
       if (nMag > 0.0 && expectedMag > 0.0 && dot / (nMag * expectedMag) < 0.999) {
         normalOk = false;
       }
@@ -319,39 +319,40 @@ void checkFaceGeometry(std::string const& label, GMANBody const& body, double ex
 // same vertex positions, triangles and area as the equivalent Polygon on
 // the same "P".
 void testOneFaceIdentity() {
-  const std::vector<std::pair<std::string, std::vector<GMANPoint>>> cases = {{"concave L", concaveL()},
-                                                                             {"4-pointed star", fourPointedStar()}};
+  const auto cases = std::vector<std::pair<std::string, std::vector<GMANPoint>>>{{"concave L", concaveL()},
+                                                                                 {"4-pointed star", fourPointedStar()}};
 
   for (auto const& namedRing : cases) {
-    std::string const& name = namedRing.first;
-    std::vector<GMANPoint> const& ring = namedRing.second;
-    const RtInt n = (RtInt)ring.size();
-    std::vector<RtInt> verts(n);
-    for (RtInt i = 0; i < n; ++i) {
+    auto const& name = namedRing.first;
+    auto const& ring = namedRing.second;
+    const auto n = (RtInt)ring.size();
+    auto verts = std::vector<RtInt>(n);
+    for (auto i = RtInt{0}; i < n; ++i) {
       verts[i] = i;
     }
 
     auto polyPrim = runGetRSPolygonDirect(ring);
     auto pointsPrim = runGetRSPointsPolygon(1, {n}, verts, ring);
-    GMANObject* polyObj = dynamic_cast<GMANObject*>(polyPrim.get());
-    GMANObject* pointsObj = dynamic_cast<GMANObject*>(pointsPrim.get());
+    auto* polyObj = dynamic_cast<GMANObject*>(polyPrim.get());
+    auto* pointsObj = dynamic_cast<GMANObject*>(pointsPrim.get());
     check(polyObj != nullptr && pointsObj != nullptr,
           name + ": the Polygon and the PointsPolygons mesh both return an object");
     if (polyObj == nullptr || pointsObj == nullptr) {
       continue;
     }
 
-    std::vector<GMANVertex const*> polyVerts = vertexChain(polyObj);
-    std::vector<GMANVertex const*> pointsVerts = vertexChain(pointsObj);
+    auto polyVerts = vertexChain(polyObj);
+    auto pointsVerts = vertexChain(pointsObj);
     check(sameLocationOrder(polyVerts, pointsVerts), name + ": same vertex positions, same order");
 
-    std::map<GMANVertex const*, int> polyIndex = indexVertices(polyVerts);
-    std::map<GMANVertex const*, int> pointsIndex = indexVertices(pointsVerts);
-    std::vector<std::array<int, 3>> polyTriples = triangleTriples(polyObj, polyIndex);
-    std::vector<std::array<int, 3>> pointsTriples = triangleTriples(pointsObj, pointsIndex);
+    auto polyIndex = indexVertices(polyVerts);
+    auto pointsIndex = indexVertices(pointsVerts);
+    auto polyTriples = triangleTriples(polyObj, polyIndex);
+    auto pointsTriples = triangleTriples(pointsObj, pointsIndex);
     check(polyTriples == pointsTriples, name + ": same triangle index triples");
 
-    double polyArea = 0.0, pointsArea = 0.0;
+    auto polyArea = 0.0;
+    auto pointsArea = 0.0;
     for (auto const& t : polyTriples) {
       polyArea +=
           triangleArea(polyVerts[t[0]]->getLocation(), polyVerts[t[1]]->getLocation(), polyVerts[t[2]]->getLocation());
@@ -371,15 +372,15 @@ void testOneFaceIdentity() {
 void testIndicesNotOrder() {
   const auto canonical = std::vector<GMANPoint>{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 1, 0}};
   const int order[6] = {3, 1, 5, 0, 4, 2}; // scrambled[i] = canonical[order[i]]
-  std::vector<GMANPoint> scrambled(6);
+  auto scrambled = std::vector<GMANPoint>(6);
   int newIndexOf[6];
   for (auto i = 0; i < 6; ++i) {
     scrambled[i] = canonical[order[i]];
     newIndexOf[order[i]] = i;
   }
 
-  std::vector<RtInt> verts = {newIndexOf[0], newIndexOf[1], newIndexOf[4], newIndexOf[3],
-                              newIndexOf[1], newIndexOf[2], newIndexOf[5], newIndexOf[4]};
+  auto verts = std::vector<RtInt>{newIndexOf[0], newIndexOf[1], newIndexOf[4], newIndexOf[3],
+                                  newIndexOf[1], newIndexOf[2], newIndexOf[5], newIndexOf[4]};
 
   auto prim = runGetRSPointsPolygon(2, {4, 4}, verts, scrambled);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
@@ -396,7 +397,7 @@ void testIndicesNotOrder() {
   // sub-triangles per quad, 1024 total.
   check(countFaces(object) == 2 * 256 * 2, "indices, not order: 1024 diced sub-triangles total (two "
                                            "256-facet ears per quad)");
-  std::vector<GMANVertex const*> chain = vertexChain(object);
+  auto chain = vertexChain(object);
   // Two ear-clipped triangles per quad, dicing independently -- neither
   // shares a grid vertex with the other along their common diagonal: each
   // triangle's own grid has (16+1)(16+2)/2 = 153 points, 3 of them its own
@@ -425,7 +426,7 @@ void testHoleThroughIndices() {
   const auto outer = std::vector<GMANPoint>{{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}};
   const auto hole = std::vector<GMANPoint>{{1, 1, 0}, {3, 1, 0}, {3, 3, 0}, {1, 3, 0}};
 
-  std::vector<GMANPoint> points = outer;
+  auto points = outer;
   points.insert(points.end(), hole.begin(), hole.end());
 
   auto pointsPrim = runGetRSPointsGeneralPolygons(1, {2}, {4, 4}, {0, 1, 2, 3, 4, 5, 6, 7}, points);
@@ -438,12 +439,12 @@ void testHoleThroughIndices() {
     return;
   }
 
-  std::vector<GMANVertex const*> pointsVerts = vertexChain(pointsObj);
-  std::vector<GMANVertex const*> generalVerts = vertexChain(generalObj);
+  auto pointsVerts = vertexChain(pointsObj);
+  auto generalVerts = vertexChain(generalObj);
   check(sameLocationOrder(pointsVerts, generalVerts), "hole through indices: same vertex positions, same order");
 
-  std::map<GMANVertex const*, int> pointsIndex = indexVertices(pointsVerts);
-  std::map<GMANVertex const*, int> generalIndex = indexVertices(generalVerts);
+  auto pointsIndex = indexVertices(pointsVerts);
+  auto generalIndex = indexVertices(generalVerts);
   check(triangleTriples(pointsObj, pointsIndex) == triangleTriples(generalObj, generalIndex),
         "hole through indices: same triangle index triples as "
         "the equivalent GeneralPolygon");
