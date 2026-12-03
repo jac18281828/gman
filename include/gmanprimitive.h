@@ -33,6 +33,7 @@
 
 #include "gman/export.h"
 #include "gmanbbox.h"
+#include "gmanowned.h"
 
 /*
  * RenderMan API GMANPrimitive
@@ -49,4 +50,10 @@ public:
   virtual ~GMANPrimitive(); // default destructor
 
   const GMANBBox& getBBox(RtVoid) const;
+
+  // A copy of this primitive, of its own dynamic type. The copy owns what the
+  // primitive owns and shares only what is immutable: the surface shader, the
+  // lights and the parameter-list block it was declared with. It outlives the
+  // primitive and changes nothing in it.
+  virtual gman::Owned<GMANPrimitive> clone() const = 0;
 };

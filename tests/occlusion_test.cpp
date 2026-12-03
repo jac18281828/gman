@@ -39,6 +39,7 @@
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanocclude.h"
+#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanshaderenvironment.h"
@@ -46,6 +47,11 @@
 #include "ri.h"
 
 namespace {
+
+class PlainPrimitive : public GMANPrimitive {
+public:
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<PlainPrimitive>(*this); }
+};
 
 constexpr RtFloat kTol = 1e-5f;
 
@@ -160,7 +166,7 @@ void checkTerminatorCallDefaultsToTransmission() {
   const auto fixed = GMANColor(0.25f, 0.5f, 0.75f);
   auto occluder = RecordingOccluder(fixed);
   gman::Occluder const& base = occluder;
-  const auto origin = GMANPrimitive();
+  const auto origin = PlainPrimitive();
   const auto ng = GMANVector(0.0f, 1.0f, 0.0f);
 
   const auto result = base.transmissionFromTerminator(point, GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f),

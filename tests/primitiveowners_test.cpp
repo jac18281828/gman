@@ -67,6 +67,8 @@ public:
   CountedPrimitive(CountedPrimitive const&) = delete;
   CountedPrimitive& operator=(CountedPrimitive const&) = delete;
   ~CountedPrimitive() override { --liveCount; }
+
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<CountedPrimitive>(); }
 };
 
 std::vector<GMANPrimitive const*> walk(GMANWorld const& world) {

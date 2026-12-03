@@ -29,9 +29,11 @@
 #include <utility>
 #include <vector>
 
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -339,6 +341,12 @@ void GMANRayPolygon::initGeometry() {
 
   normal = gman::newellNormal(vertices);
   normal = gman::normalized(normal).value_or(normal);
+}
+
+gman::Owned<GMANPrimitive> GMANRayPolygon::clone() const {
+  auto copy = gman::make<GMANRayPolygon>(*this);
+  copy->mesh = nullptr;
+  return copy;
 }
 
 bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {

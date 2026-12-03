@@ -29,6 +29,7 @@
 
 #include "gman/export.h"
 #include "gmanbasis.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
@@ -106,6 +107,7 @@ protected:
 
 public:
   GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], RtInt ns, RtString s[], GMANParameterList p);
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANBlobby>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -120,9 +122,10 @@ protected:
 public:
   GMANCone(RtFloat h, RtFloat rad, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), height(h), radius(rad), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -143,6 +146,7 @@ public:
   GMANCurves(GMANCurves const& c);
   GMANCurves const& operator=(GMANCurves const& c);
   ~GMANCurves();
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANCurves>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -158,9 +162,10 @@ protected:
 public:
   GMANCylinder(RtFloat rad, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), radius(rad), zmin(zmn), zmax(zmx), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -175,9 +180,10 @@ protected:
 public:
   GMANDisk(RtFloat h, RtFloat rad, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), height(h), radius(rad), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 
   RtFloat getHeight() const { return height; }
   RtFloat getRadius() const { return radius; }
@@ -210,6 +216,7 @@ public:
   GMANGeneralPolygon(GMANGeneralPolygon const&);
   GMANGeneralPolygon const& operator=(GMANGeneralPolygon const&);
   ~GMANGeneralPolygon();
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANGeneralPolygon>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -224,9 +231,10 @@ protected:
 public:
   GMANHyperboloid(RtPoint p1, RtPoint p2, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), point1(p1), point2(p2), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -260,9 +268,10 @@ public:
   GMANNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
               RtFloat vknot[], RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl);
 
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -278,9 +287,10 @@ protected:
 public:
   GMANParaboloid(RtFloat rmx, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), rmax(rmx), zmin(zmn), zmax(zmx), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -305,9 +315,10 @@ public:
   // Bicubic: sixteen control points, u-fastest/v-major, blended with b.
   GMANPatch(RtToken pat, RtFloat* p, GMANBasis const& b, GMANParameterList pl);
 
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -345,9 +356,10 @@ public:
   GMANPatchMesh(RtToken pat, RtFloat* p, RtInt u, RtToken uw, RtInt v, RtToken vw, GMANBasis const& b,
                 GMANParameterList pl);
 
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -359,6 +371,7 @@ protected:
 
 public:
   GMANPoints(RtInt npts, GMANParameterList p) : GMANPrimDatStorage(p), npoints(npts) {}
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPoints>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -380,6 +393,7 @@ public:
   GMANPointsGeneralPolygons(GMANPointsGeneralPolygons const&);
   GMANPointsGeneralPolygons const& operator=(GMANPointsGeneralPolygons const&);
   ~GMANPointsGeneralPolygons();
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsGeneralPolygons>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -400,6 +414,7 @@ public:
   GMANPointsPolygons(GMANPointsPolygons const&);
   GMANPointsPolygons const& operator=(GMANPointsPolygons const&);
   ~GMANPointsPolygons();
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsPolygons>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -411,6 +426,7 @@ protected:
 
 public:
   GMANPolygon(RtInt n, GMANParameterList p) : GMANPrimDatStorage(p), nvert(n) {}
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPolygon>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -426,9 +442,10 @@ protected:
 public:
   GMANSphere(RtFloat rad, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), radius(rad), zmin(zmn), zmax(zmx), thetamax(theta) {}
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 
   RtFloat getRadius() const { return radius; }
   RtFloat getZMin() const { return zmin; }
@@ -482,6 +499,7 @@ protected:
 public:
   GMANSubdivisionMesh(RtToken schm, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntgs, RtToken tgs[], RtInt numargs[],
                       RtInt iargs[], RtFloat fltargs[], GMANParameterList p);
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANSubdivisionMesh>(*this); }
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -499,7 +517,8 @@ public:
   GMANTorus(RtFloat mjrrad, RtFloat mnrrad, RtFloat phimn, RtFloat phimx, RtFloat theta, GMANParameterList p)
       : GMANPrimDatStorage(p), majorradius(mjrrad), minorradius(mnrrad), phimin(phimn), phimax(phimx), thetamax(theta) {
   }
-  GMANPoint getLocation(double u, double v) const;
-  GMANVector getNormal(double u, double v) const;
-  gman::ParametricEdges edges() const;
+  GMANPoint getLocation(double u, double v) const override;
+  GMANVector getNormal(double u, double v) const override;
+  gman::ParametricEdges edges() const override;
+  gman::Owned<GMANPrimitive> clone() const override;
 };

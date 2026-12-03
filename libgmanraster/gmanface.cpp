@@ -50,6 +50,14 @@ GMANFace::GMANFace(GMANVertex** verts, GMANSurface* p) : color() {
   };
 };
 
+GMANFace::GMANFace(GMANFace const& source, GMANVertex** verts, GMANSurface* p)
+    : area(source.area), parentSurf(p), color(source.color), normal(source.normal), sides(source.sides),
+      orientation(source.orientation) {
+  for (auto i = 0; i < GMAN_NFACE_VERTS; i++) {
+    vertices[i] = verts[i];
+  }
+}
+
 // default destructor
 GMANFace::~GMANFace() = default;
 

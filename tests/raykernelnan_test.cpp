@@ -117,6 +117,8 @@ public:
     return true;
   }
 
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<SolidBox>(*this); }
+
 private:
   GMANPoint lo;
   GMANPoint hi;
@@ -135,6 +137,8 @@ public:
     hit.primitive = this;
     return true;
   }
+
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<NaNBoxPrimitive>(*this); }
 };
 
 struct Probe {

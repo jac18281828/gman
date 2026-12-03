@@ -27,8 +27,10 @@
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -273,6 +275,8 @@ GMANRayHyperboloid::GMANRayHyperboloid(RtPoint point1, RtPoint point2, RtFloat t
   const auto r = GMANMax(r0, r1);
   bbox = gman::revolutionBBox(objectToCamera->forward(), r, this->point1.getZ(), this->point2.getZ());
 }
+
+gman::Owned<GMANPrimitive> GMANRayHyperboloid::clone() const { return gman::make<GMANRayHyperboloid>(*this); }
 
 bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)

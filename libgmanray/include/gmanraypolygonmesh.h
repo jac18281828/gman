@@ -28,6 +28,8 @@
 #include <vector>
 
 #include "gman/rayexport.h"
+#include "gmanowned.h"
+#include "gmanprimitive.h"
 #include "gmanray.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
@@ -49,7 +51,11 @@ public:
   GMANRayPolygonMesh(GMANRayPolygonMesh&&) = delete;
   GMANRayPolygonMesh& operator=(GMANRayPolygonMesh&&) = delete;
 
-  bool intersect(GMANRay const& ray, GMANHit& hit) const;
+  bool intersect(GMANRay const& ray, GMANHit& hit) const override;
+
+  // A mesh of copies of this mesh's faces, each answering getMesh() with the
+  // copy.
+  gman::Owned<GMANPrimitive> clone() const override;
 
   // The mesh's own faces, in construction order -- what GMANRayBVH::build
   // and a radiosity dicer each read one at a time.

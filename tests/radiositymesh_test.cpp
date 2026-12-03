@@ -38,6 +38,7 @@
 #include "gmanmatrix4.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanradiositymesh.h"
 #include "gmanray.h"
 #include "gmanraycone.h"
@@ -53,6 +54,11 @@
 #include "maketransform.h"
 
 namespace {
+
+class BarePrimitive : public GMANPrimitive {
+public:
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<BarePrimitive>(*this); }
+};
 
 // A tolerance stated as a named constant, per AGENTS.md's Tests section.
 
@@ -226,7 +232,7 @@ void testSphereArea() {
     auto world = GMANWorld();
     world.add(gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList()));
     world.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), makeTransform(singular)));
-    world.add(gman::make<GMANPrimitive>());
+    world.add(gman::make<BarePrimitive>());
 
     auto mesh = GMANRadiosityMesh();
     mesh.build(world, maxEdgeLength);

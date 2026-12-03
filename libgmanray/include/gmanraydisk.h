@@ -27,7 +27,9 @@
 
 #include "gman/rayexport.h"
 #include "gmaninvertiblematrix.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
@@ -44,7 +46,9 @@ public:
   // so the disk is built anyway and simply misses.
   GMANRayDisk(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl, GMANTransform const& transform);
 
-  bool intersect(GMANRay const& ray, GMANHit& hit) const;
+  bool intersect(GMANRay const& ray, GMANHit& hit) const override;
+
+  gman::Owned<GMANPrimitive> clone() const override;
 
   // The shutter-open matrix placing the disk, for a renderer that needs
   // to reproduce its own placement (e.g. dicing it into camera space).

@@ -66,6 +66,9 @@ public:
   GMANFace(GMANVertex* verts[GMAN_NFACE_VERTS],
            GMANSurface* p); // default constructor
 
+  // A copy of source whose corners are verts and whose parent surface is p.
+  GMANFace(GMANFace const& source, GMANVertex* verts[GMAN_NFACE_VERTS], GMANSurface* p);
+
   ~GMANFace(); // default destructor
 
   // Test this face for intersection in a ray

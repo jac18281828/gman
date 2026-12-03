@@ -52,11 +52,21 @@ public:
   CountedPrimitive(CountedPrimitive const&) = delete;
   CountedPrimitive& operator=(CountedPrimitive const&) = delete;
   ~CountedPrimitive() override { --liveCount; }
+
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<CountedPrimitive>(); }
 };
 
 class DerivedPrimitive : public CountedPrimitive {};
 
-class UnrelatedPrimitive : public GMANPrimitive {};
+class UnrelatedPrimitive : public GMANPrimitive {
+public:
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<UnrelatedPrimitive>(); }
+};
+
+class BarePrimitive : public GMANPrimitive {
+public:
+  gman::Owned<GMANPrimitive> clone() const override { return gman::make<BarePrimitive>(*this); }
+};
 
 static_assert(std::ranges::forward_range<GMANWorld>);
 static_assert(std::ranges::forward_range<GMANWorld const>);
@@ -184,7 +194,7 @@ void testOfType() {
   world.add(std::move(base));
   world.add(std::move(derived));
   world.add(std::move(unrelated));
-  world.add(gman::make<GMANPrimitive>());
+  world.add(gman::make<BarePrimitive>());
 
   std::vector<CountedPrimitive const*> bases;
   for (CountedPrimitive const& primitive : world.ofType<CountedPrimitive>()) {

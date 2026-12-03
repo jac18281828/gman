@@ -28,8 +28,10 @@
 #include <vector>
 
 #include "gman/rayexport.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
@@ -79,7 +81,11 @@ public:
   GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holes,
                  std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords, std::vector<GMANVector> outerNormals = {});
 
-  bool intersect(GMANRay const& ray, GMANHit& hit) const;
+  bool intersect(GMANRay const& ray, GMANHit& hit) const override;
+
+  // A copy that belongs to no mesh: getMesh() is null, whatever this face's
+  // is, until a mesh takes it.
+  gman::Owned<GMANPrimitive> clone() const override;
 
   // vertices, the camera-space outer loop a renderer dices, in RiPolygonV's
   // own winding.

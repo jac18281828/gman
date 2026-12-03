@@ -68,10 +68,10 @@ public:
   // return a pointer to a handle for this object
   RtObjectHandle* getHandle(RtVoid);
 
-  // clone ... must be able to clone a gman object
-  // return an identical copy in a newly allocated memory
-  // space
-  GMANObject* clone(RtVoid);
+  // A copy holding its own bodies, surfaces, faces and vertices, in the same
+  // order. Each copied face borrows the copy's vertices at the positions its
+  // source borrows the object's, and the copy's instance link is null.
+  gman::Owned<GMANPrimitive> clone() const override;
 
   GMANObject* getNext(RtVoid) { return next; };
   RtVoid setNext(GMANObject* o) { next = o; };

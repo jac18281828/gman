@@ -27,8 +27,10 @@
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -70,6 +72,8 @@ GMANRayParaboloid::GMANRayParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, R
 
   bbox = gman::revolutionBBox(objectToCamera->forward(), rmax, zmin, zmax);
 }
+
+gman::Owned<GMANPrimitive> GMANRayParaboloid::clone() const { return gman::make<GMANRayParaboloid>(*this); }
 
 bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)

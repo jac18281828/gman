@@ -37,8 +37,10 @@
 #include "gmanerror.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -234,6 +236,8 @@ GMANVector GMANCone::getNormal(double u, double /*v*/) const {
   return n;
 }
 
+gman::Owned<GMANPrimitive> GMANCone::clone() const { return gman::make<GMANCone>(*this); }
+
 gman::ParametricEdges GMANCone::edges() const { return {.uClosed = sweepsFully(thetamax), .vMaxCollapsed = true}; }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -295,6 +299,8 @@ GMANVector GMANCylinder::getNormal(double u, double /*v*/) const {
   return n;
 }
 
+gman::Owned<GMANPrimitive> GMANCylinder::clone() const { return gman::make<GMANCylinder>(*this); }
+
 gman::ParametricEdges GMANCylinder::edges() const { return {.uClosed = sweepsFully(thetamax)}; }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -319,6 +325,8 @@ GMANVector GMANDisk::getNormal(double /*u*/, double /*v*/) const {
   const auto n = GMANVector(0.0, 0.0, -1.0);
   return n;
 }
+
+gman::Owned<GMANPrimitive> GMANDisk::clone() const { return gman::make<GMANDisk>(*this); }
 
 gman::ParametricEdges GMANDisk::edges() const { return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = true}; }
 
@@ -416,6 +424,8 @@ GMANVector GMANHyperboloid::getNormal(double u, double v) const {
   n = gman::normalized(n).value_or(n);
   return n;
 }
+
+gman::Owned<GMANPrimitive> GMANHyperboloid::clone() const { return gman::make<GMANHyperboloid>(*this); }
 
 gman::ParametricEdges GMANHyperboloid::edges() const {
   return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = onAxis(point1), .vMaxCollapsed = onAxis(point2)};
@@ -594,6 +604,8 @@ GMANVector GMANNuPatch::getNormal(double u, double v) const {
   return n;
 }
 
+gman::Owned<GMANPrimitive> GMANNuPatch::clone() const { return gman::make<GMANNuPatch>(*this); }
+
 gman::ParametricEdges GMANNuPatch::edges() const { return {}; }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -628,6 +640,8 @@ GMANVector GMANParaboloid::getNormal(double u, double v) const {
   const auto scale = 1.0 / std::hypot(1.0, slope);
   return GMANVector((RtFloat)(cos(theta) * scale), (RtFloat)(sin(theta) * scale), (RtFloat)(-slope * scale));
 }
+
+gman::Owned<GMANPrimitive> GMANParaboloid::clone() const { return gman::make<GMANParaboloid>(*this); }
 
 gman::ParametricEdges GMANParaboloid::edges() const {
   return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = zmin == 0.0 || (double)zmin / zmax < 0.0};
@@ -713,6 +727,8 @@ GMANVector GMANPatch::getNormal(double u, double v) const {
   n = gman::normalized(n).value_or(n);
   return n;
 }
+
+gman::Owned<GMANPrimitive> GMANPatch::clone() const { return gman::make<GMANPatch>(*this); }
 
 gman::ParametricEdges GMANPatch::edges() const { return {}; }
 
@@ -830,6 +846,8 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
   n = gman::normalized(n).value_or(n);
   return n;
 }
+
+gman::Owned<GMANPrimitive> GMANPatchMesh::clone() const { return gman::make<GMANPatchMesh>(*this); }
 
 gman::ParametricEdges GMANPatchMesh::edges() const {
   if (!bicubic) {
@@ -1003,6 +1021,8 @@ GMANVector GMANSphere::getNormal(double u, double v) const {
   return n;
 }
 
+gman::Owned<GMANPrimitive> GMANSphere::clone() const { return gman::make<GMANSphere>(*this); }
+
 gman::ParametricEdges GMANSphere::edges() const {
   return {.uClosed = sweepsFully(thetamax),
           .vMinCollapsed = std::fabs(clampedSine(zmin, radius)) == 1.0,
@@ -1082,6 +1102,8 @@ GMANVector GMANTorus::getNormal(double u, double v) const {
   n = gman::normalized(n).value_or(n);
   return n;
 }
+
+gman::Owned<GMANPrimitive> GMANTorus::clone() const { return gman::make<GMANTorus>(*this); }
 
 gman::ParametricEdges GMANTorus::edges() const {
   return {.uClosed = sweepsFully(thetamax), .vClosed = sweepsFully(phimax - phimin)};

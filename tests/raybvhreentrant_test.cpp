@@ -85,6 +85,13 @@ public:
     return delegate->intersect(ray, hit);
   }
 
+  gman::Owned<GMANPrimitive> clone() const override {
+    auto copy = gman::make<NestingProbe>(gman::make<GMANRaySphere>(*delegate), bvh, innerRay);
+    copy->setAppearance(getAppearance());
+    copy->nestingEnabled = nestingEnabled;
+    return copy;
+  }
+
   bool nestingEnabled = false;
   mutable int callCount = 0;
   mutable bool nestedFound = false;
@@ -191,6 +198,14 @@ public:
       nestedCalled = true;
     }
     return delegate->intersect(ray, hit);
+  }
+
+  gman::Owned<GMANPrimitive> clone() const override {
+    auto copy = gman::make<OccluderNestingProbe>(gman::make<GMANRaySphere>(*delegate), occluder, innerLight, innerP,
+                                                 innerTowardLight, innerDistance);
+    copy->setAppearance(getAppearance());
+    copy->nestingEnabled = nestingEnabled;
+    return copy;
   }
 
   bool nestingEnabled = false;

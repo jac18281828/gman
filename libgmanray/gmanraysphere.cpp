@@ -29,8 +29,10 @@
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -70,6 +72,8 @@ GMANRaySphere::GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat
   // exactly, the parameters that directly clip the shape.
   bbox = gman::revolutionBBox(objectToCamera->forward(), radius, zmin, zmax);
 }
+
+gman::Owned<GMANPrimitive> GMANRaySphere::clone() const { return gman::make<GMANRaySphere>(*this); }
 
 bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)

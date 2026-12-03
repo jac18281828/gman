@@ -28,7 +28,9 @@
 
 #include "gman/rayexport.h"
 #include "gmaninvertiblematrix.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
@@ -46,7 +48,9 @@ public:
   GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl,
                 GMANTransform const& transform);
 
-  bool intersect(GMANRay const& ray, GMANHit& hit) const;
+  bool intersect(GMANRay const& ray, GMANHit& hit) const override;
+
+  gman::Owned<GMANPrimitive> clone() const override;
 
   // The shutter-open matrix placing the sphere, for a renderer that needs
   // to reproduce its own placement (e.g. dicing it into camera space).

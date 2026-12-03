@@ -25,7 +25,9 @@
 #include <utility>
 #include <vector>
 
+#include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
 #include "gmanraypolygon.h"
@@ -46,6 +48,17 @@ GMANRayPolygonMesh::GMANRayPolygonMesh(std::vector<std::unique_ptr<GMANRayPolygo
     maxP = gman::pointMax(maxP, face->getBBox().getMax());
   }
   bbox = GMANBBox(minP, maxP);
+}
+
+gman::Owned<GMANPrimitive> GMANRayPolygonMesh::clone() const {
+  std::vector<gman::Owned<GMANRayPolygon>> copies;
+  copies.reserve(faces.size());
+  for (auto const& face : faces) {
+    copies.push_back(gman::make<GMANRayPolygon>(*face));
+  }
+  auto copy = gman::make<GMANRayPolygonMesh>(std::move(copies));
+  copy->setAppearance(getAppearance());
+  return copy;
 }
 
 bool GMANRayPolygonMesh::intersect(GMANRay const& ray, GMANHit& hit) const {

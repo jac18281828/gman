@@ -27,8 +27,10 @@
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -115,6 +117,8 @@ GMANRayTorus::GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phi
   const auto minorAbs = (RtFloat)std::fabs(minorradius);
   bbox = gman::revolutionBBox(objectToCamera->forward(), majorAbs + minorAbs, -minorAbs, minorAbs);
 }
+
+gman::Owned<GMANPrimitive> GMANRayTorus::clone() const { return gman::make<GMANRayTorus>(*this); }
 
 bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
