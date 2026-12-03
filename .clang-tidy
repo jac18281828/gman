@@ -112,7 +112,7 @@ CustomChecks:
         Level: Warning
   - Name: gman-shader-state
     Query: |
-      match varDecl(unless(isExpansionInSystemHeader()), isExpansionInFileMatching("/shaders/[^/]+$"), anyOf(isStaticLocal(), hasDeclContext(recordDecl()))).bind("site")
+      match varDecl(unless(isExpansionInSystemHeader()), isExpansionInFileMatching("/shaders/[^/]+/[^/]+$"), anyOf(isStaticLocal(), hasDeclContext(recordDecl()))).bind("site")
     Diagnostic:
       - BindName: site
         Message: "a shader holds no state: no function-local static and no static data member"

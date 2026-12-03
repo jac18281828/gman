@@ -20,7 +20,7 @@
 
 /*
  * Mirror and glass, loaded exactly as defaultSurfaceShader() loads
- * matte -- a real .so, not gmanmirror.cpp/gmanglass.cpp compiled
+ * matte -- a real .so, not mirror.cpp/glass.cpp compiled
  * directly into this binary, since both define extern "C"
  * GMANGetLoadableInfo/GMANLoadShader at global scope and linking both would
  * be a duplicate-symbol error.

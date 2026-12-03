@@ -19,7 +19,7 @@ Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
 ## This vertex order's Newell normal is (0, 0, 1), but matte's shader
-## (shaders/gmanmatte.cpp) faceforwards it against the incident ray before
+## (shaders/matte/matte.cpp) faceforwards it against the incident ray before
 ## shading, so the same "from"/"to" the disk fixture uses -- placing the
 ## light so the direction toward it has a strong -z component (its own
 ## travel direction, from [1 1 -5] to [0 0 0], is +z) -- reaches this face

@@ -26,7 +26,7 @@
  * golden image within a per-channel tolerance.
  *
  * testMetalKaResponse and testMetalSpecularHighlight --
- * shaders/gmanmetal.cpp is built and installed but rendered by no other
+ * shaders/metal/metal.cpp is built and installed but rendered by no other
  * test. A metal surface has no diffuse term (unlike matte/plastic), so an
  * ambient-only light must shade it perfectly flat and scale linearly with
  * Ka, and a single directional light must produce a small, concentrated
@@ -40,13 +40,13 @@
  *   - Revert step 6 (GMANZBufferRenderer::getVertexInfo back to drand48):
  *     testGoldenImage fails immediately -- confetti has no relationship to
  *     the checked-in reference.
- *   - Break gmanmetal.cpp's Ka term (e.g. drop the `lit.scale(ka)` call):
+ *   - Break metal.cpp's Ka term (e.g. drop the `lit.scale(ka)` call):
  *     testMetalKaResponse's brightness-ratio assertion fails -- both Ka
  *     values would render identically instead of scaling.
- *   - Break gmanmetal.cpp's Ks/specular term (e.g. drop the specular
+ *   - Break metal.cpp's Ks/specular term (e.g. drop the specular
  *     summand): testMetalSpecularHighlight's "a lit pixel exists" check
  *     fails -- the sphere renders solid black.
- *   - Add a diffuse term to gmanmetal.cpp (e.g. `lit += se.diffuse(nf)`):
+ *   - Add a diffuse term to metal.cpp (e.g. `lit += se.diffuse(nf)`):
  *     testMetalSpecularHighlight's lit-fraction assertion fails -- far
  *     more than a tight specular highlight would light up.
  */
@@ -540,7 +540,7 @@ double analyticInteriorLitFraction(Image const& img, AnalyticCircle const& circl
 // restatement of it: it renders through the full pipeline (RiSurface,
 // dlopen, GMANSurfaceEnv, the tessellator's per-vertex shading) and
 // checks the result against a value computed independently of
-// gmanmetal.cpp's own code.
+// metal.cpp's own code.
 void testMetalKaResponse(const std::string& gman) {
   auto renderKa = [&](double ka, const std::string& name) -> SilhouetteStats {
     const std::string rib = "Display \"" + name +
@@ -583,7 +583,7 @@ void testMetalKaResponse(const std::string& gman) {
                                                  std::to_string(lowStddev) + ", " + std::to_string(highStddev) + ")");
 
   // Ci = Os*Cs*Ka*ambient() = Ka * 0.5 (intensity), independent of
-  // gmanmetal.cpp's own code -- computed here from the RISpec's own
+  // metal.cpp's own code -- computed here from the RISpec's own
   // formula for a metal shader's ambient term. Compare against the
   // interior mean, not the whole silhouette's: antialiasing blends
   // silhouette-edge pixels toward the (black) background, so any
@@ -609,7 +609,7 @@ void testMetalKaResponse(const std::string& gman) {
 // comes from the specular term alone. Unlike a diffuse-lit sphere (which
 // lights up across roughly the half facing the light), a specular
 // highlight is small and concentrated -- and a rougher surface spreads it
-// wider. Both properties would break if gmanmetal.cpp dropped Ks, ignored
+// wider. Both properties would break if metal.cpp dropped Ks, ignored
 // roughness, or (wrongly) added a diffuse contribution.
 void testMetalSpecularHighlight(const std::string& gman) {
   auto renderSpecular = [&](double roughness, const std::string& name) -> SilhouetteStats {

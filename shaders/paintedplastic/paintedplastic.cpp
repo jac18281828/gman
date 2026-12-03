@@ -50,7 +50,7 @@
  *              + specularcolor*Ks*specular(Nf, -normalize(I), roughness));
  * }
  *
- * plastic (gmanplastic.cpp) with texturename tinting the diffuse base. An
+ * plastic (plastic.cpp) with texturename tinting the diffuse base. An
  * empty texturename multiplies by white, degrading to plastic rather than
  * to black. A named opacityname cuts the surface out: the map's first
  * channel scales Os, and Ci scales with it. An empty opacityname, the
@@ -191,7 +191,7 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
   return GMANColor(se.Os.getRed() * coverage, se.Os.getGreen() * coverage, se.Os.getBlue() * coverage);
 }
 
-// plastic's closure (gmanplastic.cpp) with the diffuse base tinted by the
+// plastic's closure (plastic.cpp) with the diffuse base tinted by the
 // texture, white when texturename is empty; the headroom the GGX lobe
 // takes is fitted to that textured diffuse, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {

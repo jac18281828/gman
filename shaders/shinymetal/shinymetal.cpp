@@ -50,7 +50,7 @@
  * RISpec A.2.4. environment() is indexed in world space (D), so a
  * reflection stays put when the camera moves -- see toWorld's own
  * comment. An empty texturename skips the lookup and adds black, so
- * shinymetal degrades to metal (gmanmetal.cpp), as the RISpec says an
+ * shinymetal degrades to metal (metal.cpp), as the RISpec says an
  * implementation without environment mapping behaves.
  */
 namespace gmanshader {

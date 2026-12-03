@@ -92,6 +92,9 @@ scans the tree.
 - Code lives where it is needed.  If there is a second user, move it to the
   lowest library that every required location already links, it's least
   ancestor.
+- A shader lives in `shaders/<name>/` with its own `CMakeLists.txt`: one
+  folder, one plugin. Extra source files for that shader go in its folder;
+  code shared between shaders goes to core's shader API.
 - Core holds contracts and RI state. An algorithm only some renderers run
   belongs above it: every process loads core, and every plugin's ABI depends
   on it.
@@ -145,7 +148,7 @@ scans the tree.
 - Shader plugins: subclass `GMANSurfaceShader` in `namespace gmanshader`;
   define `GMANGetLoadableInfo`, `GMANLoadShader` and `GMANDestroyShader` at
   global scope as `extern "C" GMAN_EXPORT`, build with `gman_add_plugin`.
-  See `shaders/gmanmatte.cpp`. A shader may override
+  See `shaders/matte/matte.cpp`. A shader may override
   `bsdf(GMANSurfaceEnv const&) const` to return the `gman::BSDF` the path
   tracer samples, defaulting to a Lambert lobe of `Cs`; a `bsdf` override
   must not call the base `albedo`, since the two would recurse. A shader

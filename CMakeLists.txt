@@ -468,29 +468,14 @@ if(GMAN_BUILD_RADIOSITY)
   set_target_properties(gman_radiosity PROPERTIES OUTPUT_NAME "radiosity")
 endif()
 
-gman_add_plugin(gman_matte shaders/gmanmatte.cpp)
-set_target_properties(gman_matte PROPERTIES OUTPUT_NAME "matte")
-
-gman_add_plugin(gman_plastic shaders/gmanplastic.cpp)
-set_target_properties(gman_plastic PROPERTIES OUTPUT_NAME "plastic")
-
-gman_add_plugin(gman_metal shaders/gmanmetal.cpp)
-set_target_properties(gman_metal PROPERTIES OUTPUT_NAME "metal")
-
-gman_add_plugin(gman_paintedplastic shaders/gmanpaintedplastic.cpp)
-set_target_properties(gman_paintedplastic PROPERTIES OUTPUT_NAME "paintedplastic")
-
-gman_add_plugin(gman_shinymetal shaders/gmanshinymetal.cpp)
-set_target_properties(gman_shinymetal PROPERTIES OUTPUT_NAME "shinymetal")
-
-gman_add_plugin(gman_mirror shaders/gmanmirror.cpp)
-set_target_properties(gman_mirror PROPERTIES OUTPUT_NAME "mirror")
-
-gman_add_plugin(gman_glass shaders/gmanglass.cpp)
-set_target_properties(gman_glass PROPERTIES OUTPUT_NAME "glass")
-
-gman_add_plugin(gman_background shaders/gmanbackground.cpp)
-set_target_properties(gman_background PROPERTIES OUTPUT_NAME "background")
+add_subdirectory(shaders/matte)
+add_subdirectory(shaders/plastic)
+add_subdirectory(shaders/metal)
+add_subdirectory(shaders/paintedplastic)
+add_subdirectory(shaders/shinymetal)
+add_subdirectory(shaders/mirror)
+add_subdirectory(shaders/glass)
+add_subdirectory(shaders/background)
 
 # ---------------------------------------------------------------------------
 # gman_rib — the RIB writer, loaded the way a renderer is

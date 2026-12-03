@@ -270,14 +270,18 @@ Open the repo in VS Code and choose "Reopen in Container".
 Surface shaders are C++ plugins that gman loads at run time. A shader
 subclasses `GMANSurfaceShader`, whose header documents the contract, and
 `gman::BSDF` in `gmanbsdf.h` describes the closure the path tracer samples.
-Start from `shaders/gmanmatte.cpp`, the RISpec's matte shader.
+Start from `shaders/matte/matte.cpp`, the RISpec's matte shader.
 
-Build a shader in-tree with `gman_add_plugin` in the root `CMakeLists.txt`:
+Build a shader in-tree in its own folder, `shaders/myshader/`, holding
+`myshader.cpp` and a `CMakeLists.txt`:
 
 ```cmake
-gman_add_plugin(gman_myshader shaders/gmanmyshader.cpp)
+gman_add_plugin(gman_myshader myshader.cpp)
 set_target_properties(gman_myshader PROPERTIES OUTPUT_NAME "myshader")
 ```
+
+Add `add_subdirectory(shaders/myshader)` beside the others in the root
+`CMakeLists.txt`.
 
 `Surface "myshader"` then loads `libmyshader.so`, the name `OUTPUT_NAME`
 gives it. The installed package exports no `gman_add_plugin`, but it ships

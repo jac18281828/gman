@@ -43,7 +43,7 @@
  * opacity at a hit; it overrides bsdf when the path tracer should see more
  * than a Lambert lobe of Cs. The plugin exports GMANGetLoadableInfo
  * (gmanloadable.h), GMANLoadShader and GMANDestroyShader (gmanshader.h).
- * gman's matte shader, shaders/gmanmatte.cpp in the source tree, is a
+ * gman's matte shader, shaders/matte/matte.cpp in the source tree, is a
  * complete example.
  */
 
