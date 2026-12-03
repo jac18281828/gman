@@ -70,7 +70,7 @@ std::size_t channelsOf(int colorType) {
 
 // Makes every libpng call, so the frame libpng may longjmp into holds C state
 // only: no object with a destructor lives here. Returns false when libpng
-// fails; rowStride is the bytes per row of rows.
+// fails or its row size differs from rowStride, the bytes per row of rows.
 bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDepth, int colorType,
               png_bytep const* rows, std::size_t rowStride) noexcept {
   /* initialize png */
@@ -188,9 +188,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
                          : (mode == A) ? PNG_COLOR_TYPE_GRAY
                                        : PNG_COLOR_TYPE_RGB_ALPHA;
 
-  // One row of rowStride per scanline -- yres of them, not xres. A square
-  // Format hid this: the two are equal there, so the buffer happened to
-  // be exactly right.
+  // One row of rowStride per scanline -- yres of them, not xres.
   const auto rowStride = static_cast<std::size_t>(xres) * channelsOf(colorType) * (bitsPerSample / 8);
   auto image_data = std::vector<png_byte>(rowStride * yres);
   auto row_pointers = std::vector<png_bytep>(yres);
