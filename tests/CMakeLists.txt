@@ -491,6 +491,13 @@ set_tests_properties(matrixscalarmultiply PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+add_executable(gman_transformcopy transformcopy_test.cpp)
+target_link_libraries(gman_transformcopy PRIVATE gman)
+add_test(NAME transformcopy COMMAND gman_transformcopy)
+set_tests_properties(transformcopy PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 add_executable(gman_geometrytemplates geometrytemplates_test.cpp)
 target_link_libraries(gman_geometrytemplates PRIVATE gman)
 add_test(NAME geometrytemplates COMMAND gman_geometrytemplates)
