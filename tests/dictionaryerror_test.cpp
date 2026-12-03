@@ -27,13 +27,15 @@
  * carries RIE_BUG at RIE_SEVERE and prints as such.
  */
 
-#include <iostream>
+#include <cstdio>
+#include <fstream>
 #include <sstream>
 #include <string>
 
 #include "check.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
+#include "gmanlog.h"
 
 namespace {
 
@@ -70,11 +72,16 @@ void checkPrintedDiagnosticIsHonest() {
     check(false, "an out-of-range token type throws GMANError");
     return;
   } catch (GMANError& error) {
-    std::ostringstream captured;
-    std::streambuf* const savedBuffer = std::cout.rdbuf(captured.rdbuf());
+    char const logPath[] = "dictionaryerror.log";
+    std::remove(logPath);
+    setScreenOutput(false);
+    setLogFile(logPath);
     GMANHandleError(error);
-    std::cout.rdbuf(savedBuffer);
+    setLogFile("/dev/null");
 
+    std::ifstream in(logPath);
+    std::stringstream captured;
+    captured << in.rdbuf();
     const auto text = captured.str();
     check(text.find("RIE_BUG") != std::string::npos, "the printed diagnostic names RIE_BUG");
     check(text.find("RIE_NOMEM") == std::string::npos, "the printed diagnostic no longer names RIE_NOMEM");

@@ -255,6 +255,18 @@ set_tests_properties(transformpointsnull PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# RiErrorPrint writes through gmanlog at the level its severity maps to
+# instead of straight to std::cout. See tests/errorprintlog_test.cpp.
+add_executable(gman_errorprintlog errorprintlog_test.cpp)
+target_link_libraries(gman_errorprintlog PRIVATE gman)
+
+add_test(NAME errorprintlog
+  COMMAND gman_errorprintlog
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
+set_tests_properties(errorprintlog PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # A world block with no display output -- no Display, or one naming
 # "framebuffer" -- reports RIE_ILLSTATE instead of rendering into
 # gman::OutputX11's 0x0 stub. See tests/worldnodisplay_test.cpp.
