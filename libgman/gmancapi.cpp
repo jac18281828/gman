@@ -582,7 +582,7 @@ extern "C" GMAN_EXPORT RtVoid RiIlluminate(RtLightHandle light, RtBoolean onoff)
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException("RiAreaLightSourceV");
+    reportException("RiIlluminate");
   }
 };
 extern "C" RtVoid RiSurface(RtToken name, ...) {
@@ -949,7 +949,7 @@ extern "C" GMAN_EXPORT RtVoid RiTransformEnd(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
   } catch (...) {
-    reportException("RiTransformBegin");
+    reportException("RiTransformEnd");
   }
 };
 
