@@ -44,7 +44,8 @@ namespace gman {
  * The open world: it owns the primitives added to it, in the order added, and
  * closes into a GMANWorld. The scope that assembles a scene owns the builder;
  * a reader never sees one. It moves and does not copy, as the primitives it
- * owns do not.
+ * owns do not. A builder is not thread-safe: every add, and freeze(), runs on
+ * one thread.
  *
  *   auto builder = gman::WorldBuilder();
  *   builder.add(std::move(primitive));
@@ -77,6 +78,8 @@ private:
  * outlives its source and the primitives live until the last world sharing
  * them goes. clone() is the way back to editing: it returns a builder holding
  * a deep clone of each primitive.
+ *
+ * A frozen world is thread-safe and supports parallel rendering.
  *
  * begin() and end() are const, and the iterators hold no state in the world,
  * so any number of walks run at once:
