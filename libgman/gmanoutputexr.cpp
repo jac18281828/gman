@@ -109,7 +109,7 @@ void writeEXR(std::string const& outputName, int xres, int yres, GMANOutput::Dis
 
 OutputEXR::OutputEXR(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
 
-OutputEXR::~OutputEXR() {};
+OutputEXR::~OutputEXR() = default;
 
 bool OutputEXR::writesFloat() const { return true; }
 
