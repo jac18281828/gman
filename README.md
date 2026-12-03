@@ -121,27 +121,32 @@ whole percent of rows finished, with the time elapsed and an estimate of the tim
 
 ## Poke it
 
-Change one line of `samples/vase.rib` in the unpacked folder and render it again with
-`gman -r gmanraytracer samples/vase.rib`. Each picture starts from the original scene.
-
-| | |
-|---|---|
-| <img src="samples/poke/glass.png" width="320" alt="the vase in glass"><br>**Glass vase.** In the `## Vase` block, make the surface `Surface "glass"` and delete the `Opacity`. | <img src="samples/poke/mirror.png" width="320" alt="the robot's dome as a mirror"><br>**Mirror dome.** Under `# head dome`, make the surface `Surface "mirror" "Kr" [1]`. |
-| <img src="samples/poke/sunlight.png" width="320" alt="the room lit by sunlight"><br>**Sunlight.** Swap the lamp for the sun: `LightSource "distantlight" 2 "intensity" [1.2] "lightcolor" [1 0.95 0.83] "from" [1 3 10] "to" [0 0 1]`. The walls now shadow the room. | <img src="samples/poke/widefov.png" width="320" alt="the room through a wider lens"><br>**Wider lens.** `Projection "perspective" "fov" [55]`. |
-| <img src="samples/poke/onesample.png" width="320" alt="the scene at one sample a pixel"><br>**One sample a pixel.** `PixelSamples 1 1`, and the edges go jagged. | <img src="samples/poke/zbuffer.png" width="320" alt="the scene through the z-buffer renderer"><br>**The z-buffer.** No edit: plain `gman samples/vase.rib` renders the fast preview, without shadows, reflection or refraction. |
-
-### A first scene
-
-Eleven lines, from nothing:
+A scene is a text file, and one changed line changes the picture. Save this as `first.rib`, a red
+plastic sphere on a tiled floor in front of a tiled wall. Run it from the unpacked folder, which
+holds `samples/floor16.tif`, the tile texture:
 
 ```
 Display "first.png" "file" "rgba"
 Format 640 400 1
 Projection "perspective" "fov" [30]
-Translate 0 0 6
+Clipping 0.5 50
+Rotate -4 1 0 0
+Translate 0 0 8
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.2]
 LightSource "distantlight" 2 "from" [-2 2 -3] "to" [0 0 0]
+AttributeBegin
+Surface "paintedplastic" "Ks" [0] "texturename" ["samples/floor16.tif"]
+Color [0.8 0.74 0.63]
+Polygon "P" [-8 -1 -8  8 -1 -8  8 -1 8  -8 -1 8]
+  "st" [0 0  1 0  1 1  0 1]
+AttributeEnd
+AttributeBegin
+Surface "paintedplastic" "Ks" [0] "texturename" ["samples/floor16.tif"]
+Color [0.35 0.55 0.9]
+Polygon "P" [-8 -1 5  -8 7 5  8 7 5  8 -1 5]
+  "st" [0 0  0 1  1 1  1 0]
+AttributeEnd
 Surface "plastic"
 Color [0.9 0.25 0.2]
 Sphere 1 -1 1 360
@@ -152,7 +157,27 @@ WorldEnd
 gman -r gmanraytracer first.rib
 ```
 
-<img src="samples/poke/first.png" width="320" alt="a red plastic sphere">
+Then change one thing at a time and render again. Each picture starts from the file above.
+
+| | |
+|---|---|
+| <img src="samples/poke/first.png" width="320" alt="a red plastic sphere on a tiled floor before a tiled blue wall"><br>**The start.** One distant light from the upper left: a hard shadow on the floor. | <img src="samples/poke/glass.png" width="320" alt="the sphere in glass"><br>**Glass.** Make the red sphere's surface `Surface "glass"`. The ray tracer bends the tiles of the wall and floor through the sphere, upside down. |
+| <img src="samples/poke/light.png" width="320" alt="the sphere lit from the right"><br>**Move the light.** `"from" [3 1 -3]` swings the light to the right and low: the shadow lengthens to the left and climbs the wall. | <img src="samples/poke/area.png" width="320" alt="the sphere under a disk area light"><br>**An area light.** Replace the distant light with the disk below, and the shadow goes soft. |
+
+An area light has size, so its shadow has a penumbra. `arealightsamples` sets the draws per light
+(4 by default): more draws mean less grain.
+
+```
+Option "raytracer" "integer arealightsamples" [32]
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [0.2]
+AttributeBegin
+  AreaLightSource "arealight" 2 "intensity" [14]
+  Translate -1 2.5 -1
+  Rotate -90 1 0 0
+  Disk 0 1.2 360
+AttributeEnd
+```
 
 ## What GMAN renders
 
