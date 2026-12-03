@@ -28,10 +28,11 @@
  */
 
 #include <cstdlib>
-#include <iostream>
+#include <format>
 #include <string>
 
 #include "gmanerror.h"
+#include "gmanlog.h"
 #include "ri.h"
 
 // Global variable
@@ -125,21 +126,28 @@ static RtVoid print(RtInt code, RtInt severity, const char* msg) {
     cd = "RIE_MATH ";
     break;
   }
+  auto level = LOGLVL_ERROR;
   switch (severity) {
   case RIE_INFO:
     sev = "INFO: ";
+    level = LOGLVL_INFO;
     break;
   case RIE_WARNING:
     sev = "WARNING: ";
+    level = LOGLVL_WARNING;
     break;
   case RIE_ERROR:
     sev = "ERROR: ";
+    level = LOGLVL_ERROR;
     break;
   case RIE_SEVERE:
     sev = "SEVERE: ";
+    level = LOGLVL_DISASTER;
     break;
   }
-  std::cout << sev << cd << "-- " << msg << std::endl;
+  if (logEnabled(level)) {
+    logWrite(level, std::format("{}{}-- {}", sev, cd, msg));
+  }
 }
 
 #ifdef __cplusplus
