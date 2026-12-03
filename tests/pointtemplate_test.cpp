@@ -174,9 +174,33 @@ template <typename T> void testMultiplyScalarLeavesItsOperand() {
   expectExact(label<T>("operator*(T) leaves its operand"), p, {1, 2, 3});
 }
 
+template <typename T> gman::Matrix4<T> rowAffineMatrix() {
+  const T entries[4][4] = {{1, 2, 3, 0}, {4, 5, 6, 0}, {7, 8, 9, 0}, {10, 11, 12, 1}};
+  return gman::Matrix4<T>(entries);
+}
+
 template <typename T> void testMatrixMultiply() {
   const auto p = gman::Point<T>(1, 2, 3);
-  expectExact(label<T>("operator*(Matrix4) applies the matrix to a column"), p * sequentialMatrix<T>(), {18, 46, 74});
+  expectExact(label<T>("operator*(Matrix4) applies the matrix to a row"), p * rowAffineMatrix<T>(), {40, 47, 54});
+}
+
+template <typename T> void testMatrixMultiplyTranslates() {
+  const auto p = gman::Point<T>(1, 2, 3);
+  expectExact(label<T>("operator*(Matrix4) by a translation moves the point"), p * gman::trans<T>(10, 20, 30),
+              {11, 22, 33});
+}
+
+template <typename T> void testMatrixMultiplyDividesByW() {
+  const T entries[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {2, 4, 6, 2}};
+  const auto p = gman::Point<T>(1, 2, 3);
+  expectExact(label<T>("operator*(Matrix4) divides by a w of 2"), p * gman::Matrix4<T>(entries),
+              {T(3) / 2, 3, T(9) / 2});
+}
+
+template <typename T> void testMatrixMultiplyLeavesAZeroWUndivided() {
+  const T entries[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {2, 4, 6, 0}};
+  const auto p = gman::Point<T>(1, 2, 3);
+  expectExact(label<T>("operator*(Matrix4) leaves a w of 0 undivided"), p * gman::Matrix4<T>(entries), {3, 6, 9});
 }
 
 template <typename T> gman::Point<T> firstWitness() {
@@ -198,7 +222,7 @@ template <typename T> void testMultiplyScalarRoundsAtItsOwnPrecision() {
 }
 
 template <typename T> void testMatrixMultiplyRoundsAtItsOwnPrecision() {
-  expectClose(label<T>("operator*(Matrix4) of non-dyadic entries"), firstWitness<T>() * columnWitnessMatrix<T>(),
+  expectClose(label<T>("operator*(Matrix4) of non-dyadic entries"), firstWitness<T>() * rowWitnessMatrix<T>(),
               {T(14) / 45, T(62) / 637, T(138) / 2057}, 4);
 }
 
@@ -225,6 +249,9 @@ template <typename T> void runAll() {
   testMultiplyScalar<T>();
   testMultiplyScalarLeavesItsOperand<T>();
   testMatrixMultiply<T>();
+  testMatrixMultiplyTranslates<T>();
+  testMatrixMultiplyDividesByW<T>();
+  testMatrixMultiplyLeavesAZeroWUndivided<T>();
   testAdditionRoundsAtItsOwnPrecision<T>();
   testMultiplyScalarRoundsAtItsOwnPrecision<T>();
   testMatrixMultiplyRoundsAtItsOwnPrecision<T>();

@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <limits>
 #include <numbers>
 #include <string>
@@ -289,14 +290,14 @@ template <typename T> void checkIndexing(std::string const& scalar) {
 }
 
 template <typename T> void checkOutOfLineMembers(std::string const& scalar) {
-  const T translationEntries[4][4] = {{1, 0, 0, 10}, {0, 1, 0, 20}, {0, 0, 1, 30}, {0, 0, 0, 1}};
-  const auto columnTranslation = gman::Matrix4<T>(translationEntries);
+  const T translationEntries[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {10, 20, 30, 1}};
+  const auto rowTranslationOfTen = gman::Matrix4<T>(translationEntries);
 
-  const auto vector = gman::Vector<T>(1, 2, 3) * columnTranslation;
-  check(vector.getX() == 11 && vector.getY() == 22 && vector.getZ() == 33,
-        scalar + ": Vector operator* Matrix4 transforms the vector");
+  const auto vector = gman::Vector<T>(1, 2, 3) * rowTranslationOfTen;
+  check(vector.getX() == 1 && vector.getY() == 2 && vector.getZ() == 3,
+        scalar + ": Vector operator* Matrix4 leaves the translation out");
 
-  const auto point = gman::Point<T>(1, 2, 3) * columnTranslation;
+  const auto point = gman::Point<T>(1, 2, 3) * rowTranslationOfTen;
   check(point == gman::Point<T>(11, 22, 33), scalar + ": Point operator* Matrix4 transforms the point");
   check(point != gman::Point<T>(11, 22, 34), scalar + ": Point operator!= tells points apart");
 
@@ -350,12 +351,18 @@ template <typename T> void assertArrayBridge() {
   static_assert(!std::is_convertible_v<gman::PartnerReal const(*)[4], gman::Matrix4<T>>);
 }
 
+template <typename T> void assertNormalTakesNoMatrix() {
+  static_assert(!std::is_invocable_v<std::multiplies<>, gman::Normal<T> const&, gman::Matrix4<T> const&>);
+  static_assert(std::is_same_v<decltype(std::declval<gman::Normal<T> const&>() * T{}), gman::Vector<T>>);
+}
+
 template <typename T> void assertBridge() {
   assertPointerBridge<gman::Vector, T>();
   assertPointerBridge<gman::Point, T>();
   assertPointerBridge<gman::HPoint, T>();
   assertPointerBridge<gman::Vector4, T>();
   assertArrayBridge<T>();
+  assertNormalTakesNoMatrix<T>();
 }
 
 void checkBridge() {

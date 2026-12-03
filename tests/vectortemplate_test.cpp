@@ -26,6 +26,8 @@
  * the expected and actual values.
  */
 
+#include <cmath>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -194,7 +196,32 @@ template <typename T> void testDivideScalarRoundsAtItsOwnPrecision() {
 
 template <typename T> void testMatrixMultiply() {
   const auto v = gman::Vector<T>(1, 2, 3);
-  expectExact(label<T>("operator*(Matrix4) applies the matrix to a column"), v * sequentialMatrix<T>(), {18, 46, 74});
+  expectExact(label<T>("operator*(Matrix4) applies the matrix to a row"), v * sequentialMatrix<T>(), {38, 44, 50});
+}
+
+template <typename T> void testMatrixMultiplyDropsTranslation() {
+  const auto v = gman::Vector<T>(1, 2, 3);
+  expectExact(label<T>("operator*(Matrix4) by a translation leaves the vector"), v * gman::trans<T>(10, 20, 30),
+              {1, 2, 3});
+}
+
+template <typename T> void testMatrixMultiplyIgnoresW() {
+  const T entries[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {2, 4, 6, 2}};
+  const auto v = gman::Vector<T>(1, 2, 3);
+  expectExact(label<T>("operator*(Matrix4) does not divide by w"), v * gman::Matrix4<T>(entries), {1, 2, 3});
+}
+
+template <typename T> void testMatrixMultiplyIgnoresTheTranslationRow() {
+  constexpr T infinity = std::numeric_limits<T>::infinity();
+  constexpr T nan = std::numeric_limits<T>::quiet_NaN();
+  const T poisoned[4][4] = {{2, 1, 0, 0}, {0, 3, 1, 0}, {1, 0, 4, 0}, {infinity, nan, 5, 1}};
+  const T zeroed[4][4] = {{2, 1, 0, 0}, {0, 3, 1, 0}, {1, 0, 4, 0}, {0, 0, 0, 0}};
+  const auto v = gman::Vector<T>(1, 2, 3);
+  const auto got = v * gman::Matrix4<T>(poisoned);
+  expectExact(label<T>("operator*(Matrix4) with infinity and NaN in row 3"), got,
+              partsOf(v * gman::Matrix4<T>(zeroed)));
+  expectBool(label<T>("operator*(Matrix4) with infinity and NaN in row 3 is finite"),
+             std::isfinite(got.getX()) && std::isfinite(got.getY()) && std::isfinite(got.getZ()), true);
 }
 
 template <typename T> void testDot() {
@@ -289,8 +316,8 @@ template <typename T> void testMultiplyScalarRoundsAtItsOwnPrecision() {
 }
 
 template <typename T> void testMatrixMultiplyRoundsAtItsOwnPrecision() {
-  expectClose(label<T>("operator*(Matrix4) of non-dyadic entries"), firstWitness<T>() * columnWitnessMatrix<T>(),
-              {T(14) / 45, T(62) / 637, T(138) / 2057}, 4);
+  expectClose(label<T>("operator*(Matrix4) of non-dyadic entries"), firstWitness<T>() * rowWitnessMatrix<T>(),
+              {T(1) / 9, T(1) / 49, T(1) / 121}, 4);
 }
 
 template <typename T> void testCrossRoundsAtItsOwnPrecision() {
@@ -325,6 +352,9 @@ template <typename T> void runAll() {
   testDivideScalar<T>();
   testDivideScalarRoundsAtItsOwnPrecision<T>();
   testMatrixMultiply<T>();
+  testMatrixMultiplyDropsTranslation<T>();
+  testMatrixMultiplyIgnoresW<T>();
+  testMatrixMultiplyIgnoresTheTranslationRow<T>();
   testDot<T>();
   testDotRoundsAtItsOwnPrecision<T>();
   testCross<T>();

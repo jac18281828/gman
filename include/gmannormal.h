@@ -28,6 +28,7 @@
 #include <type_traits>
 
 #include "gman/export.h"
+#include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
@@ -49,6 +50,11 @@ public:
   Normal(Point<T> const& a, Point<T> const& b) : Vector<T>(a, b) {}
 
   template <typename U> explicit Normal(Normal<U> const& n) : Vector<T>(n) {}
+
+  using Vector<T>::operator*;
+
+  /// A normal transforms by the inverse transpose of the matrix that moves a point; a matrix product would skip it.
+  Normal operator*(Matrix4<T> const& m) const = delete;
 
   /// The normal with each component divided by f; unlike the inherited Vector::operator/, it stays a Normal.
   Normal operator/(T f) const { return Normal(this->x / f, this->y / f, this->z / f); }

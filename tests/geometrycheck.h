@@ -106,14 +106,6 @@ template <typename T> gman::Matrix4<T> sequentialMatrix() {
   return gman::Matrix4<T>(entries);
 }
 
-template <typename T> gman::Matrix4<T> columnWitnessMatrix() {
-  const T entries[4][4] = {{reciprocal<T, 3>, 0, 0, reciprocal<T, 5>},
-                           {0, reciprocal<T, 7>, 0, reciprocal<T, 13>},
-                           {0, 0, reciprocal<T, 11>, reciprocal<T, 17>},
-                           {0, 0, 0, 1}};
-  return gman::Matrix4<T>(entries);
-}
-
 template <typename T> gman::Matrix4<T> rowWitnessMatrix() {
   const T entries[4][4] = {{reciprocal<T, 3>, 0, 0, 0},
                            {0, reciprocal<T, 7>, 0, 0},

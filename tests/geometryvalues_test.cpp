@@ -137,17 +137,26 @@ template <typename T> void checkMatrixProducts() {
   const auto z = T{5};
   const auto w = T{7};
 
-  const auto columnX = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3];
-  const auto columnY = m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3];
-  const auto columnZ = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3];
+  const auto rowX = x * m[0][0] + y * m[1][0] + z * m[2][0];
+  const auto rowY = x * m[0][1] + y * m[1][1] + z * m[2][1];
+  const auto rowZ = x * m[0][2] + y * m[1][2] + z * m[2][2];
+
+  T affineEntries[4][4];
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
+      affineEntries[i][j] = m[i][j];
+    }
+    affineEntries[i][3] = 0;
+  }
+  affineEntries[3][3] = 1;
+  const auto affine = gman::Matrix4<T>(affineEntries);
 
   const auto point = gman::Point<T>(x, y, z);
-  expectExact(member<T>("Point", "operator*(Matrix4) is the column form with w of 1"), point * m,
-              {columnX, columnY, columnZ});
+  expectExact(member<T>("Point", "operator*(Matrix4) is the row form with w of 1"), point * affine,
+              {rowX + m[3][0], rowY + m[3][1], rowZ + m[3][2]});
 
   const auto vector = gman::Vector<T>(x, y, z);
-  expectExact(member<T>("Vector", "operator*(Matrix4) is the column form with w of 1"), vector * m,
-              {columnX, columnY, columnZ});
+  expectExact(member<T>("Vector", "operator*(Matrix4) is the row form with w of 0"), vector * m, {rowX, rowY, rowZ});
 
   const auto four = gman::Vector4<T>(x, y, z, w);
   expectExact(

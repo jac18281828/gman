@@ -106,7 +106,8 @@ public:
   // scale point by a constant
   Point operator*(T f) const { return Point(x * f, y * f, z * f); }
 
-  /// The point transformed by m: the matrix times the column (x, y, z, 1), translation from column 3.
+  /// The point transformed by m as a row vector: (x, y, z, 1) * m, so translation comes from row 3. x, y and z are
+  /// divided by the product's w when it is neither 0 nor 1.
   Point operator*(Matrix4<T> const& m) const;
 };
 

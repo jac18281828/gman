@@ -138,7 +138,8 @@ public:
   Vector operator*(T f) const { return Vector(x * f, y * f, z * f); }
   Vector operator/(T f) const { return Vector(x / f, y / f, z / f); }
 
-  /// The vector transformed by m: the matrix times the column (x, y, z, 1), translation from column 3.
+  /// The direction transformed by m as a row vector: the 3x3 product (x, y, z) * m, which reads nothing of row 3, so a
+  /// translation, finite or not, leaves the direction unchanged.
   Vector operator*(Matrix4<T> const& m) const;
 };
 
