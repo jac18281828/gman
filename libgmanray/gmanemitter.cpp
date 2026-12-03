@@ -1067,8 +1067,7 @@ EmitterSample solidAngleSample(Emitter const& emitter, GMANPoint const& p, Solid
   result.distance = floatDistance;
   result.Cl = emitter.light->getCl();
   result.pdf = pdf;
-  result.shadowTarget =
-      gman::offsetOrigin(toPoint(draw.point), draw.normal, -wi, gman::primitiveMagnitude(emitter.shape->getBBox()));
+  result.shadowTarget = gman::offsetOrigin(toPoint(draw.point), draw.normal, -wi, emitter.shape->getBBox().magnitude());
   return result;
 }
 
@@ -1110,8 +1109,7 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   // The shadow walk's own end point: the sampled point offset off the
   // emitter's own surface, back toward p, so the walk ends short of that
   // surface rather than on it.
-  result.shadowTarget =
-      gman::offsetOrigin(draw.point, draw.normal, -toEmitter, gman::primitiveMagnitude(emitter.shape->getBBox()));
+  result.shadowTarget = gman::offsetOrigin(draw.point, draw.normal, -toEmitter, emitter.shape->getBBox().magnitude());
   return result;
 }
 

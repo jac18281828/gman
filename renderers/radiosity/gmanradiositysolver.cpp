@@ -243,7 +243,7 @@ RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t e
     receiver.N = mesh.getElement(element).normal;
   }
   GMANRayPrimitive const* primitive = mesh.getElementPrimitive(element);
-  receiver.surfaceMagnitude = gman::primitiveMagnitude(primitive->getBBox());
+  receiver.surfaceMagnitude = primitive->getBBox().magnitude();
   return receiver;
 }
 

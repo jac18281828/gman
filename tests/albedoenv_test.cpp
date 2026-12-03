@@ -177,7 +177,7 @@ void testHitSurfacePointFieldMapping() {
   check(point.s == hit.u && point.t == hit.v, "field mapping: s and t default to u and v");
   check(vectorExactly(point.I, ray.getDirection()), "field mapping: I is the ray's direction");
   check(pointExactly(point.E, ray.getOrigin()), "field mapping: E is the ray's origin");
-  check(point.surfaceMagnitude == gman::primitiveMagnitude(hitPrimitive->getBBox()),
+  check(point.surfaceMagnitude == hitPrimitive->getBBox().magnitude(),
         "field mapping: surfaceMagnitude is the hit primitive's magnitude");
 }
 

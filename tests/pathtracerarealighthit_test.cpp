@@ -277,8 +277,7 @@ bool reflectsOntoEmitter(GMANRaySphere const& mirror, GMANRaySphere const& emitt
     return false;
   }
   const auto reflected = reflectDirection(cameraRay.getDirection(), mirrorHit.normal);
-  const auto origin =
-      gman::offsetOrigin(mirrorHit.point, mirrorHit.normal, reflected, gman::primitiveMagnitude(mirror.getBBox()));
+  const auto origin = gman::offsetOrigin(mirrorHit.point, mirrorHit.normal, reflected, mirror.getBBox().magnitude());
   const auto secondary = GMANRay(origin, reflected);
   auto emitterHit = GMANHit();
   if (!emitter.intersect(secondary, emitterHit)) {

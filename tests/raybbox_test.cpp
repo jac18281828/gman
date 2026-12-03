@@ -195,12 +195,12 @@ void testSphere() {
   checkFiniteWellOrdered("sphere degenerate (zero radius)", zeroRadius.getBBox());
 }
 
-// padBBox's own contribution on the revolution-primitive path
-// (cameraSpaceBBox -> padBBox) is untested by containment/tightness
+// GMANBBox::padded's own contribution on the revolution-primitive path
+// (cameraSpaceBBox -> padded) is untested by containment/tightness
 // alone -- both already carry a tolerance well above the pad's own
 // few-ULP scale, so a mutant returning GMANBBox(camMin, camMax)
 // unpadded still passes them. Assert a literal expected max instead,
-// not one read back from padBBox's own constants: an unrotated sphere's
+// not one read back from the pad constants: an unrotated sphere's
 // exact camera-space corner (computed by hand from unrotatedPlacement's
 // translate-then-scale, not sampled), offset by the pad those constants
 // compute at that corner's own magnitude.

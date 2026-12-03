@@ -54,26 +54,13 @@ inline GMANPoint pointMax(GMANPoint const& a, GMANPoint const& b) {
 constexpr RtFloat kBBoxPadScale = (RtFloat)3.0e-5;
 constexpr RtFloat kBBoxPadFloor = (RtFloat)1.0e-9;
 
-// Pads a camera-space box (min, max already componentwise-ordered) outward
-// by kBBoxPadScale/kBBoxPadFloor's own epsilon.
-inline GMANBBox padBBox(GMANPoint const& min, GMANPoint const& max) {
-  RtFloat const coords[6] = {min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ()};
-  RtFloat magnitude = 0.0;
-  for (RtFloat const coord : coords) {
-    magnitude = GMANMax(magnitude, (RtFloat)std::fabs(coord));
-  }
-  RtFloat const pad = GMANMax(kBBoxPadScale * magnitude, kBBoxPadFloor);
-  return GMANBBox(GMANPoint(min.getX() - pad, min.getY() - pad, min.getZ() - pad),
-                  GMANPoint(max.getX() + pad, max.getY() + pad, max.getZ() + pad));
-}
-
 // Refits an object-space box's eight corners through objectToCamera and
-// pads the result (padBBox above): the standard refit, correct for any
-// affine placement including a shear or a non-uniform scale, though not
-// always the tightest possible box. objectToCamera must be affine -- a
-// projective row is not handled here. Every ray primitive but the polygon
-// (already camera space at construction) calls this from its own
-// transform-taking constructor.
+// pads the result by kBBoxPadScale and kBBoxPadFloor
+// (GMANBBox::padded): the standard refit, correct for any affine placement
+// including a shear or a non-uniform scale, though not always the tightest
+// possible box. objectToCamera must be affine -- a projective row is not
+// handled here. Every ray primitive but the polygon (already camera space
+// at construction) calls this from its own transform-taking constructor.
 inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint const& objMin, GMANPoint const& objMax) {
   RtFloat const xs[2] = {objMin.getX(), objMax.getX()};
   RtFloat const ys[2] = {objMin.getY(), objMax.getY()};
@@ -98,7 +85,7 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
     }
   }
 
-  return padBBox(camMin, camMax);
+  return GMANBBox(camMin, camMax).padded(kBBoxPadScale, kBBoxPadFloor);
 }
 
 // The shared shape of a surface of revolution's object-space bound: x and

@@ -23,38 +23,91 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+
 #include "gmanbbox.h"
 #include "gmanmath.h"
 #include "gmanpoint.h"
 #include "ri.h"
 
-/*
- * RenderMan API GMANBBox
- *
- */
+namespace {
 
-static RtBound defaultBBox = {-RI_INFINITY, RI_INFINITY, -RI_INFINITY, RI_INFINITY, -RI_INFINITY, RI_INFINITY};
-
-GMANBBox::GMANBBox() { *this = defaultBBox; }
-
-GMANBBox::GMANBBox(RtBound bb) { *this = bb; }
-
-GMANBBox::GMANBBox(GMANPoint const& min, GMANPoint const& max) {
-  RtBound const bb = {GMANMin(min.getX(), max.getX()), GMANMax(min.getX(), max.getX()),
-                      GMANMin(min.getY(), max.getY()), GMANMax(min.getY(), max.getY()),
-                      GMANMin(min.getZ(), max.getZ()), GMANMax(min.getZ(), max.getZ())};
-  *this = bb;
+RtFloat centroidAxis(RtFloat lo, RtFloat hi) {
+  constexpr RtFloat kHalf = (RtFloat)0.5;
+  const auto mid = (lo + hi) * kHalf;
+  if (!std::isfinite(mid)) {
+    return 0;
+  }
+  return mid;
 }
 
-GMANBBox& GMANBBox::operator=(const RtBound bb) {
+} // namespace
 
-  for (unsigned int i = 0; i < sizeof(RtBound) / sizeof(RtFloat); i++) {
+GMANBBox::GMANBBox() : lo(-RI_INFINITY, -RI_INFINITY, -RI_INFINITY), hi(RI_INFINITY, RI_INFINITY, RI_INFINITY) {}
 
-    // copy back to back
-    box[i] = bb[i];
+GMANBBox::GMANBBox(GMANPoint const& min, GMANPoint const& max)
+    : lo(GMANMin(min.getX(), max.getX()), GMANMin(min.getY(), max.getY()), GMANMin(min.getZ(), max.getZ())),
+      hi(GMANMax(min.getX(), max.getX()), GMANMax(min.getY(), max.getY()), GMANMax(min.getZ(), max.getZ())) {}
+
+GMANBBox::GMANBBox(const RtBound bound) : lo(bound[0], bound[2], bound[4]), hi(bound[1], bound[3], bound[5]) {}
+
+std::array<RtFloat, 6> GMANBBox::coordinates() const {
+  return {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
+}
+
+GMANBBox GMANBBox::unionWith(GMANBBox const& other) const {
+  return GMANBBox(GMANPoint(GMANMin(lo.getX(), other.lo.getX()), GMANMin(lo.getY(), other.lo.getY()),
+                            GMANMin(lo.getZ(), other.lo.getZ())),
+                  GMANPoint(GMANMax(hi.getX(), other.hi.getX()), GMANMax(hi.getY(), other.hi.getY()),
+                            GMANMax(hi.getZ(), other.hi.getZ())));
+}
+
+GMANPoint GMANBBox::centroid() const {
+  return GMANPoint(centroidAxis(lo.getX(), hi.getX()), centroidAxis(lo.getY(), hi.getY()),
+                   centroidAxis(lo.getZ(), hi.getZ()));
+}
+
+RtFloat GMANBBox::surfaceArea() const {
+  constexpr RtFloat kTwo = 2;
+  const auto dx = hi.getX() - lo.getX();
+  const auto dy = hi.getY() - lo.getY();
+  const auto dz = hi.getZ() - lo.getZ();
+  return kTwo * (dx * dy + dz * (dx + dy));
+}
+
+bool GMANBBox::hasNaN() const {
+  const auto values = coordinates();
+  return std::ranges::any_of(values, [](RtFloat value) { return std::isnan(value); });
+}
+
+bool GMANBBox::isBounded() const {
+  const auto values = coordinates();
+  return std::ranges::all_of(values, [](RtFloat value) { return std::fabs(value) < RI_INFINITY; });
+}
+
+RtFloat GMANBBox::magnitude() const {
+  auto largest = RtFloat{0};
+  for (const auto value : coordinates()) {
+    if (std::fabs(value) >= RI_INFINITY) {
+      return 0;
+    }
+    largest = GMANMax(largest, (RtFloat)std::fabs(value));
   }
+  return largest;
+}
 
-  return *this;
-};
+RtFloat GMANBBox::largestAbsolute() const {
+  auto largest = RtFloat{0};
+  for (const auto value : coordinates()) {
+    largest = GMANMax(largest, (RtFloat)std::fabs(value));
+  }
+  return largest;
+}
 
-GMANBBox& GMANBBox::operator=(const GMANBBox& bb) { return (*this = bb.box); }
+GMANBBox GMANBBox::padded(RtFloat scale, RtFloat floorPad) const {
+  const auto pad = GMANMax(scale * largestAbsolute(), floorPad);
+  return GMANBBox(GMANPoint(lo.getX() - pad, lo.getY() - pad, lo.getZ() - pad),
+                  GMANPoint(hi.getX() + pad, hi.getY() + pad, hi.getZ() + pad));
+}

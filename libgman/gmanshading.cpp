@@ -122,7 +122,7 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   point.t = hit.v;
   point.dPdu = hit.dPdu;
   point.dPdv = hit.dPdv;
-  point.surfaceMagnitude = gman::primitiveMagnitude(hit.primitive->getBBox());
+  point.surfaceMagnitude = hit.primitive->getBBox().magnitude();
   point.shadowOrigin = hit.shadowOrigin;
   point.primitive = hit.primitive;
   return point;

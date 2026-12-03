@@ -42,7 +42,7 @@ namespace gman {
 // Where an element receives light: surfacePoint at its cell's centre, or,
 // for a clipped polygon cell whose centre lies outside, the element's
 // centre and plane normal. N agrees in sign with the element's normal;
-// surfaceMagnitude is gman::primitiveMagnitude of its primitive.
+// surfaceMagnitude is GMANBBox::magnitude of its primitive.
 struct RadiosityReceiver {
   GMANPoint P;
   GMANVector N;

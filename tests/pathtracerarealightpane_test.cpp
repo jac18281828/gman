@@ -118,8 +118,8 @@ void testPaneBetweenSphereAndFloor() {
   pane->setAppearance(paneAppearance);
   builder.add(std::move(paneOwner));
 
-  check(gman::primitiveMagnitude(pane->getBBox()) >= 4.0f * gman::primitiveMagnitude(sphere->getBBox()),
-        "pane: primitiveMagnitude of its own bbox is at least 4x the emitter's");
+  check(pane->getBBox().magnitude() >= 4.0f * sphere->getBBox().magnitude(),
+        "pane: the magnitude of its own bbox is at least 4x the emitter's");
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
   const auto attr = GMANAttributes();

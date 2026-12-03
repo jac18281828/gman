@@ -46,22 +46,6 @@ constexpr std::size_t kBinCount = 16;
 
 constexpr RtFloat kMinDirectionLength = (RtFloat)0.5;
 
-// A camera-space axis coordinate too close to +/-RI_INFINITY (the
-// default box's own bound) to average safely is not expected -- every
-// assigned box is finite -- but the fallback to 0 costs nothing and
-// guards the arithmetic rather than trusting the invariant blindly.
-RtFloat centroidAxis(RtFloat lo, RtFloat hi) {
-  RtFloat const mid = (lo + hi) * (RtFloat)0.5;
-  return std::isfinite(mid) ? mid : (RtFloat)0.0;
-}
-
-GMANPoint boxCentroid(GMANBBox const& box) {
-  GMANPoint const lo = box.getMin();
-  GMANPoint const hi = box.getMax();
-  return GMANPoint(centroidAxis(lo.getX(), hi.getX()), centroidAxis(lo.getY(), hi.getY()),
-                   centroidAxis(lo.getZ(), hi.getZ()));
-}
-
 bool traceable(GMANRay const& ray) {
   GMANPoint const& origin = ray.getOrigin();
   GMANVector const& direction = ray.getDirection();
@@ -80,32 +64,7 @@ bool traceable(GMANRay const& ray) {
   return ray.getTMin() <= ray.getTMax();
 }
 
-bool hasNaNBound(GMANBBox const& box) {
-  GMANPoint const lo = box.getMin();
-  GMANPoint const hi = box.getMax();
-  RtFloat const bounds[6] = {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
-  for (RtFloat const bound : bounds) {
-    if (std::isnan(bound)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 RtFloat axisValue(GMANPoint const& p, int axis) { return axis == 0 ? p.getX() : axis == 1 ? p.getY() : p.getZ(); }
-
-RtFloat surfaceArea(GMANBBox const& box) {
-  GMANPoint const lo = box.getMin();
-  GMANPoint const hi = box.getMax();
-  RtFloat const dx = hi.getX() - lo.getX();
-  RtFloat const dy = hi.getY() - lo.getY();
-  RtFloat const dz = hi.getZ() - lo.getZ();
-  return RtFloat(2.0) * (dx * dy + dz * (dx + dy));
-}
-
-GMANBBox unionOf(GMANBBox const& a, GMANBBox const& b) {
-  return GMANBBox(gman::pointMin(a.getMin(), b.getMin()), gman::pointMax(a.getMax(), b.getMax()));
-}
 
 std::size_t binOf(RtFloat centroid, RtFloat low, RtFloat extent) {
   RtFloat const scaled = (centroid - low) / extent * (RtFloat)kBinCount;
@@ -122,11 +81,11 @@ struct Bin {
     if (other.count == 0) {
       return;
     }
-    bounds = count == 0 ? other.bounds : unionOf(bounds, other.bounds);
+    bounds = count == 0 ? other.bounds : bounds.unionWith(other.bounds);
     count += other.count;
   }
 
-  RtFloat weightedArea() const { return count == 0 ? (RtFloat)0.0 : surfaceArea(bounds) * (RtFloat)count; }
+  RtFloat weightedArea() const { return count == 0 ? (RtFloat)0.0 : bounds.surfaceArea() * (RtFloat)count; }
 };
 
 } // namespace
@@ -209,11 +168,11 @@ void GMANRayBVH::build(GMANWorld const& world) {
     Entry entry;
     entry.primitive = primitive;
     entry.bbox = primitive->getBBox();
-    if (hasNaNBound(entry.bbox)) {
+    if (entry.bbox.hasNaN()) {
       ++nanBoxCount;
       return;
     }
-    entry.centroid = boxCentroid(entry.bbox);
+    entry.centroid = entry.bbox.centroid();
     entry.insertionIndex = index++;
     primitives.push_back(entry);
   };

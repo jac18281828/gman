@@ -128,7 +128,7 @@ class NaNBoxPrimitive : public GMANRayPrimitive {
 public:
   NaNBoxPrimitive() {
     RtBound const bound = {kNaN, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f};
-    bbox = bound;
+    bbox = GMANBBox(bound);
   }
 
   bool intersect(GMANRay const&, GMANHit& hit) const override {

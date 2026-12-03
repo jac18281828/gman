@@ -25,61 +25,57 @@
 
 #pragma once
 
-#include <cmath>
+#include <array>
 
 #include "gman/export.h"
-#include "gmanmath.h"
 #include "gmanpoint.h"
 #include "ri.h"
 
-/*
- * RenderMan API GMANBBox
- *
- * A simple bounding box
- *
- */
-
+/// An axis-aligned bounding box: a value holding its min and max corners, immutable once built.
+///
+/// The default box is unbounded, -RI_INFINITY to RI_INFINITY on every axis, and marks a primitive with no box of its
+/// own. The two-point constructor orders each axis, so min need not sit below max. RtBound enters only through the
+/// explicit constructor, which stores its six values as given, unordered and NaN included. A box is replaced whole,
+/// never edited; every operation on it returns a new value.
 class GMAN_EXPORT GMANBBox {
-private:
-  RtBound box;
-
 public:
   GMANBBox();
-  GMANBBox(RtBound bb);
 
-  // The box spanning min and max, componentwise.
+  /// The box spanning min and max, componentwise.
   GMANBBox(GMANPoint const& min, GMANPoint const& max);
 
-  GMANBBox(const GMANBBox& bb) = default;
+  /// The box of an RtBound's six values, xmin xmax ymin ymax zmin zmax, as given.
+  explicit GMANBBox(const RtBound bound);
 
-  GMANBBox& operator=(const GMANBBox& bb);
+  GMANPoint getMin() const { return lo; }
+  GMANPoint getMax() const { return hi; }
 
-  GMANBBox& operator=(const RtBound bb);
+  /// The componentwise min of the mins and max of the maxes.
+  GMANBBox unionWith(GMANBBox const& other) const;
 
-  operator RtBound&() { return box; };
+  /// Each axis's midpoint, 0 where the midpoint is not finite.
+  GMANPoint centroid() const;
 
-  GMANPoint getMin() const { return GMANPoint(box[0], box[2], box[4]); }
-  GMANPoint getMax() const { return GMANPoint(box[1], box[3], box[5]); }
+  /// 2 * (dx*dy + dz*(dx + dy)).
+  RtFloat surfaceArea() const;
+
+  /// True when any of the six coordinates is NaN.
+  bool hasNaN() const;
+
+  /// True when every coordinate's magnitude is below RI_INFINITY.
+  bool isBounded() const;
+
+  /// The largest absolute coordinate; 0 when any coordinate is at +/-RI_INFINITY, as for the default box. A hit
+  /// point's magnitude scale reads it.
+  RtFloat magnitude() const;
+
+  /// The box grown on every side by max(scale * largest absolute coordinate, floorPad).
+  GMANBBox padded(RtFloat scale, RtFloat floorPad) const;
+
+private:
+  GMANPoint lo;
+  GMANPoint hi;
+
+  std::array<RtFloat, 6> coordinates() const;
+  RtFloat largestAbsolute() const;
 };
-
-namespace gman {
-
-// The largest absolute coordinate over box's own six coordinates, 0 for a box
-// still at its default +/-RI_INFINITY (a primitive with no bbox
-// assigned) -- hitSurfacePoint's own M, gman::SurfacePoint's
-// surfaceMagnitude field.
-inline RtFloat primitiveMagnitude(GMANBBox const& box) {
-  GMANPoint const boxMin = box.getMin();
-  GMANPoint const boxMax = box.getMax();
-  RtFloat const coords[6] = {boxMin.getX(), boxMin.getY(), boxMin.getZ(), boxMax.getX(), boxMax.getY(), boxMax.getZ()};
-  RtFloat magnitude = 0.0;
-  for (RtFloat const coord : coords) {
-    if (std::fabs(coord) >= RI_INFINITY) {
-      return 0.0;
-    }
-    magnitude = GMANMax(magnitude, (RtFloat)std::fabs(coord));
-  }
-  return magnitude;
-}
-
-} // namespace gman

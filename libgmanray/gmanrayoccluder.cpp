@@ -154,7 +154,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
       }
     }
 
-    const auto magnitude = primitiveMagnitude(hitPrimitive->getBBox());
+    const auto magnitude = hitPrimitive->getBBox().magnitude();
     const auto newOrigin = offsetOrigin(hit.point, hit.normal, wi, magnitude);
 
     if (isDelta) {
@@ -249,7 +249,7 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
     // The surface this iteration is leaving, not the Ng the caller
     // passed: that one belongs to the first hit only, a different
     // surface once the walk has crossed it.
-    currentMagnitude = gman::primitiveMagnitude(hitPrimitive->getBBox());
+    currentMagnitude = hitPrimitive->getBBox().magnitude();
     origin = gman::offsetOrigin(hit.point, hit.normal, towardLight, currentMagnitude);
     remaining -= hit.t;
   }

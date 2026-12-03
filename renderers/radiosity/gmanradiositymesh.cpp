@@ -76,7 +76,7 @@ constexpr double kMinPolygonCellArea = 1e-12;
 constexpr std::size_t kMaxResolutionRounds = 6;
 
 // Two nodes of one primitive are the same node within this fraction of
-// its gman::primitiveMagnitude: wide enough for a closed quadric's u = 0
+// its GMANBBox::magnitude: wide enough for a closed quadric's u = 0
 // and u = 1 seam and a pole's row, which differ only by float rounding,
 // and far below any element edge.
 constexpr double kSameNodeScale = 1e-6;
@@ -1015,7 +1015,7 @@ void GMANRadiosityMesh::groupCoincidentNodes() {
   PrimitiveMesh const& mesh = primitiveMeshes.back();
   const auto begin = mesh.nodeOffset;
   const auto count = nodes.size() - begin;
-  const auto magnitude = (double)gman::primitiveMagnitude(mesh.rayPrimitive->getBBox());
+  const auto magnitude = (double)mesh.rayPrimitive->getBBox().magnitude();
   const auto tolerance = kSameNodeScale * magnitude;
   auto extent = 0.0;
   for (auto local = std::size_t{0}; local < count; ++local) {

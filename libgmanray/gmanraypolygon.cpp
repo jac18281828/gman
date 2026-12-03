@@ -333,7 +333,7 @@ void GMANRayPolygon::initGeometry() {
       minP = gman::pointMin(minP, v);
       maxP = gman::pointMax(maxP, v);
     }
-    bbox = gman::padBBox(minP, maxP);
+    bbox = GMANBBox(minP, maxP).padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
   }
 
   if (degenerate)

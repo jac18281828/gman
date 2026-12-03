@@ -460,7 +460,7 @@ void checkSelfShadowSweepAppliesOffset() {
         continue;
       }
 
-      const auto magnitude = gman::primitiveMagnitude(sphere->getBBox());
+      const auto magnitude = sphere->getBBox().magnitude();
       const auto result = tracer.trace(hit.point, grazeR, ng, magnitude);
       if (!colorNear(result, background, kTol)) {
         ++selfHitCount;

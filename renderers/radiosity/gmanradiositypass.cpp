@@ -21,7 +21,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -53,23 +52,6 @@ namespace {
 // box wall about 8 x 8 elements.
 constexpr std::size_t kDefaultElementDivisions = 8;
 
-bool isFiniteBBoxCoordinate(RtFloat coord) { return std::fabs(coord) < RI_INFINITY; }
-
-// True when none of bbox's six coordinates sits at +/-RI_INFINITY: the
-// world's default element size only counts a primitive whose extent is
-// real.
-bool isFiniteBBox(GMANBBox const& bbox) {
-  GMANPoint const lo = bbox.getMin();
-  GMANPoint const hi = bbox.getMax();
-  RtFloat const coords[6] = {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
-  for (RtFloat const coord : coords) {
-    if (!isFiniteBBoxCoordinate(coord)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 // The largest side of the box bounding every finite-bounded primitive in
 // world, divided by kDefaultElementDivisions; 0 with no such primitive.
 RtFloat defaultElementSize(GMANWorld const& world) {
@@ -77,7 +59,7 @@ RtFloat defaultElementSize(GMANWorld const& world) {
   GMANPoint boxMin;
   GMANPoint boxMax;
   for (auto const& primitive : world.ofType<GMANRayPrimitive>()) {
-    if (!isFiniteBBox(primitive.getBBox())) {
+    if (!primitive.getBBox().isBounded()) {
       continue;
     }
     GMANPoint const lo = primitive.getBBox().getMin();
