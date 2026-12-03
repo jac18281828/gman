@@ -4692,6 +4692,15 @@ set_tests_properties(world PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+add_executable(gman_clone clone_test.cpp)
+target_link_libraries(gman_clone PRIVATE gman gman_ray gman_raster gman_internal_headers)
+
+add_test(NAME clone COMMAND gman_clone)
+set_tests_properties(clone PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
 gman_add_plugin(gman_worldprobe worldprobe_renderer_plugin.cpp)
 target_link_libraries(gman_worldprobe PRIVATE gman gman_ray)
 set_target_properties(gman_worldprobe PROPERTIES OUTPUT_NAME "worldprobe")

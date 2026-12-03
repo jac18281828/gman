@@ -92,26 +92,20 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_BLOBBY.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
+// Owns its code, float and string arrays through std::vector: a copy holds
+// arrays of its own.
 class GMANBlobby : public GMANPrimDatStorage {
-private:
-  int* counter;
-  RtVoid copy(GMANBlobby const& b);
-  RtVoid destroy();
-
 protected:
   RtInt nleaf;
   RtInt ncode;
-  RtInt* code;
+  std::vector<RtInt> code;
   RtInt nfloat;
-  RtFloat* floats;
+  std::vector<RtFloat> floats;
   RtInt nstrings;
-  std::string* strings;
+  std::vector<std::string> strings;
 
 public:
   GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], RtInt ns, RtString s[], GMANParameterList p);
-  GMANBlobby(GMANBlobby const& b);
-  ~GMANBlobby();
-  GMANBlobby const& operator=(GMANBlobby const& b);
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -475,27 +469,19 @@ public:
 };
 
 class GMANSubdivisionMesh : public GMANPrimDatStorage {
-private:
-  RtInt* counter;
-  RtVoid copy(GMANSubdivisionMesh const& sbd);
-  RtVoid destroy();
-
 protected:
   RtToken scheme;
 
   RtInt nfaces;
-  RtInt* nvertices;
-  RtInt* vertices;
+  std::vector<RtInt> nvertices;
+  std::vector<RtInt> vertices;
 
   RtInt ntags;
-  GMANSubdivisionTag** tags;
+  std::vector<GMANSubdivisionTag> tags;
 
 public:
   GMANSubdivisionMesh(RtToken schm, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntgs, RtToken tgs[], RtInt numargs[],
                       RtInt iargs[], RtFloat fltargs[], GMANParameterList p);
-  GMANSubdivisionMesh(GMANSubdivisionMesh const& sbd);
-  GMANSubdivisionMesh const& operator=(GMANSubdivisionMesh const& sbd);
-  ~GMANSubdivisionMesh();
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////

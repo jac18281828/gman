@@ -19,11 +19,10 @@
  */
 
 /*
- * GMANSubdivisionTag's own copy constructor and operator= are unreachable
- * from any current call site and so stay untested directly here; CI's
- * sanitizers leg runs this test under ASan, instrumenting every
- * construction and destruction GMANSubdivisionMesh's copy path performs
- * below, not only the ones called directly.
+ * GMANSubdivisionMesh copies its tags through std::vector, so a copy-constructed
+ * or assigned mesh holds tags of its own. CI's sanitizers leg runs this test
+ * under ASan, instrumenting every construction and destruction that copy path
+ * performs below.
  */
 
 #include <vector>
@@ -34,14 +33,14 @@
 
 namespace {
 
-// Exposes GMANSubdivisionMesh's protected tag array to the test through
+// Exposes GMANSubdivisionMesh's protected tags to the test through
 // inherited access, with no new friend on the production class.
 class TestSubdivisionMesh : public GMANSubdivisionMesh {
 public:
   using GMANSubdivisionMesh::GMANSubdivisionMesh;
 
   RtInt tagCount() const { return ntags; }
-  GMANSubdivisionTag const& tagAt(RtInt i) const { return *tags[i]; }
+  GMANSubdivisionTag const& tagAt(RtInt i) const { return tags[i]; }
 };
 
 void checkTags(TestSubdivisionMesh const& mesh, std::string const& label) {

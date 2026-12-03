@@ -28,6 +28,7 @@
 #include <cstring>
 #include <format>
 #include <numbers>
+#include <numeric>
 #include <vector>
 
 #include <math.h>
@@ -188,24 +189,6 @@ bool validBilinearMeshDim(RtInt n) { return n >= 2; }
 ////  GMAN_BLOBBY.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
-RtVoid GMANBlobby::copy(GMANBlobby const& b) {
-  counter = b.counter;
-  *counter += 1;
-  nleaf = b.nleaf;
-  code = b.code;
-  nfloat = b.nfloat;
-  floats = b.floats;
-  nstrings = b.nstrings;
-  strings = b.strings;
-}
-RtVoid GMANBlobby::destroy() {
-  if ((*counter -= 1) == 0) {
-    delete counter;
-    delete[] code;
-    delete[] floats;
-    delete[] strings;
-  }
-}
 GMANBlobby::GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], RtInt ns, RtString s[],
                        GMANParameterList p)
     : GMANPrimDatStorage(p) {
@@ -214,34 +197,13 @@ GMANBlobby::GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], 
   requireNonNegative("nfloat", nf);
   requireNonNegative("nstrings", ns);
 
-  counter = new int;
-  *counter = 1;
-
   nleaf = nlf;
   ncode = ncd;
-  code = new RtInt[ncd];
-  for (auto i = 0; i < ncd; i++)
-    code[i] = cd[i];
+  code.assign(cd, cd + ncd);
   nfloat = nf;
-  floats = new RtFloat[nf];
-  for (auto i = 0; i < nf; i++)
-    floats[i] = f[i];
+  floats.assign(f, f + nf);
   nstrings = ns;
-  strings = new std::string[ns];
-  for (auto i = 0; i < ns; i++)
-    strings[i] = std::string(s[i]);
-}
-GMANBlobby::GMANBlobby(GMANBlobby const& b) : GMANPrimDatStorage(b) { copy(b); }
-GMANBlobby::~GMANBlobby() { destroy(); }
-GMANBlobby const& GMANBlobby::operator=(GMANBlobby const& b) {
-  if (this != &b) {
-    destroy();
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &b;
-    *a1 = *a2;
-    copy(b);
-  }
-  return (*this);
+  strings.assign(s, s + ns);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1076,66 +1038,20 @@ GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, RtInt nf, RtInt nverts[],
                                          RtToken tgs[], RtInt numargs[], RtInt iargs[], RtFloat fargs[],
                                          GMANParameterList p)
     : GMANPrimDatStorage(p) {
-  counter = new RtInt;
-  *counter = 1;
-
   scheme = schm;
   nfaces = nf;
-  nvertices = new RtInt[nfaces];
-  auto j = 0;
-  for (auto i = 0; i < nfaces; i++) {
-    nvertices[i] = nverts[i];
-    j += nverts[i];
-  }
-  vertices = new RtInt[j];
-  for (auto i = 0; i < j; i++)
-    vertices[i] = verts[i];
+  nvertices.assign(nverts, nverts + nfaces);
+  const auto total = std::accumulate(nvertices.begin(), nvertices.end(), RtInt{0});
+  vertices.assign(verts, verts + total);
 
   ntags = ntgs;
-  tags = new GMANSubdivisionTag*[ntags];
-  j = 0;
+  tags.reserve(static_cast<std::size_t>(ntags));
+  auto j = 0;
   auto k = 0;
   for (auto i = 0; i < ntags; i++) {
-    tags[i] = new GMANSubdivisionTag(tgs[i], numargs[i * 2], numargs[i * 2 + 1], &iargs[j], &fargs[k]);
+    tags.push_back(GMANSubdivisionTag(tgs[i], numargs[i * 2], numargs[i * 2 + 1], &iargs[j], &fargs[k]));
     j += numargs[i * 2];
     k += numargs[i * 2 + 1];
-  }
-}
-
-GMANSubdivisionMesh::GMANSubdivisionMesh(GMANSubdivisionMesh const& sbd) : GMANPrimDatStorage(sbd) { copy(sbd); }
-
-GMANSubdivisionMesh const& GMANSubdivisionMesh::operator=(GMANSubdivisionMesh const& sbd) {
-  if (this != &sbd) {
-    destroy();
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &sbd;
-    *a1 = *a2;
-    copy(sbd);
-  }
-  return (*this);
-}
-
-GMANSubdivisionMesh::~GMANSubdivisionMesh() { destroy(); }
-
-RtVoid GMANSubdivisionMesh::copy(GMANSubdivisionMesh const& sbd) {
-  counter = sbd.counter;
-  *counter += 1;
-  scheme = sbd.scheme;
-  nfaces = sbd.nfaces;
-  nvertices = sbd.nvertices;
-  vertices = sbd.vertices;
-  ntags = sbd.ntags;
-  tags = sbd.tags;
-}
-
-RtVoid GMANSubdivisionMesh::destroy() {
-  if (!(*counter -= 1)) {
-    delete counter;
-    delete[] nvertices;
-    delete[] vertices;
-    for (auto i = 0; i < ntags; i++)
-      delete tags[i];
-    delete[] tags;
   }
 }
 
