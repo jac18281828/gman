@@ -77,29 +77,29 @@ public:
     return false;
   };
 
-  RtFloat getArea(RtVoid) { return area; }
+  RtFloat getArea() { return area; }
 
-  int getNumVerts(RtVoid) const { return GMAN_NFACE_VERTS; };
+  int getNumVerts() const { return GMAN_NFACE_VERTS; };
 
-  GMANSurface* getParent(RtVoid) { return parentSurf; };
+  GMANSurface* getParent() { return parentSurf; };
 
   // set color
   RtVoid setColor(const GMANColor& c) { color = c; };
   // get color
-  const GMANColor& getColor(RtVoid) const { return color; };
+  const GMANColor& getColor() const { return color; };
   // get normal
-  const GMANVector& getNormal(RtVoid) const { return normal; };
+  const GMANVector& getNormal() const { return normal; };
   // get nth vertex
   const GMANVertex* getVertex(int n) const { return vertices[n]; };
 
   // RiSides/RiOrientation captured at tessellation time
   RtVoid setSides(RtInt s) { sides = s; };
-  RtInt getSides(RtVoid) const { return sides; };
+  RtInt getSides() const { return sides; };
   RtVoid setOrientation(RtToken o) { orientation = o; };
-  RtToken getOrientation(RtVoid) const { return orientation; };
+  RtToken getOrientation() const { return orientation; };
 
-  RtVoid calcArea(RtVoid);
-  RtVoid calcNormal(RtVoid);
+  RtVoid calcArea();
+  RtVoid calcNormal();
 };
 
 namespace gman {

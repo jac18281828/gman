@@ -73,20 +73,20 @@ RtVoid GMANBitmap::set(int width, int height, const GMANColor& bgcolor) {
 // copy operation
 GMANBitmap& GMANBitmap::operator=(GMANBitmap const& amap) = default;
 
-RtVoid GMANBitmap::freeMemory(RtVoid) {
+RtVoid GMANBitmap::freeMemory() {
   pixels.clear();
   pixels.shrink_to_fit();
   alphas.clear();
   alphas.shrink_to_fit();
 }
 
-RtVoid GMANBitmap::allocMemory(RtVoid) {
+RtVoid GMANBitmap::allocMemory() {
   const int pixelsNeeded = xres * yres;
   pixels.assign((std::size_t)pixelsNeeded, GMANColor());
   alphas.assign((std::size_t)pixelsNeeded, GMANAlpha());
 }
 
-RtVoid GMANBitmap::erase(RtVoid) { fill(background); }
+RtVoid GMANBitmap::erase() { fill(background); }
 
 RtVoid GMANBitmap::fill(const GMANColor& fillColor) {
   for (int x = 0; x < xres; x++) {
@@ -96,6 +96,6 @@ RtVoid GMANBitmap::fill(const GMANColor& fillColor) {
   }
 }
 
-RtInt GMANBitmap::getWidth(RtVoid) const { return xres; }
+RtInt GMANBitmap::getWidth() const { return xres; }
 
-RtInt GMANBitmap::getHeight(RtVoid) const { return yres; }
+RtInt GMANBitmap::getHeight() const { return yres; }

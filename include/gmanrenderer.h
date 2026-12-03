@@ -87,5 +87,5 @@ public:
   /*
    * Each renderer provides its own object manager.
    */
-  virtual GMANPrimitiveFactory* getPrimitiveFactory(RtVoid) = 0;
+  virtual GMANPrimitiveFactory* getPrimitiveFactory() = 0;
 };

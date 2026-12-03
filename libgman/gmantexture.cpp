@@ -339,7 +339,7 @@ void TextureCache::forget(std::string const& name) { textures.erase(name); }
 
 void TextureCache::clear() { textures.clear(); }
 
-TextureCache& textureCache(RtVoid) {
+TextureCache& textureCache() {
   static TextureCache cache;
   return cache;
 }

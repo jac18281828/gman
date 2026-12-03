@@ -52,9 +52,9 @@ private:
   GMANPoint posn;
 
 public:
-  const GMANPoint& getPosn(RtVoid) const { return posn; }
-  const GMANColor& getColor(RtVoid) const { return color; }
-  GMANAlpha const& getAlpha(RtVoid) const { return alpha; }
+  const GMANPoint& getPosn() const { return posn; }
+  const GMANColor& getColor() const { return color; }
+  GMANAlpha const& getAlpha() const { return alpha; }
 
   RtVoid set(const GMANVertex4& v) {
     GMANVector4 c = v.getCoord();
@@ -73,7 +73,7 @@ public:
 
   ~GMANOutputPolygon(); // default destructor
 
-  int getNumVert(RtVoid) { return vertexVec.size(); };
+  int getNumVert() { return vertexVec.size(); };
 
   const GMANPoint& getVertexPosn(int n) { return vertexVec[n].getPosn(); };
 
@@ -89,5 +89,5 @@ public:
     vertexVec.push_back(vert);
   };
 
-  RtVoid reset(RtVoid) { vertexVec.clear(); };
+  RtVoid reset() { vertexVec.clear(); };
 };

@@ -44,9 +44,9 @@ public:
   RtVoid setSeverity(RtInt sev) { severity = sev; }
   RtVoid setMessage(const char* msg) { message = std::string(msg); }
 
-  RtInt getCode(RtVoid) const { return code; }
-  RtInt getSeverity(RtVoid) const { return severity; }
-  const char* getMessage(RtVoid) const { return message.c_str(); }
+  RtInt getCode() const { return code; }
+  RtInt getSeverity() const { return severity; }
+  const char* getMessage() const { return message.c_str(); }
 };
 
 extern RtVoid GMAN_EXPORT GMANHandleError(GMANError&);

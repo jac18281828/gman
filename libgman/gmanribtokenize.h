@@ -204,23 +204,23 @@ public:
     value.intVal = i;
   };
 
-  TokenType getType(RtVoid) const { return type; };
+  TokenType getType() const { return type; };
 
   operator TokenType() { return getType(); }
 
-  RtToken getRtToken(RtVoid) const { return (RtToken)value.stringVal.c_str(); }
+  RtToken getRtToken() const { return (RtToken)value.stringVal.c_str(); }
 
   operator RtToken() { return getRtToken(); }
 
-  const std::string& getString(RtVoid) const { return value.stringVal; }
+  const std::string& getString() const { return value.stringVal; }
 
   operator std::string() { return getString(); }
 
-  RtFloat getReal(RtVoid) const { return value.real; }
+  RtFloat getReal() const { return value.real; }
 
   operator RtFloat() { return getReal(); }
 
-  RtInt getInt(RtVoid) const { return value.intVal; }
+  RtInt getInt() const { return value.intVal; }
 
   operator long() { return getInt(); };
 };

@@ -46,7 +46,7 @@ class GMANLoadableRenderer : public GMANRenderer, GMANLoadable {
 
 public:
   // public types
-  typedef GMANRenderer* (*LoadRendererFnc)(RtVoid);
+  typedef GMANRenderer* (*LoadRendererFnc)();
 
   static const char* LoadRendererFncName;
 
@@ -84,5 +84,5 @@ public:
   /*
    * Each renderer provides its own object manager.
    */
-  virtual GMANPrimitiveFactory* getPrimitiveFactory(RtVoid);
+  virtual GMANPrimitiveFactory* getPrimitiveFactory();
 };

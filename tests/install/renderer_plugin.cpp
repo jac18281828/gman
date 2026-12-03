@@ -54,7 +54,7 @@ public:
     logWrite(LOGLVL_DEBUG, "wrote the offset origin to the first pixel");
   }
 
-  GMANPrimitiveFactory* getPrimitiveFactory(RtVoid) override { return &primitiveFactory; }
+  GMANPrimitiveFactory* getPrimitiveFactory() override { return &primitiveFactory; }
 
 private:
   GMANRayPrimitiveFactory primitiveFactory;

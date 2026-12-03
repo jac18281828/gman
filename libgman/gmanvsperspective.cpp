@@ -74,6 +74,6 @@ bool VSPerspective::facesCamera(GMANPoint const& position, GMANVector const& nor
   return normal.dot(GMANVector(position)) > 0;
 }
 
-RtMatrix const& VSPerspective::getProjMatrix(RtVoid) const { return mtrx.get(); }
+RtMatrix const& VSPerspective::getProjMatrix() const { return mtrx.get(); }
 
 } // namespace gman

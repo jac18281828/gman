@@ -121,21 +121,21 @@ RtVoid* GMANLoadable::loadSymbol(const char* symName) {
 }
 
 // get name of DSO
-const char* GMANLoadable::getName(RtVoid) const {
+const char* GMANLoadable::getName() const {
   if ((objInfo == NULL) || (objInfo->name == NULL))
     return "Unknown";
   return objInfo->name;
 }
 
 // get author of DSO
-const char* GMANLoadable::getAuthor(RtVoid) const {
+const char* GMANLoadable::getAuthor() const {
   if ((objInfo == NULL) || (objInfo->author == NULL))
     return "Unknown";
   return objInfo->author;
 }
 
 // get description of DSO
-const char* GMANLoadable::getDescription(RtVoid) const {
+const char* GMANLoadable::getDescription() const {
   if ((objInfo == NULL) || (objInfo->description == NULL))
     return "Unknown";
   return objInfo->description;

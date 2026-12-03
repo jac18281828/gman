@@ -46,7 +46,7 @@ public:
 
   virtual bool facesCamera(GMANPoint const& position, GMANVector const& normal) const;
 
-  virtual const RtMatrix& getProjMatrix(RtVoid) const;
+  virtual const RtMatrix& getProjMatrix() const;
 };
 
 } // namespace gman

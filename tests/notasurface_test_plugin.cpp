@@ -36,7 +36,7 @@ namespace gmanshader {
 
 class notasurface : public GMANVolumeShader {
 public:
-  ShaderType getType(RtVoid) const { return VOLUME; }
+  ShaderType getType() const { return VOLUME; }
   GMANColor const& computeCi(GMANVolumeEnv& ve);
   GMANColor const& computeOi(GMANVolumeEnv& ve);
 };

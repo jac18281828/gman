@@ -209,23 +209,23 @@ public:
 
   /******* CAMERA OPTIONS *******/
   RtVoid setFormat(RtInt xres, RtInt yres, RtFloat aspect);
-  const FormatStruct getFormat(RtVoid) const;
+  const FormatStruct getFormat() const;
 
   RtVoid setFrameAspectRatio(RtFloat ar);
-  RtFloat getFrameAspectRatio(RtVoid) const;
+  RtFloat getFrameAspectRatio() const;
 
   RtVoid setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top);
 
-  const ScreenWindowStruct getScreenWindow(RtVoid) const;
+  const ScreenWindowStruct getScreenWindow() const;
 
   // The frame's raster size and crop rectangle. A size or bound the frame
   // aspect ratio, pixel aspect ratio or crop window takes beyond RtInt's
   // range saturates at its end, and a NaN reads as 0.
-  const RasterInfo getRasterInfo(RtVoid) const;
+  const RasterInfo getRasterInfo() const;
 
   RtVoid setCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat ymax);
 
-  const CropWindowStruct& getCropWindow(RtVoid) const { return cropWindow; };
+  const CropWindowStruct& getCropWindow() const { return cropWindow; };
 
   RtVoid setProjection(std::string n, GMANParameterList& p);
 
@@ -233,7 +233,7 @@ public:
 
   RtVoid setClipping(RtFloat nearDist, RtFloat farDist);
 
-  const ClippingStruct& getClipping(RtVoid) const { return clipping; };
+  const ClippingStruct& getClipping() const { return clipping; };
 
   RtVoid setDepthOfField(RtFloat fstop, RtFloat flength, RtFloat fdistance);
 
@@ -241,74 +241,74 @@ public:
 
   RtVoid setShutter(RtFloat mn, RtFloat mx);
 
-  const ShutterStruct& getShutter(RtVoid) const { return shutter; };
+  const ShutterStruct& getShutter() const { return shutter; };
 
   RtVoid setCameraToWorld(GMANMatrix4 const& m);
-  GMANMatrix4 const& getCameraToWorld(RtVoid) const;
+  GMANMatrix4 const& getCameraToWorld() const;
 
   /******* DISPLAY OPTIONS *******/
   RtVoid setPixelVariance(RtFloat var);
   // The allowed error of a pixel's estimate, absolute and in linear output;
   // 0 until RiPixelVariance sets it, which asks for no early stop.
-  RtFloat getPixelVariance(RtVoid) const { return pixelVariance; };
+  RtFloat getPixelVariance() const { return pixelVariance; };
 
   // Stores each count rounded to the nearest integer and held in [1, 16]; a NaN
   // stores 1.
   RtVoid setPixelSamples(RtFloat xsamples, RtFloat ysamples);
-  const PixelSamplesStruct& getPixelSamples(RtVoid) const { return pixelSamples; };
+  const PixelSamplesStruct& getPixelSamples() const { return pixelSamples; };
 
   RtVoid setPixelFilter(RtFilterFunc ff, RtFloat xw, RtFloat yw);
-  const PixelFilterStruct& getPixelFilter(RtVoid) const { return pixelFilter; };
+  const PixelFilterStruct& getPixelFilter() const { return pixelFilter; };
 
   RtVoid setExposure(RtFloat gn, RtFloat gmm);
-  const ExposureStruct& getExposure(RtVoid) const { return exposure; };
+  const ExposureStruct& getExposure() const { return exposure; };
 
   RtVoid setImager(std::string nm, GMANParameterList const& p);
-  const GMANImagerShader* getImager(RtVoid) const { return imager; };
+  const GMANImagerShader* getImager() const { return imager; };
 
   RtVoid setColorQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
 
-  const QuantizeStruct& getColorQuantize(RtVoid) const { return colorQuantize; };
+  const QuantizeStruct& getColorQuantize() const { return colorQuantize; };
 
   // Whether Quantize "rgba" set the request getColorQuantize returns, as
   // opposed to its defaults. Quantize "z" leaves it unchanged. A copy of
   // this GMANOptions carries it.
-  bool isColorQuantizeSet(RtVoid) const { return colorQuantizeSet; };
+  bool isColorQuantizeSet() const { return colorQuantizeSet; };
 
   RtVoid setDepthQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
 
-  const QuantizeStruct& getDepthQuantize(RtVoid) const { return depthQuantize; };
+  const QuantizeStruct& getDepthQuantize() const { return depthQuantize; };
 
   RtVoid setDisplay(std::string nm, std::string tp, std::string md, GMANParameterList& p);
 
-  const DisplayStruct& getDisplay(RtVoid) const { return display; };
+  const DisplayStruct& getDisplay() const { return display; };
 
   /******* ADDITIONAL OPTIONS *******/
   RtVoid setHider(std::string nm, GMANParameterList& p);
-  const HiderStruct& getHider(RtVoid) const { return hider; };
+  const HiderStruct& getHider() const { return hider; };
 
   RtVoid setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn);
-  const GMANColorSamples& getColorSamples(RtVoid) const { return colorSamples; };
+  const GMANColorSamples& getColorSamples() const { return colorSamples; };
 
   RtVoid setRelativeDetail(RtFloat rd);
-  RtFloat getRelativeDetail(RtVoid) const { return relativeDetail; };
+  RtFloat getRelativeDetail() const { return relativeDetail; };
 
   RtVoid setBackground(const GMANColor& bgcolor) { background = bgcolor; }
 
-  const GMANColor& getBackground(RtVoid) const { return background; }
+  const GMANColor& getBackground() const { return background; }
 
   RtVoid setIndirectPass(std::string const& name);
-  std::string const& getIndirectPass(RtVoid) const { return indirectPass; };
+  std::string const& getIndirectPass() const { return indirectPass; };
 
   // The camera-space length Option "radiosity" "float elementsize" set,
   // or 0 when no such Option has run yet.
   RtVoid setRadiosityElementSize(RtFloat size);
-  RtFloat getRadiosityElementSize(RtVoid) const { return radiosityElementSize; };
+  RtFloat getRadiosityElementSize() const { return radiosityElementSize; };
 
   // Paths per slot for the path tracer, Option "pathtracer" "integer samples"
   // ["<n>"]; 4 until such an Option sets it.
   RtVoid setPathtracerSamples(RtInt samples);
-  RtInt getPathtracerSamples(RtVoid) const { return pathtracerSamples; };
+  RtInt getPathtracerSamples() const { return pathtracerSamples; };
 
   // Stores one Option parameter under the Option's name and the parameter's
   // identifier: the token without class, type or quantity, so "integer
@@ -326,5 +326,5 @@ public:
   // parameters the typed accessors above read are absent here.
   NamedOptionValue const* getNamedOption(std::string const& option, std::string const& parameter) const;
 
-  const OutputDefaults& getOutputDefaults(RtVoid) const;
+  const OutputDefaults& getOutputDefaults() const;
 };

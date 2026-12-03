@@ -200,8 +200,8 @@ public:
   bool allowed(CommandIdentity& cid);
 
   /* Attributes and transform state */
-  bool sameAttribs(RtVoid);
-  bool sameTransform(RtVoid);
+  bool sameAttribs();
+  bool sameTransform();
 
   /* Motion block */
   RtVoid setTransform(GMANMatrix4& m);

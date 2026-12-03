@@ -41,7 +41,7 @@ public:
   explicit countingvolume(GMANParameterList const& /*parameters*/) { ++countingVolumeLiveCount(); }
   ~countingvolume() override { --countingVolumeLiveCount(); }
 
-  ShaderType getType(RtVoid) const override { return VOLUME; }
+  ShaderType getType() const override { return VOLUME; }
   GMANColor const& computeCi(GMANVolumeEnv& ve) override { return ve.Ci; }
   GMANColor const& computeOi(GMANVolumeEnv& ve) override { return ve.Oi; }
 };

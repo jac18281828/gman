@@ -61,7 +61,7 @@ GMANFace::GMANFace(GMANFace const& source, GMANVertex** verts, GMANSurface* p)
 // default destructor
 GMANFace::~GMANFace() = default;
 
-RtVoid GMANFace::calcArea(RtVoid) {
+RtVoid GMANFace::calcArea() {
   auto result = GMANVector();
 
   auto va = GMANVector(vertices[0]->getLocation(), vertices[1]->getLocation());
@@ -75,7 +75,7 @@ RtVoid GMANFace::calcArea(RtVoid) {
   area += gman::magnitude(result) / 2.0;
 }
 
-RtVoid GMANFace::calcNormal(RtVoid) {
+RtVoid GMANFace::calcNormal() {
   auto va = GMANVector(vertices[0]->getLocation(), vertices[1]->getLocation());
   auto vb = GMANVector(vertices[0]->getLocation(), vertices[2]->getLocation());
 

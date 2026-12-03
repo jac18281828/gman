@@ -169,6 +169,6 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
 
 RtVoid OutputJPEG::setQuality(int q) { quality = q; }
 
-int OutputJPEG::getQuality(RtVoid) { return quality; }
+int OutputJPEG::getQuality() { return quality; }
 
 } // namespace gman

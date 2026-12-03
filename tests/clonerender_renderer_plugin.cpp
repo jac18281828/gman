@@ -71,7 +71,7 @@ public:
     loaded.render(secondClone, frameBuffer, viewingSys, options, attributes);
   }
 
-  GMANPrimitiveFactory* getPrimitiveFactory(RtVoid) override { return loaded.getPrimitiveFactory(); }
+  GMANPrimitiveFactory* getPrimitiveFactory() override { return loaded.getPrimitiveFactory(); }
 
 private:
   GMANLoadableRenderer loaded;

@@ -74,7 +74,7 @@ RtToken GMANRenderMan::Declare(const char* name, const char* declaration) {
 
   return const_cast<RtToken>(name);
 }
-RtObjectHandle GMANRenderMan::ObjectBegin(RtVoid) {
+RtObjectHandle GMANRenderMan::ObjectBegin() {
   RtInt t = lastObjectHandle;
   lastObjectHandle += 1;
 

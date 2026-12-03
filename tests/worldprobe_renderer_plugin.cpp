@@ -55,7 +55,7 @@ public:
     records().push_back(static_cast<std::size_t>(std::ranges::distance(world)));
   }
 
-  GMANPrimitiveFactory* getPrimitiveFactory(RtVoid) override { return &primitiveFactory; }
+  GMANPrimitiveFactory* getPrimitiveFactory() override { return &primitiveFactory; }
 
 private:
   GMANRayPrimitiveFactory primitiveFactory;

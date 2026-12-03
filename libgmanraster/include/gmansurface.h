@@ -88,10 +88,10 @@ public:
   };
 
   // return unsent flux
-  RtFloat getUnsentFlux(RtVoid) { throw GMANError(RIE_SYSTEM, RIE_ERROR, "Not implemented"); }
+  RtFloat getUnsentFlux() { throw GMANError(RIE_SYSTEM, RIE_ERROR, "Not implemented"); }
 
   // return the parent body
-  GMANBody* getParent(RtVoid) { return parentBody; };
+  GMANBody* getParent() { return parentBody; };
 
-  const GMANPoint& getCenter(RtVoid) const { return center; };
+  const GMANPoint& getCenter() const { return center; };
 };

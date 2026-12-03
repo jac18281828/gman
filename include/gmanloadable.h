@@ -56,7 +56,7 @@ public:
    * here made the call through this pointer an incompatible function type,
    * which UBSan reports as undefined behavior. objInfo below is const, so the
    * result still converts on assignment; the plugin ABI is unchanged. */
-  typedef GMANLoadableObjectInfo* (*LoadInfoFnc)(RtVoid);
+  typedef GMANLoadableObjectInfo* (*LoadInfoFnc)();
 
   static const char* getInfoFncName;
 
@@ -82,11 +82,11 @@ public:
   ~GMANLoadable(); // default destructor
 
   // get name of DSO
-  const char* getName(RtVoid) const;
+  const char* getName() const;
 
   // get author of DSO
-  const char* getAuthor(RtVoid) const;
+  const char* getAuthor() const;
 
   // get description of DSO
-  const char* getDescription(RtVoid) const;
+  const char* getDescription() const;
 };

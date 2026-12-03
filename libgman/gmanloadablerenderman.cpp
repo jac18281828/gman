@@ -37,7 +37,7 @@ public:
   using GMANLoadable::GMANLoadable;
 
   GMANRenderMan* load() {
-    typedef GMANRenderMan* (*LoadRenderManFnc)(RtVoid);
+    typedef GMANRenderMan* (*LoadRenderManFnc)();
     LoadRenderManFnc loadRenderManFnc = reinterpret_cast<LoadRenderManFnc>(loadSymbol("GMANLoadRenderMan"));
 
     if (loadRenderManFnc == nullptr) {

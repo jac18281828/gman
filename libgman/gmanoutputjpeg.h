@@ -51,7 +51,7 @@ public:
   RtVoid setQuality(int q);
 
   /* get the current jpeg quality */
-  int getQuality(RtVoid);
+  int getQuality();
 
 protected:
   RtVoid writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,

@@ -51,8 +51,8 @@ protected:
   // these may be overridden by a specific output device
   // depending on how it allocates or frees it's memory
 
-  virtual RtVoid freeMemory(RtVoid);
-  virtual RtVoid allocMemory(RtVoid);
+  virtual RtVoid freeMemory();
+  virtual RtVoid allocMemory();
 
 public:
   GMANBitmap(); // default constructor
@@ -100,7 +100,7 @@ public:
   };
 
   // Erase bitmap to background color
-  RtVoid erase(RtVoid);
+  RtVoid erase();
 
   // Fill bitmap to specified color
   RtVoid fill(const GMANColor& fillColor);

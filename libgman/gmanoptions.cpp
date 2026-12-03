@@ -49,7 +49,7 @@ namespace {
 template <typename Typed>
 void bindLoadableShader(std::shared_ptr<GMANLoadableShader>& module, Typed*& typed, std::string const& requestName,
                         std::string const& name, GMANParameterList const& pl, GMANShader::ShaderType expected,
-                        Typed* (GMANLoadableShader::*getter)(RtVoid)) {
+                        Typed* (GMANLoadableShader::*getter)()) {
   auto resolved = gman::resolveLoadableShader(requestName, name, pl, expected);
   if (!resolved) {
     module.reset();
@@ -135,7 +135,7 @@ RtVoid GMANOptions::setFormat(RtInt xres, RtInt yres, RtFloat aspect) {
   format.yres = yres;
   format.pixelAspectRatio = aspect;
 }
-const GMANOptions::FormatStruct GMANOptions::getFormat(RtVoid) const {
+const GMANOptions::FormatStruct GMANOptions::getFormat() const {
   if (format.xres > 0 && format.pixelAspectRatio > 0)
     return format;
 
@@ -154,7 +154,7 @@ const GMANOptions::FormatStruct GMANOptions::getFormat(RtVoid) const {
 
 RtVoid GMANOptions::setFrameAspectRatio(RtFloat ar) { frameAspectRatio = ar; }
 
-RtFloat GMANOptions::getFrameAspectRatio(RtVoid) const {
+RtFloat GMANOptions::getFrameAspectRatio() const {
   if (frameAspectRatio == -1) {
     FormatStruct f = getFormat();
     return f.xres * f.pixelAspectRatio / f.yres;
@@ -170,7 +170,7 @@ RtVoid GMANOptions::setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom,
   screenWindow.bottom = bottom;
   screenWindow.top = top;
 }
-const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow(RtVoid) const {
+const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow() const {
   if (screenWindowSet == true) {
     return screenWindow;
   }
@@ -190,7 +190,7 @@ const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow(RtVoid) const
   return sw;
 }
 
-const GMANOptions::RasterInfo GMANOptions::getRasterInfo(RtVoid) const {
+const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
   RasterInfo ri;
   FormatStruct f = getFormat();
   RtFloat farDist = getFrameAspectRatio();
@@ -238,7 +238,7 @@ RtVoid GMANOptions::setShutter(RtFloat mn, RtFloat mx) {
 
 RtVoid GMANOptions::setCameraToWorld(GMANMatrix4 const& m) { cameraToWorld = m; }
 
-GMANMatrix4 const& GMANOptions::getCameraToWorld(RtVoid) const { return cameraToWorld; }
+GMANMatrix4 const& GMANOptions::getCameraToWorld() const { return cameraToWorld; }
 
 // ******* ******* DISPLAY OPTIONS ******* *******
 RtVoid GMANOptions::setPixelVariance(RtFloat var) { pixelVariance = var; }
@@ -321,4 +321,4 @@ GMANOptions::NamedOptionValue const* GMANOptions::getNamedOption(std::string con
   return &byParameter->second;
 }
 
-const GMANOptions::OutputDefaults& GMANOptions::getOutputDefaults(RtVoid) const { return outputDefaults; }
+const GMANOptions::OutputDefaults& GMANOptions::getOutputDefaults() const { return outputDefaults; }

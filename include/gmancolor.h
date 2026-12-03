@@ -77,15 +77,15 @@ public:
   bool operator<(const GMANColorBase& c) const { return ((r < c.r) && (g < c.g) && (b < c.b)); }
 
   // Red values
-  inline SampleType getRed(RtVoid) const { return r; };
+  inline SampleType getRed() const { return r; };
   inline RtVoid setRed(SampleType rval) { r = rval; };
 
   // Green values
-  inline SampleType getGreen(RtVoid) const { return g; };
+  inline SampleType getGreen() const { return g; };
   inline RtVoid setGreen(SampleType gval) { g = gval; };
 
   // Blue values
-  inline SampleType getBlue(RtVoid) const { return b; };
+  inline SampleType getBlue() const { return b; };
   inline RtVoid setBlue(SampleType bval) { b = bval; };
 
   // add a color value
@@ -114,7 +114,7 @@ public:
   };
 
   // get max color sample
-  SampleType maxSampleValue(RtVoid) {
+  SampleType maxSampleValue() {
     SampleType maxval;
 
     maxval = GMANMax(r, g);

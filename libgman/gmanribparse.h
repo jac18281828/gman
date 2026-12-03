@@ -156,7 +156,7 @@ public:
    * that have not already been registered
    */
 
-  virtual RtVoid addHandlers(RtVoid) {}
+  virtual RtVoid addHandlers() {}
 
   /*
    * parse the rib file and take any specified action based on the rib stream.
@@ -164,10 +164,10 @@ public:
    * parse searches the rib input stream for rib keyword tokens and then
    * searches for a registered rib token handler
    */
-  RtVoid parse(RtVoid);
+  RtVoid parse();
 
 private:
-  RtVoid addDefaultHandlers(RtVoid);
+  RtVoid addDefaultHandlers();
 
   const GMANToken& peekToken();
   const GMANToken& nextToken();
@@ -183,7 +183,7 @@ private:
   // call can leak the token by forgetting to release it.
   std::string copyStringToken();
 
-  TokenVector parseArray(RtVoid);
+  TokenVector parseArray();
 
   // counts[i] is the element count actually supplied for parms[i], the
   // same index space as tokens/parms -- index-aligned by construction
@@ -206,7 +206,7 @@ private:
 
   // the token-dispatch loop, run once for the top-level file and once more,
   // re-entrantly, for each nested ReadArchive
-  RtVoid parseStream(RtVoid);
+  RtVoid parseStream();
 
   // opens path, transparently decompressing it first if it is gzip'd
   // (detected by magic bytes, not by extension)
@@ -219,104 +219,104 @@ private:
 
   // releases every buffer parseParameterList allocated for the request just
   // dispatched
-  RtVoid freePendingParams(RtVoid);
+  RtVoid freePendingParams();
 
-  RtVoid parseOption(RtVoid);
-  RtVoid parseDisplay(RtVoid);
-  RtVoid parseFormat(RtVoid);
-  RtVoid parseProjection(RtVoid);
-  RtVoid parseGeometricApproximation(RtVoid);
-  RtVoid parseShadingInterpolation(RtVoid);
-  RtVoid parseShadingRate(RtVoid);
-  RtVoid parseOrientation(RtVoid);
-  RtVoid parseReverseOrientation(RtVoid);
-  RtVoid parsePixelSamples(RtVoid);
-  RtVoid parsePixelVariance(RtVoid);
-  RtVoid parseExposure(RtVoid);
-  RtVoid parseQuantize(RtVoid);
-  RtVoid parseDepthOfField(RtVoid);
-  RtVoid parseShutter(RtVoid);
-  RtVoid parseHider(RtVoid);
-  RtVoid parseColorSamples(RtVoid);
-  RtVoid parseCropWindow(RtVoid);
-  RtVoid parseScreenWindow(RtVoid);
-  RtVoid parseClipping(RtVoid);
-  RtVoid parseDeclare(RtVoid);
-  RtVoid parseAttribute(RtVoid);
-  RtVoid parseColor(RtVoid);
-  RtVoid parseOpacity(RtVoid);
+  RtVoid parseOption();
+  RtVoid parseDisplay();
+  RtVoid parseFormat();
+  RtVoid parseProjection();
+  RtVoid parseGeometricApproximation();
+  RtVoid parseShadingInterpolation();
+  RtVoid parseShadingRate();
+  RtVoid parseOrientation();
+  RtVoid parseReverseOrientation();
+  RtVoid parsePixelSamples();
+  RtVoid parsePixelVariance();
+  RtVoid parseExposure();
+  RtVoid parseQuantize();
+  RtVoid parseDepthOfField();
+  RtVoid parseShutter();
+  RtVoid parseHider();
+  RtVoid parseColorSamples();
+  RtVoid parseCropWindow();
+  RtVoid parseScreenWindow();
+  RtVoid parseClipping();
+  RtVoid parseDeclare();
+  RtVoid parseAttribute();
+  RtVoid parseColor();
+  RtVoid parseOpacity();
   // shader name, then a sequence int, then a parameter list -- the shape
   // parseLightSource and parseAreaLightSource both parse, differing only
   // in which RenderMan call the parsed shader name and parameter list
   // reach.
   RtVoid parseLightRequest(std::string const& request,
                            RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*));
-  RtVoid parseLightSource(RtVoid);
-  RtVoid parseAreaLightSource(RtVoid);
-  RtVoid parseSurface(RtVoid);
-  RtVoid parseCoordinateSystem(RtVoid);
-  RtVoid parseIdentity(RtVoid);
-  RtVoid parseTransform(RtVoid);
-  RtVoid parseConcatTransform(RtVoid);
-  RtVoid parseTranslate(RtVoid);
-  RtVoid parseRotate(RtVoid);
-  RtVoid parseScale(RtVoid);
-  RtVoid parseSphere(RtVoid);
-  RtVoid parseCone(RtVoid);
-  RtVoid parseCylinder(RtVoid);
-  RtVoid parseSides(RtVoid);
-  RtVoid parseHyperboloid(RtVoid);
-  RtVoid parseParaboloid(RtVoid);
-  RtVoid parseTorus(RtVoid);
-  RtVoid parseDisk(RtVoid);
-  RtVoid parsePolygon(RtVoid);
-  RtVoid parseGeneralPolygon(RtVoid);
-  RtVoid parsePoints(RtVoid);
-  RtVoid parsePointsPolygons(RtVoid);
-  RtVoid parsePointsGeneralPolygons(RtVoid);
-  RtVoid parsePatch(RtVoid);
-  RtVoid parseNuPatch(RtVoid);
-  RtVoid parsePatchMesh(RtVoid);
-  RtVoid parseTextureCoordinates(RtVoid);
-  RtVoid parseMotionBegin(RtVoid);
-  RtVoid parseMotionEnd(RtVoid);
-  RtVoid parseObjectBegin(RtVoid);
-  RtVoid parseObjectEnd(RtVoid);
-  RtVoid parseReadArchive(RtVoid);
-  RtVoid parseObjectInstance(RtVoid);
-  RtVoid parseBasis(RtVoid);
-  RtVoid parseAtmosphere(RtVoid);
-  RtVoid parseDisplacement(RtVoid);
-  RtVoid parseImager(RtVoid);
-  RtVoid parseIlluminate(RtVoid);
+  RtVoid parseLightSource();
+  RtVoid parseAreaLightSource();
+  RtVoid parseSurface();
+  RtVoid parseCoordinateSystem();
+  RtVoid parseIdentity();
+  RtVoid parseTransform();
+  RtVoid parseConcatTransform();
+  RtVoid parseTranslate();
+  RtVoid parseRotate();
+  RtVoid parseScale();
+  RtVoid parseSphere();
+  RtVoid parseCone();
+  RtVoid parseCylinder();
+  RtVoid parseSides();
+  RtVoid parseHyperboloid();
+  RtVoid parseParaboloid();
+  RtVoid parseTorus();
+  RtVoid parseDisk();
+  RtVoid parsePolygon();
+  RtVoid parseGeneralPolygon();
+  RtVoid parsePoints();
+  RtVoid parsePointsPolygons();
+  RtVoid parsePointsGeneralPolygons();
+  RtVoid parsePatch();
+  RtVoid parseNuPatch();
+  RtVoid parsePatchMesh();
+  RtVoid parseTextureCoordinates();
+  RtVoid parseMotionBegin();
+  RtVoid parseMotionEnd();
+  RtVoid parseObjectBegin();
+  RtVoid parseObjectEnd();
+  RtVoid parseReadArchive();
+  RtVoid parseObjectInstance();
+  RtVoid parseBasis();
+  RtVoid parseAtmosphere();
+  RtVoid parseDisplacement();
+  RtVoid parseImager();
+  RtVoid parseIlluminate();
 
   // RISpec 3.2 requests parsed and ignored. None of these renders; each
   // still has to consume its own arguments correctly, or every request
   // after it desyncs.
-  RtVoid parseCurves(RtVoid);
-  RtVoid parseBlobby(RtVoid);
-  RtVoid parseSubdivisionMesh(RtVoid);
-  RtVoid parseProcedural(RtVoid);
-  RtVoid parseSolidBegin(RtVoid);
-  RtVoid parseSolidEnd(RtVoid);
-  RtVoid parseDetail(RtVoid);
-  RtVoid parseDetailRange(RtVoid);
-  RtVoid parseRelativeDetail(RtVoid);
-  RtVoid parseSkew(RtVoid);
-  RtVoid parseMatte(RtVoid);
-  RtVoid parseTrimCurve(RtVoid);
-  RtVoid parseErrorHandler(RtVoid);
-  RtVoid parseArchiveRecord(RtVoid);
-  RtVoid parseMakeTexture(RtVoid);
-  RtVoid parseMakeBump(RtVoid);
-  RtVoid parseMakeLatLongEnvironment(RtVoid);
-  RtVoid parseMakeCubeFaceEnvironment(RtVoid);
-  RtVoid parseMakeShadow(RtVoid);
-  RtVoid parseIfBegin(RtVoid);
-  RtVoid parseElseIf(RtVoid);
-  RtVoid parseElse(RtVoid);
-  RtVoid parseIfEnd(RtVoid);
-  RtVoid parsePixelFilter(RtVoid);
+  RtVoid parseCurves();
+  RtVoid parseBlobby();
+  RtVoid parseSubdivisionMesh();
+  RtVoid parseProcedural();
+  RtVoid parseSolidBegin();
+  RtVoid parseSolidEnd();
+  RtVoid parseDetail();
+  RtVoid parseDetailRange();
+  RtVoid parseRelativeDetail();
+  RtVoid parseSkew();
+  RtVoid parseMatte();
+  RtVoid parseTrimCurve();
+  RtVoid parseErrorHandler();
+  RtVoid parseArchiveRecord();
+  RtVoid parseMakeTexture();
+  RtVoid parseMakeBump();
+  RtVoid parseMakeLatLongEnvironment();
+  RtVoid parseMakeCubeFaceEnvironment();
+  RtVoid parseMakeShadow();
+  RtVoid parseIfBegin();
+  RtVoid parseElseIf();
+  RtVoid parseElse();
+  RtVoid parseIfEnd();
+  RtVoid parsePixelFilter();
 
 protected:
   RIBHandler defaultHandler;

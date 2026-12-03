@@ -53,10 +53,10 @@ public:
     direction = gman::normalized(direction).value_or(direction);
   }
 
-  GMANPoint const& getOrigin(RtVoid) const { return origin; }
-  GMANVector const& getDirection(RtVoid) const { return direction; }
-  RtFloat getTMin(RtVoid) const { return tmin; }
-  RtFloat getTMax(RtVoid) const { return tmax; }
+  GMANPoint const& getOrigin() const { return origin; }
+  GMANVector const& getDirection() const { return direction; }
+  RtFloat getTMin() const { return tmin; }
+  RtFloat getTMax() const { return tmax; }
 
   // The point t units along the ray from its origin.
   GMANPoint pointAt(RtFloat t) const {

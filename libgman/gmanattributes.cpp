@@ -46,7 +46,7 @@ constexpr auto NCOMPS = 3;
 template <typename Typed>
 void bindLoadableShader(std::shared_ptr<GMANLoadableShader>& module, Typed*& typed, std::string const& requestName,
                         std::string const& name, GMANParameterList const& pl, GMANShader::ShaderType expected,
-                        Typed* (GMANLoadableShader::*getter)(RtVoid)) {
+                        Typed* (GMANLoadableShader::*getter)()) {
   auto resolved = gman::resolveLoadableShader(requestName, name, pl, expected);
   if (!resolved) {
     module.reset();

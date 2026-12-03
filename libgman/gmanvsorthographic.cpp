@@ -64,6 +64,6 @@ GMANRay VSOrthographic::cameraRay(RtFloat x, RtFloat y) const {
  */
 bool VSOrthographic::facesCamera(GMANPoint const&, GMANVector const& normal) const { return normal.getZ() > 0; }
 
-RtMatrix const& VSOrthographic::getProjMatrix(RtVoid) const { return mtrx.get(); }
+RtMatrix const& VSOrthographic::getProjMatrix() const { return mtrx.get(); }
 
 } // namespace gman

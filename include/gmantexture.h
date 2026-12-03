@@ -122,7 +122,7 @@ private:
 // textureCache member is null, sample through this one cache. The ray
 // tracer samples through one cache per worker instead. A threaded caller
 // that forgets its own cache races here.
-TextureCache& textureCache(RtVoid);
+TextureCache& textureCache();
 
 // RiMakeTexture's implementation: decodes picture the way Texture does
 // and writes texture as a single-level RGB TIFF carrying swrap and twrap in

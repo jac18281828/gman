@@ -61,7 +61,7 @@ public:
       : backdrop(product(getColorParam(parameters, RI_BACKGROUND, GMANColor(1.0)),
                          getColorParam(parameters, "bgcolor", GMANColor(1.0)))) {}
 
-  ShaderType getType(RtVoid) const override { return IMAGER; }
+  ShaderType getType() const override { return IMAGER; }
 
   GMANColor const& computeCi(GMANImagerEnv& ie) const override;
   GMANColor const& computeOi(GMANImagerEnv& ie) const override;

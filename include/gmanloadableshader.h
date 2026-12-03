@@ -77,7 +77,7 @@ public:
    * shader interface.
    */
 
-  virtual ShaderType getType(RtVoid) const;
+  virtual ShaderType getType() const;
 
   /*
    * reinterpret the shader as a specific shader instance
@@ -86,15 +86,15 @@ public:
    * pointer to the specific shader object after a call to getType
    */
 
-  GMANDisplacementShader* getDisplacement(RtVoid);
+  GMANDisplacementShader* getDisplacement();
 
-  GMANImagerShader* getImager(RtVoid);
+  GMANImagerShader* getImager();
 
-  GMANLightSourceShader* getLightSource(RtVoid);
+  GMANLightSourceShader* getLightSource();
 
-  GMANSurfaceShader* getSurface(RtVoid);
+  GMANSurfaceShader* getSurface();
 
-  GMANVolumeShader* getVolume(RtVoid);
+  GMANVolumeShader* getVolume();
 };
 
 namespace gman {

@@ -152,7 +152,7 @@ const GMANLight* GMANLightSourceMgr::get(RtLightHandle h) const {
   return it->second.get();
 }
 
-GMANLightSourceMgr& gmanLightSourceMgr(RtVoid) {
+GMANLightSourceMgr& gmanLightSourceMgr() {
   static GMANLightSourceMgr mgr;
   return mgr;
 }

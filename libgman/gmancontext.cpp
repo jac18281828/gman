@@ -111,7 +111,7 @@ RtVoid Context::switchTo(RtContextHandle ch) {
   GMANError error(RIE_NESTING, RIE_SEVERE, "invalid Context Handle");
   throw(error);
 }
-RtVoid Context::removeCurrent(RtVoid) {
+RtVoid Context::removeCurrent() {
   auto const owned = std::ranges::find_if(chl, [this](auto const& context) { return context.get() == active; });
   if (owned == chl.end()) {
     return;

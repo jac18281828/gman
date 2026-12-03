@@ -49,7 +49,7 @@ class EchoImager : public GMANImagerShader {
 public:
   explicit EchoImager(std::vector<GMANColor>& received) : received(received) {}
 
-  ShaderType getType(RtVoid) const override { return IMAGER; }
+  ShaderType getType() const override { return IMAGER; }
   GMANColor const& computeCi(GMANImagerEnv& ie) const override {
     received.push_back(ie.Ci);
     return ie.Ci;

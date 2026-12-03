@@ -62,7 +62,7 @@ public:
   GMANShader();
   virtual ~GMANShader();
 
-  virtual ShaderType getType(RtVoid) const = 0;
+  virtual ShaderType getType() const = 0;
 };
 
 // A plugin's own pair of entry points, defined with extern "C" linkage so a

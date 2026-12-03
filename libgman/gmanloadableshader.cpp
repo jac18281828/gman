@@ -79,7 +79,7 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
 // destroyShader and shader are both known good here.
 GMANLoadableShader::~GMANLoadableShader() { destroyShader(shader); }
 
-GMANShader::ShaderType GMANLoadableShader::getType(RtVoid) const
+GMANShader::ShaderType GMANLoadableShader::getType() const
 
 {
   if (!shader) {
@@ -88,19 +88,15 @@ GMANShader::ShaderType GMANLoadableShader::getType(RtVoid) const
   return shader->getType();
 }
 
-GMANImagerShader* GMANLoadableShader::getImager(RtVoid) { return dynamic_cast<GMANImagerShader*>(shader); }
+GMANImagerShader* GMANLoadableShader::getImager() { return dynamic_cast<GMANImagerShader*>(shader); }
 
-GMANDisplacementShader* GMANLoadableShader::getDisplacement(RtVoid) {
-  return dynamic_cast<GMANDisplacementShader*>(shader);
-}
+GMANDisplacementShader* GMANLoadableShader::getDisplacement() { return dynamic_cast<GMANDisplacementShader*>(shader); }
 
-GMANLightSourceShader* GMANLoadableShader::getLightSource(RtVoid) {
-  return dynamic_cast<GMANLightSourceShader*>(shader);
-}
+GMANLightSourceShader* GMANLoadableShader::getLightSource() { return dynamic_cast<GMANLightSourceShader*>(shader); }
 
-GMANSurfaceShader* GMANLoadableShader::getSurface(RtVoid) { return dynamic_cast<GMANSurfaceShader*>(shader); }
+GMANSurfaceShader* GMANLoadableShader::getSurface() { return dynamic_cast<GMANSurfaceShader*>(shader); }
 
-GMANVolumeShader* GMANLoadableShader::getVolume(RtVoid) { return dynamic_cast<GMANVolumeShader*>(shader); }
+GMANVolumeShader* GMANLoadableShader::getVolume() { return dynamic_cast<GMANVolumeShader*>(shader); }
 
 namespace gman {
 

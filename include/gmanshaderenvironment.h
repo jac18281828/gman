@@ -219,7 +219,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // Sums the ambient lights, then adds indirect when it is set. A shader
   // weights the whole term by Ka; a physically consistent scene sets
   // Ka = Kd.
-  GMANColor ambient(RtVoid) const {
+  GMANColor ambient() const {
     GMANColor sum;
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() != GMAN_LIGHT_AMBIENT) {

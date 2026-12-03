@@ -61,7 +61,7 @@ const GMANTokenEntry& GMANTokenEntry::operator=(const GMANTokenEntry& ent) {
 }
 
 #ifdef DEBUG
-RtVoid GMANTokenEntry::printClassType(RtVoid) {
+RtVoid GMANTokenEntry::printClassType() {
   std::cout << std::setw(9);
   switch (tclass) {
   case GMANTokenEntry::CONSTANT:
@@ -326,7 +326,7 @@ int GMANDictionary::getQuantity(GMANTokenId id) {
   return ((first + id - 1)->getQuantity());
 }
 #ifdef DEBUG
-RtVoid GMANDictionary::stats(RtVoid) {
+RtVoid GMANDictionary::stats() {
   std::vector<GMANTokenEntry>::iterator first = te.begin();
   std::vector<GMANTokenEntry>::iterator last = te.end();
   GMANTokenId i;

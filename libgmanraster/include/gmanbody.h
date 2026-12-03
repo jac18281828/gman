@@ -50,9 +50,9 @@ class GMANBody {
 public:
   GMANBody(const GMANColor& ref, const GMANColor& emit); // default constructor
 
-  const GMANColor& getReflectance(RtVoid) const { return reflectance; };
+  const GMANColor& getReflectance() const { return reflectance; };
 
-  const GMANColor& getEmittance(RtVoid) const { return emittance; };
+  const GMANColor& getEmittance() const { return emittance; };
 
   // The surfaces, in the order added; the body owns each.
   auto surfaces() const {

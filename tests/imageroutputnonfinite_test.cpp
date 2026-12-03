@@ -44,7 +44,7 @@ GMANColor const kNonFinite(kNaN, kInfinity, 0.5f);
 
 class NonFiniteImager : public GMANImagerShader {
 public:
-  ShaderType getType(RtVoid) const override { return IMAGER; }
+  ShaderType getType() const override { return IMAGER; }
   GMANColor const& computeCi(GMANImagerEnv&) const override { return kNonFinite; }
   GMANColor const& computeOi(GMANImagerEnv& ie) const override { return ie.Oi; }
 };

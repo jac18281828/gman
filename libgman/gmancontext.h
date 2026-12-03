@@ -39,7 +39,7 @@ private:
 
   // Loads the RIB-writer plugin and makes it current; clears current and
   // rethrows if the load fails.
-  RtVoid activateRibWriter(RtVoid);
+  RtVoid activateRibWriter();
 
 public:
   Context();
@@ -49,10 +49,10 @@ public:
   // the context is freed, none is current and the error propagates; the
   // context current before the call stays listed for switchTo.
   RtVoid beginContext(RtToken name);
-  RtContextHandle getContext(RtVoid);
-  GMANRenderMan& current(RtVoid);
+  RtContextHandle getContext();
+  GMANRenderMan& current();
   RtVoid switchTo(RtContextHandle);
-  RtVoid removeCurrent(RtVoid);
+  RtVoid removeCurrent();
 };
 
 } // namespace gman

@@ -59,7 +59,7 @@ public:
 
   virtual ~GMANSurfaceShader(); // default destructor
 
-  ShaderType getType(RtVoid) const { return SURFACE; }
+  ShaderType getType() const { return SURFACE; }
 
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 

@@ -65,7 +65,7 @@ public:
       : type(t), cl(c), position(pos), direction(dir), coneAngle(cAngle), coneDeltaAngle(cDeltaAngle),
         beamDistribution(beamDist) {}
 
-  GMANLightType getType(RtVoid) const { return type; }
+  GMANLightType getType() const { return type; }
 
   // Read-only access to state that is otherwise private: gmanemitter.h is
   // a different translation unit, and an arealight's own Cl, unlike the
@@ -118,7 +118,7 @@ public:
 // GMANRenderManImpl member so createParametric (tessellation time, where a
 // primitive's lit vertices are shaded) does not need a light manager
 // threaded through every GMANPrimitiveFactory::getRS* signature to reach it.
-GMANLightSourceMgr& gmanLightSourceMgr(RtVoid);
+GMANLightSourceMgr& gmanLightSourceMgr();
 
 /*
  * A class for light lists storage
@@ -132,5 +132,5 @@ public:
   RtVoid on(RtLightHandle h);
   RtVoid off(RtLightHandle h);
 
-  const std::list<RtLightHandle>& getHandles(RtVoid) const { return ll; }
+  const std::list<RtLightHandle>& getHandles() const { return ll; }
 };

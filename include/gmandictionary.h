@@ -99,6 +99,6 @@ public:
   RtInt getTypeSize(GMANTokenEntry::TokenType);
   RtInt getQuantity(GMANTokenId id);
 #ifdef DEBUG
-  RtVoid stats(RtVoid);
+  RtVoid stats();
 #endif
 };
