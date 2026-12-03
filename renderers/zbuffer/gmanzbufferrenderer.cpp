@@ -376,7 +376,7 @@ void GMANZBufferRenderer::scanEdges(void) {
     da = colorDelta(ev->alpha, sv->alpha, y_dist);
 
     // scan convert edge
-    edge = &(edge_list[sv->screen.y]);
+    edge = edge_list.data() + sv->screen.y;
 
     for (j = sv->screen.y; j < ev->screen.y; j++) {
 
@@ -429,7 +429,7 @@ void GMANZBufferRenderer::drawEdgeList(void) {
   ScanInfo* se;   // scan line end info
   ScanInfo* sw;   // scan line swap
 
-  edge = &(edge_list[ymin]);
+  edge = edge_list.data() + ymin;
   for (y = ymin; y <= ymax; y++) {
 
     // Fewer than two intersections is no span. y == ymax always lands
