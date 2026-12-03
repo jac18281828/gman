@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -53,25 +54,24 @@ void paraboloidTangents(RtFloat zSpan, RtFloat thetamaxRad, RtFloat theta, doubl
   dPdv = GMANVector((RtFloat)(radialRate * cosTheta), (RtFloat)(radialRate * sinTheta), zSpan);
 }
 
+// x^2 + y^2 == rmax^2 * z / zmax, so the radius peaks at |rmax| where
+// z == zmax and |rmax| bounds x and y for the full revolution. A
+// negative zmax is the sphere's own open question (intersect()'s own
+// guard already rejects zmax == 0): leave the default box rather than
+// compute one.
+GMANBBox paraboloidBBox(RtFloat rmax, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
+  if (zmax <= 0.0)
+    return GMANBBox();
+
+  return gman::placedRevolutionBBox(transform, rmax, zmin, zmax);
+}
+
 } // namespace
 
 GMANRayParaboloid::GMANRayParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl,
                                      GMANTransform const& transform)
-    : GMANParaboloid(rmax, zmin, zmax, thetamax, pl),
-      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // x^2 + y^2 == rmax^2 * z / zmax, so the radius peaks at |rmax| where
-  // z == zmax and |rmax| bounds x and y for the full revolution. A
-  // negative zmax is the sphere's own open question (intersect()'s own
-  // guard already rejects zmax == 0): leave the default box rather than
-  // compute one.
-  if (zmax <= 0.0)
-    return;
-
-  bbox = gman::revolutionBBox(objectToCamera->forward(), rmax, zmin, zmax);
-}
+    : GMANPrimitive(paraboloidBBox(rmax, zmin, zmax, transform)), GMANParaboloid(rmax, zmin, zmax, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayParaboloid::clone() const { return gman::make<GMANRayParaboloid>(*this); }
 

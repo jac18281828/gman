@@ -41,6 +41,9 @@
 // default constructor
 GMANPrimitive::GMANPrimitive() : bbox() {};
 
+// bounded constructor
+GMANPrimitive::GMANPrimitive(GMANBBox const& box) : bbox(box) {};
+
 // default destructor
 GMANPrimitive::~GMANPrimitive() = default;
 

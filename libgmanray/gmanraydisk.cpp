@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -51,18 +52,18 @@ void diskTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat theta, double x, 
   dPdv = GMANVector((RtFloat)((double)radius * cosTheta), (RtFloat)((double)radius * sinTheta), 0.0);
 }
 
+// The flat plate's z is height exactly, the parameter that directly clips
+// the shape; x and y bound in +/-radius, the full revolution.
+GMANBBox diskBBox(RtFloat height, RtFloat radius, GMANTransform const& transform) {
+  return gman::placedRevolutionBBox(transform, radius, height, height);
+}
+
 } // namespace
 
 GMANRayDisk::GMANRayDisk(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl,
                          GMANTransform const& transform)
-    : GMANDisk(height, radius, thetamax, pl), objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // The flat plate's z is height exactly, the parameter that directly
-  // clips the shape; x and y bound in +/-radius, the full revolution.
-  bbox = gman::revolutionBBox(objectToCamera->forward(), radius, height, height);
-}
+    : GMANPrimitive(diskBBox(height, radius, transform)), GMANDisk(height, radius, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayDisk::clone() const { return gman::make<GMANRayDisk>(*this); }
 

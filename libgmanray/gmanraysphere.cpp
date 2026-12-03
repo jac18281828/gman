@@ -26,6 +26,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -59,19 +60,19 @@ void sphereTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat phiSpan, RtFloa
                     (RtFloat)(-alongV * absRadius * sinPhi * sinTheta), (RtFloat)(alongV * (double)radius * cosPhi));
 }
 
+// The full sphere's revolution bounds x and y in +/-radius regardless of
+// thetamax (conservative when the wedge is narrower); z takes zmin/zmax
+// exactly, the parameters that directly clip the shape.
+GMANBBox sphereBBox(RtFloat radius, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
+  return gman::placedRevolutionBBox(transform, radius, zmin, zmax);
+}
+
 } // namespace
 
 GMANRaySphere::GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl,
                              GMANTransform const& transform)
-    : GMANSphere(radius, zmin, zmax, tmax, pl), objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // The full sphere's revolution bounds x and y in +/-radius regardless of
-  // thetamax (conservative when the wedge is narrower); z takes zmin/zmax
-  // exactly, the parameters that directly clip the shape.
-  bbox = gman::revolutionBBox(objectToCamera->forward(), radius, zmin, zmax);
-}
+    : GMANPrimitive(sphereBBox(radius, zmin, zmax, transform)), GMANSphere(radius, zmin, zmax, tmax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRaySphere::clone() const { return gman::make<GMANRaySphere>(*this); }
 

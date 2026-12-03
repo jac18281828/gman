@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -99,24 +100,24 @@ void torusTangents(double R, double r, double thetamaxRad, double phiSpanDeg, do
                     (RtFloat)(alongV * cosPhi));
 }
 
+// majorradius/minorradius are the shape's own named extrema: x and y
+// bound in +/-(majorradius + minorradius), z in +/-minorradius, for the
+// full revolution. Absolute values keep the box finite and well-ordered
+// even for a majorradius/minorradius pair intersect() itself rejects
+// (the spindle/horn torus, a negative radius).
+GMANBBox torusBBox(RtFloat majorradius, RtFloat minorradius, GMANTransform const& transform) {
+  const auto majorAbs = (RtFloat)std::fabs(majorradius);
+  const auto minorAbs = (RtFloat)std::fabs(minorradius);
+  return gman::placedRevolutionBBox(transform, majorAbs + minorAbs, -minorAbs, minorAbs);
+}
+
 } // namespace
 
 GMANRayTorus::GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phimin, RtFloat phimax, RtFloat thetamax,
                            GMANParameterList pl, GMANTransform const& transform)
-    : GMANTorus(majorradius, minorradius, phimin, phimax, thetamax, pl),
-      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // majorradius/minorradius are the shape's own named extrema: x and y
-  // bound in +/-(majorradius + minorradius), z in +/-minorradius, for the
-  // full revolution. Absolute values keep the box finite and well-ordered
-  // even for a majorradius/minorradius pair intersect() itself rejects
-  // (the spindle/horn torus, a negative radius).
-  const auto majorAbs = (RtFloat)std::fabs(majorradius);
-  const auto minorAbs = (RtFloat)std::fabs(minorradius);
-  bbox = gman::revolutionBBox(objectToCamera->forward(), majorAbs + minorAbs, -minorAbs, minorAbs);
-}
+    : GMANPrimitive(torusBBox(majorradius, minorradius, transform)),
+      GMANTorus(majorradius, minorradius, phimin, phimax, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayTorus::clone() const { return gman::make<GMANRayTorus>(*this); }
 

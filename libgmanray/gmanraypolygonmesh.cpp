@@ -25,29 +25,33 @@
 #include <utility>
 #include <vector>
 
+#include "gmanbbox.h"
 #include "gmanowned.h"
-#include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanray.h"
-#include "gmanraybbox.h"
 #include "gmanraypolygon.h"
 #include "gmanraypolygonmesh.h"
 
+namespace {
+
+GMANBBox meshBBox(std::vector<std::unique_ptr<GMANRayPolygon>> const& faces) {
+  if (faces.empty()) {
+    return GMANBBox();
+  }
+  auto bounds = faces[0]->getBBox();
+  for (auto const& face : faces) {
+    bounds = bounds.unionWith(face->getBBox());
+  }
+  return bounds;
+}
+
+} // namespace
+
 GMANRayPolygonMesh::GMANRayPolygonMesh(std::vector<std::unique_ptr<GMANRayPolygon>> polygons)
-    : faces(std::move(polygons)) {
+    : GMANPrimitive(meshBBox(polygons)), faces(std::move(polygons)) {
   for (auto const& face : faces) {
     face->mesh = this;
   }
-  if (faces.empty()) {
-    return;
-  }
-  auto minP = faces[0]->getBBox().getMin();
-  auto maxP = faces[0]->getBBox().getMax();
-  for (auto const& face : faces) {
-    minP = gman::pointMin(minP, face->getBBox().getMin());
-    maxP = gman::pointMax(maxP, face->getBBox().getMax());
-  }
-  bbox = GMANBBox(minP, maxP);
 }
 
 gman::Owned<GMANPrimitive> GMANRayPolygonMesh::clone() const {

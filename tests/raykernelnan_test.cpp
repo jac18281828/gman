@@ -83,7 +83,7 @@ GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
 
 class SolidBox : public GMANRayPrimitive {
 public:
-  SolidBox(GMANPoint const& lo, GMANPoint const& hi) : lo(lo), hi(hi) { bbox = GMANBBox(lo, hi); }
+  SolidBox(GMANPoint const& lo, GMANPoint const& hi) : GMANPrimitive(GMANBBox(lo, hi)), lo(lo), hi(hi) {}
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override {
     double const origin[3] = {ray.getOrigin().getX(), ray.getOrigin().getY(), ray.getOrigin().getZ()};
@@ -124,12 +124,14 @@ private:
   GMANPoint hi;
 };
 
+GMANBBox nanBox() {
+  const RtBound bound = {kNaN, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f};
+  return GMANBBox(bound);
+}
+
 class NaNBoxPrimitive : public GMANRayPrimitive {
 public:
-  NaNBoxPrimitive() {
-    RtBound const bound = {kNaN, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f};
-    bbox = GMANBBox(bound);
-  }
+  NaNBoxPrimitive() : GMANPrimitive(nanBox()) {}
 
   bool intersect(GMANRay const&, GMANHit& hit) const override {
     hit = GMANHit();

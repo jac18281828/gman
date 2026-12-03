@@ -29,6 +29,7 @@
 #include <utility>
 #include <vector>
 
+#include "gmanbbox.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -281,6 +282,22 @@ bool onBoundary(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p
   return false;
 }
 
+// Already camera space (RiPolygonV bakes the CTM in before the factory
+// returns): the componentwise min and max of vertices needs no corner
+// transform, unlike every other ray primitive here.
+GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices) {
+  if (vertices.empty())
+    return GMANBBox();
+
+  auto minP = vertices[0];
+  auto maxP = vertices[0];
+  for (auto const& v : vertices) {
+    minP = gman::pointMin(minP, v);
+    maxP = gman::pointMax(maxP, v);
+  }
+  return GMANBBox(minP, maxP).padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+}
+
 } // namespace
 
 namespace gman {
@@ -305,7 +322,8 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList p
 
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                GMANParameterList pl)
-    : GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)), holes(std::move(holeLoops)) {
+    : GMANPrimitive(polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
+      holes(std::move(holeLoops)) {
   texCoords = gman::resolvePointTexCoords(pl, vertices.size());
   initGeometry();
 }
@@ -313,28 +331,14 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords,
                                std::vector<GMANVector> outerNormals)
-    : GMANPolygon((RtInt)outer.size(), GMANParameterList()), vertices(std::move(outer)), holes(std::move(holeLoops)),
-      texCoords(std::move(outerTexCoords)), vertexNormals(std::move(outerNormals)) {
+    : GMANPrimitive(polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
+      vertices(std::move(outer)), holes(std::move(holeLoops)), texCoords(std::move(outerTexCoords)),
+      vertexNormals(std::move(outerNormals)) {
   initGeometry();
 }
 
 void GMANRayPolygon::initGeometry() {
   degenerate = gman::isDegeneratePolygon(vertices);
-
-  // Already camera space (RiPolygonV bakes the CTM in before the factory
-  // returns): the componentwise min and max of vertices needs no corner
-  // transform, unlike every other ray primitive here. Computed regardless
-  // of degenerate -- plain min/max, unlike the normal below, has no
-  // division and so needs no guard.
-  if (!vertices.empty()) {
-    auto minP = vertices[0];
-    auto maxP = vertices[0];
-    for (auto const& v : vertices) {
-      minP = gman::pointMin(minP, v);
-      maxP = gman::pointMax(maxP, v);
-    }
-    bbox = GMANBBox(minP, maxP).padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
-  }
 
   if (degenerate)
     return;

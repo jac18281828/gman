@@ -77,9 +77,5 @@ int main() {
   auto second = TestSubdivisionMesh(first);
   checkTags(second, "copy-constructed");
 
-  auto third = TestSubdivisionMesh(first);
-  third = second;
-  checkTags(third, "assigned");
-
   return checkSummary("subdivisiontag holds");
 }

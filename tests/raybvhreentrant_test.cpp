@@ -73,9 +73,8 @@ gman::Owned<GMANRaySphere> sphereAt(RtFloat x, RtFloat y, RtFloat z) {
 class NestingProbe : public GMANRayPrimitive {
 public:
   NestingProbe(gman::Owned<GMANRaySphere> delegatePrimitive, GMANRayBVH const& bvhToNest, GMANRay const& fixedInnerRay)
-      : delegate(std::move(delegatePrimitive)), bvh(bvhToNest), innerRay(fixedInnerRay) {
-    bbox = delegate->getBBox();
-  }
+      : GMANPrimitive(delegatePrimitive->getBBox()), delegate(std::move(delegatePrimitive)), bvh(bvhToNest),
+        innerRay(fixedInnerRay) {}
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override {
     ++callCount;
@@ -187,10 +186,9 @@ public:
   OccluderNestingProbe(gman::Owned<GMANRaySphere> delegatePrimitive, GMANRayOccluder const& occluderToNest,
                        GMANLight const& fixedInnerLight, GMANPoint const& fixedInnerP,
                        GMANVector const& fixedInnerTowardLight, RtFloat fixedInnerDistance)
-      : delegate(std::move(delegatePrimitive)), occluder(occluderToNest), innerLight(fixedInnerLight),
-        innerP(fixedInnerP), innerTowardLight(fixedInnerTowardLight), innerDistance(fixedInnerDistance) {
-    bbox = delegate->getBBox();
-  }
+      : GMANPrimitive(delegatePrimitive->getBBox()), delegate(std::move(delegatePrimitive)), occluder(occluderToNest),
+        innerLight(fixedInnerLight), innerP(fixedInnerP), innerTowardLight(fixedInnerTowardLight),
+        innerDistance(fixedInnerDistance) {}
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override {
     ++callCount;

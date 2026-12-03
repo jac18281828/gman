@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -53,20 +54,20 @@ void coneTangents(RtFloat height, RtFloat radius, RtFloat thetamaxRad, RtFloat t
   dPdv = GMANVector((RtFloat)(-absRadius * cosTheta), (RtFloat)(-absRadius * sinTheta), height);
 }
 
+// r(z) == radius*(1 - z/height) (GMANCone::intersect's own radial factor)
+// is linear from radius at z == 0 to 0 at z == height, so its magnitude
+// over [0, height] is at most |radius|; z spans 0..height exactly, the
+// parameter that directly clips the shape.
+GMANBBox coneBBox(RtFloat height, RtFloat radius, GMANTransform const& transform) {
+  return gman::placedRevolutionBBox(transform, radius, (RtFloat)0.0, height);
+}
+
 } // namespace
 
 GMANRayCone::GMANRayCone(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl,
                          GMANTransform const& transform)
-    : GMANCone(height, radius, thetamax, pl), objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // r(z) == radius*(1 - z/height) (GMANCone::intersect's own radial
-  // factor) is linear from radius at z == 0 to 0 at z == height, so its
-  // magnitude over [0, height] is at most |radius|; z spans 0..height
-  // exactly, the parameter that directly clips the shape.
-  bbox = gman::revolutionBBox(objectToCamera->forward(), radius, (RtFloat)0.0, height);
-}
+    : GMANPrimitive(coneBBox(height, radius, transform)), GMANCone(height, radius, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayCone::clone() const { return gman::make<GMANRayCone>(*this); }
 

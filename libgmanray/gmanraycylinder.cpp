@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -49,20 +50,18 @@ void cylinderTangents(RtFloat thetamaxRad, RtFloat zSpan, double px, double py, 
   dPdv = GMANVector(0.0, 0.0, zSpan);
 }
 
+// The wall's radius is constant across z, so x and y bound in +/-radius; z
+// takes zmin/zmax exactly, the parameters that directly clip the shape.
+GMANBBox cylinderBBox(RtFloat radius, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
+  return gman::placedRevolutionBBox(transform, radius, zmin, zmax);
+}
+
 } // namespace
 
 GMANRayCylinder::GMANRayCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl,
                                  GMANTransform const& transform)
-    : GMANCylinder(radius, zmin, zmax, thetamax, pl),
-      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // The wall's radius is constant across z, so x and y bound in
-  // +/-radius; z takes zmin/zmax exactly, the parameters that directly
-  // clip the shape.
-  bbox = gman::revolutionBBox(objectToCamera->forward(), radius, zmin, zmax);
-}
+    : GMANPrimitive(cylinderBBox(radius, zmin, zmax, transform)), GMANCylinder(radius, zmin, zmax, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayCylinder::clone() const { return gman::make<GMANRayCylinder>(*this); }
 

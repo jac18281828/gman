@@ -68,7 +68,6 @@ std::array<GMANVertex*, GMAN_NFACE_VERTS> copiedCorners(GMANFace const& face, Ve
 
 gman::Owned<GMANPrimitive> GMANObject::clone() const {
   auto copy = gman::make<GMANObject>();
-  copy->bbox = bbox;
 
   auto copiedVertex = VertexCopies();
   for (auto const& vertex : vertices()) {

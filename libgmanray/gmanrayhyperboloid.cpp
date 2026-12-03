@@ -24,6 +24,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -254,27 +255,24 @@ bool spanningHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector cons
   return false;
 }
 
+// r(v)^2 (sweepOf's own p0sq + 2*pDot*v + dSq*v^2) is convex in v
+// (dSq >= 0), so its max over the swept segment [0, 1] falls at an
+// endpoint: the greater of the two control points' own radii bounds x
+// and y for the full revolution. z takes the segment's own z extent
+// exactly, the parameter that directly clips the shape.
+GMANBBox hyperboloidBBox(RtPoint point1, RtPoint point2, GMANTransform const& transform) {
+  const auto r0 = (RtFloat)std::sqrt((double)(point1[0] * point1[0] + point1[1] * point1[1]));
+  const auto r1 = (RtFloat)std::sqrt((double)(point2[0] * point2[0] + point2[1] * point2[1]));
+  const auto r = GMANMax(r0, r1);
+  return gman::placedRevolutionBBox(transform, r, point1[2], point2[2]);
+}
+
 } // namespace
 
 GMANRayHyperboloid::GMANRayHyperboloid(RtPoint point1, RtPoint point2, RtFloat thetamax, GMANParameterList pl,
                                        GMANTransform const& transform)
-    : GMANHyperboloid(point1, point2, thetamax, pl),
-      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {
-  if (!objectToCamera)
-    return;
-
-  // r(v)^2 (sweepOf's own p0sq + 2*pDot*v + dSq*v^2) is convex in v
-  // (dSq >= 0), so its max over the swept segment [0, 1] falls at an
-  // endpoint: the greater of the two control points' own radii bounds x
-  // and y for the full revolution. z takes the segment's own z extent
-  // exactly, the parameter that directly clips the shape.
-  const auto r0 = (RtFloat)std::sqrt(
-      (double)(this->point1.getX() * this->point1.getX() + this->point1.getY() * this->point1.getY()));
-  const auto r1 = (RtFloat)std::sqrt(
-      (double)(this->point2.getX() * this->point2.getX() + this->point2.getY() * this->point2.getY()));
-  const auto r = GMANMax(r0, r1);
-  bbox = gman::revolutionBBox(objectToCamera->forward(), r, this->point1.getZ(), this->point2.getZ());
-}
+    : GMANPrimitive(hyperboloidBBox(point1, point2, transform)), GMANHyperboloid(point1, point2, thetamax, pl),
+      objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
 gman::Owned<GMANPrimitive> GMANRayHyperboloid::clone() const { return gman::make<GMANRayHyperboloid>(*this); }
 

@@ -26,9 +26,11 @@
 #include <cmath>
 
 #include "gmanbbox.h"
+#include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
+#include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -99,6 +101,16 @@ inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, RtFloat r, RtF
   GMANPoint const objMin(-absR, -absR, GMANMin(z0, z1));
   GMANPoint const objMax(absR, absR, GMANMax(z0, z1));
   return cameraSpaceBBox(objectToCamera, objMin, objMax);
+}
+
+// revolutionBBox through transform's shutter-open matrix: the unbounded
+// default box for a singular matrix, which cannot place the shape.
+inline GMANBBox placedRevolutionBBox(GMANTransform const& transform, RtFloat r, RtFloat z0, RtFloat z1) {
+  const auto placement = InvertibleMatrix::of(transform.interpolate(0.0));
+  if (!placement) {
+    return GMANBBox();
+  }
+  return revolutionBBox(placement->forward(), r, z0, z1);
 }
 
 // The object-space parameter shifting the ray's origin to its closest

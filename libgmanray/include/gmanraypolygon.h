@@ -132,7 +132,7 @@ private:
 
   std::vector<GMANVector> vertexNormals;
 
-  // Computes bbox, degeneracy and the unit Newell normal from vertices --
+  // Computes degeneracy and the unit Newell normal from vertices --
   // the outer loop alone, regardless of how many holes it carries. Shared
   // by every constructor once vertices/holes are set.
   void initGeometry();

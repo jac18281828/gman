@@ -41,14 +41,11 @@
  */
 
 class GMAN_EXPORT GMANPrimitive {
-protected:
-  GMANBBox bbox;
-
 public:
-  GMANPrimitive(); // default constructor
-
   virtual ~GMANPrimitive(); // default destructor
 
+  // The box given at construction, fixed for the primitive's life: the
+  // unbounded default for a primitive with no box of its own.
   const GMANBBox& getBBox() const;
 
   // A copy of this primitive, of its own dynamic type. The copy owns what the
@@ -56,4 +53,15 @@ public:
   // lights and the parameter-list block it was declared with. It outlives the
   // primitive and changes nothing in it.
   virtual gman::Owned<GMANPrimitive> clone() const = 0;
+
+protected:
+  // A primitive with no box of its own: the unbounded default.
+  GMANPrimitive();
+
+  // A primitive bounded by box. GMANPrimitive is a virtual base of every
+  // primitive family, so the most-derived class passes box here.
+  explicit GMANPrimitive(GMANBBox const& box);
+
+private:
+  const GMANBBox bbox;
 };
