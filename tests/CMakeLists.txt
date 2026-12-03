@@ -267,6 +267,17 @@ set_tests_properties(errorprintlog PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# RiMotionBegin with a negative count reports RIE_BUG, prefixed with the
+# request name, and returns instead of throwing through the C API. See
+# tests/motionbeginerror_test.cpp.
+add_executable(gman_motionbeginerror motionbeginerror_test.cpp)
+target_link_libraries(gman_motionbeginerror PRIVATE gman)
+
+add_test(NAME motionbeginerror COMMAND gman_motionbeginerror)
+set_tests_properties(motionbeginerror PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # A world block with no display output -- no Display, or one naming
 # "framebuffer" -- reports RIE_ILLSTATE instead of rendering into
 # gman::OutputX11's 0x0 stub. See tests/worldnodisplay_test.cpp.

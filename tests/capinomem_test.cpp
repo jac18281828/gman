@@ -19,10 +19,11 @@
  */
 
 /*
- * An ellipsis RI request that runs out of memory collecting its token/value
- * pairs reports RIE_NOMEM through RiErrorHandler, naming the request, and
- * returns to its C caller; no exception crosses the C API. A replaced
- * operator new, armed to fail once, stands in for the allocation failure.
+ * An RI request that runs out of memory -- collecting an ellipsis request's
+ * token/value pairs, or inside the renderer for a vector request -- reports
+ * RIE_NOMEM through RiErrorHandler, naming the request, and returns to its C
+ * caller; no exception crosses the C API. A replaced operator new, armed to
+ * fail once, stands in for the allocation failure.
  */
 
 #include <cstdlib>
@@ -96,5 +97,34 @@ int main() {
   RiSphere(1, -1, 1, 360, "Cs", color, RI_NULL);
   check(lastMessage.find("out of memory") == std::string::npos, "with memory available RiSphere reports no NOMEM");
 
-  return checkSummary("an ellipsis request reports RIE_NOMEM instead of throwing");
+  // RiSphereV inside a world block, where the renderer accepts the sphere:
+  // the first allocation it makes fails.
+  RiBegin(RI_NULL);
+  RiWorldBegin();
+  forgetReport();
+  failed = false;
+  RtToken tokens[] = {"Cs"};
+  RtPointer parms[] = {color};
+  thrown = false;
+  armed = true;
+  try {
+    RiSphereV(1, -1, 1, 360, 1, tokens, parms);
+  } catch (...) {
+    thrown = true;
+  }
+  armed = false;
+
+  check(failed, "the allocation failure fired inside RiSphereV");
+  check(!thrown, "RiSphereV returns to its caller");
+  check(lastCode == RIE_NOMEM, "RiSphereV reports the failure as RIE_NOMEM");
+  check(lastSeverity == RIE_ERROR, "RiSphereV reports the failure at RIE_ERROR");
+  check(lastMessage == "RiSphereV: out of memory", "the report names the request: \"" + lastMessage + "\"");
+
+  forgetReport();
+  RiSphereV(1, -1, 1, 360, 1, tokens, parms);
+  check(lastCode == RIE_NOERROR, "with memory available RiSphereV reports nothing: \"" + lastMessage + "\"");
+  RiWorldEnd();
+  RiEnd();
+
+  return checkSummary("a request reports RIE_NOMEM instead of throwing");
 }
