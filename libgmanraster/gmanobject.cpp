@@ -52,17 +52,17 @@ gman::Owned<GMANPrimitive> GMANObject::clone() const {
   auto copy = gman::make<GMANObject>();
   copy->bbox = bbox;
 
-  std::unordered_map<GMANVertex const*, GMANVertex*> copiedVertex;
-  for (GMANVertex const& vertex : vertices()) {
+  auto copiedVertex = std::unordered_map<GMANVertex const*, GMANVertex*>();
+  for (auto const& vertex : vertices()) {
     copiedVertex.emplace(&vertex, copy->addVertex(gman::make<GMANVertex>(vertex)));
   }
 
-  for (GMANBody const& body : bodies()) {
+  for (auto const& body : bodies()) {
     auto* const bodyCopy = copy->addBody(gman::make<GMANBody>(body.getReflectance(), body.getEmittance()));
-    for (GMANSurface const& surface : body.surfaces()) {
+    for (auto const& surface : body.surfaces()) {
       auto* const surfaceCopy = bodyCopy->addSurface(gman::make<GMANSurface>(bodyCopy));
-      for (GMANFace const& face : surface.faces()) {
-        std::array<GMANVertex*, GMAN_NFACE_VERTS> corners;
+      for (auto const& face : surface.faces()) {
+        auto corners = std::array<GMANVertex*, GMAN_NFACE_VERTS>();
         for (auto i = 0; i < GMAN_NFACE_VERTS; ++i) {
           const auto found = copiedVertex.find(face.getVertex(i));
           if (found == copiedVertex.end()) {

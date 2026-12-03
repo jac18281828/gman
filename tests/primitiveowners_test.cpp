@@ -72,20 +72,20 @@ public:
 };
 
 std::vector<GMANPrimitive const*> walk(GMANWorld const& world) {
-  std::vector<GMANPrimitive const*> walked;
-  for (GMANPrimitive const& primitive : world) {
+  auto walked = std::vector<GMANPrimitive const*>();
+  for (auto const& primitive : world) {
     walked.push_back(&primitive);
   }
   return walked;
 }
 
 void testWorldDestroysWhatItOwns() {
-  std::vector<GMANPrimitive const*> expected;
-  std::vector<GMANPrimitive const*> walked;
-  int liveWithinScope = 0;
+  auto expected = std::vector<GMANPrimitive const*>();
+  auto walked = std::vector<GMANPrimitive const*>();
+  auto liveWithinScope = 0;
   {
-    GMANWorld world;
-    for (int i = 0; i < 3; ++i) {
+    auto world = GMANWorld();
+    for (auto i = 0; i < 3; ++i) {
       auto primitive = gman::make<CountedPrimitive>();
       expected.push_back(primitive.get());
       world.add(std::move(primitive));
@@ -99,7 +99,7 @@ void testWorldDestroysWhatItOwns() {
 }
 
 void testEmptyOwnerAddsNothing() {
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(gman::Owned<GMANPrimitive>());
   auto primitive = gman::make<CountedPrimitive>();
   auto const* const added = static_cast<GMANPrimitive const*>(primitive.get());
@@ -111,8 +111,8 @@ void testEmptyOwnerAddsNothing() {
 
 // A mesh of four collinear points, which no face survives, handed to manager.
 template <typename Manager> gman::Owned<GMANPrimitive> collinearMeshRequest(Manager& manager) {
-  std::vector<RtFloat> p = {0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
-  GMANDictionary dictionary;
+  auto p = std::vector<RtFloat>{0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(4, dictionary, 1, tokens, parms, nullptr);
@@ -120,21 +120,21 @@ template <typename Manager> gman::Owned<GMANPrimitive> collinearMeshRequest(Mana
   if (!mesh.has_value()) {
     return nullptr;
   }
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
   return manager.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 void testFactoriesReturnEmptyOwnerForNoFace() {
-  GMANRayPrimitiveFactory rayManager;
-  GMANRasterPrimitiveFactory rasterManager;
+  auto rayManager = GMANRayPrimitiveFactory();
+  auto rasterManager = GMANRasterPrimitiveFactory();
   auto rayPrimitive = collinearMeshRequest(rayManager);
   auto rasterPrimitive = collinearMeshRequest(rasterManager);
   check(rayPrimitive == nullptr, "the ray factory returns an empty owner for a mesh with no face");
   check(rasterPrimitive == nullptr, "the raster factory returns an empty owner for a mesh with no face");
 
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(std::move(rayPrimitive));
   world.add(std::move(rasterPrimitive));
   auto counted = gman::make<CountedPrimitive>();
@@ -145,8 +145,8 @@ void testFactoriesReturnEmptyOwnerForNoFace() {
 }
 
 std::string readFile(std::string const& path) {
-  std::ifstream in(path, std::ios::binary);
-  std::ostringstream contents;
+  auto in = std::ifstream(path, std::ios::binary);
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -170,17 +170,17 @@ void beginRayTracerScene(GMANRenderManImpl& renderMan, std::string displayName) 
 }
 
 void renderFailedRequestScene() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginRayTracerScene(renderMan, "primitiveowners_failedrequest.tif");
 
   char radiosity[] = "radiosity";
-  char* indirect = radiosity;
+  auto* indirect = radiosity;
   RtToken optionTokens[1] = {"string indirect"};
   RtPointer optionParms[1] = {&indirect};
   renderMan.RiOptionV("render", 1, optionTokens, optionParms);
   renderMan.RiWorldBegin();
 
-  RtFloat intensity = 20.0f;
+  auto intensity = RtFloat{20.0};
   RtFloat from[3] = {2.0f, 2.0f, 2.0f};
   RtToken lightTokens[2] = {"intensity", "from"};
   RtPointer lightParms[2] = {&intensity, from};
@@ -210,16 +210,16 @@ void testFailedRequestAddsNothing() {
 }
 
 void renderTwoNuPatchesScene() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginRayTracerScene(renderMan, "primitiveowners_nupatch.tif");
   renderMan.RiWorldBegin();
 
-  const RtInt order = 2;
+  const auto order = RtInt{2};
   RtFloat knots[4] = {0, 0, 1, 1};
   RtFloat controlPoints[12] = {-0.5f, -0.5f, 0.0f, 0.5f, -0.4f, 0.2f, -0.4f, 0.5f, -0.1f, 0.5f, 0.5f, 0.3f};
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {controlPoints};
-  for (int request = 0; request < 2; ++request) {
+  for (auto request = 0; request < 2; ++request) {
     renderMan.RiNuPatchV(order, order, knots, 0, 1, order, order, knots, 0, 1, 1, tokens, parms, nullptr);
   }
 
@@ -229,9 +229,9 @@ void renderTwoNuPatchesScene() {
 
 void testNuPatchWarnsOncePerWorld() {
   const auto log = captureLog("primitiveowners_nupatch.log", renderTwoNuPatchesScene);
-  const std::string text = "NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.";
-  std::size_t count = 0;
-  for (std::size_t at = log.find(text); at != std::string::npos; at = log.find(text, at + text.size())) {
+  const auto text = std::string("NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.");
+  auto count = std::size_t{0};
+  for (auto at = log.find(text); at != std::string::npos; at = log.find(text, at + text.size())) {
     ++count;
   }
   check(count == 1, "a NuPatch the ray factory drops warns once per world: the text appears " + std::to_string(count) +

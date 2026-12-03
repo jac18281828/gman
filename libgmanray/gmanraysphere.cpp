@@ -78,7 +78,7 @@ gman::Owned<GMANPrimitive> GMANRaySphere::clone() const { return gman::make<GMAN
 bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
     return false;
-  gman::InvertibleMatrix const& placement = *objectToCamera;
+  auto const& placement = *objectToCamera;
 
   // A null z-band, a null wedge or a zero radius leaves no surface to hit;
   // without this guard, phi's z/radius division and u's theta/thetamaxRad

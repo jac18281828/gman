@@ -123,7 +123,7 @@ gman::Owned<GMANPrimitive> GMANRayTorus::clone() const { return gman::make<GMANR
 bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
     return false;
-  gman::InvertibleMatrix const& placement = *objectToCamera;
+  auto const& placement = *objectToCamera;
 
   // Degenerate parameters leave no surface to hit; without this guard,
   // dividing by them below fills the hit with NaN instead of reporting a

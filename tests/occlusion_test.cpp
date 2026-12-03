@@ -152,7 +152,7 @@ void checkOccluderReceivesNg() {
   const auto n = GMANVector(env.N.getX(), env.N.getY(), env.N.getZ());
   env.diffuse(n);
 
-  RecordingOccluder::Record const& record = occluder.diffuseRecord();
+  auto const& record = occluder.diffuseRecord();
   check(std::fabs(record.ng.getX() - env.Ng.getX()) <= kTol && std::fabs(record.ng.getY() - env.Ng.getY()) <= kTol &&
             std::fabs(record.ng.getZ() - env.Ng.getZ()) <= kTol,
         "check 4: occludedContribution's transmission() call receives env.Ng");
@@ -172,7 +172,7 @@ void checkTerminatorCallDefaultsToTransmission() {
   const auto result = base.transmissionFromTerminator(point, GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f),
                                                       ng, 7.0f, 3.0f, origin);
 
-  RecordingOccluder::Record const& record = occluder.diffuseRecord();
+  auto const& record = occluder.diffuseRecord();
   check(colorNear(result, fixed, kTol), "transmissionFromTerminator's default returns the occluder's transmission");
   check(std::fabs(record.ng.getY() - ng.getY()) <= kTol && std::fabs(record.ng.getX() - ng.getX()) <= kTol &&
             std::fabs(record.ng.getZ() - ng.getZ()) <= kTol && std::fabs(record.pointDistance - 7.0f) <= kTol,
@@ -238,7 +238,7 @@ int main() {
   // specular()'s own records ----
   const auto expectedTowardLight = GMANVector(0.0f, 0.0f, 1.0f);
 
-  RecordingOccluder::Record const& diffuseRecord = nonGrey.diffuseRecord();
+  auto const& diffuseRecord = nonGrey.diffuseRecord();
   check(diffuseRecord.distantDistance == RI_INFINITY,
         "distant light: diffuse()'s transmission() call receives RI_INFINITY");
   check(std::fabs(diffuseRecord.pointDistance - 5.0f) <= kTol,
@@ -248,7 +248,7 @@ int main() {
             std::fabs(diffuseRecord.pointTowardLight.getZ() - expectedTowardLight.getZ()) <= kTol,
         "point light: diffuse()'s transmission() call receives a unit towardLight");
 
-  RecordingOccluder::Record const& specularRecord = nonGrey.specularRecord();
+  auto const& specularRecord = nonGrey.specularRecord();
   check(specularRecord.distantDistance == RI_INFINITY,
         "distant light: specular()'s transmission() call receives RI_INFINITY");
   check(std::fabs(specularRecord.pointDistance - 5.0f) <= kTol,

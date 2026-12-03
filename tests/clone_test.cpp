@@ -117,14 +117,14 @@ struct RayAnswer {
 };
 
 std::vector<RayAnswer> fanAnswers(GMANRayPrimitive const& primitive) {
-  std::vector<RayAnswer> answers;
+  auto answers = std::vector<RayAnswer>();
   for (auto row = 0; row < kFanSide; ++row) {
     for (auto column = 0; column < kFanSide; ++column) {
       const auto x = -kFanReach + RtFloat(column) * kFanStep;
       const auto y = -kFanReach + RtFloat(row) * kFanStep;
       const auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.0), GMANVector(x, y, kFanDepth));
-      GMANHit hit;
-      RayAnswer answer;
+      auto hit = GMANHit();
+      auto answer = RayAnswer();
       answer.hit = primitive.intersect(ray, hit);
       if (answer.hit) {
         answer.t = hit.t;
@@ -138,7 +138,7 @@ std::vector<RayAnswer> fanAnswers(GMANRayPrimitive const& primitive) {
 }
 
 std::size_t hitCount(std::vector<RayAnswer> const& answers) {
-  std::size_t hits = 0;
+  auto hits = std::size_t{0};
   for (auto const& answer : answers) {
     if (answer.hit) {
       ++hits;
@@ -154,7 +154,7 @@ bool sameBox(GMANBBox const& a, GMANBBox const& b) {
 }
 
 GMANTransform placement() {
-  const GMANMatrix4 matrix = gman::rot<RtFloat>(25.0, 1.0, 0.0, 0.0) * gman::trans<RtFloat>(0.3, -0.2, 4.0);
+  const auto matrix = GMANMatrix4(gman::rot<RtFloat>(25.0, 1.0, 0.0, 0.0) * gman::trans<RtFloat>(0.3, -0.2, 4.0));
   return makeTransform(matrix);
 }
 
@@ -168,19 +168,19 @@ std::vector<GMANPoint> trianglePoints(RtFloat z, RtFloat shift) {
 }
 
 gman::Owned<GMANRayPolygonMesh> twoFaceMesh() {
-  std::vector<gman::Owned<GMANRayPolygon>> faces;
+  auto faces = std::vector<gman::Owned<GMANRayPolygon>>();
   faces.push_back(gman::make<GMANRayPolygon>(trianglePoints(4.0, -0.5), GMANParameterList()));
   faces.push_back(gman::make<GMANRayPolygon>(trianglePoints(4.5, 0.5), GMANParameterList()));
   return gman::make<GMANRayPolygonMesh>(std::move(faces));
 }
 
 std::vector<RayCase> rayCases() {
-  const GMANParameterList none;
+  const auto none = GMANParameterList();
   const auto at = placement();
   RtPoint hyperboloidStart = {1.0, 0.0, -1.0};
   RtPoint hyperboloidEnd = {0.5, 0.5, 1.0};
 
-  std::vector<RayCase> cases;
+  auto cases = std::vector<RayCase>();
   cases.push_back({"GMANRayCone", gman::make<GMANRayCone>(1.5, 1.0, 360.0, none, at)});
   cases.push_back({"GMANRayCylinder", gman::make<GMANRayCylinder>(1.0, -1.0, 1.0, 360.0, none, at)});
   cases.push_back({"GMANRayDisk", gman::make<GMANRayDisk>(0.5, 1.5, 360.0, none, at)});
@@ -220,7 +220,7 @@ void checkRayCloneOutlivesItsSource(RayCase rayCase) {
 
 void checkFaceCloneBelongsToNoMesh() {
   const auto mesh = twoFaceMesh();
-  GMANRayPolygon const& face = mesh->getFace(0);
+  auto const& face = mesh->getFace(0);
   check(face.getMesh() == mesh.get(), "C3: a mesh's face names its mesh");
   const auto clone = face.clone();
   auto const* const copy = dynamic_cast<GMANRayPolygon const*>(clone.get());
@@ -252,7 +252,7 @@ void checkMeshCloneOwnsItsFaces() {
     return;
   }
   check(copy->getFaceCount() == sourceFaceCount, "C3: a mesh clone holds as many faces as its source");
-  for (std::size_t i = 0; i < copy->getFaceCount() && i < sourceFaceCount; ++i) {
+  for (auto i = std::size_t{0}; i < copy->getFaceCount() && i < sourceFaceCount; ++i) {
     check(&copy->getFace(i) != &source->getFace(i), "C3: a mesh clone shares no face with its source");
     check(copy->getFace(i).getMesh() == copy, "C3: each face of a mesh clone names the clone");
     check(source->getFace(i).getMesh() == source.get(), "C3: each face of the source still names the source");
@@ -289,21 +289,21 @@ struct ObjectRecord {
 };
 
 ObjectRecord record(GMANObject const& object) {
-  ObjectRecord result;
-  std::map<GMANVertex const*, std::size_t> position;
-  for (GMANVertex const& vertex : object.vertices()) {
+  auto result = ObjectRecord();
+  auto position = std::map<GMANVertex const*, std::size_t>();
+  for (auto const& vertex : object.vertices()) {
     position.emplace(&vertex, result.vertices.size());
     result.vertices.push_back({triple(vertex.getLocation()), triple(vertex.getNormal()), triple(vertex.getColor()),
                                triple(vertex.getAlpha())});
   }
-  for (GMANBody const& body : object.bodies()) {
+  for (auto const& body : object.bodies()) {
     result.reflectances.push_back(triple(body.getReflectance()));
     result.emittances.push_back(triple(body.getEmittance()));
     result.shape.push_back(body.surfaces().size());
-    for (GMANSurface const& surface : body.surfaces()) {
+    for (auto const& surface : body.surfaces()) {
       result.shape.push_back(surface.faces().size());
-      for (GMANFace const& face : surface.faces()) {
-        FaceRecord entry;
+      for (auto const& face : surface.faces()) {
+        auto entry = FaceRecord();
         for (auto i = 0; i < GMAN_NFACE_VERTS; ++i) {
           const auto found = position.find(face.getVertex(i));
           entry.corners[i] = found == position.end() ? kForeign : found->second;
@@ -327,15 +327,15 @@ struct NodeAddresses {
 };
 
 NodeAddresses addresses(GMANObject const& object) {
-  NodeAddresses result;
-  for (GMANVertex const& vertex : object.vertices()) {
+  auto result = NodeAddresses();
+  for (auto const& vertex : object.vertices()) {
     result.vertices.insert(&vertex);
   }
-  for (GMANBody const& body : object.bodies()) {
+  for (auto const& body : object.bodies()) {
     result.bodies.insert(&body);
-    for (GMANSurface const& surface : body.surfaces()) {
+    for (auto const& surface : body.surfaces()) {
       result.surfaces.insert(&surface);
-      for (GMANFace const& face : surface.faces()) {
+      for (auto const& face : surface.faces()) {
         result.faces.insert(&face);
       }
     }
@@ -362,10 +362,10 @@ void checkObjectSharesNoNodes(GMANObject const& source, GMANObject const& clone,
 
   auto cornersOwned = true;
   auto parentsOwned = true;
-  for (GMANBody const& body : clone.bodies()) {
-    for (GMANSurface const& surface : body.surfaces()) {
+  for (auto const& body : clone.bodies()) {
+    for (auto const& surface : body.surfaces()) {
       parentsOwned = parentsOwned && bodyOf(surface) == &body;
-      for (GMANFace const& face : surface.faces()) {
+      for (auto const& face : surface.faces()) {
         parentsOwned = parentsOwned && surfaceOf(face) == &surface;
         for (auto i = 0; i < GMAN_NFACE_VERTS; ++i) {
           cornersOwned = cornersOwned && cloneNodes.vertices.contains(face.getVertex(i));
@@ -404,24 +404,24 @@ gman::Owned<GMANObject> rasterObject(gman::Owned<GMANPrimitive> primitive) {
 }
 
 gman::Owned<GMANObject> factoryPolygonObject() {
-  std::vector<RtFloat> p = {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
-  GMANDictionary dictionary;
+  auto p = std::vector<RtFloat>{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(4, dictionary, 1, tokens, parms, nullptr);
   if (!mesh.has_value()) {
     return nullptr;
   }
-  GMANRasterPrimitiveFactory factory;
-  GMANOptions options;
-  GMANAttributes attributes;
+  auto factory = GMANRasterPrimitiveFactory();
+  auto options = GMANOptions();
+  auto attributes = GMANAttributes();
   return rasterObject(factory.getRSPolygonMesh(*mesh, options, attributes, placement()));
 }
 
 gman::Owned<GMANObject> factorySphereObject() {
-  GMANRasterPrimitiveFactory factory;
-  GMANOptions options;
-  GMANAttributes attributes;
+  auto factory = GMANRasterPrimitiveFactory();
+  auto options = GMANOptions();
+  auto attributes = GMANAttributes();
   return rasterObject(
       factory.getRSSphere(1.0, -1.0, 1.0, 360.0, GMANParameterList(), options, attributes, placement()));
 }
@@ -430,7 +430,7 @@ GMANColor rgb(RtFloat red, RtFloat green, RtFloat blue) { return GMANColor(red, 
 
 gman::Owned<GMANObject> handBuiltObject() {
   auto object = gman::make<GMANObject>();
-  std::array<GMANVertex*, 6> vertex{};
+  auto vertex = std::array<GMANVertex*, 6>{};
   for (auto i = 0; i < 6; ++i) {
     const auto step = RtFloat(i);
     vertex[i] = object->addVertex(gman::make<GMANVertex>());
@@ -503,8 +503,8 @@ public:
 };
 
 std::vector<GMANPrimitive const*> entries(GMANWorld const& world) {
-  std::vector<GMANPrimitive const*> walked;
-  for (GMANPrimitive const& primitive : world) {
+  auto walked = std::vector<GMANPrimitive const*>();
+  for (auto const& primitive : world) {
     walked.push_back(&primitive);
   }
   return walked;
@@ -514,7 +514,7 @@ bool sameTypes(std::vector<GMANPrimitive const*> const& a, std::vector<GMANPrimi
   if (a.size() != b.size()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.size(); ++i) {
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
     if (!sameType(*a[i], *b[i])) {
       return false;
     }
@@ -535,7 +535,7 @@ bool shareAnEntry(std::vector<GMANPrimitive const*> const& a, std::vector<GMANPr
 
 void checkWorldClone(bool frozen) {
   const auto label = std::string(frozen ? "a frozen" : "an open") + " world";
-  GMANWorld source;
+  auto source = GMANWorld();
   source.add(gman::make<AlphaPrimitive>());
   source.add(gman::make<BetaPrimitive>());
   source.add(gman::make<GammaPrimitive>());
@@ -567,7 +567,7 @@ void checkWorldClone(bool frozen) {
 }
 
 void checkEmptyWorldClone() {
-  const GMANWorld source;
+  const auto source = GMANWorld();
   auto copy = source.clone();
   check(entries(copy).empty() && !copy.frozen(), "C5: an empty world clones to an empty open world");
   copy.add(gman::make<AlphaPrimitive>());
@@ -600,9 +600,9 @@ public:
 };
 
 void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
-  const std::vector<RtInt> expectedCode = {1001, 0, 1001, 1, 1002, 2, 0, 1};
-  const std::vector<RtFloat> expectedFloats = {RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};
-  const std::vector<std::string> expectedStrings = {"first", "second"};
+  const auto expectedCode = std::vector<RtInt>{1001, 0, 1001, 1, 1002, 2, 0, 1};
+  const auto expectedFloats = std::vector<RtFloat>{RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};
+  const auto expectedStrings = std::vector<std::string>{"first", "second"};
   check(blobby.leafCount() == 3, label + ": leaf count");
   check(blobby.codeCount() == 8, label + ": code count");
   check(blobby.codes() == expectedCode, label + ": codes");
@@ -613,8 +613,8 @@ void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
 }
 
 void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
-  const std::vector<RtInt> expectedSizes = {4, 3};
-  const std::vector<RtInt> expectedVertices = {0, 1, 2, 3, 3, 2, 4};
+  const auto expectedSizes = std::vector<RtInt>{4, 3};
+  const auto expectedVertices = std::vector<RtInt>{0, 1, 2, 3, 3, 2, 4};
   check(std::string(mesh.schemeName()) == "catmull-clark", label + ": scheme");
   check(mesh.faceCount() == 2, label + ": face count");
   check(mesh.faceSizes() == expectedSizes, label + ": face sizes");
@@ -624,11 +624,11 @@ void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
   if (mesh.tagList().size() != 2) {
     return;
   }
-  const std::vector<RtInt> expectedCreaseInts = {2};
-  const std::vector<RtFloat> expectedCreaseFloats = {RtFloat{3.5}};
-  const std::vector<RtFloat> expectedHoleFloats = {RtFloat{1.5}, RtFloat{2.5}};
-  GMANSubdivisionTag const& crease = mesh.tagList()[0];
-  GMANSubdivisionTag const& hole = mesh.tagList()[1];
+  const auto expectedCreaseInts = std::vector<RtInt>{2};
+  const auto expectedCreaseFloats = std::vector<RtFloat>{RtFloat{3.5}};
+  const auto expectedHoleFloats = std::vector<RtFloat>{RtFloat{1.5}, RtFloat{2.5}};
+  auto const& crease = mesh.tagList()[0];
+  auto const& hole = mesh.tagList()[1];
   check(std::string(crease.name()) == "crease", label + ": tag 0 name");
   check(crease.intArgs() == expectedCreaseInts, label + ": tag 0 int args");
   check(crease.floatArgs() == expectedCreaseFloats, label + ": tag 0 float args");
@@ -638,7 +638,7 @@ void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
 }
 
 void checkCopiedArraysAreOwned() {
-  const GMANParameterList none;
+  const auto none = GMANParameterList();
 
   RtInt code[] = {1001, 0, 1001, 1, 1002, 2, 0, 1};
   RtFloat floatValues[] = {RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};

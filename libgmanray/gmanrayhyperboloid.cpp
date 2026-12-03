@@ -59,7 +59,7 @@ struct Sweep {
 };
 
 Sweep sweepOf(GMANPoint const& point1, GMANPoint const& point2, RtFloat thetamax) {
-  Sweep sweep;
+  auto sweep = Sweep();
   sweep.p1x = (double)point1.getX();
   sweep.p1y = (double)point1.getY();
   sweep.p1z = (double)point1.getZ();
@@ -281,7 +281,7 @@ gman::Owned<GMANPrimitive> GMANRayHyperboloid::clone() const { return gman::make
 bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
     return false;
-  gman::InvertibleMatrix const& placement = *objectToCamera;
+  auto const& placement = *objectToCamera;
 
   // A null wedge leaves no surface to hit, the sphere's own guard; it
   // covers both annulusHit and spanningHit.

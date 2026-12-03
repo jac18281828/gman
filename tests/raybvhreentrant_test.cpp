@@ -54,7 +54,7 @@
 namespace {
 
 GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(dx, dy, dz);
   return makeTransform(m);
 }
@@ -113,14 +113,14 @@ bool nearestHitsAgree(bool foundA, GMANRayPrimitive const* primA, RtFloat tA, bo
 }
 
 void testNearestHitReentrant() {
-  GMANWorld world;
+  auto world = GMANWorld();
 
   // The inner ray's own target: off the outer ray's line (y == 0.6), so
   // the outer ray cannot hit it directly; the far leaf's own union box
   // still spans it either way.
-  GMANRay const innerRay(GMANPoint(11.0, 0.6, -50.0), GMANVector(0.0, 0.0, 1.0));
+  const auto innerRay = GMANRay(GMANPoint(11.0, 0.6, -50.0), GMANVector(0.0, 0.0, 1.0));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
 
   // Near leaf: four spheres straddling the outer ray's line (y == 0) in
   // their union box (two at y == +0.6, two at y == -0.6) but each
@@ -147,16 +147,16 @@ void testNearestHitReentrant() {
 
   bvh.build(world);
 
-  GMANRay const outerRay(GMANPoint(-100.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
+  const auto outerRay = GMANRay(GMANPoint(-100.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
 
   // Standalone baselines, nesting off, before the nested traversal runs.
-  GMANHit innerBaselineHit;
+  auto innerBaselineHit = GMANHit();
   GMANRayPrimitive const* innerBaselinePrim = nullptr;
   const auto innerBaselineFound = bvh.nearestHit(innerRay, innerBaselineHit, innerBaselinePrim);
   check(innerBaselineFound && innerBaselinePrim == innerTarget,
         "check A: the inner ray's own standalone call hits its real target");
 
-  GMANHit outerBaselineHit;
+  auto outerBaselineHit = GMANHit();
   GMANRayPrimitive const* outerBaselinePrim = nullptr;
   const auto outerBaselineFound = bvh.nearestHit(outerRay, outerBaselineHit, outerBaselinePrim);
   check(outerBaselineFound && outerBaselinePrim == trueTarget,
@@ -164,7 +164,7 @@ void testNearestHitReentrant() {
 
   // The real run: the outer traversal, with the probe's nesting armed.
   realProbe->nestingEnabled = true;
-  GMANHit outerHit;
+  auto outerHit = GMANHit();
   GMANRayPrimitive const* outerPrim = nullptr;
   const auto outerFound = bvh.nearestHit(outerRay, outerHit, outerPrim);
 
@@ -227,20 +227,21 @@ bool colorsAgree(GMANColor const& a, GMANColor const& b) {
 }
 
 void setOpaque(GMANRayPrimitive* primitive) {
-  gman::Appearance opaque;
+  auto opaque = gman::Appearance();
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   primitive->setAppearance(opaque);
 }
 
 void testOccluderReentrant() {
-  GMANWorld world;
+  auto world = GMANWorld();
 
-  GMANLight const innerLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
-  GMANPoint const innerP(11.0, 0.6, -50.0);
-  GMANVector const innerTowardLight(0.0, 0.0, 1.0);
-  RtFloat const innerDistance = 100.0;
+  const auto innerLight =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
+  const auto innerP = GMANPoint(11.0, 0.6, -50.0);
+  const auto innerTowardLight = GMANVector(0.0, 0.0, 1.0);
+  const auto innerDistance = RtFloat{100.0};
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   auto occluder = GMANRayOccluder(bvh);
 
   auto probeDelegate = sphereAt(2.0, 0.6, 0.0);
@@ -275,9 +276,9 @@ void testOccluderReentrant() {
 
   bvh.build(world);
 
-  GMANPoint const outerP(-100.0, 0.0, 0.0);
-  GMANVector const outerTowardLight(1.0, 0.0, 0.0);
-  RtFloat const outerDistance = 300.0;
+  const auto outerP = GMANPoint(-100.0, 0.0, 0.0);
+  const auto outerTowardLight = GMANVector(1.0, 0.0, 0.0);
+  const auto outerDistance = RtFloat{300.0};
 
   // Standalone baselines, nesting off, before the nested traversal runs.
   // Each shadow ray crosses exactly one opaque surface, so transmission
@@ -287,7 +288,8 @@ void testOccluderReentrant() {
   check(colorsAgree(innerBaseline, GMANColor(0.0f, 0.0f, 0.0f)),
         "check B: the inner shadow's own standalone call transmits black through its real blocker");
 
-  GMANLight const outerLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(-1.0, 0.0, 0.0));
+  const auto outerLight =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(-1.0, 0.0, 0.0));
   const auto outerBaseline =
       occluder.transmission(outerLight, outerP, outerTowardLight, GMANVector(), outerDistance, 0.0f);
   check(colorsAgree(outerBaseline, GMANColor(0.0f, 0.0f, 0.0f)),

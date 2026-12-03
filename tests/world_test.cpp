@@ -82,16 +82,16 @@ static_assert(std::ranges::forward_range<BaseView>);
 static_assert(std::same_as<std::ranges::range_reference_t<BaseView>, CountedPrimitive const&>);
 
 std::vector<GMANPrimitive const*> addresses(GMANWorld const& world) {
-  std::vector<GMANPrimitive const*> walked;
-  for (GMANPrimitive const& primitive : world) {
+  auto walked = std::vector<GMANPrimitive const*>();
+  for (auto const& primitive : world) {
     walked.push_back(&primitive);
   }
   return walked;
 }
 
 std::vector<GMANPrimitive const*> addCounted(GMANWorld& world, int count) {
-  std::vector<GMANPrimitive const*> added;
-  for (int i = 0; i < count; ++i) {
+  auto added = std::vector<GMANPrimitive const*>();
+  for (auto i = 0; i < count; ++i) {
     auto primitive = gman::make<CountedPrimitive>();
     added.push_back(primitive.get());
     world.add(std::move(primitive));
@@ -100,14 +100,14 @@ std::vector<GMANPrimitive const*> addCounted(GMANWorld& world, int count) {
 }
 
 void testOrder() {
-  GMANWorld world;
+  auto world = GMANWorld();
   const auto added = addCounted(world, 3);
   check(addresses(world) == added, "a range-for yields the three primitives in the order added");
   check(liveCount == 3, "the world holds the three primitives added to it");
 }
 
 void testEmptyOwnerAddsNothing() {
-  GMANWorld world;
+  auto world = GMANWorld();
   world.add(gman::Owned<GMANPrimitive>());
   auto primitive = gman::make<CountedPrimitive>();
   GMANPrimitive const* const added = primitive.get();
@@ -120,20 +120,20 @@ void testEmptyOwnerAddsNothing() {
 
 void testOwnership() {
   {
-    GMANWorld world;
+    auto world = GMANWorld();
     addCounted(world, 2);
     check(liveCount == 2, "an open world holds what it was given");
   }
   check(liveCount == 0, "an open world destroys its primitives when it leaves its scope");
 
   {
-    GMANWorld world;
+    auto world = GMANWorld();
     addCounted(world, 2);
     world.freeze();
   }
   check(liveCount == 0, "a frozen world destroys its primitives when it leaves its scope");
 
-  GMANWorld world;
+  auto world = GMANWorld();
   addCounted(world, 2);
   world.freeze();
   check(liveCount == 2, "a frozen world holds what it was given");
@@ -146,7 +146,7 @@ void testOwnership() {
 }
 
 void testFreeze() {
-  GMANWorld world;
+  auto world = GMANWorld();
   check(!world.frozen(), "a new world is open");
   const auto added = addCounted(world, 2);
   world.freeze();
@@ -156,8 +156,8 @@ void testFreeze() {
 
   auto rejected = gman::make<CountedPrimitive>();
   auto threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
   try {
     world.add(std::move(rejected));
   } catch (GMANError const& error) {
@@ -172,11 +172,11 @@ void testFreeze() {
 }
 
 void testConcurrentWalks() {
-  GMANWorld world;
+  auto world = GMANWorld();
   addCounted(world, 4);
-  std::set<std::pair<GMANPrimitive const*, GMANPrimitive const*>> pairs;
-  for (GMANPrimitive const& outer : world) {
-    for (GMANPrimitive const& inner : world) {
+  auto pairs = std::set<std::pair<GMANPrimitive const*, GMANPrimitive const*>>();
+  for (auto const& outer : world) {
+    for (auto const& inner : world) {
       pairs.emplace(&outer, &inner);
     }
   }
@@ -184,7 +184,7 @@ void testConcurrentWalks() {
 }
 
 void testOfType() {
-  GMANWorld world;
+  auto world = GMANWorld();
   auto base = gman::make<CountedPrimitive>();
   auto derived = gman::make<DerivedPrimitive>();
   auto unrelated = gman::make<UnrelatedPrimitive>();
@@ -196,15 +196,15 @@ void testOfType() {
   world.add(std::move(unrelated));
   world.add(gman::make<BarePrimitive>());
 
-  std::vector<CountedPrimitive const*> bases;
-  for (CountedPrimitive const& primitive : world.ofType<CountedPrimitive>()) {
+  auto bases = std::vector<CountedPrimitive const*>();
+  for (auto const& primitive : world.ofType<CountedPrimitive>()) {
     bases.push_back(&primitive);
   }
   check(bases == std::vector<CountedPrimitive const*>{baseAt, derivedAt},
         "ofType of the base yields the base and the derived instance in order");
 
-  std::vector<UnrelatedPrimitive const*> unrelateds;
-  for (UnrelatedPrimitive const& primitive : world.ofType<UnrelatedPrimitive>()) {
+  auto unrelateds = std::vector<UnrelatedPrimitive const*>();
+  for (auto const& primitive : world.ofType<UnrelatedPrimitive>()) {
     unrelateds.push_back(&primitive);
   }
   check(unrelateds == std::vector<UnrelatedPrimitive const*>{unrelatedAt}, "ofType of the unrelated class yields one");
@@ -215,7 +215,7 @@ void testOfType() {
 }
 
 void testMoveOnly() {
-  GMANWorld source;
+  auto source = GMANWorld();
   const auto added = addCounted(source, 2);
   const auto target = std::move(source);
   check(addresses(target) == added, "a moved world holds the primitives its source held");

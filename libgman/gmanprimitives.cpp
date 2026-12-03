@@ -586,7 +586,7 @@ void GMANNuPatch::evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMA
 }
 
 GMANPoint GMANNuPatch::getLocation(double u, double v) const {
-  GMANPoint S;
+  auto S = GMANPoint();
   auto Su = GMANVector();
   auto Sv = GMANVector();
   evaluate(u, v, S, Su, Sv);

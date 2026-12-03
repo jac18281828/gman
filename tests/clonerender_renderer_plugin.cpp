@@ -45,7 +45,7 @@ namespace {
 char const* const kRendererVariable = "GMAN_CLONE_RENDERER";
 
 std::string loadedLibraryName() {
-  char const* const name = std::getenv(kRendererVariable);
+  auto const* const name = std::getenv(kRendererVariable);
   if (name == nullptr || *name == '\0') {
     throw GMANError(RIE_SYSTEM, RIE_SEVERE, "GMAN_CLONE_RENDERER names no renderer.");
   }
@@ -89,6 +89,6 @@ GMANLoadableObjectInfo loadableInfo = {
 extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
 extern "C" GMAN_EXPORT GMANRenderer* GMANLoadRenderer(void) {
-  static CloneRenderer renderer;
+  static auto renderer = CloneRenderer();
   return &renderer;
 }

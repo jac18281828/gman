@@ -53,7 +53,7 @@ constexpr Pair kPairs[] = {
 };
 
 std::string slurp(std::filesystem::path const& path) {
-  std::ifstream in(path, std::ios::binary);
+  auto in = std::ifstream(path, std::ios::binary);
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 

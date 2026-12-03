@@ -73,7 +73,7 @@ gman::Owned<GMANPrimitive> GMANRayCone::clone() const { return gman::make<GMANRa
 bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
     return false;
-  gman::InvertibleMatrix const& placement = *objectToCamera;
+  auto const& placement = *objectToCamera;
 
   // A null wedge, a zero radius or a zero height leaves no surface to hit,
   // the sphere's own guard against a NaN-filled hit: height also divides

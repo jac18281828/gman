@@ -35,15 +35,15 @@
 
 GMANRayPolygonMesh::GMANRayPolygonMesh(std::vector<std::unique_ptr<GMANRayPolygon>> polygons)
     : faces(std::move(polygons)) {
-  for (std::unique_ptr<GMANRayPolygon> const& face : faces) {
+  for (auto const& face : faces) {
     face->mesh = this;
   }
   if (faces.empty()) {
     return;
   }
-  GMANPoint minP = faces[0]->getBBox().getMin();
-  GMANPoint maxP = faces[0]->getBBox().getMax();
-  for (std::unique_ptr<GMANRayPolygon> const& face : faces) {
+  auto minP = faces[0]->getBBox().getMin();
+  auto maxP = faces[0]->getBBox().getMax();
+  for (auto const& face : faces) {
     minP = gman::pointMin(minP, face->getBBox().getMin());
     maxP = gman::pointMax(maxP, face->getBBox().getMax());
   }
@@ -51,7 +51,7 @@ GMANRayPolygonMesh::GMANRayPolygonMesh(std::vector<std::unique_ptr<GMANRayPolygo
 }
 
 gman::Owned<GMANPrimitive> GMANRayPolygonMesh::clone() const {
-  std::vector<gman::Owned<GMANRayPolygon>> copies;
+  auto copies = std::vector<gman::Owned<GMANRayPolygon>>();
   copies.reserve(faces.size());
   for (auto const& face : faces) {
     copies.push_back(gman::make<GMANRayPolygon>(*face));
@@ -62,9 +62,9 @@ gman::Owned<GMANPrimitive> GMANRayPolygonMesh::clone() const {
 }
 
 bool GMANRayPolygonMesh::intersect(GMANRay const& ray, GMANHit& hit) const {
-  bool found = false;
-  for (std::unique_ptr<GMANRayPolygon> const& face : faces) {
-    GMANHit candidate;
+  auto found = false;
+  for (auto const& face : faces) {
+    auto candidate = GMANHit();
     if (!face->intersect(ray, candidate)) {
       continue;
     }

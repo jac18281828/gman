@@ -69,7 +69,7 @@ gman::Owned<GMANPrimitive> GMANRayCylinder::clone() const { return gman::make<GM
 bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!objectToCamera)
     return false;
-  gman::InvertibleMatrix const& placement = *objectToCamera;
+  auto const& placement = *objectToCamera;
 
   // A null z-band, a null wedge or a zero radius leaves no surface to hit,
   // the sphere's own guard against a NaN-filled hit. Its open question

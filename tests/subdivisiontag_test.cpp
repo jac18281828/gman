@@ -46,17 +46,17 @@ public:
 void checkTags(TestSubdivisionMesh const& mesh, std::string const& label) {
   check(mesh.tagCount() == 2, label + ": mesh carries two tags");
 
-  GMANSubdivisionTag const& crease = mesh.tagAt(0);
+  auto const& crease = mesh.tagAt(0);
   check(std::string(crease.name()) == "crease", label + ": tag 0 name round-trips");
-  const std::vector<RtInt> expectedCreaseInt = {2, 5};
-  const std::vector<RtFloat> expectedCreaseFloat = {1.5f, 2.5f, 3.5f};
+  const auto expectedCreaseInt = std::vector<RtInt>{2, 5};
+  const auto expectedCreaseFloat = std::vector<RtFloat>{1.5f, 2.5f, 3.5f};
   check(crease.intArgs() == expectedCreaseInt, label + ": tag 0 int args round-trip");
   check(crease.floatArgs() == expectedCreaseFloat, label + ": tag 0 float args round-trip");
 
-  GMANSubdivisionTag const& hole = mesh.tagAt(1);
+  auto const& hole = mesh.tagAt(1);
   check(std::string(hole.name()) == "hole", label + ": tag 1 name round-trips");
   check(hole.intArgs().empty(), label + ": tag 1 int args stay zero-length");
-  const std::vector<RtFloat> expectedHoleFloat = {10.25f, -3.75f};
+  const auto expectedHoleFloat = std::vector<RtFloat>{10.25f, -3.75f};
   check(hole.floatArgs() == expectedHoleFloat, label + ": tag 1 float args round-trip");
 }
 
@@ -69,15 +69,15 @@ int main() {
   RtInt numargs[] = {2, 3, 0, 2};
   RtInt iargs[] = {2, 5};
   RtFloat fargs[] = {1.5f, 2.5f, 3.5f, 10.25f, -3.75f};
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
 
-  TestSubdivisionMesh first("catmullclark", 1, nverts, verts, 2, tags, numargs, iargs, fargs, pl);
+  auto first = TestSubdivisionMesh("catmullclark", 1, nverts, verts, 2, tags, numargs, iargs, fargs, pl);
   checkTags(first, "first");
 
-  TestSubdivisionMesh second(first);
+  auto second = TestSubdivisionMesh(first);
   checkTags(second, "copy-constructed");
 
-  TestSubdivisionMesh third(first);
+  auto third = TestSubdivisionMesh(first);
   third = second;
   checkTags(third, "assigned");
 
