@@ -70,7 +70,7 @@ gman::Owned<GMANRayPolygon> squareAt(RtFloat z) {
       GMANPoint(10.0f, -10.0f, z),
   };
   auto polygon = gman::make<GMANRayPolygon>(verts, GMANParameterList());
-  gman::Appearance transparent;
+  auto transparent = gman::Appearance();
   transparent.Os = GMANColor(kOpacity, kOpacity, kOpacity);
   polygon->setAppearance(transparent);
   return polygon;
@@ -86,15 +86,16 @@ int main() {
   for (int i = 0; i < kLayerCount; ++i) {
     builder.add(squareAt(kFirstLayerZ + (RtFloat)i * kLayerSpacing));
   }
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
+  const auto occluder = GMANRayOccluder(bvh);
 
-  GMANVector towardLight(0.0f, 0.0f, 1.0f);
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
+  auto towardLight = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto light =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
 
-  GMANPoint const P(0.0f, 0.0f, 0.0f);
+  const auto P = GMANPoint(0.0f, 0.0f, 0.0f);
   GMANVector const Ng(0.0f, 0.0f, -1.0f); // facing the shaded point away from the stack, toward the light
   // P is a free-space point, not on any primitive: surfaceMagnitude 0.0,
   // the header's own contract for that case.

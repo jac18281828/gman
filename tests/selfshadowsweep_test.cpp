@@ -66,7 +66,7 @@ namespace {
 // translated 3x the scale, no rotation or shear: the plain placement this
 // sweep contrasts against skewedPlacement below.
 GMANMatrix4 translatedPlacement(RtFloat scale) {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(3.0 * scale, 0.0, 0.0);
   return m;
 }
@@ -75,7 +75,7 @@ GMANMatrix4 translatedPlacement(RtFloat scale) {
 // non-uniform scale (1, 2, 0.5) -- the sweep's skewed placement, a
 // condition-number-4 case.
 GMANMatrix4 skewedPlacement(RtFloat scale) {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(3.0 * scale, 0.0, 0.0);
   auto rx = GMANMatrix4();
   rx = rx * gman::rot<RtFloat>(GMANRadians(25.0), 1.0, 0.0, 0.0);

@@ -88,7 +88,7 @@ constexpr double kResidualFloor = 1e-4;
 // in the measured, near-sphere-2 set: the same total ray budget buys many
 // more measured pixels than a square window would.
 GMANOptions::ScreenWindowStruct biasedScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -0.85f;
   sw.right = -0.75f;
   sw.bottom = -0.65f;
@@ -118,12 +118,12 @@ double closestApproachDistance(GMANPoint const& origin, GMANPoint const& target,
 // to the floor point) to the sphere not being targeted clears that
 // sphere's own radius, with margin.
 void checkNoOcclusion() {
-  GMANPoint const origin(0.0f, 0.0f, 0.0f);
+  const auto origin = GMANPoint(0.0f, 0.0f, 0.0f);
   // x = -6 sits inside the measured set (x < kNearSphere2XBound), the half
   // the residual/variance check reads.
-  GMANPoint const floorPoint(-6.0f, kFloorY, 9.0f);
-  GMANPoint const centre1(kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
-  GMANPoint const centre2(kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
+  const auto floorPoint = GMANPoint(-6.0f, kFloorY, 9.0f);
+  const auto centre1 = GMANPoint(kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
+  const auto centre2 = GMANPoint(kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
 
   double const toSphere1ClearOfSphere2 = closestApproachDistance(floorPoint, centre1, centre2);
   double const toSphere2ClearOfSphere1 = closestApproachDistance(floorPoint, centre2, centre1);
@@ -144,35 +144,36 @@ void checkNoOcclusion() {
 
 void renderTwoLightFloor(std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
                          std::unique_ptr<gman::VSPerspective>& viewingSysOut, std::size_t& droppedOut) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kFloorRes, kFloorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kFloorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   viewingSysOut.reset(
       new gman::VSPerspective(kFloorRes, kFloorRes, biasedScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  GMANLight const areaLight1(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight1 = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addEmittingSphere(builder, areaLight1, kSphere1Radius, kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
 
-  GMANLight const areaLight2(GMAN_LIGHT_AREA, GMANColor(kSphere2Le, kSphere2Le, kSphere2Le), GMANPoint(), GMANVector());
+  const auto areaLight2 =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kSphere2Le, kSphere2Le, kSphere2Le), GMANPoint(), GMANVector());
   addEmittingSphere(builder, areaLight2, kSphere2Radius, kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
 
   frameBufferOut.reset(new GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground()));
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, frameBufferOut.get(), viewingSysOut.get(), options, attr);
   droppedOut = renderer.droppedPathCount();
@@ -181,16 +182,16 @@ void renderTwoLightFloor(std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
 void testTwoAreaLightsSumToAnalytic() {
   checkNoOcclusion();
 
-  std::unique_ptr<GMANFrameBuffer> frameBuffer;
-  std::unique_ptr<gman::VSPerspective> viewingSys;
-  std::size_t dropped = 0;
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
   renderTwoLightFloor(frameBuffer, viewingSys, dropped);
   check(dropped == 0, "two area lights: droppedPathCount() is 0");
 
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
   std::vector<double> actualValues[3];
-  std::size_t measuredCount = 0;
+  auto measuredCount = std::size_t{0};
   for (int py = 0; py < kFloorRes; ++py) {
     for (int px = 0; px < kFloorRes; ++px) {
       if (!pixelMeasured(*viewingSys, px, py)) {

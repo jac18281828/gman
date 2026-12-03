@@ -93,7 +93,7 @@ void worldBlockOfSpheres(GMANRenderManImpl& renderMan, int spheres) {
 }
 
 void testEachBlockIsItsOwnWorld() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginSession(renderMan, "worldlifecycle_blocks.tif");
   const auto probe = openProbe();
   check(complete(probe), "the probe renderer exports its records");
@@ -118,7 +118,7 @@ void testEachBlockIsItsOwnWorld() {
 }
 
 void testPrimitivesOutsideAWorldAreIgnored() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginSession(renderMan, "worldlifecycle_outside.tif");
   const auto probe = openProbe();
   check(complete(probe), "the probe renderer exports its records");
@@ -164,7 +164,7 @@ void testPrimitivesOutsideAWorldAreIgnored() {
 }
 
 void testFailedWorldBeginLeavesTheWorldOpen() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginSession(renderMan, "worldlifecycle.nosuchext");
 
   auto worldBeginThrew = false;
@@ -187,7 +187,7 @@ void testFailedWorldBeginLeavesTheWorldOpen() {
 }
 
 void testFailedSaveLeavesTheWorldBlock() {
-  GMANRenderManImpl renderMan;
+  auto renderMan = GMANRenderManImpl();
   beginSession(renderMan, "worldlifecycle_missing_directory/failed.tif");
   const auto probe = openProbe();
   check(complete(probe), "the probe renderer exports its records");

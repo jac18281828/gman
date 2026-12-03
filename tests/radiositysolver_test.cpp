@@ -159,7 +159,7 @@ GMANTransform translation(double x, double y, double z) {
 }
 
 gman::Appearance opaqueAppearance(std::vector<GMANLight const*> lights) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = std::move(lights);
   return appearance;

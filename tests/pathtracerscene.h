@@ -70,7 +70,7 @@ inline constexpr RtFloat kFloorZMax = 17.0f;
 inline constexpr double kEdgeMargin = 1.0;
 
 inline GMANOptions::ScreenWindowStruct squareScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0f;
   sw.right = 1.0f;
   sw.bottom = -1.0f;

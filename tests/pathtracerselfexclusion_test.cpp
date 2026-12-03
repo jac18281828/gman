@@ -117,31 +117,31 @@ constexpr std::uint32_t kPairSamples = 1024u;
 // over the whole disk since it is flat and rigidly lit.
 void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<double> expectedByChannel[3],
                                std::size_t& measuredCount, std::size_t& droppedCount) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples((RtInt)kSamples);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, kFov, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
 
   auto builder = gman::WorldBuilder();
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, kDiskZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
   auto* const disk = diskOwner.get();
 
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kDiskLe, kDiskLe, kDiskLe), GMANPoint(), GMANVector());
-  GMANVector const distantDirection(0.0f, 0.6f, 0.8f);
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kDiskLe, kDiskLe, kDiskLe), GMANPoint(), GMANVector());
+  const auto distantDirection = GMANVector(0.0f, 0.6f, 0.8f);
   GMANLight const distantLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantCl, kDistantCl, kDistantCl), GMANPoint(),
                                distantDirection);
 
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -151,7 +151,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
   builder.add(std::move(diskOwner));
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   droppedCount = renderer.droppedPathCount();
@@ -160,7 +160,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
   // eval divides out, so the two cancel: no /pi here, matching
   // pathtracerscene.h's own analyticExpected.
   const auto expected = kDiskLe + kReflectance * kDistantCl * kCosTheta;
-  GMANColor const expectedColor(expected, expected, expected);
+  const auto expectedColor = GMANColor(expected, expected, expected);
 
   measuredCount = 0;
   for (auto py = 0; py < kRes; ++py) {
@@ -169,7 +169,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
       for (auto dy = 0; dy <= 1 && onDisk; ++dy) {
         for (auto dx = 0; dx <= 1 && onDisk; ++dx) {
           const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-          GMANHit cornerHit;
+          auto cornerHit = GMANHit();
           onDisk = disk->intersect(corner, cornerHit);
         }
       }
@@ -189,8 +189,8 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
 void testSelfExclusionResiduals() {
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
-  std::size_t measuredCount = 0;
-  std::size_t droppedCount = 0;
+  auto measuredCount = std::size_t{0};
+  auto droppedCount = std::size_t{0};
   renderAndCollectResiduals(residuals, expectedByChannel, measuredCount, droppedCount);
 
   check(measuredCount == (std::size_t)(kRes * kRes),
@@ -218,20 +218,20 @@ struct PairRender {
 };
 
 PairRender renderDiskAndSphere(bool misEnabled) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kPairRes, kPairRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples((RtInt)kPairSamples);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, kFov, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   renderer.setMultipleImportanceSampling(misEnabled);
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, kDiskZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
@@ -239,7 +239,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
 
   GMANLight const diskLight(GMAN_LIGHT_AREA, GMANColor(kPairDiskLe, kPairDiskLe, kPairDiskLe), GMANPoint(),
                             GMANVector());
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -259,7 +259,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
       for (auto dy = 0; dy <= 1 && onDisk; ++dy) {
         for (auto dx = 0; dx <= 1 && onDisk; ++dx) {
           const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-          GMANHit hit;
+          auto hit = GMANHit();
           onDisk = disk->intersect(corner, hit) && !sphere->intersect(corner, hit);
         }
       }
@@ -270,7 +270,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   }
 
   result.frameBuffer = std::make_unique<GMANFrameBuffer>(kPairRes, kPairRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, result.frameBuffer.get(), &viewingSys, options, attr);
   result.droppedCount = renderer.droppedPathCount();

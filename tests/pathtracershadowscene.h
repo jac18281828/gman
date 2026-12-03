@@ -108,22 +108,22 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
                         std::vector<std::vector<GMANPoint>> const& blockerVerts,
                         std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
                         std::unique_ptr<gman::VSPerspective>& viewingSysOut, std::size_t& droppedOut) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   viewingSysOut.reset(new gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
   GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(kLightIntensity, kLightIntensity, kLightIntensity), GMANPoint(),
                         GMANVector(0.0f, -1.0f, 0.0f));
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -140,7 +140,7 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
   }
 
   frameBufferOut.reset(new GMANFrameBuffer(kRes, kRes, options.getBackground()));
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, frameBufferOut.get(), viewingSysOut.get(), options, attr);
   droppedOut = renderer.droppedPathCount();

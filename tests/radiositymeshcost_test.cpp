@@ -62,14 +62,14 @@ int main() {
   // divided by kMaxDivisions, so the search must drive both nu and nv to
   // the cap: the search's own worst case, and the one a linear search pays
   // for most.
-  RtFloat const maxEdgeLength = 0.0005f;
+  const auto maxEdgeLength = RtFloat{0.0005f};
 
   auto cylinderOwner = gman::make<CountingCylinder>(radius, zmin, zmax, 360.0, GMANParameterList());
   auto* const cylinder = cylinderOwner.get();
   auto builder = gman::WorldBuilder();
   builder.add(std::move(cylinderOwner));
 
-  GMANRadiosityMesh mesh;
+  auto mesh = GMANRadiosityMesh();
   const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 

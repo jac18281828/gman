@@ -82,11 +82,11 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const&) const override { return GMANColor(0.0f, 0.0f, 0.0f); }
   GMANColor computeOi(GMANSurfaceEnv const&) const override { return oi; }
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    GMANVector normal(se.N.getX(), se.N.getY(), se.N.getZ());
+    auto normal = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
     if (nanNormal) {
       normal = GMANVector(kNaN, kNaN, kNaN);
     }
-    gman::BSDF closure(normal);
+    auto closure = gman::BSDF(normal);
     closure.addDielectric(weight, kIndex);
     return closure;
   }
@@ -110,7 +110,7 @@ struct Blocker {
   bool struck = false;
 
   explicit Blocker(gman::Appearance const& appearance) {
-    GMANMatrix4 identity;
+    auto identity = GMANMatrix4();
     auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeTransform(identity));
     sphere->setAppearance(appearance);
     auto builder = gman::WorldBuilder();
@@ -126,15 +126,15 @@ struct Blocker {
 };
 
 gman::Appearance shadedAppearance(GMANSurfaceShader const& shader) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.shader = asAppearanceShader(shader);
   return appearance;
 }
 
 void testShaderSetsCoverageAndTransmittance() {
-  GMANColor const oi(1.0f, 0.5f, 0.0f);
-  GMANColor const weight(1.0f, 0.5f, 0.25f);
+  const auto oi = GMANColor(1.0f, 0.5f, 0.0f);
+  const auto weight = GMANColor(1.0f, 0.5f, 0.25f);
   StubShader const shader(oi, weight, false);
   Blocker const blocker(shadedAppearance(shader));
   check(blocker.struck, "a: the ray hits the blocker");
@@ -157,7 +157,7 @@ void testShaderSetsCoverageAndTransmittance() {
 }
 
 void testNullShaderFactorIsOneMinusOs() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Os = GMANColor(0.25f, 0.5f, 0.75f);
   Blocker const blocker(appearance);
   check(blocker.struck, "b: the ray hits the blocker");
@@ -188,8 +188,8 @@ void testClampCoverageMapsInfinities() {
 }
 
 void testNonFiniteTransmittanceBlocks() {
-  GMANColor const weight(1.0f, 1.0f, 1.0f);
-  gman::BSDF setup(GMANVector(kNaN, kNaN, kNaN));
+  const auto weight = GMANColor(1.0f, 1.0f, 1.0f);
+  auto setup = gman::BSDF(GMANVector(kNaN, kNaN, kNaN));
   setup.addDielectric(weight, kIndex);
   GMANColor const unguarded = setup.shadowTransmittance(GMANVector(1.0f, 0.0f, 0.0f));
   check(!std::isfinite(unguarded.getRed()) && !std::isfinite(unguarded.getGreen()) &&

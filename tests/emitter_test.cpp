@@ -195,18 +195,19 @@ void testEnumeration() {
 // order, replacing what the caller's vector held and keeping them out of the
 // emitters themselves.
 void testAmbientLightsFirstSeen() {
-  GMANLight const first(GMAN_LIGHT_AMBIENT, GMANColor(0.6f, 0.2f, 0.1f), GMANPoint(), GMANVector());
-  GMANLight const second(GMAN_LIGHT_AMBIENT, GMANColor(0.1f, 0.4f, 0.7f), GMANPoint(), GMANVector());
-  GMANLight const stale(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
-  GMANLight const point(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
+  const auto first = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(0.6f, 0.2f, 0.1f), GMANPoint(), GMANVector());
+  const auto second = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(0.1f, 0.4f, 0.7f), GMANPoint(), GMANVector());
+  const auto stale = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  const auto point =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
 
   auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
-  gman::Appearance sphereAppearance;
+  auto sphereAppearance = gman::Appearance();
   sphereAppearance.lights = {&first, &point, &second, &first};
   sphere->setAppearance(sphereAppearance);
 
   auto otherSphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
-  gman::Appearance otherAppearance;
+  auto otherAppearance = gman::Appearance();
   otherAppearance.lights = {&second, &first};
   otherSphere->setAppearance(otherAppearance);
 

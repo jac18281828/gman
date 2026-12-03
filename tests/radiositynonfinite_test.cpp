@@ -52,7 +52,7 @@ std::vector<GMANPoint> square(RtFloat half) {
 void testQuotientBeyondFloatRange() {
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRayPolygon>(square(4.0f), GMANParameterList()));
-  GMANRadiosityMesh mesh;
+  auto mesh = GMANRadiosityMesh();
   const auto world = std::move(builder).freeze();
   mesh.build(world, std::numeric_limits<RtFloat>::min());
   check(mesh.getElementCount() == GMANRadiosityMesh::kMaxDivisions * GMANRadiosityMesh::kMaxDivisions,
@@ -62,7 +62,7 @@ void testQuotientBeyondFloatRange() {
 void testHugeExtentOverTinyEdge() {
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRayPolygon>(square(1e5f), GMANParameterList()));
-  GMANRadiosityMesh mesh;
+  auto mesh = GMANRadiosityMesh();
   const auto world = std::move(builder).freeze();
   mesh.build(world, 1e-34f);
   check(mesh.getElementCount() == GMANRadiosityMesh::kMaxDivisions * GMANRadiosityMesh::kMaxDivisions,
@@ -72,7 +72,7 @@ void testHugeExtentOverTinyEdge() {
 void testOrdinaryDivisionIsUnchanged() {
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRayPolygon>(square(4.0f), GMANParameterList()));
-  GMANRadiosityMesh mesh;
+  auto mesh = GMANRadiosityMesh();
   const auto world = std::move(builder).freeze();
   mesh.build(world, 2.0f);
   check(mesh.getElementCount() == 16, "an 8 by 8 polygon over an edge length of 2 divides into 16 elements");
@@ -83,15 +83,15 @@ void testLocateFarBeyondThePolygon() {
   auto polygonOwner = gman::make<GMANRayPolygon>(square(4.0f), GMANParameterList());
   auto* const polygon = polygonOwner.get();
   builder.add(std::move(polygonOwner));
-  GMANRadiosityMesh mesh;
+  auto mesh = GMANRadiosityMesh();
   const auto world = std::move(builder).freeze();
   mesh.build(world, 2.0f);
 
   for (RtFloat const far : {1e30f, -1e30f, std::numeric_limits<RtFloat>::max()}) {
-    GMANHit hit;
+    auto hit = GMANHit();
     hit.primitive = polygon;
     hit.point = GMANPoint(far, 0.0f, 6.0f);
-    GMANRadiosityLocation location;
+    auto location = GMANRadiosityLocation();
     bool const located = mesh.locate(hit, location);
     check(located, "a hit at x of " + std::to_string(far) + " resolves to an element");
     check(!located || location.element < mesh.getElementCount(),

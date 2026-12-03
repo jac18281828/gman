@@ -62,23 +62,23 @@ constexpr double kFloor = 3e-4;
 // Renders the furnace at samples paths per slot and appends every
 // pixel's colour into outChannels, red first, one vector per channel.
 void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_t& droppedOut) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(samples);
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
 
   auto builder = gman::WorldBuilder();
 
   auto sphere = gman::make<GMANRaySphere>(kSphereRadius, -kSphereRadius, kSphereRadius, 360.0f, GMANParameterList());
   GMANLight const light(GMAN_LIGHT_POINT, GMANColor(kIntensity, kIntensity, kIntensity), GMANPoint(0.0f, 0.0f, 0.0f),
                         GMANVector());
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -86,8 +86,8 @@ void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_
   sphere->setAppearance(appearance);
   builder.add(std::move(sphere));
 
-  GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
@@ -108,7 +108,7 @@ void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_
 // The furnace's mean converges within 5 sigma of 3.
 void testFurnaceMean() {
   std::vector<double> byChannel[3];
-  std::size_t dropped = 0;
+  auto dropped = std::size_t{0};
   renderFurnace(16, byChannel, dropped);
 
   check(dropped == 0, "furnace: droppedPathCount() is 0");
@@ -126,8 +126,8 @@ void testFurnaceMean() {
 void testFurnaceConvergence() {
   std::vector<double> low[3];
   std::vector<double> high[3];
-  std::size_t droppedLow = 0;
-  std::size_t droppedHigh = 0;
+  auto droppedLow = std::size_t{0};
+  auto droppedHigh = std::size_t{0};
   renderFurnace(4, low, droppedLow);
   renderFurnace(64, high, droppedHigh);
 

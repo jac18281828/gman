@@ -75,7 +75,7 @@ bool colorNear(GMANColor const& a, GMANColor const& b, RtFloat tol) {
 }
 
 GMANTransform identityTransform() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   return makeTransform(matrix);
 }
 
@@ -83,7 +83,7 @@ GMANTransform identityTransform() {
 // not the identity: envFeatures probes it, so a parity check that fills
 // gman::albedo's env from a different matrix than gman::shade's fails.
 GMANMatrix4 sampleCameraToWorld() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   matrix = matrix * gman::rot<RtFloat>(0.4f, 0.0f, 1.0f, 0.0f);
   matrix = matrix * gman::trans<RtFloat>(2.0f, -1.0f, 3.0f);
   return matrix;
@@ -116,7 +116,7 @@ std::array<double, kFeatureCount> envFeatures(GMANSurfaceEnv const& se) {
                                          (double)se.E.getZ(),  (double)se.u,
                                          (double)se.v,         (double)se.s,
                                          (double)se.t,         (double)se.surfaceMagnitude};
-  std::size_t index = 26;
+  auto index = std::size_t{26};
   for (std::size_t row = 0; row < 4; ++row) {
     for (std::size_t col = 0; col < 4; ++col) {
       f[index++] = (double)se.cameraToWorld[row][col];
@@ -153,12 +153,12 @@ public:
 void testHitSurfacePointFieldMapping() {
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  GMANRay const ray(GMANPoint(0.2f, 0.3f, -5.0f), GMANVector(0.0f, -0.05f, 1.0f));
-  GMANHit hit;
+  const auto ray = GMANRay(GMANPoint(0.2f, 0.3f, -5.0f), GMANVector(0.0f, -0.05f, 1.0f));
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   check(bvh.nearestHit(ray, hit, hitPrimitive), "field mapping: the ray hits the sphere");
   if (hitPrimitive == nullptr) {
@@ -198,8 +198,9 @@ ParityResult parityAt(gman::Appearance const& appearance, gman::SurfacePoint con
 // ---- check 2: albedo/shade parity on a sphere hit ----
 void testParityOnSphere() {
   EnvProbeShader const shader;
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
-  gman::Appearance appearance;
+  const auto light =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Cs = GMANColor(0.6f, 0.3f, 0.9f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -207,12 +208,12 @@ void testParityOnSphere() {
 
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  GMANRay const ray(GMANPoint(0.15f, -0.2f, -5.0f), GMANVector(0.03f, 0.02f, 1.0f));
-  GMANHit hit;
+  const auto ray = GMANRay(GMANPoint(0.15f, -0.2f, -5.0f), GMANVector(0.03f, 0.02f, 1.0f));
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   check(bvh.nearestHit(ray, hit, hitPrimitive), "sphere parity: the ray hits the sphere");
   if (hitPrimitive == nullptr) {
@@ -248,8 +249,9 @@ gman::Owned<GMANRayPolygon> squareWithSt() {
 // ---- check 3: albedo/shade parity on a polygon hit carrying "st" ----
 void testParityOnTexturedPolygon() {
   EnvProbeShader const shader;
-  GMANLight const light(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
-  gman::Appearance appearance;
+  const auto light =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -6.0f), GMANVector());
+  auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Cs = GMANColor(0.2f, 0.8f, 0.4f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -257,12 +259,12 @@ void testParityOnTexturedPolygon() {
 
   auto builder = gman::WorldBuilder();
   builder.add(squareWithSt());
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  GMANRay const ray(GMANPoint(0.5f, 0.25f, -5.0f), GMANVector(0.0f, 0.0f, 1.0f));
-  GMANHit hit;
+  const auto ray = GMANRay(GMANPoint(0.5f, 0.25f, -5.0f), GMANVector(0.0f, 0.0f, 1.0f));
+  auto hit = GMANHit();
   GMANRayPrimitive const* hitPrimitive = nullptr;
   check(bvh.nearestHit(ray, hit, hitPrimitive), "polygon parity: the ray hits the textured polygon");
   if (hitPrimitive == nullptr) {
@@ -280,11 +282,11 @@ void testParityOnTexturedPolygon() {
 
 // ---- check 4: a null shader answers Cs clamped to [0, 1] exactly ----
 void testNullShaderClampsCs() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Cs = GMANColor(1.4f, 0.2f, -0.3f);
 
-  gman::SurfacePoint point;
-  GMANMatrix4 const cameraToWorld;
+  auto point = gman::SurfacePoint();
+  const auto cameraToWorld = GMANMatrix4();
   const auto answer = gman::albedo(appearance, point, cameraToWorld);
   check(answer.getRed() == 1.0f && answer.getGreen() == 0.2f && answer.getBlue() == 0.0f,
         "null shader: albedo answers Cs clamped to [0, 1] exactly");

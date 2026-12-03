@@ -398,7 +398,7 @@ GMANColor referenceIrradiance(Reference const& ref, GMANHit const& hit, GMANVect
   }
   const auto facing = hit.normal.dot(I);
   const auto side = facing <= (RtFloat)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
-  GMANColor sum;
+  auto sum = GMANColor();
   for (auto k = std::size_t{0}; k < location.corners.size(); ++k) {
     auto term = ref.solution.getNodeIndirect(location.corners[k], side);
     term.scale(location.weights[k]);
@@ -410,7 +410,7 @@ GMANColor referenceIrradiance(Reference const& ref, GMANHit const& hit, GMANVect
 // ---- Ray grids over each surface ----
 
 std::vector<GMANRay> floorGridRays() {
-  std::vector<GMANRay> rays;
+  auto rays = std::vector<GMANRay>();
   for (auto x = 0.3; x < (double)kLegLength; x += 0.5) {
     for (auto y = 0.3; y < (double)kLegLength; y += 0.5) {
       if (x + y >= (double)kLegLength - 0.3) {
@@ -423,7 +423,7 @@ std::vector<GMANRay> floorGridRays() {
 }
 
 std::vector<GMANRay> wallGridRays(bool front) {
-  std::vector<GMANRay> rays;
+  auto rays = std::vector<GMANRay>();
   const auto y = front ? 6.0f : -6.0f;
   const auto dy = front ? -1.0f : 1.0f;
   for (auto x = 0.3; x < (double)kLegLength; x += 0.7) {
@@ -435,7 +435,7 @@ std::vector<GMANRay> wallGridRays(bool front) {
 }
 
 std::vector<GMANRay> sphereGridRays() {
-  std::vector<GMANRay> rays;
+  auto rays = std::vector<GMANRay>();
   const auto centre = GMANPoint(kSphereCentreX, kSphereCentreY, kSphereCentreZ);
   for (auto thetaDeg = 0; thetaDeg < 360; thetaDeg += 30) {
     for (auto phiDeg = 30; phiDeg < 180; phiDeg += 60) {
@@ -658,7 +658,7 @@ void testPrimitiveOutsideWorldIsBlack(GMANRadiosityPass const& pass) {
 
 // ---- check 6: prepare() changes nothing ----
 void testPrepareChangesNothing(MainFixture& fixture) {
-  std::vector<GMANPrimitive const*> before;
+  auto before = std::vector<GMANPrimitive const*>();
   for (auto const& p : fixture.world) {
     before.push_back(&p);
   }
@@ -675,7 +675,7 @@ void testPrepareChangesNothing(MainFixture& fixture) {
   options.setRadiosityElementSize(kSizeUnderTest);
   pass.prepare(fixture.world, fixture.occluder, options);
 
-  std::vector<GMANPrimitive const*> after;
+  auto after = std::vector<GMANPrimitive const*>();
   for (auto const& p : fixture.world) {
     after.push_back(&p);
   }

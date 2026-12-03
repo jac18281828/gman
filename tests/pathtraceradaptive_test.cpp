@@ -170,7 +170,7 @@ char const* const kInfoPrefix = "gmanpathtracer: traced ";
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -241,7 +241,7 @@ struct FloorScene {
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
         viewingSys(kWidth, kHeight, squareScreenWindow(), identity, kViewFov, kSceneNear, kSceneFar) {
     auto floor = buildFloor();
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
     appearance.Cs = GMANColor(kFlatReflectance, kFlatReflectance, kFlatReflectance);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -258,12 +258,12 @@ struct FloorScene {
   }
 
   void addEmittingDisk(gman::WorldBuilder& builder) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::rot<RtFloat>(GMANRadians(kDiskTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(kDiskCentreX, kDiskCentreY, kDiskCentreZ);
     const auto transform = makeTransform(place);
     auto disk = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.areaLight = &areaLight;
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     disk->setAppearance(appearance);
@@ -271,7 +271,7 @@ struct FloorScene {
   }
 
   Frame render(RtInt maximum, RtFloat variance, Minsamples const& minsamples = std::nullopt) {
-    GMANOptions options;
+    auto options = GMANOptions();
     options.setFormat(kWidth, kHeight, 1.0f);
     options.setPathtracerSamples(maximum);
     options.setBackground(kBlack);
@@ -283,7 +283,7 @@ struct FloorScene {
     }
 
     auto frameBuffer = GMANFrameBuffer(kWidth, kHeight, kBlack);
-    GMANAttributes const attributes;
+    const auto attributes = GMANAttributes();
     beginLogCapture(kRenderLog);
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
     Frame frame;
@@ -298,7 +298,7 @@ struct FloorScene {
   }
 
   std::vector<std::size_t> backgroundSlots() const {
-    std::vector<std::size_t> slots;
+    auto slots = std::vector<std::size_t>();
     for (auto y = 0; y < kHeight; ++y) {
       for (auto x = 0; x < kWidth; ++x) {
         if (renderer.getDepth(x, y) == RI_INFINITY) {
@@ -310,7 +310,7 @@ struct FloorScene {
   }
 
   std::vector<std::size_t> floorSlots() {
-    std::vector<std::size_t> slots;
+    auto slots = std::vector<std::size_t>();
     for (auto y = 0; y < kHeight; ++y) {
       for (auto x = 0; x < kWidth; ++x) {
         if (pixelMeasured(viewingSys, x, y)) {
@@ -345,7 +345,7 @@ bool allCountsAre(Frame const& frame, std::uint32_t expected) {
 }
 
 std::size_t totalPaths(Frame const& frame) {
-  std::size_t total = 0;
+  auto total = std::size_t{0};
   for (const auto count : frame.counts) {
     total += count;
   }
@@ -398,7 +398,7 @@ void checkSetup(FloorScene& flat, FloorScene& noisy) {
 
   const auto two = noisy.render(kFlatProbeCounts[1], 0.0f);
   const auto four = noisy.render(kFlatProbeCounts[2], 0.0f);
-  std::size_t varying = 0;
+  auto varying = std::size_t{0};
   for (const auto slot : noisyFloor) {
     if (!colorsEqual(two.pixels[slot], four.pixels[slot])) {
       ++varying;
@@ -478,7 +478,7 @@ bool countsWithin(Frame const& frame, std::uint32_t lowest, std::uint32_t highes
 
 void checkSizingInRender(FloorScene& noisy) {
   const auto sized = noisy.render(kMaximum, kSizingVariance, integerOption(kSizingPilot));
-  std::set<std::uint32_t> seen;
+  auto seen = std::set<std::uint32_t>();
   for (const auto count : sized.counts) {
     seen.insert(count);
   }
@@ -563,7 +563,7 @@ struct PathSample {
 };
 
 gman::SlotStatistics statisticsOf(std::vector<PathSample> const& paths) {
-  gman::SlotStatistics stats;
+  auto stats = gman::SlotStatistics();
   for (auto const& path : paths) {
     gman::addPath(stats, path.L, path.alpha);
   }
@@ -732,7 +732,7 @@ ChannelTriple channelMeans(FloatImage const& image) {
 }
 
 std::vector<double> blockMeans(FloatImage const& image, std::size_t channelIndex) {
-  std::vector<double> means;
+  auto means = std::vector<double>();
   for (std::uint32_t top = 0; top + kBlockSize <= image.height; top += kBlockSize) {
     for (std::uint32_t left = 0; left + kBlockSize <= image.width; left += kBlockSize) {
       auto sum = 0.0;
@@ -766,8 +766,8 @@ double pairedZ(std::vector<double> const& image, std::vector<double> const& base
 }
 
 std::optional<double> fellPercent(FloatImage const& image, FloatImage const& baseline) {
-  std::size_t changed = 0;
-  std::size_t fell = 0;
+  auto changed = std::size_t{0};
+  auto fell = std::size_t{0};
   for (std::size_t i = 0; i < image.rgb.size(); i += kColourChannels) {
     if (image.rgb[i] != baseline.rgb[i]) {
       ++changed;
@@ -820,7 +820,7 @@ void printOutcomes(std::vector<MeasureOutcome> const& outcomes) {
   for (auto const& outcome : outcomes) {
     const auto error =
         reference != nullptr ? std::optional<double>(rmse(outcome.image, reference->image)) : std::nullopt;
-    std::optional<Bias> bias;
+    auto bias = std::optional<Bias>();
     if (baseline != nullptr && &outcome != baseline) {
       bias = biasAgainst(outcome.image, baseline->image);
     }
@@ -859,7 +859,7 @@ int runMeasure(std::string const& gman, std::string const& materialsPath, std::s
   }
 
   const auto materials = readFile(materialsPath);
-  std::vector<MeasureOutcome> outcomes;
+  auto outcomes = std::vector<MeasureOutcome>();
 
   for (auto const& run : kMeasureRuns) {
     if (!wanted(names, run)) {
@@ -873,7 +873,7 @@ int runMeasure(std::string const& gman, std::string const& materialsPath, std::s
     const auto ribName = std::string(run.name) + ".rib";
     std::ofstream(outdir + "/" + ribName, std::ios::binary) << *rib;
 
-    GMANRunOptions options;
+    auto options = GMANRunOptions();
     options.workingDirectory = outdir;
     auto const start = std::chrono::steady_clock::now();
     const auto result = runGman(gman, {"-r", "gmanpathtracer", ribName}, options);

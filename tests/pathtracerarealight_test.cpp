@@ -66,47 +66,47 @@ constexpr double kResidualFloor = 1e-4;
 // for both the residual check and the smoke check below to share.
 void renderAreaLightFloor(std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
                           std::unique_ptr<gman::VSPerspective>& viewingSysOut, std::size_t& droppedOut) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kFloorRes, kFloorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kFloorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   viewingSysOut.reset(
       new gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addEmittingSphere(builder, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
 
   frameBufferOut.reset(new GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground()));
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, frameBufferOut.get(), viewingSysOut.get(), options, attr);
   droppedOut = renderer.droppedPathCount();
 }
 
 void testSphereLightOverFloor() {
-  std::unique_ptr<GMANFrameBuffer> frameBuffer;
-  std::unique_ptr<gman::VSPerspective> viewingSys;
-  std::size_t dropped = 0;
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
   renderAreaLightFloor(frameBuffer, viewingSys, dropped);
   check(dropped == 0, "sphere light over floor: droppedPathCount() is 0");
 
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
-  std::size_t measuredCount = 0;
+  auto measuredCount = std::size_t{0};
   std::vector<double> alphaValues[3];
   for (int py = 0; py < kFloorRes; ++py) {
     for (int px = 0; px < kFloorRes; ++px) {

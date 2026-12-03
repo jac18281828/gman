@@ -113,13 +113,13 @@ bool cornersAllMissEmitter(gman::VSPerspective& viewingSys, int px, int py) {
 }
 
 GMANRaySphere* addEmitterSphere(gman::WorldBuilder& builder, GMANLight const& areaLight) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0, 0.0, kEmitterCentreZ);
   const auto transform = makeTransform(place);
   auto sphereOwner = gman::make<GMANRaySphere>(kEmitterRadius, -kEmitterRadius, kEmitterRadius, 360.0f,
                                                GMANParameterList(), transform);
   auto* const sphere = sphereOwner.get();
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.areaLight = &areaLight;
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -165,13 +165,13 @@ bool cornersAllOnBackDisk(gman::VSPerspective& viewingSys, int px, int py) {
 }
 
 GMANRayDisk* addBackFacingDisk(gman::WorldBuilder& builder, GMANLight const& areaLight) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   place = place * gman::trans<RtFloat>(kBackDiskCentreX, 0.0f, kEmitterCentreZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kBackDiskRadius, 360.0f, GMANParameterList(), transform);
   auto* const disk = diskOwner.get();
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.areaLight = &areaLight;
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -181,25 +181,26 @@ GMANRayDisk* addBackFacingDisk(gman::WorldBuilder& builder, GMANLight const& are
 }
 
 void testDirectHit() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kDirectRes, kDirectRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kDirectSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kDirectRes, kDirectRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addEmitterSphere(builder, areaLight);
-  GMANLight const backDiskLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto backDiskLight =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addBackFacingDisk(builder, backDiskLight);
 
   auto frameBuffer = GMANFrameBuffer(kDirectRes, kDirectRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
@@ -260,7 +261,7 @@ GMANVector reflectDirection(GMANVector const& incoming, GMANVector const& normal
 // plain reflect formula, onto emitter, clear of a grazing hit on either
 // sphere.
 bool reflectsOntoEmitter(GMANRaySphere const& mirror, GMANRaySphere const& emitter, GMANRay const& cameraRay) {
-  GMANHit mirrorHit;
+  auto mirrorHit = GMANHit();
   if (!mirror.intersect(cameraRay, mirrorHit)) {
     return false;
   }
@@ -270,8 +271,8 @@ bool reflectsOntoEmitter(GMANRaySphere const& mirror, GMANRaySphere const& emitt
   const auto reflected = reflectDirection(cameraRay.getDirection(), mirrorHit.normal);
   const auto origin =
       gman::offsetOrigin(mirrorHit.point, mirrorHit.normal, reflected, gman::primitiveMagnitude(mirror.getBBox()));
-  GMANRay const secondary(origin, reflected);
-  GMANHit emitterHit;
+  const auto secondary = GMANRay(origin, reflected);
+  auto emitterHit = GMANHit();
   if (!emitter.intersect(secondary, emitterHit)) {
     return false;
   }
@@ -292,28 +293,28 @@ bool cornersAllReflectOntoEmitter(gman::VSPerspective& viewingSys, GMANRaySphere
 }
 
 void testMirrorBounce() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kMirrorRes, kMirrorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kMirrorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kMirrorRes, kMirrorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   auto* emitter = addEmitterSphere(builder, areaLight);
 
-  GMANMatrix4 mirrorPlace;
+  auto mirrorPlace = GMANMatrix4();
   mirrorPlace = mirrorPlace * gman::trans<RtFloat>(kMirrorCentreX, 0.0, kMirrorCentreZ);
   const auto mirrorTransform = makeTransform(mirrorPlace);
   auto mirrorOwner = gman::make<GMANRaySphere>(kMirrorRadius, -kMirrorRadius, kMirrorRadius, 360.0f,
                                                GMANParameterList(), mirrorTransform);
   auto* const mirror = mirrorOwner.get();
-  gman::Appearance mirrorAppearance;
+  auto mirrorAppearance = gman::Appearance();
   mirrorAppearance.shader = loadShader("mirror", GMANParameterList());
   mirrorAppearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   mirrorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -321,7 +322,7 @@ void testMirrorBounce() {
   builder.add(std::move(mirrorOwner));
 
   auto frameBuffer = GMANFrameBuffer(kMirrorRes, kMirrorRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "mirror bounce: droppedPathCount() is 0");
@@ -330,7 +331,7 @@ void testMirrorBounce() {
   // selection query reuses their own real intersection, with no separate,
   // distorting copy of either sphere.
   std::vector<double> reflectedValues[3];
-  std::size_t reflectedCount = 0;
+  auto reflectedCount = std::size_t{0};
   for (auto py = 0; py < kMirrorRes; ++py) {
     for (auto px = 0; px < kMirrorRes; ++px) {
       if (!cornersAllReflectOntoEmitter(viewingSys, *mirror, *emitter, px, py)) {
@@ -389,22 +390,22 @@ bool cornersWithinAxisCone(gman::VSPerspective& viewingSys, int px, int py) {
 }
 
 void testGlassTransmission() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kGlassRes, kGlassRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kGlassSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kGlassRes, kGlassRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addEmitterSphere(builder, areaLight);
 
-  gman::Appearance glassAppearance;
+  auto glassAppearance = gman::Appearance();
   glassAppearance.shader = loadShader("glass", GMANParameterList());
   glassAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
@@ -416,13 +417,13 @@ void testGlassTransmission() {
   builder.add(std::move(far));
 
   auto frameBuffer = GMANFrameBuffer(kGlassRes, kGlassRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "glass transmission: droppedPathCount() is 0");
 
   std::vector<double> transmittedValues[3];
-  std::size_t transmittedCount = 0;
+  auto transmittedCount = std::size_t{0};
   for (auto py = 0; py < kGlassRes; ++py) {
     for (auto px = 0; px < kGlassRes; ++px) {
       if (!cornersWithinAxisCone(viewingSys, px, py)) {

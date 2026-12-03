@@ -204,7 +204,7 @@ GMANColor const kEmitterBlack(0.0f, 0.0f, 0.0f);
 GMANColor const kNaNRadiance(std::numeric_limits<RtFloat>::quiet_NaN(), kEmitterRadianceValue, kEmitterRadianceValue);
 
 GMANOptions::ScreenWindowStruct squareScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0f;
   sw.right = 1.0f;
   sw.bottom = -1.0f;
@@ -214,7 +214,7 @@ GMANOptions::ScreenWindowStruct squareScreenWindow() {
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -245,7 +245,7 @@ std::string endLogCapture(std::string const& path) {
 GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<RtFloat> values) {
   static GMANDictionary dictionary;
   auto names = tokens;
-  std::vector<RtPointer> parms;
+  auto parms = std::vector<RtPointer>();
   for (auto& value : values) {
     parms.push_back(&value);
   }
@@ -271,7 +271,7 @@ GMANParameterList opacityNameParam(std::string const& name) {
 }
 
 std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(name, params);
   return attributes.getSurface(0.0);
 }
@@ -300,7 +300,7 @@ struct TracedScene {
 
   gman::Appearance appearance(std::shared_ptr<GMANSurfaceShader const> shader, GMANColor const& color,
                               RtFloat opacity) const {
-    gman::Appearance result;
+    auto result = gman::Appearance();
     result.shader = std::move(shader);
     result.Cs = color;
     result.Os = GMANColor(opacity, opacity, opacity);
@@ -316,7 +316,7 @@ struct TracedScene {
   }
 
   void addSphere(GMANPoint const& centre, RtFloat radius, gman::Appearance const& look) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::trans<RtFloat>(centre.getX(), centre.getY(), centre.getZ());
     const auto transform = makeTransform(place);
     auto sphere = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
@@ -326,7 +326,7 @@ struct TracedScene {
 
   void render(RtInt workers) {
     renderer.setWorkers(workers);
-    GMANAttributes const attributes;
+    const auto attributes = GMANAttributes();
     if (!world) {
       world = std::move(builder).freeze();
     }
@@ -405,7 +405,7 @@ struct EmitterScene : TracedScene {
   }
 
   void addDisk(GMANPoint const& centre, RtFloat yawDegrees, bool emitting) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::rot<RtFloat>(GMANRadians(yawDegrees), 0.0f, 1.0f, 0.0f);
     place = place * gman::trans<RtFloat>(centre.getX(), centre.getY(), centre.getZ());
     const auto transform = makeTransform(place);
@@ -475,7 +475,7 @@ Snapshot renderAt(TracedScene& scene, FrameSize const& size, RtInt workers) {
 constexpr std::size_t kDepthChannel = 6;
 
 std::size_t differingPixels(Snapshot const& a, Snapshot const& b) {
-  std::size_t differing = 0;
+  auto differing = std::size_t{0};
   for (std::size_t i = 0; i < a.pixels.size(); ++i) {
     if (a.pixels[i] != b.pixels[i]) {
       ++differing;
@@ -487,7 +487,7 @@ std::size_t differingPixels(Snapshot const& a, Snapshot const& b) {
 // Pixels whose nearest surface is the same in both snapshots and whose
 // colour differs: what a change to the light reaching that surface did.
 std::size_t relitPixels(Snapshot const& a, Snapshot const& b) {
-  std::size_t relit = 0;
+  auto relit = std::size_t{0};
   for (std::size_t i = 0; i < a.pixels.size(); ++i) {
     if (a.pixels[i][kDepthChannel] == b.pixels[i][kDepthChannel] && a.pixels[i] != b.pixels[i]) {
       ++relit;
@@ -519,7 +519,7 @@ std::set<RtInt> distinctWorkerIds(std::vector<RtInt> const& workers) {
 }
 
 std::string idList(std::set<RtInt> const& ids) {
-  std::string list;
+  auto list = std::string();
   for (auto id : ids) {
     list += (list.empty() ? "" : ",") + std::to_string(id);
   }
@@ -578,7 +578,7 @@ void checkIndirectScene() {
 }
 
 gman::Appearance paintedPlasticAppearance(TracedScene const& scene, std::string const& textureName) {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
   auto look = gman::appearanceOf(attributes);
   look.lights = {&scene.light};
@@ -612,7 +612,7 @@ MissingTextureRun missingTextureRun(RtInt workers, char const* logPath) {
 }
 
 void checkMissingTextureWarnsOnce() {
-  std::ifstream const existing(kMissingTexture);
+  const auto existing = std::ifstream(kMissingTexture);
   check(!existing.good(), "C setup: no file carries the missing texture's name");
   check(gman::parallelWorkers(kTextureSize.height, kParallelWorkers) == kParallelWorkers,
         "C setup: the frame is tall enough for 8 workers");
@@ -649,7 +649,7 @@ int reflectedTextureWarnings(Mirrored which, char const* logPath) {
 }
 
 void checkSecondReflectionCache() {
-  std::ifstream const existing(kReflectedTexture);
+  const auto existing = std::ifstream(kReflectedTexture);
   check(!existing.good(), "D setup: no file carries the reflected texture's name");
 
   const auto bMatte = reflectedTextureWarnings(Mirrored::bMatte, kReflectedLogs[2]);
@@ -683,7 +683,7 @@ std::unique_ptr<TracedScene> cardShadowScene(bool cardOnShadowPath) {
                                          GMANPoint(kCardOuterX, rise + kCardHalfHeight, kCardDepth),
                                          GMANPoint(kCardInnerX, rise + kCardHalfHeight, kCardDepth),
                                          GMANPoint(kCardInnerX, rise - kCardHalfHeight, kCardDepth)};
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, opacityNameParam(kMissingOpacityMap));
   auto look = gman::appearanceOf(attributes);
   look.lights = {&scene->light};
@@ -698,7 +698,7 @@ int cardShadowWarnings(bool cardOnShadowPath, char const* logPath) {
 }
 
 void checkShadowOnlyOpacityMapCache() {
-  std::ifstream const existing(kMissingOpacityMap);
+  const auto existing = std::ifstream(kMissingOpacityMap);
   check(!existing.good(), "E setup: no file carries the card's opacity map's name");
 
   const auto offPath = cardShadowWarnings(false, kCardShadowLogs[0]);

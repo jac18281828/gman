@@ -404,7 +404,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
     throw GMANError(RIE_ILLSTATE, RIE_ERROR, "No display output to render into.");
   }
 
-  GMANOutput::DisplayMode dMode;
+  auto dMode = GMANOutput::DisplayMode();
 
   if (getOptions().getDisplay().mode == RI_RGB) {
     dMode = GMANOutput::RGB;
@@ -823,7 +823,7 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
   auto lightName = std::string(name);
   auto cl = readLightCl(dictionary, paramList);
 
-  GMANLightType type;
+  auto type = GMANLightType();
   auto position = GMANPoint(0.0, 0.0, 0.0);
   auto direction = GMANVector(0.0, 0.0, 1.0);
   auto coneAngle = RtFloat{0.0};

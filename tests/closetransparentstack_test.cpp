@@ -61,7 +61,7 @@ constexpr RtFloat kGap = 0.01f; // under 1e-2 * kFirstLayerZ, the old bias at th
 constexpr RtFloat kOpacity = 0.4f;
 
 GMANOptions::ScreenWindowStruct squareScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0;
   sw.right = 1.0;
   sw.bottom = -1.0;
@@ -72,29 +72,29 @@ GMANOptions::ScreenWindowStruct squareScreenWindow() {
 } // namespace
 
 int main() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0);
   options.setPixelSamples(1.0, 1.0);
   options.setPixelFilter(RiBoxFilter, 1.0, 1.0);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
-  GMANRaytraceRenderer renderer;
+  auto renderer = GMANRaytraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANAttributes attr;
+  auto attr = GMANAttributes();
   RtColor opacity = {kOpacity, kOpacity, kOpacity};
   attr.setOpacity(opacity);
 
   for (RtFloat z : {kFirstLayerZ, kFirstLayerZ + kGap}) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::trans<RtFloat>(0.0, 0.0, z);
     auto transform = makeTransform(place);
     builder.add(renderer.getPrimitiveFactory()->getRSDisk(0.0, kDiskRadius, 360.0, GMANParameterList(), options, attr,
                                                           transform));
   }
 
-  GMANColor const background(1.0f, 1.0f, 1.0f);
+  const auto background = GMANColor(1.0f, 1.0f, 1.0f);
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, background);
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);

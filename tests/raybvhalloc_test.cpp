@@ -96,7 +96,7 @@ constexpr std::size_t kStatedProbeBoxTests = 17;
 constexpr int kBatchCount = 3;
 
 GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(dx, dy, dz);
   return makeTransform(m);
 }
@@ -104,7 +104,7 @@ GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
 // Every sphere's Os below 1 in some channel, so a transmission walk that
 // crosses one keeps going rather than cutting to black.
 void setPartlyTransparent(GMANRayPrimitive* primitive) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Os = GMANColor(0.5f, 0.5f, 0.5f);
   primitive->setAppearance(appearance);
 }
@@ -149,10 +149,10 @@ GMANRay clearMissRay() { return GMANRay(GMANPoint(0.0, 1000.0, 0.0), GMANVector(
 
 void testPeakStack(GMANRayBVH const& bvh) {
   const auto ray = peakStackRay();
-  GMANHit hit;
+  auto hit = GMANHit();
   GMANRayPrimitive const* prim = nullptr;
-  std::size_t primitiveTests = 0;
-  std::size_t boxTests = 0;
+  auto primitiveTests = std::size_t{0};
+  auto boxTests = std::size_t{0};
   const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests, &boxTests);
   check(!found, "peak stack: the probe ray clears every x-spread sphere, as its own construction requires");
   check(bvh.treeDepth() == kStatedTreeDepth,
@@ -176,15 +176,15 @@ void testHitAndMissBatch(GMANRayBVH const& bvh) {
 
   const auto before = raybvhAllocationCount();
   for (auto i = 0; i < kBatchCount; ++i) {
-    GMANHit hit;
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     hitFound[i] = bvh.nearestHit(hitRay, hit, prim);
 
-    GMANHit missHit;
+    auto missHit = GMANHit();
     GMANRayPrimitive const* missPrim = nullptr;
     missFound[i] = bvh.nearestHit(missRay, missHit, missPrim);
 
-    GMANHit peakHit;
+    auto peakHit = GMANHit();
     GMANRayPrimitive const* peakPrim = nullptr;
     peakFound[i] = bvh.nearestHit(peakRay, peakHit, peakPrim);
   }
@@ -201,15 +201,16 @@ void testHitAndMissBatch(GMANRayBVH const& bvh) {
 }
 
 void testTransmissionBatch(GMANRayOccluder const& occluder) {
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
-  GMANPoint const P(kOverlapX, 0.0, 0.0);
-  GMANVector const towardLight(0.0, 0.0, 1.0);
+  const auto light =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
+  const auto P = GMANPoint(kOverlapX, 0.0, 0.0);
+  const auto towardLight = GMANVector(0.0, 0.0, 1.0);
   constexpr RtFloat kDistance = 100.0f;
 
   // Crosses all 3 overlapping spheres (6 surfaces), 0.5 opacity each:
   // 0.5^6, comfortably above the negligible-transmission cutoff, so the
   // walk runs through every surface.
-  GMANColor const expected(0.015625f, 0.015625f, 0.015625f);
+  const auto expected = GMANColor(0.015625f, 0.015625f, 0.015625f);
 
   // The counted region holds only the library call, for the same reason
   // as testHitAndMissBatch above.
@@ -237,7 +238,7 @@ int main() {
   auto builder = gman::WorldBuilder();
   buildFixture(builder);
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto beforeBuild = raybvhAllocationCount();
   const auto world = std::move(builder).freeze();
   bvh.build(world);

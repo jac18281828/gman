@@ -104,7 +104,7 @@ constexpr std::ptrdiff_t kWallCount = 6;
 bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a - b) <= tol; }
 
 GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(dx, dy, dz);
   return makeTransform(m);
 }
@@ -116,7 +116,7 @@ bool linearScan(std::vector<GMANRayPrimitive*> const& prims, GMANRay const& ray,
                 GMANRayPrimitive const*& hitPrimitive) {
   auto found = false;
   for (auto* p : prims) {
-    GMANHit candidate;
+    auto candidate = GMANHit();
     if (p->intersect(ray, candidate) && (!found || candidate.t < hit.t)) {
       hit = candidate;
       hitPrimitive = p;
@@ -148,11 +148,11 @@ bool hitsMatch(bool foundBvh, GMANHit const& bvhHit, GMANRayPrimitive const* bvh
 // exactly.
 void checkAgreement(GMANRayBVH const& bvh, std::vector<GMANRayPrimitive*> const& prims, GMANRay const& ray,
                     std::string const& what) {
-  GMANHit bvhHit;
+  auto bvhHit = GMANHit();
   GMANRayPrimitive const* bvhPrim = nullptr;
   const auto foundBvh = bvh.nearestHit(ray, bvhHit, bvhPrim);
 
-  GMANHit linearHit;
+  auto linearHit = GMANHit();
   GMANRayPrimitive const* linearPrim = nullptr;
   const auto foundLinear = linearScan(prims, ray, linearHit, linearPrim);
 
@@ -214,7 +214,7 @@ FixtureHandles buildCheck1Fixture(bool swapOverlap, gman::WorldBuilder& builder,
   // A singular-transform primitive mixed among valid ones: misses
   // whatever ray reaches it.
   if (includeSingular) {
-    GMANMatrix4 singularMatrix;
+    auto singularMatrix = GMANMatrix4();
     singularMatrix = singularMatrix * gman::scale<RtFloat>(1.0, 1.0, 0.0);
     add(gman::make<GMANRayCone>(2.0, 1.0, 360.0, GMANParameterList(), makeTransform(singularMatrix)));
   }
@@ -259,11 +259,11 @@ FixtureHandles buildCheck1Fixture(bool swapOverlap, gman::WorldBuilder& builder,
 
 void runCheck1(bool swapOverlap) {
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   const auto handles = buildCheck1Fixture(swapOverlap, builder, prims);
   check(prims.size() >= 16, "check 1: the fixture holds at least 4x the leaf size");
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
@@ -278,7 +278,7 @@ void runCheck1(bool swapOverlap) {
     for (int iy = -kGridSteps; iy <= kGridSteps; ++iy) {
       const auto x = kGridExtent * (RtFloat)ix / (RtFloat)kGridSteps;
       const auto y = kGridExtent * (RtFloat)iy / (RtFloat)kGridSteps;
-      GMANRay const ray(GMANPoint(x, y, -5.0), GMANVector(0.0, 0.0, 1.0));
+      const auto ray = GMANRay(GMANPoint(x, y, -5.0), GMANVector(0.0, 0.0, 1.0));
       checkAgreement(bvh, prims, ray, "grid ray (" + std::to_string(x) + ", " + std::to_string(y) + ")" + label);
     }
   }
@@ -310,9 +310,9 @@ void runCheck1(bool swapOverlap) {
 
   // The coincident tie: resolves to the earlier-inserted disk, matching
   // both the linear scan's own tie-break and the BVH's.
-  GMANRay const tieRay(GMANPoint(200.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+  const auto tieRay = GMANRay(GMANPoint(200.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
   checkAgreement(bvh, prims, tieRay, "coincident tie" + label);
-  GMANHit tieHit;
+  auto tieHit = GMANHit();
   GMANRayPrimitive const* tiePrim = nullptr;
   bvh.nearestHit(tieRay, tieHit, tiePrim);
   check(tiePrim == handles.coincidentEarlier,
@@ -338,7 +338,7 @@ void testCheck1() {
 // than grouping the two large spheres together. ----
 void testExitPruningPair() {
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   auto add = [&](gman::Owned<GMANRayPrimitive> p) {
     prims.push_back(p.get());
     builder.add(std::move(p));
@@ -359,16 +359,16 @@ void testExitPruningPair() {
   addInside(-8.0, -8.0, 26.0);
   addInside(8.0, -8.0, 27.0);
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  GMANRay const ray(GMANPoint(4.9, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+  const auto ray = GMANRay(GMANPoint(4.9, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
   checkAgreement(bvh, prims, ray, "exit-pruning pair");
 
-  GMANHit hit;
+  auto hit = GMANHit();
   GMANRayPrimitive const* prim = nullptr;
-  std::size_t primitiveTests = 0;
+  auto primitiveTests = std::size_t{0};
   const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests);
   check(found && prim == primB,
         "exit-pruning pair: the nearer sphere (B) wins, not the one entered first but hit late (A)");
@@ -426,15 +426,15 @@ struct BoxTestBounds {
 
 bool checkTraversalCounts(GMANRayBVH const& bvh, BoxTestBounds const& bounds, GMANRay const& ray,
                           std::string const& what) {
-  GMANHit fourHit;
+  auto fourHit = GMANHit();
   GMANRayPrimitive const* fourPrim = nullptr;
-  std::size_t fourPrimitiveTests = 0;
+  auto fourPrimitiveTests = std::size_t{0};
   const auto fourFound = bvh.nearestHit(ray, fourHit, fourPrim, &fourPrimitiveTests);
 
-  GMANHit fiveHit;
+  auto fiveHit = GMANHit();
   GMANRayPrimitive const* fivePrim = nullptr;
-  std::size_t fivePrimitiveTests = 0;
-  std::size_t boxTests = 0;
+  auto fivePrimitiveTests = std::size_t{0};
+  auto boxTests = std::size_t{0};
   const auto fiveFound = bvh.nearestHit(ray, fiveHit, fivePrim, &fivePrimitiveTests, &boxTests);
 
   check(fourFound == fiveFound && (!fourFound || (fourPrim == fivePrim && sameHit(fourHit, fiveHit))) &&
@@ -459,10 +459,10 @@ bool checkTraversalCounts(GMANRayBVH const& bvh, BoxTestBounds const& bounds, GM
 // rays travel, since the swap fires only for a negative invD. ----
 void runRandomSweep(bool includeSingular) {
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   buildCheck1Fixture(false, builder, prims, includeSingular);
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
@@ -502,13 +502,13 @@ void runRandomSweep(bool includeSingular) {
       dz = 1.0f; // GMANRay needs a nonzero-length direction
     }
 
-    GMANPoint const origin(originDist(rng), originDist(rng), originDist(rng));
-    GMANVector const direction(dx, dy, dz);
+    const auto origin = GMANPoint(originDist(rng), originDist(rng), originDist(rng));
+    const auto direction = GMANVector(dx, dy, dz);
     const auto tmin = tminDist(rng);
     const auto bounded = (i % 3 == 0);
     const auto tmax = bounded ? tmin + tmaxSpanDist(rng) : RI_INFINITY;
 
-    GMANRay const ray(origin, direction, tmin, tmax);
+    const auto ray = GMANRay(origin, direction, tmin, tmax);
     const auto what = std::string("random sweep ray ") + std::to_string(i) + (includeSingular ? "" : " (finite)");
     checkAgreement(bvh, prims, ray, what);
     if (checkTraversalCounts(bvh, bounds, ray, what)) {
@@ -522,7 +522,7 @@ void runRandomSweep(bool includeSingular) {
   std::printf("check 3: %d of %d sweep rays miss the finite fixture's root box\n", rootMisses, kSweepCount);
   check(rootMisses > 0, "check 3: at least one sweep ray misses the finite fixture's root box");
 
-  GMANRay const farMiss(GMANPoint(0.0, 1000.0, 0.0), GMANVector(1.0, 0.0, 0.0));
+  const auto farMiss = GMANRay(GMANPoint(0.0, 1000.0, 0.0), GMANVector(1.0, 0.0, 0.0));
   check(checkTraversalCounts(bvh, bounds, farMiss, "far clean miss"),
         "check 3: the far clean miss misses the finite fixture's root box");
 }
@@ -546,12 +546,12 @@ void testCoincidentTieBothOrders() {
     builder.add(std::move(firstOwner));
     builder.add(std::move(secondOwner));
 
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
 
-    GMANRay const ray(GMANPoint(0.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
-    GMANHit hit;
+    const auto ray = GMANRay(GMANPoint(0.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     const auto found = bvh.nearestHit(ray, hit, prim);
     check(found && prim == first, std::string("tie: resolves to the earlier-inserted disk (") +
@@ -570,16 +570,16 @@ void testBoxTestsPerNode() {
                                           translated((RtFloat)i * kSpacing, 0.0, 0.0)));
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() == 1, "box tests: five primitives make a root and two leaves");
 
-  GMANRay const ray(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
-  GMANHit hit;
+  const auto ray = GMANRay(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
+  auto hit = GMANHit();
   GMANRayPrimitive const* prim = nullptr;
-  std::size_t primitiveTests = 0;
-  std::size_t boxTests = 0;
+  auto primitiveTests = std::size_t{0};
+  auto boxTests = std::size_t{0};
   const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests, &boxTests);
   check(found, "box tests: the along-row ray hits");
   std::printf("box tests: five-primitive tree boxTests=%zu (expect 3) primitiveTests=%zu\n", boxTests, primitiveTests);
@@ -615,20 +615,20 @@ void testTieAtClampedEntry() {
     builder.add(std::move(secondOwner));
     addSpheresInPlane(builder, {6.0, 9.0});
 
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
 
-    GMANRay const ray(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
-    GMANHit leftHit;
-    GMANHit rightHit;
+    const auto ray = GMANRay(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
+    auto leftHit = GMANHit();
+    auto rightHit = GMANHit();
     check(leftPolygon->intersect(ray, leftHit) && rightPolygon->intersect(ray, rightHit) && leftHit.t == hitT &&
               rightHit.t == hitT,
           "clamped-entry tie: both polygons hit at exactly tmin");
 
-    GMANHit hit;
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
-    std::size_t primitiveTests = 0;
+    auto primitiveTests = std::size_t{0};
     const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests);
     std::string const order = swapOrder ? "right polygon inserted first" : "left polygon inserted first";
     check(found && prim == first, "clamped-entry tie: resolves to the earlier-inserted polygon (" + order + ")");
@@ -657,20 +657,20 @@ void testTieUnderBestHitLimit() {
     builder.add(std::move(secondOwner));
     addSpheresInPlane(builder, {6.0, 9.0, 10.0, 11.0});
 
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
 
-    GMANRay const ray(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
-    GMANHit leftHit;
-    GMANHit rightHit;
+    const auto ray = GMANRay(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
+    auto leftHit = GMANHit();
+    auto rightHit = GMANHit();
     check(leftPolygon->intersect(ray, leftHit) && rightPolygon->intersect(ray, rightHit) && leftHit.t == hitT &&
               rightHit.t == hitT,
           "push-time tie: both polygons hit at exactly tmin");
 
-    GMANHit hit;
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
-    std::size_t primitiveTests = 0;
+    auto primitiveTests = std::size_t{0};
     const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests);
     std::string const order = swapOrder ? "right polygon inserted first" : "left polygon inserted first";
     check(found && prim == first, "push-time tie: resolves to the earlier-inserted polygon (" + order + ")");
@@ -686,10 +686,10 @@ std::vector<GMANPoint> unitSquareAt(RtFloat centreX, RtFloat centreY) {
 }
 
 std::size_t primitiveTestsAlongZ(GMANRayBVH const& bvh, RtFloat x, RtFloat y) {
-  GMANRay const ray(GMANPoint(x, y, -5.0), GMANVector(0.0, 0.0, 1.0));
-  GMANHit hit;
+  const auto ray = GMANRay(GMANPoint(x, y, -5.0), GMANVector(0.0, 0.0, 1.0));
+  auto hit = GMANHit();
   GMANRayPrimitive const* prim = nullptr;
-  std::size_t primitiveTests = 0;
+  auto primitiveTests = std::size_t{0};
   check(bvh.nearestHit(ray, hit, prim, &primitiveTests), "tie rule: the ray hits a quad");
   return primitiveTests;
 }
@@ -700,7 +700,7 @@ void testTieWithinAxisTakesLowestPlane() {
     builder.add(gman::make<GMANRayPolygon>(quadInPlane(x - 0.5f, x + 0.5f), GMANParameterList()));
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(primitiveTestsAlongZ(bvh, -4.0f, 0.0f) == 2,
@@ -714,7 +714,7 @@ void testTieAcrossAxesTakesLowestAxis() {
     builder.add(gman::make<GMANRayPolygon>(unitSquareAt(centre.first, centre.second), GMANParameterList()));
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(primitiveTestsAlongZ(bvh, -2.0f, 0.0f) == 1,
@@ -750,7 +750,7 @@ void addCornerCluster(gman::WorldBuilder& builder, std::vector<GMANRayPrimitive*
         const auto y = 60.0f + kPitch * (RtFloat)iy + 0.011f * (RtFloat)iz + 0.0059f * (RtFloat)ix;
         const auto z = 60.0f + kPitch * (RtFloat)iz + 0.017f * (RtFloat)ix + 0.0047f * (RtFloat)iy;
         const auto plane = (ix + iy + iz) % 3;
-        std::vector<GMANPoint> quad;
+        auto quad = std::vector<GMANPoint>();
         if (plane == 0) {
           quad = {GMANPoint(x - kHalf, y - kHalf, z), GMANPoint(x + kHalf, y - kHalf, z),
                   GMANPoint(x + kHalf, y + kHalf, z), GMANPoint(x - kHalf, y + kHalf, z)};
@@ -772,33 +772,33 @@ void addCornerCluster(gman::WorldBuilder& builder, std::vector<GMANRayPrimitive*
 
 void testSurfaceAreaFewerBoxTests() {
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   for (auto axis = 0; axis < 3; ++axis) {
     addWall(builder, prims, axis, -1.0f);
     addWall(builder, prims, axis, 1.0f);
   }
   addCornerCluster(builder, prims);
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  std::size_t boxTests = 0;
-  std::size_t clusterHits = 0;
+  auto boxTests = std::size_t{0};
+  auto clusterHits = std::size_t{0};
   constexpr int kRaysPerAxis = 6;
   for (auto i = 0; i < kRaysPerAxis; ++i) {
     for (auto j = 0; j < kRaysPerAxis; ++j) {
       for (auto k = 0; k < kRaysPerAxis; ++k) {
-        GMANPoint const origin(-60.0 + 7.0 * i, -60.0 + 9.0 * j, -60.0 + 11.0 * k);
+        const auto origin = GMANPoint(-60.0 + 7.0 * i, -60.0 + 9.0 * j, -60.0 + 11.0 * k);
         GMANPoint const target(60.0 + 1.5 * ((i * 3 + j) % 7) + 0.3, 60.0 + 1.5 * ((j * 2 + k) % 7) + 0.2,
                                60.0 + 1.5 * ((k * 5 + i) % 7) + 0.1);
         GMANRay const ray(origin, GMANVector(target.getX() - origin.getX(), target.getY() - origin.getY(),
                                              target.getZ() - origin.getZ()));
-        GMANHit hit;
+        auto hit = GMANHit();
         GMANRayPrimitive const* prim = nullptr;
-        std::size_t primitiveTests = 0;
+        auto primitiveTests = std::size_t{0};
         const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests, &boxTests);
-        GMANHit linearHit;
+        auto linearHit = GMANHit();
         GMANRayPrimitive const* linearPrim = nullptr;
         const auto foundLinear = linearScan(prims, ray, linearHit, linearPrim);
         clusterHits += found && std::find(prims.begin() + kWallCount, prims.end(), prim) != prims.end();
@@ -814,7 +814,7 @@ void testSurfaceAreaFewerBoxTests() {
 void testDepthFitsTheStack() {
   constexpr int kPlateCount = 120;
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   for (auto j = 0; j < kPlateCount; ++j) {
     const auto x = (j % 2 == 0 ? 1.0f : -1.0f) * std::pow(0.9f, (RtFloat)j);
     const auto half = 100.0f * std::pow(0.999f, (RtFloat)j);
@@ -826,7 +826,7 @@ void testDepthFitsTheStack() {
     prims.push_back(polygon);
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() < (std::size_t)std::numeric_limits<std::size_t>::digits,
@@ -862,16 +862,16 @@ void testCheck2() {
     bySpatialIndex[spatialIndex] = sphere;
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   // Query 1: aimed at the row's near end (spatial index 0), direction
   // along the row.
   {
-    GMANRay const ray(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
-    std::size_t tests = 0;
-    GMANHit hit;
+    const auto ray = GMANRay(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
+    auto tests = std::size_t{0};
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     const auto found = bvh.nearestHit(ray, hit, prim, &tests);
     check(found && prim == bySpatialIndex[0], "check 2: the along-row ray hits the near-end primitive");
@@ -884,9 +884,10 @@ void testCheck2() {
     const auto originX = -5.0f;
     const auto firstBoxMinX = bySpatialIndex[0]->getBBox().getMin().getX();
     const auto distanceToFirstBox = firstBoxMinX - originX;
-    GMANRay const ray(GMANPoint(originX, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0), RI_EPSILON, distanceToFirstBox - 0.5f);
-    std::size_t tests = 0;
-    GMANHit hit;
+    const auto ray =
+        GMANRay(GMANPoint(originX, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0), RI_EPSILON, distanceToFirstBox - 0.5f);
+    auto tests = std::size_t{0};
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     const auto found = bvh.nearestHit(ray, hit, prim, &tests);
     check(!found, "check 2: the short-tmax ray misses everything");
@@ -898,9 +899,9 @@ void testCheck2() {
   // middle (spatial index 8) -- the case a poor split axis exposes.
   {
     const auto midX = (RtFloat)8 * kSpacing;
-    GMANRay const ray(GMANPoint(midX, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
-    std::size_t tests = 0;
-    GMANHit hit;
+    const auto ray = GMANRay(GMANPoint(midX, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+    auto tests = std::size_t{0};
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     const auto found = bvh.nearestHit(ray, hit, prim, &tests);
     check(found && prim == bySpatialIndex[8], "check 2: the perpendicular ray hits the middle primitive");
@@ -923,7 +924,7 @@ void testSignedZeroFacePlane() {
   auto* const sphere = sphereOwner.get();
   builder.add(std::move(sphereOwner));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
@@ -945,9 +946,9 @@ void testSignedZeroFacePlane() {
   };
 
   for (auto const& c : cases) {
-    GMANRay const ray(GMANPoint(c.originX, 0.0, -5.0), GMANVector(c.dirX, 0.0, 1.0));
-    std::size_t tests = 0;
-    GMANHit hit;
+    const auto ray = GMANRay(GMANPoint(c.originX, 0.0, -5.0), GMANVector(c.dirX, 0.0, 1.0));
+    auto tests = std::size_t{0};
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     bvh.nearestHit(ray, hit, prim, &tests);
     check(tests >= 1, std::string("signed zero: ") + c.label + " still tests the leaf's own primitive");
@@ -964,16 +965,16 @@ void testMissLeavesHitUntouched() {
   // address, not its contents, is what a miss must leave alone.
   auto sentinelPrimitive = GMANRaySphere(1.0, -1.0, 1.0, 360.0, GMANParameterList(), GMANTransform());
   constexpr RtFloat kSentinelT = 12345.0f;
-  GMANRay const missRay(GMANPoint(100.0, 100.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+  const auto missRay = GMANRay(GMANPoint(100.0, 100.0, -5.0), GMANVector(0.0, 0.0, 1.0));
 
   auto builder = gman::WorldBuilder();
   builder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 10.0)));
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  GMANHit hit;
+  auto hit = GMANHit();
   hit.t = kSentinelT;
   GMANRayPrimitive const* prim = &sentinelPrimitive;
   bool const found = bvh.nearestHit(missRay, hit, prim);
@@ -981,8 +982,8 @@ void testMissLeavesHitUntouched() {
   check(hit.t == kSentinelT, "miss: nearestHit leaves the caller's own hit untouched");
   check(prim == &sentinelPrimitive, "miss: nearestHit leaves the caller's own hitPrimitive untouched");
 
-  GMANRayBVH emptyBvh;
-  GMANHit emptyHit;
+  auto emptyBvh = GMANRayBVH();
+  auto emptyHit = GMANHit();
   emptyHit.t = kSentinelT;
   GMANRayPrimitive const* emptyPrim = &sentinelPrimitive;
   bool const emptyFound = emptyBvh.nearestHit(missRay, emptyHit, emptyPrim);
@@ -997,7 +998,7 @@ void testCoincidentCentroids() {
   constexpr int kCount = 9;
 
   auto builder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> prims;
+  auto prims = std::vector<GMANRayPrimitive*>();
   for (auto i = 1; i <= kCount; ++i) {
     const auto radius = (RtFloat)i;
     auto sphereOwner =
@@ -1007,13 +1008,13 @@ void testCoincidentCentroids() {
     prims.push_back(sphere);
   }
 
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() == 2, "coincident centroids: nine primitives split at the object median");
 
   for (auto i = 0; i <= kCount; ++i) {
-    GMANRay const ray(GMANPoint((RtFloat)i + 0.5f, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+    const auto ray = GMANRay(GMANPoint((RtFloat)i + 0.5f, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
     checkAgreement(bvh, prims, ray, "coincident centroids ray " + std::to_string(i));
   }
 }
@@ -1024,13 +1025,13 @@ void testCoincidentCentroids() {
 void testBuildIsDeterministic() {
   auto firstBuilder = gman::WorldBuilder();
   auto secondBuilder = gman::WorldBuilder();
-  std::vector<GMANRayPrimitive*> firstPrims;
-  std::vector<GMANRayPrimitive*> secondPrims;
+  auto firstPrims = std::vector<GMANRayPrimitive*>();
+  auto secondPrims = std::vector<GMANRayPrimitive*>();
   buildCheck1Fixture(false, firstBuilder, firstPrims, false);
   buildCheck1Fixture(false, secondBuilder, secondPrims, false);
 
-  GMANRayBVH first;
-  GMANRayBVH second;
+  auto first = GMANRayBVH();
+  auto second = GMANRayBVH();
   const auto firstWorld = std::move(firstBuilder).freeze();
   first.build(firstWorld);
   const auto secondWorld = std::move(secondBuilder).freeze();
@@ -1042,11 +1043,11 @@ void testBuildIsDeterministic() {
   auto originDist = std::uniform_real_distribution<float>(-10.0f, 150.0f);
   auto same = true;
   for (auto i = 0; i < 500; ++i) {
-    GMANPoint const origin(originDist(rng), dirDist(rng), dirDist(rng));
-    GMANRay const ray(origin, GMANVector(dirDist(rng), dirDist(rng), 0.25f));
+    const auto origin = GMANPoint(originDist(rng), dirDist(rng), dirDist(rng));
+    const auto ray = GMANRay(origin, GMANVector(dirDist(rng), dirDist(rng), 0.25f));
     std::size_t firstCounts[2] = {0, 0};
     std::size_t secondCounts[2] = {0, 0};
-    GMANHit hit;
+    auto hit = GMANHit();
     GMANRayPrimitive const* prim = nullptr;
     first.nearestHit(ray, hit, prim, &firstCounts[0], &firstCounts[1]);
     second.nearestHit(ray, hit, prim, &secondCounts[0], &secondCounts[1]);

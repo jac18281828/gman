@@ -105,7 +105,7 @@ gman::Owned<GMANRaySphere> sphereWith(gman::Appearance const& appearance) {
 }
 
 gman::Appearance shadedAppearance(DielectricShader const& shader) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.shader = std::shared_ptr<GMANSurfaceShader const>(&shader, [](GMANSurfaceShader const*) {});
   return appearance;

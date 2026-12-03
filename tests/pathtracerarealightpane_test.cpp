@@ -77,34 +77,34 @@ gman::Owned<GMANRayPolygon> buildPane() {
 }
 
 void testPaneBetweenSphereAndFloor() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kFloorRes, kFloorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kFloorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(kSphereCentreX, kSphereCentreY, kSphereCentreZ);
   const auto transform = makeTransform(place);
   auto sphereOwner =
       gman::make<GMANRaySphere>(kSphereRadius, -kSphereRadius, kSphereRadius, 360.0f, GMANParameterList(), transform);
   auto* const sphere = sphereOwner.get();
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  gman::Appearance sphereAppearance;
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  auto sphereAppearance = gman::Appearance();
   sphereAppearance.areaLight = &areaLight;
   sphereAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(sphereAppearance);
@@ -112,7 +112,7 @@ void testPaneBetweenSphereAndFloor() {
 
   auto paneOwner = buildPane();
   auto* const pane = paneOwner.get();
-  gman::Appearance paneAppearance;
+  auto paneAppearance = gman::Appearance();
   paneAppearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   paneAppearance.Os = GMANColor(kPaneOs, kPaneOs, kPaneOs);
   pane->setAppearance(paneAppearance);
@@ -122,14 +122,14 @@ void testPaneBetweenSphereAndFloor() {
         "pane: primitiveMagnitude of its own bbox is at least 4x the emitter's");
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "pane between sphere and floor: droppedPathCount() is 0");
 
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
-  std::size_t measuredCount = 0;
+  auto measuredCount = std::size_t{0};
   for (auto py = 0; py < kFloorRes; ++py) {
     for (auto px = 0; px < kFloorRes; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {

@@ -80,7 +80,7 @@ constexpr RtFloat kSphereZ = 50.0f;
 // kResX columns, tall enough for one row through the sphere's own
 // equator (y=0).
 GMANOptions::ScreenWindowStruct silhouetteScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = 0.085;
   sw.right = 0.115;
   sw.bottom = -0.0003;
@@ -91,21 +91,21 @@ GMANOptions::ScreenWindowStruct silhouetteScreenWindow() {
 } // namespace
 
 int main() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kResX, kResY, (double)kResX / (double)kResY);
   options.setPixelSamples(1.0, 1.0);
   options.setPixelFilter(RiBoxFilter, 1.0, 1.0);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kResX, kResY, silhouetteScreenWindow(), identity, 90.0, 0.5, 100.0);
 
-  GMANRaytraceRenderer renderer;
+  auto renderer = GMANRaytraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANAttributes attr;
+  auto attr = GMANAttributes();
   RtColor opacity = {kOpacity, kOpacity, kOpacity};
   attr.setOpacity(opacity);
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0, 0.0, kSphereZ);
   auto transform = makeTransform(place);
   auto sphere =
@@ -113,7 +113,7 @@ int main() {
   sphere->setAppearance(gman::appearanceOf(attr));
   builder.add(std::move(sphere));
 
-  GMANColor const background(1.0f, 1.0f, 1.0f);
+  const auto background = GMANColor(1.0f, 1.0f, 1.0f);
   auto frameBuffer = GMANFrameBuffer(kResX, kResY, background);
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);

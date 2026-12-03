@@ -103,7 +103,7 @@ gman::Owned<GMANRayPolygon> buildHorizontalGlassPane(RtFloat os) {
 // sample per pixel slot, a box filter and a black background, at samples
 // paths per slot.
 GMANOptions renderOptions(RtInt res, RtInt samples) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(res, res, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
@@ -114,7 +114,7 @@ GMANOptions renderOptions(RtInt res, RtInt samples) {
 
 // The floor's own opaque matte surface, reflectance 0.5.
 gman::Appearance floorAppearance() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);

@@ -49,12 +49,12 @@ inline constexpr RtFloat kAreaLe = 10.0f;
 // the caller's own, outliving renderer.render()'s own call.
 inline GMANRaySphere* addEmittingSphere(gman::WorldBuilder& builder, GMANLight const& areaLight, RtFloat radius,
                                         RtFloat centreX, RtFloat centreY, RtFloat centreZ) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(centreX, centreY, centreZ);
   const auto transform = makeTransform(place);
   auto sphereOwner = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
   auto* const sphere = sphereOwner.get();
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.areaLight = &areaLight;
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);

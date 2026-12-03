@@ -57,14 +57,16 @@ constexpr std::size_t kMinMeasuredPixels = 400;
 
 // Two lights: the sum of both terms.
 void testTwoLights() {
-  GMANLight const lightA(GMAN_LIGHT_POINT, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(-1.5f, -2.0f, 7.0f), GMANVector());
-  GMANLight const lightB(GMAN_LIGHT_POINT, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(2.0f, -3.0f, 10.0f), GMANVector());
+  const auto lightA =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(-1.5f, -2.0f, 7.0f), GMANVector());
+  const auto lightB =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(2.0f, -3.0f, 10.0f), GMANVector());
   std::vector<GMANLight const*> const lights = {&lightA, &lightB};
 
   std::vector<double> residuals[3];
   std::vector<double> expected[3];
-  std::size_t measured = 0;
-  std::size_t dropped = 0;
+  auto measured = std::size_t{0};
+  auto dropped = std::size_t{0};
   renderAndCollectResiduals(lights, residuals, expected, measured, dropped);
   check(dropped == 0, "two lights: droppedPathCount() is 0");
 
@@ -74,8 +76,8 @@ void testTwoLights() {
 
 // Counts non-overlapping occurrences of needle in haystack.
 std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
-  std::size_t count = 0;
-  std::size_t pos = 0;
+  auto count = std::size_t{0};
+  auto pos = std::size_t{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -96,24 +98,24 @@ void testAmbientLightSkipped() {
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  GMANLight const ambient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   std::vector<GMANLight const*> const lights = {&ambient};
 
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(16, 16, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
   options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(16, 16, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(16, 16, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   std::shared_ptr<GMANSurfaceShader const> const shader = loadShader("matte", matteParams(1.0f));
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = shader;
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -121,12 +123,12 @@ void testAmbientLightSkipped() {
   floor->setAppearance(appearance);
   builder.add(std::move(floor));
 
-  GMANFrameBuffer frameBuffer(16, 16, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(16, 16, options.getBackground());
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
-  bool everyPixelBlack = true;
+  auto everyPixelBlack = true;
   for (int y = 0; y < 16; ++y) {
     for (int x = 0; x < 16; ++x) {
       GMANColor const p = frameBuffer.getPixel(x, y);
@@ -141,8 +143,8 @@ void testAmbientLightSkipped() {
   setLogFile("/dev/null");
   setScreenOutput(true);
 
-  std::ifstream in1(logPath, std::ios::binary);
-  std::ostringstream contents1;
+  auto in1 = std::ifstream(logPath, std::ios::binary);
+  auto contents1 = std::ostringstream();
   contents1 << in1.rdbuf();
   std::string const log1 = contents1.str();
   check(countOccurrences(log1, skipWarning(1)) == 1 && countOccurrences(log1, "ambientlight") == 1,
@@ -153,12 +155,12 @@ void testAmbientLightSkipped() {
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  GMANLight const ambient2(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  const auto ambient2 = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   std::vector<GMANLight const*> const twoAmbient = {&ambient, &ambient2};
-  GMANPathtraceRenderer renderer2;
+  auto renderer2 = GMANPathtraceRenderer();
   auto builder2 = gman::WorldBuilder();
   auto floor2 = buildFloor();
-  gman::Appearance appearance2;
+  auto appearance2 = gman::Appearance();
   appearance2.shader = shader;
   appearance2.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   appearance2.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -166,15 +168,15 @@ void testAmbientLightSkipped() {
   floor2->setAppearance(appearance2);
   builder2.add(std::move(floor2));
 
-  GMANFrameBuffer frameBuffer2(16, 16, options.getBackground());
+  auto frameBuffer2 = GMANFrameBuffer(16, 16, options.getBackground());
   const auto world2 = std::move(builder2).freeze();
   renderer2.render(world2, &frameBuffer2, &viewingSys, options, attr);
 
   setLogFile("/dev/null");
   setScreenOutput(true);
 
-  std::ifstream in2(logPath, std::ios::binary);
-  std::ostringstream contents2;
+  auto in2 = std::ifstream(logPath, std::ios::binary);
+  auto contents2 = std::ostringstream();
   contents2 << in2.rdbuf();
   std::string const log2 = contents2.str();
   check(countOccurrences(log2, skipWarning(2)) == 1 && countOccurrences(log2, "ambientlight") == 1,

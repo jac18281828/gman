@@ -114,11 +114,11 @@ struct HairlineScene {
       : distantLight(GMAN_LIGHT_DISTANT, GMANColor(kLightIntensity, kLightIntensity, kLightIntensity), GMANPoint(),
                      GMANVector(kLightDirectionX, kLightDirectionY, kLightDirectionZ)),
         viewingSys(kFrameSize, kFrameSize, squareScreenWindow(), identity, kViewFov, kSceneNear, kSceneFar) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::trans<RtFloat>(0.0f, 0.0f, kRingDepth);
     auto ring = gman::make<GMANRayTorus>(kRingMajorRadius, kRingMinorRadius, -kHalfTurn, kHalfTurn, kFullTurn,
                                          GMANParameterList(), makeTransform(place));
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
     appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -130,7 +130,7 @@ struct HairlineScene {
   }
 
   Frame render(RtFloat variance, RtInt minsamples = kMinSamples) {
-    GMANOptions options;
+    auto options = GMANOptions();
     options.setFormat(kFrameSize, kFrameSize, 1.0f);
     options.setPathtracerSamples(kSamples);
     options.setBackground(kBlack);
@@ -140,7 +140,7 @@ struct HairlineScene {
     options.setNamedOption("pathtracer", "minsamples", std::vector<RtInt>{minsamples});
 
     auto frameBuffer = GMANFrameBuffer(kFrameSize, kFrameSize, kBlack);
-    GMANAttributes const attributes;
+    const auto attributes = GMANAttributes();
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
 
     Frame frame;
@@ -186,7 +186,7 @@ double pairedZ(std::vector<double> const& stopped, std::vector<double> const& fi
 }
 
 std::size_t slotsWithCoverage(Frame const& frame) {
-  std::size_t covered = 0;
+  auto covered = std::size_t{0};
   for (const auto alpha : frame.quantities[0]) {
     covered += alpha > 0.0 ? 1 : 0;
   }

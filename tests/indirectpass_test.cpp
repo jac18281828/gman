@@ -73,13 +73,13 @@ bool isConstant(GMANColor const& c) {
 // Adds the one sphere prepare() needs to see before constantindirect stops
 // answering black.
 void buildOneSphereWorld(gman::WorldBuilder& builder) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   GMANTransform const transform = makeTransform(place);
   builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform));
 }
 
 GMANHit centreHit() {
-  GMANHit hit;
+  auto hit = GMANHit();
   hit.point = GMANPoint(0.0f, 0.0f, 0.0f);
   hit.normal = GMANVector(0.0f, 0.0f, 1.0f);
   return hit;
@@ -96,16 +96,16 @@ void checkLoadAndPrepare() {
   }
 
   GMANHit const hit = centreHit();
-  GMANVector const I(0.0f, 0.0f, -1.0f);
+  const auto I = GMANVector(0.0f, 0.0f, -1.0f);
   check(isBlack(pass->irradiance(hit, I)), "before prepare(): irradiance() answers black");
 
   auto builder = gman::WorldBuilder();
   buildOneSphereWorld(builder);
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANOptions const options;
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto options = GMANOptions();
   pass->prepare(world, occluder, options);
 
   check(isConstant(pass->irradiance(hit, I)), "after prepare() over a world holding a sphere: irradiance() answers "
@@ -136,8 +136,8 @@ void checkCreateReturningNullWarns() {
   setLogFile("/dev/null");
   setScreenOutput(true);
 
-  std::ifstream in(logPath, std::ios::binary);
-  std::ostringstream contents;
+  auto in = std::ifstream(logPath, std::ios::binary);
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   std::string const log = contents.str();
   check(log.find("libnullindirect.so") != std::string::npos, "the warning names libnullindirect.so");
@@ -163,16 +163,16 @@ void checkReloadAfterRelease() {
   }
 
   GMANHit const hit = centreHit();
-  GMANVector const I(0.0f, 0.0f, -1.0f);
+  const auto I = GMANVector(0.0f, 0.0f, -1.0f);
   check(isBlack(second->irradiance(hit, I)), "reload: the second instance answers black before its own prepare()");
 
   auto builder = gman::WorldBuilder();
   buildOneSphereWorld(builder);
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
-  GMANOptions const options;
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto options = GMANOptions();
   second->prepare(world, occluder, options);
   check(isConstant(second->irradiance(hit, I)), "reload: the second instance answers kConstantIndirect after its "
                                                 "own prepare()");

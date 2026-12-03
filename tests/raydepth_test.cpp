@@ -59,7 +59,7 @@ constexpr RtInt kRes = 41;
 constexpr RtFloat kTolerance = 1e-3f;
 
 GMANOptions::ScreenWindowStruct squareScreenWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0;
   sw.right = 1.0;
   sw.bottom = -1.0;
@@ -69,7 +69,7 @@ GMANOptions::ScreenWindowStruct squareScreenWindow() {
 
 GMANPrimitive* addSphereAt(GMANRaytraceRenderer& renderer, gman::WorldBuilder& builder, GMANOptions& options,
                            GMANAttributes& attr, RtFloat centreZ) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0, 0.0, centreZ);
   auto transform = makeTransform(place);
   auto sphereOwner =
@@ -84,16 +84,16 @@ GMANPrimitive* addSphereAt(GMANRaytraceRenderer& renderer, gman::WorldBuilder& b
 // overlap, so either one is a hit, and only the comparison distinguishes
 // which one nearestHit keeps.
 void testNearerOverlappingSphereWins() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0);
   options.setPixelSamples(1.0, 1.0);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
-  GMANRaytraceRenderer renderer;
+  auto renderer = GMANRaytraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANAttributes attr;
+  auto attr = GMANAttributes();
   // Near sphere occupies camera-space z in [4, 6]; far sphere [4.8, 6.8].
   // They overlap in [4.8, 6], so a farther-wins comparison still reports a
   // hit -- the wrong one -- rather than failing to hit at all.
@@ -118,16 +118,16 @@ void testNearerOverlappingSphereWins() {
 // viewingSys.cameraRay hands the renderer, not by calling into the
 // renderer's own intersect.
 void testOffAxisDepthIsCameraSpaceZ() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0);
   options.setPixelSamples(1.0, 1.0);
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
-  GMANRaytraceRenderer renderer;
+  auto renderer = GMANRaytraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANAttributes attr;
+  auto attr = GMANAttributes();
   addSphereAt(renderer, builder, options, attr, 5.0);
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
@@ -138,8 +138,8 @@ void testOffAxisDepthIsCameraSpaceZ() {
   const auto py = kRes / 2;
   const auto ray = viewingSys.cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
 
-  GMANPoint const sphereCentre(0.0, 0.0, 5.0);
-  GMANVector const originToCentre(sphereCentre, ray.getOrigin());
+  const auto sphereCentre = GMANPoint(0.0, 0.0, 5.0);
+  const auto originToCentre = GMANVector(sphereCentre, ray.getOrigin());
   const auto b = 2.0f * ray.getDirection().dot(originToCentre);
   const auto c = originToCentre.dot(originToCentre) - 1.0f;
   const auto discriminant = b * b - 4.0f * c;
@@ -162,28 +162,28 @@ void testOffAxisDepthIsCameraSpaceZ() {
 } // namespace
 
 int main() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0);
   options.setPixelSamples(1.0, 1.0);
 
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0;
   sw.right = 1.0;
   sw.bottom = -1.0;
   sw.top = 1.0;
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, sw, identity, 90.0, 0.5, 50.0);
 
-  GMANRaytraceRenderer renderer;
+  auto renderer = GMANRaytraceRenderer();
 
   auto builder = gman::WorldBuilder();
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0, 0.0, 5.0);
   auto transform = makeTransform(place);
 
-  GMANAttributes attr;
+  auto attr = GMANAttributes();
   auto sphere =
       renderer.getPrimitiveFactory()->getRSSphere(1.0, -1.0, 1.0, 360.0, GMANParameterList(), options, attr, transform);
   builder.add(std::move(sphere));

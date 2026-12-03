@@ -252,7 +252,7 @@ private:
 // checks 3 and 6 each need it to call gman::shade directly against a
 // hand-built ray's own hit and compare it with what trace() found.
 gman::SurfacePoint surfacePointFromHit(GMANHit const& hit, GMANVector const& r0, GMANPoint const& p0) {
-  gman::SurfacePoint point;
+  auto point = gman::SurfacePoint();
   point.P = hit.point;
   point.N = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
   point.Ng = point.N;

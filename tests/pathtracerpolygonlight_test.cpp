@@ -85,7 +85,7 @@ constexpr double kSelectionMargin = 0.05;
 // unchanged.
 void addPanel(gman::WorldBuilder& builder, GMANLight const& light, std::vector<GMANPoint> const& loop,
               std::vector<GMANVector> const& vertexNormals) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -107,7 +107,7 @@ std::vector<GMANPoint> overheadPanel() {
 // angle between the directions to ring's i-th and next vertices and gamma_i
 // the unit normal of the plane they span.
 double polygonIrradiance(std::vector<GMANPoint> const& ring, double x, double y, double z, double radiance) {
-  double sum = 0.0;
+  auto sum = 0.0;
   for (std::size_t i = 0; i < ring.size(); ++i) {
     GMANPoint const& from = ring[i];
     GMANPoint const& to = ring[(i + 1) % ring.size()];
@@ -125,7 +125,7 @@ double polygonIrradiance(std::vector<GMANPoint> const& ring, double x, double y,
 // floor's radiance under the panel: (rho / pi) times polygonIrradiance, rho =
 // 0.5 (Kd 1, Cs 0.5).
 GMANColor analyticPanelExpected(gman::VSPerspective& viewingSys, int px, int py, std::vector<GMANPoint> const& ring) {
-  double sum = 0.0;
+  auto sum = 0.0;
   for (int sy = 0; sy < kMidGrid; ++sy) {
     for (int sx = 0; sx < kMidGrid; ++sx) {
       RtFloat const rx = (RtFloat)px + ((RtFloat)sx + 0.5f) / (RtFloat)kMidGrid;
@@ -147,39 +147,39 @@ GMANColor analyticPanelExpected(gman::VSPerspective& viewingSys, int px, int py,
 // measured pixel's ray meets the panel and it reaches the floor only as light.
 // The panel's own colour is black, so nothing the floor reflects returns to it.
 void testPanelOverFloor() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kFloorRes, kFloorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kFloorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   std::vector<GMANPoint> const panel = overheadPanel();
   addPanel(builder, areaLight, panel, {});
 
-  GMANFrameBuffer frameBuffer(kFloorRes, kFloorRes, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "panel over floor: droppedPathCount() is 0");
 
   std::vector<double> residuals[3];
   std::vector<double> expectedByChannel[3];
-  std::size_t measuredCount = 0;
+  auto measuredCount = std::size_t{0};
   for (int py = 0; py < kFloorRes; ++py) {
     for (int px = 0; px < kFloorRes; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {
@@ -258,7 +258,7 @@ bool cornersAllOnOrOff(gman::VSPerspective& viewingSys, int px, int py, RtFloat 
 // -I . N_shading < 0 < -I . N_geometric.
 bool cornersMeetTiltedPanelBehindShadingNormal(gman::VSPerspective& viewingSys, int px, int py) {
   GMANVector const shading = tiltedNormals()[0];
-  GMANVector const geometric(0.0f, 0.0f, -1.0f);
+  const auto geometric = GMANVector(0.0f, 0.0f, -1.0f);
   for (int dy = 0; dy <= 1; ++dy) {
     for (int dx = 0; dx <= 1; ++dx) {
       GMANVector const incoming = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy)).getDirection();
@@ -280,32 +280,32 @@ bool readsBlack(GMANColor const& actual) {
 }
 
 void testDirectHit() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kDirectRes, kDirectRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kDirectSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
-  gman::VSPerspective viewingSys(kDirectRes, kDirectRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(kDirectRes, kDirectRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   addPanel(builder, areaLight, directPanel(kTowardPanelX, true), {});
   addPanel(builder, areaLight, directPanel(kAwayPanelX, false), {});
   addPanel(builder, areaLight, directPanel(kTiltedPanelX, true), tiltedNormals());
 
-  GMANFrameBuffer frameBuffer(kDirectRes, kDirectRes, options.getBackground());
-  GMANAttributes const attr;
+  auto frameBuffer = GMANFrameBuffer(kDirectRes, kDirectRes, options.getBackground());
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
 
   std::size_t towardCount = 0, awayCount = 0, tiltedCount = 0, offCount = 0;
   bool towardExact = true, awayExact = true, tiltedExact = true, offExact = true;
-  bool tiltedPremise = true;
+  auto tiltedPremise = true;
   for (int py = 0; py < kDirectRes; ++py) {
     for (int px = 0; px < kDirectRes; ++px) {
       GMANColor const actual = frameBuffer.getPixel(px, py);

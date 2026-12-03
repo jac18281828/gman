@@ -107,35 +107,35 @@ bool cornersClearOccluder(gman::VSPerspective& viewingSys, int px, int py, RtFlo
 }
 
 void testScaledLargeOccludedFloor() {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kFloorRes, kFloorRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kFloorSamples);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
-  GMANMatrix4 const identity;
+  const auto identity = GMANMatrix4();
   auto viewingSys =
       gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, kNear * kScale, kFar * kScale);
 
-  GMANPathtraceRenderer renderer;
+  auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
   auto floor = buildScaledFloor(kScale);
-  gman::Appearance floorAppearance;
+  auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(kSphereCentreX * kScale, kSphereCentreY * kScale, kSphereCentreZ * kScale);
   const auto transform = makeTransform(place);
   const auto scaledRadius = kSphereRadius * kScale;
   auto sphere =
       gman::make<GMANRaySphere>(scaledRadius, -scaledRadius, scaledRadius, 360.0f, GMANParameterList(), transform);
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  gman::Appearance sphereAppearance;
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  auto sphereAppearance = gman::Appearance();
   sphereAppearance.areaLight = &areaLight;
   sphereAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(sphereAppearance);
@@ -146,19 +146,19 @@ void testScaledLargeOccludedFloor() {
   const auto occluderRadius = kOccluderRadius * kScale;
   auto occluder = gman::make<GMANRaySphere>(occluderRadius, -occluderRadius, occluderRadius, 360.0f,
                                             GMANParameterList(), transform);
-  gman::Appearance occluderAppearance;
+  auto occluderAppearance = gman::Appearance();
   occluderAppearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   occluderAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   occluder->setAppearance(occluderAppearance);
   builder.add(std::move(occluder));
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
-  GMANAttributes const attr;
+  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "scaled large occluded floor: droppedPathCount() is 0");
 
-  std::size_t measuredCount = 0;
+  auto measuredCount = std::size_t{0};
   auto allBlack = true;
   for (auto py = 0; py < kFloorRes; ++py) {
     for (auto px = 0; px < kFloorRes; ++px) {

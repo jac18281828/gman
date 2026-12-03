@@ -67,10 +67,10 @@ constexpr RtFloat kLargeReceiverRadius =
 // A radius-scale sphere centred at (0, 0, centreZ), opaque white --
 // rayoccluder_test.cpp's own sphereAt convention.
 gman::Owned<GMANRaySphere> sphereAt(RtFloat radius, RtFloat centreZ) {
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0, 0.0, (double)centreZ);
   auto sphere = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), makeTransform(place));
-  gman::Appearance opaque;
+  auto opaque = gman::Appearance();
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(opaque);
   return sphere;
@@ -88,7 +88,7 @@ gman::Owned<GMANRayPolygon> squareAt(RtFloat z, RtFloat halfWidth) {
       GMANPoint(halfWidth, -halfWidth, z),
   };
   auto polygon = gman::make<GMANRayPolygon>(verts, GMANParameterList());
-  gman::Appearance opaque;
+  auto opaque = gman::Appearance();
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   polygon->setAppearance(opaque);
   return polygon;
@@ -104,10 +104,11 @@ bool isBlack(GMANColor const& c) { return c.getRed() < 0.01f && c.getGreen() < 0
 // inside the window.
 void checkSmallReceiver() {
   const auto maxP = 5.0f;
-  GMANPoint const hitPoint(0.0f, 0.0f, maxP);
-  GMANVector const Ng(0.0f, 0.0f, 1.0f);
-  GMANVector const towardLight(0.0f, 0.0f, 1.0f);
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
+  const auto hitPoint = GMANPoint(0.0f, 0.0f, maxP);
+  const auto Ng = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto towardLight = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto light =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
 
   auto receiver = sphereAt(maxP, 0.0f);
   const auto M = receiver->getBBox().getMax().getZ(); // ~5, padded
@@ -130,10 +131,10 @@ void checkSmallReceiver() {
     auto builder = gman::WorldBuilder();
     builder.add(std::move(receiver));
     builder.add(squareAt(maxP + g, 1.0f));
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
     check(isBlack(result), "small receiver: transmission returns black at the contact gap");
   }
@@ -141,10 +142,10 @@ void checkSmallReceiver() {
     auto alone = sphereAt(maxP, 0.0f);
     auto builder = gman::WorldBuilder();
     builder.add(std::move(alone));
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
     check(isWhite(result), "small receiver: with no blocker, the same point returns white");
   }
@@ -153,10 +154,10 @@ void checkSmallReceiver() {
     auto builder = gman::WorldBuilder();
     builder.add(std::move(alone));
     builder.add(squareAt(maxP + 4.0f * kCeiling * maxP, 1.0f));
-    GMANRayBVH bvh;
+    auto bvh = GMANRayBVH();
     const auto world = std::move(builder).freeze();
     bvh.build(world);
-    GMANRayOccluder const occluder(bvh);
+    const auto occluder = GMANRayOccluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
     check(isBlack(result), "small receiver: a blocker at 4*kCeiling*max|P| still transmits black");
   }
@@ -172,10 +173,11 @@ void checkLargeReceiver() {
   const auto radius = kLargeReceiverRadius;
   const auto maxP = 5.0f;
   const auto centreZ = radius + maxP;
-  GMANPoint const hitPoint(0.0f, 0.0f, maxP);
+  const auto hitPoint = GMANPoint(0.0f, 0.0f, maxP);
   GMANVector const Ng(0.0f, 0.0f, -1.0f); // outward normal at the near pole, facing the camera
-  GMANVector const towardLight(0.0f, 0.0f, -1.0f);
-  GMANLight const light(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));
+  const auto towardLight = GMANVector(0.0f, 0.0f, -1.0f);
+  const auto light =
+      GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));
 
   auto receiver = sphereAt(radius, centreZ);
   const auto M = receiver->getBBox().getMax().getZ(); // ~ centreZ + radius, ~2005
@@ -196,10 +198,10 @@ void checkLargeReceiver() {
   auto builder = gman::WorldBuilder();
   builder.add(std::move(receiver));
   builder.add(squareAt(maxP - g, 1.0f));
-  GMANRayBVH bvh;
+  auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  GMANRayOccluder const occluder(bvh);
+  const auto occluder = GMANRayOccluder(bvh);
   const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
   check(isBlack(result), "large receiver: transmission returns black -- the ceiling keeps its own contact");
 }

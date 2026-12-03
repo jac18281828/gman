@@ -88,17 +88,17 @@ std::vector<gman::Emitter> buildTwoLightEmitters(GMANWorld& world, GMANLight con
   auto hostOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   host = hostOwner.get();
   auto builder = gman::WorldBuilder();
-  gman::Appearance hostAppearance;
+  auto hostAppearance = gman::Appearance();
   hostAppearance.lights = {&pointLight};
   host->setAppearance(hostAppearance);
   builder.add(std::move(hostOwner));
 
-  GMANMatrix4 place;
+  auto place = GMANMatrix4();
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, -std::numbers::pi_v<RtFloat>);
   const auto transform = makeTransform(place);
   auto areaSphereOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform);
   areaSphere = areaSphereOwner.get();
-  gman::Appearance areaAppearance;
+  auto areaAppearance = gman::Appearance();
   areaAppearance.areaLight = &areaLight;
   areaSphere->setAppearance(areaAppearance);
   builder.add(std::move(areaSphereOwner));
@@ -123,20 +123,21 @@ void findDeltaAndAreaIndex(std::vector<gman::Emitter> const& emitters, std::size
 // point's own primitive: neither emitter sits on it, so nothing here is
 // excluded.
 void testLightChoiceProbabilityTwoLights() {
-  GMANPoint const p(0.0f, 0.0f, 0.0f);
-  GMANWorld world;
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
+  const auto p = GMANPoint(0.0f, 0.0f, 0.0f);
+  auto world = GMANWorld();
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
   GMANRaySphere* host = nullptr;
   GMANRaySphere* areaSphere = nullptr;
   const auto emitters = buildTwoLightEmitters(world, pointLight, areaLight, host, areaSphere);
   check(emitters.size() == 2, "lightChoiceProbability: the hand-built world enumerates exactly two emitters");
 
-  std::size_t deltaIndex = 0;
-  std::size_t areaIndex = 0;
+  auto deltaIndex = std::size_t{0};
+  auto areaIndex = std::size_t{0};
   findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
 
-  std::vector<RtFloat> lightWeight(emitters.size());
+  auto lightWeight = std::vector<RtFloat>(emitters.size());
   const auto areaProbability = gman::lightChoiceProbability(emitters, p, host, areaIndex, lightWeight);
   const auto deltaProbability = gman::lightChoiceProbability(emitters, p, host, deltaIndex, lightWeight);
   std::printf("lightChoiceProbability: area %.10f, delta %.10f\n", (double)areaProbability, (double)deltaProbability);
@@ -160,22 +161,23 @@ void testLightChoiceProbabilityTwoLights() {
 // it probability exactly 0, and the sole remaining light renormalizes to
 // probability 1.
 void testSelfExclusionZeroesOwnSurface() {
-  GMANWorld world;
-  GMANLight const pointLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
-  GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
+  auto world = GMANWorld();
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
   GMANRaySphere* host = nullptr;
   GMANRaySphere* areaSphere = nullptr;
   const auto emitters = buildTwoLightEmitters(world, pointLight, areaLight, host, areaSphere);
 
-  std::size_t deltaIndex = 0;
-  std::size_t areaIndex = 0;
+  auto deltaIndex = std::size_t{0};
+  auto areaIndex = std::size_t{0};
   findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
 
-  std::vector<RtFloat> lightWeight(emitters.size());
+  auto lightWeight = std::vector<RtFloat>(emitters.size());
 
   // The area sphere is centred at (0, 0, -pi), radius 1; its pole nearest
   // the origin sits at (0, 0, -pi + 1).
-  GMANPoint const pSelf(0.0f, 0.0f, -std::numbers::pi_v<RtFloat> + 1.0f);
+  const auto pSelf = GMANPoint(0.0f, 0.0f, -std::numbers::pi_v<RtFloat> + 1.0f);
   const auto selfProbability = gman::lightChoiceProbability(emitters, pSelf, areaSphere, areaIndex, lightWeight);
   check(selfProbability == 0.0f,
         "lightChoiceProbability: a point on the area emitter's own surface gives it probability exactly 0");

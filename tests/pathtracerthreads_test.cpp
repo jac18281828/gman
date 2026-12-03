@@ -141,7 +141,7 @@ constexpr RtFloat kViewTranslateZ = 4.0f;
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -170,7 +170,7 @@ std::string endLogCapture(std::string const& path) {
 }
 
 GMANOptions pathtracerOptions(SceneSize const& size, GMANColor const& background) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(size.width, size.height, 1.0f);
   options.setPathtracerSamples(size.samples);
   options.setBackground(background);
@@ -185,7 +185,7 @@ gman::VSPerspective sceneViewingSystem(SceneSize const& size, GMANMatrix4 const&
 
 void renderScene(GMANPathtraceRenderer& renderer, GMANWorld const& world, GMANFrameBuffer& frameBuffer,
                  GMANViewingSystem& viewingSys, GMANOptions const& options) {
-  GMANAttributes const attributes;
+  const auto attributes = GMANAttributes();
   renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
 }
 
@@ -213,7 +213,7 @@ struct SphereLitFloor {
     options.setPixelSamples(kPixelSamples, kPixelSamples);
 
     auto floor = buildFloor();
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
     appearance.Cs = GMANColor(kFloorReflectance, kFloorReflectance, kFloorReflectance);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -239,7 +239,7 @@ bool alphasEqual(GMANAlpha const& a, GMANAlpha const& b) {
 }
 
 std::size_t differingPixels(SphereLitFloor const& a, SphereLitFloor const& b, SceneSize const& size) {
-  std::size_t differing = 0;
+  auto differing = std::size_t{0};
   for (auto y = 0; y < size.height; ++y) {
     for (auto x = 0; x < size.width; ++x) {
       const auto same = colorsEqual(a.frameBuffer.getPixel(x, y), b.frameBuffer.getPixel(x, y)) &&
@@ -254,7 +254,7 @@ std::size_t differingPixels(SphereLitFloor const& a, SphereLitFloor const& b, Sc
 }
 
 std::size_t pixelsWithGeometry(SphereLitFloor const& scene, SceneSize const& size) {
-  std::size_t covered = 0;
+  auto covered = std::size_t{0};
   for (auto y = 0; y < size.height; ++y) {
     for (auto x = 0; x < size.width; ++x) {
       if (scene.renderer.getDepth(x, y) != RI_INFINITY) {
@@ -313,7 +313,7 @@ void checkImagesAndWorkerIds() {
 }
 
 std::size_t slotsBelow(std::vector<std::uint32_t> const& counts, std::uint32_t limit) {
-  std::size_t below = 0;
+  auto below = std::size_t{0};
   for (const auto count : counts) {
     if (count < limit) {
       ++below;
@@ -323,7 +323,7 @@ std::size_t slotsBelow(std::vector<std::uint32_t> const& counts, std::uint32_t l
 }
 
 std::size_t slotsAt(std::vector<std::uint32_t> const& counts, std::uint32_t limit) {
-  std::size_t at = 0;
+  auto at = std::size_t{0};
   for (const auto count : counts) {
     if (count == limit) {
       ++at;
@@ -374,7 +374,7 @@ struct DropScene {
 
     auto sphere =
         gman::make<GMANRaySphere>(kDropSphereRadius, kDropSphereZMin, kDropSphereRadius, 360.0f, GMANParameterList());
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
     appearance.Cs = GMANColor(kDropReflectance, kDropReflectance, kDropReflectance);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -449,7 +449,7 @@ GMANParameterList textureNameParam(std::string const& name) {
 }
 
 gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
-  GMANAttributes attributes;
+  auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
   return gman::appearanceOf(attributes);
 }
@@ -498,7 +498,7 @@ MissingTextureRun missingTextureRun(RtInt workers, char const* logPath) {
 }
 
 void checkMissingTextureWarnsOnce() {
-  std::ifstream const existing(kMissingTexture);
+  const auto existing = std::ifstream(kMissingTexture);
   check(!existing.good(), "D setup: no file carries the missing texture's name");
 
   const auto parallelCaches = gman::parallelWorkers(kTextureSize.height, kParallelWorkers);
@@ -514,7 +514,7 @@ void checkMissingTextureWarnsOnce() {
 }
 
 GMANMatrix4 offAxisWorldToCamera() {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::rot<RtFloat>(kViewRotateAngle, kViewRotateAxisX, kViewRotateAxisY, kViewRotateAxisZ);
   m = m * gman::trans<RtFloat>(kViewTranslateX, kViewTranslateY, kViewTranslateZ);
   return m;

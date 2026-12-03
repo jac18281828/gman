@@ -60,7 +60,7 @@ inline FaceSpec solidFace(std::vector<GMANPoint> outer) { return FaceSpec{std::m
 
 // The solid face of each of loops.
 inline std::vector<FaceSpec> solidFaces(std::vector<std::vector<GMANPoint>> const& loops) {
-  std::vector<FaceSpec> specs;
+  auto specs = std::vector<FaceSpec>();
   for (std::vector<GMANPoint> const& loop : loops) {
     specs.push_back(solidFace(loop));
   }
@@ -69,7 +69,7 @@ inline std::vector<FaceSpec> solidFaces(std::vector<std::vector<GMANPoint>> cons
 
 // The appearance of an area light and nothing else.
 inline gman::Appearance areaLightAppearance(GMANLight const& light) {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   return appearance;
 }
@@ -78,7 +78,7 @@ inline gman::Appearance areaLightAppearance(GMANLight const& light) {
 // getRSPolygonMesh builds one. The caller owns the mesh, which owns its faces.
 inline std::unique_ptr<GMANRayPolygonMesh> buildTaggedMesh(std::vector<FaceSpec> const& specs,
                                                            gman::Appearance const& appearance) {
-  std::vector<std::unique_ptr<GMANRayPolygon>> faces;
+  auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   for (FaceSpec const& spec : specs) {
     std::vector<std::pair<RtFloat, RtFloat>> const texCoords(spec.outer.size(),
                                                              std::pair<RtFloat, RtFloat>(0.0f, 0.0f));

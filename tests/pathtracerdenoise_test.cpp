@@ -142,7 +142,7 @@ NamedOptions atrousWith(std::string const& name, GMANOptions::NamedOptionValue v
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -215,7 +215,7 @@ public:
     } else {
       floor = buildFloor();
     }
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.shader = loadShader("matte", matteParams(1.0f));
     if (shader != nullptr) {
       appearance.shader = std::move(shader);
@@ -234,7 +234,7 @@ public:
   }
 
   Frame render(Settings const& settings) {
-    GMANOptions options;
+    auto options = GMANOptions();
     options.setFormat(kWidth, kHeight, 1.0f);
     options.setPathtracerSamples(settings.paths);
     options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
@@ -247,7 +247,7 @@ public:
     renderer.setWorkers(settings.workers);
 
     auto frameBuffer = GMANFrameBuffer(kWidth, kHeight, GMANColor(0.0f, 0.0f, 0.0f));
-    GMANAttributes const attributes;
+    const auto attributes = GMANAttributes();
     beginLogCapture(kRenderLog);
     renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
     Frame frame;
@@ -273,12 +273,12 @@ private:
   }
 
   void addEmittingDisk(gman::WorldBuilder& builder) {
-    GMANMatrix4 place;
+    auto place = GMANMatrix4();
     place = place * gman::rot<RtFloat>(GMANRadians(kDiskTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(kDiskCentreX, kDiskCentreY, kDiskCentreZ);
     const auto transform = makeTransform(place);
     auto disk = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
-    gman::Appearance appearance;
+    auto appearance = gman::Appearance();
     appearance.areaLight = &areaLight;
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     disk->setAppearance(appearance);
@@ -311,7 +311,7 @@ int occurrences(Frame const& frame, std::string const& needle) { return countOcc
 
 double rmsError(FloorScene& scene, std::vector<GMANColor> const& image, std::vector<GMANColor> const& reference) {
   auto sum = 0.0;
-  std::size_t count = 0;
+  auto count = std::size_t{0};
   for (auto y = 0; y < kHeight; ++y) {
     for (auto x = 0; x < kWidth; ++x) {
       if (!scene.measured(x, y)) {
@@ -354,7 +354,7 @@ bool guidesMatchFloor(FloorScene& scene, Frame const& frame, bool& sawMeasured, 
 }
 
 RtFloat lowerMedianNorm(std::vector<GMANColor> const& colors) {
-  std::vector<double> norms;
+  auto norms = std::vector<double>();
   for (auto const& pixel : colors) {
     double const r = pixel.getRed();
     double const g = pixel.getGreen();
@@ -469,7 +469,7 @@ void checkWiring() {
   denoised.named = atrous();
   const auto denoisedFrame = scene.render(denoised);
 
-  gman::AtrousParameters const defaults{};
+  const auto defaults = gman::AtrousParameters{};
   const auto filtered = gman::atrousDenoise(denoisedFrame.guided, defaults, kWorkersFew);
   check(bitwiseEqual(denoisedFrame.pixels, filtered), "the frame holds atrousDenoise of guidedImage()");
   check(bitwiseEqual(denoisedFrame.guided.color, noisyFrame.pixels),
