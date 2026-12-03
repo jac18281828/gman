@@ -21,10 +21,13 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <numbers>
+#include <string_view>
 #include <utility>
 
 #include "gmanbsdf.h"
@@ -90,6 +93,33 @@ bool oppositeSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cos
 // wi's angles, and builds its tangent frame, against a normal wo is above.
 GMANVector flipToSide(GMANVector const& shadingNormal, GMANVector const& wo) {
   return shadingNormal.dot(wo) < 0.0f ? -shadingNormal : shadingNormal;
+}
+
+// The directions eval and pdf measure: wo's and wi's cosines against the
+// normal as built, and both directions in the tangent frame flipped to wo's
+// side.
+struct DirectionPair {
+  RtFloat cosThetaO;
+  RtFloat cosThetaI;
+  GMANVector woLocal;
+  GMANVector wiLocal;
+};
+
+DirectionPair directionPair(GMANVector const& normal, GMANVector const& wo, GMANVector const& wi) {
+  const auto frame = tangentFrame(flipToSide(normal, wo));
+  return {normal.dot(wo), normal.dot(wi), frame.toLocal(wo), frame.toLocal(wi)};
+}
+
+// Stores lobe at the next free slot, or throws RIE_LIMIT naming adder when a
+// closure already holds kMaxLobes.
+void appendLobe(std::array<Lobe, BSDF::kMaxLobes>& lobes, std::size_t& count, Lobe const& lobe,
+                std::string_view adder) {
+  if (count == BSDF::kMaxLobes) {
+    const auto message = std::format("BSDF::{}: a closure holds at most kMaxLobes lobes", adder);
+    throw GMANError(RIE_LIMIT, RIE_ERROR, message.c_str());
+  }
+  lobes[count] = lobe;
+  ++count;
 }
 
 BSDFSample failedSample() { return {GMANVector(0.0f, 0.0f, 0.0f), GMANColor(0.0f, 0.0f, 0.0f), 0.0f, false, 0}; }
@@ -324,40 +354,25 @@ BSDFSample dielectricSample(GMANVector const& normal, GMANVector const& wo, RtFl
 BSDF::BSDF(GMANVector const& shadingNormal) : normal(gman::normalized(shadingNormal).value_or(shadingNormal)) {}
 
 void BSDF::addLambert(GMANColor const& reflectance) {
-  if (count == kMaxLobes) {
-    throw GMANError(RIE_LIMIT, RIE_ERROR, "BSDF::addLambert: a closure holds at most kMaxLobes lobes");
-  }
   const auto weight = clampColor(reflectance);
-  lobes[count] = {LobeKind::lambert, weight, 0.0f, 0.0f, GMANColor()};
-  ++count;
+  appendLobe(lobes, count, {LobeKind::lambert, weight, 0.0f, 0.0f, GMANColor()}, "addLambert");
 }
 
 void BSDF::addGGX(GMANColor const& reflectance, RtFloat alpha) {
-  if (count == kMaxLobes) {
-    throw GMANError(RIE_LIMIT, RIE_ERROR, "BSDF::addGGX: a closure holds at most kMaxLobes lobes");
-  }
   const auto weight = clampColor(reflectance);
-  lobes[count] = {LobeKind::ggx, weight, clampAlpha(alpha), 0.0f, GMANColor()};
-  ++count;
+  appendLobe(lobes, count, {LobeKind::ggx, weight, clampAlpha(alpha), 0.0f, GMANColor()}, "addGGX");
 }
 
 void BSDF::addMirror(GMANColor const& reflectance) {
-  if (count == kMaxLobes) {
-    throw GMANError(RIE_LIMIT, RIE_ERROR, "BSDF::addMirror: a closure holds at most kMaxLobes lobes");
-  }
   const auto weight = clampColor(reflectance);
-  lobes[count] = {LobeKind::mirror, weight, 0.0f, 0.0f, GMANColor()};
-  ++count;
+  appendLobe(lobes, count, {LobeKind::mirror, weight, 0.0f, 0.0f, GMANColor()}, "addMirror");
 }
 
 void BSDF::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
-  if (count == kMaxLobes) {
-    throw GMANError(RIE_LIMIT, RIE_ERROR, "BSDF::addDielectric: a closure holds at most kMaxLobes lobes");
-  }
   const auto clampedReflect = clampColor(reflectWeight);
   const auto clampedTransmit = clampColor(transmitWeight);
-  lobes[count] = {LobeKind::dielectric, clampedReflect, 0.0f, clampEta(eta), clampedTransmit};
-  ++count;
+  appendLobe(lobes, count, {LobeKind::dielectric, clampedReflect, 0.0f, clampEta(eta), clampedTransmit},
+             "addDielectric");
 }
 
 void BSDF::addDielectric(GMANColor const& weight, RtFloat eta) { addDielectric(weight, weight, eta); }
@@ -380,19 +395,15 @@ GMANColor BSDF::rhoD() const {
 }
 
 GMANColor BSDF::eval(GMANVector const& wo, GMANVector const& wi) const {
-  const auto cosThetaO = normal.dot(wo);
-  const auto cosThetaI = normal.dot(wi);
-  const auto frame = tangentFrame(flipToSide(normal, wo));
-  const auto woLocal = frame.toLocal(wo);
-  const auto wiLocal = frame.toLocal(wi);
+  const auto directions = directionPair(normal, wo, wi);
   auto sum = GMANColor(0.0f, 0.0f, 0.0f);
   for (auto i = std::size_t{0}; i < count; ++i) {
     switch (lobes[i].kind) {
     case LobeKind::lambert:
-      sum += lambertEval(lobes[i], cosThetaO, cosThetaI);
+      sum += lambertEval(lobes[i], directions.cosThetaO, directions.cosThetaI);
       break;
     case LobeKind::ggx:
-      sum += ggxEval(lobes[i], woLocal, wiLocal);
+      sum += ggxEval(lobes[i], directions.woLocal, directions.wiLocal);
       break;
     case LobeKind::mirror:
     case LobeKind::dielectric:
@@ -407,20 +418,16 @@ RtFloat BSDF::pdf(GMANVector const& wo, GMANVector const& wi) const {
   if (!(total > 0.0f)) {
     return 0.0f;
   }
-  const auto cosThetaO = normal.dot(wo);
-  const auto cosThetaI = normal.dot(wi);
-  const auto frame = tangentFrame(flipToSide(normal, wo));
-  const auto woLocal = frame.toLocal(wo);
-  const auto wiLocal = frame.toLocal(wi);
+  const auto directions = directionPair(normal, wo, wi);
   auto mixture = RtFloat{0};
   for (auto i = std::size_t{0}; i < count; ++i) {
     const auto probability = selectionWeight(i) / total;
     switch (lobes[i].kind) {
     case LobeKind::lambert:
-      mixture += probability * lambertPdf(cosThetaO, cosThetaI);
+      mixture += probability * lambertPdf(directions.cosThetaO, directions.cosThetaI);
       break;
     case LobeKind::ggx:
-      mixture += probability * ggxPdf(lobes[i], woLocal, wiLocal);
+      mixture += probability * ggxPdf(lobes[i], directions.woLocal, directions.wiLocal);
       break;
     case LobeKind::mirror:
     case LobeKind::dielectric:
