@@ -31,6 +31,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "gmanattributes.h"
@@ -422,21 +423,37 @@ GMANNormal shadingNormalOf(GMANVector blend, GMANNormal const& faceNormal) {
 // Appends one new GMANFace over corners on surface to faces, after
 // calcNormal(), setSides(sides) and setOrientation(orientation), in that
 // order. Contrast appendFace: this adds a single face to a face list;
-// appendFace joins a whole face's already-built body and vertex chains onto
-// a mesh.
-void addFace(std::vector<GMANFace*>& faces, GMANVertex* corners[GMAN_NFACE_VERTS], GMANSurface* surface, RtInt sides,
-             RtToken orientation) {
-  const auto face = new GMANFace(corners, surface);
+// appendFace joins a whole face's already-built body and vertices onto a
+// mesh.
+void addFace(std::vector<gman::Owned<GMANFace>>& faces, GMANVertex* corners[GMAN_NFACE_VERTS], GMANSurface* surface,
+             RtInt sides, RtToken orientation) {
+  auto face = gman::make<GMANFace>(corners, surface);
   face->calcNormal();
   face->setSides(sides);
   face->setOrientation(orientation);
-  faces.push_back(face);
+  faces.push_back(std::move(face));
 }
 
-GMANVertex* newShadedVertex(GMANPoint const& location, GMANNormal const& shadingNormal, GMANNormal const& normal,
-                            GMANVector const& normalVec, RtFloat u, RtFloat v, RtFloat s, RtFloat t,
-                            gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
-  const auto vertex = new GMANVertex();
+// Hands every face in faces to surface, in order, leaving faces empty owners.
+void adoptFaces(GMANSurface& surface, std::vector<gman::Owned<GMANFace>>& faces) {
+  for (auto& face : faces) {
+    surface.addFace(std::move(face));
+  }
+}
+
+// Hands every vertex in vertices to object, in order, leaving vertices empty
+// owners.
+void adoptVertices(GMANObject& object, std::vector<gman::Owned<GMANVertex>>& vertices) {
+  for (auto& vertex : vertices) {
+    object.addVertex(std::move(vertex));
+  }
+}
+
+gman::Owned<GMANVertex> newShadedVertex(GMANPoint const& location, GMANNormal const& shadingNormal,
+                                        GMANNormal const& normal, GMANVector const& normalVec, RtFloat u, RtFloat v,
+                                        RtFloat s, RtFloat t, gman::Appearance const& appearance,
+                                        GMANMatrix4 const& cameraToWorld) {
+  auto vertex = gman::make<GMANVertex>();
   vertex->setLocation(location);
   vertex->setNormal(normalVec);
   shadeVertex(*vertex, shadingNormal, normal, u, v, s, t, appearance, cameraToWorld);
@@ -448,12 +465,12 @@ GMANVertex* newShadedVertex(GMANPoint const& location, GMANNormal const& shading
 // same affine combination of those three corners' own values. The shading
 // normal is the normalised blend of cornerNormals by the same weights, or the
 // face's own normal when cornerNormals is empty or the blend fails.
-GMANVertex* dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2,
-                            PolygonVertexTexCoord const& tc0, PolygonVertexTexCoord const& tc1,
-                            PolygonVertexTexCoord const& tc2, RtFloat w0, RtFloat w1, RtFloat w2,
-                            std::optional<std::array<GMANVector, 3>> const& cornerNormals, GMANNormal const& normal,
-                            GMANVector const& normalVec, gman::Appearance const& appearance,
-                            GMANMatrix4 const& cameraToWorld) {
+gman::Owned<GMANVertex> dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2,
+                                        PolygonVertexTexCoord const& tc0, PolygonVertexTexCoord const& tc1,
+                                        PolygonVertexTexCoord const& tc2, RtFloat w0, RtFloat w1, RtFloat w2,
+                                        std::optional<std::array<GMANVector, 3>> const& cornerNormals,
+                                        GMANNormal const& normal, GMANVector const& normalVec,
+                                        gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   const auto u = tc0.u * w0 + tc1.u * w1 + tc2.u * w2;
   const auto v = tc0.v * w0 + tc1.v * w1 + tc2.v * w2;
   const auto s = tc0.s * w0 + tc1.s * w1 + tc2.s * w2;
@@ -477,11 +494,12 @@ RtFloat edgeBlend(RtFloat lo, RtFloat hi, RtFloat loWeight, RtFloat hiWeight) {
 // and k / m. This one function computes every edge vertex, with std::fma
 // fixing each sum's rounding, so two triangles that share an edge get
 // bit-identical vertices on it whatever the compiler's contraction setting.
-GMANVertex* dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m, std::vector<GMANPoint> const& vertexLocations,
-                            std::vector<PolygonVertexTexCoord> const& texCoords,
-                            std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
-                            GMANVector const& normalVec, gman::Appearance const& appearance,
-                            GMANMatrix4 const& cameraToWorld) {
+gman::Owned<GMANVertex> dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m,
+                                        std::vector<GMANPoint> const& vertexLocations,
+                                        std::vector<PolygonVertexTexCoord> const& texCoords,
+                                        std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
+                                        GMANVector const& normalVec, gman::Appearance const& appearance,
+                                        GMANMatrix4 const& cameraToWorld) {
   const auto hiWeight = (RtFloat)k / (RtFloat)m;
   const auto loWeight = (RtFloat)(m - k) / (RtFloat)m;
   const auto blend = [loWeight, hiWeight](RtFloat a, RtFloat b) { return edgeBlend(a, b, loWeight, hiWeight); };
@@ -510,25 +528,25 @@ using VertexRow = std::vector<GMANVertex*>;
 VertexRow diceEdge(RtInt from, RtInt to, RtInt count, std::vector<GMANPoint> const& vertexLocations,
                    std::vector<PolygonVertexTexCoord> const& texCoords, std::vector<GMANVector> const& vertexNormals,
                    GMANNormal const& normal, GMANVector const& normalVec, gman::Appearance const& appearance,
-                   GMANMatrix4 const& cameraToWorld, std::vector<GMANVertex*>& vertices) {
+                   GMANMatrix4 const& cameraToWorld, std::vector<gman::Owned<GMANVertex>>& vertices) {
   auto row = VertexRow(count + 1);
-  row.front() = vertices[from];
-  row.back() = vertices[to];
+  row.front() = vertices[from].get();
+  row.back() = vertices[to].get();
 
   const auto fromIsLesser = !locationPrecedes(vertexLocations[to], vertexLocations[from]);
   const auto lo = fromIsLesser ? from : to;
   const auto hi = fromIsLesser ? to : from;
   for (auto k = 1; k < count; k++) {
     const auto fromLo = fromIsLesser ? k : count - k;
-    row[k] = dicedEdgeVertex(lo, hi, fromLo, count, vertexLocations, texCoords, vertexNormals, normal, normalVec,
-                             appearance, cameraToWorld);
-    vertices.push_back(row[k]);
+    vertices.push_back(dicedEdgeVertex(lo, hi, fromLo, count, vertexLocations, texCoords, vertexNormals, normal,
+                                       normalVec, appearance, cameraToWorld));
+    row[k] = vertices.back().get();
   }
   return row;
 }
 
 struct FacetSink {
-  std::vector<GMANFace*>& faces;
+  std::vector<gman::Owned<GMANFace>>& faces;
   GMANSurface* surface;
   RtInt sides;
   RtToken orientation;
@@ -657,7 +675,8 @@ void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto cons
 // Dices one ear-clipped triangle (corners i0, i1, i2, indexing
 // vertexLocations/texCoords/vertexNormals/vertices) into facets, counts the
 // divisions of its edges i0-i1, i1-i2 and i2-i0, appending every newly shaded
-// vertex to vertices and every facet to faceList. Each edge takes its vertices
+// vertex to vertices and every facet to faceList. The facets' corners borrow
+// from vertices, which owns each vertex. Each edge takes its vertices
 // from diceEdge, so two triangles that share an edge, an ear-clip diagonal or
 // an edge between two faces, put the same vertices on it whichever way each
 // walks it. The triangle's own three corners reuse their GMANVertex objects;
@@ -673,7 +692,7 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
                          std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
                          GMANVector const& normalVec, gman::Appearance const& appearance,
                          GMANMatrix4 const& cameraToWorld, RtInt sides, RtToken orientation, GMANSurface* surface,
-                         std::vector<GMANVertex*>& vertices, std::vector<GMANFace*>& faceList,
+                         std::vector<gman::Owned<GMANVertex>>& vertices, std::vector<gman::Owned<GMANFace>>& faceList,
                          std::array<RtInt, 3> const& counts) {
   auto const& p0 = vertexLocations[i0];
   auto const& p1 = vertexLocations[i1];
@@ -690,10 +709,9 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
     const auto w1 = (RtFloat)a / (RtFloat)n;
     const auto w2 = (RtFloat)b / (RtFloat)n;
     const auto w0 = (RtFloat)1.0 - w1 - w2;
-    const auto vertex = dicedGridVertex(p0, p1, p2, tc0, tc1, tc2, w0, w1, w2, cornerNormals, normal, normalVec,
-                                        appearance, cameraToWorld);
-    vertices.push_back(vertex);
-    return vertex;
+    vertices.push_back(dicedGridVertex(p0, p1, p2, tc0, tc1, tc2, w0, w1, w2, cornerNormals, normal, normalVec,
+                                       appearance, cameraToWorld));
+    return vertices.back().get();
   };
 
   const auto ends = std::array<std::array<RtInt, 2>, 3>{{{i0, i1}, {i1, i2}, {i2, i0}}};
@@ -716,14 +734,13 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
   addStitchedFacets(edges, n, interiorVertex, sink);
 }
 
-// One polygon face's own body and vertex chain, handed on as buildFace's
-// out-parameters pass them. FaceChains itself owns nothing: buildFace hands
-// body and vertRoot to its own caller, and that caller's GMANObject frees
-// both -- GMANBody's destructor already walks and deletes its surface
-// chain, and that surface's own destructor deletes the face chain it holds.
-struct FaceChains {
-  GMANBody* body;       // the face's body; its surface holds the face chain
-  GMANVertex* vertRoot; // the head of the face's vertex chain
+// One polygon face's own body and vertices, built apart from the mesh and
+// handed on by value. body owns its surface, which owns the face's facets;
+// vertices owns every vertex those facets borrow as corners. appendFace moves
+// both into the mesh's object.
+struct FaceNodes {
+  gman::Owned<GMANBody> body;
+  std::vector<gman::Owned<GMANVertex>> vertices;
 };
 
 // buildFace's own tail, one face at a time: one GMANVertex per entry in
@@ -740,23 +757,21 @@ struct FaceChains {
 // colour instead of splitting the surface. texCoords is index-aligned with
 // vertexLocations, not with ring. vertexNormals, index-aligned the same way,
 // holds each vertex's own "N" and shades it; empty, every vertex shades with
-// normalVec. Returns the face's body and its vertex chain's head, as
-// FaceChains.
-FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std::vector<RtInt> const& ring,
-                              GMANVector const& normalVec, RtInt sides, RtToken orientation,
-                              gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
-                              std::vector<PolygonVertexTexCoord> const& texCoords,
-                              std::vector<GMANVector> const& vertexNormals, RasterProjection const& dicing) {
+// normalVec. Returns the face's body and its vertices, as FaceNodes.
+FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std::vector<RtInt> const& ring,
+                             GMANVector const& normalVec, RtInt sides, RtToken orientation,
+                             gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
+                             std::vector<PolygonVertexTexCoord> const& texCoords,
+                             std::vector<GMANVector> const& vertexNormals, RasterProjection const& dicing) {
   auto normal = GMANNormal(normalVec.getX(), normalVec.getY(), normalVec.getZ());
 
-  auto* body = new GMANBody(GMANColor(), GMANColor());
-  auto* surface = new GMANSurface(body);
-  body->setSurface(surface);
+  auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
+  auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
   const auto nverts = (RtInt)vertexLocations.size();
-  auto vertices = std::vector<GMANVertex*>(nverts);
+  auto vertices = std::vector<gman::Owned<GMANVertex>>(nverts);
   for (auto i = 0; i < nverts; i++) {
-    vertices[i] = new GMANVertex();
+    vertices[i] = gman::make<GMANVertex>();
     vertices[i]->setLocation(vertexLocations[i]);
     vertices[i]->setNormal(normalVec);
 
@@ -784,7 +799,7 @@ FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std
     totalFaces += (std::size_t)diceFacetCount(diceCounts[i]);
   }
 
-  std::vector<GMANFace*> faceList;
+  std::vector<gman::Owned<GMANFace>> faceList;
   faceList.reserve(totalFaces);
   for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
@@ -792,16 +807,9 @@ FaceChains buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std
                         normalVec, appearance, cameraToWorld, sides, orientation, surface, vertices, faceList,
                         diceCounts[i]);
   }
+  adoptFaces(*surface, faceList);
 
-  for (auto i = std::size_t{0}; i + 1 < vertices.size(); i++) {
-    vertices[i]->setNext(vertices[i + 1]);
-  }
-  for (auto i = std::size_t{0}; i + 1 < faceList.size(); i++) {
-    faceList[i]->setNext(faceList[i + 1]);
-  }
-  surface->setFace(faceList.empty() ? NULL : faceList[0]);
-
-  return FaceChains{body, vertices.empty() ? NULL : vertices[0]};
+  return FaceNodes{std::move(body), std::move(vertices)};
 }
 
 // Whether the ray from ring vertex v toward target enters the ring's
@@ -1174,16 +1182,17 @@ std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNorm
 // polygon a million times longer than it is wide is degenerate at any
 // scale, and this ratio reads the same wherever the polygon sits.
 //
-// Returns false, leaving body and vertRoot untouched, for a degenerate or
-// under-three-point outer loop -- the caller skips the face rather than
-// treating it as fatal.
-bool buildFace(std::vector<std::vector<GMANPoint>> const& loops, std::vector<std::vector<RtInt>> const& loopSlots,
-               std::vector<PolygonVertexTexCoord> const& pointTexCoords, std::vector<GMANVector> const& pointNormals,
-               RtInt sides, RtToken orientation, gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
-               RasterProjection const& dicing, GMANBody*& body, GMANVertex*& vertRoot) {
+// Returns nothing for a degenerate or under-three-point outer loop -- the
+// caller skips the face rather than treating it as fatal.
+std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& loops,
+                                   std::vector<std::vector<RtInt>> const& loopSlots,
+                                   std::vector<PolygonVertexTexCoord> const& pointTexCoords,
+                                   std::vector<GMANVector> const& pointNormals, RtInt sides, RtToken orientation,
+                                   gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
+                                   RasterProjection const& dicing) {
   auto const& outer = loops[0];
   if (gman::isDegeneratePolygon(outer)) {
-    return false; // fully degenerate: no plane worth shading or filling
+    return std::nullopt; // fully degenerate: no plane worth shading or filling
   }
   auto outerBboxSide = gman::boundingBoxExtent(outer);
   auto normalVec = gman::newellNormal(outer);
@@ -1199,40 +1208,19 @@ bool buildFace(std::vector<std::vector<GMANPoint>> const& loops, std::vector<std
     texCoords[i] = pointTexCoords[vertexSlots[i]];
   }
 
-  const auto chains = buildPolygonObject(vertexLocations, ring, normalVec, sides, orientation, appearance,
-                                         cameraToWorld, texCoords, vertexNormalsAt(pointNormals, vertexSlots), dicing);
-  body = chains.body;
-  vertRoot = chains.vertRoot;
-  return true;
+  return buildPolygonObject(vertexLocations, ring, normalVec, sides, orientation, appearance, cameraToWorld, texCoords,
+                            vertexNormalsAt(pointNormals, vertexSlots), dicing);
 }
 
-// Appends one surviving face's body and vertex chain onto a mesh's own
-// running chains -- GMANObject's destructor already walks both
-// (getNext() on each), so one object can own every face's worth once
-// they are linked here: one primitive, many bodies. Contrast addFace: that
-// adds a single face to a face list; appendFace joins a whole face's
-// already-built body and vertex chains onto a mesh.
-// A face contributes more than one vertex, unlike GMANBody's single node,
-// so its own chain's tail has to be found by walking.
-void appendFace(GMANBody* faceBody, GMANVertex* faceVert, GMANBody*& bodyHead, GMANBody*& bodyTail,
-                GMANVertex*& vertHead, GMANVertex*& vertTail) {
-  if (bodyTail) {
-    bodyTail->setNext(faceBody);
-  } else {
-    bodyHead = faceBody;
-  }
-  bodyTail = faceBody;
-
-  if (vertTail) {
-    vertTail->setNext(faceVert);
-  } else {
-    vertHead = faceVert;
-  }
-  auto* last = faceVert;
-  while (last->getNext()) {
-    last = last->getNext();
-  }
-  vertTail = last;
+// Appends one surviving face's body and vertices onto a mesh's object, which
+// takes ownership of both, so one object owns every face's worth: one
+// primitive, many bodies. Contrast addFace: that adds a single face to a face
+// list; appendFace joins a whole face's already-built body and vertices onto
+// a mesh. A face contributes more than one vertex, unlike the object's single
+// body per face.
+void appendFace(GMANObject& object, FaceNodes face) {
+  object.addBody(std::move(face.body));
+  adoptVertices(object, face.vertices);
 }
 
 std::vector<int> weldRepresentatives(gman::ParametricEdges const& edges) {
@@ -1283,12 +1271,12 @@ std::vector<int> weldRepresentatives(gman::ParametricEdges const& edges) {
 // edge has its second and third corners at one point; rotating its corners puts
 // the triangle's three distinct vertices first and keeps the winding, so
 // GMANFace::calcNormal crosses two real edges instead of rounding noise.
-std::array<GMANVertex*, GMAN_NFACE_VERTS> faceCorners(std::vector<GMANVertex*> const& vertices, int i, int j,
-                                                      gman::ParametricEdges const& edges) {
+std::array<GMANVertex*, GMAN_NFACE_VERTS> faceCorners(std::vector<gman::Owned<GMANVertex>> const& vertices, int i,
+                                                      int j, gman::ParametricEdges const& edges) {
   constexpr auto side = gman::kParametricDiceCount + 1;
-  auto corners =
-      std::array<GMANVertex*, GMAN_NFACE_VERTS>{vertices[side * i + j], vertices[side * i + (j + 1)],
-                                                vertices[side * (i + 1) + (j + 1)], vertices[side * (i + 1) + j]};
+  auto corners = std::array<GMANVertex*, GMAN_NFACE_VERTS>{
+      vertices[side * i + j].get(), vertices[side * i + (j + 1)].get(), vertices[side * (i + 1) + (j + 1)].get(),
+      vertices[side * (i + 1) + j].get()};
   const auto collapsedFan = edges.vMaxCollapsed && j == gman::kParametricDiceCount - 1 &&
                             corners[1]->getLocation() == corners[2]->getLocation();
   if (collapsedFan) {
@@ -1329,8 +1317,7 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
   const auto cameraToWorld = opt.getCameraToWorld();
   const auto dicing = rasterProjectionFor(opt, attr);
 
-  GMANBody *bodyHead = NULL, *bodyTail = NULL;
-  GMANVertex *vertHead = NULL, *vertTail = NULL;
+  auto object = gman::make<GMANObject>();
 
   for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
     const auto faceLoops = mesh.face(i);
@@ -1347,20 +1334,16 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
       }
     }
 
-    GMANBody* faceBody;
-    GMANVertex* faceVert;
-    if (buildFace(loops, loopSlots, pointTexCoords, pointNormals, sides, orientation, appearance, cameraToWorld, dicing,
-                  faceBody, faceVert)) {
-      appendFace(faceBody, faceVert, bodyHead, bodyTail, vertHead, vertTail);
+    auto face = buildFace(loops, loopSlots, pointTexCoords, pointNormals, sides, orientation, appearance, cameraToWorld,
+                          dicing);
+    if (face) {
+      appendFace(*object, std::move(*face));
     }
   }
 
-  if (!bodyHead) {
+  if (object->bodies().empty()) {
     return nullptr;
   }
-  auto object = gman::make<GMANObject>();
-  object->setBody(bodyHead);
-  object->setVert(vertHead);
   return object;
 }
 
@@ -1564,15 +1547,15 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
   const auto edges = p->edges();
   const auto representatives = weldRepresentatives(edges);
 
-  auto vertices = std::vector<GMANVertex*>((gman::kParametricDiceCount + 1) * (gman::kParametricDiceCount + 1));
-  std::vector<GMANFace*> faces;
+  auto vertices =
+      std::vector<gman::Owned<GMANVertex>>((gman::kParametricDiceCount + 1) * (gman::kParametricDiceCount + 1));
+  std::vector<gman::Owned<GMANFace>> faces;
   faces.reserve((std::size_t)gman::kParametricDiceCount * (std::size_t)gman::kParametricDiceCount);
-  auto* body = new GMANBody(GMANColor(), GMANColor());
-  auto* surface = new GMANSurface(body);
-  body->setSurface(surface);
+  auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
+  auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
   for (auto i = 0; i < (gman::kParametricDiceCount + 1) * (gman::kParametricDiceCount + 1); i++) {
-    vertices[i] = new GMANVertex();
+    vertices[i] = gman::make<GMANVertex>();
   }
 
   for (auto i = 0; i <= gman::kParametricDiceCount; i++) {
@@ -1587,7 +1570,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
           ctmInv[2][0] * objectNormal.getX() + ctmInv[2][1] * objectNormal.getY() + ctmInv[2][2] * objectNormal.getZ());
       normal = gman::normalized(normal).value_or(normal);
       const auto index = (gman::kParametricDiceCount + 1) * i + j;
-      auto* vertex = vertices[index];
+      auto* vertex = vertices[index].get();
       if (representatives[index] == index) {
         vertex->setLocation(t.apply(p->getLocation(u, v)));
       } else {
@@ -1624,17 +1607,11 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
     }
   }
 
-  for (auto i = 0; i < (gman::kParametricDiceCount + 1) * (gman::kParametricDiceCount + 1) - 1; i++) {
-    vertices[i]->setNext(vertices[i + 1]);
-  }
-  for (auto i = 0; i < gman::kParametricDiceCount * gman::kParametricDiceCount - 1; i++) {
-    faces[i]->setNext(faces[i + 1]);
-  }
-  surface->setFace(faces[0]);
+  adoptFaces(*surface, faces);
 
   auto object = gman::make<GMANObject>();
-  object->setVert(vertices[0]);
-  object->setBody(body);
+  adoptVertices(*object, vertices);
+  object->addBody(std::move(body));
 
   return object;
 }

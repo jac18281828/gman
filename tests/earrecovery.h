@@ -106,6 +106,20 @@ inline int expectedEarFacets(std::array<int, 3> const& counts) {
   return inner * inner + 3 * inner + boundary;
 }
 
+// The facets of the object's first body, in order; none when the object holds
+// no body.
+inline std::vector<GMANFace const*> firstBodyFaces(GMANObject const& object) {
+  auto faces = std::vector<GMANFace const*>();
+  const auto bodies = object.bodies();
+  if (bodies.empty()) {
+    return faces;
+  }
+  for (auto const& face : bodies.front().surfaces().front().faces()) {
+    faces.push_back(&face);
+  }
+  return faces;
+}
+
 // One ear-clipped triangle's facets: how many there are and the distinct
 // chain vertices among their corners, keyed by chain index (so sorted) with
 // their locations.
@@ -121,11 +135,7 @@ struct Ear {
 // first facet appears; index maps each pre-dicing chain vertex to its chain
 // position.
 inline std::vector<Ear> recoverEars(GMANObject* object, std::map<GMANVertex const*, int> const& index) {
-  auto faces = std::vector<GMANFace*>();
-  const auto surface = object->getBody() ? object->getBody()->getSurface() : nullptr;
-  for (auto face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-    faces.push_back(face);
-  }
+  const auto faces = firstBodyFaces(*object);
 
   auto parent = std::vector<std::size_t>(faces.size());
   for (auto f = std::size_t{0}; f < faces.size(); ++f) {

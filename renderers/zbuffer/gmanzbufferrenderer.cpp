@@ -28,7 +28,6 @@
 
 #include "gmanarealightwarning.h"
 #include "gmanattributes.h"
-#include "gmanbody.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanface.h"
@@ -543,9 +542,6 @@ void GMANZBufferRenderer::drawEdgeList(void) {
 RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    const GMANOptions& options, const GMANAttributes& /*attributes*/) {
 
-  GMANFace const* face;
-  GMANSurface const* surf;
-  GMANBody const* body;
   auto outPoly = GMANOutputPolygon();
 
   width = frameBuffer->getWidth();
@@ -584,33 +580,26 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
 
   // render each object
   for (auto const& object : world.ofType<GMANObject>()) {
-    body = object.getBody();
-    while (body) {
-      surf = body->getSurface();
-      while (surf) {
-        face = surf->getFace();
-        while (face) {
+    for (auto const& body : object.bodies()) {
+      for (auto const& surface : body.surfaces()) {
+        for (auto const& face : surface.faces()) {
           // do back face culling
-          if (gman::faceVisible(*viewingSys, *face)) {
+          if (gman::faceVisible(*viewingSys, face)) {
             outPoly.reset();
             // Projects each vertex through viewingSys->getProjMatrix(),
             // clips in homogeneous space against the 6-plane frustum,
             // and perspective-divides the surviving vertices into outPoly
             // -- so near-plane clipping happens here, before rasterization
             // ever sees a point behind the camera.
-            clipper.clip(face, outPoly, viewingSys);
+            clipper.clip(&face, outPoly, viewingSys);
 
             // render the face into the sample buffer
             if (outPoly.getNumVert() > 0) {
               render(outPoly);
             }
           }
-
-          face = face->getNext();
         }
-        surf = surf->getNext();
       }
-      body = body->getNext();
     }
   }
 

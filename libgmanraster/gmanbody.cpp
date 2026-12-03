@@ -23,11 +23,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <cstddef>
-
 #include "gmanbody.h"
 #include "gmancolor.h"
-#include "gmansurface.h"
 
 /*
  * RenderMan API GMANBody
@@ -38,25 +35,4 @@
 GMANBody::GMANBody(const GMANColor& ref, const GMANColor& emit) {
   reflectance = ref;
   emittance = emit;
-
-  surfaceRoot = NULL;
-  next = NULL;
-};
-
-// default destructor
-GMANBody::~GMANBody() {
-
-  GMANSurface* surface = surfaceRoot;
-  GMANSurface* nextSurf;
-
-  while (surface != NULL) // delete all
-  {
-    // nextSurf must be read before delete: reading it from the freed
-    // `surface` would reassign the freed pointer right back to `surface`,
-    // so any body with more than one surface would delete the same freed
-    // GMANSurface forever -- a use-after-free on every teardown.
-    nextSurf = surface->getNext();
-    delete surface;
-    surface = nextSurf;
-  }
 };

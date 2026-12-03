@@ -223,9 +223,10 @@ void testInverseTransposeUnderNonUniformScale() {
   const auto VRES = 16;
   auto k = 0;
   auto checkedSome = static_cast<int>(false);
-  for (auto* vtx = object->getVert(); vtx != nullptr; vtx = vtx->getNext(), ++k) {
-    auto i = k / (VRES + 1);
-    auto j = k % (VRES + 1);
+  for (auto const& vtx : object->vertices()) {
+    const auto index = k++;
+    auto i = index / (VRES + 1);
+    auto j = index % (VRES + 1);
     if (j == 0 || j == VRES) {
       continue;
     }
@@ -246,7 +247,7 @@ void testInverseTransposeUnderNonUniformScale() {
     auto dPdu = GMANVector(pu0, pu1);
     auto dPdv = GMANVector(pv0, pv1);
 
-    auto n = vtx->getNormal();
+    auto n = vtx.getNormal();
     auto magnitude = gman::magnitude(n);
     if (magnitude < 1e-6) {
       continue;

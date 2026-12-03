@@ -203,9 +203,12 @@ gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
 // bounding the walk here is what keeps this a 1:1 ring-position map.
 std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int nverts) {
   std::map<const GMANVertex*, int> index;
-  GMANVertex* v = object->getVert();
-  for (int i = 0; i < nverts && v != nullptr; ++i, v = v->getNext()) {
-    index[v] = i;
+  int i = 0;
+  for (auto const& v : object->vertices()) {
+    if (i == nverts) {
+      break;
+    }
+    index[&v] = i++;
   }
   return index;
 }
@@ -254,8 +257,7 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
   double summedArea = 0.0;
   bool orientationOk = true;
 
-  GMANSurface* surface = object->getBody() ? object->getBody()->getSurface() : nullptr;
-  for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
+  for (GMANFace const* face : firstBodyFaces(*object)) {
     const GMANPoint& v0 = face->getVertex(0)->getLocation();
     const GMANPoint& v1 = face->getVertex(1)->getLocation();
     const GMANPoint& v2 = face->getVertex(2)->getLocation();

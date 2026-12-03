@@ -135,12 +135,12 @@ void testMatrixReachesShader() {
   if (!object) {
     return;
   }
-  auto* vtx = object->getVert();
-  check(vtx != nullptr, "plumbing: object has a vertex");
-  if (!vtx) {
+  const auto vertices = object->vertices();
+  check(!vertices.empty(), "plumbing: object has a vertex");
+  if (vertices.empty()) {
     return;
   }
-  checkColorNear(vtx->getColor(), GMANColor((RtFloat)0.0, (RtFloat)-1.0, (RtFloat)1.0), (RtFloat)1.0e-4,
+  checkColorNear(vertices.front().getColor(), GMANColor((RtFloat)0.0, (RtFloat)-1.0, (RtFloat)1.0), (RtFloat)1.0e-4,
                  "plumbing: GMANOptions's camera-to-world reaches "
                  "GMANSurfaceEnv::cameraToWorld through getRSSphere");
 }

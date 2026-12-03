@@ -43,8 +43,6 @@ private:
   // parameter, so a vertex whose alpha is unset must still hold opaque.
   GMANAlpha alpha = DefaultAlpha;
 
-  GMANVertex* next = nullptr;
-
 public:
   RtVoid setLocation(GMANPoint const& p) { location = p; }
   GMANPoint const& getLocation() const { return location; }
@@ -57,7 +55,4 @@ public:
 
   RtVoid setNormal(GMANVector const& n) { normal = n; }
   GMANVector const& getNormal() const { return normal; }
-
-  RtVoid setNext(GMANVertex* n) { next = n; }
-  GMANVertex* getNext() { return next; }
 };

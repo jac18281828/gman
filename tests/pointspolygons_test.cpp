@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -209,13 +210,7 @@ gman::Owned<GMANPrimitive> runGetRSPointsGeneralPolygons(RtInt npolys, std::vect
 
 // ---- object-chain readers ----
 
-int countBodies(GMANObject* object) {
-  int count = 0;
-  for (GMANBody* body = object->getBody(); body != nullptr; body = body->getNext()) {
-    ++count;
-  }
-  return count;
-}
+int countBodies(GMANObject* object) { return (int)std::ranges::distance(object->bodies()); }
 
 // Walks every body on the chain, unlike generalpolygon_test.cpp's own
 // countFaces (which reads only the first): a GeneralPolygon produces one
@@ -223,24 +218,23 @@ int countBodies(GMANObject* object) {
 // their own.
 int countFaces(GMANObject* object) {
   int count = 0;
-  for (GMANBody* body = object->getBody(); body != nullptr; body = body->getNext()) {
-    GMANSurface* surface = body->getSurface();
-    for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-      ++count;
+  for (auto const& body : object->bodies()) {
+    for (auto const& surface : body.surfaces()) {
+      count += (int)std::ranges::distance(surface.faces());
     }
   }
   return count;
 }
 
-std::vector<GMANVertex*> vertexChain(GMANObject* object) {
-  std::vector<GMANVertex*> chain;
-  for (GMANVertex* v = object->getVert(); v != nullptr; v = v->getNext()) {
-    chain.push_back(v);
+std::vector<GMANVertex const*> vertexChain(GMANObject* object) {
+  std::vector<GMANVertex const*> chain;
+  for (auto const& v : object->vertices()) {
+    chain.push_back(&v);
   }
   return chain;
 }
 
-bool sameLocationOrder(std::vector<GMANVertex*> const& a, std::vector<GMANVertex*> const& b) {
+bool sameLocationOrder(std::vector<GMANVertex const*> const& a, std::vector<GMANVertex const*> const& b) {
   if (a.size() != b.size()) {
     return false;
   }
@@ -256,22 +250,23 @@ bool sameLocationOrder(std::vector<GMANVertex*> const& a, std::vector<GMANVertex
 
 std::vector<std::array<int, 3>> triangleTriples(GMANObject* object, std::map<GMANVertex const*, int> const& index) {
   std::vector<std::array<int, 3>> triples;
-  for (GMANBody* body = object->getBody(); body != nullptr; body = body->getNext()) {
-    GMANSurface* surface = body->getSurface();
-    for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-      auto it0 = index.find(face->getVertex(0));
-      auto it1 = index.find(face->getVertex(1));
-      auto it2 = index.find(face->getVertex(2));
-      if (it0 == index.end() || it1 == index.end() || it2 == index.end()) {
-        continue;
+  for (auto const& body : object->bodies()) {
+    for (auto const& surface : body.surfaces()) {
+      for (auto const& face : surface.faces()) {
+        auto it0 = index.find(face.getVertex(0));
+        auto it1 = index.find(face.getVertex(1));
+        auto it2 = index.find(face.getVertex(2));
+        if (it0 == index.end() || it1 == index.end() || it2 == index.end()) {
+          continue;
+        }
+        triples.push_back({it0->second, it1->second, it2->second});
       }
-      triples.push_back({it0->second, it1->second, it2->second});
     }
   }
   return triples;
 }
 
-std::map<GMANVertex const*, int> indexVertices(std::vector<GMANVertex*> const& chain) {
+std::map<GMANVertex const*, int> indexVertices(std::vector<GMANVertex const*> const& chain) {
   std::map<GMANVertex const*, int> index;
   for (std::size_t i = 0; i < chain.size(); ++i) {
     index[chain[i]] = (int)i;
@@ -282,24 +277,25 @@ std::map<GMANVertex const*, int> indexVertices(std::vector<GMANVertex*> const& c
 // One body's own summed triangle area and every face normal, checked
 // against an independent oracle -- the ring's own Newell normal and half
 // its magnitude.
-void checkFaceGeometry(std::string const& label, GMANBody* body, double expectedArea,
+void checkFaceGeometry(std::string const& label, GMANBody const& body, double expectedArea,
                        std::array<double, 3> const& expectedNormal) {
   const double expectedMag = std::sqrt(expectedNormal[0] * expectedNormal[0] + expectedNormal[1] * expectedNormal[1] +
                                        expectedNormal[2] * expectedNormal[2]);
-  GMANSurface* surface = body->getSurface();
   double summedArea = 0.0;
   bool normalOk = true;
-  for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-    GMANPoint const& v0 = face->getVertex(0)->getLocation();
-    GMANPoint const& v1 = face->getVertex(1)->getLocation();
-    GMANPoint const& v2 = face->getVertex(2)->getLocation();
-    summedArea += triangleArea(v0, v1, v2);
+  for (auto const& surface : body.surfaces()) {
+    for (auto const& face : surface.faces()) {
+      GMANPoint const& v0 = face.getVertex(0)->getLocation();
+      GMANPoint const& v1 = face.getVertex(1)->getLocation();
+      GMANPoint const& v2 = face.getVertex(2)->getLocation();
+      summedArea += triangleArea(v0, v1, v2);
 
-    GMANVector const& n = face->getNormal();
-    double dot = n.getX() * expectedNormal[0] + n.getY() * expectedNormal[1] + n.getZ() * expectedNormal[2];
-    double nMag = std::sqrt(n.getX() * n.getX() + n.getY() * n.getY() + n.getZ() * n.getZ());
-    if (nMag > 0.0 && expectedMag > 0.0 && dot / (nMag * expectedMag) < 0.999) {
-      normalOk = false;
+      GMANVector const& n = face.getNormal();
+      double dot = n.getX() * expectedNormal[0] + n.getY() * expectedNormal[1] + n.getZ() * expectedNormal[2];
+      double nMag = std::sqrt(n.getX() * n.getX() + n.getY() * n.getY() + n.getZ() * n.getZ());
+      if (nMag > 0.0 && expectedMag > 0.0 && dot / (nMag * expectedMag) < 0.999) {
+        normalOk = false;
+      }
     }
   }
   check(std::fabs(summedArea - expectedArea) <= 1e-6 * std::max(1.0, expectedArea),
@@ -336,8 +332,8 @@ void testOneFaceIdentity() {
       continue;
     }
 
-    std::vector<GMANVertex*> polyVerts = vertexChain(polyObj);
-    std::vector<GMANVertex*> pointsVerts = vertexChain(pointsObj);
+    std::vector<GMANVertex const*> polyVerts = vertexChain(polyObj);
+    std::vector<GMANVertex const*> pointsVerts = vertexChain(pointsObj);
     check(sameLocationOrder(polyVerts, pointsVerts), name + ": same vertex positions, same order");
 
     std::map<GMANVertex const*, int> polyIndex = indexVertices(polyVerts);
@@ -391,7 +387,7 @@ void testIndicesNotOrder() {
   // sub-triangles per quad, 1024 total.
   check(countFaces(object) == 2 * 256 * 2, "indices, not order: 1024 diced sub-triangles total (two "
                                            "256-facet ears per quad)");
-  std::vector<GMANVertex*> chain = vertexChain(object);
+  std::vector<GMANVertex const*> chain = vertexChain(object);
   // Two ear-clipped triangles per quad, dicing independently -- neither
   // shares a grid vertex with the other along their common diagonal: each
   // triangle's own grid has (16+1)(16+2)/2 = 153 points, 3 of them its own
@@ -404,14 +400,13 @@ void testIndicesNotOrder() {
   const std::vector<GMANPoint> faceARing = {canonical[0], canonical[1], canonical[4], canonical[3]};
   const std::vector<GMANPoint> faceBRing = {canonical[1], canonical[2], canonical[5], canonical[4]};
 
-  GMANBody* bodyA = object->getBody();
-  GMANBody* bodyB = bodyA != nullptr ? bodyA->getNext() : nullptr;
-  check(bodyA != nullptr && bodyB != nullptr, "indices, not order: both bodies present");
-  if (bodyA != nullptr) {
-    checkFaceGeometry("indices, not order: face A", bodyA, ringArea(faceARing), newellNormal(faceARing));
+  const auto bodies = object->bodies();
+  check(bodies.size() >= 2, "indices, not order: both bodies present");
+  if (!bodies.empty()) {
+    checkFaceGeometry("indices, not order: face A", bodies[0], ringArea(faceARing), newellNormal(faceARing));
   }
-  if (bodyB != nullptr) {
-    checkFaceGeometry("indices, not order: face B", bodyB, ringArea(faceBRing), newellNormal(faceBRing));
+  if (bodies.size() >= 2) {
+    checkFaceGeometry("indices, not order: face B", bodies[1], ringArea(faceBRing), newellNormal(faceBRing));
   }
 }
 
@@ -434,8 +429,8 @@ void testHoleThroughIndices() {
     return;
   }
 
-  std::vector<GMANVertex*> pointsVerts = vertexChain(pointsObj);
-  std::vector<GMANVertex*> generalVerts = vertexChain(generalObj);
+  std::vector<GMANVertex const*> pointsVerts = vertexChain(pointsObj);
+  std::vector<GMANVertex const*> generalVerts = vertexChain(generalObj);
   check(sameLocationOrder(pointsVerts, generalVerts), "hole through indices: same vertex positions, same order");
 
   std::map<GMANVertex const*, int> pointsIndex = indexVertices(pointsVerts);
@@ -469,13 +464,12 @@ void testOneBadFace() {
     check(countFaces(object) == 2 * 256, "one bad face: one 256-facet diced triangle per surviving face");
     const std::vector<GMANPoint> face0Ring = {points[0], points[1], points[2]};
     const std::vector<GMANPoint> face2Ring = {points[6], points[7], points[8]};
-    GMANBody* body0 = object->getBody();
-    GMANBody* body2 = body0 != nullptr ? body0->getNext() : nullptr;
-    if (body0 != nullptr) {
-      checkFaceGeometry("one bad face: face 0", body0, ringArea(face0Ring), newellNormal(face0Ring));
+    const auto bodies = object->bodies();
+    if (!bodies.empty()) {
+      checkFaceGeometry("one bad face: face 0", bodies[0], ringArea(face0Ring), newellNormal(face0Ring));
     }
-    if (body2 != nullptr) {
-      checkFaceGeometry("one bad face: face 2", body2, ringArea(face2Ring), newellNormal(face2Ring));
+    if (bodies.size() >= 2) {
+      checkFaceGeometry("one bad face: face 2", bodies[1], ringArea(face2Ring), newellNormal(face2Ring));
     }
   }
 

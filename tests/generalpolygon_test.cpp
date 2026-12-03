@@ -197,9 +197,12 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygon(const std::vector<std::vector<
 // so bounding the walk here is what keeps this a 1:1 map.
 std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int chainLength) {
   std::map<const GMANVertex*, int> index;
-  GMANVertex* v = object->getVert();
-  for (int i = 0; i < chainLength && v != nullptr; ++i, v = v->getNext()) {
-    index[v] = i;
+  int i = 0;
+  for (auto const& v : object->vertices()) {
+    if (i == chainLength) {
+      break;
+    }
+    index[&v] = i++;
   }
   return index;
 }
@@ -252,8 +255,7 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
   double summedArea = 0.0;
   bool orientationOk = true;
 
-  GMANSurface* surface = object->getBody() ? object->getBody()->getSurface() : nullptr;
-  for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
+  for (GMANFace const* face : firstBodyFaces(*object)) {
     const GMANPoint& v0 = face->getVertex(0)->getLocation();
     const GMANPoint& v1 = face->getVertex(1)->getLocation();
     const GMANPoint& v2 = face->getVertex(2)->getLocation();
@@ -436,12 +438,12 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
         continue;
       }
 
-      std::vector<GMANVertex*> polyVerts, generalVerts;
-      for (GMANVertex* v = polyObj->getVert(); v != nullptr; v = v->getNext()) {
-        polyVerts.push_back(v);
+      std::vector<GMANVertex const*> polyVerts, generalVerts;
+      for (auto const& v : polyObj->vertices()) {
+        polyVerts.push_back(&v);
       }
-      for (GMANVertex* v = generalObj->getVert(); v != nullptr; v = v->getNext()) {
-        generalVerts.push_back(v);
+      for (auto const& v : generalObj->vertices()) {
+        generalVerts.push_back(&v);
       }
       check(polyVerts.size() == generalVerts.size(), std::string(buf) + ": same vertex count");
 
@@ -467,12 +469,10 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
       }
 
       std::vector<std::array<int, 3>> polyTriples, generalTriples;
-      GMANSurface* polySurface = polyObj->getBody() ? polyObj->getBody()->getSurface() : nullptr;
-      for (GMANFace* f = polySurface ? polySurface->getFace() : nullptr; f != nullptr; f = f->getNext()) {
+      for (GMANFace const* f : firstBodyFaces(*polyObj)) {
         polyTriples.push_back({polyIndex[f->getVertex(0)], polyIndex[f->getVertex(1)], polyIndex[f->getVertex(2)]});
       }
-      GMANSurface* generalSurface = generalObj->getBody() ? generalObj->getBody()->getSurface() : nullptr;
-      for (GMANFace* f = generalSurface ? generalSurface->getFace() : nullptr; f != nullptr; f = f->getNext()) {
+      for (GMANFace const* f : firstBodyFaces(*generalObj)) {
         generalTriples.push_back(
             {generalIndex[f->getVertex(0)], generalIndex[f->getVertex(1)], generalIndex[f->getVertex(2)]});
       }

@@ -209,11 +209,12 @@ gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<RtInt> nverts, std::ve
               attr);
 }
 
-std::vector<Facet> facetsOf(GMANBody* body) {
+std::vector<Facet> facetsOf(GMANBody const& body) {
   auto facets = std::vector<Facet>();
-  auto* surface = body ? body->getSurface() : nullptr;
-  for (auto* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-    facets.push_back({face->getVertex(0), face->getVertex(1), face->getVertex(2)});
+  for (auto const& surface : body.surfaces()) {
+    for (auto const& face : surface.faces()) {
+      facets.push_back({face.getVertex(0), face.getVertex(1), face.getVertex(2)});
+    }
   }
   return facets;
 }
@@ -228,8 +229,8 @@ std::vector<GMANVertex const*> verticesOf(std::vector<Facet> const& facets) {
 
 std::vector<GMANVertex const*> chainOf(GMANObject* object) {
   auto chain = std::vector<GMANVertex const*>();
-  for (auto* v = object->getVert(); v != nullptr; v = v->getNext()) {
-    chain.push_back(v);
+  for (auto const& v : object->vertices()) {
+    chain.push_back(&v);
   }
   return chain;
 }
@@ -280,7 +281,7 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
     return;
   }
 
-  const auto facets = facetsOf(object->getBody());
+  const auto facets = facetsOf(object->bodies().front());
   const auto vertices = verticesOf(facets);
   const auto largest = *std::max_element(intended.begin(), intended.end());
   const auto boundary = intended[0] + intended[1] + intended[2];
@@ -499,14 +500,13 @@ void checkMesh() {
   if (object == nullptr) {
     return;
   }
-  auto* bodyA = object->getBody();
-  auto* bodyB = bodyA ? bodyA->getNext() : nullptr;
-  check(bodyA != nullptr && bodyB != nullptr, "mesh: two bodies, one per face");
-  if (bodyA == nullptr || bodyB == nullptr) {
+  const auto bodies = object->bodies();
+  check(bodies.size() >= 2, "mesh: two bodies, one per face");
+  if (bodies.size() < 2) {
     return;
   }
-  checkSharedEdgeTwoSides("mesh, faces walking the edge in opposite directions", verticesOf(facetsOf(bodyA)),
-                          verticesOf(facetsOf(bodyB)), p, q, m);
+  checkSharedEdgeTwoSides("mesh, faces walking the edge in opposite directions", verticesOf(facetsOf(bodies[0])),
+                          verticesOf(facetsOf(bodies[1])), p, q, m);
 }
 
 void checkBridge() {
@@ -576,15 +576,14 @@ void checkAttributes() {
   if (object == nullptr) {
     return;
   }
-  auto* bodyA = object->getBody();
-  auto* bodyB = bodyA ? bodyA->getNext() : nullptr;
-  if (bodyA == nullptr || bodyB == nullptr) {
+  const auto bodies = object->bodies();
+  if (bodies.size() < 2) {
     check(false, "attributes: two bodies, one per face");
     return;
   }
 
-  const auto sideA = onSegment(verticesOf(facetsOf(bodyA)), p, q);
-  const auto sideB = onSegment(verticesOf(facetsOf(bodyB)), p, q);
+  const auto sideA = onSegment(verticesOf(facetsOf(bodies[0])), p, q);
+  const auto sideB = onSegment(verticesOf(facetsOf(bodies[1])), p, q);
   check(sideA.size() == sideB.size() && sideA.size() > 2, "attributes: both faces carry vertices on the shared edge");
   if (sideA.size() != sideB.size()) {
     return;

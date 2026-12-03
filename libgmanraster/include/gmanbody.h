@@ -25,40 +25,49 @@
 
 #pragma once
 
-#include "gmancolor.h"
-#include "ri.h"
+#include <ranges>
+#include <utility>
+#include <vector>
 
-class GMANSurface;
+#include "gmancolor.h"
+#include "gmanowned.h"
+#include "gmansurface.h"
 
 /*
  * RenderMan API GMANBody
  *
  * A body is a single complete spatial entity made
- * up of surfaces.
+ * up of surfaces, which it owns.
  *
  */
 
 class GMANBody {
-  GMANColor reflectance;    // object reflectivity
-  GMANColor emittance;      // object emittivity
-  GMANSurface* surfaceRoot; // surfaces in body
+  GMANColor reflectance; // object reflectivity
+  GMANColor emittance;   // object emittivity
 
-  GMANBody* next; // body list
+  std::vector<gman::Owned<GMANSurface>> surfaceOwners; // surfaces in body
 
 public:
   GMANBody(const GMANColor& ref, const GMANColor& emit); // default constructor
-
-  ~GMANBody(); // default destructor
 
   const GMANColor& getReflectance(RtVoid) const { return reflectance; };
 
   const GMANColor& getEmittance(RtVoid) const { return emittance; };
 
-  RtVoid setSurface(GMANSurface* surf) { surfaceRoot = surf; };
-  GMANSurface* getSurface(RtVoid) { return surfaceRoot; }
-  GMANSurface const* getSurface(RtVoid) const { return surfaceRoot; }
+  // The surfaces, in the order added; the body owns each.
+  auto surfaces() const {
+    return surfaceOwners | std::views::transform(
+                               [](gman::Owned<GMANSurface> const& surface) -> GMANSurface const& { return *surface; });
+  }
 
-  RtVoid setNext(GMANBody* n) { next = n; };
-  GMANBody* getNext(RtVoid) { return next; };
-  GMANBody const* getNext(RtVoid) const { return next; };
+  // Appends surface and takes ownership. Returns the stored surface, which
+  // stays valid until the body dies; an empty owner adds nothing and returns
+  // null.
+  GMANSurface* addSurface(gman::Owned<GMANSurface> surface) {
+    if (!surface) {
+      return nullptr;
+    }
+    surfaceOwners.push_back(std::move(surface));
+    return surfaceOwners.back().get();
+  }
 };

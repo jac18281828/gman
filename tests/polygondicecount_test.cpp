@@ -40,6 +40,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -152,21 +153,16 @@ gman::Owned<GMANPrimitive> runTriangle(Corners const& corners, GMANOptions const
 }
 
 int countFaces(GMANObject* object) {
-  if (object == nullptr || object->getBody() == nullptr) {
+  if (object == nullptr || object->bodies().empty()) {
     return 0;
   }
-  GMANSurface* surface = object->getBody()->getSurface();
-  int count = 0;
-  for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-    ++count;
-  }
-  return count;
+  return (int)std::ranges::distance(object->bodies().front().surfaces().front().faces());
 }
 
-std::vector<GMANVertex*> vertexChain(GMANObject* object) {
-  auto chain = std::vector<GMANVertex*>();
-  for (auto* v = object->getVert(); v != nullptr; v = v->getNext()) {
-    chain.push_back(v);
+std::vector<GMANVertex const*> vertexChain(GMANObject* object) {
+  auto chain = std::vector<GMANVertex const*>();
+  for (auto const& v : object->vertices()) {
+    chain.push_back(&v);
   }
   return chain;
 }
@@ -193,10 +189,10 @@ double edgeLength(GMANPoint const& a, GMANPoint const& b) {
   return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-int verticesOnEdge(std::vector<GMANVertex*> const& chain, GMANPoint const& a, GMANPoint const& b) {
+int verticesOnEdge(std::vector<GMANVertex const*> const& chain, GMANPoint const& a, GMANPoint const& b) {
   const auto tolerance = kEdgeTolerance * edgeLength(a, b);
   auto count = 0;
-  for (auto* v : chain) {
+  for (auto const* v : chain) {
     if (distanceToSegment(v->getLocation(), a, b) <= tolerance) {
       ++count;
     }

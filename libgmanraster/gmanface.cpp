@@ -47,8 +47,6 @@ GMANFace::GMANFace(GMANVertex** verts, GMANSurface* p) : color() {
   sides = 2;
   orientation = RI_OUTSIDE;
 
-  next = NULL;
-
   for (auto i = 0; i < GMAN_NFACE_VERTS; i++) {
     vertices[i] = verts[i];
   };

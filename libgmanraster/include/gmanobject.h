@@ -25,9 +25,14 @@
 
 #pragma once
 
+#include <ranges>
+#include <utility>
+#include <vector>
+
 #include "gman/rasterexport.h"
 #include "gmanbody.h"
 #include "gmanface.h"
+#include "gmanowned.h"
 #include "gmanprimitive.h"
 #include "gmanray.h"
 #include "gmansurface.h"
@@ -37,22 +42,21 @@
 /*
  * RenderMan API GMANObject
  *
- * An object is composed of one or more bodies
+ * An object is composed of one or more bodies, which it owns, and the
+ * vertices the faces of those bodies borrow as corners, which it owns too.
  *
  */
 
 class GMANRASTER_EXPORT GMANObject : public GMANPrimitive {
 private:
-  GMANBody* bodyRoot; // body's
+  std::vector<gman::Owned<GMANBody>> bodyOwners; // body's
 
-  GMANVertex* vertRoot; // vertices
+  std::vector<gman::Owned<GMANVertex>> vertexOwners; // vertices
 
   GMANObject* next; // next instance
 
 public:
   GMANObject(); // default constructor
-
-  GMANObject(GMANVertex* v, GMANBody* b);
 
   ~GMANObject(); // default destructor
 
@@ -72,10 +76,38 @@ public:
   GMANObject* getNext(RtVoid) { return next; };
   RtVoid setNext(GMANObject* o) { next = o; };
 
-  RtVoid setBody(GMANBody* b) { bodyRoot = b; };
-  GMANBody* getBody(RtVoid) { return bodyRoot; };
-  GMANBody const* getBody(RtVoid) const { return bodyRoot; };
+  // The bodies, in the order added; the object owns each.
+  auto bodies() const {
+    return bodyOwners |
+           std::views::transform([](gman::Owned<GMANBody> const& body) -> GMANBody const& { return *body; });
+  }
 
-  RtVoid setVert(GMANVertex* v) { vertRoot = v; };
-  GMANVertex* getVert(RtVoid) { return vertRoot; };
+  // Appends body and takes ownership. Returns the stored body, which stays
+  // valid until the object dies; an empty owner adds nothing and returns
+  // null.
+  GMANBody* addBody(gman::Owned<GMANBody> body) {
+    if (!body) {
+      return nullptr;
+    }
+    bodyOwners.push_back(std::move(body));
+    return bodyOwners.back().get();
+  }
+
+  // The vertices, in the order added; the object owns each. Faces of the
+  // object's bodies borrow their corners from them.
+  auto vertices() const {
+    return vertexOwners |
+           std::views::transform([](gman::Owned<GMANVertex> const& vertex) -> GMANVertex const& { return *vertex; });
+  }
+
+  // Appends vertex and takes ownership. Returns the stored vertex, which
+  // stays valid until the object dies; an empty owner adds nothing and
+  // returns null.
+  GMANVertex* addVertex(gman::Owned<GMANVertex> vertex) {
+    if (!vertex) {
+      return nullptr;
+    }
+    vertexOwners.push_back(std::move(vertex));
+    return vertexOwners.back().get();
+  }
 };

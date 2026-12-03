@@ -25,10 +25,8 @@
 
 #include <cstddef>
 
-#include "gmanbody.h"
 #include "gmanobject.h"
 #include "gmanprimitive.h"
-#include "gmanvertex.h"
 
 /*
  * RenderMan API GMANObject
@@ -36,37 +34,10 @@
  */
 
 // default constructor
-GMANObject::GMANObject() : GMANPrimitive() {
-  vertRoot = NULL;
-  bodyRoot = NULL;
-  next = NULL;
-};
-
-GMANObject::GMANObject(GMANVertex* v, GMANBody* b) : GMANPrimitive() {
-  vertRoot = v;
-  bodyRoot = b;
-  next = NULL;
-};
+GMANObject::GMANObject() : GMANPrimitive() { next = NULL; };
 
 // default destructor
-GMANObject::~GMANObject() {
-  GMANBody* body = bodyRoot;
-  GMANBody* bNext;
-
-  while (body != NULL) {
-    bNext = body->getNext();
-    delete body;
-    body = bNext;
-  };
-
-  GMANVertex* vert = vertRoot;
-  GMANVertex* vNext;
-  while (vert != NULL) {
-    vNext = vert->getNext();
-    delete vert;
-    vert = vNext;
-  }
-}
+GMANObject::~GMANObject() = default;
 
 GMANObject* GMANObject::clone(RtVoid) {
   // FIXME FIXME FIXME

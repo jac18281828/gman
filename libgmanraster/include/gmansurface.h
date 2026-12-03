@@ -26,9 +26,13 @@
 #pragma once
 
 #include <cstddef>
+#include <ranges>
+#include <utility>
+#include <vector>
 
 #include "gmanerror.h"
 #include "gmanface.h"
+#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
 #include "ri.h"
@@ -39,7 +43,7 @@ class GMANBody;
 /*
  * RenderMan API GMANSurface
  *
- * A surface is a list of primitive object types.
+ * A surface owns a list of primitive object types.
  *
  * A primitive is a face or quad.
  *
@@ -51,36 +55,33 @@ protected:
 
   GMANBody* parentBody;
 
-  GMANFace* faceRoot; // faces
-
-  GMANSurface* next; // next face pointer
+  std::vector<gman::Owned<GMANFace>> faceOwners; // faces
 
 public:
   // default constructor
-  GMANSurface(GMANBody* p) {
-    parentBody = p;
-    faceRoot = NULL;
-    next = NULL;
-  };
+  GMANSurface(GMANBody* p) { parentBody = p; };
 
-  ~GMANSurface() {
-    GMANFace* faceEle = faceRoot;
-    GMANFace* faceNex;
+  // The faces, in the order added; the surface owns each.
+  auto faces() const {
+    return faceOwners |
+           std::views::transform([](gman::Owned<GMANFace> const& face) -> GMANFace const& { return *face; });
+  }
 
-    while (faceEle != NULL) {
-      faceNex = faceEle->getNext();
-      delete faceEle;
-      faceEle = faceNex;
+  // Appends face and takes ownership. Returns the stored face, which stays
+  // valid until the surface dies; an empty owner adds nothing and returns
+  // null.
+  GMANFace* addFace(gman::Owned<GMANFace> face) {
+    if (!face) {
+      return nullptr;
     }
-  }; // default destructor
+    faceOwners.push_back(std::move(face));
+    return faceOwners.back().get();
+  }
 
   // test all faces for intersection and return one if it does
   const GMANFace* intersects(const GMANRay& /*ray*/) {
-    GMANFace* faceEle = faceRoot;
-    while (faceEle != NULL) {
+    for ([[maybe_unused]] auto const& face : faces()) {
       // FIXME test face for intersection
-
-      faceEle = faceEle->getNext();
     }
 
     return NULL;
@@ -88,18 +89,6 @@ public:
 
   // return unsent flux
   RtFloat getUnsentFlux(RtVoid) { throw GMANError(RIE_SYSTEM, RIE_ERROR, "Not implemented"); }
-
-  // return face pointer
-  GMANFace* getFace(RtVoid) { return faceRoot; };
-  GMANFace const* getFace(RtVoid) const { return faceRoot; };
-  // set face pointer
-  RtVoid setFace(GMANFace* face) { faceRoot = face; };
-
-  // return next surface
-  GMANSurface* getNext(RtVoid) { return next; }
-  GMANSurface const* getNext(RtVoid) const { return next; }
-  // set next surface
-  RtVoid setNext(GMANSurface* surface) { next = surface; };
 
   // return the parent body
   GMANBody* getParent(RtVoid) { return parentBody; };

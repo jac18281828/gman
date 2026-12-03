@@ -81,7 +81,7 @@ bool rasterManagerAnswers() {
   }
   const gman::Owned<GMANPrimitive> primitive = gman::make<GMANObject>();
   const auto object = dynamic_cast<GMANObject*>(primitive.get());
-  return object != nullptr && object->getBody() == nullptr && object->getNext() == nullptr;
+  return object != nullptr && object->bodies().empty() && object->getNext() == nullptr;
 }
 
 } // namespace

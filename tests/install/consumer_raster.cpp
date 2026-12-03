@@ -49,6 +49,6 @@ int main() {
 
   const gman::Owned<GMANPrimitive> primitive = gman::make<GMANObject>();
   GMANObject* const object = dynamic_cast<GMANObject*>(primitive.get());
-  const bool isEmptyObject = object != nullptr && object->getBody() == nullptr && object->getNext() == nullptr;
+  const bool isEmptyObject = object != nullptr && object->bodies().empty() && object->getNext() == nullptr;
   return isEmptyObject ? 0 : 1;
 }

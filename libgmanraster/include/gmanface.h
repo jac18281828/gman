@@ -60,9 +60,7 @@ protected:
   RtInt sides;
   RtToken orientation;
 
-  GMANVertex* vertices[GMAN_NFACE_VERTS]; // pointer array to vertexes
-
-  GMANFace* next; // next face pointer
+  GMANVertex* vertices[GMAN_NFACE_VERTS]; // borrowed corners: the object's vertices own the nodes
 
 public:
   GMANFace(GMANVertex* verts[GMAN_NFACE_VERTS],
@@ -99,12 +97,6 @@ public:
 
   RtVoid calcArea(RtVoid);
   RtVoid calcNormal(RtVoid);
-
-  // get next face
-  GMANFace* getNext(RtVoid) { return next; };
-  GMANFace const* getNext(RtVoid) const { return next; };
-  // set next face
-  RtVoid setNext(GMANFace* face) { next = face; };
 };
 
 namespace gman {

@@ -280,15 +280,10 @@ void checkFillPattern(const std::string& gman, const std::string& ribDir, const 
 // time out under ctest here rather than fail this assertion.
 
 int countFaces(GMANObject* object) {
-  if (object == nullptr || object->getBody() == nullptr) {
+  if (object == nullptr) {
     return 0;
   }
-  GMANSurface* surface = object->getBody()->getSurface();
-  int count = 0;
-  for (GMANFace* face = surface ? surface->getFace() : nullptr; face != nullptr; face = face->getNext()) {
-    ++count;
-  }
-  return count;
+  return (int)earrecovery::firstBodyFaces(*object).size();
 }
 
 // Each edge of an ear-clipped triangle dices per its own raster-space length

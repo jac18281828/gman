@@ -79,8 +79,8 @@ constexpr RtInt kRingMeshDim = 4;
 
 struct Diced {
   gman::Owned<GMANPrimitive> primitive;
-  std::vector<GMANVertex*> vertices;
-  std::vector<GMANFace*> faces;
+  std::vector<GMANVertex const*> vertices;
+  std::vector<GMANFace const*> faces;
 
   GMANVertex const& at(int i, int j) const { return *vertices[kSide * i + j]; }
   GMANFace const& face(int i, int j) const { return *faces[kSegments * i + j]; }
@@ -104,11 +104,11 @@ Diced collect(gman::Owned<GMANPrimitive> primitive) {
   if (object == nullptr) {
     return diced;
   }
-  for (auto* vertex = object->getVert(); vertex != nullptr; vertex = vertex->getNext()) {
-    diced.vertices.push_back(vertex);
+  for (auto const& vertex : object->vertices()) {
+    diced.vertices.push_back(&vertex);
   }
-  for (auto* face = object->getBody()->getSurface()->getFace(); face != nullptr; face = face->getNext()) {
-    diced.faces.push_back(face);
+  for (auto const& face : object->bodies().front().surfaces().front().faces()) {
+    diced.faces.push_back(&face);
   }
   diced.primitive = std::move(primitive);
   return diced;
