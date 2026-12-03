@@ -64,13 +64,6 @@ public:
 
   template <typename U> explicit Vector4(Vector4<U> const& v) : Vector<T>(v), w(static_cast<T>(v.getW())) {}
 
-  ~Vector4(); // default destructor
-
-  /* Same as Vector: the destructor above deprecates the implicit copy
-   * constructor, which gcc rejects under -Werror=deprecated-copy. Copy
-   * assignment is user-provided below. */
-  Vector4(Vector4 const&) = default;
-
   // get w
   T getW() const { return w; };
 
@@ -98,14 +91,6 @@ public:
     this->y = v.getY();
     this->z = v.getZ();
     w = 1.0;
-    return *this;
-  }
-
-  Vector4& operator=(Vector4 const& v) {
-    this->x = v.getX();
-    this->y = v.getY();
-    this->z = v.getZ();
-    w = v.w;
     return *this;
   }
 
@@ -165,3 +150,8 @@ using GMANVector4 = gman::Vector4<RtFloat>;
 
 extern template class gman::Vector4<RtFloat>;
 extern template class gman::Vector4<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANVector4>);
+static_assert(std::is_nothrow_move_constructible_v<GMANVector4>);
+static_assert(std::is_trivially_copyable_v<gman::Vector4<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Vector4<gman::PartnerReal>>);

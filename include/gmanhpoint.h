@@ -77,3 +77,8 @@ using GMANHPoint = gman::HPoint<RtFloat>;
 
 extern template class gman::HPoint<RtFloat>;
 extern template class gman::HPoint<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANHPoint>);
+static_assert(std::is_nothrow_move_constructible_v<GMANHPoint>);
+static_assert(std::is_trivially_copyable_v<gman::HPoint<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::HPoint<gman::PartnerReal>>);

@@ -39,9 +39,6 @@ namespace gman {
 // default constructor
 template <typename T> Vector4<T>::Vector4() : Vector<T>(), w(0) {};
 
-// default destructor
-template <typename T> Vector4<T>::~Vector4() {};
-
 template <typename T> Vector4<T> Vector4<T>::operator*(Matrix4<T> const& m) const {
   const auto x = this->getX();
   const auto y = this->getY();

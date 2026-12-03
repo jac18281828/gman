@@ -74,9 +74,6 @@ public:
 
   Point(HPoint<T>& p);
 
-  //! Destructor
-  ~Point() {}
-
   // X
   T getX() const { return x; };
 
@@ -119,3 +116,8 @@ using GMANPoint = gman::Point<RtFloat>;
 
 extern template class gman::Point<RtFloat>;
 extern template class gman::Point<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANPoint>);
+static_assert(std::is_nothrow_move_constructible_v<GMANPoint>);
+static_assert(std::is_trivially_copyable_v<gman::Point<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Point<gman::PartnerReal>>);

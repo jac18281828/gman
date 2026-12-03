@@ -79,16 +79,6 @@ public:
   Vector(Point<T> const& a, Point<T> const& b)
       : x(b.getX() - a.getX()), y(b.getY() - a.getY()), z(b.getZ() - a.getZ()) {}
 
-  // dtor
-  ~Vector() {}
-
-  /* The user-declared destructor above deprecates the implicit copy
-   * constructor (C++11 [depr.impldec]); gcc rejects it under
-   * -Werror=deprecated-copy. It is memberwise on the plain coordinates, which is
-   * what the implicit one already did, so default it explicitly. Copy
-   * assignment is user-provided further down. */
-  Vector(Vector const&) = default;
-
   T getX() const { return x; }
 
   T getY() const { return y; }
@@ -147,15 +137,6 @@ public:
   Vector operator-(T f) const { return Vector(x - f, y - f, z - f); }
   Vector operator*(T f) const { return Vector(x * f, y * f, z * f); }
   Vector operator/(T f) const { return Vector(x / f, y / f, z / f); }
-
-  // assign a Vector
-  Vector& operator=(Vector const& v) {
-    x = v.getX();
-    y = v.getY();
-    z = v.getZ();
-
-    return *this;
-  }
 
   /// The vector transformed by m: the matrix times the column (x, y, z, 1), translation from column 3.
   Vector operator*(Matrix4<T> const& m) const;
@@ -271,3 +252,8 @@ using GMANVector = gman::Vector<RtFloat>;
 
 extern template class gman::Vector<RtFloat>;
 extern template class gman::Vector<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANVector>);
+static_assert(std::is_nothrow_move_constructible_v<GMANVector>);
+static_assert(std::is_trivially_copyable_v<gman::Vector<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Vector<gman::PartnerReal>>);

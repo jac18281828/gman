@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <type_traits>
+
 #include "gman/export.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
@@ -48,8 +50,6 @@ public:
 
   template <typename U> explicit Normal(Normal<U> const& n) : Vector<T>(n) {}
 
-  ~Normal() {}
-
   /// The normal with each component divided by f; unlike the inherited Vector::operator/, it stays a Normal.
   Normal operator/(T f) const { return Normal(this->x / f, this->y / f, this->z / f); }
 
@@ -64,3 +64,8 @@ using GMANNormal = gman::Normal<RtFloat>;
 
 extern template class gman::Normal<RtFloat>;
 extern template class gman::Normal<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANNormal>);
+static_assert(std::is_nothrow_move_constructible_v<GMANNormal>);
+static_assert(std::is_trivially_copyable_v<gman::Normal<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Normal<gman::PartnerReal>>);
