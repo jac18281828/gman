@@ -40,3 +40,11 @@ void GMANWorld::add(gman::Owned<GMANPrimitive> primitive) {
 }
 
 void GMANWorld::freeze() { isFrozen = true; }
+
+GMANWorld GMANWorld::clone() const {
+  GMANWorld copy;
+  for (auto const& primitive : primitives) {
+    copy.add(primitive->clone());
+  }
+  return copy;
+}

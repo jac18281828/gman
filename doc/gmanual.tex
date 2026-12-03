@@ -122,7 +122,11 @@ the frozen world as a \text{ GMANWorld const\& } to read.  A renderer
 walks it with standard C++ iteration, a range-based \text{ for } over
 the world, and \text{ world.ofType<T>() } yields only the primitives
 that are a \text{ T. }  Any number of walks may run at once, since an
-iterator holds no state in the world.
+iterator holds no state in the world.  A world's \text{ clone() }
+returns a new open world holding a copy of each of its primitives in
+order, whether or not the world is frozen.  A primitive's \text{ clone() }
+returns a copy of its own type that shares nothing mutable with it and
+outlives it.
 
 \subsection{Shaders}
 \gman also provides a generalized interface to shading algorithms.

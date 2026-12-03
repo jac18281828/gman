@@ -41,7 +41,8 @@
  *
  * A world is open when constructed and accepts add. freeze() closes it for
  * good: add then throws GMANError RIE_ILLSTATE, and a caller wanting an open
- * world assigns a fresh GMANWorld. A world moves and does not copy.
+ * world assigns a fresh GMANWorld or takes clone(). A world moves and does
+ * not copy; clone() is its copy.
  *
  * Iteration needs no freeze. begin() and end() are const, and the iterators
  * hold no state in the world, so any number of walks run at once:
@@ -107,6 +108,11 @@ public:
   void freeze();
 
   bool frozen() const { return isFrozen; }
+
+  // A new open world holding a clone of each primitive, in order, whether or
+  // not this world is frozen. The clone shares nothing mutable with this
+  // world and outlives it; this world is unchanged.
+  GMANWorld clone() const;
 
   Iterator begin() const { return Iterator(primitives.begin()); }
   Iterator end() const { return Iterator(primitives.end()); }

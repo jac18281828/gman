@@ -4715,6 +4715,29 @@ set_tests_properties(worldlifecycle PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A clone of a clone renders the image its scene renders: the clonerender
+# plugin renders a world's clone's clone through the renderer
+# GMAN_CLONE_RENDERER names, and each fixture's TIFF equals the direct
+# render's byte for byte. See tests/clonerender_test.cpp.
+gman_add_plugin(gman_clonerender clonerender_renderer_plugin.cpp)
+set_target_properties(gman_clonerender PROPERTIES OUTPUT_NAME "clonerender")
+
+add_executable(gman_clonerendercompare clonerender_test.cpp)
+target_link_libraries(gman_clonerendercompare PRIVATE gman)
+add_dependencies(gman_clonerendercompare gman_clonerender)
+
+set(GMAN_CLONERENDER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/clonerender-run")
+file(MAKE_DIRECTORY "${GMAN_CLONERENDER_WORKDIR}")
+
+add_test(NAME clonerender
+  COMMAND gman_clonerendercompare $<TARGET_FILE:gman_cli>
+                                  "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+  WORKING_DIRECTORY "${GMAN_CLONERENDER_WORKDIR}")
+set_tests_properties(clonerender PROPERTIES
+  ENVIRONMENT "${GMAN_PHASE2_ENV}"
+  LABELS render
+  TIMEOUT 200)
+
 # GMANSphere's and GMANDisk's own uniform-area sampler: a closed-form area,
 # an independent finite-difference quadrature of the Jacobian, a
 # uniform-by-area histogram, a degenerate primitive and the sampled normal.
