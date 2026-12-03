@@ -23,6 +23,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <exception>
+#include <string>
 #include <vector>
 
 #include <stdarg.h>
@@ -32,8 +34,6 @@
 #include "gmanerror.h"
 #include "gmanrenderman.h"
 #include "ri.h"
-
-namespace gman {
 
 namespace {
 
@@ -60,9 +60,21 @@ Arguments getArguments(va_list args) {
   return a;
 }
 
-} // namespace
+// Reports the exception being handled, when it is not a GMANError, through
+// the error handler; none may cross the C ABI. Call only from a catch block.
+void reportException() {
+  auto message = std::string("unknown exception");
+  try {
+    throw;
+  } catch (std::exception const& error) {
+    message = error.what();
+  } catch (...) {
+  }
+  GMANError e(RIE_BUG, RIE_SEVERE, message.c_str());
+  GMANHandleError(e);
+}
 
-} // namespace gman
+} // namespace
 
 // Several RI requests end in an RtFloat before the ellipsis, and RtFloat is
 // subject to default argument promotion. Changing those signatures would
@@ -97,6 +109,9 @@ extern "C" RtContextHandle RiGetContext(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
     return nullptr;
+  } catch (...) {
+    reportException();
+    return nullptr;
   }
 };
 
@@ -105,6 +120,8 @@ extern "C" RtVoid RiContext(RtContextHandle ch) {
     context.switchTo(ch);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -115,6 +132,9 @@ extern "C" RtToken RiDeclare(char* name, char* declaration) {
   } catch (GMANError& error) {
     GMANHandleError(error);
     return RI_NULL;
+  } catch (...) {
+    reportException();
+    return RI_NULL;
   }
 };
 
@@ -124,6 +144,8 @@ extern "C" RtVoid RiBegin(RtToken name) {
     context.beginContext(name);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
@@ -134,6 +156,8 @@ extern "C" RtVoid RiEnd(RtVoid) {
     context.removeCurrent();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
@@ -143,6 +167,8 @@ extern "C" RtVoid RiFrameBegin(RtInt frame) {
     context.current().RiFrameBegin(frame);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -152,6 +178,8 @@ extern "C" RtVoid RiFrameEnd(RtVoid) {
     context.current().RiFrameEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -161,6 +189,8 @@ extern "C" RtVoid RiWorldBegin(RtVoid) {
     context.current().RiWorldBegin();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -170,6 +200,8 @@ extern "C" RtVoid RiWorldEnd(RtVoid) {
     context.current().RiWorldEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -179,6 +211,8 @@ extern "C" RtVoid RiFormat(RtInt xres, RtInt yres, RtFloat aspect) {
     context.current().RiFormat(xres, yres, aspect);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -187,6 +221,8 @@ extern "C" RtVoid RiFrameAspectRatio(RtFloat aspect) {
     context.current().RiFrameAspectRatio(aspect);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -195,6 +231,8 @@ extern "C" RtVoid RiScreenWindow(RtFloat left, RtFloat right, RtFloat bot, RtFlo
     context.current().RiScreenWindow(left, right, bot, top);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -203,20 +241,18 @@ extern "C" RtVoid RiCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat
     context.current().RiCropWindow(xmin, xmax, ymin, ymax);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiProjection(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiProjectionV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiProjectionV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiProjectionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -224,6 +260,8 @@ extern "C" RtVoid RiProjectionV(RtToken name, RtInt n, RtToken tokens[], RtPoint
     context.current().RiProjectionV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -232,6 +270,8 @@ extern "C" RtVoid RiClipping(RtFloat hither, RtFloat yon) {
     context.current().RiClipping(hither, yon);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -240,6 +280,8 @@ extern "C" RtVoid RiDepthOfField(RtFloat fstop, RtFloat focallength, RtFloat foc
     context.current().RiDepthOfField(fstop, focallength, focaldistance);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -248,6 +290,8 @@ extern "C" RtVoid RiShutter(RtFloat min, RtFloat max) {
     context.current().RiShutter(min, max);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -256,6 +300,8 @@ extern "C" RtVoid RiPixelVariance(RtFloat variation) {
     context.current().RiPixelVariance(variation);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -264,6 +310,8 @@ extern "C" RtVoid RiPixelSamples(RtFloat xsamples, RtFloat ysamples) {
     context.current().RiPixelSamples(xsamples, ysamples);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -272,6 +320,8 @@ extern "C" RtVoid RiPixelFilter(RtFilterFunc filterfunc, RtFloat xwidth, RtFloat
     context.current().RiPixelFilter(filterfunc, xwidth, ywidth);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -280,20 +330,18 @@ extern "C" RtVoid RiExposure(RtFloat gain, RtFloat gamma) {
     context.current().RiExposure(gain, gamma);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiImager(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiImagerV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiImagerV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiImagerV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -301,6 +349,8 @@ extern "C" RtVoid RiImagerV(RtToken name, RtInt n, RtToken tokens[], RtPointer p
     context.current().RiImagerV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -309,20 +359,18 @@ extern "C" RtVoid RiQuantize(RtToken type, RtInt one, RtInt min, RtInt max, RtFl
     context.current().RiQuantize(type, one, min, max, ampl);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiDisplay(char* name, RtToken type, RtToken mode, ...) {
-  try {
-    va_list args;
-    va_start(args, mode);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, mode);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiDisplayV(name, type, mode, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiDisplayV(name, type, mode, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiDisplayV(char* name, RtToken type, RtToken mode, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -330,22 +378,20 @@ extern "C" RtVoid RiDisplayV(char* name, RtToken type, RtToken mode, RtInt n, Rt
     context.current().RiDisplayV(name, type, mode, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 /* Settings for Hidden Surface removal -- If renderer uses it */
 
 extern "C" RtVoid RiHider(RtToken type, ...) {
-  try {
-    va_list args;
-    va_start(args, type);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, type);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiHiderV(type, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiHiderV(type, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiHiderV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -353,6 +399,8 @@ extern "C" RtVoid RiHiderV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
     context.current().RiHiderV(type, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -361,6 +409,8 @@ extern "C" RtVoid RiColorSamples(RtInt n, RtFloat nRGB[], RtFloat RGBn[]) {
     context.current().RiColorSamples(n, nRGB, RGBn);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -369,20 +419,18 @@ extern "C" RtVoid RiRelativeDetail(RtFloat relativedetail) {
     context.current().RiRelativeDetail(relativedetail);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiOption(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiOptionV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiOptionV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -390,6 +438,8 @@ extern "C" RtVoid RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer p
     context.current().RiOptionV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -398,6 +448,8 @@ extern "C" RtVoid RiAttributeBegin(RtVoid) {
     context.current().RiAttributeBegin();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -406,6 +458,8 @@ extern "C" RtVoid RiAttributeEnd(RtVoid) {
     context.current().RiAttributeEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -415,6 +469,8 @@ extern "C" RtVoid RiColor(RtColor color) {
     context.current().RiColor(color);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -423,6 +479,8 @@ extern "C" RtVoid RiOpacity(RtColor color) {
     context.current().RiOpacity(color);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -432,21 +490,18 @@ extern "C" RtVoid RiTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFlo
     context.current().RiTextureCoordinates(s1, t1, s2, t2, s3, t3, s4, t4);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtLightHandle RiLightSource(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    return RiLightSourceV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
-  return nullptr;
+  return RiLightSourceV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtLightHandle RiLightSourceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -455,21 +510,19 @@ extern "C" RtLightHandle RiLightSourceV(RtToken name, RtInt n, RtToken tokens[],
   } catch (GMANError& error) {
     GMANHandleError(error);
     return nullptr;
+  } catch (...) {
+    reportException();
+    return nullptr;
   }
 };
 
 extern "C" RtLightHandle RiAreaLightSource(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    return RiAreaLightSourceV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
-  return nullptr;
+  return RiAreaLightSourceV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtLightHandle RiAreaLightSourceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -477,6 +530,9 @@ extern "C" RtLightHandle RiAreaLightSourceV(RtToken name, RtInt n, RtToken token
     return context.current().RiAreaLightSourceV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+    return nullptr;
+  } catch (...) {
+    reportException();
     return nullptr;
   }
 };
@@ -486,19 +542,17 @@ extern "C" GMAN_EXPORT RtVoid RiIlluminate(RtLightHandle light, RtBoolean onoff)
     context.current().RiIlluminate(light, onoff);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 extern "C" RtVoid RiSurface(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiSurfaceV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiSurfaceV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -506,20 +560,18 @@ extern "C" RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer 
     context.current().RiSurfaceV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiAtmosphere(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiAtmosphereV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiAtmosphereV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -527,20 +579,18 @@ extern "C" RtVoid RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPoint
     context.current().RiAtmosphereV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiInterior(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiInteriorV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiInteriorV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -548,20 +598,18 @@ extern "C" RtVoid RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer
     context.current().RiInteriorV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiExterior(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiExteriorV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiExteriorV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiExteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -569,6 +617,8 @@ extern "C" RtVoid RiExteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer
     context.current().RiExteriorV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -577,6 +627,8 @@ extern "C" RtVoid RiShadingRate(RtFloat size) {
     context.current().RiShadingRate(size);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -585,6 +637,8 @@ extern "C" RtVoid RiShadingInterpolation(RtToken type) {
     context.current().RiShadingInterpolation(type);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -593,6 +647,8 @@ extern "C" RtVoid RiMatte(RtBoolean onoff) {
     context.current().RiMatte(onoff);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -601,6 +657,8 @@ extern "C" RtVoid RiBound(RtBound b) {
     context.current().RiBound(b);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -609,6 +667,8 @@ extern "C" RtVoid RiDetail(RtBound b) {
     context.current().RiDetail(b);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -617,6 +677,8 @@ extern "C" RtVoid RiDetailRange(RtFloat minvis, RtFloat lowtran, RtFloat uptran,
     context.current().RiDetailRange(minvis, lowtran, uptran, maxvis);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -625,6 +687,8 @@ extern "C" RtVoid RiGeometricApproximation(RtToken type, RtFloat value) {
     context.current().RiGeometricApproximation(type, value);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -633,6 +697,8 @@ extern "C" RtVoid RiOrientation(RtToken orientation) {
     context.current().RiOrientation(orientation);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -641,6 +707,8 @@ extern "C" RtVoid RiReverseOrientation(RtVoid) {
     context.current().RiReverseOrientation();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -649,6 +717,8 @@ extern "C" RtVoid RiSides(RtInt sides) {
     context.current().RiSides(sides);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -658,6 +728,8 @@ extern "C" RtVoid RiIdentity(RtVoid) {
     context.current().RiIdentity();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -666,6 +738,8 @@ extern "C" RtVoid RiTransform(RtMatrix transform) {
     context.current().RiTransform(transform);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -674,6 +748,8 @@ extern "C" RtVoid RiConcatTransform(RtMatrix transform) {
     context.current().RiConcatTransform(transform);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -682,6 +758,8 @@ extern "C" RtVoid RiPerspective(RtFloat fov) {
     context.current().RiPerspective(fov);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -690,6 +768,8 @@ extern "C" RtVoid RiTranslate(RtFloat dx, RtFloat dy, RtFloat dz) {
     context.current().RiTranslate(dx, dy, dz);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -698,6 +778,8 @@ extern "C" RtVoid RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloat dz) {
     context.current().RiRotate(angle, dx, dy, dz);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -706,6 +788,8 @@ extern "C" RtVoid RiScale(RtFloat sx, RtFloat sy, RtFloat sz) {
     context.current().RiScale(sx, sy, sz);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -716,20 +800,18 @@ extern "C" RtVoid RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloat dz1, R
 
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiDeformation(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiDeformationV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiDeformationV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiDeformationV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -737,20 +819,18 @@ extern "C" RtVoid RiDeformationV(RtToken name, RtInt n, RtToken tokens[], RtPoin
     context.current().RiDeformationV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiDisplacement(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiDisplacementV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiDisplacementV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiDisplacementV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -758,6 +838,8 @@ extern "C" RtVoid RiDisplacementV(RtToken name, RtInt n, RtToken tokens[], RtPoi
     context.current().RiDisplacementV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -766,6 +848,8 @@ extern "C" RtVoid RiCoordinateSystem(RtToken space) {
     context.current().RiCoordinateSystem(space); /* The final frontier */
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -774,6 +858,8 @@ extern "C" RtVoid RiCoordSysTransform(RtToken space) {
     context.current().RiCoordSysTransform(space);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -784,6 +870,9 @@ extern "C" RtPoint* RiTransformPoints(RtToken fromspace, RtToken tospace, RtInt 
   } catch (GMANError& error) {
     throw(error); // Until I can figure out a reasonable return value here.
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
+    return nullptr;
   }
 };
 
@@ -792,6 +881,8 @@ extern "C" RtVoid RiTransformBegin(RtVoid) {
     context.current().RiTransformBegin();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -800,20 +891,18 @@ extern "C" GMAN_EXPORT RtVoid RiTransformEnd(RtVoid) {
     context.current().RiTransformEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiAttribute(RtToken name, ...) {
-  try {
-    va_list args;
-    va_start(args, name);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, name);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiAttributeV(name, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiAttributeV(name, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -821,21 +910,19 @@ extern "C" RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointe
     context.current().RiAttributeV(name, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 /* Primitives */
 extern "C" RtVoid RiPolygon(RtInt nverts, ...) {
-  try {
-    va_list args;
-    va_start(args, nverts);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, nverts);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPolygonV(nverts, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPolygonV(nverts, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPolygonV(RtInt nverts, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -843,20 +930,18 @@ extern "C" RtVoid RiPolygonV(RtInt nverts, RtInt n, RtToken tokens[], RtPointer 
     context.current().RiPolygonV(nverts, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiGeneralPolygon(RtInt nloops, RtInt nverts[], ...) {
-  try {
-    va_list args;
-    va_start(args, nverts);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, nverts);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiGeneralPolygonV(nloops, nverts, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiGeneralPolygonV(nloops, nverts, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -864,20 +949,18 @@ extern "C" RtVoid RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtTok
     context.current().RiGeneralPolygonV(nloops, nverts, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiPointsPolygons(RtInt npolys, RtInt nverts[], RtInt verts[], ...) {
-  try {
-    va_list args;
-    va_start(args, verts);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, verts);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPointsPolygonsV(npolys, nverts, verts, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPointsPolygonsV(npolys, nverts, verts, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[], RtInt n, RtToken tokens[],
@@ -886,20 +969,18 @@ extern "C" RtVoid RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[],
     context.current().RiPointsPolygonsV(npolys, nverts, verts, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiPointsGeneralPolygons(RtInt npolys, RtInt nloops[], RtInt nverts[], RtInt verts[], ...) {
-  try {
-    va_list args;
-    va_start(args, verts);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, verts);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPointsGeneralPolygonsV(npolys, nloops, nverts, verts, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPointsGeneralPolygonsV(npolys, nloops, nverts, verts, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPointsGeneralPolygonsV(RtInt npolys, RtInt nloops[], RtInt nverts[], RtInt verts[], RtInt n,
@@ -908,6 +989,8 @@ extern "C" RtVoid RiPointsGeneralPolygonsV(RtInt npolys, RtInt nloops[], RtInt n
     context.current().RiPointsGeneralPolygonsV(npolys, nloops, nverts, verts, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -916,20 +999,18 @@ extern "C" RtVoid RiBasis(RtBasis ubasis, RtInt ustep, RtBasis vbasis, RtInt vst
     context.current().RiBasis(ubasis, ustep, vbasis, vstep);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiPatch(RtToken type, ...) {
-  try {
-    va_list args;
-    va_start(args, type);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, type);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPatchV(type, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPatchV(type, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -937,20 +1018,18 @@ extern "C" RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
     context.current().RiPatchV(type, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap, ...) {
-  try {
-    va_list args;
-    va_start(args, vwrap);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, vwrap);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPatchMeshV(type, nu, uwrap, nv, vwrap, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPatchMeshV(type, nu, uwrap, nv, vwrap, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap, RtInt n,
@@ -959,21 +1038,19 @@ extern "C" RtVoid RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
     context.current().RiPatchMeshV(type, nu, uwrap, nv, vwrap, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
                             RtFloat vknot[], RtFloat vmin, RtFloat vmax, ...) {
-  try {
-    va_list args;
-    va_start(args, vmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, vmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiNuPatchV(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiNuPatchV(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv,
@@ -983,6 +1060,8 @@ extern "C" RtVoid RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat um
     context.current().RiNuPatchV(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -992,6 +1071,8 @@ extern "C" RtVoid RiTrimCurve(RtInt nloops, RtInt ncurves[], RtInt order[], RtFl
     context.current().RiTrimCurve(nloops, ncurves, order, knot, min, max, n, u, v, w);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1000,16 +1081,12 @@ extern "C" RtVoid RiTrimCurve(RtInt nloops, RtInt ncurves[], RtInt order[], RtFl
 /* Whew! */
 
 extern "C" RtVoid RiSphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiSphereV(radius, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiSphereV(radius, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiSphereV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1019,20 +1096,18 @@ extern "C" RtVoid RiSphereV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat 
     context.current().RiSphereV(radius, zmin, zmax, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiCone(RtFloat height, RtFloat radius, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiConeV(height, radius, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiConeV(height, radius, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiConeV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1040,20 +1115,18 @@ extern "C" RtVoid RiConeV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
     context.current().RiConeV(height, radius, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiCylinderV(radius, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiCylinderV(radius, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiCylinderV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1062,20 +1135,18 @@ extern "C" RtVoid RiCylinderV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloa
     context.current().RiCylinderV(radius, zmin, zmax, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiHyperboloidV(point1, point2, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiHyperboloidV(point1, point2, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiHyperboloidV(RtPoint point1, RtPoint point2, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1084,20 +1155,18 @@ extern "C" RtVoid RiHyperboloidV(RtPoint point1, RtPoint point2, RtFloat tmax, R
     context.current().RiHyperboloidV(point1, point2, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiParaboloidV(rmax, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiParaboloidV(rmax, zmin, zmax, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiParaboloidV(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1106,20 +1175,18 @@ extern "C" RtVoid RiParaboloidV(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloa
     context.current().RiParaboloidV(rmax, zmin, zmax, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiDisk(RtFloat height, RtFloat radius, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiDiskV(height, radius, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiDiskV(height, radius, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiDiskV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1127,20 +1194,18 @@ extern "C" RtVoid RiDiskV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
     context.current().RiDiskV(height, radius, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax, ...) {
-  try {
-    va_list args;
-    va_start(args, tmax);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tmax);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiTorusV(majrad, minrad, phimin, phimax, tmax, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiTorusV(majrad, minrad, phimin, phimax, tmax, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiTorusV(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax, RtInt n,
@@ -1149,21 +1214,19 @@ extern "C" RtVoid RiTorusV(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFlo
     context.current().RiTorusV(majrad, minrad, phimin, phimax, tmax, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiBlobby(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, RtFloat flt[], RtInt nstr, RtToken str[],
                            ...) {
-  try {
-    va_list args;
-    va_start(args, str);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, str);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiBlobbyV(nleaf, ncode, code, nflt, flt, nstr, str, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiBlobbyV(nleaf, ncode, code, nflt, flt, nstr, str, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, RtFloat flt[], RtInt nstr,
@@ -1172,20 +1235,18 @@ extern "C" RtVoid RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, 
     context.current().RiBlobbyV(nleaf, ncode, code, nflt, flt, nstr, str, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
 extern "C" RtVoid RiPoints(RtInt npoints, ...) {
-  try {
-    va_list args;
-    va_start(args, npoints);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, npoints);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiPointsV(npoints, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiPointsV(npoints, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1193,20 +1254,18 @@ extern "C" RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer 
     context.current().RiPointsV(npoints, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
 extern "C" RtVoid RiCurves(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap, ...) {
-  try {
-    va_list args;
-    va_start(args, wrap);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, wrap);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiCurvesV(type, ncurves, nvertices, wrap, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiCurvesV(type, ncurves, nvertices, wrap, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap, RtInt n, RtToken tokens[],
@@ -1215,22 +1274,20 @@ extern "C" RtVoid RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtTo
     context.current().RiCurvesV(type, ncurves, nvertices, wrap, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
 extern "C" RtVoid RiSubdivisionMesh(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags, RtToken tags[],
                                     RtInt numargs[], RtInt intargs[], RtFloat floatargs[], ...) {
-  try {
-    va_list args;
-    va_start(args, floatargs);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, floatargs);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiSubdivisionMeshV(mask, nf, nverts, verts, ntags, tags, numargs, intargs, floatargs, a.n, a.tokens.data(),
-                       a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiSubdivisionMeshV(mask, nf, nverts, verts, ntags, tags, numargs, intargs, floatargs, a.n, a.tokens.data(),
+                     a.parms.data());
 };
 
 extern "C" RtVoid RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags, RtToken tags[],
@@ -1241,6 +1298,8 @@ extern "C" RtVoid RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
                                          parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 
@@ -1250,19 +1309,17 @@ extern "C" RtVoid RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
     context.current().RiProcedural(data, bound, subdivfunc, freefunc);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 }
 extern "C" RtVoid RiGeometry(RtToken type, ...) {
-  try {
-    va_list args;
-    va_start(args, type);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, type);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiGeometryV(type, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiGeometryV(type, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiGeometryV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1270,6 +1327,8 @@ extern "C" RtVoid RiGeometryV(RtToken type, RtInt n, RtToken tokens[], RtPointer
     context.current().RiGeometryV(type, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1279,6 +1338,8 @@ extern "C" RtVoid RiSolidBegin(RtToken operation) {
     context.current().RiSolidBegin(operation);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1287,6 +1348,8 @@ extern "C" RtVoid RiSolidEnd(RtVoid) {
     context.current().RiSolidEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1297,6 +1360,9 @@ extern "C" RtObjectHandle RiObjectBegin(RtVoid) {
   } catch (GMANError& error) {
     GMANHandleError(error);
     return nullptr;
+  } catch (...) {
+    reportException();
+    return nullptr;
   }
 };
 
@@ -1305,6 +1371,8 @@ extern "C" RtVoid RiObjectEnd(RtVoid) {
     context.current().RiObjectEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1313,6 +1381,8 @@ extern "C" RtVoid RiObjectInstance(RtObjectHandle handle) {
     context.current().RiObjectInstance(handle);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1333,6 +1403,8 @@ extern "C" RtVoid RiMotionBegin(RtInt n, ...) {
     RiMotionBeginV(n, times.data());
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1341,6 +1413,8 @@ extern "C" RtVoid RiMotionBeginV(RtInt n, RtFloat times[]) {
     context.current().RiMotionBeginV(n, times);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
@@ -1349,22 +1423,20 @@ extern "C" RtVoid RiMotionEnd(RtVoid) {
     context.current().RiMotionEnd();
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 /* Texture */
 extern "C" RtVoid RiMakeTexture(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
                                 RtFloat swidth, RtFloat twidth, ...) {
-  try {
-    va_list args;
-    va_start(args, twidth);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, twidth);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiMakeTextureV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiMakeTextureV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
@@ -1374,21 +1446,19 @@ extern "C" RtVoid RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken tw
     context.current().RiMakeTextureV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiMakeBump(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
                              RtFloat swidth, RtFloat twidth, ...) {
-  try {
-    va_list args;
-    va_start(args, twidth);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, twidth);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiMakeBumpV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiMakeBumpV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
@@ -1397,21 +1467,19 @@ extern "C" RtVoid RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap
     context.current().RiMakeBumpV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiMakeLatLongEnvironment(char* pic, char* tex, RtFilterFunc filterfunc, RtFloat swidth,
                                            RtFloat twidth, ...) {
-  try {
-    va_list args;
-    va_start(args, twidth);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, twidth);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiMakeLatLongEnvironmentV(pic, tex, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiMakeLatLongEnvironmentV(pic, tex, filterfunc, swidth, twidth, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc filterfunc, RtFloat swidth,
@@ -1420,22 +1488,20 @@ extern "C" RtVoid RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc f
     context.current().RiMakeLatLongEnvironmentV(pic, tex, filterfunc, swidth, twidth, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiMakeCubeFaceEnvironment(char* px, char* nx, char* py, char* ny, char* pz, char* nz, char* tex,
                                             RtFloat fov, RtFilterFunc filterfunc, RtFloat swidth, RtFloat ywidth, ...) {
-  try {
-    va_list args;
-    va_start(args, ywidth);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, ywidth);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiMakeCubeFaceEnvironmentV(px, nx, py, ny, pz, nz, tex, fov, filterfunc, swidth, ywidth, a.n, a.tokens.data(),
-                               a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiMakeCubeFaceEnvironmentV(px, nx, py, ny, pz, nz, tex, fov, filterfunc, swidth, ywidth, a.n, a.tokens.data(),
+                             a.parms.data());
 };
 
 extern "C" RtVoid RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char* ny, char* pz, char* nz, char* tex,
@@ -1446,20 +1512,18 @@ extern "C" RtVoid RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char*
                                                  tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
 extern "C" RtVoid RiMakeShadow(char* pic, char* tex, ...) {
-  try {
-    va_list args;
-    va_start(args, tex);
-    auto a = gman::getArguments(args);
-    va_end(args);
+  va_list args;
+  va_start(args, tex);
+  auto a = getArguments(args);
+  va_end(args);
 
-    RiMakeShadowV(pic, tex, a.n, a.tokens.data(), a.parms.data());
-  } catch (GMANError& error) {
-    GMANHandleError(error);
-  }
+  RiMakeShadowV(pic, tex, a.n, a.tokens.data(), a.parms.data());
 };
 
 extern "C" RtVoid RiMakeShadowV(char* pic, char* tex, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1467,6 +1531,8 @@ extern "C" RtVoid RiMakeShadowV(char* pic, char* tex, RtInt n, RtToken tokens[],
     context.current().RiMakeShadowV(pic, tex, n, tokens, parms);
   } catch (GMANError& error) {
     GMANHandleError(error);
+  } catch (...) {
+    reportException();
   }
 };
 
