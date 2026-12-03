@@ -75,14 +75,14 @@ using Corners = std::array<GMANPoint, 3>;
 using Counts = std::array<int, 3>;
 
 GMANOptions makeOptions(bool nonDefaultScreenWindow) {
-  GMANOptions options;
+  auto options = GMANOptions();
   options.setFormat(kXres, kYres, 1);
 
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_FOV};
-  RtFloat fovValue = kFov;
+  auto fovValue = kFov;
   RtPointer parms[1] = {&fovValue};
-  GMANParameterList pl(dictionary, 1, tokens, parms);
+  auto pl = GMANParameterList(dictionary, 1, tokens, parms);
   options.setProjection("perspective", pl);
 
   if (nonDefaultScreenWindow) {
@@ -103,8 +103,8 @@ GMANOptions makeOrthographicOptions() {
 
 // Pixels per world unit at kDepth under the perspective options.
 double rasterScale(bool nonDefaultScreenWindow) {
-  const double windowWidth = nonDefaultScreenWindow ? 1.0 : 2.0;
-  const double invT = 1.0 / std::tan((kFov / 2.0) * std::numbers::pi / 180.0);
+  const auto windowWidth = nonDefaultScreenWindow ? 1.0 : 2.0;
+  const auto invT = 1.0 / std::tan((kFov / 2.0) * std::numbers::pi / 180.0);
   return (kXres / windowWidth) * invT / kDepth;
 }
 
@@ -137,14 +137,14 @@ gman::Owned<GMANPrimitive> runTriangle(Corners const& corners, GMANOptions const
     p.push_back(corner.getZ());
   }
 
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(3, dictionary, 1, tokens, parms, nullptr);
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
-  GMANOptions optionsCopy = options;
-  GMANAttributes attrCopy = attr;
+  const auto mesh = gman::polygonMesh(3, dictionary, 1, tokens, parms, nullptr);
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
+  auto optionsCopy = options;
+  auto attrCopy = attr;
   check(mesh.has_value(), "runTriangle: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;

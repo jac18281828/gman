@@ -208,7 +208,7 @@ void testInverseTransposeUnderNonUniformScale() {
 
   auto prim = mgr.getRSSphere(1.0, -1.0, 1.0, 360.0, pl, options, attr, transform);
   // The static world keeps prim alive to exit.
-  static GMANWorld world;
+  static auto world = GMANWorld();
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   world.add(std::move(prim));
 

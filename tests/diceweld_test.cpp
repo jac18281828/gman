@@ -99,7 +99,7 @@ std::vector<Placement> placements() {
 }
 
 Diced collect(gman::Owned<GMANPrimitive> primitive) {
-  Diced diced;
+  auto diced = Diced();
   auto* object = dynamic_cast<GMANObject*>(primitive.get());
   if (object == nullptr) {
     return diced;

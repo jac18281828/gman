@@ -72,10 +72,10 @@ bool offsetOriginLeavesTheSurface() {
 }
 
 bool rasterManagerAnswers() {
-  GMANRasterPrimitiveFactory manager;
-  GMANOptions options;
-  GMANAttributes attributes;
-  GMANTransform transform;
+  auto manager = GMANRasterPrimitiveFactory();
+  auto options = GMANOptions();
+  auto attributes = GMANAttributes();
+  auto transform = GMANTransform();
   if (manager.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
     return false;
   }

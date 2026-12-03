@@ -119,12 +119,12 @@ const double kRotationDegrees = 37.0;
 // computation from the RtFloat arithmetic under test, so the placement
 // itself is free of the rounding the oracle is meant to catch.
 std::array<double, 3> rotate(double x, double y, double z, double ax, double ay, double az, double angleRad) {
-  const double c = std::cos(angleRad);
-  const double s = std::sin(angleRad);
-  const double dot = ax * x + ay * y + az * z;
-  const double crossX = ay * z - az * y;
-  const double crossY = az * x - ax * z;
-  const double crossZ = ax * y - ay * x;
+  const auto c = std::cos(angleRad);
+  const auto s = std::sin(angleRad);
+  const auto dot = ax * x + ay * y + az * z;
+  const auto crossX = ay * z - az * y;
+  const auto crossY = az * x - ax * z;
+  const auto crossZ = ax * y - ay * x;
   return {x * c + crossX * s + ax * dot * (1.0 - c), y * c + crossY * s + ay * dot * (1.0 - c),
           z * c + crossZ * s + az * dot * (1.0 - c)};
 }
@@ -135,12 +135,12 @@ std::array<double, 3> rotate(double x, double y, double z, double ax, double ay,
 // -- "translated off the origin" without adding a scale-independent
 // constant that would swamp a small-scale ring's own extent.
 GMANPoint place(const GMANPoint& canonical, double scale, bool rotated) {
-  double x = canonical.getX() * scale;
-  double y = canonical.getY() * scale;
-  double z = canonical.getZ() * scale;
+  auto x = canonical.getX() * scale;
+  auto y = canonical.getY() * scale;
+  auto z = canonical.getZ() * scale;
   if (rotated) {
-    std::array<double, 3> r = rotate(x, y, z, std::numbers::inv_sqrt3, std::numbers::inv_sqrt3, std::numbers::inv_sqrt3,
-                                     kRotationDegrees * std::numbers::pi / 180.0);
+    auto r = rotate(x, y, z, std::numbers::inv_sqrt3, std::numbers::inv_sqrt3, std::numbers::inv_sqrt3,
+                    kRotationDegrees * std::numbers::pi / 180.0);
     x = r[0] + scale * 2.0;
     y = r[1] + scale * -1.5;
     z = r[2] + scale * 3.0;
@@ -149,8 +149,8 @@ GMANPoint place(const GMANPoint& canonical, double scale, bool rotated) {
 }
 
 std::vector<GMANPoint> placeRing(const std::vector<GMANPoint>& canonical, double scale, bool rotated) {
-  std::vector<GMANPoint> ring(canonical.size());
-  for (std::size_t i = 0; i < canonical.size(); ++i) {
+  auto ring = std::vector<GMANPoint>(canonical.size());
+  for (auto i = std::size_t{0}; i < canonical.size(); ++i) {
     ring[i] = place(canonical[i], scale, rotated);
   }
   return ring;
@@ -159,13 +159,19 @@ std::vector<GMANPoint> placeRing(const std::vector<GMANPoint>& canonical, double
 // Newell's method in double precision: the test's own area and normal
 // oracle, independent of the gman::newellNormal it is checking.
 std::array<double, 3> newellNormal(const std::vector<GMANPoint>& ring) {
-  double nx = 0.0, ny = 0.0, nz = 0.0;
-  const std::size_t n = ring.size();
-  for (std::size_t i = 0; i < n; ++i) {
-    const GMANPoint& cur = ring[i];
-    const GMANPoint& next = ring[(i + 1) % n];
-    double cx = cur.getX(), cy = cur.getY(), cz = cur.getZ();
-    double nxp = next.getX(), nyp = next.getY(), nzp = next.getZ();
+  auto nx = 0.0;
+  auto ny = 0.0;
+  auto nz = 0.0;
+  const auto n = ring.size();
+  for (auto i = std::size_t{0}; i < n; ++i) {
+    auto const& cur = ring[i];
+    auto const& next = ring[(i + 1) % n];
+    auto cx = static_cast<double>(cur.getX());
+    auto cy = static_cast<double>(cur.getY());
+    auto cz = static_cast<double>(cur.getZ());
+    auto nxp = static_cast<double>(next.getX());
+    auto nyp = static_cast<double>(next.getY());
+    auto nzp = static_cast<double>(next.getZ());
     nx += (cy - nyp) * (cz + nzp);
     ny += (cz - nzp) * (cx + nxp);
     nz += (cx - nxp) * (cy + nyp);
@@ -174,22 +180,22 @@ std::array<double, 3> newellNormal(const std::vector<GMANPoint>& ring) {
 }
 
 gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
-  const RtInt nverts = (RtInt)ring.size();
-  std::vector<RtFloat> p(3 * nverts);
-  for (RtInt i = 0; i < nverts; ++i) {
+  const auto nverts = (RtInt)ring.size();
+  auto p = std::vector<RtFloat>(3 * nverts);
+  for (auto i = RtInt{0}; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();
   }
 
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -202,8 +208,8 @@ gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
 // strictly interior or edge-interior vertex, not a ring position, so
 // bounding the walk here is what keeps this a 1:1 ring-position map.
 std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int nverts) {
-  std::map<const GMANVertex*, int> index;
-  int i = 0;
+  auto index = std::map<const GMANVertex*, int>();
+  auto i = 0;
   for (auto const& v : object->vertices()) {
     if (i == nverts) {
       break;
@@ -328,9 +334,9 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
 // establish.
 void runRing(const std::string& name, const std::vector<GMANPoint>& canonical, bool assertTripleIdentity) {
   auto reference = std::vector<std::vector<int>>();
-  bool haveReference = false;
+  auto haveReference = false;
 
-  for (double scale : kScales) {
+  for (auto scale : kScales) {
     for (bool rotated : {false, true}) {
       char buf[256];
       std::snprintf(buf, sizeof(buf), "%s (scale=%.0e, %s)", name.c_str(), scale, rotated ? "rotated" : "axis-aligned");
@@ -405,7 +411,7 @@ std::vector<GMANPoint> comb() {
   ring.push_back({10, 3, 0});
   const double notchRight[4] = {9.0, 7.0, 5.0, 3.0};
   const double notchLeft[4] = {8.5, 6.5, 4.5, 2.5};
-  for (int i = 0; i < 4; ++i) {
+  for (auto i = 0; i < 4; ++i) {
     ring.push_back({(RtFloat)notchRight[i], 3, 0});
     ring.push_back({(RtFloat)notchRight[i], 1.5, 0});
     ring.push_back({(RtFloat)notchLeft[i], 1.5, 0});
@@ -425,9 +431,11 @@ std::vector<GMANPoint> combWithWallVertices() {
   ring.push_back({10, 3, 0});
   const double notchRight[4] = {9.0, 7.0, 5.0, 3.0};
   const double notchLeft[4] = {8.5, 6.5, 4.5, 2.5};
-  const double top = 3.0, bottom = 1.5;
-  for (int i = 0; i < 4; ++i) {
-    double r = notchRight[i], l = notchLeft[i];
+  const auto top = 3.0;
+  const auto bottom = 1.5;
+  for (auto i = 0; i < 4; ++i) {
+    auto r = notchRight[i];
+    auto l = notchLeft[i];
     ring.push_back({(RtFloat)r, (RtFloat)top, 0});
     ring.push_back({(RtFloat)r, (RtFloat)(top - (top - bottom) / 3.0), 0});
     ring.push_back({(RtFloat)r, (RtFloat)bottom, 0});
@@ -476,20 +484,20 @@ void runCaseTable() {
 // match across standard library implementations.
 void runRandomizedStress() {
   std::mt19937 rng(0xA11CE5EEu);
-  const double twoPi = 2.0 * std::numbers::pi;
+  const auto twoPi = 2.0 * std::numbers::pi;
 
-  for (int poly = 0; poly < 200; ++poly) {
-    const int n = 5 + (int)(rng() % 36);
+  for (auto poly = 0; poly < 200; ++poly) {
+    const auto n = 5 + (int)(rng() % 36);
     std::vector<double> angles(n);
-    const double slice = twoPi / n;
-    for (int i = 0; i < n; ++i) {
-      double u = (double)rng() / (double)std::mt19937::max();
+    const auto slice = twoPi / n;
+    for (auto i = 0; i < n; ++i) {
+      auto u = (double)rng() / (double)std::mt19937::max();
       angles[i] = (i + u) * slice;
     }
 
     std::vector<GMANPoint> ring(n);
-    for (int i = 0; i < n; ++i) {
-      double radius = 0.5 + (double)rng() / (double)std::mt19937::max() * 1.5;
+    for (auto i = 0; i < n; ++i) {
+      auto radius = 0.5 + (double)rng() / (double)std::mt19937::max() * 1.5;
       ring[i] = GMANPoint((RtFloat)(radius * std::cos(angles[i])), (RtFloat)(radius * std::sin(angles[i])), 0);
     }
 
@@ -529,10 +537,10 @@ void runDegenerateInput() {
   // would otherwise return an empty owner before the triangulator ever
   // runs.
   std::vector<GMANPoint> bowtie = {{0, 0, 0}, {10, 10, 0}, {10, 0, 0}, {0, 3, 0}};
-  GMANOptions bowtieOptions; // same default GMANOptions runGetRSPolygon's own uses
-  GMANAttributes bowtieAttr; // ShadingRate = 1, runGetRSPolygon's own default
+  auto bowtieOptions = GMANOptions(); // same default GMANOptions runGetRSPolygon's own uses
+  auto bowtieAttr = GMANAttributes(); // ShadingRate = 1, runGetRSPolygon's own default
   prim = runGetRSPolygon(bowtie);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, "asymmetric bow-tie: getRSPolygonMesh returns an object");
   if (object != nullptr) {
     const auto ears = recoverEars(object, indexVertices(object, (int)bowtie.size()));

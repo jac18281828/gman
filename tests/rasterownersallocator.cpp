@@ -42,7 +42,7 @@ long rasterownersAllocationCount() { return allocationCount.load(); }
 long rasterownersFreeCount() { return freeCount.load(); }
 
 void* operator new(std::size_t n) {
-  void* p = std::malloc(n != 0 ? n : 1);
+  auto* p = std::malloc(n != 0 ? n : 1);
   if (p == nullptr) {
     throw std::bad_alloc();
   }

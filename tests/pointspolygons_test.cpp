@@ -58,13 +58,19 @@ namespace {
 // ---- geometry oracle, independent of the implementation under test ----
 
 std::array<double, 3> newellNormal(std::vector<GMANPoint> const& ring) {
-  double nx = 0.0, ny = 0.0, nz = 0.0;
-  const std::size_t n = ring.size();
-  for (std::size_t i = 0; i < n; ++i) {
-    const GMANPoint& cur = ring[i];
-    const GMANPoint& next = ring[(i + 1) % n];
-    double cx = cur.getX(), cy = cur.getY(), cz = cur.getZ();
-    double nxp = next.getX(), nyp = next.getY(), nzp = next.getZ();
+  auto nx = 0.0;
+  auto ny = 0.0;
+  auto nz = 0.0;
+  const auto n = ring.size();
+  for (auto i = std::size_t{0}; i < n; ++i) {
+    auto const& cur = ring[i];
+    auto const& next = ring[(i + 1) % n];
+    auto cx = static_cast<double>(cur.getX());
+    auto cy = static_cast<double>(cur.getY());
+    auto cz = static_cast<double>(cur.getZ());
+    auto nxp = static_cast<double>(next.getX());
+    auto nyp = static_cast<double>(next.getY());
+    auto nzp = static_cast<double>(next.getZ());
     nx += (cy - nyp) * (cz + nzp);
     ny += (cz - nzp) * (cx + nxp);
     nz += (cx - nxp) * (cy + nyp);
@@ -73,16 +79,20 @@ std::array<double, 3> newellNormal(std::vector<GMANPoint> const& ring) {
 }
 
 double ringArea(std::vector<GMANPoint> const& ring) {
-  std::array<double, 3> n = newellNormal(ring);
+  auto n = newellNormal(ring);
   return 0.5 * std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 }
 
 double triangleArea(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c) {
-  double e1x = b.getX() - a.getX(), e1y = b.getY() - a.getY(), e1z = b.getZ() - a.getZ();
-  double e2x = c.getX() - a.getX(), e2y = c.getY() - a.getY(), e2z = c.getZ() - a.getZ();
-  double cx = e1y * e2z - e1z * e2y;
-  double cy = e1z * e2x - e1x * e2z;
-  double cz = e1x * e2y - e1y * e2x;
+  auto e1x = static_cast<double>(b.getX() - a.getX());
+  auto e1y = static_cast<double>(b.getY() - a.getY());
+  auto e1z = static_cast<double>(b.getZ() - a.getZ());
+  auto e2x = static_cast<double>(c.getX() - a.getX());
+  auto e2y = static_cast<double>(c.getY() - a.getY());
+  auto e2z = static_cast<double>(c.getZ() - a.getZ());
+  auto cx = e1y * e2z - e1z * e2y;
+  auto cy = e1z * e2x - e1x * e2z;
+  auto cz = e1x * e2y - e1y * e2x;
   return 0.5 * std::sqrt(cx * cx + cy * cy + cz * cz);
 }
 
@@ -99,21 +109,21 @@ std::vector<GMANPoint> fourPointedStar() {
 // ---- object-manager call helpers ----
 
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
-  const RtInt nverts = (RtInt)ring.size();
-  std::vector<RtFloat> p(3 * nverts);
-  for (RtInt i = 0; i < nverts; ++i) {
+  const auto nverts = (RtInt)ring.size();
+  auto p = std::vector<RtFloat>(3 * nverts);
+  for (auto i = RtInt{0}; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -122,32 +132,31 @@ gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& r
 }
 
 gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<GMANPoint>> const& loops) {
-  const RtInt nloops = (RtInt)loops.size();
-  std::vector<RtInt> nverts(nloops);
-  RtInt total = 0;
-  for (RtInt i = 0; i < nloops; ++i) {
+  const auto nloops = (RtInt)loops.size();
+  auto nverts = std::vector<RtInt>(nloops);
+  auto total = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; ++i) {
     nverts[i] = (RtInt)loops[i].size();
     total += nverts[i];
   }
-  std::vector<RtFloat> p(3 * total);
-  RtInt k = 0;
-  for (RtInt i = 0; i < nloops; ++i) {
-    for (GMANPoint const& pt : loops[i]) {
+  auto p = std::vector<RtFloat>(3 * total);
+  auto k = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; ++i) {
+    for (auto const& pt : loops[i]) {
       p[3 * k] = pt.getX();
       p[3 * k + 1] = pt.getY();
       p[3 * k + 2] = pt.getZ();
       ++k;
     }
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh =
-      gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  const auto mesh = gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSGeneralPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -159,22 +168,22 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<
 // indexes into it exactly as RiPointsPolygonsV's own "verts" does.
 gman::Owned<GMANPrimitive> runGetRSPointsPolygon(RtInt npolys, std::vector<RtInt> nverts, std::vector<RtInt> verts,
                                                  std::vector<GMANPoint> const& points) {
-  const RtInt pointCount = (RtInt)points.size();
-  std::vector<RtFloat> p(3 * pointCount);
-  for (RtInt i = 0; i < pointCount; ++i) {
+  const auto pointCount = (RtInt)points.size();
+  auto p = std::vector<RtFloat>(3 * pointCount);
+  for (auto i = RtInt{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh =
+  const auto mesh =
       gman::pointsPolygonsMesh(npolys, nverts.data(), verts.data(), dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPointsPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -185,22 +194,22 @@ gman::Owned<GMANPrimitive> runGetRSPointsPolygon(RtInt npolys, std::vector<RtInt
 gman::Owned<GMANPrimitive> runGetRSPointsGeneralPolygons(RtInt npolys, std::vector<RtInt> nloops,
                                                          std::vector<RtInt> nverts, std::vector<RtInt> verts,
                                                          std::vector<GMANPoint> const& points) {
-  const RtInt pointCount = (RtInt)points.size();
-  std::vector<RtFloat> p(3 * pointCount);
-  for (RtInt i = 0; i < pointCount; ++i) {
+  const auto pointCount = (RtInt)points.size();
+  auto p = std::vector<RtFloat>(3 * pointCount);
+  for (auto i = RtInt{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::pointsGeneralPolygonsMesh(
-      npolys, nloops.data(), nverts.data(), verts.data(), dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  const auto mesh = gman::pointsGeneralPolygonsMesh(npolys, nloops.data(), nverts.data(), verts.data(), dictionary, 1,
+                                                    tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPointsGeneralPolygons: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -217,7 +226,7 @@ int countBodies(GMANObject* object) { return (int)std::ranges::distance(object->
 // body, but a PointsPolygons/PointsGeneralPolygons mesh's faces each own
 // their own.
 int countFaces(GMANObject* object) {
-  int count = 0;
+  auto count = 0;
   for (auto const& body : object->bodies()) {
     for (auto const& surface : body.surfaces()) {
       count += (int)std::ranges::distance(surface.faces());
@@ -279,10 +288,10 @@ std::map<GMANVertex const*, int> indexVertices(std::vector<GMANVertex const*> co
 // its magnitude.
 void checkFaceGeometry(std::string const& label, GMANBody const& body, double expectedArea,
                        std::array<double, 3> const& expectedNormal) {
-  const double expectedMag = std::sqrt(expectedNormal[0] * expectedNormal[0] + expectedNormal[1] * expectedNormal[1] +
-                                       expectedNormal[2] * expectedNormal[2]);
-  double summedArea = 0.0;
-  bool normalOk = true;
+  const auto expectedMag = std::sqrt(expectedNormal[0] * expectedNormal[0] + expectedNormal[1] * expectedNormal[1] +
+                                     expectedNormal[2] * expectedNormal[2]);
+  auto summedArea = 0.0;
+  auto normalOk = true;
   for (auto const& surface : body.surfaces()) {
     for (auto const& face : surface.faces()) {
       GMANPoint const& v0 = face.getVertex(0)->getLocation();
@@ -360,11 +369,11 @@ void testOneFaceIdentity() {
 // match: two bodies, each with its own four vertices, each body's area
 // and normal equal to its own face's.
 void testIndicesNotOrder() {
-  const std::vector<GMANPoint> canonical = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 1, 0}};
+  const auto canonical = std::vector<GMANPoint>{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 1, 0}};
   const int order[6] = {3, 1, 5, 0, 4, 2}; // scrambled[i] = canonical[order[i]]
   std::vector<GMANPoint> scrambled(6);
   int newIndexOf[6];
-  for (int i = 0; i < 6; ++i) {
+  for (auto i = 0; i < 6; ++i) {
     scrambled[i] = canonical[order[i]];
     newIndexOf[order[i]] = i;
   }
@@ -373,7 +382,7 @@ void testIndicesNotOrder() {
                               newIndexOf[1], newIndexOf[2], newIndexOf[5], newIndexOf[4]};
 
   auto prim = runGetRSPointsPolygon(2, {4, 4}, verts, scrambled);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, "indices, not order: returns an object");
   if (object == nullptr) {
     return;
@@ -397,8 +406,8 @@ void testIndicesNotOrder() {
   check(chain.size() == 608, "indices, not order: 608 vertices total (4 original + 300 diced per "
                              "quad, none shared)");
 
-  const std::vector<GMANPoint> faceARing = {canonical[0], canonical[1], canonical[4], canonical[3]};
-  const std::vector<GMANPoint> faceBRing = {canonical[1], canonical[2], canonical[5], canonical[4]};
+  const auto faceARing = std::vector<GMANPoint>{canonical[0], canonical[1], canonical[4], canonical[3]};
+  const auto faceBRing = std::vector<GMANPoint>{canonical[1], canonical[2], canonical[5], canonical[4]};
 
   const auto bodies = object->bodies();
   check(bodies.size() >= 2, "indices, not order: both bodies present");
@@ -413,8 +422,8 @@ void testIndicesNotOrder() {
 // A PointsGeneralPolygons request with one face of two loops matches the
 // equivalent GeneralPolygon on the gathered loops.
 void testHoleThroughIndices() {
-  const std::vector<GMANPoint> outer = {{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}};
-  const std::vector<GMANPoint> hole = {{1, 1, 0}, {3, 1, 0}, {3, 3, 0}, {1, 3, 0}};
+  const auto outer = std::vector<GMANPoint>{{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}};
+  const auto hole = std::vector<GMANPoint>{{1, 1, 0}, {3, 1, 0}, {3, 3, 0}, {1, 3, 0}};
 
   std::vector<GMANPoint> points = outer;
   points.insert(points.end(), hole.begin(), hole.end());
@@ -422,8 +431,8 @@ void testHoleThroughIndices() {
   auto pointsPrim = runGetRSPointsGeneralPolygons(1, {2}, {4, 4}, {0, 1, 2, 3, 4, 5, 6, 7}, points);
   auto generalPrim = runGetRSGeneralPolygonDirect({outer, hole});
 
-  GMANObject* pointsObj = dynamic_cast<GMANObject*>(pointsPrim.get());
-  GMANObject* generalObj = dynamic_cast<GMANObject*>(generalPrim.get());
+  auto* pointsObj = dynamic_cast<GMANObject*>(pointsPrim.get());
+  auto* generalObj = dynamic_cast<GMANObject*>(generalPrim.get());
   check(pointsObj != nullptr && generalObj != nullptr, "hole through indices: both return an object");
   if (pointsObj == nullptr || generalObj == nullptr) {
     return;
@@ -443,16 +452,16 @@ void testHoleThroughIndices() {
 // Three faces, the middle one collinear: two bodies survive with the
 // other two faces' own area. All three degenerate: an empty owner.
 void testOneBadFace() {
-  const std::vector<GMANPoint> points = {
+  const auto points = std::vector<GMANPoint>{
       {0, 0, 0}, {2, 0, 0}, {1, 2, 0}, // face 0: a valid triangle
       {3, 0, 0}, {4, 0, 0}, {5, 0, 0}, // face 1: collinear -- degenerate
       {0, 5, 0}, {2, 5, 0}, {1, 7, 0}, // face 2: a valid triangle
   };
-  const std::vector<RtInt> nverts = {3, 3, 3};
-  const std::vector<RtInt> verts = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+  const auto nverts = std::vector<RtInt>{3, 3, 3};
+  const auto verts = std::vector<RtInt>{0, 1, 2, 3, 4, 5, 6, 7, 8};
 
   auto prim = runGetRSPointsPolygon(3, nverts, verts, points);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, "one bad face: returns an object");
   if (object != nullptr) {
     check(countBodies(object) == 2, "one bad face: the collinear middle face is skipped, the other "
@@ -462,8 +471,8 @@ void testOneBadFace() {
     // base to 480px and the two sides, sqrt(5) world units, to about 537px.
     // Each edge takes the full 16 divisions.
     check(countFaces(object) == 2 * 256, "one bad face: one 256-facet diced triangle per surviving face");
-    const std::vector<GMANPoint> face0Ring = {points[0], points[1], points[2]};
-    const std::vector<GMANPoint> face2Ring = {points[6], points[7], points[8]};
+    const auto face0Ring = std::vector<GMANPoint>{points[0], points[1], points[2]};
+    const auto face2Ring = std::vector<GMANPoint>{points[6], points[7], points[8]};
     const auto bodies = object->bodies();
     if (!bodies.empty()) {
       checkFaceGeometry("one bad face: face 0", bodies[0], ringArea(face0Ring), newellNormal(face0Ring));
@@ -475,7 +484,7 @@ void testOneBadFace() {
 
   // Every face degenerate: the whole mesh is an empty owner -- a mesh with
   // no surviving face, not a partially drawn one.
-  const std::vector<GMANPoint> allDegenerate = {
+  const auto allDegenerate = std::vector<GMANPoint>{
       {0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}, {5, 0, 0}, {6, 0, 0}, {7, 0, 0}, {8, 0, 0},
   };
   auto degeneratePrim = runGetRSPointsPolygon(3, nverts, verts, allDegenerate);
@@ -487,19 +496,19 @@ void testOneBadFace() {
 // referenced one: the factory sizes "P" to 1 + max(verts), so it ignores a
 // trailing extra past the largest referenced index.
 void testUnreferencedPoints() {
-  const std::vector<GMANPoint> withoutExtra = {{0, 0, 0}, {2, 0, 0}, {1, 2, 0}};
-  const std::vector<GMANPoint> withExtra = {withoutExtra[0], {99, 99, 99},    {-50, -50, -50},
-                                            {0, 0, -1},      withoutExtra[1], withoutExtra[2]};
+  const auto withoutExtra = std::vector<GMANPoint>{{0, 0, 0}, {2, 0, 0}, {1, 2, 0}};
+  const auto withExtra = std::vector<GMANPoint>{withoutExtra[0], {99, 99, 99},    {-50, -50, -50},
+                                                {0, 0, -1},      withoutExtra[1], withoutExtra[2]};
 
-  const std::vector<RtInt> nverts = {3};
-  const std::vector<RtInt> vertsWithoutExtra = {0, 1, 2};
-  const std::vector<RtInt> vertsWithExtra = {0, 4, 5};
+  const auto nverts = std::vector<RtInt>{3};
+  const auto vertsWithoutExtra = std::vector<RtInt>{0, 1, 2};
+  const auto vertsWithExtra = std::vector<RtInt>{0, 4, 5};
 
   auto basePrim = runGetRSPointsPolygon(1, nverts, vertsWithoutExtra, withoutExtra);
   auto extraPrim = runGetRSPointsPolygon(1, nverts, vertsWithExtra, withExtra);
 
-  GMANObject* baseObj = dynamic_cast<GMANObject*>(basePrim.get());
-  GMANObject* extraObj = dynamic_cast<GMANObject*>(extraPrim.get());
+  auto* baseObj = dynamic_cast<GMANObject*>(basePrim.get());
+  auto* extraObj = dynamic_cast<GMANObject*>(extraPrim.get());
   check(baseObj != nullptr && extraObj != nullptr, "unreferenced points: both return an object");
   if (baseObj != nullptr && extraObj != nullptr) {
     check(sameLocationOrder(vertexChain(baseObj), vertexChain(extraObj)),
@@ -524,7 +533,7 @@ void renderAndCompare(std::string const& gman, std::string const& ribDir, std::s
 // trace.
 GMANRunResult runCapturingOutput(std::string const& gman, std::string const& rib, int timeoutSeconds,
                                  bool debug = false) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.timeoutSeconds = timeoutSeconds;
   return debug ? ::runGman(gman, {"-d", rib}, options) : ::runGman(gman, {rib}, options);
 }
@@ -566,10 +575,10 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
        /*expectedExit=*/1, /*expectsSphere=*/false},
   };
 
-  for (Fixture const& fixture : fixtures) {
-    const std::string rib = malformedDir + "/" + fixture.file;
+  for (auto const& fixture : fixtures) {
+    const auto rib = malformedDir + "/" + fixture.file;
 
-    GMANRunResult r = runCapturingOutput(gman, rib, 10);
+    auto r = runCapturingOutput(gman, rib, 10);
     check(!r.timedOut, std::string(fixture.file) + ": does not hang (10s bound)");
     check(!r.crashed, std::string(fixture.file) + ": does not crash");
     check(r.exitStatus == fixture.expectedExit,
@@ -577,8 +586,8 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
     check(r.output.find(fixture.expectedWarning) != std::string::npos,
           std::string(fixture.file) + ": reports the rule and both values");
 
-    GMANRunResult debugRun = runCapturingOutput(gman, rib, 10, /*debug=*/true);
-    const bool sphereParsed = debugRun.output.find("Keyword token: Sphere") != std::string::npos;
+    auto debugRun = runCapturingOutput(gman, rib, 10, /*debug=*/true);
+    const auto sphereParsed = debugRun.output.find("Keyword token: Sphere") != std::string::npos;
     if (fixture.expectsSphere) {
       check(sphereParsed, std::string(fixture.file) + ": the Sphere after it still parses (no desync)");
     } else {
@@ -594,8 +603,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   testOneFaceIdentity();
   testIndicesNotOrder();

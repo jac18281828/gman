@@ -115,8 +115,8 @@ const Point kCentroid = {100.0, 100.0};
 // rasterization rounding at an edge without weakening what a point deep
 // inside or outside the true edge proves.
 std::vector<Point> scaled(const Point* poly, int n, const Point& centre, double factor) {
-  std::vector<Point> out(n);
-  for (int i = 0; i < n; ++i) {
+  auto out = std::vector<Point>(n);
+  for (auto i = 0; i < n; ++i) {
     out[i].x = centre.x + (poly[i].x - centre.x) * factor;
     out[i].y = centre.y + (poly[i].y - centre.y) * factor;
   }
@@ -125,13 +125,13 @@ std::vector<Point> scaled(const Point* poly, int n, const Point& centre, double 
 
 // Even-odd rule point-in-polygon test.
 bool pointInPolygon(const std::vector<Point>& poly, double px, double py) {
-  bool inside = false;
+  auto inside = false;
   for (std::size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
-    const Point& a = poly[i];
-    const Point& b = poly[j];
-    bool crosses = (a.y > py) != (b.y > py);
+    auto const& a = poly[i];
+    auto const& b = poly[j];
+    auto crosses = (a.y > py) != (b.y > py);
     if (crosses) {
-      double xCross = a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y);
+      auto xCross = a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y);
       if (px < xCross) {
         inside = !inside;
       }
@@ -151,8 +151,8 @@ struct Image {
 };
 
 Image readTIFF(const std::string& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image();
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
@@ -165,9 +165,9 @@ Image readTIFF(const std::string& path) {
 }
 
 bool differsFromBackground(uint32_t p, uint32_t bg, int tol) {
-  int dr = std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg)));
-  int dg = std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg)));
-  int db = std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg)));
+  auto dr = std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg)));
+  auto dg = std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg)));
+  auto db = std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg)));
   return dr > tol || dg > tol || db > tol;
 }
 
@@ -176,24 +176,26 @@ const int kColorTol = 8; // per-channel tolerance out of 255, this
                          // lighting_test.cpp)
 
 void testConvexPentagon(const std::string& gman, const std::string& ribDir) {
-  const std::string rib = ribDir + "/polygon.rib";
+  const auto rib = ribDir + "/polygon.rib";
   check(runGman(gman, rib) == 0, "polygon.rib renders");
 
-  Image img = readTIFF("polygon.tif");
+  auto img = readTIFF("polygon.tif");
   check(img.ok, "polygon.tif reads back");
   if (!img.ok) {
     return;
   }
 
-  const uint32_t bg = img.at(0, 0);
-  std::vector<Point> inner = scaled(kPentagon, 5, kCentroid, 0.85);
-  std::vector<Point> outer = scaled(kPentagon, 5, kCentroid, 1.15);
+  const auto bg = img.at(0, 0);
+  auto inner = scaled(kPentagon, 5, kCentroid, 0.85);
+  auto outer = scaled(kPentagon, 5, kCentroid, 1.15);
 
-  int insideChecked = 0, outsideChecked = 0;
-  int insideFailures = 0, outsideFailures = 0;
-  for (int y = 70; y <= 126; y += 2) {
-    for (int x = 70; x <= 130; x += 2) {
-      bool coveredPixel = differsFromBackground(img.at(x, y), bg, kColorTol);
+  auto insideChecked = 0;
+  auto outsideChecked = 0;
+  auto insideFailures = 0;
+  auto outsideFailures = 0;
+  for (auto y = 70; y <= 126; y += 2) {
+    for (auto x = 70; x <= 130; x += 2) {
+      auto coveredPixel = differsFromBackground(img.at(x, y), bg, kColorTol);
       if (pointInPolygon(inner, (double)x, (double)y)) {
         ++insideChecked;
         if (!coveredPixel) {
@@ -223,12 +225,13 @@ void testConvexPentagon(const std::string& gman, const std::string& ribDir) {
   // interior pixel (gmanshader::matte::computeCi), independent of N/I/E since
   // diffuse() is 0 with no non-ambient light. (100, 100) is the pentagon's
   // exact centroid (see file comment), roughly 16px from the nearest edge.
-  const int centreX = 100, centreY = 100;
-  uint32_t centre = img.at(centreX, centreY);
-  const double expectedR = 0.8 * 1.0 * 1.0 * 0.3 * 255.0;
-  const double expectedG = 0.4 * 1.0 * 1.0 * 0.3 * 255.0;
-  const double expectedB = 0.2 * 1.0 * 1.0 * 0.3 * 255.0;
-  const double shadeTol = 8.0; // testMetalKaResponse's own tolerance
+  const auto centreX = 100;
+  const auto centreY = 100;
+  auto centre = img.at(centreX, centreY);
+  const auto expectedR = 0.8 * 1.0 * 1.0 * 0.3 * 255.0;
+  const auto expectedG = 0.4 * 1.0 * 1.0 * 0.3 * 255.0;
+  const auto expectedB = 0.2 * 1.0 * 1.0 * 0.3 * 255.0;
+  const auto shadeTol = 8.0; // testMetalKaResponse's own tolerance
 
   check(std::fabs((double)TIFFGetR(centre) - expectedR) <= shadeTol,
         "interior pixel red matches Cs*Os*Ka*ambient_intensity (got " + std::to_string(TIFFGetR(centre)) +
@@ -248,23 +251,23 @@ void testConvexPentagon(const std::string& gman, const std::string& ribDir) {
 void checkFillPattern(const std::string& gman, const std::string& ribDir, const std::string& name,
                       const std::vector<std::pair<int, int>>& mustBeBg,
                       const std::vector<std::pair<int, int>>& mustBeFilled) {
-  const std::string rib = ribDir + "/" + name + ".rib";
+  const auto rib = ribDir + "/" + name + ".rib";
   check(runGman(gman, rib) == 0, name + ".rib renders");
 
-  Image img = readTIFF(name + ".tif");
+  auto img = readTIFF(name + ".tif");
   check(img.ok, name + ".tif reads back");
   if (!img.ok) {
     return;
   }
-  const uint32_t bg = img.at(0, 0);
+  const auto bg = img.at(0, 0);
 
-  for (const std::pair<int, int>& pix : mustBeBg) {
-    bool covered = differsFromBackground(img.at(pix.first, pix.second), bg, kColorTol);
+  for (auto const& pix : mustBeBg) {
+    auto covered = differsFromBackground(img.at(pix.first, pix.second), bg, kColorTol);
     check(!covered, name + ": (" + std::to_string(pix.first) + "," + std::to_string(pix.second) +
                         ") stays background, outside the true polygon");
   }
-  for (const std::pair<int, int>& pix : mustBeFilled) {
-    bool covered = differsFromBackground(img.at(pix.first, pix.second), bg, kColorTol);
+  for (auto const& pix : mustBeFilled) {
+    auto covered = differsFromBackground(img.at(pix.first, pix.second), bg, kColorTol);
     check(covered, name + ": (" + std::to_string(pix.first) + "," + std::to_string(pix.second) +
                        ") is filled, inside the true polygon");
   }
@@ -301,14 +304,14 @@ const int kSubTrianglesPerEar = 256;
 // edge under the cap; every other ear dices to kSubTrianglesPerEar.
 void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, RtInt nverts,
                         std::vector<std::array<int, 3>> const& mixedEars = {}) {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRasterPrimitiveFactory();
 
   check(mesh.has_value(), label + ": the factory builds a mesh");
 
@@ -316,10 +319,10 @@ void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, RtInt 
     return;
   }
   auto prim = mgr.getRSPolygonMesh(*mesh, options, attr, transform);
-  GMANObject* object = dynamic_cast<GMANObject*>(prim.get());
+  auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
 
-  int faces = countFaces(object);
+  auto faces = countFaces(object);
   auto expected = (nverts - 2 - (int)mixedEars.size()) * kSubTrianglesPerEar;
   for (auto const& counts : mixedEars) {
     expected += earrecovery::expectedEarFacets(counts);
@@ -337,8 +340,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   testConvexPentagon(gman, ribDir);
 

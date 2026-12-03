@@ -39,16 +39,16 @@
 #include <gman/gmantransform.h>
 
 int main() {
-  GMANRasterPrimitiveFactory manager;
-  GMANOptions options;
-  GMANAttributes attributes;
-  GMANTransform transform;
+  auto manager = GMANRasterPrimitiveFactory();
+  auto options = GMANOptions();
+  auto attributes = GMANAttributes();
+  auto transform = GMANTransform();
   if (manager.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
     return 1;
   }
 
   const gman::Owned<GMANPrimitive> primitive = gman::make<GMANObject>();
-  GMANObject* const object = dynamic_cast<GMANObject*>(primitive.get());
-  const bool isEmptyObject = object != nullptr && object->bodies().empty() && object->getNext() == nullptr;
+  auto* const object = dynamic_cast<GMANObject*>(primitive.get());
+  const auto isEmptyObject = object != nullptr && object->bodies().empty() && object->getNext() == nullptr;
   return isEmptyObject ? 0 : 1;
 }

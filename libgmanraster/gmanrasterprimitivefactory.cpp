@@ -195,7 +195,7 @@ gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal cons
                                       GMANNormal const& faceNormal, RtFloat u, RtFloat v, RtFloat s, RtFloat t) {
   GMANVector const& face = faceNormal;
   const auto geometric = face.dot(shadingNormal) < (RtFloat)0.0 ? -face : face;
-  gman::SurfacePoint point;
+  auto point = gman::SurfacePoint();
   point.P = location;
   point.N = shadingNormal;
   point.Ng = GMANNormal(geometric.getX(), geometric.getY(), geometric.getZ());
@@ -330,7 +330,7 @@ std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<RtInt> const
 // remaining position's own orientation and reflex set, then findEar picks
 // the position to clip.
 std::vector<std::array<RtInt, 3>> triangulateEarClipping(const std::vector<GMANPoint>& ring, const GMANVector& normal) {
-  std::vector<std::array<RtInt, 3>> triangles;
+  auto triangles = std::vector<std::array<RtInt, 3>>();
   const auto n = (RtInt)ring.size();
   if (n < 3) {
     return triangles;
@@ -799,7 +799,7 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
     totalFaces += (std::size_t)diceFacetCount(diceCounts[i]);
   }
 
-  std::vector<gman::Owned<GMANFace>> faceList;
+  auto faceList = std::vector<gman::Owned<GMANFace>>();
   faceList.reserve(totalFaces);
   for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
@@ -896,7 +896,7 @@ PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& no
 std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
                                std::vector<std::vector<RtInt>> const& loopSlots, GMANVector const& normalVec,
                                PlanarFrame const& frame) {
-  std::vector<Hole> holes;
+  auto holes = std::vector<Hole>();
 
   for (auto loopIndex = std::size_t{1}; loopIndex < loops.size(); loopIndex++) {
     auto const& loop = loops[loopIndex];
@@ -1158,7 +1158,7 @@ void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::ve
 
 std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNormals,
                                         std::vector<RtInt> const& vertexSlots) {
-  std::vector<GMANVector> vertexNormals;
+  auto vertexNormals = std::vector<GMANVector>();
   if (!pointNormals.empty()) {
     vertexNormals.reserve(vertexSlots.size());
     for (const auto slot : vertexSlots) {
@@ -1549,7 +1549,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
 
   auto vertices =
       std::vector<gman::Owned<GMANVertex>>((gman::kParametricDiceCount + 1) * (gman::kParametricDiceCount + 1));
-  std::vector<gman::Owned<GMANFace>> faces;
+  auto faces = std::vector<gman::Owned<GMANFace>>();
   faces.reserve((std::size_t)gman::kParametricDiceCount * (std::size_t)gman::kParametricDiceCount);
   auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));

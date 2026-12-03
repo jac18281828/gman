@@ -127,7 +127,7 @@ void testMatrixReachesShader() {
   auto prim =
       mgr.getRSSphere((RtFloat)1.0, (RtFloat)-1.0, (RtFloat)1.0, (RtFloat)360.0, spherePl, options, attr, transform);
   // The static world keeps prim alive to exit.
-  static GMANWorld world;
+  static auto world = GMANWorld();
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   world.add(std::move(prim));
 
@@ -223,7 +223,7 @@ std::string readAsciiTag(std::string const& path, ttag_t tag) {
     return std::string();
   }
   char* value = nullptr;
-  std::string result;
+  auto result = std::string();
   if (TIFFGetField(tif, tag, &value) && value != nullptr) {
     result = value;
   }

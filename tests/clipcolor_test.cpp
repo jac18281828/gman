@@ -73,7 +73,7 @@ template <class Channel> bool channelsMatch(Channel const& a, Channel const& b) 
 }
 
 GMANOptions::ScreenWindowStruct squareWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0;
   sw.right = 1.0;
   sw.bottom = -1.0;
@@ -88,9 +88,9 @@ void setVertex(GMANVertex& v, GMANPoint const& p, RtFloat color, RtFloat alpha) 
 }
 
 void testVertexDefaults() {
-  GMANVertex v;
-  GMANPoint const& location = v.getLocation();
-  GMANVector const& normal = v.getNormal();
+  auto v = GMANVertex();
+  auto const& location = v.getLocation();
+  auto const& normal = v.getNormal();
   check(near(location.getX(), 0.0) && near(location.getY(), 0.0) && near(location.getZ(), 0.0),
         "vertex: a default location is (0, 0, 0)");
   check(near(normal.getX(), 0.0) && near(normal.getY(), 0.0) && near(normal.getZ(), 0.0),
@@ -100,29 +100,32 @@ void testVertexDefaults() {
 }
 
 void testClipVertexInterpolation() {
-  GMANMatrix4 identity;
-  gman::VSPerspective vs(100, 100, squareWindow(), identity, 90.0, 1.0, 100.0);
+  auto identity = GMANMatrix4();
+  auto vs = gman::VSPerspective(100, 100, squareWindow(), identity, 90.0, 1.0, 100.0);
 
-  GMANVertex v0, v1, v2, v3;
+  auto v0 = GMANVertex();
+  auto v1 = GMANVertex();
+  auto v2 = GMANVertex();
+  auto v3 = GMANVertex();
   setVertex(v0, GMANPoint(-7.0, -0.1, 5.0), 0.0, 0.2);
   setVertex(v1, GMANPoint(-4.0, -0.1, 5.0), 1.0, 0.8);
   setVertex(v2, GMANPoint(-4.0, 0.1, 5.0), 1.0, 0.8);
   setVertex(v3, GMANPoint(-7.0, 0.1, 5.0), 0.0, 0.2);
   GMANVertex* verts[4] = {&v0, &v1, &v2, &v3};
-  GMANFace quad(verts, nullptr);
+  auto quad = GMANFace(verts, nullptr);
 
-  GMANPolygonClipper clipper;
-  GMANOutputPolygon out;
-  const int n = clipper.clip(&quad, out, &vs);
+  auto clipper = GMANPolygonClipper();
+  auto out = GMANOutputPolygon();
+  const auto n = clipper.clip(&quad, out, &vs);
   check(n == 4, "clip: a quad straddling the LEFT plane keeps 4 vertices");
   if (n != 4) {
     return;
   }
 
-  int onPlane = 0;
-  int inside = 0;
-  for (int i = 0; i < n; ++i) {
-    const RtFloat x = out.getVertexPosn(i).getX();
+  auto onPlane = 0;
+  auto inside = 0;
+  for (auto i = 0; i < n; ++i) {
+    const auto x = out.getVertexPosn(i).getX();
     if (near(x, -1.0)) {
       ++onPlane;
       check(channelIs(out.getVertexColor(i), 2.0 / 3.0), "clip: a clip vertex reads the colour interpolated at t=2/3");
