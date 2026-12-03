@@ -739,8 +739,8 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
 // vertices owns every vertex those facets borrow as corners. appendFace moves
 // both into the mesh's object.
 struct FaceNodes {
-  gman::Owned<GMANBody> body;
   std::vector<gman::Owned<GMANVertex>> vertices;
+  gman::Owned<GMANBody> body;
 };
 
 // buildFace's own tail, one face at a time: one GMANVertex per entry in
@@ -809,7 +809,7 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
   }
   adoptFaces(*surface, faceList);
 
-  return FaceNodes{std::move(body), std::move(vertices)};
+  return FaceNodes{std::move(vertices), std::move(body)};
 }
 
 // Whether the ray from ring vertex v toward target enters the ring's

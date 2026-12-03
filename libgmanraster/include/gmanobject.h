@@ -49,9 +49,9 @@
 
 class GMANRASTER_EXPORT GMANObject : public GMANPrimitive {
 private:
-  std::vector<gman::Owned<GMANBody>> bodyOwners; // body's
-
   std::vector<gman::Owned<GMANVertex>> vertexOwners; // vertices
+
+  std::vector<gman::Owned<GMANBody>> bodyOwners; // body's
 
   GMANObject* next; // next instance
 
