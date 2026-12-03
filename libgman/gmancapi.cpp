@@ -54,7 +54,7 @@ struct Arguments {
 // again. Running out of memory is reported as RIE_NOMEM, naming request, and
 // yields no result; nothing is thrown.
 std::optional<Arguments> collectArguments(va_list args, char const* request) noexcept {
-  Arguments a;
+  auto a = Arguments{};
   try {
     auto t = va_arg(args, RtToken);
     while (t != RI_NULL) {
@@ -64,7 +64,7 @@ std::optional<Arguments> collectArguments(va_list args, char const* request) noe
     }
   } catch (std::bad_alloc const&) {
     const auto message = std::format("{}: out of memory reading its parameter list", request);
-    GMANError error(RIE_NOMEM, RIE_ERROR, message.c_str());
+    auto error = GMANError(RIE_NOMEM, RIE_ERROR, message.c_str());
     GMANHandleError(error);
     return std::nullopt;
   }
@@ -79,15 +79,15 @@ void reportException(char const* request) {
     throw;
   } catch (std::bad_alloc const&) {
     const auto message = std::format("{}: out of memory", request);
-    GMANError error(RIE_NOMEM, RIE_ERROR, message.c_str());
+    auto error = GMANError(RIE_NOMEM, RIE_ERROR, message.c_str());
     GMANHandleError(error);
   } catch (std::exception const& e) {
     const auto message = std::format("{}: {}", request, e.what());
-    GMANError error(RIE_BUG, RIE_SEVERE, message.c_str());
+    auto error = GMANError(RIE_BUG, RIE_SEVERE, message.c_str());
     GMANHandleError(error);
   } catch (...) {
     const auto message = std::format("{}: unknown exception", request);
-    GMANError error(RIE_BUG, RIE_SEVERE, message.c_str());
+    auto error = GMANError(RIE_BUG, RIE_SEVERE, message.c_str());
     GMANHandleError(error);
   }
 }
