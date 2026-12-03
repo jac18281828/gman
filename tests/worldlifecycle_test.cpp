@@ -20,11 +20,11 @@
 
 /*
  * Each world block is its own world: GMANRenderManImpl hands the renderer a
- * frozen world holding the primitives of that block alone, however many
+ * world holding the primitives of that block alone, however many
  * blocks the session holds. A primitive requested outside a world block
  * reports RIE_ILLSTATE at RIE_WARNING, throws nothing and joins no world.
  * Driven through a probe renderer plugin that records, per render() call,
- * whether its world was frozen and how many primitives it held. A world block
+ * how many primitives its world held. A world block
  * whose RiWorldBegin fails stays open: a primitive still adds to its world.
  */
 
@@ -56,7 +56,6 @@ RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
 
 struct Probe {
   int (*renderCount)() = nullptr;
-  int (*frozen)(int) = nullptr;
   int (*primitiveCount)(int) = nullptr;
 };
 
@@ -67,14 +66,11 @@ Probe openProbe() {
     return probe;
   }
   probe.renderCount = reinterpret_cast<int (*)()>(dlsym(handle, "GMANWorldProbeRenderCount"));
-  probe.frozen = reinterpret_cast<int (*)(int)>(dlsym(handle, "GMANWorldProbeFrozen"));
   probe.primitiveCount = reinterpret_cast<int (*)(int)>(dlsym(handle, "GMANWorldProbePrimitiveCount"));
   return probe;
 }
 
-bool complete(Probe const& probe) {
-  return probe.renderCount != nullptr && probe.frozen != nullptr && probe.primitiveCount != nullptr;
-}
+bool complete(Probe const& probe) { return probe.renderCount != nullptr && probe.primitiveCount != nullptr; }
 
 void beginSession(GMANRenderManImpl& renderMan, std::string displayName) {
   renderMan.RiBegin("worldprobe");
@@ -106,14 +102,12 @@ void testEachBlockIsItsOwnWorld() {
   worldBlockOfSpheres(renderMan, 2);
   renderMan.RiFrameEnd();
   check(probe.renderCount() == first + 1, "L1: a world block renders once");
-  check(probe.frozen(first) == 1, "L1: the renderer receives a frozen world");
   check(probe.primitiveCount(first) == 2, "L1: the world holds the two spheres of the block");
 
   renderMan.RiFrameBegin(2);
   worldBlockOfSpheres(renderMan, 1);
   renderMan.RiFrameEnd();
   check(probe.renderCount() == first + 2, "L2: a second world block renders once more");
-  check(probe.frozen(first + 1) == 1, "L2: the second block's world is frozen");
   check(probe.primitiveCount(first + 1) == 1, "L2: the second block's world holds its one sphere, not three");
 
   renderMan.RiEnd();
@@ -195,6 +189,6 @@ int main() {
   testPrimitivesOutsideAWorldAreIgnored();
   testFailedWorldBeginLeavesTheWorldOpen();
 
-  return checkSummary("each world block renders its own frozen world and a primitive outside one is ignored with a "
+  return checkSummary("each world block renders its own world and a primitive outside one is ignored with a "
                       "warning");
 }

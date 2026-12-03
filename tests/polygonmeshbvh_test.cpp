@@ -186,10 +186,11 @@ void testFaceNotMesh() {
   auto* mesh = dynamic_cast<GMANRayPrimitive*>(meshPrim.get());
   check(mesh != nullptr, "face k: getRSPolygonMesh returns a GMANRayPrimitive");
 
-  auto world = GMANWorld();
-  world.add(std::move(meshPrim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(meshPrim));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   // The top face, not the bottom: its own analytic normal points opposite
@@ -236,10 +237,11 @@ void testFanAgreesWithMeshAndAnalytic() {
   auto* mesh = dynamic_cast<GMANRayPrimitive*>(meshPrim.get());
   check(mesh != nullptr, "fan: getRSPolygonMesh returns a GMANRayPrimitive");
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto bvhMeshPrim = runGetRSPointsPolygonDirect(points, faces);
-  world.add(std::move(bvhMeshPrim));
+  builder.add(std::move(bvhMeshPrim));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   RtFloat const offsets[3] = {-0.6f, 0.0f, 0.6f};

@@ -237,12 +237,6 @@ void requireRgbColorSamples(GMANOptions const& options, char const* request) {
 // depends on it.
 RtInt saturatedCount(std::int64_t count) { return static_cast<RtInt>(std::clamp<std::int64_t>(count, 0, INT_MAX)); }
 
-GMANWorld emptyFrozenWorld() {
-  auto world = GMANWorld();
-  world.freeze();
-  return world;
-}
-
 } // namespace
 
 /*
@@ -251,9 +245,7 @@ GMANWorld emptyFrozenWorld() {
  */
 
 // default constructor
-GMANRenderManImpl::GMANRenderManImpl() : GMANGraphicState(), currentWorld(emptyFrozenWorld()) {
-  primitiveFactory = NULL;
-};
+GMANRenderManImpl::GMANRenderManImpl() : GMANGraphicState() { primitiveFactory = NULL; };
 
 // default destructor
 GMANRenderManImpl::~GMANRenderManImpl() = default;
@@ -297,7 +289,7 @@ RtVoid GMANRenderManImpl::RiEnd(RtVoid) {
 }
 
 RtVoid GMANRenderManImpl::releaseRenderer() {
-  currentWorld = emptyFrozenWorld();
+  currentWorld = gman::WorldBuilder();
   renderer.reset();
   // primitiveFactory belongs to renderer, not to this object; deleting it
   // invalidates it too.
@@ -321,7 +313,7 @@ RtVoid GMANRenderManImpl::RiFrameEnd(RtVoid) { leaveMode(F); }
 
 RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   enterMode(W);
-  currentWorld = GMANWorld();
+  currentWorld = gman::WorldBuilder();
   forgetWarningsOnce();
   gman::textureCache().clear();
 
@@ -396,7 +388,7 @@ RtVoid GMANRenderManImpl::abandonWorld() {
 }
 
 RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
-  currentWorld.freeze();
+  const auto world = std::move(currentWorld).freeze();
   if (!renderer) {
     abandonWorld();
     reportNoRendererOnce();
@@ -432,7 +424,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
   }
 
   auto const& exposure = getOptions().getExposure();
-  renderer->render(currentWorld, output.get(), viewingSystem.get(), getOptions(), getAttributes());
+  renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
 
   // renderer must be copied to support depth
   if (dMode != GMANOutput::RGBA) {

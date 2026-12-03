@@ -123,7 +123,9 @@ struct Cell {
     auto opaque = gman::Appearance();
     opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
     primitive->setAppearance(opaque);
-    world.add(std::move(prim));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(prim));
+    world = std::move(builder).freeze();
     bvh.build(world);
     towardLight = gman::transformDirection(placement, objectTowardLight);
     towardLight = gman::normalized(towardLight).value_or(towardLight);
@@ -335,9 +337,10 @@ void sweepLargePrimitiveRow(RtFloat radius) {
   opaque.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(opaque);
 
-  auto world = GMANWorld();
-  world.add(std::move(sphereOwner));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(sphereOwner));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
 

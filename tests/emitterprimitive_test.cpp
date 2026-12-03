@@ -73,8 +73,9 @@ template <class Shape> std::size_t emittedCount(gman::Owned<Shape> shape) {
   appearance.areaLight = &light;
   shape->setAppearance(appearance);
 
-  auto world = GMANWorld();
-  world.add(std::move(shape));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(shape));
+  const auto world = std::move(builder).freeze();
   return gman::emitters(world).size();
 }
 

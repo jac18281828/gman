@@ -124,7 +124,9 @@ struct HairlineScene {
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     appearance.lights = {&distantLight};
     ring->setAppearance(appearance);
-    world.add(std::move(ring));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(ring));
+    world = std::move(builder).freeze();
   }
 
   Frame render(RtFloat variance, RtInt minsamples = kMinSamples) {

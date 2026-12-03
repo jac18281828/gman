@@ -536,44 +536,38 @@ bool shareAnEntry(std::vector<GMANPrimitive const*> const& a, std::vector<GMANPr
   return false;
 }
 
-void checkWorldClone(bool frozen) {
-  const auto label = std::string(frozen ? "a frozen" : "an open") + " world";
-  auto source = GMANWorld();
-  source.add(gman::make<AlphaPrimitive>());
-  source.add(gman::make<BetaPrimitive>());
-  source.add(gman::make<GammaPrimitive>());
+void checkWorldClone() {
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<AlphaPrimitive>());
+  builder.add(gman::make<BetaPrimitive>());
+  builder.add(gman::make<GammaPrimitive>());
+  auto source = std::move(builder).freeze();
   const auto sourceEntries = entries(source);
-  if (frozen) {
-    source.freeze();
-  }
 
-  auto copy = source.clone();
+  auto copyBuilder = source.clone();
+  copyBuilder.add(gman::make<AlphaPrimitive>());
+  const auto copy = std::move(copyBuilder).freeze();
   const auto copyEntries = entries(copy);
-  check(copyEntries.size() == sourceEntries.size(), "C5: " + label + " clones into as many entries");
-  check(sameTypes(copyEntries, sourceEntries), "C5: " + label + " clones into the same types in the same order");
-  check(!shareAnEntry(copyEntries, sourceEntries), "C5: " + label + " clones into entries of their own");
-  check(!copy.frozen(), "C5: the clone of " + label + " is open");
-  check(source.frozen() == frozen, "C5: cloning leaves " + label + " as frozen as it was");
-  check(entries(source) == sourceEntries, "C5: cloning leaves the entries of " + label + " as they were");
-
-  auto accepted = true;
-  try {
-    copy.add(gman::make<AlphaPrimitive>());
-  } catch (GMANError const&) {
-    accepted = false;
-  }
-  check(accepted && entries(copy).size() == sourceEntries.size() + 1, "C5: the clone of " + label + " accepts add");
+  check(copyEntries.size() == sourceEntries.size() + 1,
+        "C5: a world clones into as many entries, and the clone accepts add");
+  check(sameTypes({copyEntries.begin(), copyEntries.begin() + 3}, sourceEntries),
+        "C5: a world clones into the same types in the same order");
+  check(!shareAnEntry(copyEntries, sourceEntries), "C5: a world clones into entries of its own");
+  check(entries(source) == sourceEntries, "C5: cloning leaves the entries of a world as they were");
 
   source = GMANWorld();
-  check(entries(copy).size() == sourceEntries.size() + 1 && sameType(*entries(copy)[1], BetaPrimitive()),
-        "C5: the clone of " + label + " holds its entries after the source died");
+  check(copyEntries.size() == 4 && entries(copy).size() == 4 && sameType(*entries(copy)[1], BetaPrimitive()),
+        "C5: the clone of a world holds its entries after the source died");
 }
 
 void checkEmptyWorldClone() {
   const auto source = GMANWorld();
-  auto copy = source.clone();
-  check(entries(copy).empty() && !copy.frozen(), "C5: an empty world clones to an empty open world");
-  copy.add(gman::make<AlphaPrimitive>());
+  const auto emptyCopy = source.clone().freeze();
+  check(entries(emptyCopy).empty(), "C5: an empty world clones to an empty world");
+
+  auto builder = source.clone();
+  builder.add(gman::make<AlphaPrimitive>());
+  const auto copy = std::move(builder).freeze();
   check(entries(copy).size() == 1, "C5: the clone of an empty world accepts add");
 }
 
@@ -685,8 +679,7 @@ int main() {
   checkFaceCloneBelongsToNoMesh();
   checkMeshCloneOwnsItsFaces();
   checkObjectClones();
-  checkWorldClone(false);
-  checkWorldClone(true);
+  checkWorldClone();
   checkEmptyWorldClone();
   checkCopiedArraysAreOwned();
   return checkSummary("clone holds");

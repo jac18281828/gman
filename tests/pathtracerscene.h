@@ -207,7 +207,7 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   auto renderer = GMANPathtraceRenderer();
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -215,10 +215,11 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = lights;
   floor->setAppearance(appearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
   const auto attr = GMANAttributes();
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   droppedCount = renderer.droppedPathCount();
 

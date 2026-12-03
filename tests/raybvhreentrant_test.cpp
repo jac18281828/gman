@@ -113,7 +113,7 @@ bool nearestHitsAgree(bool foundA, GMANRayPrimitive const* primA, RtFloat tA, bo
 }
 
 void testNearestHitReentrant() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
 
   // The inner ray's own target: off the outer ray's line (y == 0.6), so
   // the outer ray cannot hit it directly; the far leaf's own union box
@@ -128,10 +128,10 @@ void testNearestHitReentrant() {
   // genuinely misses the outer ray.
   auto realProbeOwner = gman::make<NestingProbe>(sphereAt(2.0, 0.6, 0.0), bvh, innerRay);
   auto* const realProbe = realProbeOwner.get();
-  world.add(sphereAt(0.0, 0.6, 0.0));
-  world.add(sphereAt(1.0, -0.6, 0.0));
-  world.add(std::move(realProbeOwner));
-  world.add(sphereAt(3.0, -0.6, 0.0));
+  builder.add(sphereAt(0.0, 0.6, 0.0));
+  builder.add(sphereAt(1.0, -0.6, 0.0));
+  builder.add(std::move(realProbeOwner));
+  builder.add(sphereAt(3.0, -0.6, 0.0));
 
   // Far leaf: the outer ray's only real hit (trueTarget, on its exact
   // line), the inner ray's own real target (innerTarget, off the outer
@@ -140,11 +140,12 @@ void testNearestHitReentrant() {
   auto* const trueTarget = trueTargetOwner.get();
   auto innerTargetOwner = sphereAt(11.0, 0.6, 0.0);
   auto* const innerTarget = innerTargetOwner.get();
-  world.add(std::move(trueTargetOwner));
-  world.add(std::move(innerTargetOwner));
-  world.add(sphereAt(12.0, -0.6, 0.0));
-  world.add(sphereAt(13.0, 0.6, 0.0));
+  builder.add(std::move(trueTargetOwner));
+  builder.add(std::move(innerTargetOwner));
+  builder.add(sphereAt(12.0, -0.6, 0.0));
+  builder.add(sphereAt(13.0, 0.6, 0.0));
 
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto outerRay = GMANRay(GMANPoint(-100.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
@@ -233,7 +234,7 @@ void setOpaque(GMANRayPrimitive* primitive) {
 }
 
 void testOccluderReentrant() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
 
   const auto innerLight =
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
@@ -256,10 +257,10 @@ void testOccluderReentrant() {
   setOpaque(nearA.get());
   setOpaque(nearB.get());
   setOpaque(nearC.get());
-  world.add(std::move(nearA));
-  world.add(std::move(nearB));
-  world.add(std::move(probeOwner));
-  world.add(std::move(nearC));
+  builder.add(std::move(nearA));
+  builder.add(std::move(nearB));
+  builder.add(std::move(probeOwner));
+  builder.add(std::move(nearC));
 
   auto trueBlocker = sphereAt(10.0, 0.0, 0.0);
   auto innerBlocker = sphereAt(11.0, 0.6, 0.0);
@@ -269,11 +270,12 @@ void testOccluderReentrant() {
   setOpaque(innerBlocker.get());
   setOpaque(farB.get());
   setOpaque(farC.get());
-  world.add(std::move(trueBlocker));
-  world.add(std::move(innerBlocker));
-  world.add(std::move(farB));
-  world.add(std::move(farC));
+  builder.add(std::move(trueBlocker));
+  builder.add(std::move(innerBlocker));
+  builder.add(std::move(farB));
+  builder.add(std::move(farC));
 
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto outerP = GMANPoint(-100.0, 0.0, 0.0);

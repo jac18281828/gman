@@ -268,6 +268,7 @@ std::unique_ptr<MainFixture> buildMainFixture(FloorAlbedoShader const& floorShad
                                               ConstantAlbedoShader const& wallShader,
                                               GMANSurfaceShader const& sphereShader, GMANLight const& light) {
   auto fx = std::make_unique<MainFixture>();
+  auto builder = gman::WorldBuilder();
 
   const auto floorOuter = std::vector<GMANPoint>{GMANPoint(0.0f, 0.0f, 0.0f), GMANPoint(kLegLength, 0.0f, 0.0f),
                                                  GMANPoint(0.0f, kLegLength, 0.0f)};
@@ -292,7 +293,7 @@ std::unique_ptr<MainFixture> buildMainFixture(FloorAlbedoShader const& floorShad
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floorAppearance.lights = {&light};
   fx->floor->setAppearance(floorAppearance);
-  fx->world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   // Front normal +Y (verified by construction order): shares the floor's
   // (0, 0, 0)-(kLegLength, 0, 0) leg, rising to Z = kLegLength.
@@ -306,7 +307,7 @@ std::unique_ptr<MainFixture> buildMainFixture(FloorAlbedoShader const& floorShad
   wallAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   wallAppearance.lights = {&light};
   fx->wall->setAppearance(wallAppearance);
-  fx->world.add(std::move(wall));
+  builder.add(std::move(wall));
 
   auto sphere = gman::make<GMANRaySphere>(kSphereRadius, -kSphereRadius, kSphereRadius, 360.0f, GMANParameterList(),
                                           translationTransform(kSphereCentreX, kSphereCentreY, kSphereCentreZ));
@@ -316,8 +317,9 @@ std::unique_ptr<MainFixture> buildMainFixture(FloorAlbedoShader const& floorShad
   sphereAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphereAppearance.lights = {&light};
   fx->sphere->setAppearance(sphereAppearance);
-  fx->world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
+  fx->world = std::move(builder).freeze();
   fx->bvh.build(fx->world);
   return fx;
 }
@@ -721,16 +723,17 @@ void testLoneSphereAnswersExactlyBlack() {
   const auto shader = ConstantAlbedoShader(0.5f);
   const auto light = makePointLight(GMANPoint(0.0f, 0.0f, -6.0f), 20.0);
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform());
   auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = {&light};
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
 
@@ -778,6 +781,7 @@ void testSilhouetteSideFollowsHitNormal() {
   const auto light = makePointLight(GMANPoint(kRimLightX, kRimLightY, kRimLightZ), kRimLightIntensity);
 
   auto fixture = MainFixture();
+  auto builder = gman::WorldBuilder();
   const auto h = kRimFloorHalfWidth;
   const auto floorOuter = std::vector<GMANPoint>{GMANPoint(-h, -h, 0.0f), GMANPoint(h, -h, 0.0f), GMANPoint(h, h, 0.0f),
                                                  GMANPoint(-h, h, 0.0f)};
@@ -788,7 +792,7 @@ void testSilhouetteSideFollowsHitNormal() {
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floorAppearance.lights = {&light};
   fixture.floor->setAppearance(floorAppearance);
-  fixture.world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   const auto centre = GMANPoint(0.0f, 0.0f, kRimSphereRadius);
   auto sphere = gman::make<GMANRaySphere>(kRimSphereRadius, -kRimSphereRadius, kRimSphereRadius, 360.0f,
@@ -799,7 +803,8 @@ void testSilhouetteSideFollowsHitNormal() {
   sphereAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphereAppearance.lights = {&light};
   fixture.sphere->setAppearance(sphereAppearance);
-  fixture.world.add(std::move(sphere));
+  builder.add(std::move(sphere));
+  fixture.world = std::move(builder).freeze();
   fixture.bvh.build(fixture.world);
 
   auto pass = GMANRadiosityPass();
@@ -892,7 +897,7 @@ void testCapWarnings(MainFixture& fixture) {
 
   // World A: two thin, long polygons -- the polygon cap path alone.
   {
-    auto world = GMANWorld();
+    auto builder = gman::WorldBuilder();
     const auto shader = ConstantAlbedoShader(0.5f);
     for (RtFloat zOffset : {0.0f, 1.0f}) {
       const auto verts = std::vector<GMANPoint>{
@@ -904,9 +909,10 @@ void testCapWarnings(MainFixture& fixture) {
       appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
       appearance.lights = {}; // lit by nothing
       polygon->setAppearance(appearance);
-      world.add(std::move(polygon));
+      builder.add(std::move(polygon));
     }
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
@@ -927,7 +933,7 @@ void testCapWarnings(MainFixture& fixture) {
 
   // World B: one short, wide cylinder -- the quadric cap path alone.
   {
-    auto world = GMANWorld();
+    auto builder = gman::WorldBuilder();
     const auto shader = ConstantAlbedoShader(0.5f);
     auto cylinder = gman::make<GMANRayCylinder>(kWideCylinderRadius, 0.0f, kWideCylinderHeight, 360.0f,
                                                 GMANParameterList(), identityTransform());
@@ -936,9 +942,10 @@ void testCapWarnings(MainFixture& fixture) {
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     appearance.lights = {};
     cylinder->setAppearance(appearance);
-    world.add(std::move(cylinder));
+    builder.add(std::move(cylinder));
 
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 

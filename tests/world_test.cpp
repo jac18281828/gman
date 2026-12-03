@@ -19,13 +19,16 @@
  */
 
 /*
- * GMANWorld owns the primitives it is given, in the order added. An empty
- * owner adds nothing. A frozen world refuses add and keeps what it holds.
- * Iteration needs no freeze and holds no state in the world, so walks nest.
- * ofType yields the primitives that are a given type, a derived class under
- * its base. A world moves and does not copy.
+ * gman::WorldBuilder owns the primitives it is given, in the order added, and
+ * an empty owner adds nothing. freeze() closes them into a GMANWorld and
+ * leaves the builder empty. A GMANWorld has no add; copying one shares its
+ * primitives, which die with the last world holding them, and clone() returns
+ * a builder of deep copies. Iteration holds no state in the world, so walks
+ * nest. ofType yields the primitives that are a given type, a derived class
+ * under its base.
  */
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <iterator>
@@ -36,11 +39,9 @@
 #include <vector>
 
 #include "check.h"
-#include "gmanerror.h"
 #include "gmanowned.h"
 #include "gmanprimitive.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 namespace {
 
@@ -68,14 +69,18 @@ public:
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<BarePrimitive>(*this); }
 };
 
+template <typename W>
+concept AcceptsAdd = requires(W& w, gman::Owned<GMANPrimitive> p) { w.add(std::move(p)); };
+
+static_assert(!AcceptsAdd<GMANWorld>);
+static_assert(AcceptsAdd<gman::WorldBuilder>);
 static_assert(std::ranges::forward_range<GMANWorld>);
 static_assert(std::ranges::forward_range<GMANWorld const>);
 static_assert(std::same_as<std::ranges::range_reference_t<GMANWorld>, GMANPrimitive const&>);
 static_assert(std::same_as<std::ranges::range_reference_t<GMANWorld const>, GMANPrimitive const&>);
-static_assert(!std::is_copy_constructible_v<GMANWorld>);
-static_assert(!std::is_copy_assignable_v<GMANWorld>);
-static_assert(std::is_move_constructible_v<GMANWorld>);
-static_assert(std::is_move_assignable_v<GMANWorld>);
+static_assert(std::is_copy_constructible_v<GMANWorld>);
+static_assert(std::is_copy_assignable_v<GMANWorld>);
+static_assert(std::is_move_constructible_v<gman::WorldBuilder>);
 
 using BaseView = decltype(std::declval<GMANWorld const&>().ofType<CountedPrimitive>());
 static_assert(std::ranges::forward_range<BaseView>);
@@ -89,30 +94,32 @@ std::vector<GMANPrimitive const*> addresses(GMANWorld const& world) {
   return walked;
 }
 
-std::vector<GMANPrimitive const*> addCounted(GMANWorld& world, int count) {
+std::vector<GMANPrimitive const*> addCounted(gman::WorldBuilder& builder, int count) {
   auto added = std::vector<GMANPrimitive const*>();
   for (auto i = 0; i < count; ++i) {
     auto primitive = gman::make<CountedPrimitive>();
     added.push_back(primitive.get());
-    world.add(std::move(primitive));
+    builder.add(std::move(primitive));
   }
   return added;
 }
 
 void testOrder() {
-  auto world = GMANWorld();
-  const auto added = addCounted(world, 3);
+  auto builder = gman::WorldBuilder();
+  const auto added = addCounted(builder, 3);
+  const auto world = std::move(builder).freeze();
   check(addresses(world) == added, "a range-for yields the three primitives in the order added");
   check(liveCount == 3, "the world holds the three primitives added to it");
 }
 
 void testEmptyOwnerAddsNothing() {
-  auto world = GMANWorld();
-  world.add(gman::Owned<GMANPrimitive>());
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::Owned<GMANPrimitive>());
   auto primitive = gman::make<CountedPrimitive>();
   GMANPrimitive const* const added = primitive.get();
-  world.add(std::move(primitive));
-  world.add(gman::Owned<GMANPrimitive>());
+  builder.add(std::move(primitive));
+  builder.add(gman::Owned<GMANPrimitive>());
+  const auto world = std::move(builder).freeze();
 
   check(std::ranges::distance(world) == 1, "an empty owner adds nothing: the world holds one primitive");
   check(addresses(world) == std::vector<GMANPrimitive const*>{added}, "the one primitive is the one added");
@@ -120,60 +127,91 @@ void testEmptyOwnerAddsNothing() {
 
 void testOwnership() {
   {
-    auto world = GMANWorld();
-    addCounted(world, 2);
-    check(liveCount == 2, "an open world holds what it was given");
+    auto builder = gman::WorldBuilder();
+    addCounted(builder, 2);
+    check(liveCount == 2, "a builder holds what it was given");
   }
-  check(liveCount == 0, "an open world destroys its primitives when it leaves its scope");
+  check(liveCount == 0, "a builder destroys its primitives when it leaves its scope");
 
   {
-    auto world = GMANWorld();
-    addCounted(world, 2);
-    world.freeze();
+    auto builder = gman::WorldBuilder();
+    addCounted(builder, 2);
+    const auto world = std::move(builder).freeze();
   }
-  check(liveCount == 0, "a frozen world destroys its primitives when it leaves its scope");
+  check(liveCount == 0, "a world destroys its primitives when it leaves its scope");
 
-  auto world = GMANWorld();
-  addCounted(world, 2);
-  world.freeze();
-  check(liveCount == 2, "a frozen world holds what it was given");
+  auto builder = gman::WorldBuilder();
+  addCounted(builder, 2);
+  auto world = std::move(builder).freeze();
+  check(liveCount == 2, "a world holds what it was given");
   world = GMANWorld();
-  check(liveCount == 0, "assigning a fresh world over a frozen one destroys the old primitives at once");
-  check(!world.frozen(), "the assigned world is open");
-  const auto added = addCounted(world, 1);
-  check(addresses(world) == added, "the assigned world accepts add");
-  check(liveCount == 1, "the assigned world holds the one primitive it was given");
+  check(liveCount == 0, "assigning an empty world over a world destroys its primitives at once");
+
+  auto next = gman::WorldBuilder();
+  const auto added = addCounted(next, 1);
+  world = std::move(next).freeze();
+  check(addresses(world) == added, "the assigned world holds the one primitive of its builder");
+  check(liveCount == 1, "the assigned world holds one primitive");
 }
 
-void testFreeze() {
-  auto world = GMANWorld();
-  check(!world.frozen(), "a new world is open");
-  const auto added = addCounted(world, 2);
-  world.freeze();
-  check(world.frozen(), "freeze closes the world");
-  world.freeze();
-  check(world.frozen() && addresses(world) == added, "a second freeze changes nothing");
+void testSharedCopy() {
+  auto builder = gman::WorldBuilder();
+  const auto added = addCounted(builder, 3);
+  auto world = std::move(builder).freeze();
+  auto copy = world;
+  check(addresses(copy) == added && addresses(world) == added, "a copy of a world shares every primitive");
+  check(liveCount == 3, "a copy creates no primitive");
 
-  auto rejected = gman::make<CountedPrimitive>();
-  auto threw = false;
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
-  try {
-    world.add(std::move(rejected));
-  } catch (GMANError const& error) {
-    threw = true;
-    code = error.getCode();
-    severity = error.getSeverity();
+  world = GMANWorld();
+  check(liveCount == 3 && addresses(copy) == added, "the copy keeps the primitives after its source is reset");
+  copy = GMANWorld();
+  check(liveCount == 0, "the primitives die with the last world sharing them");
+}
+
+void testCloneSharesNothing() {
+  auto builder = gman::WorldBuilder();
+  const auto added = addCounted(builder, 2);
+  const auto world = std::move(builder).freeze();
+
+  const auto cloned = world.clone().freeze();
+  const auto clonedAddresses = addresses(cloned);
+  check(clonedAddresses.size() == added.size(), "a clone holds as many primitives as its source");
+  check(liveCount == 4, "a clone creates a primitive for each one it copies");
+  auto distinct = true;
+  for (auto const* const entry : clonedAddresses) {
+    distinct = distinct && std::ranges::find(added, entry) == added.end();
   }
-  check(threw, "add on a frozen world throws GMANError");
-  check(code == RIE_ILLSTATE && severity == RIE_ERROR, "the error is RIE_ILLSTATE at RIE_ERROR");
-  check(addresses(world) == added, "the frozen world keeps its earlier primitives in order");
-  check(liveCount == 2, "the rejected primitive is destroyed");
+  check(distinct, "a clone shares no primitive with its source");
+  check(addresses(world) == added, "cloning leaves the source as it was");
+}
+
+void testFreezeEmptiesTheBuilder() {
+  auto builder = gman::WorldBuilder();
+  const auto added = addCounted(builder, 2);
+  const auto first = std::move(builder).freeze();
+  check(addresses(first) == added, "freeze hands every entry to the world");
+
+  const auto second = std::move(builder).freeze();
+  check(std::ranges::empty(second), "freeze leaves the builder empty");
+
+  builder.add(gman::make<CountedPrimitive>());
+  const auto third = std::move(builder).freeze();
+  check(std::ranges::distance(third) == 1 && std::ranges::distance(first) == 2,
+        "a builder takes new entries after a freeze, apart from the world it froze");
+}
+
+void testDefaultWorldIsEmpty() {
+  const auto world = GMANWorld();
+  check(world.begin() == world.end(), "a default world's begin equals its end");
+  check(std::ranges::empty(world), "a default world is empty");
+  const auto copy = world;
+  check(copy.begin() == copy.end(), "a copy of a default world is empty");
 }
 
 void testConcurrentWalks() {
-  auto world = GMANWorld();
-  addCounted(world, 4);
+  auto builder = gman::WorldBuilder();
+  addCounted(builder, 4);
+  const auto world = std::move(builder).freeze();
   auto pairs = std::set<std::pair<GMANPrimitive const*, GMANPrimitive const*>>();
   for (auto const& outer : world) {
     for (auto const& inner : world) {
@@ -184,17 +222,18 @@ void testConcurrentWalks() {
 }
 
 void testOfType() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto base = gman::make<CountedPrimitive>();
   auto derived = gman::make<DerivedPrimitive>();
   auto unrelated = gman::make<UnrelatedPrimitive>();
   auto const* const baseAt = base.get();
   CountedPrimitive const* const derivedAt = derived.get();
   auto const* const unrelatedAt = unrelated.get();
-  world.add(std::move(base));
-  world.add(std::move(derived));
-  world.add(std::move(unrelated));
-  world.add(gman::make<BarePrimitive>());
+  builder.add(std::move(base));
+  builder.add(std::move(derived));
+  builder.add(std::move(unrelated));
+  builder.add(gman::make<BarePrimitive>());
+  const auto world = std::move(builder).freeze();
 
   auto bases = std::vector<CountedPrimitive const*>();
   for (auto const& primitive : world.ofType<CountedPrimitive>()) {
@@ -214,25 +253,19 @@ void testOfType() {
   check(std::ranges::empty(none), "ofType over an empty world is empty");
 }
 
-void testMoveOnly() {
-  auto source = GMANWorld();
-  const auto added = addCounted(source, 2);
-  const auto target = std::move(source);
-  check(addresses(target) == added, "a moved world holds the primitives its source held");
-  check(liveCount == 2, "a move creates and destroys no primitive");
-}
-
 } // namespace
 
 int main() {
   testOrder();
   testEmptyOwnerAddsNothing();
   testOwnership();
-  testFreeze();
+  testSharedCopy();
+  testCloneSharesNothing();
+  testFreezeEmptiesTheBuilder();
+  testDefaultWorldIsEmpty();
   testConcurrentWalks();
   testOfType();
-  testMoveOnly();
 
-  return checkSummary("the world owns, orders and freezes its primitives, iterates them concurrently and filters them "
-                      "by type");
+  return checkSummary("the builder owns and orders its primitives, freezes them into a world that copies by sharing, "
+                      "clones apart, iterates concurrently and filters by type");
 }

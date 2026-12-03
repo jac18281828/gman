@@ -100,7 +100,7 @@ double expectedChannel(AmbientPair const& pair, int c) {
 }
 
 template <class Primitive>
-void addSurface(GMANWorld& world, gman::Owned<Primitive> primitive, GMANColor const& reflectance,
+void addSurface(gman::WorldBuilder& builder, gman::Owned<Primitive> primitive, GMANColor const& reflectance,
                 GMANColor const& coverage, std::vector<GMANLight const*> const& lights) {
   auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(RtFloat{1.0}));
@@ -108,24 +108,24 @@ void addSurface(GMANWorld& world, gman::Owned<Primitive> primitive, GMANColor co
   appearance.Os = coverage;
   appearance.lights = lights;
   primitive->setAppearance(appearance);
-  world.add(std::move(primitive));
+  builder.add(std::move(primitive));
 }
 
-void addFloor(GMANWorld& world, std::vector<GMANLight const*> const& lights) {
-  addSurface(world, buildFloor(), kFloorReflectance, kOpaque, lights);
+void addFloor(gman::WorldBuilder& builder, std::vector<GMANLight const*> const& lights) {
+  addSurface(builder, buildFloor(), kFloorReflectance, kOpaque, lights);
 }
 
-void addCard(GMANWorld& world, std::vector<GMANLight const*> const& lights) {
+void addCard(gman::WorldBuilder& builder, std::vector<GMANLight const*> const& lights) {
   auto const corners = std::vector<GMANPoint>{
       GMANPoint(-kCardHalfWidth, -kCardHalfWidth, kCardDepth), GMANPoint(-kCardHalfWidth, kCardHalfWidth, kCardDepth),
       GMANPoint(kCardHalfWidth, kCardHalfWidth, kCardDepth), GMANPoint(kCardHalfWidth, -kCardHalfWidth, kCardDepth)};
-  addSurface(world, gman::make<GMANRayPolygon>(corners, GMANParameterList()), kFloorReflectance, kClear, lights);
+  addSurface(builder, gman::make<GMANRayPolygon>(corners, GMANParameterList()), kFloorReflectance, kClear, lights);
 }
 
-void addShell(GMANWorld& world, std::vector<GMANLight const*> const& lights) {
+void addShell(gman::WorldBuilder& builder, std::vector<GMANLight const*> const& lights) {
   auto shell =
       gman::make<GMANRaySphere>(kShellRadius, -kShellRadius, kShellRadius, RtFloat{360.0}, GMANParameterList());
-  addSurface(world, std::move(shell), kFloorReflectance, kOpaque, lights);
+  addSurface(builder, std::move(shell), kFloorReflectance, kOpaque, lights);
 }
 
 gman::VSPerspective makeView(RtInt resolution) {
@@ -193,8 +193,9 @@ Frame renderWorld(GMANWorld const& world, RtInt resolution, NamedOptions const& 
 }
 
 Frame renderFloor(AmbientPair const& pair, NamedOptions const& named) {
-  auto world = GMANWorld();
-  addFloor(world, pair.listed());
+  auto builder = gman::WorldBuilder();
+  addFloor(builder, pair.listed());
+  const auto world = std::move(builder).freeze();
   return renderWorld(world, kFloorResolution, named);
 }
 
@@ -264,15 +265,17 @@ void testBounded(AmbientPair const& pair, Frame const& frame) {
 }
 
 void testClearCard(AmbientPair const& pair) {
-  auto world = GMANWorld();
-  addCard(world, {&pair.first});
+  auto builder = gman::WorldBuilder();
+  addCard(builder, {&pair.first});
+  const auto world = std::move(builder).freeze();
   auto const frame = renderWorld(world, kSmallResolution, {});
   check(everyPixelBlack(frame), "clear card: every pixel the card covers reads exactly 0");
 }
 
 void testEnclosed(AmbientPair const& pair) {
-  auto world = GMANWorld();
-  addShell(world, {&pair.first});
+  auto builder = gman::WorldBuilder();
+  addShell(builder, {&pair.first});
+  const auto world = std::move(builder).freeze();
   auto const frame = renderWorld(world, kSmallResolution, {});
   check(everyPixelBlack(frame), "enclosed: every pixel inside the closed shell reads exactly 0");
 }

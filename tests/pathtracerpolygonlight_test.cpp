@@ -83,7 +83,7 @@ constexpr double kSelectionMargin = 0.05;
 // on the mesh and on its face, its own colour black so it reflects nothing.
 // vertexNormals, when given, shade the face and leave the direction it emits
 // unchanged.
-void addPanel(GMANWorld& world, GMANLight const& light, std::vector<GMANPoint> const& loop,
+void addPanel(gman::WorldBuilder& builder, GMANLight const& light, std::vector<GMANPoint> const& loop,
               std::vector<GMANVector> const& vertexNormals) {
   gman::Appearance appearance;
   appearance.areaLight = &light;
@@ -91,7 +91,7 @@ void addPanel(GMANWorld& world, GMANLight const& light, std::vector<GMANPoint> c
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
   auto mesh = taggedmesh::buildTaggedMesh({taggedmesh::FaceSpec{loop, {}, vertexNormals}}, appearance);
-  world.add(std::move(mesh));
+  builder.add(std::move(mesh));
 }
 
 // The panel over the floor: 2 wide in x, 2 deep in z, at y = -1, wound
@@ -158,21 +158,22 @@ void testPanelOverFloor() {
   gman::VSPerspective viewingSys(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance floorAppearance;
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   std::vector<GMANPoint> const panel = overheadPanel();
-  addPanel(world, areaLight, panel, {});
+  addPanel(builder, areaLight, panel, {});
 
   GMANFrameBuffer frameBuffer(kFloorRes, kFloorRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "panel over floor: droppedPathCount() is 0");
 
@@ -290,14 +291,15 @@ void testDirectHit() {
   gman::VSPerspective viewingSys(kDirectRes, kDirectRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addPanel(world, areaLight, directPanel(kTowardPanelX, true), {});
-  addPanel(world, areaLight, directPanel(kAwayPanelX, false), {});
-  addPanel(world, areaLight, directPanel(kTiltedPanelX, true), tiltedNormals());
+  addPanel(builder, areaLight, directPanel(kTowardPanelX, true), {});
+  addPanel(builder, areaLight, directPanel(kAwayPanelX, false), {});
+  addPanel(builder, areaLight, directPanel(kTiltedPanelX, true), tiltedNormals());
 
   GMANFrameBuffer frameBuffer(kDirectRes, kDirectRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
 

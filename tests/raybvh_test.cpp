@@ -177,11 +177,11 @@ struct FixtureHandles {
   GMANRayPrimitive* trueTarget = nullptr;
 };
 
-FixtureHandles buildCheck1Fixture(bool swapOverlap, GMANWorld& world, std::vector<GMANRayPrimitive*>& prims,
+FixtureHandles buildCheck1Fixture(bool swapOverlap, gman::WorldBuilder& builder, std::vector<GMANRayPrimitive*>& prims,
                                   bool includeSingular = true) {
   auto add = [&](gman::Owned<GMANRayPrimitive> p) {
     prims.push_back(p.get());
-    world.add(std::move(p));
+    builder.add(std::move(p));
   };
 
   FixtureHandles handles;
@@ -258,12 +258,13 @@ FixtureHandles buildCheck1Fixture(bool swapOverlap, GMANWorld& world, std::vecto
 }
 
 void runCheck1(bool swapOverlap) {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
-  const auto handles = buildCheck1Fixture(swapOverlap, world, prims);
+  const auto handles = buildCheck1Fixture(swapOverlap, builder, prims);
   check(prims.size() >= 16, "check 1: the fixture holds at least 4x the leaf size");
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   std::string const label = swapOverlap ? " (overlap pair swapped)" : "";
@@ -336,11 +337,11 @@ void testCheck1() {
 // surface-area split parts them into two four-primitive leaves rather
 // than grouping the two large spheres together. ----
 void testExitPruningPair() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
   auto add = [&](gman::Owned<GMANRayPrimitive> p) {
     prims.push_back(p.get());
-    world.add(std::move(p));
+    builder.add(std::move(p));
   };
   auto addInside = [&](RtFloat x, RtFloat y, RtFloat z) {
     add(gman::make<GMANRaySphere>(0.5, -0.5, 0.5, 360.0, GMANParameterList(), translated(x, y, z)));
@@ -359,6 +360,7 @@ void testExitPruningPair() {
   addInside(8.0, -8.0, 27.0);
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   GMANRay const ray(GMANPoint(4.9, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
@@ -456,11 +458,12 @@ bool checkTraversalCounts(GMANRayBVH const& bvh, BoxTestBounds const& bounds, GM
 // positive-direction ray on every axis this fixture's own hand-picked
 // rays travel, since the swap fires only for a negative invD. ----
 void runRandomSweep(bool includeSingular) {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
-  buildCheck1Fixture(false, world, prims, includeSingular);
+  buildCheck1Fixture(false, builder, prims, includeSingular);
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   BoxTestBounds bounds;
@@ -534,16 +537,17 @@ void testRandomSweep() {
 // match insertion order, so testing only one leaves the other silent ----
 void testCoincidentTieBothOrders() {
   for (bool swapOrder : {false, true}) {
-    GMANWorld world;
+    auto builder = gman::WorldBuilder();
     auto diskA = gman::make<GMANRayDisk>(40.0, 3.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0));
     auto diskB = gman::make<GMANRayDisk>(40.0, 3.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0));
     auto& firstOwner = swapOrder ? diskB : diskA;
     auto& secondOwner = swapOrder ? diskA : diskB;
     GMANRayPrimitive* const first = firstOwner.get();
-    world.add(std::move(firstOwner));
-    world.add(std::move(secondOwner));
+    builder.add(std::move(firstOwner));
+    builder.add(std::move(secondOwner));
 
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
 
     GMANRay const ray(GMANPoint(0.0, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
@@ -560,13 +564,14 @@ void testBoxTestsPerNode() {
   constexpr RtFloat kSpacing = 3.0f;
   constexpr RtFloat kRadius = 0.4f;
 
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   for (std::size_t i = 0; i < kCount; ++i) {
-    world.add(gman::make<GMANRaySphere>(kRadius, -kRadius, kRadius, 360.0, GMANParameterList(),
-                                        translated((RtFloat)i * kSpacing, 0.0, 0.0)));
+    builder.add(gman::make<GMANRaySphere>(kRadius, -kRadius, kRadius, 360.0, GMANParameterList(),
+                                          translated((RtFloat)i * kSpacing, 0.0, 0.0)));
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() == 1, "box tests: five primitives make a root and two leaves");
 
@@ -581,9 +586,9 @@ void testBoxTestsPerNode() {
   check(boxTests == 3, "box tests: a ray entering both leaves tests the root and each leaf once");
 }
 
-void addSpheresInPlane(GMANWorld& world, std::initializer_list<RtFloat> const& xs) {
+void addSpheresInPlane(gman::WorldBuilder& builder, std::initializer_list<RtFloat> const& xs) {
   for (const auto x : xs) {
-    world.add(gman::make<GMANRaySphere>(0.4, -0.4, 0.4, 360.0, GMANParameterList(), translated(x, 0.0, 0.0)));
+    builder.add(gman::make<GMANRaySphere>(0.4, -0.4, 0.4, 360.0, GMANParameterList(), translated(x, 0.0, 0.0)));
   }
 }
 
@@ -596,21 +601,22 @@ void testTieAtClampedEntry() {
   const auto hitT = -kOriginZ;
 
   for (bool swapOrder : {false, true}) {
-    GMANWorld world;
+    auto builder = gman::WorldBuilder();
     auto leftOwner = gman::make<GMANRayPolygon>(quadInPlane(-12.0, 1.0), GMANParameterList());
     auto rightOwner = gman::make<GMANRayPolygon>(quadInPlane(-1.0, 12.0), GMANParameterList());
     auto* const leftPolygon = leftOwner.get();
     auto* const rightPolygon = rightOwner.get();
 
-    addSpheresInPlane(world, {-9.0, -6.0});
+    addSpheresInPlane(builder, {-9.0, -6.0});
     auto& firstOwner = swapOrder ? rightOwner : leftOwner;
     auto& secondOwner = swapOrder ? leftOwner : rightOwner;
     GMANRayPrimitive* const first = firstOwner.get();
-    world.add(std::move(firstOwner));
-    world.add(std::move(secondOwner));
-    addSpheresInPlane(world, {6.0, 9.0});
+    builder.add(std::move(firstOwner));
+    builder.add(std::move(secondOwner));
+    addSpheresInPlane(builder, {6.0, 9.0});
 
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
 
     GMANRay const ray(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
@@ -637,7 +643,7 @@ void testTieUnderBestHitLimit() {
   const auto hitT = -kOriginZ;
 
   for (bool swapOrder : {false, true}) {
-    GMANWorld world;
+    auto builder = gman::WorldBuilder();
     auto leftOwner = gman::make<GMANRayPolygon>(quadInPlane(-12.0, 1.0), GMANParameterList());
     auto rightOwner = gman::make<GMANRayPolygon>(quadInPlane(-1.0, 12.0), GMANParameterList());
     auto* const leftPolygon = leftOwner.get();
@@ -646,12 +652,13 @@ void testTieUnderBestHitLimit() {
     auto& secondOwner = swapOrder ? leftOwner : rightOwner;
     GMANRayPrimitive* const first = firstOwner.get();
 
-    addSpheresInPlane(world, {-9.0, -6.0});
-    world.add(std::move(firstOwner));
-    world.add(std::move(secondOwner));
-    addSpheresInPlane(world, {6.0, 9.0, 10.0, 11.0});
+    addSpheresInPlane(builder, {-9.0, -6.0});
+    builder.add(std::move(firstOwner));
+    builder.add(std::move(secondOwner));
+    addSpheresInPlane(builder, {6.0, 9.0, 10.0, 11.0});
 
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
 
     GMANRay const ray(GMANPoint(0.0, 0.0, kOriginZ), GMANVector(0.0, 0.0, 1.0), hitT, RI_INFINITY);
@@ -688,31 +695,33 @@ std::size_t primitiveTestsAlongZ(GMANRayBVH const& bvh, RtFloat x, RtFloat y) {
 }
 
 void testTieWithinAxisTakesLowestPlane() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   for (RtFloat const x : {-4.0f, -2.0f, 0.0f, 2.0f, 4.0f}) {
-    world.add(gman::make<GMANRayPolygon>(quadInPlane(x - 0.5f, x + 0.5f), GMANParameterList()));
+    builder.add(gman::make<GMANRayPolygon>(quadInPlane(x - 0.5f, x + 0.5f), GMANParameterList()));
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(primitiveTestsAlongZ(bvh, -4.0f, 0.0f) == 2,
         "tie within an axis: the lowest of the equally cheap planes splits two quads from three");
 }
 
 void testTieAcrossAxesTakesLowestAxis() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   for (auto const& centre :
        {std::pair<RtFloat, RtFloat>{-2.0f, 0.0f}, {2.0f, 0.0f}, {0.0f, -2.0f}, {0.0f, 2.0f}, {0.0f, 0.0f}}) {
-    world.add(gman::make<GMANRayPolygon>(unitSquareAt(centre.first, centre.second), GMANParameterList()));
+    builder.add(gman::make<GMANRayPolygon>(unitSquareAt(centre.first, centre.second), GMANParameterList()));
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(primitiveTestsAlongZ(bvh, -2.0f, 0.0f) == 1,
         "tie across axes: the x sweep, the lower axis, isolates the quad at x = -2 in a leaf of one");
 }
 
-void addWall(GMANWorld& world, std::vector<GMANRayPrimitive*>& prims, int axis, RtFloat side) {
+void addWall(gman::WorldBuilder& builder, std::vector<GMANRayPrimitive*>& prims, int axis, RtFloat side) {
   const auto h = kRoomHalfSize;
   auto corner = [&](RtFloat u, RtFloat v) {
     RtFloat c[3];
@@ -726,11 +735,11 @@ void addWall(GMANWorld& world, std::vector<GMANRayPrimitive*>& prims, int axis, 
   std::vector<GMANPoint> const quad = {corner(-h, -h), corner(h, -h), corner(h, h), corner(-h, h)};
   auto wallOwner = gman::make<GMANRayPolygon>(quad, GMANParameterList());
   auto* const wall = wallOwner.get();
-  world.add(std::move(wallOwner));
+  builder.add(std::move(wallOwner));
   prims.push_back(wall);
 }
 
-void addCornerCluster(GMANWorld& world, std::vector<GMANRayPrimitive*>& prims) {
+void addCornerCluster(gman::WorldBuilder& builder, std::vector<GMANRayPrimitive*>& prims) {
   constexpr int kSide = 7;
   constexpr RtFloat kPitch = 1.5f;
   constexpr RtFloat kHalf = 0.4f;
@@ -754,7 +763,7 @@ void addCornerCluster(GMANWorld& world, std::vector<GMANRayPrimitive*>& prims) {
         }
         auto polygonOwner = gman::make<GMANRayPolygon>(quad, GMANParameterList());
         auto* const polygon = polygonOwner.get();
-        world.add(std::move(polygonOwner));
+        builder.add(std::move(polygonOwner));
         prims.push_back(polygon);
       }
     }
@@ -762,15 +771,16 @@ void addCornerCluster(GMANWorld& world, std::vector<GMANRayPrimitive*>& prims) {
 }
 
 void testSurfaceAreaFewerBoxTests() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
   for (auto axis = 0; axis < 3; ++axis) {
-    addWall(world, prims, axis, -1.0f);
-    addWall(world, prims, axis, 1.0f);
+    addWall(builder, prims, axis, -1.0f);
+    addWall(builder, prims, axis, 1.0f);
   }
-  addCornerCluster(world, prims);
+  addCornerCluster(builder, prims);
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   std::size_t boxTests = 0;
@@ -803,7 +813,7 @@ void testSurfaceAreaFewerBoxTests() {
 
 void testDepthFitsTheStack() {
   constexpr int kPlateCount = 120;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
   for (auto j = 0; j < kPlateCount; ++j) {
     const auto x = (j % 2 == 0 ? 1.0f : -1.0f) * std::pow(0.9f, (RtFloat)j);
@@ -812,11 +822,12 @@ void testDepthFitsTheStack() {
                                           GMANPoint(x, half, half), GMANPoint(x, -half, half)};
     auto polygonOwner = gman::make<GMANRayPolygon>(plate, GMANParameterList());
     auto* const polygon = polygonOwner.get();
-    world.add(std::move(polygonOwner));
+    builder.add(std::move(polygonOwner));
     prims.push_back(polygon);
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() < (std::size_t)std::numeric_limits<std::size_t>::digits,
         "depth: a tree over nested plates stays inside the traversal stack");
@@ -839,7 +850,7 @@ void testCheck2() {
   // this fixture, hardcoded rather than re-derived per run.
   int const insertionOrder[kCount] = {7, 2, 13, 0, 9, 4, 11, 15, 1, 8, 5, 14, 3, 10, 6, 12};
 
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANRayPrimitive* bySpatialIndex[kCount];
   for (auto slot = 0; slot < kCount; ++slot) {
     const auto spatialIndex = insertionOrder[slot];
@@ -847,11 +858,12 @@ void testCheck2() {
     auto sphereOwner =
         gman::make<GMANRaySphere>(kRadius, -kRadius, kRadius, 360.0, GMANParameterList(), translated(x, 0.0, 0.0));
     auto* const sphere = sphereOwner.get();
-    world.add(std::move(sphereOwner));
+    builder.add(std::move(sphereOwner));
     bySpatialIndex[spatialIndex] = sphere;
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   // Query 1: aimed at the row's near end (spatial index 0), direction
@@ -906,12 +918,13 @@ void testCheck2() {
 // here -- the ray may or may not cross the sphere's own surface at this
 // exact x, but the leaf must be reached either way. ----
 void testSignedZeroFacePlane() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 10.0));
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto boxMin = sphere->getBBox().getMin();
@@ -953,10 +966,11 @@ void testMissLeavesHitUntouched() {
   constexpr RtFloat kSentinelT = 12345.0f;
   GMANRay const missRay(GMANPoint(100.0, 100.0, -5.0), GMANVector(0.0, 0.0, 1.0));
 
-  GMANWorld world;
-  world.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 10.0)));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 10.0)));
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   GMANHit hit;
@@ -982,18 +996,19 @@ void testMissLeavesHitUntouched() {
 void testCoincidentCentroids() {
   constexpr int kCount = 9;
 
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> prims;
   for (auto i = 1; i <= kCount; ++i) {
     const auto radius = (RtFloat)i;
     auto sphereOwner =
         gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList(), translated(0.0, 0.0, 20.0));
     auto* const sphere = sphereOwner.get();
-    world.add(std::move(sphereOwner));
+    builder.add(std::move(sphereOwner));
     prims.push_back(sphere);
   }
 
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   check(bvh.treeDepth() == 2, "coincident centroids: nine primitives split at the object median");
 
@@ -1007,16 +1022,18 @@ void testCoincidentCentroids() {
 // builds of check 1's fixture agree on depth and every sweep ray's box
 // and primitive tests. ----
 void testBuildIsDeterministic() {
-  GMANWorld firstWorld;
-  GMANWorld secondWorld;
+  auto firstBuilder = gman::WorldBuilder();
+  auto secondBuilder = gman::WorldBuilder();
   std::vector<GMANRayPrimitive*> firstPrims;
   std::vector<GMANRayPrimitive*> secondPrims;
-  buildCheck1Fixture(false, firstWorld, firstPrims, false);
-  buildCheck1Fixture(false, secondWorld, secondPrims, false);
+  buildCheck1Fixture(false, firstBuilder, firstPrims, false);
+  buildCheck1Fixture(false, secondBuilder, secondPrims, false);
 
   GMANRayBVH first;
   GMANRayBVH second;
+  const auto firstWorld = std::move(firstBuilder).freeze();
   first.build(firstWorld);
+  const auto secondWorld = std::move(secondBuilder).freeze();
   second.build(secondWorld);
   check(first.treeDepth() == second.treeDepth(), "deterministic: two builds agree on depth");
 

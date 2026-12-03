@@ -113,7 +113,9 @@ struct Blocker {
     GMANMatrix4 identity;
     auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeTransform(identity));
     sphere->setAppearance(appearance);
-    world.add(std::move(sphere));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(sphere));
+    world = std::move(builder).freeze();
     bvh.build(world);
     struck = bvh.nearestHit(ray, hit, primitive);
   }

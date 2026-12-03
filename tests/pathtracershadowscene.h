@@ -121,7 +121,7 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
                         GMANVector(0.0f, -1.0f, 0.0f));
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance floorAppearance;
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
@@ -129,18 +129,19 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floorAppearance.lights = {&light};
   floor->setAppearance(floorAppearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   for (std::size_t i = 0; i < blockerVerts.size(); ++i) {
     auto blocker = gman::make<GMANRayPolygon>(blockerVerts[i], GMANParameterList());
     gman::Appearance appearance = blockerAppearances[i];
     appearance.lights = {&light};
     blocker->setAppearance(appearance);
-    world.add(std::move(blocker));
+    builder.add(std::move(blocker));
   }
 
   frameBufferOut.reset(new GMANFrameBuffer(kRes, kRes, options.getBackground()));
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, frameBufferOut.get(), viewingSysOut.get(), options, attr);
   droppedOut = renderer.droppedPathCount();
 }

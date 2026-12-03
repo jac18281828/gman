@@ -72,10 +72,10 @@ bool isConstant(GMANColor const& c) {
 
 // Adds the one sphere prepare() needs to see before constantindirect stops
 // answering black.
-void buildOneSphereWorld(GMANWorld& world) {
+void buildOneSphereWorld(gman::WorldBuilder& builder) {
   GMANMatrix4 place;
   GMANTransform const transform = makeTransform(place);
-  world.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform));
+  builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), transform));
 }
 
 GMANHit centreHit() {
@@ -99,9 +99,10 @@ void checkLoadAndPrepare() {
   GMANVector const I(0.0f, 0.0f, -1.0f);
   check(isBlack(pass->irradiance(hit, I)), "before prepare(): irradiance() answers black");
 
-  GMANWorld world;
-  buildOneSphereWorld(world);
+  auto builder = gman::WorldBuilder();
+  buildOneSphereWorld(builder);
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   GMANRayOccluder const occluder(bvh);
   GMANOptions const options;
@@ -165,9 +166,10 @@ void checkReloadAfterRelease() {
   GMANVector const I(0.0f, 0.0f, -1.0f);
   check(isBlack(second->irradiance(hit, I)), "reload: the second instance answers black before its own prepare()");
 
-  GMANWorld world;
-  buildOneSphereWorld(world);
+  auto builder = gman::WorldBuilder();
+  buildOneSphereWorld(builder);
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   GMANRayOccluder const occluder(bvh);
   GMANOptions const options;

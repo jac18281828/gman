@@ -238,11 +238,12 @@ std::vector<GMANPoint> holeSquare() {
 // than aligning with it.
 void testHoledSquareArea() {
   auto prim = buildGeneralPolygon({outerSquare(), holeSquare()});
-  auto world = GMANWorld();
-  world.add(std::move(prim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(prim));
 
   auto mesh = GMANRadiosityMesh();
   constexpr RtFloat maxEdgeLength = 0.35f;
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   constexpr RtFloat expected = 3.0f; // outer area 4 minus hole area 1
@@ -294,10 +295,11 @@ void testConcaveLShapeArea() {
       GMANPoint(1.0, 1.0, 0.0), GMANPoint(1.0, 2.0, 0.0), GMANPoint(0.0, 2.0, 0.0),
   };
   auto prim = buildPolygon(lShape);
-  auto world = GMANWorld();
-  world.add(std::move(prim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(prim));
 
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.5f);
 
   const auto expected = (RtFloat)shoelaceArea(lShape);
@@ -335,10 +337,11 @@ std::vector<std::vector<RtInt>> unitCubeFaces() {
 
 void testPointsPolygonCubeArea() {
   auto prim = buildPointsPolygon(unitCubePoints(), unitCubeFaces());
-  auto world = GMANWorld();
-  world.add(std::move(prim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(prim));
 
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.2f);
 
   constexpr RtFloat expected = 6.0f; // unit cube: 6 faces, area 1 each
@@ -359,10 +362,11 @@ void testPointsGeneralPolygonsHoleArea() {
 
   const auto faces = std::vector<std::vector<std::vector<RtInt>>>{{{0, 1, 2, 3}, {4, 5, 6, 7}}};
   auto prim = buildPointsGeneralPolygons(points, faces);
-  auto world = GMANWorld();
-  world.add(std::move(prim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(prim));
 
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.4f);
 
   constexpr RtFloat expected = 3.0f; // outer area 4 minus hole area 1
@@ -395,10 +399,11 @@ GMANRay cubeAxisRay(int axis, RtFloat faceSign, RtFloat u, RtFloat v) {
 
 void testMeshLookupThroughBVH() {
   auto prim = buildPointsPolygon(unitCubePoints(), unitCubeFaces());
-  auto world = GMANWorld();
-  world.add(std::move(prim));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(prim));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   auto mesh = GMANRadiosityMesh();
   mesh.build(world, 0.2f);

@@ -47,8 +47,8 @@ inline constexpr RtFloat kAreaLe = 10.0f;
 // 1, the RIB default, so a shadow ray that walked all the way to the
 // sampled point would graze the emitter's own surface there). areaLight is
 // the caller's own, outliving renderer.render()'s own call.
-inline GMANRaySphere* addEmittingSphere(GMANWorld& world, GMANLight const& areaLight, RtFloat radius, RtFloat centreX,
-                                        RtFloat centreY, RtFloat centreZ) {
+inline GMANRaySphere* addEmittingSphere(gman::WorldBuilder& builder, GMANLight const& areaLight, RtFloat radius,
+                                        RtFloat centreX, RtFloat centreY, RtFloat centreZ) {
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(centreX, centreY, centreZ);
   const auto transform = makeTransform(place);
@@ -58,7 +58,7 @@ inline GMANRaySphere* addEmittingSphere(GMANWorld& world, GMANLight const& areaL
   appearance.areaLight = &areaLight;
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   return sphere;
 }
 

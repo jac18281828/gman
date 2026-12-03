@@ -58,9 +58,10 @@ private:
   // from renderer, valid exactly while renderer holds a value
   GMANPrimitiveFactory* primitiveFactory;
 
-  // the world of the current world block, which every primitive request adds
-  // to and a renderer borrows through render(); frozen outside a world block
-  GMANWorld currentWorld;
+  // the open world of the current world block, which every primitive request
+  // adds to; RiWorldEnd freezes it into the world a renderer borrows through
+  // render()
+  gman::WorldBuilder currentWorld;
 
   // Viewing system
   std::unique_ptr<GMANViewingSystem> viewingSystem;

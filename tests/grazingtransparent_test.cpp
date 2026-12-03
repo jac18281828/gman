@@ -100,7 +100,7 @@ int main() {
   auto viewingSys = gman::VSPerspective(kResX, kResY, silhouetteScreenWindow(), identity, 90.0, 0.5, 100.0);
 
   GMANRaytraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANAttributes attr;
   RtColor opacity = {kOpacity, kOpacity, kOpacity};
   attr.setOpacity(opacity);
@@ -111,10 +111,11 @@ int main() {
   auto sphere =
       gman::make<GMANRaySphere>(kSphereRadius, -kSphereRadius, kSphereRadius, 360.0f, GMANParameterList(), transform);
   sphere->setAppearance(gman::appearanceOf(attr));
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   GMANColor const background(1.0f, 1.0f, 1.0f);
   auto frameBuffer = GMANFrameBuffer(kResX, kResY, background);
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   const auto pixel = frameBuffer.getPixel(kCheckColumn, 0);
 

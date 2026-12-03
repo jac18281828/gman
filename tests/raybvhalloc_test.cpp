@@ -113,14 +113,14 @@ void setPartlyTransparent(GMANRayPrimitive* primitive) {
 // x-spread, y-alternating spheres (the peak-stack probe's own target) plus
 // 3 more, overlapping along z well away from them (the hit/transmission
 // probes' own target).
-void buildFixture(GMANWorld& world) {
+void buildFixture(gman::WorldBuilder& builder) {
   for (std::size_t i = 0; i < kStackSphereCount; ++i) {
     const auto x = kStackSpacing * (RtFloat)i;
     const auto y = (i % 2 == 0) ? kStackOffset : -kStackOffset;
     auto sphere = gman::make<GMANRaySphere>(kStackRadius, -kStackRadius, kStackRadius, 360.0, GMANParameterList(),
                                             translated(x, y, 0.0));
     setPartlyTransparent(sphere.get());
-    world.add(std::move(sphere));
+    builder.add(std::move(sphere));
   }
 
   for (std::size_t i = 0; i < kOverlapSphereCount; ++i) {
@@ -128,7 +128,7 @@ void buildFixture(GMANWorld& world) {
     auto sphere = gman::make<GMANRaySphere>(kOverlapRadius, -kOverlapRadius, kOverlapRadius, 360.0, GMANParameterList(),
                                             translated(kOverlapX, 0.0, z));
     setPartlyTransparent(sphere.get());
-    world.add(std::move(sphere));
+    builder.add(std::move(sphere));
   }
 }
 
@@ -234,11 +234,12 @@ void testTransmissionBatch(GMANRayOccluder const& occluder) {
 } // namespace
 
 int main() {
-  GMANWorld world;
-  buildFixture(world);
+  auto builder = gman::WorldBuilder();
+  buildFixture(builder);
 
   GMANRayBVH bvh;
   const auto beforeBuild = raybvhAllocationCount();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto afterBuild = raybvhAllocationCount();
   checkUnlessAddressSanitized(afterBuild > beforeBuild, "the counter sees build()'s own allocations");

@@ -175,12 +175,13 @@ void expectSameWork(GMANRayBVH const& bvh, GMANPoint const& origin, GMANVector c
 
 // ---- untraceable rays ----
 void testUntraceableRaysMiss() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   for (auto i = std::size_t{0}; i < 5; ++i) {
-    world.add(
+    builder.add(
         gman::make<GMANRaySphere>(0.4, -0.4, 0.4, 360.0, GMANParameterList(), translated((RtFloat)i * 3.0, 0.0, 0.0)));
   }
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto origin = GMANPoint(-5.0, 0.0, 0.0);
@@ -224,7 +225,7 @@ void testUntraceableRaysMiss() {
 
 // ---- a denormal component is an exact zero ----
 void testDenormalComponentIsParallel() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto rootMin = GMANPoint(kInfinity, kInfinity, kInfinity);
   auto rootMax = GMANPoint(-kInfinity, -kInfinity, -kInfinity);
   for (auto i = std::size_t{0}; i < 5; ++i) {
@@ -236,9 +237,10 @@ void testDenormalComponentIsParallel() {
                         std::fmin(rootMin.getZ(), lo.getZ()));
     rootMax = GMANPoint(std::fmax(rootMax.getX(), hi.getX()), std::fmax(rootMax.getY(), hi.getY()),
                         std::fmax(rootMax.getZ(), hi.getZ()));
-    world.add(std::move(box));
+    builder.add(std::move(box));
   }
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   expectSameWork(bvh, GMANPoint(-5.0, 0.0, rootMin.getZ()), GMANVector(1.0, 0.0, kDenormal), GMANVector(1.0, 0.0, 0.0),
@@ -314,20 +316,21 @@ bool sameHit(Probe const& a, Probe const& b) {
 
 // ---- a NaN box stays out of the tree ----
 void testNaNBoxStaysOut() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto valid = std::vector<GMANRayPrimitive*>();
   auto addValid = [&](gman::Owned<GMANRayPrimitive> primitive) {
     valid.push_back(primitive.get());
-    world.add(std::move(primitive));
+    builder.add(std::move(primitive));
   };
   auto nanBoxOwner = gman::make<NaNBoxPrimitive>();
   auto* const nanBox = nanBoxOwner.get();
   addValid(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0)));
-  world.add(std::move(nanBoxOwner));
+  builder.add(std::move(nanBoxOwner));
   addValid(gman::make<GMANRayCylinder>(0.75, -1.0, 1.0, 360.0, GMANParameterList(), translated(3.0, 0.0, 0.0)));
   addValid(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(6.0, 0.0, 0.0)));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto span = GMANBBox(GMANPoint(-1.0, -1.0, -1.0), GMANPoint(7.0, 1.0, 1.0));
@@ -372,13 +375,14 @@ void testNaNBoxWarning() {
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  auto withNaN = GMANWorld();
-  withNaN.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0)));
-  withNaN.add(gman::make<NaNBoxPrimitive>());
-  withNaN.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(3.0, 0.0, 0.0)));
-  withNaN.add(gman::make<NaNBoxPrimitive>());
+  auto withNaNBuilder = gman::WorldBuilder();
+  withNaNBuilder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0)));
+  withNaNBuilder.add(gman::make<NaNBoxPrimitive>());
+  withNaNBuilder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(3.0, 0.0, 0.0)));
+  withNaNBuilder.add(gman::make<NaNBoxPrimitive>());
 
   auto bvh = GMANRayBVH();
+  const auto withNaN = std::move(withNaNBuilder).freeze();
   bvh.build(withNaN);
   const auto anyCount = std::string("primitive(s) with a NaN bounding box");
   const auto afterFirst = countWarnings(logPath, anyCount);
@@ -386,9 +390,10 @@ void testNaNBoxWarning() {
   bvh.build(withNaN);
   const auto afterSecond = countWarnings(logPath, anyCount);
 
-  auto valid = GMANWorld();
-  valid.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0)));
-  valid.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(3.0, 0.0, 0.0)));
+  auto validBuilder = gman::WorldBuilder();
+  validBuilder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 0.0)));
+  validBuilder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(3.0, 0.0, 0.0)));
+  const auto valid = std::move(validBuilder).freeze();
   bvh.build(valid);
   const auto afterValid = countWarnings(logPath, anyCount);
 
@@ -429,11 +434,11 @@ struct Placed {
   GMANRayPrimitive* primitive;
 };
 
-std::vector<Placed> placeEveryIntersector(GMANWorld& world) {
+std::vector<Placed> placeEveryIntersector(gman::WorldBuilder& builder) {
   auto placed = std::vector<Placed>();
   auto add = [&](std::string const& name, gman::Owned<GMANRayPrimitive> primitive) {
     placed.push_back({name, primitive.get()});
-    world.add(std::move(primitive));
+    builder.add(std::move(primitive));
   };
   RtPoint spanningFrom = {1.0f, 0.0f, -1.0f};
   RtPoint spanningTo = {0.5f, 0.5f, 1.0f};
@@ -473,9 +478,10 @@ std::vector<Placed> placeEveryIntersector(GMANWorld& world) {
 
 // ---- no hit carries a non-finite field ----
 void testNoHitCarriesNonFiniteField() {
-  auto world = GMANWorld();
-  const auto placed = placeEveryIntersector(world);
+  auto builder = gman::WorldBuilder();
+  const auto placed = placeEveryIntersector(builder);
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   const auto torusProbe = GMANRay(GMANPoint(-1.0, -1.5, -0.25), GMANVector(1e-25f, 1.0f, 0.0f));

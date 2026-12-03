@@ -162,7 +162,7 @@ struct VeachScene {
   GMANPoint lightCentre;
 };
 
-VeachScene buildVeachScene(GMANWorld& world, GMANLight const& areaLight) {
+VeachScene buildVeachScene(gman::WorldBuilder& builder, GMANLight const& areaLight) {
   const auto phi = std::numbers::pi / 4.0; // 45 degrees
   const auto u = GMANVector(1.0f, 0.0f, 0.0f);
   const auto v = GMANVector(0.0f, (RtFloat)std::cos(phi), (RtFloat)std::sin(phi));
@@ -174,7 +174,7 @@ VeachScene buildVeachScene(GMANWorld& world, GMANLight const& areaLight) {
   plateAppearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   plateAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   plate->setAppearance(plateAppearance);
-  world.add(std::move(plate));
+  builder.add(std::move(plate));
 
   // The boresight's own reflection direction: I = (0, 0, 1); the plate's
   // own normal is v cross u (matching buildFloor's own winding
@@ -188,7 +188,7 @@ VeachScene buildVeachScene(GMANWorld& world, GMANLight const& areaLight) {
   const auto lightCentre =
       GMANPoint(centre.getX() + reflected.getX() * kLightDistance, centre.getY() + reflected.getY() * kLightDistance,
                 centre.getZ() + reflected.getZ() * kLightDistance);
-  addEmittingSphere(world, areaLight, kLightRadius, lightCentre.getX(), lightCentre.getY(), lightCentre.getZ());
+  addEmittingSphere(builder, areaLight, kLightRadius, lightCentre.getX(), lightCentre.getY(), lightCentre.getZ());
 
   auto plane = PlatePlane{normal, u, v, centre};
   return {plane, lightCentre};
@@ -210,15 +210,16 @@ std::unique_ptr<GMANFrameBuffer> renderVeach(bool misEnabled, std::uint32_t N, P
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, kFovDegrees, 0.5f, 50.0f);
 
   auto renderer = std::make_unique<GMANPathtraceRenderer>();
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   renderer->setMultipleImportanceSampling(misEnabled);
   const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  const auto scene = buildVeachScene(world, areaLight);
+  const auto scene = buildVeachScene(builder, areaLight);
   planeOut = scene.plate;
   lightCentreOut = scene.lightCentre;
 
   auto frameBuffer = std::make_unique<GMANFrameBuffer>(kRes, kRes, options.getBackground());
   const auto attr = GMANAttributes();
+  const auto world = std::move(builder).freeze();
   renderer->render(world, frameBuffer.get(), &viewingSys, options, attr);
   check(renderer->droppedPathCount() == 0, "Veach's plates: droppedPathCount() is 0");
   return frameBuffer;

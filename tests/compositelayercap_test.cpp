@@ -107,7 +107,7 @@ StackRender renderStack(int layerCount) {
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
   GMANRaytraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANAttributes attr;
   RtColor opacity = {kLayerOpacity, kLayerOpacity, kLayerOpacity};
   attr.setOpacity(opacity);
@@ -117,12 +117,13 @@ StackRender renderStack(int layerCount) {
     GMANMatrix4 place;
     place = place * gman::trans<RtFloat>(0.0, 0.0, z);
     auto transform = makeTransform(place);
-    world.add(renderer.getPrimitiveFactory()->getRSDisk(0.0, kDiskRadius, 360.0, GMANParameterList(), options, attr,
-                                                        transform));
+    builder.add(renderer.getPrimitiveFactory()->getRSDisk(0.0, kDiskRadius, 360.0, GMANParameterList(), options, attr,
+                                                          transform));
   }
 
   GMANColor const background(1.0f, 1.0f, 1.0f);
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, background);
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   StackRender result;
   result.colour = frameBuffer.getPixel(kRes / 2, kRes / 2);

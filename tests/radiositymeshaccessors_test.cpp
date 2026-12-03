@@ -125,9 +125,10 @@ bool insideLoopXY(std::vector<GMANPoint> const& loop, GMANPoint const& p) {
 // point, normal and density match the cell's own geometry.
 void checkPlanarContainment(char const* name, std::vector<GMANPoint> const& outer,
                             std::vector<std::vector<GMANPoint>> const& holes) {
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayPolygon>(outer, holes, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayPolygon>(outer, holes, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.3f);
 
   auto onSurface = 0;
@@ -218,10 +219,11 @@ void testSphereDensity() {
   move = move * gman::trans<RtFloat>(centre.getX(), centre.getY(), centre.getZ());
   placement = placement * move;
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRaySphere>((RtFloat)radius, (RtFloat)-radius, (RtFloat)radius, 360.0f, GMANParameterList(),
-                                      makeTransform(placement)));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRaySphere>((RtFloat)radius, (RtFloat)-radius, (RtFloat)radius, 360.0f, GMANParameterList(),
+                                        makeTransform(placement)));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.35f);
   const auto grid = sphereGrid(mesh);
 
@@ -270,12 +272,13 @@ void testSphereDensity() {
 void testSphereSameNode() {
   auto placement = GMANMatrix4();
   placement = placement * gman::trans<RtFloat>(0.4f, 0.1f, 5.0f);
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRaySphere>(1.2f, -1.2f, 1.2f, 360.0f, GMANParameterList(), makeTransform(placement)));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRaySphere>(1.2f, -1.2f, 1.2f, 360.0f, GMANParameterList(), makeTransform(placement)));
   // A second primitive at exactly the same place: every node coincides
   // with one of the first sphere's.
-  world.add(gman::make<GMANRaySphere>(1.2f, -1.2f, 1.2f, 360.0f, GMANParameterList(), makeTransform(placement)));
+  builder.add(gman::make<GMANRaySphere>(1.2f, -1.2f, 1.2f, 360.0f, GMANParameterList(), makeTransform(placement)));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.4f);
 
   const auto perSphere = mesh.getNodeCount() / 2;
@@ -334,9 +337,10 @@ void testMeshFaces() {
   auto polygonMeshOwner = gman::make<GMANRayPolygonMesh>(std::move(faces));
   auto* const polygonMesh = polygonMeshOwner.get();
 
-  auto world = GMANWorld();
-  world.add(std::move(polygonMeshOwner));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(polygonMeshOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.25f);
   auto bvh = GMANRayBVH();
   bvh.build(world);
@@ -377,14 +381,15 @@ void testMeshFaces() {
 }
 
 void testSpherePrimitive() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
-  world.add(gman::make<GMANRayPolygon>(
+  builder.add(std::move(sphereOwner));
+  builder.add(gman::make<GMANRayPolygon>(
       std::vector<GMANPoint>{GMANPoint(-2, -2, -1.5f), GMANPoint(2, -2, -1.5f), GMANPoint(2, 2, -1.5f)},
       GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.5f);
 
   auto onSphere = std::size_t{0};

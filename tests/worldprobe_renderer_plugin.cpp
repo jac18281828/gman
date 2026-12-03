@@ -20,9 +20,8 @@
 
 /*
  * Test-only renderer that draws nothing and records, for each render() call,
- * whether the world it received was frozen and how many primitives it held.
- * GMANWorldProbeRenderCount, GMANWorldProbeFrozen and
- * GMANWorldProbePrimitiveCount read the records back by call index.
+ * how many primitives the world it received held. GMANWorldProbeRenderCount
+ * and GMANWorldProbePrimitiveCount read the records back by call index.
  */
 
 #include <cstddef>
@@ -38,13 +37,8 @@
 
 namespace {
 
-struct RenderRecord {
-  bool frozen;
-  std::size_t primitives;
-};
-
-std::vector<RenderRecord>& records() {
-  static std::vector<RenderRecord> recorded;
+std::vector<std::size_t>& records() {
+  static std::vector<std::size_t> recorded;
   return recorded;
 }
 
@@ -58,7 +52,7 @@ public:
 
   RtVoid render(GMANWorld const& world, GMANFrameBuffer* /*frameBuffer*/, GMANViewingSystem* /*viewingSys*/,
                 GMANOptions const& /*options*/, GMANAttributes const& /*attributes*/) override {
-    records().push_back({world.frozen(), static_cast<std::size_t>(std::ranges::distance(world))});
+    records().push_back(static_cast<std::size_t>(std::ranges::distance(world)));
   }
 
   GMANPrimitiveFactory* getPrimitiveFactory(RtVoid) override { return &primitiveFactory; }
@@ -70,7 +64,7 @@ private:
 GMANLoadableObjectInfo loadableInfo = {
     "World probe renderer (test-only)",
     "John Cairns <john@2ad.com>",
-    "Test-only: records whether each world it renders is frozen and how many primitives it holds.",
+    "Test-only: records how many primitives each world it renders holds.",
 };
 
 WorldProbeRenderer renderer;
@@ -85,16 +79,9 @@ extern "C" GMAN_EXPORT GMANRenderer* GMANLoadRenderer(void) { return &renderer; 
 
 extern "C" GMAN_EXPORT int GMANWorldProbeRenderCount() { return static_cast<int>(records().size()); }
 
-extern "C" GMAN_EXPORT int GMANWorldProbeFrozen(int call) {
-  if (!recordedAt(call)) {
-    return -1;
-  }
-  return records()[static_cast<std::size_t>(call)].frozen ? 1 : 0;
-}
-
 extern "C" GMAN_EXPORT int GMANWorldProbePrimitiveCount(int call) {
   if (!recordedAt(call)) {
     return -1;
   }
-  return static_cast<int>(records()[static_cast<std::size_t>(call)].primitives);
+  return static_cast<int>(records()[static_cast<std::size_t>(call)]);
 }

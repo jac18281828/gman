@@ -162,9 +162,10 @@ void testSphereArea() {
   const auto maxEdgeLength = radius * 0.08f;
 
   {
-    auto world = GMANWorld();
-    world.add(gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList()));
+    auto builder = gman::WorldBuilder();
+    builder.add(gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList()));
     auto mesh = GMANRadiosityMesh();
+    const auto world = std::move(builder).freeze();
     mesh.build(world, maxEdgeLength);
 
     const auto analytic = (RtFloat)(4.0 * std::numbers::pi * radius * radius);
@@ -181,9 +182,10 @@ void testSphereArea() {
     constexpr RtFloat zmin = -1.0f;
     constexpr RtFloat zmax = 1.5f;
     constexpr RtFloat thetamax = 270.0f;
-    auto world = GMANWorld();
-    world.add(gman::make<GMANRaySphere>(radius, zmin, zmax, thetamax, GMANParameterList()));
+    auto builder = gman::WorldBuilder();
+    builder.add(gman::make<GMANRaySphere>(radius, zmin, zmax, thetamax, GMANParameterList()));
     auto mesh = GMANRadiosityMesh();
+    const auto world = std::move(builder).freeze();
     mesh.build(world, maxEdgeLength);
 
     // A sphere's own lateral zone area is 2*pi*r*(zmax - zmin) regardless
@@ -207,9 +209,10 @@ void testSphereArea() {
     s = s * gman::scale<RtFloat>(3.0, 3.0, 3.0);
     m = m * s;
 
-    auto world = GMANWorld();
-    world.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), makeTransform(m)));
+    auto builder = gman::WorldBuilder();
+    builder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), makeTransform(m)));
     auto mesh = GMANRadiosityMesh();
+    const auto world = std::move(builder).freeze();
     mesh.build(world, 0.08f);
 
     const auto unitArea = (RtFloat)(4.0 * std::numbers::pi);
@@ -229,12 +232,13 @@ void testSphereArea() {
     auto singular = GMANMatrix4();
     singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
 
-    auto world = GMANWorld();
-    world.add(gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList()));
-    world.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), makeTransform(singular)));
-    world.add(gman::make<BarePrimitive>());
+    auto builder = gman::WorldBuilder();
+    builder.add(gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList()));
+    builder.add(gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), makeTransform(singular)));
+    builder.add(gman::make<BarePrimitive>());
 
     auto mesh = GMANRadiosityMesh();
+    const auto world = std::move(builder).freeze();
     mesh.build(world, maxEdgeLength);
 
     check(mesh.getSkippedCount() == 2,
@@ -262,9 +266,10 @@ void testCylinderArea() {
   constexpr RtFloat zmax = 3.0f;
   const auto maxEdgeLength = radius * 0.08f;
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayCylinder>(radius, zmin, zmax, 360.0, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayCylinder>(radius, zmin, zmax, 360.0, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   const auto analytic = (RtFloat)(2.0 * std::numbers::pi * radius * (zmax - zmin));
@@ -281,9 +286,10 @@ void testConeArea() {
   constexpr RtFloat radius = 1.5f;
   const auto maxEdgeLength = radius * 0.08f;
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayCone>(height, radius, 360.0, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayCone>(height, radius, 360.0, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   const auto slant = (RtFloat)std::sqrt((double)(radius * radius + height * height));
@@ -300,9 +306,10 @@ void testDiskArea() {
   const auto radius = 2.0f;
   const auto maxEdgeLength = radius * 0.08f;
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayDisk>(1.0, radius, 360.0, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayDisk>(1.0, radius, 360.0, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   const auto analytic = std::numbers::pi_v<RtFloat> * radius * radius;
@@ -322,9 +329,10 @@ void testTorusArea() {
   // the cap while still well inside the 1% tolerance.
   const auto maxEdgeLength = minorradius * 0.15f;
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayTorus>(majorradius, minorradius, -180.0, 180.0, 360.0, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayTorus>(majorradius, minorradius, -180.0, 180.0, 360.0, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   const auto analytic = (RtFloat)(4.0 * std::numbers::pi * std::numbers::pi * majorradius * minorradius);
@@ -342,22 +350,25 @@ void testTorusArea() {
 // maxEdgeLength must fall by at least kMinConvergenceRatio when it halves.
 template <class Factory>
 void checkConvergence(char const* name, Factory makePrimitive, RtFloat maxEdgeLength, RtFloat referenceMaxEdgeLength) {
-  auto referenceWorld = GMANWorld();
-  referenceWorld.add(makePrimitive());
+  auto referenceBuilder = gman::WorldBuilder();
+  referenceBuilder.add(makePrimitive());
   auto referenceMesh = GMANRadiosityMesh();
+  const auto referenceWorld = std::move(referenceBuilder).freeze();
   referenceMesh.build(referenceWorld, referenceMaxEdgeLength);
   const auto reference = sumElementAreas(referenceMesh);
 
-  auto coarseWorld = GMANWorld();
-  coarseWorld.add(makePrimitive());
+  auto coarseBuilder = gman::WorldBuilder();
+  coarseBuilder.add(makePrimitive());
   auto coarseMesh = GMANRadiosityMesh();
+  const auto coarseWorld = std::move(coarseBuilder).freeze();
   coarseMesh.build(coarseWorld, maxEdgeLength);
   const auto coarseArea = sumElementAreas(coarseMesh);
   const auto coarseError = std::fabs(coarseArea - reference);
 
-  auto fineWorld = GMANWorld();
-  fineWorld.add(makePrimitive());
+  auto fineBuilder = gman::WorldBuilder();
+  fineBuilder.add(makePrimitive());
   auto fineMesh = GMANRadiosityMesh();
+  const auto fineWorld = std::move(fineBuilder).freeze();
   fineMesh.build(fineWorld, maxEdgeLength * 0.5f);
   const auto fineArea = sumElementAreas(fineMesh);
   const auto fineError = std::fabs(fineArea - reference);
@@ -441,10 +452,11 @@ void testPolygonArea() {
     vertices.push_back(gman::transformPoint(m, p));
   }
 
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayPolygon>(vertices, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayPolygon>(vertices, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
   const auto maxEdgeLength = 0.6f;
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   const auto expected = (RtFloat)(referenceArea * (double)sx * (double)sy);
@@ -587,12 +599,13 @@ RtFloat sphereSagBound(RtFloat maxEdgeLength, RtFloat radius) {
 void testSphereLookup() {
   const auto radius = 2.0f;
   const auto maxEdgeLength = radius * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(radius, -radius * 0.8f, radius * 0.8f, 300.0, GMANParameterList(),
                                                makeTransform(uniformPlacement(1.0f)));
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("sphere", *sphere, mesh, radius, sphereSagBound(maxEdgeLength, radius));
 }
@@ -600,12 +613,13 @@ void testSphereLookup() {
 void testCylinderLookup() {
   const auto radius = 1.5f;
   const auto maxEdgeLength = radius * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto cylinderOwner =
       gman::make<GMANRayCylinder>(radius, -1.5, 2.0, 300.0, GMANParameterList(), makeTransform(uniformPlacement(1.0f)));
   auto* const cylinder = cylinderOwner.get();
-  world.add(std::move(cylinderOwner));
+  builder.add(std::move(cylinderOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("cylinder", *cylinder, mesh, radius, sphereSagBound(maxEdgeLength, radius));
 }
@@ -613,12 +627,13 @@ void testCylinderLookup() {
 void testConeLookup() {
   const auto radius = 1.5f;
   const auto maxEdgeLength = radius * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto coneOwner =
       gman::make<GMANRayCone>(3.0, radius, 300.0, GMANParameterList(), makeTransform(uniformPlacement(1.0f)));
   auto* const cone = coneOwner.get();
-  world.add(std::move(coneOwner));
+  builder.add(std::move(coneOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("cone", *cone, mesh, radius, sphereSagBound(maxEdgeLength, radius));
 }
@@ -626,12 +641,13 @@ void testConeLookup() {
 void testDiskLookup() {
   const auto radius = 2.0f;
   const auto maxEdgeLength = radius * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto diskOwner =
       gman::make<GMANRayDisk>(1.0, radius, 300.0, GMANParameterList(), makeTransform(uniformPlacement(1.0f)));
   auto* const disk = diskOwner.get();
-  world.add(std::move(diskOwner));
+  builder.add(std::move(diskOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   // A disk's own surface is flat, but its (theta, radius) grid is still
   // curved within that plane: a constant-radius edge is an arc, so a
@@ -644,12 +660,13 @@ void testTorusLookup() {
   constexpr RtFloat majorradius = 3.0f;
   constexpr RtFloat minorradius = 1.0f;
   const auto maxEdgeLength = minorradius * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto torusOwner = gman::make<GMANRayTorus>(majorradius, minorradius, -150.0, 150.0, 300.0, GMANParameterList(),
                                              makeTransform(uniformPlacement(1.0f)));
   auto* const torus = torusOwner.get();
-  world.add(std::move(torusOwner));
+  builder.add(std::move(torusOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("torus", *torus, mesh, minorradius, sphereSagBound(maxEdgeLength, minorradius));
 }
@@ -657,12 +674,13 @@ void testTorusLookup() {
 void testParaboloidLookup() {
   const auto rmax = 2.0f;
   const auto maxEdgeLength = rmax * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto paraboloidOwner =
       gman::make<GMANRayParaboloid>(rmax, 0.3, 3.0, 300.0, GMANParameterList(), makeTransform(uniformPlacement(1.0f)));
   auto* const paraboloid = paraboloidOwner.get();
-  world.add(std::move(paraboloidOwner));
+  builder.add(std::move(paraboloidOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("paraboloid", *paraboloid, mesh, rmax, sphereSagBound(maxEdgeLength, rmax));
 }
@@ -670,9 +688,10 @@ void testParaboloidLookup() {
 void testParaboloidNodesLieOnTheSurface() {
   constexpr RtFloat rmax = 1.0f;
   constexpr RtFloat zmax = 2.0f;
-  auto world = GMANWorld();
-  world.add(gman::make<GMANRayParaboloid>(rmax, 0.5, zmax, 360.0, GMANParameterList()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRayParaboloid>(rmax, 0.5, zmax, 360.0, GMANParameterList()));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, rmax * 0.1f);
 
   auto worstResidual = 0.0f;
@@ -693,12 +712,13 @@ void testHyperboloidLookup() {
   RtPoint point2 = {2.0, 0.0, 2.0};
   const auto scale = 2.0f;
   const auto maxEdgeLength = scale * 0.06f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto hyperboloidOwner =
       gman::make<GMANRayHyperboloid>(point1, point2, 300.0, GMANParameterList(), makeTransform(uniformPlacement(1.0f)));
   auto* const hyperboloid = hyperboloidOwner.get();
-  world.add(std::move(hyperboloidOwner));
+  builder.add(std::move(hyperboloidOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
   checkQuadricLookup("hyperboloid", *hyperboloid, mesh, scale, sphereSagBound(maxEdgeLength, scale));
 }
@@ -719,11 +739,12 @@ void testPolygonLookup() {
     vertices.push_back(gman::transformPoint(placement, p));
   }
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto polygonOwner = gman::make<GMANRayPolygon>(vertices, GMANParameterList());
   auto* const polygon = polygonOwner.get();
-  world.add(std::move(polygonOwner));
+  builder.add(std::move(polygonOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, 0.5f);
 
   // A grid of interior points in the polygon's own vertex space,
@@ -788,12 +809,13 @@ void testPolygonEdgesAndVertices() {
     vertices.push_back(gman::transformPoint(placement, p));
   }
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto polygonOwner = gman::make<GMANRayPolygon>(vertices, GMANParameterList());
   auto* const polygon = polygonOwner.get();
-  world.add(std::move(polygonOwner));
+  builder.add(std::move(polygonOwner));
   auto mesh = GMANRadiosityMesh();
   const auto maxEdgeLength = 0.6f;
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   auto samples = std::vector<GMANPoint>(vertices);
@@ -841,11 +863,12 @@ void testPolygonEdgesAndVertices() {
 // u = 1) return an element.
 void testSpherePoleSeam() {
   const auto radius = 1.5f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList());
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, radius * 0.1f);
 
   const auto identity = gman::InvertibleMatrix();
@@ -881,11 +904,12 @@ void testNonUniformScaleNormal() {
   s = s * gman::scale<RtFloat>(5.0, 1.0, 1.0);
   m = m * s;
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0, GMANParameterList(), makeTransform(m));
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   auto mesh = GMANRadiosityMesh();
+  const auto world = std::move(builder).freeze();
   mesh.build(world, radius * 0.05f);
 
   auto const& placement = sphere->getObjectToCamera();

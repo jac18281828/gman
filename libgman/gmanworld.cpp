@@ -21,30 +21,35 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <memory>
 #include <utility>
+#include <vector>
 
-#include "gmanerror.h"
 #include "gmanowned.h"
 #include "gmanprimitive.h"
 #include "gmanworld.h"
-#include "ri.h"
 
-void GMANWorld::add(gman::Owned<GMANPrimitive> primitive) {
-  if (isFrozen) {
-    throw GMANError(RIE_ILLSTATE, RIE_ERROR, "A primitive cannot be added to a frozen world.");
-  }
+namespace gman {
+
+void WorldBuilder::add(Owned<GMANPrimitive> primitive) {
   if (!primitive) {
     return;
   }
   primitives.push_back(std::move(primitive));
 }
 
-void GMANWorld::freeze() { isFrozen = true; }
+GMANWorld WorldBuilder::freeze() && {
+  auto world = GMANWorld(std::make_shared<std::vector<Owned<GMANPrimitive>> const>(std::move(primitives)));
+  primitives.clear();
+  return world;
+}
 
-GMANWorld GMANWorld::clone() const {
-  auto copy = GMANWorld();
-  for (auto const& primitive : primitives) {
-    copy.add(primitive->clone());
+} // namespace gman
+
+gman::WorldBuilder GMANWorld::clone() const {
+  auto builder = gman::WorldBuilder();
+  for (auto const& primitive : *this) {
+    builder.add(primitive.clone());
   }
-  return copy;
+  return builder;
 }

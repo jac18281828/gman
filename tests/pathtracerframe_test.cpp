@@ -89,7 +89,7 @@ bool pixelClearsAbove(gman::VSPerspective& viewingSys, int px, int py) {
 }
 
 GMANWorld buildFloorWorld(GMANColor const& cs, GMANColor const& os, std::vector<GMANLight const*> const& lights) {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance appearance;
   appearance.shader = loadShader("matte", matteParams(1.0f));
@@ -97,7 +97,8 @@ GMANWorld buildFloorWorld(GMANColor const& cs, GMANColor const& os, std::vector<
   appearance.Os = os;
   appearance.lights = lights;
   floor->setAppearance(appearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
+  const auto world = std::move(builder).freeze();
   return world;
 }
 
@@ -122,9 +123,10 @@ void checkEscape() {
   gman::VSPerspective viewingSys(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   bool everyPixelBackground = true;
@@ -293,7 +295,7 @@ void checkCappedCameraPath() {
   constexpr int kLayers = gman::kMaxCompositeLayers + 1;
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   for (int layer = 0; layer < kLayers; ++layer) {
     RtFloat const z = (RtFloat)(layer + 1);
     std::vector<GMANPoint> const verts = {GMANPoint(-100.0f, -100.0f, z), GMANPoint(-100.0f, 100.0f, z),
@@ -304,7 +306,7 @@ void checkCappedCameraPath() {
     appearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
     appearance.Os = GMANColor(0.0f, 0.0f, 0.0f);
     wall->setAppearance(appearance);
-    world.add(std::move(wall));
+    builder.add(std::move(wall));
   }
 
   GMANOptions options;
@@ -318,6 +320,7 @@ void checkCappedCameraPath() {
 
   GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   GMANColor const black(0.0f, 0.0f, 0.0f);
@@ -352,8 +355,8 @@ void checkDepth() {
   wall->setAppearance(appearance);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
-  world.add(std::move(wall));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(wall));
 
   GMANOptions options;
   options.setFormat(kRes, kRes, 1.0f);
@@ -366,6 +369,7 @@ void checkDepth() {
 
   GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   bool everyDepthNear = true;
@@ -405,8 +409,8 @@ void checkAntialiasing() {
   wall->setAppearance(appearance);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
-  world.add(std::move(wall));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(wall));
 
   GMANOptions options;
   options.setFormat(kRes, kRes, 1.0f);
@@ -419,6 +423,7 @@ void checkAntialiasing() {
 
   GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   std::vector<double> alphaValues;
@@ -435,8 +440,8 @@ void checkAntialiasing() {
 // The two-point-light floor scene several checks below share, at a smaller
 // format so they fit within the debug gate's own time bound; they compare
 // renders with each other.
-void buildTwoLightScene(GMANWorld& world, std::vector<GMANLight const*>& lightsOut, GMANLight const*& firstLight,
-                        GMANLight const*& secondLight) {
+void buildTwoLightScene(gman::WorldBuilder& builder, std::vector<GMANLight const*>& lightsOut,
+                        GMANLight const*& firstLight, GMANLight const*& secondLight) {
   static GMANLight const light1(GMAN_LIGHT_POINT, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(-1.5f, -2.0f, 7.0f),
                                 GMANVector());
   static GMANLight const light2(GMAN_LIGHT_POINT, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(2.0f, -3.0f, 10.0f),
@@ -452,7 +457,7 @@ void buildTwoLightScene(GMANWorld& world, std::vector<GMANLight const*>& lightsO
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = lightsOut;
   floor->setAppearance(appearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 }
 
 constexpr RtInt kRepeatRes = 41;
@@ -490,22 +495,24 @@ void checkRepeat() {
   gman::VSPerspective viewingSysB(kRepeatRes, kRepeatRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer rendererA;
-  GMANWorld worldA;
+  auto builderA = gman::WorldBuilder();
   std::vector<GMANLight const*> lightsA;
   GMANLight const *l1a, *l2a;
-  buildTwoLightScene(worldA, lightsA, l1a, l2a);
+  buildTwoLightScene(builderA, lightsA, l1a, l2a);
 
   GMANPathtraceRenderer rendererB;
-  GMANWorld worldB;
+  auto builderB = gman::WorldBuilder();
   std::vector<GMANLight const*> lightsB;
   GMANLight const *l1b, *l2b;
-  buildTwoLightScene(worldB, lightsB, l1b, l2b);
+  buildTwoLightScene(builderB, lightsB, l1b, l2b);
 
   GMANOptions const options = twoLightOptions();
   GMANFrameBuffer frameA(kRepeatRes, kRepeatRes, options.getBackground());
   GMANFrameBuffer frameB(kRepeatRes, kRepeatRes, options.getBackground());
   GMANAttributes const attr;
+  const auto worldA = std::move(builderA).freeze();
   rendererA.render(worldA, &frameA, &viewingSysA, options, attr);
+  const auto worldB = std::move(builderB).freeze();
   rendererB.render(worldB, &frameB, &viewingSysB, options, attr);
 
   check(framesMatch(frameA, frameB, kRepeatRes, kRepeatRes),
@@ -519,20 +526,21 @@ void checkCrop() {
   gman::VSPerspective viewingSysCrop(kRepeatRes, kRepeatRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer rendererFull;
-  GMANWorld worldFull;
+  auto builderFull = gman::WorldBuilder();
   std::vector<GMANLight const*> lightsFull;
   GMANLight const *l1f, *l2f;
-  buildTwoLightScene(worldFull, lightsFull, l1f, l2f);
+  buildTwoLightScene(builderFull, lightsFull, l1f, l2f);
 
   GMANPathtraceRenderer rendererCrop;
-  GMANWorld worldCrop;
+  auto builderCrop = gman::WorldBuilder();
   std::vector<GMANLight const*> lightsCrop;
   GMANLight const *l1c, *l2c;
-  buildTwoLightScene(worldCrop, lightsCrop, l1c, l2c);
+  buildTwoLightScene(builderCrop, lightsCrop, l1c, l2c);
 
   GMANOptions const fullOptions = twoLightOptions();
   GMANFrameBuffer frameFull(kRepeatRes, kRepeatRes, fullOptions.getBackground());
   GMANAttributes const attr;
+  const auto worldFull = std::move(builderFull).freeze();
   rendererFull.render(worldFull, &frameFull, &viewingSysFull, fullOptions, attr);
 
   GMANOptions cropOptions = twoLightOptions();
@@ -543,6 +551,7 @@ void checkCrop() {
   check(cropWidth > 0 && cropHeight > 0, "crop setup: the crop rectangle has a positive size");
 
   GMANFrameBuffer frameCrop(cropWidth, cropHeight, cropOptions.getBackground());
+  const auto worldCrop = std::move(builderCrop).freeze();
   rendererCrop.render(worldCrop, &frameCrop, &viewingSysCrop, cropOptions, attr);
 
   bool everyCroppedPixelMatches = true;
@@ -578,7 +587,7 @@ void checkNoIndirectPass() {
   gman::VSPerspective viewingSysB(kRepeatRes, kRepeatRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer rendererA;
-  GMANWorld worldA;
+  auto builderA = gman::WorldBuilder();
   auto floorA = buildFloor();
   gman::Appearance appearanceA;
   appearanceA.shader = shader;
@@ -586,14 +595,14 @@ void checkNoIndirectPass() {
   appearanceA.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearanceA.lights = lights;
   floorA->setAppearance(appearanceA);
-  worldA.add(std::move(floorA));
+  builderA.add(std::move(floorA));
 
   GMANPathtraceRenderer rendererB;
-  GMANWorld worldB;
+  auto builderB = gman::WorldBuilder();
   auto floorB = buildFloor();
   gman::Appearance appearanceB = appearanceA;
   floorB->setAppearance(appearanceB);
-  worldB.add(std::move(floorB));
+  builderB.add(std::move(floorB));
 
   GMANOptions const withoutPass = twoLightOptions();
   GMANOptions withPass = twoLightOptions();
@@ -601,11 +610,13 @@ void checkNoIndirectPass() {
 
   GMANFrameBuffer frameA(kRepeatRes, kRepeatRes, withoutPass.getBackground());
   GMANAttributes const attr;
+  const auto worldA = std::move(builderA).freeze();
   rendererA.render(worldA, &frameA, &viewingSysA, withoutPass, attr);
 
   setLogFile(logPath.c_str());
   setScreenOutput(false);
   GMANFrameBuffer frameB(kRepeatRes, kRepeatRes, withPass.getBackground());
+  const auto worldB = std::move(builderB).freeze();
   rendererB.render(worldB, &frameB, &viewingSysB, withPass, attr);
   setLogFile("/dev/null");
   setScreenOutput(true);
@@ -639,7 +650,7 @@ void checkDrops() {
   gman::VSPerspective viewingSys(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   // zmin above -radius: the sphere's own missing cap opens behind the eye,
   // at negative z, where no camera ray ever looks.
   auto sphere = gman::make<GMANRaySphere>(kSphereRadius, -8.0f, kSphereRadius, 360.0f, GMANParameterList());
@@ -651,7 +662,7 @@ void checkDrops() {
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = {&light};
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   std::string const logPath = "pathtracerframe_drops.log";
   std::remove(logPath.c_str());
@@ -660,6 +671,7 @@ void checkDrops() {
 
   GMANFrameBuffer frameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   setLogFile("/dev/null");

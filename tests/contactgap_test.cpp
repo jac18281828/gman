@@ -127,10 +127,11 @@ void checkSmallReceiver() {
               (double)M, (double)g, (double)oldOffset, (double)newOffset, (double)Ng.dot(towardLight));
 
   {
-    GMANWorld world;
-    world.add(std::move(receiver));
-    world.add(squareAt(maxP + g, 1.0f));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(receiver));
+    builder.add(squareAt(maxP + g, 1.0f));
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     GMANRayOccluder const occluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
@@ -138,9 +139,10 @@ void checkSmallReceiver() {
   }
   {
     auto alone = sphereAt(maxP, 0.0f);
-    GMANWorld world;
-    world.add(std::move(alone));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(alone));
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     GMANRayOccluder const occluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
@@ -148,10 +150,11 @@ void checkSmallReceiver() {
   }
   {
     auto alone = sphereAt(maxP, 0.0f);
-    GMANWorld world;
-    world.add(std::move(alone));
-    world.add(squareAt(maxP + 4.0f * kCeiling * maxP, 1.0f));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(alone));
+    builder.add(squareAt(maxP + 4.0f * kCeiling * maxP, 1.0f));
     GMANRayBVH bvh;
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     GMANRayOccluder const occluder(bvh);
     const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);
@@ -190,10 +193,11 @@ void checkLargeReceiver() {
               (double)maxP, (double)M, (double)g, (double)uncappedOffset, (double)newOffset,
               (double)Ng.dot(towardLight));
 
-  GMANWorld world;
-  world.add(std::move(receiver));
-  world.add(squareAt(maxP - g, 1.0f));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(receiver));
+  builder.add(squareAt(maxP - g, 1.0f));
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   GMANRayOccluder const occluder(bvh);
   const auto result = occluder.transmission(light, hitPoint, towardLight, Ng, RI_INFINITY, magnitude);

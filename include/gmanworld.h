@@ -25,27 +25,61 @@
 
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <ranges>
+#include <utility>
 #include <vector>
 
 #include "gman/export.h"
 #include "gmanowned.h"
 #include "gmanprimitive.h"
 
+class GMANWorld;
+
+namespace gman {
+
+/*
+ * gman::WorldBuilder
+ *
+ * The open world: it owns the primitives added to it, in the order added, and
+ * closes into a GMANWorld. The scope that assembles a scene owns the builder;
+ * a reader never sees one. It moves and does not copy, as the primitives it
+ * owns do not.
+ *
+ *   auto builder = gman::WorldBuilder();
+ *   builder.add(std::move(primitive));
+ *   const auto world = std::move(builder).freeze();
+ */
+class GMAN_EXPORT WorldBuilder {
+public:
+  // Appends primitive and takes ownership. An empty owner adds nothing.
+  void add(Owned<GMANPrimitive> primitive);
+
+  // Closes the entries added so far, in order, into a GMANWorld and leaves
+  // this builder empty.
+  GMANWorld freeze() &&;
+
+private:
+  std::vector<Owned<GMANPrimitive>> primitives;
+};
+
+} // namespace gman
+
 /*
  * GMANWorld
  *
- * Owns every primitive a scene holds, in the order added. The scope that
- * builds a scene owns its world and every other scope borrows it as a
+ * The frozen world: every primitive a scene holds, in the order added, closed
+ * to change. A world has no add; gman::WorldBuilder builds one and freeze()
+ * hands it over. Every scope that reads a scene borrows it as a
  * GMANWorld const&.
  *
- * A world is open when constructed and accepts add. freeze() closes it for
- * good: add then throws GMANError RIE_ILLSTATE, and a caller wanting an open
- * world assigns a fresh GMANWorld or takes clone(). A world moves and does
- * not copy; clone() is its copy.
+ * A world is a cheap value. Copying it shares the primitives, so a copy
+ * outlives its source and the primitives live until the last world sharing
+ * them goes. clone() is the way back to editing: it returns a builder holding
+ * a deep clone of each primitive.
  *
- * Iteration needs no freeze. begin() and end() are const, and the iterators
- * hold no state in the world, so any number of walks run at once:
+ * begin() and end() are const, and the iterators hold no state in the world,
+ * so any number of walks run at once:
  *
  *   for (GMANPrimitive const& primitive : world) { ... }
  *
@@ -93,29 +127,15 @@ public:
     Storage::const_iterator position;
   };
 
+  // An empty world.
   GMANWorld() = default;
-  GMANWorld(GMANWorld const&) = delete;
-  GMANWorld& operator=(GMANWorld const&) = delete;
-  GMANWorld(GMANWorld&&) noexcept = default;
-  GMANWorld& operator=(GMANWorld&&) noexcept = default;
-  ~GMANWorld() = default;
 
-  // Appends primitive and takes ownership. An empty owner adds nothing; a
-  // frozen world throws GMANError RIE_ILLSTATE and keeps what it holds.
-  void add(gman::Owned<GMANPrimitive> primitive);
+  // A builder holding a deep clone of each primitive, in order. The clone
+  // shares nothing with this world and outlives it; this world is unchanged.
+  gman::WorldBuilder clone() const;
 
-  // Closes the world to add. A frozen world stays frozen.
-  void freeze();
-
-  bool frozen() const { return isFrozen; }
-
-  // A new open world holding a clone of each primitive, in order, whether or
-  // not this world is frozen. The clone shares nothing mutable with this
-  // world and outlives it; this world is unchanged.
-  GMANWorld clone() const;
-
-  Iterator begin() const { return Iterator(primitives.begin()); }
-  Iterator end() const { return Iterator(primitives.end()); }
+  Iterator begin() const { return primitives ? Iterator(primitives->begin()) : Iterator(); }
+  Iterator end() const { return primitives ? Iterator(primitives->end()) : Iterator(); }
 
   // The primitives that are a T, in the order added: a derived class appears
   // under its base.
@@ -128,6 +148,9 @@ public:
   }
 
 private:
-  Storage primitives;
-  bool isFrozen = false;
+  friend class gman::WorldBuilder;
+
+  explicit GMANWorld(std::shared_ptr<Storage const> shared) : primitives(std::move(shared)) {}
+
+  std::shared_ptr<Storage const> primitives;
 };

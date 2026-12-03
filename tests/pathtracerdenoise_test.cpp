@@ -208,6 +208,7 @@ public:
                      GMANPoint(), GMANVector(kDistantDirectionX, kDistantDirectionY, kDistantDirectionZ)),
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
         viewingSys(kWidth, kHeight, squareScreenWindow(), identity, kViewFov, kSceneNear, kSceneFar) {
+    auto builder = gman::WorldBuilder();
     gman::Owned<GMANRayPolygon> floor;
     if (winding == Winding::reversed) {
       floor = buildReversedFloor();
@@ -225,10 +226,11 @@ public:
       appearance.lights = {&distantLight};
     }
     floor->setAppearance(appearance);
-    world.add(std::move(floor));
+    builder.add(std::move(floor));
     if (lighting == Lighting::emittingDisk) {
-      addEmittingDisk();
+      addEmittingDisk(builder);
     }
+    world = std::move(builder).freeze();
   }
 
   Frame render(Settings const& settings) {
@@ -270,7 +272,7 @@ private:
     return gman::make<GMANRayPolygon>(verts, GMANParameterList());
   }
 
-  void addEmittingDisk() {
+  void addEmittingDisk(gman::WorldBuilder& builder) {
     GMANMatrix4 place;
     place = place * gman::rot<RtFloat>(GMANRadians(kDiskTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(kDiskCentreX, kDiskCentreY, kDiskCentreZ);
@@ -280,7 +282,7 @@ private:
     appearance.areaLight = &areaLight;
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     disk->setAppearance(appearance);
-    world.add(std::move(disk));
+    builder.add(std::move(disk));
   }
 };
 

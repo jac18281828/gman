@@ -84,13 +84,14 @@ void testWorldDestroysWhatItOwns() {
   auto walked = std::vector<GMANPrimitive const*>();
   auto liveWithinScope = 0;
   {
-    auto world = GMANWorld();
+    auto builder = gman::WorldBuilder();
     for (auto i = 0; i < 3; ++i) {
       auto primitive = gman::make<CountedPrimitive>();
       expected.push_back(primitive.get());
-      world.add(std::move(primitive));
+      builder.add(std::move(primitive));
     }
     liveWithinScope = liveCount;
+    const auto world = std::move(builder).freeze();
     walked = walk(world);
   }
   check(liveWithinScope == 3, "the world holds the three primitives added to it");
@@ -99,12 +100,13 @@ void testWorldDestroysWhatItOwns() {
 }
 
 void testEmptyOwnerAddsNothing() {
-  auto world = GMANWorld();
-  world.add(gman::Owned<GMANPrimitive>());
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::Owned<GMANPrimitive>());
   auto primitive = gman::make<CountedPrimitive>();
   auto const* const added = static_cast<GMANPrimitive const*>(primitive.get());
-  world.add(std::move(primitive));
+  builder.add(std::move(primitive));
 
+  const auto world = std::move(builder).freeze();
   const auto walked = walk(world);
   check(walked.size() == 1 && walked[0] == added, "an empty owner adds nothing: the walk yields only the primitive");
 }
@@ -134,12 +136,13 @@ void testFactoriesReturnEmptyOwnerForNoFace() {
   check(rayPrimitive == nullptr, "the ray factory returns an empty owner for a mesh with no face");
   check(rasterPrimitive == nullptr, "the raster factory returns an empty owner for a mesh with no face");
 
-  auto world = GMANWorld();
-  world.add(std::move(rayPrimitive));
-  world.add(std::move(rasterPrimitive));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(rayPrimitive));
+  builder.add(std::move(rasterPrimitive));
   auto counted = gman::make<CountedPrimitive>();
   auto const* const added = static_cast<GMANPrimitive const*>(counted.get());
-  world.add(std::move(counted));
+  builder.add(std::move(counted));
+  const auto world = std::move(builder).freeze();
   check(walk(world) == std::vector<GMANPrimitive const*>{added},
         "a world handed each empty owner holds only the primitive added after them");
 }

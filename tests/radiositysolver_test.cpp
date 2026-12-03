@@ -304,12 +304,13 @@ void testClosedSphere() {
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
   const auto light = pointLight(centre, kSphereIntensity);
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = gman::make<GMANRaySphere>((RtFloat)kSphereRadius, (RtFloat)-kSphereRadius, (RtFloat)kSphereRadius,
                                           360.0f, GMANParameterList(), translation(0, 0, kSphereCentreZ));
   sphere->setAppearance(opaqueAppearance({&light}));
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -354,14 +355,15 @@ void testCubeClosure() {
   const auto opaque = opaqueAppearance({});
   auto const at = [&](double x, double y, double z) { return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(cz + z)); };
 
-  auto world = GMANWorld();
-  world.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, opaque));
-  world.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, opaque));
-  world.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, opaque));
-  world.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, opaque));
-  world.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, opaque));
-  world.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, opaque));
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, opaque));
+  builder.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, opaque));
+  builder.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, opaque));
+  builder.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, opaque));
+  builder.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, opaque));
+  builder.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, opaque));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -404,19 +406,20 @@ void testCubeClosure() {
 // opacity covering every A-B segment. Returns B's facing-side mean H_ind.
 GMANColor transmittedIndirect(bool withMiddle, GMANColor const& middleOs) {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.25f), 1.0);
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto squareAOwner = polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light}));
   auto* const squareA = squareAOwner.get();
   auto squareBOwner = polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({}));
   auto* const squareB = squareBOwner.get();
-  world.add(std::move(squareAOwner));
-  world.add(std::move(squareBOwner));
+  builder.add(std::move(squareAOwner));
+  builder.add(std::move(squareBOwner));
   if (withMiddle) {
     auto middle = opaqueAppearance({});
     middle.Os = middleOs;
-    world.add(polygon(squareXY(-0.5, 1.5, -0.5, 1.5, 5.5), middle));
+    builder.add(polygon(squareXY(-0.5, 1.5, -0.5, 1.5, 5.5), middle));
   }
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -463,9 +466,10 @@ struct LitSquare {
 LitSquare solveLitSquare(bool reversed) {
   const auto lightPosition = GMANPoint(0.3f, 0.6f, 6.0f);
   const auto light = pointLight(lightPosition, 1.0);
-  auto world = GMANWorld();
-  world.add(polygon(squareXY(0, 1, 0, 1, 5, reversed), opaqueAppearance({&light})));
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5, reversed), opaqueAppearance({&light})));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -504,16 +508,17 @@ void testLitFromOutside() {
   const auto lightPosition = GMANPoint(3.0f, 2.0f, 5.5f);
   const auto light = pointLight(lightPosition, kOutsideIntensity);
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), translation(0, 0, 5));
   auto* const sphere = sphereOwner.get();
   sphere->setAppearance(opaqueAppearance({&light}));
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   const auto floorCorners = std::vector<GMANPoint>{GMANPoint(-1.4f, -1.3f, 3.6f), GMANPoint(1.4f, -1.3f, 3.6f),
                                                    GMANPoint(1.4f, -1.3f, 6.4f), GMANPoint(-1.4f, -1.3f, 6.4f)};
   auto floor = polygon(floorCorners, opaqueAppearance({&light}));
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -588,9 +593,10 @@ void testLitFromOutside() {
 void testNoDirectPower() {
   const auto lightPosition = GMANPoint(0.5f, 0.5f, 6.0f);
   const auto light = pointLight(lightPosition, 1.0);
-  auto world = GMANWorld();
-  world.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -643,9 +649,10 @@ bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std
 
 void testRejectsBadInput() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 6.0f), 1.0);
-  auto world = GMANWorld();
-  world.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
@@ -675,28 +682,30 @@ class Enclosure {
 public:
   explicit Enclosure(RtFloat maxEdge)
       : light(pointLight(GMANPoint(0.0f, 1.2f, (RtFloat)kEnclosureCentreZ), kEnclosureIntensity)), occluder(bvh) {
+    auto builder = gman::WorldBuilder();
     const auto h = kEnclosureEdge / 2;
     const auto lit = opaqueAppearance({&light});
     auto const at = [](double x, double y, double z) {
       return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(kEnclosureCentreZ + z));
     };
-    world.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, lit));
-    world.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, lit));
-    world.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, lit));
-    world.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, lit));
-    world.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, lit));
-    world.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, lit));
+    builder.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, lit));
+    builder.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, lit));
+    builder.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, lit));
+    builder.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, lit));
+    builder.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, lit));
+    builder.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, lit));
 
     auto sphere = gman::make<GMANRaySphere>((RtFloat)kEnclosureSphereRadius, (RtFloat)-kEnclosureSphereRadius,
                                             (RtFloat)kEnclosureSphereRadius, 360.0f, GMANParameterList(),
                                             translation(-0.8, -1.0, kEnclosureCentreZ));
     sphere->setAppearance(lit);
-    world.add(std::move(sphere));
+    builder.add(std::move(sphere));
 
     auto blocker = opaqueAppearance({});
     blocker.Os = GMANColor((RtFloat)kEnclosureBlockerOs, (RtFloat)kEnclosureBlockerOs, (RtFloat)kEnclosureBlockerOs);
-    world.add(polygon({at(1.0, -0.5, -1.0), at(1.0, -0.5, 1.0), at(1.0, 1.8, 1.0), at(1.0, 1.8, -1.0)}, blocker));
+    builder.add(polygon({at(1.0, -0.5, -1.0), at(1.0, -0.5, 1.0), at(1.0, 1.8, 1.0), at(1.0, 1.8, -1.0)}, blocker));
 
+    world = std::move(builder).freeze();
     bvh.build(world);
     mesh.build(world, maxEdge);
     reflectance = uniformReflectance(mesh.getElementCount(), kEnclosureReflectance);

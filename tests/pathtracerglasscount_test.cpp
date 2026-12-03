@@ -198,20 +198,21 @@ void testGlassPaneCountsOnce() {
   auto viewingSys = gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   auto renderer = GMANPathtraceRenderer();
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   floor->setAppearance(floorAppearance());
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addEmittingSphere(world, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
+  addEmittingSphere(builder, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
 
   auto paneOwner = buildGlassPane(1.0f);
   auto* const pane = paneOwner.get();
-  world.add(std::move(paneOwner));
+  builder.add(std::move(paneOwner));
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
   const auto attr = GMANAttributes();
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "glass pane: droppedPathCount() is 0");
 
@@ -262,21 +263,22 @@ std::unique_ptr<GMANFrameBuffer> renderGlassPanePair(bool misEnabled) {
   auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   auto renderer = std::make_unique<GMANPathtraceRenderer>();
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   renderer->setMultipleImportanceSampling(misEnabled);
 
   auto floor = buildFloor();
   floor->setAppearance(floorAppearance());
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   const auto areaLight =
       GMANLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
-  addEmittingSphere(world, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
+  addEmittingSphere(builder, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
 
-  world.add(buildHorizontalGlassPane(kPairPaneOs));
+  builder.add(buildHorizontalGlassPane(kPairPaneOs));
 
   auto frameBuffer = std::make_unique<GMANFrameBuffer>(kPairRes, kPairRes, options.getBackground());
   const auto attr = GMANAttributes();
+  const auto world = std::move(builder).freeze();
   renderer->render(world, frameBuffer.get(), &viewingSys, options, attr);
   check(renderer->droppedPathCount() == 0, "glass pane pair: droppedPathCount() is 0");
   return frameBuffer;
@@ -292,10 +294,11 @@ std::unique_ptr<GMANFrameBuffer> renderGlassPanePair(bool misEnabled) {
 void checkNextEventWeightWellBelowOne() {
   constexpr std::uint32_t kDraws = 1024u;
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   const auto areaLight =
       GMANLight(GMAN_LIGHT_AREA, GMANColor(kBigAreaLe, kBigAreaLe, kBigAreaLe), GMANPoint(), GMANVector());
-  addEmittingSphere(world, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
+  addEmittingSphere(builder, areaLight, kBigSphereRadius, kBigSphereCentreX, kBigSphereCentreY, kBigSphereCentreZ);
+  const auto world = std::move(builder).freeze();
   const auto emitters = gman::emitters(world);
   check(emitters.size() == 1, "glass pane pair: the validity check's own world has exactly one emitter");
 

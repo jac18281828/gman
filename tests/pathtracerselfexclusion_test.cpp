@@ -128,7 +128,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
 
   GMANPathtraceRenderer renderer;
 
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
 
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, kDiskZ);
@@ -148,10 +148,11 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
   appearance.areaLight = &areaLight;
   appearance.lights = {&distantLight};
   disk->setAppearance(appearance);
-  world.add(std::move(diskOwner));
+  builder.add(std::move(diskOwner));
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   droppedCount = renderer.droppedPathCount();
 
@@ -227,7 +228,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, kFov, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   renderer.setMultipleImportanceSampling(misEnabled);
 
   GMANMatrix4 place;
@@ -244,12 +245,12 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.areaLight = &diskLight;
   disk->setAppearance(appearance);
-  world.add(std::move(diskOwner));
+  builder.add(std::move(diskOwner));
 
   GMANLight const sphereLight(GMAN_LIGHT_AREA, GMANColor(kPairSphereLe, kPairSphereLe, kPairSphereLe), GMANPoint(),
                               GMANVector());
   auto* const sphere =
-      addEmittingSphere(world, sphereLight, kPairSphereRadius, kPairSphereX, kPairSphereY, kPairSphereZ);
+      addEmittingSphere(builder, sphereLight, kPairSphereRadius, kPairSphereX, kPairSphereY, kPairSphereZ);
 
   PairRender result;
   for (auto py = 0; py < kPairRes; ++py) {
@@ -270,6 +271,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
 
   result.frameBuffer = std::make_unique<GMANFrameBuffer>(kPairRes, kPairRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, result.frameBuffer.get(), &viewingSys, options, attr);
   result.droppedCount = renderer.droppedPathCount();
   return result;

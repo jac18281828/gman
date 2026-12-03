@@ -226,20 +226,24 @@ public:
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     appearance.lights = {&light_};
     sphere->setAppearance(appearance);
-    world_.add(std::move(sphere));
+    builder_.add(std::move(sphere));
   }
 
   // Adds an extra primitive before build(); ownership passes to the
   // fixture's own world, matching sphereAt's own convention.
-  void addPrimitive(gman::Owned<GMANPrimitive> primitive) { world_.add(std::move(primitive)); }
+  void addPrimitive(gman::Owned<GMANPrimitive> primitive) { builder_.add(std::move(primitive)); }
 
-  void build() { bvh.build(world_); }
+  void build() {
+    world_ = std::move(builder_).freeze();
+    bvh.build(world_);
+  }
 
   LambertianTestShader shader;
   GMANRayBVH bvh;
   GMANRayOccluder occluder;
 
 private:
+  gman::WorldBuilder builder_;
   GMANWorld world_;
   GMANLight light_;
 };
@@ -274,12 +278,13 @@ public:
     appearance.shader = asAppearanceShader(shader);
     appearance.Os = os;
     disk->setAppearance(appearance);
-    world_.add(std::move(disk));
+    builder_.add(std::move(disk));
   }
 
   GMANColor trace(GMANColor const& background) {
     auto bvh = GMANRayBVH();
-    bvh.build(world_);
+    const auto world = std::move(builder_).freeze();
+    bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
     const auto cameraToWorld = GMANMatrix4();
     const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
@@ -287,7 +292,7 @@ public:
   }
 
 private:
-  GMANWorld world_;
+  gman::WorldBuilder builder_;
 };
 
 GMANColor channelScaled(GMANColor const& a, GMANColor const& b) {
@@ -303,16 +308,17 @@ GMANColor sum(GMANColor const& a, GMANColor const& b) {
 // without touching the sentinel shader at all: a mutated depth guard
 // would reach it and return the sentinel colour instead.
 void checkDepthLimitTermination() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
   auto shader = FixedColorShader(GMANColor(0.9f, 0.1f, 0.1f));
   auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -326,16 +332,17 @@ void checkDepthLimitTermination() {
 // Check 2: a GMANRayTracer at depth == 0, trace()ing a direction that
 // clears every primitive, returns background, not black.
 void checkEscapeReturnsBackground() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
   auto shader = FixedColorShader(GMANColor(0.9f, 0.1f, 0.1f));
   auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -397,7 +404,7 @@ void checkRealHitMatchesDirectShade() {
 // distinguishable from a genuine escape to a distinct background.
 void checkSelfShadowSweepAppliesOffset() {
   const auto radius = 3.0f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = sphereAt(radius, 0.0f, 0.0f, 0.0f);
   auto* const sphere = sphereOwner.get();
   auto shader = AmbientTestShader();
@@ -408,9 +415,10 @@ void checkSelfShadowSweepAppliesOffset() {
   const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   appearance.lights = {&ambient};
   sphere->setAppearance(appearance);
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -471,16 +479,17 @@ void checkSelfShadowSweepAppliesOffset() {
 // (depths 0-3) before the depth-4 trace() call short-circuits.
 void checkDepthCountsCorrectly() {
   const auto radius = 5.0f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(radius, 0.0f, 0.0f, 0.0f);
   auto shader = RecursionCountingMirror();
   auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -571,7 +580,7 @@ void checkNestedOccluderShadowsBlocker() {
 void checkLargeSphereRendererPathAppliesMagnitude() {
   const auto radius = 1000.0f;
   const auto centreZ = radius + 5.0f;
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphereOwner = sphereAt(radius, 0.0f, 0.0f, centreZ);
   auto* const sphere = sphereOwner.get();
   auto shader = LambertianTestShader();
@@ -589,9 +598,10 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
                                GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
   appearance.lights = {&light};
   sphere->setAppearance(appearance);
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -644,7 +654,7 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
 // bound -- the primary-hit wiring GMANRayTracer::trace's own
 // gman::shade call carries.
 void checkIndirectPassReachesPrimaryHit() {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
   auto shader = AmbientTestShader();
   auto appearance = gman::Appearance();
@@ -652,9 +662,10 @@ void checkIndirectPassReachesPrimaryHit() {
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
@@ -703,14 +714,14 @@ void checkIndirectPassReachesChildTracer() {
                                    mirrorHit.point.getY() + reflected.getY() * farDistance,
                                    mirrorHit.point.getZ() + reflected.getZ() * farDistance);
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto mirrorSphere = sphereAt(1.0f, 0.3f, 0.0f, 5.0f);
   auto mirrorShader = PerfectMirrorShader();
   auto mirrorAppearance = gman::Appearance();
   mirrorAppearance.shader = asAppearanceShader(mirrorShader);
   mirrorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   mirrorSphere->setAppearance(mirrorAppearance);
-  world.add(std::move(mirrorSphere));
+  builder.add(std::move(mirrorSphere));
 
   auto farSphere = sphereAt(farRadius, farCentre.getX(), farCentre.getY(), farCentre.getZ());
   auto farShader = AmbientTestShader();
@@ -719,9 +730,10 @@ void checkIndirectPassReachesChildTracer() {
   farAppearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   farAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   farSphere->setAppearance(farAppearance);
-  world.add(std::move(farSphere));
+  builder.add(std::move(farSphere));
 
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();

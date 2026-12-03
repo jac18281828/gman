@@ -66,10 +66,11 @@ int main() {
 
   auto cylinderOwner = gman::make<CountingCylinder>(radius, zmin, zmax, 360.0, GMANParameterList());
   auto* const cylinder = cylinderOwner.get();
-  GMANWorld world;
-  world.add(std::move(cylinderOwner));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(cylinderOwner));
 
   GMANRadiosityMesh mesh;
+  const auto world = std::move(builder).freeze();
   mesh.build(world, maxEdgeLength);
 
   check(mesh.getElementCount() == GMANRadiosityMesh::kMaxDivisions * GMANRadiosityMesh::kMaxDivisions,

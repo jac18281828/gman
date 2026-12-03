@@ -111,14 +111,14 @@ void testFarSideOfPreviewPoint() {
   auto viewingSys = gman::VSPerspective(kFloorRes, kFloorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance floorAppearance;
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(kFarSideCentreX, kFarSideCentreY, kFarSideCentreZ);
@@ -130,10 +130,11 @@ void testFarSideOfPreviewPoint() {
   sphereAppearance.areaLight = &areaLight;
   sphereAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(sphereAppearance);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto frameBuffer = GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "far side of the preview point: droppedPathCount() is 0");
 

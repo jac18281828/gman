@@ -67,15 +67,15 @@ GMANOptions::ScreenWindowStruct squareScreenWindow() {
   return sw;
 }
 
-GMANPrimitive* addSphereAt(GMANRaytraceRenderer& renderer, GMANWorld& world, GMANOptions& options, GMANAttributes& attr,
-                           RtFloat centreZ) {
+GMANPrimitive* addSphereAt(GMANRaytraceRenderer& renderer, gman::WorldBuilder& builder, GMANOptions& options,
+                           GMANAttributes& attr, RtFloat centreZ) {
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(0.0, 0.0, centreZ);
   auto transform = makeTransform(place);
   auto sphereOwner =
       renderer.getPrimitiveFactory()->getRSSphere(1.0, -1.0, 1.0, 360.0, GMANParameterList(), options, attr, transform);
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   return sphere;
 }
 
@@ -92,15 +92,16 @@ void testNearerOverlappingSphereWins() {
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
   GMANRaytraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANAttributes attr;
   // Near sphere occupies camera-space z in [4, 6]; far sphere [4.8, 6.8].
   // They overlap in [4.8, 6], so a farther-wins comparison still reports a
   // hit -- the wrong one -- rather than failing to hit at all.
-  addSphereAt(renderer, world, options, attr, 5.0);
-  addSphereAt(renderer, world, options, attr, 5.8);
+  addSphereAt(renderer, builder, options, attr, 5.0);
+  addSphereAt(renderer, builder, options, attr, 5.8);
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   const auto centreDepth = renderer.getDepth(kRes / 2, kRes / 2);
@@ -125,11 +126,12 @@ void testOffAxisDepthIsCameraSpaceZ() {
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
 
   GMANRaytraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANAttributes attr;
-  addSphereAt(renderer, world, options, attr, 5.0);
+  addSphereAt(renderer, builder, options, attr, 5.0);
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   const auto px = kRes / 2 + 3;
@@ -175,7 +177,7 @@ int main() {
 
   GMANRaytraceRenderer renderer;
 
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
 
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(0.0, 0.0, 5.0);
@@ -184,9 +186,10 @@ int main() {
   GMANAttributes attr;
   auto sphere =
       renderer.getPrimitiveFactory()->getRSSphere(1.0, -1.0, 1.0, 360.0, GMANParameterList(), options, attr, transform);
-  world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   const auto centreDepth = renderer.getDepth(kRes / 2, kRes / 2);

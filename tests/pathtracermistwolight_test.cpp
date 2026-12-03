@@ -156,23 +156,24 @@ void renderTwoLightFloor(std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
       new gman::VSPerspective(kFloorRes, kFloorRes, biasedScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance floorAppearance;
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
   floorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   floor->setAppearance(floorAppearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   GMANLight const areaLight1(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addEmittingSphere(world, areaLight1, kSphere1Radius, kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
+  addEmittingSphere(builder, areaLight1, kSphere1Radius, kSphere1CentreX, kSphere1CentreY, kSphere1CentreZ);
 
   GMANLight const areaLight2(GMAN_LIGHT_AREA, GMANColor(kSphere2Le, kSphere2Le, kSphere2Le), GMANPoint(), GMANVector());
-  addEmittingSphere(world, areaLight2, kSphere2Radius, kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
+  addEmittingSphere(builder, areaLight2, kSphere2Radius, kSphere2CentreX, kSphere2CentreY, kSphere2CentreZ);
 
   frameBufferOut.reset(new GMANFrameBuffer(kFloorRes, kFloorRes, options.getBackground()));
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, frameBufferOut.get(), viewingSysOut.get(), options, attr);
   droppedOut = renderer.droppedPathCount();
 }

@@ -111,7 +111,7 @@ void testAmbientLightSkipped() {
 
   std::shared_ptr<GMANSurfaceShader const> const shader = loadShader("matte", matteParams(1.0f));
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   gman::Appearance appearance;
   appearance.shader = shader;
@@ -119,10 +119,11 @@ void testAmbientLightSkipped() {
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = lights;
   floor->setAppearance(appearance);
-  world.add(std::move(floor));
+  builder.add(std::move(floor));
 
   GMANFrameBuffer frameBuffer(16, 16, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
   bool everyPixelBlack = true;
@@ -155,7 +156,7 @@ void testAmbientLightSkipped() {
   GMANLight const ambient2(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   std::vector<GMANLight const*> const twoAmbient = {&ambient, &ambient2};
   GMANPathtraceRenderer renderer2;
-  GMANWorld world2;
+  auto builder2 = gman::WorldBuilder();
   auto floor2 = buildFloor();
   gman::Appearance appearance2;
   appearance2.shader = shader;
@@ -163,9 +164,10 @@ void testAmbientLightSkipped() {
   appearance2.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance2.lights = twoAmbient;
   floor2->setAppearance(appearance2);
-  world2.add(std::move(floor2));
+  builder2.add(std::move(floor2));
 
   GMANFrameBuffer frameBuffer2(16, 16, options.getBackground());
+  const auto world2 = std::move(builder2).freeze();
   renderer2.render(world2, &frameBuffer2, &viewingSys, options, attr);
 
   setLogFile("/dev/null");

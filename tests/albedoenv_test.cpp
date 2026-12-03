@@ -151,9 +151,10 @@ public:
 
 // ---- check 1: hitSurfacePoint's field mapping off a real BVH hit ----
 void testHitSurfacePointFieldMapping() {
-  GMANWorld world;
-  world.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   GMANRay const ray(GMANPoint(0.2f, 0.3f, -5.0f), GMANVector(0.0f, -0.05f, 1.0f));
@@ -204,9 +205,10 @@ void testParityOnSphere() {
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = {&light};
 
-  GMANWorld world;
-  world.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
+  auto builder = gman::WorldBuilder();
+  builder.add(gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), identityTransform()));
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   GMANRay const ray(GMANPoint(0.15f, -0.2f, -5.0f), GMANVector(0.03f, 0.02f, 1.0f));
@@ -253,9 +255,10 @@ void testParityOnTexturedPolygon() {
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.lights = {&light};
 
-  GMANWorld world;
-  world.add(squareWithSt());
+  auto builder = gman::WorldBuilder();
+  builder.add(squareWithSt());
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
 
   GMANRay const ray(GMANPoint(0.5f, 0.25f, -5.0f), GMANVector(0.0f, 0.0f, 1.0f));

@@ -102,7 +102,9 @@ struct MeshWorld {
       : light(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector()) {
     auto owned = buildTaggedMesh(specs, areaLightAppearance(light));
     mesh = owned.get();
-    world.add(std::move(owned));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(owned));
+    world = std::move(builder).freeze();
   }
 };
 

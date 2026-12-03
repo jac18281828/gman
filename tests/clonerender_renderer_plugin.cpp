@@ -64,11 +64,10 @@ public:
 
   RtVoid render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                 GMANOptions const& options, GMANAttributes const& attributes) override {
-    auto secondClone = [&world] {
-      const auto firstClone = world.clone();
-      return firstClone.clone();
+    const auto secondClone = [&world] {
+      const auto firstClone = world.clone().freeze();
+      return firstClone.clone().freeze();
     }();
-    secondClone.freeze();
     loaded.render(secondClone, frameBuffer, viewingSys, options, attributes);
   }
 

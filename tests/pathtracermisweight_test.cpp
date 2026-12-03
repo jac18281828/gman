@@ -87,10 +87,11 @@ std::vector<gman::Emitter> buildTwoLightEmitters(GMANWorld& world, GMANLight con
                                                  GMANRaySphere*& areaSphere) {
   auto hostOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   host = hostOwner.get();
+  auto builder = gman::WorldBuilder();
   gman::Appearance hostAppearance;
   hostAppearance.lights = {&pointLight};
   host->setAppearance(hostAppearance);
-  world.add(std::move(hostOwner));
+  builder.add(std::move(hostOwner));
 
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, -std::numbers::pi_v<RtFloat>);
@@ -100,8 +101,9 @@ std::vector<gman::Emitter> buildTwoLightEmitters(GMANWorld& world, GMANLight con
   gman::Appearance areaAppearance;
   areaAppearance.areaLight = &areaLight;
   areaSphere->setAppearance(areaAppearance);
-  world.add(std::move(areaSphereOwner));
+  builder.add(std::move(areaSphereOwner));
 
+  world = std::move(builder).freeze();
   return gman::emitters(world);
 }
 

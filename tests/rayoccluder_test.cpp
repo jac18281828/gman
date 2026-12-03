@@ -131,9 +131,10 @@ GMANColor walkThroughCentre(GMANRayOccluder const& occluder) {
 // ---- a shading occluder composites each blocker's shader-evaluated factor ----
 void testShadingOccluderMultipliesTwoCrossings() {
   const auto shader = DielectricShader();
-  auto world = GMANWorld();
-  world.add(sphereWith(shadedAppearance(shader)));
+  auto builder = gman::WorldBuilder();
+  builder.add(sphereWith(shadedAppearance(shader)));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   auto textureCache = gman::TextureCache();
   const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
@@ -151,9 +152,10 @@ void testShadingOccluderMultipliesTwoCrossings() {
 void testBvhOnlyOccluderIgnoresTheShader() {
   const auto shader = DielectricShader();
   {
-    auto world = GMANWorld();
-    world.add(sphereWith(shadedAppearance(shader)));
+    auto builder = gman::WorldBuilder();
+    builder.add(sphereWith(shadedAppearance(shader)));
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
@@ -165,9 +167,10 @@ void testBvhOnlyOccluderIgnoresTheShader() {
   {
     auto partial = shadedAppearance(shader);
     partial.Os = GMANColor(0.5f, 0.25f, 0.0f);
-    auto world = GMANWorld();
-    world.add(sphereWith(partial));
+    auto builder = gman::WorldBuilder();
+    builder.add(sphereWith(partial));
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
@@ -179,9 +182,10 @@ void testBvhOnlyOccluderIgnoresTheShader() {
 
 // ---- a shading occluder still blocks an opaque null-shader sphere ----
 void testShadingOccluderBlocksOpaqueNullShader() {
-  auto world = GMANWorld();
-  world.add(sphereAt(1.0f, 0.0f, 0.0f, 0.0f));
+  auto builder = gman::WorldBuilder();
+  builder.add(sphereAt(1.0f, 0.0f, 0.0f, 0.0f));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   auto textureCache = gman::TextureCache();
   const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
@@ -203,9 +207,10 @@ void testPointLightDistanceBoundsTheShadowRay() {
   {
     // GMANWorld owns what it holds and destroys it with itself,
     // so no primitive is deleted here.
-    auto world = GMANWorld();
-    world.add(sphereAt(1.0f, 0.0f, 0.0f, 15.0f)); // beyond the light
+    auto builder = gman::WorldBuilder();
+    builder.add(sphereAt(1.0f, 0.0f, 0.0f, 15.0f)); // beyond the light
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
@@ -218,9 +223,10 @@ void testPointLightDistanceBoundsTheShadowRay() {
   }
 
   {
-    auto world = GMANWorld();
-    world.add(sphereAt(1.0f, 0.0f, 0.0f, 5.0f)); // between P and the light
+    auto builder = gman::WorldBuilder();
+    builder.add(sphereAt(1.0f, 0.0f, 0.0f, 5.0f)); // between P and the light
     auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
@@ -239,13 +245,14 @@ void testPointLightDistanceBoundsTheShadowRay() {
 // hit points carry that scale's coordinate magnitude, the way a scaled
 // RIB scene would.
 void testSelfShadowAtScale(RtFloat scale) {
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   // sphereAt returns an owner that world takes over; the world destroys
   // the sphere with itself.
   auto sphereOwner = sphereAt(scale, 0.0f, 0.0f, 0.0f);
   auto* const sphere = sphereOwner.get();
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
 
@@ -307,9 +314,10 @@ void testBlockerRelightsAtScale(RtFloat scale) {
   const auto distance = gman::magnitude(towardLight);
   towardLight = gman::normalized(towardLight).value_or(towardLight);
 
-  auto world = GMANWorld();
-  world.add(sphereAt(scale, 0.4f * scale, 0.0f, 5.0f * scale)); // between P and the light, off-axis
+  auto builder = gman::WorldBuilder();
+  builder.add(sphereAt(scale, 0.4f * scale, 0.0f, 5.0f * scale)); // between P and the light, off-axis
   auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
 

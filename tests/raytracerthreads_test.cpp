@@ -50,6 +50,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -285,7 +286,8 @@ struct TracedScene {
   gman::VSPerspective viewingSys;
   GMANFrameBuffer frameBuffer;
   GMANRaytraceRenderer renderer;
-  GMANWorld world;
+  gman::WorldBuilder builder;
+  std::optional<GMANWorld> world;
 
   TracedScene(FrameSize const& size, RtFloat pixelSamples, RtFloat fov, RtFloat nearClip, RtFloat farClip,
               GMANPoint const& lightPosition, RtFloat intensity)
@@ -310,7 +312,7 @@ struct TracedScene {
     auto polygon =
         gman::make<GMANRayPolygon>(std::vector<GMANPoint>(corners.begin(), corners.end()), GMANParameterList());
     polygon->setAppearance(look);
-    world.add(std::move(polygon));
+    builder.add(std::move(polygon));
   }
 
   void addSphere(GMANPoint const& centre, RtFloat radius, gman::Appearance const& look) {
@@ -319,13 +321,16 @@ struct TracedScene {
     const auto transform = makeTransform(place);
     auto sphere = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
     sphere->setAppearance(look);
-    world.add(std::move(sphere));
+    builder.add(std::move(sphere));
   }
 
   void render(RtInt workers) {
     renderer.setWorkers(workers);
     GMANAttributes const attributes;
-    renderer.render(world, &frameBuffer, &viewingSys, options, attributes);
+    if (!world) {
+      world = std::move(builder).freeze();
+    }
+    renderer.render(*world, &frameBuffer, &viewingSys, options, attributes);
   }
 };
 
@@ -410,7 +415,7 @@ struct EmitterScene : TracedScene {
       look.areaLight = &emitted;
     }
     disk->setAppearance(look);
-    world.add(std::move(disk));
+    builder.add(std::move(disk));
   }
 };
 

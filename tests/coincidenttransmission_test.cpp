@@ -79,14 +79,15 @@ gman::Owned<GMANRayPolygon> squareAt(RtFloat z) {
 } // namespace
 
 int main() {
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   // GMANWorld owns what it holds and deletes it on
   // destruction, so every square is heap-allocated rather than a stack
   // object.
   for (int i = 0; i < kLayerCount; ++i) {
-    world.add(squareAt(kFirstLayerZ + (RtFloat)i * kLayerSpacing));
+    builder.add(squareAt(kFirstLayerZ + (RtFloat)i * kLayerSpacing));
   }
   GMANRayBVH bvh;
+  const auto world = std::move(builder).freeze();
   bvh.build(world);
   GMANRayOccluder const occluder(bvh);
 

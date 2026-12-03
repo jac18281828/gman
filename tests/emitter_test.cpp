@@ -109,15 +109,16 @@ struct EmitterWorld {
   GMANLight pointLight{GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector()};
 };
 
-std::unique_ptr<EmitterWorld> buildEmitterWorld() {
+std::unique_ptr<EmitterWorld> buildEmitterWorld(gman::Owned<GMANPrimitive> extra = nullptr) {
   auto w = std::make_unique<EmitterWorld>();
+  auto builder = gman::WorldBuilder();
 
   auto sphere = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
   w->sphere = sphere.get();
   auto sphereAppearance = gman::Appearance();
   sphereAppearance.areaLight = &w->sphereLight;
   w->sphere->setAppearance(sphereAppearance);
-  w->world.add(std::move(sphere));
+  builder.add(std::move(sphere));
 
   const auto polyVerts = std::vector<GMANPoint>{GMANPoint(-1.0f, -1.0f, 10.0f), GMANPoint(1.0f, -1.0f, 10.0f),
                                                 GMANPoint(1.0f, 1.0f, 10.0f), GMANPoint(-1.0f, 1.0f, 10.0f)};
@@ -126,26 +127,28 @@ std::unique_ptr<EmitterWorld> buildEmitterWorld() {
   auto polygonAppearance = gman::Appearance();
   polygonAppearance.areaLight = &w->polygonLight;
   w->polygon->setAppearance(polygonAppearance);
-  w->world.add(std::move(polygon));
+  builder.add(std::move(polygon));
 
   auto degenerate = gman::make<GMANRaySphere>(0.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   w->degenerate = degenerate.get();
   auto degenerateAppearance = gman::Appearance();
   degenerateAppearance.areaLight = &w->degenerateLight;
   w->degenerate->setAppearance(degenerateAppearance);
-  w->world.add(std::move(degenerate));
+  builder.add(std::move(degenerate));
 
   auto ordinary = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   w->ordinary = ordinary.get();
   auto ordinaryAppearance = gman::Appearance();
   ordinaryAppearance.lights = {&w->pointLight};
   w->ordinary->setAppearance(ordinaryAppearance);
-  w->world.add(std::move(ordinary));
+  builder.add(std::move(ordinary));
 
   auto secondOrdinary = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   w->secondOrdinary = secondOrdinary.get();
   w->secondOrdinary->setAppearance(ordinaryAppearance);
-  w->world.add(std::move(secondOrdinary));
+  builder.add(std::move(secondOrdinary));
+  builder.add(std::move(extra));
+  w->world = std::move(builder).freeze();
 
   return w;
 }
@@ -207,12 +210,13 @@ void testAmbientLightsFirstSeen() {
   otherAppearance.lights = {&second, &first};
   otherSphere->setAppearance(otherAppearance);
 
-  GMANWorld world;
-  world.add(std::move(sphere));
-  world.add(std::move(otherSphere));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(sphere));
+  builder.add(std::move(otherSphere));
 
   auto ambientLights = std::vector<GMANLight const*>{&stale};
   check(ambientLights.size() == 1, "ambient lights: the vector holds an entry before the call");
+  const auto world = std::move(builder).freeze();
   auto const list = gman::emitters(world, &ambientLights);
 
   check(ambientLights == std::vector<GMANLight const*>{&first, &second},
@@ -250,18 +254,19 @@ void testSingularEnumeration() {
   auto flatDiskAppearance = gman::Appearance();
   flatDiskAppearance.areaLight = &flatDiskLight;
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto regularOwner = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList());
   auto* const regular = regularOwner.get();
   regular->setAppearance(regularAppearance);
-  world.add(std::move(regularOwner));
+  builder.add(std::move(regularOwner));
   auto flatSphere = gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList(), singular);
   flatSphere->setAppearance(flatSphereAppearance);
-  world.add(std::move(flatSphere));
+  builder.add(std::move(flatSphere));
   auto flatDisk = gman::make<GMANRayDisk>(0.0f, 1.0f, 360.0f, GMANParameterList(), singular);
   flatDisk->setAppearance(flatDiskAppearance);
-  world.add(std::move(flatDisk));
+  builder.add(std::move(flatDisk));
 
+  const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
 
   setLogFile("/dev/null");
@@ -341,8 +346,9 @@ void testPower() {
   appearance.areaLight = &light;
   fullSphere->setAppearance(appearance);
 
-  auto world = GMANWorld();
-  world.add(std::move(fullSphere));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(fullSphere));
+  const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   check(list.size() == 1, "power: one area emitter enumerated");
 
@@ -378,8 +384,9 @@ void testPower() {
   deltaAppearance.lights = {&pointLight};
   deltaSphere->setAppearance(deltaAppearance);
 
-  auto deltaWorld = GMANWorld();
-  deltaWorld.add(std::move(deltaSphere));
+  auto deltaBuilder = gman::WorldBuilder();
+  deltaBuilder.add(std::move(deltaSphere));
+  const auto deltaWorld = std::move(deltaBuilder).freeze();
   const auto deltaList = gman::emitters(deltaWorld);
   check(deltaList.size() == 1, "power: one delta emitter enumerated");
   check(deltaList[0].power == 0.0f, "power: a delta emitter's power is exactly 0");
@@ -485,8 +492,9 @@ void testScaledSphere(RtFloat scale, std::uint32_t dim) {
   appearance.areaLight = &light;
   sphere->setAppearance(appearance);
 
-  auto world = GMANWorld();
-  world.add(std::move(sphere));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(sphere));
+  const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   check(list.size() == 1, "scaled sphere: one area emitter enumerated");
 
@@ -541,8 +549,9 @@ void testScaledDisk() {
   appearance.areaLight = &light;
   disk->setAppearance(appearance);
 
-  auto world = GMANWorld();
-  world.add(std::move(diskOwner));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(diskOwner));
+  const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   check(list.size() == 1, "scaled disk: one area emitter enumerated");
 
@@ -714,10 +723,9 @@ void testPolygonEnumeration() {
   setScreenOutput(false);
 
   const auto meshLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
-  const auto w = buildEmitterWorld();
   auto mesh = buildTaggedMesh(solidFaces(unevenPanel(0.0f)), areaLightAppearance(meshLight));
   auto const* const meshShape = mesh.get();
-  w->world.add(std::move(mesh));
+  const auto w = buildEmitterWorld(std::move(mesh));
   const auto list = gman::emitters(w->world);
 
   setLogFile("/dev/null");
@@ -872,19 +880,20 @@ void testEmitterIndex() {
   const auto pointLight =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(5.0f, 5.0f, 5.0f), GMANPoint(0.0f, 0.0f, -5.0f), GMANVector());
 
-  auto world = GMANWorld();
+  auto builder = gman::WorldBuilder();
   auto taggedOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   auto* const taggedSphere = taggedOwner.get();
   taggedSphere->setAppearance(areaLightAppearance(sphereLight));
-  world.add(std::move(taggedOwner));
+  builder.add(std::move(taggedOwner));
   auto mesh = buildTaggedMesh(solidFaces(unevenPanel(0.0f)), areaLightAppearance(meshLight));
   auto const* const meshShape = mesh.get();
-  world.add(std::move(mesh));
+  builder.add(std::move(mesh));
   auto untaggedOwner = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList());
   auto* const untaggedSphere = untaggedOwner.get();
-  world.add(std::move(untaggedOwner));
+  builder.add(std::move(untaggedOwner));
   const auto bare = GMANRayPolygon(upRectangle(-1.0f, 1.0f, -1.0f, 1.0f, 3.0f), GMANParameterList());
 
+  const auto world = std::move(builder).freeze();
   auto list = gman::emitters(world);
   check(list.size() == 2 && list[0].shape == taggedSphere && list[1].shape == meshShape,
         "emitter index: the tagged sphere and the mesh are the world's two emitters");

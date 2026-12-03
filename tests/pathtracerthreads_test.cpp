@@ -219,8 +219,10 @@ struct SphereLitFloor {
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     appearance.lights = {&pointLight};
     floor->setAppearance(appearance);
-    world.add(std::move(floor));
-    addEmittingSphere(world, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(floor));
+    addEmittingSphere(builder, areaLight, kSphereRadius, kSphereCentreX, kSphereCentreY, kSphereCentreZ);
+    world = std::move(builder).freeze();
 
     renderer.setWorkers(workers);
   }
@@ -378,7 +380,9 @@ struct DropScene {
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     appearance.lights = {&light};
     sphere->setAppearance(appearance);
-    world.add(std::move(sphere));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(sphere));
+    world = std::move(builder).freeze();
     renderer.setWorkers(workers);
   }
 
@@ -472,7 +476,9 @@ struct MissingTextureQuad {
                                           GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
     auto quad = gman::make<GMANRayPolygon>(verts, GMANParameterList());
     quad->setAppearance(paintedPlasticAppearance(kMissingTexture));
-    world.add(std::move(quad));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(quad));
+    world = std::move(builder).freeze();
     renderer.setWorkers(workers);
   }
 

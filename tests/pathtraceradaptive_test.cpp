@@ -249,13 +249,15 @@ struct FloorScene {
       appearance.lights = {&distantLight};
     }
     floor->setAppearance(appearance);
-    world.add(std::move(floor));
+    auto builder = gman::WorldBuilder();
+    builder.add(std::move(floor));
     if (lighting == Lighting::emittingDisk) {
-      addEmittingDisk();
+      addEmittingDisk(builder);
     }
+    world = std::move(builder).freeze();
   }
 
-  void addEmittingDisk() {
+  void addEmittingDisk(gman::WorldBuilder& builder) {
     GMANMatrix4 place;
     place = place * gman::rot<RtFloat>(GMANRadians(kDiskTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(kDiskCentreX, kDiskCentreY, kDiskCentreZ);
@@ -265,7 +267,7 @@ struct FloorScene {
     appearance.areaLight = &areaLight;
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
     disk->setAppearance(appearance);
-    world.add(std::move(disk));
+    builder.add(std::move(disk));
   }
 
   Frame render(RtInt maximum, RtFloat variance, Minsamples const& minsamples = std::nullopt) {

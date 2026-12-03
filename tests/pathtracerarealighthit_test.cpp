@@ -112,7 +112,7 @@ bool cornersAllMissEmitter(gman::VSPerspective& viewingSys, int px, int py) {
   return true;
 }
 
-GMANRaySphere* addEmitterSphere(GMANWorld& world, GMANLight const& areaLight) {
+GMANRaySphere* addEmitterSphere(gman::WorldBuilder& builder, GMANLight const& areaLight) {
   GMANMatrix4 place;
   place = place * gman::trans<RtFloat>(0.0, 0.0, kEmitterCentreZ);
   const auto transform = makeTransform(place);
@@ -124,7 +124,7 @@ GMANRaySphere* addEmitterSphere(GMANWorld& world, GMANLight const& areaLight) {
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   sphere->setAppearance(appearance);
-  world.add(std::move(sphereOwner));
+  builder.add(std::move(sphereOwner));
   return sphere;
 }
 
@@ -164,7 +164,7 @@ bool cornersAllOnBackDisk(gman::VSPerspective& viewingSys, int px, int py) {
   return true;
 }
 
-GMANRayDisk* addBackFacingDisk(GMANWorld& world, GMANLight const& areaLight) {
+GMANRayDisk* addBackFacingDisk(gman::WorldBuilder& builder, GMANLight const& areaLight) {
   GMANMatrix4 place;
   place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   place = place * gman::trans<RtFloat>(kBackDiskCentreX, 0.0f, kEmitterCentreZ);
@@ -176,7 +176,7 @@ GMANRayDisk* addBackFacingDisk(GMANWorld& world, GMANLight const& areaLight) {
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   disk->setAppearance(appearance);
-  world.add(std::move(diskOwner));
+  builder.add(std::move(diskOwner));
   return disk;
 }
 
@@ -192,14 +192,15 @@ void testDirectHit() {
   auto viewingSys = gman::VSPerspective(kDirectRes, kDirectRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addEmitterSphere(world, areaLight);
+  addEmitterSphere(builder, areaLight);
   GMANLight const backDiskLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addBackFacingDisk(world, backDiskLight);
+  addBackFacingDisk(builder, backDiskLight);
 
   auto frameBuffer = GMANFrameBuffer(kDirectRes, kDirectRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "direct hit: droppedPathCount() is 0");
 
@@ -302,9 +303,9 @@ void testMirrorBounce() {
   auto viewingSys = gman::VSPerspective(kMirrorRes, kMirrorRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  auto* emitter = addEmitterSphere(world, areaLight);
+  auto* emitter = addEmitterSphere(builder, areaLight);
 
   GMANMatrix4 mirrorPlace;
   mirrorPlace = mirrorPlace * gman::trans<RtFloat>(kMirrorCentreX, 0.0, kMirrorCentreZ);
@@ -317,10 +318,11 @@ void testMirrorBounce() {
   mirrorAppearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   mirrorAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
   mirror->setAppearance(mirrorAppearance);
-  world.add(std::move(mirrorOwner));
+  builder.add(std::move(mirrorOwner));
 
   auto frameBuffer = GMANFrameBuffer(kMirrorRes, kMirrorRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "mirror bounce: droppedPathCount() is 0");
 
@@ -398,9 +400,9 @@ void testGlassTransmission() {
   auto viewingSys = gman::VSPerspective(kGlassRes, kGlassRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   GMANPathtraceRenderer renderer;
-  GMANWorld world;
+  auto builder = gman::WorldBuilder();
   GMANLight const areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
-  addEmitterSphere(world, areaLight);
+  addEmitterSphere(builder, areaLight);
 
   gman::Appearance glassAppearance;
   glassAppearance.shader = loadShader("glass", GMANParameterList());
@@ -408,13 +410,14 @@ void testGlassTransmission() {
 
   auto near = gman::make<GMANRayPolygon>(paneAt(kPaneZNear, false), GMANParameterList());
   near->setAppearance(glassAppearance);
-  world.add(std::move(near));
+  builder.add(std::move(near));
   auto far = gman::make<GMANRayPolygon>(paneAt(kPaneZFar, true), GMANParameterList());
   far->setAppearance(glassAppearance);
-  world.add(std::move(far));
+  builder.add(std::move(far));
 
   auto frameBuffer = GMANFrameBuffer(kGlassRes, kGlassRes, options.getBackground());
   GMANAttributes const attr;
+  const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   check(renderer.droppedPathCount() == 0, "glass transmission: droppedPathCount() is 0");
 
