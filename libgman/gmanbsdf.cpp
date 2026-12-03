@@ -293,7 +293,7 @@ GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
                    lobe.weight.getBlue() * std::numbers::inv_pi_v<RtFloat>);
 }
 
-RtFloat pdf([[maybe_unused]] Lobe const& lobe, DirectionPair const& directions) {
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) {
   if (!sameSide(directions.cosThetaO, directions.cosThetaI)) {
     return 0.0f;
   }
@@ -301,8 +301,8 @@ RtFloat pdf([[maybe_unused]] Lobe const& lobe, DirectionPair const& directions) 
 }
 
 // A cosine-weighted direction about the normal, mirrored to wo's side.
-LobeDraw sample([[maybe_unused]] Lobe const& lobe, GMANVector const& normal, [[maybe_unused]] GMANVector const& wo,
-                RtFloat cosThetaO, [[maybe_unused]] RtFloat pChosen, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+LobeDraw sample(Lobe const& /*lobe*/, GMANVector const& normal, GMANVector const& /*wo*/, RtFloat cosThetaO,
+                RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
   auto local = cosineHemisphere(u1, u2);
   if (cosThetaO < 0.0f) {
     local = local.withZ(-local.getZ());
@@ -312,9 +312,7 @@ LobeDraw sample([[maybe_unused]] Lobe const& lobe, GMANVector const& normal, [[m
 
 GMANColor diffuseReflectance(Lobe const& lobe) { return lobe.weight; }
 
-GMANColor thinTransmittance([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] RtFloat cosTheta) {
-  return blackColor();
-}
+GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
@@ -353,8 +351,8 @@ RtFloat pdf(Lobe const& lobe, DirectionPair const& directions) {
 // wo reflected about a visible-normal draw, in the frame flipped to wo's
 // side; may land below wo's own horizon, which BSDF::sample's generic side
 // test catches.
-LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo, [[maybe_unused]] RtFloat cosThetaO,
-                [[maybe_unused]] RtFloat pChosen, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo, RtFloat /*cosThetaO*/,
+                RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
   const auto frame = tangentFrame(flipToSide(normal, wo));
   const auto woLocal = frame.toLocal(wo);
   const auto hLocal = ggxVisibleNormal(woLocal, lobe.alpha, u1, u2);
@@ -363,11 +361,9 @@ LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo
   return directionDraw(frame.toWorld(wiLocal), lobeIndex);
 }
 
-GMANColor diffuseReflectance([[maybe_unused]] Lobe const& lobe) { return blackColor(); }
+GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
-GMANColor thinTransmittance([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] RtFloat cosTheta) {
-  return blackColor();
-}
+GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
@@ -378,22 +374,18 @@ constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTran
 namespace mirrorLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] DirectionPair const& directions) {
-  return blackColor();
-}
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return blackColor(); }
 
-RtFloat pdf([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] DirectionPair const& directions) { return 0.0f; }
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
 LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo, RtFloat cosThetaO, RtFloat pChosen,
-                std::size_t lobeIndex, [[maybe_unused]] RtFloat u1, [[maybe_unused]] RtFloat u2) {
+                std::size_t lobeIndex, RtFloat /*u1*/, RtFloat /*u2*/) {
   return deltaDraw(deltaReflect(normal, wo, cosThetaO, lobe.weight, pChosen, lobeIndex));
 }
 
-GMANColor diffuseReflectance([[maybe_unused]] Lobe const& lobe) { return blackColor(); }
+GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
-GMANColor thinTransmittance([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] RtFloat cosTheta) {
-  return blackColor();
-}
+GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
@@ -404,18 +396,16 @@ constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTran
 namespace dielectricLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] DirectionPair const& directions) {
-  return blackColor();
-}
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return blackColor(); }
 
-RtFloat pdf([[maybe_unused]] Lobe const& lobe, [[maybe_unused]] DirectionPair const& directions) { return 0.0f; }
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
 // The dielectric's draw: reflects with probability F, sharing deltaReflect,
 // or transmits with probability 1 - F along Snell's law, its coefficient
 // scaled by the radiance factor (etaO / etaI)^2. A branch whose weight is
 // black fails the draw.
 LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo, RtFloat cosThetaO, RtFloat pChosen,
-                std::size_t lobeIndex, RtFloat u1, [[maybe_unused]] RtFloat u2) {
+                std::size_t lobeIndex, RtFloat u1, RtFloat /*u2*/) {
   const auto geo = dielectricGeometry(normal, wo, lobe.eta);
   const auto fresnel = dielectricFresnel(geo.etaO, geo.etaI, geo.cosThetaO);
   if (u1 < fresnel.reflectance) {
@@ -440,7 +430,7 @@ LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo
                     pChosen * transmitted, true, lobeIndex});
 }
 
-GMANColor diffuseReflectance([[maybe_unused]] Lobe const& lobe) { return blackColor(); }
+GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
 // Fresnel taken as entering from index 1 into the lobe's eta.
 GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
