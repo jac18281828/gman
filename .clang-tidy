@@ -13,7 +13,9 @@
 # header; tests/ goes unchecked.
 #
 # The house rules are the custom-gman-* checks under CustomChecks, each a
-# clang-query matcher. clang-tidy 22.1.8 registers a custom check only under
+# clang-query matcher; custom-gman-naked-new bans a new or delete expression
+# outside the five plugin entry points that hand a raw pointer across the C
+# ABI. clang-tidy 22.1.8 registers a custom check only under
 # --experimental-custom-checks, which tidy-check passes; without the flag it
 # drops them without a word. The checks read the AST of the active build, so
 # code in an inactive preprocessor branch escapes them, and so does libtiff
@@ -80,12 +82,15 @@ CustomChecks:
       - BindName: site
         Message: "tolower and toupper return an int; narrow it with static_cast<char>(...)"
         Level: Warning
-  - Name: gman-new-char-array
+  - Name: gman-naked-new
     Query: |
-      match cxxNewExpr(isArray(), hasType(pointerType(pointee(hasCanonicalType(anyOf(asString("char"), asString("const char"))))))).bind("site")
+      let pluginEntry functionDecl(isExternC(), hasAnyName("GMANLoadShader", "GMANDestroyShader", "GMANLoadRenderMan", "GMANCreateIndirectPass", "GMANDestroyIndirectPass"))
+      let outsideEntry unless(anyOf(isExpansionInSystemHeader(), hasAncestor(pluginEntry)))
+      match cxxNewExpr(outsideEntry).bind("site")
+      match cxxDeleteExpr(outsideEntry).bind("site")
     Diagnostic:
       - BindName: site
-        Message: "build strings with std::string and std::format, not new char[]"
+        Message: "no naked new or delete: let an owner allocate and free, std::vector for an array, gman::make or std::make_unique for one object; only the plugin ABI's factory and destroy functions use them"
         Level: Warning
   # PATH_MAX's literal reports in a system header, so bind an enclosing node.
   - Name: gman-path-max

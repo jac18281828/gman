@@ -51,6 +51,9 @@ scans the tree.
   a local alias.
 - A shader holds no state: no function-local or class `static`
   (`custom-gman-shader-state`) and no `mutable` member (review).
+- No naked `new` or `delete`: an owner (`std::vector`, `gman::make`,
+  `std::make_unique`) allocates and frees; only the plugin ABI's factory and
+  destroy functions use them.
 
 ## Naming
 - Semantic, not pattern-based. Avoid `State`, `Context`, `Manager` without a
