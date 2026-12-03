@@ -84,6 +84,8 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
+  auto image_data = std::vector<png_byte>();
+  auto row_pointers = std::vector<png_bytep>();
   png_structp png_ptr;
   png_infop info_ptr;
 
@@ -169,55 +171,49 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // One row of rowbytes per scanline -- yres of them, not xres. A square
   // Format hid this: the two are equal there, so the buffer happened to
   // be exactly right.
-  auto* image_data = new png_byte[rowbytes * yres];
-  if (image_data) {
-    auto* row_pointers = new png_bytep[yres];
-    if (row_pointers) {
+  image_data.resize(rowbytes * yres);
+  row_pointers.resize(yres);
 
-      /* set the row_pointers to point at the correct offset */
-      png_uint_32 i;
-      for (i = 0; i < (png_uint_32)yres; ++i)
-        row_pointers[i] = image_data + i * rowbytes;
+  /* set the row_pointers to point at the correct offset */
+  png_uint_32 i;
+  for (i = 0; i < (png_uint_32)yres; ++i)
+    row_pointers[i] = image_data.data() + i * rowbytes;
 
-      // set x,y pixel color values
+  // set x,y pixel color values
 
-      // memory is contiguous by x not by y so order all x operations to
-      // occur before y operations to take advantage of CPU cache
-      auto rowoffset = 0;
+  // memory is contiguous by x not by y so order all x operations to
+  // occur before y operations to take advantage of CPU cache
+  auto rowoffset = 0;
 
-      for (auto y = 0; y < yres; y++) {
+  for (auto y = 0; y < yres; y++) {
 
-        // invert order data is written
-        // so viewer sees map upright
-        auto* src = image_data + rowoffset;
+    // invert order data is written
+    // so viewer sees map upright
+    auto* src = image_data.data() + rowoffset;
 
-        // avoid a multiply
-        rowoffset += rowbytes;
+    // avoid a multiply
+    rowoffset += rowbytes;
 
-        auto colOff = std::size_t{0};
+    auto colOff = std::size_t{0};
 
-        for (auto x = 0; x < xres; x++) {
-          const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
+    for (auto x = 0; x < xres; x++) {
+      const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
 
-          if (mode != A) {
-            colOff += putSample(src + colOff, samples[idx + 0], bitsPerSample);
-            colOff += putSample(src + colOff, samples[idx + 1], bitsPerSample);
-            colOff += putSample(src + colOff, samples[idx + 2], bitsPerSample);
-          }
-
-          if (mode != RGB) {
-            // Coverage, already quantized in save alongside colour with no
-            // gain or gamma, at index 3.
-            colOff += putSample(src + colOff, samples[idx + 3], bitsPerSample);
-          }
-        }
+      if (mode != A) {
+        colOff += putSample(src + colOff, samples[idx + 0], bitsPerSample);
+        colOff += putSample(src + colOff, samples[idx + 1], bitsPerSample);
+        colOff += putSample(src + colOff, samples[idx + 2], bitsPerSample);
       }
-      // Write out entire image
-      png_write_image(png_ptr, row_pointers);
-      delete[] row_pointers;
+
+      if (mode != RGB) {
+        // Coverage, already quantized in save alongside colour with no
+        // gain or gamma, at index 3.
+        colOff += putSample(src + colOff, samples[idx + 3], bitsPerSample);
+      }
     }
-    delete[] image_data;
   }
+  // Write out entire image
+  png_write_image(png_ptr, row_pointers.data());
 
   png_write_end(png_ptr, info_ptr);
 

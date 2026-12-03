@@ -360,9 +360,9 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 
   } else { // type == framebuffer
     // our frame buffer
-    newOutput.reset(new gman::OutputX11(getOptions().getDisplay().name.c_str(),
-                                        ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
-                                        ri.rymax - ri.rymin + 1));
+    newOutput = std::make_unique<gman::OutputX11>(getOptions().getDisplay().name.c_str(),
+                                                  ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
+                                                  ri.rymax - ri.rymin + 1);
   }
 
   // The inputs both this renderer and the z-buffer polygon dicer

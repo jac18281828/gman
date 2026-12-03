@@ -24,6 +24,7 @@
  */
 
 #include <cstddef>
+#include <vector>
 
 #include <stdarg.h>
 
@@ -1288,11 +1289,10 @@ extern "C" RtVoid RiObjectInstance(RtObjectHandle handle) {
 
 /* Motion */
 extern "C" RtVoid RiMotionBegin(RtInt n, ...) {
-  RtFloat* times = NULL;
   try {
     va_list args;
     va_start(args, n);
-    times = new RtFloat[n];
+    auto times = std::vector<RtFloat>(n);
 
     for (auto i = 0; i < n; i++) {
       // some compilers promote RtFloat to double for va_arg
@@ -1301,12 +1301,8 @@ extern "C" RtVoid RiMotionBegin(RtInt n, ...) {
     }
     va_end(args);
 
-    RiMotionBeginV(n, times);
-    if (times)
-      delete[] times;
+    RiMotionBeginV(n, times.data());
   } catch (GMANError& error) {
-    if (times)
-      delete[] times;
     GMANHandleError(error);
   }
 };

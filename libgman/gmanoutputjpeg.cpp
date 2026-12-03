@@ -91,70 +91,66 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     JPEGErrorManager jerr;             // error handler
 
     /* 3 color samples per pixel */
-    auto* row = new JSAMPLE[xres * 3];
-    if (row) {
-      /* pointer to JSAMPLE row */
-      JSAMPROW row_pointer[1] = {row};
+    auto row = std::vector<JSAMPLE>(xres * 3);
+    /* pointer to JSAMPLE row */
+    JSAMPROW row_pointer[1] = {row.data()};
 
-      // allocate jpeg compression object
-      cinfo.err = jpeg_std_error(&jerr.pub);
-      jerr.pub.error_exit = jpegErrorExit;
+    // allocate jpeg compression object
+    cinfo.err = jpeg_std_error(&jerr.pub);
+    jerr.pub.error_exit = jpegErrorExit;
 
-      if (setjmp(jerr.escape)) {
-        jpeg_destroy_compress(&cinfo);
-        delete[] row;
-        fclose(jpegFile);
-        throw(GMANError(RIE_SYSTEM, RIE_SEVERE, jerr.message));
-      }
-
-      // compress object
-      jpeg_create_compress(&cinfo);
-
-      // specify output file
-      jpeg_stdio_dest(&cinfo, jpegFile);
-
-      // setup compression params
-
-      cinfo.image_width = xres;
-      cinfo.image_height = yres;
-
-      cinfo.input_components = 3;     // number of color components per pixel
-      cinfo.in_color_space = JCS_RGB; // color space of image
-
-      // set defaults
-      jpeg_set_defaults(&cinfo);
-
-      // set image quality
-      jpeg_set_quality(&cinfo, getQuality(), TRUE /* limit to baseline-JPEG values */);
-
-      // start compress job
-      jpeg_start_compress(&cinfo, TRUE);
-
-      // copy frameBuffer to jpeg sample array
-      for (auto y = 0; y < yres; y++) {
-        auto colOff = 0;
-        for (auto x = 0; x < xres; x++) {
-          const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
-
-          // default, (no reduction) is 24bit
-
-          // write r, g, and b
-
-          // use x*3 + [0,1,2] .. aRtVoid a multiply by summing.
-          row[colOff++] = static_cast<JSAMPLE>(samples[idx + 0]);
-          row[colOff++] = static_cast<JSAMPLE>(samples[idx + 1]);
-          row[colOff++] = static_cast<JSAMPLE>(samples[idx + 2]);
-        }
-        // write jpeg scanline
-        jpeg_write_scanlines(&cinfo, row_pointer, 1);
-      }
-
-      jpeg_finish_compress(&cinfo);
-
-      // we are done
+    if (setjmp(jerr.escape)) {
       jpeg_destroy_compress(&cinfo);
-      delete[] row;
+      fclose(jpegFile);
+      throw(GMANError(RIE_SYSTEM, RIE_SEVERE, jerr.message));
     }
+
+    // compress object
+    jpeg_create_compress(&cinfo);
+
+    // specify output file
+    jpeg_stdio_dest(&cinfo, jpegFile);
+
+    // setup compression params
+
+    cinfo.image_width = xres;
+    cinfo.image_height = yres;
+
+    cinfo.input_components = 3;     // number of color components per pixel
+    cinfo.in_color_space = JCS_RGB; // color space of image
+
+    // set defaults
+    jpeg_set_defaults(&cinfo);
+
+    // set image quality
+    jpeg_set_quality(&cinfo, getQuality(), TRUE /* limit to baseline-JPEG values */);
+
+    // start compress job
+    jpeg_start_compress(&cinfo, TRUE);
+
+    // copy frameBuffer to jpeg sample array
+    for (auto y = 0; y < yres; y++) {
+      auto colOff = 0;
+      for (auto x = 0; x < xres; x++) {
+        const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
+
+        // default, (no reduction) is 24bit
+
+        // write r, g, and b
+
+        // use x*3 + [0,1,2] .. aRtVoid a multiply by summing.
+        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 0]);
+        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 1]);
+        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 2]);
+      }
+      // write jpeg scanline
+      jpeg_write_scanlines(&cinfo, row_pointer, 1);
+    }
+
+    jpeg_finish_compress(&cinfo);
+
+    // we are done
+    jpeg_destroy_compress(&cinfo);
 
     // jpeg_finish_compress's term_destination already flushes libjpeg's own
     // output buffer and raises JERR_FILE_WRITE on a short write, but fclose
