@@ -387,6 +387,27 @@ RtVoid GMANRenderManImpl::abandonWorld() {
   leaveMode(W);
 }
 
+RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
+  auto const& exposure = getOptions().getExposure();
+  renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
+
+  // renderer must be copied to support depth
+  if (dMode != GMANOutput::RGBA) {
+    warning("This display mode, {}, may "
+            "not be fully supported at this time.",
+            getOptions().getDisplay().mode.c_str());
+  }
+
+  // Colour's own Quantize request serves every mode: no driver writes
+  // depth, so no driver reads a "z" request stored by RiQuantize.
+  if (auto const* const imager = getOptions().getImager()) {
+    gman::runImager(*output, *imager, getOptions());
+    output->save(dMode, 1.0f, 1.0f, gman::quantizeRequest(*output, getOptions(), bitDepth));
+  } else {
+    output->save(dMode, exposure.gain, exposure.gamma, gman::quantizeRequest(*output, getOptions(), bitDepth));
+  }
+}
+
 RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
   const auto world = std::move(currentWorld).freeze();
   if (!renderer) {
@@ -424,24 +445,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
   }
 
   try {
-    auto const& exposure = getOptions().getExposure();
-    renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
-
-    // renderer must be copied to support depth
-    if (dMode != GMANOutput::RGBA) {
-      warning("This display mode, {}, may "
-              "not be fully supported at this time.",
-              getOptions().getDisplay().mode.c_str());
-    }
-
-    // Colour's own Quantize request serves every mode: no driver writes
-    // depth, so no driver reads a "z" request stored by RiQuantize.
-    if (auto const* const imager = getOptions().getImager()) {
-      gman::runImager(*output, *imager, getOptions());
-      output->save(dMode, 1.0f, 1.0f, gman::quantizeRequest(*output, getOptions(), bitDepth));
-    } else {
-      output->save(dMode, exposure.gain, exposure.gamma, gman::quantizeRequest(*output, getOptions(), bitDepth));
-    }
+    renderAndSave(world, dMode);
   } catch (...) {
     abandonWorld();
     throw;

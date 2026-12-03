@@ -87,6 +87,9 @@ private:
   // RiWorldEnd does
   RtVoid abandonWorld();
 
+  // renders world into the frame's output and saves it in the display mode
+  RtVoid renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode);
+
 public:
   GMANRenderManImpl();  // default constructor
   ~GMANRenderManImpl(); // default destructor
