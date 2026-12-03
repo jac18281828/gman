@@ -131,10 +131,10 @@ private:
   int xsamples, ysamples;        // samples per pixel, per axis
   int sampleWidth, sampleHeight; // width*xsamples, height*ysamples
 
-  GMANColor* sampleColor; // sampleWidth*sampleHeight
-  GMANAlpha* sampleAlpha; // sampleWidth*sampleHeight
-  RtFloat* sampleDepth;   // sampleWidth*sampleHeight
-  RtFloat* resolvedDepth; // width*height, filled by resolve()
+  std::vector<GMANColor> sampleColor; // sampleWidth*sampleHeight
+  std::vector<GMANAlpha> sampleAlpha; // sampleWidth*sampleHeight
+  std::vector<RtFloat> sampleDepth;   // sampleWidth*sampleHeight
+  std::vector<RtFloat> resolvedDepth; // width*height, filled by resolve()
 
   struct Fragment {
     RtFloat depth;

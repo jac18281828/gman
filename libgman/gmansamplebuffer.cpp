@@ -91,28 +91,15 @@ GMANSampleBuffer::GMANSampleBuffer(int w, int h, int xs, int ys, const GMANColor
   if (nSamples > kMaxSamples) {
     refuseSampleCount();
   }
-  sampleColor = new GMANColor[nSamples];
-  sampleAlpha = new GMANAlpha[nSamples];
-  sampleDepth = new RtFloat[nSamples];
-  for (auto i = std::size_t{0}; i < nSamples; i++) {
-    sampleColor[i] = background;
-    sampleAlpha[i] = GMANAlpha(0.0);
-    sampleDepth[i] = RI_INFINITY;
-  }
+  sampleColor.assign(nSamples, background);
+  sampleAlpha.assign(nSamples, GMANAlpha(0.0));
+  sampleDepth.assign(nSamples, RI_INFINITY);
 
   const auto nPixels = (std::size_t)width * (std::size_t)height;
-  resolvedDepth = new RtFloat[nPixels];
-  for (auto i = std::size_t{0}; i < nPixels; i++) {
-    resolvedDepth[i] = RI_INFINITY;
-  }
+  resolvedDepth.assign(nPixels, RI_INFINITY);
 }
 
-GMANSampleBuffer::~GMANSampleBuffer() {
-  delete[] sampleColor;
-  delete[] sampleAlpha;
-  delete[] sampleDepth;
-  delete[] resolvedDepth;
-}
+GMANSampleBuffer::~GMANSampleBuffer() = default;
 
 bool GMANSampleBuffer::zTestAndSet(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha) {
   const auto idx = sampleIndex(sx, sy);
