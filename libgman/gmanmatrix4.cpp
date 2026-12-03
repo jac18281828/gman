@@ -25,16 +25,15 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <array>
 #include <cmath>
 
 #include "gmanerror.h"
 #include "gmanmath.h"
-#include "gmanmatrix.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
+#include "gmanvector4.h"
 #include "ri.h"
 
 namespace gman {
@@ -150,59 +149,32 @@ template <typename T> Matrix4<T> prjOrtho(T nearDist, T farDist) {
   return Matrix4<T>(entries);
 }
 
-// Row-vector (p*M) transform of a non-homogeneous point: dest_j =
-// sum_i src_i*M[i][j] + M[3][j], matching trans()/rot()/scale(),
-// which store translation in row 3. Divides by the resulting w so a
-// (rare) projective matrix passed here still produces a valid point.
+// Row-vector transform of nbpts points through Point's operator*: dest = (src, 1) * M, divided by the
+// resulting w when it is neither 0 nor 1.
 template <typename T> void Matrix4<T>::p3m(int nbpts, T* src, T* dest) const {
   for (auto i = 0; i < nbpts * 3; i += 3) {
-    const auto x = src[0 + i];
-    const auto y = src[1 + i];
-    const auto z = src[2 + i];
-    auto rx = x * mtrx[0][0] + y * mtrx[1][0] + z * mtrx[2][0] + mtrx[3][0];
-    auto ry = x * mtrx[0][1] + y * mtrx[1][1] + z * mtrx[2][1] + mtrx[3][1];
-    auto rz = x * mtrx[0][2] + y * mtrx[1][2] + z * mtrx[2][2] + mtrx[3][2];
-    const auto rw = x * mtrx[0][3] + y * mtrx[1][3] + z * mtrx[2][3] + mtrx[3][3];
-    if (rw != 1.0 && rw != 0.0) {
-      const auto invw = T(1.0 / rw);
-      rx *= invw;
-      ry *= invw;
-      rz *= invw;
-    }
-    dest[0 + i] = rx;
-    dest[1 + i] = ry;
-    dest[2 + i] = rz;
+    const auto p = Point<T>(src[0 + i], src[1 + i], src[2 + i]) * *this;
+    dest[0 + i] = p.getX();
+    dest[1 + i] = p.getY();
+    dest[2 + i] = p.getZ();
   }
 }
 
-// Homogeneous counterpart of p3m: carries w through unnormalized, for
-// callers (e.g. normal transforms) that need the raw row-vector product
-// rather than a perspective-divided point.
+// Homogeneous counterpart of p3m: nbpts row vectors through Vector4's operator*, w carried through
+// unnormalized.
 template <typename T> void Matrix4<T>::p4m(int nbpts, T* src, T* dest) const {
   for (auto i = 0; i < nbpts * 4; i += 4) {
-    const auto x = src[0 + i];
-    const auto y = src[1 + i];
-    const auto z = src[2 + i];
-    const auto w = src[3 + i];
-    dest[0 + i] = x * mtrx[0][0] + y * mtrx[1][0] + z * mtrx[2][0] + w * mtrx[3][0];
-    dest[1 + i] = x * mtrx[0][1] + y * mtrx[1][1] + z * mtrx[2][1] + w * mtrx[3][1];
-    dest[2 + i] = x * mtrx[0][2] + y * mtrx[1][2] + z * mtrx[2][2] + w * mtrx[3][2];
-    dest[3 + i] = x * mtrx[0][3] + y * mtrx[1][3] + z * mtrx[2][3] + w * mtrx[3][3];
+    const auto v = Vector4<T>(src[0 + i], src[1 + i], src[2 + i], src[3 + i]) * *this;
+    dest[0 + i] = v.getX();
+    dest[1 + i] = v.getY();
+    dest[2 + i] = v.getZ();
+    dest[3 + i] = v.getW();
   }
 }
 
-GMANPoint transformPoint(GMANMatrix4 const& m, GMANPoint const& p) {
-  auto src = std::array{p.getX(), p.getY(), p.getZ()};
-  auto dest = src;
-  m.p3m(1, src.data(), dest.data());
-  return GMANPoint(dest[0], dest[1], dest[2]);
-}
+GMANPoint transformPoint(GMANMatrix4 const& m, GMANPoint const& p) { return p * m; }
 
-GMANVector transformDirection(GMANMatrix4 const& m, GMANVector const& v) {
-  const RtFloat linear[3][3] = {{m[0][0], m[0][1], m[0][2]}, {m[1][0], m[1][1], m[1][2]}, {m[2][0], m[2][1], m[2][2]}};
-  const auto out = Matrix<RtFloat, 3>(linear).rowProduct({v.getX(), v.getY(), v.getZ()});
-  return GMANVector(out[0], out[1], out[2]);
-}
+GMANVector transformDirection(GMANMatrix4 const& m, GMANVector const& v) { return v * m; }
 
 } // namespace gman
 

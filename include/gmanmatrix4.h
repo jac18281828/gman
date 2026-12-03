@@ -107,12 +107,13 @@ namespace gman {
 // wherever a ray moves between camera and object space. m applies as a
 // row vector, p * m (AGENTS.md's CTM convention).
 
-// Delegates to GMANMatrix4::p3m. Perspective-divides when m's homogeneous
-// w is neither 0 nor 1.
+// Returns p * m: (x, y, z, 1) * m through Vector4's product, perspective-divided
+// when the result's w is neither 0 nor 1.
 GMAN_EXPORT GMANPoint transformPoint(GMANMatrix4 const& m, GMANPoint const& p);
 
-// A direction's homogeneous w is 0, so the translation row (row 3) drops
-// out and no perspective divide applies.
+// Returns v * m: the 3x3 row product through Vector's operator*. A direction's
+// homogeneous w is 0, so the translation row (row 3) is never read and no
+// perspective divide applies.
 GMAN_EXPORT GMANVector transformDirection(GMANMatrix4 const& m, GMANVector const& v);
 
 } // namespace gman
