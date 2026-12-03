@@ -66,9 +66,10 @@ public:
   /*
    * Output of a surface shader: computeCi and computeOi answer the colour
    * and opacity the z-buffer and the ray tracer shade with, and bsdf, below,
-   * answers the closure the path tracer samples. const: a shader instance
-   * is built fresh per Surface call and holds its own parameters, so
-   * shading only reads it.
+   * answers the closure the path tracer samples. The path tracer also reads
+   * coverage from computeOi, and the ray tracer's shadow walk reads both
+   * computeOi and bsdf. const: a shader instance is built fresh per Surface
+   * call and holds its own parameters, so shading only reads it.
    */
 
   // The colour at a hit, RenderMan-style: a preview of bsdf()'s material. A
@@ -78,8 +79,9 @@ public:
   // illumination model such as specular(), takes the colour, weight and
   // roughness bsdf()'s glossy lobe takes. bsdf()'s clamping, energy headroom
   // and roughness-to-alpha mapping count as the same parameters. Ambient
-  // light and trace() belong to computeCi alone, and so does the surface's
-  // opacity Os, which bsdf() leaves out.
+  // light and trace() belong to computeCi alone. Its colour also carries the
+  // surface's opacity Os, which bsdf() leaves out; every renderer reads
+  // coverage from computeOi.
   virtual GMANColor computeCi(GMANSurfaceEnv const& se) const = 0;
   virtual GMANColor computeOi(GMANSurfaceEnv const& se) const = 0;
 
@@ -91,8 +93,8 @@ public:
   virtual GMANColor albedo(GMANSurfaceEnv const& se) const;
 
   // The material: how the surface scatters light at this hit, the closure
-  // the path tracer samples, built at se.N. computeCi previews it and
-  // agrees with it on direct light. The default holds one Lambert lobe of
-  // Cs. An override must not call the base albedo, which calls bsdf.
+  // the path tracer samples. computeCi previews it and agrees with it on
+  // direct light. The default, built at se.N, holds one Lambert lobe of Cs.
+  // An override must not call the base albedo, which calls bsdf.
   virtual gman::BSDF bsdf(GMANSurfaceEnv const& se) const;
 };

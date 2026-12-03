@@ -35,9 +35,10 @@
 /*
  * How a surface scatters light at one hit: a closure of lobes a shader
  * returns from bsdf(env) and an integrator evaluates and samples. Every
- * lobe type lives here; a shader plugin combines lobes and defines none.
- * BSDF's members fall under four uses: build a closure, scatter with it,
- * summarize it and inspect it. Lobe lists the fields each lobe kind reads.
+ * lobe kind lives here; a shader plugin combines lobes and defines none.
+ * BSDF's public members, past its two constants, fall under four uses:
+ * build a closure, scatter with it, summarize it and inspect it. Lobe lists
+ * the fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
  * the space of the normal the closure was built with (camera space for a
@@ -143,8 +144,8 @@ public:
   void addDielectric(GMANColor const& weight, RtFloat eta);
 
   // Scatter with a closure, for a renderer that samples: eval and pdf answer
-  // for a given wi, sample draws one, and shadingNormal is the normal that
-  // weights a draw.
+  // for a given wi, sample draws one, and shadingNormal is the normal whose
+  // |wi . n| weights a sample.
 
   // The sum of every lobe's f.
   GMANColor eval(GMANVector const& wo, GMANVector const& wi) const;
