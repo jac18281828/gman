@@ -49,17 +49,7 @@
 #include "gmansampling.h"
 #include "gmanvector.h"
 #include "ri.h"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define GMAN_ADDRESS_SANITIZED 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define GMAN_ADDRESS_SANITIZED 1
-#endif
-#endif
-#ifndef GMAN_ADDRESS_SANITIZED
-#define GMAN_ADDRESS_SANITIZED 0
-#endif
+#include "sanitizer.h"
 
 // Defined in raybvhallocator.cpp, alongside the replacement operator
 // new/delete it counts.
@@ -413,15 +403,6 @@ void checkClampsAndCapacity() {
   check(full.lobeCount() == gman::BSDF::kMaxLobes, "a refused addGGX leaves lobeCount at kMaxLobes");
 }
 
-void checkAllocationDelta(bool holds, char const* message) {
-#if GMAN_ADDRESS_SANITIZED
-  (void)holds;
-  std::printf("skip: %s (ASan-built)\n", message);
-#else
-  check(holds, message);
-#endif
-}
-
 // No heap allocation.
 void checkNoAllocation() {
   auto full = gman::BSDF(n0());
@@ -456,7 +437,8 @@ void checkNoAllocation() {
   const auto after = raybvhAllocationCount();
 
   check(sink >= 0.0, "the counted calls answered");
-  checkAllocationDelta(after == before, "1000 calls each of eval, pdf and sample on a full closure allocate nothing");
+  checkUnlessAddressSanitized(after == before,
+                              "1000 calls each of eval, pdf and sample on a full closure allocate nothing");
 }
 
 } // namespace

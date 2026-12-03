@@ -50,17 +50,7 @@
 #include "gmanvector.h"
 #include "ri.h"
 #include "samplingstats.h"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define GMAN_ADDRESS_SANITIZED 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define GMAN_ADDRESS_SANITIZED 1
-#endif
-#endif
-#ifndef GMAN_ADDRESS_SANITIZED
-#define GMAN_ADDRESS_SANITIZED 0
-#endif
+#include "sanitizer.h"
 
 // Defined in raybvhallocator.cpp, alongside the replacement operator
 // new/delete it counts.
@@ -517,15 +507,6 @@ void checkClampFailuresCapacity() {
   check(full.lobeCount() == gman::BSDF::kMaxLobes, "a refused addLambert leaves lobeCount at kMaxLobes");
 }
 
-void checkAllocationDelta(bool holds, char const* message) {
-#if GMAN_ADDRESS_SANITIZED
-  (void)holds;
-  std::printf("skip: %s (ASan-built)\n", message);
-#else
-  check(holds, message);
-#endif
-}
-
 // Building a full closure and calling eval, pdf and sample make no heap
 // allocation. The counter is first shown to see libgman's own: a refused
 // addLambert builds its GMANError's message there.
@@ -571,9 +552,9 @@ void checkNoAllocation() {
   const auto after = raybvhAllocationCount();
 
   check(sink > 0.0, "the counted calls answered");
-  checkAllocationDelta(afterThrow > beforeThrow, "the counter sees an allocation libgman makes");
-  checkAllocationDelta(after == before,
-                       "building a kMaxLobes closure and 1000 calls each of eval, pdf and sample allocate nothing");
+  checkUnlessAddressSanitized(afterThrow > beforeThrow, "the counter sees an allocation libgman makes");
+  checkUnlessAddressSanitized(
+      after == before, "building a kMaxLobes closure and 1000 calls each of eval, pdf and sample allocate nothing");
 }
 
 struct Vec3 {

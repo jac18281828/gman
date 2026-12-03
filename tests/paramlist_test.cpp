@@ -38,17 +38,7 @@
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanparameterlist.h"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define GMAN_ADDRESS_SANITIZED 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define GMAN_ADDRESS_SANITIZED 1
-#endif
-#endif
-#ifndef GMAN_ADDRESS_SANITIZED
-#define GMAN_ADDRESS_SANITIZED 0
-#endif
+#include "sanitizer.h"
 
 namespace {
 
@@ -205,7 +195,7 @@ void checkFailedAllocationReportsNoMemory() {
   // this test's operator new override is bypassed for them. The plain
   // (non-ASan) build runs this exact check; skip the unreachable one here
   // rather than report a false pass.
-  std::printf("skip: a failed allocation reports RIE_NOMEM (ASan-built)\n");
+  skipAddressSanitized("a failed allocation reports RIE_NOMEM");
 #else
   GMANDictionary dictionary;
 

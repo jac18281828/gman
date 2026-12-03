@@ -67,17 +67,7 @@
 #include "gmantransform.h"
 #include "gmanworld.h"
 #include "maketransform.h"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define GMAN_ADDRESS_SANITIZED 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define GMAN_ADDRESS_SANITIZED 1
-#endif
-#endif
-#ifndef GMAN_ADDRESS_SANITIZED
-#define GMAN_ADDRESS_SANITIZED 0
-#endif
+#include "sanitizer.h"
 
 // Defined in raybvhallocator.cpp, alongside the replacement operator
 // new/delete it counts.
@@ -157,18 +147,6 @@ GMANRay overlapHitRay() { return GMANRay(GMANPoint(kOverlapX, 0.0, -10.0), GMANV
 // A ray that clears every primitive in the fixture.
 GMANRay clearMissRay() { return GMANRay(GMANPoint(0.0, 1000.0, 0.0), GMANVector(1.0, 0.0, 0.0)); }
 
-// Applies `holds` via check(), or prints a skip line under ASan, where this
-// override misses the library's own allocations. The caller computes
-// `holds` either way, so the counts it depends on are used in both builds.
-void checkAllocationDelta(bool holds, char const* message) {
-#if GMAN_ADDRESS_SANITIZED
-  (void)holds;
-  std::printf("skip: %s (ASan-built)\n", message);
-#else
-  check(holds, message);
-#endif
-}
-
 void testPeakStack(GMANRayBVH const& bvh) {
   const auto ray = peakStackRay();
   GMANHit hit;
@@ -218,7 +196,8 @@ void testHitAndMissBatch(GMANRayBVH const& bvh) {
     check(!peakFound[i], "hit/miss batch: the peak-stack ray misses");
   }
 
-  checkAllocationDelta(after == before, "a batch of nearestHit calls (hits and misses) makes no heap allocation");
+  checkUnlessAddressSanitized(after == before,
+                              "a batch of nearestHit calls (hits and misses) makes no heap allocation");
 }
 
 void testTransmissionBatch(GMANRayOccluder const& occluder) {
@@ -248,8 +227,8 @@ void testTransmissionBatch(GMANRayOccluder const& occluder) {
           "transmission batch: the walk crosses all 3 overlapping spheres");
   }
 
-  checkAllocationDelta(after == before,
-                       "a batch of transmission walks (each crossing multiple spheres) makes no heap allocation");
+  checkUnlessAddressSanitized(
+      after == before, "a batch of transmission walks (each crossing multiple spheres) makes no heap allocation");
 }
 
 } // namespace
@@ -262,7 +241,7 @@ int main() {
   const auto beforeBuild = raybvhAllocationCount();
   bvh.build(world);
   const auto afterBuild = raybvhAllocationCount();
-  checkAllocationDelta(afterBuild > beforeBuild, "the counter sees build()'s own allocations");
+  checkUnlessAddressSanitized(afterBuild > beforeBuild, "the counter sees build()'s own allocations");
 
   auto occluder = GMANRayOccluder(bvh);
 

@@ -66,17 +66,7 @@
 #include "gmantransform.h"
 #include "gmanvertex.h"
 #include "ri.h"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define GMAN_ADDRESS_SANITIZED 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define GMAN_ADDRESS_SANITIZED 1
-#endif
-#endif
-#ifndef GMAN_ADDRESS_SANITIZED
-#define GMAN_ADDRESS_SANITIZED 0
-#endif
+#include "sanitizer.h"
 
 // Defined in rasterownersallocator.cpp, alongside the replacement operator
 // new/delete they count.
@@ -121,15 +111,6 @@ void buildAndDestroy() {
   check(mesh != nullptr && ball != nullptr, "the factory builds a mesh and a sphere");
 }
 
-void checkAllocationBalance(bool holds, std::string const& what) {
-#if GMAN_ADDRESS_SANITIZED
-  (void)holds;
-  std::printf("skip: %s (ASan-built)\n", what.c_str());
-#else
-  check(holds, what);
-#endif
-}
-
 void testObjectFreesEveryNodeItHolds() {
   buildAndDestroy();
   const auto allocatedBefore = rasterownersAllocationCount();
@@ -137,9 +118,10 @@ void testObjectFreesEveryNodeItHolds() {
   buildAndDestroy();
   const auto allocated = rasterownersAllocationCount() - allocatedBefore;
   const auto freed = rasterownersFreeCount() - freedBefore;
-  checkAllocationBalance(allocated > 0, "building a mesh and a sphere allocates");
-  checkAllocationBalance(allocated == freed, "a mesh and a sphere free every block they allocate (allocated " +
-                                                 std::to_string(allocated) + ", freed " + std::to_string(freed) + ")");
+  checkUnlessAddressSanitized(allocated > 0, "building a mesh and a sphere allocates");
+  checkUnlessAddressSanitized(allocated == freed, "a mesh and a sphere free every block they allocate (allocated " +
+                                                      std::to_string(allocated) + ", freed " + std::to_string(freed) +
+                                                      ")");
 }
 
 template <typename Parent, typename Add, typename Children, typename Make>
