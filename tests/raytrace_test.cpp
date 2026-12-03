@@ -36,6 +36,7 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -283,8 +284,10 @@ public:
 
   GMANColor trace(GMANColor const& background) {
     auto bvh = GMANRayBVH();
-    const auto world = std::move(builder_).freeze();
-    bvh.build(world);
+    if (!world_) {
+      world_ = std::move(builder_).freeze();
+    }
+    bvh.build(*world_);
     const auto occluder = GMANRayOccluder(bvh);
     const auto cameraToWorld = GMANMatrix4();
     const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
@@ -293,6 +296,7 @@ public:
 
 private:
   gman::WorldBuilder builder_;
+  std::optional<GMANWorld> world_;
 };
 
 GMANColor channelScaled(GMANColor const& a, GMANColor const& b) {
@@ -785,6 +789,19 @@ void checkPartlyOpaqueLayerOverBackground() {
   check(colorNear(traced, expected, kTol), "check 10: a layer of Os 0.5 over a miss returns C + 0.5 background");
 }
 
+// Check 10b: a stack traces the same answer every time it is asked.
+void checkLayerStackTracesRepeatedly() {
+  const auto layerColor = GMANColor(0.3f, 0.2f, 0.1f);
+  const auto background = GMANColor(0.1f, 0.5f, 0.9f);
+  auto layerShader = FixedColorShader(layerColor);
+  auto stack = LayerStack();
+  stack.addLayer(kFirstLayerZ, layerShader, GMANColor(0.5f, 0.5f, 0.5f));
+
+  const auto first = stack.trace(background);
+  const auto second = stack.trace(background);
+  check(colorNear(second, first, kTol), "check 10b: a second trace of one layer stack returns what the first did");
+}
+
 // Check 11: a layer of per-channel Os (0.5, 0.25, 0.75) before the wall
 // returns C + (0.5, 0.75, 0.25) W channel by channel.
 void checkPerChannelOpacityComposites() {
@@ -861,6 +878,7 @@ int main() {
   checkIndirectPassReachesChildTracer();
   checkPartlyOpaqueLayerShowsWallBehind();
   checkPartlyOpaqueLayerOverBackground();
+  checkLayerStackTracesRepeatedly();
   checkPerChannelOpacityComposites();
   checkTraceObeysLayerCap();
   checkOpaqueLayerStopsTheComposite();
