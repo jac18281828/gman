@@ -348,9 +348,9 @@ RtFloat pdf(Lobe const& lobe, DirectionPair const& directions) {
   return g1O * g.d / (4.0f * cosThetaO);
 }
 
-// wo reflected about a visible-normal draw, in the frame flipped to wo's
-// side; may land below wo's own horizon, which BSDF::sample's generic side
-// test catches.
+// wo reflected about a visible-normal draw made in the frame flipped to wo's
+// side, returned in world space; may land below wo's own horizon, which
+// BSDF::sample's generic side test catches.
 LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo, RtFloat /*cosThetaO*/,
                 RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
   const auto frame = tangentFrame(flipToSide(normal, wo));
