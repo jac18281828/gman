@@ -47,16 +47,16 @@ constexpr std::size_t kBinCount = 16;
 constexpr RtFloat kMinDirectionLength = (RtFloat)0.5;
 
 bool traceable(GMANRay const& ray) {
-  GMANPoint const& origin = ray.getOrigin();
-  GMANVector const& direction = ray.getDirection();
+  auto const& origin = ray.getOrigin();
+  auto const& direction = ray.getDirection();
   RtFloat const components[6] = {origin.getX(),    origin.getY(),    origin.getZ(),
                                  direction.getX(), direction.getY(), direction.getZ()};
-  for (RtFloat const component : components) {
+  for (const auto component : components) {
     if (!std::isfinite(component)) {
       return false;
     }
   }
-  RtFloat const lengthSquared =
+  const auto lengthSquared =
       direction.getX() * direction.getX() + direction.getY() * direction.getY() + direction.getZ() * direction.getZ();
   if (!(lengthSquared >= kMinDirectionLength * kMinDirectionLength)) {
     return false;
@@ -67,7 +67,7 @@ bool traceable(GMANRay const& ray) {
 RtFloat axisValue(GMANPoint const& p, int axis) { return axis == 0 ? p.getX() : axis == 1 ? p.getY() : p.getZ(); }
 
 std::size_t binOf(RtFloat centroid, RtFloat low, RtFloat extent) {
-  RtFloat const scaled = (centroid - low) / extent * (RtFloat)kBinCount;
+  const auto scaled = (centroid - low) / extent * (RtFloat)kBinCount;
   return (std::size_t)GMANMin(GMANMax(scaled, (RtFloat)0.0), (RtFloat)(kBinCount - 1));
 }
 
@@ -91,7 +91,7 @@ struct Bin {
 } // namespace
 
 std::size_t GMANRayBVH::childCapacity(std::size_t depth) {
-  std::size_t const levelsBelowChild = kMaxTreeDepth - depth - 1;
+  const auto levelsBelowChild = kMaxTreeDepth - depth - 1;
   if (levelsBelowChild + 2 >= std::numeric_limits<std::size_t>::digits) {
     return std::numeric_limits<std::size_t>::max();
   }
@@ -100,8 +100,8 @@ std::size_t GMANRayBVH::childCapacity(std::size_t depth) {
 
 void GMANRayBVH::Node::setBounds(GMANBBox const& bounds) {
   bbox = bounds;
-  GMANPoint const min = bounds.getMin();
-  GMANPoint const max = bounds.getMax();
+  const auto min = bounds.getMin();
+  const auto max = bounds.getMax();
   lo = {min.getX(), min.getY(), min.getZ()};
   hi = {max.getX(), max.getY(), max.getZ()};
 }
@@ -109,10 +109,10 @@ void GMANRayBVH::Node::setBounds(GMANBBox const& bounds) {
 GMANRayBVH::PreparedRay::PreparedRay(GMANRay const& ray)
     : origin{ray.getOrigin().getX(), ray.getOrigin().getY(), ray.getOrigin().getZ()}, inverseDirection{}, parallel{},
       tMin(ray.getTMin()), tMax(ray.getTMax()) {
-  GMANVector const& rayDirection = ray.getDirection();
+  auto const& rayDirection = ray.getDirection();
   RtFloat const direction[3] = {rayDirection.getX(), rayDirection.getY(), rayDirection.getZ()};
-  for (std::size_t axis = 0; axis < 3; ++axis) {
-    RtFloat const inverse = (RtFloat)1.0 / direction[axis];
+  for (auto axis = std::size_t{0}; axis < 3; ++axis) {
+    const auto inverse = (RtFloat)1.0 / direction[axis];
     parallel[axis] = !std::isfinite(inverse);
     if (!parallel[axis]) {
       inverseDirection[axis] = inverse;
@@ -121,9 +121,9 @@ GMANRayBVH::PreparedRay::PreparedRay(GMANRay const& ray)
 }
 
 bool GMANRayBVH::PreparedRay::overlaps(Node const& node, RtFloat limit, RtFloat& entryOut) const {
-  RtFloat entry = tMin;
-  RtFloat exit = limit;
-  for (std::size_t axis = 0; axis < 3; ++axis) {
+  auto entry = tMin;
+  auto exit = limit;
+  for (auto axis = std::size_t{0}; axis < 3; ++axis) {
     if (parallel[axis]) {
       if (origin[axis] < node.lo[axis] || origin[axis] > node.hi[axis]) {
         entryOut = entry;
@@ -131,8 +131,8 @@ bool GMANRayBVH::PreparedRay::overlaps(Node const& node, RtFloat limit, RtFloat&
       }
       continue;
     }
-    RtFloat t0 = (node.lo[axis] - origin[axis]) * inverseDirection[axis];
-    RtFloat t1 = (node.hi[axis] - origin[axis]) * inverseDirection[axis];
+    auto t0 = (node.lo[axis] - origin[axis]) * inverseDirection[axis];
+    auto t1 = (node.hi[axis] - origin[axis]) * inverseDirection[axis];
     if (t0 > t1)
       std::swap(t0, t1);
     entry = GMANMax(entry, t0);
@@ -157,15 +157,15 @@ void GMANRayBVH::build(GMANWorld const& world) {
   rootIndex = -1;
   deepestLeaf = 0;
 
-  std::size_t index = 0;
-  std::size_t nanBoxCount = 0;
+  auto index = std::size_t{0};
+  auto nanBoxCount = std::size_t{0};
   // Builds one Entry from a ray primitive and appends it, unless its box
   // carries a NaN bound, keeping the insertion order build()'s own
   // tie-break in testLeaf relies on. A lambda local to build() rather than
   // a free function: Entry is private, and a member function's own scope is
   // what gives this the access it needs.
   auto addEntry = [this, &index, &nanBoxCount](GMANRayPrimitive const* primitive) {
-    Entry entry;
+    auto entry = Entry();
     entry.primitive = primitive;
     entry.bbox = primitive->getBBox();
     if (entry.bbox.hasNaN()) {
@@ -181,9 +181,9 @@ void GMANRayBVH::build(GMANWorld const& world) {
     // A mesh contributes each of its own faces as its own entry in place
     // of itself: a house-sized mesh then culls per face, at no cost to the
     // exported interface, which still sees one primitive per request.
-    GMANRayPolygonMesh const* mesh = dynamic_cast<GMANRayPolygonMesh const*>(&primitive);
+    auto const* mesh = dynamic_cast<GMANRayPolygonMesh const*>(&primitive);
     if (mesh) {
-      for (std::size_t i = 0; i < mesh->getFaceCount(); ++i) {
+      for (auto i = std::size_t{0}; i < mesh->getFaceCount(); ++i) {
         addEntry(&mesh->getFace(i));
       }
       continue;
@@ -203,8 +203,8 @@ void GMANRayBVH::build(GMANWorld const& world) {
 }
 
 GMANBBox GMANRayBVH::rangeBounds(std::size_t start, std::size_t count) const {
-  GMANPoint boxMin = primitives[start].bbox.getMin();
-  GMANPoint boxMax = primitives[start].bbox.getMax();
+  auto boxMin = primitives[start].bbox.getMin();
+  auto boxMax = primitives[start].bbox.getMax();
   for (std::size_t i = start + 1; i < start + count; ++i) {
     boxMin = gman::pointMin(boxMin, primitives[i].bbox.getMin());
     boxMax = gman::pointMax(boxMax, primitives[i].bbox.getMax());
@@ -213,8 +213,8 @@ GMANBBox GMANRayBVH::rangeBounds(std::size_t start, std::size_t count) const {
 }
 
 GMANBBox GMANRayBVH::centroidBounds(std::size_t start, std::size_t count) const {
-  GMANPoint centroidMin = primitives[start].centroid;
-  GMANPoint centroidMax = centroidMin;
+  auto centroidMin = primitives[start].centroid;
+  auto centroidMax = centroidMin;
   for (std::size_t i = start + 1; i < start + count; ++i) {
     centroidMin = gman::pointMin(centroidMin, primitives[i].centroid);
     centroidMax = gman::pointMax(centroidMax, primitives[i].centroid);
@@ -223,12 +223,12 @@ GMANBBox GMANRayBVH::centroidBounds(std::size_t start, std::size_t count) const 
 }
 
 int GMANRayBVH::splitAxis(std::size_t start, std::size_t count) const {
-  GMANBBox const centroids = centroidBounds(start, count);
-  GMANPoint const centroidMin = centroids.getMin();
-  GMANPoint const centroidMax = centroids.getMax();
+  const auto centroids = centroidBounds(start, count);
+  const auto centroidMin = centroids.getMin();
+  const auto centroidMax = centroids.getMax();
   RtFloat const extent[3] = {centroidMax.getX() - centroidMin.getX(), centroidMax.getY() - centroidMin.getY(),
                              centroidMax.getZ() - centroidMin.getZ()};
-  int axis = 0;
+  auto axis = 0;
   if (extent[1] > extent[axis])
     axis = 1;
   if (extent[2] > extent[axis])
@@ -237,8 +237,8 @@ int GMANRayBVH::splitAxis(std::size_t start, std::size_t count) const {
 }
 
 std::size_t GMANRayBVH::splitAtMedian(std::size_t start, std::size_t count) {
-  int const axis = splitAxis(start, count);
-  std::size_t const mid = start + count / 2;
+  const auto axis = splitAxis(start, count);
+  const auto mid = start + count / 2;
   std::nth_element(
       primitives.begin() + (long)start, primitives.begin() + (long)mid, primitives.begin() + (long)(start + count),
       [axis](Entry const& a, Entry const& b) { return axisValue(a.centroid, axis) < axisValue(b.centroid, axis); });
@@ -247,13 +247,13 @@ std::size_t GMANRayBVH::splitAtMedian(std::size_t start, std::size_t count) {
 
 GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centroids, std::size_t start,
                                                  std::size_t count, std::size_t capacity) const {
-  RtFloat const low = axisValue(centroids.getMin(), axis);
-  RtFloat const extent = axisValue(centroids.getMax(), axis) - low;
-  SplitPlane best;
+  const auto low = axisValue(centroids.getMin(), axis);
+  const auto extent = axisValue(centroids.getMax(), axis) - low;
+  auto best = SplitPlane();
   if (!(extent > (RtFloat)0.0) || !std::isfinite(extent)) {
     return best;
   }
-  std::array<Bin, kBinCount> bins;
+  auto bins = std::array<Bin, kBinCount>();
   for (std::size_t i = start; i < start + count; ++i) {
     bins[binOf(axisValue(primitives[i].centroid, axis), low, extent)].add(primitives[i].bbox);
   }
@@ -261,20 +261,20 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
   // upperCost[plane] prices the bins above plane, the one between bin
   // plane and bin plane + 1.
   std::array<RtFloat, kBinCount - 1> upperCost;
-  Bin upper;
+  auto upper = Bin();
   for (std::size_t plane = kBinCount - 1; plane-- > 0;) {
     upper.merge(bins[plane + 1]);
     upperCost[plane] = upper.weightedArea();
   }
 
-  Bin lower;
-  for (std::size_t plane = 0; plane + 1 < kBinCount; ++plane) {
+  auto lower = Bin();
+  for (auto plane = std::size_t{0}; plane + 1 < kBinCount; ++plane) {
     lower.merge(bins[plane]);
-    std::size_t const upperCount = count - lower.count;
+    const auto upperCount = count - lower.count;
     if (lower.count == 0 || upperCount == 0 || GMANMax(lower.count, upperCount) > capacity) {
       continue;
     }
-    RtFloat const cost = lower.weightedArea() + upperCost[plane];
+    const auto cost = lower.weightedArea() + upperCost[plane];
     if (std::isfinite(cost) && cost < best.cost) {
       best = {cost, axis, plane, low, extent};
     }
@@ -283,11 +283,11 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
 }
 
 bool GMANRayBVH::splitBySurfaceArea(std::size_t start, std::size_t count, std::size_t depth, std::size_t& mid) {
-  GMANBBox const centroids = centroidBounds(start, count);
-  std::size_t const capacity = childCapacity(depth);
-  SplitPlane best;
-  for (int axis = 0; axis < 3; ++axis) {
-    SplitPlane const candidate = cheapestPlane(axis, centroids, start, count, capacity);
+  const auto centroids = centroidBounds(start, count);
+  const auto capacity = childCapacity(depth);
+  auto best = SplitPlane();
+  for (auto axis = int{0}; axis < 3; ++axis) {
+    const auto candidate = cheapestPlane(axis, centroids, start, count, capacity);
     if (candidate.cost < best.cost) {
       best = candidate;
     }
@@ -305,7 +305,7 @@ bool GMANRayBVH::splitBySurfaceArea(std::size_t start, std::size_t count, std::s
 }
 
 int GMANRayBVH::buildRange(std::size_t start, std::size_t count, std::size_t depth) {
-  Node node;
+  auto node = Node();
   node.setBounds(rangeBounds(start, count));
 
   if (count <= kLeafSize) {
@@ -317,13 +317,13 @@ int GMANRayBVH::buildRange(std::size_t start, std::size_t count, std::size_t dep
     return (int)nodes.size() - 1;
   }
 
-  std::size_t mid = 0;
+  auto mid = std::size_t{0};
   if (!splitBySurfaceArea(start, count, depth, mid)) {
     mid = splitAtMedian(start, count);
   }
 
-  int const left = buildRange(start, mid - start, depth + 1);
-  int const right = buildRange(mid, start + count - mid, depth + 1);
+  const auto left = buildRange(start, mid - start, depth + 1);
+  const auto right = buildRange(mid, start + count - mid, depth + 1);
 
   node.leaf = false;
   node.left = left;
@@ -334,15 +334,15 @@ int GMANRayBVH::buildRange(std::size_t start, std::size_t count, std::size_t dep
 
 void GMANRayBVH::testLeaf(Node const& node, GMANRay const& ray, Search& search) const {
   for (std::size_t i = node.primStart; i < node.primStart + node.primCount; ++i) {
-    Entry const& e = primitives[i];
-    GMANHit candidate;
+    auto const& e = primitives[i];
+    auto candidate = GMANHit();
     if (search.primitiveTests) {
       ++*search.primitiveTests;
     }
     if (!e.primitive->intersect(ray, candidate)) {
       continue;
     }
-    bool const better = !search.found || candidate.t < search.hit.t ||
+    const auto better = !search.found || candidate.t < search.hit.t ||
                         (candidate.t == search.hit.t && e.insertionIndex < search.bestInsertionIndex);
     if (better) {
       search.hit = candidate;
@@ -356,8 +356,8 @@ void GMANRayBVH::testLeaf(Node const& node, GMANRay const& ray, Search& search) 
 void GMANRayBVH::pushChildren(Node const& node, PreparedRay const& ray, Search const& search,
                               std::array<StackEntry, kMaxStackCapacity>& stack, std::size_t& stackSize) const {
   RtFloat leftEntry = 0.0, rightEntry = 0.0;
-  bool const leftHit = search.entersBox(ray, nodes[(std::size_t)node.left], leftEntry);
-  bool const rightHit = search.entersBox(ray, nodes[(std::size_t)node.right], rightEntry);
+  const auto leftHit = search.entersBox(ray, nodes[(std::size_t)node.left], leftEntry);
+  const auto rightHit = search.entersBox(ray, nodes[(std::size_t)node.right], rightEntry);
 
   // The nearer child -- by actual box-entry distance, not tree
   // structure -- goes on top of the (LIFO) stack, so it pops, and so is
@@ -388,12 +388,12 @@ bool GMANRayBVH::nearestHit(GMANRay const& ray, GMANHit& hit, GMANRayPrimitive c
     return false;
   }
 
-  PreparedRay const prepared(ray);
-  Search search;
+  const auto prepared = PreparedRay(ray);
+  auto search = Search();
   search.primitiveTests = primitiveTests;
   search.boxTests = boxTests;
 
-  RtFloat rootEntry = 0.0;
+  auto rootEntry = RtFloat{0.0};
   if (!search.entersBox(prepared, nodes[(std::size_t)rootIndex], rootEntry)) {
     return false;
   }
@@ -403,17 +403,17 @@ bool GMANRayBVH::nearestHit(GMANRay const& ray, GMANHit& hit, GMANRayPrimitive c
   // re-entrant, with no shared mutable state of its own, and no heap
   // allocation. kMaxStackCapacity's own comment proves no tree build()
   // makes ever needs more room than this holds.
-  std::array<StackEntry, kMaxStackCapacity> stack;
-  std::size_t stackSize = 0;
+  auto stack = std::array<StackEntry, kMaxStackCapacity>();
+  auto stackSize = std::size_t{0};
   stack[stackSize++] = {rootIndex, rootEntry};
 
   while (stackSize > 0) {
-    StackEntry const pending = stack[--stackSize];
+    const auto pending = stack[--stackSize];
     if (pending.entry > search.limit(prepared)) {
       continue;
     }
 
-    Node const& node = nodes[(std::size_t)pending.node];
+    auto const& node = nodes[(std::size_t)pending.node];
     if (node.leaf) {
       testLeaf(node, ray, search);
     } else {

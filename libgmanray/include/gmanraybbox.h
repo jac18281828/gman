@@ -68,13 +68,13 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
   RtFloat const ys[2] = {objMin.getY(), objMax.getY()};
   RtFloat const zs[2] = {objMin.getZ(), objMax.getZ()};
 
-  GMANPoint camMin;
-  GMANPoint camMax;
-  bool first = true;
-  for (RtFloat const x : xs) {
-    for (RtFloat const y : ys) {
-      for (RtFloat const z : zs) {
-        GMANPoint const corner = gman::transformPoint(objectToCamera, GMANPoint(x, y, z));
+  auto camMin = GMANPoint();
+  auto camMax = GMANPoint();
+  auto first = true;
+  for (const auto x : xs) {
+    for (const auto y : ys) {
+      for (const auto z : zs) {
+        const auto corner = gman::transformPoint(objectToCamera, GMANPoint(x, y, z));
         if (first) {
           camMin = corner;
           camMax = corner;
@@ -97,9 +97,9 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
 // computing its own r from the fields its own intersect() reads -- the
 // disk passes height for both z0 and z1.
 inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, RtFloat r, RtFloat z0, RtFloat z1) {
-  RtFloat const absR = (RtFloat)std::fabs(r);
-  GMANPoint const objMin(-absR, -absR, GMANMin(z0, z1));
-  GMANPoint const objMax(absR, absR, GMANMax(z0, z1));
+  const auto absR = (RtFloat)std::fabs(r);
+  const auto objMin = GMANPoint(-absR, -absR, GMANMin(z0, z1));
+  const auto objMax = GMANPoint(absR, absR, GMANMax(z0, z1));
   return cameraSpaceBBox(objectToCamera, objMin, objMax);
 }
 
@@ -123,7 +123,7 @@ inline GMANBBox placedRevolutionBBox(GMANTransform const& transform, RtFloat r, 
 // such a ray misses the shape outright, before any coefficient is built.
 inline bool boundingSphereShift(double ox, double oy, double oz, double dx, double dy, double dz, double dirSq,
                                 double boundingRadius, double& shift) {
-  double const boundingRadiusSq = boundingRadius * boundingRadius;
+  const auto boundingRadiusSq = boundingRadius * boundingRadius;
   shift = 0.0;
   if (ox * ox + oy * oy + oz * oz <= boundingRadiusSq)
     return true;
@@ -151,13 +151,13 @@ struct ShiftedRay {
 inline bool shiftIntoBoundingSphere(GMANPoint const& objOrigin, GMANVector const& objDirection, double boundingRadius,
                                     ShiftedRay& shifted) {
   double const dx = objDirection.getX(), dy = objDirection.getY(), dz = objDirection.getZ();
-  double const dirSq = dx * dx + dy * dy + dz * dz;
+  const auto dirSq = dx * dx + dy * dy + dz * dz;
   if (dirSq == 0.0)
     return false;
 
   double const ox = objOrigin.getX(), oy = objOrigin.getY(), oz = objOrigin.getZ();
 
-  double shift = 0.0;
+  auto shift = 0.0;
   if (!boundingSphereShift(ox, oy, oz, dx, dy, dz, dirSq, boundingRadius, shift))
     return false;
 
@@ -185,12 +185,12 @@ struct ShiftedRootPoint {
 // result to camera space through objectToCamera. hit.t is tLocal + shift,
 // the camera-space distance along the ray's own (unshifted) origin.
 inline ShiftedRootPoint shiftedRootPoint(ShiftedRay const& shifted, double tLocal, GMANMatrix4 const& objectToCamera) {
-  ShiftedRootPoint result;
+  auto result = ShiftedRootPoint();
   result.t = (RtFloat)(tLocal + shifted.shift);
   result.px = shifted.ox + tLocal * shifted.dx;
   result.py = shifted.oy + tLocal * shifted.dy;
   result.pz = shifted.oz + tLocal * shifted.dz;
-  GMANPoint const objPoint((RtFloat)result.px, (RtFloat)result.py, (RtFloat)result.pz);
+  const auto objPoint = GMANPoint((RtFloat)result.px, (RtFloat)result.py, (RtFloat)result.pz);
   result.point = gman::transformPoint(objectToCamera, objPoint);
   return result;
 }

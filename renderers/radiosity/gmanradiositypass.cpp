@@ -55,15 +55,15 @@ constexpr std::size_t kDefaultElementDivisions = 8;
 // The largest side of the box bounding every finite-bounded primitive in
 // world, divided by kDefaultElementDivisions; 0 with no such primitive.
 RtFloat defaultElementSize(GMANWorld const& world) {
-  bool any = false;
-  GMANPoint boxMin;
-  GMANPoint boxMax;
+  auto any = false;
+  auto boxMin = GMANPoint();
+  auto boxMax = GMANPoint();
   for (auto const& primitive : world.ofType<GMANRayPrimitive>()) {
     if (!primitive.getBBox().isBounded()) {
       continue;
     }
-    GMANPoint const lo = primitive.getBBox().getMin();
-    GMANPoint const hi = primitive.getBBox().getMax();
+    const auto lo = primitive.getBBox().getMin();
+    const auto hi = primitive.getBBox().getMax();
     if (!any) {
       boxMin = lo;
       boxMax = hi;
@@ -76,10 +76,10 @@ RtFloat defaultElementSize(GMANWorld const& world) {
   if (!any) {
     return 0;
   }
-  RtFloat const dx = boxMax.getX() - boxMin.getX();
-  RtFloat const dy = boxMax.getY() - boxMin.getY();
-  RtFloat const dz = boxMax.getZ() - boxMin.getZ();
-  RtFloat const largest = GMANMax(GMANMax(dx, dy), dz);
+  const auto dx = boxMax.getX() - boxMin.getX();
+  const auto dy = boxMax.getY() - boxMin.getY();
+  const auto dz = boxMax.getZ() - boxMin.getZ();
+  const auto largest = GMANMax(GMANMax(dx, dy), dz);
   return largest / (RtFloat)kDefaultElementDivisions;
 }
 
@@ -87,7 +87,7 @@ RtFloat defaultElementSize(GMANWorld const& world) {
 // 0 either from an empty world or one whose every primitive has an
 // infinite bbox.
 RtFloat resolveElementSize(GMANWorld const& world, GMANOptions const& options) {
-  RtFloat const configured = options.getRadiosityElementSize();
+  const auto configured = options.getRadiosityElementSize();
   return configured > (RtFloat)0 ? configured : defaultElementSize(world);
 }
 
@@ -98,27 +98,27 @@ RtFloat resolveElementSize(GMANWorld const& world, GMANOptions const& options) {
 // against the element's primitive alone, through its own intersect, along
 // -N from just off the surface on N's side.
 gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_t element) {
-  GMANRayPrimitive const* primitive = mesh.getElementPrimitive(element);
-  gman::RadiosityReceiver const receiver = gman::radiosityReceiver(mesh, element);
+  auto const* primitive = mesh.getElementPrimitive(element);
+  const auto receiver = gman::radiosityReceiver(mesh, element);
 
-  GMANRay const receiverRay(gman::offsetOrigin(receiver.P, receiver.N, receiver.N, receiver.surfaceMagnitude),
-                            -receiver.N);
-  GMANHit hit;
+  const auto receiverRay =
+      GMANRay(gman::offsetOrigin(receiver.P, receiver.N, receiver.N, receiver.surfaceMagnitude), -receiver.N);
+  auto hit = GMANHit();
   if (primitive->intersect(receiverRay, hit)) {
     return gman::hitSurfacePoint(receiverRay, hit);
   }
 
-  RtFloat const area = gman::radiosityElementArea(mesh, element, GMANRadiositySolver::kDefaultSamples);
-  std::vector<gman::RadiositySample> const samples =
-      gman::placeRadiositySamples(mesh, element, area, GMANRadiositySolver::kDefaultSamples);
-  for (gman::RadiositySample const& sample : samples) {
-    GMANRay const sampleRay(gman::offsetOrigin(sample.P, sample.N, sample.N, receiver.surfaceMagnitude), -sample.N);
+  const auto area = gman::radiosityElementArea(mesh, element, GMANRadiositySolver::kDefaultSamples);
+  const auto samples = gman::placeRadiositySamples(mesh, element, area, GMANRadiositySolver::kDefaultSamples);
+  for (auto const& sample : samples) {
+    const auto sampleRay =
+        GMANRay(gman::offsetOrigin(sample.P, sample.N, sample.N, receiver.surfaceMagnitude), -sample.N);
     if (primitive->intersect(sampleRay, hit)) {
       return gman::hitSurfacePoint(sampleRay, hit);
     }
   }
 
-  GMANHit fallback;
+  auto fallback = GMANHit();
   fallback.point = receiver.P;
   fallback.normal = receiver.N;
   fallback.primitive = primitive;
@@ -131,10 +131,10 @@ gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_
 // GMANRadiositySolver::solve's reflectance check rather than being
 // silently clipped here.
 std::vector<GMANColor> elementReflectance(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
-  std::vector<GMANColor> reflectance(mesh.getElementCount());
-  for (std::size_t element = 0; element < reflectance.size(); ++element) {
-    gman::Appearance const& appearance = mesh.getElementPrimitive(element)->getAppearance();
-    gman::SurfacePoint const point = elementSurfacePoint(mesh, element);
+  auto reflectance = std::vector<GMANColor>(mesh.getElementCount());
+  for (auto element = std::size_t{0}; element < reflectance.size(); ++element) {
+    auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
+    const auto point = elementSurfacePoint(mesh, element);
     reflectance[element] = gman::albedo(appearance, point, cameraToWorld);
   }
   return reflectance;
@@ -147,14 +147,14 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
   solution = GMANRadiositySolution();
   ready = false;
 
-  RtFloat const elementSize = resolveElementSize(world, options);
+  const auto elementSize = resolveElementSize(world, options);
   if (elementSize <= (RtFloat)0) {
     return;
   }
 
   try {
     mesh.build(world, elementSize);
-    std::vector<GMANColor> const reflectance = elementReflectance(mesh, options.getCameraToWorld());
+    const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
     solution = GMANRadiositySolver().solve(mesh, occluder, reflectance);
     ready = true;
   } catch (GMANError const& error) {
@@ -176,24 +176,24 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
 }
 
 GMANColor GMANRadiosityPass::irradiance(GMANHit const& hit, GMANVector const& I) const {
-  GMANColor const black;
+  const auto black = GMANColor();
   if (!ready) {
     return black;
   }
 
-  GMANRadiosityLocation location;
+  auto location = GMANRadiosityLocation();
   if (!mesh.locate(hit, location)) {
     return black;
   }
 
   // The side is judged against the surface's normal at the hit: a diced
   // facet's chord normal can fall on the other side of I at a silhouette.
-  RtFloat const facing = hit.normal.dot(I);
-  GMANRadiositySide const side = facing <= (RtFloat)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
+  const auto facing = hit.normal.dot(I);
+  const auto side = facing <= (RtFloat)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
 
-  GMANColor sum;
-  for (std::size_t corner = 0; corner < location.corners.size(); ++corner) {
-    GMANColor term = solution.getNodeIndirect(location.corners[corner], side);
+  auto sum = GMANColor();
+  for (auto corner = std::size_t{0}; corner < location.corners.size(); ++corner) {
+    auto term = solution.getNodeIndirect(location.corners[corner], side);
     term.scale(location.weights[corner]);
     sum += term;
   }

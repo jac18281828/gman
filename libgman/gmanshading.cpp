@@ -70,21 +70,21 @@ namespace {
 // the life of the process.
 std::shared_ptr<GMANSurfaceShader const> defaultSurfaceShader() {
   static auto const module = std::make_shared<GMANLoadableShader>("libmatte.so", GMANParameterList());
-  static std::shared_ptr<GMANSurfaceShader const> const shader(module, module->getSurface());
+  static auto const shader = std::shared_ptr<GMANSurfaceShader const>(module, module->getSurface());
   return shader;
 }
 
 } // namespace
 
 Appearance appearanceOf(GMANAttributes const& attributes) {
-  Appearance appearance;
+  auto appearance = Appearance();
 
-  std::shared_ptr<GMANSurfaceShader const> shader = attributes.getSurface(0.0);
+  auto shader = attributes.getSurface(0.0);
   appearance.shader = shader ? shader : defaultSurfaceShader();
 
-  std::list<RtLightHandle> const& handles = attributes.getLightList().getHandles();
-  for (RtLightHandle const handle : handles) {
-    GMANLight const* light = gmanLightSourceMgr().get(handle);
+  auto const& handles = attributes.getLightList().getHandles();
+  for (const auto handle : handles) {
+    auto const* light = gmanLightSourceMgr().get(handle);
     // An area light is read through appearance.areaLight, below; this list
     // holds positioned lights only, since a shader's
     // ambient()/diffuse()/specular() loops have no notion of an area
@@ -97,7 +97,7 @@ Appearance appearanceOf(GMANAttributes const& attributes) {
   // The same "was it on when this primitive was declared" rule the light
   // list above already applies: a pending area light counts only when it
   // is also currently illuminated.
-  RtLightHandle const pendingAreaLight = attributes.getAreaLight();
+  const auto pendingAreaLight = attributes.getAreaLight();
   if (pendingAreaLight != 0 && std::find(handles.begin(), handles.end(), pendingAreaLight) != handles.end()) {
     appearance.areaLight = gmanLightSourceMgr().get(pendingAreaLight);
   }
@@ -108,10 +108,10 @@ Appearance appearanceOf(GMANAttributes const& attributes) {
 }
 
 SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
-  SurfacePoint point;
+  auto point = SurfacePoint();
   point.P = hit.point;
-  GMANVector const shading = hit.shadingNormal.value_or(hit.normal);
-  GMANVector const geometric = hit.shadingNormal && hit.normal.dot(shading) < (RtFloat)0.0 ? -hit.normal : hit.normal;
+  const auto shading = hit.shadingNormal.value_or(hit.normal);
+  const auto geometric = hit.shadingNormal && hit.normal.dot(shading) < (RtFloat)0.0 ? -hit.normal : hit.normal;
   point.N = GMANNormal(shading.getX(), shading.getY(), shading.getZ());
   point.Ng = GMANNormal(geometric.getX(), geometric.getY(), geometric.getZ());
   point.I = ray.getDirection();
@@ -134,7 +134,7 @@ namespace {
 // occluder, tracer and indirect, which each caller binds for itself.
 GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                        TextureCache* textureCache) {
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   env.Cs = appearance.Cs;
   env.Os = appearance.Os;
   env.P = point.P;
@@ -163,8 +163,8 @@ public:
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override {
-    bool const facesLight = towardLight.dot(N) > (RtFloat)0.0;
-    GMANPoint const& origin = facesLight ? shadowOrigin : P;
+    const auto facesLight = towardLight.dot(N) > (RtFloat)0.0;
+    auto const& origin = facesLight ? shadowOrigin : P;
     if (facesLight && towardLight.dot(Ng) < (RtFloat)0.0 && primitive != nullptr) {
       return answering->transmissionFromTerminator(light, origin, towardLight, Ng, distance, surfaceMagnitude,
                                                    *primitive);
@@ -183,8 +183,8 @@ private:
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
               Occluder const* occluder, Tracer const* tracer, TextureCache* textureCache, GMANColor const* indirect) {
-  GMANSurfaceEnv env = fillEnv(appearance, point, cameraToWorld, textureCache);
-  std::optional<ShadowOriginOccluder> shadowOriginOccluder;
+  auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
   env.occluder = occluder;
   if (occluder != nullptr && point.shadowOrigin) {
     shadowOriginOccluder.emplace(occluder, *point.shadowOrigin, point.N, point.primitive);
@@ -193,7 +193,7 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
   env.tracer = tracer;
   env.indirect = indirect;
 
-  Shading shading;
+  auto shading = Shading();
   shading.Ci = finiteChannels(appearance.shader->computeCi(env));
   shading.Oi = appearance.shader->computeOi(env);
   return shading;
@@ -206,18 +206,18 @@ GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMa
                      GMANClamp(appearance.Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
                      GMANClamp(appearance.Cs.getBlue(), RtFloat(0.0), RtFloat(1.0)));
   }
-  GMANSurfaceEnv const env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   return finiteChannels(appearance.shader->albedo(env));
 }
 
 BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
           TextureCache* textureCache) {
   if (!appearance.shader) {
-    BSDF closure(point.N);
+    auto closure = BSDF(point.N);
     closure.addLambert(appearance.Cs);
     return closure;
   }
-  GMANSurfaceEnv const env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   return appearance.shader->bsdf(env);
 }
 
@@ -226,7 +226,7 @@ GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANM
   if (!appearance.shader) {
     return appearance.Os;
   }
-  GMANSurfaceEnv const env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   return appearance.shader->computeOi(env);
 }
 

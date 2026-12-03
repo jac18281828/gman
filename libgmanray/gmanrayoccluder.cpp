@@ -101,7 +101,7 @@ GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVect
 BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance,
                                           GMANMatrix4 const& cameraToWorld, TextureCache* textureCache) {
   const auto point = hitSurfacePoint(shadowRay, hit);
-  BlockerTransmittance result;
+  auto result = BlockerTransmittance();
   result.coverage = clampCoverage(opacity(appearance, point, cameraToWorld, textureCache));
   const auto closure = bsdf(appearance, point, cameraToWorld, textureCache);
   const auto t = closure.shadowTransmittance(shadowRay.getDirection());
@@ -115,8 +115,8 @@ BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit cons
 
 bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimitive, GMANVector const& towardLight,
                           GMANPrimitive const& origin) {
-  GMANRayPolygon const* const hitPolygon = dynamic_cast<GMANRayPolygon const*>(&hitPrimitive);
-  GMANRayPolygon const* const originPolygon = dynamic_cast<GMANRayPolygon const*>(&origin);
+  auto const* const hitPolygon = dynamic_cast<GMANRayPolygon const*>(&hitPrimitive);
+  auto const* const originPolygon = dynamic_cast<GMANRayPolygon const*>(&origin);
   if (hitPolygon == nullptr || originPolygon == nullptr || hitPolygon->getMesh() == nullptr ||
       hitPolygon->getMesh() != originPolygon->getMesh()) {
     return false;

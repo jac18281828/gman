@@ -60,15 +60,15 @@ constexpr RtFloat kRelTolerance = 1e-5f;
 // translate, rotate (about two axes, so the tilt lands off every
 // coordinate axis) and a non-uniform scale, composed together.
 GMANMatrix4 representativePlacement() {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(3.0, -2.0, 7.0);
-  GMANMatrix4 rx;
+  auto rx = GMANMatrix4();
   rx = rx * gman::rot<RtFloat>(GMANRadians(25.0), 1.0, 0.0, 0.0);
   m = m * rx;
-  GMANMatrix4 ry;
+  auto ry = GMANMatrix4();
   ry = ry * gman::rot<RtFloat>(GMANRadians(35.0), 0.0, 1.0, 0.0);
   m = m * ry;
-  GMANMatrix4 s;
+  auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(1.3, 0.7, 2.1);
   m = m * s;
   return m;
@@ -81,9 +81,9 @@ GMANMatrix4 representativePlacement() {
 // rotation can let a too-small box's corners still happen to cover the
 // true rotated extent; this placement cannot.
 GMANMatrix4 unrotatedPlacement() {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(3.0, -2.0, 7.0);
-  GMANMatrix4 s;
+  auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(1.3, 0.7, 2.1);
   m = m * s;
   return m;
@@ -186,7 +186,7 @@ void testSphere() {
   auto sphereUnrotated = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("sphere unrotated", sphereUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularSphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("sphere singular", singularSphere.getBBox());
@@ -237,7 +237,7 @@ void testCone() {
   auto coneUnrotated = GMANRayCone(3.0, 1.5, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("cone unrotated", coneUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularCone = GMANRayCone(3.0, 1.5, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("cone singular", singularCone.getBBox());
@@ -256,7 +256,7 @@ void testCylinder() {
   auto cylinderUnrotated = GMANRayCylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("cylinder unrotated", cylinderUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularCylinder = GMANRayCylinder(1.2, -1.0, 2.5, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("cylinder singular", singularCylinder.getBBox());
@@ -275,7 +275,7 @@ void testDisk() {
   auto diskUnrotated = GMANRayDisk(1.0, 1.0, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("disk unrotated", diskUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularDisk = GMANRayDisk(1.0, 1.0, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("disk singular", singularDisk.getBBox());
@@ -307,7 +307,7 @@ void testHyperboloid() {
       GMANRayHyperboloid(point1Larger, point2Smaller, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("hyperboloid |point1| > |point2|", reversedRadii, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularHyperboloid = GMANRayHyperboloid(point1, point2, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("hyperboloid singular", singularHyperboloid.getBBox());
@@ -329,7 +329,7 @@ void testParaboloid() {
   auto paraboloidUnrotated = GMANRayParaboloid(1.0, 0.0, 0.2, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("paraboloid unrotated", paraboloidUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularParaboloid = GMANRayParaboloid(1.0, 0.0, 0.5, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("paraboloid singular", singularParaboloid.getBBox());
@@ -348,7 +348,7 @@ void testTorus() {
   auto torusUnrotated = GMANRayTorus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), makeTransform(unrotated));
   checkContainmentAndTightness("torus unrotated", torusUnrotated, unrotated);
 
-  GMANMatrix4 singular;
+  auto singular = GMANMatrix4();
   singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto singularTorus = GMANRayTorus(2.0, 0.5, -180.0, 180.0, 360.0, GMANParameterList(), makeTransform(singular));
   checkDefaultBox("torus singular", singularTorus.getBBox());
@@ -365,7 +365,7 @@ void testPolygon() {
   // No single vertex is the box's min or max corner -- each of the six
   // componentwise extrema comes from a different vertex -- so a bbox
   // computed from one wrong vertex instead of all four still fails.
-  std::vector<GMANPoint> const verts = {
+  const auto verts = std::vector<GMANPoint>{
       GMANPoint(0.0, 5.0, 1.0),
       GMANPoint(5.0, 0.0, 3.0),
       GMANPoint(2.0, 2.0, 0.0),
@@ -376,8 +376,8 @@ void testPolygon() {
   const auto boxMin = box.getMin();
   const auto boxMax = box.getMax();
 
-  GMANPoint const vertMin(0.0, 0.0, 0.0);
-  GMANPoint const vertMax(5.0, 5.0, 6.0);
+  const auto vertMin = GMANPoint(0.0, 0.0, 0.0);
+  const auto vertMax = GMANPoint(5.0, 5.0, 6.0);
   // A literal expected pad, not one read back from the helper's own
   // constants: at magnitude 6 (the largest coordinate magnitude among
   // vertMin/vertMax), 3e-5 * 6 == 1.8e-4, well above the 1e-9 floor.

@@ -139,7 +139,7 @@ void testHasNaN() {
   check(!GMANBBox().hasNaN(), "hasNaN: the default box has none");
   check(!GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0)).hasNaN(), "hasNaN: a finite box has none");
 
-  for (std::size_t index = 0; index < 6; ++index) {
+  for (auto index = std::size_t{0}; index < 6; ++index) {
     RtBound bound = {-1.0, 1.0, -2.0, 2.0, -3.0, 3.0};
     bound[index] = std::numeric_limits<RtFloat>::quiet_NaN();
     check(GMANBBox(bound).hasNaN(),
@@ -153,7 +153,7 @@ void testIsBounded() {
   check(GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0)).isBounded(), "isBounded: a finite box is");
   check(!GMANBBox().isBounded(), "isBounded: the default box is not");
 
-  for (std::size_t index = 0; index < 6; ++index) {
+  for (auto index = std::size_t{0}; index < 6; ++index) {
     RtBound upper = {-1.0, 1.0, -2.0, 2.0, -3.0, 3.0};
     upper[index] = RI_INFINITY;
     check(!GMANBBox(upper).isBounded(), "isBounded: one coordinate at RI_INFINITY is not");

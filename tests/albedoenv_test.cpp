@@ -117,8 +117,8 @@ std::array<double, kFeatureCount> envFeatures(GMANSurfaceEnv const& se) {
                                              (double)se.v,         (double)se.s,
                                              (double)se.t,         (double)se.surfaceMagnitude};
   auto index = std::size_t{26};
-  for (std::size_t row = 0; row < 4; ++row) {
-    for (std::size_t col = 0; col < 4; ++col) {
+  for (auto row = std::size_t{0}; row < 4; ++row) {
+    for (auto col = std::size_t{0}; col < 4; ++col) {
       f[index++] = (double)se.cameraToWorld[row][col];
     }
   }
@@ -134,7 +134,7 @@ GMANColor probe(GMANSurfaceEnv const& se) {
   auto red = double{0};
   auto green = double{0};
   auto blue = double{0};
-  for (std::size_t i = 0; i < f.size(); ++i) {
+  for (auto i = std::size_t{0}; i < f.size(); ++i) {
     red += f[i] * (double)(i + 1);
     green += f[i] * (double)(f.size() - i);
     blue += f[i] * (double)((i % 5) + 1);
