@@ -24,30 +24,23 @@
 
 #pragma once
 
+#include <vector>
+
 #include "gman/export.h"
 #include "ri.h"
 
 class GMAN_EXPORT GMANTrimCurve {
 private:
-  int* counter;
-
-  RtInt nloops;
-  RtInt* ncurves;
-  RtInt* order;
-  RtFloat* knot;
-  RtFloat* min;
-  RtFloat* max;
-  RtInt* n;
-  RtFloat *u, *v, *w;
-
-  RtVoid copy(GMANTrimCurve const& tc);
-  RtVoid destroy();
+  std::vector<RtInt> ncurves;
+  std::vector<RtInt> order;
+  std::vector<RtFloat> knot;
+  std::vector<RtFloat> min;
+  std::vector<RtFloat> max;
+  std::vector<RtInt> n;
+  std::vector<RtFloat> u, v, w;
 
 public:
   GMANTrimCurve();
   GMANTrimCurve(RtInt nl, RtInt* nc, RtInt* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, RtInt* n, RtFloat* uu,
                 RtFloat* vv, RtFloat* ww);
-  GMANTrimCurve(GMANTrimCurve const& tc);
-  GMANTrimCurve const& operator=(GMANTrimCurve const& tc);
-  ~GMANTrimCurve();
 };
