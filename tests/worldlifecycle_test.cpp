@@ -25,9 +25,13 @@
  * reports RIE_ILLSTATE at RIE_WARNING, throws nothing and joins no world.
  * Driven through a probe renderer plugin that records, per render() call,
  * how many primitives its world held. A world block
- * whose RiWorldBegin fails stays open: a primitive still adds to its world.
+ * whose RiWorldBegin fails stays open: a primitive still adds to its world. A
+ * world block whose render or save fails ends: a primitive after the failed
+ * RiWorldEnd is ignored, and the next world block renders and saves.
  */
 
+#include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -182,12 +186,61 @@ void testFailedWorldBeginLeavesTheWorldOpen() {
   renderMan.RiEnd();
 }
 
+void testFailedSaveLeavesTheWorldBlock() {
+  GMANRenderManImpl renderMan;
+  beginSession(renderMan, "worldlifecycle_missing_directory/failed.tif");
+  const auto probe = openProbe();
+  check(complete(probe), "the probe renderer exports its records");
+  if (!complete(probe)) {
+    return;
+  }
+  const auto first = probe.renderCount();
+
+  renderMan.RiWorldBegin();
+  sphere(renderMan);
+  auto worldEndThrew = false;
+  try {
+    renderMan.RiWorldEnd();
+  } catch (GMANError const&) {
+    worldEndThrew = true;
+  }
+  check(worldEndThrew, "L5: RiWorldEnd reports a Display file that cannot be saved");
+  check(probe.renderCount() == first + 1, "L5: the world rendered before the save failed");
+
+  recorded.clear();
+  renderMan.RiErrorHandler(recordingErrorHandler);
+  auto sphereThrew = false;
+  try {
+    sphere(renderMan);
+  } catch (...) {
+    sphereThrew = true;
+  }
+  renderMan.RiErrorHandler(RiErrorPrint);
+  check(!sphereThrew, "L5: a primitive after the failed RiWorldEnd throws nothing");
+  check(recorded.size() == 1 && recorded[0].code == RIE_ILLSTATE && recorded[0].severity == RIE_WARNING &&
+            recorded[0].message == ignoredMessage,
+        "L5: the primitive is ignored with RIE_ILLSTATE at RIE_WARNING");
+
+  const auto savedName = std::string("worldlifecycle_recovered.tif");
+  std::remove(savedName.c_str());
+  auto name = savedName;
+  renderMan.RiDisplayV(name.data(), RI_FILE, RI_RGBA, 0, nullptr, nullptr);
+  worldBlockOfSpheres(renderMan, 2);
+  check(probe.renderCount() == first + 2, "L5: the next world block renders");
+  check(probe.primitiveCount(first + 1) == 2,
+        "L5: the next world holds its two spheres and nothing the failed block left");
+  check(std::ifstream(savedName).good(), "L5: the next world block saves its file");
+
+  renderMan.RiEnd();
+}
+
 } // namespace
 
 int main() {
   testEachBlockIsItsOwnWorld();
   testPrimitivesOutsideAWorldAreIgnored();
   testFailedWorldBeginLeavesTheWorldOpen();
+  testFailedSaveLeavesTheWorldBlock();
 
   return checkSummary("each world block renders its own world and a primitive outside one is ignored with a "
                       "warning");
