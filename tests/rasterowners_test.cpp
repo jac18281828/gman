@@ -41,7 +41,6 @@
  */
 
 #include <cstddef>
-#include <cstdio>
 #include <iterator>
 #include <set>
 #include <string>
