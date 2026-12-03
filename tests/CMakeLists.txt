@@ -244,6 +244,17 @@ set_tests_properties(capinomem PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# RiTransformPoints with no active context returns NULL and reports
+# RIE_NOTSTARTED instead of throwing through the C API. See
+# tests/transformpointsnull_test.cpp.
+add_executable(gman_transformpointsnull transformpointsnull_test.cpp)
+target_link_libraries(gman_transformpointsnull PRIVATE gman)
+
+add_test(NAME transformpointsnull COMMAND gman_transformpointsnull)
+set_tests_properties(transformpointsnull PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # A world block with no display output -- no Display, or one naming
 # "framebuffer" -- reports RIE_ILLSTATE instead of rendering into
 # gman::OutputX11's 0x0 stub. See tests/worldnodisplay_test.cpp.
