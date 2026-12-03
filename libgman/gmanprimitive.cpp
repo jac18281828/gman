@@ -44,4 +44,4 @@ GMANPrimitive::GMANPrimitive() : bbox() {};
 // default destructor
 GMANPrimitive::~GMANPrimitive() = default;
 
-const GMANBBox& GMANPrimitive::getBBox(RtVoid) const { return bbox; };
+const GMANBBox& GMANPrimitive::getBBox() const { return bbox; };

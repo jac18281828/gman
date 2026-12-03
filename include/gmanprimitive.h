@@ -49,7 +49,7 @@ public:
 
   virtual ~GMANPrimitive(); // default destructor
 
-  const GMANBBox& getBBox(RtVoid) const;
+  const GMANBBox& getBBox() const;
 
   // A copy of this primitive, of its own dynamic type. The copy owns what the
   // primitive owns and shares only what is immutable: the surface shader, the
