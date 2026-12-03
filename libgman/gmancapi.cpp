@@ -24,6 +24,9 @@
  */
 
 #include <exception>
+#include <format>
+#include <new>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,14 +51,22 @@ struct Arguments {
 
 // Walks args exactly once, reading RtToken/RtPointer pairs until RI_NULL.
 // The caller's va_list is consumed by this single pass; it must not be read
-// again.
-Arguments getArguments(va_list args) {
+// again. Running out of memory is reported as RIE_NOMEM, naming request, and
+// yields no result; nothing is thrown.
+std::optional<Arguments> collectArguments(va_list args, char const* request) noexcept {
   Arguments a;
-  RtToken t = va_arg(args, RtToken);
-  while (t != RI_NULL) {
-    a.tokens.push_back(t);
-    a.parms.push_back(va_arg(args, RtPointer));
-    t = va_arg(args, RtToken);
+  try {
+    auto t = va_arg(args, RtToken);
+    while (t != RI_NULL) {
+      a.tokens.push_back(t);
+      a.parms.push_back(va_arg(args, RtPointer));
+      t = va_arg(args, RtToken);
+    }
+  } catch (std::bad_alloc const&) {
+    const auto message = std::format("{}: out of memory reading its parameter list", request);
+    GMANError error(RIE_NOMEM, RIE_ERROR, message.c_str());
+    GMANHandleError(error);
+    return std::nullopt;
   }
   return a;
 }
@@ -249,10 +260,13 @@ extern "C" RtVoid RiCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat
 extern "C" RtVoid RiProjection(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiProjection");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiProjectionV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiProjectionV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiProjectionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -338,10 +352,13 @@ extern "C" RtVoid RiExposure(RtFloat gain, RtFloat gamma) {
 extern "C" RtVoid RiImager(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiImager");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiImagerV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiImagerV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiImagerV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -367,10 +384,13 @@ extern "C" RtVoid RiQuantize(RtToken type, RtInt one, RtInt min, RtInt max, RtFl
 extern "C" RtVoid RiDisplay(char* name, RtToken type, RtToken mode, ...) {
   va_list args;
   va_start(args, mode);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiDisplay");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiDisplayV(name, type, mode, a.n(), a.tokens.data(), a.parms.data());
+  RiDisplayV(name, type, mode, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiDisplayV(char* name, RtToken type, RtToken mode, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -388,10 +408,13 @@ extern "C" RtVoid RiDisplayV(char* name, RtToken type, RtToken mode, RtInt n, Rt
 extern "C" RtVoid RiHider(RtToken type, ...) {
   va_list args;
   va_start(args, type);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiHider");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiHiderV(type, a.n(), a.tokens.data(), a.parms.data());
+  RiHiderV(type, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiHiderV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -427,10 +450,13 @@ extern "C" RtVoid RiRelativeDetail(RtFloat relativedetail) {
 extern "C" RtVoid RiOption(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiOption");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiOptionV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiOptionV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -498,10 +524,13 @@ extern "C" RtVoid RiTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFlo
 extern "C" RtLightHandle RiLightSource(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiLightSource");
   va_end(args);
+  if (!a) {
+    return nullptr;
+  }
 
-  return RiLightSourceV(name, a.n(), a.tokens.data(), a.parms.data());
+  return RiLightSourceV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtLightHandle RiLightSourceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -519,10 +548,13 @@ extern "C" RtLightHandle RiLightSourceV(RtToken name, RtInt n, RtToken tokens[],
 extern "C" RtLightHandle RiAreaLightSource(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiAreaLightSource");
   va_end(args);
+  if (!a) {
+    return nullptr;
+  }
 
-  return RiAreaLightSourceV(name, a.n(), a.tokens.data(), a.parms.data());
+  return RiAreaLightSourceV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtLightHandle RiAreaLightSourceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -549,10 +581,13 @@ extern "C" GMAN_EXPORT RtVoid RiIlluminate(RtLightHandle light, RtBoolean onoff)
 extern "C" RtVoid RiSurface(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiSurface");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiSurfaceV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiSurfaceV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -568,10 +603,13 @@ extern "C" RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer 
 extern "C" RtVoid RiAtmosphere(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiAtmosphere");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiAtmosphereV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiAtmosphereV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -587,10 +625,13 @@ extern "C" RtVoid RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPoint
 extern "C" RtVoid RiInterior(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiInterior");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiInteriorV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiInteriorV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -606,10 +647,13 @@ extern "C" RtVoid RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer
 extern "C" RtVoid RiExterior(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiExterior");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiExteriorV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiExteriorV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiExteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -808,10 +852,13 @@ extern "C" RtVoid RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloat dz1, R
 extern "C" RtVoid RiDeformation(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiDeformation");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiDeformationV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiDeformationV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiDeformationV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -827,10 +874,13 @@ extern "C" RtVoid RiDeformationV(RtToken name, RtInt n, RtToken tokens[], RtPoin
 extern "C" RtVoid RiDisplacement(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiDisplacement");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiDisplacementV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiDisplacementV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiDisplacementV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -899,10 +949,13 @@ extern "C" GMAN_EXPORT RtVoid RiTransformEnd(RtVoid) {
 extern "C" RtVoid RiAttribute(RtToken name, ...) {
   va_list args;
   va_start(args, name);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiAttribute");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiAttributeV(name, a.n(), a.tokens.data(), a.parms.data());
+  RiAttributeV(name, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -919,10 +972,13 @@ extern "C" RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointe
 extern "C" RtVoid RiPolygon(RtInt nverts, ...) {
   va_list args;
   va_start(args, nverts);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPolygon");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPolygonV(nverts, a.n(), a.tokens.data(), a.parms.data());
+  RiPolygonV(nverts, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPolygonV(RtInt nverts, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -938,10 +994,13 @@ extern "C" RtVoid RiPolygonV(RtInt nverts, RtInt n, RtToken tokens[], RtPointer 
 extern "C" RtVoid RiGeneralPolygon(RtInt nloops, RtInt nverts[], ...) {
   va_list args;
   va_start(args, nverts);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiGeneralPolygon");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiGeneralPolygonV(nloops, nverts, a.n(), a.tokens.data(), a.parms.data());
+  RiGeneralPolygonV(nloops, nverts, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -957,10 +1016,13 @@ extern "C" RtVoid RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtTok
 extern "C" RtVoid RiPointsPolygons(RtInt npolys, RtInt nverts[], RtInt verts[], ...) {
   va_list args;
   va_start(args, verts);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPointsPolygons");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPointsPolygonsV(npolys, nverts, verts, a.n(), a.tokens.data(), a.parms.data());
+  RiPointsPolygonsV(npolys, nverts, verts, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[], RtInt n, RtToken tokens[],
@@ -977,10 +1039,13 @@ extern "C" RtVoid RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[],
 extern "C" RtVoid RiPointsGeneralPolygons(RtInt npolys, RtInt nloops[], RtInt nverts[], RtInt verts[], ...) {
   va_list args;
   va_start(args, verts);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPointsGeneralPolygons");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPointsGeneralPolygonsV(npolys, nloops, nverts, verts, a.n(), a.tokens.data(), a.parms.data());
+  RiPointsGeneralPolygonsV(npolys, nloops, nverts, verts, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPointsGeneralPolygonsV(RtInt npolys, RtInt nloops[], RtInt nverts[], RtInt verts[], RtInt n,
@@ -1007,10 +1072,13 @@ extern "C" RtVoid RiBasis(RtBasis ubasis, RtInt ustep, RtBasis vbasis, RtInt vst
 extern "C" RtVoid RiPatch(RtToken type, ...) {
   va_list args;
   va_start(args, type);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPatch");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPatchV(type, a.n(), a.tokens.data(), a.parms.data());
+  RiPatchV(type, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1026,10 +1094,13 @@ extern "C" RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
 extern "C" RtVoid RiPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap, ...) {
   va_list args;
   va_start(args, vwrap);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPatchMesh");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPatchMeshV(type, nu, uwrap, nv, vwrap, a.n(), a.tokens.data(), a.parms.data());
+  RiPatchMeshV(type, nu, uwrap, nv, vwrap, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap, RtInt n,
@@ -1047,10 +1118,13 @@ extern "C" RtVoid RiNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umi
                             RtFloat vknot[], RtFloat vmin, RtFloat vmax, ...) {
   va_list args;
   va_start(args, vmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiNuPatch");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiNuPatchV(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, a.n(), a.tokens.data(), a.parms.data());
+  RiNuPatchV(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv,
@@ -1083,10 +1157,13 @@ extern "C" RtVoid RiTrimCurve(RtInt nloops, RtInt ncurves[], RtInt order[], RtFl
 extern "C" RtVoid RiSphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiSphere");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiSphereV(radius, zmin, zmax, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiSphereV(radius, zmin, zmax, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiSphereV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1104,10 +1181,13 @@ extern "C" RtVoid RiSphereV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat 
 extern "C" RtVoid RiCone(RtFloat height, RtFloat radius, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiCone");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiConeV(height, radius, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiConeV(height, radius, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiConeV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1123,10 +1203,13 @@ extern "C" RtVoid RiConeV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
 extern "C" RtVoid RiCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiCylinder");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiCylinderV(radius, zmin, zmax, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiCylinderV(radius, zmin, zmax, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiCylinderV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1143,10 +1226,13 @@ extern "C" RtVoid RiCylinderV(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloa
 extern "C" RtVoid RiHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiHyperboloid");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiHyperboloidV(point1, point2, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiHyperboloidV(point1, point2, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiHyperboloidV(RtPoint point1, RtPoint point2, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1163,10 +1249,13 @@ extern "C" RtVoid RiHyperboloidV(RtPoint point1, RtPoint point2, RtFloat tmax, R
 extern "C" RtVoid RiParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiParaboloid");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiParaboloidV(rmax, zmin, zmax, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiParaboloidV(rmax, zmin, zmax, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiParaboloidV(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax, RtInt n, RtToken tokens[],
@@ -1183,10 +1272,13 @@ extern "C" RtVoid RiParaboloidV(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloa
 extern "C" RtVoid RiDisk(RtFloat height, RtFloat radius, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiDisk");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiDiskV(height, radius, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiDiskV(height, radius, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiDiskV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1202,10 +1294,13 @@ extern "C" RtVoid RiDiskV(RtFloat height, RtFloat radius, RtFloat tmax, RtInt n,
 extern "C" RtVoid RiTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax, ...) {
   va_list args;
   va_start(args, tmax);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiTorus");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiTorusV(majrad, minrad, phimin, phimax, tmax, a.n(), a.tokens.data(), a.parms.data());
+  RiTorusV(majrad, minrad, phimin, phimax, tmax, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiTorusV(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax, RtInt n,
@@ -1223,10 +1318,13 @@ extern "C" RtVoid RiBlobby(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, R
                            ...) {
   va_list args;
   va_start(args, str);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiBlobby");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiBlobbyV(nleaf, ncode, code, nflt, flt, nstr, str, a.n(), a.tokens.data(), a.parms.data());
+  RiBlobbyV(nleaf, ncode, code, nflt, flt, nstr, str, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, RtFloat flt[], RtInt nstr,
@@ -1243,10 +1341,13 @@ extern "C" RtVoid RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, 
 extern "C" RtVoid RiPoints(RtInt npoints, ...) {
   va_list args;
   va_start(args, npoints);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiPoints");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiPointsV(npoints, a.n(), a.tokens.data(), a.parms.data());
+  RiPointsV(npoints, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1262,10 +1363,13 @@ extern "C" RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer 
 extern "C" RtVoid RiCurves(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap, ...) {
   va_list args;
   va_start(args, wrap);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiCurves");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiCurvesV(type, ncurves, nvertices, wrap, a.n(), a.tokens.data(), a.parms.data());
+  RiCurvesV(type, ncurves, nvertices, wrap, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap, RtInt n, RtToken tokens[],
@@ -1283,11 +1387,14 @@ extern "C" RtVoid RiSubdivisionMesh(RtToken mask, RtInt nf, RtInt nverts[], RtIn
                                     RtInt numargs[], RtInt intargs[], RtFloat floatargs[], ...) {
   va_list args;
   va_start(args, floatargs);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiSubdivisionMesh");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiSubdivisionMeshV(mask, nf, nverts, verts, ntags, tags, numargs, intargs, floatargs, a.n(), a.tokens.data(),
-                     a.parms.data());
+  RiSubdivisionMeshV(mask, nf, nverts, verts, ntags, tags, numargs, intargs, floatargs, a->n(), a->tokens.data(),
+                     a->parms.data());
 };
 
 extern "C" RtVoid RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags, RtToken tags[],
@@ -1316,10 +1423,13 @@ extern "C" RtVoid RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
 extern "C" RtVoid RiGeometry(RtToken type, ...) {
   va_list args;
   va_start(args, type);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiGeometry");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiGeometryV(type, a.n(), a.tokens.data(), a.parms.data());
+  RiGeometryV(type, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiGeometryV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -1389,10 +1499,10 @@ extern "C" RtVoid RiObjectInstance(RtObjectHandle handle) {
 /* Motion */
 extern "C" RtVoid RiMotionBegin(RtInt n, ...) {
   try {
-    va_list args;
-    va_start(args, n);
     auto times = std::vector<RtFloat>(n);
 
+    va_list args;
+    va_start(args, n);
     for (auto i = 0; i < n; i++) {
       // some compilers promote RtFloat to double for va_arg
       // therefore ask for double and not RtFloat
@@ -1433,10 +1543,13 @@ extern "C" RtVoid RiMakeTexture(char* pic, char* tex, RtToken swrap, RtToken twr
                                 RtFloat swidth, RtFloat twidth, ...) {
   va_list args;
   va_start(args, twidth);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiMakeTexture");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiMakeTextureV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n(), a.tokens.data(), a.parms.data());
+  RiMakeTextureV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
@@ -1455,10 +1568,13 @@ extern "C" RtVoid RiMakeBump(char* pic, char* tex, RtToken swrap, RtToken twrap,
                              RtFloat swidth, RtFloat twidth, ...) {
   va_list args;
   va_start(args, twidth);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiMakeBump");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiMakeBumpV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a.n(), a.tokens.data(), a.parms.data());
+  RiMakeBumpV(pic, tex, swrap, twrap, filterfunc, swidth, twidth, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
@@ -1476,10 +1592,13 @@ extern "C" RtVoid RiMakeLatLongEnvironment(char* pic, char* tex, RtFilterFunc fi
                                            RtFloat twidth, ...) {
   va_list args;
   va_start(args, twidth);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiMakeLatLongEnvironment");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiMakeLatLongEnvironmentV(pic, tex, filterfunc, swidth, twidth, a.n(), a.tokens.data(), a.parms.data());
+  RiMakeLatLongEnvironmentV(pic, tex, filterfunc, swidth, twidth, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc filterfunc, RtFloat swidth,
@@ -1497,11 +1616,14 @@ extern "C" RtVoid RiMakeCubeFaceEnvironment(char* px, char* nx, char* py, char* 
                                             RtFloat fov, RtFilterFunc filterfunc, RtFloat swidth, RtFloat ywidth, ...) {
   va_list args;
   va_start(args, ywidth);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiMakeCubeFaceEnvironment");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiMakeCubeFaceEnvironmentV(px, nx, py, ny, pz, nz, tex, fov, filterfunc, swidth, ywidth, a.n(), a.tokens.data(),
-                             a.parms.data());
+  RiMakeCubeFaceEnvironmentV(px, nx, py, ny, pz, nz, tex, fov, filterfunc, swidth, ywidth, a->n(), a->tokens.data(),
+                             a->parms.data());
 };
 
 extern "C" RtVoid RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char* ny, char* pz, char* nz, char* tex,
@@ -1520,10 +1642,13 @@ extern "C" RtVoid RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char*
 extern "C" RtVoid RiMakeShadow(char* pic, char* tex, ...) {
   va_list args;
   va_start(args, tex);
-  auto a = getArguments(args);
+  auto a = collectArguments(args, "RiMakeShadow");
   va_end(args);
+  if (!a) {
+    return;
+  }
 
-  RiMakeShadowV(pic, tex, a.n(), a.tokens.data(), a.parms.data());
+  RiMakeShadowV(pic, tex, a->n(), a->tokens.data(), a->parms.data());
 };
 
 extern "C" RtVoid RiMakeShadowV(char* pic, char* tex, RtInt n, RtToken tokens[], RtPointer parms[]) {
