@@ -1,6 +1,6 @@
-## A number after a complete request used to be dropped at debug level.
-## Color takes three samples; the trailing 0.5 must raise RIE_SYNTAX, and
-## the Sphere after it must still parse (AGENTS.md desync convention).
+## Two requests each followed by one stray number, each followed by a Sphere.
+## Color takes three samples, so the trailing real 0.5 is a stray REAL token;
+## Opacity takes three, so the trailing 2 is a stray LONGINT token.
 Display "straynumber.tif" "file" "rgba"
 Format 16 16 1
 PixelSamples 1 1
@@ -9,5 +9,7 @@ Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
 Color 1 0 0 0.5
+Sphere 1 -1 1 360
+Opacity 1 1 1 2
 Sphere 1 -1 1 360
 WorldEnd

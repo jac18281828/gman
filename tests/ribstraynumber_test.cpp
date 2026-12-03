@@ -20,10 +20,11 @@
 
 /*
  * A number that follows a complete RIB request raises RIE_SYNTAX through
- * RiErrorHandler and does not stop the parse: Color 1 0 0 0.5 sets the
- * colour to (1, 0, 0), reports the stray 0.5, and the Sphere after it still
- * arrives. Skipping the number silently, or throwing out of the parse so
- * the Sphere never runs, each fails a check below.
+ * RiErrorHandler and does not stop the parse. Color 1 0 0 0.5 reports the
+ * stray real 0.5 and Opacity 1 1 1 2 reports the stray integer 2; each
+ * request keeps its three samples and the Sphere after each still arrives.
+ * Skipping either kind of number silently, or throwing out of the parse so
+ * a Sphere never runs, fails a check below.
  */
 
 #include <cstdio>
@@ -53,11 +54,13 @@ RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
 class RecordingRenderMan : public GMANASCII {
 public:
   std::vector<RtFloat> color;
+  std::vector<RtFloat> opacity;
   int spheres = 0;
 
   RtVoid RiBegin(RtToken) override {}
   RtVoid RiEnd() override {}
   RtVoid RiColor(RtColor value) override { color.assign(value, value + 3); }
+  RtVoid RiOpacity(RtColor value) override { opacity.assign(value, value + 3); }
   RtVoid RiSphereV(RtFloat, RtFloat, RtFloat, RtFloat, RtInt, RtToken[], RtPointer[]) override { ++spheres; }
 };
 
@@ -68,14 +71,14 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string rib = std::string(argv[1]) + "/straynumber.rib";
+  const auto rib = std::string(argv[1]) + "/straynumber.rib";
 
   recorded.clear();
-  RtErrorHandler const prior = GMANErrorHandler;
+  const auto prior = GMANErrorHandler;
   GMANErrorHandler = recordingErrorHandler;
 
   RecordingRenderMan renderMan;
-  bool threw = false;
+  auto threw = false;
   try {
     GMANRIBParse parser(renderMan, rib.c_str());
     parser.parse();
@@ -86,14 +89,21 @@ int main(int argc, char* argv[]) {
   GMANErrorHandler = prior;
 
   check(!threw, "straynumber.rib: the parse does not throw");
-  check(recorded.size() == 1, "straynumber.rib: RiErrorHandler sees exactly one report");
-  check(!recorded.empty() && recorded.front().code == RIE_SYNTAX, "straynumber.rib: the report is RIE_SYNTAX");
-  check(!recorded.empty() && recorded.front().severity == RIE_ERROR, "straynumber.rib: the report is at RIE_ERROR");
-  check(!recorded.empty() && recorded.front().message == "Unexpected number.",
-        "straynumber.rib: the message is \"Unexpected number.\"");
-  check(renderMan.color == std::vector<RtFloat>({1.0f, 0.0f, 0.0f}),
-        "straynumber.rib: Color keeps (1, 0, 0) and does not consume the stray");
-  check(renderMan.spheres == 1, "straynumber.rib: the Sphere after the stray number still parses");
+  const auto reports = recorded.size();
+  check(reports == 2, "straynumber.rib: RiErrorHandler sees exactly two reports, one per stray number");
+  if (reports == 2) {
+    for (auto const& report : recorded) {
+      check(report.code == RIE_SYNTAX, "straynumber.rib: each report is RIE_SYNTAX");
+      check(report.severity == RIE_ERROR, "straynumber.rib: each report is at RIE_ERROR");
+      check(report.message == "Unexpected number.", "straynumber.rib: each message is \"Unexpected number.\"");
+    }
+  }
+  const auto expectedColor = std::vector<RtFloat>{RtFloat{1}, RtFloat{0}, RtFloat{0}};
+  const auto expectedOpacity = std::vector<RtFloat>{RtFloat{1}, RtFloat{1}, RtFloat{1}};
+  check(renderMan.color == expectedColor, "straynumber.rib: Color keeps (1, 0, 0) and does not consume the stray");
+  check(renderMan.opacity == expectedOpacity,
+        "straynumber.rib: Opacity keeps (1, 1, 1) and does not consume the stray");
+  check(renderMan.spheres == 2, "straynumber.rib: the Sphere after each stray number still parses");
 
-  return checkSummary("a stray number between RIB requests is RIE_SYNTAX and the next request still parses");
+  return checkSummary("a stray real or integer between RIB requests is RIE_SYNTAX and the next request still parses");
 }
