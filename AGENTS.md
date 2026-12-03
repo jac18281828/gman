@@ -27,6 +27,8 @@ GMAN — a RenderMan-compatible renderer in C++20. POSIX only: macOS and Linux.
   appears only in its aliases and explicit instantiations.
 - Code that needs more precision than `RtFloat` computes in `gman::WideReal`,
   the wider of `RtFloat` and `double`, never a spelled `double`.
+- A value type declares no copy, move or destructor; any other special member
+  that does nothing is `= default`.
 - A spelled type keeps `const` east of a pointer or reference, west of a value.
 - Convert spelled locals to `auto` in the files a change touches, in a commit of
   its own; if pixels change, check the renders and regenerate the goldens.
