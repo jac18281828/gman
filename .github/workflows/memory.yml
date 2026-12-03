@@ -63,8 +63,33 @@ jobs:
     # AddressSanitizer does not detect uninitialized reads; memcheck does.
     # `dev`, not `debug`: ASan and valgrind cannot share one binary, and
     # `dev` is RelWithDebInfo (-g), so memcheck's stack traces resolve.
-    name: ubuntu / gcc / valgrind
+    # One leg per renderer, each building for itself: ccache keeps the build
+    # cheap, and a binary passed between runners would risk a library mismatch.
+    name: ubuntu / gcc / valgrind / ${{ matrix.renderer }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [zbuffer, raytracer, pathtracer]
+        include:
+          - renderer: zbuffer
+            ribs: |
+              tests/rib/sphere.rib
+              tests/rib/corpus/menger.rib
+              tests/rib/patchmesh_bicubic_periodic.rib
+          - renderer: raytracer
+            ribs: |
+              tests/rib/sphere.rib
+              tests/rib/r8_glass.rib
+              tests/rib/r8_mirror.rib
+              tests/rib/rayarealight_sphere.rib
+              tests/rib/cornellbox.rib
+          - renderer: pathtracer
+            ribs: |
+              tests/rib/sphere.rib
+              tests/rib/pathtracer_samples.rib
+              tests/rib/glassparams_shadow.rib
+              tests/rib/arealight_regression.rib
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
@@ -78,9 +103,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-valgrind-${{ hashFiles('**/*.cpp', '**/*.h', '**/*.cc') }}
+          key: ccache-valgrind-${{ matrix.renderer }}-${{ hashFiles('**/*.cpp', '**/*.h', '**/*.cc') }}
           restore-keys: |
-            ccache-valgrind-
+            ccache-valgrind-${{ matrix.renderer }}-
       - name: Configure
         env:
           CC: gcc
@@ -104,21 +129,32 @@ jobs:
       # remaining sites); gating them fails the leg on a known, unrelated
       # issue.
       #
-      # sphere.rib is the only fixture that reaches the rasterizer --
-      # gmanzbufferrenderer.cpp is exactly the file this leg exists to
-      # guard. corpus/menger.rib is the widest parser path checked in:
+      # Each leg names its renderer with -r. sphere.rib runs under all
+      # three: in the z-buffer leg it is the only fixture that reaches the
+      # rasterizer -- gmanzbufferrenderer.cpp is exactly the file that leg
+      # exists to guard -- and in the others it is the primary-ray baseline.
+      # corpus/menger.rib is the widest parser path checked in:
       # Procedural "DynamicLoad", the unbracketed parameter form, and
       # (through it) the loadable-module dlopen path.
       # patchmesh_bicubic_periodic.rib exercises GMANBasis::offset's wrap
       # arithmetic on both axes at once -- the path review found broken
       # twice, with no PatchMesh fixture reaching this leg until now.
+      #
+      # The ray tracer leg: r8_glass.rib refracts, r8_mirror.rib reflects,
+      # rayarealight_sphere.rib samples an area light, and cornellbox.rib
+      # names Option "render" "string indirect" ["radiosity"], so it is the
+      # only fixture that runs the radiosity pass, which has no leg of its
+      # own. The path tracer leg: pathtracer_samples.rib sets Option
+      # "pathtracer" "integer samples", glassparams_shadow.rib reaches glass
+      # and arealight_regression.rib area lights.
       - name: Valgrind (memcheck)
+        env:
+          RIBS: ${{ matrix.ribs }}
         run: |
-          for rib in tests/rib/sphere.rib tests/rib/corpus/menger.rib \
-                     tests/rib/patchmesh_bicubic_periodic.rib; do
-            echo "::group::valgrind $rib"
+          for rib in $RIBS; do
+            echo "::group::valgrind gman -r gman${{ matrix.renderer }} $rib"
             valgrind --error-exitcode=1 --track-origins=yes \
               --leak-check=summary \
-              ./build/gman "$rib"
+              ./build/gman -r gman${{ matrix.renderer }} "$rib"
             echo "::endgroup::"
           done
