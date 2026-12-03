@@ -58,6 +58,8 @@ bool onAxis(GMANPoint const& p) { return p.getX() == 0.0 && p.getY() == 0.0; }
 
 double clampedSine(RtFloat z, RtFloat radius) { return GMANClamp<double>(z / radius, -1.0, 1.0); }
 
+RtInt total(std::vector<RtInt> const& counts) { return std::accumulate(counts.begin(), counts.end(), RtInt{0}); }
+
 struct StandardBasis {
   RtBasis const* matrix;
   RtInt step;
@@ -243,38 +245,8 @@ gman::ParametricEdges GMANCone::edges() const { return {.uClosed = sweepsFully(t
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_CURVES.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-RtVoid GMANCurves::copy(GMANCurves const& c) {
-  type = c.type;
-  ncurves = c.ncurves;
-  nvertices = new RtInt[ncurves];
-  for (auto i = 0; i < ncurves; i++)
-    nvertices[i] = c.nvertices[i];
-  wrap = c.wrap;
-}
-
-GMANCurves::GMANCurves(RtToken ty, RtInt nc, RtInt* nv, RtToken wr, GMANParameterList p) : GMANPrimDatStorage(p) {
-  type = ty;
-  ncurves = nc;
-  nvertices = new RtInt[ncurves];
-  for (auto i = 0; i < nc; i++)
-    nvertices[i] = nv[i];
-  wrap = wr;
-}
-
-GMANCurves::GMANCurves(GMANCurves const& c) : GMANPrimDatStorage(c) { copy(c); }
-
-GMANCurves const& GMANCurves::operator=(GMANCurves const& c) {
-  if (this != &c) {
-    delete[] nvertices;
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &c;
-    *a1 = *a2;
-    copy(c);
-  }
-  return (*this);
-}
-
-GMANCurves::~GMANCurves() { delete[] nvertices; }
+GMANCurves::GMANCurves(RtToken ty, RtInt nc, RtInt* nv, RtToken wr, GMANParameterList p)
+    : GMANPrimDatStorage(p), type(ty), ncurves(nc), nvertices(nv, nv + nc), wrap(wr) {}
 
 ///////////////////////////////////////////////////////////////////////////////
 ////  GMAN_CYLINDER.CPP
@@ -348,34 +320,8 @@ GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_GENERALPOLYGON.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-RtVoid GMANGeneralPolygon::copy(GMANGeneralPolygon const& gp) {
-  nloop = gp.nloop;
-  nvert = new RtInt[nloop];
-  for (auto i = 0; i < nloop; i++)
-    nvert[i] = gp.nvert[i];
-}
-
-GMANGeneralPolygon::GMANGeneralPolygon(RtInt nl, RtInt nv[], GMANParameterList p) : GMANPrimDatStorage(p) {
-  nloop = nl;
-  nvert = new RtInt[nl];
-  for (auto i = 0; i < nl; i++)
-    nvert[i] = nv[i];
-}
-
-GMANGeneralPolygon::GMANGeneralPolygon(GMANGeneralPolygon const& gp) : GMANPrimDatStorage(gp) { copy(gp); }
-
-GMANGeneralPolygon const& GMANGeneralPolygon::operator=(GMANGeneralPolygon const& gp) {
-  if (this != &gp) {
-    delete[] nvert;
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &gp;
-    *a1 = *a2;
-    copy(gp);
-  }
-  return (*this);
-}
-
-GMANGeneralPolygon::~GMANGeneralPolygon() { delete[] nvert; }
+GMANGeneralPolygon::GMANGeneralPolygon(RtInt nl, RtInt nv[], GMANParameterList p)
+    : GMANPrimDatStorage(p), nloop(nl), nvert(nv, nv + nl) {}
 
 ///////////////////////////////////////////////////////////////////////////////
 ////  GMAN_HYPERBOLOID.CPP
@@ -861,133 +807,15 @@ gman::ParametricEdges GMANPatchMesh::edges() const {
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_POINTSGENERALPOLYGONS.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-RtVoid GMANPointsGeneralPolygons::copy(GMANPointsGeneralPolygons const& pgp) {
-  auto j = 0;
-  npolys = pgp.npolys;
-  nloops = new RtInt[npolys];
-  for (auto i = 0; i < npolys; i++) {
-    nloops[i] = pgp.nloops[i];
-    j += nloops[i];
-  }
-  auto k = 0;
-  nvertices = new RtInt[j];
-  for (auto i = 0; i < j; i++) {
-    nvertices[i] = pgp.nvertices[i];
-    k += nvertices[i];
-  }
-  vertices = new RtInt[k];
-  for (auto i = 0; i < k; i++) {
-    vertices[i] = pgp.vertices[i];
-  }
-}
-
-RtVoid GMANPointsGeneralPolygons::destroy() {
-  delete[] nloops;
-  delete[] nvertices;
-  delete[] vertices;
-}
-
 GMANPointsGeneralPolygons::GMANPointsGeneralPolygons(RtInt np, RtInt nl[], RtInt nv[], RtInt v[], GMANParameterList p)
-    : GMANPrimDatStorage(p) {
-  auto j = 0;
-  npolys = np;
-  nloops = new RtInt[npolys];
-  for (auto i = 0; i < npolys; i++) {
-    nloops[i] = nl[i];
-    j += nloops[i];
-  }
-  auto k = 0;
-  nvertices = new RtInt[j];
-  for (auto i = 0; i < j; i++) {
-    nvertices[i] = nv[i];
-    k += nvertices[i];
-  }
-  vertices = new RtInt[k];
-  for (auto i = 0; i < k; i++) {
-    vertices[i] = v[i];
-  }
-}
-
-GMANPointsGeneralPolygons::GMANPointsGeneralPolygons(GMANPointsGeneralPolygons const& pgp) : GMANPrimDatStorage(pgp) {
-  auto j = 0;
-  npolys = pgp.npolys;
-  nloops = new RtInt[npolys];
-  for (auto i = 0; i < npolys; i++) {
-    nloops[i] = pgp.nloops[i];
-    j += nloops[i];
-  }
-  auto k = 0;
-  nvertices = new RtInt[j];
-  for (auto i = 0; i < j; i++) {
-    nvertices[i] = pgp.nvertices[i];
-    k += nvertices[i];
-  }
-  vertices = new RtInt[k];
-  for (auto i = 0; i < k; i++) {
-    vertices[i] = pgp.vertices[i];
-  }
-}
-
-GMANPointsGeneralPolygons const& GMANPointsGeneralPolygons::operator=(GMANPointsGeneralPolygons const& pgp) {
-  if (this != &pgp) {
-    destroy();
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &pgp;
-    *a1 = *a2;
-    copy(pgp);
-  }
-  return (*this);
-}
-
-GMANPointsGeneralPolygons::~GMANPointsGeneralPolygons() { destroy(); }
+    : GMANPrimDatStorage(p), npolys(np), nloops(nl, nl + np), nvertices(nv, nv + total(nloops)),
+      vertices(v, v + total(nvertices)) {}
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_POINTSPOLYGONS.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-RtVoid GMANPointsPolygons::copy(GMANPointsPolygons const& pp) {
-  auto j = 0;
-  npolys = pp.npolys;
-  nvertices = new RtInt[npolys];
-  for (auto i = 0; i < npolys; i++) {
-    nvertices[i] = pp.nvertices[i];
-    j += nvertices[i];
-  }
-  vertices = new RtInt[j];
-  for (auto i = 0; i < j; i++)
-    vertices[i] = pp.vertices[i];
-}
-RtVoid GMANPointsPolygons::destroy() {
-  delete[] nvertices;
-  delete[] vertices;
-}
-
-GMANPointsPolygons::GMANPointsPolygons(RtInt np, RtInt nv[], RtInt v[], GMANParameterList p) : GMANPrimDatStorage(p) {
-  auto j = 0;
-  npolys = np;
-  nvertices = new RtInt[npolys];
-  for (auto i = 0; i < npolys; i++) {
-    nvertices[i] = nv[i];
-    j += nvertices[i];
-  }
-  vertices = new RtInt[j];
-  for (auto i = 0; i < j; i++)
-    vertices[i] = v[i];
-}
-
-GMANPointsPolygons::GMANPointsPolygons(GMANPointsPolygons const& pp) : GMANPrimDatStorage(pp) { copy(pp); }
-
-GMANPointsPolygons const& GMANPointsPolygons::operator=(GMANPointsPolygons const& pp) {
-  if (this != &pp) {
-    destroy();
-    GMANPrimDatStorage* a1 = this;
-    GMANPrimDatStorage const* a2 = &pp;
-    *a1 = *a2;
-    copy(pp);
-  }
-  return (*this);
-}
-
-GMANPointsPolygons::~GMANPointsPolygons() { destroy(); }
+GMANPointsPolygons::GMANPointsPolygons(RtInt np, RtInt nv[], RtInt v[], GMANParameterList p)
+    : GMANPrimDatStorage(p), npolys(np), nvertices(nv, nv + np), vertices(v, v + total(nvertices)) {}
 
 ///////////////////////////////////////////////////////////////////////////////
 ////  GMAN_SPHERE.CPP

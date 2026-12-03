@@ -130,20 +130,14 @@ public:
 ////  GMAN_CURVES.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANCurves : public GMANPrimDatStorage {
-private:
-  RtVoid copy(GMANCurves const& c);
-
 protected:
   RtToken type;
   RtInt ncurves;
-  RtInt* nvertices;
+  std::vector<RtInt> nvertices;
   RtToken wrap;
 
 public:
   GMANCurves(RtToken type, RtInt ncurves, RtInt* nvertices, RtToken wrap, GMANParameterList p);
-  GMANCurves(GMANCurves const& c);
-  GMANCurves const& operator=(GMANCurves const& c);
-  ~GMANCurves();
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANCurves>(*this); }
 };
 
@@ -202,18 +196,12 @@ public:
 ////  GMAN_GENERALPOLYGON.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANGeneralPolygon : public GMANPrimDatStorage {
-private:
-  RtVoid copy(GMANGeneralPolygon const& gp);
-
 protected:
   RtInt nloop;
-  RtInt* nvert;
+  std::vector<RtInt> nvert;
 
 public:
   GMANGeneralPolygon(RtInt, RtInt[], GMANParameterList p);
-  GMANGeneralPolygon(GMANGeneralPolygon const&);
-  GMANGeneralPolygon const& operator=(GMANGeneralPolygon const&);
-  ~GMANGeneralPolygon();
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANGeneralPolygon>(*this); }
 };
 
@@ -376,21 +364,14 @@ public:
 ////  GMAN_POINTSGENERALPOLYGONS.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPointsGeneralPolygons : public GMANPrimDatStorage {
-private:
-  RtVoid copy(GMANPointsGeneralPolygons const& pgp);
-  RtVoid destroy();
-
 protected:
   RtInt npolys;
-  RtInt* nloops;
-  RtInt* nvertices;
-  RtInt* vertices;
+  std::vector<RtInt> nloops;
+  std::vector<RtInt> nvertices;
+  std::vector<RtInt> vertices;
 
 public:
   GMANPointsGeneralPolygons(RtInt, RtInt[], RtInt[], RtInt[], GMANParameterList p);
-  GMANPointsGeneralPolygons(GMANPointsGeneralPolygons const&);
-  GMANPointsGeneralPolygons const& operator=(GMANPointsGeneralPolygons const&);
-  ~GMANPointsGeneralPolygons();
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsGeneralPolygons>(*this); }
 };
 
@@ -398,20 +379,13 @@ public:
 ////  GMAN_POINTSPOLYGONS.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPointsPolygons : public GMANPrimDatStorage {
-private:
-  RtVoid copy(GMANPointsPolygons const& pp);
-  RtVoid destroy();
-
 protected:
   RtInt npolys;
-  RtInt* nvertices;
-  RtInt* vertices;
+  std::vector<RtInt> nvertices;
+  std::vector<RtInt> vertices;
 
 public:
   GMANPointsPolygons(RtInt, RtInt[], RtInt[], GMANParameterList p);
-  GMANPointsPolygons(GMANPointsPolygons const&);
-  GMANPointsPolygons const& operator=(GMANPointsPolygons const&);
-  ~GMANPointsPolygons();
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsPolygons>(*this); }
 };
 
