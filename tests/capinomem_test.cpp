@@ -76,7 +76,8 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 int main() {
   RiErrorHandler(recordingErrorHandler);
 
-  RtColor color = {1, 0, 0};
+  // A sphere's Cs is varying: one colour for each of its four corners.
+  RtColor color[4] = {{1, 0, 0}, {1, 0, 0}, {1, 0, 0}, {1, 0, 0}};
   auto thrown = false;
   armed = true;
   try {
