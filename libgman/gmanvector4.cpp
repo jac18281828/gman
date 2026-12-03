@@ -37,7 +37,7 @@ namespace gman {
  */
 
 // default constructor
-template <typename T> Vector4<T>::Vector4() : Vector<T>() {};
+template <typename T> Vector4<T>::Vector4() : Vector<T>(), w(0) {};
 
 // default destructor
 template <typename T> Vector4<T>::~Vector4() {};

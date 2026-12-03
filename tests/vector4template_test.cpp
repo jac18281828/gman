@@ -26,7 +26,7 @@
  * division and the projective transform by a 4x4 array of either scalar. A
  * failure names the member, the instance, the component, and the expected and
  * actual values. The default constructor's w is pinned by
- * vector4default_pin_test.cpp.
+ * vector4default_test.cpp.
  */
 
 #include <numbers>

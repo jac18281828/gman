@@ -590,13 +590,11 @@ set_tests_properties(vector4template PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# Vector4() leaves w uninitialised. Pins the decision that a default
-# Vector4 has w of 0; WILL_FAIL until the constructor sets w.
-add_executable(gman_vector4default_pin vector4default_pin_test.cpp)
-target_link_libraries(gman_vector4default_pin PRIVATE gman)
-add_test(NAME vector4default_pin COMMAND gman_vector4default_pin)
-set_tests_properties(vector4default_pin PROPERTIES
-  WILL_FAIL TRUE
+# A default Vector4 has w of 0, as x, y and z are 0.
+add_executable(gman_vector4default vector4default_test.cpp)
+target_link_libraries(gman_vector4default PRIVATE gman)
+add_test(NAME vector4default COMMAND gman_vector4default)
+set_tests_properties(vector4default PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
