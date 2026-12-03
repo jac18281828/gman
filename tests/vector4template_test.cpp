@@ -25,7 +25,7 @@
  * gman::magnitude, gman::normalized, dot, the matrix product, the perspective
  * division and the projective transform by a 4x4 array of either scalar. A
  * failure names the member, the instance, the component, and the expected and
- * actual values. The default constructor's w is pinned by
+ * actual values. The default constructor's w is checked by
  * vector4default_test.cpp.
  */
 
