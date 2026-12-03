@@ -52,7 +52,7 @@ public: // types
 
   class TokenVector : public std::vector<GMANToken> {
   public:
-    RtToken* toRtTokenArray();
+    std::vector<std::string> toStringVector();
     std::vector<RtInt> toRtIntVector();
     std::vector<RtFloat> toRtFloatVector();
   };
@@ -104,23 +104,24 @@ private:
   // LeakSanitizer catches on the very first RIB with real parameters.
   struct PendingParamValue {
     RtPointer value;
-    bool isStringArray;
     unsigned int count; // element count; parseArray populates it via
                         // tokenVector.size() for float arrays too, not only
                         // string arrays
-    // Owns value's buffer through whichever of floatStorage/intStorage is
-    // non-empty when !isStringArray: moving a vector preserves its buffer,
-    // so value keeps pointing at that data once this struct is in
-    // pendingParamValues. Both stay empty, and value unrelated to either,
-    // when isStringArray.
+    // Owns value's buffer through whichever of floatStorage, intStorage or
+    // tokenStorage holds it: moving a vector preserves its buffer, so value
+    // keeps pointing at that data once this struct is in pendingParamValues.
+    // stringStorage owns the characters tokenStorage's pointers read. The
+    // storage value does not name stays empty.
     std::vector<RtFloat> floatStorage;
     std::vector<RtInt> intStorage;
+    std::vector<std::string> stringStorage;
+    std::vector<RtToken> tokenStorage;
   };
   std::vector<std::unique_ptr<char[]>> pendingParamKeys;
   std::vector<PendingParamValue> pendingParamValues;
-  std::vector<RtToken*> pendingTokenArrays;
-  std::vector<RtPointer*> pendingParmArrays;
-  std::vector<RtInt*> pendingCountArrays;
+  std::vector<std::vector<RtToken>> pendingTokenArrays;
+  std::vector<std::vector<RtPointer>> pendingParmArrays;
+  std::vector<std::vector<RtInt>> pendingCountArrays;
 
   GMANRIBTokenize tokenizer;
 

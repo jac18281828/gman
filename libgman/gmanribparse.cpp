@@ -130,11 +130,9 @@ bool filterByName(const std::string& name, RtFilterFunc& filterfunc) {
   return true;
 }
 
-// Heap copy of s, including its null terminator. The RI API takes char*,
-// so a parsed string handed to it needs its own heap-owned copy; the
-// unique_ptr's default deleter is delete[], matching the copy's allocation
-// exactly. A caller that needs a raw char* past this function's return
-// takes it with .release() and keeps releasing it with delete[] itself.
+// Heap copy of s, including its null terminator, owned by the returned
+// unique_ptr. The RI API takes char*, so a parsed string handed to it needs a
+// copy of its own whose address stays put while its owner moves.
 std::unique_ptr<char[]> duplicateCString(std::string const& s) {
   auto dup = std::make_unique<char[]>(s.size() + 1);
   std::memcpy(dup.get(), s.c_str(), s.size() + 1);
@@ -1899,12 +1897,12 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   // as RtInt, not as RtFloat bits reinterpreted) or floatStorage for
   // RtFloat, and returns the pointer RI calls read: moving a vector
   // preserves its buffer, so the pointer stays valid once this struct is in
-  // the (possibly reallocated) pendingParamValues vector. String values
-  // take their own path below.
+  // the (possibly reallocated) pendingParamValues vector. String values go
+  // through pushStrings.
   auto pushValue = [this](auto values) -> RtPointer {
     using T = typename decltype(values)::value_type;
     const auto count = (unsigned int)values.size();
-    pendingParamValues.push_back({nullptr, false, count, {}, {}});
+    pendingParamValues.push_back({nullptr, count, {}, {}, {}, {}});
     auto& pending = pendingParamValues.back();
     auto& storage = [&]() -> auto& {
       if constexpr (std::is_same_v<T, RtInt>) {
@@ -1915,6 +1913,17 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     }();
     storage = std::move(values);
     pending.value = (RtPointer)storage.data();
+    return pending.value;
+  };
+
+  auto pushStrings = [this](std::vector<std::string> strings) -> RtPointer {
+    const auto count = (unsigned int)strings.size();
+    pendingParamValues.push_back({nullptr, count, {}, {}, std::move(strings), {}});
+    auto& pending = pendingParamValues.back();
+    for (auto const& text : pending.stringStorage) {
+      pending.tokenStorage.push_back(text.c_str());
+    }
+    pending.value = (RtPointer)pending.tokenStorage.data();
     return pending.value;
   };
 
@@ -1956,9 +1965,8 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
         literal = LiteralKind::string;
       }
       if (isStringArray) {
-        auto value = (RtPointer)tokenVector.toRtTokenArray();
+        auto value = pushStrings(tokenVector.toStringVector());
         paramMap[key] = {value, count};
-        pendingParamValues.push_back({value, true, count, {}, {}});
       } else if (isDeclaredInteger) {
         auto value = pushValue(tokenVector.toRtIntVector());
         paramMap[key] = {value, count};
@@ -1979,18 +1987,12 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
       auto value = pushValue(std::vector<RtFloat>{token.getReal()});
       paramMap[key] = {value, 1};
     } else {
-      // This scalar string outlives the local, RAII-managed copyStringToken()
-      // result -- it is read back out of paramMap once the whole parameter
-      // list has been collected -- so it is duplicated onto the heap and
-      // registered with pendingParamValues the same way parseArray's string
-      // arrays are, rather than kept as a std::string here.
+      // paramMap reads this scalar string back once the whole parameter list
+      // has been collected, so pendingParamValues keeps it as parseArray's
+      // string arrays are kept.
       literal = LiteralKind::string;
-      const auto str = copyStringToken();
-      auto* dup = duplicateCString(str).release();
-      auto* value = new RtToken[1];
-      value[0] = dup;
-      paramMap[key] = {(RtPointer)value, 1};
-      pendingParamValues.push_back({(RtPointer)value, true, 1, {}, {}});
+      auto value = pushStrings(std::vector<std::string>{copyStringToken()});
+      paramMap[key] = {value, 1};
     }
 
     if (!declaration) {
@@ -2003,50 +2005,25 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   }
 
   const auto n = (RtInt)paramMap.size();
-  const auto tokens = new RtToken[n];
-  const auto parms = new RtPointer[n];
-  const auto counts = new RtInt[n];
-  auto cur = paramMap.begin();
-  for (auto i = 0u; cur != paramMap.end(); i++, cur++) {
-    tokens[i] = cur->first;
-    parms[i] = cur->second.value;
-    counts[i] = (RtInt)cur->second.count;
+  auto tokens = std::vector<RtToken>();
+  auto parms = std::vector<RtPointer>();
+  auto counts = std::vector<RtInt>();
+  for (auto const& [name, entry] : paramMap) {
+    tokens.push_back(name);
+    parms.push_back(entry.value);
+    counts.push_back((RtInt)entry.count);
   }
-  pendingTokenArrays.push_back(tokens);
-  pendingParmArrays.push_back(parms);
-  pendingCountArrays.push_back(counts);
-  return {n, tokens, parms, counts};
+  auto& storedTokens = pendingTokenArrays.emplace_back(std::move(tokens));
+  auto& storedParms = pendingParmArrays.emplace_back(std::move(parms));
+  auto& storedCounts = pendingCountArrays.emplace_back(std::move(counts));
+  return {n, storedTokens.data(), storedParms.data(), storedCounts.data()};
 }
 
 RtVoid GMANRIBParse::freePendingParams(RtVoid) {
   pendingParamKeys.clear();
-
-  for (auto it = pendingParamValues.begin(); it != pendingParamValues.end(); ++it) {
-    if (it->isStringArray) {
-      auto* strings = (RtToken*)it->value;
-      for (auto i = 0u; i < it->count; i++) {
-        delete[] (char*)strings[i];
-      }
-      delete[] strings;
-    }
-    // Non-string values live in floatStorage or intStorage, released by
-    // its own destructor when pendingParamValues.clear() runs below.
-  }
   pendingParamValues.clear();
-
-  for (auto it = pendingTokenArrays.begin(); it != pendingTokenArrays.end(); ++it) {
-    delete[] *it;
-  }
   pendingTokenArrays.clear();
-
-  for (auto it = pendingParmArrays.begin(); it != pendingParmArrays.end(); ++it) {
-    delete[] *it;
-  }
   pendingParmArrays.clear();
-
-  for (auto it = pendingCountArrays.begin(); it != pendingCountArrays.end(); ++it) {
-    delete[] *it;
-  }
   pendingCountArrays.clear();
 }
 
@@ -2081,7 +2058,7 @@ std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& pat
 
   const auto isGzip = (magic[0] == 0x1f) && (magic[1] == 0x8b);
   if (!isGzip) {
-    return std::unique_ptr<std::istream>(new std::ifstream(path, std::ios::binary));
+    return std::make_unique<std::ifstream>(path, std::ios::binary);
   }
 
   auto gz = gzopen(path.c_str(), "rb");
@@ -2121,30 +2098,19 @@ std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& pat
     throw error;
   }
 
-  return std::unique_ptr<std::istream>(new std::istringstream(decompressed));
+  return std::make_unique<std::istringstream>(decompressed);
 }
 
-RtToken* GMANRIBParse::TokenVector::toRtTokenArray() {
-  for (auto i = 0u; i < size(); i++) {
-    if ((*this)[i].getType() != GMANToken::STRING) {
+std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {
+  auto strings = std::vector<std::string>();
+  strings.reserve(size());
+  for (auto const& token : *this) {
+    if (token.getType() != GMANToken::STRING) {
       throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-string in array."));
     }
+    strings.push_back(token.getString());
   }
-
-  // Every element is a string at this point; each duplicate is held by a
-  // unique_ptr until the raw RtToken array is built, so an allocation
-  // failure part-way through releases what it already duplicated.
-  auto owned = std::vector<std::unique_ptr<char[]>>();
-  owned.reserve(size());
-  for (auto i = 0u; i < size(); i++) {
-    owned.push_back(duplicateCString((*this)[i].getString()));
-  }
-
-  auto* array = new RtToken[size()];
-  for (auto i = 0u; i < size(); i++) {
-    array[i] = owned[i].release();
-  }
-  return array;
+  return strings;
 }
 
 std::vector<RtInt> GMANRIBParse::TokenVector::toRtIntVector() {
