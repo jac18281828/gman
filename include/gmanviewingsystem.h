@@ -59,7 +59,7 @@ protected:
 public:
   GMANViewingSystem(RtInt xr, RtInt yr, const GMANOptions::ScreenWindowStruct& s, const GMANMatrix4& w2c)
       : xres(xr), yres(yr), sw(s), worldToCamera(w2c), cameraToWorld(inverseOrThrow(w2c)) {}
-  virtual ~GMANViewingSystem() {}
+  virtual ~GMANViewingSystem() = default;
 
   const GMANMatrix4& getWorldToCamera(RtVoid) const { return worldToCamera; }
   const GMANMatrix4& getCameraToWorld(RtVoid) const { return cameraToWorld; }

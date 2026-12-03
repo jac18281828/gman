@@ -361,7 +361,7 @@ std::unique_ptr<GMANRayPolygonMesh> tessellatePatchMesh(GMANParametric& surface,
 GMANRayPrimitiveFactory::GMANRayPrimitiveFactory() : GMANPrimitiveFactory() {};
 
 // default destructor
-GMANRayPrimitiveFactory::~GMANRayPrimitiveFactory() {};
+GMANRayPrimitiveFactory::~GMANRayPrimitiveFactory() = default;
 
 // One call for every polygon request, a one-face Polygon included: one
 // GMANRayPolygonMesh when a face survives, an empty owner when none does.

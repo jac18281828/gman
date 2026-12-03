@@ -39,4 +39,4 @@ GMANFrameBuffer::GMANFrameBuffer(int width, int height, const GMANColor& backgro
     : GMANBitmap(width, height, background) {};
 
 // default destructor
-GMANFrameBuffer::~GMANFrameBuffer() {};
+GMANFrameBuffer::~GMANFrameBuffer() = default;

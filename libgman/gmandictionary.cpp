@@ -45,7 +45,7 @@ GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt
   quantity = qnt;
 }
 
-GMANTokenEntry::GMANTokenEntry() {}
+GMANTokenEntry::GMANTokenEntry() = default;
 
 GMANTokenEntry::GMANTokenEntry(const GMANTokenEntry& ent) { *this = ent; }
 

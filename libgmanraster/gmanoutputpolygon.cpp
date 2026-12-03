@@ -31,7 +31,7 @@
  */
 
 // default constructor
-GMANOutputPolygon::GMANOutputPolygon() {};
+GMANOutputPolygon::GMANOutputPolygon() = default;
 
 // default destructor
-GMANOutputPolygon::~GMANOutputPolygon() {};
+GMANOutputPolygon::~GMANOutputPolygon() = default;

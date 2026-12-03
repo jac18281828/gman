@@ -35,4 +35,4 @@
 GMANDisplacementShader::GMANDisplacementShader() : GMANShader() {};
 
 // default destructor
-GMANDisplacementShader::~GMANDisplacementShader() {};
+GMANDisplacementShader::~GMANDisplacementShader() = default;

@@ -37,6 +37,6 @@ namespace gman {
 WindowOutput::WindowOutput() : GMANOutput() {};
 
 // default destructor
-WindowOutput::~WindowOutput() {};
+WindowOutput::~WindowOutput() = default;
 
 } // namespace gman

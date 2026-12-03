@@ -1308,7 +1308,7 @@ std::array<GMANVertex*, GMAN_NFACE_VERTS> faceCorners(std::vector<GMANVertex*> c
 GMANRasterPrimitiveFactory::GMANRasterPrimitiveFactory() : GMANPrimitiveFactory() {};
 
 // default destructor
-GMANRasterPrimitiveFactory::~GMANRasterPrimitiveFactory() {};
+GMANRasterPrimitiveFactory::~GMANRasterPrimitiveFactory() = default;
 
 // One call for every polygon request: the mesh guarantees a non-null "P"
 // and at least one loop per face, so this reads straight through to

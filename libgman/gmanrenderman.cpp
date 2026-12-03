@@ -38,7 +38,7 @@ GMANRenderMan::GMANRenderMan() : colorNComps(3), lastObjectHandle(0), lastLightH
   steps.push(a);
 }
 
-GMANRenderMan::~GMANRenderMan() {}
+GMANRenderMan::~GMANRenderMan() = default;
 
 // The five pixel filters live in gmanfilters.cpp and the five RtBasis
 // globals in gmanbasis.cpp. Defining them here too is why linking both

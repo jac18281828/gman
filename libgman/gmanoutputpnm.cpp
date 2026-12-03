@@ -61,7 +61,7 @@ std::size_t putSample(unsigned char* dst, std::uint16_t sample, bool wide) {
 OutputPNM::OutputPNM(char const* path, int width, int height) : GMANOutput(path, width, height) {};
 
 // default destructor
-OutputPNM::~OutputPNM() {};
+OutputPNM::~OutputPNM() = default;
 
 void OutputPNM::setMaxval(int value) { maxval = std::max(value, 1); }
 

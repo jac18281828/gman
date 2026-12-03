@@ -257,7 +257,7 @@ GMANRenderManImpl::GMANRenderManImpl() : GMANGraphicState(), currentWorld(emptyF
 };
 
 // default destructor
-GMANRenderManImpl::~GMANRenderManImpl() {};
+GMANRenderManImpl::~GMANRenderManImpl() = default;
 
 // declare shading language variable
 RtToken GMANRenderManImpl::RiDeclare(const char* name, const char* declaration) {

@@ -72,7 +72,7 @@
 #include "ri.h"
 
 // MATRIX STORAGE
-GMANMatrixStorage::~GMANMatrixStorage() {};
+GMANMatrixStorage::~GMANMatrixStorage() = default;
 
 // ONE MATRIX
 GMANOneMatrix::GMANOneMatrix(GMANMatrix4 const& m) { mx = m; }

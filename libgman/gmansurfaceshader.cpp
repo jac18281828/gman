@@ -46,7 +46,7 @@
 GMANSurfaceShader::GMANSurfaceShader() : GMANShader() {};
 
 // default destructor
-GMANSurfaceShader::~GMANSurfaceShader() {};
+GMANSurfaceShader::~GMANSurfaceShader() = default;
 
 RtVoid GMANSurfaceShader::illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol) {
 #ifdef DEBUG

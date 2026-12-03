@@ -57,7 +57,7 @@ protected:
   SampleType b{}; // blue
 
 public:
-  GMANColorBase() {}; // default constructor
+  GMANColorBase() = default; // default constructor
 
   // set each of the color values on construction
   GMANColorBase(SampleType rval, SampleType gval, SampleType bval) {

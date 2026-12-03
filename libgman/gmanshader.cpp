@@ -30,6 +30,6 @@
  *
  */
 
-GMANShader::GMANShader() {};
+GMANShader::GMANShader() = default;
 
-GMANShader::~GMANShader() {};
+GMANShader::~GMANShader() = default;

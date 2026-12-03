@@ -35,4 +35,4 @@
 GMANVolumeShader::GMANVolumeShader() : GMANShader() {};
 
 // default destructor
-GMANVolumeShader::~GMANVolumeShader() {};
+GMANVolumeShader::~GMANVolumeShader() = default;

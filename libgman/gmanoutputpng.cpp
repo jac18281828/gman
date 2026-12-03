@@ -68,7 +68,7 @@ std::size_t putSample(png_byte* dst, std::uint16_t sample, int bitsPerSample) {
 OutputPNG::OutputPNG(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
 
 // default destructor
-OutputPNG::~OutputPNG() {};
+OutputPNG::~OutputPNG() = default;
 
 int OutputPNG::maxBitsPerSample() const { return 16; }
 

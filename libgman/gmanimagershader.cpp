@@ -35,4 +35,4 @@
 GMANImagerShader::GMANImagerShader() : GMANShader() {};
 
 // default destructor
-GMANImagerShader::~GMANImagerShader() {};
+GMANImagerShader::~GMANImagerShader() = default;

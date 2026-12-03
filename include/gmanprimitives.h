@@ -86,7 +86,7 @@ protected:
 
 public:
   GMANPrimDatStorage(GMANParameterList p) : pl(p) {};
-  ~GMANPrimDatStorage() {};
+  ~GMANPrimDatStorage() = default;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////

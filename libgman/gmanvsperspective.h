@@ -39,7 +39,7 @@ private:
 public:
   VSPerspective(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
                 RtFloat fov, RtFloat nearDist, RtFloat farDist);
-  ~VSPerspective() {}
+  ~VSPerspective() = default;
 
   GMANPoint project(GMANPoint const& p);
   GMANRay cameraRay(RtFloat x, RtFloat y) const;

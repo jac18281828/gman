@@ -134,7 +134,7 @@ OutputTIFF::OutputTIFF(char const* path, int width, int height) : GMANOutput(pat
 };
 
 // default destructor
-OutputTIFF::~OutputTIFF() {};
+OutputTIFF::~OutputTIFF() = default;
 
 int OutputTIFF::maxBitsPerSample() const { return 16; }
 

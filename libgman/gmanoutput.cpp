@@ -150,7 +150,7 @@ GMANOutput::GMANOutput(const char* name, int width, int height, const GMANColor&
     : GMANFrameBuffer(width, height, background), outputName(name) {};
 
 // default destructor
-GMANOutput::~GMANOutput() {};
+GMANOutput::~GMANOutput() = default;
 
 int GMANOutput::maxBitsPerSample() const { return 8; }
 

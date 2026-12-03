@@ -43,7 +43,7 @@
 GMANClipEdge::GMANClipEdge() { first_flag = false; };
 
 // default destructor
-GMANClipEdge::~GMANClipEdge() {};
+GMANClipEdge::~GMANClipEdge() = default;
 
 RtVoid GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
 

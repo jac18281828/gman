@@ -928,7 +928,7 @@ GMANColor GMANPathtraceRenderer::gatherLights(GMANWorld const& world, bool ambie
 
 GMANPathtraceRenderer::GMANPathtraceRenderer() : GMANRenderer() {};
 
-GMANPathtraceRenderer::~GMANPathtraceRenderer() {};
+GMANPathtraceRenderer::~GMANPathtraceRenderer() = default;
 
 void GMANPathtraceRenderer::setMultipleImportanceSampling(bool enabled) { multipleImportanceSamplingEnabled = enabled; }
 

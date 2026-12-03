@@ -82,7 +82,7 @@ GMANAttributes::GMANAttributes()
 // The six *Module members are shared_ptr now; each releases its reference
 // on its own, deleting the underlying GMANLoadableShader only when this is
 // the last GMANAttributes holding it.
-GMANAttributes::~GMANAttributes() {}
+GMANAttributes::~GMANAttributes() = default;
 
 RtVoid GMANAttributes::setColor(RtColor c) {
   for (int i = 0; i < NCOMPS; i++) {

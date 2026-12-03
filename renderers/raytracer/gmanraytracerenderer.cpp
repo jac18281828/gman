@@ -312,7 +312,7 @@ gman::Composite GMANRayTracer::compositeLayers(GMANRay const& ray, GMANHit const
 GMANRaytraceRenderer::GMANRaytraceRenderer() : GMANRenderer(), occluder(bvh) {};
 
 // default destructor
-GMANRaytraceRenderer::~GMANRaytraceRenderer() {};
+GMANRaytraceRenderer::~GMANRaytraceRenderer() = default;
 
 GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray) const {
   RayHit result;

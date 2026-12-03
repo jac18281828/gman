@@ -127,7 +127,7 @@ GMANOptions::GMANOptions() : imager(nullptr) {
 // imagerModule is a shared_ptr: it releases its own reference when this
 // GMANOptions is destroyed, deleting the underlying GMANLoadableShader
 // only when no other owner remains.
-GMANOptions::~GMANOptions() {};
+GMANOptions::~GMANOptions() = default;
 
 // ******* ******* CAMERA OPTIONS ******* *******
 RtVoid GMANOptions::setFormat(RtInt xres, RtInt yres, RtFloat aspect) {

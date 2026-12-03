@@ -45,12 +45,10 @@
  */
 
 // default constructor
-GMANRIBTokenize::GMANRIBTokenize() {
-
-};
+GMANRIBTokenize::GMANRIBTokenize() = default;
 
 // default destructor
-GMANRIBTokenize::~GMANRIBTokenize() {};
+GMANRIBTokenize::~GMANRIBTokenize() = default;
 
 const GMANToken GMANRIBTokenize::getNext(std::istream& ribFile) {
   char c;

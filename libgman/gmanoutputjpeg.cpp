@@ -74,7 +74,7 @@ OutputJPEG::OutputJPEG(char const* path, int width, int height)
     : GMANOutput(path, width, height, DefaultBGColor), quality(75) {};
 
 // default destructor
-OutputJPEG::~OutputJPEG() {};
+OutputJPEG::~OutputJPEG() = default;
 
 RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
                               int /*bitsPerSample*/, RtFloat /*gamma*/) {

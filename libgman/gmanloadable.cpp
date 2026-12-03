@@ -110,7 +110,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(NULL), objInfo(NULL) {
 // Handles stay open: the cache above retains them for the process
 // lifetime, since dlclose'ing one lets the dynamic linker remap another,
 // still-live module into the freed address range.
-GMANLoadable::~GMANLoadable() {};
+GMANLoadable::~GMANLoadable() = default;
 
 RtVoid* GMANLoadable::loadSymbol(const char* symName) {
 #ifdef HAVE_LIBDL

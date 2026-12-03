@@ -60,7 +60,7 @@ GMANLoadableRenderer::GMANLoadableRenderer(const char* path) : GMANRenderer(), G
 };
 
 // default destructor
-GMANLoadableRenderer::~GMANLoadableRenderer() {};
+GMANLoadableRenderer::~GMANLoadableRenderer() = default;
 
 /*
  * Default rendering interface.

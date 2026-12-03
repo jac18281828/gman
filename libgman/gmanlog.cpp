@@ -126,7 +126,7 @@ void setLogLevel(GMANLogLevel lvl) {
  */
 
 // default constructor
-GMANLog::GMANLog() {};
+GMANLog::GMANLog() = default;
 
 // default destructor
-GMANLog::~GMANLog() {};
+GMANLog::~GMANLog() = default;

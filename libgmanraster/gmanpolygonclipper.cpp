@@ -87,7 +87,7 @@ GMANPolygonClipper::GMANPolygonClipper() {
 };
 
 // default destructor
-GMANPolygonClipper::~GMANPolygonClipper() {};
+GMANPolygonClipper::~GMANPolygonClipper() = default;
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
   const GMANVertex* vert;  // 3-D world space vertex

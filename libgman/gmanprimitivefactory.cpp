@@ -31,7 +31,7 @@
  */
 
 // default constructor
-GMANPrimitiveFactory::GMANPrimitiveFactory() {};
+GMANPrimitiveFactory::GMANPrimitiveFactory() = default;
 
 // default destructor
-GMANPrimitiveFactory::~GMANPrimitiveFactory() {};
+GMANPrimitiveFactory::~GMANPrimitiveFactory() = default;

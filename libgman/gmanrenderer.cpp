@@ -39,10 +39,10 @@
  */
 
 // default constructor
-GMANRenderer::GMANRenderer() {};
+GMANRenderer::GMANRenderer() = default;
 
 // default destructor
-GMANRenderer::~GMANRenderer() {};
+GMANRenderer::~GMANRenderer() = default;
 
 // Test if the apex of the illuminance cone is inside illuminate cone
 // and vice-versa

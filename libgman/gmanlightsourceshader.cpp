@@ -42,7 +42,7 @@
 GMANLightSourceShader::GMANLightSourceShader() : GMANShader() {};
 
 // default destructor
-GMANLightSourceShader::~GMANLightSourceShader() {};
+GMANLightSourceShader::~GMANLightSourceShader() = default;
 
 // execute corresponding illuminate and solar statement
 RtVoid GMANLightSourceShader::illuminate(RtInt i, GMANVector L) {

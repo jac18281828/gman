@@ -129,7 +129,7 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
 GMANLightSourceMgr::GMANLightSourceMgr() : nextHandle(1) {};
 
 // default destructor
-GMANLightSourceMgr::~GMANLightSourceMgr() {};
+GMANLightSourceMgr::~GMANLightSourceMgr() = default;
 
 RtLightHandle GMANLightSourceMgr::add(gman::Owned<GMANLight> light) {
   if (!light) {

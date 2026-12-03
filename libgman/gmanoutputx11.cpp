@@ -43,7 +43,7 @@ namespace gman {
 OutputX11::OutputX11(char const* /*name*/, int /*width*/, int /*height*/) : WindowOutput() {};
 
 // default destructor
-OutputX11::~OutputX11() {};
+OutputX11::~OutputX11() = default;
 
 RtVoid OutputX11::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& /*samples*/,
                              int /*bitsPerSample*/, RtFloat /*gamma*/) {

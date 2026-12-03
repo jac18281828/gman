@@ -55,7 +55,7 @@ GMANFace::GMANFace(GMANVertex** verts, GMANSurface* p) : color() {
 };
 
 // default destructor
-GMANFace::~GMANFace() {};
+GMANFace::~GMANFace() = default;
 
 RtVoid GMANFace::calcArea(RtVoid) {
   auto result = GMANVector();

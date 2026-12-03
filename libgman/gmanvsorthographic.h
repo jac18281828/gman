@@ -39,7 +39,7 @@ private:
 public:
   VSOrthographic(RtInt xres, RtInt yres, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
                  RtFloat nearDist, RtFloat farDist);
-  ~VSOrthographic() {}
+  ~VSOrthographic() = default;
 
   virtual GMANPoint project(GMANPoint const& p);
   virtual GMANRay cameraRay(RtFloat x, RtFloat y) const;
