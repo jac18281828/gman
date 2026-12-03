@@ -57,88 +57,61 @@ std::size_t putSample(png_byte* dst, std::uint16_t sample, int bitsPerSample) {
   return 1;
 }
 
-} // namespace
-
-/*
- * RenderMan API gman::OutputPNG
- *
- */
-
-// default constructor
-OutputPNG::OutputPNG(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
-
-// default destructor
-OutputPNG::~OutputPNG() = default;
-
-int OutputPNG::maxBitsPerSample() const { return 16; }
-
-RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                             RtFloat /*gamma*/) {
-  // write a PNG file to 'fileName'
-
-  // open jpeg output file for writing
-  auto* pngFile = fopen(outputName.c_str(), "w");
-  if (pngFile == NULL) {
-    auto errorMsg = std::string("Unable to open output file: ");
-    errorMsg.append(outputName);
-    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
+// Samples per pixel for a PNG colour type this driver writes.
+std::size_t channelsOf(int colorType) {
+  if (colorType == PNG_COLOR_TYPE_GRAY) {
+    return 1;
   }
+  if (colorType == PNG_COLOR_TYPE_RGB) {
+    return 3;
+  }
+  return 4;
+}
 
-  auto image_data = std::vector<png_byte>();
-  auto row_pointers = std::vector<png_bytep>();
-  png_structp png_ptr;
-  png_infop info_ptr;
-
+// Makes every libpng call, so the frame libpng may longjmp into holds C state
+// only: no object with a destructor lives here. Returns false when libpng
+// fails; rowStride is the bytes per row of rows.
+bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDepth, int colorType,
+              png_bytep const* rows, std::size_t rowStride) noexcept {
   /* initialize png */
-  png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-
+  auto* png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
   if (png_ptr == NULL) {
-    // very bad
-    fclose(pngFile);
-    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "PNG initialization failure."));
+    return false;
   }
 
   // allocate the image information data
-  info_ptr = png_create_info_struct(png_ptr);
+  auto* info_ptr = png_create_info_struct(png_ptr);
   if (info_ptr == NULL) {
-    // ouch!
-    fclose(pngFile);
-    png_destroy_write_struct(&png_ptr, (png_infopp)NULL);
-    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "PNG initialization failure."));
+    png_destroy_write_struct(&png_ptr, NULL);
+    return false;
   }
 
   // set the error handler
 #ifdef PNG_SETJMP_SUPPORTED
   if (setjmp(png_jmpbuf(png_ptr))) {
     // jump here on error
-    fclose(pngFile);
-    png_destroy_write_struct(&png_ptr, (png_infopp)NULL);
-    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Internal PNG library error."));
+    png_destroy_write_struct(&png_ptr, NULL);
+    return false;
   }
 #endif
 
   /* setup C stream */
-  png_init_io(png_ptr, pngFile);
+  png_init_io(png_ptr, file);
 
   // set compression level
   png_set_compression_level(png_ptr, Z_BEST_COMPRESSION);
 
   /* setup image information... */
+  png_set_IHDR(png_ptr, info_ptr, width, height, bitDepth, colorType, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
+               PNG_FILTER_TYPE_DEFAULT);
 
-  // "A" writes coverage alone, one sample, no colour. "RGB" writes colour
-  // alone, no alpha. Every other mode -- RGBA and everything this driver
-  // has no channel for -- writes RGB plus one coverage sample, the same
-  // not-RGB bucket OutputTIFF uses; that colour is straight, divided by
-  // coverage where coverage lies strictly between 0 and 1.
-  const auto colorType = (mode == RGB) ? PNG_COLOR_TYPE_RGB
-                         : (mode == A) ? PNG_COLOR_TYPE_GRAY
-                                       : PNG_COLOR_TYPE_RGB_ALPHA;
-
-  png_set_IHDR(png_ptr, info_ptr, xres, yres, bitsPerSample, colorType, PNG_INTERLACE_NONE,
-               PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+  if (png_get_rowbytes(png_ptr, info_ptr) != rowStride) {
+    png_destroy_write_struct(&png_ptr, &info_ptr);
+    return false;
+  }
 
   // set time
-  png_time modtime;
+  auto modtime = png_time{};
   png_convert_from_time_t(&modtime, time(NULL));
   png_set_tIME(png_ptr, info_ptr, &modtime);
 
@@ -166,24 +139,71 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // make sure < 8-bit images are packed into pixels as much as possible
   png_set_packing(png_ptr);
 
-  auto rowbytes = static_cast<png_uint_32>(png_get_rowbytes(png_ptr, info_ptr));
+  // Write out entire image
+  png_write_image(png_ptr, const_cast<png_bytepp>(rows));
 
-  // One row of rowbytes per scanline -- yres of them, not xres. A square
+  png_write_end(png_ptr, info_ptr);
+
+  // clean up write struct. Passing info_ptr here (not NULL) is what frees
+  // it -- png_create_info_struct and the png_set_text/tIME/bKGD calls
+  // above all allocate through it, and passing NULL would destroy only
+  // png_ptr, leaking the rest.
+  png_destroy_write_struct(&png_ptr, &info_ptr);
+  return true;
+}
+
+} // namespace
+
+/*
+ * RenderMan API gman::OutputPNG
+ *
+ */
+
+// default constructor
+OutputPNG::OutputPNG(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
+
+// default destructor
+OutputPNG::~OutputPNG() = default;
+
+int OutputPNG::maxBitsPerSample() const { return 16; }
+
+RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                             RtFloat /*gamma*/) {
+  // write a PNG file to 'fileName'
+
+  // open jpeg output file for writing
+  auto* pngFile = fopen(outputName.c_str(), "w");
+  if (pngFile == NULL) {
+    auto errorMsg = std::string("Unable to open output file: ");
+    errorMsg.append(outputName);
+    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
+  }
+
+  // "A" writes coverage alone, one sample, no colour. "RGB" writes colour
+  // alone, no alpha. Every other mode -- RGBA and everything this driver
+  // has no channel for -- writes RGB plus one coverage sample, the same
+  // not-RGB bucket OutputTIFF uses; that colour is straight, divided by
+  // coverage where coverage lies strictly between 0 and 1.
+  const auto colorType = (mode == RGB) ? PNG_COLOR_TYPE_RGB
+                         : (mode == A) ? PNG_COLOR_TYPE_GRAY
+                                       : PNG_COLOR_TYPE_RGB_ALPHA;
+
+  // One row of rowStride per scanline -- yres of them, not xres. A square
   // Format hid this: the two are equal there, so the buffer happened to
   // be exactly right.
-  image_data.resize(rowbytes * yres);
-  row_pointers.resize(yres);
+  const auto rowStride = static_cast<std::size_t>(xres) * channelsOf(colorType) * (bitsPerSample / 8);
+  auto image_data = std::vector<png_byte>(rowStride * yres);
+  auto row_pointers = std::vector<png_bytep>(yres);
 
   /* set the row_pointers to point at the correct offset */
-  png_uint_32 i;
-  for (i = 0; i < (png_uint_32)yres; ++i)
-    row_pointers[i] = image_data.data() + i * rowbytes;
+  for (auto i = 0; i < yres; ++i)
+    row_pointers[i] = image_data.data() + i * rowStride;
 
   // set x,y pixel color values
 
   // memory is contiguous by x not by y so order all x operations to
   // occur before y operations to take advantage of CPU cache
-  auto rowoffset = 0;
+  auto rowoffset = std::size_t{0};
 
   for (auto y = 0; y < yres; y++) {
 
@@ -192,7 +212,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     auto* src = image_data.data() + rowoffset;
 
     // avoid a multiply
-    rowoffset += rowbytes;
+    rowoffset += rowStride;
 
     auto colOff = std::size_t{0};
 
@@ -212,16 +232,11 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
       }
     }
   }
-  // Write out entire image
-  png_write_image(png_ptr, row_pointers.data());
 
-  png_write_end(png_ptr, info_ptr);
-
-  // clean up write struct. Passing info_ptr here (not NULL) is what frees
-  // it -- png_create_info_struct and the png_set_text/tIME/bKGD calls
-  // above all allocate through it, and passing NULL would destroy only
-  // png_ptr, leaking the rest.
-  png_destroy_write_struct(&png_ptr, &info_ptr);
+  if (!writePng(pngFile, xres, yres, bitsPerSample, colorType, row_pointers.data(), rowStride)) {
+    fclose(pngFile);
+    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Internal PNG library error."));
+  }
 
   // libpng's default write callback checks every fwrite it makes, but
   // stdio only flushes its last buffered block at fclose: a failure there
