@@ -219,7 +219,7 @@ void checkRayCloneOutlivesItsSource(RayCase rayCase) {
 }
 
 void checkFaceCloneBelongsToNoMesh() {
-  const auto mesh = twoFaceMesh();
+  auto mesh = twoFaceMesh();
   auto const& face = mesh->getFace(0);
   check(face.getMesh() == mesh.get(), "C3: a mesh's face names its mesh");
   const auto clone = face.clone();
@@ -235,9 +235,8 @@ void checkFaceCloneBelongsToNoMesh() {
 
   const auto before = fanAnswers(face);
   check(hitCount(before) > 0, "C2: a mesh's face fan crosses the face");
-  auto survivor = face.clone();
-  auto owner = twoFaceMesh();
-  owner.reset();
+  const auto survivor = face.clone();
+  mesh.reset();
   auto const* const alone = dynamic_cast<GMANRayPrimitive const*>(survivor.get());
   check(alone != nullptr && fanAnswers(*alone) == before, "C2: a mesh's face clone answers as its source did");
 }
@@ -380,12 +379,16 @@ void checkObjectSharesNoNodes(GMANObject const& source, GMANObject const& clone,
 void checkObjectClone(GMANObject const& source, gman::Owned<GMANObject> owner, std::string const& label) {
   const auto before = record(source);
   const auto sourceBox = source.getBBox();
+  const auto neighbour = gman::make<GMANObject>();
+  owner->setNext(neighbour.get());
   const auto clone = source.clone();
-  auto const* const copy = dynamic_cast<GMANObject const*>(clone.get());
+  auto* const copy = dynamic_cast<GMANObject*>(clone.get());
   check(copy != nullptr, "C1: " + label + " clones to a GMANObject");
   if (copy == nullptr) {
     return;
   }
+  check(owner->getNext() == neighbour.get(), "C3: " + label + " source links to its next instance");
+  check(copy->getNext() == nullptr, "C3: " + label + " clone's instance link is null");
   check(sameType(*clone, source), "C1: " + label + " clone keeps its type");
   check(sameBox(clone->getBBox(), sourceBox), "C1: " + label + " clone keeps its box");
   check(!before.faces.empty(), "C2: " + label + " holds faces");
