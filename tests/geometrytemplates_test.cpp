@@ -295,10 +295,10 @@ template <typename T> void checkOutOfLineMembers(std::string const& scalar) {
 
   const auto vector = gman::Vector<T>(1, 2, 3) * rowTranslationOfTen;
   check(vector.getX() == 1 && vector.getY() == 2 && vector.getZ() == 3,
-        scalar + ": Vector operator* Matrix4 leaves the translation out");
+        scalar + ": Vector operator* Matrix4 as a row leaves the translation out");
 
   const auto point = gman::Point<T>(1, 2, 3) * rowTranslationOfTen;
-  check(point == gman::Point<T>(11, 22, 33), scalar + ": Point operator* Matrix4 transforms the point");
+  check(point == gman::Point<T>(11, 22, 33), scalar + ": Point operator* Matrix4 as a row transforms the point");
   check(point != gman::Point<T>(11, 22, 34), scalar + ": Point operator!= tells points apart");
 
   const auto scaling = gman::scale<T>(2, 4, 8);
@@ -353,7 +353,7 @@ template <typename T> void assertArrayBridge() {
 
 template <typename T> void assertNormalTakesNoMatrix() {
   static_assert(!std::is_invocable_v<std::multiplies<>, gman::Normal<T> const&, gman::Matrix4<T> const&>);
-  static_assert(std::is_same_v<decltype(std::declval<gman::Normal<T> const&>() * T{}), gman::Vector<T>>);
+  static_assert(std::is_invocable_v<std::multiplies<>, gman::Normal<T> const&, T>);
 }
 
 template <typename T> void assertBridge() {

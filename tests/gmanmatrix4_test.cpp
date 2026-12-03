@@ -175,7 +175,7 @@ void testDenseMatrixCofactors() {
 void testP3mRowVectorConvention() {
   // p3m must consume the same row-vector, translation-in-row-3 layout
   // trans()/rot()/scale() already build (GMANTransform::apply's
-  // whole job), not GMANPoint::operator*='s translation-in-column-3 shape.
+  // whole job).
   auto t = gman::trans<RtFloat>(5.0, 0.0, 0.0);
   RtFloat src[] = {1.0, 2.0, 3.0};
   RtFloat dst[3];
