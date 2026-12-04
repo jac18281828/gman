@@ -36,6 +36,9 @@ namespace {
 
 constexpr WideReal kHalfUlp = std::numeric_limits<WideReal>::epsilon() / 2.0;
 constexpr WideReal kFilterErrorBound = (7.0 + 56.0 * kHalfUlp) * kHalfUlp;
+constexpr WideReal kWindowLimit = 0x1p339;
+constexpr WideReal kWindowUnit = 0x1p-358;
+constexpr WideReal kWindowUnitFrom = 0x1p-306;
 
 struct Rounded {
   WideReal value;
@@ -173,10 +176,25 @@ int exactSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideR
   return leading < 0.0 ? -1 : 0;
 }
 
+bool insideWindow(WideReal x) {
+  const auto magnitude = std::fabs(x);
+  if (magnitude >= kWindowUnitFrom) {
+    return magnitude < kWindowLimit;
+  }
+  return std::fmod(magnitude, kWindowUnit) == 0.0;
+}
+
+bool insideWindow(Vector<WideReal> const& v) {
+  return insideWindow(v.getX()) && insideWindow(v.getY()) && insideWindow(v.getZ());
+}
+
 } // namespace
 
 int planeSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideReal> const& c,
               Vector<WideReal> const& p) {
+  if (!insideWindow(a) || !insideWindow(b) || !insideWindow(c) || !insideWindow(p)) {
+    return 0;
+  }
   const auto ux = b.getX() - a.getX();
   const auto uy = b.getY() - a.getY();
   const auto uz = b.getZ() - a.getZ();
@@ -204,9 +222,6 @@ int planeSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideR
   }
   if (-determinant > errorBound) {
     return -1;
-  }
-  if (!std::isfinite(permanent)) {
-    return 0;
   }
   return exactSide(a, b, c, p);
 }

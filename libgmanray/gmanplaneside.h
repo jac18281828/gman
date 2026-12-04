@@ -35,10 +35,16 @@ namespace gman {
 // The sign is exact, with no tolerance: a floating-point filter with a proven
 // error bound decides every input it can, and the rest go to expansion
 // arithmetic built from error-free transforms, in the manner of Shewchuk's
-// adaptive orient3d. For every finite RtFloat the inputs are exact in
-// WideReal and the sign is exact. For a double RtFloat the inputs are already
-// WideReal, and the sign is exact barring an overflow or an underflow in a
-// product; an input that is not finite, or an overflow in the filter, answers 0.
+// adaptive orient3d.
+//
+// The exact window is every coordinate zero or a multiple of 2^-358 and below
+// 2^339 in magnitude. Inside it the answer is the sign of the determinant: the
+// filter's permanent stays under 2^1023, and each product of three
+// differences is a multiple of 2^-1074, so every error term is representable
+// and no product underflows inexactly. Every finite float, widened to
+// WideReal, is inside it. A coordinate outside the window, or one that is NaN
+// or infinite, answers 0 whatever the other coordinates are, so every
+// ordering of a, b, c and p answers alike.
 //
 // It needs IEEE round-to-nearest arithmetic without contraction: a compiler
 // that fuses a multiply and an add voids the error bound. The source is

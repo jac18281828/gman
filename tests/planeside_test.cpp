@@ -38,9 +38,18 @@
  *    wide spans: planes through points whose coordinates differ by more than
  *       WideReal holds, so a difference is not exact;
  *    random points of float and double mantissas at a wide range of
- *       exponents.
- * Each case also keeps the sign under a cyclic permutation of a, b and c and
- * flips it under a swap of b and c. Inputs that are not finite answer 0.
+ *       exponents;
+ *    the exact window of doubles, every coordinate zero or a multiple of
+ *       2^-358 and below 2^339: lattices at its top, at its bottom and with
+ *       a different scale per axis, coplanar, one step off the plane, of small
+ *       determinant and at the largest entries, and single coordinates at the
+ *       window's edges, which agree with the oracle.
+ * Beyond the window, single coordinates past either edge, and near-coplanar
+ * doubles of magnitude 2^-350 to 2^-330, answer 0 in every ordering of a, b, c
+ * and p. Each case also answers its ordering's parity times the sign in each of
+ * the 24 orderings and the opposite sign when every coordinate, or one axis,
+ * is negated. A plane through doubles whose products underflow answers 0, and
+ * inputs that are not finite answer 0.
  */
 
 #include <algorithm>
@@ -51,6 +60,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -79,6 +89,12 @@ constexpr std::int64_t kFloatReach = std::int64_t{1} << 12;
 constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
 constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
 constexpr unsigned kDiscardedBits = 11;
+constexpr std::size_t kReportedMismatches = 4;
+constexpr WideReal kWindowLimit = 0x1p339;
+constexpr WideReal kWindowUnit = 0x1p-358;
+constexpr std::int64_t kFullMantissa = (std::int64_t{1} << kDigits) - 1;
+constexpr int kTopExponent = 286;
+constexpr int kBottomExponent = -358;
 
 using Integer = std::array<std::uint32_t, kMaxLimbs>;
 using IntegerPoint = std::array<Integer, 3>;
@@ -253,6 +269,8 @@ struct Quad {
 };
 
 struct Tally {
+  std::string name;
+  std::uint64_t seed;
   std::size_t cases = 0;
   std::size_t zeroCases = 0;
   std::size_t wrong = 0;
@@ -260,20 +278,92 @@ struct Tally {
   std::size_t naiveWrong = 0;
   std::size_t naiveWrongAtZero = 0;
   std::size_t scaleDisagrees = 0;
+  std::size_t reported = 0;
 };
 
+void printPoint(char const* label, Point const& p) {
+  std::printf("    %s = (%a, %a, %a)\n", label, p.getX(), p.getY(), p.getZ());
+}
+
+void reportMismatch(Tally& tally, Quad const& q, std::string const& what, int expected, int actual) {
+  if (tally.reported++ >= kReportedMismatches) {
+    return;
+  }
+  std::printf("  MISMATCH %s, seed %llu, case %zu, %s: expected %d, planeSide %d\n", tally.name.c_str(),
+              static_cast<unsigned long long>(tally.seed), tally.cases, what.c_str(), expected, actual);
+  printPoint("a", q.a);
+  printPoint("b", q.b);
+  printPoint("c", q.c);
+  printPoint("p", q.p);
+}
+
+int parityOf(std::array<std::size_t, 4> const& order) {
+  auto inversions = 0;
+  for (auto i = std::size_t{0}; i < order.size(); ++i) {
+    for (auto j = i + 1; j < order.size(); ++j) {
+      inversions += order[i] > order[j] ? 1 : 0;
+    }
+  }
+  return inversions % 2 == 0 ? 1 : -1;
+}
+
+void checkOrderings(Tally& tally, Quad const& q, int sign) {
+  const auto points = std::array<Point, 4>{q.a, q.b, q.c, q.p};
+  auto order = std::array<std::size_t, 4>{0, 1, 2, 3};
+  do {
+    const auto expected = parityOf(order) * sign;
+    const auto answer = gman::planeSide(points[order[0]], points[order[1]], points[order[2]], points[order[3]]);
+    if (answer != expected) {
+      ++tally.inconsistent;
+      reportMismatch(tally, q,
+                     "ordering " + std::to_string(order[0]) + std::to_string(order[1]) + std::to_string(order[2]) +
+                         std::to_string(order[3]),
+                     expected, answer);
+    }
+  } while (std::next_permutation(order.begin(), order.end()));
+}
+
+Point reflected(Point const& p, std::array<bool, 3> const& flip) {
+  const auto at = [&](std::size_t axis) { return flip[axis] ? -coordinatesOf(p)[axis] : coordinatesOf(p)[axis]; };
+  return Point(at(0), at(1), at(2));
+}
+
+void checkReflections(Tally& tally, Quad const& q, int sign) {
+  for (auto const& flip : {std::array<bool, 3>{true, true, true}, std::array<bool, 3>{true, false, false},
+                           std::array<bool, 3>{false, true, false}, std::array<bool, 3>{false, false, true}}) {
+    const auto answer =
+        gman::planeSide(reflected(q.a, flip), reflected(q.b, flip), reflected(q.c, flip), reflected(q.p, flip));
+    if (answer != -sign) {
+      ++tally.inconsistent;
+      reportMismatch(tally, q, "reflection", -sign, answer);
+    }
+  }
+}
+
 void record(Tally& tally, Quad const& q) {
+  ++tally.cases;
   const auto expected = oracleSide(q.a, q.b, q.c, q.p);
   const auto actual = gman::planeSide(q.a, q.b, q.c, q.p);
   const auto naive = naiveSide(q.a, q.b, q.c, q.p);
-  const auto swapped = gman::planeSide(q.a, q.c, q.b, q.p);
-  const auto rotated = gman::planeSide(q.b, q.c, q.a, q.p);
-  ++tally.cases;
   tally.zeroCases += expected == 0 ? 1 : 0;
-  tally.wrong += actual != expected ? 1 : 0;
   tally.naiveWrong += naive != expected ? 1 : 0;
   tally.naiveWrongAtZero += (naive != 0 && expected == 0) ? 1 : 0;
-  tally.inconsistent += (swapped != -actual || rotated != actual) ? 1 : 0;
+  if (actual != expected) {
+    ++tally.wrong;
+    reportMismatch(tally, q, "against the oracle", expected, actual);
+  }
+  checkOrderings(tally, q, actual);
+  checkReflections(tally, q, actual);
+}
+
+void recordRefused(Tally& tally, Quad const& q) {
+  ++tally.cases;
+  const auto actual = gman::planeSide(q.a, q.b, q.c, q.p);
+  if (actual != 0) {
+    ++tally.wrong;
+    reportMismatch(tally, q, "outside the window", 0, actual);
+  }
+  checkOrderings(tally, q, 0);
 }
 
 Point steppedAlong(Point const& p, std::size_t axis, WideReal direction) {
@@ -371,9 +461,9 @@ Quad wideSpanQuad(Generator& generator) {
   return {Point(ax, ay, az), b, c, Point(px, py, pz)};
 }
 
-WideReal randomValue(Generator& generator, int mantissaBits, int exponentReach) {
+WideReal randomValue(Generator& generator, int mantissaBits, int lowExponent, int highExponent) {
   const auto mantissa = generator.between(std::int64_t{1} << (mantissaBits - 1), (std::int64_t{1} << mantissaBits) - 1);
-  const auto exponent = static_cast<int>(generator.between(-exponentReach, exponentReach));
+  const auto exponent = static_cast<int>(generator.between(lowExponent, highExponent));
   const auto magnitude = std::ldexp(static_cast<WideReal>(mantissa), exponent - mantissaBits);
   if (generator.between(0, 1) == 0) {
     return -magnitude;
@@ -381,19 +471,20 @@ WideReal randomValue(Generator& generator, int mantissaBits, int exponentReach) 
   return magnitude;
 }
 
-Point randomPoint(Generator& generator, int mantissaBits, int exponentReach) {
-  const auto x = randomValue(generator, mantissaBits, exponentReach);
-  const auto y = randomValue(generator, mantissaBits, exponentReach);
-  const auto z = randomValue(generator, mantissaBits, exponentReach);
+Point randomPoint(Generator& generator, int mantissaBits, int lowExponent, int highExponent) {
+  const auto x = randomValue(generator, mantissaBits, lowExponent, highExponent);
+  const auto y = randomValue(generator, mantissaBits, lowExponent, highExponent);
+  const auto z = randomValue(generator, mantissaBits, lowExponent, highExponent);
   return Point(x, y, z);
 }
 
-void reportFamily(std::string const& name, Tally const& tally) {
+void reportFamily(Tally const& tally) {
   std::printf("  %s: %zu cases, %zu exactly 0; planeSide wrong %zu, naive determinant wrong %zu (%zu nonzero at an "
               "exact 0)\n",
-              name.c_str(), tally.cases, tally.zeroCases, tally.wrong, tally.naiveWrong, tally.naiveWrongAtZero);
-  check(tally.wrong == 0, name + ": planeSide agrees with the exact oracle on every case");
-  check(tally.inconsistent == 0, name + ": a swap of b and c flips the sign and a rotation of a, b, c keeps it");
+              tally.name.c_str(), tally.cases, tally.zeroCases, tally.wrong, tally.naiveWrong, tally.naiveWrongAtZero);
+  check(tally.wrong == 0, tally.name + ": planeSide answers what the exact oracle does, or 0 where it must");
+  check(tally.inconsistent == 0,
+        tally.name + ": each ordering of a, b, c and p answers its parity times the sign, and a reflection flips it");
 }
 
 std::int64_t integerDeterminant(std::array<Lattice, 4> const& k) {
@@ -465,6 +556,12 @@ void testOracleCapacity() {
         "oracle: a spread beyond its capacity does not fit");
 }
 
+Quad underflowingPlane() {
+  const auto tiny = std::ldexp(WideReal{1}, -537);
+  return {Point(0, 0, 0), Point(1.25 * tiny, tiny, -std::ldexp(WideReal{1}, -476)), Point(0.75 * tiny, tiny, 0),
+          Point(0, std::ldexp(WideReal{1}, 537), std::ldexp(WideReal{1}, 600))};
+}
+
 void testKnownCases() {
   const auto origin = Point(0, 0, 0);
   const auto ex = Point(1, 0, 0);
@@ -493,6 +590,10 @@ void testKnownCases() {
   check(gman::planeSide(far, far, far, far) == 0, "four equal points answer 0");
   check(gman::planeSide(origin, ex, ey, origin) == 0, "p equal to a answers 0");
 
+  const auto underflowing = underflowingPlane();
+  check(gman::planeSide(underflowing.a, underflowing.b, underflowing.c, underflowing.p) == 0,
+        "a plane through doubles whose products underflow answers 0, not the sign the underflow leaves");
+
   const auto nan = std::numeric_limits<WideReal>::quiet_NaN();
   const auto infinity = std::numeric_limits<WideReal>::infinity();
   check(gman::planeSide(origin, ex, ey, Point(nan, 0, 1)) == 0, "a NaN coordinate answers 0");
@@ -502,17 +603,17 @@ void testKnownCases() {
 
 Tally testLatticePlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, std::string const& name) {
   auto generator = Generator(seed);
-  auto tally = Tally{};
+  auto tally = Tally{name, seed};
   for (auto i = 0; i < 1500; ++i) {
     recordWithNeighbours(tally, coplanarLatticeQuad(generator, unit, reach));
   }
-  reportFamily(name, tally);
+  reportFamily(tally);
   return tally;
 }
 
 Tally testGrids() {
   auto generator = Generator(4);
-  auto tally = Tally{};
+  auto tally = Tally{"grids around a point of a tilted plane", 4};
   for (auto plane = 0; plane < 12; ++plane) {
     for (auto i = std::int64_t{-3}; i <= 3; ++i) {
       for (auto j = std::int64_t{-3}; j <= 3; ++j) {
@@ -522,13 +623,13 @@ Tally testGrids() {
       }
     }
   }
-  reportFamily("grids around a point of a tilted plane", tally);
+  reportFamily(tally);
   return tally;
 }
 
 Tally testScaledPlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, std::string const& name) {
   auto generator = Generator(seed);
-  auto tally = Tally{};
+  auto tally = Tally{name, seed};
   for (auto i = 0; i < 800; ++i) {
     const auto quad = coplanarLatticeQuad(generator, unit, reach);
     const auto exponents =
@@ -540,34 +641,244 @@ Tally testScaledPlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, st
     tally.scaleDisagrees += before != after ? 1 : 0;
     recordWithNeighbours(tally, scaled);
   }
-  reportFamily(name, tally);
+  reportFamily(tally);
   check(tally.scaleDisagrees == 0, name + ": scaling an axis by a power of two keeps the oracle's sign");
   return tally;
 }
 
 Tally testWideSpans() {
   auto generator = Generator(7);
-  auto tally = Tally{};
+  auto tally = Tally{"planes through points a difference of which is not exact", 7};
   for (auto i = 0; i < 600; ++i) {
     recordWithNeighbours(tally, wideSpanQuad(generator));
   }
-  reportFamily("planes through points a difference of which is not exact", tally);
+  reportFamily(tally);
   return tally;
 }
 
 Tally testRandomPoints(int mantissaBits, std::uint64_t seed, std::string const& name) {
   auto generator = Generator(seed);
-  auto tally = Tally{};
+  auto tally = Tally{name, seed};
   for (auto i = 0; i < 3000; ++i) {
-    const auto a = randomPoint(generator, mantissaBits, 30);
-    const auto b = randomPoint(generator, mantissaBits, 30);
-    const auto c = randomPoint(generator, mantissaBits, 30);
-    const auto p = randomPoint(generator, mantissaBits, 30);
+    const auto a = randomPoint(generator, mantissaBits, -30, 30);
+    const auto b = randomPoint(generator, mantissaBits, -30, 30);
+    const auto c = randomPoint(generator, mantissaBits, -30, 30);
+    const auto p = randomPoint(generator, mantissaBits, -30, 30);
     record(tally, {a, b, c, p});
     record(tally, {a, b, c, a});
     record(tally, {a, b, a, p});
   }
-  reportFamily(name, tally);
+  reportFamily(tally);
+  return tally;
+}
+
+using Exponents = std::array<int, 3>;
+using LatticeQuad = std::array<Lattice, 4>;
+using Rows = std::array<Lattice, 3>;
+
+Point scaledLattice(Lattice const& k, Exponents const& e) {
+  return Point(std::ldexp(static_cast<WideReal>(k[0]), e[0]), std::ldexp(static_cast<WideReal>(k[1]), e[1]),
+               std::ldexp(static_cast<WideReal>(k[2]), e[2]));
+}
+
+Quad scaledQuad(LatticeQuad const& k, Exponents const& e) {
+  return {scaledLattice(k[0], e), scaledLattice(k[1], e), scaledLattice(k[2], e), scaledLattice(k[3], e)};
+}
+
+LatticeQuad coplanarLattice(Generator& generator, std::int64_t reach, std::int64_t entryReach) {
+  const auto a = drawLattice(generator, reach);
+  const auto u = drawLattice(generator, entryReach);
+  const auto v = drawLattice(generator, entryReach);
+  const auto s = generator.between(-3, 3);
+  const auto t = generator.between(-3, 3);
+  return {a, combined(a, u, 1, v, 0), combined(a, u, 0, v, 1), combined(a, u, s, v, t)};
+}
+
+std::int64_t largestEntry(Rows const& rows) {
+  auto largest = std::int64_t{0};
+  for (auto const& row : rows) {
+    for (const auto entry : row) {
+      largest = std::max(largest, entry < 0 ? -entry : entry);
+    }
+  }
+  return largest;
+}
+
+Rows smallDeterminantRows(Generator& generator, std::int64_t reach, std::int64_t determinant) {
+  auto rows = Rows{Lattice{1, 0, 0}, Lattice{0, 1, 0}, Lattice{0, 0, determinant}};
+  for (auto step = 0; step < 400; ++step) {
+    const auto from = static_cast<std::size_t>(generator.between(0, 2));
+    const auto to = static_cast<std::size_t>(generator.between(0, 2));
+    const auto multiple = generator.between(-3, 3);
+    const auto byRow = generator.between(0, 1) == 0;
+    auto candidate = rows;
+    for (auto other = std::size_t{0}; other < 3 && from != to; ++other) {
+      if (byRow) {
+        candidate[to][other] += multiple * rows[from][other];
+      } else {
+        candidate[other][to] += multiple * rows[other][from];
+      }
+    }
+    if (largestEntry(candidate) <= reach) {
+      rows = candidate;
+    }
+  }
+  return rows;
+}
+
+LatticeQuad rowsQuad(Lattice const& a, Rows const& rows) {
+  return {a, combined(a, rows[0], 1, rows[0], 0), combined(a, rows[1], 1, rows[1], 0),
+          combined(a, rows[2], 1, rows[2], 0)};
+}
+
+LatticeQuad steppedLattice(LatticeQuad k, std::size_t axis, std::int64_t direction) {
+  k[3][axis] += direction;
+  return k;
+}
+
+std::int64_t extremeEntry(Generator& generator) {
+  constexpr auto choices = std::array<std::int64_t, 8>{0,
+                                                       1,
+                                                       2,
+                                                       std::int64_t{1} << (kDigits - 1),
+                                                       (std::int64_t{1} << (kDigits - 1)) + 1,
+                                                       kFullMantissa - 1,
+                                                       kFullMantissa,
+                                                       3};
+  const auto value = choices[static_cast<std::size_t>(generator.between(0, 7))];
+  return generator.between(0, 1) == 0 ? -value : value;
+}
+
+LatticeQuad extremeLattice(Generator& generator) {
+  const auto point = [&generator]() {
+    return Lattice{extremeEntry(generator), extremeEntry(generator), extremeEntry(generator)};
+  };
+  return {point(), point(), point(), point()};
+}
+
+void recordWithLatticeNeighbours(Tally& tally, LatticeQuad const& k, Exponents const& e) {
+  record(tally, scaledQuad(k, e));
+  for (auto axis = std::size_t{0}; axis < 3; ++axis) {
+    for (const auto direction : {std::int64_t{-1}, std::int64_t{1}}) {
+      record(tally, scaledQuad(steppedLattice(k, axis, direction), e));
+    }
+  }
+}
+
+Exponents mixedExponents(Generator& generator) {
+  constexpr auto choices = std::array<int, 8>{kBottomExponent, -300, -200, -100, 0, 100, 200, kTopExponent};
+  const auto pick = [&generator, &choices]() { return choices[static_cast<std::size_t>(generator.between(0, 7))]; };
+  return {pick(), pick(), pick()};
+}
+
+Tally testWindowScale(std::string const& name, std::uint64_t seed, int cases, std::optional<Exponents> const& fixed) {
+  constexpr auto reach = std::int64_t{1} << 50;
+  auto generator = Generator(seed);
+  auto tally = Tally{name, seed};
+  for (auto i = 0; i < cases; ++i) {
+    const auto exponents = fixed ? *fixed : mixedExponents(generator);
+    recordWithLatticeNeighbours(tally, coplanarLattice(generator, reach, reach / 8), exponents);
+    const auto rows = smallDeterminantRows(generator, reach / 8, generator.between(-2, 2));
+    record(tally, scaledQuad(rowsQuad(drawLattice(generator, reach), rows), exponents));
+    record(tally, scaledQuad(extremeLattice(generator), exponents));
+  }
+  reportFamily(tally);
+  return tally;
+}
+
+Quad withCoordinate(Quad const& q, std::size_t index, WideReal value) {
+  auto points = std::array<Point, 4>{q.a, q.b, q.c, q.p};
+  auto coordinates = coordinatesOf(points[index / 3]);
+  coordinates[index % 3] = value;
+  points[index / 3] = Point(coordinates[0], coordinates[1], coordinates[2]);
+  return {points[0], points[1], points[2], points[3]};
+}
+
+std::vector<Quad> windowBases(Generator& generator) {
+  const auto unit = LatticeQuad{Lattice{0, 0, 0}, Lattice{1, 0, 0}, Lattice{0, 2, 0}, Lattice{0, 0, 3}};
+  auto bases = std::vector<Quad>();
+  for (const auto exponent : {kBottomExponent, 0, kTopExponent}) {
+    bases.push_back(scaledQuad(unit, {exponent, exponent, exponent}));
+  }
+  for (auto i = 0; i < 3; ++i) {
+    bases.push_back(scaledQuad(coplanarLattice(generator, 1000, 100), {0, 0, 0}));
+  }
+  return bases;
+}
+
+Tally testWindowEdgesInside() {
+  auto generator = Generator(21);
+  auto tally = Tally{"coordinates at the window's edges, inside it", 21};
+  const auto top = std::nextafter(kWindowLimit, WideReal{0});
+  const auto bottom = kWindowUnit;
+  const auto edges = std::array<WideReal, 9>{top,
+                                             top / 2,
+                                             std::ldexp(WideReal{1}, 338),
+                                             std::ldexp(top, -100),
+                                             bottom,
+                                             3 * bottom,
+                                             std::ldexp(static_cast<WideReal>((std::int64_t{1} << 52) - 1), -358),
+                                             std::ldexp(WideReal{1}, -306),
+                                             std::ldexp(kFullMantissa, -358)};
+  for (auto const& base : windowBases(generator)) {
+    for (const auto edge : edges) {
+      for (auto index = std::size_t{0}; index < 12; ++index) {
+        record(tally, withCoordinate(base, index, edge));
+        record(tally, withCoordinate(base, index, -edge));
+      }
+    }
+  }
+  reportFamily(tally);
+  return tally;
+}
+
+Tally testBeyondWindow() {
+  auto generator = Generator(22);
+  auto tally = Tally{"coordinates beyond the window's edges", 22};
+  const auto beyond = std::array<WideReal, 15>{kWindowLimit,
+                                               std::nextafter(kWindowLimit, std::numeric_limits<WideReal>::infinity()),
+                                               1.5 * kWindowLimit,
+                                               2 * kWindowLimit,
+                                               std::ldexp(WideReal{1}, 500),
+                                               1.0e160,
+                                               std::numeric_limits<WideReal>::max(),
+                                               kWindowUnit / 2,
+                                               3 * kWindowUnit / 2,
+                                               kWindowUnit + std::ldexp(WideReal{1}, -410),
+                                               std::nextafter(std::ldexp(WideReal{1}, -306), WideReal{0}),
+                                               std::ldexp(WideReal{1}, -400),
+                                               std::ldexp(WideReal{1}, -537),
+                                               std::numeric_limits<WideReal>::min(),
+                                               std::numeric_limits<WideReal>::denorm_min()};
+  for (auto const& base : windowBases(generator)) {
+    for (const auto value : beyond) {
+      for (auto index = std::size_t{0}; index < 12; ++index) {
+        recordRefused(tally, withCoordinate(base, index, value));
+        recordRefused(tally, withCoordinate(base, index, -value));
+      }
+    }
+  }
+  recordRefused(tally, underflowingPlane());
+  reportFamily(tally);
+  return tally;
+}
+
+Tally testUnderflowRegion() {
+  auto generator = Generator(23);
+  auto tally = Tally{"near-coplanar doubles of magnitude 2^-350 to 2^-330", 23};
+  for (auto i = 0; i < 2000; ++i) {
+    const auto a = randomPoint(generator, kDigits, -350, -330);
+    const auto b = randomPoint(generator, kDigits, -350, -330);
+    const auto c = randomPoint(generator, kDigits, -350, -330);
+    const auto s = static_cast<WideReal>(generator.between(-8, 8)) / 4;
+    const auto t = static_cast<WideReal>(generator.between(-8, 8)) / 4;
+    const auto along = [&](std::size_t axis) {
+      const auto aa = coordinatesOf(a)[axis];
+      return aa + s * (coordinatesOf(b)[axis] - aa) + t * (coordinatesOf(c)[axis] - aa);
+    };
+    recordRefused(tally, {a, b, c, Point(along(0), along(1), along(2))});
+  }
+  reportFamily(tally);
   return tally;
 }
 
@@ -588,6 +899,14 @@ int main() {
   all.push_back(testWideSpans());
   all.push_back(testRandomPoints(kDigits, 8, "random double points"));
   all.push_back(testRandomPoints(kFloatDigits, 9, "random float points"));
+  all.push_back(
+      testWindowScale("doubles at the window's top", 20, 300, Exponents{kTopExponent, kTopExponent, kTopExponent}));
+  all.push_back(testWindowScale("doubles at the window's bottom", 24, 300,
+                                Exponents{kBottomExponent, kBottomExponent, kBottomExponent}));
+  all.push_back(testWindowScale("doubles across the window", 25, 300, std::nullopt));
+  all.push_back(testWindowEdgesInside());
+  all.push_back(testBeyondWindow());
+  all.push_back(testUnderflowRegion());
 
   auto naiveWrong = std::size_t{0};
   auto naiveWrongAtZero = std::size_t{0};
