@@ -5521,3 +5521,17 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS render
     TIMEOUT 30)
 endif()
+
+# The ray tracer and the path tracer read one direct radiance: on the floor under
+# a point light and under a distant light each reads Kd * Cs * Cl * N.L. Linked
+# against both renderers' objects. See tests/exposuredirect_test.cpp.
+add_executable(gman_exposuredirect exposuredirect_test.cpp)
+target_link_libraries(gman_exposuredirect PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposuredirect gman_matte)
+
+add_test(NAME exposuredirect COMMAND gman_exposuredirect)
+set_tests_properties(exposuredirect PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 60)
