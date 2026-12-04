@@ -5578,3 +5578,24 @@ set_tests_properties(exposurebounce PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 30)
+
+# tests/rib/exposure_direct.rib, the floor under one point light with Exposure
+# 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
+# floor pixels the two 8-bit images' mean levels agree within one level per
+# channel. See tests/exposurerib_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
+  add_executable(gman_exposurerib exposurerib_test.cpp)
+  target_link_libraries(gman_exposurerib PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_exposurerib gman_matte gman_raytracer gman_pathtracer)
+
+  set(GMAN_EXPOSURERIB_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/exposurerib-run")
+  file(MAKE_DIRECTORY "${GMAN_EXPOSURERIB_WORKDIR}")
+
+  add_test(NAME exposurerib
+    COMMAND gman_exposurerib $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_EXPOSURERIB_WORKDIR}")
+  set_tests_properties(exposurerib PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()

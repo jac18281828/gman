@@ -1004,6 +1004,14 @@ shared edge takes 13 divisions. Under a per-triangle rule the first triangle, wh
 at 15 and the second at 13, and 24 pixels inside the union's silhouette by 3 pixels read 191. Every one of them reads
 127 under the per-edge rule. Registered in `tests/zbufferwatertight_test.cpp`. Not third-party.
 
+## exposure_direct.rib
+
+The floor scene of `tests/pathtracerscene.h` under one point light, with `Exposure 1.5 2.2`: the request under
+test. Both renderers apply `Exposure` in the shared output step, so over the floor pixels the 8-bit images of
+`gman -r gmanraytracer` and `gman -r gmanpathtracer` agree in mean level within one level per channel. The block
+ends on a black `Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/exposurerib_test.cpp`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

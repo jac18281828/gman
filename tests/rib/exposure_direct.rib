@@ -1,0 +1,26 @@
+## The floor scene under one point light with Exposure 1.5 2.2, the request
+## under test. Both renderers apply Exposure in the shared output step, so the
+## floor reads alike in either image. The block ends on a black Sphere outside
+## the frame, which follows the desync convention. Not third-party.
+Display "exposure_direct.tif" "file" "rgb"
+Format 64 64 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Exposure 1.5 2.2
+Projection "perspective" "fov" [90]
+ScreenWindow -1 1 -1 1
+Clipping 0.5 50
+Option "pathtracer" "integer samples" [64]
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "intensity" [4] "from" [0 -2 3]
+Surface "matte" "Kd" [1]
+Color [0.5 0.5 0.5]
+Opacity [1 1 1]
+Polygon "P" [-8 -4 -4  -8 -4 12  8 -4 12  8 -4 -4]
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [0]
+Translate 20 0 0
+Sphere 1 -1 1 360
+AttributeEnd
+WorldEnd
