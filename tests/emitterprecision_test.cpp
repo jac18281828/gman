@@ -64,6 +64,17 @@
  *    normal admits a receiver for a fan triangle past the first. A triangle of
  *    corners filling 24 bits, with a receiver a + (b - a) / 4 + (c - a) / 4, is
  *    checked the same way.
+ * off the plane: for faces made as the in-plane faces are, the receivers one
+ *    2^-23 lattice step from the in-plane receiver along each axis, in either
+ *    winding. The test classifies each exactly, in 64-bit integer arithmetic,
+ *    by the sign of the step's component of the lattice normal u x v: behind
+ *    the face, in its plane or in front of it. The face alone draws nothing
+ *    from a receiver behind it or in its plane, and a receiver in front of it
+ *    draws for some. Where RtFloat is float, some receivers exactly behind a
+ *    face read in front of its float plane, so the exact side alone rejects
+ *    them. A fixed triangle and a receiver one float step behind its plane,
+ *    which the float plane reads in front, is checked first, its side computed
+ *    exactly in 128-bit integers.
  * slivers: a planar pentagon with a vertex on an edge, rotated at random and
  *    rounded to float, has a fan triangle of positive area whose exact cross
  *    can point against the face. A receiver one unit behind such a face draws
@@ -76,6 +87,9 @@
  *    its surface, sees no solid angle: sample answers zero in every field and
  *    lightSolidAnglePdf answers 0 for a hit on the emitter whose normal
  *    points at the receiver.
+ *
+ * A failing case in the in-plane, off-plane and sliver families prints its
+ * seed, corners and receiver as hexadecimal floats.
  */
 
 #include <algorithm>
@@ -90,6 +104,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -132,10 +147,18 @@ constexpr unsigned kDiscardedBits = 11;
 constexpr int kUnitBits = 53;
 constexpr std::size_t kSliverFaces = 3000;
 constexpr std::size_t kInPlaneFaces = 150;
+constexpr std::uint64_t kSliverSeed = 11;
+constexpr std::uint64_t kInPlaneSeed = 12;
+constexpr std::uint64_t kOffPlaneSeed = 13;
+constexpr std::size_t kReportedFailures = 2;
 constexpr int kVertexShift = 21;
 constexpr int kReceiverShift = 23;
 constexpr int kExactShift = 30;
+constexpr int kFixedShift = 25;
+constexpr bool kSingleRtFloat = std::is_same_v<RtFloat, float>;
 constexpr std::int64_t kFloatMantissa = std::int64_t{1} << 24;
+constexpr std::array<std::pair<std::size_t, char const*>, 3> kPolygonKinds = {
+    std::pair{std::size_t{3}, "triangle"}, std::pair{std::size_t{4}, "quad"}, std::pair{std::size_t{5}, "pentagon"}};
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
 
 bool finiteSample(gman::EmitterSample const& s) {
@@ -563,6 +586,26 @@ bool drawsFrom(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const
          gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit)) > 0.0f;
 }
 
+void printFace(std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
+  for (auto const& q : loop) {
+    std::printf("    corner (%a, %a, %a)\n", q.getX(), q.getY(), q.getZ());
+  }
+  std::printf("    receiver (%a, %a, %a)\n", receiver.getX(), receiver.getY(), receiver.getZ());
+}
+
+struct FailureLog {
+  std::uint64_t seed;
+  std::size_t printed = 0;
+
+  void print(std::string const& what, std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
+    if (printed++ >= kReportedFailures) {
+      return;
+    }
+    std::printf("  FAIL %s, seed %llu\n", what.c_str(), static_cast<unsigned long long>(seed));
+    printFace(loop, receiver);
+  }
+};
+
 bool sliverHasArea(GMANRayPolygon const& face, std::size_t i) {
   auto const& loop = face.getOuterLoop();
   const auto area =
@@ -579,7 +622,8 @@ void testSliverFans() {
   check(silentFrom(known.emitter(), GMANPoint(-0.0935091972f, 3.10772228f, 5.14960098f), knownHit),
         "pentagon with a vertex on an edge, receiver behind it: every draw is zero and lightSolidAnglePdf answers 0");
 
-  auto generator = Generator(11);
+  auto generator = Generator(kSliverSeed);
+  auto failures = FailureLog{kSliverSeed};
   auto sliverAreas = std::size_t{0};
   auto behindDraws = std::size_t{0};
   auto frontSilent = std::size_t{0};
@@ -597,8 +641,18 @@ void testSliverFans() {
     }
     ++sliverAreas;
     const auto hit = meanOf(face.getOuterLoop());
-    behindDraws += silentFrom(emitter.emitter(), offsetAlong(hit, face.getPlaneNormal(), -1.0f), hit) ? 0 : 1;
-    frontSilent += drawsFrom(emitter.emitter(), offsetAlong(hit, face.getPlaneNormal(), 1.0f), hit) ? 0 : 1;
+    const auto behind = offsetAlong(hit, face.getPlaneNormal(), -1.0f);
+    const auto front = offsetAlong(hit, face.getPlaneNormal(), 1.0f);
+    if (!silentFrom(emitter.emitter(), behind, hit)) {
+      ++behindDraws;
+      failures.print(std::format("pentagon {} with a vertex on an edge draws toward a receiver behind it", i), loop,
+                     behind);
+    }
+    if (!drawsFrom(emitter.emitter(), front, hit)) {
+      ++frontSilent;
+      failures.print(std::format("pentagon {} with a vertex on an edge is silent toward a receiver in front of it", i),
+                     loop, front);
+    }
   }
   std::printf("  pentagons with a vertex on an edge: %zu of %zu have a sliver of positive area; receivers behind "
               "draw in %zu, in front stay silent in %zu\n",
@@ -615,6 +669,8 @@ using Lattice = std::array<std::int64_t, 3>;
 struct InPlaneFace {
   std::vector<GMANPoint> loop;
   GMANPoint receiver;
+  Lattice receiverAt;
+  Lattice normal;
 };
 
 Lattice drawLattice(Generator& generator, std::int64_t reach) {
@@ -630,6 +686,20 @@ Lattice combination(Lattice const& a, std::int64_t weight, std::int64_t s, Latti
                     Lattice const& v) {
   return {weight * a[0] + s * u[0] + t * v[0], weight * a[1] + s * u[1] + t * v[1],
           weight * a[2] + s * u[2] + t * v[2]};
+}
+
+Lattice crossOf(Lattice const& u, Lattice const& v) {
+  return {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+}
+
+int signOf(std::int64_t value) {
+  if (value > 0) {
+    return 1;
+  }
+  if (value < 0) {
+    return -1;
+  }
+  return 0;
 }
 
 bool fitsFloat(Lattice const& k) {
@@ -697,7 +767,7 @@ std::optional<InPlaneFace> inPlaneFace(Generator& generator, std::vector<Corner>
       return std::nullopt;
     }
   }
-  auto face = InPlaneFace{{}, latticePoint(receiver, kReceiverShift)};
+  auto face = InPlaneFace{{}, latticePoint(receiver, kReceiverShift), receiver, crossOf(u, v)};
   auto exact = isExactly(face.receiver, kReceiverShift, receiver);
   for (auto i = std::size_t{0}; i < corners.size(); ++i) {
     face.loop.push_back(latticePoint(corners[i], kVertexShift));
@@ -753,13 +823,6 @@ struct InPlaneTally {
   }
 };
 
-void printFace(std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
-  for (auto const& q : loop) {
-    std::printf("    corner (%a, %a, %a)\n", q.getX(), q.getY(), q.getZ());
-  }
-  std::printf("    receiver (%a, %a, %a)\n", receiver.getX(), receiver.getY(), receiver.getZ());
-}
-
 bool readsInFrontOfFloatPlane(GMANPoint const& corner, GMANVector const& normal, GMANPoint const& receiver) {
   const auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(receiver.getX()) - corner.getX(),
                                                  static_cast<WideReal>(receiver.getY()) - corner.getY(),
@@ -788,7 +851,7 @@ InPlaneTally readWinding(std::vector<GMANPoint> const& loop, GMANPoint const& re
 }
 
 InPlaneTally readFace(InPlaneFace const& face, gman::Emitter const& square, char const* name, std::size_t index,
-                      std::size_t& printed) {
+                      FailureLog& failures) {
   auto reading = InPlaneTally{};
   reading.faces = 1;
   for (const auto reversed : {false, true}) {
@@ -798,9 +861,8 @@ InPlaneTally readFace(InPlaneFace const& face, gman::Emitter const& square, char
     }
     const auto winding = readWinding(loop, face.receiver, square);
     reading.add(winding);
-    if (winding.aloneDraws + winding.besideAdds > 0 && printed++ < 2) {
-      std::printf("  FAIL %s, face %zu%s\n", name, index, reversed ? ", reversed" : "");
-      printFace(loop, face.receiver);
+    if (winding.aloneDraws + winding.besideAdds > 0) {
+      failures.print(std::format("{}, face {}{}", name, index, reversed ? ", reversed" : ""), loop, face.receiver);
     }
   }
   return reading;
@@ -808,11 +870,11 @@ InPlaneTally readFace(InPlaneFace const& face, gman::Emitter const& square, char
 
 InPlaneTally readFaces(std::size_t sides, char const* name, Generator& generator, gman::Emitter const& square) {
   auto tally = InPlaneTally{};
-  auto printed = std::size_t{0};
+  auto failures = FailureLog{kInPlaneSeed};
   for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
     const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
     if (face) {
-      tally.add(readFace(*face, square, name, i, printed));
+      tally.add(readFace(*face, square, name, i, failures));
     }
   }
   return tally;
@@ -820,9 +882,8 @@ InPlaneTally readFaces(std::size_t sides, char const* name, Generator& generator
 
 void testInPlaneFaces() {
   const auto square = MeshEmitter({squareLoop(1.0f, 0.0f)});
-  auto generator = Generator(12);
-  for (auto const& [sides, name] : {std::pair{std::size_t{3}, "triangle"}, std::pair{std::size_t{4}, "quad"},
-                                    std::pair{std::size_t{5}, "pentagon"}}) {
+  auto generator = Generator(kInPlaneSeed);
+  for (auto const& [sides, name] : kPolygonKinds) {
     const auto tally = readFaces(sides, name, generator, square.emitter());
     std::printf("  tilted %s with float corners and receivers exactly in its plane: %zu faces; %zu alone draw, %zu add "
                 "to the square; the naive determinant is nonzero for %zu fan triangles, a float difference is inexact "
@@ -838,6 +899,175 @@ void testInPlaneFaces() {
     check(sides < 4 || tally.floatNormalAdmits > 0,
           label + ": the float normal admits a receiver for some fan triangle past the first");
   }
+}
+
+struct OffPlaneReceiver {
+  GMANPoint at;
+  int side;
+};
+
+std::vector<OffPlaneReceiver> latticeStepsFrom(InPlaneFace const& face) {
+  auto steps = std::vector<OffPlaneReceiver>();
+  for (auto axis = std::size_t{0}; axis < 3; ++axis) {
+    for (const auto direction : {std::int64_t{-1}, std::int64_t{1}}) {
+      auto stepped = face.receiverAt;
+      stepped[axis] += direction;
+      const auto at = latticePoint(stepped, kReceiverShift);
+      if (fitsFloat(stepped) && isExactly(at, kReceiverShift, stepped)) {
+        steps.push_back({at, signOf(direction * face.normal[axis])});
+      }
+    }
+  }
+  return steps;
+}
+
+struct OffPlaneTally {
+  std::size_t faces = 0;
+  std::size_t behind = 0;
+  std::size_t behindReadInFront = 0;
+  std::size_t inPlane = 0;
+  std::size_t inFront = 0;
+  std::size_t inFrontDraws = 0;
+  std::size_t drawsNotInFront = 0;
+
+  void add(OffPlaneTally const& other) {
+    faces += other.faces;
+    behind += other.behind;
+    behindReadInFront += other.behindReadInFront;
+    inPlane += other.inPlane;
+    inFront += other.inFront;
+    inFrontDraws += other.inFrontDraws;
+    drawsNotInFront += other.drawsNotInFront;
+  }
+};
+
+OffPlaneTally readOffPlane(std::vector<GMANPoint> const& loop, std::vector<OffPlaneReceiver> const& receivers,
+                           int winding, std::string const& what, FailureLog& failures) {
+  const auto face = MeshEmitter({loop});
+  auto const& normal = face.mesh->getFace(0).getPlaneNormal();
+  const auto hit = meanOf(loop);
+  auto reading = OffPlaneTally{};
+  for (auto const& receiver : receivers) {
+    const auto side = receiver.side * winding;
+    if (side > 0) {
+      ++reading.inFront;
+      reading.inFrontDraws += drawsFrom(face.emitter(), receiver.at, hit) ? 1 : 0;
+      continue;
+    }
+    if (side < 0) {
+      ++reading.behind;
+      reading.behindReadInFront += readsInFrontOfFloatPlane(loop[0], normal, receiver.at) ? 1 : 0;
+    } else {
+      ++reading.inPlane;
+    }
+    if (!silentFrom(face.emitter(), receiver.at, hit)) {
+      ++reading.drawsNotInFront;
+      failures.print(what, loop, receiver.at);
+    }
+  }
+  return reading;
+}
+
+OffPlaneTally readFaceOffPlane(InPlaneFace const& face, char const* name, std::size_t index, FailureLog& failures) {
+  const auto receivers = latticeStepsFrom(face);
+  auto reading = OffPlaneTally{};
+  reading.faces = 1;
+  for (const auto reversed : {false, true}) {
+    auto loop = face.loop;
+    if (reversed) {
+      std::ranges::reverse(loop);
+    }
+    const auto winding = reversed ? -1 : 1;
+    const auto what = std::format("{}, face {}{}, a receiver one lattice step off its plane draws", name, index,
+                                  reversed ? ", reversed" : "");
+    reading.add(readOffPlane(loop, receivers, winding, what, failures));
+  }
+  return reading;
+}
+
+OffPlaneTally readFacesOffPlane(std::size_t sides, char const* name, Generator& generator) {
+  auto tally = OffPlaneTally{};
+  auto failures = FailureLog{kOffPlaneSeed};
+  for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
+    const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
+    if (face) {
+      tally.add(readFaceOffPlane(*face, name, i, failures));
+    }
+  }
+  return tally;
+}
+
+void testReceiversOffPlane() {
+  auto generator = Generator(kOffPlaneSeed);
+  for (auto const& [sides, name] : kPolygonKinds) {
+    const auto tally = readFacesOffPlane(sides, name, generator);
+    std::printf("  tilted %s, receivers one 2^-23 step off its plane: %zu faces; %zu receivers exactly behind it, of "
+                "which the float plane reads %zu in front; %zu in its plane; %zu in front, of which %zu draw; %zu "
+                "behind it or in its plane draw\n",
+                name, tally.faces, tally.behind, tally.behindReadInFront, tally.inPlane, tally.inFront,
+                tally.inFrontDraws, tally.drawsNotInFront);
+    const auto label = std::string("tilted ") + name + " with float corners, receivers one lattice step off its plane";
+    check(tally.faces > kInPlaneFaces / 2, label + ": most draws of a face and receiver are made exactly");
+    check(tally.behind > 0, label + ": some receivers lie exactly behind the face");
+    check(tally.drawsNotInFront == 0,
+          label + ": a receiver exactly behind the face or in its plane draws nothing in either winding");
+    check(!kSingleRtFloat || tally.behindReadInFront > 0,
+          label + ": the float plane reads some receiver exactly behind the face as in front of it");
+    check(tally.inFrontDraws > 0, label + ": some receiver exactly in front of the face draws");
+  }
+}
+
+using Exact = __int128;
+
+std::optional<Lattice> latticeOf(GMANPoint const& p, int shift) {
+  const auto scaled = [shift](RtFloat coordinate) {
+    return static_cast<std::int64_t>(std::ldexp(static_cast<WideReal>(coordinate), shift));
+  };
+  const auto k = Lattice{scaled(p.getX()), scaled(p.getY()), scaled(p.getZ())};
+  if (!isExactly(p, shift, k)) {
+    return std::nullopt;
+  }
+  return k;
+}
+
+int integerSide(std::array<Lattice, 4> const& k) {
+  const auto at = [&k](std::size_t point, std::size_t axis) { return static_cast<Exact>(k[point][axis] - k[0][axis]); };
+  const auto cx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1);
+  const auto cy = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2);
+  const auto cz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
+  const auto determinant = cx * at(3, 0) + cy * at(3, 1) + cz * at(3, 2);
+  if (determinant > 0) {
+    return 1;
+  }
+  if (determinant < 0) {
+    return -1;
+  }
+  return 0;
+}
+
+std::optional<int> integerSideOf(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, GMANPoint const& p) {
+  const auto ka = latticeOf(a, kFixedShift);
+  const auto kb = latticeOf(b, kFixedShift);
+  const auto kc = latticeOf(c, kFixedShift);
+  const auto kp = latticeOf(p, kFixedShift);
+  if (!ka || !kb || !kc || !kp) {
+    return std::nullopt;
+  }
+  return integerSide({*ka, *kb, *kc, *kp});
+}
+
+void testReceiverBehindFixedFace() {
+  const auto v0 = GMANPoint(0x1.d68e8p-4f, 0x1.1a64a8p+0f, -0x1.1ca58p-4f);
+  const auto v1 = GMANPoint(0x1.63acfp-1f, -0x1.7e958p-4f, -0x1.edc2fp-1f);
+  const auto v2 = GMANPoint(0x1.8cf6cp-1f, 0x1.7ccbfp-1f, -0x1.71cf38p+0f);
+  const auto receiver = GMANPoint(0x1.166424p-1f, 0x1.30598ap-1f, -0x1.bac6ccp-1f);
+  const auto face = MeshEmitter({{v0, v1, v2}});
+  const auto label = std::string("triangle, receiver one float step behind its plane");
+  check(integerSideOf(v0, v1, v2, receiver) == -1, label + ": the receiver lies exactly behind the face");
+  check(!kSingleRtFloat || readsInFrontOfFloatPlane(v0, face.mesh->getFace(0).getPlaneNormal(), receiver),
+        label + ": the float plane reads the receiver in front of the face");
+  check(silentFrom(face.emitter(), receiver, meanOf({v0, v1, v2})),
+        label + ": every draw is zero and lightSolidAnglePdf answers 0");
 }
 
 RtFloat coordinateOf(GMANPoint const& point, std::size_t axis) {
@@ -926,6 +1156,8 @@ int main() {
   testSliverFans();
   testComparableMagnitudeFace();
   testInPlaneFaces();
+  testReceiverBehindFixedFace();
+  testReceiversOffPlane();
   testDegenerateReceivers();
 
   return checkSummary(
