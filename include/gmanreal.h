@@ -43,4 +43,9 @@ using PartnerReal = std::conditional_t<std::is_same_v<RtFloat, double>, float, d
 using WideReal =
     std::conditional_t<(std::numeric_limits<RtFloat>::digits >= std::numeric_limits<double>::digits), RtFloat, double>;
 
+// The RenderMan infinity as a T: RI_INFINITY converted to T, so every instance
+// of a template over a real scalar agrees on one value. A box that is unbounded
+// in one scalar converts to an unbounded box in the other.
+template <typename T> inline constexpr T kRiInfinity = static_cast<T>(RI_INFINITY);
+
 } // namespace gman

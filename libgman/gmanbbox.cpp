@@ -30,12 +30,13 @@
 #include "gmanbbox.h"
 #include "gmanmath.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
 
-RtFloat centroidAxis(RtFloat lo, RtFloat hi) {
-  constexpr RtFloat kHalf = (RtFloat)0.5;
+template <typename T> T centroidAxis(T lo, T hi) {
+  constexpr T kHalf = static_cast<T>(0.5);
   const auto mid = (lo + hi) * kHalf;
   if (!std::isfinite(mid)) {
     return 0;
@@ -45,69 +46,77 @@ RtFloat centroidAxis(RtFloat lo, RtFloat hi) {
 
 } // namespace
 
-GMANBBox::GMANBBox() : lo(-RI_INFINITY, -RI_INFINITY, -RI_INFINITY), hi(RI_INFINITY, RI_INFINITY, RI_INFINITY) {}
+namespace gman {
 
-GMANBBox::GMANBBox(GMANPoint const& min, GMANPoint const& max)
+template <typename T>
+BBox<T>::BBox()
+    : lo(-kRiInfinity<T>, -kRiInfinity<T>, -kRiInfinity<T>), hi(kRiInfinity<T>, kRiInfinity<T>, kRiInfinity<T>) {}
+
+template <typename T>
+BBox<T>::BBox(Point<T> const& min, Point<T> const& max)
     : lo(GMANMin(min.getX(), max.getX()), GMANMin(min.getY(), max.getY()), GMANMin(min.getZ(), max.getZ())),
       hi(GMANMax(min.getX(), max.getX()), GMANMax(min.getY(), max.getY()), GMANMax(min.getZ(), max.getZ())) {}
 
-GMANBBox::GMANBBox(const RtBound bound) : lo(bound[0], bound[2], bound[4]), hi(bound[1], bound[3], bound[5]) {}
-
-std::array<RtFloat, 6> GMANBBox::coordinates() const {
+template <typename T> std::array<T, 6> BBox<T>::coordinates() const {
   return {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
 }
 
-GMANBBox GMANBBox::unionWith(GMANBBox const& other) const {
-  return GMANBBox(GMANPoint(GMANMin(lo.getX(), other.lo.getX()), GMANMin(lo.getY(), other.lo.getY()),
-                            GMANMin(lo.getZ(), other.lo.getZ())),
-                  GMANPoint(GMANMax(hi.getX(), other.hi.getX()), GMANMax(hi.getY(), other.hi.getY()),
-                            GMANMax(hi.getZ(), other.hi.getZ())));
+template <typename T> BBox<T> BBox<T>::unionWith(BBox const& other) const {
+  return BBox(Point<T>(GMANMin(lo.getX(), other.lo.getX()), GMANMin(lo.getY(), other.lo.getY()),
+                       GMANMin(lo.getZ(), other.lo.getZ())),
+              Point<T>(GMANMax(hi.getX(), other.hi.getX()), GMANMax(hi.getY(), other.hi.getY()),
+                       GMANMax(hi.getZ(), other.hi.getZ())));
 }
 
-GMANPoint GMANBBox::centroid() const {
-  return GMANPoint(centroidAxis(lo.getX(), hi.getX()), centroidAxis(lo.getY(), hi.getY()),
-                   centroidAxis(lo.getZ(), hi.getZ()));
+template <typename T> Point<T> BBox<T>::centroid() const {
+  return Point<T>(centroidAxis(lo.getX(), hi.getX()), centroidAxis(lo.getY(), hi.getY()),
+                  centroidAxis(lo.getZ(), hi.getZ()));
 }
 
-RtFloat GMANBBox::surfaceArea() const {
-  constexpr RtFloat kTwo = 2;
+template <typename T> T BBox<T>::surfaceArea() const {
+  constexpr T kTwo = 2;
   const auto dx = hi.getX() - lo.getX();
   const auto dy = hi.getY() - lo.getY();
   const auto dz = hi.getZ() - lo.getZ();
   return kTwo * (dx * dy + dz * (dx + dy));
 }
 
-bool GMANBBox::hasNaN() const {
+template <typename T> bool BBox<T>::hasNaN() const {
   const auto values = coordinates();
-  return std::ranges::any_of(values, [](RtFloat value) { return std::isnan(value); });
+  return std::ranges::any_of(values, [](T value) { return std::isnan(value); });
 }
 
-bool GMANBBox::isBounded() const {
+template <typename T> bool BBox<T>::isBounded() const {
   const auto values = coordinates();
-  return std::ranges::all_of(values, [](RtFloat value) { return std::fabs(value) < RI_INFINITY; });
+  return std::ranges::all_of(values, [](T value) { return std::fabs(value) < kRiInfinity<T>; });
 }
 
-RtFloat GMANBBox::magnitude() const {
-  auto largest = RtFloat{0};
+template <typename T> T BBox<T>::magnitude() const {
+  auto largest = T{0};
   for (const auto value : coordinates()) {
-    if (std::fabs(value) >= RI_INFINITY) {
+    if (std::fabs(value) >= kRiInfinity<T>) {
       return 0;
     }
-    largest = GMANMax(largest, (RtFloat)std::fabs(value));
+    largest = GMANMax(largest, static_cast<T>(std::fabs(value)));
   }
   return largest;
 }
 
-RtFloat GMANBBox::largestAbsolute() const {
-  auto largest = RtFloat{0};
+template <typename T> T BBox<T>::largestAbsolute() const {
+  auto largest = T{0};
   for (const auto value : coordinates()) {
-    largest = GMANMax(largest, (RtFloat)std::fabs(value));
+    largest = GMANMax(largest, static_cast<T>(std::fabs(value)));
   }
   return largest;
 }
 
-GMANBBox GMANBBox::padded(RtFloat scale, RtFloat floorPad) const {
+template <typename T> BBox<T> BBox<T>::padded(T scale, T floorPad) const {
   const auto pad = GMANMax(scale * largestAbsolute(), floorPad);
-  return GMANBBox(GMANPoint(lo.getX() - pad, lo.getY() - pad, lo.getZ() - pad),
-                  GMANPoint(hi.getX() + pad, hi.getY() + pad, hi.getZ() + pad));
+  return BBox(Point<T>(lo.getX() - pad, lo.getY() - pad, lo.getZ() - pad),
+              Point<T>(hi.getX() + pad, hi.getY() + pad, hi.getZ() + pad));
 }
+
+} // namespace gman
+
+template class gman::BBox<RtFloat>;
+template class gman::BBox<gman::PartnerReal>;

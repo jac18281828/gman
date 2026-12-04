@@ -19,215 +19,357 @@
  */
 
 /*
- * GMANBBox: its constructors, its getMin()/getMax() accessors and each
- * helper it owns -- unionWith, centroid, surfaceArea, hasNaN, isBounded,
- * magnitude and padded -- against hand-computed values.
+ * gman::BBox<T> for RtFloat (GMANBBox) and gman::PartnerReal: its constructors,
+ * its getMin()/getMax() accessors, each helper it owns -- unionWith, centroid,
+ * surfaceArea, hasNaN, isBounded, magnitude and padded -- the six-value
+ * pointer constructor for float and double, and the explicit conversion
+ * between the two instances, against hand-computed values.
  */
 
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 #include "check.h"
 #include "gmanbbox.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
 
-constexpr RtFloat kTolerance = (RtFloat)1.0e-5;
+using Real = RtFloat;
+using Partner = gman::PartnerReal;
 
-bool isNear(RtFloat actual, RtFloat expected) { return std::fabs(actual - expected) <= kTolerance; }
+static_assert(std::is_same_v<GMANBBox, gman::BBox<Real>>);
+static_assert(std::is_constructible_v<gman::BBox<Partner>, gman::BBox<Real> const&>);
+static_assert(std::is_constructible_v<gman::BBox<Real>, gman::BBox<Partner> const&>);
+static_assert(!std::is_convertible_v<gman::BBox<Partner>, gman::BBox<Real>>);
+static_assert(!std::is_convertible_v<gman::BBox<Real>, gman::BBox<Partner>>);
 
-bool samePoint(GMANPoint const& actual, RtFloat x, RtFloat y, RtFloat z) {
-  return actual.getX() == x && actual.getY() == y && actual.getZ() == z;
+template <typename T> constexpr const char* scalarName() { return std::is_same_v<T, float> ? "float" : "double"; }
+
+template <typename T> void expect(bool ok, std::string const& what) {
+  check(ok, std::format("{}: {}", scalarName<T>(), what));
 }
 
-bool nearPoint(GMANPoint const& actual, RtFloat x, RtFloat y, RtFloat z) {
-  return isNear(actual.getX(), x) && isNear(actual.getY(), y) && isNear(actual.getZ(), z);
+template <typename T> constexpr T real(double value) { return static_cast<T>(value); }
+
+template <typename T> bool isNear(T actual, T expected) {
+  constexpr T kTolerance = static_cast<T>(1.0e-5);
+  return std::fabs(actual - expected) <= kTolerance;
 }
+
+template <typename T> bool samePoint(gman::Point<T> const& actual, double x, double y, double z) {
+  return actual.getX() == real<T>(x) && actual.getY() == real<T>(y) && actual.getZ() == real<T>(z);
+}
+
+template <typename T> bool nearPoint(gman::Point<T> const& actual, double x, double y, double z) {
+  return isNear(actual.getX(), real<T>(x)) && isNear(actual.getY(), real<T>(y)) && isNear(actual.getZ(), real<T>(z));
+}
+
+template <typename T> gman::BBox<T> boxOf(std::array<T, 6> const& six) { return gman::BBox<T>(six.data()); }
 
 // ---- check 1: the two-point constructor round trips the points given ----
-void testTwoPointConstructorRoundTrips() {
-  const auto min = GMANPoint(-1.0, -2.0, -3.0);
-  const auto max = GMANPoint(4.0, 5.0, 6.0);
-  const auto box = GMANBBox(min, max);
+template <typename T> void testTwoPointConstructorRoundTrips() {
+  const auto min = gman::Point<T>(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0));
+  const auto max = gman::Point<T>(real<T>(4.0), real<T>(5.0), real<T>(6.0));
+  const auto box = gman::BBox<T>(min, max);
 
   const auto gotMin = box.getMin();
   const auto gotMax = box.getMax();
-  check(gotMin.getX() == min.getX() && gotMin.getY() == min.getY() && gotMin.getZ() == min.getZ(),
-        "two-point ctor: getMin() == the point given as min");
-  check(gotMax.getX() == max.getX() && gotMax.getY() == max.getY() && gotMax.getZ() == max.getZ(),
-        "two-point ctor: getMax() == the point given as max");
+  expect<T>(gotMin.getX() == min.getX() && gotMin.getY() == min.getY() && gotMin.getZ() == min.getZ(),
+            "two-point ctor: getMin() == the point given as min");
+  expect<T>(gotMax.getX() == max.getX() && gotMax.getY() == max.getY() && gotMax.getZ() == max.getZ(),
+            "two-point ctor: getMax() == the point given as max");
 }
 
-// ---- check 2: a default-constructed box spans -RI_INFINITY/RI_INFINITY
+// ---- check 2: a default-constructed box spans -kRiInfinity/kRiInfinity
 // on every axis ----
-void testDefaultBoxIsUnbounded() {
-  const auto box = GMANBBox();
+template <typename T> void testDefaultBoxIsUnbounded() {
+  constexpr T kInfinity = gman::kRiInfinity<T>;
+  const auto box = gman::BBox<T>();
   const auto gotMin = box.getMin();
   const auto gotMax = box.getMax();
 
-  check(gotMin.getX() == -RI_INFINITY && gotMin.getY() == -RI_INFINITY && gotMin.getZ() == -RI_INFINITY,
-        "default ctor: getMin() == -RI_INFINITY on every axis");
-  check(gotMax.getX() == RI_INFINITY && gotMax.getY() == RI_INFINITY && gotMax.getZ() == RI_INFINITY,
-        "default ctor: getMax() == RI_INFINITY on every axis");
+  expect<T>(gotMin.getX() == -kInfinity && gotMin.getY() == -kInfinity && gotMin.getZ() == -kInfinity,
+            "default ctor: getMin() == -kRiInfinity on every axis");
+  expect<T>(gotMax.getX() == kInfinity && gotMax.getY() == kInfinity && gotMax.getZ() == kInfinity,
+            "default ctor: getMax() == kRiInfinity on every axis");
 }
 
-// ---- check 3: the two-point constructor orders each axis; the RtBound
-// constructor stores its six values as given ----
-void testConstructorsOrderAndStore() {
-  const auto swapped = GMANBBox(GMANPoint(4.0, -2.0, 6.0), GMANPoint(-1.0, 5.0, -3.0));
-  check(samePoint(swapped.getMin(), -1.0, -2.0, -3.0), "two-point ctor: each axis's lesser value is the min");
-  check(samePoint(swapped.getMax(), 4.0, 5.0, 6.0), "two-point ctor: each axis's greater value is the max");
+// ---- check 3: the two-point constructor orders each axis; the six-value
+// constructor stores its values as given ----
+template <typename T> void testConstructorsOrderAndStore() {
+  const auto swapped = gman::BBox<T>(gman::Point<T>(real<T>(4.0), real<T>(-2.0), real<T>(6.0)),
+                                     gman::Point<T>(real<T>(-1.0), real<T>(5.0), real<T>(-3.0)));
+  expect<T>(samePoint(swapped.getMin(), -1.0, -2.0, -3.0), "two-point ctor: each axis's lesser value is the min");
+  expect<T>(samePoint(swapped.getMax(), 4.0, 5.0, 6.0), "two-point ctor: each axis's greater value is the max");
 
-  const RtBound bound = {5.0, 1.0, 8.0, 2.0, 9.0, 3.0};
-  const auto asGiven = GMANBBox(bound);
-  check(samePoint(asGiven.getMin(), 5.0, 8.0, 9.0), "RtBound ctor: the min is xmin, ymin, zmin as given");
-  check(samePoint(asGiven.getMax(), 1.0, 2.0, 3.0), "RtBound ctor: the max is xmax, ymax, zmax as given");
+  const auto asGiven = boxOf<T>({real<T>(5.0), real<T>(1.0), real<T>(8.0), real<T>(2.0), real<T>(9.0), real<T>(3.0)});
+  expect<T>(samePoint(asGiven.getMin(), 5.0, 8.0, 9.0), "six-value ctor: the min is xmin, ymin, zmin as given");
+  expect<T>(samePoint(asGiven.getMax(), 1.0, 2.0, 3.0), "six-value ctor: the max is xmax, ymax, zmax as given");
 }
 
 // ---- check 4: a union takes each axis's least min and greatest max ----
-void testUnionWith() {
-  const auto a = GMANBBox(GMANPoint(0.0, 5.0, 0.0), GMANPoint(1.0, 6.0, 1.0));
-  const auto b = GMANBBox(GMANPoint(2.0, 0.0, 3.0), GMANPoint(3.0, 1.0, 4.0));
+template <typename T> void testUnionWith() {
+  using Point = gman::Point<T>;
+  using Box = gman::BBox<T>;
+  const auto a = Box(Point(real<T>(0.0), real<T>(5.0), real<T>(0.0)), Point(real<T>(1.0), real<T>(6.0), real<T>(1.0)));
+  const auto b = Box(Point(real<T>(2.0), real<T>(0.0), real<T>(3.0)), Point(real<T>(3.0), real<T>(1.0), real<T>(4.0)));
   const auto merged = a.unionWith(b);
-  check(samePoint(merged.getMin(), 0.0, 0.0, 0.0), "unionWith: the min is each axis's least min");
-  check(samePoint(merged.getMax(), 3.0, 6.0, 4.0), "unionWith: the max is each axis's greatest max");
+  expect<T>(samePoint(merged.getMin(), 0.0, 0.0, 0.0), "unionWith: the min is each axis's least min");
+  expect<T>(samePoint(merged.getMax(), 3.0, 6.0, 4.0), "unionWith: the max is each axis's greatest max");
 
   const auto reversed = b.unionWith(a);
-  check(samePoint(reversed.getMin(), 0.0, 0.0, 0.0) && samePoint(reversed.getMax(), 3.0, 6.0, 4.0),
-        "unionWith: the order of the operands changes nothing");
+  expect<T>(samePoint(reversed.getMin(), 0.0, 0.0, 0.0) && samePoint(reversed.getMax(), 3.0, 6.0, 4.0),
+            "unionWith: the order of the operands changes nothing");
 }
 
 // ---- check 5: a centroid is each axis's midpoint, 0 where that is not
 // finite ----
-void testCentroid() {
-  const auto box = GMANBBox(GMANPoint(0.0, 2.0, -4.0), GMANPoint(4.0, 4.0, 0.0));
-  check(samePoint(box.centroid(), 2.0, 3.0, -2.0), "centroid: each axis reads its midpoint");
+template <typename T> void testCentroid() {
+  using Point = gman::Point<T>;
+  const auto box =
+      gman::BBox<T>(Point(real<T>(0.0), real<T>(2.0), real<T>(-4.0)), Point(real<T>(4.0), real<T>(4.0), real<T>(0.0)));
+  expect<T>(samePoint(box.centroid(), 2.0, 3.0, -2.0), "centroid: each axis reads its midpoint");
 
-  check(samePoint(GMANBBox().centroid(), 0.0, 0.0, 0.0), "centroid: the unbounded box reads 0");
+  expect<T>(samePoint(gman::BBox<T>().centroid(), 0.0, 0.0, 0.0), "centroid: the unbounded box reads 0");
 
-  constexpr RtFloat largest = std::numeric_limits<RtFloat>::max();
-  const RtBound overflowing = {largest, largest, largest, largest, 0.0, 2.0};
-  const auto centre = GMANBBox(overflowing).centroid();
-  check(centre.getX() == 0.0 && centre.getY() == 0.0 && centre.getZ() == 1.0,
-        "centroid: an axis whose midpoint overflows reads 0, the others keep theirs");
+  constexpr T largest = std::numeric_limits<T>::max();
+  const auto centre = boxOf<T>({largest, largest, largest, largest, real<T>(0.0), real<T>(2.0)}).centroid();
+  expect<T>(centre.getX() == 0.0 && centre.getY() == 0.0 && centre.getZ() == 1.0,
+            "centroid: an axis whose midpoint overflows reads 0, the others keep theirs");
 
-  const RtBound withNaN = {std::numeric_limits<RtFloat>::quiet_NaN(), 1.0, 0.0, 2.0, 0.0, 4.0};
-  const auto nanCentre = GMANBBox(withNaN).centroid();
-  check(nanCentre.getX() == 0.0 && nanCentre.getY() == 1.0 && nanCentre.getZ() == 2.0,
-        "centroid: an axis with a NaN reads 0, the others keep theirs");
+  constexpr T notANumber = std::numeric_limits<T>::quiet_NaN();
+  const auto nanCentre =
+      boxOf<T>({notANumber, real<T>(1.0), real<T>(0.0), real<T>(2.0), real<T>(0.0), real<T>(4.0)}).centroid();
+  expect<T>(nanCentre.getX() == 0.0 && nanCentre.getY() == 1.0 && nanCentre.getZ() == 2.0,
+            "centroid: an axis with a NaN reads 0, the others keep theirs");
 }
 
 // ---- check 6: the surface area is 2 * (dx*dy + dz*(dx + dy)) ----
-void testSurfaceArea() {
-  const auto first = GMANBBox(GMANPoint(0.0, 0.0, 0.0), GMANPoint(1.0, 2.0, 3.0));
-  check(first.surfaceArea() == 22.0, "surfaceArea: a 1 x 2 x 3 box has area 22");
+template <typename T> void testSurfaceArea() {
+  using Point = gman::Point<T>;
+  using Box = gman::BBox<T>;
+  const auto first =
+      Box(Point(real<T>(0.0), real<T>(0.0), real<T>(0.0)), Point(real<T>(1.0), real<T>(2.0), real<T>(3.0)));
+  expect<T>(first.surfaceArea() == real<T>(22.0), "surfaceArea: a 1 x 2 x 3 box has area 22");
 
-  const auto second = GMANBBox(GMANPoint(1.0, 1.0, 1.0), GMANPoint(3.0, 4.0, 6.0));
-  check(second.surfaceArea() == 62.0, "surfaceArea: a 2 x 3 x 5 box has area 62");
+  const auto second =
+      Box(Point(real<T>(1.0), real<T>(1.0), real<T>(1.0)), Point(real<T>(3.0), real<T>(4.0), real<T>(6.0)));
+  expect<T>(second.surfaceArea() == real<T>(62.0), "surfaceArea: a 2 x 3 x 5 box has area 62");
 
-  const auto flat = GMANBBox(GMANPoint(0.0, 0.0, 7.0), GMANPoint(2.0, 3.0, 7.0));
-  check(flat.surfaceArea() == 12.0, "surfaceArea: a flat 2 x 3 box has area 12");
+  const auto flat =
+      Box(Point(real<T>(0.0), real<T>(0.0), real<T>(7.0)), Point(real<T>(2.0), real<T>(3.0), real<T>(7.0)));
+  expect<T>(flat.surfaceArea() == real<T>(12.0), "surfaceArea: a flat 2 x 3 box has area 12");
 }
 
 // ---- check 7: hasNaN finds a NaN on any one of the six coordinates ----
-void testHasNaN() {
-  check(!GMANBBox().hasNaN(), "hasNaN: the default box has none");
-  check(!GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0)).hasNaN(), "hasNaN: a finite box has none");
+template <typename T> void testHasNaN() {
+  using Point = gman::Point<T>;
+  expect<T>(!gman::BBox<T>().hasNaN(), "hasNaN: the default box has none");
+  expect<T>(!gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)),
+                           Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)))
+                 .hasNaN(),
+            "hasNaN: a finite box has none");
 
   for (auto index = std::size_t{0}; index < 6; ++index) {
-    RtBound bound = {-1.0, 1.0, -2.0, 2.0, -3.0, 3.0};
-    bound[index] = std::numeric_limits<RtFloat>::quiet_NaN();
-    check(GMANBBox(bound).hasNaN(),
-          std::string("hasNaN: a NaN on a ") + (index % 2 == 0 ? "min" : "max") + " coordinate is found");
+    auto six = std::array<T, 6>{real<T>(-1.0), real<T>(1.0), real<T>(-2.0), real<T>(2.0), real<T>(-3.0), real<T>(3.0)};
+    six[index] = std::numeric_limits<T>::quiet_NaN();
+    expect<T>(boxOf(six).hasNaN(),
+              std::string("hasNaN: a NaN on a ") + (index % 2 == 0 ? "min" : "max") + " coordinate is found");
   }
 }
 
 // ---- check 8: isBounded is true only while every coordinate is below
-// RI_INFINITY in magnitude ----
-void testIsBounded() {
-  check(GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0)).isBounded(), "isBounded: a finite box is");
-  check(!GMANBBox().isBounded(), "isBounded: the default box is not");
+// kRiInfinity in magnitude ----
+template <typename T> void testIsBounded() {
+  using Point = gman::Point<T>;
+  constexpr T kInfinity = gman::kRiInfinity<T>;
+  expect<T>(
+      gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)))
+          .isBounded(),
+      "isBounded: a finite box is");
+  expect<T>(!gman::BBox<T>().isBounded(), "isBounded: the default box is not");
 
   for (auto index = std::size_t{0}; index < 6; ++index) {
-    RtBound upper = {-1.0, 1.0, -2.0, 2.0, -3.0, 3.0};
-    upper[index] = RI_INFINITY;
-    check(!GMANBBox(upper).isBounded(), "isBounded: one coordinate at RI_INFINITY is not");
+    auto upper =
+        std::array<T, 6>{real<T>(-1.0), real<T>(1.0), real<T>(-2.0), real<T>(2.0), real<T>(-3.0), real<T>(3.0)};
+    upper[index] = kInfinity;
+    expect<T>(!boxOf(upper).isBounded(), "isBounded: one coordinate at kRiInfinity is not");
 
-    RtBound lower = {-1.0, 1.0, -2.0, 2.0, -3.0, 3.0};
-    lower[index] = -RI_INFINITY;
-    check(!GMANBBox(lower).isBounded(), "isBounded: one coordinate at -RI_INFINITY is not");
+    auto lower =
+        std::array<T, 6>{real<T>(-1.0), real<T>(1.0), real<T>(-2.0), real<T>(2.0), real<T>(-3.0), real<T>(3.0)};
+    lower[index] = -kInfinity;
+    expect<T>(!boxOf(lower).isBounded(), "isBounded: one coordinate at -kRiInfinity is not");
   }
 }
 
 // ---- check 9: a default-constructed box has magnitude 0 ----
-void testMagnitudeOfDefaultBoxIsZero() {
-  const auto box = GMANBBox();
-  check(box.magnitude() == 0.0, "magnitude: a default-constructed box reads 0");
+template <typename T> void testMagnitudeOfDefaultBoxIsZero() {
+  const auto box = gman::BBox<T>();
+  expect<T>(box.magnitude() == 0.0, "magnitude: a default-constructed box reads 0");
 }
 
-// ---- check 10: one coordinate at +/-RI_INFINITY makes the magnitude 0
+// ---- check 10: one coordinate at +/-kRiInfinity makes the magnitude 0
 // however large the finite ones are ----
-void testMagnitudeWithOneInfiniteCoordinateIsZero() {
-  const auto infiniteMax = GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, RI_INFINITY, 6.0));
-  check(infiniteMax.magnitude() == 0.0, "magnitude: one max coordinate at RI_INFINITY reads 0");
+template <typename T> void testMagnitudeWithOneInfiniteCoordinateIsZero() {
+  using Point = gman::Point<T>;
+  constexpr T kInfinity = gman::kRiInfinity<T>;
+  const auto infiniteMax =
+      gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), kInfinity, real<T>(6.0)));
+  expect<T>(infiniteMax.magnitude() == 0.0, "magnitude: one max coordinate at kRiInfinity reads 0");
 
-  const auto infiniteMin = GMANBBox(GMANPoint(-1.0, -2.0, -RI_INFINITY), GMANPoint(4.0, 5.0, 6.0));
-  check(infiniteMin.magnitude() == 0.0, "magnitude: one min coordinate at -RI_INFINITY reads 0");
+  const auto infiniteMin =
+      gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), -kInfinity), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)));
+  expect<T>(infiniteMin.magnitude() == 0.0, "magnitude: one min coordinate at -kRiInfinity reads 0");
 }
 
 // ---- check 11: a finite box reads the largest absolute coordinate,
 // whether that coordinate is positive or negative ----
-void testMagnitudeIsLargestAbsoluteCoordinate() {
-  const auto positiveLargest = GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0));
-  check(positiveLargest.magnitude() == 6.0, "magnitude: a positive largest coordinate (6) is read");
+template <typename T> void testMagnitudeIsLargestAbsoluteCoordinate() {
+  using Point = gman::Point<T>;
+  using Box = gman::BBox<T>;
+  const auto positiveLargest =
+      Box(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)));
+  expect<T>(positiveLargest.magnitude() == 6.0, "magnitude: a positive largest coordinate (6) is read");
 
-  const auto negativeLargest = GMANBBox(GMANPoint(-8.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0));
-  check(negativeLargest.magnitude() == 8.0, "magnitude: a negative largest coordinate (-8) reads 8");
+  const auto negativeLargest =
+      Box(Point(real<T>(-8.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)));
+  expect<T>(negativeLargest.magnitude() == 8.0, "magnitude: a negative largest coordinate (-8) reads 8");
 }
 
 // ---- check 12: padded grows every side by the greater of scale times the
 // magnitude and the floor ----
-void testPadded() {
-  const auto box = GMANBBox(GMANPoint(-1.0, -2.0, -3.0), GMANPoint(4.0, 5.0, 6.0));
+template <typename T> void testPadded() {
+  using Point = gman::Point<T>;
+  using Box = gman::BBox<T>;
+  constexpr T kInfinity = gman::kRiInfinity<T>;
+  const auto box =
+      Box(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)));
 
-  const auto scaled = box.padded((RtFloat)0.01, (RtFloat)0.001);
-  check(nearPoint(scaled.getMin(), -1.06f, -2.06f, -3.06f), "padded: the scale term (0.01 * 6) grows the min");
-  check(nearPoint(scaled.getMax(), 4.06f, 5.06f, 6.06f), "padded: the scale term (0.01 * 6) grows the max");
+  const auto scaled = box.padded(real<T>(0.01), real<T>(0.001));
+  expect<T>(nearPoint(scaled.getMin(), -1.06, -2.06, -3.06), "padded: the scale term (0.01 * 6) grows the min");
+  expect<T>(nearPoint(scaled.getMax(), 4.06, 5.06, 6.06), "padded: the scale term (0.01 * 6) grows the max");
 
-  const auto floored = box.padded((RtFloat)0.001, (RtFloat)0.5);
-  check(nearPoint(floored.getMin(), -1.5f, -2.5f, -3.5f), "padded: the floor (0.5) grows the min");
-  check(nearPoint(floored.getMax(), 4.5f, 5.5f, 6.5f), "padded: the floor (0.5) grows the max");
+  const auto floored = box.padded(real<T>(0.001), real<T>(0.5));
+  expect<T>(nearPoint(floored.getMin(), -1.5, -2.5, -3.5), "padded: the floor (0.5) grows the min");
+  expect<T>(nearPoint(floored.getMax(), 4.5, 5.5, 6.5), "padded: the floor (0.5) grows the max");
 
-  const auto unbounded = GMANBBox().padded((RtFloat)0.01, (RtFloat)0.5);
-  check(unbounded.getMin().getX() < -RI_INFINITY && unbounded.getMax().getX() > RI_INFINITY,
-        "padded: the unbounded box still grows, with no RI_INFINITY cutoff on its largest coordinate");
+  const auto unbounded = Box().padded(real<T>(0.01), real<T>(0.5));
+  expect<T>(unbounded.getMin().getX() < -kInfinity && unbounded.getMax().getX() > kInfinity,
+            "padded: the unbounded box still grows, with no kRiInfinity cutoff on its largest coordinate");
 
-  const auto negativeLargest = GMANBBox(GMANPoint(-8.0, 0.0, 0.0), GMANPoint(1.0, 1.0, 1.0));
-  const auto fromNegative = negativeLargest.padded((RtFloat)0.5, 0.0);
-  check(nearPoint(fromNegative.getMin(), -12.0f, -4.0f, -4.0f) && nearPoint(fromNegative.getMax(), 5.0f, 5.0f, 5.0f),
-        "padded: a negative largest coordinate (-8) sets the pad by its magnitude");
+  const auto negativeLargest =
+      Box(Point(real<T>(-8.0), real<T>(0.0), real<T>(0.0)), Point(real<T>(1.0), real<T>(1.0), real<T>(1.0)));
+  const auto fromNegative = negativeLargest.padded(real<T>(0.5), real<T>(0.0));
+  expect<T>(nearPoint(fromNegative.getMin(), -12.0, -4.0, -4.0) && nearPoint(fromNegative.getMax(), 5.0, 5.0, 5.0),
+            "padded: a negative largest coordinate (-8) sets the pad by its magnitude");
+}
+
+// ---- check 13: a pointer to six values of either arithmetic type lands as
+// xmin xmax ymin ymax zmin zmax, unordered and NaN kept ----
+template <typename T, typename U> void testSixValueConstructor() {
+  const auto name = std::format("six {} values", scalarName<U>());
+  const U unordered[6] = {static_cast<U>(5.0), static_cast<U>(1.0), static_cast<U>(8.0),
+                          static_cast<U>(2.0), static_cast<U>(9.0), static_cast<U>(3.0)};
+  const auto box = gman::BBox<T>(unordered);
+  expect<T>(samePoint(box.getMin(), 5.0, 8.0, 9.0), name + ": the min is xmin, ymin, zmin, unordered");
+  expect<T>(samePoint(box.getMax(), 1.0, 2.0, 3.0), name + ": the max is xmax, ymax, zmax, unordered");
+
+  const U withNaN[6] = {std::numeric_limits<U>::quiet_NaN(),
+                        static_cast<U>(1.0),
+                        static_cast<U>(0.0),
+                        static_cast<U>(2.0),
+                        static_cast<U>(0.0),
+                        static_cast<U>(4.0)};
+  const auto nanBox = gman::BBox<T>(withNaN);
+  expect<T>(std::isnan(nanBox.getMin().getX()) && nanBox.getMax().getX() == real<T>(1.0) && nanBox.hasNaN(),
+            name + ": a NaN is stored, not ordered away");
+}
+
+void testRtBoundConstructor() {
+  const RtBound bound = {5.0, 1.0, 8.0, 2.0, 9.0, 3.0};
+  const auto box = GMANBBox(bound);
+  expect<Real>(samePoint(box.getMin(), 5.0, 8.0, 9.0) && samePoint(box.getMax(), 1.0, 2.0, 3.0),
+               "RtBound ctor: the six values are stored as given");
+}
+
+void testAliasAndInfinity() {
+  expect<Real>(gman::kRiInfinity<Real> == RI_INFINITY, "kRiInfinity<RtFloat> equals RI_INFINITY");
+  expect<Real>(std::is_same_v<GMANBBox, gman::BBox<Real>>, "GMANBBox is gman::BBox<RtFloat>");
+}
+
+// ---- check 14: a box converts between the two instances corner by corner:
+// a finite box casts each coordinate, an unordered box stays unordered, the
+// default box stays unbounded ----
+template <typename From, typename To> void testConversion() {
+  const auto name = std::format("{} to {}", scalarName<From>(), scalarName<To>());
+  const auto source = boxOf<From>({static_cast<From>(-1.1), static_cast<From>(4.4), static_cast<From>(-2.2),
+                                   static_cast<From>(5.5), static_cast<From>(-3.3), static_cast<From>(6.6)});
+  const auto converted = gman::BBox<To>(source);
+  const auto min = source.getMin();
+  const auto max = source.getMax();
+  expect<To>(converted.getMin().getX() == static_cast<To>(min.getX()) &&
+                 converted.getMin().getY() == static_cast<To>(min.getY()) &&
+                 converted.getMin().getZ() == static_cast<To>(min.getZ()),
+             name + ": the min takes each coordinate's static_cast");
+  expect<To>(converted.getMax().getX() == static_cast<To>(max.getX()) &&
+                 converted.getMax().getY() == static_cast<To>(max.getY()) &&
+                 converted.getMax().getZ() == static_cast<To>(max.getZ()),
+             name + ": the max takes each coordinate's static_cast");
+
+  if constexpr (std::numeric_limits<To>::digits > std::numeric_limits<From>::digits) {
+    const auto back = gman::BBox<From>(converted);
+    expect<To>(back.getMin().getX() == min.getX() && back.getMin().getY() == min.getY() &&
+                   back.getMin().getZ() == min.getZ() && back.getMax().getX() == max.getX() &&
+                   back.getMax().getY() == max.getY() && back.getMax().getZ() == max.getZ(),
+               name + ": a wider box holds every coordinate exactly");
+  }
+
+  const auto unordered = boxOf<From>({static_cast<From>(5.0), static_cast<From>(1.0), static_cast<From>(8.0),
+                                      static_cast<From>(2.0), static_cast<From>(9.0), static_cast<From>(3.0)});
+  const auto unorderedConverted = gman::BBox<To>(unordered);
+  expect<To>(samePoint(unorderedConverted.getMin(), 5.0, 8.0, 9.0) &&
+                 samePoint(unorderedConverted.getMax(), 1.0, 2.0, 3.0),
+             name + ": an unordered box converts unordered");
+
+  const auto unbounded = gman::BBox<To>(gman::BBox<From>());
+  expect<To>(!unbounded.isBounded(), name + ": the default box stays unbounded");
+  expect<To>(unbounded.magnitude() == 0.0, name + ": the converted default box reads magnitude 0");
+}
+
+template <typename T> void runChecks() {
+  testTwoPointConstructorRoundTrips<T>();
+  testDefaultBoxIsUnbounded<T>();
+  testConstructorsOrderAndStore<T>();
+  testUnionWith<T>();
+  testCentroid<T>();
+  testSurfaceArea<T>();
+  testHasNaN<T>();
+  testIsBounded<T>();
+  testMagnitudeOfDefaultBoxIsZero<T>();
+  testMagnitudeWithOneInfiniteCoordinateIsZero<T>();
+  testMagnitudeIsLargestAbsoluteCoordinate<T>();
+  testPadded<T>();
+  testSixValueConstructor<T, float>();
+  testSixValueConstructor<T, double>();
 }
 
 } // namespace
 
 int main() {
-  testTwoPointConstructorRoundTrips();
-  testDefaultBoxIsUnbounded();
-  testConstructorsOrderAndStore();
-  testUnionWith();
-  testCentroid();
-  testSurfaceArea();
-  testHasNaN();
-  testIsBounded();
-  testMagnitudeOfDefaultBoxIsZero();
-  testMagnitudeWithOneInfiniteCoordinateIsZero();
-  testMagnitudeIsLargestAbsoluteCoordinate();
-  testPadded();
+  runChecks<Real>();
+  runChecks<Partner>();
+  testRtBoundConstructor();
+  testAliasAndInfinity();
+  testConversion<Real, Partner>();
+  testConversion<Partner, Real>();
 
-  return checkSummary("GMANBBox: its constructors, accessors and helpers");
+  return checkSummary("gman::BBox: its constructors, accessors, helpers and conversions");
 }

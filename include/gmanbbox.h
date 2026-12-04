@@ -26,56 +26,81 @@
 #pragma once
 
 #include <array>
+#include <type_traits>
 
 #include "gman/export.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "ri.h"
 
-/// An axis-aligned bounding box: a value holding its min and max corners, immutable once built.
+namespace gman {
+
+/// An axis-aligned bounding box over the real scalar T: a value holding its min and max corners, immutable once
+/// built. GMANBBox names the instance for the RenderMan scalar.
 ///
-/// The default box is unbounded, -RI_INFINITY to RI_INFINITY on every axis, and marks a primitive with no box of its
-/// own. The two-point constructor orders each axis, so min need not sit below max. RtBound enters only through the
-/// explicit constructor, which stores its six values as given, unordered and NaN included. A box is replaced whole,
-/// never edited; every operation on it returns a new value.
-class GMAN_EXPORT GMANBBox {
+/// The default box is unbounded, -kRiInfinity<T> to kRiInfinity<T> on every axis, and marks a primitive with no box of
+/// its own. The two-point constructor orders each axis, so min need not sit below max. A pointer to six values of any
+/// arithmetic type enters through the explicit constructor, which stores them as given, unordered and NaN included,
+/// and BBox<U> converts explicitly to BBox<T> without ordering anything. A box is replaced whole, never edited; every
+/// operation on it returns a new value.
+template <typename T> class GMAN_EXPORT BBox {
 public:
-  GMANBBox();
+  BBox();
 
   /// The box spanning min and max, componentwise.
-  GMANBBox(GMANPoint const& min, GMANPoint const& max);
+  BBox(Point<T> const& min, Point<T> const& max);
 
-  /// The box of an RtBound's six values, xmin xmax ymin ymax zmin zmax, as given.
-  explicit GMANBBox(const RtBound bound);
+  /// The box of six values, xmin xmax ymin ymax zmin zmax, as given.
+  template <typename U>
+    requires std::is_arithmetic_v<U>
+  explicit BBox(U const* six)
+      : lo(static_cast<T>(six[0]), static_cast<T>(six[2]), static_cast<T>(six[4])),
+        hi(static_cast<T>(six[1]), static_cast<T>(six[3]), static_cast<T>(six[5])) {}
 
-  GMANPoint getMin() const { return lo; }
-  GMANPoint getMax() const { return hi; }
+  /// The box of another scalar's box, corner by corner.
+  template <typename U> explicit BBox(BBox<U> const& other) : lo(other.getMin()), hi(other.getMax()) {}
+
+  Point<T> getMin() const { return lo; }
+  Point<T> getMax() const { return hi; }
 
   /// The componentwise min of the mins and max of the maxes.
-  GMANBBox unionWith(GMANBBox const& other) const;
+  BBox unionWith(BBox const& other) const;
 
   /// Each axis's midpoint, 0 where the midpoint is not finite.
-  GMANPoint centroid() const;
+  Point<T> centroid() const;
 
   /// 2 * (dx*dy + dz*(dx + dy)).
-  RtFloat surfaceArea() const;
+  T surfaceArea() const;
 
   /// True when any of the six coordinates is NaN.
   bool hasNaN() const;
 
-  /// True when every coordinate's magnitude is below RI_INFINITY.
+  /// True when every coordinate's magnitude is below kRiInfinity<T>.
   bool isBounded() const;
 
-  /// The largest absolute coordinate; 0 when any coordinate is at +/-RI_INFINITY, as for the default box. A hit
+  /// The largest absolute coordinate; 0 when any coordinate is at +/-kRiInfinity<T>, as for the default box. A hit
   /// point's magnitude scale reads it.
-  RtFloat magnitude() const;
+  T magnitude() const;
 
   /// The box grown on every side by max(scale * largest absolute coordinate, floorPad).
-  GMANBBox padded(RtFloat scale, RtFloat floorPad) const;
+  BBox padded(T scale, T floorPad) const;
 
 private:
-  GMANPoint lo;
-  GMANPoint hi;
+  Point<T> lo;
+  Point<T> hi;
 
-  std::array<RtFloat, 6> coordinates() const;
-  RtFloat largestAbsolute() const;
+  std::array<T, 6> coordinates() const;
+  T largestAbsolute() const;
 };
+
+} // namespace gman
+
+using GMANBBox = gman::BBox<RtFloat>;
+
+extern template class gman::BBox<RtFloat>;
+extern template class gman::BBox<gman::PartnerReal>;
+
+static_assert(std::is_trivially_copyable_v<GMANBBox>);
+static_assert(std::is_nothrow_move_constructible_v<GMANBBox>);
+static_assert(std::is_trivially_copyable_v<gman::BBox<gman::PartnerReal>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::BBox<gman::PartnerReal>>);
