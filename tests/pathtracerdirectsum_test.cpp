@@ -94,6 +94,11 @@ std::string const kRemovedWarning = "gmanpathtracer: Option \"pathtracer\" \"amb
                                     "renders as the shader's ambient term.";
 std::string const kLogPath = "pathtracerdirectsum_ambient.log";
 
+gman::VSPerspective floorView() {
+  return gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f,
+                             50.0f);
+}
+
 // Renders the floor under one ambientlight into frameBuffer, with the removed
 // Option "pathtracer" "string ambient" set when setRemovedOption holds, and
 // answers what the render logged.
@@ -114,8 +119,7 @@ std::string renderFloorUnderAmbient(bool setRemovedOption, GMANFrameBuffer& fram
     options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
   }
 
-  auto viewingSys =
-      gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f, 50.0f);
+  auto viewingSys = floorView();
 
   auto floor = buildFloor();
   auto appearance = gman::Appearance();
@@ -156,8 +160,7 @@ void testRemovedAmbientOption() {
   check(countOccurrences(logWith, kRemovedWarning) == 1 && countOccurrences(logWith, "ambientlight") == 1,
         "ambientlight: the removed option logs exactly one warning, naming it");
 
-  auto viewingSys =
-      gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f, 50.0f);
+  auto viewingSys = floorView();
   auto measured = std::size_t{0};
   auto identical = true;
   auto worstError = 0.0;
