@@ -42,10 +42,11 @@
 // supported logging levels
 typedef enum {
   LOGLVL_DEBUG = 0,   // log every damn thing
-  LOGLVL_INFO = 1,    // log more than the user needs
-  LOGLVL_WARNING = 2, // log possible problems
-  LOGLVL_ERROR = 3,   // log errors that have occurred
-  LOGLVL_DISASTER = 4 // only log critical failures
+  LOGLVL_VERBOSE = 1, // log what a render is about to do: its scene and settings
+  LOGLVL_INFO = 2,    // log more than the user needs
+  LOGLVL_WARNING = 3, // log possible problems
+  LOGLVL_ERROR = 4,   // log errors that have occurred
+  LOGLVL_DISASTER = 5 // only log critical failures
 } GMANLogLevel;
 
 // true when lvl would produce output at the current log level
@@ -58,6 +59,13 @@ GMAN_EXPORT void logWrite(GMANLogLevel lvl, std::string_view message);
 template <class... Args> void debug(std::format_string<Args...> fmt, Args&&... args) {
   if (logEnabled(LOGLVL_DEBUG)) {
     logWrite(LOGLVL_DEBUG, std::format(fmt, std::forward<Args>(args)...));
+  }
+}
+
+// log a verbose message: the scene and settings a render uses, shown under -v and -d
+template <class... Args> void verbose(std::format_string<Args...> fmt, Args&&... args) {
+  if (logEnabled(LOGLVL_VERBOSE)) {
+    logWrite(LOGLVL_VERBOSE, std::format(fmt, std::forward<Args>(args)...));
   }
 }
 

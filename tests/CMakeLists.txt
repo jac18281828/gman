@@ -2953,6 +2953,21 @@ set_tests_properties(log PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# verbose() shows at LOGLVL_VERBOSE and LOGLVL_DEBUG, not at the default LOGLVL_INFO.
+# See tests/logverbose_test.cpp.
+add_executable(gman_logverbose logverbose_test.cpp)
+target_link_libraries(gman_logverbose PRIVATE gman)
+
+set(GMAN_LOGVERBOSE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/logverbose-run")
+file(MAKE_DIRECTORY "${GMAN_LOGVERBOSE_WORKDIR}")
+
+add_test(NAME logverbose
+  COMMAND gman_logverbose
+  WORKING_DIRECTORY "${GMAN_LOGVERBOSE_WORKDIR}")
+set_tests_properties(logverbose PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # gman::parallelFor's contract: exactly once per index, the serial path at
 # workers=1, worker indices and thread ownership, actual parallelism, and
 # an exception from one body stopping every worker before reaching the

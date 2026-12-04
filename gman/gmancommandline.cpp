@@ -58,6 +58,8 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
       ->trigger_on_parse();
 
   declareLevelFlag(app, into, "-d,--debug", LOGLVL_DEBUG, "Log everything, debug output included");
+  declareLevelFlag(app, into, "-v,--verbose", LOGLVL_VERBOSE,
+                   "Log the scene and settings a render uses, and information and above");
   declareLevelFlag(app, into, "-i,--info", LOGLVL_INFO, "Log information and above (the default)");
   declareLevelFlag(app, into, "-w,--warning", LOGLVL_WARNING, "Log warnings and above");
   declareLevelFlag(app, into, "-e,--error", LOGLVL_ERROR, "Log errors and above");

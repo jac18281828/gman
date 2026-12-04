@@ -50,6 +50,9 @@ static void writeLocked(GMANLogLevel lvl, std::string_view message) {
   case LOGLVL_DEBUG:
     dispMsg = "GMAN DEBUG: ";
     break;
+  case LOGLVL_VERBOSE:
+    dispMsg = "GMAN VERBOSE: ";
+    break;
   case LOGLVL_INFO:
     dispMsg = "GMAN INFO: ";
     break;

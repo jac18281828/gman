@@ -47,8 +47,9 @@ struct LevelFlag {
   GMANLogLevel level;
 };
 
-constexpr std::array<LevelFlag, 5> levelFlags{{
+constexpr std::array<LevelFlag, 6> levelFlags{{
     {"-d", "--debug", LOGLVL_DEBUG},
+    {"-v", "--verbose", LOGLVL_VERBOSE},
     {"-i", "--info", LOGLVL_INFO},
     {"-w", "--warning", LOGLVL_WARNING},
     {"-e", "--error", LOGLVL_ERROR},
@@ -182,8 +183,8 @@ void checkHelp() {
   check(noneExit != nullptr && helpExit != nullptr && noneExit->out == helpExit->out,
         "no arguments prints what -h prints");
 
-  for (std::string_view const flag : {"--help", "--version", "--debug", "--info", "--warning", "--error", "--quiet",
-                                      "--log-file", "--renderer", "--bit-depth"}) {
+  for (std::string_view const flag : {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error",
+                                      "--quiet", "--log-file", "--renderer", "--bit-depth"}) {
     check(helpExit != nullptr && helpExit->out.find(flag) != std::string::npos, "-h lists " + std::string(flag));
   }
 }
