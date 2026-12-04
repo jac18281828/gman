@@ -329,8 +329,9 @@ add_library(gman_ray SHARED
   libgmanray/gmanraytorus.cpp
   libgmanray/gmanrenderprogress.cpp)
 
-# gman::planeSide's error bound and expansion arithmetic assume each multiply
-# and add rounds on its own: a compiler that fuses them voids both.
+# gman::planeSide's expansion arithmetic needs each operation rounded as
+# written, so the file compiles with -ffp-contract=off. A filter that a
+# compiler fuses anyway stays sound: a fusion only removes a rounding.
 set_source_files_properties(libgmanray/gmanplaneside.cpp PROPERTIES
   COMPILE_OPTIONS "-ffp-contract=off")
 
