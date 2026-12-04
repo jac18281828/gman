@@ -3021,6 +3021,32 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     TIMEOUT 60)
 endif()
 
+# A render names its renderer by default, the ray tracer says whether radiosity is on, and
+# -v adds the world's primitive count, the settings core holds and the sampling options
+# only the renderer reads. See tests/renderlog_test.cpp.
+add_executable(gman_renderlog renderlog_test.cpp)
+add_dependencies(gman_renderlog gman_zbuffer gman_matte)
+set(GMAN_RENDERLOG_RENDERERS gmanzbuffer)
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_renderlog gman_raytracer)
+  list(APPEND GMAN_RENDERLOG_RENDERERS gmanraytracer)
+endif()
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_renderlog gman_pathtracer)
+  list(APPEND GMAN_RENDERLOG_RENDERERS gmanpathtracer)
+endif()
+
+set(GMAN_RENDERLOG_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/renderlog-run")
+file(MAKE_DIRECTORY "${GMAN_RENDERLOG_WORKDIR}")
+
+add_test(NAME renderlog
+  COMMAND gman_renderlog $<TARGET_FILE:gman_cli> ${GMAN_RENDERLOG_RENDERERS}
+  WORKING_DIRECTORY "${GMAN_RENDERLOG_WORKDIR}")
+set_tests_properties(renderlog PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS render
+  TIMEOUT 120)
+
 # Library layering: every include in the production tree points down a layer,
 # a private header stays in its library, and a file names only its library's
 # export macro. See tests/librarylayering_test.cpp for the table.

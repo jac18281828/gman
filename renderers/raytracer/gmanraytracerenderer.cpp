@@ -26,10 +26,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -427,6 +429,19 @@ GMANAreaLights areaLightsOf(GMANWorld const& world, GMANOptions const& options) 
   return areaLights;
 }
 
+// How the render line names the indirect pass options select: off when none, on for the radiosity
+// pass, and the pass's own name for any other.
+std::string indirectPassLabel(GMANOptions const& options) {
+  auto const& name = options.getIndirectPass();
+  if (name.empty()) {
+    return "radiosity off";
+  }
+  if (name == "radiosity") {
+    return "radiosity on";
+  }
+  return std::format("indirect pass \"{}\"", name);
+}
+
 // One shading occluder per worker, each built on that worker's own cache and
 // in the same order as textureCaches, so a blocker's shader samples its
 // textures through the cache of the worker whose shadow ray crossed it.
@@ -444,6 +459,8 @@ std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatr
 
 void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                   GMANOptions const& options, GMANAttributes const& /*attributes*/) {
+  info("Rendering with gmanraytracer, {}", indirectPassLabel(options));
+
   // Rebuilt every call, discarding any tree a prior call built: simpler
   // than tracking whether a stale tree needs invalidating, and a render
   // pass over the whole frame already costs far more than one extra tree
@@ -453,6 +470,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // Gathered once per render() call from the same world bvh was built from,
   // so the emitters name primitives the tree holds.
   const auto areaLights = areaLightsOf(world, options);
+  verbose("gmanraytracer: arealightsamples {}", areaLights.drawsPerEmitter);
 
   // Loaded, prepared and released here, once per render() call: a pass
   // kept across calls would answer for a scene that no longer exists,

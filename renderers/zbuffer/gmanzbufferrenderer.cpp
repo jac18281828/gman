@@ -516,6 +516,8 @@ void GMANZBufferRenderer::drawEdgeList(void) {
 RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    const GMANOptions& options, const GMANAttributes& /*attributes*/) {
 
+  info("Rendering with gmanzbuffer");
+
   auto outPoly = GMANOutputPolygon();
 
   width = frameBuffer->getWidth();

@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -237,6 +238,35 @@ void requireRgbColorSamples(GMANOptions const& options, char const* request) {
 // depends on it.
 RtInt saturatedCount(std::int64_t count) { return static_cast<RtInt>(std::clamp<std::int64_t>(count, 0, INT_MAX)); }
 
+std::string filterName(RtFilterFunc filter) {
+  if (filter == RiBoxFilter) {
+    return "box";
+  }
+  if (filter == RiTriangleFilter) {
+    return "triangle";
+  }
+  if (filter == RiCatmullRomFilter) {
+    return "catmull-rom";
+  }
+  if (filter == RiGaussianFilter) {
+    return "gaussian";
+  }
+  if (filter == RiSincFilter) {
+    return "sinc";
+  }
+  return "custom";
+}
+
+void logWorldAndSettings(GMANWorld const& world, GMANOptions const& options) {
+  verbose("World end: {} primitives", std::ranges::distance(world));
+  auto const format = options.getFormat();
+  auto const& samples = options.getPixelSamples();
+  auto const& filter = options.getPixelFilter();
+  verbose("Settings: Format {}x{} aspect {}, PixelSamples {}x{}, PixelVariance {}, PixelFilter {} {}x{}", format.xres,
+          format.yres, format.pixelAspectRatio, samples.xsamples, samples.ysamples, options.getPixelVariance(),
+          filterName(filter.filterfunc), filter.xwidth, filter.ywidth);
+}
+
 } // namespace
 
 /*
@@ -389,6 +419,7 @@ RtVoid GMANRenderManImpl::abandonWorld() {
 
 RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
   auto const& exposure = getOptions().getExposure();
+  logWorldAndSettings(world, getOptions());
   renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
 
   // renderer must be copied to support depth

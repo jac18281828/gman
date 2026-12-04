@@ -992,6 +992,7 @@ void GMANPathtraceRenderer::setWorkers(RtInt workers) { requestedWorkers = worke
 
 void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    GMANOptions const& options, GMANAttributes const& /*attributes*/) {
+  info("Rendering with gmanpathtracer");
   bvh.build(world);
   warnOfRemovedAmbientOption(options);
   auto ambientLights = std::vector<GMANLight const*>();
@@ -1011,6 +1012,8 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   const auto N = (std::uint32_t)GMANMax(1, options.getPathtracerSamples());
   const auto pixelVariance = options.getPixelVariance();
   const auto plan = SamplingPlan{pixelVariance, pilotSize(options, N)};
+  verbose("gmanpathtracer: samples {}, minsamples {}, denoise {}", N, plan.pilotSize,
+          denoise ? kDenoiseAtrous : kDenoiseNone);
 
   const auto background = options.getBackground();
   sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
