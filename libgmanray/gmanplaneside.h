@@ -46,11 +46,12 @@ namespace gman {
 // or infinite, answers 0 whatever the other coordinates are, so every
 // ordering of a, b, c and p answers alike.
 //
-// The expansion arithmetic needs each operation rounded as written, so the
-// source is compiled with -ffp-contract=off, which governs that file alone;
-// the exact path, exactSide, stays out of line for that reason. A filter that
-// a compiler fuses anyway stays sound: a fusion only removes a rounding, so
-// the error bound holds with fewer terms.
+// It needs IEEE round-to-nearest arithmetic. Its expansion arithmetic also
+// needs each operation rounded as written, so the source is compiled with
+// -ffp-contract=off, which governs that file alone; the exact path, exactSide,
+// stays out of line for that reason. A filter that a compiler fuses anyway
+// stays sound: a fusion only removes a rounding, so the error bound holds with
+// fewer terms.
 int planeSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideReal> const& c,
               Vector<WideReal> const& p);
 
