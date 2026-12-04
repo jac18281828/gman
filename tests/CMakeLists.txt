@@ -5199,6 +5199,53 @@ if(GMAN_BUILD_RAYTRACER)
     TIMEOUT 30)
 endif()
 
+# samples/greycard/greycard_<card>.rib puts three matte patches, 4%, 18% and
+# 90% grey, in an empty scene: every renderer reads each card's patches at the
+# closed-form 8-bit value. One add_test per card and renderer, each in its own
+# working directory. The path tracer's Ka card and closed-box card pin a known
+# defect with WILL_FAIL. See tests/greycard_test.cpp.
+add_executable(gman_greycard greycard_test.cpp)
+target_link_libraries(gman_greycard PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_greycard gman_zbuffer gman_matte)
+
+set(GMAN_GREYCARDS sun point ambient sun_ambient ambient_ka ambient_box)
+
+function(gman_add_greycard_tests renderer flag indirect timeout)
+  foreach(card IN LISTS GMAN_GREYCARDS)
+    set(name greycard_${card}_${renderer})
+    set(workdir "${CMAKE_CURRENT_BINARY_DIR}/${name}-run")
+    file(MAKE_DIRECTORY "${workdir}")
+
+    add_test(NAME ${name}
+      COMMAND gman_greycard $<TARGET_FILE:gman_cli> ${flag} ${indirect}
+                            "${CMAKE_SOURCE_DIR}/samples/greycard" ${card}
+      WORKING_DIRECTORY "${workdir}")
+    set_tests_properties(${name} PROPERTIES
+      ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+      LABELS render
+      TIMEOUT ${timeout})
+  endforeach()
+endfunction()
+
+gman_add_greycard_tests(zbuffer gmanzbuffer none 30)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_greycard gman_raytracer)
+  gman_add_greycard_tests(raytracer gmanraytracer none 30)
+endif()
+
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  add_dependencies(gman_greycard gman_radiosity)
+  gman_add_greycard_tests(radiosity gmanraytracer radiosity 30)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_greycard gman_pathtracer)
+  gman_add_greycard_tests(pathtracer gmanpathtracer none 40)
+  set_tests_properties(greycard_ambient_box_pathtracer PROPERTIES TIMEOUT 90)
+  set_tests_properties(greycard_ambient_ka_pathtracer greycard_ambient_box_pathtracer PROPERTIES WILL_FAIL TRUE)
+endif()
+
 # A surface shader's BSDF: the Lambert-of-Cs default, albedo answered from
 # rhoD, matte's Lambert lobe of Kd * Cs, the GGX closures of plastic,
 # paintedplastic, metal and shinymetal, and mirror's and glass's delta
