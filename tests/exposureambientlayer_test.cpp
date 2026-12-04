@@ -27,12 +27,16 @@
  * The ray tracer reads 0.36. The path tracer's ambientlight is a dome that
  * only a path escaping after a scattering sees, reflected through each BSDF,
  * so it reads Kd rather than Ka, and each path scatters at the square or at
- * the wall by its coverage draw: its pixels range from 0.2 to 0.6. This test
- * asserts the wanted 0.36 and is registered WILL_FAIL until the path tracer
- * adds the ambient composite along the camera ray's straight run.
+ * the wall by its coverage draw: its pixels range from 0.2 to 0.6. The scene
+ * renders at four paths per sample and at one, where each pixel is a single
+ * path's draw, so a per-vertex ambient term that follows that draw cannot pass
+ * as the straight-run composite. This test asserts the wanted 0.36 in both and
+ * is registered WILL_FAIL until the path tracer adds the ambient composite
+ * along the camera ray's straight run.
  */
 
 #include <cmath>
+#include <string>
 #include <utility>
 
 #include "check.h"
@@ -71,6 +75,22 @@ bool throughSquare(gman::VSPerspective& view, int px, int py) {
   return true;
 }
 
+void checkLayerScene(GMANWorld const& world, RtInt pathSamples, std::string const& label) {
+  const auto options = exposureOptions(kAmbientResolution, 1, pathSamples);
+  auto ray = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
+  auto path = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
+  renderRayTracer(world, options, ray);
+  const auto dropped = renderPathTracer(world, options, path);
+
+  auto view = exposureView(kAmbientResolution);
+  const auto readings = collectReadings(ray, path, [&](int x, int y) {
+    return throughSquare(view, x, y) && fullyCovered(ray, x, y) && fullyCovered(path, x, y);
+  });
+  const auto expected = static_cast<double>(
+      (kSquareOs * kSquareCs * kSquareKa + (1.0f - kSquareOs) * kWallCs * kWallKa) * kAmbientRadiance);
+  checkReadings(readings, expected, dropped, label, "Os_f * Cs_f * Ka_f * L + (1 - Os_f) * Cs_w * Ka_w * L");
+}
+
 } // namespace
 
 int main() {
@@ -85,20 +105,8 @@ int main() {
   builder.add(std::move(wall));
   const auto world = std::move(builder).freeze();
 
-  const auto options = exposureOptions(kAmbientResolution, 1, 4);
-  auto ray = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
-  auto path = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
-  renderRayTracer(world, options, ray);
-  const auto dropped = renderPathTracer(world, options, path);
-
-  auto view = exposureView(kAmbientResolution);
-  const auto readings = collectReadings(ray, path, [&](int x, int y) {
-    return throughSquare(view, x, y) && fullyCovered(ray, x, y) && fullyCovered(path, x, y);
-  });
-  const auto expected = static_cast<double>(
-      (kSquareOs * kSquareCs * kSquareKa + (1.0f - kSquareOs) * kWallCs * kWallKa) * kAmbientRadiance);
-  checkReadings(readings, expected, dropped, "half-opaque square before a wall, ambientlight only",
-                "Os_f * Cs_f * Ka_f * L + (1 - Os_f) * Cs_w * Ka_w * L");
+  checkLayerScene(world, 4, "half-opaque square before a wall, ambientlight only");
+  checkLayerScene(world, 1, "half-opaque square before a wall, ambientlight only, one path per sample");
 
   return checkSummary("both renderers read the composite of each layer's ambient term through a half-opaque square");
 }
