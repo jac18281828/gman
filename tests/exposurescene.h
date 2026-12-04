@@ -23,9 +23,10 @@
 /*
  * The helpers the exposure tests share, which hold the ray tracer and the
  * path tracer to one radiance: a matte shader with Ka and Kd, one set of
- * options for both renderers, and a render of one frozen world by each. A
- * test builds its world once and hands it to both, so the two renderers see
- * the same primitives, shader and lights.
+ * options for both renderers, and a render of one frozen world by each. The
+ * ambient and bounce tests hand one frozen world to both renderers, so they
+ * see the same primitives, shader and lights; the direct test's path tracer
+ * renders the floor of pathtracerscene.h instead.
  *
  * Also the ambient sphere both ambient tests read: a sphere of reflectance
  * 0.5 seen from outside, lit by one ambientlight of radiance 0.8.

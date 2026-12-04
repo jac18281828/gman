@@ -20,8 +20,8 @@
 
 /*
  * One scene, two answers. A point light of intensity I at the centre of a
- * closed diffuse sphere of radius R, the camera beside it, matte Kd 1 and Cs
- * rho. Every wall point sees the light head on at distance R, so the ray
+ * closed diffuse sphere of radius R, the camera at the centre with it, matte
+ * Kd 1 and Cs rho. Every wall point sees the light head on at distance R, so the ray
  * tracer, which follows no bounce, reads rho * I / R^2 on every pixel. The
  * path tracer follows every bounce, and the geometric series of a closed
  * furnace sums them to rho * I / (R^2 * (1 - rho)): its mean over the ray
