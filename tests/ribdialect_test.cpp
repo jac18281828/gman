@@ -226,10 +226,10 @@ int main(int argc, char* argv[]) {
   // deletes the output driver) goes unreached too, so the driver stays
   // allocated on this path. gman's static-local renderMan (gman.cpp) keeps
   // it reachable, and LeakSanitizer ignores memory reachable from static
-  // storage, so the check below gates the rest of the error path: toStringVector
-  // throws at the non-string element and the std::strings it has copied free
-  // as the stack unwinds, so LeakSanitizer reports only what another part of
-  // the unwind strands.
+  // storage, so the check below gates the rest of the error path:
+  // toStringVector throws at the non-string element and the std::strings
+  // it has copied free as the stack unwinds, so LeakSanitizer reports only
+  // what another part of the unwind strands.
   {
     const auto path = std::string(ribDir + "/malformed/stringarray.rib");
     auto r = GMANRunResult(run(gman, path, /*debug=*/false));

@@ -402,10 +402,10 @@ asserting exit status 0 and one `WARNING: RIE_ILLSTATE`. No trailing
 
 `Scale 1 0 1` collapses the y axis, so `createParametric` throws
 `RIE_MATH` on a well-formed `NuPatch`, since `inverted()` finds the CTM
-singular. Registered in `tests/nupatch_test.cpp`, asserting exit
-status 1, `RIE_MATH` in the output, and no `LeakSanitizer` report, proving the primitive's stack
-transform survives the throw. No trailing `Sphere`, since the throw
-unwinds before one would parse. Not third-party.
+singular. Registered in `tests/nupatch_test.cpp`, asserting exit status
+1, `RIE_MATH` in the output, and no `LeakSanitizer` report, proving the
+primitive's stack transform survives the throw. No trailing `Sphere`,
+since the throw unwinds before one would parse. Not third-party.
 
 ## rotate.rib
 

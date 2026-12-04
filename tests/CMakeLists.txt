@@ -5085,11 +5085,11 @@ set_tests_properties(pathtracerunbiased PROPERTIES
 # shading, and warns once naming the one area-light primitive it found. The
 # ray tracer lights from the area light: its render of the same fixture logs
 # no "has no effect here" and differs from the stripped scene's. `gman -r` runs
-# each fixture in its own process: both loadable renderers keep their own primitive
-# factory in one process-lifetime static instance, so two parses sharing a
-# process would carry the first one's own tally into the second. LABELS
-# render, since it runs gman itself rather than linking against libgman
-# directly. Registered twice, one add_test per renderer flag, as
+# each fixture in its own process: both loadable renderers keep their own
+# primitive factory in one process-lifetime static instance, so two parses
+# sharing a process would carry the first one's own tally into the second.
+# LABELS render, since it runs gman itself rather than linking against
+# libgman directly. Registered twice, one add_test per renderer flag, as
 # tests/worldnodisplay_test.cpp's own gman_worldnodisplay is. See
 # tests/rendererarealightwarning_test.cpp.
 add_executable(gman_rendererarealightwarning rendererarealightwarning_test.cpp)
