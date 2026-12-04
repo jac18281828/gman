@@ -22,12 +22,9 @@
  * A closed room lit by an ambientlight alone. The RenderMan Interface's
  * matte, Ci = Os * Cs * (Ka * ambient() + Kd * diffuse(Nf)), reads Ka * Cs * L
  * on every pixel, ambient light having no direction for geometry to block:
- * with Ka 0.5, Kd 1, Cs 0.5 and L 0.8, 0.2. The ray tracer reads 0.2. The
- * path tracer turns the ambient light into a dome that only a path escaping
- * after a scattering sees, and no path escapes the closed sphere, so it reads
- * 0. This test asserts the wanted 0.2 and is registered WILL_FAIL until the
- * path tracer adds the shader's own ambient term where the eye sees a
- * surface.
+ * with Ka 0.5, Kd 1, Cs 0.5 and L 0.8, 0.2. Both renderers read 0.2, the path
+ * tracer adding the shader's own ambient term where the eye sees a surface,
+ * though no path escapes the closed sphere.
  */
 
 #include <utility>

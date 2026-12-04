@@ -22,12 +22,9 @@
  * A mirror floor facing a matte wall, lit by an ambientlight alone. The
  * RenderMan Interface's mirror shows trace(), the colour the reflected ray
  * finds, and the matte wall there is Os * Cs * Ka * L: with Ka 0.5, Cs 0.5 and
- * L 0.8, every mirror pixel reads 0.2. The ray tracer reads 0.2. The path
- * tracer's ambientlight is a dome that only a path escaping after a scattering
- * sees, reflected through the wall's BSDF, so it reads Kd rather than Ka: with
- * Kd 1, the mirror shows the wall at 0.4, twice the wanted value. This test
- * asserts the wanted 0.2 and is registered WILL_FAIL until the path tracer
- * adds the shader's own ambient term at each hit a mirror chain reaches.
+ * L 0.8, every mirror pixel reads 0.2. Both renderers read 0.2, the path
+ * tracer adding the shader's own ambient term at each hit a mirror chain
+ * reaches, with Ka rather than Kd: the wall's Kd of 1 would double it.
  */
 
 #include <utility>

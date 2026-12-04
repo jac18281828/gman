@@ -29,7 +29,6 @@
 #include <vector>
 
 #include "gman/export.h"
-#include "gmancolor.h"
 #include "gmandenoise.h"
 #include "gmanemitter.h"
 #include "gmanoptions.h"
@@ -57,19 +56,17 @@
  * evaluates next-event estimation against one emitter chosen by its
  * contribution, then samples the surface's own BSDF (gman::bsdf) for its
  * next direction, subject to Russian roulette from its fourth vertex on. An
- * escaped ray adds beta times the background, and beta times the ambient
- * dome's radiance once the path has scattered, and ends the path. The
- * emitter set is gman::emitters(world), gathered once at the top of
- * render(); an ambientlight is no emitter and lights escaping paths as the
- * dome. A non-finite path -- a NaN or infinite channel anywhere in its
- * throughput, radiance or coverage estimate -- is dropped: it contributes
- * zero to the slot's sums and is counted rather than filtered. render() runs
- * its rows through gman::parallelFor; each row is its own unit of work,
- * reading the BVH, the emitter set, the viewing system, the options, the
- * background and the ambient dome as const and writing only its own slots of
- * the sample buffer, its own dropped-path count and the gman::TextureCache of
- * the worker that runs it. Every random draw is a pure function of its slot,
- * so the image, its alpha, its depth and droppedPathCount() are the same at
+ * escaped ray adds beta times the background and ends the path. The emitter
+ * set is gman::emitters(world), gathered once at the top of render(); an
+ * ambientlight is no emitter. A non-finite path -- a NaN or infinite channel
+ * anywhere in its throughput, radiance or coverage estimate -- is dropped: it
+ * contributes zero to the slot's sums and is counted rather than filtered.
+ * render() runs its rows through gman::parallelFor; each row is its own unit
+ * of work, reading the BVH, the emitter set, the viewing system, the options
+ * and the background as const and writing only its own slots of the sample
+ * buffer, its own dropped-path count and the gman::TextureCache of the
+ * worker that runs it. Every random draw is a pure function of its slot, so
+ * the image, its alpha, its depth and droppedPathCount() are the same at
  * every worker count.
  *
  * Option "pathtracer" "integer samples" is each slot's pattern size and its
@@ -88,17 +85,28 @@
  * reaches it: the slot then draws what a PixelVariance of 0 draws. The
  * image and each slot's path count stay the same at every worker count.
  *
- * Option "pathtracer" "string ambient" ["none"] turns off the dome that lights
- * the scene with its ambientlights by default. Absent or "dome", the sum of
- * Cl over the distinct ambient lights anywhere in the scene, whatever a hit
- * primitive's own light list says, is the radiance of a uniform dome that
- * every path escaping after scattering sees: a Lambert surface of reflectance
- * rho under it reads rho times that sum. A camera ray, or a run of
- * pass-throughs, that escapes before any scattering sees the background
- * alone, and alpha is as it was. The dome takes no next-event estimate, since
- * the BSDF's own draws reach it on every escape. "none" skips ambientlight,
- * with one warning naming the count skipped; any other value, or a value of
- * another type, warns once and renders the dome.
+ * An ambientlight renders as the RenderMan ambient term, as the ray tracer
+ * renders it: the shader's own Ka * ambient(), lit only by the ambient lights
+ * in the hit primitive's own light list. A path's eye chain is its camera
+ * ray's straight run and every straight run reached from it by delta
+ * scattering alone, a mirror or glass reflection or refraction; it ends at
+ * the path's first non-delta bounce. For each straight run on the chain the
+ * path adds, once and whatever its coverage draws, the composite of the
+ * layers along the run, as GMANRayTracer composites them: each layer's
+ * Os-premultiplied ambient Ci, weighted by the transmission of the layers in
+ * front of it, times beta and the dielectric etaScale entering the run. A
+ * layer's ambient Ci is gman::shade on a copy of its Appearance holding only
+ * its ambient lights, less gman::shade on a copy holding none, so a term the
+ * shader adds beside them, such as shinymetal's environment term, cancels. A
+ * layer with no ambient light or no shader adds none, and a mirror adds
+ * none. The term draws no random number, so a scene with an ambientlight and
+ * one without trace the same paths, and it lights no surface a bounce
+ * reaches: no ambient after a non-delta bounce, in next-event estimation or
+ * as an emitter. A run behind a partly opaque layer, through glass, past the
+ * ray tracer's trace depth or weighted by Russian roulette is right on
+ * average rather than per path. Option "pathtracer" "string ambient" is
+ * removed: a scene that sets it gets one warning naming it and renders as if
+ * it were absent.
  *
  * Option "pathtracer" "string denoise" ["atrous"] filters the resolved image
  * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter, as
@@ -136,10 +144,8 @@ private:
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite
-  // channel, and of ambientlights it skipped under Option "pathtracer"
-  // "ambient" "none"; 0 under the dome, which lights with them.
+  // channel.
   std::size_t droppedPaths = 0;
-  std::size_t skippedAmbientLights = 0;
 
   // Weights next-event estimation and an emitter hit by the power
   // heuristic where both can reach the same area light; false is
@@ -168,12 +174,6 @@ private:
   // The last render() call's resolved colour, albedo and normal when it ran
   // the denoise stage; empty otherwise.
   gman::GuidedImage guided;
-
-  // Fills emitters from world. Under ambientDome, answers the summed Cl of
-  // the distinct ambient lights gman::emitters reports and zeroes
-  // skippedAmbientLights; otherwise answers black and sets
-  // skippedAmbientLights to their count.
-  GMANColor gatherLights(GMANWorld const& world, bool ambientDome);
 
   // Filters guided.color through gman::atrousDenoise, writes the result into
   // frameBuffer's pixels, leaving its alpha, and logs the parameters used.

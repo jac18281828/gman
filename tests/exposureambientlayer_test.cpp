@@ -24,15 +24,12 @@
  * Os * Cs * Ka * L and composites them front to back, so a pixel through the
  * square reads Os_f * Cs_f * Ka_f * L + (1 - Os_f) * Cs_w * Ka_w * L: with the
  * square's Os 0.5, Cs 0.5, Ka 1, the wall's Cs 0.8, Ka 0.5 and L 0.8, 0.36.
- * The ray tracer reads 0.36. The path tracer's ambientlight is a dome that
- * only a path escaping after a scattering sees, reflected through each BSDF,
- * so it reads Kd rather than Ka, and each path scatters at the square or at
- * the wall by its coverage draw: its pixels range from 0.2 to 0.6. The scene
- * renders at four paths per sample and at one, where each pixel is a single
- * path's draw, so a per-vertex ambient term that follows that draw cannot pass
- * as the straight-run composite. This test asserts the wanted 0.36 in both and
- * is registered WILL_FAIL until the path tracer adds the ambient composite
- * along the camera ray's straight run.
+ * Both renderers read 0.36. The path tracer adds the ambient composite along
+ * the camera ray's straight run whatever its coverage draw, so each path
+ * reads it. The scene renders at four paths per sample and at one, where each
+ * pixel is a single path's draw, so a per-vertex ambient term that follows
+ * that draw, ranging from 0.2 to 0.6, cannot pass as the straight-run
+ * composite.
  */
 
 #include <cmath>

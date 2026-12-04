@@ -22,10 +22,8 @@
  * Ambient light scales by Ka in both renderers. The ambient sphere of
  * exposureambient_test.cpp with Ka 0.25 reads Ka * Cs * L = 0.1 in the
  * RenderMan Interface's matte: Ci = Os * Cs * (Ka * ambient() + Kd *
- * diffuse(Nf)). The ray tracer reads 0.1. The path tracer's dome reads
- * Kd * Cs * L = 0.4, since a Lambert lobe carries no Ka, so this test pins
- * that defect: it asserts the wanted 0.1 and is registered WILL_FAIL until
- * the dome honours Ka.
+ * diffuse(Nf)). Both renderers read 0.1, the path tracer adding the shader's
+ * own ambient term, which a Lambert lobe, carrying no Ka, could not give.
  */
 
 #include "check.h"

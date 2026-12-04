@@ -20,12 +20,12 @@
 
 /*
  * Next-event estimation on the floor scene: two point lights sum their own
- * terms, and Option "pathtracer" "string ambient" ["none"] skips ambientlight,
- * with a warning naming it and the count skipped.
+ * terms, and the removed Option "pathtracer" "string ambient" warns once and
+ * leaves a floor under an ambientlight reading Ka * Cs * L.
  */
 
+#include <cmath>
 #include <cstdio>
-#include <format>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -38,6 +38,7 @@
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
+#include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanpathtracerenderer.h"
@@ -53,6 +54,10 @@ namespace {
 
 constexpr RtFloat kReflectance = 0.5f; // Kd = 1, Cs = 0.5
 constexpr RtInt kSamples = 64;
+constexpr RtInt kFloorResolution = 41;
+constexpr RtFloat kAmbientRadiance = 1.0f;
+constexpr double kExpectedFloor = static_cast<double>(kReflectance * kAmbientRadiance);
+constexpr double kRelativeTolerance = 1e-5;
 constexpr std::size_t kMinMeasuredPixels = 400;
 
 // Two lights: the sum of both terms.
@@ -85,110 +90,103 @@ std::size_t countOccurrences(std::string const& haystack, std::string const& nee
   return count;
 }
 
-std::string skipWarning(std::size_t count) {
-  return std::format("gmanpathtracer: skipped {} ambientlight(s): Option \"pathtracer\" \"ambient\" is \"none\".",
-                     count);
-}
+std::string const kRemovedWarning = "gmanpathtracer: Option \"pathtracer\" \"ambient\" is removed; an ambientlight "
+                                    "renders as the shader's ambient term.";
+std::string const kLogPath = "pathtracerdirectsum_ambient.log";
 
-// Option "pathtracer" "string ambient" ["none"] skips ambientlight: one warning
-// names it and the count skipped.
-void testAmbientLightSkipped() {
-  const auto logPath = std::string("pathtracerdirectsum_ambient.log");
-  std::remove(logPath.c_str());
-  setLogFile(logPath.c_str());
+// Renders the floor under one ambientlight into frameBuffer, with the removed
+// Option "pathtracer" "string ambient" set when setRemovedOption holds, and
+// answers what the render logged.
+std::string renderFloorUnderAmbient(bool setRemovedOption, GMANFrameBuffer& frameBuffer, std::size_t& dropped) {
+  std::remove(kLogPath.c_str());
+  setLogFile(kLogPath.c_str());
   setScreenOutput(false);
 
-  const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
-  const auto lights = std::vector<GMANLight const*>{&ambient};
+  const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(kAmbientRadiance, kAmbientRadiance, kAmbientRadiance),
+                                 GMANPoint(), GMANVector());
 
   auto options = GMANOptions();
-  options.setFormat(16, 16, 1.0f);
+  options.setFormat(kFloorResolution, kFloorResolution, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
-  options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
+  if (setRemovedOption) {
+    options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
+  }
 
-  const auto identity = GMANMatrix4();
-  auto viewingSys = gman::VSPerspective(16, 16, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  auto viewingSys =
+      gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f, 50.0f);
 
-  const auto shader = loadShader("matte", matteParams(1.0f));
-  auto renderer = GMANPathtraceRenderer();
-  auto builder = gman::WorldBuilder();
   auto floor = buildFloor();
   auto appearance = gman::Appearance();
-  appearance.shader = shader;
+  appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
-  appearance.lights = lights;
+  appearance.lights = {&ambient};
   floor->setAppearance(appearance);
+  auto builder = gman::WorldBuilder();
   builder.add(std::move(floor));
-
-  auto frameBuffer = GMANFrameBuffer(16, 16, options.getBackground());
-  const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
-  renderer.render(world, &frameBuffer, &viewingSys, options, attr);
 
-  auto everyPixelBlack = true;
-  for (int y = 0; y < 16; ++y) {
-    for (int x = 0; x < 16; ++x) {
-      const auto p = frameBuffer.getPixel(x, y);
-      if (p.getRed() != 0.0f || p.getGreen() != 0.0f || p.getBlue() != 0.0f) {
-        everyPixelBlack = false;
+  auto renderer = GMANPathtraceRenderer();
+  renderer.render(world, &frameBuffer, &viewingSys, options, GMANAttributes());
+  dropped = renderer.droppedPathCount();
+
+  setLogFile("/dev/null");
+  setScreenOutput(true);
+
+  auto in = std::ifstream(kLogPath, std::ios::binary);
+  auto contents = std::ostringstream();
+  contents << in.rdbuf();
+  return contents.str();
+}
+
+// The removed Option "pathtracer" "string ambient" logs one warning naming it
+// and changes no pixel; a floor under an ambientlight reads Ka * Cs * L either
+// way.
+void testRemovedAmbientOption() {
+  auto without = GMANFrameBuffer(kFloorResolution, kFloorResolution, GMANColor(0.0f, 0.0f, 0.0f));
+  auto with = GMANFrameBuffer(kFloorResolution, kFloorResolution, GMANColor(0.0f, 0.0f, 0.0f));
+  auto droppedWithout = std::size_t{0};
+  auto droppedWith = std::size_t{0};
+  const auto logWithout = renderFloorUnderAmbient(false, without, droppedWithout);
+  const auto logWith = renderFloorUnderAmbient(true, with, droppedWith);
+  check(droppedWithout == 0 && droppedWith == 0, "ambientlight: droppedPathCount() is 0");
+  check(logWithout.find("\"ambient\"") == std::string::npos, "ambientlight: no warning logs without the option");
+  check(countOccurrences(logWith, kRemovedWarning) == 1 && countOccurrences(logWith, "ambientlight") == 1,
+        "ambientlight: the removed option logs exactly one warning, naming it");
+
+  auto viewingSys =
+      gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f, 50.0f);
+  auto measured = std::size_t{0};
+  auto identical = true;
+  auto worstError = 0.0;
+  for (auto y = 0; y < kFloorResolution; ++y) {
+    for (auto x = 0; x < kFloorResolution; ++x) {
+      if (!pixelMeasured(viewingSys, x, y)) {
+        continue;
+      }
+      ++measured;
+      for (auto c = 0; c < 3; ++c) {
+        identical = identical && channel(with.getPixel(x, y), c) == channel(without.getPixel(x, y), c);
+        const auto error = std::fabs(channel(with.getPixel(x, y), c) - kExpectedFloor) / kExpectedFloor;
+        worstError = std::fmax(worstError, error);
       }
     }
   }
-  check(everyPixelBlack, "ambientlight: every pixel is exactly black");
-  check(renderer.droppedPathCount() == 0, "ambientlight: droppedPathCount() is 0");
-
-  setLogFile("/dev/null");
-  setScreenOutput(true);
-
-  auto in1 = std::ifstream(logPath, std::ios::binary);
-  auto contents1 = std::ostringstream();
-  contents1 << in1.rdbuf();
-  const auto log1 = contents1.str();
-  check(countOccurrences(log1, skipWarning(1)) == 1 && countOccurrences(log1, "ambientlight") == 1,
-        "ambientlight: exactly one warning logs, naming ambientlight and the count 1");
-
-  // Two ambient lights: one warning naming 2.
-  std::remove(logPath.c_str());
-  setLogFile(logPath.c_str());
-  setScreenOutput(false);
-
-  const auto ambient2 = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
-  const auto twoAmbient = std::vector<GMANLight const*>{&ambient, &ambient2};
-  auto renderer2 = GMANPathtraceRenderer();
-  auto builder2 = gman::WorldBuilder();
-  auto floor2 = buildFloor();
-  auto appearance2 = gman::Appearance();
-  appearance2.shader = shader;
-  appearance2.Cs = GMANColor(kReflectance, kReflectance, kReflectance);
-  appearance2.Os = GMANColor(1.0f, 1.0f, 1.0f);
-  appearance2.lights = twoAmbient;
-  floor2->setAppearance(appearance2);
-  builder2.add(std::move(floor2));
-
-  auto frameBuffer2 = GMANFrameBuffer(16, 16, options.getBackground());
-  const auto world2 = std::move(builder2).freeze();
-  renderer2.render(world2, &frameBuffer2, &viewingSys, options, attr);
-
-  setLogFile("/dev/null");
-  setScreenOutput(true);
-
-  auto in2 = std::ifstream(logPath, std::ios::binary);
-  auto contents2 = std::ostringstream();
-  contents2 << in2.rdbuf();
-  const auto log2 = contents2.str();
-  check(countOccurrences(log2, skipWarning(2)) == 1 && countOccurrences(log2, "ambientlight") == 1,
-        "ambientlight: two ambient lights log exactly one warning naming the count 2");
+  std::printf("removed option: %zu pixels measured, worst relative error %.3g\n", measured, worstError);
+  check(measured >= kMinMeasuredPixels, "ambientlight: at least 400 pixels measured");
+  check(identical, "ambientlight: the removed option changes no pixel");
+  check(worstError <= kRelativeTolerance, "ambientlight: every measured pixel reads Ka * Cs * L");
 }
 
 } // namespace
 
 int main() {
   testTwoLights();
-  testAmbientLightSkipped();
+  testRemovedAmbientOption();
 
   return checkSummary(
-      "next-event estimation on the floor scene sums two lights' own terms, and ambient \"none\" skips ambientlight");
+      "next-event estimation on the floor scene sums two lights' own terms, and the removed ambient option "
+      "warns once and changes nothing");
 }

@@ -4574,8 +4574,8 @@ set_tests_properties(pathtracerdirect PROPERTIES
   TIMEOUT 30)
 
 # Next-event estimation on the floor scene: two point lights sum their own
-# terms, and Option "pathtracer" "string ambient" ["none"] skips ambientlight,
-# with a warning naming it and the count skipped. Linked against
+# terms, and the removed Option "pathtracer" "string ambient" warns once and
+# leaves a floor under an ambientlight reading Ka * Cs * L. Linked against
 # gman_pathtracer_objects, which still compiles GMANPathtraceRenderer itself.
 # See tests/pathtracerdirectsum_test.cpp.
 add_executable(gman_pathtracerdirectsum pathtracerdirectsum_test.cpp)
@@ -4588,18 +4588,17 @@ set_tests_properties(pathtracerdirectsum PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# ambientlight lights every scattered, escaping path as a uniform dome: a floor
-# under two ambient lights reads its reflectance times their summed radiance
-# and no more, a clear card and a closed shell read zero, and Option
-# "pathtracer" "string ambient" switches the dome off or warns on a value it
-# does not know. Linked against gman_pathtracer_objects, which still compiles
-# GMANPathtraceRenderer itself. See tests/pathtracerambientdome_test.cpp.
-add_executable(gman_pathtracerambientdome pathtracerambientdome_test.cpp)
-target_link_libraries(gman_pathtracerambientdome PRIVATE gman gman_internal_headers gman_pathtracer_objects)
-add_dependencies(gman_pathtracerambientdome gman_matte)
+# A shinymetal sphere with an environment map, lit by an ambientlight alone:
+# the path tracer reads Os * Cs * Ka * L, the shader's ambient term with the
+# environment term cancelled, while the ray tracer reads it with the
+# environment added. See tests/pathtracerambientterm_test.cpp.
+add_executable(gman_pathtracerambientterm pathtracerambientterm_test.cpp)
+target_link_libraries(gman_pathtracerambientterm PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects TIFF::TIFF)
+add_dependencies(gman_pathtracerambientterm gman_shinymetal)
 
-add_test(NAME pathtracerambientdome COMMAND gman_pathtracerambientdome)
-set_tests_properties(pathtracerambientdome PROPERTIES
+add_test(NAME pathtracerambientterm COMMAND gman_pathtracerambientterm)
+set_tests_properties(pathtracerambientterm PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 30)
@@ -5202,8 +5201,9 @@ endif()
 # samples/greycard/greycard_<card>.rib puts three matte patches, 4%, 18% and
 # 90% grey, in an empty scene: every renderer reads each card's patches at the
 # closed-form 8-bit value. One add_test per card and renderer, each in its own
-# working directory. The path tracer's Ka card and closed-box card pin a known
-# defect with WILL_FAIL. See tests/greycard_test.cpp.
+# working directory. Every renderer, the path tracer included, reads an
+# ambientlight as the shader's ambient term, Ka and a closed box included. See
+# tests/greycard_test.cpp.
 add_executable(gman_greycard greycard_test.cpp)
 target_link_libraries(gman_greycard PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_greycard gman_zbuffer gman_matte)
@@ -5245,7 +5245,6 @@ if(GMAN_BUILD_PATHTRACER)
   add_dependencies(gman_greycard gman_pathtracer)
   gman_add_greycard_tests(pathtracer gmanpathtracer none 60)
   set_tests_properties(greycard_ambient_box_pathtracer PROPERTIES TIMEOUT 120)
-  set_tests_properties(greycard_ambient_ka_pathtracer greycard_ambient_box_pathtracer PROPERTIES WILL_FAIL TRUE)
 endif()
 
 # A surface shader's BSDF: the Lambert-of-Cs default, albedo answered from
@@ -5585,8 +5584,8 @@ set_tests_properties(exposuredirect PROPERTIES
   LABELS unit
   TIMEOUT 60)
 
-# Both renderers read Cs * L on a sphere lit by an ambientlight when Ka is 1: the
-# ray tracer adds Ka * Cs * L, and the path tracer's dome gives the same.
+# Both renderers read Cs * L on a sphere lit by an ambientlight when Ka is 1:
+# each adds the shader's ambient term, Ka * Cs * L.
 # See tests/exposureambient_test.cpp.
 add_executable(gman_exposureambient exposureambient_test.cpp)
 target_link_libraries(gman_exposureambient PRIVATE gman gman_internal_headers
@@ -5599,9 +5598,8 @@ set_tests_properties(exposureambient PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# The ambient sphere with Ka 0.25: both renderers must read Ka * Cs * L, but the
-# path tracer's dome ignores Ka and reads Kd * Cs * L. Pins the wanted behavior;
-# WILL_FAIL until the dome honours Ka. See tests/exposureambientka_test.cpp.
+# The ambient sphere with Ka 0.25: both renderers read Ka * Cs * L, the
+# shader's own ambient term. See tests/exposureambientka_test.cpp.
 add_executable(gman_exposureambientka exposureambientka_test.cpp)
 target_link_libraries(gman_exposureambientka PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)
@@ -5610,7 +5608,6 @@ add_dependencies(gman_exposureambientka gman_matte)
 add_test(NAME exposureambientka COMMAND gman_exposureambientka)
 set_tests_properties(exposureambientka PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
 
@@ -5628,11 +5625,9 @@ set_tests_properties(exposurebounce PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# A closed sphere lit by an ambientlight alone: both renderers must read
-# Ka * Cs * L, but the path tracer's dome reaches only an escaping path and a
-# closed sphere has none, so it reads 0. Pins the wanted behavior; WILL_FAIL
-# until the path tracer adds the shader's ambient term at the eye's hit. See
-# tests/exposureambientclosed_test.cpp.
+# A closed sphere lit by an ambientlight alone: both renderers read Ka * Cs * L
+# on every pixel, since an ambient term has no direction for geometry to block.
+# See tests/exposureambientclosed_test.cpp.
 add_executable(gman_exposureambientclosed exposureambientclosed_test.cpp)
 target_link_libraries(gman_exposureambientclosed PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)
@@ -5641,15 +5636,12 @@ add_dependencies(gman_exposureambientclosed gman_matte)
 add_test(NAME exposureambientclosed COMMAND gman_exposureambientclosed)
 set_tests_properties(exposureambientclosed PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
 
 # A floor, a back wall and a plastic sphere under a distantlight and an
-# ambientlight: each renderer must add Ka * Cs * L at every pixel, but the path
-# tracer's dome adds its occluded, bounced, Kd-weighted light instead. Pins the
-# wanted behavior; WILL_FAIL until the path tracer adds the shader's ambient
-# term at the eye's hit. See tests/exposureambientcorner_test.cpp.
+# ambientlight: each renderer adds Ka * Cs * L at every pixel, wherever the eye
+# sees a surface. See tests/exposureambientcorner_test.cpp.
 add_executable(gman_exposureambientcorner exposureambientcorner_test.cpp)
 target_link_libraries(gman_exposureambientcorner PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)
@@ -5658,15 +5650,12 @@ add_dependencies(gman_exposureambientcorner gman_matte gman_plastic)
 add_test(NAME exposureambientcorner COMMAND gman_exposureambientcorner)
 set_tests_properties(exposureambientcorner PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
 
 # A mirror floor facing a matte wall under an ambientlight alone: every mirror
-# pixel must read the wall's Ka * Cs * L, but the path tracer shows the wall as
-# its dome lights it. Pins the wanted behavior; WILL_FAIL until the path tracer
-# adds the shader's ambient term at each hit a mirror chain reaches. See
-# tests/exposureambientmirror_test.cpp.
+# pixel reads the wall's Ka * Cs * L, the ambient term at the hit a mirror
+# chain reaches. See tests/exposureambientmirror_test.cpp.
 add_executable(gman_exposureambientmirror exposureambientmirror_test.cpp)
 target_link_libraries(gman_exposureambientmirror PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)
@@ -5675,14 +5664,12 @@ add_dependencies(gman_exposureambientmirror gman_matte gman_mirror)
 add_test(NAME exposureambientmirror COMMAND gman_exposureambientmirror)
 set_tests_properties(exposureambientmirror PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
 
 # A half-opaque matte square in front of a matte wall under an ambientlight
-# alone: every pixel through the square must read the layers' composited
-# ambient terms, but the path tracer composites none along the camera ray. Pins
-# the wanted behavior; WILL_FAIL until the path tracer does. See
+# alone: every pixel through the square reads the layers' composited ambient
+# terms, at four paths per sample and at one. See
 # tests/exposureambientlayer_test.cpp.
 add_executable(gman_exposureambientlayer exposureambientlayer_test.cpp)
 target_link_libraries(gman_exposureambientlayer PRIVATE gman gman_internal_headers
@@ -5692,7 +5679,6 @@ add_dependencies(gman_exposureambientlayer gman_matte)
 add_test(NAME exposureambientlayer COMMAND gman_exposureambientlayer)
 set_tests_properties(exposureambientlayer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
 

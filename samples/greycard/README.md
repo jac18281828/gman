@@ -45,10 +45,9 @@ gman -r gmanraytracer frame.rib
 `tests/greycard_test.cpp` renders every card under all four renderers and holds the mean of a 5 × 5 pixel box at each
 patch's centre to its target within one 8-bit level.
 
-## The path tracer's two pins
+## The path tracer's ambient term
 
-The path tracer's ambient dome reads `Kd` where the RenderMan ambient term reads `Ka`, and a closed box hides the dome.
-`greycard_ambient_ka.rib` reads 59 / 117 / 243 under the path tracer, ignoring `Ka`; `greycard_ambient_box.rib` reads
-0 / 0 / 0, the dome shut out. `greycard_ambient_ka_pathtracer` and `greycard_ambient_box_pathtracer` assert the target
-and carry `WILL_FAIL`, so they pass while the path tracer is wrong and fail once it is right. Replacing the dome with the
-shader's own ambient term removes both pins.
+The path tracer reads an `ambientlight` as the shader's ambient term, `Ka * Cs * L`, the term the other renderers read.
+`greycard_ambient_ka.rib` reads 43 / 85 / 177, `Ka` applied, and `greycard_ambient_box.rib` reads 59 / 117 / 243, the
+closed box no hindrance, each within a level of its target. `greycard_ambient_ka_pathtracer` and
+`greycard_ambient_box_pathtracer` hold the path tracer to both targets like any other card.
