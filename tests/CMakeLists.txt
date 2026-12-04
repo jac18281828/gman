@@ -5579,6 +5579,23 @@ set_tests_properties(exposurebounce PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A closed sphere lit by an ambientlight alone: both renderers must read
+# Ka * Cs * L, but the path tracer's dome reaches only an escaping path and a
+# closed sphere has none, so it reads 0. Pins the wanted behavior; WILL_FAIL
+# until the path tracer adds the shader's ambient term at the eye's hit. See
+# tests/exposureambientclosed_test.cpp.
+add_executable(gman_exposureambientclosed exposureambientclosed_test.cpp)
+target_link_libraries(gman_exposureambientclosed PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambientclosed gman_matte)
+
+add_test(NAME exposureambientclosed COMMAND gman_exposureambientclosed)
+set_tests_properties(exposureambientclosed PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  WILL_FAIL TRUE
+  LABELS unit
+  TIMEOUT 30)
+
 # tests/rib/exposure_direct.rib, the floor under one point light with Exposure
 # 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
 # floor pixels the two 8-bit images' mean levels agree within one level per

@@ -36,6 +36,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,6 +55,7 @@
 #include "gmanpoint.h"
 #include "gmanraysphere.h"
 #include "gmanraytracerenderer.h"
+#include "gmansurfaceshader.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
@@ -205,5 +207,71 @@ inline void checkAmbientSphere(RtFloat ka, double expected, std::string const& l
           label + ": every ray tracer pixel's " + channelName(c) + " channel reads Ka * Cs * L");
     check(pathError <= kFloatTolerance,
           label + ": every path tracer pixel's " + channelName(c) + " channel reads Ka * Cs * L");
+  }
+}
+
+// An ambientlight of radiance radiance in every channel.
+inline GMANLight ambientLight(RtFloat radiance) {
+  return GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(radiance, radiance, radiance), GMANPoint(), GMANVector());
+}
+
+// A shaded appearance of reflectance cs and opacity os in every channel, lit by lights.
+inline gman::Appearance shadedAppearance(std::shared_ptr<GMANSurfaceShader const> const& shader, RtFloat cs, RtFloat os,
+                                         std::vector<GMANLight const*> const& lights) {
+  auto appearance = gman::Appearance();
+  appearance.shader = shader;
+  appearance.Cs = GMANColor(cs, cs, cs);
+  appearance.Os = GMANColor(os, os, os);
+  appearance.lights = lights;
+  return appearance;
+}
+
+// What the two renderers read at the measured pixels, one vector per channel
+// each.
+struct Readings {
+  std::vector<double> ray[3];
+  std::vector<double> path[3];
+};
+
+// The pixels of both frame buffers for which measured(x, y) holds.
+template <typename Measured>
+inline Readings collectReadings(GMANFrameBuffer const& ray, GMANFrameBuffer const& path, Measured const& measured) {
+  auto readings = Readings();
+  for (auto y = 0; y < ray.getHeight(); ++y) {
+    for (auto x = 0; x < ray.getWidth(); ++x) {
+      if (!measured(x, y)) {
+        continue;
+      }
+      for (auto c = 0; c < 3; ++c) {
+        readings.ray[c].push_back(channel(ray.getPixel(x, y), c));
+        readings.path[c].push_back(channel(path.getPixel(x, y), c));
+      }
+    }
+  }
+  return readings;
+}
+
+// Prints, per channel, the wanted value, each renderer's mean and worst pixel
+// error against it, and the path tracer's mean over the wanted value; then
+// asserts that every pixel of both renderers is within kFloatTolerance of the
+// wanted value, which reads `what`.
+inline void checkReadings(Readings const& readings, double expected, std::size_t dropped, std::string const& label,
+                          std::string const& what) {
+  check(dropped == 0, label + ": the path tracer drops no path");
+  check(readings.ray[0].size() >= kMinCoveredPixels,
+        std::format("{}: at least {} pixels are measured in both renderers", label, kMinCoveredPixels));
+  for (auto c = 0; c < 3; ++c) {
+    const auto rayStat = meanStderr(readings.ray[c]);
+    const auto pathStat = meanStderr(readings.path[c]);
+    const auto rayError = largestRelativeError(readings.ray[c], expected);
+    const auto pathError = largestRelativeError(readings.path[c], expected);
+    std::printf("%s %s: wanted %.6f; ray mean %.6f (worst pixel error %.3g); path mean %.6f (worst pixel error "
+                "%.3g); path/wanted %.6f over %zu pixels; bound %.1g\n",
+                label.c_str(), channelName(c), expected, rayStat.mean, rayError, pathStat.mean, pathError,
+                pathStat.mean / expected, readings.ray[c].size(), kFloatTolerance);
+    check(rayError <= kFloatTolerance,
+          std::format("{}: every ray tracer pixel's {} channel reads {}", label, channelName(c), what));
+    check(pathError <= kFloatTolerance,
+          std::format("{}: every path tracer pixel's {} channel reads {}", label, channelName(c), what));
   }
 }
