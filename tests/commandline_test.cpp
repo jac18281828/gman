@@ -24,6 +24,7 @@
  */
 
 #include <array>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -170,6 +171,66 @@ void checkBitDepth() {
             {"a.rib"});
 }
 
+constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
+constexpr char const* kRadiosityRenderer = "gmanraytracer";
+
+struct Radiosity {
+  bool on;
+  std::optional<std::string> renderer;
+};
+
+void expectRadiosity(Arguments const& arguments, Radiosity const& expected) {
+  Parsed const parsed = parse(arguments);
+  CommandLine const* const run = std::get_if<CommandLine>(&parsed);
+  check(run != nullptr && run->radiosity == expected.on && run->renderer == expected.renderer &&
+            run->files == Arguments{"a.rib"},
+        describe(arguments) + (expected.on ? " turns radiosity on" : " leaves radiosity off") +
+            (expected.renderer ? " on renderer '" + *expected.renderer + "'" : " on the default renderer"));
+}
+
+void expectRadiosityRefused(Arguments const& arguments, std::string const& renderer) {
+  Parsed const parsed = parse(arguments);
+  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  check(leave != nullptr && leave->status != 0 && leave->out.empty() &&
+            leave->err.find(renderer) != std::string::npos && leave->err.find(kRadiosityRenderer) != std::string::npos,
+        describe(arguments) + " is a usage error naming '" + renderer + "' and only " + kRadiosityRenderer);
+}
+
+void checkRadiosityFlag() {
+  unsetenv(kRadiosityVariable);
+  expectRadiosity({"a.rib"}, {false, std::nullopt});
+  expectRadiosity({"--radiosity", "a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosity({"a.rib", "--radiosity"}, {true, kRadiosityRenderer});
+  expectRadiosity({"-r", "gmanraytracer", "--radiosity", "a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosity({"--radiosity", "-r", "gmanraytracer", "a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosity({"-r", "gmanzbuffer", "a.rib"}, {false, "gmanzbuffer"});
+  expectRadiosityRefused({"--radiosity", "-r", "gmanzbuffer", "a.rib"}, "gmanzbuffer");
+  expectRadiosityRefused({"-r", "gmanpathtracer", "--radiosity", "a.rib"}, "gmanpathtracer");
+  expectRadiosityRefused({"--radiosity", "--renderer=other", "a.rib"}, "other");
+}
+
+void checkRadiosityVariable() {
+  setenv(kRadiosityVariable, "1", 1);
+  expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosity({"-r", "gmanraytracer", "a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosity({"--radiosity", "a.rib"}, {true, kRadiosityRenderer});
+  expectRadiosityRefused({"-r", "gmanzbuffer", "a.rib"}, "gmanzbuffer");
+  expectRadiosityRefused({"-r", "gmanpathtracer", "a.rib"}, "gmanpathtracer");
+
+  setenv(kRadiosityVariable, "0", 1);
+  expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
+
+  setenv(kRadiosityVariable, "yes", 1);
+  expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
+
+  setenv(kRadiosityVariable, "", 1);
+  expectRadiosity({"a.rib"}, {false, std::nullopt});
+  expectRadiosity({"-r", "gmanzbuffer", "a.rib"}, {false, "gmanzbuffer"});
+
+  unsetenv(kRadiosityVariable);
+  expectRadiosity({"a.rib"}, {false, std::nullopt});
+}
+
 void checkHelp() {
   expectHelp({});
   expectHelp({"-h"});
@@ -184,7 +245,7 @@ void checkHelp() {
         "no arguments prints what -h prints");
 
   for (std::string_view const flag : {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error",
-                                      "--quiet", "--log-file", "--renderer", "--bit-depth"}) {
+                                      "--quiet", "--log-file", "--renderer", "--radiosity", "--bit-depth"}) {
     check(helpExit != nullptr && helpExit->out.find(flag) != std::string::npos, "-h lists " + std::string(flag));
   }
 }
@@ -230,6 +291,8 @@ int main() {
   checkFlagsAfterFiles();
   checkRenderer();
   checkBitDepth();
+  checkRadiosityFlag();
+  checkRadiosityVariable();
   checkHelp();
   checkVersion();
   checkUsageErrors();

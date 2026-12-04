@@ -23,10 +23,12 @@
  * tests/rib/radiosity_sphere*.rib: the pass brightens a closed box's
  * shadowed side without ever dimming a pixel, two renders of the box
  * scene are byte-identical, and a lone sphere -- nothing to bounce light
- * off -- renders exactly as it does with no pass at all.
+ * off -- renders exactly as it does with no pass at all. `--radiosity` and
+ * GMAN_RADIOSITY=1 turn the pass on for a RIB that names none, and say so.
  */
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -164,6 +166,72 @@ void checkSphere(std::string const& gman, std::string const& ribDir) {
   check(nonzero > 0, "sphere: at least one pixel is nonzero");
 }
 
+constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
+const std::string kBoxOffImage = "radiosity_box_off.tif";
+const std::string kProjectionLine = "Projection \"perspective\" \"fov\" [45]\n";
+const std::string kCoarseElements = "Option \"radiosity\" \"float elementsize\" [4.0]\n";
+const std::string kRadiosityPass = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
+const std::string kClearedPass = "Option \"render\" \"string indirect\" [\"\"]\n";
+
+std::string wholeText(std::string const& path) {
+  std::ifstream in(path, std::ios::binary);
+  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+// radiosity_box_off.rib with extra lines after its Projection line, written to scratch. The coarse
+// element size those scenes carry keeps each solve short.
+std::string writeBoxOffWith(std::string const& ribDir, std::string const& scratch, std::string const& extraLines) {
+  auto text = wholeText(ribDir + "/radiosity_box_off.rib");
+  auto const at = text.find(kProjectionLine);
+  check(at != std::string::npos, "scratch: radiosity_box_off.rib has a Projection line to follow");
+  if (at != std::string::npos) {
+    text.insert(at + kProjectionLine.size(), extraLines);
+  }
+  std::ofstream(scratch) << text;
+  return scratch;
+}
+
+struct BoxOffRender {
+  std::vector<char> image;
+  std::string output;
+};
+
+BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> const& arguments, std::string const& name) {
+  std::remove(kBoxOffImage.c_str());
+  auto const result = ::runGman(gman, arguments);
+  check(result.exitStatus == 0, name + " exits 0");
+  check(printsNoRadiosityWarning(result.output), name + " prints no radiosity warning");
+  return {readWholeFile(kBoxOffImage), result.output};
+}
+
+// --radiosity and GMAN_RADIOSITY=1 render a RIB that names no pass exactly as that RIB renders with
+// Option "render" "string indirect" ["radiosity"], and say so; a RIB's own Option replaces the
+// command line's.
+void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) {
+  auto const base = writeBoxOffWith(ribDir, "radiosity_box_off_coarse.rib", kCoarseElements);
+  auto const named = writeBoxOffWith(ribDir, "radiosity_box_off_named.rib", kCoarseElements + kRadiosityPass);
+  auto const cleared = writeBoxOffWith(ribDir, "radiosity_box_off_cleared.rib", kCoarseElements + kClearedPass);
+
+  auto const plain = renderBoxOff(gman, {"-r", "gmanraytracer", base}, "plain ray tracer");
+  auto const option = renderBoxOff(gman, {"-r", "gmanraytracer", named}, "the RIB's own option");
+  auto const flag = renderBoxOff(gman, {"--radiosity", base}, "--radiosity");
+
+  setenv(kRadiosityVariable, "1", 1);
+  auto const variable = renderBoxOff(gman, {base}, "GMAN_RADIOSITY=1");
+  unsetenv(kRadiosityVariable);
+
+  auto const replaced = renderBoxOff(gman, {"--radiosity", cleared}, "--radiosity over a RIB clearing the pass");
+
+  check(!plain.image.empty() && plain.image != option.image, "the radiosity pass changes the box's image");
+  check(flag.image == option.image, "--radiosity renders as the RIB's own option does");
+  check(variable.image == option.image, "GMAN_RADIOSITY=1 renders as the RIB's own option does");
+  check(replaced.image == plain.image, "a RIB's own Option replaces the command line's pass");
+  check(flag.output.find("Rendering with gmanraytracer, radiosity on\n") != std::string::npos,
+        "--radiosity logs that the ray tracer renders with radiosity on");
+  check(plain.output.find("Rendering with gmanraytracer, radiosity off\n") != std::string::npos,
+        "a ray tracer run without the pass logs radiosity off");
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -176,6 +244,7 @@ int main(int argc, char* argv[]) {
 
   checkBox(gman, ribDir);
   checkSphere(gman, ribDir);
+  checkCommandLineSwitch(gman, ribDir);
 
   return checkSummary("The radiosity pass brightens a closed box's shadowed side without ever dimming a pixel, "
                       "two renders of that scene are byte-identical, and a lone sphere renders exactly as it does "

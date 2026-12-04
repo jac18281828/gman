@@ -18,6 +18,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <cstdlib>
+#include <format>
 #include <functional>
 #include <set>
 #include <sstream>
@@ -36,6 +38,9 @@ namespace {
 
 std::string const loggingGroup = "Logging";
 std::string const defaultProgramName = "gman";
+std::string const radiosityRenderer = "gmanraytracer";
+std::string const radiosityFlag = "--radiosity";
+std::string const radiosityVariable = "GMAN_RADIOSITY";
 
 CLI::Validator const nonEmpty(
     [](std::string const& name) {
@@ -70,6 +75,9 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
       ->type_name("NAME")
       ->take_last()
       ->check(nonEmpty);
+  app.add_flag(
+      radiosityFlag, into.radiosity,
+      "Add the radiosity pass to the ray tracer, the renderer when -r names none; GMAN_RADIOSITY=1 does the same");
   app.add_option("--bit-depth", into.bitDepth,
                  "Sample depth of TIFF, PNG and PNM output when the RIB sets no Quantize: 8 (the default) or 16")
       ->type_name("BITS")
@@ -84,6 +92,29 @@ std::vector<char const*> cStringsOf(std::vector<std::string> const& strings) {
     pointers.push_back(string.c_str());
   }
   return pointers;
+}
+
+bool environmentRequestsRadiosity() {
+  auto const* const value = std::getenv(radiosityVariable.c_str());
+  return value != nullptr && *value != '\0';
+}
+
+void resolveRadiosity(CLI::App const& app, CommandLine& commandLine) {
+  auto const named = app.count(radiosityFlag) > 0;
+  if (!named && !environmentRequestsRadiosity()) {
+    return;
+  }
+  commandLine.radiosity = true;
+  if (!commandLine.renderer) {
+    commandLine.renderer = radiosityRenderer;
+    return;
+  }
+  if (*commandLine.renderer == radiosityRenderer) {
+    return;
+  }
+  throw CLI::ValidationError(named ? radiosityFlag : radiosityVariable,
+                             std::format("renderer {} cannot host the radiosity pass; only {} does",
+                                         *commandLine.renderer, radiosityRenderer));
 }
 
 } // namespace
@@ -105,6 +136,7 @@ std::variant<CommandLine, CommandLineExit> parseCommandLine(std::vector<std::str
   std::vector<char const*> const pointers = cStringsOf(arguments);
   try {
     app.parse(static_cast<int>(pointers.size()), pointers.data());
+    resolveRadiosity(app, commandLine);
   } catch (CLI::ParseError const& error) {
     std::ostringstream out;
     std::ostringstream err;

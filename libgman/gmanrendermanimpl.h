@@ -27,6 +27,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "gman/export.h"
 #include "gmanfiledrivers.h"
@@ -72,6 +73,10 @@ private:
   // of the run
   std::optional<gman::BitDepth> bitDepth;
 
+  // the indirect pass the command line asked of every RIB of the run; RiBegin
+  // applies it before the RIB's own Option can replace it
+  std::optional<std::string> defaultIndirectPass;
+
   // true once the missing-renderer report has been raised for the current
   // RiBegin, so a failed load reports once
   bool noRendererReported = false;
@@ -98,6 +103,11 @@ public:
   // when the RIB sets no Quantize "rgba"; an explicit Quantize that disagrees
   // stops the file at RiWorldBegin. RiBegin, RiEnd and frames leave it alone.
   RtVoid setBitDepth(gman::BitDepth depth);
+
+  // Sets the indirect pass every RIB of this object's run starts with, as if
+  // it began with Option "render" "string indirect" [name]. The RIB's own such
+  // Option replaces it. RiEnd and frames leave it alone.
+  RtVoid setDefaultIndirectPass(std::string const& name);
 
   /* Declare Shading Language variable */
   RtToken RiDeclare(const char* name, const char* declaration) override;

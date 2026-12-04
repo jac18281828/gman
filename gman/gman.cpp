@@ -122,6 +122,9 @@ int main(int argc, char* argv[]) {
     if (commandLine.bitDepth) {
       renderMan.setBitDepth(bitDepthOf(*commandLine.bitDepth));
     }
+    if (commandLine.radiosity) {
+      renderMan.setDefaultIndirectPass("radiosity");
+    }
 
     GMANLog logObj;
 

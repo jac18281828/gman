@@ -21,11 +21,13 @@
 /*
  * What only the gman binary shows of its command line: the streams each
  * request writes, its exit status and the files it leaves. Every expected
- * text comes from the command-line module the binary is built on.
+ * text comes from the command-line module the binary is built on. A radiosity
+ * request under a renderer that cannot host it exits before any RIB is parsed.
  */
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <variant>
@@ -69,6 +71,32 @@ void checkMatchesModule(std::string const& gmanPath, Arguments const& arguments,
   check(err.output == expected.err, name + " writes the module's stderr");
 }
 
+constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
+const std::string kMissingRib = "missing.rib";
+
+void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arguments, std::string const& name) {
+  checkMatchesModule(gmanPath, arguments, name);
+  GMANRunResult const combined = run(gmanPath, arguments, Capture::combined);
+  check(combined.exitStatus != 0, name + " exits nonzero");
+  check(combined.output.find("Parsing") == std::string::npos, name + " parses no RIB");
+  check(combined.output.find("gmanraytracer") != std::string::npos, name + " names the one renderer that hosts it");
+}
+
+void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
+  unsetenv(kRadiosityVariable);
+  GMANRunResult const control = run(gmanPath, {kMissingRib}, Capture::combined);
+  check(control.output.find("Parsing " + kMissingRib) != std::string::npos,
+        "a missing RIB path reaches parsing when nothing is refused");
+
+  checkRefusedBeforeParsing(gmanPath, {"--radiosity", "-r", "gmanzbuffer", kMissingRib}, "--radiosity -r gmanzbuffer");
+  checkRefusedBeforeParsing(gmanPath, {"--radiosity", "-r", "gmanpathtracer", kMissingRib},
+                            "--radiosity -r gmanpathtracer");
+
+  setenv(kRadiosityVariable, "1", 1);
+  checkRefusedBeforeParsing(gmanPath, {"-r", "gmanzbuffer", kMissingRib}, "GMAN_RADIOSITY=1 -r gmanzbuffer");
+  unsetenv(kRadiosityVariable);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -110,6 +138,8 @@ int main(int argc, char* argv[]) {
   check(quiet.exitStatus == 0, "a flag after the file renders and exits 0");
   check(quiet.output == firstLine(render.output) + "\n",
         "a flag after the file applies: a quiet run prints the banner alone");
+
+  checkRadiosityNeedsTheRayTracer(gmanPath);
 
   return checkSummary("gman's command-line streams, exit status and files are as the module describes");
 }

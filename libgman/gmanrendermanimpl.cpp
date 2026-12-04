@@ -311,6 +311,10 @@ RtVoid GMANRenderManImpl::RiBegin(RtToken name) {
   objectName += ".so";
   renderer = std::make_unique<GMANLoadableRenderer>(objectName.c_str());
   primitiveFactory = renderer->getPrimitiveFactory();
+
+  if (defaultIndirectPass) {
+    getOptions().setIndirectPass(*defaultIndirectPass);
+  }
 }
 
 RtVoid GMANRenderManImpl::RiEnd(RtVoid) {
@@ -336,6 +340,8 @@ RtVoid GMANRenderManImpl::reportNoRendererOnce() {
 }
 
 RtVoid GMANRenderManImpl::setBitDepth(gman::BitDepth depth) { bitDepth = depth; }
+
+RtVoid GMANRenderManImpl::setDefaultIndirectPass(std::string const& name) { defaultIndirectPass = name; }
 
 RtVoid GMANRenderManImpl::RiFrameBegin(RtInt /*frame*/) { enterMode(F); }
 

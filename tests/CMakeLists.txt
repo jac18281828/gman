@@ -5787,3 +5787,8 @@ set_tests_properties(riblocationscope PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 30)
+
+# A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
+# and a test that wants it sets it in process.
+get_directory_property(GMAN_REGISTERED_TESTS TESTS)
+set_property(TEST ${GMAN_REGISTERED_TESTS} APPEND PROPERTY ENVIRONMENT_MODIFICATION GMAN_RADIOSITY=unset:)
