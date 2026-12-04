@@ -52,6 +52,18 @@
  *    lies in its plane too, so the square beside it still draws: at least
  *    one draw is accepted, and every accepted draw and lightSolidAnglePdf
  *    report the pdf the square alone gives.
+ * in-plane faces: tilted triangles, quads and pentagons whose corners are
+ *    floats of up to 24 bits on a 2^-21 lattice, away from the origin, with one,
+ *    two and three fan triangles. Each has a receiver exactly in its plane and
+ *    strictly inside it: a quarter-integer combination of two corner vectors,
+ *    on a 2^-23 lattice, whose corners and receiver the test checks exact in
+ *    integer arithmetic. In either winding the face alone draws nothing, and
+ *    beside the square of half-side 1 it adds nothing. The family holds
+ *    receivers where a naive determinant of a fan triangle is nonzero, where a
+ *    difference from the first corner is inexact in float, and where the float
+ *    normal admits a receiver for a fan triangle past the first. A triangle of
+ *    corners filling 24 bits, with a receiver a + (b - a) / 4 + (c - a) / 4, is
+ *    checked the same way.
  * slivers: a planar pentagon with a vertex on an edge, rotated at random and
  *    rounded to float, has a fan triangle of positive area whose exact cross
  *    can point against the face. A receiver one unit behind such a face draws
@@ -117,6 +129,11 @@ constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
 constexpr unsigned kDiscardedBits = 11;
 constexpr int kUnitBits = 53;
 constexpr std::size_t kSliverFaces = 3000;
+constexpr std::size_t kInPlaneFaces = 150;
+constexpr int kVertexShift = 21;
+constexpr int kReceiverShift = 23;
+constexpr int kExactShift = 30;
+constexpr std::int64_t kFloatMantissa = std::int64_t{1} << 24;
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
 
 bool finiteSample(gman::EmitterSample const& s) {
@@ -255,22 +272,41 @@ WideReal firstAcceptedPdf(std::vector<gman::EmitterSample> const& draws) {
   return 0;
 }
 
-void checkTriangleTerm(gman::Emitter const& mesh, gman::Emitter const& square, GMANPoint const& p, GMANPoint const& hit,
-                       std::string const& label) {
+struct TermReading {
+  bool finite;
+  bool squareDraws;
+  Reading reading;
+  WideReal pdfError;
+};
+
+TermReading readTriangleTerm(gman::Emitter const& mesh, gman::Emitter const& square, GMANPoint const& p,
+                             GMANPoint const& hit) {
   const auto draws = gridDraws(mesh, p);
   const auto reference = firstAcceptedPdf(gridDraws(square, p));
-  check(allFinite(draws), label + ": every field of every draw is finite");
-  check(reference > 0, label + ": the square alone draws");
   if (!(reference > 0)) {
-    return;
+    return {allFinite(draws), false, {}, 0};
   }
   const auto reading = readAgainst(draws, reference);
   const auto expected = reading.accepted == 0 ? WideReal{0} : reference;
   const auto pdf = gman::lightSolidAnglePdf(mesh, p, hit, normalPointingAt(p, hit));
-  const auto pdfError = std::fabs(static_cast<WideReal>(pdf) - expected) / reference;
-  report(label, reading, pdfError);
-  check(reading.worst <= kEdgeTolerance, label + ": every accepted draw reports the pdf the square alone gives");
-  check(pdfError <= kEdgeTolerance,
+  return {allFinite(draws), true, reading, std::fabs(static_cast<WideReal>(pdf) - expected) / reference};
+}
+
+bool addsNothing(TermReading const& term) {
+  return term.finite && term.squareDraws && term.reading.worst <= kEdgeTolerance && term.pdfError <= kEdgeTolerance;
+}
+
+void checkTriangleTerm(gman::Emitter const& mesh, gman::Emitter const& square, GMANPoint const& p, GMANPoint const& hit,
+                       std::string const& label) {
+  const auto term = readTriangleTerm(mesh, square, p, hit);
+  check(term.finite, label + ": every field of every draw is finite");
+  check(term.squareDraws, label + ": the square alone draws");
+  if (!term.squareDraws) {
+    return;
+  }
+  report(label, term.reading, term.pdfError);
+  check(term.reading.worst <= kEdgeTolerance, label + ": every accepted draw reports the pdf the square alone gives");
+  check(term.pdfError <= kEdgeTolerance,
         label + ": lightSolidAnglePdf answers 0 where no draw is accepted, else the square alone's pdf");
 }
 
@@ -420,6 +456,11 @@ public:
     return low + (high - low) * std::ldexp(static_cast<WideReal>(state >> kDiscardedBits), -kUnitBits);
   }
 
+  std::int64_t integer(std::int64_t low, std::int64_t high) {
+    state = state * kMultiplier + kIncrement;
+    return low + static_cast<std::int64_t>((state >> kDiscardedBits) % static_cast<std::uint64_t>(high - low + 1));
+  }
+
 private:
   std::uint64_t state;
 };
@@ -566,6 +607,239 @@ void testSliverFans() {
   check(frontSilent == 0, "pentagons with a vertex on an edge: a receiver one unit in front of each draws");
 }
 
+using Corner = std::array<std::int64_t, 2>;
+using Lattice = std::array<std::int64_t, 3>;
+
+struct InPlaneFace {
+  std::vector<GMANPoint> loop;
+  GMANPoint receiver;
+};
+
+Lattice drawLattice(Generator& generator, std::int64_t reach) {
+  return {generator.integer(-reach, reach), generator.integer(-reach, reach), generator.integer(-reach, reach)};
+}
+
+GMANPoint latticePoint(Lattice const& k, int shift) {
+  return GMANPoint(std::ldexp(static_cast<RtFloat>(k[0]), -shift), std::ldexp(static_cast<RtFloat>(k[1]), -shift),
+                   std::ldexp(static_cast<RtFloat>(k[2]), -shift));
+}
+
+Lattice combination(Lattice const& a, std::int64_t weight, std::int64_t s, Lattice const& u, std::int64_t t,
+                    Lattice const& v) {
+  return {weight * a[0] + s * u[0] + t * v[0], weight * a[1] + s * u[1] + t * v[1],
+          weight * a[2] + s * u[2] + t * v[2]};
+}
+
+bool fitsFloat(Lattice const& k) {
+  return std::ranges::all_of(k, [](std::int64_t entry) { return entry > -kFloatMantissa && entry < kFloatMantissa; });
+}
+
+bool isExactly(GMANPoint const& p, int shift, Lattice const& k) {
+  const auto exact = [shift](RtFloat coordinate, std::int64_t entry) {
+    const auto scaled = std::ldexp(static_cast<WideReal>(coordinate), shift);
+    return scaled == static_cast<WideReal>(entry);
+  };
+  return exact(p.getX(), k[0]) && exact(p.getY(), k[1]) && exact(p.getZ(), k[2]);
+}
+
+std::vector<Corner> polygonOf(std::size_t sides) {
+  switch (sides) {
+  case 3:
+    return {{0, 0}, {2, 0}, {1, 2}};
+  case 4:
+    return {{0, 0}, {2, 0}, {3, 2}, {-1, 2}};
+  default:
+    return {{0, 0}, {2, 0}, {3, 2}, {1, 3}, {-1, 2}};
+  }
+}
+
+std::vector<Corner> quarterPointsInside(std::vector<Corner> const& polygon) {
+  auto inside = std::vector<Corner>();
+  for (auto s = std::int64_t{-8}; s <= 32; ++s) {
+    for (auto t = std::int64_t{-8}; t <= 32; ++t) {
+      auto strictly = true;
+      for (auto i = std::size_t{0}; i < polygon.size(); ++i) {
+        auto const& from = polygon[i];
+        auto const& to = polygon[(i + 1) % polygon.size()];
+        const auto cross = 4 * (to[0] - from[0]) * (t - 4 * from[1]) - 4 * (to[1] - from[1]) * (s - 4 * from[0]);
+        strictly = strictly && cross > 0;
+      }
+      if (strictly) {
+        inside.push_back({s, t});
+      }
+    }
+  }
+  return inside;
+}
+
+std::optional<InPlaneFace> inPlaneFace(Generator& generator, std::vector<Corner> const& polygon) {
+  const auto quarter = quarterPointsInside(polygon);
+  const auto at = quarter[static_cast<std::size_t>(generator.integer(0, std::ssize(quarter) - 1))];
+  auto a = drawLattice(generator, std::int64_t{1} << 22);
+  auto u = drawLattice(generator, std::int64_t{1} << 21);
+  auto v = drawLattice(generator, std::int64_t{1} << 21);
+  auto receiver = combination(a, 4, at[0], u, at[1], v);
+  if (receiver[1] < 0) {
+    a[1] = -a[1];
+    u[1] = -u[1];
+    v[1] = -v[1];
+    receiver = combination(a, 4, at[0], u, at[1], v);
+  }
+  if (receiver[1] < (std::int64_t{1} << (kReceiverShift - 4)) || !fitsFloat(receiver)) {
+    return std::nullopt;
+  }
+  auto corners = std::vector<Lattice>();
+  for (auto const& corner : polygon) {
+    corners.push_back(combination(a, 1, corner[0], u, corner[1], v));
+    if (!fitsFloat(corners.back())) {
+      return std::nullopt;
+    }
+  }
+  auto face = InPlaneFace{{}, latticePoint(receiver, kReceiverShift)};
+  auto exact = isExactly(face.receiver, kReceiverShift, receiver);
+  for (auto i = std::size_t{0}; i < corners.size(); ++i) {
+    face.loop.push_back(latticePoint(corners[i], kVertexShift));
+    exact = exact && isExactly(face.loop.back(), kVertexShift, corners[i]);
+  }
+  if (!exact) {
+    return std::nullopt;
+  }
+  return face;
+}
+
+std::optional<InPlaneFace> inPlaneFaceWithin(Generator& generator, std::vector<Corner> const& polygon) {
+  for (auto attempt = 0; attempt < 400; ++attempt) {
+    if (auto face = inPlaneFace(generator, polygon)) {
+      return face;
+    }
+  }
+  return std::nullopt;
+}
+
+WideReal naiveDeterminant(GMANPoint const& v0, GMANPoint const& v1, GMANPoint const& v2, GMANPoint const& p) {
+  const auto difference = [&v0](GMANPoint const& q) {
+    return gman::Vector<WideReal>(static_cast<WideReal>(q.getX()) - v0.getX(),
+                                  static_cast<WideReal>(q.getY()) - v0.getY(),
+                                  static_cast<WideReal>(q.getZ()) - v0.getZ());
+  };
+  return difference(v1).cross(difference(v2)).dot(difference(p));
+}
+
+bool differenceIsInexactInFloat(GMANPoint const& from, GMANPoint const& to) {
+  const auto inexact = [](RtFloat a, RtFloat b) {
+    const auto exact = static_cast<WideReal>(a) - static_cast<WideReal>(b);
+    return static_cast<WideReal>(static_cast<float>(exact)) != exact;
+  };
+  return inexact(to.getX(), from.getX()) || inexact(to.getY(), from.getY()) || inexact(to.getZ(), from.getZ());
+}
+
+struct InPlaneTally {
+  std::size_t faces = 0;
+  std::size_t aloneDraws = 0;
+  std::size_t besideAdds = 0;
+  std::size_t naiveNonzero = 0;
+  std::size_t floatInexact = 0;
+  std::size_t floatNormalAdmits = 0;
+};
+
+void printFace(std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
+  for (auto const& q : loop) {
+    std::printf("    corner (%a, %a, %a)\n", q.getX(), q.getY(), q.getZ());
+  }
+  std::printf("    receiver (%a, %a, %a)\n", receiver.getX(), receiver.getY(), receiver.getZ());
+}
+
+void testInPlaneFaces() {
+  const auto square = MeshEmitter({squareLoop(1.0f, 0.0f)});
+  auto generator = Generator(12);
+  for (auto const& [sides, name] : {std::pair{std::size_t{3}, "triangle"}, std::pair{std::size_t{4}, "quad"},
+                                    std::pair{std::size_t{5}, "pentagon"}}) {
+    auto tally = InPlaneTally{};
+    auto printed = std::size_t{0};
+    for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
+      const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
+      if (!face) {
+        continue;
+      }
+      ++tally.faces;
+      for (const auto reversed : {false, true}) {
+        auto loop = face->loop;
+        if (reversed) {
+          std::ranges::reverse(loop);
+        }
+        const auto alone = MeshEmitter({loop});
+        const auto beside = MeshEmitter({squareLoop(1.0f, 0.0f), loop});
+        auto const& normal = alone.mesh->getFace(0).getPlaneNormal();
+        const auto aloneSilent = silentFrom(alone.emitter(), face->receiver, meanOf(loop));
+        const auto besideAdds = addsNothing(
+            readTriangleTerm(beside.emitter(), square.emitter(), face->receiver, GMANPoint(0.5f, 0.0f, 0.25f)));
+        tally.aloneDraws += aloneSilent ? 0 : 1;
+        tally.besideAdds += besideAdds ? 0 : 1;
+        if ((!aloneSilent || !besideAdds) && printed++ < 2) {
+          std::printf("  FAIL %s, face %zu%s\n", name, i, reversed ? ", reversed" : "");
+          printFace(loop, face->receiver);
+        }
+        for (auto fan = std::size_t{1}; fan + 1 < loop.size(); ++fan) {
+          tally.naiveNonzero += naiveDeterminant(loop[0], loop[fan], loop[fan + 1], face->receiver) != 0 ? 1 : 0;
+          const auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(face->receiver.getX()) - loop[0].getX(),
+                                                         static_cast<WideReal>(face->receiver.getY()) - loop[0].getY(),
+                                                         static_cast<WideReal>(face->receiver.getZ()) - loop[0].getZ());
+          tally.floatNormalAdmits += (fan >= 2 && toReceiver.dot(gman::Vector<WideReal>(normal)) > 0) ? 1 : 0;
+          tally.floatInexact +=
+              (differenceIsInexactInFloat(loop[0], loop[fan]) || differenceIsInexactInFloat(loop[0], face->receiver))
+                  ? 1
+                  : 0;
+        }
+      }
+    }
+    std::printf("  tilted %s with float corners and receivers exactly in its plane: %zu faces; %zu alone draw, %zu add "
+                "to the square; the naive determinant is nonzero for %zu fan triangles, a float difference is inexact "
+                "for %zu, the float normal admits %zu past the first\n",
+                name, tally.faces, tally.aloneDraws, tally.besideAdds, tally.naiveNonzero, tally.floatInexact,
+                tally.floatNormalAdmits);
+    const auto label = std::string("tilted ") + name + " with float corners, receivers exactly in its plane";
+    check(tally.faces > kInPlaneFaces / 2, label + ": most draws of a face and receiver are made exactly");
+    check(tally.aloneDraws == 0, label + ": the face alone draws nothing in either winding");
+    check(tally.besideAdds == 0, label + ": beside the square it adds nothing in either winding");
+    check(tally.naiveNonzero > 0, label + ": a naive determinant of the fan triangles is nonzero for some");
+    check(tally.floatInexact > 0, label + ": some difference from the first corner is inexact in float");
+    check(sides < 4 || tally.floatNormalAdmits > 0,
+          label + ": the float normal admits a receiver for some fan triangle past the first");
+  }
+}
+
+void testComparableMagnitudeFace() {
+  const auto a = GMANPoint(1.7721352577209473f, -1.2384676933288574f, -0.8207221031188965f);
+  const auto b = GMANPoint(2.1580147743225098f, -2.5038695335388184f, -2.6833643913269043f);
+  const auto c = GMANPoint(3.656303882598877f, -0.4148726463317871f, 0.5031037330627441f);
+  const auto p = GMANPoint(2.3396472930908203f, -1.34891939163208f, -0.9554262161254883f);
+  const auto exactlyInPlane = [](GMANPoint const& origin, GMANPoint const& u, GMANPoint const& v, GMANPoint const& q) {
+    const auto integer = [](RtFloat x) {
+      return static_cast<std::int64_t>(std::ldexp(static_cast<WideReal>(x), kExactShift));
+    };
+    const auto at = [&](std::size_t axis) {
+      const auto coordinate = [axis](GMANPoint const& point) {
+        return axis == 0 ? point.getX() : (axis == 1 ? point.getY() : point.getZ());
+      };
+      return 4 * (integer(coordinate(q)) - integer(coordinate(origin))) ==
+             (integer(coordinate(u)) - integer(coordinate(origin))) +
+                 (integer(coordinate(v)) - integer(coordinate(origin)));
+    };
+    return at(0) && at(1) && at(2);
+  };
+  check(exactlyInPlane(a, b, c, p), "comparable-magnitude face: the receiver is a + (b - a) / 4 + (c - a) / 4 exactly");
+  checkDegenerate(MeshEmitter({{a, c, b}}).emitter(), p, meanOf({a, b, c}),
+                  "triangle of corners filling 24 bits, receiver in its plane");
+
+  const auto mirrored = [](GMANPoint const& q) { return GMANPoint(q.getX(), -q.getY(), q.getZ()); };
+  const auto above = mirrored(p);
+  check(exactlyInPlane(mirrored(a), mirrored(b), mirrored(c), above),
+        "mirrored comparable-magnitude face: the receiver is in its plane exactly");
+  checkTiltedEdge({mirrored(a), mirrored(c), mirrored(b)}, above, "inside a triangle of corners filling 24 bits");
+  checkTiltedEdge({mirrored(a), mirrored(b), mirrored(c)}, above,
+                  "inside a triangle of corners filling 24 bits, reversed winding");
+}
+
 void testDegenerateReceivers() {
   const auto triangle = MeshEmitter({triangleLoop(1.0f)});
   const auto centroid = GMANPoint(0.0f, 0.0f, -1.0f / 3.0f);
@@ -611,6 +885,8 @@ int main() {
   testTiltedFaceEdges();
   testTiltedFacePlane();
   testSliverFans();
+  testComparableMagnitudeFace();
+  testInPlaneFaces();
   testDegenerateReceivers();
 
   return checkSummary(
