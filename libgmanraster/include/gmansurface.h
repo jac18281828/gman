@@ -91,7 +91,7 @@ public:
   RtFloat getUnsentFlux() { throw GMANError(RIE_SYSTEM, RIE_ERROR, "Not implemented"); }
 
   // return the parent body
-  GMANBody* getParent() { return parentBody; };
+  GMANBody* getParent() const { return parentBody; };
 
   const GMANPoint& getCenter() const { return center; };
 };

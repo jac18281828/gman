@@ -77,11 +77,11 @@ public:
     return false;
   };
 
-  RtFloat getArea() { return area; }
+  RtFloat getArea() const { return area; }
 
   int getNumVerts() const { return GMAN_NFACE_VERTS; };
 
-  GMANSurface* getParent() { return parentSurf; };
+  GMANSurface* getParent() const { return parentSurf; };
 
   // set color
   RtVoid setColor(const GMANColor& c) { color = c; };
