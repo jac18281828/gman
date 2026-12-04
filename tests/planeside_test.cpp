@@ -21,8 +21,10 @@
 /*
  * gman::planeSide answers the exact sign of ((b - a) x (c - a)) . (p - a). The
  * oracle scales each coordinate to an integer and takes the determinant in
- * 1536-bit two's complement arithmetic, sharing no code with the predicate; it
- * is checked against 64-bit integer determinants first.
+ * two's complement arithmetic, as wide as the exponent spread of the inputs
+ * needs, sharing no code with the predicate. It stops the run for a spread
+ * beyond its 2304 bits, and is checked against 64-bit integer determinants and
+ * against axis-aligned determinants of the widest spread first.
  *
  * Each family of cases compares planeSide with the oracle, and with the naive
  * determinant in WideReal, over:
@@ -47,6 +49,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <vector>
@@ -65,7 +68,7 @@ using Lattice = std::array<std::int64_t, 3>;
 
 constexpr int kDigits = std::numeric_limits<WideReal>::digits;
 constexpr int kFloatDigits = std::numeric_limits<float>::digits;
-constexpr std::size_t kLimbs = 48;
+constexpr std::size_t kMaxLimbs = 72;
 constexpr unsigned kLimbBits = 32;
 constexpr WideReal kLatticeBase = 0.5;
 constexpr WideReal kFineUnit = std::numeric_limits<WideReal>::epsilon() / 2;
@@ -77,23 +80,28 @@ constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
 constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
 constexpr unsigned kDiscardedBits = 11;
 
-using Integer = std::array<std::uint32_t, kLimbs>;
+using Integer = std::array<std::uint32_t, kMaxLimbs>;
 using IntegerPoint = std::array<Integer, 3>;
 
-Integer negate(Integer value) {
+struct Scale {
+  int bias;
+  std::size_t limbs;
+};
+
+Integer negate(Integer value, std::size_t limbs) {
   auto carry = std::uint64_t{1};
-  for (auto& limb : value) {
-    const auto total = std::uint64_t{static_cast<std::uint32_t>(~limb)} + carry;
-    limb = static_cast<std::uint32_t>(total);
+  for (auto i = std::size_t{0}; i < limbs; ++i) {
+    const auto total = std::uint64_t{static_cast<std::uint32_t>(~value[i])} + carry;
+    value[i] = static_cast<std::uint32_t>(total);
     carry = total >> kLimbBits;
   }
   return value;
 }
 
-Integer add(Integer const& a, Integer const& b) {
+Integer add(Integer const& a, Integer const& b, std::size_t limbs) {
   auto result = Integer{};
   auto carry = std::uint64_t{0};
-  for (auto i = std::size_t{0}; i < kLimbs; ++i) {
+  for (auto i = std::size_t{0}; i < limbs; ++i) {
     const auto total = std::uint64_t{a[i]} + b[i] + carry;
     result[i] = static_cast<std::uint32_t>(total);
     carry = total >> kLimbBits;
@@ -101,13 +109,13 @@ Integer add(Integer const& a, Integer const& b) {
   return result;
 }
 
-Integer subtract(Integer const& a, Integer const& b) { return add(a, negate(b)); }
+Integer subtract(Integer const& a, Integer const& b, std::size_t limbs) { return add(a, negate(b, limbs), limbs); }
 
-Integer multiply(Integer const& a, Integer const& b) {
+Integer multiply(Integer const& a, Integer const& b, std::size_t limbs) {
   auto result = Integer{};
-  for (auto i = std::size_t{0}; i < kLimbs; ++i) {
+  for (auto i = std::size_t{0}; i < limbs; ++i) {
     auto carry = std::uint64_t{0};
-    for (auto j = std::size_t{0}; i + j < kLimbs; ++j) {
+    for (auto j = std::size_t{0}; i + j < limbs; ++j) {
       const auto total = std::uint64_t{a[i]} * b[j] + result[i + j] + carry;
       result[i + j] = static_cast<std::uint32_t>(total);
       carry = total >> kLimbBits;
@@ -116,24 +124,25 @@ Integer multiply(Integer const& a, Integer const& b) {
   return result;
 }
 
-int signOf(Integer const& value) {
-  if ((value.back() >> (kLimbBits - 1)) != 0) {
+int signOf(Integer const& value, std::size_t limbs) {
+  if ((value[limbs - 1] >> (kLimbBits - 1)) != 0) {
     return -1;
   }
-  if (std::ranges::any_of(value, [](std::uint32_t limb) { return limb != 0; })) {
+  const auto used = value.begin() + static_cast<std::ptrdiff_t>(limbs);
+  if (std::any_of(value.begin(), used, [](std::uint32_t limb) { return limb != 0; })) {
     return 1;
   }
   return 0;
 }
 
-Integer scaledInteger(WideReal x, int bias) {
+Integer scaledInteger(WideReal x, Scale const& scale) {
   if (x == 0) {
     return Integer{};
   }
   auto exponent = 0;
   const auto fraction = std::frexp(std::fabs(x), &exponent);
   const auto mantissa = static_cast<std::uint64_t>(std::ldexp(fraction, kDigits));
-  const auto shift = exponent - kDigits + bias;
+  const auto shift = exponent - kDigits + scale.bias;
   auto magnitude = Integer{};
   for (auto bit = 0; bit < kDigits; ++bit) {
     if (((mantissa >> bit) & 1U) != 0) {
@@ -142,52 +151,64 @@ Integer scaledInteger(WideReal x, int bias) {
     }
   }
   if (x < 0) {
-    return negate(magnitude);
+    return negate(magnitude, scale.limbs);
   }
   return magnitude;
 }
 
 Coordinates coordinatesOf(Point const& p) { return {p.getX(), p.getY(), p.getZ()}; }
 
-int integerBias(std::array<Point, 4> const& points) {
-  auto bias = std::numeric_limits<int>::min();
+Scale scaleOf(std::array<Point, 4> const& points) {
+  auto lowest = std::numeric_limits<int>::max();
+  auto highest = std::numeric_limits<int>::min();
   for (auto const& point : points) {
     for (const auto x : coordinatesOf(point)) {
       if (x != 0) {
         auto exponent = 0;
         std::frexp(x, &exponent);
-        bias = std::max(bias, kDigits - exponent);
+        lowest = std::min(lowest, exponent);
+        highest = std::max(highest, exponent);
       }
     }
   }
-  if (bias == std::numeric_limits<int>::min()) {
-    return 0;
+  if (highest < lowest) {
+    return {0, 1};
   }
-  return bias;
+  const auto bits = 3 * (highest - lowest + kDigits + 2) + 2;
+  return {kDigits - lowest, static_cast<std::size_t>((bits + kLimbBits - 1) / kLimbBits)};
 }
 
-IntegerPoint scaledPoint(Point const& p, int bias) {
-  return {scaledInteger(p.getX(), bias), scaledInteger(p.getY(), bias), scaledInteger(p.getZ(), bias)};
+bool oracleFits(std::array<Point, 4> const& points) { return scaleOf(points).limbs <= kMaxLimbs; }
+
+IntegerPoint scaledPoint(Point const& p, Scale const& scale) {
+  return {scaledInteger(p.getX(), scale), scaledInteger(p.getY(), scale), scaledInteger(p.getZ(), scale)};
 }
 
-IntegerPoint offsetBetween(IntegerPoint const& to, IntegerPoint const& from) {
-  return {subtract(to[0], from[0]), subtract(to[1], from[1]), subtract(to[2], from[2])};
+IntegerPoint offsetBetween(IntegerPoint const& to, IntegerPoint const& from, std::size_t limbs) {
+  return {subtract(to[0], from[0], limbs), subtract(to[1], from[1], limbs), subtract(to[2], from[2], limbs)};
 }
 
-Integer crossComponent(Integer const& p, Integer const& q, Integer const& r, Integer const& s) {
-  return subtract(multiply(p, q), multiply(r, s));
+Integer crossComponent(Integer const& p, Integer const& q, Integer const& r, Integer const& s, std::size_t limbs) {
+  return subtract(multiply(p, q, limbs), multiply(r, s, limbs), limbs);
 }
 
 int oracleSide(Point const& a, Point const& b, Point const& c, Point const& p) {
-  const auto bias = integerBias({a, b, c, p});
-  const auto origin = scaledPoint(a, bias);
-  const auto u = offsetBetween(scaledPoint(b, bias), origin);
-  const auto v = offsetBetween(scaledPoint(c, bias), origin);
-  const auto w = offsetBetween(scaledPoint(p, bias), origin);
-  const auto cx = crossComponent(u[1], v[2], u[2], v[1]);
-  const auto cy = crossComponent(u[2], v[0], u[0], v[2]);
-  const auto cz = crossComponent(u[0], v[1], u[1], v[0]);
-  return signOf(add(add(multiply(cx, w[0]), multiply(cy, w[1])), multiply(cz, w[2])));
+  const auto scale = scaleOf({a, b, c, p});
+  const auto limbs = scale.limbs;
+  if (limbs > kMaxLimbs) {
+    std::printf("FAIL: oracle: the exponent spread of an input needs %zu limbs and the oracle holds %zu\n", limbs,
+                kMaxLimbs);
+    std::abort();
+  }
+  const auto origin = scaledPoint(a, scale);
+  const auto u = offsetBetween(scaledPoint(b, scale), origin, limbs);
+  const auto v = offsetBetween(scaledPoint(c, scale), origin, limbs);
+  const auto w = offsetBetween(scaledPoint(p, scale), origin, limbs);
+  const auto cx = crossComponent(u[1], v[2], u[2], v[1], limbs);
+  const auto cy = crossComponent(u[2], v[0], u[0], v[2], limbs);
+  const auto cz = crossComponent(u[0], v[1], u[1], v[0], limbs);
+  return signOf(add(add(multiply(cx, w[0], limbs), multiply(cy, w[1], limbs), limbs), multiply(cz, w[2], limbs), limbs),
+                limbs);
 }
 
 int naiveSide(Point const& a, Point const& b, Point const& c, Point const& p) {
@@ -411,6 +432,39 @@ void testOracle() {
   check(signs[0] > 0 && signs[1] > 0 && signs[2] > 0, "oracle: the integer cases include every sign");
 }
 
+void testOracleCapacity() {
+  const auto top = std::nextafter(std::ldexp(WideReal{1}, 339), WideReal{0});
+  const auto bottom = std::ldexp(WideReal{1}, -358);
+  const auto origin = Point(0, 0, 0);
+  auto disagreements = std::size_t{0};
+  auto cases = std::size_t{0};
+  auto allFit = true;
+  for (const auto sx : {WideReal{-1}, WideReal{1}}) {
+    for (const auto sy : {WideReal{-1}, WideReal{1}}) {
+      for (const auto sz : {WideReal{-1}, WideReal{1}}) {
+        const auto expected = sx * sy * sz > 0 ? 1 : -1;
+        for (auto const& magnitudes :
+             {Coordinates{top, bottom, bottom}, Coordinates{bottom, top, bottom}, Coordinates{bottom, bottom, top},
+              Coordinates{top, top, bottom}, Coordinates{top, bottom, top}, Coordinates{bottom, top, top}}) {
+          const auto b = Point(sx * magnitudes[0], 0, 0);
+          const auto c = Point(0, sy * magnitudes[1], 0);
+          const auto p = Point(0, 0, sz * magnitudes[2]);
+          allFit = allFit && oracleFits({origin, b, c, p});
+          disagreements += oracleSide(origin, b, c, p) != expected ? 1 : 0;
+          ++cases;
+        }
+      }
+    }
+  }
+  std::printf("  oracle at the widest spread: %zu cases, %zu disagreements\n", cases, disagreements);
+  check(allFit, "oracle: the widest spread the window holds fits");
+  check(disagreements == 0, "oracle: an axis-aligned determinant of the widest spread has its product's sign");
+  const auto huge = std::ldexp(WideReal{1}, 1000);
+  const auto tiny = std::ldexp(WideReal{1}, -1000);
+  check(!oracleFits({origin, Point(huge, 0, 0), Point(0, tiny, 0), Point(0, 0, 1)}),
+        "oracle: a spread beyond its capacity does not fit");
+}
+
 void testKnownCases() {
   const auto origin = Point(0, 0, 0);
   const auto ex = Point(1, 0, 0);
@@ -521,6 +575,7 @@ Tally testRandomPoints(int mantissaBits, std::uint64_t seed, std::string const& 
 
 int main() {
   testOracle();
+  testOracleCapacity();
   testKnownCases();
 
   auto all = std::vector<Tally>{};
