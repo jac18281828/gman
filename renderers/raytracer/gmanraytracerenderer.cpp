@@ -510,5 +510,5 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
 void GMANRaytraceRenderer::setWorkers(RtInt workers) { requestedWorkers = workers; }
 
-// return its object manager
+// return its primitive factory
 GMANPrimitiveFactory* GMANRaytraceRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }

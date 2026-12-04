@@ -346,7 +346,7 @@ target_include_directories(gman_ray PUBLIC
 
 # ---------------------------------------------------------------------------
 # gman_raster — what the rasterizing renderers share: the body, face and
-# vertex model, the patch and polygon object manager that tessellates into
+# vertex model, the patch and polygon primitive factory that tessellates into
 # it, and the polygon clipper
 # ---------------------------------------------------------------------------
 

@@ -282,7 +282,7 @@ void testDegenerateFanTriangleSkipped() {
 
 // ---- check 12: the loop constructor's own hole cuts what the outer loop
 // covers, tested on the constructor directly rather than through any
-// object-manager request ----
+// primitive-factory request ----
 void testLoopConstructorHole() {
   auto outer = std::vector<GMANPoint>{GMANPoint(-1.0, -1.0, 0.0), GMANPoint(1.0, -1.0, 0.0), GMANPoint(1.0, 1.0, 0.0),
                                       GMANPoint(-1.0, 1.0, 0.0)};

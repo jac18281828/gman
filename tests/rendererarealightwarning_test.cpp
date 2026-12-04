@@ -28,7 +28,7 @@
  * render of the same fixture logs no "has no effect here" and differs from the
  * stripped scene's in at least one pixel. Each fixture and renderer
  * combination runs its own gman process -- both loadable renderers keep their
- * own object manager in one process-lifetime static instance (see
+ * own primitive factory in one process-lifetime static instance (see
  * renderers/zbuffer/zbufferloader.cpp and renderers/raytracer/rayloader.cpp),
  * so two parses sharing one process would carry the first one's own tally into
  * the second.

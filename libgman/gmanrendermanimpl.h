@@ -54,7 +54,7 @@ private:
   // simulates the environment
   std::unique_ptr<GMANRenderer> renderer;
 
-  // the object manager that stores the objects in the environment; borrowed
+  // the primitive factory that makes the primitives of the environment; borrowed
   // from renderer, valid exactly while renderer holds a value
   GMANPrimitiveFactory* primitiveFactory;
 

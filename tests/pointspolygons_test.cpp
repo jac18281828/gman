@@ -22,7 +22,7 @@
  * PointsPolygons and PointsGeneralPolygons: every face is the equivalent
  * Polygon/GeneralPolygon, gathered through "verts" out of a shared "P"
  * instead of carrying its own. This suite proves that equivalence three
- * ways: direct object-manager calls (mirroring
+ * ways: direct primitive-factory calls (mirroring
  * tests/generalpolygon_test.cpp's own runGetRSGeneralPolygon), twin-RIB
  * renders compared pixel by pixel (tests/goldenimage.h), and malformed
  * request fixtures (tests/paramclamp_test.cpp's own Fixture shape).
@@ -106,7 +106,7 @@ std::vector<GMANPoint> fourPointedStar() {
           {-1.0f, 0.0f, 0}, {-0.2475f, -0.2475f, 0}, {0.0f, -1.0f, 0}, {0.2475f, -0.2475f, 0}};
 }
 
-// ---- object-manager call helpers ----
+// ---- primitive-factory call helpers ----
 
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
   const auto nverts = (RtInt)ring.size();

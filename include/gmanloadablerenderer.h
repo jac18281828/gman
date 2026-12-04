@@ -82,7 +82,7 @@ public:
   virtual RtFloat getDepth(RtInt xs, RtInt ys) const;
 
   /*
-   * Each renderer provides its own object manager.
+   * Each renderer provides its own primitive factory.
    */
   virtual GMANPrimitiveFactory* getPrimitiveFactory();
 };

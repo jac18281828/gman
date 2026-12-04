@@ -594,7 +594,7 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   gman::warnAreaLightPrimitivesIgnored("gmanzbuffer", primitiveFactory.areaLightCount);
 }
 
-// return its object manager
+// return its primitive factory
 GMANPrimitiveFactory* GMANZBufferRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }
 
 RtVoid GMANZBufferRenderer::setZBuffer(RtInt x, RtInt y, RtFloat val) { zbuffer[y * width + x] = val; }

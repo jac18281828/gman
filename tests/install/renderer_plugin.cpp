@@ -21,7 +21,7 @@
 /*
  * A renderer built outside the gman tree from the installed headers alone,
  * linking gman::gman and gman::gman_ray and nothing else. It subclasses
- * GMANRenderer, takes a core world and hands back a ray object manager,
+ * GMANRenderer, takes a core world and hands back a ray primitive factory,
  * calls one exported function of each library and exports the entry points a
  * renderer plugin defines. The module is built and linked only.
  */

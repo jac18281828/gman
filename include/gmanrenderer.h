@@ -44,7 +44,7 @@
  * RenderMan API GMANRenderer
  *
  * The default rendering object, produces a frame buffer from
- * an object manager and set of light sources and options.
+ * a world and set of light sources and options.
  *
  */
 
@@ -85,7 +85,7 @@ public:
                         const GMANOptions& options, const GMANAttributes& attributes) = 0;
 
   /*
-   * Each renderer provides its own object manager.
+   * Each renderer provides its own primitive factory.
    */
   virtual GMANPrimitiveFactory* getPrimitiveFactory() = 0;
 };

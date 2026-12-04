@@ -2650,7 +2650,7 @@ set_tests_properties(polygondicing PROPERTIES
 
 # PointsPolygons and PointsGeneralPolygons: every face is the equivalent
 # Polygon/GeneralPolygon, gathered through "verts" out of a shared "P".
-# Direct object-manager calls, twin-RIB renders compared pixel by pixel
+# Direct primitive-factory calls, twin-RIB renders compared pixel by pixel
 # (tests/goldenimage.h) and malformed request fixtures. See
 # tests/pointspolygons_test.cpp.
 add_executable(gman_pointspolygons pointspolygons_test.cpp)
@@ -5085,8 +5085,8 @@ set_tests_properties(pathtracerunbiased PROPERTIES
 # shading, and warns once naming the one area-light primitive it found. The
 # ray tracer lights from the area light: its render of the same fixture logs
 # no "has no effect here" and differs from the stripped scene's. `gman -r` runs
-# each fixture in its own process: both loadable renderers keep their own object
-# manager in one process-lifetime static instance, so two parses sharing a
+# each fixture in its own process: both loadable renderers keep their own primitive
+# factory in one process-lifetime static instance, so two parses sharing a
 # process would carry the first one's own tally into the second. LABELS
 # render, since it runs gman itself rather than linking against libgman
 # directly. Registered twice, one add_test per renderer flag, as
@@ -5125,7 +5125,7 @@ endif()
 
 # tests/rib/arealight_polygon.rib tags two polygons with one
 # AreaLightSource: one with a "P", one with only a "Cs". The z-buffer's
-# area-light count names only the one that reaches the object manager. Its
+# area-light count names only the one that reaches the primitive factory. Its
 # own working directory, as rendererarealightwarning_zbuffer's is. See
 # tests/arealightpolygon_test.cpp.
 add_executable(gman_arealightpolygon arealightpolygon_test.cpp)

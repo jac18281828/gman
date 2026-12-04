@@ -21,7 +21,7 @@
 /*
  * tests/rib/arealight_polygon.rib tags two polygons with one
  * AreaLightSource: one with a "P", one with only a "Cs". The z-buffer's
- * area-light count names only the one that reaches the object manager,
+ * area-light count names only the one that reaches the primitive factory,
  * agreeing with the ray tracer, whose stub carries no appearance.
  */
 

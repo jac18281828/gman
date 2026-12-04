@@ -302,6 +302,6 @@ public:
   // getDepth, this is not post-projection z.
   RtFloat getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
 
-  // return its object manager
+  // return its primitive factory
   virtual GMANPrimitiveFactory* getPrimitiveFactory(void);
 };

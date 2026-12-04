@@ -126,7 +126,7 @@ private:
   // object-space "P", "st" then "s"/"t" overriding,
   // GMANRasterPrimitiveFactory's own polygon rule -- computed once here
   // rather than per ray. Every entry is (0, 0) when pl carries no "P"
-  // (direct construction bypassing the object manager). Holes carry no
+  // (direct construction bypassing the primitive factory). Holes carry no
   // texCoords: a hit lands outside every hole.
   std::vector<std::pair<RtFloat, RtFloat>> texCoords;
 

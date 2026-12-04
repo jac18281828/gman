@@ -155,7 +155,7 @@ private:
   // space via GMANViewingSystem::screenToRaster.
   GMANViewingSystem* viewingSys;
 
-  // GMANObject, this object manager's own tessellated primitive, carries
+  // GMANObject, this primitive factory's own tessellated primitive, carries
   // no Appearance -- unlike a ray primitive, it has nowhere to hold one
   // past its own declaring RiXxxV call, where attr is always the current
   // GMANAttributes (gmanrendermanimpl.cpp's RiSphereV, RiDiskV and every
@@ -265,6 +265,6 @@ public:
 
   int getWidth(void) { return width; };
 
-  // return its object manager
+  // return its primitive factory
   virtual GMANPrimitiveFactory* getPrimitiveFactory(void);
 };

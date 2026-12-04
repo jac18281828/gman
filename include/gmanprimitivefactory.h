@@ -50,8 +50,8 @@ public:
   /*
    * Renderer Specific primitives
    *
-   * Each must provide its own object manager, and each
-   * object manager must provide its own primitives.
+   * Each renderer provides its own primitive factory, and each
+   * factory provides its own primitives.
    *
    */
   // One call per polygon request that yields a mesh: Polygon, GeneralPolygon,

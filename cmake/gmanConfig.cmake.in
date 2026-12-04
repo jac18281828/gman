@@ -4,7 +4,7 @@
 # REQUIRED) and links gman::gman, gman::gman_ray when it uses the ray
 # geometry, the BVH, the emitters or the indirect-light pass, and
 # gman::gman_raster when it uses the body, face and vertex model, the patch
-# and polygon object manager or the polygon clipper.
+# and polygon primitive factory or the polygon clipper.
 
 @PACKAGE_INIT@
 

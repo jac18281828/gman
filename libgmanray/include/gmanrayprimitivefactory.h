@@ -36,7 +36,7 @@
 #include "ri.h"
 
 /*
- * RenderMan API GMANRasterPrimitiveFactory
+ * RenderMan API GMANRayPrimitiveFactory
  *
  */
 
@@ -49,8 +49,7 @@ public:
   /*
    * Renderer Specific primitives
    *
-   * Each must provide its own object manager, and each
-   * object manager must provide its own primitives.
+   * GMANRayPrimitiveFactory provides the ray tracer's own primitives.
    *
    */
   virtual gman::Owned<GMANPrimitive> getRSPolygonMesh(GMANPolygonMesh const& mesh, GMANOptions const& opt,

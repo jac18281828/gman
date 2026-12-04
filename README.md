@@ -51,7 +51,7 @@ installed `gman --version`, and on macOS clears the download quarantine from the
   image writers.
 - `libgman_ray`, the ray geometry, the BVH, the emitters and the indirect-light pass seam that the
   ray tracer, the path tracer and the radiosity pass share.
-- `libgman_raster`, the body, face and vertex model, the patch and polygon object manager and the
+- `libgman_raster`, the body, face and vertex model, the patch and polygon primitive factory and the
   polygon clipper that the z-buffer renderer uses.
 
 The renderers and shaders sit beside them as `lib<name>.so` plugins, which `gman` loads by
@@ -257,7 +257,7 @@ links gman with `find_package(gman CONFIG REQUIRED)` and
 `target_link_libraries(app PRIVATE gman::gman)`, and includes
 `<gman/ri.h>`. It adds `gman::gman_ray` when it uses the ray geometry, the BVH, the emitters or the
 indirect-light pass seam, and `gman::gman_raster` when it uses the body, face and vertex model, the
-patch and polygon object manager or the polygon clipper. Link gman from C, below, walks through a
+patch and polygon primitive factory or the polygon clipper. Link gman from C, below, walks through a
 full example.
 
 To remove what `cmake --install` wrote, delete the files CMake recorded:

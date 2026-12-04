@@ -306,7 +306,7 @@ namespace gman {
 // object-space "P" -- the same pre-CTM floats a request's own factory
 // reads, not vertices, already camera space by the time it reaches here.
 // Returns count entries of (0, 0) when pl carries no "P": a direct
-// construction bypassing the object manager, or (for a mesh) a request
+// construction bypassing the primitive factory, or (for a mesh) a request
 // whose "P" is already known present.
 std::vector<std::pair<RtFloat, RtFloat>> resolvePointTexCoords(GMANParameterList const& pl, std::size_t count) {
   auto* p = gman::floatArray(pl, RI_P);

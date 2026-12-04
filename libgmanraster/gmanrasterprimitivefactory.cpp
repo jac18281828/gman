@@ -1111,7 +1111,7 @@ void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vert
 // (chooseBridgeSlot), then joins the ring (spliceHole).
 //
 // Free of GMANOptions/GMANAttributes/GMANParameterList/GMANTransform, and
-// nothing here depends on the object manager despite living in this file.
+// nothing here depends on the primitive factory despite living in this file.
 //
 // loopSlots mirrors loops' own shape, one flat "P"-order index per point --
 // plain provenance, not a texture coordinate, which is what keeps this
