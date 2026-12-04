@@ -120,12 +120,12 @@ void testMatrixReachesShader() {
   auto emptyPl = GMANParameterList();
   attr.setSurface("camerashader", emptyPl);
 
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   auto spherePl = GMANParameterList();
   auto transform = GMANTransform(); // identity
 
-  auto prim =
-      mgr.getRSSphere((RtFloat)1.0, (RtFloat)-1.0, (RtFloat)1.0, (RtFloat)360.0, spherePl, options, attr, transform);
+  auto prim = factory.getRSSphere((RtFloat)1.0, (RtFloat)-1.0, (RtFloat)1.0, (RtFloat)360.0, spherePl, options, attr,
+                                  transform);
   // The static world keeps prim alive to exit.
   auto builder = gman::WorldBuilder();
   auto* object = dynamic_cast<GMANObject*>(prim.get());

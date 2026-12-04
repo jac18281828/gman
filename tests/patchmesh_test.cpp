@@ -259,10 +259,10 @@ void testNonperiodicBicubicZeroStepRejected() {
   GMANAttributes attr;
   attr.setUVBasis(RiBezierBasis, /*ustep=*/0, RiBezierBasis, /*vstep=*/3);
   GMANTransform transform;
-  GMANRasterPrimitiveFactory mgr;
+  GMANRasterPrimitiveFactory factory;
 
-  auto prim = mgr.getRSPatchMesh((RtToken) "bicubic", 4, (RtToken)RI_NONPERIODIC, 3, (RtToken)RI_PERIODIC, pl, options,
-                                 attr, transform);
+  auto prim = factory.getRSPatchMesh((RtToken) "bicubic", 4, (RtToken)RI_NONPERIODIC, 3, (RtToken)RI_PERIODIC, pl,
+                                     options, attr, transform);
   check(prim == nullptr, "bicubic PatchMesh, nonperiodic ustep=0: getRSPatchMesh rejects "
                          "the mesh with an empty owner instead of dividing by zero");
 }

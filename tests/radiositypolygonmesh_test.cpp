@@ -91,12 +91,12 @@ gman::Owned<GMANPrimitive> buildPolygon(std::vector<GMANPoint> const& outer) {
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRayPrimitiveFactory();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "buildPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 gman::Owned<GMANPrimitive> buildGeneralPolygon(std::vector<std::vector<GMANPoint>> const& loops) {
@@ -115,12 +115,12 @@ gman::Owned<GMANPrimitive> buildGeneralPolygon(std::vector<std::vector<GMANPoint
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRayPrimitiveFactory();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "buildGeneralPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 gman::Owned<GMANPrimitive> buildPointsPolygon(std::vector<GMANPoint> const& points,
@@ -143,12 +143,12 @@ gman::Owned<GMANPrimitive> buildPointsPolygon(std::vector<GMANPoint> const& poin
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRayPrimitiveFactory();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "buildPointsPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // One PointsGeneralPolygons request: faces holds, per face, its own loops
@@ -178,12 +178,12 @@ gman::Owned<GMANPrimitive> buildPointsGeneralPolygons(std::vector<GMANPoint> con
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRayPrimitiveFactory();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "buildPointsGeneralPolygons: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // ---------------------------------------------------------------------

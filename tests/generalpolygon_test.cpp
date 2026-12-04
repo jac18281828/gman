@@ -188,12 +188,12 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygon(const std::vector<std::vector<
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSGeneralPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // Maps only the first chainLength entries of the vertex chain: one
@@ -430,15 +430,15 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
       auto options = GMANOptions();
       auto attr = GMANAttributes();
       auto transform = GMANTransform();
-      auto mgr = GMANRasterPrimitiveFactory();
+      auto factory = GMANRasterPrimitiveFactory();
 
       const auto builtBoth = polyMesh.has_value() && generalMesh.has_value();
       check(builtBoth, std::string(buf) + ": the factory builds both meshes");
       if (!builtBoth) {
         continue;
       }
-      auto polyPrim = mgr.getRSPolygonMesh(*polyMesh, options, attr, transform);
-      auto generalPrim = mgr.getRSPolygonMesh(*generalMesh, options, attr, transform);
+      auto polyPrim = factory.getRSPolygonMesh(*polyMesh, options, attr, transform);
+      auto generalPrim = factory.getRSPolygonMesh(*generalMesh, options, attr, transform);
       auto* polyObj = dynamic_cast<GMANObject*>(polyPrim.get());
       auto* generalObj = dynamic_cast<GMANObject*>(generalPrim.get());
 

@@ -195,12 +195,12 @@ gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygon: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // Maps only the first nverts entries of the vertex chain: one GMANVertex

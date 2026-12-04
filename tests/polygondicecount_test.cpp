@@ -142,14 +142,14 @@ gman::Owned<GMANPrimitive> runTriangle(Corners const& corners, GMANOptions const
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(3, dictionary, 1, tokens, parms, nullptr);
   auto transform = GMANTransform();
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   auto optionsCopy = options;
   auto attrCopy = attr;
   check(mesh.has_value(), "runTriangle: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, optionsCopy, attrCopy, transform);
+  return factory.getRSPolygonMesh(*mesh, optionsCopy, attrCopy, transform);
 }
 
 int countFaces(GMANObject* object) {

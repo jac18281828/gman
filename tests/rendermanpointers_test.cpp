@@ -54,7 +54,7 @@ struct RawStorage {
 };
 
 // RiBegin's renderer load fails before `renderer` is assigned; RiEnd must
-// find it empty and both managers null.
+// find it empty and `primitiveFactory` null.
 void checkFailedLoadCleansUp() {
   RawStorage storage;
   const auto impl = new (storage.bytes) GMANRenderManImpl();

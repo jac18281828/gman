@@ -311,14 +311,14 @@ void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, RtInt 
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
 
   check(mesh.has_value(), label + ": the factory builds a mesh");
 
   if (!mesh.has_value()) {
     return;
   }
-  auto prim = mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  auto prim = factory.getRSPolygonMesh(*mesh, options, attr, transform);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
 

@@ -86,12 +86,12 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<
   GMANOptions options;
   GMANAttributes attr;
   GMANTransform transform;
-  GMANRayPrimitiveFactory mgr;
+  GMANRayPrimitiveFactory factory;
   check(mesh.has_value(), "runGetRSGeneralPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
@@ -109,12 +109,12 @@ gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& r
   GMANOptions options;
   GMANAttributes attr;
   GMANTransform transform;
-  GMANRayPrimitiveFactory mgr;
+  GMANRayPrimitiveFactory factory;
   check(mesh.has_value(), "runGetRSPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // A camera-space ray through object point (x, y, 0), the plane every

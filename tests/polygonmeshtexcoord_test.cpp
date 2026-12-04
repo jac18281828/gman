@@ -78,12 +78,12 @@ gman::Owned<GMANPrimitive> buildTexturedMesh() {
   GMANOptions options;
   GMANAttributes attr;
   GMANTransform transform;
-  GMANRayPrimitiveFactory mgr;
+  GMANRayPrimitiveFactory factory;
   check(mesh.has_value(), "buildTexturedMesh: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
   }
-  return mgr.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 // A camera-space ray straight through world (x, y, 0).

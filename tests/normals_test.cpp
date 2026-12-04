@@ -195,7 +195,7 @@ void testOrientationConsistency() {
 void testInverseTransposeUnderNonUniformScale() {
   auto options = GMANOptions();
   auto attr = GMANAttributes();
-  auto mgr = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   auto pl = GMANParameterList();
 
   // A deliberately non-uniform scale: a plain forward transform of the
@@ -206,7 +206,7 @@ void testInverseTransposeUnderNonUniformScale() {
   scale = scale * gman::scale<RtFloat>(3.0, 1.0, 0.5);
   auto transform = makeTransform(scale);
 
-  auto prim = mgr.getRSSphere(1.0, -1.0, 1.0, 360.0, pl, options, attr, transform);
+  auto prim = factory.getRSSphere(1.0, -1.0, 1.0, 360.0, pl, options, attr, transform);
   // The static world keeps prim alive to exit.
   auto builder = gman::WorldBuilder();
   auto* object = dynamic_cast<GMANObject*>(prim.get());
