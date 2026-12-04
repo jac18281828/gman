@@ -52,6 +52,12 @@
  *    lies in its plane too, so the square beside it still draws: at least
  *    one draw is accepted, and every accepted draw and lightSolidAnglePdf
  *    report the pdf the square alone gives.
+ * slivers: a planar pentagon with a vertex on an edge, rotated at random and
+ *    rounded to float, has a fan triangle of positive area whose exact cross
+ *    can point against the face. A receiver one unit behind such a face draws
+ *    nothing and lightSolidAnglePdf answers 0, and one a unit in front draws.
+ *    A fixed pentagon whose receiver drew from behind under the exact side
+ *    alone is checked first.
  * degenerate: a receiver at a triangle's vertex, on its edge, in its plane
  *    outside it and behind it, over a mesh of equal vertices and of collinear
  *    ones, in a disk's plane and behind it, and at a sphere's centre and on
@@ -64,6 +70,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <format>
 #include <memory>
@@ -105,6 +112,11 @@ constexpr WideReal kEdgeTolerance = 1.0e-6;
 constexpr RtFloat kTinyTriangle = 1.0e-6f;
 constexpr RtFloat kSquareHalfSide = 0.5f;
 constexpr RtFloat kSliverWidth = 1.0e-6f;
+constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
+constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
+constexpr unsigned kDiscardedBits = 11;
+constexpr int kUnitBits = 53;
+constexpr std::size_t kSliverFaces = 3000;
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
 
 bool finiteSample(gman::EmitterSample const& s) {
@@ -280,14 +292,12 @@ void checkSquareAlone(gman::Emitter const& mesh, gman::Emitter const& square, GM
   check(pdfError <= kEdgeTolerance, label + ": lightSolidAnglePdf answers the square alone's pdf");
 }
 
+bool everyDrawZero(std::vector<gman::EmitterSample> const& draws) { return std::ranges::all_of(draws, zeroSample); }
+
 void checkDegenerate(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, std::string const& label) {
   const auto draws = gridDraws(emitter, p);
-  auto zeros = true;
-  for (auto const& draw : draws) {
-    zeros = zeros && zeroSample(draw);
-  }
   check(allFinite(draws), label + ": every field of every draw is finite");
-  check(zeros, label + ": every draw answers zero in every field");
+  check(everyDrawZero(draws), label + ": every draw answers zero in every field");
   const auto pdf = gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit));
   check(pdf == 0.0f, label + ": lightSolidAnglePdf answers 0");
 }
@@ -398,6 +408,164 @@ void testTiltedFacePlane() {
   }
 }
 
+using Planar = std::array<WideReal, 2>;
+using Triple = std::array<WideReal, 3>;
+
+class Generator {
+public:
+  explicit Generator(std::uint64_t seed) : state(seed) {}
+
+  WideReal between(WideReal low, WideReal high) {
+    state = state * kMultiplier + kIncrement;
+    return low + (high - low) * std::ldexp(static_cast<WideReal>(state >> kDiscardedBits), -kUnitBits);
+  }
+
+private:
+  std::uint64_t state;
+};
+
+struct Placement {
+  Triple axis;
+  WideReal angle;
+  Triple shift;
+};
+
+Placement randomPlacement(Generator& generator) {
+  auto axis = Triple{generator.between(-1, 1), generator.between(-1, 1), generator.between(-1, 1)};
+  const auto length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+  for (auto& component : axis) {
+    component /= length;
+  }
+  return {axis,
+          generator.between(0, kTwoPi),
+          {generator.between(-5, 5), generator.between(-5, 5), generator.between(-5, 5)}};
+}
+
+GMANPoint placed(Placement const& placement, Planar const& q) {
+  const auto v = Triple{q[0], q[1], 0};
+  auto const& k = placement.axis;
+  const auto cosine = std::cos(placement.angle);
+  const auto sine = std::sin(placement.angle);
+  const auto along = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+  const auto across = Triple{k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]};
+  const auto at = [&](std::size_t axis) {
+    return v[axis] * cosine + across[axis] * sine + k[axis] * along * (1 - cosine) + placement.shift[axis];
+  };
+  return GMANPoint(static_cast<RtFloat>(at(0)), static_cast<RtFloat>(at(1)), static_cast<RtFloat>(at(2)));
+}
+
+Planar onSegment(Planar const& from, Planar const& to, WideReal t) {
+  return {from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1])};
+}
+
+std::array<Planar, 4> convexQuadrilateral(Generator& generator) {
+  const auto radius = generator.between(0.5, 3.0);
+  auto angle = generator.between(0, kTwoPi);
+  auto corners = std::array<Planar, 4>{};
+  for (auto& corner : corners) {
+    corner = {radius * std::cos(angle), radius * std::sin(angle)};
+    angle += generator.between(0.7, 1.5);
+  }
+  return corners;
+}
+
+struct SliverFace {
+  std::vector<Planar> loop;
+  std::size_t sliver;
+};
+
+SliverFace sliverPentagon(Generator& generator, std::size_t variant) {
+  const auto q = convexQuadrilateral(generator);
+  const auto t = generator.between(0.15, 0.85);
+  const auto onFirstEdge = onSegment(q[0], q[1], t);
+  const auto onLastEdge = onSegment(q[3], q[0], t);
+  switch (variant) {
+  case 0:
+    return {{q[0], onFirstEdge, q[1], q[2], q[3]}, 1};
+  case 1:
+    return {{q[0], q[1], q[2], q[3], onLastEdge}, 3};
+  case 2:
+    return {{q[0], q[3], q[2], q[1], onFirstEdge}, 3};
+  default:
+    return {{q[0], onLastEdge, q[3], q[2], q[1]}, 1};
+  }
+}
+
+GMANPoint meanOf(std::vector<GMANPoint> const& loop) {
+  auto sum = Triple{};
+  for (auto const& q : loop) {
+    sum[0] += q.getX();
+    sum[1] += q.getY();
+    sum[2] += q.getZ();
+  }
+  const auto count = static_cast<WideReal>(loop.size());
+  return GMANPoint(static_cast<RtFloat>(sum[0] / count), static_cast<RtFloat>(sum[1] / count),
+                   static_cast<RtFloat>(sum[2] / count));
+}
+
+GMANPoint offsetAlong(GMANPoint const& p, GMANVector const& direction, RtFloat distance) {
+  return GMANPoint(p.getX() + distance * direction.getX(), p.getY() + distance * direction.getY(),
+                   p.getZ() + distance * direction.getZ());
+}
+
+bool silentFrom(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit) {
+  const auto draws = gridDraws(emitter, p);
+  return allFinite(draws) && everyDrawZero(draws) &&
+         gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit)) == 0.0f;
+}
+
+bool drawsFrom(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit) {
+  const auto draws = gridDraws(emitter, p);
+  return allFinite(draws) && readAgainst(draws, 1).accepted > 0 &&
+         gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit)) > 0.0f;
+}
+
+bool sliverHasArea(GMANRayPolygon const& face, std::size_t i) {
+  auto const& loop = face.getOuterLoop();
+  const auto area =
+      0.5 * GMANVector(loop[0], loop[i]).cross(GMANVector(loop[0], loop[i + 1])).dot(face.getPlaneNormal());
+  return area > 0.0;
+}
+
+void testSliverFans() {
+  const auto known = MeshEmitter(
+      {{GMANPoint(0.830555677f, 2.06258178f, 4.91768408f), GMANPoint(0.141971737f, 3.05112433f, 4.07024717f),
+        GMANPoint(-0.104431659f, 3.40486503f, 3.76699996f), GMANPoint(1.4094938f, 4.68501139f, 4.03016329f),
+        GMANPoint(2.34448123f, 3.34272814f, 5.18084764f)}});
+  const auto knownHit = meanOf(known.mesh->getFace(0).getOuterLoop());
+  check(silentFrom(known.emitter(), GMANPoint(-0.0935091972f, 3.10772228f, 5.14960098f), knownHit),
+        "pentagon with a vertex on an edge, receiver behind it: every draw is zero and lightSolidAnglePdf answers 0");
+
+  auto generator = Generator(11);
+  auto sliverAreas = std::size_t{0};
+  auto behindDraws = std::size_t{0};
+  auto frontSilent = std::size_t{0};
+  for (auto i = std::size_t{0}; i < kSliverFaces; ++i) {
+    const auto shape = sliverPentagon(generator, i % 4);
+    const auto placement = randomPlacement(generator);
+    auto loop = std::vector<GMANPoint>();
+    for (auto const& q : shape.loop) {
+      loop.push_back(placed(placement, q));
+    }
+    const auto emitter = MeshEmitter({loop});
+    auto const& face = emitter.mesh->getFace(0);
+    if (!sliverHasArea(face, shape.sliver)) {
+      continue;
+    }
+    ++sliverAreas;
+    const auto hit = meanOf(face.getOuterLoop());
+    behindDraws += silentFrom(emitter.emitter(), offsetAlong(hit, face.getPlaneNormal(), -1.0f), hit) ? 0 : 1;
+    frontSilent += drawsFrom(emitter.emitter(), offsetAlong(hit, face.getPlaneNormal(), 1.0f), hit) ? 0 : 1;
+  }
+  std::printf("  pentagons with a vertex on an edge: %zu of %zu have a sliver of positive area; receivers behind "
+              "draw in %zu, in front stay silent in %zu\n",
+              sliverAreas, kSliverFaces, behindDraws, frontSilent);
+  check(sliverAreas > kSliverFaces / 4,
+        "pentagons with a vertex on an edge: many have a sliver fan triangle of positive area");
+  check(behindDraws == 0, "pentagons with a vertex on an edge: a receiver one unit behind each draws nothing");
+  check(frontSilent == 0, "pentagons with a vertex on an edge: a receiver one unit in front of each draws");
+}
+
 void testDegenerateReceivers() {
   const auto triangle = MeshEmitter({triangleLoop(1.0f)});
   const auto centroid = GMANPoint(0.0f, 0.0f, -1.0f / 3.0f);
@@ -442,6 +610,7 @@ int main() {
   testFarReceivers();
   testTiltedFaceEdges();
   testTiltedFacePlane();
+  testSliverFans();
   testDegenerateReceivers();
 
   return checkSummary(

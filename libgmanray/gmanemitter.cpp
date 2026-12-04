@@ -491,17 +491,22 @@ void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, RtFl
 }
 
 // The solid angle from p of face's fan triangle (v0, v[i], v[i + 1]): 0
-// unless its area is positive, p lies strictly on the face's emitting side
-// and that solid angle is finite and positive; empty where triangleSolidAngle
-// is. planeSide decides the side exactly: a positive area winds the triangle
-// with the face, so +1 is the emitting side, and a receiver in the plane,
-// which sees the triangle edge-on, gets none of it.
+// unless its area is positive, p lies strictly in front of the face's float
+// plane and of the triangle's own plane, and that solid angle is finite and
+// positive; empty where triangleSolidAngle is. The float plane rejects a
+// receiver behind the face: a sliver's exact cross can point against the
+// face's normal despite a positive float area, so its side alone proves
+// nothing about the face. planeSide rejects, exactly, a receiver in the
+// triangle's plane, where float arithmetic reads either side.
 std::optional<WideReal> fanTriangleSolidAngle(GMANRayPolygon const& face, std::size_t i, WideVector const& p) {
   if (!(fanTriangleArea(face, i) > 0.0)) {
     return 0.0;
   }
   auto const& loop = face.getOuterLoop();
   const auto v0 = widePoint(loop[0]);
+  if (!((p - v0).dot(WideVector(face.getPlaneNormal())) > 0.0)) {
+    return 0.0;
+  }
   const auto v1 = widePoint(loop[i]);
   const auto v2 = widePoint(loop[i + 1]);
   if (planeSide(v0, v1, v2, p) != 1) {
