@@ -74,7 +74,7 @@ std::size_t binOf(RtFloat centroid, RtFloat low, RtFloat extent) {
 
 struct Bin {
   std::size_t count = 0;
-  GMANBBox bounds;
+  GMANBBox bounds = GMANBBox::unbounded();
 
   void add(GMANBBox const& box) { merge({1, box}); }
 

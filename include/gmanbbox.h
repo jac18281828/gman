@@ -43,14 +43,17 @@ namespace gman {
 /// An axis-aligned bounding box over the real scalar T: a value holding its min and max corners, immutable once
 /// built. GMANBBox names the instance for the RenderMan scalar.
 ///
-/// The default box is unbounded, -kRiInfinity<T> to kRiInfinity<T> on every axis, and marks a primitive with no box of
-/// its own. The two-point constructor orders each axis, so min need not sit below max. A pointer to six values of any
-/// arithmetic type enters through the explicit constructor, which stores them as given, unordered and NaN included,
-/// and BBox<U> converts explicitly to BBox<T> without ordering anything. A box is replaced whole, never edited; every
-/// operation on it returns a new value.
+/// The unbounded box, BBox::unbounded(), spans -kRiInfinity<T> to kRiInfinity<T> on every axis and marks a primitive
+/// with no box of its own, so it is always intersectable. It is not an empty box and no identity for union: its union
+/// with any box stays unbounded. A box has no default constructor, so none starts as an empty seed. The two-point
+/// constructor orders each axis, so min need not sit below max. A pointer to six values of any arithmetic type enters
+/// through the explicit constructor, which stores them as given, unordered and NaN included, and BBox<U> converts
+/// explicitly to BBox<T> without ordering anything. A box is replaced whole, never edited; every operation on it
+/// returns a new value.
 template <typename T> class GMAN_EXPORT BBox {
 public:
-  BBox();
+  /// The box of no bounds, -kRiInfinity<T> to kRiInfinity<T> on every axis.
+  static BBox unbounded();
 
   /// The box spanning min and max, componentwise.
   BBox(Point<T> const& min, Point<T> const& max);
@@ -80,7 +83,7 @@ public:
   /// True when every coordinate's magnitude is below kRiInfinity<T>.
   bool isBounded() const;
 
-  /// The largest absolute coordinate; 0 when any coordinate is at +/-kRiInfinity<T>, as for the default box. A hit
+  /// The largest absolute coordinate; 0 when any coordinate is at +/-kRiInfinity<T>, as for the unbounded box. A hit
   /// point's magnitude scale reads it.
   T magnitude() const;
 

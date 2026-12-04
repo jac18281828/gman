@@ -57,11 +57,11 @@ void paraboloidTangents(RtFloat zSpan, RtFloat thetamaxRad, RtFloat theta, doubl
 // x^2 + y^2 == rmax^2 * z / zmax, so the radius peaks at |rmax| where
 // z == zmax and |rmax| bounds x and y for the full revolution. A
 // negative zmax is the sphere's own open question (intersect()'s own
-// guard already rejects zmax == 0): leave the default box rather than
+// guard already rejects zmax == 0): leave the unbounded box rather than
 // compute one.
 GMANBBox paraboloidBBox(RtFloat rmax, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
   if (zmax <= 0.0)
-    return GMANBBox();
+    return GMANBBox::unbounded();
 
   return gman::placedRevolutionBBox(transform, rmax, zmin, zmax);
 }

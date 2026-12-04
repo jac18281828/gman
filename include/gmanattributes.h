@@ -103,8 +103,8 @@ private:
   bool matte;
 
   /* GEOMETRY ATTRIBUTES */
-  GMANBBox bound;
-  GMANBBox detail;
+  GMANBBox bound = GMANBBox::unbounded();
+  GMANBBox detail = GMANBBox::unbounded();
   GMANDetailRange detailRange;
   GMANGeometricApproximation geometricApproximation;
   RtToken orientation;

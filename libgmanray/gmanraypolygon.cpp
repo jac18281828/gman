@@ -287,7 +287,7 @@ bool onBoundary(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p
 // transform, unlike every other ray primitive here.
 GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices) {
   if (vertices.empty())
-    return GMANBBox();
+    return GMANBBox::unbounded();
 
   auto minP = vertices[0];
   auto maxP = vertices[0];

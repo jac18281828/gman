@@ -20,10 +20,11 @@
 
 /*
  * gman::BBox<T> for RtFloat (GMANBBox) and gman::PartnerReal: its constructors,
- * its getMin()/getMax() accessors, each helper it owns -- centroid, surfaceArea,
- * hasNaN, isBounded, magnitude and padded -- the free functions unionOf and
- * boundsOf, the six-value pointer constructor for float and double, and the
- * explicit conversion between the two instances, against hand-computed values.
+ * the unbounded() box, its getMin()/getMax() accessors, each helper it owns --
+ * centroid, surfaceArea, hasNaN, isBounded, magnitude and padded -- the free
+ * functions unionOf and boundsOf, the six-value pointer constructor for float
+ * and double, and the explicit conversion between the two instances, against
+ * hand-computed values.
  */
 
 #include <array>
@@ -52,6 +53,8 @@ static_assert(std::is_constructible_v<gman::BBox<Partner>, gman::BBox<Real> cons
 static_assert(std::is_constructible_v<gman::BBox<Real>, gman::BBox<Partner> const&>);
 static_assert(!std::is_convertible_v<gman::BBox<Partner>, gman::BBox<Real>>);
 static_assert(!std::is_convertible_v<gman::BBox<Real>, gman::BBox<Partner>>);
+static_assert(!std::is_default_constructible_v<GMANBBox>);
+static_assert(!std::is_default_constructible_v<gman::BBox<Partner>>);
 
 template <typename T> constexpr const char* scalarName() { return std::is_same_v<T, float> ? "float" : "double"; }
 
@@ -90,18 +93,21 @@ template <typename T> void testTwoPointConstructorRoundTrips() {
             "two-point ctor: getMax() == the point given as max");
 }
 
-// ---- check 2: a default-constructed box spans -kRiInfinity/kRiInfinity
-// on every axis ----
-template <typename T> void testDefaultBoxIsUnbounded() {
+// ---- check 2: the unbounded box spans -kRiInfinity/kRiInfinity on every
+// axis, is not bounded, and reads magnitude 0 and centroid 0 ----
+template <typename T> void testUnboundedBox() {
   constexpr T kInfinity = gman::kRiInfinity<T>;
-  const auto box = gman::BBox<T>();
+  const auto box = gman::BBox<T>::unbounded();
   const auto gotMin = box.getMin();
   const auto gotMax = box.getMax();
 
   expect<T>(gotMin.getX() == -kInfinity && gotMin.getY() == -kInfinity && gotMin.getZ() == -kInfinity,
-            "default ctor: getMin() == -kRiInfinity on every axis");
+            "unbounded: getMin() == -kRiInfinity on every axis");
   expect<T>(gotMax.getX() == kInfinity && gotMax.getY() == kInfinity && gotMax.getZ() == kInfinity,
-            "default ctor: getMax() == kRiInfinity on every axis");
+            "unbounded: getMax() == kRiInfinity on every axis");
+  expect<T>(!box.isBounded(), "unbounded: the box is not bounded");
+  expect<T>(box.magnitude() == 0.0, "unbounded: the magnitude reads 0");
+  expect<T>(samePoint(box.centroid(), 0.0, 0.0, 0.0), "unbounded: the centroid reads 0");
 }
 
 // ---- check 3: the two-point constructor orders each axis; the six-value
@@ -174,7 +180,7 @@ template <typename T> void testBoundsOf() {
                 samePoint(projected->getMax(), 5.0, 5.0, 5.0),
             "boundsOf: a projection reaches a box held in a larger element");
 
-  const auto withUnbounded = std::vector<Box>{cube<T>(2.0, 3.0), Box(), cube<T>(5.0, 9.0)};
+  const auto withUnbounded = std::vector<Box>{cube<T>(2.0, 3.0), Box::unbounded(), cube<T>(5.0, 9.0)};
   const auto open = gman::boundsOf(withUnbounded);
   expect<T>(open.has_value() && !open->isBounded(), "boundsOf: a range holding the unbounded box answers unbounded");
 }
@@ -187,7 +193,7 @@ template <typename T> void testCentroid() {
       gman::BBox<T>(Point(real<T>(0.0), real<T>(2.0), real<T>(-4.0)), Point(real<T>(4.0), real<T>(4.0), real<T>(0.0)));
   expect<T>(samePoint(box.centroid(), 2.0, 3.0, -2.0), "centroid: each axis reads its midpoint");
 
-  expect<T>(samePoint(gman::BBox<T>().centroid(), 0.0, 0.0, 0.0), "centroid: the unbounded box reads 0");
+  expect<T>(samePoint(gman::BBox<T>::unbounded().centroid(), 0.0, 0.0, 0.0), "centroid: the unbounded box reads 0");
 
   constexpr T largest = std::numeric_limits<T>::max();
   const auto centre = boxOf<T>({largest, largest, largest, largest, real<T>(0.0), real<T>(2.0)}).centroid();
@@ -221,7 +227,7 @@ template <typename T> void testSurfaceArea() {
 // ---- check 7: hasNaN finds a NaN on any one of the six coordinates ----
 template <typename T> void testHasNaN() {
   using Point = gman::Point<T>;
-  expect<T>(!gman::BBox<T>().hasNaN(), "hasNaN: the default box has none");
+  expect<T>(!gman::BBox<T>::unbounded().hasNaN(), "hasNaN: the unbounded box has none");
   expect<T>(!gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)),
                            Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)))
                  .hasNaN(),
@@ -244,7 +250,7 @@ template <typename T> void testIsBounded() {
       gman::BBox<T>(Point(real<T>(-1.0), real<T>(-2.0), real<T>(-3.0)), Point(real<T>(4.0), real<T>(5.0), real<T>(6.0)))
           .isBounded(),
       "isBounded: a finite box is");
-  expect<T>(!gman::BBox<T>().isBounded(), "isBounded: the default box is not");
+  expect<T>(!gman::BBox<T>::unbounded().isBounded(), "isBounded: the unbounded box is not");
 
   for (auto index = std::size_t{0}; index < 6; ++index) {
     auto upper =
@@ -257,12 +263,6 @@ template <typename T> void testIsBounded() {
     lower[index] = -kInfinity;
     expect<T>(!boxOf(lower).isBounded(), "isBounded: one coordinate at -kRiInfinity is not");
   }
-}
-
-// ---- check 9: a default-constructed box has magnitude 0 ----
-template <typename T> void testMagnitudeOfDefaultBoxIsZero() {
-  const auto box = gman::BBox<T>();
-  expect<T>(box.magnitude() == 0.0, "magnitude: a default-constructed box reads 0");
 }
 
 // ---- check 10: one coordinate at +/-kRiInfinity makes the magnitude 0
@@ -310,7 +310,7 @@ template <typename T> void testPadded() {
   expect<T>(nearPoint(floored.getMin(), -1.5, -2.5, -3.5), "padded: the floor (0.5) grows the min");
   expect<T>(nearPoint(floored.getMax(), 4.5, 5.5, 6.5), "padded: the floor (0.5) grows the max");
 
-  const auto unbounded = Box().padded(real<T>(0.01), real<T>(0.5));
+  const auto unbounded = Box::unbounded().padded(real<T>(0.01), real<T>(0.5));
   expect<T>(unbounded.getMin().getX() < -kInfinity && unbounded.getMax().getX() > kInfinity,
             "padded: the unbounded box still grows, with no kRiInfinity cutoff on its largest coordinate");
 
@@ -356,7 +356,7 @@ void testAliasAndInfinity() {
 
 // ---- check 14: a box converts between the two instances corner by corner:
 // a finite box casts each coordinate, an unordered box stays unordered, the
-// default box stays unbounded ----
+// unbounded box stays unbounded ----
 template <typename From, typename To> void testConversion() {
   const auto name = std::format("{} to {}", scalarName<From>(), scalarName<To>());
   const auto source = boxOf<From>({static_cast<From>(-1.1), static_cast<From>(4.4), static_cast<From>(-2.2),
@@ -388,14 +388,14 @@ template <typename From, typename To> void testConversion() {
                  samePoint(unorderedConverted.getMax(), 1.0, 2.0, 3.0),
              name + ": an unordered box converts unordered");
 
-  const auto unbounded = gman::BBox<To>(gman::BBox<From>());
-  expect<To>(!unbounded.isBounded(), name + ": the default box stays unbounded");
-  expect<To>(unbounded.magnitude() == 0.0, name + ": the converted default box reads magnitude 0");
+  const auto unbounded = gman::BBox<To>(gman::BBox<From>::unbounded());
+  expect<To>(!unbounded.isBounded(), name + ": the unbounded box stays unbounded");
+  expect<To>(unbounded.magnitude() == 0.0, name + ": the converted unbounded box reads magnitude 0");
 }
 
 template <typename T> void runChecks() {
   testTwoPointConstructorRoundTrips<T>();
-  testDefaultBoxIsUnbounded<T>();
+  testUnboundedBox<T>();
   testConstructorsOrderAndStore<T>();
   testUnionOf<T>();
   testBoundsOf<T>();
@@ -403,7 +403,6 @@ template <typename T> void runChecks() {
   testSurfaceArea<T>();
   testHasNaN<T>();
   testIsBounded<T>();
-  testMagnitudeOfDefaultBoxIsZero<T>();
   testMagnitudeWithOneInfiniteCoordinateIsZero<T>();
   testMagnitudeIsLargestAbsoluteCoordinate<T>();
   testPadded<T>();

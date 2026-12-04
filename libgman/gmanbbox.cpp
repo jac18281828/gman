@@ -48,9 +48,10 @@ template <typename T> T centroidAxis(T lo, T hi) {
 
 namespace gman {
 
-template <typename T>
-BBox<T>::BBox()
-    : lo(-kRiInfinity<T>, -kRiInfinity<T>, -kRiInfinity<T>), hi(kRiInfinity<T>, kRiInfinity<T>, kRiInfinity<T>) {}
+template <typename T> BBox<T> BBox<T>::unbounded() {
+  return BBox(Point<T>(-kRiInfinity<T>, -kRiInfinity<T>, -kRiInfinity<T>),
+              Point<T>(kRiInfinity<T>, kRiInfinity<T>, kRiInfinity<T>));
+}
 
 template <typename T>
 BBox<T>::BBox(Point<T> const& min, Point<T> const& max)

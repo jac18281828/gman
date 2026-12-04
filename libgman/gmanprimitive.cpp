@@ -28,6 +28,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include "gmanbbox.h"
 #include "gmanprimitive.h"
 
 /*
@@ -39,7 +40,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
 // default constructor
-GMANPrimitive::GMANPrimitive() : bbox() {};
+GMANPrimitive::GMANPrimitive() : bbox(GMANBBox::unbounded()) {};
 
 // bounded constructor
 GMANPrimitive::GMANPrimitive(GMANBBox const& box) : bbox(box) {};

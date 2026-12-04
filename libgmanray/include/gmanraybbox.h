@@ -104,11 +104,11 @@ inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, RtFloat r, RtF
 }
 
 // revolutionBBox through transform's shutter-open matrix: the unbounded
-// default box for a singular matrix, which cannot place the shape.
+// box for a singular matrix, which cannot place the shape.
 inline GMANBBox placedRevolutionBBox(GMANTransform const& transform, RtFloat r, RtFloat z0, RtFloat z1) {
   const auto placement = InvertibleMatrix::of(transform.interpolate(0.0));
   if (!placement) {
-    return GMANBBox();
+    return GMANBBox::unbounded();
   }
   return revolutionBBox(placement->forward(), r, z0, z1);
 }

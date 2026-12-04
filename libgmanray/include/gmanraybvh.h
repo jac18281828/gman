@@ -96,7 +96,7 @@ private:
   // build() time, and the order it was added in.
   struct Entry {
     GMANRayPrimitive const* primitive = nullptr;
-    GMANBBox bbox;
+    GMANBBox bbox = GMANBBox::unbounded();
     GMANPoint centroid;
     std::size_t insertionIndex = 0;
   };
@@ -106,7 +106,7 @@ private:
   // test; an internal node (leaf false) holds two child indices into
   // nodes. bbox is always the union of what the node holds.
   struct Node {
-    GMANBBox bbox;
+    GMANBBox bbox = GMANBBox::unbounded();
     std::array<RtFloat, 3> lo = {};
     std::array<RtFloat, 3> hi = {};
     bool leaf = false;
