@@ -17,7 +17,7 @@
 # CTM_old", applying Local to the point before whatever is already
 # accumulated): with "Translate 0 0 5" declared first and "Rotate" second,
 # a world point p transforms as p' = (p * Rotate) * Translate -- Rotate
-# first, Translate second. GMANMatrix4::rot's own y-axis matrix (row-
+# first, Translate second. gman::rot's own y-axis matrix (row-
 # vector form, calibrated against tests/rib/rotate.rib's comment, "Rotate
 # 90 0 1 0 turns the world x axis onto -z"): (x,y,z) -> (x*cos(a)+z*sin(a),
 # y, -x*sin(a)+z*cos(a)).

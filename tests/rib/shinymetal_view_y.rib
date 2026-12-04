@@ -1,6 +1,6 @@
 # See shinymetal_view_z.rib for the full derivation this one shares.
 #
-# GMANMatrix4::rot's x-axis matrix, same row-vector, same-composition-rule
+# gman::rot's x-axis matrix, same row-vector, same-composition-rule
 # derivation as shinymetal_view_z.rib's y-axis one: (x,y,z) ->
 # (x, y*cos(a)-z*sin(a), y*sin(a)+z*cos(a)).
 #

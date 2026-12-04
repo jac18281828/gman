@@ -21,7 +21,7 @@
 /*
  * Pins the wanted behaviour: RiRotate about a zero axis, finite RIB input,
  * leaves the current transformation with every entry finite. The request hands
- * GMANMatrix4::rot a zero axis, which divides by the axis's zero length, so
+ * gman::rot a zero axis, which divides by the axis's zero length, so
  * every entry becomes NaN and the renderers then reject each point it
  * transforms. A math primitive follows IEEE and answers NaN; the guard belongs
  * to the request. RiTransformPoints is a stub that returns null, so the test

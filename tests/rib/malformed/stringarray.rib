@@ -1,6 +1,7 @@
 # A string array with a non-string element. Exercises the error path in
-# TokenVector::toRtTokenArray, which must release the strings it has already
-# duplicated into the array before it throws. gman is expected to fail on
+# TokenVector::toStringVector, which throws RIE_SYNTAX at the non-string
+# element while the std::strings it has already copied free as the stack
+# unwinds. gman is expected to fail on
 # this file -- the point is that it fails without leaking, which the ASan +
 # LeakSanitizer CI leg turns into a hard failure.
 Display "malformed_out.tif" "file" "rgba"

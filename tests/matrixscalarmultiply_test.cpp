@@ -19,7 +19,7 @@
  */
 
 /*
- * GMANMatrix4::operator*=(RtFloat) must scale every one of the matrix's 16
+ * GMANMatrix4::operator*(RtFloat) must scale every one of the matrix's 16
  * entries, not just column 0. GMANMovingMatrix::interpolate blends two time
  * samples through that same scalar multiply, so a second check pins the
  * blend at a fraction whose two weights differ -- at the exact midpoint the

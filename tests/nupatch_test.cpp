@@ -498,7 +498,7 @@ void testIllegalBlockLeaksNothing(std::string const& gman, std::string const& ma
   check(r.output.find("LeakSanitizer") == std::string::npos, "nupatch_illegal_block.rib: no LeakSanitizer report");
 }
 
-// A singular CTM (Scale 1 0 1) makes createParametric's own invert() throw
+// A singular CTM (Scale 1 0 1) has no inverted(), so createParametric throws
 // RIE_MATH past RiNuPatchV's transform lines, the same lines the other 13
 // primitive requests share. The check asserts the run's own output carries
 // no LeakSanitizer report, the proof that bites on the Linux ASan leg.

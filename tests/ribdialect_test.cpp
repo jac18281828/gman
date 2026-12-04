@@ -218,7 +218,7 @@ int main(int argc, char* argv[]) {
   }
 
   // Malformed input, for the error paths. A parameter list that throws
-  // part-built must not strand either the strings already duplicated
+  // part-built must not strand either the strings already copied
   // into the array or the keys/values the list had accumulated: both
   // release as the stack unwinds. This fixture throws from Attribute,
   // after WorldBegin has already returned successfully -- nothing unwinds
@@ -226,10 +226,10 @@ int main(int argc, char* argv[]) {
   // deletes the output driver) goes unreached too, so the driver stays
   // allocated on this path. gman's static-local renderMan (gman.cpp) keeps
   // it reachable, and LeakSanitizer ignores memory reachable from static
-  // storage, so the check below gates toRtTokenArray's own
-  // release-on-throw: the strings it duplicates before the non-string
-  // element are unreachable from renderMan, so a reverted fix would leak
-  // them and LeakSanitizer would report them.
+  // storage, so the check below gates the rest of the error path: toStringVector
+  // throws at the non-string element and the std::strings it has copied free
+  // as the stack unwinds, so LeakSanitizer reports only what another part of
+  // the unwind strands.
   {
     const std::string path = ribDir + "/malformed/stringarray.rib";
     GMANRunResult r = run(gman, path, /*debug=*/false);

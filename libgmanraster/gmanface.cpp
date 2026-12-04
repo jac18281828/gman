@@ -98,9 +98,7 @@ namespace gman {
  * face the camera's view direction is measured to. Which direction counts
  * as facing is the camera's to say: the real per-face view vector under
  * perspective, a fixed +z axis under orthographic, where the two agree
- * on-axis and diverge only near the silhouette. GMANFace::getNumVerts
- * isn't const-qualified, so this uses the same GMAN_NFACE_VERTS it always
- * returns.
+ * on-axis and diverge only near the silhouette.
  */
 bool faceVisible(GMANViewingSystem const& camera, GMANFace const& face) {
   if (face.getSides() != 1) {

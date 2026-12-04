@@ -19,7 +19,7 @@
  */
 
 /*
- * prjPersp and prjOrtho against hand-computed matrices; invert against
+ * prjPersp and prjOrtho against hand-computed matrices; inverted() against
  * the product producing identity; determinant on known inputs. Also covers
  * p3m/p4m.
  *
@@ -218,10 +218,8 @@ void testP4mCarriesW() {
 }
 
 void testVector4TimesEqualsMatrixRowVector() {
-  // GMANVector4::operator*=(const GMANMatrix4&) assigns its four results
-  // directly rather than through a GMANVector(*this) temporary -- the
-  // same sliced-temporary bug shape gmanvector4.h's
-  // operator*=(const GMANVector4&) guards against.
+  // GMANVector4::operator*(const GMANMatrix4&) returns all four components,
+  // w included, rather than the three a GMANVector product would.
   //
   // Hand-computed against RiBezierBasis's own matrix, result[j] =
   // sum_i vec[i]*m[i][j] (AGENTS.md's row-vector p*M convention, the same

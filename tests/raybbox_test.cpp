@@ -209,8 +209,8 @@ void testRevolutionPad() {
   auto sphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(unrotated));
   const auto boxMax = sphere.getBBox().getMax();
 
-  // unrotatedPlacement composes trans(3, -2, 7) then concat(scale(1.3,
-  // 0.7, 2.1)), so a point's translation is itself scaled: object corner
+  // unrotatedPlacement composes trans(3, -2, 7) then multiplies by scale(1.3,
+  // 0.7, 2.1), so a point's translation is itself scaled: object corner
   // (2, 2, 2) maps to (2*1.3 + 3*1.3, 2*0.7 + -2*0.7, 2*2.1 + 7*2.1) ==
   // (6.5, 0.0, 18.9).
   constexpr RtFloat kUnpaddedMaxX = 6.5f;

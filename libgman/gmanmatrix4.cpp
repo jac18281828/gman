@@ -125,9 +125,9 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b) {
 
 // RiProjection perspective and orthographic matrix.
 //
-// Consumed via GMANVector4::projTransform / GMANPoint::operator*=, which
-// both compute out[i] = row_i(M).(x,y,z) + M[i][3] -- the convention already
-// in use for the projection stage (see persp(), above, which the RiPerspective
+// Consumed via GMANVector4::projTransform, which computes
+// out[i] = row_i(M).(x,y,z) + M[i][3] -- the convention already in use for
+// the projection stage (see persp(), above, which the RiPerspective
 // transform command builds the same way). w is placed in row 3 so it carries
 // z directly (RenderMan's camera looks down +z) instead of a constant.
 template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {

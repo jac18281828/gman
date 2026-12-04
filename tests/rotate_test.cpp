@@ -25,7 +25,7 @@
  * CTM_new = Local . CTM_old (row-vector convention); reverting that back to
  * CTM_new = CTM_old . Local instead orbits the primitive around the camera.
  *
- * Hand-derived from GMANMatrix4::rot's own matrix (dx,dy,dz)=(0,1,0),
+ * Hand-derived from gman::rot's own matrix (dx,dy,dz)=(0,1,0),
  * angle=90deg maps (x,y,z) -> (z,y,-x), and GMANMatrix4::p3m's row-vector
  * product: the fixture's object-space origin, translated to (1.5,0,0),
  * rotated to (0,0,-1.5), then carried by the pre-WorldBegin

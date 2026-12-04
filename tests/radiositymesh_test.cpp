@@ -433,7 +433,7 @@ void testPolygonArea() {
 
   // Scale first (against the pentagon's own local axes, so its area
   // scales by exactly sx*sy), then rotate and translate: GMANMatrix4's
-  // own p*(A.concat(B)) applies A to a point before B, so the first call
+  // own p * (A * B) applies A to a point before B, so the first call
   // here is the first one a local point meets.
   constexpr RtFloat sx = 1.6f;
   constexpr RtFloat sy = 0.7f;

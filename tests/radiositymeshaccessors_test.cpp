@@ -212,7 +212,7 @@ std::size_t gridNode(SphereGrid const& grid, std::size_t i, std::size_t j) { ret
 void testSphereDensity() {
   const auto radius = 1.5;
   const auto centre = GMANPoint(0.3f, -0.2f, 5.0f);
-  // Rotate, then translate: p * M applies concat's left operand first.
+  // Rotate, then translate: p * M applies the left operand of operator* first.
   auto placement = GMANMatrix4();
   placement = placement * gman::rot<RtFloat>(GMANRadians(31.0), 0.2, 1.0, 0.4);
   auto move = GMANMatrix4();

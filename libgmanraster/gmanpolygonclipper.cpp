@@ -58,7 +58,7 @@ GMANPolygonClipper::GMANPolygonClipper() {
   // against the vertex's raw (un-divided) homogeneous coordinate, so
   // these are the six w-relative half-spaces of the canonical clip
   // volume (-w<=x<=w, -w<=y<=w, -w<=z<=w under the GL-style z mapping
-  // GMANMatrix4::prjPersp/prjOrtho produce) -- each needs a w component
+  // gman::prjPersp and gman::prjOrtho produce) -- each needs a w component
   // of 1, not the 3-vector frustum direction alone, or the "plane" is
   // really just the coordinate-space halved at 0, clipping away anything
   // with that coordinate negative regardless of w.

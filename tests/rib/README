@@ -400,10 +400,10 @@ asserting exit status 0 and one `WARNING: RIE_ILLSTATE`. No trailing
 
 ## malformed/nupatch_singular_ctm.rib
 
-`Scale 1 0 1` collapses the y axis, so `createParametric`'s own
-`invert()` throws `RIE_MATH` on a well-formed `NuPatch`. Registered in
-`tests/nupatch_test.cpp`, asserting exit status 1, `RIE_MATH` in the
-output, and no `LeakSanitizer` report, proving the primitive's stack
+`Scale 1 0 1` collapses the y axis, so `createParametric` throws
+`RIE_MATH` on a well-formed `NuPatch`, since `inverted()` finds the CTM
+singular. Registered in `tests/nupatch_test.cpp`, asserting exit
+status 1, `RIE_MATH` in the output, and no `LeakSanitizer` report, proving the primitive's stack
 transform survives the throw. No trailing `Sphere`, since the throw
 unwinds before one would parse. Not third-party.
 
@@ -511,7 +511,7 @@ no leak and no hang, not with a crash or an infinite loop.
 | File | Exercises |
 |---|---|
 | `display_badtype.rib` | `parseDisplay` copies `"name"` before it validates `"type"` -- a bad token in `"type"`'s place must not leak the already-copied `"name"`. |
-| `stringarray.rib` | A string array with a non-string element, via `TokenVector::toRtTokenArray` -- must release the strings it already duplicated before throwing. |
+| `stringarray.rib` | A string array with a non-string element, via `TokenVector::toStringVector` -- must throw `RIE_SYNTAX` without leaking the strings it already copied. |
 | `truncated.rib` | A RIB stream cut off mid-keyword, no trailing newline -- the tokenizer's main read loops must terminate cleanly at end of input rather than looping or reading past the buffer. |
 | `unbalanced_bracket.rib` | A bracketed array with no closing bracket -- `GMANRIBParse::parseArray` must stop at EOF rather than consuming the rest of the file looking for an absent `]`. |
 | `unterminated_string.rib` | A plain (non-array) string with no closing quote, running to EOF -- `GMANRIBTokenize::parseString` must terminate cleanly at end of input. |
