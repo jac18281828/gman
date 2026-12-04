@@ -70,8 +70,9 @@ std::string formatDuration(std::chrono::seconds duration) {
   return std::format("{}s", split.seconds().count());
 }
 
-std::string progressLine(std::string_view name, RtInt done, RtInt total, std::chrono::seconds elapsed) {
-  const auto head = std::format("{}: {}% ({}/{} rows), {} elapsed", name, percentDone(done, total), done, total,
+std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
+                         std::chrono::seconds elapsed) {
+  const auto head = std::format("{}: {}% ({}/{} {}), {} elapsed", name, percentDone(done, total), done, total, noun,
                                 formatDuration(elapsed));
   if (done <= 0 || done >= total) {
     return head;
@@ -80,8 +81,8 @@ std::string progressLine(std::string_view name, RtInt done, RtInt total, std::ch
   return std::format("{}, ~{} left", head, formatDuration(left));
 }
 
-RowProgress::RowProgress(std::string name, RtInt total)
-    : name(std::move(name)), total(total), start(std::chrono::steady_clock::now()) {}
+RowProgress::RowProgress(std::string name, std::string noun, RtInt total)
+    : name(std::move(name)), noun(std::move(noun)), total(total), start(std::chrono::steady_clock::now()) {}
 
 void RowProgress::operator()(RtInt done) {
   const auto percent = percentDone(done, total);
@@ -90,7 +91,7 @@ void RowProgress::operator()(RtInt done) {
   }
   lastPercent = percent;
   const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start);
-  info("{}", progressLine(name, done, total, elapsed));
+  info("{}", progressLine(name, noun, done, total, elapsed));
 }
 
 } // namespace gman

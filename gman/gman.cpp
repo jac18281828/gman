@@ -125,6 +125,7 @@ int main(int argc, char* argv[]) {
     if (commandLine.radiosity) {
       renderMan.setDefaultIndirectPass("radiosity");
     }
+    renderMan.setDefaultProgress(commandLine.progress);
 
     GMANLog logObj;
 

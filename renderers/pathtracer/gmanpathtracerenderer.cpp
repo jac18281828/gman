@@ -1043,7 +1043,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
               droppedPerRow[rowIndex], misEnabled, ambientPresent);
   };
   if (gman::progressRequested(options)) {
-    auto progress = gman::RowProgress("gmanpathtracer", height);
+    auto progress = gman::RowProgress("gmanpathtracer", "rows", height);
     gman::parallelFor(height, renderRowAt, requestedWorkers, std::ref(progress));
   } else {
     gman::parallelFor(height, renderRowAt, requestedWorkers);

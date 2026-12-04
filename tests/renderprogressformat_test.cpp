@@ -22,7 +22,7 @@
  */
 
 /*
- * The progress line and its durations, as pure functions of the row counts
+ * The progress line and its durations, as pure functions of the counts
  * and the elapsed time, and the option that asks for the line.
  */
 
@@ -45,15 +45,24 @@ void testDurations() {
 }
 
 void testLines() {
-  check(gman::progressLine("gmanpathtracer", 1432, 3072, std::chrono::seconds{4320}) ==
+  check(gman::progressLine("gmanpathtracer", "rows", 1432, 3072, std::chrono::seconds{4320}) ==
             "gmanpathtracer: 46% (1432/3072 rows), 1h12m elapsed, ~1h22m left",
         "a line in progress names its percent, counts, elapsed time and time left");
-  check(gman::progressLine("gmanpathtracer", 3072, 3072, std::chrono::seconds{4320}) ==
+  check(gman::progressLine("gmanpathtracer", "rows", 3072, 3072, std::chrono::seconds{4320}) ==
             "gmanpathtracer: 100% (3072/3072 rows), 1h12m elapsed",
         "the 100% line has no time left");
-  check(gman::progressLine("gmanraytracer", 24, 48, std::chrono::seconds{10}) ==
+  check(gman::progressLine("gmanraytracer", "rows", 24, 48, std::chrono::seconds{10}) ==
             "gmanraytracer: 50% (24/48 rows), 10s elapsed, ~10s left",
         "the time left scales elapsed by the rows remaining over the rows done");
+}
+
+void testNoun() {
+  check(gman::progressLine("gmanzbuffer", "surfaces", 3, 12, std::chrono::seconds{6}) ==
+            "gmanzbuffer: 25% (3/12 surfaces), 6s elapsed, ~18s left",
+        "a line counts the noun it is given");
+  check(gman::progressLine("gmanzbuffer", "surfaces", 12, 12, std::chrono::seconds{6}) ==
+            "gmanzbuffer: 100% (12/12 surfaces), 6s elapsed",
+        "the 100% line counts the noun it is given");
 }
 
 void testOption() {
@@ -78,6 +87,7 @@ void testOption() {
 int main() {
   testDurations();
   testLines();
+  testNoun();
   testOption();
 
   return checkSummary("the progress line and its option hold their contract");

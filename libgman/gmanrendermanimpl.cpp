@@ -315,6 +315,9 @@ RtVoid GMANRenderManImpl::RiBegin(RtToken name) {
   if (defaultIndirectPass) {
     getOptions().setIndirectPass(*defaultIndirectPass);
   }
+  if (defaultProgress) {
+    getOptions().setNamedOption("statistics", "progress", std::vector<RtInt>{1});
+  }
 }
 
 RtVoid GMANRenderManImpl::RiEnd(RtVoid) {
@@ -342,6 +345,8 @@ RtVoid GMANRenderManImpl::reportNoRendererOnce() {
 RtVoid GMANRenderManImpl::setBitDepth(gman::BitDepth depth) { bitDepth = depth; }
 
 RtVoid GMANRenderManImpl::setDefaultIndirectPass(std::string const& name) { defaultIndirectPass = name; }
+
+RtVoid GMANRenderManImpl::setDefaultProgress(bool progress) { defaultProgress = progress; }
 
 RtVoid GMANRenderManImpl::RiFrameBegin(RtInt /*frame*/) { enterMode(F); }
 

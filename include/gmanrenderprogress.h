@@ -37,16 +37,18 @@ GMAN_EXPORT bool progressRequested(GMANOptions const& options);
 
 GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 
-GMAN_EXPORT std::string progressLine(std::string_view name, RtInt done, RtInt total, std::chrono::seconds elapsed);
+GMAN_EXPORT std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
+                                     std::chrono::seconds elapsed);
 
 class GMAN_EXPORT RowProgress {
 public:
-  RowProgress(std::string name, RtInt total);
+  RowProgress(std::string name, std::string noun, RtInt total);
 
   void operator()(RtInt done);
 
 private:
   std::string name;
+  std::string noun;
   RtInt total;
   RtInt lastPercent = 0;
   std::chrono::steady_clock::time_point start;

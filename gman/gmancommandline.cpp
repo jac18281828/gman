@@ -78,6 +78,8 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
   app.add_flag(
       radiosityFlag, into.radiosity,
       "Add the radiosity pass to the ray tracer, the renderer when -r names none; GMAN_RADIOSITY=1 does the same");
+  app.add_flag("--progress", into.progress,
+               "Log progress lines as a render runs, as Option \"statistics\" \"integer progress\" [1] does");
   app.add_option("--bit-depth", into.bitDepth,
                  "Sample depth of TIFF, PNG and PNM output when the RIB sets no Quantize: 8 (the default) or 16")
       ->type_name("BITS")

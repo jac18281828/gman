@@ -46,7 +46,7 @@ std::vector<int> percentsLogged(RtInt total) {
   setLogFile(path.c_str());
   setScreenOutput(false);
 
-  gman::RowProgress progress(kName, total);
+  gman::RowProgress progress(kName, "rows", total);
   for (RtInt done = 1; done <= total; ++done) {
     progress(done);
   }

@@ -77,6 +77,10 @@ private:
   // applies it before the RIB's own Option can replace it
   std::optional<std::string> defaultIndirectPass;
 
+  // true when the command line asked for progress lines from every RIB of the
+  // run; RiBegin applies it as Option "statistics" "integer progress" [1]
+  bool defaultProgress = false;
+
   // true once the missing-renderer report has been raised for the current
   // RiBegin, so a failed load reports once
   bool noRendererReported = false;
@@ -108,6 +112,11 @@ public:
   // it began with Option "render" "string indirect" [name]. The RIB's own such
   // Option replaces it. RiEnd and frames leave it alone.
   RtVoid setDefaultIndirectPass(std::string const& name);
+
+  // Turns on progress lines for every RIB of this object's run, as if it began
+  // with Option "statistics" "integer progress" [1]. The RIB's own such Option
+  // replaces it. RiEnd and frames leave it alone.
+  RtVoid setDefaultProgress(bool progress);
 
   /* Declare Shading Language variable */
   RtToken RiDeclare(const char* name, const char* declaration) override;

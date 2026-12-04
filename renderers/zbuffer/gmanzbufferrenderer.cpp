@@ -25,7 +25,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <memory>
+#include <optional>
 
 #include "gmanarealightwarning.h"
 #include "gmanattributes.h"
@@ -45,6 +47,7 @@
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"
 #include "gmanrenderer.h"
+#include "gmanrenderprogress.h"
 #include "gmanshading.h"
 #include "gmantransform.h"
 #include "gmantypes.h"
@@ -513,6 +516,20 @@ void GMANZBufferRenderer::drawEdgeList(void) {
   }
 }
 
+namespace {
+
+RtInt surfaceCount(GMANWorld const& world) {
+  auto count = RtInt{0};
+  for (auto const& object : world.ofType<GMANObject>()) {
+    for (auto const& body : object.bodies()) {
+      count += static_cast<RtInt>(std::ranges::distance(body.surfaces()));
+    }
+  }
+  return count;
+}
+
+} // namespace
+
 RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    const GMANOptions& options, const GMANAttributes& /*attributes*/) {
 
@@ -554,6 +571,12 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
 
   debug("GMANZBufferRenderer::render");
 
+  auto progress = std::optional<gman::RowProgress>();
+  if (gman::progressRequested(options)) {
+    progress.emplace("gmanzbuffer", "surfaces", surfaceCount(world));
+  }
+  auto surfacesDone = RtInt{0};
+
   // render each object
   for (auto const& object : world.ofType<GMANObject>()) {
     for (auto const& body : object.bodies()) {
@@ -574,6 +597,9 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
               render(outPoly);
             }
           }
+        }
+        if (progress) {
+          (*progress)(++surfacesDone);
         }
       }
     }

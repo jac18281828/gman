@@ -515,7 +515,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
              areaLights);
   };
   if (gman::progressRequested(options)) {
-    auto progress = gman::RowProgress("gmanraytracer", height);
+    auto progress = gman::RowProgress("gmanraytracer", "rows", height);
     gman::parallelFor(height, shadeRowAt, requestedWorkers, std::ref(progress));
   } else {
     gman::parallelFor(height, shadeRowAt, requestedWorkers);

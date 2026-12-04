@@ -3001,11 +3001,12 @@ set_tests_properties(renderprogressrows PROPERTIES
   TIMEOUT 30)
 
 # Option "statistics" "integer progress" [1] makes the ray and path tracers log one
-# line per whole percent of rows, ending at 100%, and leaves the image unchanged.
-# See tests/renderprogress_test.cpp.
+# line per whole percent of rows, ending at 100%, and leaves the image unchanged;
+# --progress does the same for a RIB that sets no option, under the z-buffer too,
+# which counts surfaces. See tests/renderprogress_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_renderprogress renderprogress_test.cpp)
-  add_dependencies(gman_renderprogress gman_raytracer gman_pathtracer gman_matte)
+  add_dependencies(gman_renderprogress gman_zbuffer gman_raytracer gman_pathtracer gman_matte)
 
   set(GMAN_RENDERPROGRESS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/renderprogress-run")
   file(MAKE_DIRECTORY "${GMAN_RENDERPROGRESS_WORKDIR}")
@@ -3013,7 +3014,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_test(NAME renderprogress
     COMMAND gman_renderprogress $<TARGET_FILE:gman_cli>
                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib"
-                                gmanraytracer gmanpathtracer
+                                gmanraytracer gmanpathtracer gmanzbuffer
     WORKING_DIRECTORY "${GMAN_RENDERPROGRESS_WORKDIR}")
   set_tests_properties(renderprogress PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
