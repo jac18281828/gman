@@ -43,7 +43,8 @@
  *       smallest normal and its neighbours;
  *    exponent spread: exponents 2^130 to 2^253 apart across one case's
  *       coordinates, and offsets of a few steps from points of 22 bits;
- *    signed zeros: each zero coordinate as +0 or -0;
+ *    signed zeros: each zero coordinate as +0 or -0, the family asserted to
+ *       hold a -0;
  *    singular cases: coincident points, collinear a, b and c with p anywhere,
  *       p at each vertex, and p on each edge and its extension, all exactly 0;
  *    the filter threshold: steps of p along a plane that put the filter's
@@ -1302,6 +1303,7 @@ Tally testSignedZeros(Budget budget) {
     }
   }
   reportFamily(tally);
+  check(tally.negativeZeros > 0, tally.name + ": the family holds a negative zero");
   return tally;
 }
 
