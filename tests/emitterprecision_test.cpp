@@ -742,6 +742,15 @@ struct InPlaneTally {
   std::size_t naiveNonzero = 0;
   std::size_t floatInexact = 0;
   std::size_t floatNormalAdmits = 0;
+
+  void add(InPlaneTally const& other) {
+    faces += other.faces;
+    aloneDraws += other.aloneDraws;
+    besideAdds += other.besideAdds;
+    naiveNonzero += other.naiveNonzero;
+    floatInexact += other.floatInexact;
+    floatNormalAdmits += other.floatNormalAdmits;
+  }
 };
 
 void printFace(std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
@@ -751,48 +760,70 @@ void printFace(std::vector<GMANPoint> const& loop, GMANPoint const& receiver) {
   std::printf("    receiver (%a, %a, %a)\n", receiver.getX(), receiver.getY(), receiver.getZ());
 }
 
+bool readsInFrontOfFloatPlane(GMANPoint const& corner, GMANVector const& normal, GMANPoint const& receiver) {
+  const auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(receiver.getX()) - corner.getX(),
+                                                 static_cast<WideReal>(receiver.getY()) - corner.getY(),
+                                                 static_cast<WideReal>(receiver.getZ()) - corner.getZ());
+  return toReceiver.dot(gman::Vector<WideReal>(normal)) > 0;
+}
+
+InPlaneTally readWinding(std::vector<GMANPoint> const& loop, GMANPoint const& receiver, gman::Emitter const& square) {
+  const auto alone = MeshEmitter({loop});
+  const auto beside = MeshEmitter({squareLoop(1.0f, 0.0f), loop});
+  auto const& normal = alone.mesh->getFace(0).getPlaneNormal();
+  const auto aloneSilent = silentFrom(alone.emitter(), receiver, meanOf(loop));
+  const auto besideAdds =
+      addsNothing(readTriangleTerm(beside.emitter(), square, receiver, GMANPoint(0.5f, 0.0f, 0.25f)));
+  auto reading = InPlaneTally{};
+  reading.aloneDraws = aloneSilent ? 0 : 1;
+  reading.besideAdds = besideAdds ? 0 : 1;
+  for (auto fan = std::size_t{1}; fan + 1 < loop.size(); ++fan) {
+    reading.naiveNonzero += naiveDeterminant(loop[0], loop[fan], loop[fan + 1], receiver) != 0 ? 1 : 0;
+    reading.floatNormalAdmits += (fan >= 2 && readsInFrontOfFloatPlane(loop[0], normal, receiver)) ? 1 : 0;
+    if (differenceIsInexactInFloat(loop[0], loop[fan]) || differenceIsInexactInFloat(loop[0], receiver)) {
+      ++reading.floatInexact;
+    }
+  }
+  return reading;
+}
+
+InPlaneTally readFace(InPlaneFace const& face, gman::Emitter const& square, char const* name, std::size_t index,
+                      std::size_t& printed) {
+  auto reading = InPlaneTally{};
+  reading.faces = 1;
+  for (const auto reversed : {false, true}) {
+    auto loop = face.loop;
+    if (reversed) {
+      std::ranges::reverse(loop);
+    }
+    const auto winding = readWinding(loop, face.receiver, square);
+    reading.add(winding);
+    if (winding.aloneDraws + winding.besideAdds > 0 && printed++ < 2) {
+      std::printf("  FAIL %s, face %zu%s\n", name, index, reversed ? ", reversed" : "");
+      printFace(loop, face.receiver);
+    }
+  }
+  return reading;
+}
+
+InPlaneTally readFaces(std::size_t sides, char const* name, Generator& generator, gman::Emitter const& square) {
+  auto tally = InPlaneTally{};
+  auto printed = std::size_t{0};
+  for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
+    const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
+    if (face) {
+      tally.add(readFace(*face, square, name, i, printed));
+    }
+  }
+  return tally;
+}
+
 void testInPlaneFaces() {
   const auto square = MeshEmitter({squareLoop(1.0f, 0.0f)});
   auto generator = Generator(12);
   for (auto const& [sides, name] : {std::pair{std::size_t{3}, "triangle"}, std::pair{std::size_t{4}, "quad"},
                                     std::pair{std::size_t{5}, "pentagon"}}) {
-    auto tally = InPlaneTally{};
-    auto printed = std::size_t{0};
-    for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
-      const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
-      if (!face) {
-        continue;
-      }
-      ++tally.faces;
-      for (const auto reversed : {false, true}) {
-        auto loop = face->loop;
-        if (reversed) {
-          std::ranges::reverse(loop);
-        }
-        const auto alone = MeshEmitter({loop});
-        const auto beside = MeshEmitter({squareLoop(1.0f, 0.0f), loop});
-        auto const& normal = alone.mesh->getFace(0).getPlaneNormal();
-        const auto aloneSilent = silentFrom(alone.emitter(), face->receiver, meanOf(loop));
-        const auto besideAdds = addsNothing(
-            readTriangleTerm(beside.emitter(), square.emitter(), face->receiver, GMANPoint(0.5f, 0.0f, 0.25f)));
-        tally.aloneDraws += aloneSilent ? 0 : 1;
-        tally.besideAdds += besideAdds ? 0 : 1;
-        if ((!aloneSilent || !besideAdds) && printed++ < 2) {
-          std::printf("  FAIL %s, face %zu%s\n", name, i, reversed ? ", reversed" : "");
-          printFace(loop, face->receiver);
-        }
-        for (auto fan = std::size_t{1}; fan + 1 < loop.size(); ++fan) {
-          tally.naiveNonzero += naiveDeterminant(loop[0], loop[fan], loop[fan + 1], face->receiver) != 0 ? 1 : 0;
-          const auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(face->receiver.getX()) - loop[0].getX(),
-                                                         static_cast<WideReal>(face->receiver.getY()) - loop[0].getY(),
-                                                         static_cast<WideReal>(face->receiver.getZ()) - loop[0].getZ());
-          tally.floatNormalAdmits += (fan >= 2 && toReceiver.dot(gman::Vector<WideReal>(normal)) > 0) ? 1 : 0;
-          if (differenceIsInexactInFloat(loop[0], loop[fan]) || differenceIsInexactInFloat(loop[0], face->receiver)) {
-            ++tally.floatInexact;
-          }
-        }
-      }
-    }
+    const auto tally = readFaces(sides, name, generator, square.emitter());
     std::printf("  tilted %s with float corners and receivers exactly in its plane: %zu faces; %zu alone draw, %zu add "
                 "to the square; the naive determinant is nonzero for %zu fan triangles, a float difference is inexact "
                 "for %zu, the float normal admits %zu past the first\n",

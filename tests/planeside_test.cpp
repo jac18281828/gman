@@ -92,6 +92,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -123,7 +124,6 @@ constexpr std::size_t kReportedMismatches = 4;
 constexpr WideReal kWindowLimit = 0x1p339;
 constexpr WideReal kWindowUnit = 0x1p-358;
 constexpr std::int64_t kFullMantissa = (std::int64_t{1} << kDigits) - 1;
-constexpr std::int64_t kFloatFullMantissa = (std::int64_t{1} << kFloatDigits) - 1;
 constexpr int kTopExponent = 286;
 constexpr int kBottomExponent = -358;
 constexpr int kFloatHighExponent = 104;
@@ -983,22 +983,17 @@ LatticeQuad steppedLattice(LatticeQuad k, std::size_t axis, std::int64_t directi
   return k;
 }
 
-std::int64_t extremeEntry(Generator& generator) {
-  constexpr auto choices = std::array<std::int64_t, 8>{0,
-                                                       1,
-                                                       2,
-                                                       std::int64_t{1} << (kDigits - 1),
-                                                       (std::int64_t{1} << (kDigits - 1)) + 1,
-                                                       kFullMantissa - 1,
-                                                       kFullMantissa,
-                                                       3};
+std::int64_t extremeEntry(Generator& generator, int digits) {
+  const auto lowest = std::int64_t{1} << (digits - 1);
+  const auto full = (std::int64_t{1} << digits) - 1;
+  const auto choices = std::array<std::int64_t, 8>{0, 1, 2, lowest, lowest + 1, full - 1, full, 3};
   const auto value = choices[static_cast<std::size_t>(generator.between(0, 7))];
   return generator.between(0, 1) == 0 ? -value : value;
 }
 
-LatticeQuad extremeLattice(Generator& generator) {
-  const auto point = [&generator]() {
-    return Lattice{extremeEntry(generator), extremeEntry(generator), extremeEntry(generator)};
+LatticeQuad extremeLattice(Generator& generator, int digits) {
+  const auto point = [&generator, digits]() {
+    return Lattice{extremeEntry(generator, digits), extremeEntry(generator, digits), extremeEntry(generator, digits)};
   };
   return {point(), point(), point(), point()};
 }
@@ -1033,7 +1028,7 @@ Tally testWindowScale(std::string const& name, std::uint64_t seed, std::size_t c
     recordWithLatticeNeighbours(tally, coplanarLattice(generator, reach, reach / 8), exponents);
     const auto rows = smallDeterminantRows(generator, reach / 8, generator.between(-2, 2));
     record(tally, scaledQuad(rowsQuad(drawLattice(generator, reach), rows), exponents));
-    record(tally, scaledQuad(extremeLattice(generator), exponents));
+    record(tally, scaledQuad(extremeLattice(generator, kDigits), exponents));
   }
   reportFamily(tally);
   return tally;
@@ -1152,26 +1147,6 @@ Exponents spreadExponents(Generator& generator, int spread) {
   return exponents;
 }
 
-std::int64_t extremeFloatEntry(Generator& generator) {
-  constexpr auto choices = std::array<std::int64_t, 8>{0,
-                                                       1,
-                                                       2,
-                                                       std::int64_t{1} << (kFloatDigits - 1),
-                                                       (std::int64_t{1} << (kFloatDigits - 1)) + 1,
-                                                       kFloatFullMantissa - 1,
-                                                       kFloatFullMantissa,
-                                                       3};
-  const auto value = choices[static_cast<std::size_t>(generator.between(0, 7))];
-  return generator.between(0, 1) == 0 ? -value : value;
-}
-
-LatticeQuad extremeFloatLattice(Generator& generator) {
-  const auto point = [&generator]() {
-    return Lattice{extremeFloatEntry(generator), extremeFloatEntry(generator), extremeFloatEntry(generator)};
-  };
-  return {point(), point(), point(), point()};
-}
-
 void negateAxis(LatticeQuad& k, Rows& rows, std::size_t axis) {
   for (auto& point : k) {
     point[axis] = -point[axis];
@@ -1226,7 +1201,7 @@ Tally testFloatScale(std::string const& name, std::uint64_t seed, std::size_t co
     }
     recordWithLatticeNeighbours(tally, coplanarLattice(generator, reach, reach / 4), exponents);
     recordRows(tally, generator, exponents, reach);
-    record(tally, scaledQuad(extremeFloatLattice(generator), exponents));
+    record(tally, scaledQuad(extremeLattice(generator, kFloatDigits), exponents));
   }
   reportFamily(tally);
   return tally;
@@ -1438,9 +1413,10 @@ Tally testNonFinite(Budget budget) {
                                randomExponents(generator, kFloatLowExponent, 60)));
     const auto rows = smallDeterminantRows(generator, std::int64_t{1} << 21, generator.between(-2, 2));
     bases.push_back(scaledQuad(rowsQuad(drawLattice(generator, std::int64_t{1} << 21), rows), sameExponents(-20)));
+    bases.push_back(scaledQuad(extremeLattice(generator, kFloatDigits),
+                               randomExponents(generator, kFloatLowExponent, kFloatHighExponent)));
     bases.push_back(
-        scaledQuad(extremeFloatLattice(generator), randomExponents(generator, kFloatLowExponent, kFloatHighExponent)));
-    bases.push_back(scaledQuad(extremeLattice(generator), randomExponents(generator, kBottomExponent, kTopExponent)));
+        scaledQuad(extremeLattice(generator, kDigits), randomExponents(generator, kBottomExponent, kTopExponent)));
   }
   const auto values =
       std::array<WideReal, 3>{std::numeric_limits<WideReal>::quiet_NaN(), std::numeric_limits<WideReal>::infinity(),
@@ -1617,16 +1593,14 @@ Budget budgetFor(int argc, char** argv) {
   return {std::max<std::size_t>(1, cases / kDefaultCases)};
 }
 
-} // namespace
+struct Families {
+  std::vector<Tally> all;
+  Tally grids;
+  Tally floatRows;
+  Tally threshold;
+};
 
-int main(int argc, char** argv) {
-  const auto budget = budgetFor(argc, argv);
-  std::printf("  budget: %zu times the default cases of each family\n", budget.multiplier);
-  testOracle();
-  testOracleCapacity();
-  testKnownCases();
-  testHardCases();
-
+Families runFamilies(Budget budget) {
   auto all = std::vector<Tally>{};
   all.push_back(testLatticePlanes(kFineUnit, kFineReach, 2, "double lattice planes", budget));
   all.push_back(testLatticePlanes(kFloatUnit, kFloatReach, 3, "float lattice planes", budget));
@@ -1687,12 +1661,16 @@ int main(int argc, char** argv) {
   all.push_back(testUnderflowRegion(budget));
   all.push_back(testPropertyFuzz(budget));
 
+  return {std::move(all), grids, floatRows, threshold};
+}
+
+void checkFamilies(Families const& families) {
   auto naiveWrong = std::size_t{0};
   auto naiveWrongAtZero = std::size_t{0};
   auto cases = std::size_t{0};
   auto scalings = std::size_t{0};
   auto translations = std::size_t{0};
-  for (auto const& tally : all) {
+  for (auto const& tally : families.all) {
     naiveWrong += tally.naiveWrong;
     naiveWrongAtZero += tally.naiveWrongAtZero;
     cases += tally.cases;
@@ -1703,17 +1681,29 @@ int main(int argc, char** argv) {
   std::printf("  all families: %zu cases, the naive determinant wrong on %zu, %zu of them nonzero at an exact 0\n",
               cases, naiveWrong, naiveWrongAtZero);
   std::printf("  properties: %zu scalings and %zu exact translations checked\n", scalings, translations);
-  check(grids.naiveWrong > 0, "grids: at least one case defeats the naive determinant");
+  check(families.grids.naiveWrong > 0, "grids: at least one case defeats the naive determinant");
   check(naiveWrongAtZero > 0, "at least one case reads nonzero in the naive determinant at an exact 0");
-  check(floatRows.naiveWrong > 0, "float rows: the naive determinant errs on some case");
-  check(floatRows.exactNonzero > 0, "float rows: the exact path decides some nonzero sign");
+  check(families.floatRows.naiveWrong > 0, "float rows: the naive determinant errs on some case");
+  check(families.floatRows.exactNonzero > 0, "float rows: the exact path decides some nonzero sign");
   std::printf(
       "  filter threshold: %zu cases within a factor of two below the bound (the exact path), %zu above it (the "
       "filter)\n",
-      threshold.belowBound, threshold.aboveBound);
-  check(threshold.belowBound > 0 && threshold.aboveBound > 0,
+      families.threshold.belowBound, families.threshold.aboveBound);
+  check(families.threshold.belowBound > 0 && families.threshold.aboveBound > 0,
         "filter threshold: cases fall within a factor of two of the bound on both sides");
   check(scalings > 0 && translations > 0, "properties: scalings and exact translations were checked");
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+  const auto budget = budgetFor(argc, argv);
+  std::printf("  budget: %zu times the default cases of each family\n", budget.multiplier);
+  testOracle();
+  testOracleCapacity();
+  testKnownCases();
+  testHardCases();
+  checkFamilies(runFamilies(budget));
 
   return checkSummary("gman::planeSide gives the exact sign where the naive determinant does not");
 }
