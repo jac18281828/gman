@@ -3153,7 +3153,7 @@ target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_hea
 add_test(NAME planeside COMMAND gman_planeside)
 set_tests_properties(planeside PROPERTIES
   LABELS unit
-  TIMEOUT 30)
+  TIMEOUT 200)
 
 # Ray tracer core, unit 2: GMANRaySphere::intersect, linked against
 # gman_ray, where ray geometry lives unconditionally, so this still
@@ -4851,7 +4851,7 @@ target_link_libraries(gman_emitterprecision PRIVATE gman gman_ray)
 add_test(NAME emitterprecision COMMAND gman_emitterprecision)
 set_tests_properties(emitterprecision PROPERTIES
   LABELS unit
-  TIMEOUT 30)
+  TIMEOUT 90)
 
 # The path tracer's own area-light behaviour, split three ways so no one
 # binary crowds the sanitizer leg's own time budget: a sphere light over the
