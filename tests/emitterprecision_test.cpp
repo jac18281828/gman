@@ -40,19 +40,22 @@
  *    square cut by a face of width 1e-6, seen from 20000, report 1 over the
  *    square's solid angle 4 asin(0.25 / (0.25 + d^2)): the sliver's directions
  *    nearly coincide and the mesh still draws.
- * edges of a tilted face: a receiver exactly on an edge of a tilted triangle,
- *    which sits beside the square of half-side 1, adds nothing to the mesh: the
- *    mesh draws nothing or every accepted draw reports the pdf the square
- *    alone gives from that receiver, and lightSolidAnglePdf agrees. The
- *    triangle alone draws nothing. The receivers are the midpoints and a
- *    quarter point of its edges and, for three directions w, the point w on
- *    the edge from the origin to 4 w of a triangle of either winding.
+ * a tilted face: a receiver exactly on an edge of a tilted triangle, or exactly
+ *    in its plane inside it, adds nothing to the mesh when the triangle sits
+ *    beside the square of half-side 1: the mesh draws nothing or every
+ *    accepted draw reports the pdf the square alone gives from that receiver,
+ *    and lightSolidAnglePdf agrees. The triangle alone draws nothing. The
+ *    receivers are the midpoints and a quarter point of its edges, three
+ *    points in its plane inside it, for a triangle of either winding, and,
+ *    for three directions w, the point w on the edge from the origin to 4 w
+ *    of a triangle of either winding. A receiver at the triangle's vertex
+ *    lies in its plane too, so the square beside it still draws: at least
+ *    one draw is accepted, and every accepted draw and lightSolidAnglePdf
+ *    report the pdf the square alone gives.
  * degenerate: a receiver at a triangle's vertex, on its edge, in its plane
  *    outside it and behind it, over a mesh of equal vertices and of collinear
- *    ones, in a disk's plane and behind it, at a sphere's centre and on its
- *    surface, and at a vertex of a tilted triangle beside a square, which the
- *    triangle's rounded plane normal puts in front of its plane, sees no solid
- *    angle: sample answers zero in every field and
+ *    ones, in a disk's plane and behind it, and at a sphere's centre and on
+ *    its surface, sees no solid angle: sample answers zero in every field and
  *    lightSolidAnglePdf answers 0 for a hit on the emitter whose normal
  *    points at the receiver.
  */
@@ -259,6 +262,24 @@ void checkTriangleTerm(gman::Emitter const& mesh, gman::Emitter const& square, G
         label + ": lightSolidAnglePdf answers 0 where no draw is accepted, else the square alone's pdf");
 }
 
+void checkSquareAlone(gman::Emitter const& mesh, gman::Emitter const& square, GMANPoint const& p, GMANPoint const& hit,
+                      std::string const& label) {
+  const auto draws = gridDraws(mesh, p);
+  const auto reference = firstAcceptedPdf(gridDraws(square, p));
+  check(allFinite(draws), label + ": every field of every draw is finite");
+  check(reference > 0, label + ": the square alone draws");
+  if (!(reference > 0)) {
+    return;
+  }
+  const auto reading = readAgainst(draws, reference);
+  const auto pdf = gman::lightSolidAnglePdf(mesh, p, hit, normalPointingAt(p, hit));
+  const auto pdfError = std::fabs(static_cast<WideReal>(pdf) - reference) / reference;
+  report(label, reading, pdfError);
+  check(reading.accepted > 0, label + ": at least one draw is accepted");
+  check(reading.worst <= kEdgeTolerance, label + ": every accepted draw reports the pdf the square alone gives");
+  check(pdfError <= kEdgeTolerance, label + ": lightSolidAnglePdf answers the square alone's pdf");
+}
+
 void checkDegenerate(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, std::string const& label) {
   const auto draws = gridDraws(emitter, p);
   auto zeros = true;
@@ -363,6 +384,20 @@ void testTiltedFaceEdges() {
   }
 }
 
+void testTiltedFacePlane() {
+  const auto v0 = GMANPoint(0.0f, 0.0f, 0.0f);
+  const auto v1 = GMANPoint(0.25f, 0.25f, 1.0f);
+  const auto v2 = GMANPoint(0.0f, 0.5f, -1.0f);
+  const auto receivers = std::vector<std::pair<GMANPoint, std::string>>{
+      {GMANPoint(0.0625f, 0.1875f, 0.0f), "inside it in its plane at (0.0625, 0.1875, 0)"},
+      {GMANPoint(0.125f, 0.25f, 0.25f), "inside it in its plane at (0.125, 0.25, 0.25)"},
+      {GMANPoint(0.03125f, 0.28125f, -0.375f), "inside it in its plane at (0.03125, 0.28125, -0.375)"}};
+  for (auto const& [p, name] : receivers) {
+    checkTiltedEdge({v0, v1, v2}, p, name);
+    checkTiltedEdge({v0, v2, v1}, p, name + ", reversed winding");
+  }
+}
+
 void testDegenerateReceivers() {
   const auto triangle = MeshEmitter({triangleLoop(1.0f)});
   const auto centroid = GMANPoint(0.0f, 0.0f, -1.0f / 3.0f);
@@ -383,8 +418,9 @@ void testDegenerateReceivers() {
   const auto vertex = GMANPoint(0.25f, 0.25f, 1.0f);
   const auto tilted =
       MeshEmitter({squareLoop(1.0f, 0.0f), {GMANPoint(0.0f, 0.0f, 0.0f), vertex, GMANPoint(0.0f, 0.5f, -1.0f)}});
-  checkDegenerate(tilted.emitter(), vertex, GMANPoint(0.5f, 0.0f, 0.25f),
-                  "square beside a tilted triangle, receiver at the triangle's vertex");
+  const auto square = MeshEmitter({squareLoop(1.0f, 0.0f)});
+  checkSquareAlone(tilted.emitter(), square.emitter(), vertex, GMANPoint(0.5f, 0.0f, 0.25f),
+                   "square beside a tilted triangle, receiver at the triangle's vertex");
 
   const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4());
   checkDegenerate(disk.emitter(), GMANPoint(0.5f, 0.0f, 0.0f), GMANPoint(-0.5f, 0.0f, 0.0f),
@@ -405,6 +441,7 @@ int main() {
   testNearPlane();
   testFarReceivers();
   testTiltedFaceEdges();
+  testTiltedFacePlane();
   testDegenerateReceivers();
 
   return checkSummary(

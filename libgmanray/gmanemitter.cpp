@@ -42,6 +42,7 @@
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
+#include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanraydisk.h"
 #include "gmanrayoccluder.h"
@@ -492,17 +493,21 @@ void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, RtFl
 // The solid angle from p of face's fan triangle (v0, v[i], v[i + 1]): 0
 // unless its area is positive, p lies strictly on the face's emitting side
 // and that solid angle is finite and positive; empty where triangleSolidAngle
-// is.
+// is. planeSide decides the side exactly: a positive area winds the triangle
+// with the face, so +1 is the emitting side, and a receiver in the plane,
+// which sees the triangle edge-on, gets none of it.
 std::optional<WideReal> fanTriangleSolidAngle(GMANRayPolygon const& face, std::size_t i, WideVector const& p) {
   if (!(fanTriangleArea(face, i) > 0.0)) {
     return 0.0;
   }
   auto const& loop = face.getOuterLoop();
   const auto v0 = widePoint(loop[0]);
-  if (!((p - v0).dot(WideVector(face.getPlaneNormal())) > 0.0)) {
+  const auto v1 = widePoint(loop[i]);
+  const auto v2 = widePoint(loop[i + 1]);
+  if (planeSide(v0, v1, v2, p) != 1) {
     return 0.0;
   }
-  return triangleSolidAngle(p, v0, widePoint(loop[i]), widePoint(loop[i + 1]));
+  return triangleSolidAngle(p, v0, v1, v2);
 }
 
 // The sum of face's fan triangles' solid angles from p; 0 for a degenerate
