@@ -267,8 +267,11 @@ inline Readings collectReadings(GMANFrameBuffer const& ray, GMANFrameBuffer cons
 inline void checkReadings(Readings const& readings, double expected, std::size_t dropped, std::string const& label,
                           std::string const& what) {
   check(dropped == 0, label + ": the path tracer drops no path");
-  check(readings.ray[0].size() >= kMinCoveredPixels,
-        std::format("{}: at least {} pixels are measured in both renderers", label, kMinCoveredPixels));
+  const auto measured = readings.ray[0].size() >= kMinCoveredPixels;
+  check(measured, std::format("{}: at least {} pixels are measured in both renderers", label, kMinCoveredPixels));
+  if (!measured) {
+    return;
+  }
   for (auto c = 0; c < 3; ++c) {
     const auto rayStat = meanStderr(readings.ray[c]);
     const auto pathStat = meanStderr(readings.path[c]);
