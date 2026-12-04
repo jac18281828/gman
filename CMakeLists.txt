@@ -231,6 +231,7 @@ add_library(gman SHARED
   libgman/gmanrenderer.cpp
   libgman/gmanrenderman.cpp
   libgman/gmanrendermanimpl.cpp
+  libgman/gmanrenderprogress.cpp
   libgman/gmanribparse.cpp
   libgman/gmanribtokenize.cpp
   libgman/gmansamplebuffer.cpp
@@ -326,8 +327,7 @@ add_library(gman_ray SHARED
   libgmanray/gmanrayprimitivefactory.cpp
   libgmanray/gmanrayquartic.cpp
   libgmanray/gmanraysphere.cpp
-  libgmanray/gmanraytorus.cpp
-  libgmanray/gmanrenderprogress.cpp)
+  libgmanray/gmanraytorus.cpp)
 
 # gman::planeSide's expansion arithmetic needs each operation rounded as
 # written, so the file compiles with -ffp-contract=off, which governs that file

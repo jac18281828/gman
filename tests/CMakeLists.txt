@@ -2983,7 +2983,7 @@ set_tests_properties(parallel PROPERTIES
 # The progress line: the formatter, its durations and the option that asks for it.
 # See tests/renderprogressformat_test.cpp.
 add_executable(gman_renderprogressformat renderprogressformat_test.cpp)
-target_link_libraries(gman_renderprogressformat PRIVATE gman gman_ray)
+target_link_libraries(gman_renderprogressformat PRIVATE gman)
 
 add_test(NAME renderprogressformat COMMAND gman_renderprogressformat)
 set_tests_properties(renderprogressformat PROPERTIES
@@ -2993,7 +2993,7 @@ set_tests_properties(renderprogressformat PROPERTIES
 # RowProgress logs one line per whole percent, however many rows finish between two.
 # See tests/renderprogressrows_test.cpp.
 add_executable(gman_renderprogressrows renderprogressrows_test.cpp)
-target_link_libraries(gman_renderprogressrows PRIVATE gman gman_ray)
+target_link_libraries(gman_renderprogressrows PRIVATE gman)
 
 add_test(NAME renderprogressrows COMMAND gman_renderprogressrows)
 set_tests_properties(renderprogressrows PROPERTIES

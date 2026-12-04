@@ -27,19 +27,19 @@
 #include <string>
 #include <string_view>
 
-#include "gman/rayexport.h"
+#include "gman/export.h"
 #include "gmanoptions.h"
 #include "ri.h"
 
 namespace gman {
 
-GMANRAY_EXPORT bool progressRequested(GMANOptions const& options);
+GMAN_EXPORT bool progressRequested(GMANOptions const& options);
 
-std::string formatDuration(std::chrono::seconds duration);
+GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 
-std::string progressLine(std::string_view name, RtInt done, RtInt total, std::chrono::seconds elapsed);
+GMAN_EXPORT std::string progressLine(std::string_view name, RtInt done, RtInt total, std::chrono::seconds elapsed);
 
-class GMANRAY_EXPORT RowProgress {
+class GMAN_EXPORT RowProgress {
 public:
   RowProgress(std::string name, RtInt total);
 
