@@ -312,6 +312,7 @@ target_sources(gman PRIVATE
 add_library(gman_ray SHARED
   libgmanray/gmanemitter.cpp
   libgmanray/gmanindirectpass.cpp
+  libgmanray/gmanplaneside.cpp
   libgmanray/gmanraybvh.cpp
   libgmanray/gmanraycone.cpp
   libgmanray/gmanraycylinder.cpp
@@ -328,6 +329,11 @@ add_library(gman_ray SHARED
   libgmanray/gmanraytorus.cpp
   libgmanray/gmanrenderprogress.cpp)
 
+# gman::planeSide's error bound and expansion arithmetic assume each multiply
+# and add rounds on its own: a compiler that fuses them voids both.
+set_source_files_properties(libgmanray/gmanplaneside.cpp PROPERTIES
+  COMPILE_OPTIONS "-ffp-contract=off")
+
 # GMANRAY_EXPORT tags what the ray headers declare; the plugin entry points
 # keep GMAN_EXPORT. Beside gman/export.h, so libgman's public include
 # directories reach it.
@@ -335,11 +341,11 @@ generate_export_header(gman_ray
   BASE_NAME GMANRAY
   EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/include/gman/rayexport.h")
 
-# Ray's public headers sit in libgmanray/include; gmanrayquadratic.h and
-# gmanrayquartic.h are private headers beside the sources. The installed
-# headers land flat beside core's, so the install interface needs no entry of
-# its own: libgman's install include root, which this link carries, serves
-# them.
+# Ray's public headers sit in libgmanray/include; gmanplaneside.h,
+# gmanrayquadratic.h and gmanrayquartic.h are private headers beside the
+# sources. The installed headers land flat beside core's, so the install
+# interface needs no entry of its own: libgman's install include root, which
+# this link carries, serves them.
 target_link_libraries(gman_ray PUBLIC gman)
 target_include_directories(gman_ray PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/libgmanray/include>")

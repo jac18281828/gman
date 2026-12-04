@@ -3140,6 +3140,18 @@ set_tests_properties(rayquartic PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# gman::planeSide against an exact integer oracle: points exactly in a tilted
+# plane, one float step off it and on near-degenerate grids, where the naive
+# double determinant errs. gmanplaneside.h is a libgmanray/ header, reached
+# through gman_ray_internal_headers. See tests/planeside_test.cpp.
+add_executable(gman_planeside planeside_test.cpp)
+target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_headers)
+
+add_test(NAME planeside COMMAND gman_planeside)
+set_tests_properties(planeside PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # Ray tracer core, unit 2: GMANRaySphere::intersect, linked against
 # gman_ray, where ray geometry lives unconditionally, so this still
 # builds and runs with GMAN_BUILD_RAYTRACER off.
