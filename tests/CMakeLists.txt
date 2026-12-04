@@ -5596,6 +5596,23 @@ set_tests_properties(exposureambientclosed PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A floor, a back wall and a plastic sphere under a distantlight and an
+# ambientlight: each renderer must add Ka * Cs * L at every pixel, but the path
+# tracer's dome adds its occluded, bounced, Kd-weighted light instead. Pins the
+# wanted behavior; WILL_FAIL until the path tracer adds the shader's ambient
+# term at the eye's hit. See tests/exposureambientcorner_test.cpp.
+add_executable(gman_exposureambientcorner exposureambientcorner_test.cpp)
+target_link_libraries(gman_exposureambientcorner PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambientcorner gman_matte gman_plastic)
+
+add_test(NAME exposureambientcorner COMMAND gman_exposureambientcorner)
+set_tests_properties(exposureambientcorner PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  WILL_FAIL TRUE
+  LABELS unit
+  TIMEOUT 30)
+
 # tests/rib/exposure_direct.rib, the floor under one point light with Exposure
 # 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
 # floor pixels the two 8-bit images' mean levels agree within one level per

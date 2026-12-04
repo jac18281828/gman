@@ -32,6 +32,7 @@
  * 0.5 seen from outside, lit by one ambientlight of radiance 0.8.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -210,6 +211,14 @@ inline void checkAmbientSphere(RtFloat ka, double expected, std::string const& l
   }
 }
 
+// A rectangle in the plane z = depth, x in [-halfWidth, halfWidth] and y in
+// [yMin, yMax].
+inline gman::Owned<GMANRayPolygon> wallAtDepth(RtFloat depth, RtFloat halfWidth, RtFloat yMin, RtFloat yMax) {
+  const auto verts = std::vector<GMANPoint>{GMANPoint(-halfWidth, yMin, depth), GMANPoint(-halfWidth, yMax, depth),
+                                            GMANPoint(halfWidth, yMax, depth), GMANPoint(halfWidth, yMin, depth)};
+  return gman::make<GMANRayPolygon>(verts, GMANParameterList());
+}
+
 // An ambientlight of radiance radiance in every channel.
 inline GMANLight ambientLight(RtFloat radiance) {
   return GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(radiance, radiance, radiance), GMANPoint(), GMANVector());
@@ -252,7 +261,7 @@ inline Readings collectReadings(GMANFrameBuffer const& ray, GMANFrameBuffer cons
 }
 
 // Prints, per channel, the wanted value, each renderer's mean and worst pixel
-// error against it, and the path tracer's mean over the wanted value; then
+// error against it, the path tracer's range and its mean over the wanted value; then
 // asserts that every pixel of both renderers is within kFloatTolerance of the
 // wanted value, which reads `what`.
 inline void checkReadings(Readings const& readings, double expected, std::size_t dropped, std::string const& label,
@@ -265,10 +274,11 @@ inline void checkReadings(Readings const& readings, double expected, std::size_t
     const auto pathStat = meanStderr(readings.path[c]);
     const auto rayError = largestRelativeError(readings.ray[c], expected);
     const auto pathError = largestRelativeError(readings.path[c], expected);
+    const auto [pathLow, pathHigh] = std::minmax_element(readings.path[c].begin(), readings.path[c].end());
     std::printf("%s %s: wanted %.6f; ray mean %.6f (worst pixel error %.3g); path mean %.6f (worst pixel error "
-                "%.3g); path/wanted %.6f over %zu pixels; bound %.1g\n",
-                label.c_str(), channelName(c), expected, rayStat.mean, rayError, pathStat.mean, pathError,
-                pathStat.mean / expected, readings.ray[c].size(), kFloatTolerance);
+                "%.3g, range %.6f to %.6f); path/wanted %.6f over %zu pixels; bound %.1g\n",
+                label.c_str(), channelName(c), expected, rayStat.mean, rayError, pathStat.mean, pathError, *pathLow,
+                *pathHigh, pathStat.mean / expected, readings.ray[c].size(), kFloatTolerance);
     check(rayError <= kFloatTolerance,
           std::format("{}: every ray tracer pixel's {} channel reads {}", label, channelName(c), what));
     check(pathError <= kFloatTolerance,
