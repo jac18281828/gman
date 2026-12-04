@@ -783,6 +783,38 @@ bool differenceIsInexactInFloat(GMANPoint const& from, GMANPoint const& to) {
   return inexact(to.getX(), from.getX()) || inexact(to.getY(), from.getY()) || inexact(to.getZ(), from.getZ());
 }
 
+template <typename Tally> void addCounts(Tally& total, Tally const& other) {
+  for (const auto count : Tally::counts) {
+    total.*count += other.*count;
+  }
+}
+
+template <typename Tally, typename ReadWinding>
+Tally readFace(InPlaneFace const& face, std::size_t index, ReadWinding const& readWinding) {
+  auto reading = Tally{};
+  reading.faces = 1;
+  for (const auto reversed : {false, true}) {
+    auto loop = face.loop;
+    if (reversed) {
+      std::ranges::reverse(loop);
+    }
+    addCounts(reading, readWinding(face, index, loop, reversed));
+  }
+  return reading;
+}
+
+template <typename Tally, typename ReadWinding>
+Tally readFaces(std::size_t sides, Generator& generator, ReadWinding const& readWinding) {
+  auto tally = Tally{};
+  for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
+    const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
+    if (face) {
+      addCounts(tally, readFace<Tally>(*face, i, readWinding));
+    }
+  }
+  return tally;
+}
+
 struct InPlaneTally {
   std::size_t faces = 0;
   std::size_t aloneDraws = 0;
@@ -791,14 +823,9 @@ struct InPlaneTally {
   std::size_t floatInexact = 0;
   std::size_t floatNormalAdmits = 0;
 
-  void add(InPlaneTally const& other) {
-    faces += other.faces;
-    aloneDraws += other.aloneDraws;
-    besideAdds += other.besideAdds;
-    naiveNonzero += other.naiveNonzero;
-    floatInexact += other.floatInexact;
-    floatNormalAdmits += other.floatNormalAdmits;
-  }
+  static constexpr auto counts =
+      std::array{&InPlaneTally::faces,        &InPlaneTally::aloneDraws,   &InPlaneTally::besideAdds,
+                 &InPlaneTally::naiveNonzero, &InPlaneTally::floatInexact, &InPlaneTally::floatNormalAdmits};
 };
 
 bool readsInFrontOfFloatPlane(GMANPoint const& corner, GMANVector const& normal, GMANPoint const& receiver) {
@@ -828,41 +855,21 @@ InPlaneTally readWinding(std::vector<GMANPoint> const& loop, GMANPoint const& re
   return reading;
 }
 
-InPlaneTally readFace(InPlaneFace const& face, gman::Emitter const& square, char const* name, std::size_t index,
-                      FailureLog& failures) {
-  auto reading = InPlaneTally{};
-  reading.faces = 1;
-  for (const auto reversed : {false, true}) {
-    auto loop = face.loop;
-    if (reversed) {
-      std::ranges::reverse(loop);
-    }
-    const auto winding = readWinding(loop, face.receiver, square);
-    reading.add(winding);
-    if (winding.aloneDraws + winding.besideAdds > 0) {
-      failures.print(std::format("{}, face {}{}", name, index, reversed ? ", reversed" : ""), loop, face.receiver);
-    }
-  }
-  return reading;
-}
-
-InPlaneTally readFaces(std::size_t sides, char const* name, Generator& generator, gman::Emitter const& square) {
-  auto tally = InPlaneTally{};
-  auto failures = FailureLog{kInPlaneSeed};
-  for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
-    const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
-    if (face) {
-      tally.add(readFace(*face, square, name, i, failures));
-    }
-  }
-  return tally;
-}
-
 void testInPlaneFaces() {
   const auto square = MeshEmitter({squareLoop(1.0f, 0.0f)});
   auto generator = Generator(kInPlaneSeed);
   for (auto const& [sides, name] : kPolygonKinds) {
-    const auto tally = readFaces(sides, name, generator, square.emitter());
+    auto failures = FailureLog{kInPlaneSeed};
+    const auto tally = readFaces<InPlaneTally>(
+        sides, generator,
+        [&](InPlaneFace const& face, std::size_t index, std::vector<GMANPoint> const& loop, bool reversed) {
+          const auto winding = readWinding(loop, face.receiver, square.emitter());
+          if (winding.aloneDraws + winding.besideAdds > 0) {
+            failures.print(std::format("{}, face {}{}", name, index, reversed ? ", reversed" : ""), loop,
+                           face.receiver);
+          }
+          return winding;
+        });
     std::printf("  tilted %s with float corners and receivers exactly in its plane: %zu faces; %zu alone draw, %zu add "
                 "to the square; the naive determinant is nonzero for %zu fan triangles, a float difference is inexact "
                 "for %zu, the float normal admits %zu past the first\n",
@@ -908,15 +915,9 @@ struct OffPlaneTally {
   std::size_t inFrontDraws = 0;
   std::size_t drawsNotInFront = 0;
 
-  void add(OffPlaneTally const& other) {
-    faces += other.faces;
-    behind += other.behind;
-    behindReadInFront += other.behindReadInFront;
-    inPlane += other.inPlane;
-    inFront += other.inFront;
-    inFrontDraws += other.inFrontDraws;
-    drawsNotInFront += other.drawsNotInFront;
-  }
+  static constexpr auto counts = std::array{
+      &OffPlaneTally::faces,   &OffPlaneTally::behind,       &OffPlaneTally::behindReadInFront, &OffPlaneTally::inPlane,
+      &OffPlaneTally::inFront, &OffPlaneTally::inFrontDraws, &OffPlaneTally::drawsNotInFront};
 };
 
 OffPlaneTally readOffPlane(std::vector<GMANPoint> const& loop, std::vector<OffPlaneReceiver> const& receivers,
@@ -946,39 +947,17 @@ OffPlaneTally readOffPlane(std::vector<GMANPoint> const& loop, std::vector<OffPl
   return reading;
 }
 
-OffPlaneTally readFaceOffPlane(InPlaneFace const& face, char const* name, std::size_t index, FailureLog& failures) {
-  const auto receivers = latticeStepsFrom(face);
-  auto reading = OffPlaneTally{};
-  reading.faces = 1;
-  for (const auto reversed : {false, true}) {
-    auto loop = face.loop;
-    if (reversed) {
-      std::ranges::reverse(loop);
-    }
-    const auto winding = reversed ? -1 : 1;
-    const auto what = std::format("{}, face {}{}, a receiver one lattice step off its plane draws", name, index,
-                                  reversed ? ", reversed" : "");
-    reading.add(readOffPlane(loop, receivers, winding, what, failures));
-  }
-  return reading;
-}
-
-OffPlaneTally readFacesOffPlane(std::size_t sides, char const* name, Generator& generator) {
-  auto tally = OffPlaneTally{};
-  auto failures = FailureLog{kOffPlaneSeed};
-  for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
-    const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
-    if (face) {
-      tally.add(readFaceOffPlane(*face, name, i, failures));
-    }
-  }
-  return tally;
-}
-
 void testReceiversOffPlane() {
   auto generator = Generator(kOffPlaneSeed);
   for (auto const& [sides, name] : kPolygonKinds) {
-    const auto tally = readFacesOffPlane(sides, name, generator);
+    auto failures = FailureLog{kOffPlaneSeed};
+    const auto tally = readFaces<OffPlaneTally>(
+        sides, generator,
+        [&](InPlaneFace const& face, std::size_t index, std::vector<GMANPoint> const& loop, bool reversed) {
+          const auto what = std::format("{}, face {}{}, a receiver one lattice step off its plane draws", name, index,
+                                        reversed ? ", reversed" : "");
+          return readOffPlane(loop, latticeStepsFrom(face), reversed ? -1 : 1, what, failures);
+        });
     std::printf("  tilted %s, receivers one 2^-23 step off its plane: %zu faces; %zu receivers exactly behind it, of "
                 "which the float plane reads %zu in front; %zu in its plane; %zu in front, of which %zu draw; %zu "
                 "behind it or in its plane draw\n",
