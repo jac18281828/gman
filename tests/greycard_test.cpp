@@ -35,10 +35,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <numbers>
 #include <string>
 
 #include "check.h"
+#include "gmanmath.h"
 #include "goldenimage.h"
 #include "ri.h"
 #include "rungman.h"
@@ -51,6 +51,7 @@ struct Card {
   RtFloat sun;
   RtFloat point;
   RtFloat ka;
+  RtFloat kd;
 };
 
 struct Patch {
@@ -60,8 +61,9 @@ struct Patch {
 };
 
 constexpr Card kCards[] = {
-    {"sun", 0, 1, 0, 1},          {"point", 0, 0, 9, 1},       {"ambient", 1, 0, 0, 1}, {"sun_ambient", 0.5, 0.5, 0, 1},
-    {"ambient_ka", 1, 0, 0, 0.5}, {"ambient_box", 1, 0, 0, 1},
+    {"sun", 0, 1, 0, 1, 1},          {"point", 0, 0, 9, 1, 1},
+    {"ambient", 1, 0, 0, 1, 1},      {"sun_ambient", 0.5, 0.5, 0, 1, 1},
+    {"ambient_ka", 1, 0, 0, 0.5, 1}, {"ambient_box", 1, 0, 0, 1, 1},
 };
 
 constexpr Patch kPatches[] = {{"black", -1.1, 0.04}, {"grey", 0, 0.18}, {"white", 1.1, 0.9}};
@@ -96,15 +98,15 @@ RtFloat linearValue(Card const& card, Patch const& patch) {
   const auto pointCosine = kPointDepth / distance;
   const auto point = card.point * pointCosine / (distance * distance);
   const auto sun = card.sun * kSunCosine;
-  return patch.reflectance * (card.ka * card.ambient + sun + point);
+  return patch.reflectance * (card.ka * card.ambient + card.kd * (sun + point));
 }
 
 RtFloat expectedLevel(RtFloat linear) { return std::round(kLevels * std::pow(linear, 1 / kGamma)); }
 
 std::uint32_t patchColumn(RtFloat x) {
-  const auto halfFov = kFovDegrees / 2 * std::numbers::pi_v<RtFloat> / 180;
+  const auto halfFov = GMANRadians(kFovDegrees / 2);
   const auto pixelsPerUnit = (kHeight / 2) / (kCameraDistance * std::tan(halfFov));
-  return (std::uint32_t)std::lround(kWidth / 2 + x * pixelsPerUnit);
+  return static_cast<std::uint32_t>(std::lround(kWidth / 2 + x * pixelsPerUnit));
 }
 
 struct Reading {
@@ -112,7 +114,7 @@ struct Reading {
 };
 
 Reading meanAround(GmanImage const& image, std::uint32_t cx, std::uint32_t cy) {
-  Reading sum = {{0, 0, 0}};
+  auto sum = Reading{};
   auto count = 0;
   for (auto y = cy - kBoxHalfWidth; y <= cy + kBoxHalfWidth; ++y) {
     for (auto x = cx - kBoxHalfWidth; x <= cx + kBoxHalfWidth; ++x) {
@@ -135,6 +137,21 @@ Card const* findCard(std::string const& name) {
   return at == std::end(kCards) ? nullptr : at;
 }
 
+void checkPatches(Card const& card, GmanImage const& picture, std::string const& cardName,
+                  std::string const& renderer) {
+  for (auto const& patch : kPatches) {
+    const auto target = expectedLevel(linearValue(card, patch));
+    const auto reading = meanAround(picture, patchColumn(patch.x), kHeight / 2);
+    for (auto c = 0; c < 3; ++c) {
+      const auto difference = reading.channel[c] - target;
+      std::printf("%s %s %s: target %.0f, reading %.2f, difference %+.2f\n", cardName.c_str(), patch.name, kChannels[c],
+                  target, reading.channel[c], difference);
+      check(std::abs(difference) <= kTolerance,
+            renderer + " " + cardName + " " + patch.name + " " + kChannels[c] + " within one level of the target");
+    }
+  }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -146,12 +163,13 @@ int main(int argc, char* argv[]) {
   const auto gman = std::string(argv[1]);
   const auto renderer = std::string(argv[2]);
   const auto radiosity = std::string(argv[3]) == "radiosity";
-  const auto cardRib = std::string(argv[4]) + "/greycard_" + argv[5] + ".rib";
-  const auto image = std::string("greycard_") + argv[5] + ".tif";
+  const auto cardName = std::string(argv[5]);
+  const auto cardRib = std::string(argv[4]) + "/greycard_" + cardName + ".rib";
+  const auto image = "greycard_" + cardName + ".tif";
 
-  const auto* card = findCard(argv[5]);
+  auto const* card = findCard(cardName);
   if (card == nullptr) {
-    std::fprintf(stderr, "unknown card %s\n", argv[5]);
+    std::fprintf(stderr, "unknown card %s\n", cardName.c_str());
     return 2;
   }
 
@@ -169,23 +187,13 @@ int main(int argc, char* argv[]) {
   }
 
   const auto picture = readGmanTIFF(image);
-  check(picture.ok && picture.width == kWidth && picture.height == kHeight, image + " reads back at 600 x 300");
-  if (!picture.ok || picture.width != kWidth || picture.height != kHeight) {
+  const auto readable = picture.ok && picture.width == kWidth && picture.height == kHeight;
+  check(readable, image + " reads back at 600 x 300");
+  if (!readable) {
     return checkSummary("");
   }
 
-  for (auto const& patch : kPatches) {
-    const auto target = expectedLevel(linearValue(*card, patch));
-    const auto reading = meanAround(picture, patchColumn(patch.x), kHeight / 2);
-    for (auto c = 0; c < 3; ++c) {
-      const auto difference = reading.channel[c] - target;
-      std::printf("%s %s %s: target %.0f, reading %.2f, difference %+.2f\n", argv[5], patch.name, kChannels[c], target,
-                  reading.channel[c], difference);
-      check(std::abs(difference) <= kTolerance,
-            renderer + " " + argv[5] + " " + patch.name + " " + kChannels[c] + " within one level of the target");
-    }
-  }
-
+  checkPatches(*card, picture, cardName, renderer);
   return checkSummary(
-      ("every patch of the " + std::string(argv[5]) + " card reads its closed-form value under " + renderer).c_str());
+      ("every patch of the " + cardName + " card reads its closed-form value under " + renderer).c_str());
 }
