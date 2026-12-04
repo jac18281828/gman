@@ -670,7 +670,7 @@ Lattice crossOf(Lattice const& u, Lattice const& v) {
   return {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
 }
 
-int signOf(std::int64_t value) {
+template <typename Integer> int signOf(Integer value) {
   if (value > 0) {
     return 1;
   }
@@ -992,14 +992,7 @@ int integerSide(std::array<Lattice, 4> const& k) {
   const auto cx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1);
   const auto cy = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2);
   const auto cz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
-  const auto determinant = cx * at(3, 0) + cy * at(3, 1) + cz * at(3, 2);
-  if (determinant > 0) {
-    return 1;
-  }
-  if (determinant < 0) {
-    return -1;
-  }
-  return 0;
+  return signOf(cx * at(3, 0) + cy * at(3, 1) + cz * at(3, 2));
 }
 
 std::optional<int> integerSideOf(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, GMANPoint const& p) {
