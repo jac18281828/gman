@@ -71,12 +71,12 @@ bool offsetOriginLeavesTheSurface() {
   return displaced.getX() == 0.0f && displaced.getY() == 0.0f && displaced.getZ() > 0.0f;
 }
 
-bool rasterManagerAnswers() {
-  auto manager = GMANRasterPrimitiveFactory();
+bool rasterFactoryAnswers() {
+  auto factory = GMANRasterPrimitiveFactory();
   auto options = GMANOptions();
   auto attributes = GMANAttributes();
   auto transform = GMANTransform();
-  if (manager.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
+  if (factory.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
     return false;
   }
   const gman::Owned<GMANPrimitive> primitive = gman::make<GMANObject>();
@@ -87,7 +87,7 @@ bool rasterManagerAnswers() {
 } // namespace
 
 int main() {
-  if (!rendersWithoutError() || !offsetOriginLeavesTheSurface() || !rasterManagerAnswers()) {
+  if (!rendersWithoutError() || !offsetOriginLeavesTheSurface() || !rasterFactoryAnswers()) {
     return 1;
   }
   return 0;

@@ -234,8 +234,8 @@ Built buildMesh(Geometry const& geometry, std::optional<NormalInput> const& norm
   }
   auto options = GMANOptions();
   auto attr = GMANAttributes();
-  auto manager = GMANRayPrimitiveFactory();
-  built.owner = manager.getRSPolygonMesh(*mesh, options, attr, transform);
+  auto factory = GMANRayPrimitiveFactory();
+  built.owner = factory.getRSPolygonMesh(*mesh, options, attr, transform);
   built.mesh = dynamic_cast<GMANRayPrimitive*>(built.owner.get());
   check(built.mesh != nullptr, "getRSPolygonMesh returns a GMANRayPrimitive");
   return built;

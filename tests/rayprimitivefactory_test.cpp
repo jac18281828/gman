@@ -47,10 +47,10 @@ bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a -
 // getRSSphere resolves it into the sphere's appearance. Casts to
 // GMANRaySphere rather than GMANRayPrimitive, so a primitive of any other kind
 // returns an empty owner.
-gman::Owned<GMANRaySphere> buildSphere(GMANRayPrimitiveFactory& manager, RtFloat radius, RtFloat zmin, RtFloat zmax,
+gman::Owned<GMANRaySphere> buildSphere(GMANRayPrimitiveFactory& factory, RtFloat radius, RtFloat zmin, RtFloat zmax,
                                        RtFloat tmax, GMANTransform& transform) {
   GMANAttributes attr;
-  auto primitive = manager.getRSSphere(radius, zmin, zmax, tmax, GMANParameterList(), GMANOptions(), attr, transform);
+  auto primitive = factory.getRSSphere(radius, zmin, zmax, tmax, GMANParameterList(), GMANOptions(), attr, transform);
   auto* const sphere = dynamic_cast<GMANRaySphere*>(primitive.get());
   if (sphere == nullptr) {
     return nullptr;
@@ -61,12 +61,12 @@ gman::Owned<GMANRaySphere> buildSphere(GMANRayPrimitiveFactory& manager, RtFloat
 
 // ---- check 1: a translated sphere hits where the transform puts it ----
 void testTranslate() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 matrix;
   matrix = matrix * gman::trans<RtFloat>(3.0, 0.0, 0.0);
   auto transform = makeTransform(matrix);
 
-  auto sphere = buildSphere(manager, 1.0, -1.0, 1.0, 360.0, transform);
+  auto sphere = buildSphere(factory, 1.0, -1.0, 1.0, 360.0, transform);
   check(sphere != nullptr, "translate: getRSSphere returns a GMANRaySphere");
   if (sphere == nullptr)
     return;
@@ -87,12 +87,12 @@ void testTranslate() {
 
 // ---- check 2: non-uniform scale, the inverse-transpose normal ----
 void testNonUniformScaleNormal() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 matrix;
   matrix = matrix * gman::scale<RtFloat>(2.0, 1.0, 1.0);
   auto transform = makeTransform(matrix);
 
-  auto sphere = buildSphere(manager, 1.0, -1.0, 1.0, 360.0, transform);
+  auto sphere = buildSphere(factory, 1.0, -1.0, 1.0, 360.0, transform);
   check(sphere != nullptr, "non-uniform scale: getRSSphere returns a GMANRaySphere");
   if (sphere == nullptr)
     return;
@@ -112,12 +112,12 @@ void testNonUniformScaleNormal() {
 
 // ---- check 3: non-uniform scale, the rescaled distance and interval ----
 void testNonUniformScaleDistance() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 matrix;
   matrix = matrix * gman::scale<RtFloat>(2.0, 1.0, 1.0);
   auto transform = makeTransform(matrix);
 
-  auto sphere = buildSphere(manager, 1.0, -1.0, 1.0, 360.0, transform);
+  auto sphere = buildSphere(factory, 1.0, -1.0, 1.0, 360.0, transform);
   check(sphere != nullptr, "non-uniform scale distance: getRSSphere returns a GMANRaySphere");
   if (sphere == nullptr)
     return;
@@ -142,11 +142,11 @@ void testNonUniformScaleDistance() {
 
 // ---- check 4: the parameters survive under the identity transform ----
 void testParametersSurvive() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 identity;
   auto transform = makeTransform(identity);
 
-  auto clippedSphere = buildSphere(manager, 1.0, -1.0, 0.0, 360.0, transform);
+  auto clippedSphere = buildSphere(factory, 1.0, -1.0, 0.0, 360.0, transform);
   check(clippedSphere != nullptr, "parameters survive: zmax == 0 sphere builds");
   if (clippedSphere != nullptr) {
     auto clipRay = GMANRay(GMANPoint(0.0, 0.0, 5.0), GMANVector(0.0, 0.0, -1.0));
@@ -156,7 +156,7 @@ void testParametersSurvive() {
           "parameters survive: zmax == 0 hides the near cap, hitting the lower half from inside at t == 6");
   }
 
-  auto wedgeSphere = buildSphere(manager, 1.0, -1.0, 1.0, 90.0, transform);
+  auto wedgeSphere = buildSphere(factory, 1.0, -1.0, 1.0, 90.0, transform);
   check(wedgeSphere != nullptr, "parameters survive: thetamax == 90 sphere builds");
   if (wedgeSphere != nullptr) {
     auto wedgeRay = GMANRay(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
@@ -169,7 +169,7 @@ void testParametersSurvive() {
 
 // ---- check 5: a singular transform misses without throwing ----
 void testSingularTransform() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 matrix;
   matrix = matrix * gman::scale<RtFloat>(1.0, 1.0, 0.0);
   auto transform = makeTransform(matrix);
@@ -177,7 +177,7 @@ void testSingularTransform() {
   gman::Owned<GMANRaySphere> sphere;
   auto threw = false;
   try {
-    sphere = buildSphere(manager, 1.0, -1.0, 1.0, 360.0, transform);
+    sphere = buildSphere(factory, 1.0, -1.0, 1.0, 360.0, transform);
   } catch (...) {
     threw = true;
   }
@@ -196,12 +196,12 @@ void testSingularTransform() {
 // or a diagonal scale can tell from its opposite (both are symmetric, so
 // a transpose bug in either computation would still pass checks 1-5) ----
 void testRotation() {
-  GMANRayPrimitiveFactory manager;
+  GMANRayPrimitiveFactory factory;
   GMANMatrix4 matrix;
   matrix = matrix * gman::rot<RtFloat>(GMANRadians(90.0), 0.0, 0.0, 1.0);
   auto transform = makeTransform(matrix);
 
-  auto sphere = buildSphere(manager, 1.0, -1.0, 1.0, 90.0, transform);
+  auto sphere = buildSphere(factory, 1.0, -1.0, 1.0, 90.0, transform);
   check(sphere != nullptr, "rotation: getRSSphere returns a GMANRaySphere");
   if (sphere == nullptr)
     return;

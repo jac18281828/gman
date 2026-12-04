@@ -162,17 +162,17 @@ template <typename T> void testCopyAssignViaStdMove() {
               {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
 }
 
-template <typename T> void testConcatAppliesTheArgumentAfterTheReceiver() {
+template <typename T> void testProductAppliesTheRightOperandAfterTheLeft() {
   const auto translation = gman::trans<T>(1, 2, 3);
   const auto scaling = gman::scale<T>(2, 3, 4);
-  expectExact(label<T>("concat of a translation and a scale"), translation * scaling,
+  expectExact(label<T>("product of a translation and a scale"), translation * scaling,
               {2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 2, 6, 12, 1});
 }
 
-template <typename T> void testConcatTheOtherWay() {
+template <typename T> void testProductTheOtherWay() {
   const auto translation = gman::trans<T>(1, 2, 3);
   const auto scaling = gman::scale<T>(2, 3, 4);
-  expectExact(label<T>("concat of a scale and a translation"), scaling * translation,
+  expectExact(label<T>("product of a scale and a translation"), scaling * translation,
               {2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1});
 }
 
@@ -518,8 +518,8 @@ template <typename T> void runAll() {
   testCopyAssign<T>();
   testCopyConstructViaStdMove<T>();
   testCopyAssignViaStdMove<T>();
-  testConcatAppliesTheArgumentAfterTheReceiver<T>();
-  testConcatTheOtherWay<T>();
+  testProductAppliesTheRightOperandAfterTheLeft<T>();
+  testProductTheOtherWay<T>();
   testPersp<T>();
   testPerspRoundsAtItsOwnPrecision<T>();
   testTrans<T>();

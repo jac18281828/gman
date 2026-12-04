@@ -249,7 +249,7 @@ void testSphereArea() {
           "build still dices the good sphere beside the two undiceable primitives");
 
     // Absent primitives: a hit against a primitive outside this world
-    // manager returns "none".
+    // returns "none".
     auto elsewhere = GMANRaySphere(1.0, -1.0, 1.0, 360.0, GMANParameterList());
     auto strayHit = GMANHit();
     strayHit.primitive = &elsewhere;

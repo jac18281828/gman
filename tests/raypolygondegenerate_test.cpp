@@ -39,7 +39,7 @@
 namespace {
 
 // Four collinear points: the factory's nverts rules reject only a negative
-// or overflowing count, so this reaches the manager, but the outer loop is
+// or overflowing count, so this reaches the factory, but the outer loop is
 // degenerate.
 std::vector<GMANPoint> collinearFour() {
   return {GMANPoint(0, 0, 0), GMANPoint(1, 0, 0), GMANPoint(2, 0, 0), GMANPoint(3, 0, 0)};

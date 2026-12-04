@@ -39,11 +39,11 @@
 #include <gman/gmantransform.h>
 
 int main() {
-  auto manager = GMANRasterPrimitiveFactory();
+  auto factory = GMANRasterPrimitiveFactory();
   auto options = GMANOptions();
   auto attributes = GMANAttributes();
   auto transform = GMANTransform();
-  if (manager.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
+  if (factory.getRSPoints(0, GMANParameterList(), options, attributes, transform) != nullptr) {
     return 1;
   }
 

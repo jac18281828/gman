@@ -112,7 +112,7 @@ void testDeterminant() {
   check(near(id.determinant(), 1.0), "determinant: identity is 1");
 }
 
-void testInvertConcat() {
+void testInverseOfAMatrixProduct() {
   // A representative CTM: translate, then rotate, then a non-uniform scale.
   auto m = gman::trans<RtFloat>(1.0, 2.0, 3.0);
   auto r = gman::rot<RtFloat>(0.7, 0.0, 0.0, 1.0);
@@ -133,15 +133,15 @@ void testInvertConcat() {
       }
     }
   }
-  check(isIdentity, "invert: m * invert(m) is the identity");
+  check(isIdentity, "inverted: m * m.inverted() is the identity");
 
   // A singular matrix (zero scale collapses a whole axis) has no inverse
   // rather than a garbage one.
   const auto singular = gman::scale<RtFloat>(1.0, 0.0, 1.0);
-  check(!singular.inverted().has_value(), "invert: a singular matrix has no inverse instead of dividing by zero");
+  check(!singular.inverted().has_value(), "inverted: a singular matrix has no inverse instead of dividing by zero");
 }
 
-void testDenseMatrixCofactors() {
+void testDenseMatrixInverse() {
   // Dense and asymmetric. Determinant and inverse computed in exact
   // arithmetic; every entry below is exact in RtFloat.
   RtMatrix dense = {
@@ -151,7 +151,7 @@ void testDenseMatrixCofactors() {
       {-2, -3, 3, 3},
   };
   auto m = GMANMatrix4(dense);
-  check(near(m.determinant(), -2.0), "determinant: a dense matrix exercising all twelve cofactors");
+  check(near(m.determinant(), -2.0), "determinant: a dense matrix");
 
   auto inv = m.inverted().value();
 
@@ -169,7 +169,7 @@ void testDenseMatrixCofactors() {
       }
     }
   }
-  check(matches, "invert: the same dense matrix's adjugate/determinant, entry by entry");
+  check(matches, "inverted: the same dense matrix's LU inverse, entry by entry");
 }
 
 void testP3mRowVectorConvention() {
@@ -217,7 +217,7 @@ void testP4mCarriesW() {
         "p4m: a direction (w=0) is unaffected by translation");
 }
 
-void testVector4TimesEqualsMatrixRowVector() {
+void testVector4TimesMatrixRowVector() {
   // GMANVector4::operator*(const GMANMatrix4&) returns all four components,
   // w included, rather than the three a GMANVector product would.
   //
@@ -234,8 +234,7 @@ void testVector4TimesEqualsMatrixRowVector() {
   pa = pa * bezier;
 
   check(near(pa.getX(), 0.125) && near(pa.getY(), 0.375) && near(pa.getZ(), 0.375) && near(pa.getW(), 0.125),
-        "GMANVector4 * GMANMatrix4 matches the hand-computed row-vector "
-        "product, not the pre-fix no-op");
+        "GMANVector4 * GMANMatrix4 matches the hand-computed row-vector product");
 }
 
 } // namespace
@@ -244,11 +243,11 @@ int main() {
   testPrjPersp();
   testPrjOrtho();
   testDeterminant();
-  testInvertConcat();
-  testDenseMatrixCofactors();
+  testInverseOfAMatrixProduct();
+  testDenseMatrixInverse();
   testP3mRowVectorConvention();
   testP4mCarriesW();
-  testVector4TimesEqualsMatrixRowVector();
+  testVector4TimesMatrixRowVector();
 
   return checkSummary("gmanmatrix4 holds");
 }

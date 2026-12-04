@@ -111,8 +111,8 @@ void testEmptyOwnerAddsNothing() {
   check(walked.size() == 1 && walked[0] == added, "an empty owner adds nothing: the walk yields only the primitive");
 }
 
-// A mesh of four collinear points, which no face survives, handed to manager.
-template <typename Manager> gman::Owned<GMANPrimitive> collinearMeshRequest(Manager& manager) {
+// A mesh of four collinear points, which no face survives, handed to the factory.
+template <typename Factory> gman::Owned<GMANPrimitive> collinearMeshRequest(Factory& factory) {
   auto p = std::vector<RtFloat>{0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
@@ -125,14 +125,14 @@ template <typename Manager> gman::Owned<GMANPrimitive> collinearMeshRequest(Mana
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();
-  return manager.getRSPolygonMesh(*mesh, options, attr, transform);
+  return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
 void testFactoriesReturnEmptyOwnerForNoFace() {
-  auto rayManager = GMANRayPrimitiveFactory();
-  auto rasterManager = GMANRasterPrimitiveFactory();
-  auto rayPrimitive = collinearMeshRequest(rayManager);
-  auto rasterPrimitive = collinearMeshRequest(rasterManager);
+  auto rayFactory = GMANRayPrimitiveFactory();
+  auto rasterFactory = GMANRasterPrimitiveFactory();
+  auto rayPrimitive = collinearMeshRequest(rayFactory);
+  auto rasterPrimitive = collinearMeshRequest(rasterFactory);
   check(rayPrimitive == nullptr, "the ray factory returns an empty owner for a mesh with no face");
   check(rasterPrimitive == nullptr, "the raster factory returns an empty owner for a mesh with no face");
 
