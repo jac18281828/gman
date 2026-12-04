@@ -34,6 +34,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <format>
 #include <string>
 #include <utility>
 #include <vector>
@@ -89,7 +90,7 @@ RayResiduals renderRayResiduals(GMANLight const& light) {
 void checkLight(std::string const& name, GMANLight const& light) {
   const auto label = "direct, " + name;
   const auto ray = renderRayResiduals(light);
-  check(ray.measured >= kMinMeasuredPixels, label + ": at least 400 pixels measured");
+  check(ray.measured >= kMinMeasuredPixels, std::format("{}: at least {} pixels measured", label, kMinMeasuredPixels));
 
   std::vector<double> pathResiduals[3];
   std::vector<double> pathExpected[3];

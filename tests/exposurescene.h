@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <format>
 #include <string>
 #include <utility>
 #include <vector>
@@ -189,7 +190,8 @@ inline void checkAmbientSphere(RtFloat ka, double expected, std::string const& l
   }
 
   check(dropped == 0, label + ": the path tracer drops no path");
-  check(rayValues[0].size() >= kMinCoveredPixels, label + ": at least 400 pixels are fully covered in both renderers");
+  check(rayValues[0].size() >= kMinCoveredPixels,
+        std::format("{}: at least {} pixels are fully covered in both renderers", label, kMinCoveredPixels));
   for (auto c = 0; c < 3; ++c) {
     const auto rayStat = meanStderr(rayValues[c]);
     const auto pathStat = meanStderr(pathValues[c]);

@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <string>
 
 #include "check.h"
@@ -77,9 +78,9 @@ bool renderFloor(std::string const& gman, std::string const& rendererFlag, std::
   const auto run = runGman(gman, {"-r", rendererFlag, rib});
   check(run.exitStatus == 0, rib + " renders under " + rendererFlag + " (exit " + std::to_string(run.exitStatus) + ")");
   image = readGmanTIFF(tifPath);
-  check(image.ok && image.width == kResolution && image.height == kResolution,
-        rendererFlag + ": exposure_direct.tif is written at 64 x 64");
-  return image.ok && image.width == kResolution && image.height == kResolution;
+  const auto written = image.ok && image.width == kResolution && image.height == kResolution;
+  check(written, rendererFlag + ": exposure_direct.tif is written at 64 x 64");
+  return written;
 }
 
 ChannelMeans floorMeans(GmanImage const& image) {
@@ -121,7 +122,7 @@ int main(int argc, char* argv[]) {
 
   const auto ray = floorMeans(rayImage);
   const auto path = floorMeans(pathImage);
-  check(ray.count >= kMinFloorPixels, "at least 400 pixels lie squarely on the floor");
+  check(ray.count >= kMinFloorPixels, std::format("at least {} pixels lie squarely on the floor", kMinFloorPixels));
   char const* const channelName[3] = {"red", "green", "blue"};
   for (auto c = 0; c < 3; ++c) {
     const auto difference = std::fabs(ray.mean[c] - path.mean[c]);
