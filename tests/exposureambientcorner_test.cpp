@@ -25,8 +25,8 @@
  * Ka * L, adds 0.35 * L at every pixel whichever surface it meets: rendering
  * with the ambientlight and without it, each renderer's difference is 0.28
  * for L 0.8. The ray tracer's is 0.28. The path tracer's ambientlight is a
- * dome that reflects through the BSDF, so it reads Kd rather than Ka, that
- * geometry occludes and that bounces; its difference is the dome's occluded,
+ * dome that geometry occludes, that bounces, and that reflects through the
+ * BSDF, so it reads Kd rather than Ka; its difference is the dome's occluded,
  * bounced, Kd-weighted light instead, and varies by pixel. This test asserts
  * the wanted 0.28 and is registered WILL_FAIL until the path tracer adds the
  * shader's own ambient term where the eye sees a surface.
