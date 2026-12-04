@@ -197,9 +197,17 @@ public:
 
   // workers is gman::parallelFor's worker count for each shot's receivers;
   // 0, the default, means the hardware's concurrency.
+  //
+  // With progress on, the solve logs at LOGLVL_INFO: a line before it shoots
+  // (elements, sides, shot cap); a line on each new whole percent of the way
+  // from the direct power to kConvergence of it, measured on a log scale and
+  // clamped to [0, 100%], with the shots fired, the unshot fraction, the time
+  // elapsed and the time the rate so far implies is left; and a line when it
+  // stops, converged or at the shot cap. A solve with no direct power logs one
+  // line saying so.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
-                              RtInt workers = 0) const;
+                              RtInt workers = 0, bool progress = false) const;
 
 private:
   // A fresh result sized for elementCount elements and nodeCount nodes,

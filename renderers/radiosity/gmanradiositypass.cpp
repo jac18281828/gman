@@ -39,6 +39,7 @@
 #include "gmanraybbox.h"
 #include "gmanrayoccluder.h"
 #include "gmanrayprimitive.h"
+#include "gmanrenderprogress.h"
 #include "gmanshading.h"
 #include "gmanworld.h"
 #include "ri.h"
@@ -157,7 +158,8 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
   try {
     mesh.build(world, elementSize);
     const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
-    solution = GMANRadiositySolver().solve(mesh, occluder, reflectance);
+    solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 0,
+                                           gman::progressRequested(options));
     ready = true;
   } catch (GMANError const& error) {
     warning("Radiosity: {}; the frame renders with no indirect light.", error.getMessage());

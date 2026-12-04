@@ -22,16 +22,20 @@
  * GMANRadiositySolver against analytic answers: a closed sphere lit from
  * inside, form-factor closure in a cube, transmission through a
  * translucent square, two-sided squares, a sphere lit from outside beside
- * a floor, determinism, and bitwise identity across worker counts. With
- * --scaling it skips every check and times a solve at one and eight
- * workers.
+ * a floor, determinism, bitwise identity across worker counts, and the
+ * progress lines a solve logs when asked. With --scaling it skips every
+ * check and times a solve at one and eight workers.
  */
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <format>
+#include <fstream>
+#include <functional>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -41,6 +45,7 @@
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanlog.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanowned.h"
@@ -588,6 +593,30 @@ void testLitFromOutside() {
         "lit from outside: the elements either side of the seam differ, so the seam check can fail");
 }
 
+const std::string kProgressLog = "radiosityprogress.log";
+const std::string kProgressMark = "Radiosity: ";
+
+// The text after "Radiosity: " of every line solve logs under that prefix, in order.
+template <class Solve> std::vector<std::string> radiosityLinesDuring(Solve const& solve) {
+  std::remove(kProgressLog.c_str());
+  setLogFile(kProgressLog.c_str());
+  setScreenOutput(false);
+  solve();
+  setLogFile("/dev/null");
+  setScreenOutput(true);
+
+  auto in = std::ifstream(kProgressLog);
+  auto lines = std::vector<std::string>();
+  auto line = std::string();
+  while (std::getline(in, line)) {
+    const auto at = line.find(kProgressMark);
+    if (at != std::string::npos) {
+      lines.push_back(line.substr(at + kProgressMark.size()));
+    }
+  }
+  return lines;
+}
+
 // A lit square with rho = 0 on every element: unshot starts and stays at
 // 0, so the solve returns before its first shot.
 void testNoDirectPower() {
@@ -605,6 +634,13 @@ void testNoDirectPower() {
   const auto count = mesh.getElementCount();
   const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0));
   report("no direct power", solution);
+
+  const auto progressLines = radiosityLinesDuring([&] {
+    GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), GMANRadiositySolver::kDefaultSamples, 0,
+                                true);
+  });
+  check(progressLines.size() == 1 && progressLines.front().find("no direct light") != std::string::npos,
+        "no direct power: a solve with progress on logs one line saying so");
 
   const auto lit = sideFacing(mesh, 0, lightPosition);
   auto litDirect = double{0};
@@ -711,8 +747,9 @@ public:
     reflectance = uniformReflectance(mesh.getElementCount(), kEnclosureReflectance);
   }
 
-  GMANRadiositySolution solve(RtInt workers) const {
-    return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, workers);
+  GMANRadiositySolution solve(RtInt workers, bool progress = false) const {
+    return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, workers,
+                                       progress);
   }
 
   std::size_t elementCount() const { return mesh.getElementCount(); }
@@ -748,6 +785,51 @@ bool hasNonzeroIndirect(GMANRadiositySolution const& solution) {
     }
   }
   return false;
+}
+
+bool isPercentLine(std::string const& line) { return line.find("% (") != std::string::npos; }
+
+void testSolveProgress() {
+  const auto enclosure = Enclosure(kIdentityMaxEdge);
+  auto quiet = GMANRadiositySolution();
+  const auto silent = radiosityLinesDuring([&] { quiet = enclosure.solve(0); });
+  check(silent.empty(), "solve progress: a solve without the switch logs no radiosity line");
+
+  auto loud = GMANRadiositySolution();
+  const auto lines = radiosityLinesDuring([&] { loud = enclosure.solve(0, true); });
+  check(solutionsBitwiseEqual(quiet, loud), "solve progress: the switch leaves the solution bit for bit as it was");
+  check(lines.size() > 2, "solve progress: a solve logs a start line, percent lines and a stop line");
+  if (lines.size() <= 2) {
+    return;
+  }
+
+  const auto sides = 2 * enclosure.elementCount();
+  const auto shotCap = GMANRadiositySolver::kMaxShotsPerSide * sides;
+  check(lines.front() ==
+            std::format("shooting {} elements, {} sides, at most {} shots", enclosure.elementCount(), sides, shotCap),
+        "solve progress: the first line counts the elements, the sides and the shot cap");
+  check(lines.back().starts_with(std::format("converged after {} shots, ", loud.getShotCount())),
+        "solve progress: the last line says the solve converged and after how many shots");
+  check(!loud.reachedShotCap(), "solve progress: the solve stopped on convergence, not on the shot cap");
+
+  auto percents = std::vector<int>();
+  auto everyLineTimed = true;
+  for (auto const& line : std::vector<std::string>(lines.begin() + 1, lines.end() - 1)) {
+    auto percent = 0;
+    if (!isPercentLine(line) || std::sscanf(line.c_str(), "%d%%", &percent) != 1) {
+      check(false, "solve progress: every line between the first and last is a percent line: " + line);
+      return;
+    }
+    percents.push_back(percent);
+    everyLineTimed = everyLineTimed && line.find(" elapsed, ~") != std::string::npos &&
+                     line.find(" left") != std::string::npos && line.find(" unshot)") != std::string::npos;
+  }
+  check(std::ranges::adjacent_find(percents, std::greater_equal<int>()) == percents.end(),
+        "solve progress: each percent line is above the one before it");
+  check(percents.front() >= 1 && percents.back() == 100, "solve progress: the percent lines end at 100%");
+  check(percents.size() <= 100, "solve progress: no more than one line per whole percent");
+  check(percents.size() < loud.getShotCount(), "solve progress: a shot that earns no new percent logs nothing");
+  check(everyLineTimed, "solve progress: each percent line names the unshot fraction, the elapsed and remaining time");
 }
 
 void testWorkerCountIdentity() {
@@ -804,6 +886,7 @@ int main(int argc, char** argv) {
   testLitFromOutside();
   testNoDirectPower();
   testRejectsBadInput();
+  testSolveProgress();
   testWorkerCountIdentity();
 
   return checkSummary("GMANRadiositySolver matches its analytic fixtures");

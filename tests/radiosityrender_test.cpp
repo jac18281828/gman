@@ -196,11 +196,23 @@ struct BoxOffRender {
   std::string output;
 };
 
-BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> const& arguments, std::string const& name) {
+// Progress lines begin with "Radiosity:" as the pass's warnings do, so a render that asks for them
+// is checked for the pass's failure and shot-cap warnings alone.
+bool printsNoPassFailure(std::string const& output) {
+  return output.find("Indirect-light pass \"radiosity\"") == std::string::npos &&
+         output.find("no indirect light") == std::string::npos && output.find("before converging") == std::string::npos;
+}
+
+BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> const& arguments, std::string const& name,
+                          bool logsProgress = false) {
   std::remove(kBoxOffImage.c_str());
   auto const result = ::runGman(gman, arguments);
   check(result.exitStatus == 0, name + " exits 0");
-  check(printsNoRadiosityWarning(result.output), name + " prints no radiosity warning");
+  if (logsProgress) {
+    check(printsNoPassFailure(result.output), name + " prints no radiosity failure");
+  } else {
+    check(printsNoRadiosityWarning(result.output), name + " prints no radiosity warning");
+  }
   return {readWholeFile(kBoxOffImage), result.output};
 }
 
@@ -216,6 +228,8 @@ void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) 
   auto const option = renderBoxOff(gman, {"-r", "gmanraytracer", named}, "the RIB's own option");
   auto const flag = renderBoxOff(gman, {"--radiosity", base}, "--radiosity");
 
+  auto const progress = renderBoxOff(gman, {"--progress", "--radiosity", base}, "--progress --radiosity", true);
+
   setenv(kRadiosityVariable, "1", 1);
   auto const variable = renderBoxOff(gman, {base}, "GMAN_RADIOSITY=1");
   unsetenv(kRadiosityVariable);
@@ -226,6 +240,15 @@ void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) 
   check(flag.image == option.image, "--radiosity renders as the RIB's own option does");
   check(variable.image == option.image, "GMAN_RADIOSITY=1 renders as the RIB's own option does");
   check(replaced.image == plain.image, "a RIB's own Option replaces the command line's pass");
+  auto const renderLine = progress.output.find("Rendering with gmanraytracer, radiosity on\n");
+  auto const startLine = progress.output.find("Radiosity: shooting ");
+  check(renderLine != std::string::npos && startLine != std::string::npos && renderLine < startLine,
+        "--progress logs the solver's start line after the renderer line");
+  check(progress.output.find("Radiosity: converged after ") != std::string::npos,
+        "--progress logs the solver's stop line");
+  check(flag.output.find("Radiosity: shooting ") == std::string::npos,
+        "--radiosity alone logs no solver progress line");
+  check(progress.image == option.image, "--progress leaves the radiosity image as it was");
   check(flag.output.find("Rendering with gmanraytracer, radiosity on\n") != std::string::npos,
         "--radiosity logs that the ray tracer renders with radiosity on");
   check(plain.output.find("Rendering with gmanraytracer, radiosity off\n") != std::string::npos,
