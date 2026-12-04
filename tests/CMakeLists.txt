@@ -3143,8 +3143,11 @@ set_tests_properties(rayquartic PROPERTIES
 # gman::planeSide against an exact integer oracle: points exactly in a tilted
 # plane, one float step off it and on near-degenerate grids, where the naive
 # double determinant errs. gmanplaneside.h is a libgmanray/ header, reached
-# through gman_ray_internal_headers. See tests/planeside_test.cpp.
+# through gman_ray_internal_headers. The test's naive determinant and its model
+# of the filter round each operation as written, as the predicate's source
+# does. See tests/planeside_test.cpp.
 add_executable(gman_planeside planeside_test.cpp)
+target_compile_options(gman_planeside PRIVATE -ffp-contract=off)
 target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_headers)
 
 add_test(NAME planeside COMMAND gman_planeside)
