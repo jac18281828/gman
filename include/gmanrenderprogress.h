@@ -37,8 +37,8 @@ GMAN_EXPORT bool progressRequested(GMANOptions const& options);
 
 GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 
-GMAN_EXPORT std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
-                                     std::chrono::seconds elapsed);
+std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
+                         std::chrono::seconds elapsed);
 
 class GMAN_EXPORT RowProgress {
 public:
