@@ -177,27 +177,27 @@ int exactSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideR
 
 int planeSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideReal> const& c,
               Vector<WideReal> const& p) {
-  const auto adx = b.getX() - a.getX();
-  const auto ady = b.getY() - a.getY();
-  const auto adz = b.getZ() - a.getZ();
-  const auto bdx = c.getX() - a.getX();
-  const auto bdy = c.getY() - a.getY();
-  const auto bdz = c.getZ() - a.getZ();
-  const auto cdx = p.getX() - a.getX();
-  const auto cdy = p.getY() - a.getY();
-  const auto cdz = p.getZ() - a.getZ();
+  const auto ux = b.getX() - a.getX();
+  const auto uy = b.getY() - a.getY();
+  const auto uz = b.getZ() - a.getZ();
+  const auto vx = c.getX() - a.getX();
+  const auto vy = c.getY() - a.getY();
+  const auto vz = c.getZ() - a.getZ();
+  const auto wx = p.getX() - a.getX();
+  const auto wy = p.getY() - a.getY();
+  const auto wz = p.getZ() - a.getZ();
 
-  const auto bdxcdy = bdx * cdy;
-  const auto cdxbdy = cdx * bdy;
-  const auto cdxady = cdx * ady;
-  const auto adxcdy = adx * cdy;
-  const auto adxbdy = adx * bdy;
-  const auto bdxady = bdx * ady;
+  const auto vxwy = vx * wy;
+  const auto wxvy = wx * vy;
+  const auto wxuy = wx * uy;
+  const auto uxwy = ux * wy;
+  const auto uxvy = ux * vy;
+  const auto vxuy = vx * uy;
 
-  const auto determinant = adz * (bdxcdy - cdxbdy) + bdz * (cdxady - adxcdy) + cdz * (adxbdy - bdxady);
-  const auto permanent = (std::fabs(bdxcdy) + std::fabs(cdxbdy)) * std::fabs(adz) +
-                         (std::fabs(cdxady) + std::fabs(adxcdy)) * std::fabs(bdz) +
-                         (std::fabs(adxbdy) + std::fabs(bdxady)) * std::fabs(cdz);
+  const auto determinant = uz * (vxwy - wxvy) + vz * (wxuy - uxwy) + wz * (uxvy - vxuy);
+  const auto permanent = (std::fabs(vxwy) + std::fabs(wxvy)) * std::fabs(uz) +
+                         (std::fabs(wxuy) + std::fabs(uxwy)) * std::fabs(vz) +
+                         (std::fabs(uxvy) + std::fabs(vxuy)) * std::fabs(wz);
   const auto errorBound = kFilterErrorBound * permanent;
   if (determinant > errorBound) {
     return 1;
