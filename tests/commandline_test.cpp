@@ -244,8 +244,9 @@ void checkHelp() {
   check(noneExit != nullptr && helpExit != nullptr && noneExit->out == helpExit->out,
         "no arguments prints what -h prints");
 
-  for (std::string_view const flag : {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error",
-                                      "--quiet", "--log-file", "--renderer", "--radiosity", "--bit-depth"}) {
+  for (std::string_view const flag :
+       {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error", "--quiet", "--log-file",
+        "--renderer", "--radiosity", "--progress", "--bit-depth"}) {
     check(helpExit != nullptr && helpExit->out.find(flag) != std::string::npos, "-h lists " + std::string(flag));
   }
 }
