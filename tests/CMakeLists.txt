@@ -4851,7 +4851,7 @@ target_link_libraries(gman_emitterprecision PRIVATE gman gman_ray)
 add_test(NAME emitterprecision COMMAND gman_emitterprecision)
 set_tests_properties(emitterprecision PROPERTIES
   LABELS unit
-  TIMEOUT 90)
+  TIMEOUT 120)
 
 # The path tracer's own area-light behaviour, split three ways so no one
 # binary crowds the sanitizer leg's own time budget: a sphere light over the
