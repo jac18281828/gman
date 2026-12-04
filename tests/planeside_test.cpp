@@ -123,8 +123,11 @@ constexpr std::size_t kReportedMismatches = 4;
 constexpr WideReal kWindowLimit = 0x1p339;
 constexpr WideReal kWindowUnit = 0x1p-358;
 constexpr std::int64_t kFullMantissa = (std::int64_t{1} << kDigits) - 1;
+constexpr std::int64_t kFloatFullMantissa = (std::int64_t{1} << kFloatDigits) - 1;
 constexpr int kTopExponent = 286;
 constexpr int kBottomExponent = -358;
+constexpr int kFloatHighExponent = 104;
+constexpr int kFloatLowExponent = -149;
 constexpr std::size_t kDefaultCases = 20000;
 constexpr WideReal kFilterBound = (7.0 + 56.0 * kFineUnit) * kFineUnit;
 constexpr std::array<int, 3> kShifts = {-37, 3, 41};
@@ -312,7 +315,13 @@ struct FilterReading {
   WideReal permanent;
 
   bool decides() const { return std::fabs(determinant) > kFilterBound * permanent; }
-  WideReal ratio() const { return permanent == 0 ? 0 : std::fabs(determinant) / (kFilterBound * permanent); }
+
+  WideReal ratio() const {
+    if (permanent == 0) {
+      return 0;
+    }
+    return std::fabs(determinant) / (kFilterBound * permanent);
+  }
 };
 
 FilterReading filterReading(Quad const& q) {
@@ -402,7 +411,12 @@ void checkOrderings(Tally& tally, Quad const& q, int sign) {
 }
 
 Point reflected(Point const& p, std::array<bool, 3> const& flip) {
-  const auto at = [&](std::size_t axis) { return flip[axis] ? -coordinatesOf(p)[axis] : coordinatesOf(p)[axis]; };
+  const auto at = [&](std::size_t axis) {
+    if (flip[axis]) {
+      return -coordinatesOf(p)[axis];
+    }
+    return coordinatesOf(p)[axis];
+  };
   return Point(at(0), at(1), at(2));
 }
 
@@ -505,9 +519,14 @@ void checkTranslations(Tally& tally, Quad const& q, int sign) {
     auto lowest = std::numeric_limits<int>::max();
     for (auto const& point : points) {
       const auto x = coordinatesOf(point)[axis];
-      lowest = x == 0 ? lowest : std::min(lowest, lowestBit(x));
+      if (x != 0) {
+        lowest = std::min(lowest, lowestBit(x));
+      }
     }
-    step[axis] = lowest == std::numeric_limits<int>::max() ? 1 : std::ldexp(WideReal{1}, lowest + 2);
+    step[axis] = 1;
+    if (lowest != std::numeric_limits<int>::max()) {
+      step[axis] = std::ldexp(WideReal{1}, lowest + 2);
+    }
     toOrigin[axis] = -coordinatesOf(q.a)[axis];
   }
   const auto opposite = Coordinates{-step[0], -step[1], -step[2]};
@@ -1005,7 +1024,12 @@ Tally testWindowScale(std::string const& name, std::uint64_t seed, std::size_t c
   auto generator = Generator(seed);
   auto tally = Tally{name, seed};
   for (auto i = std::size_t{0}; i < cases; ++i) {
-    const auto exponents = fixed ? *fixed : mixedExponents(generator);
+    auto exponents = Exponents{};
+    if (fixed) {
+      exponents = *fixed;
+    } else {
+      exponents = mixedExponents(generator);
+    }
     recordWithLatticeNeighbours(tally, coplanarLattice(generator, reach, reach / 8), exponents);
     const auto rows = smallDeterminantRows(generator, reach / 8, generator.between(-2, 2));
     record(tally, scaledQuad(rowsQuad(drawLattice(generator, reach), rows), exponents));
@@ -1112,10 +1136,6 @@ Tally testUnderflowRegion(Budget budget) {
   return tally;
 }
 
-constexpr int kFloatHighExponent = 104;
-constexpr int kFloatLowExponent = -149;
-constexpr std::int64_t kFloatFullMantissa = (std::int64_t{1} << kFloatDigits) - 1;
-
 Exponents sameExponents(int exponent) { return {exponent, exponent, exponent}; }
 
 Exponents randomExponents(Generator& generator, int low, int high) {
@@ -1165,7 +1185,13 @@ void recordRows(Tally& tally, Generator& generator, Exponents const& exponents, 
   const auto determinant = generator.between(-2, 2);
   auto rows = smallDeterminantRows(generator, reach, determinant);
   auto k = rowsQuad(drawLattice(generator, reach), rows);
-  auto built = determinant > 0 ? 1 : (determinant < 0 ? -1 : 0);
+  auto built = 0;
+  if (determinant > 0) {
+    built = 1;
+  }
+  if (determinant < 0) {
+    built = -1;
+  }
   for (auto axis = std::size_t{0}; axis < 3; ++axis) {
     if (generator.between(0, 1) == 0) {
       negateAxis(k, rows, axis);
@@ -1287,7 +1313,10 @@ Tally testSignedZeros(Budget budget) {
   auto tally = Tally{"signed zeros among coordinates of every magnitude", 32};
   for (auto i = std::size_t{0}; i < budget.of(200); ++i) {
     const auto entry = [&generator]() {
-      return generator.between(0, 2) == 0 ? generator.between(-2, 2) : std::int64_t{0};
+      if (generator.between(0, 2) == 0) {
+        return generator.between(-2, 2);
+      }
+      return std::int64_t{0};
     };
     const auto point = [&entry]() { return Lattice{entry(), entry(), entry()}; };
     const auto k = LatticeQuad{point(), point(), point(), point()};
@@ -1337,8 +1366,12 @@ Tally testSingular(Budget budget) {
   constexpr auto reaches = std::array<std::int64_t, 3>{4, std::int64_t{1} << 10, std::int64_t{1} << 19};
   for (auto i = std::size_t{0}; i < budget.of(100); ++i) {
     const auto reach = reaches[i % reaches.size()];
-    const auto exponents = i % 2 == 0 ? randomExponents(generator, kFloatLowExponent, 80)
-                                      : sameExponents(static_cast<int>(generator.between(kFloatLowExponent, 80)));
+    auto exponents = Exponents{};
+    if (i % 2 == 0) {
+      exponents = randomExponents(generator, kFloatLowExponent, 80);
+    } else {
+      exponents = sameExponents(static_cast<int>(generator.between(kFloatLowExponent, 80)));
+    }
     const auto k = LatticeQuad{drawLattice(generator, reach), drawLattice(generator, reach),
                                drawLattice(generator, reach), drawLattice(generator, reach)};
     recordSingular(tally, k, exponents);
@@ -1476,8 +1509,12 @@ Tally testFullRange(Budget budget, int mode) {
     const auto a = randomFloatPoint(generator, low, high);
     const auto b = randomFloatPoint(generator, low, high);
     const auto c = randomFloatPoint(generator, low, high);
-    const auto p = mode == 0 ? std::optional<Point>(randomFloatPoint(generator, low, high))
-                             : roundedPlanePoint(generator, a, b, c);
+    auto p = std::optional<Point>{};
+    if (mode == 0) {
+      p = randomFloatPoint(generator, low, high);
+    } else {
+      p = roundedPlanePoint(generator, a, b, c);
+    }
     if (p) {
       record(tally, {a, b, c, *p});
     }
@@ -1486,15 +1523,19 @@ Tally testFullRange(Budget budget, int mode) {
   return tally;
 }
 
+WideReal windowCoordinate(Generator& generator) {
+  if (generator.between(0, 9) == 0) {
+    return WideReal{0};
+  }
+  return randomValue(generator, kDigits, -305, 339);
+}
+
 Tally testPropertyFuzz(Budget budget) {
   auto generator = Generator(40);
   auto tally = Tally{"near-coplanar doubles across the window, by properties alone", 40};
   for (auto i = std::size_t{0}; i < budget.of(2500); ++i) {
     const auto draw = [&generator]() {
-      const auto coordinate = [&generator]() {
-        return generator.between(0, 9) == 0 ? WideReal{0} : randomValue(generator, kDigits, -305, 339);
-      };
-      return Point(coordinate(), coordinate(), coordinate());
+      return Point(windowCoordinate(generator), windowCoordinate(generator), windowCoordinate(generator));
     };
     const auto a = draw();
     const auto b = draw();

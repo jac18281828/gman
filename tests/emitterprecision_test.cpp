@@ -85,8 +85,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -785,10 +787,9 @@ void testInPlaneFaces() {
                                                          static_cast<WideReal>(face->receiver.getY()) - loop[0].getY(),
                                                          static_cast<WideReal>(face->receiver.getZ()) - loop[0].getZ());
           tally.floatNormalAdmits += (fan >= 2 && toReceiver.dot(gman::Vector<WideReal>(normal)) > 0) ? 1 : 0;
-          tally.floatInexact +=
-              (differenceIsInexactInFloat(loop[0], loop[fan]) || differenceIsInexactInFloat(loop[0], face->receiver))
-                  ? 1
-                  : 0;
+          if (differenceIsInexactInFloat(loop[0], loop[fan]) || differenceIsInexactInFloat(loop[0], face->receiver)) {
+            ++tally.floatInexact;
+          }
         }
       }
     }
@@ -808,6 +809,16 @@ void testInPlaneFaces() {
   }
 }
 
+RtFloat coordinateOf(GMANPoint const& point, std::size_t axis) {
+  if (axis == 0) {
+    return point.getX();
+  }
+  if (axis == 1) {
+    return point.getY();
+  }
+  return point.getZ();
+}
+
 void testComparableMagnitudeFace() {
   const auto a = GMANPoint(1.7721352577209473f, -1.2384676933288574f, -0.8207221031188965f);
   const auto b = GMANPoint(2.1580147743225098f, -2.5038695335388184f, -2.6833643913269043f);
@@ -818,12 +829,9 @@ void testComparableMagnitudeFace() {
       return static_cast<std::int64_t>(std::ldexp(static_cast<WideReal>(x), kExactShift));
     };
     const auto at = [&](std::size_t axis) {
-      const auto coordinate = [axis](GMANPoint const& point) {
-        return axis == 0 ? point.getX() : (axis == 1 ? point.getY() : point.getZ());
-      };
-      return 4 * (integer(coordinate(q)) - integer(coordinate(origin))) ==
-             (integer(coordinate(u)) - integer(coordinate(origin))) +
-                 (integer(coordinate(v)) - integer(coordinate(origin)));
+      return 4 * (integer(coordinateOf(q, axis)) - integer(coordinateOf(origin, axis))) ==
+             (integer(coordinateOf(u, axis)) - integer(coordinateOf(origin, axis))) +
+                 (integer(coordinateOf(v, axis)) - integer(coordinateOf(origin, axis)));
     };
     return at(0) && at(1) && at(2);
   };
