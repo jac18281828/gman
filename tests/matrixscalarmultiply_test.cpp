@@ -41,7 +41,7 @@ bool near(RtFloat a, RtFloat b, RtFloat tol = 1e-4) { return std::fabs(a - b) <=
 void testScalarMultiplyScalesEveryEntry() {
   RtMatrix cells = {{1.0, 2.0, 3.0, 4.0}, {5.0, 6.0, 7.0, 8.0}, {9.0, 10.0, 11.0, 12.0}, {13.0, 14.0, 15.0, 16.0}};
   auto m = GMANMatrix4(cells);
-  const auto scalar = RtFloat{3.5};
+  constexpr RtFloat scalar = 3.5;
 
   auto result = GMANMatrix4(m * scalar);
 

@@ -149,7 +149,7 @@ int main(int argc, char* argv[]) {
   const auto box = findSilhouette("rotate.tif");
   check(box.found, "a silhouette was found");
 
-  const auto tol = 6.0;
+  constexpr double tol = 6.0;
 
   check(box.found && std::fabs(box.centerX() - 100.0) <= tol,
         "silhouette centred on x (hand-derived: Rotate then Translate "
