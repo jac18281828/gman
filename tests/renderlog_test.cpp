@@ -25,6 +25,7 @@
  * each carrying the value the render uses.
  */
 
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <fstream>
@@ -71,6 +72,20 @@ constexpr char const* kWorldLine = "World end: 4 primitives";
 constexpr char const* kSettingsLine =
     "Settings: Format 32x24 aspect 1, PixelSamples 3x3, PixelVariance 0.5, PixelFilter box 3x3";
 
+constexpr char const* kZBuffer = "gmanzbuffer";
+constexpr std::array<char const*, 5> kFilters = {"gaussian", "box", "triangle", "catmull-rom", "sinc"};
+
+constexpr char const* kFilterScenePrefix = R"(Display "renderlog_filter.tif" "file" "rgba"
+Format 4 4 1
+)";
+constexpr char const* kFilterSceneSuffix = R"(Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
 struct Sampling {
   char const* renderer;
   std::string renderLine;
@@ -106,10 +121,10 @@ bool mentions(std::vector<std::string> const& lines, std::string const& text) {
 }
 
 std::vector<std::string> render(std::string const& gman, std::string const& renderer,
-                                std::vector<std::string> const& flags) {
+                                std::vector<std::string> const& flags, std::string const& rib = kRib) {
   auto arguments = std::vector<std::string>{"-r", renderer};
   arguments.insert(arguments.end(), flags.begin(), flags.end());
-  arguments.push_back(kRib);
+  arguments.push_back(rib);
   const auto result = runGman(gman, arguments);
   check(result.exitStatus == 0, renderer + ": renders and exits 0");
   return linesOf(result.output);
@@ -143,6 +158,17 @@ void checkRenderer(std::string const& gman, Sampling const& sampling) {
   check(samplingLine > renderLine, name + ": -v logs the sampling values the RIB sets after the renderer line");
 }
 
+void checkFilterNames(std::string const& gman) {
+  for (auto const* name : kFilters) {
+    const auto rib = std::string{"renderlog_"} + name + ".rib";
+    std::ofstream(rib) << kFilterScenePrefix << "PixelFilter \"" << name << "\" 2 2\n" << kFilterSceneSuffix;
+    const auto verbose = render(gman, kZBuffer, {"-v"}, rib);
+    const auto line =
+        std::string{"Settings: Format 4x4 aspect 1, PixelSamples 2x2, PixelVariance 0, PixelFilter "} + name + " 2x2";
+    check(indexOf(verbose, line) >= 0, std::string{"-v names the "} + name + " filter in the settings line");
+  }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -165,6 +191,8 @@ int main(int argc, char* argv[]) {
       }
     }
   }
+
+  checkFilterNames(gman);
 
   return checkSummary("a render logs its renderer, and under -v its world and settings");
 }
