@@ -310,12 +310,12 @@ template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start
 void GMANZBufferRenderer::scanEdges(void) {
   int i, j;
 
-  RtFloat dx; // x axis delta
-  RtFloat dz; // pseudodepth delta
-  RtFloat ix; // x intercept
-  RtFloat iz; // pseudodepth intercept
+  auto dx = RtFloat(); // x axis delta
+  auto dz = RtFloat(); // pseudodepth delta
+  auto ix = RtFloat(); // x intercept
+  auto iz = RtFloat(); // pseudodepth intercept
 
-  RtFloat y_dist; // y distance
+  auto y_dist = RtFloat(); // y distance
 
   auto dc = GMANColor(); // intersection color delta
   auto ic = GMANColor(); // intersection color
@@ -412,9 +412,9 @@ void GMANZBufferRenderer::scanEdges(void) {
 void GMANZBufferRenderer::drawEdgeList(void) {
   int x, y;
   int sx, ex;
-  RtFloat dz;     // depth delta
-  RtFloat iz;     // pixel depth
-  RtFloat x_dist; // x distance
+  auto dz = RtFloat();     // depth delta
+  auto iz = RtFloat();     // pixel depth
+  auto x_dist = RtFloat(); // x distance
 
   auto dc = GMANColor(); // color delta
   auto ic = GMANColor(); // pixel color

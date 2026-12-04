@@ -49,21 +49,21 @@ std::vector<GMANPoint> collinearFour() {
 // getRSPolygonMesh, as raypolygonhole_test.cpp's own runGetRSPolygonDirect
 // does.
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
-  RtInt const nverts = (RtInt)ring.size();
-  std::vector<RtFloat> p(3 * nverts);
-  for (RtInt i = 0; i < nverts; ++i) {
+  const auto nverts = (RtInt)ring.size();
+  auto p = std::vector<RtFloat>(3 * nverts);
+  for (auto i = 0; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRayPrimitiveFactory mgr;
+  const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto mgr = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;

@@ -45,8 +45,8 @@
 namespace {
 
 std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
-  std::size_t count = 0;
-  std::size_t pos = 0;
+  auto count = std::size_t{0};
+  auto pos = std::size_t{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -58,9 +58,9 @@ std::size_t countOccurrences(std::string const& haystack, std::string const& nee
 // line dropped: the same two coincident, identically shaded spheres, none
 // of them tagged.
 void writeStrippedFixture(std::string const& sourcePath, std::string const& destPath) {
-  std::ifstream in(sourcePath);
-  std::ofstream out(destPath, std::ios::binary | std::ios::trunc);
-  std::string line;
+  auto in = std::ifstream(sourcePath);
+  auto out = std::ofstream(destPath, std::ios::binary | std::ios::trunc);
+  auto line = std::string();
   while (std::getline(in, line)) {
     if (line.rfind("AreaLightSource", 0) != 0) {
       out << line << "\n";
@@ -72,8 +72,8 @@ bool imagesIdentical(GmanImage const& a, GmanImage const& b) {
   if (!a.ok || !b.ok || a.width != b.width || a.height != b.height) {
     return false;
   }
-  for (uint32_t y = 0; y < a.height; ++y) {
-    for (uint32_t x = 0; x < a.width; ++x) {
+  for (auto y = uint32_t{0}; y < a.height; ++y) {
+    for (auto x = uint32_t{0}; x < a.width; ++x) {
       if (a.at(x, y) != b.at(x, y)) {
         return false;
       }
@@ -93,7 +93,7 @@ struct RenderResult {
 RenderResult renderAndRead(std::string const& gman, std::string const& rendererFlag, std::string const& ribPath,
                            std::string const& tifPath) {
   std::remove(tifPath.c_str());
-  GMANRunResult const run = runGman(gman, {"-r", rendererFlag, ribPath});
+  const auto run = runGman(gman, {"-r", rendererFlag, ribPath});
   check(run.exitStatus == 0,
         ribPath + " renders under " + rendererFlag + " (exit " + std::to_string(run.exitStatus) + ")");
   return {readGmanTIFF(tifPath), run.output};
@@ -106,11 +106,11 @@ void testZBuffer(std::string const& gman, std::string const& rendererFlag, std::
   // Both fixtures share one Display target, arealight_sphere.rib's own
   // "arealight_sphere.tif": read back immediately after each render, before
   // the next one overwrites it.
-  std::string const tifPath = "arealight_sphere.tif";
+  const auto tifPath = std::string("arealight_sphere.tif");
 
-  RenderResult const tagged = renderAndRead(gman, rendererFlag, taggedRib, tifPath);
+  const auto tagged = renderAndRead(gman, rendererFlag, taggedRib, tifPath);
   check(tagged.image.ok, rendererFlag + ": the tagged fixture's TIFF reads back");
-  RenderResult const stripped = renderAndRead(gman, rendererFlag, strippedRib, tifPath);
+  const auto stripped = renderAndRead(gman, rendererFlag, strippedRib, tifPath);
   check(stripped.image.ok, rendererFlag + ": the stripped fixture's TIFF reads back");
 
   if (tagged.image.ok && stripped.image.ok) {
@@ -130,11 +130,11 @@ void testZBuffer(std::string const& gman, std::string const& rendererFlag, std::
 // warning either.
 void testRayTracer(std::string const& gman, std::string const& rendererFlag, std::string const& taggedRib,
                    std::string const& strippedRib) {
-  std::string const tifPath = "arealight_sphere.tif";
+  const auto tifPath = std::string("arealight_sphere.tif");
 
-  RenderResult const tagged = renderAndRead(gman, rendererFlag, taggedRib, tifPath);
+  const auto tagged = renderAndRead(gman, rendererFlag, taggedRib, tifPath);
   check(tagged.image.ok, rendererFlag + ": the tagged fixture's TIFF reads back");
-  RenderResult const stripped = renderAndRead(gman, rendererFlag, strippedRib, tifPath);
+  const auto stripped = renderAndRead(gman, rendererFlag, strippedRib, tifPath);
   check(stripped.image.ok, rendererFlag + ": the stripped fixture's TIFF reads back");
 
   if (tagged.image.ok && stripped.image.ok) {
@@ -156,12 +156,12 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer-flag> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const rendererFlag = argv[2];
-  std::string const ribDir = argv[3];
+  const auto gman = std::string(argv[1]);
+  const auto rendererFlag = std::string(argv[2]);
+  const auto ribDir = std::string(argv[3]);
 
-  std::string const taggedRib = ribDir + "/arealight_sphere.rib";
-  std::string const strippedRib = "arealight_sphere_stripped.rib";
+  const auto taggedRib = std::string(ribDir + "/arealight_sphere.rib");
+  const auto strippedRib = std::string("arealight_sphere_stripped.rib");
   writeStrippedFixture(taggedRib, strippedRib);
 
   if (rendererFlag == "gmanraytracer") {

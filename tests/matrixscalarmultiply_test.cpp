@@ -40,14 +40,14 @@ bool near(RtFloat a, RtFloat b, RtFloat tol = 1e-4) { return std::fabs(a - b) <=
 
 void testScalarMultiplyScalesEveryEntry() {
   RtMatrix cells = {{1.0, 2.0, 3.0, 4.0}, {5.0, 6.0, 7.0, 8.0}, {9.0, 10.0, 11.0, 12.0}, {13.0, 14.0, 15.0, 16.0}};
-  GMANMatrix4 m(cells);
-  const RtFloat scalar = 3.5;
+  auto m = GMANMatrix4(cells);
+  const auto scalar = RtFloat{3.5};
 
-  GMANMatrix4 result = m * scalar;
+  auto result = GMANMatrix4(m * scalar);
 
-  bool allScaled = true;
-  for (RtInt i = 0; i < 4; i++) {
-    for (RtInt j = 0; j < 4; j++) {
+  auto allScaled = true;
+  for (auto i = 0; i < 4; i++) {
+    for (auto j = 0; j < 4; j++) {
       if (!near(result[i][j], cells[i][j] * scalar)) {
         allScaled = false;
       }
@@ -63,16 +63,16 @@ void testMovingMatrixInterpolateBlendsBothSamples() {
                       {109.0, 110.0, 111.0, 112.0},
                       {113.0, 114.0, 115.0, 116.0}};
 
-  GMANMovingMatrix mm(std::vector<RtFloat>{0.0, 2.0});
+  auto mm = GMANMovingMatrix(std::vector<RtFloat>{0.0, 2.0});
   mm.get(0) = GMANMatrix4(sample0);
   mm.get(1) = GMANMatrix4(sample1);
 
-  GMANMatrix4 blended = mm.interpolate(0.5);
+  auto blended = mm.interpolate(0.5);
 
-  bool blendMatches = true;
-  for (RtInt i = 0; i < 4; i++) {
-    for (RtInt j = 0; j < 4; j++) {
-      const RtFloat expect = sample1[i][j] * 0.25 + sample0[i][j] * 0.75;
+  auto blendMatches = true;
+  for (auto i = 0; i < 4; i++) {
+    for (auto j = 0; j < 4; j++) {
+      const auto expect = RtFloat(sample1[i][j] * 0.25 + sample0[i][j] * 0.75);
       if (!near(blended[i][j], expect)) {
         blendMatches = false;
       }

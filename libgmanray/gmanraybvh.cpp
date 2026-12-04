@@ -205,7 +205,7 @@ void GMANRayBVH::build(GMANWorld const& world) {
 GMANBBox GMANRayBVH::rangeBounds(std::size_t start, std::size_t count) const {
   auto boxMin = primitives[start].bbox.getMin();
   auto boxMax = primitives[start].bbox.getMax();
-  for (std::size_t i = start + 1; i < start + count; ++i) {
+  for (auto i = start + 1; i < start + count; ++i) {
     boxMin = gman::pointMin(boxMin, primitives[i].bbox.getMin());
     boxMax = gman::pointMax(boxMax, primitives[i].bbox.getMax());
   }
@@ -215,7 +215,7 @@ GMANBBox GMANRayBVH::rangeBounds(std::size_t start, std::size_t count) const {
 GMANBBox GMANRayBVH::centroidBounds(std::size_t start, std::size_t count) const {
   auto centroidMin = primitives[start].centroid;
   auto centroidMax = centroidMin;
-  for (std::size_t i = start + 1; i < start + count; ++i) {
+  for (auto i = start + 1; i < start + count; ++i) {
     centroidMin = gman::pointMin(centroidMin, primitives[i].centroid);
     centroidMax = gman::pointMax(centroidMax, primitives[i].centroid);
   }
@@ -254,15 +254,15 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
     return best;
   }
   auto bins = std::array<Bin, kBinCount>();
-  for (std::size_t i = start; i < start + count; ++i) {
+  for (auto i = start; i < start + count; ++i) {
     bins[binOf(axisValue(primitives[i].centroid, axis), low, extent)].add(primitives[i].bbox);
   }
 
   // upperCost[plane] prices the bins above plane, the one between bin
   // plane and bin plane + 1.
-  std::array<RtFloat, kBinCount - 1> upperCost;
+  auto upperCost = std::array<RtFloat, kBinCount - 1>();
   auto upper = Bin();
-  for (std::size_t plane = kBinCount - 1; plane-- > 0;) {
+  for (auto plane = kBinCount - 1; plane-- > 0;) {
     upper.merge(bins[plane + 1]);
     upperCost[plane] = upper.weightedArea();
   }
@@ -333,7 +333,7 @@ int GMANRayBVH::buildRange(std::size_t start, std::size_t count, std::size_t dep
 }
 
 void GMANRayBVH::testLeaf(Node const& node, GMANRay const& ray, Search& search) const {
-  for (std::size_t i = node.primStart; i < node.primStart + node.primCount; ++i) {
+  for (auto i = node.primStart; i < node.primStart + node.primCount; ++i) {
     auto const& e = primitives[i];
     auto candidate = GMANHit();
     if (search.primitiveTests) {

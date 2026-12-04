@@ -87,8 +87,8 @@ struct BBox {
 // Reads an RGBA TIFF and finds the bounding box of pixels that differ from
 // the top-left corner (the background, since nothing is drawn there).
 BBox findSilhouette(const std::string& path) {
-  BBox box;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto box = BBox();
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return box;
   }
@@ -97,24 +97,24 @@ BBox findSilhouette(const std::string& path) {
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
 
-  std::vector<uint32_t> raster(width * height);
+  auto raster = std::vector<uint32_t>(width * height);
   if (!TIFFReadRGBAImageOriented(tif, width, height, raster.data(), ORIENTATION_TOPLEFT, 0)) {
     TIFFClose(tif);
     return box;
   }
 
-  const uint32_t bg = raster[0];
-  const int tol = 8; // per-channel tolerance out of 255
+  const auto bg = raster[0];
+  const auto tol = 8; // per-channel tolerance out of 255
 
   auto differs = [&](uint32_t p) {
-    int dr = std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg)));
-    int dg = std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg)));
-    int db = std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg)));
+    auto dr = std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg)));
+    auto dg = std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg)));
+    auto db = std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg)));
     return dr > tol || dg > tol || db > tol;
   };
 
-  for (uint32_t y = 0; y < height; ++y) {
-    for (uint32_t x = 0; x < width; ++x) {
+  for (auto y = uint32_t{0}; y < height; ++y) {
+    for (auto x = uint32_t{0}; x < width; ++x) {
       if (differs(raster[y * width + x])) {
         if (!box.found) {
           box.found = true;
@@ -141,15 +141,15 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <rotate.rib>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string rib = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto rib = std::string(argv[2]);
 
   check(runGman(gman, rib) == 0, "rotate.rib renders");
 
-  const BBox box = findSilhouette("rotate.tif");
+  const auto box = findSilhouette("rotate.tif");
   check(box.found, "a silhouette was found");
 
-  const double tol = 6.0;
+  const auto tol = 6.0;
 
   check(box.found && std::fabs(box.centerX() - 100.0) <= tol,
         "silhouette centred on x (hand-derived: Rotate then Translate "
@@ -157,9 +157,9 @@ int main(int argc, char* argv[]) {
   check(box.found && std::fabs(box.centerY() - 100.0) <= tol, "silhouette centred on y (hand-derived 100)");
 
   // asin(0.5/3.5) = 8.213deg; tan(8.213deg) = 0.144332.
-  const double tanAngularRadius = std::tan(std::asin(0.5 / 3.5));
-  const double halfFov = 45.0 / 2.0 * std::numbers::pi / 180.0;
-  const double expectedHalfExtent = tanAngularRadius / std::tan(halfFov) * 100.0; // ~34.8px, 200px/2
+  const auto tanAngularRadius = std::tan(std::asin(0.5 / 3.5));
+  const auto halfFov = 45.0 / 2.0 * std::numbers::pi / 180.0;
+  const auto expectedHalfExtent = tanAngularRadius / std::tan(halfFov) * 100.0; // ~34.8px, 200px/2
 
   check(box.found && std::fabs(box.halfWidth() - expectedHalfExtent) <= tol,
         "silhouette half-width matches the d=3.5 hand-derivation (~34.8px), "

@@ -42,7 +42,7 @@ namespace {
 // finds whatever the run above wrote, without threading the scratch path
 // through every call site.
 bool nonEmptyFile(const std::string& path) {
-  std::ifstream in(path, std::ios::binary | std::ios::ate);
+  auto in = std::ifstream(path, std::ios::binary | std::ios::ate);
   return in.good() && in.tellg() > 0;
 }
 
@@ -58,8 +58,8 @@ int main(int argc, char* argv[]) {
     return 2;
   }
 
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   // Every RISpec 3.2 request parsed and ignored gets its own fixture
   // here, plus pixelfilter.rib (PixelFilter) and
@@ -69,7 +69,7 @@ int main(int argc, char* argv[]) {
   // generalpolygon.rib is the desync fixture: GeneralPolygon has a
   // variable-length nverts array ahead of its parameter list, the same
   // shape a mis-counted parse could desync.
-  const std::vector<std::string> requestFixtures = {
+  const auto requestFixtures = std::vector<std::string>{
       "curves.rib",
       "blobby.rib",
       "subdivisionmesh.rib",
@@ -96,9 +96,9 @@ int main(int argc, char* argv[]) {
       "pointsgeneralpolygons.rib",
   };
 
-  for (const std::string& fixture : requestFixtures) {
-    const std::string path = ribDir + "/requests/" + fixture;
-    GMANRunResult r = run(gman, path, /*debug=*/true);
+  for (auto const& fixture : requestFixtures) {
+    const auto path = std::string(ribDir + "/requests/" + fixture);
+    auto r = GMANRunResult(run(gman, path, /*debug=*/true));
     check(r.exitStatus == 0, fixture + ": gman exits 0");
     check(r.output.find("Keyword token: Sphere") != std::string::npos,
           fixture + ": the Sphere after it still parses (no desync)");
@@ -116,17 +116,17 @@ int main(int argc, char* argv[]) {
   // ways: a top-level file, a plain ReadArchive target, and a gzip'd
   // one.
   {
-    const std::string path = ribDir + "/nonewline/top.rib";
+    const auto path = std::string(ribDir + "/nonewline/top.rib");
     std::remove("nonewline_top.tif");
-    GMANRunResult r = run(gman, path, /*debug=*/true);
+    auto r = GMANRunResult(run(gman, path, /*debug=*/true));
     check(r.exitStatus == 0, "no trailing newline: top-level file exits 0");
     check(r.output.find("Unrecognized keyword") == std::string::npos,
           "no trailing newline: WorldEnd does not become WorldEndd");
     check(nonEmptyFile("nonewline_top.tif"), "no trailing newline: top-level file still writes an image");
   }
   {
-    const std::string path = ribDir + "/nonewline/parent.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/true);
+    const auto path = std::string(ribDir + "/nonewline/parent.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/true));
     check(r.exitStatus == 0, "no trailing newline: plain archive target exits 0");
     check(r.output.find("Unrecognized keyword") == std::string::npos,
           "no trailing newline: AttributeEnd does not become AttributeEndd "
@@ -135,8 +135,8 @@ int main(int argc, char* argv[]) {
           "no trailing newline: the Sphere after the archive still parses");
   }
   {
-    const std::string path = ribDir + "/nonewline/parent_gz.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/true);
+    const auto path = std::string(ribDir + "/nonewline/parent_gz.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/true));
     check(r.exitStatus == 0, "no trailing newline: gzip'd archive target exits 0");
     check(r.output.find("Unrecognized keyword") == std::string::npos,
           "no trailing newline: AttributeEnd does not become AttributeEndd "
@@ -161,9 +161,9 @@ int main(int argc, char* argv[]) {
   // menger.tif appears rather than the unsupported framebuffer driver
   // replacing it and nothing being written.
   {
-    const std::string corpus = ribDir + "/corpus/menger.rib";
+    const auto corpus = std::string(ribDir + "/corpus/menger.rib");
     std::remove("menger.tif");
-    GMANRunResult r = run(gman, corpus, /*debug=*/false);
+    auto r = GMANRunResult(run(gman, corpus, /*debug=*/false));
     check(r.exitStatus == 0, "corpus: menger.rib parses to completion, exit 0");
     check(r.output.find("ERROR") == std::string::npos, "corpus: no error reported");
     check(nonEmptyFile("menger.tif"), "corpus: the file display survives the later framebuffer Display "
@@ -192,9 +192,9 @@ int main(int argc, char* argv[]) {
   // rendered image reads as a bicycle rather than every pixel the
   // background color.
   {
-    const std::string bike = ribDir + "/corpus/bike.rib";
+    const auto bike = std::string(ribDir + "/corpus/bike.rib");
     std::remove("bike.tif");
-    GMANRunResult r = run(gman, bike, /*debug=*/true);
+    auto r = GMANRunResult(run(gman, bike, /*debug=*/true));
     check(r.output.find("Keyword token: ReadArchive") != std::string::npos, "corpus: bike.rib reaches its ReadArchive");
     check(r.output.find("Keyword token: TransformBegin") != std::string::npos,
           "corpus: the gzip'd archive decompresses and its requests reach the "
@@ -208,8 +208,8 @@ int main(int argc, char* argv[]) {
   // deliberately does not implement -- warns once by name and the parse
   // continues past it.
   {
-    const std::string path = ribDir + "/unknownrequest.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/false);
+    const auto path = std::string(ribDir + "/unknownrequest.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/false));
     check(r.exitStatus == 0, "unknown request: gman exits 0");
     check(r.output.find("skipping unrecognized request") != std::string::npos, "unknown request: warns once");
     check(r.output.find("Bxdf") != std::string::npos, "unknown request: names the request in the warning");
@@ -231,8 +231,8 @@ int main(int argc, char* argv[]) {
   // as the stack unwinds, so LeakSanitizer reports only what another part of
   // the unwind strands.
   {
-    const std::string path = ribDir + "/malformed/stringarray.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/false);
+    const auto path = std::string(ribDir + "/malformed/stringarray.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/false));
     check(r.exitStatus != 0, "malformed: a non-string in a string array fails");
     check(r.output.find("Non-string in array") != std::string::npos, "malformed: the diagnostic names the fault");
     check(r.output.find("LeakSanitizer") == std::string::npos, "malformed: no LeakSanitizer report (stringarray.rib)");
@@ -243,8 +243,8 @@ int main(int argc, char* argv[]) {
   // still building nverts itself. The partly filled vector owns its buffer,
   // so unwinding frees it before anything else has taken ownership.
   {
-    const std::string path = ribDir + "/malformed/pointspolygons_nonint_nverts.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/false);
+    const auto path = std::string(ribDir + "/malformed/pointspolygons_nonint_nverts.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/false));
     check(r.exitStatus != 0, "malformed: a non-integer in nverts fails");
     check(r.output.find("Non-integer in array") != std::string::npos, "malformed: the diagnostic names the fault");
     check(r.output.find("LeakSanitizer") == std::string::npos,
@@ -262,8 +262,8 @@ int main(int argc, char* argv[]) {
   // banner, so it trivially holds) and a hard failure under the debug
   // preset or the CI sanitizer leg if this path leaks again.
   {
-    const std::string path = ribDir + "/malformed/display_badtype.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/false);
+    const auto path = std::string(ribDir + "/malformed/display_badtype.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/false));
     check(r.exitStatus != 0, "malformed: a non-string Display type fails");
     check(r.output.find("Expecting string token") != std::string::npos, "malformed: the diagnostic names the fault");
     check(r.output.find("LeakSanitizer") == std::string::npos,
@@ -275,8 +275,8 @@ int main(int argc, char* argv[]) {
   // only on an error path. This file is well-formed, contains no
   // WorldBegin, and gman is expected to exit 0.
   {
-    const std::string path = ribDir + "/hider.rib";
-    GMANRunResult r = run(gman, path, /*debug=*/false);
+    const auto path = std::string(ribDir + "/hider.rib");
+    auto r = GMANRunResult(run(gman, path, /*debug=*/false));
     check(r.exitStatus == 0, "hider: a well-formed Hider request parses");
     check(r.output.find("LeakSanitizer") == std::string::npos, "hider: no LeakSanitizer report (hider.rib)");
   }

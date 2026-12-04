@@ -71,7 +71,7 @@ double hullExtent(std::vector<GMANPoint> const& points) {
   auto maxY = -1e300;
   auto minZ = 1e300;
   auto maxZ = -1e300;
-  for (GMANPoint const& p : points) {
+  for (auto const& p : points) {
     minX = std::min(minX, (double)p.getX());
     maxX = std::max(maxX, (double)p.getX());
     minY = std::min(minY, (double)p.getY());
@@ -140,7 +140,7 @@ std::vector<RtFloat> bezierGrid() {
 }
 
 std::vector<GMANPoint> asPoints3(std::vector<RtFloat> const& p) {
-  std::vector<GMANPoint> pts;
+  auto pts = std::vector<GMANPoint>();
   for (auto i = std::size_t{0}; i + 2 < p.size(); i += 3) {
     pts.emplace_back(p[i], p[i + 1], p[i + 2]);
   }
@@ -157,7 +157,7 @@ void testBezierEquivalence() {
   RtFloat vknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
   const auto base = bezierGrid();
 
-  for (double scale : kScales) {
+  for (auto scale : kScales) {
     auto p = scaled(base, scale, 3);
     const auto tol = 1e-5 * hullExtent(asPoints3(p));
 
@@ -197,7 +197,7 @@ void testClosedRightEnd() {
   RtFloat vknot[8] = {0, 0, 0, 0, 1, 1, 1, 1};
   const auto base = bezierGrid();
 
-  for (double scale : kScales) {
+  for (auto scale : kScales) {
     auto p = scaled(base, scale, 3);
     const auto tol = 1e-5 * hullExtent(asPoints3(p));
 
@@ -234,7 +234,7 @@ struct Cylinder {
 };
 
 Cylinder buildCylinder(double r, double h) {
-  Cylinder c;
+  auto c = Cylinder();
   c.r = r;
   c.h = h;
   c.pw.resize(9 * 2 * 4);
@@ -254,7 +254,7 @@ Cylinder buildCylinder(double r, double h) {
 }
 
 std::vector<GMANPoint> cylinderHull(Cylinder const& c) {
-  std::vector<GMANPoint> pts;
+  auto pts = std::vector<GMANPoint>();
   for (auto i = std::size_t{0}; i + 3 < c.pw.size(); i += 4) {
     const auto w = c.pw[i + 3];
     pts.emplace_back(c.pw[i] / w, c.pw[i + 1] / w, c.pw[i + 2] / w);
@@ -268,7 +268,7 @@ void testRationalCylinder() {
   const auto baseR = 2.0;
   const auto baseH = 3.0;
 
-  for (double scale : kScales) {
+  for (auto scale : kScales) {
     auto c = buildCylinder(baseR * scale, baseH * scale);
     const auto tol = 1e-5 * hullExtent(cylinderHull(c));
 
@@ -277,8 +277,8 @@ void testRationalCylinder() {
 
     const double us[] = {0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0};
     const double vs[] = {0.0, 0.5, 1.0};
-    for (double u : us) {
-      for (double v : vs) {
+    for (auto u : us) {
+      for (auto v : vs) {
         auto loc = cyl.getLocation(u, v);
         const auto dist = std::sqrt((double)loc.getX() * loc.getX() + (double)loc.getY() * loc.getY());
         check(std::fabs(dist - c.r) <= tol, "Rational cylinder: distance from z axis is r at u=" + std::to_string(u) +
@@ -306,7 +306,7 @@ void testSubRange() {
   const auto baseR = 2.0;
   const auto baseH = 3.0;
 
-  for (double scale : kScales) {
+  for (auto scale : kScales) {
     auto c = buildCylinder(baseR * scale, baseH * scale);
     const auto tol = 1e-5 * hullExtent(cylinderHull(c));
 
@@ -315,7 +315,7 @@ void testSubRange() {
     auto sub = GMANNuPatch(9, 3, uknot, 0.25, 0.75, 2, 2, vknot, 0, 1, c.pw.data(), true, pl);
 
     const double vs[] = {0.0, 0.5, 1.0};
-    for (double v : vs) {
+    for (auto v : vs) {
       check(pointsNear(sub.getLocation(0.0, v), full.getLocation(0.25, v), tol),
             "Sub-range: getLocation(0,v) matches full range at u=0.25, "
             "v=" +
@@ -428,7 +428,7 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
       {"nupatch_rule_order.rib", "NuPatch: nv=2 vorder=3 violates nv >= vorder >= 1; ignoring."},
   };
 
-  for (Fixture const& fixture : fixtures) {
+  for (auto const& fixture : fixtures) {
     const auto rib = malformedDir + "/" + fixture.file;
     auto r = runCapturingOutput(gman, rib, 10);
     check(!r.timedOut, std::string(fixture.file) + ": does not hang (10s bound)");

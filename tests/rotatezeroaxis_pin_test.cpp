@@ -44,8 +44,8 @@ public:
 };
 
 bool everyEntryFinite(GMANMatrix4 const& matrix) {
-  for (int row = 0; row < 4; ++row) {
-    for (int column = 0; column < 4; ++column) {
+  for (auto row = 0; row < 4; ++row) {
+    for (auto column = 0; column < 4; ++column) {
       if (!std::isfinite(matrix[row][column])) {
         return false;
       }
@@ -57,11 +57,11 @@ bool everyEntryFinite(GMANMatrix4 const& matrix) {
 } // namespace
 
 int main() {
-  TransformReadingRenderMan control;
+  auto control = TransformReadingRenderMan();
   control.RiRotate(90.0f, 0.0f, 0.0f, 1.0f);
   check(std::fabs(control.current()[0][1]) > 0.5f, "a rotation about a nonzero axis changes the transformation");
 
-  TransformReadingRenderMan impl;
+  auto impl = TransformReadingRenderMan();
   impl.RiRotate(90.0f, 0.0f, 0.0f, 0.0f);
   check(everyEntryFinite(impl.current()), "RiRotate about the zero axis leaves every transformation entry finite");
   return checkSummary("rotatezeroaxis: all checks passed");

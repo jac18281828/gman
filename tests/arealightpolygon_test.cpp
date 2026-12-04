@@ -35,8 +35,8 @@
 namespace {
 
 std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
-  std::size_t count = 0;
-  std::size_t pos = 0;
+  auto count = std::size_t{0};
+  auto pos = std::size_t{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -51,16 +51,16 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
-  std::string const tifPath = "arealight_polygon.tif";
+  const auto tifPath = std::string("arealight_polygon.tif");
   std::remove(tifPath.c_str());
 
-  GMANRunResult const run = runGman(gman, {"-r", "gmanzbuffer", ribDir + "/arealight_polygon.rib"});
+  const auto run = GMANRunResult(runGman(gman, {"-r", "gmanzbuffer", ribDir + "/arealight_polygon.rib"}));
   check(run.exitStatus == 0, "arealight_polygon.rib renders (exit " + std::to_string(run.exitStatus) + ")");
 
-  GmanImage const image = readGmanTIFF(tifPath);
+  const auto image = readGmanTIFF(tifPath);
   check(image.ok, "arealight_polygon.tif is written");
 
   check(countOccurrences(run.output, "an AreaLightSource has no effect here") == 1,

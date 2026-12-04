@@ -55,8 +55,8 @@ template <typename T> std::vector<T> identityEntries() { return {1, 0, 0, 0, 0, 
 
 template <typename T> gman::Matrix4<T> matrixOf(std::vector<T> const& entries) {
   T array[4][4];
-  for (std::size_t i = 0; i < 4; ++i) {
-    for (std::size_t j = 0; j < 4; ++j) {
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
       array[i][j] = entries[4 * i + j];
     }
   }
@@ -115,8 +115,8 @@ template <typename T> void testConvertingConstructor() {
   using U = OtherInstance<T>;
   U entries[4][4];
   auto expected = std::vector<T>();
-  for (std::size_t i = 0; i < 4; ++i) {
-    for (std::size_t j = 0; j < 4; ++j) {
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
       entries[i][j] = static_cast<U>(4 * i + j + 1) / 3;
       expected.push_back(static_cast<T>(entries[i][j]));
     }
