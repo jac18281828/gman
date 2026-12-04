@@ -160,7 +160,7 @@ int main(int argc, char* argv[]) {
   const auto rendererFlag = std::string(argv[2]);
   const auto ribDir = std::string(argv[3]);
 
-  const auto taggedRib = std::string(ribDir + "/arealight_sphere.rib");
+  const auto taggedRib = ribDir + "/arealight_sphere.rib";
   const auto strippedRib = std::string("arealight_sphere_stripped.rib");
   writeStrippedFixture(taggedRib, strippedRib);
 

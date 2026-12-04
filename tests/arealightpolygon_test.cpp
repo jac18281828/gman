@@ -57,7 +57,7 @@ int main(int argc, char* argv[]) {
   const auto tifPath = std::string("arealight_polygon.tif");
   std::remove(tifPath.c_str());
 
-  const auto run = GMANRunResult(runGman(gman, {"-r", "gmanzbuffer", ribDir + "/arealight_polygon.rib"}));
+  const auto run = runGman(gman, {"-r", "gmanzbuffer", ribDir + "/arealight_polygon.rib"});
   check(run.exitStatus == 0, "arealight_polygon.rib renders (exit " + std::to_string(run.exitStatus) + ")");
 
   const auto image = readGmanTIFF(tifPath);
