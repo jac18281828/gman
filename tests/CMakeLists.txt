@@ -5549,3 +5549,18 @@ set_tests_properties(exposureambient PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 30)
+
+# The ambient sphere with Ka 0.25: both renderers must read Ka * Cs * L, but the
+# path tracer's dome ignores Ka and reads Kd * Cs * L. Pins the wanted behavior;
+# WILL_FAIL until the dome honours Ka. See tests/exposureambientka_test.cpp.
+add_executable(gman_exposureambientka exposureambientka_test.cpp)
+target_link_libraries(gman_exposureambientka PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambientka gman_matte)
+
+add_test(NAME exposureambientka COMMAND gman_exposureambientka)
+set_tests_properties(exposureambientka PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  WILL_FAIL TRUE
+  LABELS unit
+  TIMEOUT 30)
