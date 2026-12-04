@@ -28,8 +28,7 @@
  * the camera ray's straight run whatever its coverage draw, so each path
  * reads it. The scene renders at four paths per sample and at one, where each
  * pixel is a single path's draw, so a per-vertex ambient term that follows
- * that draw, ranging from 0.2 to 0.6, cannot pass as the straight-run
- * composite.
+ * that draw cannot pass as the straight-run composite.
  */
 
 #include <cmath>

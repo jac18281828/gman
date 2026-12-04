@@ -638,14 +638,15 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   return true;
 }
 
-// Traces one path from cameraRay: an eligible emitter hit's own Le,
-// coverage, next-event estimation over emitters, a BSDF-sampled bounce and
-// Russian roulette at each scattering vertex, until the path escapes, is
-// rouletted out, fails a BSDF draw or runs past the composite-layer cap on
-// a straight run of pass-throughs. (sx, sy) is the slot's absolute
-// sample-grid coordinate and (i, N) the path's own index among the N of its
-// pattern; every random draw is a pure function of seed, these four and a
-// per-vertex dimension, so no state passes between paths or slots.
+// Traces one path from cameraRay: the ambient composite of each eye-chain run,
+// an eligible emitter hit's own Le, coverage, next-event estimation over
+// emitters, a BSDF-sampled bounce and Russian roulette at each scattering
+// vertex, until the path escapes, is rouletted out, fails a BSDF draw or runs
+// past the composite-layer cap on a straight run of pass-throughs. (sx, sy) is
+// the slot's absolute sample-grid coordinate and (i, N) the path's own index
+// among the N of its pattern; every random draw is a pure function of seed,
+// these four and a per-vertex dimension, so no state passes between paths or
+// slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,

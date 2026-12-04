@@ -23,13 +23,10 @@
  * floor, lit by a distantlight and an ambientlight. Floor, wall and sphere
  * share Cs * Ka = 0.35, so the RenderMan Interface's ambient term, Os * Cs *
  * Ka * L, adds 0.35 * L at every pixel whichever surface it meets: rendering
- * with the ambientlight and without it, each renderer's difference is 0.28
- * for L 0.8. The ray tracer's is 0.28. The path tracer's ambientlight is a
- * dome that geometry occludes, that bounces, and that reflects through the
- * BSDF, so it reads Kd rather than Ka; its difference is the dome's occluded,
- * bounced, Kd-weighted light instead, and varies by pixel. This test asserts
- * the wanted 0.28 and is registered WILL_FAIL until the path tracer adds the
- * shader's own ambient term where the eye sees a surface.
+ * with the ambientlight and without it, each renderer's difference is the
+ * shader's own ambient term, Ka * Cs * L = 0.35 * 0.8 = 0.28. Both renderers
+ * read 0.28, the path tracer adding the term where the eye sees a surface,
+ * whatever the path does after.
  */
 
 #include <cstddef>
