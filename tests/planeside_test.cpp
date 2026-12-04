@@ -1235,7 +1235,10 @@ Tally testCorners(std::string const& name, std::uint64_t seed, std::vector<WideR
   auto tally = Tally{name, seed};
   const auto draw = [&]() {
     const auto pick = [&]() { return values[static_cast<std::size_t>(generator.integer(0, std::ssize(values) - 1))]; };
-    return Point(pick(), pick(), pick());
+    const auto x = pick();
+    const auto y = pick();
+    const auto z = pick();
+    return Point(x, y, z);
   };
   for (auto i = std::size_t{0}; i < cases; ++i) {
     const auto a = draw();
@@ -1422,14 +1425,14 @@ std::vector<Quad> nonFiniteBases(Generator& generator, Budget budget) {
                                  wrongAtTwoRoundoffsQuad(),
                                  comparableFloatQuad()};
   for (auto i = std::size_t{0}; i < budget.of(4); ++i) {
-    bases.push_back(scaledQuad(coplanarLattice(generator, std::int64_t{1} << 20, std::int64_t{1} << 18),
-                               randomExponents(generator, kFloatLowExponent, 60)));
+    const auto coplanar = coplanarLattice(generator, std::int64_t{1} << 20, std::int64_t{1} << 18);
+    bases.push_back(scaledQuad(coplanar, randomExponents(generator, kFloatLowExponent, 60)));
     const auto rows = smallDeterminantRows(generator, std::int64_t{1} << 21, generator.integer(-2, 2));
     bases.push_back(scaledQuad(rowsQuad(drawLattice(generator, std::int64_t{1} << 21), rows), sameExponents(-20)));
-    bases.push_back(scaledQuad(extremeLattice(generator, kFloatDigits),
-                               randomExponents(generator, kFloatLowExponent, kFloatHighExponent)));
-    bases.push_back(
-        scaledQuad(extremeLattice(generator, kDigits), randomExponents(generator, kBottomExponent, kTopExponent)));
+    const auto extremeFloat = extremeLattice(generator, kFloatDigits);
+    bases.push_back(scaledQuad(extremeFloat, randomExponents(generator, kFloatLowExponent, kFloatHighExponent)));
+    const auto extremeDouble = extremeLattice(generator, kDigits);
+    bases.push_back(scaledQuad(extremeDouble, randomExponents(generator, kBottomExponent, kTopExponent)));
   }
   return bases;
 }
@@ -1536,7 +1539,10 @@ Tally testPropertyFuzz(Budget budget) {
   auto tally = Tally{"near-coplanar doubles across the window, by properties alone", 40};
   for (auto i = std::size_t{0}; i < budget.of(2500); ++i) {
     const auto draw = [&generator]() {
-      return Point(windowCoordinate(generator), windowCoordinate(generator), windowCoordinate(generator));
+      const auto x = windowCoordinate(generator);
+      const auto y = windowCoordinate(generator);
+      const auto z = windowCoordinate(generator);
+      return Point(x, y, z);
     };
     const auto a = draw();
     const auto b = draw();
