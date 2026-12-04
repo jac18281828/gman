@@ -5564,3 +5564,17 @@ set_tests_properties(exposureambientka PROPERTIES
   WILL_FAIL TRUE
   LABELS unit
   TIMEOUT 30)
+
+# A closed diffuse sphere lit from its centre: the ray tracer follows no bounce
+# and reads rho * I / R^2, and the path tracer reads 1 / (1 - rho) times that.
+# See tests/exposurebounce_test.cpp.
+add_executable(gman_exposurebounce exposurebounce_test.cpp)
+target_link_libraries(gman_exposurebounce PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposurebounce gman_matte)
+
+add_test(NAME exposurebounce COMMAND gman_exposurebounce)
+set_tests_properties(exposurebounce PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
