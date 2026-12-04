@@ -82,6 +82,10 @@ constexpr WideReal kDiskNearField = 0.75;
 // times the better strategy's over six zones seen from twelve views.
 constexpr WideReal kZoneNearField = 1.5;
 
+// The power of |det L| that turns a linear map's determinant into the factor by
+// which it scales an area, exact under a uniform scale.
+constexpr WideReal kAreaDeterminantExponent = WideReal{2} / WideReal{3};
+
 // A point or direction in WideReal, the precision the solid-angle draws keep
 // from a receiving point to the point they place.
 using WideVector = Vector<WideReal>;
@@ -953,7 +957,8 @@ RtFloat emittingShapeCameraArea(GMANRayPrimitive const& shape, InvertibleMatrix 
                                },
                                [&objectToCamera, objectArea](auto) {
                                  const auto linearDet = std::fabs(objectToCamera.determinant());
-                                 return static_cast<RtFloat>(objectArea * std::pow(linearDet, (RtFloat)(2.0 / 3.0)));
+                                 return static_cast<RtFloat>(objectArea *
+                                                             std::pow(linearDet, kAreaDeterminantExponent));
                                }},
                     classifyEmittingShape(shape));
 }
