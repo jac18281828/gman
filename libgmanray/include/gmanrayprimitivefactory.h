@@ -49,7 +49,8 @@ public:
   /*
    * Renderer Specific primitives
    *
-   * GMANRayPrimitiveFactory provides the ray tracer's own primitives.
+   * GMANRayPrimitiveFactory provides the primitives the ray tracer and
+   * the path tracer render.
    *
    */
   virtual gman::Owned<GMANPrimitive> getRSPolygonMesh(GMANPolygonMesh const& mesh, GMANOptions const& opt,
