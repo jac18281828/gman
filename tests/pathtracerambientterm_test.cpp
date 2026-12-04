@@ -27,7 +27,6 @@
  * which shows the map is live and the cancellation has something to cancel.
  */
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
