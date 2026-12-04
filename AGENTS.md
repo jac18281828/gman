@@ -131,6 +131,10 @@ scans the tree.
   remove it with the fix.
 - Regenerate a golden image only for a reviewed behavior change, and say so
   in the commit.
+- `samples/greycard/` holds the exposure standards: every renderer must read
+  each card at its closed-form value. A change to any renderer keeps every
+  `greycard_*` test passing; a failing card is a defect to fix, never a
+  `WILL_FAIL` pin.
 
 ## RIB authoring
 - **Handedness and matrix convention.** Camera looks down `+z`, left-handed.
