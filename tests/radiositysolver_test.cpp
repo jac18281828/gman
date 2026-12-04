@@ -133,6 +133,14 @@ constexpr double kSeamTolerance = 1e-5;
 
 constexpr RtFloat kNoDirectPowerMaxEdge = 0.5f;
 
+// ---- The shot cap ----
+
+// A closed sphere meshed coarsely, reflecting almost everything: each shot
+// returns nearly all the power it takes, so the solve cannot converge within
+// kMaxShotsPerSide shots per side.
+constexpr RtFloat kShotCapMaxEdge = 1.2f;
+constexpr double kShotCapReflectance = 0.999;
+
 // ---- Worker-count identity ----
 
 // An enclosing box of edge kEnclosureEdge centred at depth kEnclosureCentreZ,
@@ -832,6 +840,38 @@ void testSolveProgress() {
   check(everyLineTimed, "solve progress: each percent line names the unshot fraction, the elapsed and remaining time");
 }
 
+void testShotCapProgress() {
+  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
+  const auto light = pointLight(centre, kSphereIntensity);
+
+  auto builder = gman::WorldBuilder();
+  auto sphere = gman::make<GMANRaySphere>((RtFloat)kSphereRadius, (RtFloat)-kSphereRadius, (RtFloat)kSphereRadius,
+                                          360.0f, GMANParameterList(), translation(0, 0, kSphereCentreZ));
+  sphere->setAppearance(opaqueAppearance({&light}));
+  builder.add(std::move(sphere));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kShotCapMaxEdge);
+
+  const auto count = mesh.getElementCount();
+  auto solution = GMANRadiositySolution();
+  const auto lines = radiosityLinesDuring([&] {
+    solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, kShotCapReflectance),
+                                           GMANRadiositySolver::kDefaultSamples, 0, true);
+  });
+  std::printf("shot cap: elements=%zu shots=%zu\n", count, solution.getShotCount());
+
+  check(solution.reachedShotCap(), "shot cap: a closed sphere at rho 0.999 stops at the shot cap");
+  check(!lines.empty() &&
+            lines.back().starts_with(std::format("stopped at the shot cap after {} shots, ", solution.getShotCount())),
+        "shot cap: the last line says the solve stopped at the shot cap and after how many shots");
+  check(std::ranges::none_of(lines, [](std::string const& line) { return line.starts_with("converged"); }),
+        "shot cap: no line says the solve converged");
+}
+
 void testWorkerCountIdentity() {
   const auto enclosure = Enclosure(kIdentityMaxEdge);
   const auto serial = timedSolve(enclosure, 1);
@@ -887,6 +927,7 @@ int main(int argc, char** argv) {
   testNoDirectPower();
   testRejectsBadInput();
   testSolveProgress();
+  testShotCapProgress();
   testWorkerCountIdentity();
 
   return checkSummary("GMANRadiositySolver matches its analytic fixtures");
