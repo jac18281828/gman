@@ -756,33 +756,42 @@ void testOracle() {
   check(signs[0] > 0 && signs[1] > 0 && signs[2] > 0, "oracle: the integer cases include every sign");
 }
 
+struct CapacityReading {
+  std::size_t cases = 0;
+  std::size_t disagreements = 0;
+  bool allFit = true;
+};
+
+void readCapacityCases(CapacityReading& reading, Coordinates const& signs, WideReal top, WideReal bottom) {
+  const auto origin = Point(0, 0, 0);
+  const auto expected = signs[0] * signs[1] * signs[2] > 0 ? 1 : -1;
+  for (auto const& magnitudes :
+       {Coordinates{top, bottom, bottom}, Coordinates{bottom, top, bottom}, Coordinates{bottom, bottom, top},
+        Coordinates{top, top, bottom}, Coordinates{top, bottom, top}, Coordinates{bottom, top, top}}) {
+    const auto b = Point(signs[0] * magnitudes[0], 0, 0);
+    const auto c = Point(0, signs[1] * magnitudes[1], 0);
+    const auto p = Point(0, 0, signs[2] * magnitudes[2]);
+    reading.allFit = reading.allFit && oracleFits({origin, b, c, p});
+    reading.disagreements += oracleSide(origin, b, c, p) != expected ? 1 : 0;
+    ++reading.cases;
+  }
+}
+
 void testOracleCapacity() {
   const auto top = std::nextafter(std::ldexp(WideReal{1}, 339), WideReal{0});
   const auto bottom = std::ldexp(WideReal{1}, -358);
   const auto origin = Point(0, 0, 0);
-  auto disagreements = std::size_t{0};
-  auto cases = std::size_t{0};
-  auto allFit = true;
+  auto reading = CapacityReading{};
   for (const auto sx : {WideReal{-1}, WideReal{1}}) {
     for (const auto sy : {WideReal{-1}, WideReal{1}}) {
       for (const auto sz : {WideReal{-1}, WideReal{1}}) {
-        const auto expected = sx * sy * sz > 0 ? 1 : -1;
-        for (auto const& magnitudes :
-             {Coordinates{top, bottom, bottom}, Coordinates{bottom, top, bottom}, Coordinates{bottom, bottom, top},
-              Coordinates{top, top, bottom}, Coordinates{top, bottom, top}, Coordinates{bottom, top, top}}) {
-          const auto b = Point(sx * magnitudes[0], 0, 0);
-          const auto c = Point(0, sy * magnitudes[1], 0);
-          const auto p = Point(0, 0, sz * magnitudes[2]);
-          allFit = allFit && oracleFits({origin, b, c, p});
-          disagreements += oracleSide(origin, b, c, p) != expected ? 1 : 0;
-          ++cases;
-        }
+        readCapacityCases(reading, {sx, sy, sz}, top, bottom);
       }
     }
   }
-  std::printf("  oracle at the widest spread: %zu cases, %zu disagreements\n", cases, disagreements);
-  check(allFit, "oracle: the widest spread the window holds fits");
-  check(disagreements == 0, "oracle: an axis-aligned determinant of the widest spread has its product's sign");
+  std::printf("  oracle at the widest spread: %zu cases, %zu disagreements\n", reading.cases, reading.disagreements);
+  check(reading.allFit, "oracle: the widest spread the window holds fits");
+  check(reading.disagreements == 0, "oracle: an axis-aligned determinant of the widest spread has its product's sign");
   const auto huge = std::ldexp(WideReal{1}, 1000);
   const auto tiny = std::ldexp(WideReal{1}, -1000);
   check(!oracleFits({origin, Point(huge, 0, 0), Point(0, tiny, 0), Point(0, 0, 1)}),
@@ -844,17 +853,21 @@ Tally testLatticePlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, s
   return tally;
 }
 
+void recordGridAroundPlane(Tally& tally, Generator& generator) {
+  for (auto i = std::int64_t{-3}; i <= 3; ++i) {
+    for (auto j = std::int64_t{-3}; j <= 3; ++j) {
+      for (auto k = std::int64_t{-3}; k <= 3; ++k) {
+        record(tally, randomlyReflected(gridQuad(generator, {i, j, k}), generator));
+      }
+    }
+  }
+}
+
 Tally testGrids(Budget budget) {
   auto generator = Generator(4);
   auto tally = Tally{"grids around a point of a tilted plane", 4};
   for (auto plane = std::size_t{0}; plane < budget.of(4); ++plane) {
-    for (auto i = std::int64_t{-3}; i <= 3; ++i) {
-      for (auto j = std::int64_t{-3}; j <= 3; ++j) {
-        for (auto k = std::int64_t{-3}; k <= 3; ++k) {
-          record(tally, randomlyReflected(gridQuad(generator, {i, j, k}), generator));
-        }
-      }
-    }
+    recordGridAroundPlane(tally, generator);
   }
   reportFamily(tally);
   return tally;
@@ -1234,8 +1247,7 @@ Tally testCorners(std::string const& name, std::uint64_t seed, std::vector<WideR
   return tally;
 }
 
-Tally testCubeCorners(WideReal magnitude, std::uint64_t seed, std::string const& name) {
-  auto tally = Tally{name, seed};
+std::vector<Point> cubeCorners(WideReal magnitude) {
   auto corners = std::vector<Point>();
   for (const auto sx : {-1, 1}) {
     for (const auto sy : {-1, 1}) {
@@ -1244,12 +1256,23 @@ Tally testCubeCorners(WideReal magnitude, std::uint64_t seed, std::string const&
       }
     }
   }
+  return corners;
+}
+
+void recordEachFourthCorner(Tally& tally, std::vector<Point> const& corners, Point const& a, Point const& b,
+                            Point const& c) {
+  for (auto const& p : corners) {
+    record(tally, {a, b, c, p});
+  }
+}
+
+Tally testCubeCorners(WideReal magnitude, std::uint64_t seed, std::string const& name) {
+  auto tally = Tally{name, seed};
+  const auto corners = cubeCorners(magnitude);
   for (auto const& a : corners) {
     for (auto const& b : corners) {
       for (auto const& c : corners) {
-        for (auto const& p : corners) {
-          record(tally, {a, b, c, p});
-        }
+        recordEachFourthCorner(tally, corners, a, b, c);
       }
     }
   }
@@ -1342,6 +1365,19 @@ Tally testSingular(Budget budget) {
   return tally;
 }
 
+void recordNearFilterBound(Tally& tally, LatticeQuad const& base, std::size_t axis, std::int64_t direction,
+                           std::int64_t reach, Exponents const& exponents) {
+  auto recorded = 0;
+  for (auto step = std::int64_t{1}; step < reach && recorded < 3; step += std::max<std::int64_t>(1, step / 8)) {
+    const auto quad = scaledQuad(steppedLattice(base, axis, direction * step), exponents);
+    const auto ratio = filterReading(quad).ratio();
+    if (ratio >= 0.5 && ratio <= 2) {
+      record(tally, quad);
+      ++recorded;
+    }
+  }
+}
+
 Tally testFilterThreshold(Budget budget) {
   auto generator = Generator(34);
   auto tally = Tally{"cases whose filter estimate lies within a factor of two of its bound", 34};
@@ -1352,15 +1388,7 @@ Tally testFilterThreshold(Budget budget) {
     const auto base = coplanarLattice(generator, reach, reach / 8);
     for (auto axis = std::size_t{0}; axis < 3; ++axis) {
       for (const auto direction : {std::int64_t{-1}, std::int64_t{1}}) {
-        auto recorded = 0;
-        for (auto step = std::int64_t{1}; step < reach && recorded < 3; step += std::max<std::int64_t>(1, step / 8)) {
-          const auto quad = scaledQuad(steppedLattice(base, axis, direction * step), exponents);
-          const auto ratio = filterReading(quad).ratio();
-          if (ratio >= 0.5 && ratio <= 2) {
-            record(tally, quad);
-            ++recorded;
-          }
-        }
+        recordNearFilterBound(tally, base, axis, direction, reach, exponents);
       }
     }
   }
@@ -1389,9 +1417,7 @@ Quad comparableFloatQuad() {
           Point(1.076399803161621, 0.7676324844360352, -0.4316892623901367)};
 }
 
-Tally testNonFinite(Budget budget) {
-  auto generator = Generator(35);
-  auto tally = Tally{"a coordinate that is NaN or infinite, alone and in pairs", 35};
+std::vector<Quad> nonFiniteBases(Generator& generator, Budget budget) {
   auto bases = std::vector<Quad>{{Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), Point(0, 0, 1)},
                                  wrongAtTwoRoundoffsQuad(),
                                  comparableFloatQuad()};
@@ -1405,6 +1431,22 @@ Tally testNonFinite(Budget budget) {
     bases.push_back(
         scaledQuad(extremeLattice(generator, kDigits), randomExponents(generator, kBottomExponent, kTopExponent)));
   }
+  return bases;
+}
+
+void recordWithSecondNonFinite(Tally& tally, Quad const& single, std::size_t first,
+                               std::array<WideReal, 3> const& values) {
+  for (auto j = first + 1; j < 12; ++j) {
+    for (const auto other : values) {
+      recordRefused(tally, withCoordinate(single, j, other));
+    }
+  }
+}
+
+Tally testNonFinite(Budget budget) {
+  auto generator = Generator(35);
+  auto tally = Tally{"a coordinate that is NaN or infinite, alone and in pairs", 35};
+  const auto bases = nonFiniteBases(generator, budget);
   const auto values =
       std::array<WideReal, 3>{std::numeric_limits<WideReal>::quiet_NaN(), std::numeric_limits<WideReal>::infinity(),
                               -std::numeric_limits<WideReal>::infinity()};
@@ -1413,11 +1455,7 @@ Tally testNonFinite(Budget budget) {
       for (const auto value : values) {
         const auto single = withCoordinate(base, i, value);
         recordRefused(tally, single);
-        for (auto j = i + 1; j < 12; ++j) {
-          for (const auto other : values) {
-            recordRefused(tally, withCoordinate(single, j, other));
-          }
-        }
+        recordWithSecondNonFinite(tally, single, i, values);
       }
     }
   }
