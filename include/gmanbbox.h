@@ -26,9 +26,14 @@
 #pragma once
 
 #include <array>
+#include <concepts>
+#include <functional>
+#include <optional>
+#include <ranges>
 #include <type_traits>
 
 #include "gman/export.h"
+#include "gmanmath.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "ri.h"
@@ -63,9 +68,6 @@ public:
   Point<T> getMin() const { return lo; }
   Point<T> getMax() const { return hi; }
 
-  /// The componentwise min of the mins and max of the maxes.
-  BBox unionWith(BBox const& other) const;
-
   /// Each axis's midpoint, 0 where the midpoint is not finite.
   Point<T> centroid() const;
 
@@ -92,6 +94,46 @@ private:
   std::array<T, 6> coordinates() const;
   T largestAbsolute() const;
 };
+
+/// The box holding both a and b: the componentwise min of the mins and max of the maxes.
+template <typename T> BBox<T> unionOf(BBox<T> const& a, BBox<T> const& b) {
+  return BBox<T>(Point<T>(GMANMin(a.getMin().getX(), b.getMin().getX()), GMANMin(a.getMin().getY(), b.getMin().getY()),
+                          GMANMin(a.getMin().getZ(), b.getMin().getZ())),
+                 Point<T>(GMANMax(a.getMax().getX(), b.getMax().getX()), GMANMax(a.getMax().getY(), b.getMax().getY()),
+                          GMANMax(a.getMax().getZ(), b.getMax().getZ())));
+}
+
+namespace boxmath {
+
+template <typename> inline constexpr bool isBBox = false;
+template <typename T> inline constexpr bool isBBox<BBox<T>> = true;
+
+template <typename R, typename Proj>
+using ProjectedBox = std::remove_cvref_t<std::invoke_result_t<Proj&, std::ranges::range_reference_t<R>>>;
+
+template <typename R, typename Proj>
+concept BoxProjection = std::ranges::input_range<R> && std::invocable<Proj&, std::ranges::range_reference_t<R>> &&
+                        isBBox<ProjectedBox<R, Proj>>;
+
+} // namespace boxmath
+
+/// The exact bounds of a range of boxes: the first element seeds the result and each later element merges through
+/// unionOf, so no sentinel enters. proj maps an element to its box, as `&Entry::bbox` does for an element that holds
+/// one. An empty range has no bounds and answers std::nullopt.
+template <std::ranges::input_range R, typename Proj = std::identity>
+  requires boxmath::BoxProjection<R, Proj>
+std::optional<boxmath::ProjectedBox<R, Proj>> boundsOf(R&& range, Proj proj = {}) {
+  auto next = std::ranges::begin(range);
+  const auto last = std::ranges::end(range);
+  if (next == last) {
+    return std::nullopt;
+  }
+  auto bounds = std::invoke(proj, *next);
+  for (++next; next != last; ++next) {
+    bounds = unionOf(bounds, std::invoke(proj, *next));
+  }
+  return bounds;
+}
 
 } // namespace gman
 

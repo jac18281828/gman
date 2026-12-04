@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <span>
 
 #include "gmanbbox.h"
 #include "gmanlog.h"
@@ -81,7 +82,11 @@ struct Bin {
     if (other.count == 0) {
       return;
     }
-    bounds = count == 0 ? other.bounds : bounds.unionWith(other.bounds);
+    if (count == 0) {
+      bounds = other.bounds;
+    } else {
+      bounds = gman::unionOf(bounds, other.bounds);
+    }
     count += other.count;
   }
 
@@ -203,13 +208,7 @@ void GMANRayBVH::build(GMANWorld const& world) {
 }
 
 GMANBBox GMANRayBVH::rangeBounds(std::size_t start, std::size_t count) const {
-  auto boxMin = primitives[start].bbox.getMin();
-  auto boxMax = primitives[start].bbox.getMax();
-  for (auto i = start + 1; i < start + count; ++i) {
-    boxMin = gman::pointMin(boxMin, primitives[i].bbox.getMin());
-    boxMax = gman::pointMax(boxMax, primitives[i].bbox.getMax());
-  }
-  return GMANBBox(boxMin, boxMax);
+  return gman::boundsOf(std::span(primitives).subspan(start, count), &Entry::bbox).value();
 }
 
 GMANBBox GMANRayBVH::centroidBounds(std::size_t start, std::size_t count) const {

@@ -35,14 +35,8 @@
 namespace {
 
 GMANBBox meshBBox(std::vector<std::unique_ptr<GMANRayPolygon>> const& faces) {
-  if (faces.empty()) {
-    return GMANBBox();
-  }
-  auto bounds = faces[0]->getBBox();
-  for (auto const& face : faces) {
-    bounds = bounds.unionWith(face->getBBox());
-  }
-  return bounds;
+  const auto faceBox = [](std::unique_ptr<GMANRayPolygon> const& face) { return face->getBBox(); };
+  return gman::boundsOf(faces, faceBox).value_or(GMANBBox());
 }
 
 } // namespace

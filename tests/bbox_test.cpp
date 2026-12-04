@@ -20,10 +20,10 @@
 
 /*
  * gman::BBox<T> for RtFloat (GMANBBox) and gman::PartnerReal: its constructors,
- * its getMin()/getMax() accessors, each helper it owns -- unionWith, centroid,
- * surfaceArea, hasNaN, isBounded, magnitude and padded -- the six-value
- * pointer constructor for float and double, and the explicit conversion
- * between the two instances, against hand-computed values.
+ * its getMin()/getMax() accessors, each helper it owns -- centroid, surfaceArea,
+ * hasNaN, isBounded, magnitude and padded -- the free functions unionOf and
+ * boundsOf, the six-value pointer constructor for float and double, and the
+ * explicit conversion between the two instances, against hand-computed values.
  */
 
 #include <array>
@@ -31,8 +31,10 @@
 #include <cstddef>
 #include <format>
 #include <limits>
+#include <optional>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 #include "check.h"
 #include "gmanbbox.h"
@@ -116,18 +118,65 @@ template <typename T> void testConstructorsOrderAndStore() {
 }
 
 // ---- check 4: a union takes each axis's least min and greatest max ----
-template <typename T> void testUnionWith() {
+template <typename T> void testUnionOf() {
   using Point = gman::Point<T>;
   using Box = gman::BBox<T>;
   const auto a = Box(Point(real<T>(0.0), real<T>(5.0), real<T>(0.0)), Point(real<T>(1.0), real<T>(6.0), real<T>(1.0)));
   const auto b = Box(Point(real<T>(2.0), real<T>(0.0), real<T>(3.0)), Point(real<T>(3.0), real<T>(1.0), real<T>(4.0)));
-  const auto merged = a.unionWith(b);
-  expect<T>(samePoint(merged.getMin(), 0.0, 0.0, 0.0), "unionWith: the min is each axis's least min");
-  expect<T>(samePoint(merged.getMax(), 3.0, 6.0, 4.0), "unionWith: the max is each axis's greatest max");
+  const auto merged = gman::unionOf(a, b);
+  expect<T>(samePoint(merged.getMin(), 0.0, 0.0, 0.0), "unionOf: the min is each axis's least min");
+  expect<T>(samePoint(merged.getMax(), 3.0, 6.0, 4.0), "unionOf: the max is each axis's greatest max");
 
-  const auto reversed = b.unionWith(a);
+  const auto reversed = gman::unionOf(b, a);
   expect<T>(samePoint(reversed.getMin(), 0.0, 0.0, 0.0) && samePoint(reversed.getMax(), 3.0, 6.0, 4.0),
-            "unionWith: the order of the operands changes nothing");
+            "unionOf: the order of the operands changes nothing");
+}
+
+template <typename T> struct Held {
+  int tag;
+  gman::BBox<T> box;
+};
+
+template <typename T> gman::BBox<T> cube(double low, double high) {
+  using Point = gman::Point<T>;
+  return gman::BBox<T>(Point(real<T>(low), real<T>(low), real<T>(low)),
+                       Point(real<T>(high), real<T>(high), real<T>(high)));
+}
+
+// ---- check 4b: boundsOf folds a range from its first box: an empty range
+// has no bounds, one box answers itself, several answer their exact union in
+// any order, a projection reaches a box inside a larger element, and a range
+// holding the unbounded box answers unbounded ----
+template <typename T> void testBoundsOf() {
+  using Box = gman::BBox<T>;
+  const auto none = std::vector<Box>();
+  expect<T>(!gman::boundsOf(none).has_value(), "boundsOf: an empty range has no bounds");
+
+  const auto one = std::vector<Box>{cube<T>(2.0, 3.0)};
+  const auto single = gman::boundsOf(one);
+  expect<T>(single.has_value() && single->isBounded() && samePoint(single->getMin(), 2.0, 2.0, 2.0) &&
+                samePoint(single->getMax(), 3.0, 3.0, 3.0),
+            "boundsOf: one box answers itself, finite");
+
+  const auto forward = std::vector<Box>{cube<T>(2.0, 3.0), cube<T>(-1.0, 0.0), cube<T>(5.0, 9.0)};
+  const auto backward = std::vector<Box>{forward[2], forward[1], forward[0]};
+  const auto shuffled = std::vector<Box>{forward[1], forward[2], forward[0]};
+  for (auto const* order : {&forward, &backward, &shuffled}) {
+    const auto bounds = gman::boundsOf(*order);
+    expect<T>(bounds.has_value() && samePoint(bounds->getMin(), -1.0, -1.0, -1.0) &&
+                  samePoint(bounds->getMax(), 9.0, 9.0, 9.0),
+              "boundsOf: several boxes answer their exact union whatever the order");
+  }
+
+  const auto held = std::vector<Held<T>>{{1, cube<T>(4.0, 5.0)}, {2, cube<T>(-3.0, -2.0)}};
+  const auto projected = gman::boundsOf(held, &Held<T>::box);
+  expect<T>(projected.has_value() && samePoint(projected->getMin(), -3.0, -3.0, -3.0) &&
+                samePoint(projected->getMax(), 5.0, 5.0, 5.0),
+            "boundsOf: a projection reaches a box held in a larger element");
+
+  const auto withUnbounded = std::vector<Box>{cube<T>(2.0, 3.0), Box(), cube<T>(5.0, 9.0)};
+  const auto open = gman::boundsOf(withUnbounded);
+  expect<T>(open.has_value() && !open->isBounded(), "boundsOf: a range holding the unbounded box answers unbounded");
 }
 
 // ---- check 5: a centroid is each axis's midpoint, 0 where that is not
@@ -348,7 +397,8 @@ template <typename T> void runChecks() {
   testTwoPointConstructorRoundTrips<T>();
   testDefaultBoxIsUnbounded<T>();
   testConstructorsOrderAndStore<T>();
-  testUnionWith<T>();
+  testUnionOf<T>();
+  testBoundsOf<T>();
   testCentroid<T>();
   testSurfaceArea<T>();
   testHasNaN<T>();

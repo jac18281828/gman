@@ -61,13 +61,6 @@ template <typename T> std::array<T, 6> BBox<T>::coordinates() const {
   return {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
 }
 
-template <typename T> BBox<T> BBox<T>::unionWith(BBox const& other) const {
-  return BBox(Point<T>(GMANMin(lo.getX(), other.lo.getX()), GMANMin(lo.getY(), other.lo.getY()),
-                       GMANMin(lo.getZ(), other.lo.getZ())),
-              Point<T>(GMANMax(hi.getX(), other.hi.getX()), GMANMax(hi.getY(), other.hi.getY()),
-                       GMANMax(hi.getZ(), other.hi.getZ())));
-}
-
 template <typename T> Point<T> BBox<T>::centroid() const {
   return Point<T>(centroidAxis(lo.getX(), hi.getX()), centroidAxis(lo.getY(), hi.getY()),
                   centroidAxis(lo.getZ(), hi.getZ()));
