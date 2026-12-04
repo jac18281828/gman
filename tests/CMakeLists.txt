@@ -5704,3 +5704,11 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     LABELS render
     TIMEOUT 30)
 endif()
+
+# GMANRIBTokenize::getNext stamps each token with the line of its first
+# character. See tests/ribtokenizerline_test.cpp.
+add_executable(gman_ribtokenizerline ribtokenizerline_test.cpp)
+target_link_libraries(gman_ribtokenizerline PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribtokenizerline COMMAND gman_ribtokenizerline)
+set_tests_properties(ribtokenizerline PROPERTIES LABELS unit TIMEOUT 30)

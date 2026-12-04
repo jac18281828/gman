@@ -167,6 +167,8 @@ private:
     RtInt intVal{};
   } value;
 
+  int line{};
+
 public:
   // Empty ctor
   GMANToken() { type = UNKNOWN; }
@@ -223,6 +225,12 @@ public:
   RtInt getInt() const { return value.intVal; }
 
   operator long() { return getInt(); };
+
+  // The 1-based line of the token's first character, 0 for a token no
+  // tokenizer produced.
+  int getLine() const { return line; }
+
+  void setLine(int tokenLine) { line = tokenLine; }
 };
 
 /*
@@ -233,6 +241,9 @@ public:
 class GMANRIBTokenize {
 private:
   std::string buffer;
+
+  // the 1-based line of the next character getNext will read
+  int line{1};
 
   /* private methods */
   // A byte read off the stream may be negative on a signed-char platform;
@@ -249,6 +260,14 @@ private:
     return (std::isdigit(static_cast<unsigned char>(c)) || (c == '.') || (c == '-') || c == '+' || c == 'e');
   };
 
+  const GMANToken readToken(std::istream& ribFile);
+
+  // Reads and puts back characters through these so every newline the
+  // stream yields is counted exactly once.
+  bool readChar(std::istream& ribFile, char& c);
+
+  void unreadChar(std::istream& ribFile, char c);
+
   const GMANToken parseKeyword(std::istream& ribFile);
 
   const GMANToken parseString(std::istream& ribFile);
@@ -262,7 +281,7 @@ private:
 
   const GMANToken parseNum(std::istream& ribFile);
 
-  void consumeWhitespace(std::istream& ribFile) const;
+  void consumeWhitespace(std::istream& ribFile);
 
 public:
   GMANRIBTokenize(); // default constructor
@@ -271,5 +290,13 @@ public:
 
   // ribFile is any character stream, not necessarily a file -- ReadArchive
   // and gzip decompression both feed this from an in-memory stream.
+  // Each token carries the line of its first character, counting every
+  // newline in comments, strings and backslash continuations.
   const GMANToken getNext(std::istream& ribFile);
+
+  // The line the next token read starts on, for a caller that suspends this
+  // stream to read another and resumes it later.
+  int getLine() const { return line; }
+
+  void resumeAtLine(int resumedLine) { line = resumedLine; }
 };
