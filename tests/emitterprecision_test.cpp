@@ -121,7 +121,7 @@ bool zeroSample(gman::EmitterSample const& s) {
 }
 
 std::vector<gman::EmitterSample> gridDraws(gman::Emitter const& emitter, GMANPoint const& p) {
-  std::vector<gman::EmitterSample> draws;
+  auto draws = std::vector<gman::EmitterSample>();
   for (auto i = std::size_t{0}; i < kGridSide; ++i) {
     for (auto j = std::size_t{0}; j < kGridSide; ++j) {
       const auto u1 = (static_cast<RtFloat>(i) + 0.5f) * kGridStep;
@@ -203,7 +203,7 @@ struct Reading {
 };
 
 Reading readAgainst(std::vector<gman::EmitterSample> const& draws, WideReal pdfReference) {
-  Reading reading;
+  auto reading = Reading{};
   for (auto const& draw : draws) {
     if (!(draw.pdf > 0.0f)) {
       continue;
