@@ -330,8 +330,9 @@ add_library(gman_ray SHARED
   libgmanray/gmanrenderprogress.cpp)
 
 # gman::planeSide's expansion arithmetic needs each operation rounded as
-# written, so the file compiles with -ffp-contract=off. A filter that a
-# compiler fuses anyway stays sound: a fusion only removes a rounding.
+# written, so the file compiles with -ffp-contract=off, which governs that file
+# alone; exactSide stays out of line for that reason. A filter that a compiler
+# fuses anyway stays sound: a fusion only removes a rounding.
 set_source_files_properties(libgmanray/gmanplaneside.cpp PROPERTIES
   COMPILE_OPTIONS "-ffp-contract=off")
 

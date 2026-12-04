@@ -156,8 +156,12 @@ Expansion<16> crossTerm(Expansion<2> const& p, Expansion<2> const& q, Expansion<
   return sum(product(p, q), negated(product(r, s)));
 }
 
-int exactSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideReal> const& c,
-              Vector<WideReal> const& p) {
+// Out of line: inlined into a caller, the expansion arithmetic would compile
+// under the caller's -ffp-contract, and link-time optimisation could fuse a
+// product into the sum that follows it, which would make the exact path
+// inexact. Out of line it stays under this file's -ffp-contract=off.
+[[gnu::noinline]] int exactSide(Vector<WideReal> const& a, Vector<WideReal> const& b, Vector<WideReal> const& c,
+                                Vector<WideReal> const& p) {
   const auto ux = difference(b.getX(), a.getX());
   const auto uy = difference(b.getY(), a.getY());
   const auto uz = difference(b.getZ(), a.getZ());
