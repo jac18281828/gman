@@ -381,7 +381,7 @@ std::int64_t integerDeterminant(std::array<Lattice, 4> const& k) {
 }
 
 void testOracle() {
-  Generator generator(1);
+  auto generator = Generator(1);
   auto disagreements = std::size_t{0};
   auto signs = std::array<std::size_t, 3>{};
   for (auto i = 0; i < 2000; ++i) {
@@ -444,7 +444,7 @@ void testKnownCases() {
 }
 
 Tally testLatticePlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, std::string const& name) {
-  Generator generator(seed);
+  auto generator = Generator(seed);
   auto tally = Tally{};
   for (auto i = 0; i < 1500; ++i) {
     recordWithNeighbours(tally, coplanarLatticeQuad(generator, unit, reach));
@@ -454,7 +454,7 @@ Tally testLatticePlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, s
 }
 
 Tally testGrids() {
-  Generator generator(4);
+  auto generator = Generator(4);
   auto tally = Tally{};
   for (auto plane = 0; plane < 12; ++plane) {
     for (auto i = std::int64_t{-3}; i <= 3; ++i) {
@@ -470,7 +470,7 @@ Tally testGrids() {
 }
 
 Tally testScaledPlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, std::string const& name) {
-  Generator generator(seed);
+  auto generator = Generator(seed);
   auto tally = Tally{};
   for (auto i = 0; i < 800; ++i) {
     const auto quad = coplanarLatticeQuad(generator, unit, reach);
@@ -489,7 +489,7 @@ Tally testScaledPlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, st
 }
 
 Tally testWideSpans() {
-  Generator generator(7);
+  auto generator = Generator(7);
   auto tally = Tally{};
   for (auto i = 0; i < 600; ++i) {
     recordWithNeighbours(tally, wideSpanQuad(generator));
@@ -499,7 +499,7 @@ Tally testWideSpans() {
 }
 
 Tally testRandomPoints(int mantissaBits, std::uint64_t seed, std::string const& name) {
-  Generator generator(seed);
+  auto generator = Generator(seed);
   auto tally = Tally{};
   for (auto i = 0; i < 3000; ++i) {
     const auto a = randomPoint(generator, mantissaBits, 30);
