@@ -68,7 +68,13 @@ struct Frames {
   std::size_t dropped;
 };
 
-Frames renderCorner(std::vector<GMANLight const*> const& lights) {
+Frames emptyFrames() {
+  const auto options = exposureOptions(kResolution, 1, 4);
+  return Frames{GMANFrameBuffer(kResolution, kResolution, options.getBackground()),
+                GMANFrameBuffer(kResolution, kResolution, options.getBackground()), 0};
+}
+
+void renderCorner(std::vector<GMANLight const*> const& lights, Frames& frames) {
   auto floor = buildFloor();
   floor->setAppearance(matteAppearance(kSurfaceKa, kSurfaceKd, kSurfaceCs, lights));
   auto wall = wallAtDepth(kFloorZMax, kWallHalfWidth, kFloorY, kWallTop);
@@ -85,11 +91,8 @@ Frames renderCorner(std::vector<GMANLight const*> const& lights) {
   const auto world = std::move(builder).freeze();
 
   const auto options = exposureOptions(kResolution, 1, 4);
-  auto frames = Frames{GMANFrameBuffer(kResolution, kResolution, options.getBackground()),
-                       GMANFrameBuffer(kResolution, kResolution, options.getBackground()), 0};
   renderRayTracer(world, options, frames.ray);
   frames.dropped = renderPathTracer(world, options, frames.path);
-  return frames;
 }
 
 } // namespace
@@ -98,8 +101,10 @@ int main() {
   const auto distant = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantRadiance, kDistantRadiance, kDistantRadiance),
                                  GMANPoint(), GMANVector(0.36f, -0.48f, 0.8f));
   const auto ambient = ambientLight(kAmbientRadiance);
-  const auto without = renderCorner({&distant});
-  const auto with = renderCorner({&distant, &ambient});
+  auto without = emptyFrames();
+  renderCorner({&distant}, without);
+  auto with = emptyFrames();
+  renderCorner({&distant, &ambient}, with);
 
   const auto measured = [&](int x, int y) {
     return fullyCovered(with.ray, x, y) && fullyCovered(with.path, x, y) && fullyCovered(without.ray, x, y) &&
