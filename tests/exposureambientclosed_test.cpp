@@ -39,7 +39,6 @@ namespace {
 
 constexpr RtInt kResolution = 32;
 constexpr RtFloat kRadius = 10.0f;
-constexpr RtFloat kRadiance = 0.8f;
 constexpr RtFloat kKa = 0.5f;
 constexpr RtFloat kKd = 1.0f;
 constexpr RtFloat kReflectance = 0.5f;
@@ -47,7 +46,7 @@ constexpr RtFloat kReflectance = 0.5f;
 } // namespace
 
 int main() {
-  const auto light = ambientLight(kRadiance);
+  const auto light = ambientLight(kAmbientRadiance);
   auto sphere = sphereOnAxis(kRadius, 0.0f);
   sphere->setAppearance(matteAppearance(kKa, kKd, kReflectance, {&light}));
   auto builder = gman::WorldBuilder();
@@ -62,7 +61,7 @@ int main() {
 
   const auto readings =
       collectReadings(ray, path, [&](int x, int y) { return fullyCovered(ray, x, y) && fullyCovered(path, x, y); });
-  const auto expected = static_cast<double>(kKa * kReflectance * kRadiance);
+  const auto expected = static_cast<double>(kKa * kReflectance * kAmbientRadiance);
   checkReadings(readings, expected, dropped, "closed sphere, ambientlight only", "Ka * Cs * L");
 
   return checkSummary("both renderers read Ka * Cs * L on every pixel of a closed sphere lit by an ambientlight");
