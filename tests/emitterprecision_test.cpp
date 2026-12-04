@@ -881,8 +881,10 @@ void testInPlaneFaces() {
     check(tally.besideAdds == 0, label + ": beside the square it adds nothing in either winding");
     check(tally.naiveNonzero > 0, label + ": a naive determinant of the fan triangles is nonzero for some");
     check(tally.floatInexact > 0, label + ": some difference from the first corner is inexact in float");
-    check(sides < 4 || tally.floatNormalAdmits > 0,
-          label + ": the float normal admits a receiver for some fan triangle past the first");
+    if (sides >= 4) {
+      check(tally.floatNormalAdmits > 0,
+            label + ": the float normal admits a receiver for some fan triangle past the first");
+    }
   }
 }
 
@@ -968,8 +970,10 @@ void testReceiversOffPlane() {
     check(tally.behind > 0, label + ": some receivers lie exactly behind the face");
     check(tally.drawsNotInFront == 0,
           label + ": a receiver exactly behind the face or in its plane draws nothing in either winding");
-    check(!kSingleRtFloat || tally.behindReadInFront > 0,
-          label + ": the float plane reads some receiver exactly behind the face as in front of it");
+    if (kSingleRtFloat) {
+      check(tally.behindReadInFront > 0,
+            label + ": the float plane reads some receiver exactly behind the face as in front of it");
+    }
     check(tally.inFrontDraws > 0, label + ": some receiver exactly in front of the face draws");
   }
 }
@@ -1014,8 +1018,10 @@ void testReceiverBehindFixedFace() {
   const auto face = MeshEmitter({{v0, v1, v2}});
   const auto label = std::string("triangle, receiver one float step behind its plane");
   check(integerSideOf(v0, v1, v2, receiver) == -1, label + ": the receiver lies exactly behind the face");
-  check(!kSingleRtFloat || readsInFrontOfFloatPlane(v0, face.mesh->getFace(0).getPlaneNormal(), receiver),
-        label + ": the float plane reads the receiver in front of the face");
+  if (kSingleRtFloat) {
+    check(readsInFrontOfFloatPlane(v0, face.mesh->getFace(0).getPlaneNormal(), receiver),
+          label + ": the float plane reads the receiver in front of the face");
+  }
   check(silentFrom(face.emitter(), receiver, meanOf({v0, v1, v2})),
         label + ": every draw is zero and lightSolidAnglePdf answers 0");
 }
