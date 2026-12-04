@@ -21,11 +21,11 @@
 /*
  * Ambient light reads the same in both renderers. A sphere seen from
  * outside, matte with Ka 1 and Kd 1 and Cs 0.5, lit only by an ambientlight
- * of radiance 0.8, reads Cs * L = 0.4 on every pixel it covers entirely. The
- * ray tracer adds Ka * Cs * L; the path tracer turns the light into a uniform
- * dome that every escaping scattered path reads, and every ray scattered
- * from a convex sphere escapes, so its estimate has no variance. Silhouette
- * pixels mix in the black background and are left out.
+ * of radiance 0.8, reads Cs * L = 0.4 on every pixel it covers entirely. Each
+ * renderer adds the shader's ambient term, Ka * Cs * L, which the path tracer
+ * adds once per camera ray whatever the path does next, so its estimate has
+ * no variance. Silhouette pixels mix in the black background and are left
+ * out.
  */
 
 #include "check.h"

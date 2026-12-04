@@ -160,9 +160,9 @@ inline constexpr std::size_t kMinCoveredPixels = 400;
 
 // The ambient sphere under a matte of Ka ka, Kd 1: both renderers read
 // Ka * Cs * L on every pixel the sphere covers entirely, the one RenderMan
-// Interface answer. Rendering a convex sphere from outside, every ray the
-// path tracer scatters escapes to its dome, so its estimate has no variance
-// and meets the ray tracer's within float tolerance.
+// Interface answer. The path tracer adds the shader's ambient term once per
+// camera ray, so its estimate has no variance and meets the ray tracer's
+// within float tolerance.
 inline void checkAmbientSphere(RtFloat ka, double expected, std::string const& label) {
   const auto light = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(kAmbientRadiance, kAmbientRadiance, kAmbientRadiance),
                                GMANPoint(), GMANVector());

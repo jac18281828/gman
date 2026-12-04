@@ -896,12 +896,11 @@ third-party.
 ## raycomposite_ambient.rib
 
 A green wall and a translucent red `Opacity` 0.5 sphere before it, lit by an ambient
-light, seen directly and in a `Kr` 0.8 mirror. The ray tracer alone renders it, since the
-path tracer reads no `ambientlight`. The sphere's front face, back face and the wall
-read together in the direct block (columns 16-19, rows 22-25), and the mirrored block
-(columns 48-51, rows 22-25) reads 0.8 times it in every channel, within 1.5 levels, so a
-wrong `Kr` and a wrong `Cs` read apart. Registered in `tests/raycomposite_test.cpp`. Not
-third-party.
+light, seen directly and in a `Kr` 0.8 mirror. The ray tracer alone renders it. The
+sphere's front face, back face and the wall read together in the direct block (columns
+16-19, rows 22-25), and the mirrored block (columns 48-51, rows 22-25) reads 0.8 times
+it in every channel, within 1.5 levels, so a wrong `Kr` and a wrong `Cs` read apart.
+Registered in `tests/raycomposite_test.cpp`. Not third-party.
 
 ## glassparams_pane.rib
 

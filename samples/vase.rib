@@ -5,9 +5,9 @@
 ## outside the open front), z is up. Table height, vase height and flower
 ## height each follow the golden ratio. A lamp hangs over the table, a
 ## cool distant light fills from above, a soft distant light shines in
-## through the open front and an ambient light stands for the sky, which
-## the path tracer turns into a dome. The vase and the water carry a
-## partial Opacity, so the ray-traced render shows the table through them.
+## through the open front and an ambient light stands for the sky. The vase
+## and the water carry a partial Opacity, so the ray-traced render shows the
+## table through them.
 ##
 
 Display "vase.png" "file" "rgba"
