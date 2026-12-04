@@ -790,7 +790,7 @@ template <typename Tally> void addCounts(Tally& total, Tally const& other) {
 }
 
 template <typename Tally, typename ReadWinding>
-Tally readFace(InPlaneFace const& face, std::size_t index, ReadWinding const& readWinding) {
+Tally readFace(InPlaneFace const& face, std::size_t index, ReadWinding const& readEachWinding) {
   auto reading = Tally{};
   reading.faces = 1;
   for (const auto reversed : {false, true}) {
@@ -798,18 +798,18 @@ Tally readFace(InPlaneFace const& face, std::size_t index, ReadWinding const& re
     if (reversed) {
       std::ranges::reverse(loop);
     }
-    addCounts(reading, readWinding(face, index, loop, reversed));
+    addCounts(reading, readEachWinding(face, index, loop, reversed));
   }
   return reading;
 }
 
 template <typename Tally, typename ReadWinding>
-Tally readFaces(std::size_t sides, Generator& generator, ReadWinding const& readWinding) {
+Tally readFaces(std::size_t sides, Generator& generator, ReadWinding const& readEachWinding) {
   auto tally = Tally{};
   for (auto i = std::size_t{0}; i < kInPlaneFaces; ++i) {
     const auto face = inPlaneFaceWithin(generator, polygonOf(sides));
     if (face) {
-      addCounts(tally, readFace<Tally>(*face, i, readWinding));
+      addCounts(tally, readFace<Tally>(*face, i, readEachWinding));
     }
   }
   return tally;

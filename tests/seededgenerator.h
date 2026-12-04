@@ -49,7 +49,7 @@ public:
     return low + static_cast<std::int64_t>((state >> kDiscardedBits) % span);
   }
 
-  // A real from low up to, but not including, high.
+  // A real from low to high.
   gman::WideReal real(gman::WideReal low, gman::WideReal high) {
     advance();
     return low + (high - low) * std::ldexp(static_cast<gman::WideReal>(state >> kDiscardedBits), -kUnitBits);

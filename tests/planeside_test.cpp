@@ -1259,8 +1259,8 @@ std::vector<Point> cubeCorners(WideReal magnitude) {
   return corners;
 }
 
-void recordEachFourthCorner(Tally& tally, std::vector<Point> const& corners, Point const& a, Point const& b,
-                            Point const& c) {
+void recordEachCornerAsP(Tally& tally, std::vector<Point> const& corners, Point const& a, Point const& b,
+                         Point const& c) {
   for (auto const& p : corners) {
     record(tally, {a, b, c, p});
   }
@@ -1272,7 +1272,7 @@ Tally testCubeCorners(WideReal magnitude, std::uint64_t seed, std::string const&
   for (auto const& a : corners) {
     for (auto const& b : corners) {
       for (auto const& c : corners) {
-        recordEachFourthCorner(tally, corners, a, b, c);
+        recordEachCornerAsP(tally, corners, a, b, c);
       }
     }
   }
