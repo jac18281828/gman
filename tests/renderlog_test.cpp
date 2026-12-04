@@ -77,9 +77,9 @@ struct Sampling {
 };
 
 std::vector<std::string> linesOf(std::string const& text) {
-  std::vector<std::string> lines;
-  std::istringstream in(text);
-  std::string line;
+  auto lines = std::vector<std::string>{};
+  auto in = std::istringstream{text};
+  auto line = std::string{};
   while (std::getline(in, line)) {
     lines.push_back(line);
   }
@@ -87,7 +87,7 @@ std::vector<std::string> linesOf(std::string const& text) {
 }
 
 std::ptrdiff_t indexOf(std::vector<std::string> const& lines, std::string const& line) {
-  for (std::size_t i = 0; i < lines.size(); ++i) {
+  for (auto i = std::size_t{0}; i < lines.size(); ++i) {
     if (lines[i] == line) {
       return static_cast<std::ptrdiff_t>(i);
     }
@@ -106,30 +106,30 @@ bool mentions(std::vector<std::string> const& lines, std::string const& text) {
 
 std::vector<std::string> render(std::string const& gman, std::string const& renderer,
                                 std::vector<std::string> const& flags) {
-  std::vector<std::string> arguments = {"-r", renderer};
+  auto arguments = std::vector<std::string>{"-r", renderer};
   arguments.insert(arguments.end(), flags.begin(), flags.end());
   arguments.push_back(kRib);
-  auto const result = runGman(gman, arguments);
+  const auto result = runGman(gman, arguments);
   check(result.exitStatus == 0, renderer + ": renders and exits 0");
   return linesOf(result.output);
 }
 
 void checkRenderer(std::string const& gman, Sampling const& sampling) {
-  std::string const name = sampling.renderer;
+  const auto name = std::string{sampling.renderer};
 
-  auto const byDefault = render(gman, name, {});
+  const auto byDefault = render(gman, name, {});
   check(indexOf(byDefault, sampling.renderLine) >= 0, name + ": the default level names the renderer");
   check(!mentions(byDefault, "World end"), name + ": the default level logs no world line");
   check(!mentions(byDefault, "Settings:"), name + ": the default level logs no settings line");
   check(!mentions(byDefault, "samples "), name + ": the default level logs no sampling line");
 
-  auto const warnings = render(gman, name, {"-w"});
+  const auto warnings = render(gman, name, {"-w"});
   check(!mentions(warnings, "Rendering with"), name + ": -w logs no renderer line");
 
-  auto const verbose = render(gman, name, {"-v"});
-  auto const world = indexOf(verbose, kWorldLine);
-  auto const settings = indexOf(verbose, kSettingsLine);
-  auto const renderLine = indexOf(verbose, sampling.renderLine);
+  const auto verbose = render(gman, name, {"-v"});
+  const auto world = indexOf(verbose, kWorldLine);
+  const auto settings = indexOf(verbose, kSettingsLine);
+  const auto renderLine = indexOf(verbose, sampling.renderLine);
   check(world >= 0, name + ": -v counts the world's four primitives");
   check(settings >= 0, name + ": -v logs the settings the RIB sets");
   check(renderLine >= 0, name + ": -v keeps the renderer line");
@@ -138,7 +138,7 @@ void checkRenderer(std::string const& gman, Sampling const& sampling) {
     check(!mentions(verbose, "samples "), name + ": -v logs no sampling line");
     return;
   }
-  auto const samplingLine = indexOf(verbose, sampling.samplingLine);
+  const auto samplingLine = indexOf(verbose, sampling.samplingLine);
   check(samplingLine > renderLine, name + ": -v logs the sampling values the RIB sets after the renderer line");
 }
 
@@ -149,15 +149,15 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer>...\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
+  const auto gman = std::string{argv[1]};
   std::ofstream(kRib) << kScene;
 
-  std::vector<Sampling> const known = {
+  const auto known = std::vector<Sampling>{
       {"gmanzbuffer", "Rendering with gmanzbuffer", ""},
       {"gmanraytracer", "Rendering with gmanraytracer, radiosity off", "gmanraytracer: arealightsamples 9"},
       {"gmanpathtracer", "Rendering with gmanpathtracer", "gmanpathtracer: samples 7, minsamples 5, denoise atrous"},
   };
-  for (int i = 2; i < argc; ++i) {
+  for (auto i = 2; i < argc; ++i) {
     for (auto const& sampling : known) {
       if (std::string(sampling.renderer) == argv[i]) {
         checkRenderer(gman, sampling);

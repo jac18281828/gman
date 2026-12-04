@@ -49,7 +49,7 @@ const std::string kZBuffer = "gmanzbuffer";
 const std::string kScratchRib = "progress_override.rib";
 
 std::vector<int> percentsIn(std::string const& log, std::string const& noun = "rows") {
-  const std::string progressMark = " " + noun + "), ";
+  const auto progressMark = " " + noun + "), ";
   std::vector<int> percents;
   std::size_t lineStart = 0;
   while (lineStart < log.size()) {
@@ -124,7 +124,7 @@ GMANRunResult renderWith(std::string const& gman, std::vector<std::string> const
 }
 
 std::size_t lineAt(std::string const& log, std::string const& text) {
-  const std::size_t at = log.find(text);
+  const auto at = log.find(text);
   if (at == std::string::npos) {
     return log.size();
   }
@@ -132,15 +132,15 @@ std::size_t lineAt(std::string const& log, std::string const& text) {
 }
 
 void checkFlag(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
-  const std::string on = renderer + "-flag-on";
-  const std::string off = renderer + "-flag-off";
-  const std::string rib = ribDir + "/progress_off.rib";
-  GMANRunResult const flagged = renderWith(gman, {"--progress", "-r", renderer, rib}, on);
-  GMANRunResult const plain = renderWith(gman, {"-r", renderer, rib}, off);
+  const auto on = renderer + "-flag-on";
+  const auto off = renderer + "-flag-off";
+  const auto rib = ribDir + "/progress_off.rib";
+  const auto flagged = renderWith(gman, {"--progress", "-r", renderer, rib}, on);
+  const auto plain = renderWith(gman, {"-r", renderer, rib}, off);
 
-  const bool surfaces = renderer == kZBuffer;
-  const std::string noun = surfaces ? "surfaces" : "rows";
-  std::vector<int> expected = wholePercentsOfRows();
+  const auto surfaces = renderer == kZBuffer;
+  const auto noun = std::string{surfaces ? "surfaces" : "rows"};
+  auto expected = wholePercentsOfRows();
   if (surfaces) {
     expected = wholePercentsOf(1);
   }
@@ -152,17 +152,17 @@ void checkFlag(std::string const& gman, std::string const& ribDir, std::string c
   check(lineAt(flagged.output, "Rendering with " + renderer) < lineAt(flagged.output, renderer + ": 100%"),
         renderer + ": the renderer line comes before the first progress line");
   check(percentsIn(plain.output, noun).empty(), renderer + ": without --progress the same RIB logs no progress line");
-  const std::string imageOn = slurp(on + "/progress.tif");
+  const auto imageOn = slurp(on + "/progress.tif");
   check(!imageOn.empty() && imageOn == slurp(off + "/progress.tif"),
         renderer + ": --progress leaves the image byte for byte as it was");
 }
 
 void checkOverride(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
-  const std::string workdir = renderer + "-override";
+  const auto workdir = renderer + "-override";
   mkdir(workdir.c_str(), 0755);
-  std::string text = slurp(ribDir + "/progress_off.rib");
-  const std::string anchor = "Translate 0 0 5\n";
-  const std::size_t at = text.find(anchor);
+  auto text = slurp(ribDir + "/progress_off.rib");
+  const auto anchor = std::string{"Translate 0 0 5\n"};
+  const auto at = text.find(anchor);
   check(at != std::string::npos, renderer + ": progress_off.rib has a Translate to follow");
   if (at == std::string::npos) {
     return;
@@ -170,15 +170,15 @@ void checkOverride(std::string const& gman, std::string const& ribDir, std::stri
   text.insert(at, "Option \"statistics\" \"integer progress\" [0]\n");
   std::ofstream(workdir + "/" + kScratchRib) << text;
 
-  GMANRunResult const result = renderWith(gman, {"--progress", "-r", renderer, kScratchRib}, workdir);
+  const auto result = renderWith(gman, {"--progress", "-r", renderer, kScratchRib}, workdir);
   check(result.exitStatus == 0, renderer + ": renders a RIB that turns progress off under --progress");
   check(percentsIn(result.output, "rows").empty() && percentsIn(result.output, "surfaces").empty(),
         renderer + ": a RIB's own progress option replaces --progress");
 }
 
 void checkSurfaces(std::string const& gman, std::string const& ribDir) {
-  constexpr int kBoxSurfaces = 7;
-  GMANRunResult const result =
+  constexpr auto kBoxSurfaces = 7;
+  const auto result =
       renderWith(gman, {"--progress", "-r", kZBuffer, ribDir + "/radiosity_box_off.rib"}, "gmanzbuffer-surfaces");
   check(result.exitStatus == 0, "gmanzbuffer: renders the box under --progress");
   check(percentsIn(result.output, "surfaces") == wholePercentsOf(kBoxSurfaces),

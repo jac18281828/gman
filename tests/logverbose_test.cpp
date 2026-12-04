@@ -37,7 +37,7 @@ const std::string kVerboseLine = "GMAN VERBOSE: world has 3 primitives\n";
 const std::string kInfoLine = "GMAN INFO: rendering\n";
 
 std::string logAt(GMANLogLevel level) {
-  const std::string path = "logverbose.log";
+  const auto path = std::string{"logverbose.log"};
   std::remove(path.c_str());
   setLogFile(path.c_str());
   setScreenOutput(false);
@@ -50,7 +50,7 @@ std::string logAt(GMANLogLevel level) {
   setLogLevel(LOGLVL_INFO);
   setScreenOutput(true);
 
-  std::ifstream in(path, std::ios::binary);
+  auto in = std::ifstream{path, std::ios::binary};
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 

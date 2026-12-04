@@ -180,8 +180,8 @@ struct Radiosity {
 };
 
 void expectRadiosity(Arguments const& arguments, Radiosity const& expected) {
-  Parsed const parsed = parse(arguments);
-  CommandLine const* const run = std::get_if<CommandLine>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const run = std::get_if<CommandLine>(&parsed);
   check(run != nullptr && run->radiosity == expected.on && run->renderer == expected.renderer &&
             run->files == Arguments{"a.rib"},
         describe(arguments) + (expected.on ? " turns radiosity on" : " leaves radiosity off") +
@@ -189,8 +189,8 @@ void expectRadiosity(Arguments const& arguments, Radiosity const& expected) {
 }
 
 void expectRadiosityRefused(Arguments const& arguments, std::string const& renderer) {
-  Parsed const parsed = parse(arguments);
-  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const leave = std::get_if<CommandLineExit>(&parsed);
   check(leave != nullptr && leave->status != 0 && leave->out.empty() &&
             leave->err.find(renderer) != std::string::npos && leave->err.find(kRadiosityRenderer) != std::string::npos,
         describe(arguments) + " is a usage error naming '" + renderer + "' and only " + kRadiosityRenderer);

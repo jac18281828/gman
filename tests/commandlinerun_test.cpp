@@ -76,7 +76,7 @@ const std::string kMissingRib = "missing.rib";
 
 void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arguments, std::string const& name) {
   checkMatchesModule(gmanPath, arguments, name);
-  GMANRunResult const combined = run(gmanPath, arguments, Capture::combined);
+  const auto combined = run(gmanPath, arguments, Capture::combined);
   check(combined.exitStatus != 0, name + " exits nonzero");
   check(combined.output.find("Parsing") == std::string::npos, name + " parses no RIB");
   check(combined.output.find("gmanraytracer") != std::string::npos, name + " names the one renderer that hosts it");
@@ -84,7 +84,7 @@ void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arg
 
 void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
   unsetenv(kRadiosityVariable);
-  GMANRunResult const control = run(gmanPath, {kMissingRib}, Capture::combined);
+  const auto control = run(gmanPath, {kMissingRib}, Capture::combined);
   check(control.output.find("Parsing " + kMissingRib) != std::string::npos,
         "a missing RIB path reaches parsing when nothing is refused");
 
