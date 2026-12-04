@@ -72,9 +72,9 @@ bool pixelOnFloor(std::uint32_t x, std::uint32_t y) {
 }
 
 bool renderFloor(std::string const& gman, std::string const& rendererFlag, std::string const& rib, GmanImage& image) {
-  std::string const tifPath = "exposure_direct.tif";
+  const auto tifPath = std::string("exposure_direct.tif");
   std::remove(tifPath.c_str());
-  GMANRunResult const run = runGman(gman, {"-r", rendererFlag, rib});
+  const auto run = runGman(gman, {"-r", rendererFlag, rib});
   check(run.exitStatus == 0, rib + " renders under " + rendererFlag + " (exit " + std::to_string(run.exitStatus) + ")");
   image = readGmanTIFF(tifPath);
   check(image.ok && image.width == kResolution && image.height == kResolution,
@@ -109,12 +109,12 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
-  std::string const rib = ribDir + "/exposure_direct.rib";
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
+  const auto rib = ribDir + "/exposure_direct.rib";
 
-  GmanImage rayImage;
-  GmanImage pathImage;
+  auto rayImage = GmanImage();
+  auto pathImage = GmanImage();
   if (!renderFloor(gman, "gmanraytracer", rib, rayImage) || !renderFloor(gman, "gmanpathtracer", rib, pathImage)) {
     return checkSummary("");
   }
