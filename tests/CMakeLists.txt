@@ -5712,3 +5712,19 @@ target_link_libraries(gman_ribtokenizerline PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribtokenizerline COMMAND gman_ribtokenizerline)
 set_tests_properties(ribtokenizerline PROPERTIES LABELS unit TIMEOUT 30)
+
+# Every error reported while gman parses a RIB names its file and line. See
+# tests/riberrorlocation_test.cpp.
+add_executable(gman_riberrorlocation riberrorlocation_test.cpp)
+add_dependencies(gman_riberrorlocation gman_zbuffer gman_matte gman_plastic)
+
+set(GMAN_RIBERRORLOCATION_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/riberrorlocation-run")
+file(MAKE_DIRECTORY "${GMAN_RIBERRORLOCATION_WORKDIR}")
+
+add_test(NAME riberrorlocation
+  COMMAND gman_riberrorlocation $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_RIBERRORLOCATION_WORKDIR}")
+set_tests_properties(riberrorlocation PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS render
+  TIMEOUT 30)

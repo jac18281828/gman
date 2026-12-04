@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <format>
 #include <string>
+#include <utility>
 
 #include "gmanerror.h"
 #include "gmanlog.h"
@@ -38,6 +39,26 @@
 // Global variable
 RtErrorHandler GMANErrorHandler = (*RiErrorPrint);
 RtInt RiLastError;
+
+namespace {
+
+thread_local gman::SourceLocation publishedAt;
+
+} // namespace
+
+namespace gman {
+
+LocationScope::LocationScope(SourceLocation location) : previous(std::move(publishedAt)) {
+  publishedAt = std::move(location);
+}
+
+LocationScope::~LocationScope() { publishedAt = std::move(previous); }
+
+void publishLine(int line) { publishedAt.line = line; }
+
+SourceLocation const& publishedLocation() { return publishedAt; }
+
+} // namespace gman
 
 static RtVoid print(RtInt code, RtInt severity, const char* msg) {
   std::string cd;
@@ -146,7 +167,11 @@ static RtVoid print(RtInt code, RtInt severity, const char* msg) {
     break;
   }
   if (logEnabled(level)) {
-    logWrite(level, std::format("{}{}-- {}", sev, cd, msg));
+    auto where = std::string();
+    if (publishedAt.known()) {
+      where = std::format("{}:{}: ", publishedAt.file, publishedAt.line);
+    }
+    logWrite(level, std::format("{}{}{}-- {}", where, sev, cd, msg));
   }
 }
 

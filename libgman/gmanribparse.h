@@ -82,6 +82,10 @@ private:
   // istream rather than an ifstream.
   std::unique_ptr<std::istream> ribStream;
 
+  // the top-level RIB as gman was given it, named in every error raised while
+  // it parses
+  std::string ribPath;
+
   // the directory each currently-open file (or archive) resolves its own
   // relative ReadArchive paths against, innermost last
   std::vector<std::string> includeDirs;
@@ -207,6 +211,10 @@ private:
   // the token-dispatch loop, run once for the top-level file and once more,
   // re-entrantly, for each nested ReadArchive
   RtVoid parseStream();
+
+  // parseStream's loop; parseStream completes the location of any error that
+  // leaves it
+  RtVoid parseStatements();
 
   // opens path, transparently decompressing it first if it is gzip'd
   // (detected by magic bytes, not by extension)

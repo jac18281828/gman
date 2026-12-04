@@ -59,7 +59,7 @@ inline bool hasErrorLine(std::string const& output) {
   std::istringstream lines(output);
   std::string line;
   while (std::getline(lines, line)) {
-    if (line.rfind("ERROR", 0) == 0) {
+    if (line.find("ERROR: RIE_") != std::string::npos) {
       return true;
     }
   }

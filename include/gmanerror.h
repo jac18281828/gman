@@ -29,11 +29,48 @@
 #include "gman/export.h"
 #include "ri.h"
 
+namespace gman {
+
+/*
+ * A position in a RIB being parsed. A line of 0 means no position.
+ */
+struct SourceLocation {
+  std::string file;
+  int line{};
+
+  bool known() const { return !file.empty() && line > 0; }
+};
+
+/*
+ * Publishes a location for the calling thread while it lives and restores
+ * the location it replaced on destruction. RiErrorPrint and RiErrorAbort
+ * write "<file>:<line>: " ahead of a report while a known location is
+ * published; a thread with none publishes nothing and reports as before.
+ */
+class GMAN_EXPORT LocationScope {
+private:
+  SourceLocation previous;
+
+public:
+  explicit LocationScope(SourceLocation location);
+  ~LocationScope();
+  LocationScope(LocationScope const&) = delete;
+  LocationScope& operator=(LocationScope const&) = delete;
+};
+
+// Moves the calling thread's published location to another line of its file.
+GMAN_EXPORT void publishLine(int line);
+
+GMAN_EXPORT SourceLocation const& publishedLocation();
+
+} // namespace gman
+
 class GMAN_EXPORT GMANError {
 private:
   RtInt code;
   RtInt severity;
   std::string message;
+  gman::SourceLocation location;
 
 public:
   GMANError();
@@ -47,6 +84,11 @@ public:
   RtInt getCode() const { return code; }
   RtInt getSeverity() const { return severity; }
   const char* getMessage() const { return message.c_str(); }
+
+  // Where in a RIB the error belongs, set by the parser as the error leaves
+  // it; unknown for an error raised elsewhere.
+  gman::SourceLocation const& getLocation() const { return location; }
+  RtVoid setLocation(gman::SourceLocation const& where) { location = where; }
 };
 
 extern RtVoid GMAN_EXPORT GMANHandleError(GMANError&);

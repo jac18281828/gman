@@ -186,6 +186,29 @@ void requireFiniteColorSamples(std::vector<RtFloat> const& matrix, char const* n
   }
 }
 
+// An error that belongs to the token that caused it rather than to the
+// request around it.
+GMANError errorAtToken(GMANToken const& token, RtInt code, RtInt severity, char const* message) {
+  auto error = GMANError(code, severity, message);
+  error.setLocation({std::string(), token.getLine()});
+  return error;
+}
+
+// Completes the location an error leaves the parser with: a token-level error
+// has its line and lacks its file; any other error has neither, and takes
+// the request's.
+void locate(GMANError& error) {
+  auto const& published = gman::publishedLocation();
+  auto where = error.getLocation();
+  if (where.line == 0) {
+    where.line = published.line;
+  }
+  if (where.file.empty()) {
+    where.file = published.file;
+  }
+  error.setLocation(where);
+}
+
 enum class LiteralKind { empty, string, number };
 
 struct Declaration {
@@ -241,7 +264,7 @@ const int GMANRIBParse::maxArchiveDepth = 64;
 
 // default constructor
 GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken name)
-    : handlersRegistered(false), renderMan(renderman), ribStream(openRibStream(rib)) {
+    : handlersRegistered(false), renderMan(renderman), ribStream(openRibStream(rib)), ribPath(rib) {
   includeDirs.push_back(dirName(std::string(rib)));
   openArchives.push_back(canonicalOrSelf(std::string(rib)));
 
@@ -285,7 +308,10 @@ RtVoid GMANRIBParse::parse() {
     handlersRegistered = true;
   }
 
-  parseStream();
+  {
+    auto const scope = gman::LocationScope(gman::SourceLocation{ribPath, 0});
+    parseStream();
+  }
 
   // The set of unrecognized request names, each reported once here rather
   // than as a warning per occurrence -- a RIB with 40,000 calls to the
@@ -303,6 +329,15 @@ RtVoid GMANRIBParse::parse() {
 }
 
 RtVoid GMANRIBParse::parseStream() {
+  try {
+    parseStatements();
+  } catch (GMANError& error) {
+    locate(error);
+    throw;
+  }
+}
+
+RtVoid GMANRIBParse::parseStatements() {
 
   /* A GMANError thrown out of a request handler -- malformed parameter list,
    * bad token, unreadable archive -- unwinds past the end of the loop body,
@@ -321,6 +356,8 @@ RtVoid GMANRIBParse::parseStream() {
     }
 
     auto guard = PendingParamGuard{this};
+
+    gman::publishLine(tok.getLine());
 
     switch (tok.getType()) {
     case GMANToken::STRING:
@@ -717,7 +754,7 @@ RtVoid GMANRIBParse::parseStream() {
       break;
     default:
       debug("Unknown token type: {}", static_cast<int>(tok.getType()));
-      auto error = GMANError(RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
+      auto error = errorAtToken(tok, RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
       throw(error);
       break;
     }
@@ -740,7 +777,7 @@ RtFloat GMANRIBParse::nextFloat() {
   } else if (tok.getType() == GMANToken::LONGINT) {
     real = (RtFloat)tok.getInt();
   } else {
-    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting float token");
+    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting float token");
     throw(error);
   }
 
@@ -751,7 +788,7 @@ RtInt GMANRIBParse::nextInt() {
   auto const& tok = nextToken();
 
   if (tok.getType() != GMANToken::LONGINT) {
-    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting int token");
+    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting int token");
     throw(error);
   }
 
@@ -762,7 +799,7 @@ std::string GMANRIBParse::copyStringToken() {
   auto const& tok = nextToken();
 
   if (tok.getType() != GMANToken::STRING) {
-    auto error = GMANError(RIE_BADFILE, RIE_ERROR, "Expecting string token");
+    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting string token");
     throw(error);
   }
 
@@ -1455,19 +1492,23 @@ RtVoid GMANRIBParse::parseReadArchive() {
 
   auto savedStream = std::move(ribStream);
   const auto savedLookAhead = lookAheadToken;
+  const auto savedLine = tokenizer.getLine();
   lookAheadToken = GMANToken();
 
   ribStream = openRibStream(resolved);
   openArchives.push_back(canonicalPath);
   includeDirs.push_back(dirName(canonicalPath));
+  tokenizer.resumeAtLine(1);
 
   try {
+    auto const scope = gman::LocationScope(gman::SourceLocation{resolved, 0});
     parseStream();
   } catch (GMANError&) {
     includeDirs.pop_back();
     openArchives.pop_back();
     ribStream = std::move(savedStream);
     lookAheadToken = savedLookAhead;
+    tokenizer.resumeAtLine(savedLine);
     throw;
   }
 
@@ -1475,6 +1516,7 @@ RtVoid GMANRIBParse::parseReadArchive() {
   openArchives.pop_back();
   ribStream = std::move(savedStream);
   lookAheadToken = savedLookAhead;
+  tokenizer.resumeAtLine(savedLine);
 }
 
 RtVoid GMANRIBParse::parseMotionBegin() {
@@ -1863,6 +1905,7 @@ RtVoid GMANRIBParse::skipUnknownRequest(const std::string& name) {
 
 GMANRIBParse::TokenVector GMANRIBParse::parseArray() {
   auto tok = nextToken(); // '['
+  const auto openLine = tok.getLine();
 
   auto tokens = TokenVector();
 
@@ -1873,6 +1916,7 @@ GMANRIBParse::TokenVector GMANRIBParse::parseArray() {
     }
     if (tok.getType() == GMANToken::END_OF_FILE) {
       auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "GMANRIBParse: unterminated array (missing ']')");
+      error.setLocation({std::string(), openLine});
       throw error;
     }
     tokens.insert(tokens.end(), tok);
@@ -1982,7 +2026,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     } else if (lookAhead.getType() == GMANToken::REAL) {
       auto token = nextToken();
       if (isDeclaredInteger) {
-        throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
+        throw(errorAtToken(token, RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
       }
       auto value = pushValue(std::vector<RtFloat>{token.getReal()});
       paramMap[key] = {value, 1};
@@ -2106,7 +2150,7 @@ std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {
   strings.reserve(size());
   for (auto const& token : *this) {
     if (token.getType() != GMANToken::STRING) {
-      throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-string in array."));
+      throw(errorAtToken(token, RIE_SYNTAX, RIE_ERROR, "Non-string in array."));
     }
     strings.push_back(token.getString());
   }
@@ -2121,7 +2165,7 @@ std::vector<RtInt> GMANRIBParse::TokenVector::toRtIntVector() {
     if (tok.getType() == GMANToken::LONGINT) {
       array[i] = tok.getInt();
     } else {
-      throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
+      throw(errorAtToken(tok, RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
     }
   }
 
@@ -2138,7 +2182,7 @@ std::vector<RtFloat> GMANRIBParse::TokenVector::toRtFloatVector() {
     } else if (tok.getType() == GMANToken::REAL) {
       array[i] = tok.getReal();
     } else {
-      throw(GMANError(RIE_SYNTAX, RIE_ERROR, "Non-number in array."));
+      throw(errorAtToken(tok, RIE_SYNTAX, RIE_ERROR, "Non-number in array."));
     }
   }
 

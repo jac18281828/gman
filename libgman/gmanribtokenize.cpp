@@ -99,6 +99,7 @@ const GMANToken GMANRIBTokenize::readToken(std::istream& ribFile) {
   } else {
     debug("Found character: '{}'", c);
     GMANError error(RIE_BADFILE, RIE_WARNING, "Unknown character in ribfile");
+    error.setLocation({std::string(), line});
     throw(error);
   }
   // windows requires a return here, even though the code is unreached
@@ -467,6 +468,7 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
                        std::to_string(std::numeric_limits<RtInt>::min()) + ", " +
                        std::to_string(std::numeric_limits<RtInt>::max()) + "]")
                           .c_str());
+      error.setLocation({std::string(), line});
       throw(error);
     }
     return GMANToken(static_cast<RtInt>(longIntValue));
@@ -477,6 +479,7 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
       return GMANToken(floatValue);
     } else {
       GMANError error(RIE_BADFILE, RIE_WARNING, "Unparseable number");
+      error.setLocation({std::string(), line});
       throw(error);
     }
   }

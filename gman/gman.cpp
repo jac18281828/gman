@@ -95,6 +95,12 @@ RtVoid handleReport(RtInt code, RtInt severity, char const* message) {
   }
 }
 
+// Prints an error the parser threw, naming the file and line it carries.
+void printThrown(GMANError const& error) {
+  auto const scope = gman::LocationScope(error.getLocation());
+  RiErrorPrint(error.getCode(), error.getSeverity(), error.getMessage());
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -143,14 +149,14 @@ int main(int argc, char* argv[]) {
       } catch (ReportedStop&) {
         rc = EXIT_FAILURE;
       } catch (GMANError& e) {
-        RiErrorPrint(e.getCode(), e.getSeverity(), e.getMessage());
+        printThrown(e);
         rc = EXIT_FAILURE;
       }
     }
   } catch (ReportedStop&) {
     rc = EXIT_FAILURE;
   } catch (GMANError& e) {
-    RiErrorPrint(e.getCode(), e.getSeverity(), e.getMessage());
+    printThrown(e);
     rc = EXIT_FAILURE;
   }
   return rc;
