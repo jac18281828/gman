@@ -76,7 +76,7 @@ bool pointsNear(const GMANPoint& a, const GMANPoint& b, RtFloat tol) {
 // four corners: (1.5, 0.5, 0).
 void testBilinearHandComputed() {
   RtFloat p[18] = {0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0};
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
   auto mesh = GMANPatchMesh((RtToken) "bilinear", p, 3, (RtToken)RI_NONPERIODIC, 2, (RtToken)RI_NONPERIODIC, pl);
 
   auto loc = mesh.getLocation(0.75, 0.5);
@@ -101,7 +101,7 @@ void testBilinearPeriodicClosure() {
       dst[2] = (RtFloat)j;
     }
   }
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
   auto mesh = GMANPatchMesh((RtToken) "bilinear", p, 3, (RtToken)RI_PERIODIC, 2, (RtToken)RI_NONPERIODIC, pl);
 
   auto atOne = mesh.getLocation(1.0, 0.25);
@@ -124,8 +124,8 @@ void testBicubicCornerHandComputed() {
   for (auto i = 0; i < 48; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANParameterList pl;
-  GMANBasis basis;
+  auto pl = GMANParameterList();
+  auto basis = GMANBasis();
   auto mesh = GMANPatchMesh((RtToken) "bicubic", p, 4, (RtToken)RI_NONPERIODIC, 4, (RtToken)RI_NONPERIODIC, basis, pl);
 
   auto corner = mesh.getLocation(1.0, 1.0);
@@ -148,8 +148,8 @@ void testBicubicMultiPatchCornerHandComputed() {
   for (auto i = 0; i < 84; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANParameterList pl;
-  GMANBasis basis;
+  auto pl = GMANParameterList();
+  auto basis = GMANBasis();
   auto mesh = GMANPatchMesh((RtToken) "bicubic", p, 7, (RtToken)RI_NONPERIODIC, 4, (RtToken)RI_NONPERIODIC, basis, pl);
 
   auto corner = mesh.getLocation(1.0, 1.0);
@@ -169,8 +169,8 @@ void testBicubicPeriodicClosure() {
   for (auto i = 0; i < 72; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANParameterList pl;
-  GMANBasis basis;
+  auto pl = GMANParameterList();
+  auto basis = GMANBasis();
   auto mesh = GMANPatchMesh((RtToken) "bicubic", p, 6, (RtToken)RI_PERIODIC, 4, (RtToken)RI_NONPERIODIC, basis, pl);
 
   auto atOne = mesh.getLocation(1.0, 0.3);
@@ -205,7 +205,7 @@ void testBicubicBSplinePeriodicClosureAtMinimum() {
   for (auto i = 0; i < 36; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANParameterList pl;
+  auto pl = GMANParameterList();
   auto mesh = GMANPatchMesh((RtToken) "bicubic", p, 3, (RtToken)RI_PERIODIC, 4, (RtToken)RI_NONPERIODIC, basis, pl);
 
   auto atOne = mesh.getLocation(1.0, 0.4);
@@ -227,8 +227,8 @@ void testMixedWrapCornerHandComputed() {
   for (auto i = 0; i < 72; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANParameterList pl;
-  GMANBasis basis;
+  auto pl = GMANParameterList();
+  auto basis = GMANBasis();
   auto mesh = GMANPatchMesh((RtToken) "bicubic", p, 6, (RtToken)RI_PERIODIC, 4, (RtToken)RI_NONPERIODIC, basis, pl);
 
   auto corner = mesh.getLocation(1.0, 1.0);
@@ -249,17 +249,17 @@ void testNonperiodicBicubicZeroStepRejected() {
   for (auto i = 0; i < 36; ++i) {
     p[i] = (RtFloat)i;
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p};
   auto pl = GMANParameterList(dictionary, 1, tokens, parms, /*vertex=*/12,
                               /*varying=*/12, /*uniform=*/1);
 
-  GMANOptions options;
-  GMANAttributes attr;
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
   attr.setUVBasis(RiBezierBasis, /*ustep=*/0, RiBezierBasis, /*vstep=*/3);
-  GMANTransform transform;
-  GMANRasterPrimitiveFactory factory;
+  auto transform = GMANTransform();
+  auto factory = GMANRasterPrimitiveFactory();
 
   auto prim = factory.getRSPatchMesh((RtToken) "bicubic", 4, (RtToken)RI_NONPERIODIC, 3, (RtToken)RI_PERIODIC, pl,
                                      options, attr, transform);
@@ -274,8 +274,8 @@ int runGman(std::string const& gman, std::string const& rib) { return ::runGman(
 
 bool regionHasContent(const GmanImage& img, uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1) {
   const auto bg = img.at(0, 0);
-  for (uint32_t y = y0; y < y1; ++y) {
-    for (uint32_t x = x0; x < x1; ++x) {
+  for (auto y = y0; y < y1; ++y) {
+    for (auto x = x0; x < x1; ++x) {
       auto p = img.at(x, y);
       if (std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
           std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8) {
@@ -334,8 +334,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   testBilinearHandComputed();
   testBilinearPeriodicClosure();

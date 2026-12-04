@@ -56,10 +56,10 @@ struct RawStorage {
 // RiBegin's renderer load fails before `renderer` is assigned; RiEnd must
 // find it empty and `primitiveFactory` null.
 void checkFailedLoadCleansUp() {
-  RawStorage storage;
+  auto storage = RawStorage();
   const auto impl = new (storage.bytes) GMANRenderManImpl();
 
-  bool beginThrew = false;
+  auto beginThrew = false;
   try {
     impl->RiBegin("gmannosuchrenderer");
   } catch (GMANError const& error) {
@@ -68,7 +68,7 @@ void checkFailedLoadCleansUp() {
   }
   check(beginThrew, "RiBegin(\"gmannosuchrenderer\") raises");
 
-  bool endThrew = false;
+  auto endThrew = false;
   try {
     impl->RiEnd();
   } catch (GMANError const&) {
@@ -83,7 +83,7 @@ void checkFailedLoadCleansUp() {
 // world, leaving `output` empty; RiWorldEnd's own guard needs it empty,
 // not indeterminate.
 void checkFailedWorldBeginCleansUp() {
-  RawStorage storage;
+  auto storage = RawStorage();
   const auto impl = new (storage.bytes) GMANRenderManImpl();
 
   impl->RiBegin(RI_NULL);
@@ -91,7 +91,7 @@ void checkFailedWorldBeginCleansUp() {
   char displayName[] = "rendermanpointers.nosuchext";
   impl->RiDisplayV(displayName, "file", "rgba", 0, NULL, NULL);
 
-  bool worldBeginThrew = false;
+  auto worldBeginThrew = false;
   try {
     impl->RiWorldBegin();
   } catch (GMANError const& error) {
@@ -100,7 +100,7 @@ void checkFailedWorldBeginCleansUp() {
   }
   check(worldBeginThrew, "RiWorldBegin() raises for an unrecognized file extension");
 
-  bool worldEndThrew = false;
+  auto worldEndThrew = false;
   try {
     impl->RiWorldEnd();
   } catch (GMANError const& error) {
@@ -109,7 +109,7 @@ void checkFailedWorldBeginCleansUp() {
   }
   check(worldEndThrew, "RiWorldEnd() after a failed RiWorldBegin raises");
 
-  bool endThrew = false;
+  auto endThrew = false;
   try {
     impl->RiEnd();
   } catch (GMANError const&) {
@@ -124,13 +124,13 @@ void checkFailedWorldBeginCleansUp() {
 // must leave viewingSystem empty, or the second frees it a second time --
 // gman's sphere.rib-then-hider.rib crash, reproduced in one process.
 void checkSecondCycleCleansUp() {
-  RawStorage storage;
+  auto storage = RawStorage();
   const auto impl = new (storage.bytes) GMANRenderManImpl();
 
   impl->RiBegin(RI_NULL);
   impl->RiWorldBegin();
 
-  bool firstWorldEndThrew = false;
+  auto firstWorldEndThrew = false;
   try {
     impl->RiWorldEnd();
   } catch (GMANError const&) {
@@ -138,7 +138,7 @@ void checkSecondCycleCleansUp() {
   }
   check(firstWorldEndThrew, "the first cycle's RiWorldEnd() raises, with no Display");
 
-  bool firstEndThrew = false;
+  auto firstEndThrew = false;
   try {
     impl->RiEnd();
   } catch (GMANError const&) {
@@ -148,7 +148,7 @@ void checkSecondCycleCleansUp() {
 
   impl->RiBegin(RI_NULL);
 
-  bool secondEndThrew = false;
+  auto secondEndThrew = false;
   try {
     impl->RiEnd();
   } catch (GMANError const&) {

@@ -54,31 +54,31 @@ bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a -
 gman::Owned<GMANPrimitive> buildTexturedMesh() {
   // tests/rib/pointspolygons_textured.rib's own "P"/"st"/"verts", read
   // directly here rather than through a RIB parse.
-  std::vector<GMANPoint> const points = {
+  const auto points = std::vector<GMANPoint>{
       GMANPoint(0, 0, 0), GMANPoint(1, 0, 0), GMANPoint(2, 0, 0),
       GMANPoint(0, 1, 0), GMANPoint(1, 1, 0), GMANPoint(2, 1, 0),
   };
   RtFloat st[] = {0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1};
-  std::vector<RtInt> nverts = {4, 4};
-  std::vector<RtInt> verts = {0, 1, 4, 3, 1, 2, 5, 4};
+  auto nverts = std::vector<RtInt>{4, 4};
+  auto verts = std::vector<RtInt>{0, 1, 4, 3, 1, 2, 5, 4};
 
-  RtInt const pointCount = (RtInt)points.size();
-  std::vector<RtFloat> p(3 * pointCount);
-  for (RtInt i = 0; i < pointCount; ++i) {
+  const auto pointCount = (RtInt)points.size();
+  auto p = std::vector<RtFloat>(3 * pointCount);
+  for (auto i = RtInt{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
   }
 
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[2] = {RI_P, RI_ST};
   RtPointer parms[2] = {(RtPointer)p.data(), (RtPointer)st};
-  std::optional<GMANPolygonMesh> const mesh = gman::pointsPolygonsMesh(
-      (RtInt)nverts.size(), nverts.data(), verts.data(), dictionary, 2, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRayPrimitiveFactory factory;
+  const auto mesh = gman::pointsPolygonsMesh((RtInt)nverts.size(), nverts.data(), verts.data(), dictionary, 2, tokens,
+                                             parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "buildTexturedMesh: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -91,7 +91,7 @@ GMANRay rayThrough(RtFloat x, RtFloat y) { return GMANRay(GMANPoint(x, y, -5.0),
 
 void testPerFaceStGatheredThroughVerts() {
   auto meshPrim = buildTexturedMesh();
-  GMANRayPrimitive* mesh = dynamic_cast<GMANRayPrimitive*>(meshPrim.get());
+  auto* mesh = dynamic_cast<GMANRayPrimitive*>(meshPrim.get());
   check(mesh != nullptr, "per-face st: getRSPolygonMesh returns a GMANRayPrimitive");
   if (mesh == nullptr) {
     return;
@@ -100,8 +100,8 @@ void testPerFaceStGatheredThroughVerts() {
   // Face 0: world x in [0, 1], local (0.25, 0.3) -> world (0.25, 0.3).
   // s == x, t == y.
   {
-    GMANHit hit;
-    bool const found = mesh->intersect(rayThrough(0.25f, 0.3f), hit);
+    auto hit = GMANHit();
+    const auto found = mesh->intersect(rayThrough(0.25f, 0.3f), hit);
     check(found, "face 0: the off-centre ray hits");
     check(near(hit.u, 0.25f), "face 0: s == x == 0.25");
     check(near(hit.v, 0.3f), "face 0: t == y == 0.3");
@@ -110,8 +110,8 @@ void testPerFaceStGatheredThroughVerts() {
   // Face 1: world x in [1, 2], local (0.25, 0.3) -> world (1.25, 0.3).
   // s == 2 - x, t == y.
   {
-    GMANHit hit;
-    bool const found = mesh->intersect(rayThrough(1.25f, 0.3f), hit);
+    auto hit = GMANHit();
+    const auto found = mesh->intersect(rayThrough(1.25f, 0.3f), hit);
     check(found, "face 1: the off-centre ray hits");
     check(near(hit.u, 0.75f), "face 1: s == 2 - x == 0.75");
     check(near(hit.v, 0.3f), "face 1: t == y == 0.3");

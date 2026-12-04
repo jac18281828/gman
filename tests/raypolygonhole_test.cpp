@@ -61,32 +61,31 @@ std::vector<GMANPoint> holeSquare() {
 }
 
 gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<GMANPoint>> const& loops) {
-  RtInt const nloops = (RtInt)loops.size();
-  std::vector<RtInt> nverts(nloops);
-  RtInt total = 0;
-  for (RtInt i = 0; i < nloops; ++i) {
+  const auto nloops = (RtInt)loops.size();
+  auto nverts = std::vector<RtInt>(nloops);
+  auto total = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; ++i) {
     nverts[i] = (RtInt)loops[i].size();
     total += nverts[i];
   }
-  std::vector<RtFloat> p(3 * total);
-  RtInt k = 0;
-  for (RtInt i = 0; i < nloops; ++i) {
-    for (GMANPoint const& pt : loops[i]) {
+  auto p = std::vector<RtFloat>(3 * total);
+  auto k = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; ++i) {
+    for (auto const& pt : loops[i]) {
       p[3 * k] = pt.getX();
       p[3 * k + 1] = pt.getY();
       p[3 * k + 2] = pt.getZ();
       ++k;
     }
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh =
-      gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRayPrimitiveFactory factory;
+  const auto mesh = gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "runGetRSGeneralPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -95,21 +94,21 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<
 }
 
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
-  RtInt const nverts = (RtInt)ring.size();
-  std::vector<RtFloat> p(3 * nverts);
-  for (RtInt i = 0; i < nverts; ++i) {
+  const auto nverts = (RtInt)ring.size();
+  auto p = std::vector<RtFloat>(3 * nverts);
+  for (auto i = RtInt{0}; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();
   }
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  std::optional<GMANPolygonMesh> const mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  GMANOptions options;
-  GMANAttributes attr;
-  GMANTransform transform;
-  GMANRayPrimitiveFactory factory;
+  const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
+  auto options = GMANOptions();
+  auto attr = GMANAttributes();
+  auto transform = GMANTransform();
+  auto factory = GMANRayPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygonDirect: the factory builds a mesh");
   if (!mesh.has_value()) {
     return nullptr;
@@ -123,26 +122,26 @@ GMANRay rayThrough(RtFloat x, RtFloat y) { return GMANRay(GMANPoint(x, y, -5.0),
 
 void testHoleMissesFaceHitsEdgeMisses() {
   auto prim = runGetRSGeneralPolygonDirect({outerSquare(), holeSquare()});
-  GMANRayPrimitive* polygon = dynamic_cast<GMANRayPrimitive*>(prim.get());
+  auto* polygon = dynamic_cast<GMANRayPrimitive*>(prim.get());
   check(polygon != nullptr, "hole: getRSPolygonMesh returns a GMANRayPrimitive");
   if (polygon == nullptr) {
     return;
   }
 
-  GMANHit centreHit;
+  auto centreHit = GMANHit();
   check(!polygon->intersect(rayThrough(0.0, 0.0), centreHit), "hole: a ray through the hole's centre misses");
 
-  GMANHit ringHit;
-  bool const ringHitFound = polygon->intersect(rayThrough(0.75, 0.0), ringHit);
+  auto ringHit = GMANHit();
+  const auto ringHitFound = polygon->intersect(rayThrough(0.75, 0.0), ringHit);
   check(ringHitFound && near(ringHit.t, 5.0), "hole: a ray through the ring between hole and edge hits at t == 5");
 
-  GMANHit outsideHit;
+  auto outsideHit = GMANHit();
   check(!polygon->intersect(rayThrough(1.5, 0.0), outsideHit), "hole: a ray outside the outer loop misses");
 }
 
 void testOneLoopPolygonUnchanged() {
   auto prim = runGetRSPolygonDirect(outerSquare());
-  GMANRayPrimitive* polygon = dynamic_cast<GMANRayPrimitive*>(prim.get());
+  auto* polygon = dynamic_cast<GMANRayPrimitive*>(prim.get());
   check(polygon != nullptr, "one loop: getRSPolygonMesh returns a GMANRayPrimitive");
   if (polygon == nullptr) {
     return;
@@ -150,13 +149,13 @@ void testOneLoopPolygonUnchanged() {
 
   // The same three rays the hole check casts: with no hole, the centre
   // and the ring both hit, only the point outside the outer loop misses.
-  GMANHit centreHit;
+  auto centreHit = GMANHit();
   check(polygon->intersect(rayThrough(0.0, 0.0), centreHit), "one loop: a ray through the centre still hits");
 
-  GMANHit ringHit;
+  auto ringHit = GMANHit();
   check(polygon->intersect(rayThrough(0.75, 0.0), ringHit), "one loop: a ray through the ring still hits");
 
-  GMANHit outsideHit;
+  auto outsideHit = GMANHit();
   check(!polygon->intersect(rayThrough(1.5, 0.0), outsideHit), "one loop: a ray outside the outer loop still misses");
 }
 
