@@ -49,6 +49,7 @@ Option "pathtracer" "integer samples" [7]
 Option "pathtracer" "integer minsamples" [5]
 Option "pathtracer" "string denoise" ["atrous"]
 Projection "perspective" "fov" [40]
+Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
 LightSource "distantlight" 1 "intensity" [2.0] "from" [1 2 -3] "to" [0 0 0]
