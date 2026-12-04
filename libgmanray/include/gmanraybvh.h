@@ -36,6 +36,21 @@
 #include "gmanworld.h"
 #include "ri.h"
 
+namespace gman {
+
+// A box built from RtFloat corner transforms can, by a few ULP, fall just
+// inside a hit a double-precision intersector computes (the torus solves
+// its quartic in double). The BVH pads each primitive's box outward by an
+// epsilon scaled to the box's own largest coordinate magnitude -- with an
+// absolute floor for a box near the origin -- so this rounding gap excludes
+// no real hit, while the primitive keeps its exact bounds.
+// gmanrayoccluder.cpp's kSelfShadowOffsetCeiling/kSelfShadowOffsetFloor
+// are the precedent for this shape.
+constexpr RtFloat kBBoxPadScale = (RtFloat)3.0e-5;
+constexpr RtFloat kBBoxPadFloor = (RtFloat)1.0e-9;
+
+} // namespace gman
+
 /*
  * A bounding volume hierarchy over every GMANRayPrimitive a world
  * holds, so nearestHit finds the nearest ray-primitive hit by pruning
@@ -92,8 +107,9 @@ public:
   std::size_t treeDepth() const { return deepestLeaf; }
 
 private:
-  // One primitive, its own camera-space bbox and centroid cached at
-  // build() time, and the order it was added in.
+  // One primitive, its own camera-space bbox padded by kBBoxPadScale and
+  // kBBoxPadFloor and that box's centroid cached at build() time, and the
+  // order it was added in.
   struct Entry {
     GMANRayPrimitive const* primitive = nullptr;
     GMANBBox bbox = GMANBBox::unbounded();

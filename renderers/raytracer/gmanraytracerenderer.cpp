@@ -33,7 +33,6 @@
 #include <variant>
 #include <vector>
 
-#include "gmanbbox.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanemitter.h"
@@ -291,7 +290,7 @@ gman::Composite GMANRayTracer::compositeLayers(GMANRay const& ray, GMANHit const
     // surface composite itself repeatedly. The hit primitive's own M, not
     // the previous layer's: each layer composited here can be a different
     // surface.
-    const auto magnitude = layerHit.primitive->getBBox().magnitude();
+    const auto magnitude = layerHit.primitive->getMagnitude();
     const auto origin = gman::offsetOrigin(layerHit.point, layerHit.normal, layerRay.getDirection(), magnitude);
     layerRay = GMANRay(origin, layerRay.getDirection(), RI_EPSILON, RI_INFINITY);
     layerHit = GMANHit();

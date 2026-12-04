@@ -46,23 +46,14 @@ inline GMANPoint pointMax(GMANPoint const& a, GMANPoint const& b) {
   return GMANPoint(GMANMax(a.getX(), b.getX()), GMANMax(a.getY(), b.getY()), GMANMax(a.getZ(), b.getZ()));
 }
 
-// A box built from RtFloat corner transforms can, by a few ULP, fall just
-// inside a hit a double-precision intersector computes (the torus solves
-// its quartic in double). Padding every assigned box outward by an epsilon
-// scaled to its own largest coordinate magnitude -- with an absolute floor
-// for a box near the origin -- means this rounding gap excludes no real
-// hit. gmanrayoccluder.cpp's kSelfShadowOffsetCeiling/
-// kSelfShadowOffsetFloor are the precedent for this shape.
-constexpr RtFloat kBBoxPadScale = (RtFloat)3.0e-5;
-constexpr RtFloat kBBoxPadFloor = (RtFloat)1.0e-9;
-
-// Refits an object-space box's eight corners through objectToCamera and
-// pads the result by kBBoxPadScale and kBBoxPadFloor
-// (GMANBBox::padded): the standard refit, correct for any affine placement
-// including a shear or a non-uniform scale, though not always the tightest
-// possible box. objectToCamera must be affine -- a projective row is not
-// handled here. Every ray primitive but the polygon (already camera space
-// at construction) calls this from its own transform-taking constructor.
+// Refits an object-space box's eight corners through objectToCamera: the
+// standard refit, correct for any affine placement including a shear or a
+// non-uniform scale, though not always the tightest possible box. The box is
+// exact, unpadded: GMANPrimitive rounds it outward by one float step and
+// GMANRayBVH pads its own comparisons (kBBoxPadScale, gmanraybvh.h).
+// objectToCamera must be affine -- a projective row is not handled here.
+// Every ray primitive but the polygon (already camera space at
+// construction) calls this from its own transform-taking constructor.
 inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint const& objMin, GMANPoint const& objMax) {
   RtFloat const xs[2] = {objMin.getX(), objMax.getX()};
   RtFloat const ys[2] = {objMin.getY(), objMax.getY()};
@@ -87,7 +78,7 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
     }
   }
 
-  return GMANBBox(camMin, camMax).padded(kBBoxPadScale, kBBoxPadFloor);
+  return GMANBBox(camMin, camMax);
 }
 
 // The shared shape of a surface of revolution's object-space bound: x and

@@ -28,8 +28,13 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <cmath>
+#include <limits>
+
 #include "gmanbbox.h"
+#include "gmanpoint.h"
 #include "gmanprimitive.h"
+#include "ri.h"
 
 /*
  * RenderMan API GMANPrimitive
@@ -39,13 +44,34 @@
 ////  GMAN_PRIMITIVE.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
+namespace {
+
+RtFloat stepDown(RtFloat value) { return std::nextafter(value, -std::numeric_limits<RtFloat>::infinity()); }
+
+RtFloat stepUp(RtFloat value) { return std::nextafter(value, std::numeric_limits<RtFloat>::infinity()); }
+
+GMANBBox roundedOutward(GMANBBox const& exactBound) {
+  if (!exactBound.isBounded())
+    return exactBound;
+
+  const auto low = exactBound.getMin();
+  const auto high = exactBound.getMax();
+  return GMANBBox(GMANPoint(stepDown(low.getX()), stepDown(low.getY()), stepDown(low.getZ())),
+                  GMANPoint(stepUp(high.getX()), stepUp(high.getY()), stepUp(high.getZ())));
+}
+
+} // namespace
+
 // default constructor
-GMANPrimitive::GMANPrimitive() : bbox(GMANBBox::unbounded()) {};
+GMANPrimitive::GMANPrimitive() : bbox(GMANBBox::unbounded()), magnitude(0) {};
 
 // bounded constructor
-GMANPrimitive::GMANPrimitive(GMANBBox const& box) : bbox(box) {};
+GMANPrimitive::GMANPrimitive(GMANBBox const& exactBound)
+    : bbox(roundedOutward(exactBound)), magnitude(exactBound.magnitude()) {};
 
 // default destructor
 GMANPrimitive::~GMANPrimitive() = default;
 
 const GMANBBox& GMANPrimitive::getBBox() const { return bbox; };
+
+RtFloat GMANPrimitive::getMagnitude() const { return magnitude; };

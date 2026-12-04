@@ -283,7 +283,7 @@ void testSelfShadowAtScale(RtFloat scale) {
         continue; // the sphere's own dark side: not this check's business
       }
       ++litSamples;
-      const auto magnitude = sphere->getBBox().magnitude();
+      const auto magnitude = sphere->getMagnitude();
       const auto result = occluder.transmission(light, hit.point, lightDir, hit.normal, RI_INFINITY, magnitude);
       if (result.getRed() < 0.5f) {
         ++selfShadowed;

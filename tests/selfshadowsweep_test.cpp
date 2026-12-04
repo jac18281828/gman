@@ -281,7 +281,7 @@ void sweepCell(Cell& cell) {
         continue;
       }
 
-      const auto magnitude = cell.primitive->getBBox().magnitude();
+      const auto magnitude = cell.primitive->getMagnitude();
       const auto result = occluder.transmission(light, hit.point, cell.towardLight, hit.normal, RI_INFINITY, magnitude);
       if (result.getRed() < 0.99f || result.getGreen() < 0.99f || result.getBlue() < 0.99f) {
         ++selfShadowed;
@@ -353,7 +353,7 @@ void sweepLargePrimitiveRow(RtFloat radius) {
   const auto towardLight = GMANVector((RtFloat)std::sin(kGrazeAngle), 0.0f, (RtFloat)-std::cos(kGrazeAngle));
   const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(),
                                GMANVector(-towardLight.getX(), -towardLight.getY(), -towardLight.getZ()));
-  const auto magnitude = sphere->getBBox().magnitude();
+  const auto magnitude = sphere->getMagnitude();
 
   const auto origin = GMANPoint(0.0f, 0.0f, 0.0f);
   constexpr int kThetaSteps = 36;

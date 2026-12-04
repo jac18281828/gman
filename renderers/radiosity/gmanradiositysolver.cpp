@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "gmanbbox.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
@@ -243,7 +242,7 @@ RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t e
     receiver.N = mesh.getElement(element).normal;
   }
   auto const* primitive = mesh.getElementPrimitive(element);
-  receiver.surfaceMagnitude = primitive->getBBox().magnitude();
+  receiver.surfaceMagnitude = primitive->getMagnitude();
   return receiver;
 }
 

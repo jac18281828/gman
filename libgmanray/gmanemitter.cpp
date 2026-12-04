@@ -480,7 +480,9 @@ bool meshEligible(GMANRayPolygonMesh const& mesh) {
   return std::isfinite(area) && area > 0.0;
 }
 
-// The centre and half the diagonal of mesh's camera-space bounding box.
+// The centre and half the diagonal of mesh's camera-space bounding box. The
+// pair is a bounding sphere, which a box one float step loose still
+// contains.
 void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, RtFloat& radius) {
   const auto low = mesh.getBBox().getMin();
   const auto high = mesh.getBBox().getMax();
@@ -1082,7 +1084,7 @@ EmitterSample solidAngleSample(Emitter const& emitter, GMANPoint const& p, Solid
   result.distance = floatDistance;
   result.Cl = emitter.light->getCl();
   result.pdf = pdf;
-  result.shadowTarget = gman::offsetOrigin(toPoint(draw.point), draw.normal, -wi, emitter.shape->getBBox().magnitude());
+  result.shadowTarget = gman::offsetOrigin(toPoint(draw.point), draw.normal, -wi, emitter.shape->getMagnitude());
   return result;
 }
 
@@ -1124,7 +1126,7 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   // The shadow walk's own end point: the sampled point offset off the
   // emitter's own surface, back toward p, so the walk ends short of that
   // surface rather than on it.
-  result.shadowTarget = gman::offsetOrigin(draw.point, draw.normal, -toEmitter, emitter.shape->getBBox().magnitude());
+  result.shadowTarget = gman::offsetOrigin(draw.point, draw.normal, -toEmitter, emitter.shape->getMagnitude());
   return result;
 }
 

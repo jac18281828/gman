@@ -65,6 +65,14 @@
  *
  * testBuildIsDeterministic: two builds of check 1's fixture agree on
  * depth and on every ray's box and primitive tests.
+ *
+ * testEntryBoxIsThePaddedPrimitiveBox: a one-primitive tree holds the
+ * primitive's box padded by kBBoxPadScale and kBBoxPadFloor, seen through
+ * nearestHit's box and primitive tests for a ray in the padded margin and
+ * one past it. testMatchesBruteForceOverTightBoxes: over a torus, a
+ * polygon mesh and quadrics, a grid of axis-aligned, oblique and
+ * edge-grazing rays gets from nearestHit the primitive and distance testing
+ * every primitive in turn gets.
  */
 
 #include <algorithm>
@@ -73,6 +81,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <limits>
+#include <numbers>
 #include <random>
 #include <string>
 #include <utility>
@@ -88,6 +97,7 @@
 #include "gmanrayhyperboloid.h"
 #include "gmanrayparaboloid.h"
 #include "gmanraypolygon.h"
+#include "gmanraypolygonmesh.h"
 #include "gmanraysphere.h"
 #include "gmanraytorus.h"
 #include "gmanworld.h"
@@ -102,6 +112,10 @@ constexpr std::size_t kBoxTestBound = 7300;
 constexpr std::ptrdiff_t kWallCount = 6;
 
 bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a - b) <= tol; }
+
+GMANBBox bvhBox(GMANPrimitive const& primitive) {
+  return primitive.getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+}
 
 GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
   auto m = GMANMatrix4();
@@ -292,10 +306,10 @@ void runCheck1(bool swapOverlap) {
                  "box decoy then true target" + label);
 
   // An axis-aligned ray whose origin lies exactly on a box-face plane:
-  // queries overlapNear's own actual bbox (already padded) so the
-  // equality is exact regardless of the pad's own formula. Coverage for
-  // the slab test's NaN branch, not a discriminating check on its own.
-  const auto facePlane = handles.overlapNear->getBBox().getMax();
+  // queries overlapNear's own box padded by the BVH's constants, the face
+  // the tree holds. Coverage for the slab test's NaN branch, not a
+  // discriminating check on its own.
+  const auto facePlane = bvhBox(*handles.overlapNear).getMax();
   checkAgreement(bvh, prims, GMANRay(GMANPoint(facePlane.getX(), 0.0, -5.0), GMANVector(0.0, 0.0, 1.0)),
                  "origin on a box-face plane" + label);
 
@@ -400,11 +414,11 @@ bool missesBox(GMANRay const& ray, GMANPoint const& boxMin, GMANPoint const& box
 }
 
 void unionBounds(std::vector<GMANRayPrimitive*> const& prims, GMANPoint& boxMin, GMANPoint& boxMax) {
-  boxMin = prims.front()->getBBox().getMin();
-  boxMax = prims.front()->getBBox().getMax();
+  boxMin = bvhBox(*prims.front()).getMin();
+  boxMax = bvhBox(*prims.front()).getMax();
   for (auto const* p : prims) {
-    const auto lo = p->getBBox().getMin();
-    const auto hi = p->getBBox().getMax();
+    const auto lo = bvhBox(*p).getMin();
+    const auto hi = bvhBox(*p).getMax();
     boxMin = GMANPoint(std::min(boxMin.getX(), lo.getX()), std::min(boxMin.getY(), lo.getY()),
                        std::min(boxMin.getZ(), lo.getZ()));
     boxMax = GMANPoint(std::max(boxMax.getX(), hi.getX()), std::max(boxMax.getY(), hi.getY()),
@@ -928,8 +942,8 @@ void testSignedZeroFacePlane() {
   const auto world = std::move(builder).freeze();
   bvh.build(world);
 
-  const auto boxMin = sphere->getBBox().getMin();
-  const auto boxMax = sphere->getBBox().getMax();
+  const auto boxMin = bvhBox(*sphere).getMin();
+  const auto boxMax = bvhBox(*sphere).getMax();
 
   struct Case {
     RtFloat originX;
@@ -1056,6 +1070,158 @@ void testBuildIsDeterministic() {
   check(same, "deterministic: two builds cost every ray the same box and primitive tests");
 }
 
+// ---- a one-primitive tree's entry box is that primitive's box padded by the
+// BVH's constants: a ray in the padded margin is still tested against the
+// primitive, one past the margin is not. The margin is the distance from
+// the primitive's own box to the padded one along x. ----
+void testEntryBoxIsThePaddedPrimitiveBox() {
+  auto builder = gman::WorldBuilder();
+  auto sphereOwner = gman::make<GMANRaySphere>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 0.0, 10.0));
+  auto* const sphere = sphereOwner.get();
+  builder.add(std::move(sphereOwner));
+
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+
+  const auto ownMax = sphere->getBBox().getMax().getX();
+  const auto paddedMax = bvhBox(*sphere).getMax().getX();
+  const auto margin = paddedMax - ownMax;
+
+  struct Case {
+    RtFloat x;
+    std::size_t expectedPrimitiveTests;
+    char const* label;
+  };
+  Case const cases[] = {
+      {ownMax + 0.5f * margin, 1, "a ray in the padded margin still tests the primitive"},
+      {paddedMax + margin, 0, "a ray past the padded margin tests no primitive"},
+  };
+  for (auto const& c : cases) {
+    const auto ray = GMANRay(GMANPoint(c.x, 0.0, -5.0), GMANVector(0.0, 0.0, 1.0));
+    auto hit = GMANHit();
+    GMANRayPrimitive const* prim = nullptr;
+    auto primitiveTests = std::size_t{0};
+    auto boxTests = std::size_t{0};
+    const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests, &boxTests);
+    check(!found && boxTests == 1 && primitiveTests == c.expectedPrimitiveTests, std::string("entry box: ") + c.label);
+  }
+}
+
+// ---- over a torus, a polygon mesh and quadrics, a grid of axis-aligned,
+// oblique and edge-grazing rays: nearestHit answers the primitive and
+// distance that testing every primitive in turn answers, whatever the box
+// the tree holds. ----
+std::vector<GMANRay> bruteForceRays() {
+  auto rays = std::vector<GMANRay>();
+  constexpr RtFloat kGrazes[] = {0.0f, 1e-6f, -1e-6f, 1e-4f, -1e-4f, 3e-3f, -3e-3f};
+  for (auto ix = -16; ix <= 16; ++ix) {
+    for (auto iy = -10; iy <= 10; ++iy) {
+      for (const auto graze : kGrazes) {
+        const auto x = 0.5f * (RtFloat)ix;
+        const auto y = 0.5f * (RtFloat)iy;
+        rays.emplace_back(GMANPoint(x + graze, y, -20.0), GMANVector(0.0, 0.0, 1.0));
+        rays.emplace_back(GMANPoint(x, y + graze, -20.0), GMANVector(0.0, 0.0, 1.0));
+      }
+    }
+  }
+
+  const auto centre = GMANPoint(0.0, 0.0, 10.0);
+  constexpr int kOrigins = 24;
+  for (auto i = 0; i < kOrigins; ++i) {
+    const auto angle = (RtFloat)2 * std::numbers::pi_v<RtFloat> * (RtFloat)i / (RtFloat)kOrigins;
+    const auto origin = GMANPoint(18.0f * std::cos(angle), 18.0f * std::sin(angle), 10.0f);
+    for (auto ix = -12; ix <= 12; ++ix) {
+      for (auto iz = -4; iz <= 4; ++iz) {
+        const auto target = GMANPoint(0.5f * (RtFloat)ix, 0.5f * (RtFloat)((ix + iz) % 7), 10.0f + 0.5f * (RtFloat)iz);
+        rays.emplace_back(origin, GMANVector(origin, target));
+      }
+    }
+    rays.emplace_back(origin, GMANVector(centre.getX() - origin.getX(), 0.0, 0.0));
+    rays.emplace_back(origin, GMANVector(0.0, centre.getY() - origin.getY(), 0.0));
+  }
+  return rays;
+}
+
+GMANRayPrimitive const* linearNearest(std::vector<GMANRayPrimitive const*> const& prims, GMANRay const& ray,
+                                      GMANHit& hit) {
+  GMANRayPrimitive const* nearest = nullptr;
+  for (auto const* p : prims) {
+    auto candidate = GMANHit();
+    if (p->intersect(ray, candidate) && (nearest == nullptr || candidate.t < hit.t)) {
+      hit = candidate;
+      nearest = p;
+    }
+  }
+  return nearest;
+}
+
+void testMatchesBruteForceOverTightBoxes() {
+  auto builder = gman::WorldBuilder();
+  auto prims = std::vector<GMANRayPrimitive const*>();
+  auto add = [&](gman::Owned<GMANRayPrimitive> p) {
+    prims.push_back(p.get());
+    builder.add(std::move(p));
+  };
+
+  add(gman::make<GMANRayTorus>(1.5, 0.5, 0.0, 360.0, 360.0, GMANParameterList(), translated(4.0, 0.0, 10.0)));
+  add(gman::make<GMANRaySphere>(1.5, -1.5, 1.5, 360.0, GMANParameterList(), translated(-4.0, 0.0, 10.0)));
+  add(gman::make<GMANRayCylinder>(1.0, -1.0, 1.0, 360.0, GMANParameterList(), translated(0.0, 4.0, 10.0)));
+
+  auto faces = std::vector<gman::Owned<GMANRayPolygon>>();
+  auto addFace = [&](std::vector<GMANPoint> ring) {
+    faces.push_back(gman::make<GMANRayPolygon>(std::move(ring), GMANParameterList()));
+  };
+  addFace({GMANPoint(0.0, -1.0, 8.0), GMANPoint(2.0, -1.0, 8.0), GMANPoint(1.0, 1.0, 8.0)});
+  addFace(
+      {GMANPoint(-1.0, -3.0, 9.0), GMANPoint(1.0, -3.0, 9.0), GMANPoint(1.0, -2.0, 9.0), GMANPoint(-1.0, -2.0, 9.0)});
+  addFace({GMANPoint(-2.0, 1.0, 11.0), GMANPoint(-0.5, 1.0, 12.0), GMANPoint(-1.0, 2.5, 11.5)});
+  auto mesh = gman::make<GMANRayPolygonMesh>(std::move(faces));
+  auto const* const meshPtr = mesh.get();
+  for (auto i = std::size_t{0}; i < meshPtr->getFaceCount(); ++i) {
+    prims.push_back(&meshPtr->getFace(i));
+  }
+  builder.add(std::move(mesh));
+
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+
+  auto hits = std::size_t{0};
+  auto mismatches = std::size_t{0};
+  auto torusHits = std::size_t{0};
+  auto meshHits = std::size_t{0};
+  auto quadricHits = std::size_t{0};
+  for (auto const& ray : bruteForceRays()) {
+    auto bvhHit = GMANHit();
+    GMANRayPrimitive const* bvhPrim = nullptr;
+    const auto foundBvh = bvh.nearestHit(ray, bvhHit, bvhPrim);
+
+    auto bestHit = GMANHit();
+    auto const* bestPrim = linearNearest(prims, ray, bestHit);
+
+    if (!(foundBvh == (bestPrim != nullptr) && bvhPrim == bestPrim && (!foundBvh || bvhHit.t == bestHit.t))) {
+      ++mismatches;
+    }
+    if (bestPrim == nullptr) {
+      continue;
+    }
+    ++hits;
+    if (dynamic_cast<GMANRayTorus const*>(bestPrim) != nullptr) {
+      ++torusHits;
+    } else if (dynamic_cast<GMANRayPolygon const*>(bestPrim) != nullptr) {
+      ++meshHits;
+    } else {
+      ++quadricHits;
+    }
+  }
+  std::printf("brute force: %zu hits (%zu torus, %zu mesh, %zu quadric), %zu mismatches\n", hits, torusHits, meshHits,
+              quadricHits, mismatches);
+  check(torusHits > 0 && meshHits > 0 && quadricHits > 0,
+        "brute force: the rays hit a torus, a mesh face and a quadric");
+  check(mismatches == 0, "brute force: nearestHit returns the primitive and distance every primitive in turn returns");
+}
+
 } // namespace
 
 int main() {
@@ -1075,6 +1241,8 @@ int main() {
   testMissLeavesHitUntouched();
   testCoincidentCentroids();
   testBuildIsDeterministic();
+  testEntryBoxIsThePaddedPrimitiveBox();
+  testMatchesBruteForceOverTightBoxes();
 
   return checkSummary("GMANRayBVH: identical hits against a linear scan, and a bounded primitive-test count");
 }

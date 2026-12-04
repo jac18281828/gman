@@ -124,6 +124,8 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
   if (!hit.shadingNormal || !(hit.shadingNormal->dot(towardLight) > (RtFloat)0.0)) {
     return false;
   }
+  // The diagonal only caps how far past the origin a hit may lie, so a box
+  // one float step loose moves the cap by a rounding error.
   auto const& box = origin.getBBox();
   return hit.t <= gman::magnitude(GMANVector(box.getMin(), box.getMax()));
 }
@@ -154,7 +156,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
       }
     }
 
-    const auto magnitude = hitPrimitive->getBBox().magnitude();
+    const auto magnitude = hitPrimitive->getMagnitude();
     const auto newOrigin = offsetOrigin(hit.point, hit.normal, wi, magnitude);
 
     if (isDelta) {
@@ -249,7 +251,7 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
     // The surface this iteration is leaving, not the Ng the caller
     // passed: that one belongs to the first hit only, a different
     // surface once the walk has crossed it.
-    currentMagnitude = hitPrimitive->getBBox().magnitude();
+    currentMagnitude = hitPrimitive->getMagnitude();
     origin = gman::offsetOrigin(hit.point, hit.normal, towardLight, currentMagnitude);
     remaining -= hit.t;
   }

@@ -180,7 +180,8 @@ public:
 
   // True when nodes a and b belong to the same primitive (for a
   // GMANRayPolygonMesh, the same face) and coincide within 1e-6 of its
-  // GMANBBox::magnitude: a closed quadric's u seam and a pole's row.
+  // GMANPrimitive::getMagnitude: a closed quadric's u seam and a pole's
+  // row.
   // Groups are that relation's transitive closure, fixed at build().
   bool sameNode(std::size_t a, std::size_t b) const;
 

@@ -27,7 +27,6 @@
 #include <optional>
 
 #include "gmanattributes.h"
-#include "gmanbbox.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanfinitecolor.h"
@@ -122,7 +121,7 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   point.t = hit.v;
   point.dPdu = hit.dPdu;
   point.dPdv = hit.dPdv;
-  point.surfaceMagnitude = hit.primitive->getBBox().magnitude();
+  point.surfaceMagnitude = hit.primitive->getMagnitude();
   point.shadowOrigin = hit.shadowOrigin;
   point.primitive = hit.primitive;
   return point;

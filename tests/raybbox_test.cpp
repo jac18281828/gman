@@ -34,13 +34,21 @@
  * primitive's own full z range, where the bound is tight and the 2x
  * check is meaningful. Check 3 (singular transform) and check 4
  * (degenerate, non-singular parameter) follow, one per primitive.
+ *
+ * A primitive's box is its exact bound, unpadded, rounded outward by one
+ * float step: the unrotated sphere's and a polygon's corners are pinned
+ * to the step. getMagnitude() is the exact bound's largest absolute
+ * coordinate: a polygon's, a sphere's, a mesh's (the largest of its
+ * faces') and an unbounded primitive's (0).
  */
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "gmanowned.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
 #include "gmanraycone.h"
@@ -49,6 +57,7 @@
 #include "gmanrayhyperboloid.h"
 #include "gmanrayparaboloid.h"
 #include "gmanraypolygon.h"
+#include "gmanraypolygonmesh.h"
 #include "gmanraysphere.h"
 #include "gmanraytorus.h"
 #include "maketransform.h"
@@ -89,9 +98,8 @@ GMANMatrix4 unrotatedPlacement() {
   return m;
 }
 
-// A per-axis tolerance scaled to the coordinate's own magnitude, matching
-// the pad's own scale (kBBoxPadScale in gmanraybbox.h) rather than
-// a fixed absolute one.
+// A per-axis tolerance scaled to the coordinate's own magnitude, rather than
+// a fixed absolute one: sampled points go through the transform in float.
 RtFloat tolerance(RtFloat coord) { return kRelTolerance * GMANMax((RtFloat)1.0, (RtFloat)std::fabs(coord)); }
 
 // Samples a primitive's own object-space getLocation across an (n+1)x(n+1)
@@ -195,36 +203,35 @@ void testSphere() {
   checkFiniteWellOrdered("sphere degenerate (zero radius)", zeroRadius.getBBox());
 }
 
-// GMANBBox::padded's own contribution on the revolution-primitive path
-// (cameraSpaceBBox -> padded) is untested by containment/tightness
-// alone -- both already carry a tolerance well above the pad's own
-// few-ULP scale, so a mutant returning GMANBBox(camMin, camMax)
-// unpadded still passes them. Assert a literal expected max instead,
-// not one read back from the pad constants: an unrotated sphere's
-// exact camera-space corner (computed by hand from unrotatedPlacement's
-// translate-then-scale, not sampled), offset by the pad those constants
-// compute at that corner's own magnitude.
-void testRevolutionPad() {
+// The unrotated sphere's box is the float refit of its object-space bound,
+// one float step further out on every side: a step of
+// the refit corner (18.8999977 in z), not of the decimal 18.9 the corner
+// is near. The literals are unrotatedPlacement's hand-computed corners.
+void testRevolutionStep() {
   const auto unrotated = unrotatedPlacement();
   auto sphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(unrotated));
+  const auto boxMin = sphere.getBBox().getMin();
   const auto boxMax = sphere.getBBox().getMax();
 
   // unrotatedPlacement composes trans(3, -2, 7) then multiplies by scale(1.3,
   // 0.7, 2.1), so a point's translation is itself scaled: object corner
-  // (2, 2, 2) maps to (2*1.3 + 3*1.3, 2*0.7 + -2*0.7, 2*2.1 + 7*2.1) ==
-  // (6.5, 0.0, 18.9).
-  constexpr RtFloat kUnpaddedMaxX = 6.5f;
-  constexpr RtFloat kUnpaddedMaxY = 0.0f;
-  constexpr RtFloat kUnpaddedMaxZ = 18.9f;
-  // The largest coordinate magnitude among this box's own six corners is
-  // 18.9 (the z max); 3e-5 * 18.9 == 5.67e-4, above the 1e-9 floor.
-  constexpr RtFloat kExpectedPad = 5.67e-4f;
-  constexpr RtFloat kEpsilon = 1e-4f;
+  // (2, 2, 2) maps to (2*1.3 + 3*1.3, 2*0.7 + -2*0.7, 2*2.1 + 7*2.1), and
+  // (-2, -2, -2) to (-2*1.3 + 3*1.3, -2*0.7 + -2*0.7, -2*2.1 + 7*2.1).
+  constexpr RtFloat kRefitMaxX = 6.5f;
+  constexpr RtFloat kRefitMaxY = 0.0f;
+  constexpr RtFloat kRefitMaxZ = 18.8999977f;
+  constexpr RtFloat kRefitMinX = 1.3f;
+  constexpr RtFloat kRefitMinY = -2.8f;
+  constexpr RtFloat kRefitMinZ = 10.499999f;
+  constexpr auto kUp = std::numeric_limits<RtFloat>::infinity();
+  constexpr auto kDown = -kUp;
 
-  check(std::fabs(boxMax.getX() - (kUnpaddedMaxX + kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMax.getY() - (kUnpaddedMaxY + kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMax.getZ() - (kUnpaddedMaxZ + kExpectedPad)) < kEpsilon,
-        "sphere unrotated: getBBox().getMax() == the exact corner, offset by the literal expected pad");
+  check(boxMax.getX() == std::nextafter(kRefitMaxX, kUp) && boxMax.getY() == std::nextafter(kRefitMaxY, kUp) &&
+            boxMax.getZ() == std::nextafter(kRefitMaxZ, kUp),
+        "sphere unrotated: getBBox().getMax() is the float refit corner, one float step up");
+  check(boxMin.getX() == std::nextafter(kRefitMinX, kDown) && boxMin.getY() == std::nextafter(kRefitMinY, kDown) &&
+            boxMin.getZ() == std::nextafter(kRefitMinZ, kDown),
+        "sphere unrotated: getBBox().getMin() is the float refit corner, one float step down");
 }
 
 // ---- cone ----
@@ -358,50 +365,92 @@ void testTorus() {
 }
 
 // ---- polygon: componentwise min/max of vertices, already camera space
-// (no transform step, unlike every other ray primitive here) -- within
-// the shared pad every assigned box carries, so not an exact-equality
-// check ----
-void testPolygon() {
+// (no transform step, unlike every other ray primitive here), one float
+// step outward on each side ----
+std::vector<GMANPoint> scatteredQuad() {
   // No single vertex is the box's min or max corner -- each of the six
   // componentwise extrema comes from a different vertex -- so a bbox
   // computed from one wrong vertex instead of all four still fails.
-  const auto verts = std::vector<GMANPoint>{
+  return {
       GMANPoint(0.0, 5.0, 1.0),
       GMANPoint(5.0, 0.0, 3.0),
       GMANPoint(2.0, 2.0, 0.0),
       GMANPoint(3.0, 3.0, 6.0),
   };
-  auto polygon = GMANRayPolygon(verts, GMANParameterList());
+}
+
+void testPolygon() {
+  auto polygon = GMANRayPolygon(scatteredQuad(), GMANParameterList());
   const auto box = polygon.getBBox();
   const auto boxMin = box.getMin();
   const auto boxMax = box.getMax();
 
-  const auto vertMin = GMANPoint(0.0, 0.0, 0.0);
-  const auto vertMax = GMANPoint(5.0, 5.0, 6.0);
-  // A literal expected pad, not one read back from the helper's own
-  // constants: at magnitude 6 (the largest coordinate magnitude among
-  // vertMin/vertMax), 3e-5 * 6 == 1.8e-4, well above the 1e-9 floor.
-  // Computing this from gman::kBBoxPadScale/kBBoxPadFloor instead would
-  // pass a pad-set-to-0 mutation vacuously, since the test's own expected
-  // value would fall to 0 right along with the code's.
-  constexpr RtFloat kExpectedPad = 1.8e-4f;
-  constexpr RtFloat kEpsilon = 1e-6f;
+  constexpr auto kUp = std::numeric_limits<RtFloat>::infinity();
+  constexpr auto kDown = -kUp;
+  check(boxMin.getX() == std::nextafter(0.0f, kDown) && boxMin.getY() == std::nextafter(0.0f, kDown) &&
+            boxMin.getZ() == std::nextafter(0.0f, kDown),
+        "polygon: getBBox().getMin() is the vertices' own min, one float step down");
+  check(boxMax.getX() == std::nextafter(5.0f, kUp) && boxMax.getY() == std::nextafter(5.0f, kUp) &&
+            boxMax.getZ() == std::nextafter(6.0f, kUp),
+        "polygon: getBBox().getMax() is the vertices' own max, one float step up");
 
-  check(std::fabs(boxMin.getX() - (vertMin.getX() - kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMin.getY() - (vertMin.getY() - kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMin.getZ() - (vertMin.getZ() - kExpectedPad)) < kEpsilon,
-        "polygon: getBBox().getMin() == the vertices' own min, offset by the literal expected pad");
-  check(std::fabs(boxMax.getX() - (vertMax.getX() + kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMax.getY() - (vertMax.getY() + kExpectedPad)) < kEpsilon &&
-            std::fabs(boxMax.getZ() - (vertMax.getZ() + kExpectedPad)) < kEpsilon,
-        "polygon: getBBox().getMax() == the vertices' own max, offset by the literal expected pad");
+  const auto exact = gman::polygonBBox(scatteredQuad());
+  check(exact.getMin().getX() == 0.0f && exact.getMin().getY() == 0.0f && exact.getMin().getZ() == 0.0f &&
+            exact.getMax().getX() == 5.0f && exact.getMax().getY() == 5.0f && exact.getMax().getZ() == 6.0f,
+        "polygonBBox: the vertices' own min and max, unrounded");
+  check(gman::polygonBBox({}).isBounded() == false, "polygonBBox: no vertices is the unbounded box");
+}
+
+// ---- getMagnitude is the exact bound's largest absolute coordinate, not the
+// rounded box's ----
+void testMagnitude() {
+  auto polygon = GMANRayPolygon(scatteredQuad(), GMANParameterList());
+  check(polygon.getMagnitude() == 6.0f, "magnitude: a polygon's is its exact bound's largest coordinate, 6");
+  check(polygon.getBBox().magnitude() > polygon.getMagnitude(),
+        "magnitude: the rounded box's largest coordinate sits above the exact bound's");
+
+  const auto unrotated = unrotatedPlacement();
+  auto sphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(unrotated));
+  constexpr RtFloat kRefitMaxZ = 18.8999977f;
+  check(sphere.getMagnitude() == kRefitMaxZ, "magnitude: a sphere's is its refit corner's largest coordinate");
+
+  auto singular = GMANMatrix4();
+  singular = singular * gman::scale<RtFloat>(1.0, 1.0, 0.0);
+  auto singularSphere = GMANRaySphere(2.0, -2.0, 2.0, 360.0, GMANParameterList(), makeTransform(singular));
+  check(singularSphere.getMagnitude() == 0.0f, "magnitude: an unbounded primitive's is 0");
+  check(singularSphere.getBBox().getMax().getX() == RI_INFINITY, "bound: an unbounded primitive's box stays unrounded");
+}
+
+std::vector<gman::Owned<GMANRayPolygon>> twoFaces(RtFloat z) {
+  auto faces = std::vector<gman::Owned<GMANRayPolygon>>();
+  faces.push_back(gman::make<GMANRayPolygon>(
+      std::vector<GMANPoint>{GMANPoint(-1.0, -1.0, 2.0), GMANPoint(1.0, -1.0, 2.0), GMANPoint(0.0, 1.0, 2.5)},
+      GMANParameterList()));
+  faces.push_back(gman::make<GMANRayPolygon>(
+      std::vector<GMANPoint>{GMANPoint(-1.0, -1.0, z), GMANPoint(1.0, -1.0, z), GMANPoint(0.0, 1.0, z)},
+      GMANParameterList()));
+  return faces;
+}
+
+void testMeshMagnitude() {
+  const auto mesh = GMANRayPolygonMesh(twoFaces(-9.0));
+  check(mesh.getMagnitude() == 9.0f, "mesh magnitude: the largest of its faces', 9");
+  const auto exactMax = mesh.getBBox().getMax();
+  check(exactMax.getZ() == std::nextafter(2.5f, std::numeric_limits<RtFloat>::infinity()),
+        "mesh bound: the union of its faces' exact bounds, rounded once");
+
+  auto withUnbounded = twoFaces(1.0);
+  withUnbounded.push_back(gman::make<GMANRayPolygon>(std::vector<GMANPoint>{}, GMANParameterList()));
+  const auto unboundedMesh = GMANRayPolygonMesh(std::move(withUnbounded));
+  check(unboundedMesh.getMagnitude() == 0.0f, "mesh magnitude: 0 when any face is unbounded");
+  check(!unboundedMesh.getBBox().isBounded(), "mesh bound: unbounded when any face is");
 }
 
 } // namespace
 
 int main() {
   testSphere();
-  testRevolutionPad();
+  testRevolutionStep();
   testCone();
   testCylinder();
   testDisk();
@@ -409,6 +458,8 @@ int main() {
   testParaboloid();
   testTorus();
   testPolygon();
+  testMagnitude();
+  testMeshMagnitude();
 
   return checkSummary("R6: every ray primitive's camera-space bbox contains, tightly bounds and degrades correctly");
 }

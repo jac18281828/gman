@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "gman/rayexport.h"
+#include "gmanbbox.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -39,6 +40,12 @@
 #include "ri.h"
 
 namespace gman {
+
+// The componentwise min and max of vertices, exact and unbounded for none.
+// Already camera space (RiPolygonV bakes the CTM in before the factory
+// returns), so unlike every other ray primitive's bound it needs no corner
+// transform.
+GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices);
 
 // Each point's own resolved (s, t): default its own object-space "P" (x,
 // y, the pre-CTM floats a request's factory itself reads), "st" then

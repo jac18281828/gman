@@ -83,7 +83,9 @@ GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
 
 class SolidBox : public GMANRayPrimitive {
 public:
-  SolidBox(GMANPoint const& lo, GMANPoint const& hi) : GMANPrimitive(GMANBBox(lo, hi)), lo(lo), hi(hi) {}
+  SolidBox(GMANPoint const& low, GMANPoint const& high)
+      : GMANPrimitive(GMANBBox(low, high)), lo(getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor).getMin()),
+        hi(getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor).getMax()) {}
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override {
     double const origin[3] = {ray.getOrigin().getX(), ray.getOrigin().getY(), ray.getOrigin().getZ()};
@@ -233,8 +235,9 @@ void testDenormalComponentIsParallel() {
   for (auto i = std::size_t{0}; i < 5; ++i) {
     const auto x = (RtFloat)i * 3.0f;
     auto box = gman::make<SolidBox>(GMANPoint(x - 0.5, -0.5, -0.5), GMANPoint(x + 0.5, 0.5, 0.5));
-    const auto lo = box->getBBox().getMin();
-    const auto hi = box->getBBox().getMax();
+    const auto bvhBox = box->getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+    const auto lo = bvhBox.getMin();
+    const auto hi = bvhBox.getMax();
     rootMin = GMANPoint(std::fmin(rootMin.getX(), lo.getX()), std::fmin(rootMin.getY(), lo.getY()),
                         std::fmin(rootMin.getZ(), lo.getZ()));
     rootMax = GMANPoint(std::fmax(rootMax.getX(), hi.getX()), std::fmax(rootMax.getY(), hi.getY()),

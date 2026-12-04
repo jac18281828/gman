@@ -172,11 +172,11 @@ void GMANRayBVH::build(GMANWorld const& world) {
   auto addEntry = [this, &index, &nanBoxCount](GMANRayPrimitive const* primitive) {
     auto entry = Entry();
     entry.primitive = primitive;
-    entry.bbox = primitive->getBBox();
-    if (entry.bbox.hasNaN()) {
+    if (primitive->getBBox().hasNaN()) {
       ++nanBoxCount;
       return;
     }
+    entry.bbox = primitive->getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
     entry.centroid = entry.bbox.centroid();
     entry.insertionIndex = index++;
     primitives.push_back(entry);

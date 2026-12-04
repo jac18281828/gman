@@ -53,7 +53,9 @@ namespace {
 constexpr std::size_t kDefaultElementDivisions = 8;
 
 // The largest side of the box bounding every finite-bounded primitive in
-// world, divided by kDefaultElementDivisions; 0 with no such primitive.
+// world, divided by kDefaultElementDivisions; 0 with no such primitive. The
+// side only sizes a default of about eight elements, which a box one float
+// step loose changes by a rounding error.
 RtFloat defaultElementSize(GMANWorld const& world) {
   auto any = false;
   auto boxMin = GMANPoint();

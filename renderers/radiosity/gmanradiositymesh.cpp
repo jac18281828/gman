@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -1015,7 +1014,7 @@ void GMANRadiosityMesh::groupCoincidentNodes() {
   auto const& mesh = primitiveMeshes.back();
   const auto begin = mesh.nodeOffset;
   const auto count = nodes.size() - begin;
-  const auto magnitude = (double)mesh.rayPrimitive->getBBox().magnitude();
+  const auto magnitude = (double)mesh.rayPrimitive->getMagnitude();
   const auto tolerance = kSameNodeScale * magnitude;
   auto extent = 0.0;
   for (auto local = std::size_t{0}; local < count; ++local) {

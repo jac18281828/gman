@@ -34,6 +34,7 @@
 #include "gman/export.h"
 #include "gmanbbox.h"
 #include "gmanowned.h"
+#include "ri.h"
 
 /*
  * RenderMan API GMANPrimitive
@@ -44,9 +45,15 @@ class GMAN_EXPORT GMANPrimitive {
 public:
   virtual ~GMANPrimitive(); // default destructor
 
-  // The box given at construction, fixed for the primitive's life: the
-  // unbounded default for a primitive with no box of its own.
+  // The bound given at construction rounded outward by one float step, fixed
+  // for the primitive's life: the unbounded default for a primitive with no
+  // bound of its own. It serves culling and checks, never a calculation, and
+  // sits one step looser than the geometry.
   const GMANBBox& getBBox() const;
+
+  // The largest absolute coordinate of the exact bound given at construction,
+  // 0 when the primitive is unbounded: the scale its float error grows with.
+  RtFloat getMagnitude() const;
 
   // A copy of this primitive, of its own dynamic type. The copy owns what the
   // primitive owns and shares only what is immutable: the surface shader, the
@@ -58,10 +65,13 @@ protected:
   // A primitive with no box of its own: the unbounded default.
   GMANPrimitive();
 
-  // A primitive bounded by box. GMANPrimitive is a virtual base of every
-  // primitive family, so the most-derived class passes box here.
-  explicit GMANPrimitive(GMANBBox const& box);
+  // A primitive bounded by exactBound, the tightest box its geometry fits in.
+  // GMANPrimitive is a virtual base of every primitive family, so the
+  // most-derived class passes exactBound here. A bounded box is stored
+  // rounded outward by one float step; an unbounded one is stored as given.
+  explicit GMANPrimitive(GMANBBox const& exactBound);
 
 private:
   const GMANBBox bbox;
+  const RtFloat magnitude;
 };

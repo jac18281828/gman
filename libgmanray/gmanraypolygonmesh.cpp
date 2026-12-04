@@ -35,7 +35,9 @@
 namespace {
 
 GMANBBox meshBBox(std::vector<std::unique_ptr<GMANRayPolygon>> const& faces) {
-  const auto faceBox = [](std::unique_ptr<GMANRayPolygon> const& face) { return face->getBBox(); };
+  const auto faceBox = [](std::unique_ptr<GMANRayPolygon> const& face) {
+    return gman::polygonBBox(face->getOuterLoop());
+  };
   return gman::boundsOf(faces, faceBox).value_or(GMANBBox::unbounded());
 }
 

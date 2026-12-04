@@ -282,9 +282,10 @@ bool onBoundary(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p
   return false;
 }
 
-// Already camera space (RiPolygonV bakes the CTM in before the factory
-// returns): the componentwise min and max of vertices needs no corner
-// transform, unlike every other ray primitive here.
+} // namespace
+
+namespace gman {
+
 GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices) {
   if (vertices.empty())
     return GMANBBox::unbounded();
@@ -295,12 +296,8 @@ GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices) {
     minP = gman::pointMin(minP, v);
     maxP = gman::pointMax(maxP, v);
   }
-  return GMANBBox(minP, maxP).padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+  return GMANBBox(minP, maxP);
 }
-
-} // namespace
-
-namespace gman {
 
 // Each point's own resolved (s, t), through polygonTexCoords, against its
 // object-space "P" -- the same pre-CTM floats a request's own factory
@@ -322,7 +319,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList p
 
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                GMANParameterList pl)
-    : GMANPrimitive(polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
+    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
       holes(std::move(holeLoops)) {
   texCoords = gman::resolvePointTexCoords(pl, vertices.size());
   initGeometry();
@@ -331,7 +328,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords,
                                std::vector<GMANVector> outerNormals)
-    : GMANPrimitive(polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
+    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
       vertices(std::move(outer)), holes(std::move(holeLoops)), texCoords(std::move(outerTexCoords)),
       vertexNormals(std::move(outerNormals)) {
   initGeometry();
