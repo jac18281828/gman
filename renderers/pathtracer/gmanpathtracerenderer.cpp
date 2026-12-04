@@ -577,6 +577,26 @@ struct PathState {
       : ray(cameraRay), lightWeight(emitterCount), guided(wantsGuides) {}
 };
 
+// Adds the ambient composite along the straight run that hit starts, weighted
+// by the path's delta throughput, when the run is due one.
+void addRunAmbient(PathState& state, GMANRayBVH const& bvh, GMANHit const& hit, GMANRayPrimitive const& hitPrimitive,
+                   GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
+  if (!state.ambientDue) {
+    return;
+  }
+  state.ambientDue = false;
+  state.result.L += scaleColor(state.beta, state.etaScale) *
+                    ambientAlongRun(bvh, state.ray, hit, hitPrimitive, cameraToWorld, textureCache);
+}
+
+// Ends the current straight run with a bounce: the path stays on its eye chain
+// through a delta bounce alone, and the next run is due its ambient composite
+// while it does.
+void followEyeChain(PathState& state, bool bounceIsDelta) {
+  state.onEyeChain = state.onEyeChain && bounceIsDelta;
+  state.ambientDue = state.onEyeChain;
+}
+
 // One vertex's own work, once a hit is known: the ambient composite along the
 // straight run this hit starts, when one is due, an eligible emitter hit's own
 // Le, then coverage's pass-through or scattering with next-event
@@ -594,11 +614,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     recordGuides(state.result, appearance, point, cameraToWorld, textureCache);
   }
 
-  if (state.ambientDue) {
-    state.ambientDue = false;
-    state.result.L += scaleColor(state.beta, state.etaScale) *
-                      ambientAlongRun(bvh, state.ray, hit, *hitPrimitive, cameraToWorld, textureCache);
-  }
+  addRunAmbient(state, bvh, hit, *hitPrimitive, cameraToWorld, textureCache);
 
   state.result.L +=
       state.beta * emitterHitLe(emitters, hitPrimitive, appearance, hit, point, state.eligibility, misEnabled,
@@ -626,8 +642,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     return false;
   }
   state.eligibility = gman::nextEmitterHitEligibility(state.eligibility, draw->isDelta, draw->isTransmission);
-  state.onEyeChain = state.onEyeChain && draw->isDelta;
-  state.ambientDue = state.onEyeChain;
+  followEyeChain(state, draw->isDelta);
   if (!draw->isDelta) {
     state.departureP = hit.point;
     state.departurePrimitive = hitPrimitive;
