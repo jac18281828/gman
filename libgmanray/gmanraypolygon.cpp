@@ -262,14 +262,15 @@ RtFloat squaredDistanceToSegment(RtFloat px, RtFloat py, RtFloat ax, RtFloat ay,
   return ex * ex + ey * ey;
 }
 
-// Whether p's projection lies within kBoundaryTolerance times the ring's
-// extent of any segment of the ring's own projection. Two polygons that
-// share an edge each admit a point on it, so no ray between them escapes.
-bool onBoundary(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p) {
+// Whether p's projection lies within kBoundaryTolerance times extent, the
+// ring's own extent, of any segment of the ring's own projection. Two
+// polygons that share an edge each admit a point on it, so no ray between
+// them escapes.
+bool onBoundary(std::vector<GMANPoint> const& ring, RtFloat extent, int axis, GMANPoint const& p) {
   RtFloat px, py;
   project(p, axis, px, py);
 
-  const auto tolerance = kBoundaryTolerance * gman::boundingBoxExtent(ring);
+  const auto tolerance = kBoundaryTolerance * extent;
   const auto toleranceSquared = tolerance * tolerance;
   const auto n = ring.size();
   for (auto i = std::size_t{0}, j = n - 1; i < n; j = i++) {
@@ -280,6 +281,13 @@ bool onBoundary(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p
       return true;
   }
   return false;
+}
+
+// The extent of the outer ring, 0 for a ring with no vertex.
+RtFloat outerLoopExtent(std::vector<GMANPoint> const& ring) {
+  if (ring.empty())
+    return 0;
+  return gman::boundingBoxExtent(ring);
 }
 
 } // namespace
@@ -320,7 +328,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList p
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                GMANParameterList pl)
     : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
-      holes(std::move(holeLoops)) {
+      holes(std::move(holeLoops)), outerExtent(outerLoopExtent(vertices)) {
   texCoords = gman::resolvePointTexCoords(pl, vertices.size());
   initGeometry();
 }
@@ -329,8 +337,8 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
                                std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords,
                                std::vector<GMANVector> outerNormals)
     : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
-      vertices(std::move(outer)), holes(std::move(holeLoops)), texCoords(std::move(outerTexCoords)),
-      vertexNormals(std::move(outerNormals)) {
+      vertices(std::move(outer)), holes(std::move(holeLoops)), outerExtent(outerLoopExtent(vertices)),
+      texCoords(std::move(outerTexCoords)), vertexNormals(std::move(outerNormals)) {
   initGeometry();
 }
 
@@ -369,7 +377,7 @@ bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {
   // overlapping holes stay empty rather than refilled by a combined
   // crossing count, and a hole reaching outside the outer loop adds
   // nothing. A hole's rim stays strict.
-  if (!insidePolygon(vertices, axis, hitPoint) && !onBoundary(vertices, axis, hitPoint))
+  if (!insidePolygon(vertices, axis, hitPoint) && !onBoundary(vertices, outerExtent, axis, hitPoint))
     return false;
   for (auto const& hole : holes) {
     if (insidePolygon(hole, axis, hitPoint))

@@ -124,6 +124,10 @@ private:
   std::vector<GMANPoint> vertices;
   std::vector<std::vector<GMANPoint>> holes;
 
+  // The extent of vertices (gman::boundingBoxExtent), computed once: the
+  // scale of the edge test's tolerance, 0 when vertices is empty.
+  const RtFloat outerExtent;
+
   // The Newell normal, unit length, and whether vertices even describes a
   // real face -- both computed once here rather than per ray.
   GMANVector normal;

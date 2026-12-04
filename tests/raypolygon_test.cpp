@@ -22,7 +22,9 @@
  * GMANRayPolygon::intersect finds the ray's hit on the
  * polygon's own plane, then tests it against the ring's projection with an
  * even-odd rule that handles a concave shape correctly, honoring the ray's
- * own [tmin, tmax] interval, and misses a degenerate ring.
+ * own [tmin, tmax] interval, and misses a degenerate ring. A hit within
+ * 1e-5 of the ring's own extent of its edge counts as on it, wherever the
+ * polygon sits.
  */
 
 #include <cmath>
@@ -310,6 +312,29 @@ void testLoopConstructorHole() {
   check(noHole.intersect(centreRay, noHoleHit), "loop constructor: an empty holes list hits at the same centre ray");
 }
 
+// ---- check: the edge tolerance scales with the polygon's own extent, not
+// its distance from the origin. A square of side 2, 1000 away along z, has
+// extent 2 and tolerance 2e-5: a ray 5e-6 past its x == 1 edge hits and one 1e-4
+// past misses, as for a square at the origin. ----
+void testEdgeToleranceIsTheOwnExtent() {
+  constexpr RtFloat kFar = 1000.0f;
+  auto verts = std::vector<GMANPoint>{GMANPoint(-1.0, -1.0, kFar), GMANPoint(1.0, -1.0, kFar),
+                                      GMANPoint(1.0, 1.0, kFar), GMANPoint(-1.0, 1.0, kFar)};
+  auto square = GMANRayPolygon(verts, GMANParameterList());
+
+  auto onEdgeRay = GMANRay(GMANPoint(1.0, 0.0, 0.0), GMANVector(0.0, 0.0, 1.0));
+  auto onEdgeHit = GMANHit();
+  check(square.intersect(onEdgeRay, onEdgeHit), "far square: a ray on the x == 1 edge hits");
+
+  auto withinRay = GMANRay(GMANPoint(1.000005, 0.0, 0.0), GMANVector(0.0, 0.0, 1.0));
+  auto withinHit = GMANHit();
+  check(square.intersect(withinRay, withinHit), "far square: a ray 5e-6 past the edge, within the tolerance, hits");
+
+  auto beyondRay = GMANRay(GMANPoint(1.0001, 0.0, 0.0), GMANVector(0.0, 0.0, 1.0));
+  auto beyondHit = GMANHit();
+  check(!square.intersect(beyondRay, beyondHit), "far square: a ray 1e-4 past the edge, beyond the tolerance, misses");
+}
+
 } // namespace
 
 int main() {
@@ -326,6 +351,7 @@ int main() {
   testSOverridesSt();
   testDegenerateFanTriangleSkipped();
   testLoopConstructorHole();
+  testEdgeToleranceIsTheOwnExtent();
 
   return checkSummary("GMANRayPolygon::intersect hits, misses and clips correctly");
 }
