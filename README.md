@@ -116,8 +116,10 @@ The materials scene grew into its own example,
 The picture is from `make hq` in that repository, 2,048 paths a pixel at 1920 by 1200, scaled to
 1280 by 800. `still-life-material` also demonstrates a custom shader for the gold leaf.
 
-`Option "statistics" "integer progress" [1]` tells the renderer to log one line per
-whole percent of rows finished, with the time elapsed and an estimate of the time left.
+`gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
+log one line per whole percent finished, with the time elapsed and an estimate of the time left.
+The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
+unshot light has fallen toward convergence.
 
 ## Poke it
 
@@ -189,8 +191,8 @@ AttributeEnd
 - **Lights.** Ambient, distant, point, spot and area lights; a sphere, disk or polygon emits under
   both tracers.
 - **Imager.** `background`, which fills each pixel's uncovered part.
-- **Bounce light.** The path tracer, or a radiosity pass under the ray tracer:
-  `Option "render" "string indirect" ["radiosity"]`.
+- **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
+  or `Option "render" "string indirect" ["radiosity"]` in the RIB.
 - **Denoising.** `Option "pathtracer" "string denoise" ["atrous"]` smooths a path-traced image with
   an edge-avoiding filter.
 - **Antialiasing.** `PixelSamples` through a box, triangle, Gaussian, Catmull-Rom or sinc filter.
@@ -205,7 +207,14 @@ AttributeEnd
 gman scene.rib                                   # z-buffer, the default
 gman -r gmanraytracer scene.rib                  # reflection, refraction and shadows
 gman -r gmanpathtracer --bit-depth 16 scene.rib  # path traced, 16-bit output
+gman --radiosity scene.rib                       # ray tracer with bounce light
+GMAN_RADIOSITY=1 gman scene.rib                  # the same, from the environment
+gman --progress -v scene.rib                     # progress lines, and what renders
 ```
+
+`--radiosity` selects the ray tracer when `-r` names none, and fails under any other renderer, since
+only the ray tracer hosts the radiosity pass. Every render logs the renderer it uses; `-v` adds the
+world's primitive count and the settings the render uses.
 
 The image lands where the scene's `Display` names it, relative to the current directory, and
 `gman --help` lists every flag.
