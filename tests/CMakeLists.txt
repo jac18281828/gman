@@ -5535,3 +5535,17 @@ set_tests_properties(exposuredirect PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
   TIMEOUT 60)
+
+# Both renderers read Cs * L on a sphere lit by an ambientlight when Ka is 1: the
+# ray tracer adds Ka * Cs * L, and the path tracer's dome gives the same.
+# See tests/exposureambient_test.cpp.
+add_executable(gman_exposureambient exposureambient_test.cpp)
+target_link_libraries(gman_exposureambient PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambient gman_matte)
+
+add_test(NAME exposureambient COMMAND gman_exposureambient)
+set_tests_properties(exposureambient PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)

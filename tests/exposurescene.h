@@ -26,10 +26,19 @@
  * options for both renderers, and a render of one frozen world by each. A
  * test builds its world once and hands it to both, so the two renderers see
  * the same primitives, shader and lights.
+ *
+ * Also the ambient sphere both ambient tests read: a sphere of reflectance
+ * 0.5 seen from outside, lit by one ambientlight of radiance 0.8.
  */
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "check.h"
 #include "gmanattributes.h"
 #include "gmancolor.h"
 #include "gmandictionary.h"
@@ -37,12 +46,20 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
+#include "gmanpathtracerenderer.h"
+#include "gmanpoint.h"
+#include "gmanraysphere.h"
 #include "gmanraytracerenderer.h"
+#include "gmantransform.h"
+#include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
+#include "maketransform.h"
 #include "pathtracerscene.h"
 #include "ri.h"
+#include "samplingstats.h"
 
 inline constexpr RtFloat kExposureFov = 90.0f;
 inline constexpr RtFloat kExposureNear = 0.5f;
@@ -87,6 +104,14 @@ inline gman::Appearance matteAppearance(RtFloat ka, RtFloat kd, RtFloat cs,
   return appearance;
 }
 
+// A sphere of the given radius centred on the view axis at depth z.
+inline gman::Owned<GMANRaySphere> sphereOnAxis(RtFloat radius, RtFloat z) {
+  auto place = GMANMatrix4();
+  place = place * gman::trans<RtFloat>(0.0f, 0.0f, z);
+  const auto transform = makeTransform(place);
+  return gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), transform);
+}
+
 inline void renderRayTracer(GMANWorld const& world, GMANOptions const& options, GMANFrameBuffer& frameBuffer) {
   auto view = exposureView(frameBuffer.getWidth());
   auto renderer = GMANRaytraceRenderer();
@@ -94,7 +119,88 @@ inline void renderRayTracer(GMANWorld const& world, GMANOptions const& options, 
   renderer.render(world, &frameBuffer, &view, options, attributes);
 }
 
+inline std::size_t renderPathTracer(GMANWorld const& world, GMANOptions const& options, GMANFrameBuffer& frameBuffer) {
+  auto view = exposureView(frameBuffer.getWidth());
+  auto renderer = GMANPathtraceRenderer();
+  const auto attributes = GMANAttributes();
+  renderer.render(world, &frameBuffer, &view, options, attributes);
+  return renderer.droppedPathCount();
+}
+
+inline bool fullyCovered(GMANFrameBuffer const& frameBuffer, int x, int y) {
+  const auto alpha = frameBuffer.getAlpha(x, y);
+  return alpha.getRed() == 1.0f && alpha.getGreen() == 1.0f && alpha.getBlue() == 1.0f;
+}
+
 inline char const* channelName(int c) {
   char const* const names[3] = {"red", "green", "blue"};
   return names[c];
+}
+
+// The largest |v - expected| / |expected| over values.
+inline double largestRelativeError(std::vector<double> const& values, double expected) {
+  auto largest = 0.0;
+  for (auto const value : values) {
+    largest = std::fmax(largest, std::fabs(value - expected) / std::fabs(expected));
+  }
+  return largest;
+}
+
+inline constexpr RtInt kAmbientResolution = 96;
+inline constexpr RtFloat kAmbientSphereRadius = 2.0f;
+inline constexpr RtFloat kAmbientSphereDepth = 5.0f;
+inline constexpr RtFloat kAmbientReflectance = 0.5f;
+inline constexpr RtFloat kAmbientRadiance = 0.8f;
+inline constexpr std::size_t kMinCoveredPixels = 400;
+
+// The ambient sphere under a matte of Ka ka, Kd 1: both renderers read
+// Ka * Cs * L on every pixel the sphere covers entirely, the one RenderMan
+// Interface answer. Rendering a convex sphere from outside, every ray the
+// path tracer scatters escapes to its dome, so its estimate has no variance
+// and meets the ray tracer's within float tolerance.
+inline void checkAmbientSphere(RtFloat ka, double expected, std::string const& label) {
+  const auto light = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(kAmbientRadiance, kAmbientRadiance, kAmbientRadiance),
+                               GMANPoint(), GMANVector());
+  auto sphere = sphereOnAxis(kAmbientSphereRadius, kAmbientSphereDepth);
+  sphere->setAppearance(matteAppearance(ka, 1.0f, kAmbientReflectance, {&light}));
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(sphere));
+  const auto world = std::move(builder).freeze();
+
+  const auto options = exposureOptions(kAmbientResolution, 1, 4);
+  auto ray = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
+  auto path = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
+  renderRayTracer(world, options, ray);
+  const auto dropped = renderPathTracer(world, options, path);
+
+  std::vector<double> rayValues[3];
+  std::vector<double> pathValues[3];
+  for (auto y = 0; y < kAmbientResolution; ++y) {
+    for (auto x = 0; x < kAmbientResolution; ++x) {
+      if (!fullyCovered(ray, x, y) || !fullyCovered(path, x, y)) {
+        continue;
+      }
+      for (auto c = 0; c < 3; ++c) {
+        rayValues[c].push_back(channel(ray.getPixel(x, y), c));
+        pathValues[c].push_back(channel(path.getPixel(x, y), c));
+      }
+    }
+  }
+
+  check(dropped == 0, label + ": the path tracer drops no path");
+  check(rayValues[0].size() >= kMinCoveredPixels, label + ": at least 400 pixels are fully covered in both renderers");
+  for (auto c = 0; c < 3; ++c) {
+    const auto rayStat = meanStderr(rayValues[c]);
+    const auto pathStat = meanStderr(pathValues[c]);
+    const auto rayError = largestRelativeError(rayValues[c], expected);
+    const auto pathError = largestRelativeError(pathValues[c], expected);
+    std::printf("%s %s: expected %.6f; ray mean %.6f (worst pixel error %.3g); path mean %.6f (worst pixel error "
+                "%.3g); path/ray %.6f over %zu pixels; bound %.1g\n",
+                label.c_str(), channelName(c), expected, rayStat.mean, rayError, pathStat.mean, pathError,
+                pathStat.mean / rayStat.mean, rayValues[c].size(), kFloatTolerance);
+    check(rayError <= kFloatTolerance,
+          label + ": every ray tracer pixel's " + channelName(c) + " channel reads Ka * Cs * L");
+    check(pathError <= kFloatTolerance,
+          label + ": every path tracer pixel's " + channelName(c) + " channel reads Ka * Cs * L");
+  }
 }
