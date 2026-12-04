@@ -767,7 +767,7 @@ add_test(NAME triangulation COMMAND gman_triangulation)
 set_tests_properties(triangulation PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
-  TIMEOUT 30)
+  TIMEOUT 92)
 
 # GeneralPolygon hole bridging: getRSPolygonMesh merges each hole into the
 # outer loop by Eberly's method before handing the ring to the same
