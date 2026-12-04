@@ -123,11 +123,13 @@
 #include "gmanvector.h"
 #include "maketransform.h"
 #include "ri.h"
+#include "seededgenerator.h"
 #include "taggedmesh.h"
 
 namespace {
 
 using gman::WideReal;
+using seededgenerator::Generator;
 using namespace taggedmesh;
 
 constexpr std::size_t kGridSide = 8;
@@ -141,10 +143,6 @@ constexpr WideReal kEdgeTolerance = 1.0e-6;
 constexpr RtFloat kTinyTriangle = 1.0e-6f;
 constexpr RtFloat kSquareHalfSide = 0.5f;
 constexpr RtFloat kSliverWidth = 1.0e-6f;
-constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
-constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
-constexpr unsigned kDiscardedBits = 11;
-constexpr int kUnitBits = 53;
 constexpr std::size_t kSliverFaces = 3000;
 constexpr std::size_t kInPlaneFaces = 150;
 constexpr std::uint64_t kSliverSeed = 11;
@@ -472,24 +470,6 @@ void testTiltedFacePlane() {
 using Planar = std::array<WideReal, 2>;
 using Triple = std::array<WideReal, 3>;
 
-class Generator {
-public:
-  explicit Generator(std::uint64_t seed) : state(seed) {}
-
-  WideReal between(WideReal low, WideReal high) {
-    state = state * kMultiplier + kIncrement;
-    return low + (high - low) * std::ldexp(static_cast<WideReal>(state >> kDiscardedBits), -kUnitBits);
-  }
-
-  std::int64_t integer(std::int64_t low, std::int64_t high) {
-    state = state * kMultiplier + kIncrement;
-    return low + static_cast<std::int64_t>((state >> kDiscardedBits) % static_cast<std::uint64_t>(high - low + 1));
-  }
-
-private:
-  std::uint64_t state;
-};
-
 struct Placement {
   Triple axis;
   WideReal angle;
@@ -497,14 +477,12 @@ struct Placement {
 };
 
 Placement randomPlacement(Generator& generator) {
-  auto axis = Triple{generator.between(-1, 1), generator.between(-1, 1), generator.between(-1, 1)};
+  auto axis = Triple{generator.real(-1, 1), generator.real(-1, 1), generator.real(-1, 1)};
   const auto length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
   for (auto& component : axis) {
     component /= length;
   }
-  return {axis,
-          generator.between(0, kTwoPi),
-          {generator.between(-5, 5), generator.between(-5, 5), generator.between(-5, 5)}};
+  return {axis, generator.real(0, kTwoPi), {generator.real(-5, 5), generator.real(-5, 5), generator.real(-5, 5)}};
 }
 
 GMANPoint placed(Placement const& placement, Planar const& q) {
@@ -525,12 +503,12 @@ Planar onSegment(Planar const& from, Planar const& to, WideReal t) {
 }
 
 std::array<Planar, 4> convexQuadrilateral(Generator& generator) {
-  const auto radius = generator.between(0.5, 3.0);
-  auto angle = generator.between(0, kTwoPi);
+  const auto radius = generator.real(0.5, 3.0);
+  auto angle = generator.real(0, kTwoPi);
   auto corners = std::array<Planar, 4>{};
   for (auto& corner : corners) {
     corner = {radius * std::cos(angle), radius * std::sin(angle)};
-    angle += generator.between(0.7, 1.5);
+    angle += generator.real(0.7, 1.5);
   }
   return corners;
 }
@@ -542,7 +520,7 @@ struct SliverFace {
 
 SliverFace sliverPentagon(Generator& generator, std::size_t variant) {
   const auto q = convexQuadrilateral(generator);
-  const auto t = generator.between(0.15, 0.85);
+  const auto t = generator.real(0.15, 0.85);
   const auto onFirstEdge = onSegment(q[0], q[1], t);
   const auto onLastEdge = onSegment(q[3], q[0], t);
   switch (variant) {

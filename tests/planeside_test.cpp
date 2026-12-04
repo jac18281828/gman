@@ -100,10 +100,12 @@
 #include "gmanplaneside.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
+#include "seededgenerator.h"
 
 namespace {
 
 using gman::WideReal;
+using seededgenerator::Generator;
 using Point = gman::Vector<WideReal>;
 using Coordinates = std::array<WideReal, 3>;
 using Lattice = std::array<std::int64_t, 3>;
@@ -118,9 +120,6 @@ constexpr WideReal kFloatUnit = std::numeric_limits<float>::epsilon();
 constexpr WideReal kGridSpacing = 1.0 / 64;
 constexpr std::int64_t kFineReach = std::int64_t{1} << 26;
 constexpr std::int64_t kFloatReach = std::int64_t{1} << 12;
-constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
-constexpr std::uint64_t kIncrement = 1442695040888963407ULL;
-constexpr unsigned kDiscardedBits = 11;
 constexpr std::size_t kReportedMismatches = 4;
 constexpr WideReal kWindowLimit = 0x1p339;
 constexpr WideReal kWindowUnit = 0x1p-358;
@@ -283,20 +282,6 @@ int naiveSide(Point const& a, Point const& b, Point const& c, Point const& p) {
   }
   return 0;
 }
-
-class Generator {
-public:
-  explicit Generator(std::uint64_t seed) : state(seed) {}
-
-  std::int64_t between(std::int64_t low, std::int64_t high) {
-    state = state * kMultiplier + kIncrement;
-    const auto span = static_cast<std::uint64_t>(high - low) + 1;
-    return low + static_cast<std::int64_t>((state >> kDiscardedBits) % span);
-  }
-
-private:
-  std::uint64_t state;
-};
 
 struct Budget {
   std::size_t multiplier;
@@ -617,7 +602,7 @@ Point steppedAlong(Point const& p, std::size_t axis, WideReal direction) {
 
 Quad randomlyReflected(Quad const& q, Generator& generator) {
   const auto flip =
-      std::array<bool, 3>{generator.between(0, 1) == 0, generator.between(0, 1) == 0, generator.between(0, 1) == 0};
+      std::array<bool, 3>{generator.integer(0, 1) == 0, generator.integer(0, 1) == 0, generator.integer(0, 1) == 0};
   return {reflected(q.a, flip), reflected(q.b, flip), reflected(q.c, flip), reflected(q.p, flip)};
 }
 
@@ -640,15 +625,15 @@ Lattice combined(Lattice const& origin, Lattice const& u, std::int64_t s, Lattic
 }
 
 Lattice drawLattice(Generator& generator, std::int64_t reach) {
-  return {generator.between(-reach, reach), generator.between(-reach, reach), generator.between(-reach, reach)};
+  return {generator.integer(-reach, reach), generator.integer(-reach, reach), generator.integer(-reach, reach)};
 }
 
 Quad coplanarLatticeQuad(Generator& generator, WideReal unit, std::int64_t reach) {
   const auto origin = drawLattice(generator, reach);
   const auto u = drawLattice(generator, reach);
   const auto v = drawLattice(generator, reach);
-  const auto s = generator.between(-4, 4);
-  const auto t = generator.between(-4, 4);
+  const auto s = generator.integer(-4, 4);
+  const auto t = generator.integer(-4, 4);
   return {latticePoint(origin, unit), latticePoint(combined(origin, u, 1, v, 0), unit),
           latticePoint(combined(origin, u, 0, v, 1), unit), latticePoint(combined(origin, u, s, v, t), unit)};
 }
@@ -666,8 +651,8 @@ Quad scaledAxes(Quad const& q, std::array<int, 3> const& exponents) {
 Quad gridQuad(Generator& generator, Lattice const& offset) {
   const auto u = drawLattice(generator, 12);
   const auto v = drawLattice(generator, 12);
-  const auto s = static_cast<WideReal>(generator.between(1, 7)) / 8;
-  const auto t = static_cast<WideReal>(generator.between(1, 7)) / 8;
+  const auto s = static_cast<WideReal>(generator.integer(1, 7)) / 8;
+  const auto t = static_cast<WideReal>(generator.integer(1, 7)) / 8;
   const auto at = [&](Lattice const& k, WideReal fs, WideReal ft, std::size_t axis) {
     const auto ua = static_cast<WideReal>(u[axis]) * kGridSpacing;
     const auto va = static_cast<WideReal>(v[axis]) * kGridSpacing;
@@ -683,12 +668,12 @@ Quad gridQuad(Generator& generator, Lattice const& offset) {
 
 Quad wideSpanQuad(Generator& generator) {
   const auto draw = [&generator](std::int64_t low, std::int64_t high) {
-    return static_cast<WideReal>(generator.between(low, high));
+    return static_cast<WideReal>(generator.integer(low, high));
   };
-  const auto exponent = static_cast<int>(generator.between(kDigits + 1, kDigits + 30));
+  const auto exponent = static_cast<int>(generator.integer(kDigits + 1, kDigits + 30));
   const auto granule = exponent - (kDigits - 3);
   const auto big = std::ldexp(WideReal{1}, exponent);
-  const auto ax = static_cast<WideReal>(2 * generator.between(0, 3) + 1);
+  const auto ax = static_cast<WideReal>(2 * generator.integer(0, 3) + 1);
   const auto ay = draw(-8, 8);
   const auto az = draw(-8, 8);
   const auto uy = draw(-20, 20);
@@ -697,7 +682,7 @@ Quad wideSpanQuad(Generator& generator) {
   const auto vy = draw(-20, 20);
   const auto vz = draw(-20, 20);
   const auto t = draw(-4, 4);
-  const auto towardB = generator.between(0, 1) == 0;
+  const auto towardB = generator.integer(0, 1) == 0;
   const auto b = Point(big, ay + uy, az + uz);
   const auto c = Point(ax + vx, ay + vy, az + vz);
   const auto px = (towardB ? big : ax) + t * vx;
@@ -707,10 +692,10 @@ Quad wideSpanQuad(Generator& generator) {
 }
 
 WideReal randomValue(Generator& generator, int mantissaBits, int lowExponent, int highExponent) {
-  const auto mantissa = generator.between(std::int64_t{1} << (mantissaBits - 1), (std::int64_t{1} << mantissaBits) - 1);
-  const auto exponent = static_cast<int>(generator.between(lowExponent, highExponent));
+  const auto mantissa = generator.integer(std::int64_t{1} << (mantissaBits - 1), (std::int64_t{1} << mantissaBits) - 1);
+  const auto exponent = static_cast<int>(generator.integer(lowExponent, highExponent));
   const auto magnitude = std::ldexp(static_cast<WideReal>(mantissa), exponent - mantissaBits);
-  if (generator.between(0, 1) == 0) {
+  if (generator.integer(0, 1) == 0) {
     return -magnitude;
   }
   return magnitude;
@@ -881,8 +866,8 @@ Tally testScaledPlanes(WideReal unit, std::int64_t reach, std::uint64_t seed, st
   for (auto i = std::size_t{0}; i < budget.of(100); ++i) {
     const auto quad = coplanarLatticeQuad(generator, unit, reach);
     const auto exponents =
-        std::array<int, 3>{static_cast<int>(generator.between(-60, 60)), static_cast<int>(generator.between(-60, 60)),
-                           static_cast<int>(generator.between(-60, 60))};
+        std::array<int, 3>{static_cast<int>(generator.integer(-60, 60)), static_cast<int>(generator.integer(-60, 60)),
+                           static_cast<int>(generator.integer(-60, 60))};
     const auto scaled = scaledAxes(quad, exponents);
     const auto before = oracleSide(quad.a, quad.b, quad.c, quad.p);
     const auto after = oracleSide(scaled.a, scaled.b, scaled.c, scaled.p);
@@ -937,8 +922,8 @@ LatticeQuad coplanarLattice(Generator& generator, std::int64_t reach, std::int64
   const auto a = drawLattice(generator, reach);
   const auto u = drawLattice(generator, entryReach);
   const auto v = drawLattice(generator, entryReach);
-  const auto s = generator.between(-3, 3);
-  const auto t = generator.between(-3, 3);
+  const auto s = generator.integer(-3, 3);
+  const auto t = generator.integer(-3, 3);
   return {a, combined(a, u, 1, v, 0), combined(a, u, 0, v, 1), combined(a, u, s, v, t)};
 }
 
@@ -955,10 +940,10 @@ std::int64_t largestEntry(Rows const& rows) {
 Rows smallDeterminantRows(Generator& generator, std::int64_t reach, std::int64_t determinant) {
   auto rows = Rows{Lattice{1, 0, 0}, Lattice{0, 1, 0}, Lattice{0, 0, determinant}};
   for (auto step = 0; step < 400; ++step) {
-    const auto from = static_cast<std::size_t>(generator.between(0, 2));
-    const auto to = static_cast<std::size_t>(generator.between(0, 2));
-    const auto multiple = generator.between(-3, 3);
-    const auto byRow = generator.between(0, 1) == 0;
+    const auto from = static_cast<std::size_t>(generator.integer(0, 2));
+    const auto to = static_cast<std::size_t>(generator.integer(0, 2));
+    const auto multiple = generator.integer(-3, 3);
+    const auto byRow = generator.integer(0, 1) == 0;
     auto candidate = rows;
     for (auto other = std::size_t{0}; other < 3 && from != to; ++other) {
       if (byRow) {
@@ -988,8 +973,8 @@ std::int64_t extremeEntry(Generator& generator, int digits) {
   const auto lowest = std::int64_t{1} << (digits - 1);
   const auto full = (std::int64_t{1} << digits) - 1;
   const auto choices = std::array<std::int64_t, 8>{0, 1, 2, lowest, lowest + 1, full - 1, full, 3};
-  const auto value = choices[static_cast<std::size_t>(generator.between(0, 7))];
-  return generator.between(0, 1) == 0 ? -value : value;
+  const auto value = choices[static_cast<std::size_t>(generator.integer(0, 7))];
+  return generator.integer(0, 1) == 0 ? -value : value;
 }
 
 LatticeQuad extremeLattice(Generator& generator, int digits) {
@@ -1010,7 +995,7 @@ void recordWithLatticeNeighbours(Tally& tally, LatticeQuad const& k, Exponents c
 
 Exponents mixedExponents(Generator& generator) {
   constexpr auto choices = std::array<int, 8>{kBottomExponent, -300, -200, -100, 0, 100, 200, kTopExponent};
-  const auto pick = [&generator, &choices]() { return choices[static_cast<std::size_t>(generator.between(0, 7))]; };
+  const auto pick = [&generator, &choices]() { return choices[static_cast<std::size_t>(generator.integer(0, 7))]; };
   return {pick(), pick(), pick()};
 }
 
@@ -1027,7 +1012,7 @@ Tally testWindowScale(std::string const& name, std::uint64_t seed, std::size_t c
       exponents = mixedExponents(generator);
     }
     recordWithLatticeNeighbours(tally, coplanarLattice(generator, reach, reach / 8), exponents);
-    const auto rows = smallDeterminantRows(generator, reach / 8, generator.between(-2, 2));
+    const auto rows = smallDeterminantRows(generator, reach / 8, generator.integer(-2, 2));
     record(tally, scaledQuad(rowsQuad(drawLattice(generator, reach), rows), exponents));
     record(tally, scaledQuad(extremeLattice(generator, kDigits), exponents));
   }
@@ -1120,8 +1105,8 @@ Tally testUnderflowRegion(Budget budget) {
     const auto a = randomPoint(generator, kDigits, -350, -330);
     const auto b = randomPoint(generator, kDigits, -350, -330);
     const auto c = randomPoint(generator, kDigits, -350, -330);
-    const auto s = static_cast<WideReal>(generator.between(-8, 8)) / 4;
-    const auto t = static_cast<WideReal>(generator.between(-8, 8)) / 4;
+    const auto s = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
+    const auto t = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
     const auto along = [&](std::size_t axis) {
       const auto aa = coordinatesOf(a)[axis];
       return aa + s * (coordinatesOf(b)[axis] - aa) + t * (coordinatesOf(c)[axis] - aa);
@@ -1135,16 +1120,16 @@ Tally testUnderflowRegion(Budget budget) {
 Exponents sameExponents(int exponent) { return {exponent, exponent, exponent}; }
 
 Exponents randomExponents(Generator& generator, int low, int high) {
-  const auto pick = [&]() { return static_cast<int>(generator.between(low, high)); };
+  const auto pick = [&]() { return static_cast<int>(generator.integer(low, high)); };
   return {pick(), pick(), pick()};
 }
 
 Exponents spreadExponents(Generator& generator, int spread) {
-  const auto low = static_cast<int>(generator.between(kFloatLowExponent, kFloatHighExponent - spread));
-  const auto high = static_cast<int>(generator.between(low + spread, kFloatHighExponent));
-  auto exponents = Exponents{low, high, static_cast<int>(generator.between(low, high))};
-  std::swap(exponents[static_cast<std::size_t>(generator.between(0, 2))], exponents[0]);
-  std::swap(exponents[static_cast<std::size_t>(generator.between(1, 2))], exponents[1]);
+  const auto low = static_cast<int>(generator.integer(kFloatLowExponent, kFloatHighExponent - spread));
+  const auto high = static_cast<int>(generator.integer(low + spread, kFloatHighExponent));
+  auto exponents = Exponents{low, high, static_cast<int>(generator.integer(low, high))};
+  std::swap(exponents[static_cast<std::size_t>(generator.integer(0, 2))], exponents[0]);
+  std::swap(exponents[static_cast<std::size_t>(generator.integer(1, 2))], exponents[1]);
   return exponents;
 }
 
@@ -1158,7 +1143,7 @@ void negateAxis(LatticeQuad& k, Rows& rows, std::size_t axis) {
 }
 
 void recordRows(Tally& tally, Generator& generator, Exponents const& exponents, std::int64_t reach) {
-  const auto determinant = generator.between(-2, 2);
+  const auto determinant = generator.integer(-2, 2);
   auto rows = smallDeterminantRows(generator, reach, determinant);
   auto k = rowsQuad(drawLattice(generator, reach), rows);
   auto built = 0;
@@ -1169,7 +1154,7 @@ void recordRows(Tally& tally, Generator& generator, Exponents const& exponents, 
     built = -1;
   }
   for (auto axis = std::size_t{0}; axis < 3; ++axis) {
-    if (generator.between(0, 1) == 0) {
+    if (generator.integer(0, 1) == 0) {
       negateAxis(k, rows, axis);
       built = -built;
     }
@@ -1194,7 +1179,7 @@ Tally testFloatScale(std::string const& name, std::uint64_t seed, std::size_t co
   auto generator = Generator(seed);
   auto tally = Tally{name, seed};
   for (auto i = std::size_t{0}; i < count; ++i) {
-    auto exponents = sameExponents(static_cast<int>(generator.between(low, high)));
+    auto exponents = sameExponents(static_cast<int>(generator.integer(low, high)));
     if (spread > 0) {
       exponents = spreadExponents(generator, spread);
     } else if (perAxis) {
@@ -1236,7 +1221,7 @@ Tally testCorners(std::string const& name, std::uint64_t seed, std::vector<WideR
   auto generator = Generator(seed);
   auto tally = Tally{name, seed};
   const auto draw = [&]() {
-    const auto pick = [&]() { return values[static_cast<std::size_t>(generator.between(0, std::ssize(values) - 1))]; };
+    const auto pick = [&]() { return values[static_cast<std::size_t>(generator.integer(0, std::ssize(values) - 1))]; };
     return Point(pick(), pick(), pick());
   };
   for (auto i = std::size_t{0}; i < cases; ++i) {
@@ -1277,7 +1262,7 @@ Quad withNegativeZeros(Quad const& q, Generator& generator) {
   for (auto& point : points) {
     auto coordinates = coordinatesOf(point);
     for (auto& x : coordinates) {
-      x = (x == 0 && generator.between(0, 1) == 0) ? -0.0 : x;
+      x = (x == 0 && generator.integer(0, 1) == 0) ? -0.0 : x;
     }
     point = Point(coordinates[0], coordinates[1], coordinates[2]);
   }
@@ -1289,8 +1274,8 @@ Tally testSignedZeros(Budget budget) {
   auto tally = Tally{"signed zeros among coordinates of every magnitude", 32};
   for (auto i = std::size_t{0}; i < budget.of(200); ++i) {
     const auto entry = [&generator]() {
-      if (generator.between(0, 2) == 0) {
-        return generator.between(-2, 2);
+      if (generator.integer(0, 2) == 0) {
+        return generator.integer(-2, 2);
       }
       return std::int64_t{0};
     };
@@ -1347,7 +1332,7 @@ Tally testSingular(Budget budget) {
     if (i % 2 == 0) {
       exponents = randomExponents(generator, kFloatLowExponent, 80);
     } else {
-      exponents = sameExponents(static_cast<int>(generator.between(kFloatLowExponent, 80)));
+      exponents = sameExponents(static_cast<int>(generator.integer(kFloatLowExponent, 80)));
     }
     const auto k = LatticeQuad{drawLattice(generator, reach), drawLattice(generator, reach),
                                drawLattice(generator, reach), drawLattice(generator, reach)};
@@ -1363,7 +1348,7 @@ Tally testFilterThreshold(Budget budget) {
   for (auto i = std::size_t{0}; i < budget.of(200); ++i) {
     const auto floats = i % 2 == 0;
     const auto reach = std::int64_t{1} << (floats ? 21 : 50);
-    const auto exponents = sameExponents(static_cast<int>(generator.between(floats ? -100 : -300, floats ? 60 : 200)));
+    const auto exponents = sameExponents(static_cast<int>(generator.integer(floats ? -100 : -300, floats ? 60 : 200)));
     const auto base = coplanarLattice(generator, reach, reach / 8);
     for (auto axis = std::size_t{0}; axis < 3; ++axis) {
       for (const auto direction : {std::int64_t{-1}, std::int64_t{1}}) {
@@ -1413,7 +1398,7 @@ Tally testNonFinite(Budget budget) {
   for (auto i = std::size_t{0}; i < budget.of(4); ++i) {
     bases.push_back(scaledQuad(coplanarLattice(generator, std::int64_t{1} << 20, std::int64_t{1} << 18),
                                randomExponents(generator, kFloatLowExponent, 60)));
-    const auto rows = smallDeterminantRows(generator, std::int64_t{1} << 21, generator.between(-2, 2));
+    const auto rows = smallDeterminantRows(generator, std::int64_t{1} << 21, generator.integer(-2, 2));
     bases.push_back(scaledQuad(rowsQuad(drawLattice(generator, std::int64_t{1} << 21), rows), sameExponents(-20)));
     bases.push_back(scaledQuad(extremeLattice(generator, kFloatDigits),
                                randomExponents(generator, kFloatLowExponent, kFloatHighExponent)));
@@ -1441,10 +1426,10 @@ Tally testNonFinite(Budget budget) {
 }
 
 WideReal randomFloat(Generator& generator, std::int64_t lowField, std::int64_t highField) {
-  const auto field = static_cast<std::uint32_t>(generator.between(lowField, highField));
-  const auto mantissa = static_cast<std::uint32_t>(generator.between(0, (std::int64_t{1} << 23) - 1));
+  const auto field = static_cast<std::uint32_t>(generator.integer(lowField, highField));
+  const auto mantissa = static_cast<std::uint32_t>(generator.integer(0, (std::int64_t{1} << 23) - 1));
   const auto magnitude = std::bit_cast<float>((field << 23) | mantissa);
-  return generator.between(0, 1) == 0 ? -static_cast<WideReal>(magnitude) : static_cast<WideReal>(magnitude);
+  return generator.integer(0, 1) == 0 ? -static_cast<WideReal>(magnitude) : static_cast<WideReal>(magnitude);
 }
 
 Point randomFloatPoint(Generator& generator, std::int64_t lowField, std::int64_t highField) {
@@ -1455,8 +1440,8 @@ Point randomFloatPoint(Generator& generator, std::int64_t lowField, std::int64_t
 }
 
 std::optional<Point> roundedPlanePoint(Generator& generator, Point const& a, Point const& b, Point const& c) {
-  const auto s = static_cast<WideReal>(generator.between(-8, 8)) / 4;
-  const auto t = static_cast<WideReal>(generator.between(-8, 8)) / 4;
+  const auto s = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
+  const auto t = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
   auto rounded = Coordinates{};
   for (auto axis = std::size_t{0}; axis < 3; ++axis) {
     const auto base = coordinatesOf(a)[axis];
@@ -1479,7 +1464,7 @@ Tally testFullRange(Budget budget, int mode) {
     auto low = std::int64_t{0};
     auto high = std::int64_t{254};
     if (mode == 2) {
-      low = generator.between(3, 250);
+      low = generator.integer(3, 250);
       high = low + 3;
     } else if (mode == 3) {
       high = 6;
@@ -1502,7 +1487,7 @@ Tally testFullRange(Budget budget, int mode) {
 }
 
 WideReal windowCoordinate(Generator& generator) {
-  if (generator.between(0, 9) == 0) {
+  if (generator.integer(0, 9) == 0) {
     return WideReal{0};
   }
   return randomValue(generator, kDigits, -305, 339);
@@ -1518,8 +1503,8 @@ Tally testPropertyFuzz(Budget budget) {
     const auto a = draw();
     const auto b = draw();
     const auto c = draw();
-    const auto s = static_cast<WideReal>(generator.between(-8, 8)) / 4;
-    const auto t = static_cast<WideReal>(generator.between(-8, 8)) / 4;
+    const auto s = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
+    const auto t = static_cast<WideReal>(generator.integer(-8, 8)) / 4;
     const auto along = [&](std::size_t axis) {
       const auto base = coordinatesOf(a)[axis];
       return base + s * (coordinatesOf(b)[axis] - base) + t * (coordinatesOf(c)[axis] - base);
