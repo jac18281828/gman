@@ -5630,6 +5630,23 @@ set_tests_properties(exposureambientmirror PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A half-opaque matte square in front of a matte wall under an ambientlight
+# alone: every pixel through the square must read the layers' composited
+# ambient terms, but the path tracer composites none along the camera ray. Pins
+# the wanted behavior; WILL_FAIL until the path tracer does. See
+# tests/exposureambientlayer_test.cpp.
+add_executable(gman_exposureambientlayer exposureambientlayer_test.cpp)
+target_link_libraries(gman_exposureambientlayer PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambientlayer gman_matte)
+
+add_test(NAME exposureambientlayer COMMAND gman_exposureambientlayer)
+set_tests_properties(exposureambientlayer PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  WILL_FAIL TRUE
+  LABELS unit
+  TIMEOUT 30)
+
 # tests/rib/exposure_direct.rib, the floor under one point light with Exposure
 # 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
 # floor pixels the two 8-bit images' mean levels agree within one level per
