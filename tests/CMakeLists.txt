@@ -5613,6 +5613,23 @@ set_tests_properties(exposureambientcorner PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A mirror floor facing a matte wall under an ambientlight alone: every mirror
+# pixel must read the wall's Ka * Cs * L, but the path tracer shows the wall as
+# its dome lights it. Pins the wanted behavior; WILL_FAIL until the path tracer
+# adds the shader's ambient term at each hit a mirror chain reaches. See
+# tests/exposureambientmirror_test.cpp.
+add_executable(gman_exposureambientmirror exposureambientmirror_test.cpp)
+target_link_libraries(gman_exposureambientmirror PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_exposureambientmirror gman_matte gman_mirror)
+
+add_test(NAME exposureambientmirror COMMAND gman_exposureambientmirror)
+set_tests_properties(exposureambientmirror PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  WILL_FAIL TRUE
+  LABELS unit
+  TIMEOUT 30)
+
 # tests/rib/exposure_direct.rib, the floor under one point light with Exposure
 # 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
 # floor pixels the two 8-bit images' mean levels agree within one level per
