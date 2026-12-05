@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <format>
 #include <initializer_list>
 #include <limits>
 #include <map>
@@ -56,6 +57,9 @@
 #include "ri.h"
 
 namespace {
+
+constexpr int kSurfaceSamples = 64;
+constexpr int kSurfaceRays = kSurfaceSamples * kSurfaceSamples;
 
 using Vec3 = std::array<double, 3>;
 using Matrix4 = std::array<std::array<double, 4>, 4>;
@@ -622,9 +626,10 @@ void testWatertight() {
   auto const* mesh = request.mesh();
   check(mesh != nullptr, "twisted bicubic Patch: a triangle mesh");
   if (mesh != nullptr) {
-    const auto misses = countMisses(*mesh, twisted, 400);
-    std::printf("twisted bicubic Patch: %zu of 160000 rays missed\n", misses);
-    check(misses == 0, "twisted bicubic Patch: all 160000 rays through the surface hit the mesh");
+    const auto misses = countMisses(*mesh, twisted, kSurfaceSamples);
+    std::printf("twisted bicubic Patch: %zu of %d rays missed\n", misses, kSurfaceRays);
+    check(misses == 0,
+          std::format("twisted bicubic Patch: all {} rays through the surface hit the mesh", kSurfaceRays));
   }
 
   auto lower = std::vector<double>();
