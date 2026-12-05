@@ -23,17 +23,23 @@
  * glass or mirror ray reaches. Each tests/rib/raycomposite_*.rib fixture puts a
  * black Opacity 0.5 panel before a lit wall: raycomposite_glass shows it
  * directly on the right of the frame and through a clear glass slab on the
- * left, raycomposite_mirror in a 45 degree mirror. The ray tracer's block
- * through the slab or the mirror agrees with the path tracer's within 1.5%,
- * which covers the path tracer's noise and the wall-slab-wall bounce the ray
- * tracer lacks, and reads half of the same block in the panel's bare twin to
- * within 0.01, with no path tracer to add noise. The bare twins also prove the
- * directly seen panel composites at half of its twin's wall and the slab passes
- * the two faces' transmittance. raycomposite_ambient runs under the ray tracer
- * alone: a translucent red sphere before a green wall, seen directly and in a
- * mirror of Kr 0.8, whose mirrored block reads 0.8 times its direct block in
- * every channel. Each render is cropped to the blocks it reads grown by one
- * pixel, the reach of the default Gaussian filter.
+ * left, raycomposite_mirror in a 45 degree mirror.
+ *
+ * Without arguments beyond the gman binary and the fixture directory, the ray
+ * tracer's block through the slab or the mirror reads half of the same block in
+ * the panel's bare twin to within 0.01, with no path tracer to add noise. The
+ * bare twins also prove the directly seen panel composites at half of its
+ * twin's wall and the slab passes the two faces' transmittance.
+ * raycomposite_ambient runs under the ray tracer alone: a translucent red
+ * sphere before a green wall, seen directly and in a mirror of Kr 0.8, whose
+ * mirrored block reads 0.8 times its direct block in every channel.
+ *
+ * With --statistical, the ray tracer's block through the slab or the mirror
+ * agrees with the path tracer's within 1.5%, which covers the path tracer's
+ * noise and the wall-slab-wall bounce the ray tracer lacks.
+ *
+ * Each render is cropped to the blocks it reads grown by one pixel, the reach
+ * of the default Gaussian filter.
  */
 
 #include <array>
@@ -79,6 +85,8 @@ constexpr std::size_t kChannels = 3;
 constexpr std::size_t kRed = 0;
 constexpr std::size_t kGreen = 1;
 
+constexpr char const* kStatisticalFlag = "--statistical";
+
 char const* const kRayTracer = "gmanraytracer";
 char const* const kPathTracer = "gmanpathtracer";
 
@@ -123,26 +131,6 @@ CroppedImage render(std::string const& gman, std::string const& ribDir, std::str
   return image;
 }
 
-struct Twin {
-  CroppedImage ray;
-  CroppedImage path;
-};
-
-struct Scene {
-  Twin panel;
-  CroppedImage bare;
-};
-
-bool usable(Scene const& scene) { return scene.panel.ray.ok() && scene.panel.path.ok() && scene.bare.ok(); }
-
-Twin renderTwin(std::string const& gman, std::string const& ribDir, std::string const& name, PixelBlock const& rayCrop,
-                PixelBlock const& pathCrop) {
-  Twin twin;
-  twin.ray = render(gman, ribDir, kRayTracer, name, rayCrop);
-  twin.path = render(gman, ribDir, kPathTracer, name, pathCrop);
-  return twin;
-}
-
 std::string channelLabel(std::string const& what, std::size_t channel) {
   return what + ", channel " + std::to_string(channel) + ": ";
 }
@@ -176,19 +164,17 @@ void checkHalfOfBare(std::string const& what, Mean const& panel, Mean const& bar
   }
 }
 
-void checkGlass(std::string const& gman, std::string const& ribDir) {
-  Scene scene;
-  scene.panel = renderTwin(gman, ribDir, "raycomposite_glass", kGlassCrop, kGlassThroughSlabCrop);
-  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_glass_bare", kGlassCrop);
-  if (!usable(scene)) {
+void checkGlassRayTracer(std::string const& gman, std::string const& ribDir) {
+  const auto panel = render(gman, ribDir, kRayTracer, "raycomposite_glass", kGlassCrop);
+  const auto bare = render(gman, ribDir, kRayTracer, "raycomposite_glass_bare", kGlassCrop);
+  if (!panel.ok() || !bare.ok()) {
     return;
   }
 
-  const auto panelDirect = blockMean(scene.panel.ray, kGlassDirect);
-  const auto bareDirect = blockMean(scene.bare, kGlassDirect);
-  const auto bareThroughSlab = blockMean(scene.bare, kGlassThroughSlab);
-  const auto panelRay = blockMean(scene.panel.ray, kGlassThroughSlab);
-  const auto panelPath = blockMean(scene.panel.path, kGlassThroughSlab);
+  const auto panelDirect = blockMean(panel, kGlassDirect);
+  const auto bareDirect = blockMean(bare, kGlassDirect);
+  const auto bareThroughSlab = blockMean(bare, kGlassThroughSlab);
+  const auto panelRay = blockMean(panel, kGlassThroughSlab);
 
   checkHalfOfBare("glass setup, the panel seen directly", panelDirect, bareDirect);
   for (std::size_t channel = 0; channel < kChannels; ++channel) {
@@ -197,29 +183,47 @@ void checkGlass(std::string const& gman, std::string const& ribDir) {
                                                                      "the bare slab passes " + std::to_string(passed) +
                                                                      " of the direct view, in [0.90, 0.94]");
   }
-  checkFloor("glass setup, the path tracer's block through the slab", panelPath, kOracleFloor);
 
-  checkAgainstPath("glass a, the panel through the slab", panelRay, panelPath);
   checkHalfOfBare("glass b, the panel through the slab over its bare twin", panelRay, bareThroughSlab);
 }
 
-void checkMirror(std::string const& gman, std::string const& ribDir) {
-  Scene scene;
-  scene.panel = renderTwin(gman, ribDir, "raycomposite_mirror", kMirrorCrop, kMirrorCrop);
-  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_mirror_bare", kMirrorCrop);
-  if (!usable(scene)) {
+void checkGlassAgreement(std::string const& gman, std::string const& ribDir) {
+  const auto ray = render(gman, ribDir, kRayTracer, "raycomposite_glass", kGlassCrop);
+  const auto path = render(gman, ribDir, kPathTracer, "raycomposite_glass", kGlassThroughSlabCrop);
+  if (!ray.ok() || !path.ok()) {
     return;
   }
 
-  const auto bareRay = blockMean(scene.bare, kMirrorBlock);
-  const auto panelRay = blockMean(scene.panel.ray, kMirrorBlock);
-  const auto panelPath = blockMean(scene.panel.path, kMirrorBlock);
+  const auto panelRay = blockMean(ray, kGlassThroughSlab);
+  const auto panelPath = blockMean(path, kGlassThroughSlab);
+  checkFloor("glass setup, the path tracer's block through the slab", panelPath, kOracleFloor);
+  checkAgainstPath("glass a, the panel through the slab", panelRay, panelPath);
+}
 
+void checkMirrorRayTracer(std::string const& gman, std::string const& ribDir) {
+  const auto panel = render(gman, ribDir, kRayTracer, "raycomposite_mirror", kMirrorCrop);
+  const auto bare = render(gman, ribDir, kRayTracer, "raycomposite_mirror_bare", kMirrorCrop);
+  if (!panel.ok() || !bare.ok()) {
+    return;
+  }
+
+  const auto bareRay = blockMean(bare, kMirrorBlock);
+  const auto panelRay = blockMean(panel, kMirrorBlock);
   checkFloor("mirror setup, the bare twin under the ray tracer", bareRay, kOracleFloor);
-  checkFloor("mirror setup, the path tracer's block", panelPath, kOracleFloor);
-
-  checkAgainstPath("mirror a, the panel in the mirror", panelRay, panelPath);
   checkHalfOfBare("mirror b, the panel in the mirror over its bare twin", panelRay, bareRay);
+}
+
+void checkMirrorAgreement(std::string const& gman, std::string const& ribDir) {
+  const auto ray = render(gman, ribDir, kRayTracer, "raycomposite_mirror", kMirrorCrop);
+  const auto path = render(gman, ribDir, kPathTracer, "raycomposite_mirror", kMirrorCrop);
+  if (!ray.ok() || !path.ok()) {
+    return;
+  }
+
+  const auto panelRay = blockMean(ray, kMirrorBlock);
+  const auto panelPath = blockMean(path, kMirrorBlock);
+  checkFloor("mirror setup, the path tracer's block", panelPath, kOracleFloor);
+  checkAgainstPath("mirror a, the panel in the mirror", panelRay, panelPath);
 }
 
 void checkAmbient(std::string const& gman, std::string const& ribDir) {
@@ -249,16 +253,20 @@ void checkAmbient(std::string const& gman, std::string const& ribDir) {
 
 int main(int argc, char* argv[]) {
   if (argc < 3) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir> [%s]\n", argv[0], kStatisticalFlag);
     return 2;
   }
   const auto gman = std::string(argv[1]);
   const auto ribDir = std::string(argv[2]);
 
-  checkGlass(gman, ribDir);
-  checkMirror(gman, ribDir);
+  if (argc > 3 && std::string(argv[3]) == kStatisticalFlag) {
+    checkGlassAgreement(gman, ribDir);
+    checkMirrorAgreement(gman, ribDir);
+    return checkSummary("the ray tracer agrees with the path tracer through a glass slab and a mirror");
+  }
+  checkGlassRayTracer(gman, ribDir);
+  checkMirrorRayTracer(gman, ribDir);
   checkAmbient(gman, ribDir);
 
-  return checkSummary("the ray tracer composites a partly opaque surface that a glass or mirror ray reaches, "
-                      "agreeing with the path tracer through a slab and a mirror");
+  return checkSummary("the ray tracer composites a partly opaque surface that a glass or mirror ray reaches");
 }

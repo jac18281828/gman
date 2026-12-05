@@ -2349,7 +2349,8 @@ endif()
 # slab and in a mirror, the ray tracer's block means agree with the path
 # tracer's within 1.5% and read half of the bare twins'; an ambient-lit scene,
 # under the ray tracer alone, reads its mirrored block at Kr times its direct
-# block. Needs both renderers. See tests/raycomposite_test.cpp.
+# block. The agreement with the path tracer runs as raycomposite_statistical.
+# Needs both renderers. See tests/raycomposite_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_raycomposite raycomposite_test.cpp)
   target_link_libraries(gman_raycomposite PRIVATE gman TIFF::TIFF)
@@ -2365,6 +2366,18 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   set_tests_properties(raycomposite PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
+    TIMEOUT 30)
+
+  set(GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/raycomposite-statistical-run")
+  file(MAKE_DIRECTORY "${GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR}")
+
+  add_test(NAME raycomposite_statistical
+    COMMAND gman_raycomposite $<TARGET_FILE:gman_cli>
+                              "${CMAKE_CURRENT_SOURCE_DIR}/rib" --statistical
+    WORKING_DIRECTORY "${GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR}")
+  set_tests_properties(raycomposite_statistical PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS "render;integration"
     TIMEOUT 30)
 endif()
 
