@@ -26,6 +26,7 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "gmancolor.h"
 #include "gmanmatrix4.h"
 #include "gmanshading.h"
@@ -39,6 +40,12 @@ constexpr uint32_t kRow = 100;
 constexpr uint32_t kCutColumn = 87;
 constexpr uint32_t kOpaqueColumn = 113;
 constexpr uint32_t kShadowColumn = 87;
+constexpr uint32_t kFilterReach = 1;
+constexpr auto kHalfWidth = static_cast<uint32_t>(kBlockHalfWidth);
+constexpr PixelBlock kCutBlock = {kCutColumn - kHalfWidth, kRow - kHalfWidth, 2 * kHalfWidth + 1, 2 * kHalfWidth + 1};
+constexpr PixelBlock kOpaqueBlock = {kOpaqueColumn - kHalfWidth, kRow - kHalfWidth, 2 * kHalfWidth + 1,
+                                     2 * kHalfWidth + 1};
+constexpr PixelBlock kCrop = grownBlock(enclosingBlock(kCutBlock, kOpaqueBlock), kFilterReach);
 
 constexpr double kBleedCeiling = 8.0;
 constexpr double kHueFloor = 64.0;
@@ -71,7 +78,7 @@ struct Mean {
   double b = 0.0;
 };
 
-Mean blockMean(GmanImage const& image, uint32_t centreX, uint32_t centreY) {
+Mean blockMean(CroppedImage const& image, uint32_t centreX, uint32_t centreY) {
   Mean mean;
   int count = 0;
   for (int dy = -kBlockHalfWidth; dy <= kBlockHalfWidth; ++dy) {
@@ -93,13 +100,15 @@ std::string describe(Mean const& mean) {
   return "(" + std::to_string(mean.r) + ", " + std::to_string(mean.g) + ", " + std::to_string(mean.b) + ")";
 }
 
-GmanImage render(std::string const& gman, std::string const& renderer, std::string const& ribDir,
-                 std::string const& name) {
+CroppedImage render(std::string const& gman, std::string const& renderer, std::string const& ribDir,
+                    std::string const& name) {
+  const auto rib = name + ".rib";
+  check(writeCroppedRib(ribDir + "/" + rib, rib, kCrop), name + ": the fixture writes with a CropWindow");
   std::remove((name + ".tif").c_str());
-  int const status = runGman(gman, {"-r", renderer, ribDir + "/" + name + ".rib"}).exitStatus;
+  int const status = runGman(gman, {"-r", renderer, rib}).exitStatus;
   check(status == 0, name + ": renders");
-  GmanImage image = readGmanTIFF(name + ".tif");
-  check(image.ok, name + ": TIFF read back");
+  auto image = readCroppedTIFF(name + ".tif", kCrop);
+  check(image.ok(), name + ": TIFF read back at the cropped size");
   return image;
 }
 
@@ -113,26 +122,26 @@ void checkGreenBackdrop(Mean const& mean, std::string const& what) {
 }
 
 void testCutout(std::string const& gman, std::string const& renderer, std::string const& ribDir) {
-  GmanImage const cutout = render(gman, renderer, ribDir, "textureopacity_cutout");
-  if (cutout.ok) {
+  CroppedImage const cutout = render(gman, renderer, ribDir, "textureopacity_cutout");
+  if (cutout.ok()) {
     checkGreenBackdrop(blockMean(cutout, kCutColumn, kRow), "cutout, map 0 half");
     checkRedCard(blockMean(cutout, kOpaqueColumn, kRow), "cutout, map 1 half");
   }
 }
 
 void testNoMap(std::string const& gman, std::string const& renderer, std::string const& ribDir) {
-  GmanImage const nomap = render(gman, renderer, ribDir, "textureopacity_nomap");
-  if (nomap.ok) {
+  CroppedImage const nomap = render(gman, renderer, ribDir, "textureopacity_nomap");
+  if (nomap.ok()) {
     checkRedCard(blockMean(nomap, kCutColumn, kRow), "no map, left half");
     checkRedCard(blockMean(nomap, kOpaqueColumn, kRow), "no map, right half");
   }
 }
 
 void testShadow(std::string const& gman, std::string const& renderer, std::string const& ribDir) {
-  GmanImage const cleared = render(gman, renderer, ribDir, "textureopacity_shadow");
-  GmanImage const opaque = render(gman, renderer, ribDir, "textureopacity_shadow_nomap");
-  GmanImage const bare = render(gman, renderer, ribDir, "textureopacity_shadow_nocard");
-  if (!cleared.ok || !opaque.ok || !bare.ok) {
+  CroppedImage const cleared = render(gman, renderer, ribDir, "textureopacity_shadow");
+  CroppedImage const opaque = render(gman, renderer, ribDir, "textureopacity_shadow_nomap");
+  CroppedImage const bare = render(gman, renderer, ribDir, "textureopacity_shadow_nocard");
+  if (!cleared.ok() || !opaque.ok() || !bare.ok()) {
     return;
   }
   Mean const clearedMean = blockMean(cleared, kShadowColumn, kRow);
