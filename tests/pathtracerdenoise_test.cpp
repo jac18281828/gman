@@ -31,8 +31,7 @@
  * zero where no path hit anything, also under a positive PixelVariance,
  * whose pilot paths contribute nothing to the guides. Under an emitting
  * disk at four paths the frame holds exactly atrousDenoise of the guided
- * image; the test prints the floor's error against a 256-path reference
- * and asserts nothing on it.
+ * image.
  * One info line reports the filter's parameters, the colour sigma included;
  * a bad parameter warns once and takes its default; a black frame returns
  * unchanged. A shader whose albedo throws shows that the guide is computed
@@ -87,7 +86,6 @@ namespace {
 constexpr RtInt kWidth = 32;
 constexpr RtInt kHeight = 32;
 constexpr RtInt kQuickPaths = 4;
-constexpr RtInt kReferencePaths = 256;
 constexpr RtInt kPilotPaths = 16;
 constexpr RtInt kWorkersFew = 1;
 constexpr RtInt kWorkersMany = 3;
@@ -309,24 +307,6 @@ bool guideEmpty(gman::GuidedImage const& guided) {
 
 int occurrences(Frame const& frame, std::string const& needle) { return countOccurrences(frame.log, needle); }
 
-double rmsError(FloorScene& scene, std::vector<GMANColor> const& image, std::vector<GMANColor> const& reference) {
-  auto sum = 0.0;
-  auto count = std::size_t{0};
-  for (auto y = 0; y < kHeight; ++y) {
-    for (auto x = 0; x < kWidth; ++x) {
-      if (!scene.measured(x, y)) {
-        continue;
-      }
-      for (auto c = 0; c < 3; ++c) {
-        const auto difference = channel(image[pixelIndex(x, y)], c) - channel(reference[pixelIndex(x, y)], c);
-        sum += difference * difference;
-        ++count;
-      }
-    }
-  }
-  return std::sqrt(sum / static_cast<double>(count));
-}
-
 bool guidesMatchFloor(FloorScene& scene, Frame const& frame, bool& sawMeasured, bool& sawSky) {
   auto ok = true;
   for (auto y = 0; y < kHeight; ++y) {
@@ -459,10 +439,6 @@ void checkGuides() {
 
 void checkWiring() {
   auto scene = FloorScene(Lighting::emittingDisk);
-  auto reference = Settings();
-  reference.paths = kReferencePaths;
-  const auto referenceFrame = scene.render(reference);
-
   auto noisy = Settings();
   const auto noisyFrame = scene.render(noisy);
   auto denoised = Settings();
@@ -488,10 +464,6 @@ void checkWiring() {
     }
   }
   check(changed, "the filter changes a measured floor pixel");
-
-  std::printf("RMS against the 256-path reference: noisy %.5f, denoised %.5f\n",
-              rmsError(scene, noisyFrame.pixels, referenceFrame.pixels),
-              rmsError(scene, denoisedFrame.pixels, referenceFrame.pixels));
 }
 
 void checkInfoLine() {
