@@ -9,7 +9,7 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-# Caps build parallelism: a bare `--parallel` runs an unbounded `make -j`.
+# Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4
 jobs:
@@ -68,7 +68,7 @@ jobs:
       - name: Build
         run: cmake --build build --parallel "$BUILD_JOBS"
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --parallel "$BUILD_JOBS"
       # An observation, not a pass/fail. The assertions live in the baseline
       # ctest case above.
       - name: Runtime baseline

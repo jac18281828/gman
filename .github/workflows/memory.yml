@@ -12,7 +12,7 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-# Caps build parallelism: a bare `--parallel` runs an unbounded `make -j`.
+# Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4
 jobs:
@@ -53,7 +53,7 @@ jobs:
       - name: Build
         run: cmake --build build-debug --parallel "$BUILD_JOBS"
       - name: Test
-        run: ctest --test-dir build-debug --output-on-failure
+        run: ctest --test-dir build-debug --output-on-failure --parallel "$BUILD_JOBS"
       - name: Upload golden-image diffs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
