@@ -68,7 +68,12 @@ jobs:
       - name: Build
         run: cmake --build build --parallel "$BUILD_JOBS"
       - name: Test
-        run: ctest --test-dir build --output-on-failure --parallel "$BUILD_JOBS"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            ctest --test-dir build --output-on-failure --parallel "$BUILD_JOBS"
+          else
+            ctest --test-dir build --output-on-failure --parallel "$BUILD_JOBS" -LE integration
+          fi
       # An observation, not a pass/fail. The assertions live in the baseline
       # ctest case above.
       - name: Runtime baseline
