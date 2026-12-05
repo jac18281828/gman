@@ -32,7 +32,8 @@
  * the two faces' transmittance. raycomposite_ambient runs under the ray tracer
  * alone: a translucent red sphere before a green wall, seen directly and in a
  * mirror of Kr 0.8, whose mirrored block reads 0.8 times its direct block in
- * every channel.
+ * every channel. Each render is cropped to the blocks it reads grown by one
+ * pixel, the reach of the default Gaussian filter.
  */
 
 #include <array>
@@ -45,23 +46,23 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
 
-struct Block {
-  std::uint32_t x;
-  std::uint32_t y;
-  std::uint32_t width;
-  std::uint32_t height;
-};
+constexpr PixelBlock kGlassThroughSlab = {6, 12, 16, 24};
+constexpr PixelBlock kGlassDirect = {42, 12, 16, 24};
+constexpr PixelBlock kMirrorBlock = {54, 14, 8, 20};
+constexpr PixelBlock kAmbientDirect = {16, 22, 4, 4};
+constexpr PixelBlock kAmbientMirrored = {48, 22, 4, 4};
 
-constexpr Block kGlassThroughSlab = {6, 12, 16, 24};
-constexpr Block kGlassDirect = {42, 12, 16, 24};
-constexpr Block kMirrorBlock = {54, 14, 8, 20};
-constexpr Block kAmbientDirect = {16, 22, 4, 4};
-constexpr Block kAmbientMirrored = {48, 22, 4, 4};
+constexpr std::uint32_t kFilterReach = 1;
+constexpr PixelBlock kGlassThroughSlabCrop = grownBlock(kGlassThroughSlab, kFilterReach);
+constexpr PixelBlock kGlassCrop = grownBlock(enclosingBlock(kGlassThroughSlab, kGlassDirect), kFilterReach);
+constexpr PixelBlock kMirrorCrop = grownBlock(kMirrorBlock, kFilterReach);
+constexpr PixelBlock kAmbientCrop = grownBlock(enclosingBlock(kAmbientDirect, kAmbientMirrored), kFilterReach);
 
 constexpr double kOracleTolerance = 0.015;
 constexpr double kOracleFloor = 64.0;
@@ -93,7 +94,7 @@ double channelOf(std::uint32_t pixel, std::size_t channel) {
   return TIFFGetB(pixel);
 }
 
-Mean blockMean(GmanImage const& image, Block const& block) {
+Mean blockMean(CroppedImage const& image, PixelBlock const& block) {
   Mean mean{};
   for (std::uint32_t y = block.y; y < block.y + block.height; ++y) {
     for (std::uint32_t x = block.x; x < block.x + block.width; ++x) {
@@ -109,33 +110,36 @@ Mean blockMean(GmanImage const& image, Block const& block) {
   return mean;
 }
 
-GmanImage render(std::string const& gman, std::string const& ribDir, std::string const& renderer,
-                 std::string const& name) {
+CroppedImage render(std::string const& gman, std::string const& ribDir, std::string const& renderer,
+                    std::string const& name, PixelBlock const& crop) {
+  const auto rib = name + ".rib";
   const auto tif = name + ".tif";
+  check(writeCroppedRib(ribDir + "/" + rib, rib, crop), name + ": the fixture writes with a CropWindow");
   std::remove(tif.c_str());
-  const auto run = runGman(gman, {"-r", renderer, ribDir + "/" + name + ".rib"});
+  const auto run = runGman(gman, {"-r", renderer, rib});
   check(run.exitStatus == 0, renderer + " renders " + name + " (exit " + std::to_string(run.exitStatus) + ")");
-  GmanImage image = readGmanTIFF(tif);
-  check(image.ok, renderer + ": " + tif + " reads back");
+  auto image = readCroppedTIFF(tif, crop);
+  check(image.ok(), renderer + ": " + tif + " reads back at the cropped size");
   return image;
 }
 
 struct Twin {
-  GmanImage ray;
-  GmanImage path;
+  CroppedImage ray;
+  CroppedImage path;
 };
 
 struct Scene {
   Twin panel;
-  GmanImage bare;
+  CroppedImage bare;
 };
 
-bool usable(Scene const& scene) { return scene.panel.ray.ok && scene.panel.path.ok && scene.bare.ok; }
+bool usable(Scene const& scene) { return scene.panel.ray.ok() && scene.panel.path.ok() && scene.bare.ok(); }
 
-Twin renderTwin(std::string const& gman, std::string const& ribDir, std::string const& name) {
+Twin renderTwin(std::string const& gman, std::string const& ribDir, std::string const& name, PixelBlock const& rayCrop,
+                PixelBlock const& pathCrop) {
   Twin twin;
-  twin.ray = render(gman, ribDir, kRayTracer, name);
-  twin.path = render(gman, ribDir, kPathTracer, name);
+  twin.ray = render(gman, ribDir, kRayTracer, name, rayCrop);
+  twin.path = render(gman, ribDir, kPathTracer, name, pathCrop);
   return twin;
 }
 
@@ -174,8 +178,8 @@ void checkHalfOfBare(std::string const& what, Mean const& panel, Mean const& bar
 
 void checkGlass(std::string const& gman, std::string const& ribDir) {
   Scene scene;
-  scene.panel = renderTwin(gman, ribDir, "raycomposite_glass");
-  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_glass_bare");
+  scene.panel = renderTwin(gman, ribDir, "raycomposite_glass", kGlassCrop, kGlassThroughSlabCrop);
+  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_glass_bare", kGlassCrop);
   if (!usable(scene)) {
     return;
   }
@@ -201,8 +205,8 @@ void checkGlass(std::string const& gman, std::string const& ribDir) {
 
 void checkMirror(std::string const& gman, std::string const& ribDir) {
   Scene scene;
-  scene.panel = renderTwin(gman, ribDir, "raycomposite_mirror");
-  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_mirror_bare");
+  scene.panel = renderTwin(gman, ribDir, "raycomposite_mirror", kMirrorCrop, kMirrorCrop);
+  scene.bare = render(gman, ribDir, kRayTracer, "raycomposite_mirror_bare", kMirrorCrop);
   if (!usable(scene)) {
     return;
   }
@@ -219,8 +223,8 @@ void checkMirror(std::string const& gman, std::string const& ribDir) {
 }
 
 void checkAmbient(std::string const& gman, std::string const& ribDir) {
-  const auto image = render(gman, ribDir, kRayTracer, "raycomposite_ambient");
-  if (!image.ok) {
+  const auto image = render(gman, ribDir, kRayTracer, "raycomposite_ambient", kAmbientCrop);
+  if (!image.ok()) {
     return;
   }
 
