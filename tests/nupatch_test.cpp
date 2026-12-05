@@ -344,7 +344,7 @@ constexpr std::uint32_t kProbeY = 55;
 
 bool writeSmallTwin(std::string const& sourcePath, std::string const& outputPath) {
   auto text = readTextFile(sourcePath);
-  auto const format = text.find(kTwinSourceFormat);
+  const auto format = text.find(kTwinSourceFormat);
   if (format == std::string::npos) {
     return false;
   }
@@ -355,7 +355,7 @@ bool writeSmallTwin(std::string const& sourcePath, std::string const& outputPath
 }
 
 void testRenderTwin(std::string const& gman, std::string const& ribDir) {
-  auto const twinRib = std::string("patch_bilinear_twin_small.rib");
+  const auto twinRib = std::string("patch_bilinear_twin_small.rib");
   check(writeSmallTwin(ribDir + "/patch_bilinear_twin.rib", twinRib),
         "patch_bilinear_twin.rib writes at the nupatch frame");
   check(runGman(gman, ribDir + "/nupatch_bilinear.rib") == 0, "nupatch_bilinear.rib renders");

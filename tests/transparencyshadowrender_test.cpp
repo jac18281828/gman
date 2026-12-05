@@ -91,16 +91,16 @@ int main(int argc, char* argv[]) {
   char const* const scenes[] = {"transparencyshadow_none", "transparencyshadow_one", "transparencyshadow_two",
                                 "transparencyshadow_opaque"};
   for (char const* scene : scenes) {
-    auto const croppedRib = std::string(scene) + "_crop.rib";
+    const auto croppedRib = std::string(scene) + "_crop.rib";
     check(writeCroppedRib(ribDir + "/" + std::string(scene) + ".rib", croppedRib, kCrop),
           std::string(scene) + ".rib writes with a CropWindow");
     check(runGman(gman, croppedRib) == 0, std::string(scene) + ".rib renders under -r gmanraytracer");
   }
 
-  auto const none = readCroppedTIFF("transparencyshadow_none.tif", kCrop);
-  auto const one = readCroppedTIFF("transparencyshadow_one.tif", kCrop);
-  auto const two = readCroppedTIFF("transparencyshadow_two.tif", kCrop);
-  auto const opaque = readCroppedTIFF("transparencyshadow_opaque.tif", kCrop);
+  const auto none = readCroppedTIFF("transparencyshadow_none.tif", kCrop);
+  const auto one = readCroppedTIFF("transparencyshadow_one.tif", kCrop);
+  const auto two = readCroppedTIFF("transparencyshadow_two.tif", kCrop);
+  const auto opaque = readCroppedTIFF("transparencyshadow_opaque.tif", kCrop);
   check(none.ok() && one.ok() && two.ok() && opaque.ok(), "all four renders read back as the cropped pixel");
   if (!none.ok() || !one.ok() || !two.ok() || !opaque.ok()) {
     return checkSummary("R-transparency's shadow attenuation");

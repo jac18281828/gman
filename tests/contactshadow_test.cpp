@@ -95,8 +95,8 @@ int main(int argc, char* argv[]) {
   check(runGman(gman, "contactshadow_noblocker_crop.rib") == 0,
         "contactshadow_noblocker.rib renders under -r gmanraytracer");
 
-  auto const blocker = readCroppedTIFF("contactshadow.tif", kCrop);
-  auto const noblocker = readCroppedTIFF("contactshadow_noblocker.tif", kCrop);
+  const auto blocker = readCroppedTIFF("contactshadow.tif", kCrop);
+  const auto noblocker = readCroppedTIFF("contactshadow_noblocker.tif", kCrop);
   check(blocker.ok() && noblocker.ok(), "both renders read back as the cropped strip");
   if (!blocker.ok() || !noblocker.ok()) {
     return checkSummary("R7's contact shadow");

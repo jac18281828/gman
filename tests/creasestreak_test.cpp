@@ -48,8 +48,8 @@ constexpr PixelBlock kCrop =
 double measuredMean(CroppedImage const& image, PixelBlock const& band) {
   double sum = 0.0;
   std::size_t count = 0;
-  for (uint32_t row = band.y; row < band.y + band.height; ++row) {
-    for (uint32_t column = band.x; column < band.x + band.width; ++column) {
+  for (auto row = band.y; row < band.y + band.height; ++row) {
+    for (auto column = band.x; column < band.x + band.width; ++column) {
       sum += TIFFGetR(image.at(column, row)) / 255.0;
       ++count;
     }
@@ -60,9 +60,9 @@ double measuredMean(CroppedImage const& image, PixelBlock const& band) {
 CroppedImage render(std::string const& gman, std::string const& renderer, std::string const& ribDir,
                     std::string const& name) {
   std::remove((name + ".tif").c_str());
-  auto const croppedRibPath = name + "_crop.rib";
+  const auto croppedRibPath = name + "_crop.rib";
   check(writeCroppedRib(ribDir + "/" + name + ".rib", croppedRibPath, kCrop), name + ": writes with a CropWindow");
-  int const status = runGman(gman, {"-r", renderer, croppedRibPath}).exitStatus;
+  const auto status = runGman(gman, {"-r", renderer, croppedRibPath}).exitStatus;
   check(status == 0, name + ": renders");
   auto image = readCroppedTIFF(name + ".tif", kCrop);
   check(image.ok(), name + ": TIFF read back as the cropped bands");
@@ -92,15 +92,15 @@ int main(int argc, char* argv[]) {
   std::string const ribDir = argv[2];
   std::string const renderer = argv[3];
 
-  auto const fold = render(gman, renderer, ribDir, "creasestreak");
-  auto const open = render(gman, renderer, ribDir, "creasestreak_open");
-  auto const reversed = render(gman, renderer, ribDir, "creasestreak_reversed");
-  auto const blocked = render(gman, renderer, ribDir, "creasestreak_blocked");
-  auto const far = render(gman, renderer, ribDir, "creasestreak_far");
-  auto const facing = render(gman, renderer, ribDir, "creasestreak_facing");
-  auto const other = render(gman, renderer, ribDir, "creasestreak_other");
-  auto const backside = render(gman, renderer, ribDir, "creasestreak_backside");
-  auto const backsideOpen = render(gman, renderer, ribDir, "creasestreak_backside_open");
+  const auto fold = render(gman, renderer, ribDir, "creasestreak");
+  const auto open = render(gman, renderer, ribDir, "creasestreak_open");
+  const auto reversed = render(gman, renderer, ribDir, "creasestreak_reversed");
+  const auto blocked = render(gman, renderer, ribDir, "creasestreak_blocked");
+  const auto far = render(gman, renderer, ribDir, "creasestreak_far");
+  const auto facing = render(gman, renderer, ribDir, "creasestreak_facing");
+  const auto other = render(gman, renderer, ribDir, "creasestreak_other");
+  const auto backside = render(gman, renderer, ribDir, "creasestreak_backside");
+  const auto backsideOpen = render(gman, renderer, ribDir, "creasestreak_backside_open");
   for (auto const* image : {&fold, &open, &reversed, &blocked, &far, &facing, &other, &backside, &backsideOpen}) {
     if (!image->ok()) {
       return checkSummary(kSummary);

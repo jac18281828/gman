@@ -106,7 +106,7 @@ int main(int argc, char* argv[]) {
   }
   std::string const gman = argv[1];
   std::string const ribDir = argv[2];
-  std::string const rib = "r4_raytracer_small.rib";
+  const auto rib = std::string("r4_raytracer_small.rib");
 
   // Remove any output a prior run left, so a render that fails to write
   // r4_raytracer.tif cannot leave this run's rename silently reusing that
