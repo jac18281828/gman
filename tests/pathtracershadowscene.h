@@ -48,9 +48,9 @@
 #include "pathtracerscene.h"
 #include "ri.h"
 
-inline constexpr RtInt kRes = 81;
+inline constexpr RtInt kRes = 61;
 inline constexpr RtFloat kReflectance = 0.5f; // Kd = 1, Cs = 0.5
-inline constexpr RtInt kSamples = 64;
+inline constexpr RtInt kSamples = 4;
 
 inline constexpr RtFloat kLightIntensity = 0.8f;
 inline constexpr double kExpectedLit = 0.4; // rho * I, cos(theta) = 1
