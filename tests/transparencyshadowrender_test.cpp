@@ -35,9 +35,13 @@
  * shadow ray crosses its near and far shell alike, so one Opacity 0.4
  * sphere attenuates by (1 - 0.4)^2 = 0.36 and two stacked spheres by
  * (1 - 0.4)^4 = 0.1296, both relative to the none/opaque span.
+ *
+ * Each scene renders under a CropWindow over the shadowed pixel, grown by the
+ * pixel filter's reach.
  */
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -45,13 +49,17 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
 
-constexpr int kShadowPixelX = 197;
-constexpr int kShadowPixelY = 101;
+constexpr std::uint32_t kShadowPixelX = 197;
+constexpr std::uint32_t kShadowPixelY = 101;
+constexpr std::uint32_t kFilterReach = 1;
+constexpr PixelBlock kShadowPixel = {kShadowPixelX, kShadowPixelY, 1, 1};
+constexpr PixelBlock kCrop = grownBlock(kShadowPixel, kFilterReach);
 
 // Each blocker is a closed sphere; the shadow ray crosses two of its
 // surfaces (near and far shell) per sphere it passes through, so one
@@ -83,16 +91,18 @@ int main(int argc, char* argv[]) {
   char const* const scenes[] = {"transparencyshadow_none", "transparencyshadow_one", "transparencyshadow_two",
                                 "transparencyshadow_opaque"};
   for (char const* scene : scenes) {
-    check(runGman(gman, ribDir + "/" + std::string(scene) + ".rib") == 0,
-          std::string(scene) + ".rib renders under -r gmanraytracer");
+    auto const croppedRib = std::string(scene) + "_crop.rib";
+    check(writeCroppedRib(ribDir + "/" + std::string(scene) + ".rib", croppedRib, kCrop),
+          std::string(scene) + ".rib writes with a CropWindow");
+    check(runGman(gman, croppedRib) == 0, std::string(scene) + ".rib renders under -r gmanraytracer");
   }
 
-  GmanImage const none = readGmanTIFF("transparencyshadow_none.tif");
-  GmanImage const one = readGmanTIFF("transparencyshadow_one.tif");
-  GmanImage const two = readGmanTIFF("transparencyshadow_two.tif");
-  GmanImage const opaque = readGmanTIFF("transparencyshadow_opaque.tif");
-  check(none.ok && one.ok && two.ok && opaque.ok, "all four renders read back");
-  if (!none.ok || !one.ok || !two.ok || !opaque.ok) {
+  auto const none = readCroppedTIFF("transparencyshadow_none.tif", kCrop);
+  auto const one = readCroppedTIFF("transparencyshadow_one.tif", kCrop);
+  auto const two = readCroppedTIFF("transparencyshadow_two.tif", kCrop);
+  auto const opaque = readCroppedTIFF("transparencyshadow_opaque.tif", kCrop);
+  check(none.ok() && one.ok() && two.ok() && opaque.ok(), "all four renders read back as the cropped pixel");
+  if (!none.ok() || !one.ok() || !two.ok() || !opaque.ok()) {
     return checkSummary("R-transparency's shadow attenuation");
   }
 
@@ -101,7 +111,7 @@ int main(int argc, char* argv[]) {
   uint32_t const twoPixel = two.at(kShadowPixelX, kShadowPixelY);
   uint32_t const opaquePixel = opaque.at(kShadowPixelX, kShadowPixelY);
 
-  std::printf("shadow pixel (%d,%d): none %d, one %d, two %d, opaque %d\n", kShadowPixelX, kShadowPixelY,
+  std::printf("shadow pixel (%u,%u): none %d, one %d, two %d, opaque %d\n", kShadowPixelX, kShadowPixelY,
               TIFFGetR(nonePixel), TIFFGetR(onePixel), TIFFGetR(twoPixel), TIFFGetR(opaquePixel));
 
   check((int)TIFFGetR(nonePixel) - (int)TIFFGetR(onePixel) > GOLDEN_CHANNEL_TOL,
