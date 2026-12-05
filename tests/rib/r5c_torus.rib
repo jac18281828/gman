@@ -6,7 +6,7 @@
 ## here are this fixture's own, sized so each torus covers well clear of
 ## GOLDEN_MAX_FRACTION.
 Display "r5c_torus.tif" "file" "rgba"
-Format 640 480 1
+Format 160 120 1
 Projection "perspective" "fov" [50]
 Clipping 1 30
 Translate 0 0 7
