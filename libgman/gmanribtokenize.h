@@ -294,8 +294,8 @@ public:
   // newline in comments, strings and backslash continuations.
   const GMANToken getNext(std::istream& ribFile);
 
-  // The line the next token read starts on, for a caller that suspends this
-  // stream to read another and resumes it later.
+  // The line of the next character getNext reads, for a caller that suspends
+  // this stream to read another and resumes it later.
   int getLine() const { return line; }
 
   void resumeAtLine(int resumedLine) { line = resumedLine; }
