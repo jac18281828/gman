@@ -27,6 +27,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -36,6 +37,9 @@
 #include "rungman.h"
 
 namespace {
+
+constexpr char const* kFixtureFormat = "Format 640 480 1";
+constexpr char const* kTinyFormat = "Format 8 6 1";
 
 int runGmanLog(std::string const& gman, std::string const& ribPath, std::string const& workdir) {
   GMANRunOptions options;
@@ -69,7 +73,13 @@ int main(int argc, char* argv[]) {
     return 2;
   }
 
-  const std::string sphereContents = slurp(sphereRib);
+  auto sphereContents = slurp(sphereRib);
+  const auto format = sphereContents.find(kFixtureFormat);
+  check(format != std::string::npos, "the sphere fixture names its Format");
+  if (format == std::string::npos) {
+    return checkSummary("gman -l names its log file correctly for every path length");
+  }
+  sphereContents.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
 
   struct Case {
     char const* name;

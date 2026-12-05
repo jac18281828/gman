@@ -28,7 +28,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <variant>
 #include <vector>
@@ -71,6 +74,24 @@ void checkMatchesModule(std::string const& gmanPath, Arguments const& arguments,
   check(err.output == expected.err, name + " writes the module's stderr");
 }
 
+constexpr char const* kFixtureFormat = "Format 640 480 1";
+constexpr char const* kTinyFormat = "Format 8 6 1";
+
+bool writeTinyFrameRib(std::string const& sourcePath, std::string const& copyPath) {
+  auto in = std::ifstream(sourcePath, std::ios::binary);
+  auto contents = std::ostringstream();
+  contents << in.rdbuf();
+  auto text = contents.str();
+  const auto format = text.find(kFixtureFormat);
+  if (format == std::string::npos) {
+    return false;
+  }
+  text.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
+  auto file = std::ofstream(copyPath, std::ios::binary | std::ios::trunc);
+  file << text;
+  return file.good();
+}
+
 constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
 const std::string kMissingRib = "missing.rib";
 
@@ -106,7 +127,7 @@ int main(int argc, char* argv[]) {
   }
   std::string const gmanPath = argv[1];
   std::string const rib = "sphere.rib";
-  std::filesystem::copy_file(argv[2], rib, std::filesystem::copy_options::overwrite_existing);
+  check(writeTinyFrameRib(argv[2], rib), "sphere.rib writes at 8 x 6");
 
   checkMatchesModule(gmanPath, {}, "no arguments");
   checkMatchesModule(gmanPath, {"-h"}, "-h");
