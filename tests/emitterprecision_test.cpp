@@ -87,6 +87,18 @@
  *    its surface, sees no solid angle: sample answers zero in every field and
  *    lightSolidAnglePdf answers 0 for a hit on the emitter whose normal
  *    points at the receiver.
+ * a tilted disk: a disk of radius 1 and height h, placed by the rows [1 0 a
+ *    0], [0 1 b 0], [0 0 s 0] and [0 0 0 1], lies in the plane z = a x + b y
+ *    + s h and emits toward lower z for a positive s. For three tilts (a, b)
+ *    exact in 20 significant bits and scales s of 3, 5, 7, 0.3 and -3, the
+ *    receivers (t, 0, a t + s h) and (0, t, b t + s h), t = k / 16 for k = +-1
+ *    ... +-12, lie exactly in that plane, where the float inverse of the
+ *    placement reads either side. On a full disk, a 90 degree sector and a 180
+ *    degree sector, each at height 0, and on a full disk at height 0.5 through
+ *    the receivers whose z is exact in RtFloat, every such receiver draws
+ *    nothing and lightSolidAnglePdf answers 0. On each full disk, a receiver
+ *    one float step in front of the plane draws and one behind it draws
+ *    nothing, in the mirrored scale too.
  *
  * A failing case in the in-plane, off-plane and sliver families prints its
  * seed, corners and receiver as hexadecimal floats.
@@ -100,6 +112,7 @@
 #include <cstdio>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -155,9 +168,26 @@ constexpr int kExactShift = 30;
 constexpr int kFixedShift = 25;
 constexpr bool kSingleRtFloat = std::is_same_v<RtFloat, float>;
 constexpr std::int64_t kFloatMantissa = std::int64_t{1} << 24;
+constexpr RtFloat kInfinity = std::numeric_limits<RtFloat>::infinity();
+constexpr RtFloat kFullDiskDegrees = 360;
+constexpr int kTiltBits = 20;
+constexpr int kReceiverSteps = 12;
+constexpr WideReal kReceiverStep = 0.0625;
+constexpr RtFloat kDiskHitX = 0.25f;
+constexpr RtFloat kDiskHitY = 0.125f;
+constexpr std::array<std::array<WideReal, 2>, 3> kTilts = {{{0.3, 0.7}, {0.15, 0.55}, {0.65, 0.2}}};
+constexpr std::array<RtFloat, 5> kTiltScales = {3, 5, 7, 0.3, -3};
 constexpr std::array<std::pair<std::size_t, char const*>, 3> kPolygonKinds = {
     std::pair{std::size_t{3}, "triangle"}, std::pair{std::size_t{4}, "quad"}, std::pair{std::size_t{5}, "pentagon"}};
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
+
+struct DiskSetting {
+  RtFloat thetamax;
+  RtFloat height;
+};
+
+constexpr std::array<DiskSetting, 4> kDiskSettings = {DiskSetting{kFullDiskDegrees, 0}, DiskSetting{90, 0},
+                                                      DiskSetting{180, 0}, DiskSetting{kFullDiskDegrees, 0.5}};
 
 bool finiteSample(gman::EmitterSample const& s) {
   return std::isfinite(s.wi.getX()) && std::isfinite(s.wi.getY()) && std::isfinite(s.wi.getZ()) &&
@@ -222,8 +252,8 @@ struct DiskEmitter {
   GMANLight light{GMAN_LIGHT_AREA, kRadiance, GMANPoint(), GMANVector()};
   GMANRayDisk disk;
 
-  DiskEmitter(RtFloat radius, RtFloat thetamax, GMANMatrix4 const& placement)
-      : disk(0.0f, radius, thetamax, GMANParameterList(), makeTransform(placement)) {}
+  DiskEmitter(RtFloat radius, RtFloat thetamax, GMANMatrix4 const& placement, RtFloat height = 0.0f)
+      : disk(height, radius, thetamax, GMANParameterList(), makeTransform(placement)) {}
 
   gman::Emitter emitter() const { return {&light, &disk, 1.0f}; }
 };
@@ -1101,6 +1131,110 @@ void testDegenerateReceivers() {
                   "sphere, receiver on its surface");
 }
 
+struct TiltedPlacement {
+  RtFloat a;
+  RtFloat b;
+  RtFloat scale;
+};
+
+RtFloat roundedToBits(WideReal v, int bits) {
+  auto exponent = 0;
+  const auto mantissa = std::frexp(v, &exponent);
+  return static_cast<RtFloat>(std::ldexp(std::nearbyint(std::ldexp(mantissa, bits)), exponent - bits));
+}
+
+GMANMatrix4 matrixOf(TiltedPlacement const& placement) {
+  const RtMatrix rows = {{1, 0, placement.a, 0}, {0, 1, placement.b, 0}, {0, 0, placement.scale, 0}, {0, 0, 0, 1}};
+  return GMANMatrix4(rows);
+}
+
+WideReal liftOf(TiltedPlacement const& placement, RtFloat height) {
+  return static_cast<WideReal>(placement.scale) * static_cast<WideReal>(height);
+}
+
+void addIfFloatExact(std::vector<GMANPoint>& receivers, RtFloat x, RtFloat y, WideReal z) {
+  const auto rounded = static_cast<RtFloat>(z);
+  if (static_cast<WideReal>(rounded) == z) {
+    receivers.emplace_back(x, y, rounded);
+  }
+}
+
+std::vector<GMANPoint> receiversInPlane(TiltedPlacement const& placement, RtFloat height) {
+  const auto lift = liftOf(placement, height);
+  auto receivers = std::vector<GMANPoint>();
+  for (auto k = -kReceiverSteps; k <= kReceiverSteps; ++k) {
+    if (k == 0) {
+      continue;
+    }
+    const auto t = static_cast<WideReal>(k) * kReceiverStep;
+    addIfFloatExact(receivers, static_cast<RtFloat>(t), 0, static_cast<WideReal>(placement.a) * t + lift);
+    addIfFloatExact(receivers, 0, static_cast<RtFloat>(t), static_cast<WideReal>(placement.b) * t + lift);
+  }
+  return receivers;
+}
+
+GMANPoint diskHit(TiltedPlacement const& placement, RtFloat height) {
+  const auto z = static_cast<WideReal>(placement.a) * kDiskHitX + static_cast<WideReal>(placement.b) * kDiskHitY +
+                 liftOf(placement, height);
+  return GMANPoint(kDiskHitX, kDiskHitY, static_cast<RtFloat>(z));
+}
+
+GMANPoint steppedToward(GMANPoint const& p, RtFloat direction) {
+  return GMANPoint(p.getX(), p.getY(), std::nextafter(p.getZ(), direction));
+}
+
+std::size_t answeringReceivers(gman::Emitter const& emitter, std::vector<GMANPoint> const& receivers,
+                               GMANPoint const& hit) {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(receivers, [&](GMANPoint const& p) { return !silentFrom(emitter, p, hit); }));
+}
+
+std::size_t misreadSteps(gman::Emitter const& emitter, std::vector<GMANPoint> const& receivers, GMANPoint const& hit,
+                         RtFloat toFront) {
+  auto misread = std::size_t{0};
+  for (auto const& p : receivers) {
+    if (!drawsFrom(emitter, steppedToward(p, toFront), hit)) {
+      ++misread;
+    }
+    if (!silentFrom(emitter, steppedToward(p, -toFront), hit)) {
+      ++misread;
+    }
+  }
+  return misread;
+}
+
+void checkTiltedDisk(TiltedPlacement const& placement, DiskSetting const& setting) {
+  const auto disk = DiskEmitter(1.0f, setting.thetamax, matrixOf(placement), setting.height);
+  const auto receivers = receiversInPlane(placement, setting.height);
+  const auto hit = diskHit(placement, setting.height);
+  const auto label = std::format("tilted disk a = {}, b = {}, s = {}, thetamax {}, height {}", placement.a, placement.b,
+                                 placement.scale, setting.thetamax, setting.height);
+  const auto answering = answeringReceivers(disk.emitter(), receivers, hit);
+  std::printf("  %s: %zu of %zu in-plane receivers answer a draw or a density\n", label.c_str(), answering,
+              receivers.size());
+  check(!receivers.empty(), label + ": the plane holds receivers exact in RtFloat");
+  check(answering == 0, label + ": every receiver in its plane draws nothing and lightSolidAnglePdf answers 0");
+  if (setting.thetamax < kFullDiskDegrees) {
+    return;
+  }
+  const auto toFront = placement.scale > 0 ? -kInfinity : kInfinity;
+  const auto misread = misreadSteps(disk.emitter(), receivers, hit, toFront);
+  std::printf("  %s: %zu one-step receivers answer wrongly\n", label.c_str(), misread);
+  check(misread == 0, label + ": a receiver one float step in front draws, one behind draws nothing");
+}
+
+void testTiltedDiskPlane() {
+  for (auto const& [tiltA, tiltB] : kTilts) {
+    const auto a = roundedToBits(tiltA, kTiltBits);
+    const auto b = roundedToBits(tiltB, kTiltBits);
+    for (const auto scale : kTiltScales) {
+      for (auto const& setting : kDiskSettings) {
+        checkTiltedDisk({a, b, scale}, setting);
+      }
+    }
+  }
+}
+
 } // namespace
 
 int main() {
@@ -1115,6 +1249,7 @@ int main() {
   testReceiverBehindFixedFace();
   testReceiversOffPlane();
   testDegenerateReceivers();
+  testTiltedDiskPlane();
 
   return checkSummary(
       "gman::sample and gman::lightSolidAnglePdf stay accurate near and answer zero at degenerate receivers");
