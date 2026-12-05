@@ -252,14 +252,15 @@ void checkAmbient(std::string const& gman, std::string const& ribDir) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc < 3) {
+  const auto statistical = argc == 4 && std::string(argv[3]) == kStatisticalFlag;
+  if (argc < 3 || argc > 4 || (argc == 4 && !statistical)) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir> [%s]\n", argv[0], kStatisticalFlag);
     return 2;
   }
   const auto gman = std::string(argv[1]);
   const auto ribDir = std::string(argv[2]);
 
-  if (argc > 3 && std::string(argv[3]) == kStatisticalFlag) {
+  if (statistical) {
     checkGlassAgreement(gman, ribDir);
     checkMirrorAgreement(gman, ribDir);
     return checkSummary("the ray tracer agrees with the path tracer through a glass slab and a mirror");

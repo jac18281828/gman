@@ -213,7 +213,12 @@ void testSceneWithoutAmbientLight() {
 } // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc > 1 && std::string(argv[1]) == kStatisticalFlag) {
+  const auto statistical = argc == 2 && std::string(argv[1]) == kStatisticalFlag;
+  if (argc > 2 || (argc == 2 && !statistical)) {
+    std::fprintf(stderr, "usage: %s [%s]\n", argv[0], kStatisticalFlag);
+    return 2;
+  }
+  if (statistical) {
     testTwoLights();
     return checkSummary("next-event estimation on the floor scene sums two lights' own terms");
   }
