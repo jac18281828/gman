@@ -4840,13 +4840,20 @@ set_tests_properties(emitter PROPERTIES
 # from hand-built receiving points, the pdf integrates to the share of draws
 # accepted, every draw's pdf equals lightSolidAnglePdf at the hit its ray
 # meets, and each region of the emitter takes its integral's share of the
-# draws. See tests/emittersolidangle_test.cpp.
+# draws. emittersolidangle draws 2^8 times per case and omits the quadrature
+# checks, which emittersolidangle_statistical runs at 2^14 draws. See
+# tests/emittersolidangle_test.cpp.
 add_executable(gman_emittersolidangle emittersolidangle_test.cpp)
 target_link_libraries(gman_emittersolidangle PRIVATE gman gman_ray)
 
 add_test(NAME emittersolidangle COMMAND gman_emittersolidangle)
 set_tests_properties(emittersolidangle PROPERTIES
   LABELS unit
+  TIMEOUT 120)
+
+add_test(NAME emittersolidangle_statistical COMMAND gman_emittersolidangle --statistical)
+set_tests_properties(emittersolidangle_statistical PROPERTIES
+  LABELS "unit;integration"
   TIMEOUT 120)
 
 # gman::sample and gman::lightSolidAnglePdf keep their accuracy for a tiny

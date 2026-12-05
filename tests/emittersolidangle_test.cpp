@@ -25,9 +25,11 @@
  * that land on the disk; and a sphere's uniformly in the cone it subtends, a
  * zone near it keeping the draws that land on the zone.
  * gman::lightSolidAnglePdf answers the density each draw reports. Each case
- * builds an emitter by hand in camera space and draws 2^14 stratified (u1, u2)
- * from one receiving point; a draw is accepted when its pdf is positive and
- * its Cl is not black, and A is the fraction accepted.
+ * builds an emitter by hand in camera space and draws stratified (u1, u2) from
+ * one receiving point, 2^8 without arguments and 2^14 with --statistical; a draw
+ * is accepted when its pdf is positive and its Cl is not black, and A is the
+ * fraction accepted. Checks a (its integral) and c integrate the pdf by
+ * quadrature and run only with --statistical.
  *
  * a: A is exactly 1 for a mesh, a full sphere and a disk beyond its switch, and
  *    the integral of lightSolidAnglePdf over the directions in which the
@@ -107,7 +109,9 @@ namespace {
 using namespace taggedmesh;
 
 constexpr std::uint32_t kSeed = 0x3b5e9a27u;
-constexpr std::uint32_t kDraws = 1u << 14;
+constexpr std::uint32_t kDefaultDraws = 1u << 8;
+constexpr std::uint32_t kStatisticalDraws = 1u << 14;
+constexpr char const* kStatisticalFlag = "--statistical";
 constexpr double kSigmas = 5.0;
 constexpr double kIntegralFloor = 1.0e-3;
 constexpr double kPdfTolerance = 1.0e-5;
@@ -126,6 +130,13 @@ constexpr double kZoneSwitch = 1.5;
 constexpr int kTurnPanels = 16;
 constexpr int kZonePanels = 8;
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
+
+struct Mode {
+  std::uint32_t draws;
+  bool statistical;
+};
+
+Mode mode = {kDefaultDraws, false};
 
 struct Vec {
   double x;
@@ -386,12 +397,12 @@ void tallyHit(Case const& c, gman::EmitterSample const& s, Vec const& drawn, Tal
   tally.worstPdf = std::max(tally.worstPdf, std::fabs((double)pdf - (double)s.pdf) / (double)s.pdf / pdfAllowed);
 }
 
-// Draws 2^14 times from c's receiving point and tallies the accepted draws.
+// Draws mode.draws times from c's receiving point and tallies the accepted draws.
 Tally drawCase(Case const& c, std::uint32_t dim) {
   Tally tally;
   tally.counts.assign(c.regionIntegrals.size(), 0);
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
+  for (std::uint32_t i = 0; i < mode.draws; ++i) {
+    const auto uv = gman::sample2D(kSeed, dim, 0, i, mode.draws, 0u);
     const auto s = gman::sample(c.emitter, c.p, uv.u1, uv.u2);
     if (!accepted(s)) {
       continue;
@@ -415,7 +426,7 @@ Tally drawCase(Case const& c, std::uint32_t dim) {
   return tally;
 }
 
-double acceptanceOf(Tally const& tally) { return (double)tally.acceptedCount / kDraws; }
+double acceptanceOf(Tally const& tally) { return (double)tally.acceptedCount / mode.draws; }
 
 double integralOf(Case const& c) {
   auto integral = 0.0;
@@ -439,11 +450,14 @@ void printSummary(Case const& c, Tally const& tally) {
 // a: A is 1 where c accepts every draw, and the pdf integrates to A.
 void checkIntegral(Case const& c, Tally const& tally) {
   const auto acceptance = acceptanceOf(tally);
-  const auto binomial = std::sqrt(acceptance * (1.0 - acceptance) / kDraws);
   if (c.acceptsEvery) {
-    check(tally.acceptedCount == kDraws, c.label + " a: every draw is accepted");
+    check(tally.acceptedCount == mode.draws, c.label + " a: every draw is accepted");
   }
   check(tally.acceptedCount > 0, c.label + ": some draw is accepted");
+  if (!mode.statistical) {
+    return;
+  }
+  const auto binomial = std::sqrt(acceptance * (1.0 - acceptance) / mode.draws);
   check(std::fabs(integralOf(c) - acceptance) <= kIntegralFloor + kSigmas * binomial,
         c.label + " a: the pdf integrates to A within 1e-3 plus five binomial sigma");
 }
@@ -517,8 +531,8 @@ void checkDegenerate(gman::Emitter const& emitter, GMANPoint const& p, std::stri
   auto pdfNotNegative = true;
   auto finiteHitPdf = true;
   std::uint32_t acceptedCount = 0;
-  for (std::uint32_t i = 0; i < kDraws; ++i) {
-    const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
+  for (std::uint32_t i = 0; i < mode.draws; ++i) {
+    const auto uv = gman::sample2D(kSeed, dim, 0, i, mode.draws, 0u);
     const auto s = gman::sample(emitter, p, uv.u1, uv.u2);
     const std::initializer_list<RtFloat> fields = {s.wi.getX(),
                                                    s.wi.getY(),
@@ -543,7 +557,7 @@ void checkDegenerate(gman::Emitter const& emitter, GMANPoint const& p, std::stri
           finiteHitPdf && std::isfinite(gman::lightSolidAnglePdf(emitter, p, hit.point, toNormal(toVec(hit.normal))));
     }
   }
-  std::printf("%s: %u of %u draws accepted\n", label.c_str(), acceptedCount, kDraws);
+  std::printf("%s: %u of %u draws accepted\n", label.c_str(), acceptedCount, mode.draws);
   check(finiteFields, label + " e: every field of every draw is finite");
   check(pdfNotNegative, label + " e: every pdf is 0 or positive");
   check(finiteHitPdf, label + " e: lightSolidAnglePdf at each accepted draw's hit is finite");
@@ -583,6 +597,9 @@ std::vector<Region> faceRegions(GMANRayPolygonMesh const& mesh) {
 
 std::vector<double> integrals(gman::Emitter const& emitter, GMANPoint const& p, std::vector<Region> const& regions) {
   std::vector<double> result;
+  if (!mode.statistical) {
+    return result;
+  }
   for (auto const& region : regions) {
     result.push_back(regionIntegral(emitter, p, region));
   }
@@ -1063,12 +1080,30 @@ double zoneIntegral(SphereEmitter const& emitter, GMANPoint const& p, double zLo
   return total;
 }
 
-// A sphere case seen from the object-space point objectP. A full sphere's
-// one region is the whole sphere, integrated over the cone from p when its
-// placement is rigid and over its area otherwise; a zone's regions are its
-// four equal turns. Within the switch every draw reports 1 / the cone's solid
-// angle under a rigid placement; beyond it each reports the area density at
-// its point.
+// A sphere's regions' integrals from p: a full sphere's one region is the whole
+// sphere, integrated over the cone from p when its placement is rigid and over
+// its area otherwise; a zone's regions are its four equal turns.
+std::vector<double> sphereIntegrals(SphereEmitter const& emitter, GMANPoint const& p, bool full, bool rigid) {
+  auto const& sphere = emitter.sphere;
+  const auto sweep = radians(static_cast<double>(sphere.getThetaMax()));
+  const auto zLow = static_cast<double>(sphere.getZMin());
+  const auto zHigh = static_cast<double>(sphere.getZMax());
+  if (full && rigid) {
+    return {coneIntegral(emitter, p)};
+  }
+  if (full) {
+    return {zoneIntegral(emitter, p, zLow, zHigh, 0.0, sweep)};
+  }
+  std::vector<double> result;
+  for (auto quarter = 0; quarter < 4; ++quarter) {
+    result.push_back(zoneIntegral(emitter, p, zLow, zHigh, sweep * quarter / 4.0, sweep * (quarter + 1) / 4.0));
+  }
+  return result;
+}
+
+// A sphere case seen from the object-space point objectP. Within the switch
+// every draw reports 1 / the cone's solid angle under a rigid placement;
+// beyond it each reports the area density at its point.
 void runSphereCase(SphereEmitter const& emitter, Vec const& objectP, bool rigid, Strategy strategy,
                    std::string const& label, std::uint32_t dim) {
   auto const& m = emitter.placement();
@@ -1085,15 +1120,8 @@ void runSphereCase(SphereEmitter const& emitter, Vec const& objectP, bool rigid,
   c.emitter = emitter.emitter();
   c.p = toPoint(place(m, objectP));
   c.scale = length(toVec(c.p)) + length(objectP);
-  if (full && rigid) {
-    c.regionIntegrals = {coneIntegral(emitter, c.p)};
-  } else if (full) {
-    c.regionIntegrals = {zoneIntegral(emitter, c.p, zLow, zHigh, 0.0, sweep)};
-  } else {
-    for (auto quarter = 0; quarter < 4; ++quarter) {
-      c.regionIntegrals.push_back(
-          zoneIntegral(emitter, c.p, zLow, zHigh, sweep * quarter / 4.0, sweep * (quarter + 1) / 4.0));
-    }
+  if (mode.statistical) {
+    c.regionIntegrals = sphereIntegrals(emitter, c.p, full, rigid);
   }
   c.regionOf = [&m, sweep, full](Vec const& point) {
     if (full) {
@@ -1156,7 +1184,10 @@ void testDegenerateSphere() {
 
 } // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
+  if (argc > 1 && std::string(argv[1]) == kStatisticalFlag) {
+    mode = {kStatisticalDraws, true};
+  }
   testTriangles();
   testLargeQuad();
   testUnevenPanel();
