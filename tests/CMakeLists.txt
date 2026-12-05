@@ -5728,3 +5728,21 @@ set_tests_properties(riberrorlocation PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS render
   TIMEOUT 30)
+
+# GMANRIBParse::parse publishes a location while it runs and none after it
+# returns or throws. See tests/riblocationscope_test.cpp.
+add_executable(gman_riblocationscope riblocationscope_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgmanrib/gmanascii.cpp")
+target_include_directories(gman_riblocationscope PRIVATE "${CMAKE_SOURCE_DIR}/libgmanrib")
+target_link_libraries(gman_riblocationscope PRIVATE gman gman_internal_headers)
+
+set(GMAN_RIBLOCATIONSCOPE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/riblocationscope-run")
+file(MAKE_DIRECTORY "${GMAN_RIBLOCATIONSCOPE_WORKDIR}")
+
+add_test(NAME riblocationscope
+  COMMAND gman_riblocationscope
+  WORKING_DIRECTORY "${GMAN_RIBLOCATIONSCOPE_WORKDIR}")
+set_tests_properties(riblocationscope PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
