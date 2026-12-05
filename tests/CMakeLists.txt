@@ -402,6 +402,21 @@ add_test(NAME ribdialect
   WORKING_DIRECTORY "${GMAN_RIBDIALECT_WORKDIR}")
 set_tests_properties(ribdialect PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
+  LABELS render
+  TIMEOUT 30)
+
+add_executable(gman_ribdialectcorpus ribdialectcorpus_test.cpp)
+target_link_libraries(gman_ribdialectcorpus PRIVATE gman)
+
+set(GMAN_RIBDIALECTCORPUS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/ribdialectcorpus-run")
+file(MAKE_DIRECTORY "${GMAN_RIBDIALECTCORPUS_WORKDIR}")
+
+add_test(NAME ribdialectcorpus
+  COMMAND gman_ribdialectcorpus $<TARGET_FILE:gman_cli>
+                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+  WORKING_DIRECTORY "${GMAN_RIBDIALECTCORPUS_WORKDIR}")
+set_tests_properties(ribdialectcorpus PROPERTIES
+  ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS "render;integration"
   TIMEOUT 360)
 

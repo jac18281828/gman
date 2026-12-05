@@ -19,8 +19,9 @@
  */
 
 /*
- * RIB-dialect coverage: the corpus test, the per-request
- * parameter-consumption tests, and the unknown-request skip test.
+ * RIB-dialect coverage: the menger corpus test, the per-request
+ * parameter-consumption tests, and the unknown-request skip test. The bike
+ * corpus test is ribdialectcorpus_test.cpp.
  *
  * Each request test follows AGENTS.md's "RIB authoring" section, "The
  * desync convention."
@@ -28,21 +29,15 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "ribsmallcopy.h"
 #include "rungman.h"
 
 namespace {
-
-constexpr char const* kSmallFormatLine = "Format 48 36 1";
-constexpr char const* kSmallSamplesLine = "PixelSamples 1 1";
-constexpr char const* kFormatPrefix = "Format ";
-constexpr char const* kSamplesPrefix = "PixelSamples ";
-constexpr char const* kArchivePrefix = "ReadArchive \"";
 
 // Display writes relative to gman's cwd, which is this test's own
 // WORKING_DIRECTORY (see tests/CMakeLists.txt) -- so a plain relative open
@@ -51,36 +46,6 @@ constexpr char const* kArchivePrefix = "ReadArchive \"";
 bool nonEmptyFile(const std::string& path) {
   auto in = std::ifstream(path, std::ios::binary | std::ios::ate);
   return in.good() && in.tellg() > 0;
-}
-
-bool startsWith(std::string const& line, std::string const& prefix) { return line.rfind(prefix, 0) == 0; }
-
-// Writes outputPath as the RIB at sourcePath at 48 x 36 with one sample per
-// pixel, every request kept, so the corpus still parses whole. A relative
-// ReadArchive path resolves against the source's directory.
-bool writeSmallCopy(std::string const& sourcePath, std::string const& outputPath) {
-  auto in = std::ifstream(sourcePath);
-  if (!in) {
-    return false;
-  }
-  const auto directory = std::filesystem::path(sourcePath).parent_path().string();
-  const auto archive = std::string(kArchivePrefix);
-  auto out = std::ofstream(outputPath, std::ios::binary | std::ios::trunc);
-  auto line = std::string();
-  while (std::getline(in, line)) {
-    if (startsWith(line, kSamplesPrefix)) {
-      continue;
-    }
-    if (startsWith(line, kFormatPrefix)) {
-      out << kSmallFormatLine << "\n" << kSmallSamplesLine << "\n";
-      continue;
-    }
-    if (startsWith(line, archive) && line[archive.size()] != '/') {
-      line.insert(archive.size(), directory + "/");
-    }
-    out << line << "\n";
-  }
-  return out.good();
 }
 
 GMANRunResult run(std::string const& gman, std::string const& rib, bool debug) {
@@ -199,48 +164,13 @@ int main(int argc, char* argv[]) {
   // replacing it and nothing being written.
   {
     const auto corpus = std::string("menger_small.rib");
-    check(writeSmallCopy(ribDir + "/corpus/menger.rib", corpus), "corpus: menger.rib copies at the small size");
+    check(writeSmallRibCopy(ribDir + "/corpus/menger.rib", corpus), "corpus: menger.rib copies at the small size");
     std::remove("menger.tif");
     auto r = run(gman, corpus, /*debug=*/false);
     check(r.exitStatus == 0, "corpus: menger.rib parses to completion, exit 0");
     check(r.output.find("ERROR") == std::string::npos, "corpus: no error reported");
     check(nonEmptyFile("menger.tif"), "corpus: the file display survives the later framebuffer Display "
                                       "(defect 3)");
-  }
-
-  // ReadArchive of a gzip'd child -- steps 5 and 6 composed, which no other
-  // fixture covers (readarchive_test.cpp uses plain files, gzip_test.cpp a
-  // gzip'd top-level file). This is also defect 1's payoff: bikeData.rib.gz
-  // ends TransformEnd with no trailing newline, which the tokenizer's
-  // end-of-input handling must not corrupt into TransformEndd -- that
-  // would leave the block unclosed and kill the parse on RIE_NESTING
-  // partway through the archive's ~5,300 lines. The whole archive parses
-  // and gman reaches exit 0.
-  //
-  // bike.rib reads bikeData.rib.gz. openRibStream decompresses the archive
-  // whole before parsing begins, so reaching any token inside it exercises
-  // all of step 6; TransformBegin is the archive's first request and appears
-  // nowhere in bike.rib itself, which is what makes it evidence rather than
-  // coincidence.
-  //
-  // getRSPatch wires Patch (bilinear and bicubic) to createParametric, so
-  // all 5,216 bicubic Patch requests in bikeData.rib.gz reach a working
-  // evaluator (the other defect tests/patchnorender_test.cpp pins: Patch
-  // rasterized no pixels while a Sphere in the same scene did), and the
-  // rendered image reads as a bicycle rather than every pixel the
-  // background color.
-  {
-    const auto bike = std::string("bike_small.rib");
-    check(writeSmallCopy(ribDir + "/corpus/bike.rib", bike), "corpus: bike.rib copies at the small size");
-    std::remove("bike.tif");
-    auto r = run(gman, bike, /*debug=*/true);
-    check(r.output.find("Keyword token: ReadArchive") != std::string::npos, "corpus: bike.rib reaches its ReadArchive");
-    check(r.output.find("Keyword token: TransformBegin") != std::string::npos,
-          "corpus: the gzip'd archive decompresses and its requests reach the "
-          "parser");
-    check(r.exitStatus == 0, "corpus: bike.rib parses to completion, exit 0");
-    check(nonEmptyFile("bike.tif"), "corpus: bike.rib now parses to completion and writes a "
-                                    "non-empty image (defect 1)");
   }
 
   // Step 1: an unrecognized request -- Bxdf, a RIS-era request GMAN
