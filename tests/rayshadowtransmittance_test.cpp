@@ -131,13 +131,13 @@ std::string describe(Mean const& mean) {
 bool renderBlock(std::string const& gman, std::string const& ribDir, std::string const& renderer, char const* name,
                  Scene const& scene, Mean& mean) {
   std::string const tif = std::string(name) + ".tif";
-  std::string const rib = std::string(name) + ".rib";
-  auto const crop = cropOf(scene);
+  const auto rib = std::string(name) + ".rib";
+  const auto crop = cropOf(scene);
   check(writeCroppedRib(ribDir + "/" + rib, rib, crop), std::string(name) + ": the fixture writes with a CropWindow");
   std::remove(tif.c_str());
-  int const status = runGman(gman, {"-r", renderer, rib}).exitStatus;
+  const auto status = runGman(gman, {"-r", renderer, rib}).exitStatus;
   check(status == 0, renderer + " renders " + name);
-  CroppedImage const image = readCroppedTIFF(tif, crop);
+  const auto image = readCroppedTIFF(tif, crop);
   check(image.ok(), renderer + " " + name + ": TIFF read back at the cropped block's size");
   if (!image.ok()) {
     return false;

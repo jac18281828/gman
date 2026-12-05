@@ -184,7 +184,7 @@ Reading readingOf(CroppedImage image) {
 }
 
 bool renderPair(std::string const& gman, std::string const& ribDir, std::string const& name, Pair& pair) {
-  std::string const rib = name + ".rib";
+  const auto rib = name + ".rib";
   std::string const tif = name + ".tif";
   if (!writeCroppedRib(ribDir + "/" + rib, rib, kCrop)) {
     check(false, name + ": the fixture writes with a CropWindow after its Format line");
@@ -312,18 +312,18 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
   std::string const text =
       withLines(fixtureText(ribDir, kSphereFixture),
                 {{kDisplayLine, displayLine(name)}, {kDrawsLine, drawsLine("integer arealightsamples", "4")}}, "draws");
-  auto const croppedText = croppedRib(text, kCrop);
+  const auto croppedText = croppedRib(text, kCrop);
   check(!croppedText.empty(), "draws: the fixture holds a Format line to crop after");
   writeFile(name + ".rib", croppedText);
   Render const few = renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
   if (!few.image.ok) {
     return;
   }
-  auto const fewImage = croppedImage(few.image, "draws: " + name + ".tif");
+  const auto fewImage = croppedImage(few.image, "draws: " + name + ".tif");
   if (!fewImage.ok()) {
     return;
   }
-  double const fewRms = penumbraRms(fewImage, sphere.path.image);
+  const auto fewRms = penumbraRms(fewImage, sphere.path.image);
   double const manyRms = penumbraRms(sphere.ray.image, sphere.path.image);
   std::printf("penumbra rms against the path tracer: 4 draws %.4f, 64 draws %.4f, ratio %.4f\n", fewRms, manyRms,
               manyRms / fewRms);
