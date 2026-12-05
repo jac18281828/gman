@@ -36,9 +36,13 @@
  * px, comfortably inside which columns 400-415 (16 px) sit clear of the
  * antialiased edges on every side, including the true umbra edge near
  * column 419.
+ *
+ * Both fixtures render under a CropWindow over the strip, grown by the pixel
+ * filter's reach.
  */
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -46,6 +50,7 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
@@ -54,6 +59,9 @@ namespace {
 constexpr int kStripRow = 300;
 constexpr int kStripColFirst = 400;
 constexpr int kStripColLast = 415; // inclusive; 16 columns
+constexpr std::uint32_t kFilterReach = 1;
+constexpr PixelBlock kStrip = {kStripColFirst, kStripRow, kStripColLast - kStripColFirst + 1, 1};
+constexpr PixelBlock kCrop = grownBlock(kStrip, kFilterReach);
 
 int runGman(std::string const& gman, std::string const& rib) {
   return ::runGman(gman, {"-r", "gmanraytracer", rib}).exitStatus;
@@ -79,15 +87,18 @@ int main(int argc, char* argv[]) {
   std::remove("contactshadow.tif");
   std::remove("contactshadow_noblocker.tif");
 
-  check(runGman(gman, ribDir + "/contactshadow.rib") == 0, "contactshadow.rib renders under -r gmanraytracer");
-  check(runGman(gman, ribDir + "/contactshadow_noblocker.rib") == 0,
+  check(writeCroppedRib(ribDir + "/contactshadow.rib", "contactshadow_crop.rib", kCrop),
+        "contactshadow.rib writes with a CropWindow");
+  check(writeCroppedRib(ribDir + "/contactshadow_noblocker.rib", "contactshadow_noblocker_crop.rib", kCrop),
+        "contactshadow_noblocker.rib writes with a CropWindow");
+  check(runGman(gman, "contactshadow_crop.rib") == 0, "contactshadow.rib renders under -r gmanraytracer");
+  check(runGman(gman, "contactshadow_noblocker_crop.rib") == 0,
         "contactshadow_noblocker.rib renders under -r gmanraytracer");
 
-  GmanImage const blocker = readGmanTIFF("contactshadow.tif");
-  GmanImage const noblocker = readGmanTIFF("contactshadow_noblocker.tif");
-  check(blocker.ok && noblocker.ok, "both renders read back");
-  check(blocker.width == noblocker.width && blocker.height == noblocker.height, "both renders share one resolution");
-  if (!blocker.ok || !noblocker.ok || blocker.width != noblocker.width || blocker.height != noblocker.height) {
+  auto const blocker = readCroppedTIFF("contactshadow.tif", kCrop);
+  auto const noblocker = readCroppedTIFF("contactshadow_noblocker.tif", kCrop);
+  check(blocker.ok() && noblocker.ok(), "both renders read back as the cropped strip");
+  if (!blocker.ok() || !noblocker.ok()) {
     return checkSummary("R7's contact shadow");
   }
 
