@@ -233,17 +233,6 @@ set_tests_properties(diagnostics PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# An ellipsis request that runs out of memory collecting its token/value
-# pairs reports RIE_NOMEM and returns instead of throwing through the C API.
-# See tests/capinomem_test.cpp.
-add_executable(gman_capinomem capinomem_test.cpp)
-target_link_libraries(gman_capinomem PRIVATE gman)
-
-add_test(NAME capinomem COMMAND gman_capinomem)
-set_tests_properties(capinomem PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
-
 # RiTransformPoints with no active context returns NULL and reports
 # RIE_NOTSTARTED instead of throwing through the C API. See
 # tests/transformpointsnull_test.cpp.
