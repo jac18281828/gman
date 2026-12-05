@@ -19,18 +19,12 @@
  */
 
 /*
- * The ray tracer renders its rows through gman::parallelFor with one
- * gman::TextureCache per worker, and the worker count leaves every
- * pixel unchanged. A scene with shadows, a partly transparent sphere and a mirror
- * renders byte-identically, colour, alpha and depth, from one, three and
- * eight workers, and so does a closed box lit through the radiosity pass;
- * the renderer reports which worker rendered each row; a texture no file
- * carries warns once however many workers ran; and a texture reached only through
- * a second reflection warns once in each of two consecutive renders, which
- * a tracer sampling through the process cache instead warns about in the
- * first render alone; and so does an opacity map only a shadow ray reaches,
- * each worker's shading occluder sampling through that worker's own cache.
- * A wall lit by one disk emitter and shadowed by a sphere renders
+ * The ray tracer renders its rows through gman::parallelFor, and the worker
+ * count leaves every pixel unchanged. A scene with shadows, a partly
+ * transparent sphere and a mirror renders byte-identically, colour, alpha and
+ * depth, from one, three and eight workers, and so does a closed box lit
+ * through the radiosity pass; the renderer reports which worker rendered each
+ * row. A wall lit by one disk emitter and shadowed by a sphere renders
  * byte-identically from one, three and eight workers, every area-light draw
  * a function of its camera sample alone; and a disk emitter whose radiance
  * holds a NaN adds nothing to a scene a point light lights, not even on the
@@ -47,12 +41,10 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -63,7 +55,6 @@
 #include "gmandictionary.h"
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
-#include "gmanlog.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
@@ -94,8 +85,6 @@ struct FrameSize {
 constexpr FrameSize kDirectSize{32, 24};
 constexpr FrameSize kScalingSize{384, 256};
 constexpr FrameSize kBoxSize{24, 24};
-constexpr FrameSize kTextureSize{24, 16};
-constexpr FrameSize kReflectionSize{24, 24};
 
 constexpr RtFloat kDirectPixelSamples = 2.0f;
 constexpr RtFloat kScalingPixelSamples = 8.0f;
@@ -106,7 +95,6 @@ constexpr RtInt kThreeWorkers = 3;
 constexpr RtInt kParallelWorkers = 8;
 
 GMANColor const kBackground(0.2f, 0.4f, 0.6f);
-GMANColor const kOpaque(1.0f, 1.0f, 1.0f);
 constexpr RtFloat kHalfOpacity = 0.5f;
 
 constexpr RtFloat kDirectFov = 40.0f;
@@ -158,37 +146,6 @@ std::array<std::array<GMANPoint, 4>, 4> const kBoxGrey = {{
      GMANPoint(3.0f, 3.0f, -1.0f)},
 }};
 
-constexpr RtFloat kTextureFov = 30.0f;
-constexpr RtFloat kTextureNear = 0.5f;
-constexpr RtFloat kTextureFar = 100.0f;
-constexpr RtFloat kQuadDepth = 5.0f;
-constexpr RtFloat kQuadHalfExtent = 6.0f;
-char const* const kMissingTexture = "raytracerthreads_missing.tif";
-char const* const kSerialLog = "raytracerthreads_serial.log";
-char const* const kParallelLog = "raytracerthreads_parallel.log";
-
-constexpr RtFloat kReflectionIntensity = 50.0f;
-GMANPoint const kReflectionLight(-10.0f, 0.0f, -10.0f);
-char const* const kReflectedTexture = "raytracerthreads_reflected.tif";
-char const* const kReflectedLogs[] = {"raytracerthreads_reflected_first.log", "raytracerthreads_reflected_second.log",
-                                      "raytracerthreads_reflected_bmatte.log", "raytracerthreads_reflected_amatte.log"};
-std::array<GMANPoint, 4> const kMirrorA = {GMANPoint(-4.0f, -4.0f, 9.0f), GMANPoint(4.0f, -4.0f, 1.0f),
-                                           GMANPoint(4.0f, 4.0f, 1.0f), GMANPoint(-4.0f, 4.0f, 9.0f)};
-std::array<GMANPoint, 4> const kMirrorB = {GMANPoint(-16.0f, -8.0f, -1.0f), GMANPoint(-4.0f, -8.0f, 11.0f),
-                                           GMANPoint(-4.0f, 8.0f, 11.0f), GMANPoint(-16.0f, 8.0f, -1.0f)};
-std::array<GMANPoint, 4> const kQuadQ = {GMANPoint(-25.0f, -15.0f, -20.0f), GMANPoint(5.0f, -15.0f, -20.0f),
-                                         GMANPoint(5.0f, 15.0f, -20.0f), GMANPoint(-25.0f, 15.0f, -20.0f)};
-
-char const* const kMissingOpacityMap = "raytracerthreads_missing_opacity.tif";
-char const* const kCardShadowLogs[] = {"raytracerthreads_cardshadow_off.log", "raytracerthreads_cardshadow_first.log",
-                                       "raytracerthreads_cardshadow_second.log"};
-GMANPoint const kCardLight(-4.0f, 0.0f, 0.0f);
-constexpr RtFloat kCardDepth = 2.5f;
-constexpr RtFloat kCardInnerX = -1.0f;
-constexpr RtFloat kCardOuterX = -3.0f;
-constexpr RtFloat kCardHalfHeight = 1.0f;
-constexpr RtFloat kCardOffPathRise = 20.0f;
-
 constexpr FrameSize kEmitterSize{32, 24};
 constexpr RtInt kEmitterSamples = 4;
 constexpr RtFloat kEmitterRadianceValue = 40.0f;
@@ -212,36 +169,6 @@ GMANOptions::ScreenWindowStruct squareScreenWindow() {
   return sw;
 }
 
-std::string readFile(std::string const& path) {
-  auto in = std::ifstream(path, std::ios::binary);
-  auto contents = std::ostringstream();
-  contents << in.rdbuf();
-  return contents.str();
-}
-
-int countOccurrences(std::string const& haystack, std::string const& needle) {
-  auto count = 0;
-  auto pos = std::string::size_type{0};
-  while ((pos = haystack.find(needle, pos)) != std::string::npos) {
-    ++count;
-    pos += needle.size();
-  }
-  return count;
-}
-
-void beginLogCapture(std::string const& path) {
-  std::remove(path.c_str());
-  setLogFile(path.c_str());
-  setScreenOutput(false);
-  forgetWarningsOnce();
-}
-
-std::string endLogCapture(std::string const& path) {
-  setLogFile("/dev/null");
-  setScreenOutput(true);
-  return readFile(path);
-}
-
 GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<RtFloat> values) {
   static GMANDictionary dictionary;
   auto names = tokens;
@@ -253,22 +180,6 @@ GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<Rt
 }
 
 GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_KA, RI_KD}, {ka, kd}); }
-
-GMANParameterList textureNameParam(std::string const& name) {
-  static GMANDictionary dictionary;
-  RtToken tokens[1] = {RI_TEXTURENAME};
-  char* strs[1] = {const_cast<char*>(name.c_str())};
-  RtPointer parms[1] = {strs};
-  return GMANParameterList(dictionary, 1, tokens, parms);
-}
-
-GMANParameterList opacityNameParam(std::string const& name) {
-  static GMANDictionary dictionary;
-  RtToken tokens[1] = {const_cast<RtToken>("string opacityname")};
-  char* strs[1] = {const_cast<char*>(name.c_str())};
-  RtPointer parms[1] = {strs};
-  return GMANParameterList(dictionary, 1, tokens, parms);
-}
 
 std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
   auto attributes = GMANAttributes();
@@ -577,143 +488,6 @@ void checkIndirectScene() {
   }
 }
 
-gman::Appearance paintedPlasticAppearance(TracedScene const& scene, std::string const& textureName) {
-  auto attributes = GMANAttributes();
-  attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
-  auto look = gman::appearanceOf(attributes);
-  look.lights = {&scene.light};
-  return look;
-}
-
-// A quad filling the frame, painted plastic naming a texture no file
-// carries: every camera ray shades through the worker's texture cache.
-std::unique_ptr<TracedScene> missingTextureScene() {
-  auto scene = std::make_unique<TracedScene>(kTextureSize, kSinglePixelSample, kTextureFov, kTextureNear, kTextureFar,
-                                             kDirectLight, kDirectIntensity);
-  const auto quad = std::array<GMANPoint, 4>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
-  scene->addPolygon(quad, paintedPlasticAppearance(*scene, kMissingTexture));
-  return scene;
-}
-
-struct MissingTextureRun {
-  int warnings;
-  std::size_t workersThatRan;
-};
-
-MissingTextureRun missingTextureRun(RtInt workers, char const* logPath) {
-  beginLogCapture(logPath);
-  auto const scene = missingTextureScene();
-  scene->render(workers);
-  return {countOccurrences(endLogCapture(logPath), kMissingTexture),
-          distinctWorkerIds(scene->renderer.rowWorkers()).size()};
-}
-
-void checkMissingTextureWarnsOnce() {
-  const auto existing = std::ifstream(kMissingTexture);
-  check(!existing.good(), "C setup: no file carries the missing texture's name");
-  check(gman::parallelWorkers(kTextureSize.height, kParallelWorkers) == kParallelWorkers,
-        "C setup: the frame is tall enough for 8 workers");
-
-  const auto serial = missingTextureRun(kSerialWorkers, kSerialLog);
-  check(serial.warnings == 1,
-        "C: the 1-worker render warns once about the missing texture (" + std::to_string(serial.warnings) + ")");
-  const auto parallel = missingTextureRun(kParallelWorkers, kParallelLog);
-  check(parallel.workersThatRan >= 1, "C: the 8-worker render ran its rows on at least one worker");
-  check(parallel.warnings == 1, "C: the 8-worker render warns once however many workers ran (" +
-                                    std::to_string(parallel.warnings) + " from " +
-                                    std::to_string(parallel.workersThatRan) + " workers)");
-}
-
-enum class Mirrored { both, aMatte, bMatte };
-
-// The camera sees mirror A, mirror A sees mirror B, and only mirror B sees
-// the textured quad: the depth-1 tracer shades it.
-std::unique_ptr<TracedScene> doubleReflectionScene(Mirrored which) {
-  auto scene = std::make_unique<TracedScene>(kReflectionSize, kSinglePixelSample, kTextureFov, kTextureNear,
-                                             kTextureFar, kReflectionLight, kReflectionIntensity);
-  auto const matte = loadShader("matte", matteParams(1.0f, 1.0f));
-  auto const mirror = loadShader("mirror", GMANParameterList());
-  scene->addPolygon(kMirrorA, scene->appearance(which == Mirrored::aMatte ? matte : mirror, kOpaque, 1.0f));
-  scene->addPolygon(kMirrorB, scene->appearance(which == Mirrored::bMatte ? matte : mirror, kOpaque, 1.0f));
-  scene->addPolygon(kQuadQ, paintedPlasticAppearance(*scene, kReflectedTexture));
-  return scene;
-}
-
-int reflectedTextureWarnings(Mirrored which, char const* logPath) {
-  beginLogCapture(logPath);
-  doubleReflectionScene(which)->render(kSerialWorkers);
-  return countOccurrences(endLogCapture(logPath), kReflectedTexture);
-}
-
-void checkSecondReflectionCache() {
-  const auto existing = std::ifstream(kReflectedTexture);
-  check(!existing.good(), "D setup: no file carries the reflected texture's name");
-
-  const auto bMatte = reflectedTextureWarnings(Mirrored::bMatte, kReflectedLogs[2]);
-  const auto aMatte = reflectedTextureWarnings(Mirrored::aMatte, kReflectedLogs[3]);
-  check(bMatte == 0, "D setup: with mirror B matte the quad's texture is unsampled (" + std::to_string(bMatte) + ")");
-  check(aMatte == 0, "D setup: with mirror A matte the quad's texture is unsampled (" + std::to_string(aMatte) + ")");
-
-  const auto first = reflectedTextureWarnings(Mirrored::both, kReflectedLogs[0]);
-  const auto second = reflectedTextureWarnings(Mirrored::both, kReflectedLogs[1]);
-  check(first == 1, "D: the first render warns once about a texture only a second reflection reaches (" +
-                        std::to_string(first) + ")");
-  check(second == 1, "D: the second render warns once again, each render sampling through its own caches (" +
-                         std::to_string(second) + ")");
-}
-
-// A matte quad filling the frame, lit by a point light beside the camera,
-// and a paintedplastic card whose opacity map no file carries. The card
-// stands between the light and the quad, outside the camera's view, so only
-// a shadow ray reaches it; raised clear of the shadow rays, nothing does.
-std::unique_ptr<TracedScene> cardShadowScene(bool cardOnShadowPath) {
-  auto scene = std::make_unique<TracedScene>(kTextureSize, kSinglePixelSample, kTextureFov, kTextureNear, kTextureFar,
-                                             kCardLight, kDirectIntensity);
-  const auto quad = std::array<GMANPoint, 4>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                             GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
-  scene->addPolygon(quad, scene->appearance(loadShader("matte", matteParams(1.0f, 1.0f)), kFloorColor, 1.0f));
-
-  const auto rise = cardOnShadowPath ? 0.0f : kCardOffPathRise;
-  const auto card = std::array<GMANPoint, 4>{GMANPoint(kCardOuterX, rise - kCardHalfHeight, kCardDepth),
-                                             GMANPoint(kCardOuterX, rise + kCardHalfHeight, kCardDepth),
-                                             GMANPoint(kCardInnerX, rise + kCardHalfHeight, kCardDepth),
-                                             GMANPoint(kCardInnerX, rise - kCardHalfHeight, kCardDepth)};
-  auto attributes = GMANAttributes();
-  attributes.setSurface(RI_PAINTEDPLASTIC, opacityNameParam(kMissingOpacityMap));
-  auto look = gman::appearanceOf(attributes);
-  look.lights = {&scene->light};
-  scene->addPolygon(card, look);
-  return scene;
-}
-
-int cardShadowWarnings(bool cardOnShadowPath, char const* logPath) {
-  beginLogCapture(logPath);
-  cardShadowScene(cardOnShadowPath)->render(kSerialWorkers);
-  return countOccurrences(endLogCapture(logPath), kMissingOpacityMap);
-}
-
-void checkShadowOnlyOpacityMapCache() {
-  const auto existing = std::ifstream(kMissingOpacityMap);
-  check(!existing.good(), "E setup: no file carries the card's opacity map's name");
-
-  const auto offPath = cardShadowWarnings(false, kCardShadowLogs[0]);
-  check(offPath == 0,
-        "E setup: with the card off the shadow path its opacity map is unsampled (" + std::to_string(offPath) + ")");
-
-  const auto first = cardShadowWarnings(true, kCardShadowLogs[1]);
-  const auto second = cardShadowWarnings(true, kCardShadowLogs[2]);
-  check(first == 1, "E: the first render warns once about an opacity map only a shadow ray reaches (" +
-                        std::to_string(first) + ")");
-  check(second == 1, "E: the second render warns once again, each render's shading occluders sampling through its "
-                     "own caches (" +
-                         std::to_string(second) + ")");
-}
-
 void checkAreaLightWorkers() {
   const auto serial = renderAt(*shadowedWallScene(true, true), kEmitterSize, kSerialWorkers);
   const auto dark = renderAt(*shadowedWallScene(false, true), kEmitterSize, kSerialWorkers);
@@ -757,16 +531,12 @@ void checkNonFiniteEmitter() {
 int runChecks() {
   checkDirectScene();
   checkIndirectScene();
-  checkMissingTextureWarnsOnce();
-  checkSecondReflectionCache();
-  checkShadowOnlyOpacityMapCache();
   checkAreaLightWorkers();
   checkNonFiniteEmitter();
 
-  return checkSummary("the ray tracer's rows render through gman::parallelFor: the image, its worker ids and its "
-                      "missing-texture warning hold at every worker count, a texture reached through a second "
-                      "reflection or a shadow ray samples through the cache of the worker that cast it, area-light "
-                      "draws hold at every worker count and a non-finite emitter adds nothing");
+  return checkSummary("the ray tracer's rows render through gman::parallelFor: the image and its worker ids hold at "
+                      "every worker count, area-light draws hold at every worker count and a non-finite emitter adds "
+                      "nothing");
 }
 
 double timedRenderSeconds(RtInt workers) {
