@@ -3508,8 +3508,9 @@ set_tests_properties(radiositymeshaccessors PROPERTIES
 
 # GMANRadiositySolver against analytic answers: a closed sphere lit from
 # inside, form-factor closure in a cube, transmission through a translucent
-# square, two-sided squares, a sphere lit from outside beside a floor, and
-# determinism. Linked against gman_radiosity_objects alone.
+# square, two-sided squares, a sphere lit from outside beside a floor,
+# bitwise identity across worker counts and a solve that stops at the shot
+# cap. Linked against gman_radiosity_objects alone.
 add_executable(gman_radiositysolver radiositysolver_test.cpp)
 target_link_libraries(gman_radiositysolver PRIVATE gman_radiosity_objects)
 
