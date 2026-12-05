@@ -21,7 +21,9 @@
 /*
  * Next-event estimation on the floor scene: two point lights sum their own
  * terms, and the removed Option "pathtracer" "string ambient" warns once and
- * leaves a floor under an ambientlight reading Ka * Cs * L.
+ * leaves a floor under an ambientlight reading Ka * Cs * L, and a floor under
+ * no ambient light renders as under a dark ambientlight while a lit one adds
+ * Ka * Cs * L.
  */
 
 #include <cmath>

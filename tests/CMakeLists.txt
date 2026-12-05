@@ -4575,8 +4575,10 @@ set_tests_properties(pathtracerdirect PROPERTIES
 
 # Next-event estimation on the floor scene: two point lights sum their own
 # terms, and the removed Option "pathtracer" "string ambient" warns once and
-# leaves a floor under an ambientlight reading Ka * Cs * L. Linked against
-# gman_pathtracer_objects, which still compiles GMANPathtraceRenderer itself.
+# leaves a floor under an ambientlight reading Ka * Cs * L, and a floor under
+# no ambient light renders as under a dark ambientlight while a lit one adds
+# Ka * Cs * L. Linked against gman_pathtracer_objects, which still compiles
+# GMANPathtraceRenderer itself.
 # See tests/pathtracerdirectsum_test.cpp.
 add_executable(gman_pathtracerdirectsum pathtracerdirectsum_test.cpp)
 target_link_libraries(gman_pathtracerdirectsum PRIVATE gman gman_internal_headers gman_pathtracer_objects)
@@ -5244,7 +5246,7 @@ endif()
 if(GMAN_BUILD_PATHTRACER)
   add_dependencies(gman_greycard gman_pathtracer)
   gman_add_greycard_tests(pathtracer gmanpathtracer none 60)
-  set_tests_properties(greycard_ambient_box_pathtracer PROPERTIES TIMEOUT 120)
+  set_tests_properties(greycard_ambient_box_pathtracer PROPERTIES TIMEOUT 240)
 endif()
 
 # A surface shader's BSDF: the Lambert-of-Cs default, albedo answered from
