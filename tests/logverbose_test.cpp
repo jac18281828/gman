@@ -60,7 +60,7 @@ void testVerboseShowsAtVerboseAndDebug() {
 }
 
 void testVerboseHidesAtInfoAndAbove() {
-  for (auto const level : {LOGLVL_INFO, LOGLVL_WARNING, LOGLVL_ERROR, LOGLVL_DISASTER}) {
+  for (const auto level : {LOGLVL_INFO, LOGLVL_WARNING, LOGLVL_ERROR, LOGLVL_DISASTER}) {
     check(logAt(level).find("GMAN VERBOSE") == std::string::npos,
           "verbose() is silent at level " + std::to_string(static_cast<int>(level)));
   }

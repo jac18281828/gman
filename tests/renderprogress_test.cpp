@@ -118,7 +118,7 @@ void checkRenderer(std::string const& gman, std::string const& ribDir, std::stri
 GMANRunResult renderWith(std::string const& gman, std::vector<std::string> const& arguments,
                          std::string const& workdir) {
   mkdir(workdir.c_str(), 0755);
-  GMANRunOptions options;
+  auto options = GMANRunOptions{};
   options.workingDirectory = workdir;
   return runGman(gman, arguments, options);
 }
@@ -196,7 +196,7 @@ int main(int argc, char* argv[]) {
   const std::string gman = argv[1];
   const std::string ribDir = argv[2];
   for (int i = 3; i < argc; ++i) {
-    const std::string renderer = argv[i];
+    const auto renderer = std::string{argv[i]};
     if (renderer != kZBuffer) {
       checkRenderer(gman, ribDir, renderer);
     }
