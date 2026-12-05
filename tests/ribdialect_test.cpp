@@ -28,6 +28,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -37,6 +38,12 @@
 
 namespace {
 
+constexpr char const* kSmallFormatLine = "Format 48 36 1";
+constexpr char const* kSmallSamplesLine = "PixelSamples 1 1";
+constexpr char const* kFormatPrefix = "Format ";
+constexpr char const* kSamplesPrefix = "PixelSamples ";
+constexpr char const* kArchivePrefix = "ReadArchive \"";
+
 // Display writes relative to gman's cwd, which is this test's own
 // WORKING_DIRECTORY (see tests/CMakeLists.txt) -- so a plain relative open
 // finds whatever the run above wrote, without threading the scratch path
@@ -44,6 +51,36 @@ namespace {
 bool nonEmptyFile(const std::string& path) {
   auto in = std::ifstream(path, std::ios::binary | std::ios::ate);
   return in.good() && in.tellg() > 0;
+}
+
+bool startsWith(std::string const& line, std::string const& prefix) { return line.rfind(prefix, 0) == 0; }
+
+// Writes outputPath as the RIB at sourcePath at 48 x 36 with one sample per
+// pixel, every request kept, so the corpus still parses whole. A relative
+// ReadArchive path resolves against the source's directory.
+bool writeSmallCopy(std::string const& sourcePath, std::string const& outputPath) {
+  auto in = std::ifstream(sourcePath);
+  if (!in) {
+    return false;
+  }
+  const auto directory = std::filesystem::path(sourcePath).parent_path().string();
+  const auto archive = std::string(kArchivePrefix);
+  auto out = std::ofstream(outputPath, std::ios::binary | std::ios::trunc);
+  auto line = std::string();
+  while (std::getline(in, line)) {
+    if (startsWith(line, kSamplesPrefix)) {
+      continue;
+    }
+    if (startsWith(line, kFormatPrefix)) {
+      out << kSmallFormatLine << "\n" << kSmallSamplesLine << "\n";
+      continue;
+    }
+    if (startsWith(line, archive) && line[archive.size()] != '/') {
+      line.insert(archive.size(), directory + "/");
+    }
+    out << line << "\n";
+  }
+  return out.good();
 }
 
 GMANRunResult run(std::string const& gman, std::string const& rib, bool debug) {
@@ -161,7 +198,8 @@ int main(int argc, char* argv[]) {
   // menger.tif appears rather than the unsupported framebuffer driver
   // replacing it and nothing being written.
   {
-    const auto corpus = ribDir + "/corpus/menger.rib";
+    const auto corpus = std::string("menger_small.rib");
+    check(writeSmallCopy(ribDir + "/corpus/menger.rib", corpus), "corpus: menger.rib copies at the small size");
     std::remove("menger.tif");
     auto r = run(gman, corpus, /*debug=*/false);
     check(r.exitStatus == 0, "corpus: menger.rib parses to completion, exit 0");
@@ -192,7 +230,8 @@ int main(int argc, char* argv[]) {
   // rendered image reads as a bicycle rather than every pixel the
   // background color.
   {
-    const auto bike = ribDir + "/corpus/bike.rib";
+    const auto bike = std::string("bike_small.rib");
+    check(writeSmallCopy(ribDir + "/corpus/bike.rib", bike), "corpus: bike.rib copies at the small size");
     std::remove("bike.tif");
     auto r = run(gman, bike, /*debug=*/true);
     check(r.output.find("Keyword token: ReadArchive") != std::string::npos, "corpus: bike.rib reaches its ReadArchive");
