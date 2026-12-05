@@ -398,11 +398,12 @@ finished render. Each README shows how to render it.
   life above, with its procedural textures and an out-of-tree gold-leaf shader.
 - [venus](https://github.com/jac18281828/venus), the Birth of Venus as a dense triangle mesh, with
   several shots, a turntable animation and a timing of the z-buffer against the ray tracer.
+
+  [![Venus in her sundress on the plinth, from the venus project](https://raw.githubusercontent.com/jac18281828/venus/main/docs/full.png)](https://github.com/jac18281828/venus)
+
 - [teapot](https://github.com/jac18281828/teapot), the Utah teapot in RenderMan, path traced.
 
-[![Venus in her sundress on the plinth, from the venus project](https://raw.githubusercontent.com/jac18281828/venus/main/docs/full.png)](https://github.com/jac18281828/venus)
-
-[![The Utah teapot on display in Mountain View, from the teapot project](https://raw.githubusercontent.com/jac18281828/teapot/main/docs/museum.png)](https://github.com/jac18281828/teapot)
+  [![The Utah teapot on display in Mountain View, from the teapot project](https://raw.githubusercontent.com/jac18281828/teapot/main/docs/museum.png)](https://github.com/jac18281828/teapot)
 
 ## Further reading
 
