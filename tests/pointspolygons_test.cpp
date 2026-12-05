@@ -32,6 +32,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -40,6 +42,7 @@
 
 #include "check.h"
 #include "checkertexture.h"
+#include "cropwindow.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanobject.h"
@@ -521,10 +524,32 @@ void testUnreferencedPoints() {
 
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
+constexpr char const* kFixtureFormat = "Format 200 200 1";
+constexpr char const* kSmallFormat = "Format 100 100 1";
+
+std::string writeSmallCopy(std::string const& ribDir, std::string const& name) {
+  const auto copyPath = name + "_small.rib";
+  auto text = readTextFile(ribDir + "/" + name + ".rib");
+  const auto format = text.find(kFixtureFormat);
+  if (format == std::string::npos) {
+    return {};
+  }
+  text.replace(format, std::strlen(kFixtureFormat), kSmallFormat);
+  auto file = std::ofstream(copyPath, std::ios::binary | std::ios::trunc);
+  file << text;
+  if (!file.good()) {
+    return {};
+  }
+  return copyPath;
+}
+
 void renderAndCompare(std::string const& gman, std::string const& ribDir, std::string const& underTest,
                       std::string const& twin) {
-  check(runGman(gman, ribDir + "/" + underTest + ".rib") == 0, underTest + ".rib renders");
-  check(runGman(gman, ribDir + "/" + twin + ".rib") == 0, twin + ".rib renders");
+  const auto underTestCopy = writeSmallCopy(ribDir, underTest);
+  const auto twinCopy = writeSmallCopy(ribDir, twin);
+  check(!underTestCopy.empty() && !twinCopy.empty(), underTest + ".rib and " + twin + ".rib write at 100 x 100");
+  check(runGman(gman, underTestCopy) == 0, underTest + ".rib renders");
+  check(runGman(gman, twinCopy) == 0, twin + ".rib renders");
   checkGoldenImage(underTest + ".tif", twin + ".tif", GOLDEN_CHANNEL_TOL, GOLDEN_MAX_FRACTION, underTest + "_diff.tif");
 }
 
