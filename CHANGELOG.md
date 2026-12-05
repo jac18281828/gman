@@ -2,6 +2,36 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.7.0 (2026-12-04)
+
+**Breaking.** Rebuild every plugin and program that links gman, and port code that builds a world, multiplies a point or vector by a matrix, or makes a bounding box; path-traced scenes lit by an `ambientlight` render as the ray tracer renders them.
+
+**Breaking changes**
+
+* The binary interface changes: `GMANError` carries a RIB location and grows from 32 to 64 bytes, and `LOGLVL_VERBOSE` sits between `LOGLVL_DEBUG` and `LOGLVL_INFO`, renumbering `GMANLogLevel`; rebuild every shader and renderer plugin
+* `GMANWorld` is a frozen world with no `add`, `freeze` or `frozen()`; `gman::WorldBuilder` builds one, and `GMANWorld::clone()` returns a builder of deep clones
+* A point or a vector times a `Matrix4` follows the row-vector convention the CTM uses; a vector ignores the matrix's translation, and a normal times a `Matrix4` no longer compiles
+* `GMANBBox` is an immutable value, the `RtFloat` instance of `gman::BBox<T>`: it has no default constructor (`GMANBBox::unbounded()` builds the unbounded box) and no conversion to a mutable `RtBound&`, and `unionWith`, `centroid`, `surfaceArea`, `magnitude` and `padded` are its members
+* A primitive receives its box once, through `GMANPrimitive`'s protected constructor, which stores the exact box rounded outward by one float step; `getMagnitude()` returns the box's largest absolute coordinate
+* The path tracer renders an `ambientlight` as the shader's ambient term, as the z-buffer, the ray tracer and the radiosity pass do, at the camera hit and along mirror and glass chains; the ambient dome and `Option "pathtracer" "string ambient"` are gone, and a scene that still sets the option gets one warning
+
+**New**
+
+* `--radiosity`, or `GMAN_RADIOSITY` set to any non-empty value, turns on the radiosity pass and selects `gmanraytracer` when `-r` names no renderer; with any other renderer it is a usage error
+* `--progress` prints progress lines from every renderer, the z-buffer included, and from the radiosity solve
+* Every render logs its renderer and whether radiosity is on, and `-v`, `--verbose` adds the world's primitive count and the sampling settings
+* An error while parsing a RIB names its file and line, the innermost archive's: `statue.rib:4: ERROR: RIE_BADFILE -- Expecting float token`
+* `samples/greycard/` holds six exposure standards, each patch's 8-bit value given in closed form
+
+**Fixed**
+
+* A tilted, scaled disk or mesh area light no longer lights a receiver in its own plane, and a mesh light no longer lights a receiver just behind a face
+* A C API request reports an exception through the error handler instead of letting it reach the caller: `std::bad_alloc` as `RIE_NOMEM`, naming the request, and `RiTransformPoints` returns NULL on failure
+* `RiErrorPrint` and `RiErrorAbort` write through the gman log, honouring its level and output settings, where they printed to standard output
+* `RiWorldEnd` leaves the world block when its render or save fails, so a later primitive is ignored rather than joining a stale world
+* A PNG write that libpng aborts no longer leaks its info struct
+* `RiIlluminate` and `RiTransformEnd` name themselves in their error reports
+
 1.6.0 (2026-12-03)
 
 **Breaking.** Rebuild every plugin and program that links gman and port code that changes geometry values in place or walks a raster object's bodies; path-traced scenes lit by an `ambientlight` render brighter, and z-buffer scenes with partly opaque surfaces composite as the ray tracer does.
