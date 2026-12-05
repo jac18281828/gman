@@ -35,6 +35,8 @@
  * the draws only through its value and that a value below 1 or one that is not
  * an integer warns once and reads as the default of 4, and that an emitter
  * gman::emitters skips warns once, without the "has no effect here" warning.
+ * Each block read renders through a CropWindow over the lit and penumbra blocks
+ * grown by one pixel, the reach of the default Gaussian filter.
  */
 
 #include <array>
@@ -52,20 +54,16 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
 
-struct Block {
-  uint32_t x;
-  uint32_t y;
-  uint32_t width;
-  uint32_t height;
-};
-
-constexpr Block kLit = {24, 4, 16, 8};
-constexpr Block kPenumbra = {26, 16, 12, 12};
+constexpr PixelBlock kLit = {24, 4, 16, 8};
+constexpr PixelBlock kPenumbra = {26, 16, 12, 12};
+constexpr uint32_t kFilterReach = 1;
+constexpr PixelBlock kCrop = grownBlock(enclosingBlock(kLit, kPenumbra), kFilterReach);
 
 constexpr double kLitTolerance = 0.015;
 constexpr double kPenumbraTolerance = 0.04;
@@ -101,7 +99,7 @@ struct Fixture {
 };
 
 struct Reading {
-  GmanImage image;
+  CroppedImage image;
   Mean lit{};
   Mean penumbra{};
 };
@@ -110,13 +108,6 @@ struct Pair {
   Reading ray;
   Reading path;
 };
-
-std::string readFile(std::string const& path) {
-  std::ifstream in(path);
-  std::ostringstream contents;
-  contents << in.rdbuf();
-  return contents.str();
-}
 
 std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
   std::size_t count = 0;
@@ -138,7 +129,7 @@ double channelOf(uint32_t pixel, std::size_t channel) {
   return TIFFGetB(pixel);
 }
 
-Mean blockMean(GmanImage const& image, Block const& block) {
+Mean blockMean(CroppedImage const& image, PixelBlock const& block) {
   Mean mean{};
   for (uint32_t y = block.y; y < block.y + block.height; ++y) {
     for (uint32_t x = block.x; x < block.x + block.width; ++x) {
@@ -178,7 +169,13 @@ Render renderTo(std::string const& gman, std::string const& renderer, std::strin
   return result;
 }
 
-Reading readingOf(GmanImage image) {
+CroppedImage croppedImage(GmanImage image, std::string const& what) {
+  auto cropped = CroppedImage{std::move(image), kCrop};
+  check(!cropped.image.ok || cropped.ok(), what + " measures the cropped block");
+  return cropped;
+}
+
+Reading readingOf(CroppedImage image) {
   Reading reading;
   reading.lit = blockMean(image, kLit);
   reading.penumbra = blockMean(image, kPenumbra);
@@ -187,15 +184,24 @@ Reading readingOf(GmanImage image) {
 }
 
 bool renderPair(std::string const& gman, std::string const& ribDir, std::string const& name, Pair& pair) {
-  std::string const rib = ribDir + "/" + name + ".rib";
+  std::string const rib = name + ".rib";
   std::string const tif = name + ".tif";
+  if (!writeCroppedRib(ribDir + "/" + rib, rib, kCrop)) {
+    check(false, name + ": the fixture writes with a CropWindow after its Format line");
+    return false;
+  }
   Render const ray = renderTo(gman, kRayTracer, rib, tif);
   Render const path = renderTo(gman, kPathTracer, rib, tif);
   if (!ray.image.ok || !path.image.ok) {
     return false;
   }
-  pair.ray = readingOf(ray.image);
-  pair.path = readingOf(path.image);
+  auto rayImage = croppedImage(ray.image, std::string(kRayTracer) + ": " + tif);
+  auto pathImage = croppedImage(path.image, std::string(kPathTracer) + ": " + tif);
+  if (!rayImage.ok() || !pathImage.ok()) {
+    return false;
+  }
+  pair.ray = readingOf(std::move(rayImage));
+  pair.path = readingOf(std::move(pathImage));
   return true;
 }
 
@@ -246,7 +252,7 @@ void checkGlassTransmittance(Pair const& glass, Pair const& panel) {
 }
 
 std::string fixtureText(std::string const& ribDir, std::string const& name) {
-  return readFile(ribDir + "/" + name + ".rib");
+  return readTextFile(ribDir + "/" + name + ".rib");
 }
 
 // text with each line that equals a key of edits replaced by that key's value,
@@ -288,7 +294,7 @@ std::string drawsLine(std::string const& typeAndName, std::string const& value) 
 
 // The root-mean-square of ray's reading minus path's over the penumbra block,
 // every channel pooled.
-double penumbraRms(GmanImage const& ray, GmanImage const& path) {
+double penumbraRms(CroppedImage const& ray, CroppedImage const& path) {
   double sum = 0.0;
   for (uint32_t y = kPenumbra.y; y < kPenumbra.y + kPenumbra.height; ++y) {
     for (uint32_t x = kPenumbra.x; x < kPenumbra.x + kPenumbra.width; ++x) {
@@ -306,12 +312,18 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
   std::string const text =
       withLines(fixtureText(ribDir, kSphereFixture),
                 {{kDisplayLine, displayLine(name)}, {kDrawsLine, drawsLine("integer arealightsamples", "4")}}, "draws");
-  writeFile(name + ".rib", text);
+  auto const croppedText = croppedRib(text, kCrop);
+  check(!croppedText.empty(), "draws: the fixture holds a Format line to crop after");
+  writeFile(name + ".rib", croppedText);
   Render const few = renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
   if (!few.image.ok) {
     return;
   }
-  double const fewRms = penumbraRms(few.image, sphere.path.image);
+  auto const fewImage = croppedImage(few.image, "draws: " + name + ".tif");
+  if (!fewImage.ok()) {
+    return;
+  }
+  double const fewRms = penumbraRms(fewImage, sphere.path.image);
   double const manyRms = penumbraRms(sphere.ray.image, sphere.path.image);
   std::printf("penumbra rms against the path tracer: 4 draws %.4f, 64 draws %.4f, ratio %.4f\n", fewRms, manyRms,
               manyRms / fewRms);
@@ -401,10 +413,10 @@ int main(int argc, char* argv[]) {
     checkAgreement(pair, fixture);
   }
 
-  if (pairs["rayarealight_glass"].ray.image.ok && pairs["rayarealight_panel"].ray.image.ok) {
+  if (pairs["rayarealight_glass"].ray.image.ok() && pairs["rayarealight_panel"].ray.image.ok()) {
     checkGlassTransmittance(pairs["rayarealight_glass"], pairs["rayarealight_panel"]);
   }
-  if (pairs[kSphereFixture].ray.image.ok && pairs[kSphereFixture].path.image.ok) {
+  if (pairs[kSphereFixture].ray.image.ok() && pairs[kSphereFixture].path.image.ok()) {
     checkMoreDrawsSitCloser(gman, ribDir, pairs[kSphereFixture]);
   }
   checkDrawCountOption(gman, ribDir);
