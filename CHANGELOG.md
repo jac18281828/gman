@@ -2,6 +2,14 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.7.1 (2026-12-04)
+
+**Incremental.** The macOS arm64 tarball that the 1.7.0 release build could not publish ships; gman itself is unchanged from 1.7.0.
+
+**Fixed**
+
+* The release publishes `gman-1.7.1-macos-arm64.tar.gz` beside the two Linux tarballs; 1.7.0 shipped for Linux only
+
 1.7.0 (2026-12-04)
 
 **Breaking.** Rebuild every plugin and program that links gman, and port code that builds a world, multiplies a point or vector by a matrix, or makes a bounding box; path-traced scenes lit by an `ambientlight` render as the ray tracer renders them.
