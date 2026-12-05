@@ -3194,7 +3194,7 @@ target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_hea
 
 add_test(NAME planeside COMMAND gman_planeside)
 set_tests_properties(planeside PROPERTIES
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 200)
 
 # Ray tracer core, unit 2: GMANRaySphere::intersect, linked against
@@ -3501,7 +3501,7 @@ target_link_libraries(gman_radiositymesh PRIVATE gman_radiosity_objects)
 
 add_test(NAME radiositymesh COMMAND gman_radiositymesh)
 set_tests_properties(radiositymesh PROPERTIES
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 60)
 
 # GMANRadiosityMesh over a holed GeneralPolygon, a PointsPolygons mesh and
@@ -4500,7 +4500,7 @@ target_link_libraries(gman_bsdfggxstats PRIVATE gman)
 
 add_test(NAME bsdfggxstats COMMAND gman_bsdfggxstats)
 set_tests_properties(bsdfggxstats PROPERTIES
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 60)
 
 # gman::BSDF's mirror and dielectric delta lobes: a double-precision
@@ -5373,7 +5373,7 @@ add_test(NAME install
           -D "GMAN_IMAGECHECK=$<TARGET_FILE:gman_installimage>"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/install_test.cmake")
 set_tests_properties(install PROPERTIES
-  LABELS render
+  LABELS "render;integration"
   TIMEOUT 300
   RESOURCE_LOCK gmanrib_plugin_file)
 
