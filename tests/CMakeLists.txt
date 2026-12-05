@@ -2328,7 +2328,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_AREALIGHTNOISE_WORKDIR}")
   set_tests_properties(arealightnoise PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
+    LABELS "render;integration"
     TIMEOUT 120)
 endif()
 
@@ -4564,7 +4564,7 @@ add_dependencies(gman_pathtracerdirect gman_matte)
 add_test(NAME pathtracerdirect COMMAND gman_pathtracerdirect)
 set_tests_properties(pathtracerdirect PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # Next-event estimation on the floor scene: two point lights sum their own
@@ -4923,7 +4923,7 @@ add_dependencies(gman_pathtracerarealightpane gman_matte)
 add_test(NAME pathtracerarealightpane COMMAND gman_pathtracerarealightpane)
 set_tests_properties(pathtracerarealightpane PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # A polygon panel under the path tracer: the floor under a 2 x 2 panel against
@@ -4937,7 +4937,7 @@ add_dependencies(gman_pathtracerpolygonlight gman_matte)
 add_test(NAME pathtracerpolygonlight COMMAND gman_pathtracerpolygonlight)
 set_tests_properties(pathtracerpolygonlight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # The renderer's own multiple-importance-sampling weight computation,
@@ -4965,7 +4965,7 @@ target_link_libraries(gman_pathtracermisveach PRIVATE gman gman_internal_headers
 
 add_test(NAME pathtracermisveach COMMAND gman_pathtracermisveach)
 set_tests_properties(pathtracermisveach PROPERTIES
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # Two area lights of different power and distance over one floor: the
@@ -4980,7 +4980,7 @@ add_dependencies(gman_pathtracermistwolight gman_matte)
 add_test(NAME pathtracermistwolight COMMAND gman_pathtracermistwolight)
 set_tests_properties(pathtracermistwolight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # Light choice at a point on an emitter excludes that emitter. A camera-facing
@@ -5013,7 +5013,7 @@ add_dependencies(gman_pathtracerglasscount gman_matte gman_glass)
 add_test(NAME pathtracerglasscount COMMAND gman_pathtracerglasscount)
 set_tests_properties(pathtracerglasscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 60)
 
 # The path tracer renders its rows through gman::parallelFor, one texture
@@ -5086,7 +5086,7 @@ add_dependencies(gman_pathtracerunbiased gman_matte)
 add_test(NAME pathtracerunbiased COMMAND gman_pathtracerunbiased)
 set_tests_properties(pathtracerunbiased PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # The z-buffer renders tests/rib/arealight_sphere.rib pixel for pixel as it
@@ -5502,7 +5502,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_GLASSPARAMS_WORKDIR}")
   set_tests_properties(glassparams PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
+    LABELS "render;integration"
     TIMEOUT 120)
 endif()
 
