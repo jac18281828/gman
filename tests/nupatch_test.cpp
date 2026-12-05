@@ -45,8 +45,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -55,6 +58,7 @@
 
 #include "check.h"
 #include "checkertexture.h"
+#include "cropwindow.h"
 #include "gmanparameterlist.h"
 #include "gmanprimitives.h"
 #include "goldenimage.h"
@@ -332,9 +336,30 @@ void testSubRange() {
 
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
+constexpr char const* kTwinSourceFormat = "Format 200 200 1";
+constexpr char const* kSmallFormat = "Format 100 100 1";
+constexpr std::uint32_t kProbeLeftX = 45;
+constexpr std::uint32_t kProbeRightX = 55;
+constexpr std::uint32_t kProbeY = 55;
+
+bool writeSmallTwin(std::string const& sourcePath, std::string const& outputPath) {
+  auto text = readTextFile(sourcePath);
+  auto const format = text.find(kTwinSourceFormat);
+  if (format == std::string::npos) {
+    return false;
+  }
+  text.replace(format, std::strlen(kTwinSourceFormat), kSmallFormat);
+  auto file = std::ofstream(outputPath, std::ios::binary | std::ios::trunc);
+  file << text;
+  return file.good();
+}
+
 void testRenderTwin(std::string const& gman, std::string const& ribDir) {
+  auto const twinRib = std::string("patch_bilinear_twin_small.rib");
+  check(writeSmallTwin(ribDir + "/patch_bilinear_twin.rib", twinRib),
+        "patch_bilinear_twin.rib writes at the nupatch frame");
   check(runGman(gman, ribDir + "/nupatch_bilinear.rib") == 0, "nupatch_bilinear.rib renders");
-  check(runGman(gman, ribDir + "/patch_bilinear_twin.rib") == 0, "patch_bilinear_twin.rib renders");
+  check(runGman(gman, twinRib) == 0, "patch_bilinear_twin.rib renders");
   checkGoldenImage("nupatch_bilinear.tif", "patch_bilinear_twin.tif", GOLDEN_CHANNEL_TOL, GOLDEN_MAX_FRACTION,
                    "nupatch_bilinear_diff.tif");
 }
@@ -369,10 +394,10 @@ void testTextureCoordinatesNoOp(std::string const& gman, std::string const& ribD
   // The pair cannot agree by both rendering blank: two grid corners land
   // in different checker quadrants (identity corners, so s=u, t=v),
   // texture.rib's own frame projecting (u,v)=(0.25,0.25) to raster
-  // (90,110) [red] and (0.75,0.25) to (110,110) [green].
-  if (defaultCoords.ok && defaultCoords.width > 110 && defaultCoords.height > 110) {
-    auto px1 = defaultCoords.at(90, 110);
-    auto px2 = defaultCoords.at(110, 110);
+  // (45,55) [red] and (0.75,0.25) to (55,55) [green].
+  if (defaultCoords.ok && defaultCoords.width > kProbeRightX && defaultCoords.height > kProbeY) {
+    auto px1 = defaultCoords.at(kProbeLeftX, kProbeY);
+    auto px2 = defaultCoords.at(kProbeRightX, kProbeY);
     auto dr = std::abs((int)TIFFGetR(px1) - (int)TIFFGetR(px2));
     auto dg = std::abs((int)TIFFGetG(px1) - (int)TIFFGetG(px2));
     auto db = std::abs((int)TIFFGetB(px1) - (int)TIFFGetB(px2));
