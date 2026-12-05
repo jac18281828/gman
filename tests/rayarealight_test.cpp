@@ -349,7 +349,7 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
         renderCountVariant(gman, ribDir, variant, std::string("rayarealight_count_") + variant.label);
   }
 
-  GmanImage const& four = images["four"];
+  auto const& four = images["four"];
   check(sameImage(images["absent"], four), "draw count: an absent option renders as 4 draws do");
   check(four.ok && images["sixteen"].ok && !sameImage(images["sixteen"], four),
         "draw count: 16 draws render differently from 4");
