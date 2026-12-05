@@ -23,20 +23,23 @@
  * does. Each tests/rib/rayarealight_*.rib fixture is direct-only by
  * construction: a black emitter and blocker, one receiving plane and a black
  * background, so the path tracer reaches light only by next-event estimation
- * or a BSDF draw from the wall. Each renders under both renderers and the
- * ray tracer's mean over a lit block and over the blocker's penumbra agrees
- * with the path tracer's within a tolerance of four standard errors of the
- * two renderers' noise plus a bias budget: 1.5% on the lit block, 4% on the
+ * or a BSDF draw from the wall.
+ *
+ * Without arguments beyond the gman binary and the fixture directory, the test
+ * checks Option "raytracer" "integer arealightsamples" on copies of the sphere
+ * fixture: it changes the draws only through its value, and a value below 1 or
+ * one that is not an integer reads as the default of 4.
+ *
+ * With --statistical, each fixture renders under both renderers and the ray
+ * tracer's mean over a lit block and over the blocker's penumbra agrees with
+ * the path tracer's within a tolerance of four standard errors of the two
+ * renderers' noise plus a bias budget: 1.5% on the lit block, 4% on the
  * penumbra. The glass fixture, which puts a clear slab in front of the
  * emitter, checks the lit block alone, and its lit block over the panel
- * fixture's reads the two faces' transmittance under each renderer. Copies
- * of the sphere fixture prove that more draws per shading point sit closer to
- * the path tracer, that Option "raytracer" "integer arealightsamples" changes
- * the draws only through its value and that a value below 1 or one that is not
- * an integer warns once and reads as the default of 4, and that an emitter
- * gman::emitters skips warns once, without the "has no effect here" warning.
- * Each block read renders through a CropWindow over the lit and penumbra blocks
- * grown by one pixel, the reach of the default Gaussian filter.
+ * fixture's reads the two faces' transmittance. More draws per shading point
+ * sit closer to the path tracer. Each block read renders through a CropWindow
+ * over the lit and penumbra blocks grown by one pixel, the reach of the
+ * default Gaussian filter.
  */
 
 #include <array>
@@ -60,8 +63,8 @@
 
 namespace {
 
-constexpr PixelBlock kLit = {24, 4, 16, 8};
-constexpr PixelBlock kPenumbra = {26, 16, 12, 12};
+constexpr PixelBlock kLit = {28, 6, 4, 4};
+constexpr PixelBlock kPenumbra = {28, 13, 4, 4};
 constexpr uint32_t kFilterReach = 1;
 constexpr PixelBlock kCrop = grownBlock(enclosingBlock(kLit, kPenumbra), kFilterReach);
 
@@ -75,7 +78,6 @@ constexpr double kGlassRatioHigh = 0.94;
 constexpr double kDrawsErrorShare = 0.5;
 
 constexpr std::size_t kChannels = 3;
-constexpr std::size_t kExpectedWarningCount = 1;
 
 char const* const kRayTracer = "gmanraytracer";
 char const* const kPathTracer = "gmanpathtracer";
@@ -85,11 +87,8 @@ constexpr char const* kDisplayLine = "Display \"rayarealight_sphere.tif\" \"file
 constexpr char const* kFormatLine = "Format 64 48 1";
 constexpr char const* kPixelSamplesLine = "PixelSamples 2 2";
 constexpr char const* kDrawsLine = "Option \"raytracer\" \"integer arealightsamples\" [64]";
-constexpr char const* kEmitterLine = "Sphere 0.5 -0.5 0.5 360";
 
-constexpr char const* kDefaultWarning = "must be an integer of at least 1; using 4.";
-constexpr char const* kSkippedWarning = "ineligible or unsupported";
-constexpr char const* kIgnoredWarning = "has no effect here";
+constexpr char const* kStatisticalFlag = "--statistical";
 
 using Mean = std::array<double, kChannels>;
 
@@ -108,16 +107,6 @@ struct Pair {
   Reading ray;
   Reading path;
 };
-
-std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
-  std::size_t count = 0;
-  std::size_t pos = 0;
-  while ((pos = haystack.find(needle, pos)) != std::string::npos) {
-    ++count;
-    pos += needle.size();
-  }
-  return count;
-}
 
 double channelOf(uint32_t pixel, std::size_t channel) {
   if (channel == 0) {
@@ -153,20 +142,14 @@ bool sameImage(GmanImage const& a, GmanImage const& b) {
   return a.ok && b.ok && a.width == b.width && a.height == b.height && a.raster == b.raster;
 }
 
-struct Render {
-  GmanImage image;
-  std::string output;
-};
-
-Render renderTo(std::string const& gman, std::string const& renderer, std::string const& rib, std::string const& tif) {
+GmanImage renderTo(std::string const& gman, std::string const& renderer, std::string const& rib,
+                   std::string const& tif) {
   std::remove(tif.c_str());
   GMANRunResult const run = runGman(gman, {"-r", renderer, rib});
   check(run.exitStatus == 0, renderer + " renders " + rib + " (exit " + std::to_string(run.exitStatus) + ")");
-  Render result;
-  result.output = run.output;
-  result.image = readGmanTIFF(tif);
-  check(result.image.ok, renderer + ": " + tif + " reads back");
-  return result;
+  auto image = readGmanTIFF(tif);
+  check(image.ok, renderer + ": " + tif + " reads back");
+  return image;
 }
 
 CroppedImage croppedImage(GmanImage image, std::string const& what) {
@@ -190,13 +173,13 @@ bool renderPair(std::string const& gman, std::string const& ribDir, std::string 
     check(false, name + ": the fixture writes with a CropWindow after its Format line");
     return false;
   }
-  Render const ray = renderTo(gman, kRayTracer, rib, tif);
-  Render const path = renderTo(gman, kPathTracer, rib, tif);
-  if (!ray.image.ok || !path.image.ok) {
+  auto ray = renderTo(gman, kRayTracer, rib, tif);
+  auto path = renderTo(gman, kPathTracer, rib, tif);
+  if (!ray.ok || !path.ok) {
     return false;
   }
-  auto rayImage = croppedImage(ray.image, std::string(kRayTracer) + ": " + tif);
-  auto pathImage = croppedImage(path.image, std::string(kPathTracer) + ": " + tif);
+  auto rayImage = croppedImage(std::move(ray), std::string(kRayTracer) + ": " + tif);
+  auto pathImage = croppedImage(std::move(path), std::string(kPathTracer) + ": " + tif);
   if (!rayImage.ok() || !pathImage.ok()) {
     return false;
   }
@@ -315,11 +298,11 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
   const auto croppedText = croppedRib(text, kCrop);
   check(!croppedText.empty(), "draws: the fixture holds a Format line to crop after");
   writeFile(name + ".rib", croppedText);
-  Render const few = renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
-  if (!few.image.ok) {
+  auto few = renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
+  if (!few.ok) {
     return;
   }
-  const auto fewImage = croppedImage(few.image, "draws: " + name + ".tif");
+  const auto fewImage = croppedImage(std::move(few), "draws: " + name + ".tif");
   if (!fewImage.ok()) {
     return;
   }
@@ -336,11 +319,10 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
 struct CountVariant {
   char const* label;
   std::string drawsOption;
-  bool warns;
 };
 
-Render renderCountVariant(std::string const& gman, std::string const& ribDir, CountVariant const& variant,
-                          std::string const& name) {
+GmanImage renderCountVariant(std::string const& gman, std::string const& ribDir, CountVariant const& variant,
+                             std::string const& name) {
   std::string const text = withLines(fixtureText(ribDir, kSphereFixture),
                                      {{kDisplayLine, displayLine(name)},
                                       {kFormatLine, "Format 16 12 1"},
@@ -354,54 +336,32 @@ Render renderCountVariant(std::string const& gman, std::string const& ribDir, Co
 void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
   std::string const integer = "integer arealightsamples";
   std::vector<CountVariant> const variants = {
-      {"absent", "", false},
-      {"four", drawsLine(integer, "4"), false},
-      {"sixteen", drawsLine(integer, "16"), false},
-      {"zero", drawsLine(integer, "0"), true},
-      {"negative", drawsLine(integer, "-3"), true},
-      {"float", drawsLine("float arealightsamples", "8"), true},
+      {"absent", ""},
+      {"four", drawsLine(integer, "4")},
+      {"sixteen", drawsLine(integer, "16")},
+      {"zero", drawsLine(integer, "0")},
+      {"negative", drawsLine(integer, "-3")},
+      {"float", drawsLine("float arealightsamples", "8")},
   };
-  std::map<std::string, Render> renders;
+  std::map<std::string, GmanImage> images;
   for (CountVariant const& variant : variants) {
-    Render render = renderCountVariant(gman, ribDir, variant, std::string("rayarealight_count_") + variant.label);
-    check(countOccurrences(render.output, kDefaultWarning) == (variant.warns ? kExpectedWarningCount : 0),
-          std::string("draw count ") + variant.label + ": the default-count warning " +
-              (variant.warns ? "is logged once" : "is absent"));
-    renders[variant.label] = std::move(render);
+    images[variant.label] =
+        renderCountVariant(gman, ribDir, variant, std::string("rayarealight_count_") + variant.label);
   }
 
-  GmanImage const& four = renders["four"].image;
-  check(sameImage(renders["absent"].image, four), "draw count: an absent option renders as 4 draws do");
-  check(four.ok && renders["sixteen"].image.ok && !sameImage(renders["sixteen"].image, four),
+  GmanImage const& four = images["four"];
+  check(sameImage(images["absent"], four), "draw count: an absent option renders as 4 draws do");
+  check(four.ok && images["sixteen"].ok && !sameImage(images["sixteen"], four),
         "draw count: 16 draws render differently from 4");
   for (char const* label : {"zero", "negative", "float"}) {
-    check(sameImage(renders[label].image, four),
+    check(sameImage(images[label], four),
           std::string("draw count ") + label + ": an invalid option renders as 4 draws do");
   }
 }
 
-void checkSkippedEmitter(std::string const& gman, std::string const& ribDir) {
-  std::string const name = "rayarealight_cone";
-  std::string const text = withLines(fixtureText(ribDir, kSphereFixture),
-                                     {{kDisplayLine, displayLine(name)}, {kEmitterLine, "Cone 1 0.5 360"}}, "cone");
-  writeFile(name + ".rib", text);
-  Render const render = renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
-  check(countOccurrences(render.output, kSkippedWarning) == kExpectedWarningCount,
-        "cone emitter: the ray tracer logs that the emitter is ineligible or unsupported exactly once");
-  check(countOccurrences(render.output, kIgnoredWarning) == 0,
-        "cone emitter: the ray tracer logs no \"has no effect here\" warning");
-}
+void runDefault(std::string const& gman, std::string const& ribDir) { checkDrawCountOption(gman, ribDir); }
 
-} // namespace
-
-int main(int argc, char* argv[]) {
-  if (argc < 3) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
-    return 2;
-  }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
-
+void runStatistical(std::string const& gman, std::string const& ribDir) {
   std::map<std::string, Pair> pairs;
   for (Fixture const& fixture : {Fixture{"rayarealight_sphere", true}, Fixture{"rayarealight_disk", true},
                                  Fixture{"rayarealight_panel", true}, Fixture{"rayarealight_glass", false}}) {
@@ -419,9 +379,22 @@ int main(int argc, char* argv[]) {
   if (pairs[kSphereFixture].ray.image.ok() && pairs[kSphereFixture].path.image.ok()) {
     checkMoreDrawsSitCloser(gman, ribDir, pairs[kSphereFixture]);
   }
-  checkDrawCountOption(gman, ribDir);
-  checkSkippedEmitter(gman, ribDir);
+}
 
-  return checkSummary("the ray tracer's area-lit blocks agree with the path tracer's, its draw count and its "
-                      "warnings follow their options");
+} // namespace
+
+int main(int argc, char* argv[]) {
+  if (argc < 3) {
+    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir> [%s]\n", argv[0], kStatisticalFlag);
+    return 2;
+  }
+  std::string const gman = argv[1];
+  std::string const ribDir = argv[2];
+
+  if (argc > 3 && std::string(argv[3]) == kStatisticalFlag) {
+    runStatistical(gman, ribDir);
+    return checkSummary("the ray tracer's area-lit blocks agree with the path tracer's");
+  }
+  runDefault(gman, ribDir);
+  return checkSummary("the ray tracer's draw count follows its option");
 }

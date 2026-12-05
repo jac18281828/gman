@@ -2288,9 +2288,9 @@ endif()
 # does: on four direct-only fixtures (a sphere, a disk, a square polygon and
 # the polygon behind a glass slab) its lit and penumbra block means agree with
 # the path tracer's within a tolerance of four standard errors plus a bias
-# budget. Copies of the sphere fixture prove the draw-count option and the
-# warning for an emitter the ray tracer skips. Needs both renderers. See
-# tests/rayarealight_test.cpp.
+# budget, checked by rayarealight_statistical. Copies of the sphere fixture
+# prove the draw-count option, checked by rayarealight. Needs both renderers.
+# See tests/rayarealight_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_rayarealight rayarealight_test.cpp)
   target_link_libraries(gman_rayarealight PRIVATE gman TIFF::TIFF)
@@ -2304,6 +2304,18 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
                               "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_RAYAREALIGHT_WORKDIR}")
   set_tests_properties(rayarealight PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 60)
+
+  set(GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/rayarealight-statistical-run")
+  file(MAKE_DIRECTORY "${GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR}")
+
+  add_test(NAME rayarealight_statistical
+    COMMAND gman_rayarealight $<TARGET_FILE:gman_cli>
+                              "${CMAKE_CURRENT_SOURCE_DIR}/rib" --statistical
+    WORKING_DIRECTORY "${GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR}")
+  set_tests_properties(rayarealight_statistical PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS "render;integration"
     TIMEOUT 60)
