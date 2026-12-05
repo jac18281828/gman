@@ -26,7 +26,9 @@
  * renderers beside its twin without the slab or the card; at one block of
  * pixels in the shadow the ray tracer reads within a fixed tolerance of the
  * path tracer, and its ratio to its own unshadowed reading matches the
- * prediction: (1 - F)^2 for the slab, 1 - 128/255 for the card.
+ * prediction: (1 - F)^2 for the slab, 1 - 128/255 for the card. Each render
+ * is cropped to its block grown by one pixel, the reach of the default
+ * Gaussian filter.
  */
 
 #include <array>
@@ -38,12 +40,14 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
 
 constexpr int kBlockHalfWidth = 2;
+constexpr uint32_t kFilterReach = 1;
 constexpr double kRendererTolerance = 2.0;
 constexpr double kRatioTolerance = 0.01;
 constexpr double kBareFloor = 64.0;
@@ -97,7 +101,12 @@ bool writeCardMap() {
   return ok;
 }
 
-Mean blockMean(GmanImage const& image, uint32_t centreX, uint32_t centreY) {
+PixelBlock cropOf(Scene const& scene) {
+  constexpr auto kHalf = static_cast<uint32_t>(kBlockHalfWidth);
+  return grownBlock({scene.centreX - kHalf, scene.centreY - kHalf, 2 * kHalf + 1, 2 * kHalf + 1}, kFilterReach);
+}
+
+Mean blockMean(CroppedImage const& image, uint32_t centreX, uint32_t centreY) {
   Mean mean{};
   int count = 0;
   for (int dy = -kBlockHalfWidth; dy <= kBlockHalfWidth; ++dy) {
@@ -122,12 +131,15 @@ std::string describe(Mean const& mean) {
 bool renderBlock(std::string const& gman, std::string const& ribDir, std::string const& renderer, char const* name,
                  Scene const& scene, Mean& mean) {
   std::string const tif = std::string(name) + ".tif";
+  std::string const rib = std::string(name) + ".rib";
+  auto const crop = cropOf(scene);
+  check(writeCroppedRib(ribDir + "/" + rib, rib, crop), std::string(name) + ": the fixture writes with a CropWindow");
   std::remove(tif.c_str());
-  int const status = runGman(gman, {"-r", renderer, ribDir + "/" + name + ".rib"}).exitStatus;
+  int const status = runGman(gman, {"-r", renderer, rib}).exitStatus;
   check(status == 0, renderer + " renders " + name);
-  GmanImage const image = readGmanTIFF(tif);
-  check(image.ok, renderer + " " + name + ": TIFF read back");
-  if (!image.ok) {
+  CroppedImage const image = readCroppedTIFF(tif, crop);
+  check(image.ok(), renderer + " " + name + ": TIFF read back at the cropped block's size");
+  if (!image.ok()) {
     return false;
   }
   mean = blockMean(image, scene.centreX, scene.centreY);
