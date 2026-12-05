@@ -58,6 +58,9 @@
 
 namespace {
 
+constexpr char const* kFixtureFormat = "Format 200 200 1";
+constexpr char const* kSmallFormat = "Format 100 100 1";
+
 // ---- geometry oracle, independent of the implementation under test ----
 
 std::array<double, 3> newellNormal(std::vector<GMANPoint> const& ring) {
@@ -523,9 +526,6 @@ void testUnreferencedPoints() {
 // ---- Rendering (commit 2): twin RIBs compared pixel by pixel ----
 
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
-
-constexpr char const* kFixtureFormat = "Format 200 200 1";
-constexpr char const* kSmallFormat = "Format 100 100 1";
 
 std::string writeSmallCopy(std::string const& ribDir, std::string const& name) {
   const auto copyPath = name + "_small.rib";

@@ -66,6 +66,12 @@
 
 namespace {
 
+constexpr char const* kTwinSourceFormat = "Format 200 200 1";
+constexpr char const* kSmallFormat = "Format 100 100 1";
+constexpr std::uint32_t kProbeLeftX = 45;
+constexpr std::uint32_t kProbeRightX = 55;
+constexpr std::uint32_t kProbeY = 55;
+
 // ---- geometry helpers ----
 
 double hullExtent(std::vector<GMANPoint> const& points) {
@@ -335,12 +341,6 @@ void testSubRange() {
 // ---- Rendering and texture-coordinates helpers ----
 
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
-
-constexpr char const* kTwinSourceFormat = "Format 200 200 1";
-constexpr char const* kSmallFormat = "Format 100 100 1";
-constexpr std::uint32_t kProbeLeftX = 45;
-constexpr std::uint32_t kProbeRightX = 55;
-constexpr std::uint32_t kProbeY = 55;
 
 bool writeSmallTwin(std::string const& sourcePath, std::string const& outputPath) {
   auto text = readTextFile(sourcePath);
