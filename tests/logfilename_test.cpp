@@ -54,6 +54,15 @@ std::string slurp(std::string const& path) {
   return ss.str();
 }
 
+std::string tinyFrame(std::string text) {
+  const auto format = text.find(kFixtureFormat);
+  if (format == std::string::npos) {
+    return {};
+  }
+  text.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
+  return text;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -73,13 +82,11 @@ int main(int argc, char* argv[]) {
     return 2;
   }
 
-  auto sphereContents = slurp(sphereRib);
-  const auto format = sphereContents.find(kFixtureFormat);
-  check(format != std::string::npos, "the sphere fixture names its Format");
-  if (format == std::string::npos) {
+  const auto sphereContents = tinyFrame(slurp(sphereRib));
+  check(!sphereContents.empty(), "the sphere fixture names its Format");
+  if (sphereContents.empty()) {
     return checkSummary("gman -l names its log file correctly for every path length");
   }
-  sphereContents.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
 
   struct Case {
     char const* name;
