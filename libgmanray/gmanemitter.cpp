@@ -661,33 +661,6 @@ SectorBounds sectorBounds(GMANRayDisk const& disk) {
   return bounds;
 }
 
-// How a disk draws from a receiving point: nothing from on or behind its
-// plane, which its object-space normal (0, 0, -1) faces away from; through
-// its bounding rectangle by solid angle, with rejection, nearer that
-// rectangle than kDiskNearField times the radius of a full disk of its
-// sector's area; by area beyond.
-enum class DiskStrategy { none, rectangle, area };
-
-// The one decision sample() and lightSolidAnglePdf() share, so both answer
-// the same density at the same p.
-DiskStrategy diskStrategy(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
-  const auto q = objectPoint(objectToCamera, p);
-  const auto height = static_cast<WideReal>(disk.getHeight());
-  if (!(q.getZ() < height)) {
-    return DiskStrategy::none;
-  }
-  const auto bounds = sectorBounds(disk);
-  const auto dx = q.getX() - std::clamp(q.getX(), bounds.xMin, bounds.xMax);
-  const auto dy = q.getY() - std::clamp(q.getY(), bounds.yMin, bounds.yMax);
-  const auto distance = gman::magnitude(WideVector(dx, dy, q.getZ() - height));
-  const auto equivalentRadius =
-      static_cast<WideReal>(disk.getRadius()) * std::sqrt(clampedDegrees(disk.getThetaMax()) / 360.0);
-  if (distance < kDiskNearField * equivalentRadius) {
-    return DiskStrategy::rectangle;
-  }
-  return DiskStrategy::area;
-}
-
 // The disk's bounding rectangle placed in camera space, corners in order
 // around it from (xMin, yMin).
 std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera) {
@@ -698,6 +671,44 @@ std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMa
           placedPoint(placement, {bounds.xMax, bounds.yMin, height}),
           placedPoint(placement, {bounds.xMax, bounds.yMax, height}),
           placedPoint(placement, {bounds.xMin, bounds.yMax, height})};
+}
+
+// How a disk draws from a receiving point: nothing from on or behind its
+// plane, which its object-space normal (0, 0, -1) faces away from, the side
+// planeSide decides exactly against three corners of its placed bounding
+// rectangle; through that rectangle by solid angle, with rejection, nearer it
+// than kDiskNearField times the radius of a full disk of its sector's area; by
+// area beyond.
+enum class DiskStrategy { none, rectangle, area };
+
+// Whether p lies strictly in front of the plane of the placed bounding
+// rectangle, the side its object-space normal (0, 0, -1) faces. The corners
+// wind counter-clockwise about object +z, so planeSide reads that side as -1
+// for a placement of positive determinant and as 1 for a mirrored one.
+bool inFrontOfPlacedRectangle(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
+  const auto corners = rectangleCorners(disk, objectToCamera);
+  const auto front = objectToCamera.determinant() > 0.0 ? -1 : 1;
+  return planeSide(corners[0], corners[1], corners[2], widePoint(p)) == front;
+}
+
+// The one decision sample() and lightSolidAnglePdf() share, so both answer
+// the same density at the same p.
+DiskStrategy diskStrategy(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
+  if (!inFrontOfPlacedRectangle(disk, objectToCamera, p)) {
+    return DiskStrategy::none;
+  }
+  const auto q = objectPoint(objectToCamera, p);
+  const auto height = static_cast<WideReal>(disk.getHeight());
+  const auto bounds = sectorBounds(disk);
+  const auto dx = q.getX() - std::clamp(q.getX(), bounds.xMin, bounds.xMax);
+  const auto dy = q.getY() - std::clamp(q.getY(), bounds.yMin, bounds.yMax);
+  const auto distance = gman::magnitude(WideVector(dx, dy, q.getZ() - height));
+  const auto equivalentRadius =
+      static_cast<WideReal>(disk.getRadius()) * std::sqrt(clampedDegrees(disk.getThetaMax()) / 360.0);
+  if (distance < kDiskNearField * equivalentRadius) {
+    return DiskStrategy::rectangle;
+  }
+  return DiskStrategy::area;
 }
 
 // The solid angle from p of the rectangle's triangle t, (c0, c1, c2) or (c0,
