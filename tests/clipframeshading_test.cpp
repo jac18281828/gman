@@ -43,8 +43,8 @@
  * beyond 8).
  *
  * Each frame renders under a CropWindow over the compared region grown by
- * the pixel filter's reach. The frame outside the wall is transparent black,
- * so the background is the pixel value 0.
+ * the pixel filter's reach. The narrow crop also holds a background pixel
+ * above the wall's top edge, which the test reads as the background.
  *
  * Revert check: weight GMANClipEdge::intersect's colour blend by
  * e.getAlpha() again and the frames-agree assertion goes red.
@@ -73,11 +73,14 @@ constexpr int regionX1 = 119;
 constexpr int regionY0 = 100;
 constexpr int regionY1 = 299;
 constexpr std::uint32_t filterReach = 1;
-constexpr PixelBlock narrowCrop = {regionX0, regionY0 - filterReach, regionX1 - regionX0 + 1 + filterReach,
-                                   regionY1 - regionY0 + 1 + 2 * filterReach};
+constexpr int backgroundX = 120;
+constexpr int backgroundY = 70;
+constexpr PixelBlock narrowRegionCrop = {regionX0, regionY0 - filterReach, regionX1 - regionX0 + 1 + filterReach,
+                                         regionY1 - regionY0 + 1 + 2 * filterReach};
+constexpr PixelBlock narrowCrop =
+    enclosingBlock(narrowRegionCrop, grownBlock({backgroundX, backgroundY, 1, 1}, filterReach));
 constexpr PixelBlock wideCrop =
     grownBlock({regionX0 + offsetX, regionY0 + offsetY, regionX1 - regionX0 + 1, regionY1 - regionY0 + 1}, filterReach);
-constexpr std::uint32_t background = 0;
 constexpr int backgroundMargin = 8;
 constexpr int agreeTolerance = 16;
 
@@ -110,6 +113,7 @@ int main(int argc, char* argv[]) {
     return checkSummary("clipframeshading holds");
   }
 
+  const auto background = narrow.at(backgroundX, backgroundY);
   int minFromBackground = 255;
   int largest = 0;
   for (int y = regionY0; y <= regionY1; ++y) {
