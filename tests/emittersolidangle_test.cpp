@@ -437,10 +437,12 @@ double integralOf(Case const& c) {
 }
 
 void printSummary(Case const& c, Tally const& tally) {
-  std::printf("%s: A %.6f, integral %.6f, worst b pdf %.2f and hit %.2f of their allowances, %u missed, %u at a "
-              "tangent",
-              c.label.c_str(), acceptanceOf(tally), integralOf(c), tally.worstPdf, tally.worstHit, tally.missed,
-              tally.tangentMisses);
+  std::printf("%s: A %.6f", c.label.c_str(), acceptanceOf(tally));
+  if (mode.statistical) {
+    std::printf(", integral %.6f", integralOf(c));
+  }
+  std::printf(", worst b pdf %.2f and hit %.2f of their allowances, %u missed, %u at a tangent", tally.worstPdf,
+              tally.worstHit, tally.missed, tally.tangentMisses);
   if (c.triangleSolidAngle) {
     std::printf(", worst d %.2e", tally.worstSolidAngle);
   }
