@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 name: memory
+# Pull requests and main only: an agent branch is gated by its local gates and
+# review, and its pull request runs this before it lands.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
