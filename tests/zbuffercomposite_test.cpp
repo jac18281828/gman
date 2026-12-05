@@ -30,7 +30,9 @@
  * edge composited twice; pixel (30, 100), inside the red quad alone, reads red,
  * and pixel (5, 5) the background. Os is 0, 0.5, 1 and (0.2, 0.5, 0.8), each in
  * both draw orders, and every channel reads within 3 counts, the 8-bit
- * quantization budget the ray tracer's transparency test uses.
+ * quantization budget the ray tracer's transparency test uses. Each variant
+ * renders under a CropWindow over the interior and the background pixel,
+ * grown by the pixel filter's reach.
  */
 
 #include <array>
@@ -47,17 +49,22 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
 
-constexpr std::uint32_t kImageSize = 200;
 constexpr std::uint32_t kCentre = 100;
 constexpr std::uint32_t kRedOnlyColumn = 30;
 constexpr std::uint32_t kBackgroundCorner = 5;
 constexpr std::uint32_t kInteriorFirst = 50;
 constexpr std::uint32_t kInteriorLast = 150;
+constexpr std::uint32_t kFilterReach = 1;
+constexpr PixelBlock kInterior = {kInteriorFirst, kInteriorFirst, kInteriorLast - kInteriorFirst + 1,
+                                  kInteriorLast - kInteriorFirst + 1};
+constexpr PixelBlock kBackgroundPixel = {kBackgroundCorner, kBackgroundCorner, 1, 1};
+constexpr PixelBlock kCrop = grownBlock(enclosingBlock(kInterior, kBackgroundPixel), kFilterReach);
 constexpr int kTolerance = 3;
 constexpr double kFullScale = 255.0;
 constexpr char const* kSummary = "a partly opaque surface composites over the surface behind it";
@@ -143,7 +150,7 @@ std::string variantRib(Fixture const& fixture, Opacity const& opacity, bool gree
   return head + (greenFirst ? green + red : red + green) + fixture.tail;
 }
 
-Rgba pixelOf(GmanImage const& image, std::uint32_t column, std::uint32_t row) {
+Rgba pixelOf(CroppedImage const& image, std::uint32_t column, std::uint32_t row) {
   const auto pixel = image.at(column, row);
   return {static_cast<double>(TIFFGetR(pixel)), static_cast<double>(TIFFGetG(pixel)),
           static_cast<double>(TIFFGetB(pixel)), static_cast<double>(TIFFGetA(pixel))};
@@ -170,7 +177,7 @@ struct InteriorMiss {
   std::uint32_t row = 0;
 };
 
-InteriorMiss interiorMisses(GmanImage const& image, Rgba const& expected) {
+InteriorMiss interiorMisses(CroppedImage const& image, Rgba const& expected) {
   InteriorMiss miss;
   for (std::uint32_t row = kInteriorFirst; row <= kInteriorLast; ++row) {
     for (std::uint32_t column = kInteriorFirst; column <= kInteriorLast; ++column) {
@@ -190,12 +197,13 @@ void checkVariant(std::string const& gman, std::string const& renderer, Fixture 
                   bool greenFirst, std::string const& name) {
   const auto label = std::format("{}, Os {}, {} first", renderer, opacity.label, greenFirst ? "green" : "red");
   std::remove((name + ".tif").c_str());
-  check(writeFile(name + ".rib", variantRib(fixture, opacity, greenFirst, name + ".tif")), label + ": variant written");
+  check(writeFile(name + ".rib", croppedRib(variantRib(fixture, opacity, greenFirst, name + ".tif"), kCrop)),
+        label + ": variant written under a CropWindow");
   check(runGman(gman, {"-r", renderer, name + ".rib"}).exitStatus == 0, label + ": renders");
 
-  const auto image = readGmanTIFF(name + ".tif");
-  check(image.ok && image.width == kImageSize && image.height == kImageSize, label + ": TIFF read back at 200 x 200");
-  if (!image.ok || image.width != kImageSize || image.height != kImageSize) {
+  const auto image = readCroppedTIFF(name + ".tif", kCrop);
+  check(image.ok(), label + ": TIFF read back as the cropped block");
+  if (!image.ok()) {
     return;
   }
 
