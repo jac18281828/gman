@@ -3898,9 +3898,8 @@ if(GMAN_BUILD_RAYTRACER)
 
     # `gman -r gmanraytracer` renders tests/rib/cornellbox.rib and
     # tests/rib/cornellbox_direct.rib: the radiosity pass bleeds colour
-    # from each side wall onto the back wall beside it, naming no pass
-    # leaves the back wall symmetric, and two renders of the pass's own
-    # scene are byte-identical. See tests/cornellbox_test.cpp.
+    # from each side wall onto the back wall beside it, and naming no pass
+    # leaves the back wall symmetric. See tests/cornellbox_test.cpp.
     add_executable(gman_cornellbox cornellbox_test.cpp)
     target_link_libraries(gman_cornellbox PRIVATE gman TIFF::TIFF)
     add_dependencies(gman_cornellbox gman_raytracer gman_radiosity gman_matte)

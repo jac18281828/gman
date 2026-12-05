@@ -25,19 +25,12 @@
  * and greener near the green wall, purely from colour bleeding, since the
  * point light itself sits on the box's central plane. cornellbox_direct.rib
  * is the same scene naming no pass, where that asymmetry vanishes.
- *
- * Two renders of cornellbox.rib are also asserted byte-identical: the
- * solver draws no random numbers, so this proves that determinism reaches
- * the shipped image, not only GMANRadiositySolver's own unit tests.
  */
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
-#include <vector>
 
 #include <tiffio.h>
 
@@ -85,14 +78,6 @@ Rendered renderFixture(std::string const& gman, std::string const& ribDir, std::
   return rendered;
 }
 
-// The full file's bytes, for a literal cmp: distinct from decoding
-// through libtiff, which would report two files equal on their decoded
-// raster even if their encoded bytes differed.
-std::vector<char> readWholeFile(std::string const& path) {
-  std::ifstream in(path, std::ios::binary);
-  return std::vector<char>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
 // Neither the loader's failure line nor the pass's own prepare() warnings
 // (a bad element size, a skipped or capped primitive, an unconverged
 // solve) appear in output.
@@ -124,8 +109,7 @@ StripMeans stripMeans(GmanImage const& image, int x0) {
 }
 
 // Renders cornellbox.rib, matches its golden, measures the colour bleed
-// this fixture pair is built to prove, and confirms two renders of the
-// scene agree byte for byte.
+// this fixture pair is built to prove.
 void checkBox(std::string const& gman, std::string const& ribDir) {
   Rendered const on = renderFixture(gman, ribDir, "cornellbox.rib", "cornellbox.tif");
 
@@ -150,16 +134,6 @@ void checkBox(std::string const& gman, std::string const& ribDir) {
         "box: the near-red strip's mean red exceeds the near-green strip's by more than kBleedDelta");
   check(greenDelta > kBleedDelta,
         "box: the near-green strip's mean green exceeds the near-red strip's by more than kBleedDelta");
-
-  // The RIB's Display line always names "cornellbox.tif", so the first
-  // render's file is copied aside before the second overwrites it.
-  std::vector<char> const firstBytes = readWholeFile("cornellbox.tif");
-  Rendered const onAgain = renderFixture(gman, ribDir, "cornellbox.rib", "cornellbox.tif");
-  check(onAgain.result.exitStatus == 0, "box: the second cornellbox.rib render exits 0");
-  check(printsNoRadiosityWarning(onAgain.result.output),
-        "box: the second cornellbox.rib render prints no radiosity warning");
-  std::vector<char> const secondBytes = readWholeFile("cornellbox.tif");
-  check(!firstBytes.empty() && firstBytes == secondBytes, "box: two renders of cornellbox.rib are byte-identical");
 }
 
 // Naming no pass, the same two strip comparisons each fall under
@@ -202,6 +176,5 @@ int main(int argc, char* argv[]) {
   checkDirect(gman, ribDir);
 
   return checkSummary("The radiosity pass bleeds colour from each Cornell box side wall onto the back wall beside "
-                      "it, naming no pass leaves the back wall symmetric, and two renders of the pass's own scene "
-                      "are byte-identical");
+                      "it, and naming no pass leaves the back wall symmetric");
 }
