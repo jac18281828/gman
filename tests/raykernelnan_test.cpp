@@ -81,15 +81,19 @@ GMANTransform translated(RtFloat dx, RtFloat dy, RtFloat dz) {
   return makeTransform(m);
 }
 
+GMANBBox bvhBoxOf(GMANPrimitive const& primitive) {
+  return primitive.getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+}
+
 class SolidBox : public GMANRayPrimitive {
 public:
-  SolidBox(GMANPoint const& low, GMANPoint const& high)
-      : GMANPrimitive(GMANBBox(low, high)), lo(getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor).getMin()),
-        hi(getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor).getMax()) {}
+  SolidBox(GMANPoint const& low, GMANPoint const& high) : GMANPrimitive(GMANBBox(low, high)), held(bvhBoxOf(*this)) {}
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override {
     double const origin[3] = {ray.getOrigin().getX(), ray.getOrigin().getY(), ray.getOrigin().getZ()};
     double const direction[3] = {ray.getDirection().getX(), ray.getDirection().getY(), ray.getDirection().getZ()};
+    const auto lo = held.getMin();
+    const auto hi = held.getMax();
     double const low[3] = {lo.getX(), lo.getY(), lo.getZ()};
     double const high[3] = {hi.getX(), hi.getY(), hi.getZ()};
     auto entry = static_cast<double>(ray.getTMin());
@@ -122,8 +126,7 @@ public:
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<SolidBox>(*this); }
 
 private:
-  GMANPoint lo;
-  GMANPoint hi;
+  GMANBBox held;
 };
 
 GMANBBox nanBox() {
@@ -235,7 +238,7 @@ void testDenormalComponentIsParallel() {
   for (auto i = std::size_t{0}; i < 5; ++i) {
     const auto x = (RtFloat)i * 3.0f;
     auto box = gman::make<SolidBox>(GMANPoint(x - 0.5, -0.5, -0.5), GMANPoint(x + 0.5, 0.5, 0.5));
-    const auto bvhBox = box->getBBox().padded(gman::kBBoxPadScale, gman::kBBoxPadFloor);
+    const auto bvhBox = bvhBoxOf(*box);
     const auto lo = bvhBox.getMin();
     const auto hi = bvhBox.getMax();
     rootMin = GMANPoint(std::fmin(rootMin.getX(), lo.getX()), std::fmin(rootMin.getY(), lo.getY()),

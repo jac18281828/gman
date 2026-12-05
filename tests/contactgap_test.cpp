@@ -111,7 +111,7 @@ void checkSmallReceiver() {
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
 
   auto receiver = sphereAt(maxP, 0.0f);
-  const auto M = receiver->getBBox().getMax().getZ(); // ~5, padded
+  const auto M = receiver->getBBox().getMax().getZ();
   const auto magnitude = GMANMax(maxP, M);
 
   // Window: 4*c*u*max(max|P|,M) <= g <= 0.5*kCeiling*max|P|.
