@@ -35,8 +35,8 @@
 namespace {
 
 std::vector<int> linesOf(std::string const& text) {
-  std::istringstream stream(text);
-  GMANRIBTokenize tokenizer;
+  auto stream = std::istringstream(text);
+  auto tokenizer = GMANRIBTokenize();
   auto lines = std::vector<int>();
   while (true) {
     const auto token = tokenizer.getNext(stream);
@@ -84,8 +84,8 @@ int main() {
   }
 
   {
-    std::istringstream stream("Sphere\n");
-    GMANRIBTokenize tokenizer;
+    auto stream = std::istringstream("Sphere\n");
+    auto tokenizer = GMANRIBTokenize();
     const auto first = tokenizer.getNext(stream);
     check(first.getLine() == 1, "the first token is on line 1");
     const auto end = tokenizer.getNext(stream);
@@ -93,9 +93,9 @@ int main() {
   }
 
   {
-    std::istringstream outer("Sphere\nCone\n");
-    std::istringstream inner("Disk\n");
-    GMANRIBTokenize tokenizer;
+    auto outer = std::istringstream("Sphere\nCone\n");
+    auto inner = std::istringstream("Disk\n");
+    auto tokenizer = GMANRIBTokenize();
     tokenizer.getNext(outer);
     const auto resumeAt = tokenizer.getLine();
     tokenizer.resumeAtLine(1);

@@ -45,14 +45,14 @@ namespace {
 constexpr int runBoundSeconds = 20;
 
 void writeFile(std::string const& name, std::vector<std::string> const& lines) {
-  std::ofstream out(name);
+  auto out = std::ofstream(name);
   for (auto const& line : lines) {
     out << line << '\n';
   }
 }
 
 GMANRunResult run(std::string const& gman, std::vector<std::string> const& args) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.timeoutSeconds = runBoundSeconds;
   return runGman(gman, args, options);
 }
@@ -72,8 +72,8 @@ int countOccurrences(std::string const& haystack, std::string const& needle) {
 }
 
 std::string slurp(std::string const& path) {
-  std::ifstream in(path);
-  std::stringstream text;
+  auto in = std::ifstream(path);
+  auto text = std::stringstream();
   text << in.rdbuf();
   return text.str();
 }
