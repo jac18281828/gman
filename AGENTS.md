@@ -126,7 +126,9 @@ scans the tree.
 - One `tests/<name>_test.cpp` per test, using `tests/check.h`; golden renders
   use `tests/goldenimage.h`. Register it in `tests/CMakeLists.txt` with
   `LABELS` (`render` if it runs `gman`, else `unit`) and a `TIMEOUT` of at
-  least 30.
+  least 30. A soak or build heavy by design, or too slow for the sanitizer
+  job, adds the `integration` label (`"unit;integration"`): CI runs it on a
+  push to `main` and never under the sanitizers.
 - Pin a known defect with `WILL_FAIL TRUE` asserting the wanted behavior;
   remove it with the fix.
 - Regenerate a golden image only for a reviewed behavior change, and say so
