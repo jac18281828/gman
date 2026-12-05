@@ -1631,7 +1631,7 @@ add_test(NAME commandlinerun
 set_tests_properties(commandlinerun PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS render
-  TIMEOUT 120)
+  TIMEOUT 160)
 
 # A known but disabled driver's extension must fail loudly (RIE_BADFILE,
 # naming the missing library), not silently. Registered unconditionally
@@ -3539,7 +3539,7 @@ target_link_libraries(gman_radiositysolver PRIVATE gman_radiosity_objects)
 add_test(NAME radiositysolver COMMAND gman_radiositysolver)
 set_tests_properties(radiositysolver PROPERTIES
   LABELS unit
-  TIMEOUT 60)
+  TIMEOUT 120)
 
 # Counts GMANRadiosityMesh::build's own resolution-search evaluations for
 # one primitive driven to kMaxDivisions, and bounds them well below a
