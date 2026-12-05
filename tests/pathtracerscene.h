@@ -69,6 +69,8 @@ inline constexpr RtFloat kFloorZMax = 17.0f;
 // should hit.
 inline constexpr double kEdgeMargin = 1.0;
 
+inline constexpr RtInt kDirectResolution = 81;
+
 inline GMANOptions::ScreenWindowStruct squareScreenWindow() {
   auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0f;
@@ -187,24 +189,23 @@ inline GMANColor analyticExpected(gman::VSPerspective& viewingSys, int px, int p
   return GMANColor((RtFloat)(sum[0] / n), (RtFloat)(sum[1] / n), (RtFloat)(sum[2] / n));
 }
 
-// Renders the floor, Kd 1 and Cs 0.5 so rho = 0.5, lit by lights, at 81 x
-// 81 and N = 64, and reports each measured pixel's residual (pixel -
-// expected) per channel, plus the count measured.
-inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& lights, std::vector<double> residuals[3],
-                                      std::vector<double> expectedByChannel[3], std::size_t& measuredCount,
-                                      std::size_t& droppedCount) {
-  constexpr RtInt kRes = 81;
+// Renders the floor, Kd 1 and Cs 0.5 so rho = 0.5, lit by lights, at
+// resolution x resolution and N = 64, and reports each measured pixel's
+// residual (pixel - expected) per channel, plus the count measured.
+inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& lights, RtInt resolution,
+                                      std::vector<double> residuals[3], std::vector<double> expectedByChannel[3],
+                                      std::size_t& measuredCount, std::size_t& droppedCount) {
   constexpr RtFloat kReflectance = 0.5f;
   constexpr RtInt kSamples = 64;
 
   auto options = GMANOptions();
-  options.setFormat(kRes, kRes, 1.0f);
+  options.setFormat(resolution, resolution, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
   options.setPathtracerSamples(kSamples);
 
   const auto identity = GMANMatrix4();
-  auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  auto viewingSys = gman::VSPerspective(resolution, resolution, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
 
   auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
@@ -217,15 +218,15 @@ inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& light
   floor->setAppearance(appearance);
   builder.add(std::move(floor));
 
-  auto frameBuffer = GMANFrameBuffer(kRes, kRes, options.getBackground());
+  auto frameBuffer = GMANFrameBuffer(resolution, resolution, options.getBackground());
   const auto attr = GMANAttributes();
   const auto world = std::move(builder).freeze();
   renderer.render(world, &frameBuffer, &viewingSys, options, attr);
   droppedCount = renderer.droppedPathCount();
 
   measuredCount = 0;
-  for (auto py = 0; py < kRes; ++py) {
-    for (auto px = 0; px < kRes; ++px) {
+  for (auto py = 0; py < resolution; ++py) {
+    for (auto px = 0; px < resolution; ++px) {
       if (!pixelMeasured(viewingSys, px, py)) {
         continue;
       }

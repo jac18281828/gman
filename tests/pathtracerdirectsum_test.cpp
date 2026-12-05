@@ -74,7 +74,7 @@ void testTwoLights() {
   std::vector<double> expected[3];
   auto measured = std::size_t{0};
   auto dropped = std::size_t{0};
-  renderAndCollectResiduals(lights, residuals, expected, measured, dropped);
+  renderAndCollectResiduals(lights, kDirectResolution, residuals, expected, measured, dropped);
   check(dropped == 0, "two lights: droppedPathCount() is 0");
 
   check(measured >= kMinMeasuredPixels, "two lights: at least 400 pixels measured");

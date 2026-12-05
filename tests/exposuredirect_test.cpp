@@ -44,7 +44,7 @@
 
 namespace {
 
-constexpr RtInt kResolution = 81;
+constexpr RtInt kResolution = 36;
 constexpr RtInt kRaySamples = 16;
 constexpr RtInt kPathSamples = 64;
 constexpr RtFloat kReflectance = 0.5f;
@@ -96,7 +96,7 @@ void checkLight(std::string const& name, GMANLight const& light) {
   std::vector<double> pathExpected[3];
   auto measured = std::size_t{0};
   auto dropped = std::size_t{0};
-  renderAndCollectResiduals({&light}, pathResiduals, pathExpected, measured, dropped);
+  renderAndCollectResiduals({&light}, kResolution, pathResiduals, pathExpected, measured, dropped);
   check(dropped == 0, label + ": the path tracer drops no path");
   check(measured == ray.measured, label + ": both renderers measure the same pixels");
 

@@ -59,7 +59,7 @@ void testOneLight() {
     std::vector<double> expected[3];
     std::size_t measured = 0;
     std::size_t dropped = 0;
-    renderAndCollectResiduals(lights, residuals, expected, measured, dropped);
+    renderAndCollectResiduals(lights, kDirectResolution, residuals, expected, measured, dropped);
     check(dropped == 0, std::string("one light, ") + c.name + ": droppedPathCount() is 0");
 
     check(measured >= kMinMeasuredPixels, std::string("one light, ") + c.name + ": at least 400 pixels measured");
