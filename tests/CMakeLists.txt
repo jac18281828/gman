@@ -4593,11 +4593,12 @@ set_tests_properties(pathtracerdirect PROPERTIES
   TIMEOUT 30)
 
 # Next-event estimation on the floor scene: two point lights sum their own
-# terms, and the removed Option "pathtracer" "string ambient" warns once and
-# leaves a floor under an ambientlight reading Ka * Cs * L, and a floor under
-# no ambient light renders as under a dark ambientlight while a lit one adds
-# Ka * Cs * L. Linked against gman_pathtracer_objects, which still compiles
-# GMANPathtraceRenderer itself.
+# terms, checked by pathtracerdirectsum_statistical; the removed Option
+# "pathtracer" "string ambient" leaves a floor under an ambientlight reading
+# Ka * Cs * L, and a floor under no ambient light renders as under a dark
+# ambientlight while a lit one adds Ka * Cs * L, checked by
+# pathtracerdirectsum. Linked against gman_pathtracer_objects, which still
+# compiles GMANPathtraceRenderer itself.
 # See tests/pathtracerdirectsum_test.cpp.
 add_executable(gman_pathtracerdirectsum pathtracerdirectsum_test.cpp)
 target_link_libraries(gman_pathtracerdirectsum PRIVATE gman gman_internal_headers gman_pathtracer_objects)
@@ -4607,6 +4608,12 @@ add_test(NAME pathtracerdirectsum COMMAND gman_pathtracerdirectsum)
 set_tests_properties(pathtracerdirectsum PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
+  TIMEOUT 30)
+
+add_test(NAME pathtracerdirectsum_statistical COMMAND gman_pathtracerdirectsum --statistical)
+set_tests_properties(pathtracerdirectsum_statistical PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS "unit;integration"
   TIMEOUT 30)
 
 # A shinymetal sphere with an environment map, lit by an ambientlight alone:

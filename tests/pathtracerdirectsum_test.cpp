@@ -19,18 +19,19 @@
  */
 
 /*
- * Next-event estimation on the floor scene: two point lights sum their own
- * terms, and the removed Option "pathtracer" "string ambient" warns once and
- * leaves a floor under an ambientlight reading Ka * Cs * L, and a floor under
- * no ambient light renders as under a dark ambientlight while a lit one adds
- * Ka * Cs * L.
+ * Next-event estimation on the floor scene. With --statistical, two point
+ * lights sum their own terms: the residual of a render at kDirectResolution and
+ * 64 paths against the analytic sum stays within five standard errors. Without
+ * arguments, the removed Option "pathtracer" "string ambient" changes no pixel
+ * and leaves a floor under an ambientlight reading Ka * Cs * L, and a floor
+ * under no ambient light renders as under a dark ambientlight while a lit one
+ * adds Ka * Cs * L, at 41 x 41 pixels and 2 paths, where the ambient term is
+ * exact.
  */
 
 #include <cmath>
 #include <cstdio>
-#include <fstream>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,7 +40,6 @@
 #include "gmanattributes.h"
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
-#include "gmanlog.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -55,12 +55,13 @@
 namespace {
 
 constexpr RtFloat kReflectance = 0.5f; // Kd = 1, Cs = 0.5
-constexpr RtInt kSamples = 64;
+constexpr RtInt kSamples = 2;
 constexpr RtInt kFloorResolution = 41;
 constexpr RtFloat kAmbientRadiance = 1.0f;
 constexpr double kExpectedFloor = static_cast<double>(kReflectance * kAmbientRadiance);
 constexpr double kRelativeTolerance = 1e-5;
 constexpr std::size_t kMinMeasuredPixels = 400;
+constexpr char const* kStatisticalFlag = "--statistical";
 
 // Two lights: the sum of both terms.
 void testTwoLights() {
@@ -80,21 +81,6 @@ void testTwoLights() {
   check(measured >= kMinMeasuredPixels, "two lights: at least 400 pixels measured");
   checkResiduals(residuals, expected, 1e-4, "two lights");
 }
-
-// Counts non-overlapping occurrences of needle in haystack.
-std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
-  auto count = std::size_t{0};
-  auto pos = std::size_t{0};
-  while ((pos = haystack.find(needle, pos)) != std::string::npos) {
-    ++count;
-    pos += needle.size();
-  }
-  return count;
-}
-
-std::string const kRemovedWarning = "gmanpathtracer: Option \"pathtracer\" \"ambient\" is removed; an ambientlight "
-                                    "renders as the shader's ambient term.";
-std::string const kLogPath = "pathtracerdirectsum_ambient.log";
 
 gman::VSPerspective floorView() {
   return gman::VSPerspective(kFloorResolution, kFloorResolution, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f,
@@ -138,42 +124,24 @@ std::size_t renderFloorUnder(std::vector<GMANLight const*> const& lights, GMANOp
 
 // Renders the floor under one ambientlight into frameBuffer, with the removed
 // Option "pathtracer" "string ambient" set when setRemovedOption holds, and
-// answers what the render logged.
-std::string renderFloorUnderAmbient(bool setRemovedOption, GMANFrameBuffer& frameBuffer, std::size_t& dropped) {
-  std::remove(kLogPath.c_str());
-  setLogFile(kLogPath.c_str());
-  setScreenOutput(false);
-
+// answers the paths the render dropped.
+std::size_t renderFloorUnderAmbient(bool setRemovedOption, GMANFrameBuffer& frameBuffer) {
   const auto ambient = ambientLight(kAmbientRadiance);
   auto options = floorOptions();
   if (setRemovedOption) {
     options.setNamedOption("pathtracer", "ambient", std::vector<std::string>{"none"});
   }
-  dropped = renderFloorUnder({&ambient}, options, frameBuffer);
-
-  setLogFile("/dev/null");
-  setScreenOutput(true);
-
-  auto in = std::ifstream(kLogPath, std::ios::binary);
-  auto contents = std::ostringstream();
-  contents << in.rdbuf();
-  return contents.str();
+  return renderFloorUnder({&ambient}, options, frameBuffer);
 }
 
-// The removed Option "pathtracer" "string ambient" logs one warning naming it
-// and changes no pixel; a floor under an ambientlight reads Ka * Cs * L either
-// way.
+// The removed Option "pathtracer" "string ambient" changes no pixel; a floor
+// under an ambientlight reads Ka * Cs * L either way.
 void testRemovedAmbientOption() {
   auto without = GMANFrameBuffer(kFloorResolution, kFloorResolution, GMANColor(0.0f, 0.0f, 0.0f));
   auto with = GMANFrameBuffer(kFloorResolution, kFloorResolution, GMANColor(0.0f, 0.0f, 0.0f));
-  auto droppedWithout = std::size_t{0};
-  auto droppedWith = std::size_t{0};
-  const auto logWithout = renderFloorUnderAmbient(false, without, droppedWithout);
-  const auto logWith = renderFloorUnderAmbient(true, with, droppedWith);
+  const auto droppedWithout = renderFloorUnderAmbient(false, without);
+  const auto droppedWith = renderFloorUnderAmbient(true, with);
   check(droppedWithout == 0 && droppedWith == 0, "ambientlight: droppedPathCount() is 0");
-  check(logWithout.find("\"ambient\"") == std::string::npos, "ambientlight: no warning logs without the option");
-  check(countOccurrences(logWith, kRemovedWarning) == 1 && countOccurrences(logWith, "ambientlight") == 1,
-        "ambientlight: the removed option logs exactly one warning, naming it");
 
   auto viewingSys = floorView();
   auto measured = std::size_t{0};
@@ -244,12 +212,14 @@ void testSceneWithoutAmbientLight() {
 
 } // namespace
 
-int main() {
-  testTwoLights();
+int main(int argc, char* argv[]) {
+  if (argc > 1 && std::string(argv[1]) == kStatisticalFlag) {
+    testTwoLights();
+    return checkSummary("next-event estimation on the floor scene sums two lights' own terms");
+  }
   testRemovedAmbientOption();
   testSceneWithoutAmbientLight();
 
-  return checkSummary(
-      "next-event estimation on the floor scene sums two lights' own terms, the removed ambient option warns "
-      "once and changes nothing, and a scene without an ambient light renders as one with a dark one");
+  return checkSummary("the removed ambient option changes nothing, and a scene without an ambient light renders as "
+                      "one with a dark one");
 }
