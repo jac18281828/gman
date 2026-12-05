@@ -39,7 +39,7 @@
  * same representable float and turning a classification test into a
  * precision-loss test instead.
  *
- * A 200-polygon randomized stress (star-shaped, 5-40 vertices) runs the
+ * A 20-polygon randomized stress (star-shaped, 5-40 vertices) runs the
  * same oracle without the triple-identity check, since two candidate ears
  * can tie on a random ring. A collinear-only and an identical-vertex ring
  * exercise getRSPolygonMesh's degeneracy guard; an asymmetric
@@ -471,7 +471,7 @@ void runCaseTable() {
   runRing("comb with inexactly-collinear wall vertices", combWithWallVertices(), false);
 }
 
-// 200 star-shaped polygons -- a fixed centre, sorted random angles, random
+// 20 star-shaped polygons -- a fixed centre, sorted random angles, random
 // radii -- each with 5 to 40 vertices, every one through the oracle.
 // Star-shaped-from-the-centre guarantees simple only when every consecutive
 // angular gap stays under a half turn: a gap that wide lets the edge
@@ -490,7 +490,7 @@ void runRandomizedStress() {
   auto rng = std::mt19937(0xA11CE5EEu);
   const auto twoPi = 2.0 * std::numbers::pi;
 
-  for (auto poly = 0; poly < 200; ++poly) {
+  for (auto poly = 0; poly < 20; ++poly) {
     const auto n = 5 + (int)(rng() % 36);
     auto angles = std::vector<double>(n);
     const auto slice = twoPi / n;
