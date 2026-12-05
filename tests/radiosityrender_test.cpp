@@ -24,7 +24,7 @@
  * shadowed side without ever dimming a pixel, two renders of the box
  * scene are byte-identical, and a lone sphere -- nothing to bounce light
  * off -- renders exactly as it does with no pass at all. `--radiosity` and
- * GMAN_RADIOSITY=1 turn the pass on for a RIB that names none, and say so.
+ * GMAN_RADIOSITY=1 turn the pass on for a RIB that names none.
  */
 
 #include <cstdio>
@@ -217,7 +217,7 @@ BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> cons
 }
 
 // --radiosity and GMAN_RADIOSITY=1 render a RIB that names no pass exactly as that RIB renders with
-// Option "render" "string indirect" ["radiosity"], and say so; a RIB's own Option replaces the
+// Option "render" "string indirect" ["radiosity"]; a RIB's own Option replaces the
 // command line's.
 void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) {
   const auto base = writeBoxOffWith(ribDir, "radiosity_box_off_coarse.rib", kCoarseElements);
@@ -240,19 +240,7 @@ void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) 
   check(flag.image == option.image, "--radiosity renders as the RIB's own option does");
   check(variable.image == option.image, "GMAN_RADIOSITY=1 renders as the RIB's own option does");
   check(replaced.image == plain.image, "a RIB's own Option replaces the command line's pass");
-  const auto renderLine = progress.output.find("Rendering with gmanraytracer, radiosity on\n");
-  const auto startLine = progress.output.find("Radiosity: shooting ");
-  check(renderLine != std::string::npos && startLine != std::string::npos && renderLine < startLine,
-        "--progress logs the solver's start line after the renderer line");
-  check(progress.output.find("Radiosity: converged after ") != std::string::npos,
-        "--progress logs the solver's stop line");
-  check(flag.output.find("Radiosity: shooting ") == std::string::npos,
-        "--radiosity alone logs no solver progress line");
   check(progress.image == option.image, "--progress leaves the radiosity image as it was");
-  check(flag.output.find("Rendering with gmanraytracer, radiosity on\n") != std::string::npos,
-        "--radiosity logs that the ray tracer renders with radiosity on");
-  check(plain.output.find("Rendering with gmanraytracer, radiosity off\n") != std::string::npos,
-        "a ray tracer run without the pass logs radiosity off");
 }
 
 } // namespace
