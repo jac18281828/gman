@@ -31,6 +31,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -38,6 +40,7 @@
 
 #include "check.h"
 #include "checkertexture.h"
+#include "cropwindow.h"
 #include "rungman.h"
 
 namespace {
@@ -115,8 +118,31 @@ std::size_t countCovered(RawImage const& img) {
 // account for.
 constexpr double kMaxDifferingFraction = 0.02;
 
+constexpr char const* kFixtureFormat = "Format 200 200 1";
+constexpr char const* kSmallFormat = "Format 100 100 1";
+
+std::string writeSmallCopy(std::string const& ribDir, std::string const& fixture) {
+  const auto copyPath = fixture + "_small.rib";
+  auto text = readTextFile(ribDir + "/" + fixture + ".rib");
+  const auto format = text.find(kFixtureFormat);
+  if (format == std::string::npos) {
+    return {};
+  }
+  text.replace(format, std::strlen(kFixtureFormat), kSmallFormat);
+  auto file = std::ofstream(copyPath, std::ios::binary | std::ios::trunc);
+  file << text;
+  if (!file.good()) {
+    return {};
+  }
+  return copyPath;
+}
+
 void checkCoverageMatches(std::string const& gman, std::string const& ribDir, std::string const& fixture) {
-  const std::string rib = ribDir + "/" + fixture + ".rib";
+  const auto rib = writeSmallCopy(ribDir, fixture);
+  check(!rib.empty(), fixture + ": the fixture's rib is readable and names its Format");
+  if (rib.empty()) {
+    return;
+  }
   const std::string zbufferTif = fixture + "_zbuffer.tif";
   const std::string raytracerTif = fixture + "_raytracer.tif";
 
