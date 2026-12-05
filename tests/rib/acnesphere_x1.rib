@@ -7,7 +7,7 @@
 ## before scale-dependent self-shadow acne can tell the renders apart.
 ## Not third-party.
 Display "acnesphere_x1.tif" "file" "rgba"
-Format 400 400 1
+Format 100 100 1
 Projection "perspective" "fov" [45]
 Clipping 0.5 50
 Translate 0 0 5
