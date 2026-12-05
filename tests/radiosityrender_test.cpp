@@ -193,7 +193,6 @@ std::string writeBoxOffWith(std::string const& ribDir, std::string const& scratc
 
 struct BoxOffRender {
   std::vector<char> image;
-  std::string output;
 };
 
 // Progress lines begin with "Radiosity:" as the pass's warnings do, so a render that asks for them
@@ -213,7 +212,7 @@ BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> cons
   } else {
     check(printsNoRadiosityWarning(result.output), name + " prints no radiosity warning");
   }
-  return {readWholeFile(kBoxOffImage), result.output};
+  return {readWholeFile(kBoxOffImage)};
 }
 
 // --radiosity and GMAN_RADIOSITY=1 render a RIB that names no pass exactly as that RIB renders with
