@@ -23,8 +23,9 @@
  * and fixture, gman renders the fixture directly and again through the
  * clonerender plugin, which renders a clone two generations from the scene
  * after the first clone has died; both exit 0 and write the same TIFF byte
- * for byte. Each fixture renders as a small copy of itself, at a tenth of its
- * frame and at a few path-tracer samples, since equality holds at any size.
+ * for byte. Each fixture renders as a small copy of itself, at the size
+ * `kPairs` gives and at a few path-tracer samples, since equality holds at any
+ * size.
  */
 
 #include <cstdint>
