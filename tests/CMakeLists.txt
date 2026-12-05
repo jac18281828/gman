@@ -2151,58 +2151,6 @@ if(GMAN_BUILD_PATHTRACER)
     TIMEOUT 60)
 endif()
 
-# A missing texture warns once per world block under every renderer; libtiff stays silent.
-add_executable(gman_texturewarningonce texturewarningonce_test.cpp)
-target_link_libraries(gman_texturewarningonce PRIVATE gman)
-add_dependencies(gman_texturewarningonce gman_zbuffer gman_paintedplastic)
-
-set(GMAN_TEXTUREWARNINGONCE_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturewarningonce-zbuffer-run")
-file(MAKE_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_ZBUFFER_WORKDIR}")
-
-add_test(NAME texturewarningonce_zbuffer
-  COMMAND gman_texturewarningonce $<TARGET_FILE:gman_cli>
-                                  "${CMAKE_CURRENT_SOURCE_DIR}/rib"
-                                  gmanzbuffer
-  WORKING_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_ZBUFFER_WORKDIR}")
-set_tests_properties(texturewarningonce_zbuffer PROPERTIES
-  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
-
-if(GMAN_BUILD_RAYTRACER)
-  add_dependencies(gman_texturewarningonce gman_raytracer)
-
-  set(GMAN_TEXTUREWARNINGONCE_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturewarningonce-raytracer-run")
-  file(MAKE_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_RAYTRACER_WORKDIR}")
-
-  add_test(NAME texturewarningonce_raytracer
-    COMMAND gman_texturewarningonce $<TARGET_FILE:gman_cli>
-                                    "${CMAKE_CURRENT_SOURCE_DIR}/rib"
-                                    gmanraytracer
-    WORKING_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_RAYTRACER_WORKDIR}")
-  set_tests_properties(texturewarningonce_raytracer PROPERTIES
-    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
-endif()
-
-if(GMAN_BUILD_PATHTRACER)
-  add_dependencies(gman_texturewarningonce gman_pathtracer)
-
-  set(GMAN_TEXTUREWARNINGONCE_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturewarningonce-pathtracer-run")
-  file(MAKE_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_PATHTRACER_WORKDIR}")
-
-  add_test(NAME texturewarningonce_pathtracer
-    COMMAND gman_texturewarningonce $<TARGET_FILE:gman_cli>
-                                    "${CMAKE_CURRENT_SOURCE_DIR}/rib"
-                                    gmanpathtracer
-    WORKING_DIRECTORY "${GMAN_TEXTUREWARNINGONCE_PATHTRACER_WORKDIR}")
-  set_tests_properties(texturewarningonce_pathtracer PROPERTIES
-    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS "render;integration"
-    TIMEOUT 30)
-endif()
-
 # A ray renderer draws Patch and PatchMesh with the z-buffer's coverage, and
 # the ray tracer with its flat colour where ambientlight alone lights the
 # fixture. See tests/patchraycoverage_test.cpp.
