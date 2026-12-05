@@ -1,6 +1,8 @@
 # GMAN — Realistic RenderMan Renderer
 
 [![ci](https://github.com/jac18281828/gman/actions/workflows/ci.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/ci.yml)
+[![memory](https://github.com/jac18281828/gman/actions/workflows/memory.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/memory.yml)
+[![clang-tidy](https://github.com/jac18281828/gman/actions/workflows/clang-tidy.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/clang-tidy.yml)
 
 Begun in [1999](https://gman-toolkit.sourceforge.net), revived in [2026](https://2ad.com/gman.html).
 
@@ -111,10 +113,10 @@ the file.
 The materials scene grew into its own example,
 [still-life-material](https://github.com/jac18281828/still-life-material).
 
-[![gman's path-traced still life: a gold-leaf ball, a glass ball, a potted cactus, a mirror ball and a blue torus on a marble floor](samples/still-life.png)](https://github.com/jac18281828/still-life-material)
+[![gman's path-traced still life: a gold-leaf ball, a glass ball, a potted cactus, a mirror ball and a blue torus on a marble floor](https://raw.githubusercontent.com/jac18281828/still-life-material/main/images/still-life.png)](https://github.com/jac18281828/still-life-material)
 
-The picture is from `make hq` in that repository, 2,048 paths a pixel at 1920 by 1200, scaled to
-1280 by 800. `still-life-material` also demonstrates a custom shader for the gold leaf.
+The picture is that repository's own, from its `make shot=hq`. `still-life-material` also
+demonstrates a custom shader for the gold leaf.
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 log one line per whole percent finished, with the time elapsed and an estimate of the time left.
@@ -183,7 +185,8 @@ AttributeEnd
 
 ## What GMAN renders
 
-- **Renderers.** The default `gmanzbuffer`, `gmanraytracer` and `gmanpathtracer`.
+- **Renderers.** The default `gmanzbuffer`, `gmanraytracer`, `gmanraytracer` with radiosity
+  (`gman --radiosity`) and `gmanpathtracer`.
 - **Geometry.** Polygons, the seven quadrics, and bilinear and bicubic patches under every renderer;
   NURBS patches under the z-buffer. Per-vertex `"N"` shades smoothly.
 - **Surfaces.** `matte`, `plastic`, `metal`, `shinymetal`, `glass`, `mirror` and `paintedplastic`,
@@ -386,15 +389,20 @@ doc/           the 1999 design document
 
 `tests/rib/` holds 242 more scenes, the test suite's own and its corpus.
 
-## Related projects
+## Example projects
 
-Two scene repositories build against an installed gman and show a RenderMan project end to end,
-from RIB to finished render:
+Three scene repositories build against an installed gman and take a RenderMan project from RIB to
+finished render. Each README shows how to render it.
 
 - [still-life-material](https://github.com/jac18281828/still-life-material), the path-traced still
   life above, with its procedural textures and an out-of-tree gold-leaf shader.
 - [venus](https://github.com/jac18281828/venus), the Birth of Venus as a dense triangle mesh, with
   several shots, a turntable animation and a timing of the z-buffer against the ray tracer.
+- [teapot](https://github.com/jac18281828/teapot), the Utah teapot in RenderMan, path traced.
+
+[![Venus in her sundress on the plinth, from the venus project](https://raw.githubusercontent.com/jac18281828/venus/main/docs/full.png)](https://github.com/jac18281828/venus)
+
+[![The Utah teapot on display in Mountain View, from the teapot project](https://raw.githubusercontent.com/jac18281828/teapot/main/docs/museum.png)](https://github.com/jac18281828/teapot)
 
 ## Further reading
 
