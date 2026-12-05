@@ -33,6 +33,7 @@
 #include <utility>
 
 #include "gmanerror.h"
+#include "gmanerrorlocation.h"
 #include "gmanlog.h"
 #include "ri.h"
 
@@ -43,6 +44,13 @@ RtInt RiLastError;
 namespace {
 
 thread_local gman::SourceLocation publishedAt;
+
+std::string locationPrefix() {
+  if (!publishedAt.known()) {
+    return std::string();
+  }
+  return std::format("{}:{}: ", publishedAt.file, publishedAt.line);
+}
 
 } // namespace
 
@@ -167,10 +175,7 @@ static RtVoid print(RtInt code, RtInt severity, const char* msg) {
     break;
   }
   if (logEnabled(level)) {
-    auto where = std::string();
-    if (publishedAt.known()) {
-      where = std::format("{}:{}: ", publishedAt.file, publishedAt.line);
-    }
+    const auto where = locationPrefix();
     logWrite(level, std::format("{}{}{}-- {}", where, sev, cd, msg));
   }
 }

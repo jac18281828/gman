@@ -49,6 +49,7 @@
 
 #include "gmandictionary.h"
 #include "gmanerror.h"
+#include "gmanerrorlocation.h"
 #include "gmanlog.h"
 #include "gmanrenderman.h"
 #include "gmanribparse.h"

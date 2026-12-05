@@ -58,11 +58,6 @@ public:
   LocationScope& operator=(LocationScope const&) = delete;
 };
 
-// Moves the calling thread's published location to another line of its file.
-GMAN_EXPORT void publishLine(int line);
-
-GMAN_EXPORT SourceLocation const& publishedLocation();
-
 } // namespace gman
 
 class GMAN_EXPORT GMANError {
