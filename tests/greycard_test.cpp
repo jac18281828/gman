@@ -23,7 +23,7 @@
  * 90% grey, in an empty scene facing the camera. Each patch's linear value is
  * Cs * (Ka * ambient + Kd * (sun + point * cos(theta) / d^2)), and Exposure 1
  * 2.2 turns it into round(255 * v^(1/2.2)). The named renderer, through the
- * gman binary, must read the mean of a box of at most 21 x 21 pixels at each
+ * gman binary, must read the mean of a 5 x 5 pixel box at each
  * patch's centre within one 8-bit level of that value in every channel. With
  * a third argument of "radiosity" the card renders through a frame file that
  * names the radiosity pass, which must print no warning.
@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <string>
 
@@ -68,8 +69,8 @@ constexpr Card kCards[] = {
 
 constexpr Patch kPatches[] = {{"black", -1.1, 0.04}, {"grey", 0, 0.18}, {"white", 1.1, 0.9}};
 
-constexpr std::uint32_t kWidth = 600;
-constexpr std::uint32_t kHeight = 300;
+constexpr std::uint32_t kWidth = 200;
+constexpr std::uint32_t kHeight = 100;
 constexpr RtFloat kFovDegrees = 40;
 constexpr RtFloat kCameraDistance = 5;
 constexpr RtFloat kPointDepth = 3;
@@ -77,7 +78,7 @@ constexpr RtFloat kSunCosine = 1;
 constexpr RtFloat kGamma = 2.2;
 constexpr RtFloat kLevels = 255;
 constexpr RtFloat kTolerance = 1;
-constexpr std::uint32_t kBoxHalfWidth = 10;
+constexpr std::uint32_t kBoxHalfWidth = 2;
 constexpr char const* kChannels[] = {"r", "g", "b"};
 constexpr char const* kFrame = "greycard_frame.rib";
 constexpr char const* kRadiosityOption = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
@@ -188,7 +189,7 @@ int main(int argc, char* argv[]) {
 
   const auto picture = readGmanTIFF(image);
   const auto readable = picture.ok && picture.width == kWidth && picture.height == kHeight;
-  check(readable, image + " reads back at 600 x 300");
+  check(readable, std::format("{} reads back at {} x {}", image, kWidth, kHeight));
   if (!readable) {
     return checkSummary("");
   }

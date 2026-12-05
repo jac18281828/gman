@@ -1,7 +1,7 @@
 ## Grey card: ambient, inside a closed black box. The 18% patch reads 0.18 linear, 117.
-Format 600 300 1
+Format 200 100 1
 Display "greycard_ambient_box.tif" "file" "rgb"
-PixelSamples 4 4
+PixelSamples 1 1
 Exposure 1 2.2
 Clipping 0.5 50
 Projection "perspective" "fov" [40]

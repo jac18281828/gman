@@ -1,7 +1,7 @@
 ## Grey card: ambient, Ka 0.5. The 18% patch reads 0.09 linear, 85 at gamma 2.2.
-Format 600 300 1
+Format 200 100 1
 Display "greycard_ambient_ka.tif" "file" "rgb"
-PixelSamples 4 4
+PixelSamples 1 1
 Exposure 1 2.2
 Clipping 0.5 50
 Projection "perspective" "fov" [40]

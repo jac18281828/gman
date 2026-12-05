@@ -42,7 +42,7 @@ printf 'Option "render" "string indirect" ["radiosity"]\nReadArchive "greycard_s
 gman -r gmanraytracer frame.rib
 ```
 
-`tests/greycard_test.cpp` renders every card under all four renderers and holds the mean of a 21 × 21 pixel box at each
+`tests/greycard_test.cpp` renders every card under all four renderers and holds the mean of a 5 × 5 pixel box at each
 patch's centre to its target within one 8-bit level.
 
 ## The path tracer's two pins
