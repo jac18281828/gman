@@ -69,6 +69,8 @@ RtInt toRtInt(RtFloat value) {
   return static_cast<RtInt>(GMANClamp<RtFloat>(value, kSmallest, kLargest));
 }
 
+RtInt toRoundedRtInt(RtFloat value) { return toRtInt(std::round(value)); }
+
 } // namespace
 
 GMANOptions::OutputDefaults GMANOptions::outputDefaults = {GMANDisplayXRES, GMANDisplayYRES, GMANDisplayPAR};
@@ -192,14 +194,17 @@ const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow() const {
 
 const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
   RasterInfo ri;
-  FormatStruct f = getFormat();
-  RtFloat farDist = getFrameAspectRatio();
-  if (farDist >= 1) {
-    ri.xres = toRtInt(f.yres * farDist / f.pixelAspectRatio);
+  const auto f = getFormat();
+  const auto farDist = getFrameAspectRatio();
+  if (frameAspectRatio == -1 && !std::isnan(f.pixelAspectRatio)) {
+    ri.xres = f.xres;
+    ri.yres = f.yres;
+  } else if (farDist >= 1) {
+    ri.xres = toRoundedRtInt(f.yres * farDist / f.pixelAspectRatio);
     ri.yres = f.yres;
   } else {
     ri.xres = f.xres;
-    ri.yres = toRtInt(f.xres * farDist / f.pixelAspectRatio);
+    ri.yres = toRoundedRtInt(f.xres * f.pixelAspectRatio / farDist);
   }
   ri.rxmin = toRtInt(ceil(f.xres * cropWindow.xmin));
   ri.rxmax = toRtInt(ceil(f.xres * cropWindow.xmax - 1));

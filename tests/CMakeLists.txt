@@ -1985,8 +1985,7 @@ add_test(NAME rasterinfo COMMAND gman_rasterinfo)
 set_tests_properties(rasterinfo PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
-  TIMEOUT 30
-  WILL_FAIL TRUE)
+  TIMEOUT 30)
 
 # GMANOptions::setPixelSamples stores a rounded count in [1, 16] and a NaN as
 # 1, whether the count comes through RiPixelSamples or straight into the
@@ -5747,8 +5746,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   set_tests_properties(portraitframe PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 30
-    WILL_FAIL TRUE)
+    TIMEOUT 30)
 endif()
 
 # GMANRIBTokenize::getNext stamps each token with the line of its first
