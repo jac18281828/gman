@@ -324,6 +324,15 @@ private:
   std::chrono::steady_clock::time_point start;
 };
 
+// One LOGLVL_DEBUG line for a shot just fired: its number, the shooter's side
+// index, its share of the unshot power before it, that unshot power as a
+// fraction of the direct power, and the seconds the shot took.
+void traceShot(std::size_t shot, std::size_t side, gman::WideReal share, gman::WideReal unshotFraction,
+               std::chrono::duration<gman::WideReal> seconds) {
+  debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", shot, side, share,
+        unshotFraction, seconds.count());
+}
+
 // H_ind = H - H_d per side.
 std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance, std::vector<GMANColor> const& direct) {
   auto indirect = std::vector<GMANColor>(irradiance.size());
@@ -680,9 +689,14 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
     }
 
     const auto shot = unshot[pick.side];
+    const auto shotStart = std::chrono::steady_clock::now();
     unshot[pick.side] = GMANColor();
     fireShot(mesh, occluder, receivers, shootsItself, reflectance, samples, pick.side, shot, solution, unshot, workers);
     ++solution.shotCount;
+    if (logEnabled(LOGLVL_DEBUG)) {
+      const auto share = maxChannel(shot) * solution.areas[pick.side / 2] / pick.totalUnshotPower;
+      traceShot(solution.shotCount, pick.side, share, pick.totalUnshotPower / directPower, secondsSince(shotStart));
+    }
   }
 
   shooting.stopped(solution.shotCount, solution.shotCapReached);

@@ -226,6 +226,11 @@ public:
   // clamped to the shot cap, the shots and time left, or says it is still
   // estimating. A solve with no direct power logs, after its direct light, one
   // line saying so.
+  //
+  // At LOGLVL_DEBUG, with or without progress, it logs one line per shot,
+  // beginning "Radiosity: trace:": the shot's number, the shooter's side index,
+  // its share of the unshot power before it, that unshot power as a fraction
+  // of the direct power, and the seconds the shot took.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
                               RtInt workers = 0, bool progress = false,

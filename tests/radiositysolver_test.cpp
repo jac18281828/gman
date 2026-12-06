@@ -36,6 +36,7 @@
 #include <fstream>
 #include <numbers>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -169,6 +170,9 @@ constexpr std::chrono::duration<gman::WideReal> kQuietHeartbeat{3600};
 constexpr std::chrono::duration<gman::WideReal> kEveryTime{0};
 constexpr std::size_t kPercentLines = 101;
 constexpr RtFloat kPassElementSize = 0.5f;
+
+// The first shot's unshot fraction against 1: the same sum in the same order, so rounding only.
+constexpr double kTraceTolerance = 1e-9;
 
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
@@ -895,6 +899,52 @@ void testShootingProgressLines() {
         "shooting progress: a line with a fit gives the time and the shots left");
 }
 
+struct ShotTrace {
+  bool parsed = false;
+  std::size_t shot = 0;
+  std::size_t side = 0;
+  double share = 0;
+  double unshot = 0;
+  double seconds = 0;
+};
+
+ShotTrace parseShotTrace(std::string const& line) {
+  auto in = std::istringstream(line);
+  auto trace = ShotTrace();
+  auto words = std::array<std::string, 6>();
+  in >> words[0] >> words[1] >> trace.shot >> words[2] >> trace.side >> words[3] >> trace.share >> words[4] >>
+      trace.unshot >> words[5] >> trace.seconds;
+  trace.parsed = !in.fail() && words[0] == "trace:" && words[1] == "shot" && words[2] == "side" &&
+                 words[3] == "share" && words[4] == "unshot" && words[5] == "seconds";
+  return trace;
+}
+
+void testShotTrace() {
+  const auto enclosure = Enclosure(kLoggingMaxEdge);
+  auto shots = std::size_t{0};
+  setLogLevel(LOGLVL_DEBUG);
+  const auto debugLines = radiosityLinesDuring([&] { shots = enclosure.solve(1).getShotCount(); });
+  setLogLevel(LOGLVL_INFO);
+  const auto quietLines = radiosityLinesDuring([&] { enclosure.solve(1); });
+
+  auto traces = std::vector<ShotTrace>();
+  for (auto const& line : linesContaining(debugLines, "trace: ")) {
+    traces.push_back(parseShotTrace(line));
+  }
+  auto wellFormed = traces.size() == shots;
+  auto sharesValid = true;
+  for (auto i = std::size_t{0}; i < traces.size(); ++i) {
+    wellFormed = wellFormed && traces[i].parsed && traces[i].shot == i + 1 && traces[i].seconds >= 0;
+    sharesValid = sharesValid && traces[i].share > 0 && traces[i].share <= 1 && traces[i].unshot > 0;
+  }
+  std::printf("shot trace: shots=%zu\n", shots);
+  check(shots > 0 && wellFormed,
+        "shot trace: debug level logs one numbered trace line per shot, with no progress asked");
+  check(sharesValid && !traces.empty() && std::fabs(traces.front().unshot - 1) < kTraceTolerance,
+        "shot trace: each share lies in (0, 1] and the first shot starts from all the direct power");
+  check(linesContaining(quietLines, "trace: ").empty(), "shot trace: info level logs no trace line");
+}
+
 // A lit square reflecting half its light, which the pass meshes, finds the
 // reflectance of and solves, with progress requested or not.
 std::vector<std::string> passLines(bool progress) {
@@ -1047,6 +1097,7 @@ int main(int argc, char** argv) {
   testNoDirectPower();
   testShootingProgressLines();
   testSetupPhaseLines();
+  testShotTrace();
   testRejectsBadInput();
   testShotCap();
   testWorkerCountIdentity();
