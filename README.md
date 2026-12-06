@@ -121,7 +121,8 @@ demonstrates a custom shader for the gold leaf.
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 log one line per whole percent finished, with the time elapsed and an estimate of the time left.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
-unshot light has fallen toward convergence.
+unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
+a minute while it shoots, and estimates its time left from the shots it has fired.
 
 ## Poke it
 
