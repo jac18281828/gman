@@ -1975,6 +1975,19 @@ set_tests_properties(frameaspectnonfinite PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# getRasterInfo gives a Format with no FrameAspectRatio its own size, portrait
+# or landscape, and rounds the side an explicit FrameAspectRatio computes. See
+# tests/rasterinfo_test.cpp.
+add_executable(gman_rasterinfo rasterinfo_test.cpp)
+target_link_libraries(gman_rasterinfo PRIVATE gman gman_internal_headers)
+
+add_test(NAME rasterinfo COMMAND gman_rasterinfo)
+set_tests_properties(rasterinfo PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30
+  WILL_FAIL TRUE)
+
 # GMANOptions::setPixelSamples stores a rounded count in [1, 16] and a NaN as
 # 1, whether the count comes through RiPixelSamples or straight into the
 # setter. See tests/pixelsamplesnonfinite_test.cpp.
@@ -5714,6 +5727,28 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
     TIMEOUT 30)
+endif()
+
+# tests/rib/portraitframe.rib, a sphere centred in an 80 x 100 frame, renders
+# 80 x 100 under the z-buffer, the ray tracer and the path tracer with the
+# sphere round, centred and as wide as in the same scene at 80 x 80. See
+# tests/portraitframe_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
+  add_executable(gman_portraitframe portraitframe_test.cpp)
+  target_link_libraries(gman_portraitframe PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_portraitframe gman_zbuffer gman_matte gman_raytracer gman_pathtracer)
+
+  set(GMAN_PORTRAITFRAME_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/portraitframe-run")
+  file(MAKE_DIRECTORY "${GMAN_PORTRAITFRAME_WORKDIR}")
+
+  add_test(NAME portraitframe
+    COMMAND gman_portraitframe $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_PORTRAITFRAME_WORKDIR}")
+  set_tests_properties(portraitframe PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30
+    WILL_FAIL TRUE)
 endif()
 
 # GMANRIBTokenize::getNext stamps each token with the line of its first

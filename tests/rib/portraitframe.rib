@@ -1,0 +1,17 @@
+## A sphere centred in a perspective view at a portrait Format, the request
+## under test. The sphere reads round, centred and as wide as the same scene at
+## a square frame of the same width, whatever the renderer. Closes on the
+## sphere, which follows the desync convention. Not third-party.
+Display "portraitframe.tif" "file" "rgba"
+Format 80 100 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Option "pathtracer" "integer samples" [4]
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "intensity" [20] "from" [0 0 -2]
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd

@@ -1000,6 +1000,14 @@ test. Both renderers apply `Exposure` in the shared output step, so over the flo
 ends on a black `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/exposurerib_test.cpp`. Not third-party.
 
+## portraitframe.rib
+
+A `Sphere` centred in a perspective view at `Format 80 100 1`, a portrait frame: the request under test. The image is
+80 x 100 under the z-buffer, the ray tracer and the path tracer, the sphere's covered extent is round and centred, and
+the sphere is as wide as in the same scene at `Format 80 80 1`, since the fov spans the frame's width. The scene
+closes on its sphere, which follows the desync convention. Registered in `tests/portraitframe_test.cpp`. Not
+third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
