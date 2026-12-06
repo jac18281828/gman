@@ -987,7 +987,8 @@ void testSetupPhaseLines() {
 
   const auto elements =
       meshed < lines.size() ? std::stoul(lines[meshed].substr(std::string_view("meshed ").size())) : 0;
-  check(elements > 0 && lines[meshed].starts_with("meshed " + std::to_string(elements) + " elements in ") &&
+  check(elements > 0 && reflected < lines.size() && direct < lines.size() &&
+            lines[meshed].starts_with("meshed " + std::to_string(elements) + " elements in ") &&
             lines[reflected].starts_with("reflectance at " + std::to_string(elements) + " elements in ") &&
             lines[direct].starts_with("direct light at " + std::to_string(elements) + " elements in "),
         "setup phases: each phase's line gives the element count and its time");
