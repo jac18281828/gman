@@ -50,16 +50,16 @@ struct Caught {
   std::string message;
 };
 
-Caught construct(const char* path) {
+Caught construct(char const* path) {
   try {
-    GMANLoadable loadable(path);
+    auto const loadable = GMANLoadable(path);
   } catch (GMANError const& error) {
     return {true, error.getCode(), error.getSeverity(), error.getMessage()};
   }
   return {};
 }
 
-void checkRefused(const char* path) {
+void checkRefused(char const* path) {
   const auto caught = construct(path);
   std::printf("%s: code %d, severity %d, message \"%s\"\n", path, static_cast<int>(caught.code),
               static_cast<int>(caught.severity), caught.message.c_str());
