@@ -284,9 +284,8 @@ target_compile_features(gman PUBLIC cxx_std_20)
 target_include_directories(gman PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 
-# HAVE_LIBDL is not an optional driver: it guards the whole body of
-# GMANLoadable's constructor and loadSymbol. Undefined, the plugin loader
-# compiles and silently loads nothing.
+# With HAVE_LIBDL, GMANLoadable loads plugins through dlopen. Without it, every
+# plugin load throws a GMANError saying gman was built without dynamic loading.
 target_compile_definitions(gman PUBLIC HAVE_LIBDL)
 
 target_link_libraries(gman PUBLIC ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})

@@ -24,9 +24,12 @@
  */
 #include <cstddef>
 #ifdef HAVE_LIBDL
-#include <dlfcn.h>
-#endif
 #include <map>
+
+#include <dlfcn.h>
+#else
+#include <format>
+#endif
 #include <string>
 
 #include "gmanerror.h"
@@ -103,6 +106,9 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
   }
 
   cache[path] = {object, objInfo};
+#else
+  const auto errorMsg = std::format("Unable to load {}: gman was built without dynamic loading (HAVE_LIBDL)", path);
+  throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
 #endif
 };
 
@@ -112,7 +118,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 // still-live module into the freed address range.
 GMANLoadable::~GMANLoadable() = default;
 
-RtVoid* GMANLoadable::loadSymbol(const char* symName) {
+RtVoid* GMANLoadable::loadSymbol([[maybe_unused]] const char* symName) {
 #ifdef HAVE_LIBDL
   return dlsym(object, symName);
 #else

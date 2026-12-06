@@ -5791,6 +5791,19 @@ set_tests_properties(riblocationscope PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A GMANLoadable built without HAVE_LIBDL throws a clear GMANError for any path.
+# The test compiles libgman/gmanloadable.cpp itself, without the definition the gman
+# target exports, and does not link gman. See tests/loadablewithoutlibdl_test.cpp.
+add_executable(gman_loadablewithoutlibdl loadablewithoutlibdl_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgman/gmanloadable.cpp")
+target_include_directories(gman_loadablewithoutlibdl PRIVATE
+  "$<TARGET_PROPERTY:gman,INTERFACE_INCLUDE_DIRECTORIES>")
+
+add_test(NAME loadablewithoutlibdl COMMAND gman_loadablewithoutlibdl)
+set_tests_properties(loadablewithoutlibdl PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
