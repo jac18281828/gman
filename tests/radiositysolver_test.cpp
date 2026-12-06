@@ -37,6 +37,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -158,6 +159,13 @@ constexpr double kEnclosureReflectance = 0.5;
 constexpr RtFloat kIdentityMaxEdge = 1.4f;
 constexpr RtFloat kScalingMaxEdge = 0.36f;
 constexpr std::size_t kIdentityMinElements = 64;
+
+// The element edge of the progress logging checks, coarse because only the
+// lines matter, and a heartbeat no solve of them reaches.
+constexpr RtFloat kLoggingMaxEdge = 2.0f;
+constexpr std::chrono::duration<gman::WideReal> kQuietHeartbeat{3600};
+constexpr std::chrono::duration<gman::WideReal> kEveryTime{0};
+constexpr std::size_t kPercentLines = 101;
 
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
@@ -809,6 +817,11 @@ public:
     return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, workers);
   }
 
+  GMANRadiositySolution solveLogged(std::chrono::duration<gman::WideReal> heartbeat) const {
+    return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 1, true,
+                                       heartbeat);
+  }
+
   std::size_t elementCount() const { return mesh.getElementCount(); }
 
 private:
@@ -819,6 +832,61 @@ private:
   GMANRadiosityMesh mesh;
   std::vector<GMANColor> reflectance;
 };
+
+std::vector<std::string> linesContaining(std::vector<std::string> const& lines, std::string_view part) {
+  auto found = std::vector<std::string>();
+  for (auto const& line : lines) {
+    if (line.find(part) != std::string::npos) {
+      found.push_back(line);
+    }
+  }
+  return found;
+}
+
+// The percent every shooting line leads with never falls: a heartbeat line
+// repeats the high-water mark.
+bool percentsNeverFall(std::vector<std::string> const& shootingLines) {
+  auto previous = 0;
+  for (auto const& line : shootingLines) {
+    const auto percent = std::stoi(line);
+    if (percent < previous) {
+      return false;
+    }
+    previous = percent;
+  }
+  return true;
+}
+
+void testShootingProgressLines() {
+  const auto enclosure = Enclosure(kLoggingMaxEdge);
+  auto shots = std::size_t{0};
+  const auto everyShot = radiosityLinesDuring([&] { shots = enclosure.solveLogged(kEveryTime).getShotCount(); });
+  const auto onPercents = radiosityLinesDuring([&] { enclosure.solveLogged(kQuietHeartbeat); });
+  std::printf("shooting progress: elements=%zu shots=%zu\n", enclosure.elementCount(), shots);
+  check(shots > kPercentLines, "shooting progress: the fixture fires more shots than a solve has percents");
+
+  const auto everyShotLines = linesContaining(everyShot, " shots at ");
+  const auto percentLines = linesContaining(onPercents, " shots at ");
+  check(everyShotLines.size() == shots, "shooting progress: a heartbeat that is always due logs a line at every shot");
+  check(!percentLines.empty() && percentLines.size() <= kPercentLines && percentLines.size() < shots,
+        "shooting progress: with no heartbeat due, a line logs only on a new percent, so some shots log none");
+  check(percentsNeverFall(everyShotLines), "shooting progress: the percent never falls between lines");
+
+  check(!everyShot.empty() && everyShot.front().starts_with("direct light at 1 of "),
+        "shooting progress: the first line is the first element's direct light");
+  check(linesContaining(everyShot, "direct light at ").size() == enclosure.elementCount() &&
+            linesContaining(onPercents, "direct light at ").empty(),
+        "shooting progress: the receiver count logs at every element when due, and on no element when not");
+  const auto shooting = linesContaining(everyShot, "shooting ");
+  check(shooting.size() == 1 && !everyShotLines.empty() &&
+            everyShotLines.front().find("(1 shots at ") != std::string::npos,
+        "shooting progress: the first shooting line follows the first shot");
+  check(everyShotLines.front().ends_with("estimating time left"),
+        "shooting progress: a line before a fit has points says it is estimating");
+  const auto fitted = linesContaining(everyShot, " left for ~");
+  check(!fitted.empty() && fitted.back().ends_with(" more shots"),
+        "shooting progress: a line with a fit gives the time and the shots left");
+}
 
 struct TimedSolve {
   GMANRadiositySolution solution;
@@ -922,6 +990,7 @@ int main(int argc, char** argv) {
   testLitFromOutside();
   testPredictedShots();
   testNoDirectPower();
+  testShootingProgressLines();
   testRejectsBadInput();
   testShotCap();
   testWorkerCountIdentity();

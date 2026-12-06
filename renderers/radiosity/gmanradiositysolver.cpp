@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -217,12 +218,39 @@ RadiosityShooterPick pickShooterSide(std::vector<GMANColor> const& unshot, std::
   return pick;
 }
 
-// Logs a solve's progress when enabled: how far log(unshot / direct) has
-// travelled toward log(kConvergence), on each new whole-percent high-water
-// mark, since unshot power can rise between shots.
+std::chrono::duration<gman::WideReal> secondsSince(std::chrono::steady_clock::time_point start) {
+  return std::chrono::steady_clock::now() - start;
+}
+
+std::chrono::seconds wholeSeconds(std::chrono::duration<gman::WideReal> duration) {
+  return std::chrono::duration_cast<std::chrono::seconds>(duration);
+}
+
+// Due once interval has passed since it was last marked, or since it began.
+class Heartbeat {
+public:
+  explicit Heartbeat(std::chrono::duration<gman::WideReal> interval)
+      : interval(interval), last(std::chrono::steady_clock::now()) {}
+
+  bool due() const { return secondsSince(last) >= interval; }
+
+  void mark() { last = std::chrono::steady_clock::now(); }
+
+private:
+  std::chrono::duration<gman::WideReal> interval;
+  std::chrono::steady_clock::time_point last;
+};
+
+// Logs a solve's shooting progress when enabled, once shots begin: on each
+// new whole-percent high-water mark of how far log(unshot / direct) has
+// travelled toward log(kConvergence), since unshot power can rise between
+// shots, and whenever the heartbeat is due. The time left is the shots left,
+// from gman::predictedShotsToConverge over the unshot fraction after every
+// shot, at the mean seconds a shot has cost.
 class ShootingProgress {
 public:
-  ShootingProgress(bool enabled, gman::WideReal directPower) : enabled(enabled), directPower(directPower) {}
+  ShootingProgress(bool enabled, gman::WideReal directPower, std::chrono::duration<gman::WideReal> heartbeat)
+      : enabled(enabled), directPower(directPower), beat(heartbeat) {}
 
   void noDirectPower() const {
     if (enabled) {
@@ -230,11 +258,13 @@ public:
     }
   }
 
-  void started(std::size_t elements, std::size_t sides, std::size_t shotCap) {
+  void started(std::size_t elements, std::size_t sides, std::size_t shotLimit) {
     if (!enabled) {
       return;
     }
+    shotCap = shotLimit;
     start = std::chrono::steady_clock::now();
+    beat.mark();
     info("Radiosity: shooting {} elements, {} sides, at most {} shots", elements, sides, shotCap);
   }
 
@@ -242,17 +272,20 @@ public:
     if (!enabled) {
       return;
     }
-    const auto travelled = std::clamp(std::log(unshotPower / directPower) / std::log(GMANRadiositySolver::kConvergence),
-                                      gman::WideReal{0}, gman::WideReal{1});
-    const auto percent = static_cast<int>(travelled * kPercentWhole);
-    if (percent <= highWater) {
+    const auto unshotFraction = unshotPower / directPower;
+    unshotAfter.push_back(unshotFraction);
+    if (shots == 0) {
       return;
     }
-    highWater = percent;
-    const auto elapsed = elapsedSeconds();
-    const auto left = std::chrono::seconds{static_cast<std::int64_t>(elapsed.count() * (1 - travelled) / travelled)};
-    info("Radiosity: {}% ({} shots, {:.3g} of the direct power unshot), {} elapsed, ~{} left", percent, shots,
-         unshotPower / directPower, gman::formatDuration(wholeSeconds(elapsed)), gman::formatDuration(left));
+    const auto travelled = std::clamp(std::log(unshotFraction) / std::log(GMANRadiositySolver::kConvergence),
+                                      gman::WideReal{0}, gman::WideReal{1});
+    const auto percent = static_cast<int>(travelled * kPercentWhole);
+    if (percent <= highWater && !beat.due()) {
+      return;
+    }
+    highWater = std::max(highWater, percent);
+    beat.mark();
+    logShooting(shots, unshotFraction);
   }
 
   void stopped(std::size_t shots, bool atShotCap) const {
@@ -261,19 +294,33 @@ public:
     }
     const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
     info("Radiosity: {} after {} shots, {} elapsed", reason, shots,
-         gman::formatDuration(wholeSeconds(elapsedSeconds())));
+         gman::formatDuration(wholeSeconds(secondsSince(start))));
   }
 
 private:
-  std::chrono::duration<gman::WideReal> elapsedSeconds() const { return std::chrono::steady_clock::now() - start; }
-
-  static std::chrono::seconds wholeSeconds(std::chrono::duration<gman::WideReal> duration) {
-    return std::chrono::duration_cast<std::chrono::seconds>(duration);
+  void logShooting(std::size_t shots, gman::WideReal unshotFraction) const {
+    const auto elapsed = secondsSince(start);
+    const auto perShot = elapsed.count() / static_cast<gman::WideReal>(shots);
+    const auto head =
+        std::format("{}% ({} shots at {:.3g} s/shot, {:.3g} of the direct power unshot), {} elapsed", highWater, shots,
+                    perShot, unshotFraction, gman::formatDuration(wholeSeconds(elapsed)));
+    const auto predicted = gman::predictedShotsToConverge(unshotAfter, GMANRadiositySolver::kConvergence);
+    if (!predicted) {
+      info("Radiosity: {}, estimating time left", head);
+      return;
+    }
+    const auto total = std::min(*predicted, static_cast<gman::WideReal>(shotCap));
+    const auto remaining = std::max(total - static_cast<gman::WideReal>(shots), gman::WideReal{0});
+    const auto left = std::chrono::seconds{static_cast<std::int64_t>(remaining * perShot)};
+    info("Radiosity: {}, ~{} left for ~{} more shots", head, gman::formatDuration(left), std::llround(remaining));
   }
 
   bool enabled;
   gman::WideReal directPower;
+  Heartbeat beat;
   int highWater = 0;
+  std::size_t shotCap = 0;
+  std::vector<gman::WideReal> unshotAfter;
   std::chrono::steady_clock::time_point start;
 };
 
@@ -534,7 +581,10 @@ GMANRadiositySolution GMANRadiositySolver::makeEmptySolution(std::size_t element
 void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                               std::size_t samples, GMANRadiositySolution& solution,
                                               std::vector<gman::RadiosityReceiver>& receivers,
-                                              std::vector<bool>& shootsItself, double& largestMagnitude) {
+                                              std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
+                                              std::chrono::duration<gman::WideReal> heartbeat) {
+  const auto start = std::chrono::steady_clock::now();
+  auto beat = Heartbeat(heartbeat);
   for (auto element = std::size_t{0}; element < receivers.size(); ++element) {
     auto const* primitive = mesh.getElementPrimitive(element);
     receivers[element] = gman::radiosityReceiver(mesh, element);
@@ -545,6 +595,12 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
     const auto direct = directIrradiance(receivers[element], primitive->getAppearance().lights, occluder);
     solution.direct[sideIndex(element, GMANRadiositySide::front)] = direct[0];
     solution.direct[sideIndex(element, GMANRadiositySide::back)] = direct[1];
+
+    if (progress && beat.due()) {
+      beat.mark();
+      info("Radiosity: direct light at {} of {} elements, {} elapsed", element + 1, receivers.size(),
+           gman::formatDuration(wholeSeconds(secondsSince(start))));
+    }
   }
 }
 
@@ -582,7 +638,8 @@ void GMANRadiositySolver::finalizeIndirect(GMANRadiosityMesh const& mesh, double
 
 GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                                  std::vector<GMANColor> const& reflectance, std::size_t samples,
-                                                 RtInt workers, bool progress) const {
+                                                 RtInt workers, bool progress,
+                                                 std::chrono::duration<gman::WideReal> heartbeat) const {
   checkReflectance(mesh, reflectance);
   sampleRoot(samples);
 
@@ -593,12 +650,13 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   auto receivers = std::vector<gman::RadiosityReceiver>(elementCount);
   auto shootsItself = std::vector<bool>(elementCount);
   auto largestMagnitude = double{0};
-  initializeReceivers(mesh, occluder, samples, solution, receivers, shootsItself, largestMagnitude);
+  initializeReceivers(mesh, occluder, samples, solution, receivers, shootsItself, largestMagnitude, progress,
+                      heartbeat);
 
   solution.irradiance = solution.direct;
   auto unshot = std::vector<GMANColor>(sideCount);
   const auto directPower = initializeUnshot(reflectance, solution.direct, solution.areas, unshot);
-  auto shooting = ShootingProgress(progress, directPower);
+  auto shooting = ShootingProgress(progress, directPower, heartbeat);
   if (directPower <= 0) {
     shooting.noDirectPower();
     return solution;

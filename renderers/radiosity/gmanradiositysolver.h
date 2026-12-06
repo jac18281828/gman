@@ -24,6 +24,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -211,18 +212,26 @@ public:
   // workers is gman::parallelFor's worker count for each shot's receivers;
   // 0, the default, means the hardware's concurrency.
   //
-  // With progress on, the solve logs at LOGLVL_INFO: a line before it shoots
-  // (elements, sides, shot cap); a line on each new whole percent of the way
-  // from the direct power to kConvergence of it, measured on a log scale and
-  // clamped to [0, 100%], with the shots fired, the unshot fraction, the time
-  // elapsed and the time the rate so far implies is left; and a line when it
-  // stops, converged or at the shot cap. A solve with no direct power logs one
-  // line saying so.
+  // With progress on, the solve logs at LOGLVL_INFO: a count of the elements
+  // whose direct light it has found, once per heartbeat; a line before it
+  // shoots (elements, sides, shot cap); a line, once shots begin, on each new
+  // whole percent of the way from the direct power to kConvergence of it,
+  // measured on a log scale and clamped to [0, 100%], and again whenever
+  // heartbeat has passed since the last line, so a live solve is never silent
+  // for longer; and a line when it stops, converged or at the shot cap. Each
+  // shooting line gives the shots fired, the seconds a shot has cost on
+  // average, the unshot fraction, the time elapsed and, from
+  // gman::predictedShotsToConverge over the unshot fractions so far and
+  // clamped to the shot cap, the shots and time left, or says it is still
+  // estimating. A solve with no direct power logs one line saying so.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
-                              RtInt workers = 0, bool progress = false) const;
+                              RtInt workers = 0, bool progress = false,
+                              std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
 
 private:
+  static constexpr std::chrono::duration<gman::WideReal> kHeartbeat{60};
+
   // A fresh result sized for elementCount elements and nodeCount nodes,
   // every accumulator zeroed.
   static GMANRadiositySolution makeEmptySolution(std::size_t elementCount, std::size_t nodeCount);
@@ -230,10 +239,12 @@ private:
   // Every element's receiver point, area and self-shoot flag, and each
   // side's direct irradiance from the ray tracer's own diffuse(). Tracks
   // the largest surfaceMagnitude seen, for the node-grouping search's own
-  // coordinate extent.
+  // coordinate extent. With progress on, logs the elements done once per
+  // heartbeat.
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std::size_t samples,
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
-                                  std::vector<bool>& shootsItself, double& largestMagnitude);
+                                  std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
+                                  std::chrono::duration<gman::WideReal> heartbeat);
 
   // Fires shooterSide's shot at every receiver element (the shooter itself
   // included when it shoots to itself), adding dH to each receiver side's
