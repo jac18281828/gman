@@ -544,6 +544,10 @@ RtVoid GMANRenderManImpl::RiFrameAspectRatio(RtFloat aspect) {
     warning("FrameAspectRatio {} must be finite; ignored.", aspect);
     return;
   }
+  if (aspect <= 0) {
+    warning("FrameAspectRatio {} must be positive; ignored.", aspect);
+    return;
+  }
   getOptions().setFrameAspectRatio(aspect);
 }
 RtVoid GMANRenderManImpl::RiScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top) {

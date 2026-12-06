@@ -19,8 +19,8 @@
  */
 
 /*
- * RiFrameAspectRatio ignores a NaN or infinite ratio and keeps the frame it
- * had. GMANOptions::getRasterInfo converts every size and crop bound defined
+ * RiFrameAspectRatio ignores a NaN, infinite or non-positive ratio and keeps
+ * the frame it had. GMANOptions::getRasterInfo converts every size and crop bound defined
  * for any finite ratio, pixel aspect ratio and crop window: a value past
  * RtInt's range saturates at its end. GMANSampleBuffer refuses a sample
  * extent that overflows int instead of multiplying it. A debug build's UBSan
@@ -63,6 +63,21 @@ void testNonFiniteRatioIsIgnored() {
   }
 }
 
+void testNonPositiveRatioIsIgnored() {
+  OptionReadingRenderMan fresh;
+  RtFloat const defaultRatio = fresh.options().getFrameAspectRatio();
+  GMANOptions::RasterInfo const freshRaster = fresh.options().getRasterInfo();
+  for (RtFloat const bad : {0.0f, -1.0f, -1e30f}) {
+    OptionReadingRenderMan impl;
+    impl.RiFrameAspectRatio(bad);
+    check(impl.options().getFrameAspectRatio() == defaultRatio,
+          "FrameAspectRatio " + std::to_string(bad) + " keeps the frame's own ratio");
+    GMANOptions::RasterInfo const raster = impl.options().getRasterInfo();
+    check(raster.xres == freshRaster.xres && raster.yres == freshRaster.yres,
+          "FrameAspectRatio " + std::to_string(bad) + " keeps the raster size");
+  }
+}
+
 void testFiniteRatioIsStored() {
   OptionReadingRenderMan impl;
   impl.RiFrameAspectRatio(2.0f);
@@ -78,7 +93,8 @@ void testRasterSizeSaturates() {
 
   OptionReadingRenderMan negative;
   negative.RiFrameAspectRatio(-1e30f);
-  check(negative.options().getRasterInfo().yres <= 0, "a frame aspect ratio of -1e30 leaves no rows");
+  GMANOptions::RasterInfo const negativeRaster = negative.options().getRasterInfo();
+  check(negativeRaster.xres == 640 && negativeRaster.yres == 480, "a frame aspect ratio of -1e30 is ignored");
 
   OptionReadingRenderMan narrowPixels;
   narrowPixels.RiFormat(640, 480, 1e-30f);
@@ -115,6 +131,7 @@ void testSampleExtentOverflowIsRefused() {
 
 int main() {
   testNonFiniteRatioIsIgnored();
+  testNonPositiveRatioIsIgnored();
   testFiniteRatioIsStored();
   testRasterSizeSaturates();
   testNanPixelAspectReadsAsEmptyFrame();
