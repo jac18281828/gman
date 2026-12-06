@@ -171,8 +171,6 @@ public:
   RtVoid parse();
 
 private:
-  RtVoid addDefaultHandlers();
-
   const GMANToken& peekToken();
   const GMANToken& nextToken();
 
@@ -325,7 +323,4 @@ private:
   RtVoid parseElse();
   RtVoid parseIfEnd();
   RtVoid parsePixelFilter();
-
-protected:
-  RIBHandler defaultHandler;
 };

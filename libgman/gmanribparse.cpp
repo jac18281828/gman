@@ -288,23 +288,11 @@ RtBoolean GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
   return RI_FALSE;
 }
 
-RtVoid GMANRIBParse::addDefaultHandlers() {
-#if 0
-  for(int i=0; i=nKeywords; i++) {
-    // ignore return
-    (void)addHandler(KeywordTable[i], defaultHandler);
-  };
-#endif
-}
-
 RtVoid GMANRIBParse::parse() {
 
   // add all handlers
   if (!handlersRegistered) {
     addHandlers();
-
-    // add default handlers
-    addDefaultHandlers();
 
     handlersRegistered = true;
   }
