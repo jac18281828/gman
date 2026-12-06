@@ -66,8 +66,8 @@ Extent coveredExtent(GmanImage const& image) {
   auto right = -1;
   auto top = static_cast<int>(image.height);
   auto bottom = -1;
-  for (std::uint32_t y = 0; y < image.height; ++y) {
-    for (std::uint32_t x = 0; x < image.width; ++x) {
+  for (auto y = std::uint32_t{0}; y < image.height; ++y) {
+    for (auto x = std::uint32_t{0}; x < image.width; ++x) {
       if (TIFFGetA(image.at(x, y)) == 0) {
         continue;
       }
