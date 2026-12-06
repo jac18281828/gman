@@ -25,12 +25,15 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include "gmancolor.h"
 #include "gmanpoint.h"
 #include "gmanradiositymesh.h"
 #include "gmanrayoccluder.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -79,6 +82,16 @@ std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh
 std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, RadiosityReceiver const& receiver,
                                               std::vector<RadiositySample> const& shooter,
                                               GMANRadiositySide shootingSide);
+
+// The total shots a solve needs for its unshot fraction to reach target,
+// fitted to unshotAfter[k], the fraction after k shots, k = 0..n. The fit is
+// the power law ln u = c - alpha ln k, least squares over every k in the
+// trailing half, [ceil(n/2), n] with k >= 1, extrapolated to target. An
+// exponential tail's log-log slope steepens as k grows, so the estimate errs
+// long. Returns n when unshotAfter[n] is at or below target, and no value
+// with fewer than 3 fitted points or an alpha that is not positive and
+// finite. The caller clamps the result to its shot cap.
+std::optional<WideReal> predictedShotsToConverge(std::span<WideReal const> unshotAfter, WideReal target);
 
 } // namespace gman
 

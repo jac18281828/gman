@@ -28,6 +28,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -67,6 +69,9 @@ constexpr double kClearanceFloor = 3e-5;
 constexpr double kNodeSearchScale = 1e-5;
 
 constexpr gman::WideReal kPercentWhole = 100;
+
+// The fewest points a log-log line is fitted through.
+constexpr std::size_t kMinFitPoints = 3;
 
 std::size_t sideIndex(std::size_t element, GMANRadiositySide side) {
   return 2 * element + static_cast<std::size_t>(side);
@@ -439,6 +444,80 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
 
   return {GMANColor((RtFloat)sums[0][0], (RtFloat)sums[0][1], (RtFloat)sums[0][2]),
           GMANColor((RtFloat)sums[1][0], (RtFloat)sums[1][1], (RtFloat)sums[1][2])};
+}
+
+} // namespace gman
+
+namespace {
+
+// A least-squares line through (ln k, ln u - origin) over the trailing half
+// of the unshot fractions, origin being the first point's ln u so that a flat
+// curve fits a slope of exactly 0. Holds the means of the points it ran
+// through and its slope.
+struct LogLogFit {
+  gman::WideReal origin = 0;
+  gman::WideReal meanX = 0;
+  gman::WideReal meanY = 0;
+  gman::WideReal slope = 0;
+};
+
+std::optional<LogLogFit> fitTrailingHalf(std::span<gman::WideReal const> unshotAfter) {
+  const auto shots = unshotAfter.size() - 1;
+  auto fit = LogLogFit();
+  auto xs = std::vector<gman::WideReal>();
+  auto ys = std::vector<gman::WideReal>();
+  for (auto k = std::max(std::size_t{1}, (shots + 1) / 2); k <= shots; ++k) {
+    if (!(unshotAfter[k] > 0) || !std::isfinite(unshotAfter[k])) {
+      continue;
+    }
+    if (xs.empty()) {
+      fit.origin = std::log(unshotAfter[k]);
+    }
+    xs.push_back(std::log(static_cast<gman::WideReal>(k)));
+    ys.push_back(std::log(unshotAfter[k]) - fit.origin);
+  }
+  if (xs.size() < kMinFitPoints) {
+    return std::nullopt;
+  }
+
+  const auto count = static_cast<gman::WideReal>(xs.size());
+  for (auto i = std::size_t{0}; i < xs.size(); ++i) {
+    fit.meanX += xs[i] / count;
+    fit.meanY += ys[i] / count;
+  }
+  auto sumXY = gman::WideReal{0};
+  auto sumXX = gman::WideReal{0};
+  for (auto i = std::size_t{0}; i < xs.size(); ++i) {
+    sumXY += (xs[i] - fit.meanX) * (ys[i] - fit.meanY);
+    sumXX += (xs[i] - fit.meanX) * (xs[i] - fit.meanX);
+  }
+  fit.slope = sumXY / sumXX;
+  return fit;
+}
+
+} // namespace
+
+namespace gman {
+
+std::optional<WideReal> predictedShotsToConverge(std::span<WideReal const> unshotAfter, WideReal target) {
+  if (unshotAfter.empty()) {
+    return std::nullopt;
+  }
+  const auto shots = static_cast<WideReal>(unshotAfter.size() - 1);
+  if (unshotAfter.back() <= target) {
+    return shots;
+  }
+
+  const auto fit = fitTrailingHalf(unshotAfter);
+  if (!fit || !(fit->slope < 0) || !std::isfinite(fit->slope)) {
+    return std::nullopt;
+  }
+  const auto logShots = fit->meanX + (std::log(target) - fit->origin - fit->meanY) / fit->slope;
+  const auto predicted = std::exp(logShots);
+  if (!std::isfinite(predicted)) {
+    return std::nullopt;
+  }
+  return std::max(predicted, shots);
 }
 
 } // namespace gman

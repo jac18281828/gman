@@ -22,8 +22,9 @@
  * GMANRadiositySolver against analytic answers: a closed sphere lit from
  * inside, form-factor closure in a cube, transmission through a
  * translucent square, two-sided squares, a sphere lit from outside beside
- * a floor, bitwise identity across worker counts, and a solve that stops at
- * the shot cap. With --scaling it skips every check and times a solve at one
+ * a floor, bitwise identity across worker counts, a solve that stops at
+ * the shot cap, and the fit that predicts a solve's shots from its unshot
+ * power. With --scaling it skips every check and times a solve at one
  * and eight workers.
  */
 
@@ -34,6 +35,7 @@
 #include <cstring>
 #include <fstream>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,6 +57,7 @@
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
@@ -159,6 +162,18 @@ constexpr std::size_t kIdentityMinElements = 64;
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
 constexpr RtInt kScalingWorkers[] = {1, 8, 0};
+
+// ---- The shots-to-converge fit ----
+
+// The synthetic curves the fit runs on: a power law of that exponent, which
+// the fit recovers exactly, and an exponential of that scale, which it
+// extrapolates long.
+constexpr std::size_t kPowerLawShots = 60;
+constexpr gman::WideReal kPowerLawExponent = 1.5;
+constexpr std::size_t kExponentialShots = 400;
+constexpr gman::WideReal kExponentialScale = 100;
+constexpr gman::WideReal kFitTolerance = 1e-6;
+constexpr gman::WideReal kExponentialOverrunLimit = 3;
 
 double relativeError(double measured, double expected) { return std::fabs(measured - expected) / std::fabs(expected); }
 
@@ -594,6 +609,48 @@ void testLitFromOutside() {
         "lit from outside: the elements either side of the seam differ, so the seam check can fail");
 }
 
+// unshot[k] for k = 0..shots, unshot[0] being 1.
+template <class Curve> std::vector<gman::WideReal> unshotCurve(std::size_t shots, Curve curve) {
+  auto unshot = std::vector<gman::WideReal>(shots + 1, 1);
+  for (auto k = std::size_t{1}; k <= shots; ++k) {
+    unshot[k] = curve(static_cast<gman::WideReal>(k));
+  }
+  return unshot;
+}
+
+void testPredictedShots() {
+  constexpr gman::WideReal target = GMANRadiositySolver::kConvergence;
+
+  const auto powerLaw = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kPowerLawExponent); });
+  const auto powerLawPrediction = gman::predictedShotsToConverge(powerLaw, target);
+  const auto powerLawExpected = std::pow(target, -1 / kPowerLawExponent);
+  check(powerLawPrediction && relativeError((double)*powerLawPrediction, (double)powerLawExpected) < kFitTolerance,
+        "predicted shots: u = k^-1.5 reaches the target at target^(-1/1.5) shots");
+
+  const auto exponential =
+      unshotCurve(kExponentialShots, [](gman::WideReal k) { return std::exp(-k / kExponentialScale); });
+  const auto exponentialPrediction = gman::predictedShotsToConverge(exponential, target);
+  const auto exponentialTrue = kExponentialScale * std::log(1 / target);
+  std::printf("predicted shots: exponential true=%.1f predicted=%.1f\n", (double)exponentialTrue,
+              exponentialPrediction ? (double)*exponentialPrediction : -1.0);
+  check(exponentialPrediction && *exponentialPrediction >= exponentialTrue &&
+            *exponentialPrediction <= kExponentialOverrunLimit * exponentialTrue,
+        "predicted shots: an exponential tail's shots are predicted long, within 3x");
+
+  check(!gman::predictedShotsToConverge(unshotCurve(2, [](gman::WideReal k) { return 1 / k; }), target),
+        "predicted shots: two shots leave fewer than 3 points to fit");
+  check(!gman::predictedShotsToConverge(unshotCurve(3, [](gman::WideReal k) { return 1 / k; }), target),
+        "predicted shots: a trailing half of two points is too few to fit");
+  check(!gman::predictedShotsToConverge(unshotCurve(100, [](gman::WideReal) { return gman::WideReal{0.5}; }), target),
+        "predicted shots: a flat curve predicts nothing");
+  check(!gman::predictedShotsToConverge(unshotCurve(100, [](gman::WideReal k) { return 1 + k / 100; }), target),
+        "predicted shots: a rising curve predicts nothing");
+
+  const auto converged = unshotCurve(50, [](gman::WideReal k) { return std::pow(k, -3); });
+  const auto atTarget = gman::predictedShotsToConverge(converged, target);
+  check(atTarget && *atTarget == 50, "predicted shots: a curve already at the target returns its shot count");
+}
+
 const std::string kProgressLog = "radiosityprogress.log";
 const std::string kProgressMark = "Radiosity: ";
 
@@ -863,6 +920,7 @@ int main(int argc, char** argv) {
   testTransmission();
   testTwoSides();
   testLitFromOutside();
+  testPredictedShots();
   testNoDirectPower();
   testRejectsBadInput();
   testShotCap();
