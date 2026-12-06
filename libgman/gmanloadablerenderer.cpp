@@ -44,17 +44,17 @@
 const char* GMANLoadableRenderer::LoadRendererFncName = "GMANLoadRenderer";
 
 // default constructor
-GMANLoadableRenderer::GMANLoadableRenderer(const char* path) : GMANRenderer(), GMANLoadable(path), renderer(NULL) {
+GMANLoadableRenderer::GMANLoadableRenderer(const char* path) : GMANRenderer(), GMANLoadable(path), renderer(nullptr) {
 
   LoadRendererFnc loadRenderer = (LoadRendererFnc)loadSymbol(LoadRendererFncName);
 
-  if (loadRenderer == NULL) {
+  if (loadRenderer == nullptr) {
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing renderer."));
   }
 
   renderer = loadRenderer();
 
-  if (renderer == NULL) {
+  if (renderer == nullptr) {
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing renderer."));
   }
 };

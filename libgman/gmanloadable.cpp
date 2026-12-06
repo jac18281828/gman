@@ -60,7 +60,7 @@ std::map<std::string, GMANLoadableCacheEntry>& loadableCache() {
 #endif
 
 // default constructor
-GMANLoadable::GMANLoadable(const char* path) : object(NULL), objInfo(NULL) {
+GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr) {
 
 #ifdef HAVE_LIBDL
   auto& cache = loadableCache();
@@ -75,7 +75,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(NULL), objInfo(NULL) {
 
   object = dlopen(path, RTLD_LAZY);
 
-  if (object == NULL) {
+  if (object == nullptr) {
     std::string errorMsg("Unable to open shared object specified by: ");
     errorMsg.append(path);
     errorMsg.append(": ");
@@ -86,7 +86,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(NULL), objInfo(NULL) {
 
   LoadInfoFnc getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
 
-  if (getInfo == NULL) {
+  if (getInfo == nullptr) {
     std::string errorMsg("Loadable Info function not found: ");
 
     errorMsg.append(getInfoFncName);
@@ -98,7 +98,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(NULL), objInfo(NULL) {
 
   objInfo = getInfo();
 
-  if (objInfo == NULL) {
+  if (objInfo == nullptr) {
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing info data."));
   }
 
@@ -116,27 +116,27 @@ RtVoid* GMANLoadable::loadSymbol(const char* symName) {
 #ifdef HAVE_LIBDL
   return dlsym(object, symName);
 #else
-  return NULL;
+  return nullptr;
 #endif
 }
 
 // get name of DSO
 const char* GMANLoadable::getName() const {
-  if ((objInfo == NULL) || (objInfo->name == NULL))
+  if ((objInfo == nullptr) || (objInfo->name == nullptr))
     return "Unknown";
   return objInfo->name;
 }
 
 // get author of DSO
 const char* GMANLoadable::getAuthor() const {
-  if ((objInfo == NULL) || (objInfo->author == NULL))
+  if ((objInfo == nullptr) || (objInfo->author == nullptr))
     return "Unknown";
   return objInfo->author;
 }
 
 // get description of DSO
 const char* GMANLoadable::getDescription() const {
-  if ((objInfo == NULL) || (objInfo->description == NULL))
+  if ((objInfo == nullptr) || (objInfo->description == nullptr))
     return "Unknown";
   return objInfo->description;
 }

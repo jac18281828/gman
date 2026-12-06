@@ -54,23 +54,23 @@ char const* GMANLoadableShader::DestroyShaderFncName = "GMANDestroyShader";
 // through this signature and then destroying its static would be
 // undefined behaviour.
 GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const& parameters)
-    : GMANShader(), GMANLoadable(path), destroyShader(NULL), shader(NULL) {
+    : GMANShader(), GMANLoadable(path), destroyShader(nullptr), shader(nullptr) {
 
   LoadShaderFnc loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
 
-  if (loadShader == NULL) {
+  if (loadShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
 
   destroyShader = (DestroyShaderFnc)loadSymbol(DestroyShaderFncName);
 
-  if (destroyShader == NULL) {
+  if (destroyShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing GMANDestroyShader."));
   }
 
   shader = loadShader(parameters);
 
-  if (shader == NULL) {
+  if (shader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
 };
