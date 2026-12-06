@@ -91,7 +91,8 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
 // exponential tail's log-log slope steepens as k grows, so the estimate errs
 // long. Returns n when unshotAfter[n] is at or below target, and no value
 // with fewer than 3 fitted points or an alpha that is not positive and
-// finite. The caller clamps the result to its shot cap.
+// finite. A curve whose alpha is small enough predicts infinity. The
+// caller clamps the result to its shot cap.
 std::optional<WideReal> predictedShotsToConverge(std::span<WideReal const> unshotAfter, WideReal target);
 
 } // namespace gman

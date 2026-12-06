@@ -626,11 +626,7 @@ std::optional<WideReal> predictedShotsToConverge(std::span<WideReal const> unsho
     return std::nullopt;
   }
   const auto logShots = fit->meanX + (std::log(target) - fit->origin - fit->meanY) / fit->slope;
-  const auto predicted = std::exp(logShots);
-  if (!std::isfinite(predicted)) {
-    return std::nullopt;
-  }
-  return std::max(predicted, shots);
+  return std::max(std::exp(logShots), shots);
 }
 
 } // namespace gman

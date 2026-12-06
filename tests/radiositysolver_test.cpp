@@ -189,6 +189,11 @@ constexpr gman::WideReal kExponentialScale = 100;
 constexpr gman::WideReal kFitTolerance = 1e-6;
 constexpr gman::WideReal kExponentialOverrunLimit = 3;
 
+// A power law this shallow needs more shots than a double holds, so the fit
+// predicts infinity; a caller's shot cap then stands for it.
+constexpr gman::WideReal kShallowExponent = 1e-3;
+constexpr gman::WideReal kShotCap = 1000;
+
 double relativeError(double measured, double expected) { return std::fabs(measured - expected) / std::fabs(expected); }
 
 GMANTransform translation(double x, double y, double z) {
@@ -650,6 +655,11 @@ void testPredictedShots() {
   check(exponentialPrediction && *exponentialPrediction >= exponentialTrue &&
             *exponentialPrediction <= kExponentialOverrunLimit * exponentialTrue,
         "predicted shots: an exponential tail's shots are predicted long, within 3x");
+
+  const auto shallow = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kShallowExponent); });
+  const auto shallowPrediction = gman::predictedShotsToConverge(shallow, target);
+  check(shallowPrediction && std::min(*shallowPrediction, kShotCap) == kShotCap,
+        "predicted shots: a curve falling too slowly to reach the target predicts the shot cap, not no value");
 
   check(!gman::predictedShotsToConverge(unshotCurve(2, [](gman::WideReal k) { return 1 / k; }), target),
         "predicted shots: two shots leave fewer than 3 points to fit");
