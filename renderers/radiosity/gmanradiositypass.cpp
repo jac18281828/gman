@@ -21,7 +21,9 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <chrono>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "gmanbbox.h"
@@ -143,6 +145,12 @@ std::vector<GMANColor> elementReflectance(GMANRadiosityMesh const& mesh, GMANMat
   return reflectance;
 }
 
+// The whole seconds since start, as gman::formatDuration writes them.
+std::string elapsedSince(std::chrono::steady_clock::time_point start) {
+  return gman::formatDuration(
+      std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start));
+}
+
 } // namespace
 
 void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& occluder, GMANOptions const& options) {
@@ -155,11 +163,25 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
     return;
   }
 
+  const auto progress = gman::progressRequested(options);
   try {
+    if (progress) {
+      info("Radiosity: meshing the scene at element size {}", elementSize);
+    }
+    auto phaseStart = std::chrono::steady_clock::now();
     mesh.build(world, elementSize);
+    if (progress) {
+      info("Radiosity: meshed {} elements in {}", mesh.getElementCount(), elapsedSince(phaseStart));
+    }
+
+    phaseStart = std::chrono::steady_clock::now();
     const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
-    solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 0,
-                                           gman::progressRequested(options));
+    if (progress) {
+      info("Radiosity: reflectance at {} elements in {}", reflectance.size(), elapsedSince(phaseStart));
+    }
+
+    solution =
+        GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
     warning("Radiosity: {}; the frame renders with no indirect light.", error.getMessage());

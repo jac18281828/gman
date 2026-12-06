@@ -602,6 +602,10 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
            gman::formatDuration(wholeSeconds(secondsSince(start))));
     }
   }
+  if (progress) {
+    info("Radiosity: direct light at {} elements in {}", receivers.size(),
+         gman::formatDuration(wholeSeconds(secondsSince(start))));
+  }
 }
 
 void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
@@ -682,6 +686,10 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   }
 
   shooting.stopped(solution.shotCount, solution.shotCapReached);
+  const auto finalizeStart = std::chrono::steady_clock::now();
   finalizeIndirect(mesh, largestMagnitude, solution);
+  if (progress) {
+    info("Radiosity: node averages in {}", gman::formatDuration(wholeSeconds(secondsSince(finalizeStart))));
+  }
   return solution;
 }

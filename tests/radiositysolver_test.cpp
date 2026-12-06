@@ -48,11 +48,13 @@
 #include "gmanlog.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparallel.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanradiositymesh.h"
+#include "gmanradiositypass.h"
 #include "gmanradiositysolver.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
@@ -166,6 +168,7 @@ constexpr RtFloat kLoggingMaxEdge = 2.0f;
 constexpr std::chrono::duration<gman::WideReal> kQuietHeartbeat{3600};
 constexpr std::chrono::duration<gman::WideReal> kEveryTime{0};
 constexpr std::size_t kPercentLines = 101;
+constexpr RtFloat kPassElementSize = 0.5f;
 
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
@@ -705,8 +708,10 @@ void testNoDirectPower() {
     GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), GMANRadiositySolver::kDefaultSamples, 0,
                                 true);
   });
-  check(progressLines.size() == 1 && progressLines.front().find("no direct light") != std::string::npos,
-        "no direct power: a solve with progress on logs one line saying so");
+  check(progressLines.size() == 2 &&
+            progressLines.front().starts_with("direct light at " + std::to_string(count) + " elements in ") &&
+            progressLines.back().find("no direct light") != std::string::npos,
+        "no direct power: a solve with progress on logs its direct light, then one line saying there is none");
 
   const auto lit = sideFacing(mesh, 0, lightPosition);
   auto litDirect = double{0};
@@ -874,8 +879,10 @@ void testShootingProgressLines() {
 
   check(!everyShot.empty() && everyShot.front().starts_with("direct light at 1 of "),
         "shooting progress: the first line is the first element's direct light");
-  check(linesContaining(everyShot, "direct light at ").size() == enclosure.elementCount() &&
-            linesContaining(onPercents, "direct light at ").empty(),
+  const auto receiversDone = [](std::vector<std::string> const& lines) {
+    return linesContaining(linesContaining(lines, "direct light at "), " elapsed");
+  };
+  check(receiversDone(everyShot).size() == enclosure.elementCount() && receiversDone(onPercents).empty(),
         "shooting progress: the receiver count logs at every element when due, and on no element when not");
   const auto shooting = linesContaining(everyShot, "shooting ");
   check(shooting.size() == 1 && !everyShotLines.empty() &&
@@ -886,6 +893,54 @@ void testShootingProgressLines() {
   const auto fitted = linesContaining(everyShot, " left for ~");
   check(!fitted.empty() && fitted.back().ends_with(" more shots"),
         "shooting progress: a line with a fit gives the time and the shots left");
+}
+
+// A lit square reflecting half its light, which the pass meshes, finds the
+// reflectance of and solves, with progress requested or not.
+std::vector<std::string> passLines(bool progress) {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 6.0f), 1.0);
+  auto appearance = opaqueAppearance({&light});
+  appearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), appearance));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto options = GMANOptions();
+  options.setRadiosityElementSize(kPassElementSize);
+  options.setNamedOption("statistics", "progress", std::vector<RtInt>{progress ? 1 : 0});
+  return radiosityLinesDuring([&] { GMANRadiosityPass().prepare(world, occluder, options); });
+}
+
+void testSetupPhaseLines() {
+  check(passLines(false).empty(), "setup phases: a pass without progress requested logs no radiosity line");
+
+  const auto lines = passLines(true);
+  const auto positionOf = [&](std::string_view prefix) {
+    for (auto i = std::size_t{0}; i < lines.size(); ++i) {
+      if (lines[i].starts_with(prefix)) {
+        return i;
+      }
+    }
+    return lines.size();
+  };
+  const auto meshing = positionOf("meshing the scene at element size 0.5");
+  const auto meshed = positionOf("meshed ");
+  const auto reflected = positionOf("reflectance at ");
+  const auto direct = positionOf("direct light at ");
+  const auto shooting = positionOf("shooting ");
+  const auto averaged = positionOf("node averages in ");
+  check(meshing < meshed && meshed < reflected && reflected < direct && direct < shooting && shooting < averaged &&
+            averaged + 1 == lines.size(),
+        "setup phases: meshing, reflectance, direct light, shooting and node averages log in that order");
+
+  const auto elements =
+      meshed < lines.size() ? std::stoul(lines[meshed].substr(std::string_view("meshed ").size())) : 0;
+  check(elements > 0 && lines[meshed].starts_with("meshed " + std::to_string(elements) + " elements in ") &&
+            lines[reflected].starts_with("reflectance at " + std::to_string(elements) + " elements in ") &&
+            lines[direct].starts_with("direct light at " + std::to_string(elements) + " elements in "),
+        "setup phases: each phase's line gives the element count and its time");
 }
 
 struct TimedSolve {
@@ -991,6 +1046,7 @@ int main(int argc, char** argv) {
   testPredictedShots();
   testNoDirectPower();
   testShootingProgressLines();
+  testSetupPhaseLines();
   testRejectsBadInput();
   testShotCap();
   testWorkerCountIdentity();
