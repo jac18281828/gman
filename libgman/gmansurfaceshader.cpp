@@ -33,9 +33,6 @@
 #include "gmansurfaceshader.h"
 #include "gmanvector.h"
 #include "ri.h"
-#ifdef DEBUG
-#include "gmanerror.h"
-#endif
 
 /*
  * RenderMan API GMANSurfaceShader
@@ -48,14 +45,7 @@ GMANSurfaceShader::GMANSurfaceShader() : GMANShader() {};
 // default destructor
 GMANSurfaceShader::~GMANSurfaceShader() = default;
 
-RtVoid GMANSurfaceShader::illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol) {
-#ifdef DEBUG
-  if (i >= istmt.size()) {
-    throw GMANError(RIE_BUG, RIE_SEVERE, "bad illuminance function asked");
-  }
-#endif
-  istmt[i](L, Cl, Ol);
-}
+RtVoid GMANSurfaceShader::illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol) { istmt[i](L, Cl, Ol); }
 
 GMANColor GMANSurfaceShader::albedo(GMANSurfaceEnv const& se) const {
   GMANColor const rho = bsdf(se).rhoD();

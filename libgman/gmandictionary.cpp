@@ -28,14 +28,10 @@
 #include <string>
 #include <vector>
 
-#include "ri.h"
-#ifdef DEBUG
-#include <iomanip>
-#include <iostream>
-#endif
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmaninlineparse.h"
+#include "ri.h"
 
 GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt, bool inln) {
   name = n;
@@ -60,56 +56,6 @@ const GMANTokenEntry& GMANTokenEntry::operator=(const GMANTokenEntry& ent) {
   return *this;
 }
 
-#ifdef DEBUG
-RtVoid GMANTokenEntry::printClassType() {
-  std::cout << std::setw(9);
-  switch (tclass) {
-  case GMANTokenEntry::CONSTANT:
-    std::cout << "CONSTANT";
-    break;
-  case GMANTokenEntry::UNIFORM:
-    std::cout << "UNIFORM";
-    break;
-  case GMANTokenEntry::VARYING:
-    std::cout << "VARYING";
-    break;
-  case GMANTokenEntry::VERTEX:
-    std::cout << "VERTEX";
-    break;
-  case GMANTokenEntry::FACEVARYING:
-    std::cout << "FACEVARYING";
-  }
-  std::cout << std::setw(8);
-  switch (ttype) {
-  case GMANTokenEntry::HPOINT:
-    std::cout << "HPOINT";
-    break;
-  case GMANTokenEntry::MATRIX:
-    std::cout << "MATRIX";
-    break;
-  case GMANTokenEntry::NORMAL:
-    std::cout << "NORMAL";
-    break;
-  case GMANTokenEntry::VECTOR:
-    std::cout << "VECTOR";
-    break;
-  case GMANTokenEntry::FLOAT:
-    std::cout << "FLOAT";
-    break;
-  case GMANTokenEntry::INTEGER:
-    std::cout << "INTEGER";
-    break;
-  case GMANTokenEntry::STRING:
-    std::cout << "STRING";
-    break;
-  case GMANTokenEntry::POINT:
-    std::cout << "POINT";
-    break;
-  case GMANTokenEntry::COLOR:
-    std::cout << "COLOR";
-  }
-}
-#endif
 /**========CLASS Token_entry END========**/
 
 GMANDictionary::GMANDictionary() {
@@ -208,28 +154,11 @@ GMANTokenId GMANDictionary::getTokenId(std::string n) {
   }
   return j;
 }
-#ifdef PRE
-RtVoid GMANDictionary::isValid(GMANTokenId id) {
-  GMANError error(RIE_MISSINGDATA, RIE_ERROR, "GMANDictionary: ID_OUT_OF_RANGE");
-  if (id > te.size())
-    throw error;
-  if (id == 0) {
-    error.setMessage("GMANDictionary: ID=0");
-    throw error;
-  }
-}
-#endif
 GMANTokenEntry::TokenClass GMANDictionary::getClass(GMANTokenId id) {
-#ifdef PRE
-  is_valid(id);
-#endif
   std::vector<GMANTokenEntry>::iterator first = te.begin();
   return ((first + id - 1)->getClass());
 }
 GMANTokenEntry::TokenType GMANDictionary::getType(GMANTokenId id) {
-#ifdef PRE
-  is_valid(id);
-#endif
   std::vector<GMANTokenEntry>::iterator first = te.begin();
   return ((first + id - 1)->getType());
 }
@@ -319,36 +248,7 @@ int GMANDictionary::getTypeSize(GMANTokenEntry::TokenType t) {
   return 1;
 }
 int GMANDictionary::getQuantity(GMANTokenId id) {
-#ifdef PRE
-  is_valid(id);
-#endif
   std::vector<GMANTokenEntry>::iterator first = te.begin();
   return ((first + id - 1)->getQuantity());
 }
-#ifdef DEBUG
-RtVoid GMANDictionary::stats() {
-  std::vector<GMANTokenEntry>::iterator first = te.begin();
-  std::vector<GMANTokenEntry>::iterator last = te.end();
-  GMANTokenId i;
-
-  std::cout << std::endl;
-  std::cout << "GMANDictionary   Number of entries: " << te.size() << std::endl;
-  std::cout << "------------------------------------------------------" << std::endl;
-  std::cout << "NAME                  CLASS    TYPE   [SIZE] IS_INLINE" << std::endl;
-  std::cout << "------------------------------------------------------" << std::endl;
-
-  for (i = 1; first != last; first++, i++) {
-    std::cout << std::setw(20) << std::setfill(' ');
-    std::cout << setiosflags(ios::left) << (first->getName()).c_str() << "  ";
-    first->printClassType();
-    std::cout << "[" << get_quantity(i) << "]  ";
-    if ((first->isInline()) == true) {
-      std::cout << " inline";
-    }
-    std::cout << std::endl;
-  }
-  std::cout << "------------------------------------------------------" << std::endl;
-  std::cout << std::endl;
-}
-#endif
 /**--------CLASS GMANDictionary END--------**/

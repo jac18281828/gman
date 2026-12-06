@@ -29,9 +29,6 @@
 #include "gmanshader.h"
 #include "gmanvector.h"
 #include "ri.h"
-#ifdef DEBUG
-#include "gmanerror.h"
-#endif
 
 /*
  * RenderMan API GMANLightSourceShader
@@ -45,20 +42,6 @@ GMANLightSourceShader::GMANLightSourceShader() : GMANShader() {};
 GMANLightSourceShader::~GMANLightSourceShader() = default;
 
 // execute corresponding illuminate and solar statement
-RtVoid GMANLightSourceShader::illuminate(RtInt i, GMANVector L) {
-#ifdef DEBUG
-  if (i >= istmt.size()) {
-    throw GMANError(RIE_BUG, RIE_SEVERE, "bad illuminate function asked");
-  }
-#endif
-  istmt[i](L);
-}
+RtVoid GMANLightSourceShader::illuminate(RtInt i, GMANVector L) { istmt[i](L); }
 
-RtVoid GMANLightSourceShader::solar(RtInt i, GMANVector L) {
-#ifdef DEBUG
-  if (i >= solstmt.size()) {
-    throw GMANError(RIE_BUG, RIE_SEVERE, "bad solar function asked");
-  }
-#endif
-  solstmt[i](L);
-}
+RtVoid GMANLightSourceShader::solar(RtInt i, GMANVector L) { solstmt[i](L); }

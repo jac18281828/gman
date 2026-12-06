@@ -68,9 +68,6 @@ public:
   RtInt getQuantity(void) const { return quantity; }
   bool isInline(void) const { return in_line; }
   RtVoid inlineOff(void) { in_line = false; }
-#ifdef DEBUG
-  RtVoid printClassType();
-#endif
 };
 
 class GMAN_EXPORT GMANDictionary {
@@ -83,9 +80,6 @@ public:
   GMANTokenId addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt, RtInt qnt = 1,
                        bool inln = false);
   GMANTokenId getTokenId(std::string n);
-#ifdef PRE
-  RtVoid isValid(GMANTokenId id);
-#endif
   GMANTokenEntry::TokenClass getClass(GMANTokenId id);
   GMANTokenEntry::TokenType getType(GMANTokenId id);
   // The element count of token id's array: its type's width times the count
@@ -98,7 +92,4 @@ public:
   RtInt allocSize(GMANTokenId id, RtInt vertex, RtInt varying, RtInt uniform, RtInt facevarying = 1);
   RtInt getTypeSize(GMANTokenEntry::TokenType);
   RtInt getQuantity(GMANTokenId id);
-#ifdef DEBUG
-  RtVoid stats();
-#endif
 };
