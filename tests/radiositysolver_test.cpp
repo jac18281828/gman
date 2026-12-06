@@ -171,7 +171,7 @@ constexpr std::chrono::duration<gman::WideReal> kEveryTime{0};
 constexpr RtFloat kPassElementSize = 0.5f;
 
 // The first shot's unshot fraction against 1: the same sum in the same order, so rounding only.
-constexpr double kTraceTolerance = 1e-9;
+constexpr gman::WideReal kTraceTolerance = 1e-9;
 
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
@@ -646,7 +646,7 @@ void testPredictedShots() {
   const auto exponentialPrediction = gman::predictedShotsToConverge(exponential, target);
   const auto exponentialTrue = kExponentialScale * std::log(1 / target);
   std::printf("predicted shots: exponential true=%.1f predicted=%.1f\n", (double)exponentialTrue,
-              exponentialPrediction ? (double)*exponentialPrediction : -1.0);
+              (double)exponentialPrediction.value_or(-1));
   check(exponentialPrediction && *exponentialPrediction >= exponentialTrue &&
             *exponentialPrediction <= kExponentialOverrunLimit * exponentialTrue,
         "predicted shots: an exponential tail's shots are predicted long, within 3x");
@@ -901,9 +901,9 @@ struct ShotTrace {
   bool parsed = false;
   std::size_t shot = 0;
   std::size_t side = 0;
-  double share = 0;
-  double unshot = 0;
-  double seconds = 0;
+  gman::WideReal share = 0;
+  gman::WideReal unshot = 0;
+  gman::WideReal seconds = 0;
 };
 
 ShotTrace parseShotTrace(std::string const& line) {
@@ -931,15 +931,23 @@ void testShotTrace() {
   }
   auto wellFormed = traces.size() == shots;
   auto sharesValid = true;
+  auto sidesInRange = true;
+  auto sidesVary = false;
+  auto unshotFalls = true;
   for (auto i = std::size_t{0}; i < traces.size(); ++i) {
     wellFormed = wellFormed && traces[i].parsed && traces[i].shot == i + 1 && traces[i].seconds >= 0;
     sharesValid = sharesValid && traces[i].share > 0 && traces[i].share <= 1 && traces[i].unshot > 0;
+    sidesInRange = sidesInRange && traces[i].side < 2 * enclosure.elementCount();
+    sidesVary = sidesVary || traces[i].side != traces.front().side;
+    unshotFalls = unshotFalls && (i == 0 || traces[i].unshot < traces.front().unshot);
   }
   std::printf("shot trace: shots=%zu\n", shots);
   check(shots > 0 && wellFormed,
         "shot trace: debug level logs one numbered trace line per shot, with no progress asked");
   check(sharesValid && !traces.empty() && std::fabs(traces.front().unshot - 1) < kTraceTolerance,
         "shot trace: each share lies in (0, 1] and the first shot starts from all the direct power");
+  check(sidesInRange && sidesVary, "shot trace: every shooter side is a side of the mesh, and the shooters differ");
+  check(unshotFalls, "shot trace: the unshot fraction after the first shot stays below the first's");
   check(linesContaining(quietLines, "trace: ").empty(), "shot trace: info level logs no trace line");
 }
 
@@ -983,8 +991,10 @@ void testSetupPhaseLines() {
             averaged + 1 == lines.size(),
         "setup phases: meshing, reflectance, direct light, shooting and node averages log in that order");
 
-  const auto elements =
-      meshed < lines.size() ? std::stoul(lines[meshed].substr(std::string_view("meshed ").size())) : 0;
+  auto elements = std::size_t{0};
+  if (meshed < lines.size()) {
+    elements = std::stoul(lines[meshed].substr(std::string_view("meshed ").size()));
+  }
   check(elements > 0 && reflected < lines.size() && direct < lines.size() &&
             lines[meshed].starts_with("meshed " + std::to_string(elements) + " elements in ") &&
             lines[reflected].starts_with("reflectance at " + std::to_string(elements) + " elements in ") &&

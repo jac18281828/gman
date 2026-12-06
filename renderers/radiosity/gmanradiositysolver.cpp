@@ -31,6 +31,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -226,6 +227,10 @@ std::chrono::seconds wholeSeconds(std::chrono::duration<gman::WideReal> duration
   return std::chrono::duration_cast<std::chrono::seconds>(duration);
 }
 
+std::string elapsedSince(std::chrono::steady_clock::time_point start) {
+  return gman::formatDuration(wholeSeconds(secondsSince(start)));
+}
+
 // Due once interval has passed since it was last marked, or since it began.
 class Heartbeat {
 public:
@@ -293,8 +298,13 @@ public:
       return;
     }
     const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
-    info("Radiosity: {} after {} shots, {} elapsed", reason, shots,
-         gman::formatDuration(wholeSeconds(secondsSince(start))));
+    info("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start));
+  }
+
+  void averaged(std::chrono::steady_clock::time_point since) const {
+    if (enabled) {
+      info("Radiosity: node averages in {}", elapsedSince(since));
+    }
   }
 
 private:
@@ -324,14 +334,61 @@ private:
   std::chrono::steady_clock::time_point start;
 };
 
-// One LOGLVL_DEBUG line for a shot just fired: its number, the shooter's side
-// index, its share of the unshot power before it, that unshot power as a
-// fraction of the direct power, and the seconds the shot took.
-void traceShot(std::size_t shot, std::size_t side, gman::WideReal share, gman::WideReal unshotFraction,
-               std::chrono::duration<gman::WideReal> seconds) {
-  debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", shot, side, share,
-        unshotFraction, seconds.count());
-}
+// Logs the elements whose direct light is found, once per heartbeat when
+// enabled, and the whole count when done.
+class ReceiverProgress {
+public:
+  ReceiverProgress(bool enabled, std::chrono::duration<gman::WideReal> heartbeat)
+      : enabled(enabled), beat(heartbeat), start(std::chrono::steady_clock::now()) {}
+
+  void found(std::size_t done, std::size_t total) {
+    if (!enabled || !beat.due()) {
+      return;
+    }
+    beat.mark();
+    info("Radiosity: direct light at {} of {} elements, {} elapsed", done, total, elapsedSince(start));
+  }
+
+  void finished(std::size_t total) const {
+    if (enabled) {
+      info("Radiosity: direct light at {} elements in {}", total, elapsedSince(start));
+    }
+  }
+
+private:
+  bool enabled;
+  Heartbeat beat;
+  std::chrono::steady_clock::time_point start;
+};
+
+// Logs one LOGLVL_DEBUG line per shot fired when that level is on: its number,
+// the shooter's side index, its share of the unshot power before it, that
+// unshot power as a fraction of the direct power, and the seconds the shot
+// took. Reads the clock only when on.
+class ShotTrace {
+public:
+  ShotTrace() : enabled(logEnabled(LOGLVL_DEBUG)) {}
+
+  void begin() {
+    if (enabled) {
+      start = std::chrono::steady_clock::now();
+    }
+  }
+
+  void fired(std::size_t number, RadiosityShooterPick const& pick, GMANColor const& shot,
+             std::vector<RtFloat> const& areas, gman::WideReal directPower) const {
+    if (!enabled) {
+      return;
+    }
+    const auto share = maxChannel(shot) * areas[pick.side / 2] / pick.totalUnshotPower;
+    debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", number, pick.side, share,
+          pick.totalUnshotPower / directPower, secondsSince(start).count());
+  }
+
+private:
+  bool enabled;
+  std::chrono::steady_clock::time_point start;
+};
 
 // H_ind = H - H_d per side.
 std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance, std::vector<GMANColor> const& direct) {
@@ -592,8 +649,7 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
                                               std::vector<gman::RadiosityReceiver>& receivers,
                                               std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
                                               std::chrono::duration<gman::WideReal> heartbeat) {
-  const auto start = std::chrono::steady_clock::now();
-  auto beat = Heartbeat(heartbeat);
+  auto receiverProgress = ReceiverProgress(progress, heartbeat);
   for (auto element = std::size_t{0}; element < receivers.size(); ++element) {
     auto const* primitive = mesh.getElementPrimitive(element);
     receivers[element] = gman::radiosityReceiver(mesh, element);
@@ -605,16 +661,9 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
     solution.direct[sideIndex(element, GMANRadiositySide::front)] = direct[0];
     solution.direct[sideIndex(element, GMANRadiositySide::back)] = direct[1];
 
-    if (progress && beat.due()) {
-      beat.mark();
-      info("Radiosity: direct light at {} of {} elements, {} elapsed", element + 1, receivers.size(),
-           gman::formatDuration(wholeSeconds(secondsSince(start))));
-    }
+    receiverProgress.found(element + 1, receivers.size());
   }
-  if (progress) {
-    info("Radiosity: direct light at {} elements in {}", receivers.size(),
-         gman::formatDuration(wholeSeconds(secondsSince(start))));
-  }
+  receiverProgress.finished(receivers.size());
 }
 
 void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
@@ -677,6 +726,7 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
 
   const auto shotCap = kMaxShotsPerSide * sideCount;
   shooting.started(elementCount, sideCount, shotCap);
+  auto trace = ShotTrace();
   for (;;) {
     const auto pick = pickShooterSide(unshot, solution.areas);
     shooting.shotsFired(solution.shotCount, pick.totalUnshotPower);
@@ -689,21 +739,16 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
     }
 
     const auto shot = unshot[pick.side];
-    const auto shotStart = std::chrono::steady_clock::now();
+    trace.begin();
     unshot[pick.side] = GMANColor();
     fireShot(mesh, occluder, receivers, shootsItself, reflectance, samples, pick.side, shot, solution, unshot, workers);
     ++solution.shotCount;
-    if (logEnabled(LOGLVL_DEBUG)) {
-      const auto share = maxChannel(shot) * solution.areas[pick.side / 2] / pick.totalUnshotPower;
-      traceShot(solution.shotCount, pick.side, share, pick.totalUnshotPower / directPower, secondsSince(shotStart));
-    }
+    trace.fired(solution.shotCount, pick, shot, solution.areas, directPower);
   }
 
   shooting.stopped(solution.shotCount, solution.shotCapReached);
   const auto finalizeStart = std::chrono::steady_clock::now();
   finalizeIndirect(mesh, largestMagnitude, solution);
-  if (progress) {
-    info("Radiosity: node averages in {}", gman::formatDuration(wholeSeconds(secondsSince(finalizeStart))));
-  }
+  shooting.averaged(finalizeStart);
   return solution;
 }

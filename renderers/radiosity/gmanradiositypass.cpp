@@ -151,6 +151,38 @@ std::string elapsedSince(std::chrono::steady_clock::time_point start) {
       std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start));
 }
 
+// Logs the pass's setup phases when enabled, each with the seconds it took.
+class SetupProgress {
+public:
+  explicit SetupProgress(bool enabled) : enabled(enabled) {}
+
+  void meshing(RtFloat elementSize) {
+    if (!enabled) {
+      return;
+    }
+    info("Radiosity: meshing the scene at element size {}", elementSize);
+    phaseStart = std::chrono::steady_clock::now();
+  }
+
+  void meshed(std::size_t elements) {
+    if (!enabled) {
+      return;
+    }
+    info("Radiosity: meshed {} elements in {}", elements, elapsedSince(phaseStart));
+    phaseStart = std::chrono::steady_clock::now();
+  }
+
+  void reflected(std::size_t elements) const {
+    if (enabled) {
+      info("Radiosity: reflectance at {} elements in {}", elements, elapsedSince(phaseStart));
+    }
+  }
+
+private:
+  bool enabled;
+  std::chrono::steady_clock::time_point phaseStart;
+};
+
 } // namespace
 
 void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& occluder, GMANOptions const& options) {
@@ -164,21 +196,14 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
   }
 
   const auto progress = gman::progressRequested(options);
+  auto setup = SetupProgress(progress);
   try {
-    if (progress) {
-      info("Radiosity: meshing the scene at element size {}", elementSize);
-    }
-    auto phaseStart = std::chrono::steady_clock::now();
+    setup.meshing(elementSize);
     mesh.build(world, elementSize);
-    if (progress) {
-      info("Radiosity: meshed {} elements in {}", mesh.getElementCount(), elapsedSince(phaseStart));
-    }
+    setup.meshed(mesh.getElementCount());
 
-    phaseStart = std::chrono::steady_clock::now();
     const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
-    if (progress) {
-      info("Radiosity: reflectance at {} elements in {}", reflectance.size(), elapsedSince(phaseStart));
-    }
+    setup.reflected(reflectance.size());
 
     solution =
         GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 0, progress);
