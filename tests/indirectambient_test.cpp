@@ -133,11 +133,11 @@ void checkShaderReflectsWithKd(std::string const& shader) {
   const auto want =
       GMANColor(kd * cs.getRed() * c.getRed(), kd * cs.getGreen() * c.getGreen(), kd * cs.getBlue() * c.getBlue());
 
-  for (const auto ka : {0.0, 0.5, 6.25}) {
+  for (const auto ka : {RtFloat{0.0}, RtFloat{0.5}, RtFloat{6.25}}) {
     check(colorNear(indirectDelta(shader, ka, kd, cs, c), want, kTol),
           std::format("{} through gman::shade, Ka {}: Ci's indirect delta is Kd * Cs * indirect", shader, ka));
   }
-  for (const auto ka : {0.0, 1.0}) {
+  for (const auto ka : {RtFloat{0.0}, RtFloat{1.0}}) {
     check(colorNear(indirectDelta(shader, ka, 0.0, cs, c), GMANColor(), kTol),
           std::format("{} through gman::shade, Kd 0, Ka {}: indirect adds nothing", shader, ka));
   }

@@ -107,39 +107,37 @@ int channel(std::uint32_t pixel, int index) {
   }
 }
 
-int brightest(GmanImage const& image, PixelBlock const& block) {
-  auto brightestChannel = 0;
+template <typename Visit> void forEachChannel(PixelBlock const& block, Visit visit) {
   for (auto row = block.y; row < block.y + block.height; ++row) {
     for (auto column = block.x; column < block.x + block.width; ++column) {
       for (auto index = 0; index < 3; ++index) {
-        brightestChannel = std::max(brightestChannel, channel(image.at(column, row), index));
+        visit(column, row, index);
       }
     }
   }
+}
+
+int brightest(GmanImage const& image, PixelBlock const& block) {
+  auto brightestChannel = 0;
+  forEachChannel(block, [&](std::uint32_t column, std::uint32_t row, int index) {
+    brightestChannel = std::max(brightestChannel, channel(image.at(column, row), index));
+  });
   return brightestChannel;
 }
 
 int smallestGain(GmanImage const& lit, GmanImage const& base, PixelBlock const& block) {
   auto smallest = 255;
-  for (auto row = block.y; row < block.y + block.height; ++row) {
-    for (auto column = block.x; column < block.x + block.width; ++column) {
-      for (auto index = 0; index < 3; ++index) {
-        smallest = std::min(smallest, channel(lit.at(column, row), index) - channel(base.at(column, row), index));
-      }
-    }
-  }
+  forEachChannel(block, [&](std::uint32_t column, std::uint32_t row, int index) {
+    smallest = std::min(smallest, channel(lit.at(column, row), index) - channel(base.at(column, row), index));
+  });
   return smallest;
 }
 
 int largestDifference(GmanImage const& a, GmanImage const& b, PixelBlock const& block) {
   auto largest = 0;
-  for (auto row = block.y; row < block.y + block.height; ++row) {
-    for (auto column = block.x; column < block.x + block.width; ++column) {
-      for (auto index = 0; index < 3; ++index) {
-        largest = std::max(largest, std::abs(channel(a.at(column, row), index) - channel(b.at(column, row), index)));
-      }
-    }
-  }
+  forEachChannel(block, [&](std::uint32_t column, std::uint32_t row, int index) {
+    largest = std::max(largest, std::abs(channel(a.at(column, row), index) - channel(b.at(column, row), index)));
+  });
   return largest;
 }
 
@@ -169,8 +167,8 @@ void checkKaDoesNotScaleTheBounce(std::string const& gman, std::string const& ri
       render(gman, {"--radiosity"}, "indirectkdka_zero.rib", kZeroKaDisplayName, "Kd 0.5 walls, Ka 0");
   replaceAll(text, kZeroKaDisplayName, kDirectDisplayName);
   check(writeFile("indirectkdka_direct.rib", text), "Kd 0.5 walls: the direct-light variant is written");
-  const auto direct =
-      render(gman, {}, "indirectkdka_direct.rib", kDirectDisplayName, "Kd 0.5 walls, Ka 0, no radiosity");
+  const auto direct = render(gman, {"-r", "gmanraytracer"}, "indirectkdka_direct.rib", kDirectDisplayName,
+                             "Kd 0.5 walls, Ka 0, no radiosity");
   if (!withKa.ok || !withoutKa.ok || !direct.ok) {
     return;
   }
