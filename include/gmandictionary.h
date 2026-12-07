@@ -42,10 +42,10 @@ public:
 
 private:
   std::string name;
+  RtInt quantity;
   TokenClass tclass;
   TokenType ttype;
-  RtBoolean in_line;
-  RtInt quantity;
+  bool in_line;
 
 public:
   GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt = 1, bool inln = false);
