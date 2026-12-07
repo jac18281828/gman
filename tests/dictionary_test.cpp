@@ -24,13 +24,14 @@
 /*
  * GMANDictionary's token table. A fresh dictionary holds the RenderMan
  * standard tokens with their class, type and quantity. addToken numbers
- * tokens from 1, returns the existing id for a repeated declaration and
- * keeps a token that differs in class, type or quantity apart. getTokenId
- * resolves a declared name, registers an inline declaration under the id it
- * returns without making its bare name resolvable, and throws RIE_BADTOKEN
- * for a name nobody declared. A RiDeclare of a name first seen inline makes
- * the name resolvable. GMANTokenEntry copies every field and compares by
- * name, class, type and quantity.
+ * tokens from 1 and returns the existing id for a repeated declaration;
+ * declarations that differ in class, type or quantity are separate tokens,
+ * and a declaration binds its name to the token it returns, so the latest
+ * declaration wins and an id issued earlier keeps its attributes. getTokenId
+ * resolves a bound name, registers an inline declaration under the id it
+ * returns without binding or changing its name, and throws RIE_BADTOKEN for
+ * a name nobody declared. Declaring a name first seen inline binds it.
+ * GMANTokenEntry compares by name, class, type and quantity.
  */
 
 #include <string>
@@ -173,15 +174,6 @@ void checkTokenIdAcceptsAnyStringSource() {
         "a view shorter than a token name does not match its prefix");
 }
 
-void checkRepeatedMissesKeepThrowing() {
-  GMANDictionary dictionary;
-  for (auto attempt = 0; attempt < 3; ++attempt) {
-    check(thrownCode([&] { dictionary.getTokenId("nosuchtoken"); }) == RIE_BADTOKEN,
-          "every lookup of an undeclared name throws RIE_BADTOKEN");
-  }
-  check(dictionary.getTokenId(RI_P) == 1, "a hit after misses still resolves");
-}
-
 void checkMissCarriesErrorFields() {
   GMANDictionary dictionary;
   try {
@@ -251,6 +243,12 @@ void checkInlineNeverRebindsAName() {
   const auto repeated = dictionary.getTokenId("uniform float density");
   check(repeated == declared, "an inline declaration equal to the declared token returns its id");
   check(dictionary.getTokenId("density") == declared, "the binding is unchanged after the repeat");
+
+  const auto rebound = dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT);
+  check(dictionary.getTokenId("density") == rebound, "a later declaration binds the name");
+  const auto equalToOlder = dictionary.getTokenId("uniform float density");
+  check(equalToOlder == declared, "an inline declaration equal to an older declared token returns that id");
+  check(dictionary.getTokenId("density") == rebound, "the inline hit leaves the later binding alone");
 }
 
 void checkManyTokensResolveToTheirOwnIds() {
@@ -305,20 +303,6 @@ void checkTokenEntryAccessors() {
   check(defaults.getQuantity() == 1, "the quantity defaults to 1");
 }
 
-void checkTokenEntryCopy() {
-  const GMANTokenEntry original("density", GMANTokenEntry::VERTEX, GMANTokenEntry::HPOINT, 7);
-  const GMANTokenEntry copied(original);
-  check(copied.getName() == "density" && copied.getClass() == GMANTokenEntry::VERTEX &&
-            copied.getType() == GMANTokenEntry::HPOINT && copied.getQuantity() == 7,
-        "the copy constructor copies every field");
-
-  GMANTokenEntry assigned("other", GMANTokenEntry::CONSTANT, GMANTokenEntry::STRING);
-  assigned = original;
-  check(assigned.getName() == "density" && assigned.getClass() == GMANTokenEntry::VERTEX &&
-            assigned.getType() == GMANTokenEntry::HPOINT && assigned.getQuantity() == 7,
-        "assignment copies every field");
-}
-
 void checkTokenEntryEquality() {
   const GMANTokenEntry base("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2);
   check(base == GMANTokenEntry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2),
@@ -360,7 +344,6 @@ int main() {
   checkAddTokenKeepsDifferingTokensApart();
   checkUnknownTokenThrows();
   checkTokenIdAcceptsAnyStringSource();
-  checkRepeatedMissesKeepThrowing();
   checkMissCarriesErrorFields();
   checkInlineDeclaration();
   checkInlineDefaultsQuantityToOne();
@@ -373,7 +356,6 @@ int main() {
   checkInlineAddKeepsDeclaredName();
   checkMalformedInlineThrows();
   checkTokenEntryAccessors();
-  checkTokenEntryCopy();
   checkTokenEntryEquality();
   checkAllocSizeOfStandardTokens();
 

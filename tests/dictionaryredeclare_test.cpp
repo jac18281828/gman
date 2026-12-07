@@ -28,11 +28,8 @@
  * bare name resolve to it.
  */
 
-#include <string>
-
 #include "check.h"
 #include "gmandictionary.h"
-#include "ri.h"
 
 namespace {
 
