@@ -24,6 +24,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -36,13 +37,13 @@ typedef GMANUInt GMANTokenId;
 class GMANTokenEntry {
   // public types
 public:
-  typedef enum { CONSTANT, UNIFORM, VARYING, VERTEX, FACEVARYING } TokenClass;
-  typedef enum { FLOAT, POINT, VECTOR, NORMAL, COLOR, STRING, MATRIX, HPOINT, INTEGER } TokenType;
+  typedef enum : std::uint8_t { CONSTANT, UNIFORM, VARYING, VERTEX, FACEVARYING } TokenClass;
+  typedef enum : std::uint8_t { FLOAT, POINT, VECTOR, NORMAL, COLOR, STRING, MATRIX, HPOINT, INTEGER } TokenType;
 
 private:
   std::string name;
-  TokenClass tclass : 4;
-  TokenType ttype : 6;
+  TokenClass tclass;
+  TokenType ttype;
   RtBoolean in_line;
   RtInt quantity;
 
