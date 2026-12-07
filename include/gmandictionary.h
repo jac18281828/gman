@@ -45,22 +45,13 @@ public:
 
 private:
   std::string name;
-  RtInt quantity;
-  TokenClass tclass;
-  TokenType ttype;
-  bool in_line;
+  RtInt quantity = 1;
+  TokenClass tclass = CONSTANT;
+  TokenType ttype = FLOAT;
 
 public:
-  GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt = 1, bool inln = false);
-  GMANTokenEntry();
-  // copy ctor
-  GMANTokenEntry(const GMANTokenEntry& ent);
-
-  const GMANTokenEntry& operator=(const GMANTokenEntry& ent);
-
-  bool operator<(const GMANTokenEntry& ent) const {
-    return ((name < ent.name) && (tclass < ent.tclass) && (ttype < ent.ttype) && (quantity < ent.quantity));
-  }
+  GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt = 1);
+  GMANTokenEntry() = default;
 
   bool operator==(const GMANTokenEntry& ent) const {
     return ((name == ent.name) && (tclass == ent.tclass) && (ttype == ent.ttype) && (quantity == ent.quantity));
@@ -70,8 +61,6 @@ public:
   TokenClass getClass(void) const { return tclass; }
   TokenType getType(void) const { return ttype; }
   RtInt getQuantity(void) const { return quantity; }
-  bool isInline(void) const { return in_line; }
-  RtVoid inlineOff(void) { in_line = false; }
 };
 
 class GMAN_EXPORT GMANDictionary {

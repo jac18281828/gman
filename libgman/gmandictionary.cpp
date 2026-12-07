@@ -27,6 +27,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gmandictionary.h"
@@ -34,28 +35,8 @@
 #include "gmaninlineparse.h"
 #include "ri.h"
 
-GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt, bool inln) {
-  name = n;
-  tclass = tc;
-  ttype = tt;
-  in_line = inln;
-  quantity = qnt;
-}
-
-GMANTokenEntry::GMANTokenEntry() = default;
-
-GMANTokenEntry::GMANTokenEntry(const GMANTokenEntry& ent) { *this = ent; }
-
-const GMANTokenEntry& GMANTokenEntry::operator=(const GMANTokenEntry& ent) {
-
-  name = ent.getName();
-  tclass = ent.getClass();
-  ttype = ent.getType();
-  in_line = ent.isInline();
-  quantity = ent.getQuantity();
-
-  return *this;
-}
+GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt)
+    : name(std::move(n)), quantity(qnt), tclass(tc), ttype(tt) {}
 
 GMANDictionary::GMANDictionary() {
   //=== Standard Geometric Primitive Variables ===
@@ -105,7 +86,7 @@ GMANDictionary::GMANDictionary() {
 
 GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt,
                                      RtInt qnt, bool inln) {
-  const GMANTokenEntry candidate(n, tc, tt, qnt, inln);
+  const GMANTokenEntry candidate(n, tc, tt, qnt);
   auto& slot = byName[n];
 
   GMANTokenId id = 0;
@@ -121,7 +102,6 @@ GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass t
     slot.entries.push_back(id);
   }
   if (!inln) {
-    te[id - 1].inlineOff();
     slot.declared = id;
   }
   return id;

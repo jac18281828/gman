@@ -295,37 +295,28 @@ void checkMalformedInlineThrows() {
 }
 
 void checkTokenEntryAccessors() {
-  const GMANTokenEntry entry("density", GMANTokenEntry::FACEVARYING, GMANTokenEntry::MATRIX, 3, true);
+  const GMANTokenEntry entry("density", GMANTokenEntry::FACEVARYING, GMANTokenEntry::MATRIX, 3);
   check(entry.getName() == "density", "the entry keeps its name");
   check(entry.getClass() == GMANTokenEntry::FACEVARYING, "the entry keeps its class");
   check(entry.getType() == GMANTokenEntry::MATRIX, "the entry keeps its type");
   check(entry.getQuantity() == 3, "the entry keeps its quantity");
-  check(entry.isInline(), "the entry keeps its inline flag");
 
   const GMANTokenEntry defaults("plain", GMANTokenEntry::CONSTANT, GMANTokenEntry::FLOAT);
   check(defaults.getQuantity() == 1, "the quantity defaults to 1");
-  check(!defaults.isInline(), "the inline flag defaults to false");
 }
 
 void checkTokenEntryCopy() {
-  const GMANTokenEntry original("density", GMANTokenEntry::VERTEX, GMANTokenEntry::HPOINT, 7, true);
+  const GMANTokenEntry original("density", GMANTokenEntry::VERTEX, GMANTokenEntry::HPOINT, 7);
   const GMANTokenEntry copied(original);
   check(copied.getName() == "density" && copied.getClass() == GMANTokenEntry::VERTEX &&
-            copied.getType() == GMANTokenEntry::HPOINT && copied.getQuantity() == 7 && copied.isInline(),
+            copied.getType() == GMANTokenEntry::HPOINT && copied.getQuantity() == 7,
         "the copy constructor copies every field");
 
   GMANTokenEntry assigned("other", GMANTokenEntry::CONSTANT, GMANTokenEntry::STRING);
   assigned = original;
   check(assigned.getName() == "density" && assigned.getClass() == GMANTokenEntry::VERTEX &&
-            assigned.getType() == GMANTokenEntry::HPOINT && assigned.getQuantity() == 7 && assigned.isInline(),
+            assigned.getType() == GMANTokenEntry::HPOINT && assigned.getQuantity() == 7,
         "assignment copies every field");
-}
-
-void checkTokenEntryInlineOff() {
-  GMANTokenEntry entry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 1, true);
-  entry.inlineOff();
-  check(!entry.isInline(), "inlineOff clears the inline flag");
-  check(entry.getName() == "density" && entry.getQuantity() == 1, "inlineOff leaves the other fields");
 }
 
 void checkTokenEntryEquality() {
@@ -340,8 +331,6 @@ void checkTokenEntryEquality() {
         "a different type is unequal");
   check(!(base == GMANTokenEntry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 3)),
         "a different quantity is unequal");
-  check(base == GMANTokenEntry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2, true),
-        "the inline flag does not affect equality");
 }
 
 void checkAllocSizeOfStandardTokens() {
@@ -385,7 +374,6 @@ int main() {
   checkMalformedInlineThrows();
   checkTokenEntryAccessors();
   checkTokenEntryCopy();
-  checkTokenEntryInlineOff();
   checkTokenEntryEquality();
   checkAllocSizeOfStandardTokens();
 
