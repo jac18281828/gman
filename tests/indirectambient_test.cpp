@@ -59,7 +59,7 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 GMANParameterList kaKdParams(RtFloat ka, RtFloat kd) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[2] = {RI_KA, RI_KD};
   RtPointer parms[2] = {&ka, &kd};
   return GMANParameterList(dictionary, 2, tokens, parms);

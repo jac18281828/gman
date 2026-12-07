@@ -221,7 +221,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // Sums the ambient lights, RenderMan's flat ambient term. A shader
   // weights it by Ka. Indirect light is not in it: see indirectDiffuse().
   GMANColor ambient() const {
-    GMANColor sum;
+    auto sum = GMANColor();
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() != GMAN_LIGHT_AMBIENT) {
         continue;
@@ -250,7 +250,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // reflects its albedo times L whichever way its normal faces.
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
-    GMANColor sum;
+    auto sum = GMANColor();
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
         continue;
@@ -287,7 +287,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     }
     const auto nn = gman::normalized(n).value_or(n);
     auto const& vv = *view;
-    GMANColor sum;
+    auto sum = GMANColor();
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT || lights[i]->getType() == GMAN_LIGHT_DOME) {
         continue;

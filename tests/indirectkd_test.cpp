@@ -64,14 +64,14 @@ constexpr char const* kZeroKaDisplayName = "indirectkdka_zero.tif";
 constexpr char const* kDirectDisplayName = "indirectkdka_direct.tif";
 
 std::string readFile(std::string const& path) {
-  std::ifstream in(path);
-  std::ostringstream text;
+  auto in = std::ifstream(path);
+  auto text = std::ostringstream();
   text << in.rdbuf();
   return text.str();
 }
 
 bool writeFile(std::string const& path, std::string const& text) {
-  std::ofstream out(path);
+  auto out = std::ofstream(path);
   out << text;
   return static_cast<bool>(out);
 }

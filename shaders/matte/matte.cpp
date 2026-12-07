@@ -75,9 +75,9 @@ RtVoid matte::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANC
 }
 
 GMANColor matte::computeCi(GMANSurfaceEnv const& se) const {
-  GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
+  auto nf = se.faceforward(se.N, se.I, se.Ng);
 
-  GMANColor lit = se.ambient();
+  auto lit = se.ambient();
   lit = lit * ka;
   auto diff = se.diffuse(nf) + se.indirectDiffuse();
   diff = diff * kd;
@@ -92,7 +92,7 @@ GMANColor matte::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // One Lambert lobe of Kd * Cs. Ka and Os stay out: ambient light has no
 // place in a closure, and Os attenuates visibility, not scattering.
 gman::BSDF matte::bsdf(GMANSurfaceEnv const& se) const {
-  gman::BSDF closure(se.N);
+  auto closure = gman::BSDF(se.N);
   closure.addLambert(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
   return closure;
 }
