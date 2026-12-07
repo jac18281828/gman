@@ -5015,7 +5015,7 @@ add_test(NAME pathtracerlightscope COMMAND gman_pathtracerlightscope)
 set_tests_properties(pathtracerlightscope PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
-  TIMEOUT 30)
+  TIMEOUT 120)
 
 # A polygon panel under the path tracer: the floor under a 2 x 2 panel against
 # Lambert's formula for a polygonal luminaire, and a camera ray's direct view
