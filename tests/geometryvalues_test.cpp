@@ -22,13 +22,14 @@
  * The geometry types are values. Point, Vector, Normal, HPoint and Vector4 each
  * return a copy with one component replaced from withX, withY, withZ and, where
  * the type has a fourth component, withW; the matrix products of Point, Vector
- * and Vector4 are const and apply the formula of their own convention; and the
- * arithmetic of Vector4 applies to a const value. One named check per case,
- * type and instance.
+ * and Vector4 are const and apply the formula of their own convention; the
+ * arithmetic of Vector4 applies to a const value; and a const Vector converts
+ * to a Point. One named check per case, type and instance.
  *
- * Point, Vector, Normal, HPoint and Vector4 have no setter, no compound assignment, no
- * assignment from a scalar and, for the vectors, no write through operator[];
- * a scalar does not convert to a Point; and Vector4 reaches Vector::cross.
+ * Point, Vector, Normal, HPoint and Vector4 have no setter, no compound
+ * assignment, no assignment from a scalar and, for the vectors, no write
+ * through operator[]; a scalar does not convert to a Point; and Vector4
+ * reaches Vector::cross.
  */
 
 #include <concepts>

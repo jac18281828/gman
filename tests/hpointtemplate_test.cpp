@@ -23,9 +23,8 @@
  * and instance: constructors, copies and copies through std::move, w, the Point
  * members it inherits, wToOne and the matrix product. A failure names the
  * member, the instance, the component, and the expected and actual values. The
- * sum and the scaling, and their compound forms, are checked for what they
- * return, what they leave alone and the w they produce; the hpointadd*_pin and
- * hpointscale*_pin tests pin the values.
+ * sum and the scaling are checked for what they leave alone and the w they
+ * produce; hpointadd_pin and hpointscale_pin pin the values they return.
  */
 
 #include <string>
