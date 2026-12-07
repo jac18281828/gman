@@ -105,6 +105,7 @@ constexpr std::uint32_t kOneRay = 1;
 constexpr std::uint32_t kThreeRays = 3;
 constexpr std::uint32_t kStubRays = 4;
 constexpr std::uint32_t kFewRays = 4;
+constexpr std::uint32_t kPatternRays = 16;
 
 constexpr RtFloat kRadianceRed = 0.8f;
 constexpr RtFloat kRadianceGreen = 0.5f;
@@ -112,6 +113,10 @@ constexpr RtFloat kRadianceBlue = 0.2f;
 constexpr RtFloat kReflectance = 0.6f;
 constexpr RtFloat kHalfOpacity = 0.5f;
 constexpr RtFloat kBendDegrees = 40.0f;
+constexpr RtFloat kPatternX = 0.25f;
+constexpr RtFloat kPatternY = 0.5f;
+constexpr RtFloat kPatternZ = -1.0f;
+constexpr RtFloat kPatternStep = 0.5f;
 
 constexpr RtFloat kCoreHalfWidth = 4.0f;
 constexpr RtFloat kCoreHeight = 2.0f;
@@ -425,11 +430,12 @@ class StubOccluder : public gman::Occluder {
 public:
   explicit StubOccluder(std::uint32_t rays) : rays(rays) {}
 
-  GMANColor transmission(GMANLight const& /*light*/, GMANPoint const& P, GMANVector const& /*towardLight*/,
+  GMANColor transmission(GMANLight const& /*light*/, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& /*Ng*/, RtFloat distance, RtFloat /*surfaceMagnitude*/) const override {
     ++calls;
     infinite = infinite && distance == RI_INFINITY;
     origins.push_back(P);
+    directions.push_back(towardLight);
     return GMANColor(0.0f, 0.0f, 0.0f);
   }
 
@@ -438,10 +444,52 @@ public:
   mutable std::uint32_t calls = 0;
   mutable bool infinite = true;
   mutable std::vector<GMANPoint> origins;
+  mutable std::vector<GMANVector> directions;
 
 private:
   std::uint32_t rays;
 };
+
+using Directions = std::vector<GMANVector>;
+
+Directions directionsAt(GMANPoint const& point) {
+  const auto dome = domeLight();
+  const auto stub = StubOccluder(kPatternRays);
+  const auto env = envAt(point, kUp, dome, stub);
+  static_cast<void>(env.diffuse(kUp));
+  return stub.directions;
+}
+
+bool sameDirections(Directions const& a, Directions const& b) {
+  if (a.size() != b.size()) {
+    return false;
+  }
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
+    if (a[i].getX() != b[i].getX() || a[i].getY() != b[i].getY() || a[i].getZ() != b[i].getZ()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void checkPointPatterns() {
+  const auto base = GMANPoint(kPatternX, kPatternY, kPatternZ);
+  const auto first = directionsAt(base);
+  check(first.size() == kPatternRays, "point patterns: a point draws as many directions as the occluder asks");
+  check(sameDirections(first, directionsAt(base)), "point patterns: one point draws the same directions twice");
+
+  const auto moved = std::vector<std::pair<char const*, GMANPoint>>{
+      {"z", GMANPoint(kPatternX, kPatternY, kPatternZ + kPatternStep)},
+      {"x", GMANPoint(kPatternX + kPatternStep, kPatternY, kPatternZ)},
+      {"y", GMANPoint(kPatternX, kPatternY + kPatternStep, kPatternZ)},
+  };
+  for (auto const& [axis, point] : moved) {
+    const auto label = std::string("point patterns: points that differ only in ") + axis;
+    const auto drawn = directionsAt(point);
+    check(!sameDirections(first, drawn), label + " draw different directions");
+    check(sameDirections(drawn, directionsAt(point)), label + " each draw the same directions twice");
+  }
+}
 
 void checkShade() {
   const auto dome = domeLight();
@@ -831,6 +879,7 @@ int main() {
   checkDeterminism();
   checkBentNormal();
   checkShade();
+  checkPointPatterns();
   checkRadiositySolver();
   checkFurnace();
   checkRayTracerWall();
