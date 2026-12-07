@@ -2,7 +2,7 @@
 
 /* This is part of GMAN, a RenderMan-compatible renderer.
  *
- * Copyright (c) 2002, 2001, 2000, 1999 John Cairns
+ * Copyright (c) 1999-2002 John Cairns <john@2ad.com>
  *
  * Author: John Cairns <john@2ad.com>
  */

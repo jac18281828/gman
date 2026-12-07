@@ -3,8 +3,7 @@
 /* This is part of GMAN, a RenderMan-compatible renderer.
  *
  * Copyright (c) 2000, 2001 Lionel Joseph Lacour
- * Copyright (c) 2026 John Cairns
- *
+ * Copyright (c) 2026 John Cairns <john@2ad.com>
  */
 
 /*
