@@ -2,6 +2,22 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.7.2 (2026-12-06)
+
+**Incremental.** Portrait frames render at their full height in every renderer, and a radiosity solve under `--progress` reports each phase and a time left you can plan by.
+
+**New**
+
+* `--progress` logs each radiosity setup phase (meshing, reflectance, direct light, node averages) and a shooting line at least once a minute
+* The radiosity time left comes from the shots still to fire, predicted from a fit of the unshot power; until a fit exists the line says `estimating time left`
+* `-d` logs one `Radiosity: trace:` line per shot with its side, share of the unshot power, unshot fraction and seconds
+
+**Fixed**
+
+* A portrait `Format`, taller than wide, renders at its full height; 1.7.1 squashed a 400 × 500 frame into 400 × 320 rows
+* A raster side computed from `FrameAspectRatio` rounds to the nearest pixel instead of truncating
+* `FrameAspectRatio` of zero or below warns and is ignored, as a non-finite ratio already was
+
 1.7.1 (2026-12-04)
 
 **Incremental.** The macOS arm64 tarball that the 1.7.0 release build could not publish ships; gman itself is unchanged from 1.7.0.
