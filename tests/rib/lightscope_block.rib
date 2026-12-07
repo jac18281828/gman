@@ -1,0 +1,22 @@
+## The lightscope_on.rib scene with the spotlight declared in a block that ends
+## before the floor, the request under test: the floor is outside the light's scope,
+## so every pixel of the frame reads 0 under both renderers. The Kd 0 Sphere
+## outside the frame, in the block, holds the light. Not third-party.
+Display "lightscope_block.tif" "file" "rgba"
+Format 96 96 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Option "pathtracer" "integer samples" [16]
+Translate 0 0 5
+WorldBegin
+AttributeBegin
+  Surface "matte" "Ka" [0] "Kd" [0]
+  LightSource "spotlight" 7 "from" [0 7 5] "to" [0 -2 5] "intensity" [80] "coneangle" [1]
+  Translate 20 0 0
+  Sphere 1 -1 1 360
+AttributeEnd
+Surface "matte" "Ka" [0] "Kd" [0.8]
+Polygon "P" [-8 -2 -4  -8 -2 12  8 -2 12  8 -2 -4]
+WorldEnd

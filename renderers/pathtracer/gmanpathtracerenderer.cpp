@@ -29,6 +29,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -72,21 +73,33 @@
 
 namespace gman {
 
-RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
-                           GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight) {
+std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters,
+                               std::vector<GMANLight const*> const& lights) {
+  auto scope = std::vector<bool>(emitters.size());
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
+    scope[j] = emitters[j].shape != nullptr || std::ranges::find(lights, emitters[j].light) != lights.end();
+  }
+  return scope;
+}
+
+RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                           GMANPoint const& p, GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight) {
   auto totalWeight = RtFloat{0};
   for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
-    const auto w = (emitters[j].shape == primitive) ? 0.0f : gman::lightChoiceWeight(emitters[j], p);
+    auto w = RtFloat{0};
+    if (scope[j] && emitters[j].shape != primitive) {
+      w = gman::lightChoiceWeight(emitters[j], p);
+    }
     lightWeight[j] = w;
     totalWeight += w;
   }
   return totalWeight;
 }
 
-RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
-                               GMANRayPrimitive const* primitive, std::size_t index,
+RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                               GMANPoint const& p, GMANRayPrimitive const* primitive, std::size_t index,
                                std::vector<RtFloat>& lightWeight) {
-  const auto totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
+  const auto totalWeight = lightChoiceWeights(emitters, scope, p, primitive, lightWeight);
   return (totalWeight > 0.0f) ? lightWeight[index] / totalWeight : 0.0f;
 }
 
@@ -180,6 +193,31 @@ bool colorBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() 
 
 bool colorsBitwiseEqual(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
+}
+
+// Orders light lists by their contents, so a vertex finds the scope of its
+// own primitive's list without a primitive pointer.
+struct LightListOrder {
+  bool operator()(std::vector<GMANLight const*> const& a, std::vector<GMANLight const*> const& b) const {
+    return std::ranges::lexicographical_compare(a, b, std::less<>());
+  }
+};
+
+// gman::emitterScope of each distinct Appearance::lights among the world's
+// primitives, built once before the rows run and read as const by every one of
+// them. A mesh's faces, which the BVH holds in its place, carry the mesh's own
+// light list.
+using EmitterScopes = std::map<std::vector<GMANLight const*>, std::vector<bool>, LightListOrder>;
+
+EmitterScopes buildEmitterScopes(GMANWorld const& world, std::vector<gman::Emitter> const& emitters) {
+  auto scopes = EmitterScopes();
+  for (auto const& primitive : world.ofType<GMANRayPrimitive>()) {
+    auto const& lights = primitive.getAppearance().lights;
+    if (!scopes.contains(lights)) {
+      scopes.emplace(lights, gman::emitterScope(emitters, lights));
+    }
+  }
+  return scopes;
 }
 
 // A single path's own contribution to a slot: its radiance and coverage
@@ -280,16 +318,17 @@ GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit con
 // Picks one emitter at p by its own contribution there, lightChoiceWeights'
 // own weight for each: a delta emitter's fixed preview draw, or an area
 // emitter's power over its own placed distance from p, floored at its own
-// bounding radius so it is positive wherever it contributes; an
-// emitter whose shape is primitive is excluded, since p sits on its own
-// surface. j is drawn with probability its weight's share of the total.
-// lightWeight is the caller's own per-path buffer, sized to emitters.size()
-// and overwritten in place. Answers false, chosen and pj untouched, when no
-// emitter has positive weight there.
-bool chooseLight(std::vector<gman::Emitter> const& emitters, GMANPoint const& p, GMANRayPrimitive const* primitive,
-                 std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
-                 std::vector<RtFloat>& lightWeight, std::size_t& chosen, RtFloat& pj) {
-  const auto totalWeight = lightChoiceWeights(emitters, p, primitive, lightWeight);
+// bounding radius so it is positive wherever it contributes; an emitter
+// scope leaves off is excluded, as is one whose shape is primitive, since p
+// sits on its own surface. j is drawn with probability its weight's share of
+// the total. lightWeight is the caller's own per-path buffer, sized to
+// emitters.size() and overwritten in place. Answers false, chosen and pj
+// untouched, when no emitter has positive weight there.
+bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope, GMANPoint const& p,
+                 GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
+                 std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, std::size_t& chosen,
+                 RtFloat& pj) {
+  const auto totalWeight = lightChoiceWeights(emitters, scope, p, primitive, lightWeight);
   if (!(totalWeight > 0.0f) || !std::isfinite(totalWeight)) {
     return false;
   }
@@ -316,8 +355,8 @@ bool chooseLight(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
 
   // lightChoiceWeights already computed this vertex's own weights once,
   // above; an emitter-hit's own weight recomputes this same share through
-  // that one function again, at the arrival vertex, so the two sides
-  // provably agree.
+  // that one function again, from this vertex's own point, primitive and
+  // scope, so the two sides provably agree.
   pj = lightWeight[chosen] / totalWeight;
   return true;
 }
@@ -364,23 +403,24 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
   return term * combined;
 }
 
-// Next-event estimation at a scattering vertex: chooses one emitter through
-// chooseLight, draws its own real (u1, u2) at dimension 3 + 5k -- reserved
-// for exactly this, distinct from chooseLight's own fixed preview draw --
-// and, where its solid-angle pdf is positive and the closure's response
-// toward it is non-black, returns its shadowed contribution to L, weighted
-// against the closure's own density toward the same direction whenever
-// misEnabled and the chosen light is an area emitter (nextEventWeight): a
-// delta light keeps weight 1, since nothing can ever land on it by chance.
-// Answers black where no emitter has positive weight there, the draw's pdf
+// Next-event estimation at a scattering vertex: chooses one emitter from the
+// vertex's own scope through chooseLight, draws its own real (u1, u2) at
+// dimension 3 + 5k -- reserved for exactly this, distinct from chooseLight's
+// own fixed preview draw -- and, where its solid-angle pdf is positive and the
+// closure's response toward it is non-black, returns its shadowed contribution
+// to L, weighted against the closure's own density toward the same direction
+// whenever misEnabled and the chosen light is an area emitter
+// (nextEventWeight): a delta light keeps weight 1, since nothing can ever land
+// on it by chance. Answers black where no emitter has positive weight there, the draw's pdf
 // is 0 or the closure is black toward it. lightWeight is the caller's own
 // per-path buffer, sized to emitters.size() and overwritten in place.
-// hitPrimitive is the shading point's own primitive, excluded from the
-// choice: it cannot light a point on itself.
-GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, GMANHit const& hit,
-                              GMANRayPrimitive const* hitPrimitive, gman::SurfacePoint const& point,
-                              gman::BSDF const& closure, GMANVector const& wo, GMANColor const& beta,
-                              RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld,
+// scope is the emitterScope of the shading point's own light list, and
+// hitPrimitive its own primitive, excluded from the choice: it cannot light a
+// point on itself.
+GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+                              std::vector<bool> const& scope, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
+                              gman::SurfacePoint const& point, gman::BSDF const& closure, GMANVector const& wo,
+                              GMANColor const& beta, RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld,
                               gman::TextureCache* textureCache, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                               std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, bool misEnabled) {
   if (emitters.empty()) {
@@ -389,7 +429,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
 
   auto chosen = std::size_t{0};
   auto pj = RtFloat{0};
-  if (!chooseLight(emitters, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
+  if (!chooseLight(emitters, scope, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
     return kBlack;
   }
 
@@ -498,18 +538,21 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
 // technique, or the one where next-event estimation's own term at the
 // departing vertex is already black, so nothing here can double it.
 // Otherwise (weighted) the departure was a non-delta draw, from departureP
-// on departurePrimitive with its own reported density departurePdf; the
-// term is weighted by emitterHitWeight against the light-choice/solid-
-// angle density next-event estimation would have used for this same
-// emitter from that same departure, 0 outright when misEnabled is false.
-// lightWeight is the caller's own per-path buffer, sized to emitters.size()
-// and free at this point, since next-event estimation at the same vertex
-// runs after it.
+// on departurePrimitive under departureScope, the departing vertex's own
+// emitterScope, with its own reported density departurePdf; the term is
+// weighted by emitterHitWeight against the light-choice/solid-angle density
+// next-event estimation would have used for this same emitter from that same
+// departure, 0 outright when misEnabled is false. departureScope is the
+// departure's, never this hit's own: next-event estimation at the departure
+// drew from it, so a weight read through any other scope would not sum with
+// that draw's own to 1. lightWeight is the caller's own per-path buffer,
+// sized to emitters.size() and free at this point, since next-event
+// estimation at the same vertex runs after it.
 GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimitive const* hitPrimitive,
                        gman::Appearance const& appearance, GMANHit const& hit, gman::SurfacePoint const& point,
                        gman::EmitterHitEligibility eligibility, bool misEnabled, GMANPoint const& departureP,
-                       GMANRayPrimitive const* departurePrimitive, RtFloat departurePdf,
-                       std::vector<RtFloat>& lightWeight) {
+                       GMANRayPrimitive const* departurePrimitive, std::vector<bool> const* departureScope,
+                       RtFloat departurePdf, std::vector<RtFloat>& lightWeight) {
   if (appearance.areaLight == nullptr || eligibility == gman::EmitterHitEligibility::suppressed) {
     return kBlack;
   }
@@ -526,7 +569,7 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
   const auto rayEligible = eligibility == gman::EmitterHitEligibility::eligible;
   auto pLight = RtFloat{0};
   if (misEnabled && !rayEligible) {
-    pLight = gman::lightChoiceProbability(emitters, departureP, departurePrimitive, j, lightWeight) *
+    pLight = gman::lightChoiceProbability(emitters, *departureScope, departureP, departurePrimitive, j, lightWeight) *
              gman::lightSolidAnglePdf(emitters[j], departureP, point.P, geometricNormal);
   }
   const auto weight = gman::emitterHitWeight(rayEligible, misEnabled, departurePdf, pLight);
@@ -537,14 +580,14 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // result, its throughput and eta-scale, whether it has scattered yet, the
 // current ray, its run of straight pass-through vertices, the current
 // emitter-hit eligibility, the departing vertex's own shading point,
-// primitive and BSDF-sample density behind a non-delta departure (read
-// only when eligibility is weighted), and the chooseLight scratch buffer,
-// sized once to emitters.size() and reused at every vertex. guided asks the
-// first vertex for its guides. onEyeChain holds until the path's first
-// non-delta bounce; ambientDue holds from the start of each straight run on
-// the eye chain until its first hit adds the run's ambient composite.
-// ambientPresent says whether any primitive's light list holds an ambient
-// light; without one ambientDue never holds and no run is walked.
+// primitive, emitter scope and BSDF-sample density behind a non-delta
+// departure (read only when eligibility is weighted), and the chooseLight
+// scratch buffer, sized once to emitters.size() and reused at every vertex.
+// guided asks the first vertex for its guides. onEyeChain holds until the
+// path's first non-delta bounce; ambientDue holds from the start of each
+// straight run on the eye chain until its first hit adds the run's ambient
+// composite. ambientPresent says whether any primitive's light list holds an
+// ambient light; without one ambientDue never holds and no run is walked.
 struct PathState {
   PathResult result;
   GMANColor beta = kWhite;
@@ -558,6 +601,7 @@ struct PathState {
   gman::EmitterHitEligibility eligibility = gman::EmitterHitEligibility::eligible;
   GMANPoint departureP;
   GMANRayPrimitive const* departurePrimitive = nullptr;
+  std::vector<bool> const* departureScope = nullptr;
   RtFloat departurePdf = 0.0f;
   int passThroughRun = 0;
   GMANRay ray;
@@ -592,9 +636,10 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
 // One vertex's own work, once a hit is known: the ambient composite along the
 // straight run this hit starts, when one is due, an eligible emitter hit's own
 // Le, then coverage's pass-through or scattering with next-event
-// estimation and a BSDF-sampled bounce. Updates state in place; answers
+// estimation, drawn from the emitters the hit primitive's own light list
+// leaves on, and a BSDF-sampled bounce. Updates state in place; answers
 // false to end the path here.
-bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache, GMANHit const& hit,
                      GMANRayPrimitive const* hitPrimitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                      std::uint32_t N, std::uint32_t k, bool misEnabled, PathState& state) {
@@ -611,7 +656,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.result.L =
       state.result.L + state.beta * emitterHitLe(emitters, hitPrimitive, appearance, hit, point, state.eligibility,
                                                  misEnabled, state.departureP, state.departurePrimitive,
-                                                 state.departurePdf, state.lightWeight);
+                                                 state.departureScope, state.departurePdf, state.lightWeight);
 
   const auto os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld, textureCache));
   const auto qPass = meanChannel(GMANColor(1) - os);
@@ -626,7 +671,8 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.beta = state.beta * (os / ((RtFloat)1.0 - qPass));
   const auto closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
   const auto wo = -point.I;
-  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, hit, hitPrimitive, point, closure, wo,
+  auto const& scope = scopes.at(appearance.lights);
+  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, closure, wo,
                                                         state.beta, surfaceMagnitude, cameraToWorld, textureCache, seed,
                                                         sx, sy, i, N, k, state.lightWeight, misEnabled);
   const auto draw =
@@ -639,6 +685,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   if (!draw->isDelta) {
     state.departureP = hit.point;
     state.departurePrimitive = hitPrimitive;
+    state.departureScope = &scope;
     state.departurePdf = draw->pdf;
   }
   const auto origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
@@ -647,15 +694,15 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 }
 
 // Traces one path from cameraRay: the ambient composite of each eye-chain run,
-// an eligible emitter hit's own Le, coverage, next-event estimation over
-// emitters, a BSDF-sampled bounce and Russian roulette at each scattering
-// vertex, until the path escapes, is rouletted out, fails a BSDF draw or runs
-// past the composite-layer cap on a straight run of pass-throughs. (sx, sy) is
-// the slot's absolute sample-grid coordinate and (i, N) the path's own index
-// among the N of its pattern; every random draw is a pure function of seed,
-// these four and a per-vertex dimension, so no state passes between paths or
-// slots.
-PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+// an eligible emitter hit's own Le, coverage, next-event estimation over the
+// emitters its vertex's own scope leaves on, a BSDF-sampled bounce and
+// Russian roulette at each scattering vertex, until the path escapes, is
+// rouletted out, fails a BSDF draw or runs past the composite-layer cap on a
+// straight run of pass-throughs. (sx, sy) is the slot's absolute sample-grid
+// coordinate and (i, N) the path's own index among the N of its pattern; every
+// random draw is a pure function of seed, these four and a per-vertex
+// dimension, so no state passes between paths or slots.
+PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
                      bool misEnabled, bool guided, bool ambientPresent) {
@@ -674,7 +721,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
       escaped = true;
       break;
     }
-    if (!tracePathVertex(bvh, emitters, cameraToWorld, textureCache, hit, hitPrimitive, seed, sx, sy, i, N, k,
+    if (!tracePathVertex(bvh, emitters, scopes, cameraToWorld, textureCache, hit, hitPrimitive, seed, sx, sy, i, N, k,
                          misEnabled, state)) {
       break;
     }
@@ -723,6 +770,7 @@ bool usesPilot(SamplingPlan const& plan, std::uint32_t N) {
 struct SlotTrace {
   GMANRayBVH const& bvh;
   std::vector<gman::Emitter> const& emitters;
+  EmitterScopes const& scopes;
   GMANViewingSystem const* viewingSys;
   GMANMatrix4 const& cameraToWorld;
   GMANColor const& background;
@@ -748,8 +796,9 @@ PathResult tracePathInSlot(SlotTrace const& slot, std::uint32_t seed, std::uint3
   const auto rasterX = ((RtFloat)slot.sx + uv0.u1) / (RtFloat)slot.xsamples;
   const auto rasterY = ((RtFloat)slot.sy + uv0.u2) / (RtFloat)slot.ysamples;
   const auto cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
-  return tracePath(slot.bvh, slot.emitters, slot.cameraToWorld, slot.background, slot.textureCache, cameraRay, seed,
-                   slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided, slot.ambientPresent);
+  return tracePath(slot.bvh, slot.emitters, slot.scopes, slot.cameraToWorld, slot.background, slot.textureCache,
+                   cameraRay, seed, slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided,
+                   slot.ambientPresent);
 }
 
 void accumulateEstimate(SlotResult& result, PathResult const& path) {
@@ -925,15 +974,16 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
 
 // One row's own unit of work: traces every one of its slots and writes
 // only its own slots of sampleBuffer and slotPaths, the dropped count and
-// the texture cache it is handed, reading the BVH, the light set, the
-// viewing system and the raster data it is handed as const. render() runs
+// the texture cache it is handed, reading the BVH, the light set, its scopes,
+// the viewing system and the raster data it is handed as const. render() runs
 // one row per gman::parallelFor body, handing each row the cache of the
 // worker that runs it.
-void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, GMANViewingSystem const* viewingSys,
-               GMANMatrix4 const& cameraToWorld, GMANOptions::RasterInfo const& raster, RtInt width, int xsamples,
-               int ysamples, std::uint32_t N, SamplingPlan const& plan, GMANColor const& background,
-               gman::TextureCache& textureCache, int py, GMANSampleBuffer& sampleBuffer, GuideSamples const& guides,
-               std::vector<std::uint32_t>& slotPaths, std::size_t& dropped, bool misEnabled, bool ambientPresent) {
+void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
+               GMANViewingSystem const* viewingSys, GMANMatrix4 const& cameraToWorld,
+               GMANOptions::RasterInfo const& raster, RtInt width, int xsamples, int ysamples, std::uint32_t N,
+               SamplingPlan const& plan, GMANColor const& background, gman::TextureCache& textureCache, int py,
+               GMANSampleBuffer& sampleBuffer, GuideSamples const& guides, std::vector<std::uint32_t>& slotPaths,
+               std::size_t& dropped, bool misEnabled, bool ambientPresent) {
   const auto subsPerColumn = xsamples * ysamples;
   for (auto px = 0; px < width; ++px) {
     for (auto sub = 0; sub < subsPerColumn; ++sub) {
@@ -944,9 +994,19 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
       const auto sx = raster.rxmin * xsamples + sampleX;
       const auto sy = raster.rymin * ysamples + sampleY;
 
-      const auto trace = SlotTrace{bvh,           emitters,      viewingSys, cameraToWorld,
-                                   background,    &textureCache, sx,         sy,
-                                   xsamples,      ysamples,      misEnabled, guides.albedo != nullptr,
+      const auto trace = SlotTrace{bvh,
+                                   emitters,
+                                   scopes,
+                                   viewingSys,
+                                   cameraToWorld,
+                                   background,
+                                   &textureCache,
+                                   sx,
+                                   sy,
+                                   xsamples,
+                                   ysamples,
+                                   misEnabled,
+                                   guides.albedo != nullptr,
                                    ambientPresent};
       const auto slot = renderSlot(trace, N, plan);
       slotPaths[static_cast<std::size_t>(sampleY) * static_cast<std::size_t>(width * xsamples) +
@@ -984,6 +1044,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   warnOfRemovedAmbientOption(options);
   auto ambientLights = std::vector<GMANLight const*>();
   emitters = gman::emitters(world, &ambientLights);
+  const auto scopes = buildEmitterScopes(world, emitters);
   const auto ambientPresent = !ambientLights.empty();
   droppedPaths = 0;
   guided = gman::GuidedImage();
@@ -1025,7 +1086,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   auto const renderRowAt = [&](RtInt row, RtInt worker) {
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
-    renderRow(bvh, emitters, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
+    renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
               textureCaches[static_cast<std::size_t>(worker)], row, *sampleBuffer, guides, slotPaths,
               droppedPerRow[rowIndex], misEnabled, ambientPresent);
   };

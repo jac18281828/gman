@@ -22,7 +22,8 @@
  * The path tracer's own multiple-importance-sampling weight computation,
  * called directly against hand-computed values, without rendering a
  * frame: next-event estimation's weight, an emitter hit's weight, the
- * light-choice probability the two share and the off switch. The
+ * light-choice probability the two share, the scope that decides which
+ * emitters a surface's own light list leaves on and the off switch. The
  * functions under test are declared in
  * renderers/pathtracer/gmanpathtracerweights.h and defined in
  * gmanpathtracerenderer.cpp.
@@ -30,6 +31,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <numbers>
 #include <utility>
 #include <vector>
@@ -138,8 +140,9 @@ void testLightChoiceProbabilityTwoLights() {
   findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
 
   auto lightWeight = std::vector<RtFloat>(emitters.size());
-  const auto areaProbability = gman::lightChoiceProbability(emitters, p, host, areaIndex, lightWeight);
-  const auto deltaProbability = gman::lightChoiceProbability(emitters, p, host, deltaIndex, lightWeight);
+  const auto scope = gman::emitterScope(emitters, host->getAppearance().lights);
+  const auto areaProbability = gman::lightChoiceProbability(emitters, scope, p, host, areaIndex, lightWeight);
+  const auto deltaProbability = gman::lightChoiceProbability(emitters, scope, p, host, deltaIndex, lightWeight);
   std::printf("lightChoiceProbability: area %.10f, delta %.10f\n", (double)areaProbability, (double)deltaProbability);
   check(std::fabs(areaProbability - 0.3889845296) <= 1e-6f,
         "lightChoiceProbability: the area emitter's own probability matches the hand computation within 1e-6");
@@ -151,9 +154,72 @@ void testLightChoiceProbabilityTwoLights() {
   // Calling it again for the area emitter, once as if from next-event
   // estimation's own draw and once as if from an emitter-hit's arrival,
   // returns the identical value: one function, one probability.
-  const auto areaProbabilityAgain = gman::lightChoiceProbability(emitters, p, host, areaIndex, lightWeight);
+  const auto areaProbabilityAgain = gman::lightChoiceProbability(emitters, scope, p, host, areaIndex, lightWeight);
   check(areaProbability == areaProbabilityAgain,
         "lightChoiceProbability: calling it twice for the area emitter at the same p returns the identical value");
+}
+
+// The scope a light list leaves: a delta emitter is on exactly when its
+// light is in the list, an area emitter whatever the list holds.
+void testEmitterScopeFollowsTheLightList() {
+  auto world = GMANWorld();
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
+  const auto otherLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 4.0f, 0.0f), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
+  GMANRaySphere* host = nullptr;
+  GMANRaySphere* areaSphere = nullptr;
+  const auto emitters = buildTwoLightEmitters(world, pointLight, areaLight, host, areaSphere);
+
+  auto deltaIndex = std::size_t{0};
+  auto areaIndex = std::size_t{0};
+  findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
+
+  const auto withLight = gman::emitterScope(emitters, {&pointLight});
+  check(withLight.size() == emitters.size(), "emitterScope: one flag per emitter");
+  check(withLight[deltaIndex], "emitterScope: a delta emitter whose light is in the list is on");
+  check(withLight[areaIndex], "emitterScope: an area emitter is on under a list that holds the delta light");
+
+  const auto withOtherLight = gman::emitterScope(emitters, {&otherLight});
+  check(!withOtherLight[deltaIndex], "emitterScope: a delta emitter whose light is not in the list is off");
+  check(withOtherLight[areaIndex], "emitterScope: an area emitter is on under a list that holds another light");
+
+  const auto withNoLight = gman::emitterScope(emitters, {});
+  check(!withNoLight[deltaIndex], "emitterScope: a delta emitter is off under an empty list");
+  check(withNoLight[areaIndex], "emitterScope: an area emitter is on under an empty list");
+}
+
+// Under a scope that leaves the delta light off, the light choice never
+// leaves the area emitter: at p it holds the whole of the probability, the
+// delta light none, though the delta light is the nearer and would take
+// most of it under a scope that left both on.
+void testScopeThatLeavesTheDeltaLightOff() {
+  const auto p = GMANPoint(0.0f, 0.0f, 0.0f);
+  auto world = GMANWorld();
+  const auto pointLight =
+      GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.0f, 0.0f, -1.0f), GMANVector());
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(2.0f, 2.0f, 2.0f), GMANPoint(), GMANVector());
+  GMANRaySphere* host = nullptr;
+  GMANRaySphere* areaSphere = nullptr;
+  const auto emitters = buildTwoLightEmitters(world, pointLight, areaLight, host, areaSphere);
+
+  auto deltaIndex = std::size_t{0};
+  auto areaIndex = std::size_t{0};
+  findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
+
+  auto lightWeight = std::vector<RtFloat>(emitters.size());
+  const auto allOn = gman::emitterScope(emitters, {&pointLight});
+  const auto deltaOff = gman::emitterScope(emitters, {});
+  const auto deltaShareAllOn = gman::lightChoiceProbability(emitters, allOn, p, host, deltaIndex, lightWeight);
+  check(deltaShareAllOn > 0.5f, "lightChoiceProbability: with both on the nearer delta light takes most of the choice");
+
+  const auto areaProbability = gman::lightChoiceProbability(emitters, deltaOff, p, host, areaIndex, lightWeight);
+  const auto deltaProbability = gman::lightChoiceProbability(emitters, deltaOff, p, host, deltaIndex, lightWeight);
+  std::printf("lightChoiceProbability under a scope that leaves the delta light off: area %.10f, delta %.10f\n",
+              (double)areaProbability, (double)deltaProbability);
+  check(areaProbability == 1.0f, "lightChoiceProbability: the area emitter alone holds probability exactly 1");
+  check(deltaProbability == 0.0f, "lightChoiceProbability: a delta light the scope leaves off holds probability 0");
 }
 
 // Self-exclusion: at a point on the area emitter's own surface (its pole
@@ -174,14 +240,16 @@ void testSelfExclusionZeroesOwnSurface() {
   findDeltaAndAreaIndex(emitters, deltaIndex, areaIndex);
 
   auto lightWeight = std::vector<RtFloat>(emitters.size());
+  const auto scope = gman::emitterScope(emitters, host->getAppearance().lights);
 
   // The area sphere is centred at (0, 0, -pi), radius 1; its pole nearest
   // the origin sits at (0, 0, -pi + 1).
   const auto pSelf = GMANPoint(0.0f, 0.0f, -std::numbers::pi_v<RtFloat> + 1.0f);
-  const auto selfProbability = gman::lightChoiceProbability(emitters, pSelf, areaSphere, areaIndex, lightWeight);
+  const auto selfProbability = gman::lightChoiceProbability(emitters, scope, pSelf, areaSphere, areaIndex, lightWeight);
   check(selfProbability == 0.0f,
         "lightChoiceProbability: a point on the area emitter's own surface gives it probability exactly 0");
-  const auto otherProbability = gman::lightChoiceProbability(emitters, pSelf, areaSphere, deltaIndex, lightWeight);
+  const auto otherProbability =
+      gman::lightChoiceProbability(emitters, scope, pSelf, areaSphere, deltaIndex, lightWeight);
   check(std::fabs(otherProbability - 1.0f) <= 1e-6f,
         "lightChoiceProbability: excluding the area emitter renormalizes the rest to sum to 1");
 }
@@ -249,6 +317,8 @@ int main() {
   testNoExemptionAtFirstVertex();
   testTrueExemptions();
   testLightChoiceProbabilityTwoLights();
+  testEmitterScopeFollowsTheLightList();
+  testScopeThatLeavesTheDeltaLightOff();
   testSelfExclusionZeroesOwnSurface();
   testEmitterHitChainRule();
   testOffSwitch();

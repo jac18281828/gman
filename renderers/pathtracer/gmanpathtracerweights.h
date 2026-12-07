@@ -30,6 +30,7 @@
 
 #include "gmancolor.h"
 #include "gmanemitter.h"
+#include "gmanlightsourcemgr.h"
 #include "gmanpoint.h"
 #include "gmanrayprimitive.h"
 #include "ri.h"
@@ -44,24 +45,34 @@
  */
 namespace gman {
 
-// One vertex's own light-choice weights at p: an emitter whose shape is
-// primitive gets weight 0, since a point on an emitter's own surface
-// cannot light itself, and the rest keep gman::lightChoiceWeight's own
-// value. lightWeight is the caller's own per-path buffer, sized to
-// emitters.size() and overwritten in place.
+// Which emitters a surface's own light list leaves on, one flag per emitter,
+// in emitters' order: an area emitter is on at every surface, since the ray
+// tracer lights every point from every area emitter; a delta emitter is on
+// exactly when its light is in lights, the Appearance::lights of the
+// primitive the surface belongs to, which RiIlluminate and attribute scope
+// have already settled.
+std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
+
+// One vertex's own light-choice weights at p: an emitter scope leaves off gets
+// weight 0, and so does an emitter whose shape is primitive, since a point on
+// an emitter's own surface cannot light itself; the rest keep
+// gman::lightChoiceWeight's own value. scope is the vertex's emitterScope,
+// sized to emitters.size(). lightWeight is the caller's own per-path buffer,
+// sized to emitters.size() and overwritten in place.
 // Returns the weights' own sum. The one function chooseLight's draw and
 // every probability read below share, so a value read at a different
 // vertex through it is provably the probability next-event estimation
-// would have drawn for that emitter, had it drawn from p (excluding the
-// same primitive) that round.
-RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
-                           GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight);
+// would have drawn for that emitter, had it drawn from p (under the same
+// scope, excluding the same primitive) that round.
+RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                           GMANPoint const& p, GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight);
 
-// emitters[index]'s own share of lightChoiceWeights' own sum at p,
-// excluding primitive. lightWeight is the caller's own buffer, sized to
-// emitters.size(); its contents are overwritten.
-RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, GMANPoint const& p,
-                               GMANRayPrimitive const* primitive, std::size_t index, std::vector<RtFloat>& lightWeight);
+// emitters[index]'s own share of lightChoiceWeights' own sum at p under
+// scope, excluding primitive. lightWeight is the caller's own buffer, sized
+// to emitters.size(); its contents are overwritten.
+RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                               GMANPoint const& p, GMANRayPrimitive const* primitive, std::size_t index,
+                               std::vector<RtFloat>& lightWeight);
 
 // Next-event estimation's own weight toward a chosen light: 1 for a delta
 // light at any vertex, since nothing can ever land on one by chance and no

@@ -1,0 +1,25 @@
+## The lightscope_on.rib scene with the floor in a block that opens with
+## Illuminate 7 0, the request under test: the spotlight is off for the floor, so
+## every pixel of the frame reads 0 under both renderers. The Kd 0 Sphere outside
+## the frame, after the block, holds the light. Not third-party.
+Display "lightscope_illuminate.tif" "file" "rgba"
+Format 96 96 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Option "pathtracer" "integer samples" [16]
+Translate 0 0 5
+WorldBegin
+Surface "matte" "Ka" [0] "Kd" [0.8]
+LightSource "spotlight" 7 "from" [0 7 5] "to" [0 -2 5] "intensity" [80] "coneangle" [1]
+AttributeBegin
+  Illuminate 7 0
+  Polygon "P" [-8 -2 -4  -8 -2 12  8 -2 12  8 -2 -4]
+AttributeEnd
+AttributeBegin
+  Surface "matte" "Ka" [0] "Kd" [0]
+  Translate 20 0 0
+  Sphere 1 -1 1 360
+AttributeEnd
+WorldEnd

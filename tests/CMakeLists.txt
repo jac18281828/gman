@@ -4998,6 +4998,24 @@ set_tests_properties(pathtracerarealightpane PROPERTIES
   LABELS "unit;integration"
   TIMEOUT 30)
 
+# A path-traced vertex draws its direct light only from the emitters its own
+# light list leaves on, and weighs next-event estimation and an emitter hit by
+# that one choice: a point light scoped away from the floor leaves the floor's
+# reading under a sphere light unchanged, MIS on and off, and a floor no light
+# is on for still receives the bounce off a lit wall. Links against both
+# renderers' objects, as exposurebounce does. See
+# tests/pathtracerlightscope_test.cpp.
+add_executable(gman_pathtracerlightscope pathtracerlightscope_test.cpp)
+target_link_libraries(gman_pathtracerlightscope PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_pathtracerlightscope gman_matte)
+
+add_test(NAME pathtracerlightscope COMMAND gman_pathtracerlightscope)
+set_tests_properties(pathtracerlightscope PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
 # A polygon panel under the path tracer: the floor under a 2 x 2 panel against
 # Lambert's formula for a polygonal luminaire, and a camera ray's direct view
 # of panels wound toward and away from it, one with vertex normals that
@@ -5261,6 +5279,27 @@ if(GMAN_BUILD_RAYTRACER)
     COMMAND gman_arealightpanel $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_AREALIGHTPANEL_RAYTRACER_WORKDIR}")
   set_tests_properties(arealightpanel_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
+# tests/rib/lightscope_*.rib put one spotlight over a matte floor: on for the
+# floor, both renderers read the same lit floor over the frame's bottom third;
+# switched off for it by Illuminate or scoped away from it by an AttributeEnd,
+# every pixel of both renderers reads 0. See tests/lightscope_test.cpp.
+if(GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RAYTRACER)
+  add_executable(gman_lightscope lightscope_test.cpp)
+  target_link_libraries(gman_lightscope PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_lightscope gman_matte gman_pathtracer gman_raytracer)
+
+  set(GMAN_LIGHTSCOPE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/lightscope-run")
+  file(MAKE_DIRECTORY "${GMAN_LIGHTSCOPE_WORKDIR}")
+
+  add_test(NAME lightscope
+    COMMAND gman_lightscope $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_LIGHTSCOPE_WORKDIR}")
+  set_tests_properties(lightscope PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
     TIMEOUT 30)

@@ -47,8 +47,8 @@
 /*
  * RenderMan API GMANPathtraceRenderer
  *
- * Unidirectional path tracing with next-event estimation over every point,
- * spot, distant and area light in the scene, through the shared
+ * Unidirectional path tracing with next-event estimation over the point,
+ * spot, distant and area lights in the scene, through the shared
  * gman::Emitter interface. Every path carries a throughput beta, starting
  * white, and a radiance L, starting black; at each hit, before anything
  * else, an eligible area-light primitive the ray may still credit adds its
@@ -58,7 +58,14 @@
  * next direction, subject to Russian roulette from its fourth vertex on. An
  * escaped ray adds beta times the background and ends the path. The emitter
  * set is gman::emitters(world), gathered once at the top of render(); an
- * ambientlight is no emitter. A non-finite path -- a NaN or infinite channel
+ * ambientlight is no emitter. A surface takes direct light only from the
+ * emitters its own light list leaves on, as the ray tracer lights it, so
+ * RiIlluminate and the scope of a LightSource declared inside an attribute
+ * block decide which point, spot and distant lights next-event estimation
+ * draws at each vertex; an area light lights every surface, as it does under
+ * the ray tracer. The light another surface reflects is that surface's own
+ * radiance: a light a surface leaves off still reaches it by the bounce off a
+ * surface that light lights. A non-finite path -- a NaN or infinite channel
  * anywhere in its throughput, radiance or coverage estimate -- is dropped: it
  * contributes zero to the slot's sums and is counted rather than filtered.
  * render() runs its rows through gman::parallelFor; each row is its own unit
@@ -137,10 +144,10 @@ private:
   // at the end of render(). getDepth reads its resolved depth.
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
-  // gman::emitters(world): every delta light and eligible area
-  // light in the scene. Gathered once at the top of render(); every vertex
-  // samples the whole set, whatever its own hit primitive's own
-  // appearance says.
+  // gman::emitters(world): every delta light and eligible area light in the
+  // scene. Gathered once at the top of render(); a vertex draws from the
+  // emitters its own hit primitive's light list leaves on, the area lights
+  // among them at every vertex.
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite
