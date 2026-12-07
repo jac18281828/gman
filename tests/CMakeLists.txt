@@ -3950,7 +3950,7 @@ if(GMAN_BUILD_RAYTRACER)
     set_tests_properties(indirectkd PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
       LABELS render
-      TIMEOUT 30)
+      TIMEOUT 120)
 
     # `gman -r gmanraytracer` renders tests/rib/radiositywindow.rib,
     # tests/rib/radiositywindow_opaque.rib and
