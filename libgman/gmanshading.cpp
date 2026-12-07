@@ -22,6 +22,7 @@
  */
 
 #include <algorithm>
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <optional>
@@ -54,6 +55,8 @@ GMANColor Occluder::transmissionFromTerminator(GMANLight const& light, GMANPoint
                                                RtFloat surfaceMagnitude, GMANPrimitive const& /*origin*/) const {
   return transmission(light, P, towardLight, Ng, distance, surfaceMagnitude);
 }
+
+std::uint32_t Occluder::domeLightSamples() const { return 0; }
 
 // Out-of-line beside Occluder's, for the same reason: gmantrace.h is
 // included by gmanshaderenvironment.h, which every shading translation
@@ -170,6 +173,8 @@ public:
     }
     return answering->transmission(light, origin, towardLight, Ng, distance, surfaceMagnitude);
   }
+
+  std::uint32_t domeLightSamples() const override { return answering->domeLightSamples(); }
 
 private:
   Occluder const* answering;

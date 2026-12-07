@@ -198,17 +198,8 @@ private:
   GMANRayPrimitiveFactory primitiveFactory;
 
   // Rebuilt from the world render() borrows, at the top of every render()
-  // call (see render()'s own comment); declared before occluder so
-  // occluder's reference binds to an already-constructed object.
+  // call (see render()'s own comment).
   GMANRayBVH bvh;
-
-  // The bvh-only occluder: loadAndPrepareIndirectPass hands it to the
-  // indirect pass, which shoots through it from threads with no texture
-  // cache of their own. render() shades every row through one occluder per
-  // worker instead, each built on that worker's cache, so the shadow rays of
-  // a shaded hit evaluate its blockers' shaders. Declared after bvh so its
-  // reference binds to an already-constructed object.
-  GMANRayOccluder occluder;
 
   // The real per-sample visibility test and colour store; resolved into
   // frameBuffer at the end of render(). getDepth reads its resolved depth.
@@ -286,10 +277,14 @@ public:
    * its delta lights alone. An emitter gman::emitters skips as ineligible or
    * unsupported is warned about once.
    *
-   * A value below 1, or one that is not an integer, warns and takes the
-   * default. The deprecated Option "raytracer" "integer arealightsamples"
-   * warns of its deprecation and, while lightsamples is absent, sets the
-   * draws alone; lightsamples wins where both are set.
+   * The same option sets the shadow rays to each dome light at a point, with
+   * its own default of 16: the dome is shaded through its shader's own
+   * illuminance loop too, and the radiosity pass's direct light takes the
+   * same count. A value below 1, or one that is not an integer, warns and
+   * takes both defaults. The deprecated
+   * Option "raytracer" "integer arealightsamples" warns of its deprecation
+   * and, while lightsamples is absent, sets the area lights' draws alone;
+   * lightsamples wins where both are set.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       const GMANOptions& options, const GMANAttributes& attributes);

@@ -102,8 +102,9 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // by default so existing field offsets hold. Null means every light is
   // visible: the z-buffer passes none, and a shader built against an
   // older header ignores this until rebuilt. diffuse() and specular()
-  // consult it for every light with a direction; ambient() and a dome
-  // light, which has none, bypass it.
+  // consult it for every light with a direction, and diffuse() for each
+  // dome light as often as the occluder's domeLightSamples() asks; ambient()
+  // bypasses it.
   gman::Occluder const* occluder = nullptr;
 
   // The renderer's answer to trace(): null by default and last, after
@@ -214,10 +215,11 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // shader's own body stays the couple of lines matte/plastic/metal are
   // in the RISpec. Blinn-Phong for specular(), the common approximation
   // to the RISpec's own (more expensive) integral. Each light with a
-  // direction is scaled by gman::bumpShadowing against N, so a normal bent
-  // toward a light beyond N's horizon receives none of it. ambient() sums
-  // the ambient lights, diffuse() every light but an ambient one and
-  // specular() every light but an ambient or a dome one. ----
+  // direction, and each direction a dome light's estimate draws, is scaled
+  // by gman::bumpShadowing against N, so a normal bent toward a light beyond
+  // N's horizon receives none of it. ambient() sums the ambient lights,
+  // diffuse() every light but an ambient one and specular() every light but
+  // an ambient or a dome one. ----
   // Sums the ambient lights, RenderMan's flat ambient term. A shader
   // weights it by Ka. Indirect light is not in it: see indirectDiffuse().
   GMANColor ambient() const {
@@ -246,8 +248,12 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
   // Sums every light with a direction, scaled by N.L, gman::bumpShadowing
   // and this env's occluder, then adds each dome light's radiance once,
-  // unscaled and unshadowed: a Lambert surface under uniform radiance L
-  // reflects its albedo times L whichever way its normal faces.
+  // scaled by the share of it the scene leaves visible: the mean, over the
+  // occluder's domeLightSamples() directions drawn about n with density
+  // cos(theta) / pi, of its transmission times gman::bumpShadowing. A Lambert
+  // surface under uniform radiance L reflects its albedo times L whichever
+  // way its normal faces, less what the scene blocks. A null occluder, one
+  // answering 0, or an n with no direction leaves the dome unshadowed.
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
     auto sum = GMANColor();
@@ -259,7 +265,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
       if (lights[i]->getType() == GMAN_LIGHT_DOME) {
-        sum = sum + cl;
+        sum = sum + domeContribution(*lights[i], n, cl);
         continue;
       }
       const auto distance = lightDistance(*lights[i], l);
@@ -331,6 +337,13 @@ private:
                                  GMANColor cl) const {
     return occluder ? occluded(cl, occluder->transmission(light, P, towardLight, Ng, distance, surfaceMagnitude)) : cl;
   }
+
+  // cl, the dome light's radiance, scaled by the share of it this env's
+  // occluder leaves visible about n (diffuse()'s own comment says how); cl
+  // unchanged when the occluder is null, answers 0 or n has no direction.
+  // Defined in gmanshaderenvironment.cpp, so every shader that inlines
+  // diffuse() shares one estimator.
+  GMANColor domeContribution(GMANLight const& dome, GMANVector const& n, GMANColor const& cl) const;
 };
 
 struct GMANLightEnv {

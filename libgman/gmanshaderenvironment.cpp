@@ -21,19 +21,32 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <string>
 
 #include "gmancolor.h"
+#include "gmanlightsourcemgr.h"
 #include "gmannoise.h"
 #include "gmanpoint.h"
+#include "gmansampling.h"
 #include "gmanshaderenvironment.h"
+#include "gmanshadingnormal.h"
 #include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
 namespace {
+
+// Pins the directions every dome estimate draws; changing it moves every
+// image in which a dome light and an occluder both shade.
+constexpr std::uint32_t kDomeLightSeed = 0x6e41c7d5u;
+
+// The bits of v as a single-precision value: the exact coordinate a dome
+// estimate's pattern is keyed on.
+std::uint32_t coordinateBits(RtFloat v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
 
 // One generator for every GMANSurfaceEnv, matching real SL's noise()
 // being a pure function of its argument, not of shader instance. A fresh
@@ -67,6 +80,30 @@ RtFloat GMANSurfaceEnv::cellnoise(const GMANPoint& p) const { return noiseGenera
 
 GMANColor GMANSurfaceEnv::texture(const std::string& name, RtFloat s, RtFloat t) const {
   return (textureCache ? *textureCache : gman::textureCache()).sample(name, s, t);
+}
+
+GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector const& n, GMANColor const& cl) const {
+  if (occluder == nullptr) {
+    return cl;
+  }
+  const auto count = occluder->domeLightSamples();
+  const auto nn = gman::normalized(n);
+  if (count == 0 || !nn) {
+    return cl;
+  }
+
+  const auto frame = gman::tangentFrame(*nn);
+  const auto x = static_cast<RtInt>(coordinateBits(P.getX()));
+  const auto y = static_cast<RtInt>(coordinateBits(P.getY()));
+  const auto dimension = coordinateBits(P.getZ());
+  auto visible = GMANColor();
+  for (auto i = std::uint32_t{0}; i < count; ++i) {
+    const auto uv = gman::sample2D(kDomeLightSeed, x, y, i, count, dimension);
+    const auto towardDome = frame.toWorld(gman::cosineHemisphere(uv.u1, uv.u2));
+    const auto transmission = occluder->transmission(dome, P, towardDome, Ng, RI_INFINITY, surfaceMagnitude);
+    visible = visible + transmission * gman::bumpShadowing(N, *nn, towardDome);
+  }
+  return cl * (visible / static_cast<RtFloat>(count));
 }
 
 GMANColor GMANSurfaceEnv::trace(GMANVector const& R) const {

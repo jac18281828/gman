@@ -48,8 +48,9 @@ namespace gman {
 inline constexpr int kMaxCompositeLayers = 16;
 
 // The shadow rays a dome light takes at a shading point when nothing names a
-// count: a full 4 x 4 multi-jittered grid. The ray tracer's lightsamples
-// option answers it when unset or invalid.
+// count: a full 4 x 4 multi-jittered grid. GMANRayOccluder's constructors
+// default to it, and the ray tracer's lightsamples option answers it when
+// unset or invalid.
 inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 
 // hitPoint displaced along Ng by the self-shadow offset, oriented toward
@@ -159,17 +160,23 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * built on, which follows gman::TextureCache's own rule of one thread per
  * cache: a caller running threads builds one such occluder per thread, each
  * on that thread's own cache.
+ *
+ * Either constructor also fixes the shadow rays a dome light takes at a
+ * shading point, domeLightSamples(); gman::kDefaultDomeLightSamples unless
+ * the caller names a count, and 0 leaves a dome unshadowed.
  */
 class GMANRAY_EXPORT GMANRayOccluder : public gman::Occluder {
 public:
   // Blockers contribute 1 - Appearance::Os; no shader is evaluated.
-  explicit GMANRayOccluder(GMANRayBVH const& bvh) : bvh(bvh) {}
+  explicit GMANRayOccluder(GMANRayBVH const& bvh, std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
+      : bvh(bvh), domeSamples(domeLightSamples) {}
 
   // Blockers contribute gman::blockerTransmittance's factor. cameraToWorld
   // is copied; textureCache is borrowed and must outlive
   // the occluder and be used by no other thread while the occluder is.
-  GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache)
-      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache) {}
+  GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
+                  std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
+      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override;
@@ -181,6 +188,9 @@ public:
                                        GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude,
                                        GMANPrimitive const& origin) const override;
 
+  // The count the constructor took.
+  std::uint32_t domeLightSamples() const override { return domeSamples; }
+
 private:
   GMANColor walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
                  RtFloat surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const;
@@ -190,4 +200,5 @@ private:
   GMANRayBVH const& bvh;
   GMANMatrix4 cameraToWorld;
   gman::TextureCache* textureCache = nullptr;
+  std::uint32_t domeSamples;
 };

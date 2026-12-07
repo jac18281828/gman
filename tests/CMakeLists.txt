@@ -5713,6 +5713,27 @@ set_tests_properties(domelight_zbuffer PROPERTIES
   LABELS render
   TIMEOUT 30)
 
+# A dome light, shadowed wherever diffuse() runs with an occluder that asks for
+# shadow rays: a floor beside a wall reads the closed form of the dome's
+# cosine-weighted visible fraction within 5 sigma, through diffuse() against a
+# bvh, the radiosity solver and the ray tracer, with and without an area light
+# under the floor. Option "raytracer" "integer lightsamples" sets the rays, and
+# with the radiosity pass on the indirect term follows it. It loads
+# libradiosity.so, so it builds only where the radiosity plugin does. See
+# tests/domelightshadow_test.cpp.
+if(GMAN_BUILD_RADIOSITY)
+  add_executable(gman_domelightshadow domelightshadow_test.cpp)
+  target_link_libraries(gman_domelightshadow PRIVATE gman gman_internal_headers
+    gman_raytracer_objects gman_pathtracer_objects gman_radiosity_objects)
+  add_dependencies(gman_domelightshadow gman_matte gman_radiosity)
+
+  add_test(NAME domelightshadow COMMAND gman_domelightshadow)
+  set_tests_properties(domelightshadow PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS unit
+    TIMEOUT 60)
+endif()
+
 # The ambient sphere with Ka 0.25: both renderers read Ka * Cs * L, the
 # shader's own ambient term. See tests/exposureambientka_test.cpp.
 add_executable(gman_exposureambientka exposureambientka_test.cpp)

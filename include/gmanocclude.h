@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "gman/export.h"
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"
@@ -49,6 +51,12 @@ namespace gman {
  * change: offsetting a self-hit's origin is a ray tracer's own numerical
  * business, and P and towardLight alone say nothing about the surface the
  * offset must clear.
+ *
+ * A dome light has no direction, so diffuse() estimates the share of it the
+ * scene leaves visible: it calls transmission once for each of
+ * domeLightSamples() directions it draws about the shading normal, with
+ * RI_INFINITY for the distance. An occluder answering 0, the default, leaves
+ * every dome unshadowed.
  *
  * A shader built outside this tree against an older header, before this
  * class existed, still links and runs: its own diffuse()/specular() were
@@ -85,6 +93,11 @@ public:
   virtual GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,
                                                GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
                                                RtFloat surfaceMagnitude, GMANPrimitive const& origin) const;
+
+  // The shadow rays diffuse() casts for each dome light, each through
+  // transmission. 0, the default, leaves every dome unshadowed: an occluder
+  // that does not override it takes no dome rays.
+  virtual std::uint32_t domeLightSamples() const;
 };
 
 } // namespace gman
