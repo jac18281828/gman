@@ -42,7 +42,7 @@ namespace gman {
 
 /// A four-component vector over the real scalar T; GMANVector4 names the instance for the RenderMan scalar. A pointer
 /// to any arithmetic type builds a Vector4, and a 4x4 array of any arithmetic type projects a point or a vector into
-/// one.
+/// one. perspective divides a Vector4 into a Point.
 ///
 /// A Vector4 is a value: built while the scene is built and frozen at RiWorldEnd, so threads share it without locks.
 /// withX, withY, withZ and withW return a Vector4 with one component replaced.
@@ -115,33 +115,25 @@ public:
     return sDot + w * vec.w;
   }
 
-  // premultiply point by projective matrix
+  /// The projection of p by ptm: ptm * (x, y, z, 1) as a column.
   template <typename U>
     requires std::is_arithmetic_v<U>
-  void projTransform(Point<T> const& p, U const (&ptm)[4][4]) {
-    auto v = Vector<T>(p);
-
-    projTransform(v, ptm);
+  [[nodiscard]] static Vector4 projTransform(Point<T> const& p, U const (&ptm)[4][4]) {
+    return projTransform(Vector<T>(p), ptm);
   }
 
-  // premultiply vector by projective matrix
+  /// The projection of p by ptm: ptm * (x, y, z, 1) as a column.
   template <typename U>
     requires std::is_arithmetic_v<U>
-  void projTransform(Vector<T> const& p, U const (&ptm)[4][4]) {
-    this->x = static_cast<T>(ptm[0][0] * p.getX() + ptm[0][1] * p.getY() + ptm[0][2] * p.getZ() + ptm[0][3]);
-
-    this->y = static_cast<T>(ptm[1][0] * p.getX() + ptm[1][1] * p.getY() + ptm[1][2] * p.getZ() + ptm[1][3]);
-
-    this->z = static_cast<T>(ptm[2][0] * p.getX() + ptm[2][1] * p.getY() + ptm[2][2] * p.getZ() + ptm[2][3]);
-
-    w = static_cast<T>(ptm[3][0] * p.getX() + ptm[3][1] * p.getY() + ptm[3][2] * p.getZ() + ptm[3][3]);
+  [[nodiscard]] static Vector4 projTransform(Vector<T> const& p, U const (&ptm)[4][4]) {
+    return Vector4(static_cast<T>(ptm[0][0] * p.getX() + ptm[0][1] * p.getY() + ptm[0][2] * p.getZ() + ptm[0][3]),
+                   static_cast<T>(ptm[1][0] * p.getX() + ptm[1][1] * p.getY() + ptm[1][2] * p.getZ() + ptm[1][3]),
+                   static_cast<T>(ptm[2][0] * p.getX() + ptm[2][1] * p.getY() + ptm[2][2] * p.getZ() + ptm[2][3]),
+                   static_cast<T>(ptm[3][0] * p.getX() + ptm[3][1] * p.getY() + ptm[3][2] * p.getZ() + ptm[3][3]));
   }
 
-  // perform perspective division on point
-  void perspective(Point<T>& p) { p = Point<T>(this->x / w, this->y / w, this->z / w); }
-
-  // perform perspective division on vector
-  void perspective(Vector<T>& v) const { v = Vector<T>(this->x / w, this->y / w, this->z / w); }
+  /// The point (x/w, y/w, z/w): the perspective division of this vector.
+  [[nodiscard]] Point<T> perspective() const { return Point<T>(this->x / w, this->y / w, this->z / w); }
 };
 
 } // namespace gman

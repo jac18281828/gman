@@ -48,55 +48,44 @@ void testPrjPersp() {
   // fov=90 -> tan(45deg)=1, so x and y pass through unscaled by the
   // projection matrix itself (aspect and screen-window scaling happen
   // later, in GMANViewingSystem::screenToRaster).
-  auto clip = GMANVector4();
-  clip.projTransform(GMANPoint(2.0, 3.0, 5.0), m.get());
+  const auto clip = GMANVector4::projTransform(GMANPoint(2.0, 3.0, 5.0), m.get());
   check(near(clip.getX(), 2.0), "prjPersp: x passes through at fov 90");
   check(near(clip.getY(), 3.0), "prjPersp: y passes through at fov 90");
   check(near(clip.getW(), 5.0), "prjPersp: w carries camera-space z");
 
-  auto ndc = GMANPoint();
-  clip.perspective(ndc);
+  const auto ndc = clip.perspective();
   check(near(ndc.getX(), 0.4), "prjPersp: ndc.x = x/z");
   check(near(ndc.getY(), 0.6), "prjPersp: ndc.y = y/z");
   check(near(ndc.getZ(), 0.76), "prjPersp: ndc.z hand-computed at z=5");
 
   // Near and far planes land exactly on the -1/+1 NDC z boundary.
-  auto atNear = GMANVector4();
-  auto atFar = GMANVector4();
-  atNear.projTransform(GMANPoint(0.0, 0.0, 1.0), m.get());
-  atFar.projTransform(GMANPoint(0.0, 0.0, 11.0), m.get());
-  auto ndcNear = GMANPoint();
-  auto ndcFar = GMANPoint();
-  atNear.perspective(ndcNear);
-  atFar.perspective(ndcFar);
+  const auto atNear = GMANVector4::projTransform(GMANPoint(0.0, 0.0, 1.0), m.get());
+  const auto atFar = GMANVector4::projTransform(GMANPoint(0.0, 0.0, 11.0), m.get());
+  const auto ndcNear = atNear.perspective();
+  const auto ndcFar = atFar.perspective();
   check(near(ndcNear.getZ(), -1.0), "prjPersp: near plane maps to ndc.z=-1");
   check(near(ndcFar.getZ(), 1.0), "prjPersp: far plane maps to ndc.z=+1");
 
   // A point behind the camera has negative w -- the clip test (dot with a
   // w=1 plane normal) is what actually rejects it; here we just confirm w
   // carries the sign, which an all-zero row 3 could not.
-  auto behind = GMANVector4();
-  behind.projTransform(GMANPoint(0.0, 0.0, -3.0), m.get());
+  const auto behind = GMANVector4::projTransform(GMANPoint(0.0, 0.0, -3.0), m.get());
   check(behind.getW() < 0.0, "prjPersp: a point behind the camera has w<0");
 }
 
 void testPrjOrtho() {
   const auto m = gman::prjOrtho<RtFloat>(2.0, 10.0);
 
-  auto clip = GMANVector4();
-  clip.projTransform(GMANPoint(3.0, 4.0, 6.0), m.get());
+  const auto clip = GMANVector4::projTransform(GMANPoint(3.0, 4.0, 6.0), m.get());
   check(near(clip.getX(), 3.0), "prjOrtho: x passes through unscaled");
   check(near(clip.getY(), 4.0), "prjOrtho: y passes through unscaled");
   check(near(clip.getW(), 1.0), "prjOrtho: w is always 1 (no perspective)");
 
-  auto ndc = GMANPoint();
-  clip.perspective(ndc);
+  const auto ndc = clip.perspective();
   check(near(ndc.getZ(), 0.0), "prjOrtho: midpoint of [near,far] maps to 0");
 
-  auto atNear = GMANVector4();
-  auto atFar = GMANVector4();
-  atNear.projTransform(GMANPoint(0.0, 0.0, 2.0), m.get());
-  atFar.projTransform(GMANPoint(0.0, 0.0, 10.0), m.get());
+  const auto atNear = GMANVector4::projTransform(GMANPoint(0.0, 0.0, 2.0), m.get());
+  const auto atFar = GMANVector4::projTransform(GMANPoint(0.0, 0.0, 10.0), m.get());
   check(near(atNear.getZ(), -1.0), "prjOrtho: near plane maps to ndc.z=-1");
   check(near(atFar.getZ(), 1.0), "prjOrtho: far plane maps to ndc.z=+1");
 }

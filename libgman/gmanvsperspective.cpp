@@ -40,10 +40,7 @@ VSPerspective::VSPerspective(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStruct
 }
 
 GMANPoint VSPerspective::project(GMANPoint const& p) {
-  auto clip = GMANVector4();
-  clip.projTransform(p, mtrx.get());
-  auto a = GMANPoint();
-  clip.perspective(a);
+  const auto a = GMANVector4::projTransform(p, mtrx.get()).perspective();
   auto x = a.getX();
   auto y = a.getY();
   screenToRaster(x, y);

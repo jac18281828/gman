@@ -233,51 +233,43 @@ template <typename T> void testConvertToHPoint() {
 
 template <typename T> void testProjTransformPoint() {
   const auto matrix = sequentialMatrix<T>();
-  auto v = gman::Vector4<T>();
-  v.projTransform(gman::Point<T>(1, 2, 3), matrix.get());
+  const auto v = gman::Vector4<T>::projTransform(gman::Point<T>(1, 2, 3), matrix.get());
   expectExact(label<T>("projTransform(Point, T[4][4])"), v, {18, 46, 74, 102});
 }
 
 template <typename T> void testProjTransformPointByTheOtherScalar() {
   const auto matrix = sequentialMatrix<OtherInstance<T>>();
-  auto v = gman::Vector4<T>();
-  v.projTransform(gman::Point<T>(1, 2, 3), matrix.get());
+  const auto v = gman::Vector4<T>::projTransform(gman::Point<T>(1, 2, 3), matrix.get());
   expectExact(label<T>("projTransform(Point, U[4][4])"), v, {18, 46, 74, 102});
 }
 
 template <typename T> void testProjTransformVector() {
   const auto matrix = sequentialMatrix<T>();
-  auto v = gman::Vector4<T>();
-  v.projTransform(gman::Vector<T>(1, 2, 3), matrix.get());
+  const auto v = gman::Vector4<T>::projTransform(gman::Vector<T>(1, 2, 3), matrix.get());
   expectExact(label<T>("projTransform(Vector, T[4][4])"), v, {18, 46, 74, 102});
 }
 
 template <typename T> void testProjTransformVectorByTheOtherScalar() {
   const auto matrix = sequentialMatrix<OtherInstance<T>>();
-  auto v = gman::Vector4<T>();
-  v.projTransform(gman::Vector<T>(1, 2, 3), matrix.get());
+  const auto v = gman::Vector4<T>::projTransform(gman::Vector<T>(1, 2, 3), matrix.get());
   expectExact(label<T>("projTransform(Vector, U[4][4])"), v, {18, 46, 74, 102});
 }
 
 template <typename T> void testPerspectivePoint() {
-  auto v = gman::Vector4<T>(2, 4, 6, 2);
-  auto p = gman::Point<T>(9, 9, 9);
-  v.perspective(p);
-  expectExact(label<T>("perspective(Point&) divides by w"), p, {1, 2, 3});
+  const auto v = gman::Vector4<T>(2, 4, 6, 2);
+  expectExact(label<T>("perspective() divides by w"), v.perspective(), {1, 2, 3});
 }
 
 template <typename T> void testPerspectiveVector() {
   const auto v = gman::Vector4<T>(2, 4, 6, 2);
-  auto divided = gman::Vector<T>(9, 9, 9);
-  v.perspective(divided);
-  expectExact(label<T>("perspective(Vector&) divides by w"), divided, {1, 2, 3});
+  const auto divided = gman::Vector<T>(v.perspective());
+  expectExact(label<T>("perspective() as a Vector divides by w"), divided, {1, 2, 3});
 }
 
 template <typename T> void testPerspectiveRoundsAtItsOwnPrecision() {
   const auto v = gman::Vector4<T>(1, 2, 3, 3);
-  auto divided = gman::Vector<T>(9, 9, 9);
-  v.perspective(divided);
-  expectClose(label<T>("perspective(Vector&) by 3"), divided, {T(1) / 3, T(2) / 3, 1}, 1);
+  const auto divided = gman::Vector<T>(v.perspective());
+  expectClose(label<T>("perspective() by 3"), divided, {T(1) / 3, T(2) / 3, 1}, 1);
 }
 
 template <typename T> gman::Vector4<T> firstWitness() {

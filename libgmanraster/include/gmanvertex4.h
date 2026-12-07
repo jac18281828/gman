@@ -44,7 +44,7 @@ public:
   GMANVector4 const& getCoord() const { return coord; }
 
   RtVoid set(const GMANPoint& p, const GMANColor& c, const GMANAlpha& a, const RtMatrix& ptm) {
-    coord.projTransform(p, ptm);
+    coord = GMANVector4::projTransform(p, ptm);
 
     color = c;
     alpha = a;
