@@ -19,12 +19,16 @@
  */
 
 /*
- * GMANSurfaceEnv::ambient() adds indirect when it is set, and only when
- * it is set: directly against a bare env, and through gman::shade against
- * a matte appearance, where Ka alone gates the term.
+ * GMANSurfaceEnv::ambient() sums the ambient lights and ignores indirect;
+ * indirectDiffuse() returns indirect, or black when none is bound. Through
+ * gman::shade, matte, plastic and paintedplastic reflect the bounce with
+ * Kd * Cs: Kd alone gates it, and Ka changes nothing.
  */
 
+#include <array>
 #include <cmath>
+#include <format>
+#include <string>
 
 #include "check.h"
 #include "gmanattributes.h"
@@ -37,10 +41,13 @@
 
 namespace {
 
-// ambient() sums a default-constructed GMANColor with the lights and
-// indirect, each entering through one float addition: near float epsilon
-// covers that accumulation without masking a wrong term.
-constexpr RtFloat kTol = (RtFloat)1.0e-6;
+// Each term enters through one float addition or product: near float
+// epsilon covers that accumulation without masking a wrong term.
+constexpr RtFloat kTol = 1.0e-6;
+
+constexpr auto kShaders = std::array{"matte", "plastic", "paintedplastic"};
+
+GMANColor color(RtFloat red, RtFloat green, RtFloat blue) { return GMANColor(red, green, blue); }
 
 bool colorNear(GMANColor const& a, GMANColor const& b, RtFloat tol) {
   return std::fabs(a.getRed() - b.getRed()) <= tol && std::fabs(a.getGreen() - b.getGreen()) <= tol &&
@@ -58,66 +65,92 @@ GMANParameterList kaKdParams(RtFloat ka, RtFloat kd) {
   return GMANParameterList(dictionary, 2, tokens, parms);
 }
 
-// A bare env: no lights, then one ambient light added, each read with and
-// without indirect bound.
-void checkBareEnvAddsIndirect() {
-  GMANColor const c(0.1f, 0.2f, 0.3f);
+void checkAmbientIgnoresIndirect() {
+  const auto c = color(0.1, 0.2, 0.3);
 
-  GMANSurfaceEnv env;
+  auto env = GMANSurfaceEnv();
   env.indirect = &c;
-  check(colorExactly(env.ambient(), c), "no lights, indirect bound: ambient() returns indirect exactly");
+  check(colorExactly(env.ambient(), GMANColor()), "no lights, indirect bound: ambient() returns black");
 
-  RtFloat const a = 0.4f;
-  GMANLight const ambientLight(GMAN_LIGHT_AMBIENT, GMANColor(a, a, a), GMANPoint(), GMANVector());
+  constexpr RtFloat a = 0.4;
+  const auto ambientLight = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(a, a, a), GMANPoint(), GMANVector());
   env.lights = {&ambientLight};
-  check(colorNear(env.ambient(), GMANColor(a + c.getRed(), a + c.getGreen(), a + c.getBlue()), kTol),
-        "one ambient light, indirect bound: ambient() returns the light plus indirect");
+  check(colorNear(env.ambient(), GMANColor(a, a, a), kTol),
+        "one ambient light, indirect bound: ambient() returns the light's own contribution alone");
 
   env.indirect = nullptr;
   check(colorNear(env.ambient(), GMANColor(a, a, a), kTol),
         "one ambient light, indirect null: ambient() returns the light's own contribution alone");
 }
 
-// A matte appearance loaded through GMANAttributes::setSurface, the
-// factory path RiSurfaceV takes -- Ka alone gates whether indirect
-// reaches Ci, since only ambient() reads indirect.
-void checkThroughShadeGatedByKa() {
-  RtFloat const ka = 0.5f;
-  RtFloat const kd = 1.0f;
-  GMANColor const c(0.1f, 0.2f, 0.3f);
+void checkIndirectDiffuseReturnsIndirect() {
+  const auto c = color(0.1, 0.2, 0.3);
 
-  GMANAttributes attributes;
-  RtColor white = {1.0f, 1.0f, 1.0f};
-  attributes.setColor(white);
+  auto env = GMANSurfaceEnv();
+  check(colorExactly(env.indirectDiffuse(), GMANColor()), "indirect null: indirectDiffuse() returns black");
+
+  env.indirect = &c;
+  check(colorExactly(env.indirectDiffuse(), c), "indirect bound: indirectDiffuse() returns indirect exactly");
+
+  constexpr RtFloat a = 0.4;
+  const auto ambientLight = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(a, a, a), GMANPoint(), GMANVector());
+  env.lights = {&ambientLight};
+  check(colorExactly(env.indirectDiffuse(), c), "an ambient light bound: indirectDiffuse() is still indirect alone");
+}
+
+// The Ci difference gman::shade reports when indirect is bound, for a
+// shader loaded through GMANAttributes::setSurface, the factory path
+// RiSurfaceV takes, under one ambient light and no other.
+GMANColor indirectDelta(std::string const& shader, RtFloat ka, RtFloat kd, GMANColor const& cs, GMANColor const& c) {
+  auto attributes = GMANAttributes();
+  RtColor colour = {cs.getRed(), cs.getGreen(), cs.getBlue()};
+  RtColor white = {1.0, 1.0, 1.0};
+  attributes.setColor(colour);
   attributes.setOpacity(white);
-  attributes.setSurface("matte", kaKdParams(ka, kd));
+  attributes.setSurface(shader, kaKdParams(ka, kd));
 
-  gman::Appearance appearance = gman::appearanceOf(attributes);
-  GMANLight const ambientLight(GMAN_LIGHT_AMBIENT, GMANColor(0.3f, 0.3f, 0.3f), GMANPoint(), GMANVector());
+  auto appearance = gman::appearanceOf(attributes);
+  const auto ambientLight = GMANLight(GMAN_LIGHT_AMBIENT, color(0.3, 0.3, 0.3), GMANPoint(), GMANVector());
   appearance.lights = {&ambientLight};
 
-  gman::SurfacePoint point;
-  point.P = GMANPoint(0.0f, 0.0f, 0.0f);
-  point.N = GMANNormal(0.0f, 0.0f, 1.0f);
-  point.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
-  point.I = GMANVector(0.0f, 0.0f, -1.0f);
-  point.E = GMANPoint(0.0f, 0.0f, 5.0f);
-  GMANMatrix4 const cameraToWorld;
+  auto point = gman::SurfacePoint();
+  point.P = GMANPoint(0.0, 0.0, 0.0);
+  point.N = GMANNormal(0.0, 0.0, 1.0);
+  point.Ng = GMANNormal(0.0, 0.0, 1.0);
+  point.I = GMANVector(0.0, 0.0, -1.0);
+  point.E = GMANPoint(0.0, 0.0, 5.0);
+  const auto cameraToWorld = GMANMatrix4();
 
-  gman::Shading const withIndirect = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, nullptr, &c);
-  gman::Shading const withoutIndirect = gman::shade(appearance, point, cameraToWorld);
+  const auto withIndirect = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, nullptr, &c);
+  const auto withoutIndirect = gman::shade(appearance, point, cameraToWorld);
+  return withIndirect.Ci - withoutIndirect.Ci;
+}
 
-  const auto delta = withIndirect.Ci - withoutIndirect.Ci;
-  GMANColor const want(ka * c.getRed(), ka * c.getGreen(), ka * c.getBlue());
-  check(colorNear(delta, want, kTol),
-        "matte through gman::shade: Ci's own indirect delta is Ka * indirect, entering through ambient() alone");
+void checkShaderReflectsWithKd(std::string const& shader) {
+  const auto c = color(0.1, 0.2, 0.3);
+  const auto cs = color(0.5, 0.6, 0.7);
+  constexpr RtFloat kd = 0.4;
+  const auto want =
+      GMANColor(kd * cs.getRed() * c.getRed(), kd * cs.getGreen() * c.getGreen(), kd * cs.getBlue() * c.getBlue());
+
+  for (const auto ka : {0.0, 0.5, 6.25}) {
+    check(colorNear(indirectDelta(shader, ka, kd, cs, c), want, kTol),
+          std::format("{} through gman::shade, Ka {}: Ci's indirect delta is Kd * Cs * indirect", shader, ka));
+  }
+  for (const auto ka : {0.0, 1.0}) {
+    check(colorNear(indirectDelta(shader, ka, 0.0, cs, c), GMANColor(), kTol),
+          std::format("{} through gman::shade, Kd 0, Ka {}: indirect adds nothing", shader, ka));
+  }
 }
 
 } // namespace
 
 int main() {
-  checkBareEnvAddsIndirect();
-  checkThroughShadeGatedByKa();
+  checkAmbientIgnoresIndirect();
+  checkIndirectDiffuseReturnsIndirect();
+  for (const auto* shader : kShaders) {
+    checkShaderReflectsWithKd(shader);
+  }
 
-  return checkSummary("GMANSurfaceEnv::ambient() adds indirect when bound, gated by Ka through gman::shade");
+  return checkSummary("ambient() ignores indirect; matte, plastic and paintedplastic reflect it with Kd");
 }

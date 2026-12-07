@@ -39,7 +39,7 @@
  *   normal Nf = faceforward(normalize(N), I);
  *   vector Vf = -normalize(I);
  *   Oi = Os;
- *   Ci = Os * (Cs*(Ka*ambient() + Kd*diffuse(Nf))
+ *   Ci = Os * (Cs*(Ka*ambient() + Kd*(diffuse(Nf) + indirectDiffuse()))
  *              + specularcolor*Ks*specular(Nf, Vf, roughness));
  * }
  *
@@ -83,7 +83,7 @@ GMANColor plastic::computeCi(GMANSurfaceEnv const& se) const {
 
   auto diffuseTerm = se.ambient();
   diffuseTerm = diffuseTerm * ka;
-  auto d = se.diffuse(nf);
+  auto d = se.diffuse(nf) + se.indirectDiffuse();
   d = d * kd;
   diffuseTerm = diffuseTerm + d;
 

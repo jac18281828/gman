@@ -2839,12 +2839,13 @@ if(GMAN_BUILD_PATHTRACER)
     TIMEOUT 30)
 endif()
 
-# GMANSurfaceEnv::ambient() adds indirect when it is bound, directly and
-# through gman::shade against a matte appearance loaded the same factory
-# way. See tests/indirectambient_test.cpp.
+# GMANSurfaceEnv::ambient() ignores indirect and indirectDiffuse() returns
+# it, directly and through gman::shade against matte, plastic and
+# paintedplastic appearances loaded the same factory way, where Kd alone
+# gates the bounce. See tests/indirectambient_test.cpp.
 add_executable(gman_indirectambient indirectambient_test.cpp)
 target_link_libraries(gman_indirectambient PRIVATE gman)
-add_dependencies(gman_indirectambient gman_matte)
+add_dependencies(gman_indirectambient gman_matte gman_plastic gman_paintedplastic)
 
 add_test(NAME indirectambient COMMAND gman_indirectambient)
 set_tests_properties(indirectambient PROPERTIES
@@ -3927,6 +3928,26 @@ if(GMAN_BUILD_RAYTRACER)
                              "${CMAKE_CURRENT_SOURCE_DIR}/rib"
       WORKING_DIRECTORY "${GMAN_CORNELLBOX_WORKDIR}")
     set_tests_properties(cornellbox PROPERTIES
+      ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+      LABELS render
+      TIMEOUT 30)
+
+    # `gman --radiosity` reflects the bounce with Kd: tests/rib/indirectkd.rib's
+    # Kd 0 walls stay black whatever their Ka, and tests/rib/indirectkdka.rib's
+    # Kd 0.5 walls read the same with Ka at 1 and 6.25 as at 0. See
+    # tests/indirectkd_test.cpp.
+    add_executable(gman_indirectkd indirectkd_test.cpp)
+    target_link_libraries(gman_indirectkd PRIVATE gman TIFF::TIFF)
+    add_dependencies(gman_indirectkd gman_raytracer gman_radiosity gman_matte)
+
+    set(GMAN_INDIRECTKD_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/indirectkd-run")
+    file(MAKE_DIRECTORY "${GMAN_INDIRECTKD_WORKDIR}")
+
+    add_test(NAME indirectkd
+      COMMAND gman_indirectkd $<TARGET_FILE:gman_cli>
+                              "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+      WORKING_DIRECTORY "${GMAN_INDIRECTKD_WORKDIR}")
+    set_tests_properties(indirectkd PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
       LABELS render
       TIMEOUT 30)

@@ -140,15 +140,16 @@ public:
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
 
-// Ci is se.ambient()'s own contribution, scaled by Cs -- constant over
-// the whole surface (ambient() has no direction to depend on), so a
-// self-hit on this sphere (the only primitive in checkSelfShadowSweep's
+// Ci is the sum of se.ambient() and se.indirectDiffuse(), scaled by Cs --
+// constant over the whole surface (neither has a direction to depend on),
+// so a self-hit on this sphere (the only primitive in checkSelfShadowSweep's
 // fixture) is unambiguously distinguishable from a genuine escape to a
-// distinct background.
+// distinct background. With an indirect-light pass bound, Ci rises by Cs
+// times the pass's answer.
 class AmbientTestShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
-    const auto lit = se.ambient();
+    const auto lit = se.ambient() + se.indirectDiffuse();
     return GMANColor(se.Cs.getRed() * lit.getRed(), se.Cs.getGreen() * lit.getGreen(), se.Cs.getBlue() * lit.getBlue());
   }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
@@ -653,10 +654,10 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
 }
 
 // Check 7: a GMANRayTracer bound to an indirect-light pass answering c
-// traces into a matte sphere (Ka = 1, Cs = Os = 1, ambient()-only since no
-// light is bound) and returns exactly c above the same trace with no pass
-// bound -- the primary-hit wiring GMANRayTracer::trace's own
-// gman::shade call carries.
+// traces into an AmbientTestShader sphere (Cs = Os = 1, no light bound,
+// so Ci is indirectDiffuse() alone) and returns exactly c above the same
+// trace with no pass bound -- the primary-hit wiring GMANRayTracer::trace's
+// own gman::shade call carries.
 void checkIndirectPassReachesPrimaryHit() {
   auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
@@ -692,7 +693,8 @@ void checkIndirectPassReachesPrimaryHit() {
 
 // Check 8: a mirror hit's own reflected ray, cast by GMANRayTracer::trace's
 // child tracer, reaches a second sphere -- proof the pass reaches through
-// the child tracer, not only the depth-0 one. The reflection direction is
+// the child tracer, not only the depth-0 one: the far sphere's
+// AmbientTestShader shifts its hit by exactly c. The reflection direction is
 // computed the same way GMANReflect does (gmanslapi.cpp), and the second
 // sphere is placed exactly along it, so the geometry needs no
 // hand-solved placement.

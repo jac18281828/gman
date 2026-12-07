@@ -156,9 +156,9 @@ struct GMAN_EXPORT Shading {
 // process cache. A shade re-entered through a Tracer forwards its
 // caller's own textureCache, so a reflected or refracted ray keeps
 // decoding into the same worker's cache. indirect is the host's answer
-// for indirect light at this point (GMANSurfaceEnv::ambient() adds it
-// when set); a caller that omits it leaves ambient() reading the ambient
-// lights alone.
+// for indirect light at this point (GMANSurfaceEnv::indirectDiffuse()
+// returns it, for a shader to reflect with Kd); a caller that omits it
+// leaves indirectDiffuse() black.
 GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                           Occluder const* occluder = nullptr, Tracer const* tracer = nullptr,
                           TextureCache* textureCache = nullptr, GMANColor const* indirect = nullptr);

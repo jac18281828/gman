@@ -38,9 +38,10 @@ namespace gman {
 
 /*
  * Indirect light at a hit, independent of the host that shades it. A host
- * calls irradiance() and hands the value to shading; ambient() adds it
- * and calls nothing. One instance holds one frame's solution, so a host
- * loads a fresh one per render() rather than keeping one across calls.
+ * calls irradiance() and hands the value to shading; indirectDiffuse()
+ * returns it and calls nothing. One instance holds one frame's solution,
+ * so a host loads a fresh one per render() rather than keeping one across
+ * calls.
  *
  * irradiance() reports indirect light alone, since the host computes
  * direct light itself, in the shading units GMANSurfaceEnv::diffuse

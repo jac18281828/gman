@@ -46,7 +46,7 @@
  *   normal Nf = faceforward(normalize(Nn), I);
  *   Oi = (opacityname == "") ? Os : Os * float texture(opacityname);
  *   Ci = Oi * (color texture(texturename) * Cs *
- *              (Ka*ambient() + Kd*diffuse(Nf))
+ *              (Ka*ambient() + Kd*(diffuse(Nf) + indirectDiffuse()))
  *              + specularcolor*Ks*specular(Nf, -normalize(I), roughness));
  * }
  *
@@ -162,7 +162,7 @@ GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
 
   auto diffuseTerm = se.ambient();
   diffuseTerm = diffuseTerm * ka;
-  auto d = se.diffuse(nf);
+  auto d = se.diffuse(nf) + se.indirectDiffuse();
   d = d * kd;
   diffuseTerm = diffuseTerm + d;
 

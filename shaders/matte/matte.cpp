@@ -40,7 +40,7 @@
  * {
  *   normal Nf = faceforward(normalize(N), I);
  *   Oi = Os;
- *   Ci = Os * Cs * (Ka*ambient() + Kd*diffuse(Nf));
+ *   Ci = Os * Cs * (Ka*ambient() + Kd*(diffuse(Nf) + indirectDiffuse()));
  * }
  *
  * The RISpec's own default surface shader; also this renderer's fallback
@@ -79,7 +79,7 @@ GMANColor matte::computeCi(GMANSurfaceEnv const& se) const {
 
   GMANColor lit = se.ambient();
   lit = lit * ka;
-  GMANColor diff = se.diffuse(nf);
+  auto diff = se.diffuse(nf) + se.indirectDiffuse();
   diff = diff * kd;
   lit = lit + diff;
 

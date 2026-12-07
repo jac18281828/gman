@@ -132,8 +132,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // The host's answer for indirect light at this point, from
   // gman::IndirectPass::irradiance -- null by default and last, after
   // textureCache, so existing field offsets hold. Non-owning, valid for
-  // one gman::shade call. ambient() adds it when set; nothing else reads
-  // it.
+  // one gman::shade call. indirectDiffuse() reads it; nothing else does.
   GMANColor const* indirect = nullptr;
 
   // RSL's trace(P, R): the colour along R from this surface's own P, Ng
@@ -219,9 +218,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // toward a light beyond N's horizon receives none of it. ambient() sums
   // the ambient lights, diffuse() every light but an ambient one and
   // specular() every light but an ambient or a dome one. ----
-  // Sums the ambient lights, then adds indirect when it is set. A shader
-  // weights the whole term by Ka; a physically consistent scene sets
-  // Ka = Kd.
+  // Sums the ambient lights, RenderMan's flat ambient term. A shader
+  // weights it by Ka. Indirect light is not in it: see indirectDiffuse().
   GMANColor ambient() const {
     GMANColor sum;
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
@@ -233,10 +231,17 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       lights[i]->sample(P, l, cl);
       sum = sum + cl;
     }
-    if (indirect != nullptr) {
-      sum = sum + *indirect;
-    }
     return sum;
+  }
+
+  // The host's indirect light at this point, black when none is bound.
+  // Diffuse light: a shader reflects it with Kd, alongside diffuse(), and
+  // never with Ka.
+  [[nodiscard]] GMANColor indirectDiffuse() const {
+    if (indirect == nullptr) {
+      return GMANColor();
+    }
+    return *indirect;
   }
 
   // Sums every light with a direction, scaled by N.L, gman::bumpShadowing
