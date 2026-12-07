@@ -19,11 +19,8 @@
  */
 
 /*
- * Pins the wanted behavior: constructing a Point from an HPoint reads the
- * HPoint and leaves it unchanged. Point(HPoint<T>&) calls wToOne() on its
- * argument, so the HPoint comes back with x, y and z divided by w and w equal
- * to 1. WILL_FAIL until the constructor takes the HPoint by const reference
- * or divides a copy.
+ * Constructing a Point from an HPoint reads the HPoint and leaves it unchanged:
+ * x, y, z and w keep the values they had.
  */
 
 #include <string>
@@ -42,7 +39,7 @@ using namespace geometrycheck;
 template <typename T> void testPointFromHPointLeavesItsArgument() {
   auto h = gman::HPoint<T>(2, 4, 6, 2);
   static_cast<void>(gman::Point<T>(h));
-  expectExact(member<T>("Point", "Point(HPoint&) leaves its argument unchanged"), h, {2, 4, 6, 2});
+  expectExact(member<T>("Point", "Point(HPoint const&) leaves its argument unchanged"), h, {2, 4, 6, 2});
 }
 
 } // namespace

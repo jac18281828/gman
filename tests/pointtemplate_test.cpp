@@ -24,7 +24,8 @@
  * accessors, the const indexing, equality, addition, scaling and the matrix
  * transform. A failure names the member, the instance, the component, and the
  * expected and actual values. The constructor from an HPoint is checked for its
- * value here; the argument it mutates is pinned by pointfromhpoint_pin_test.cpp.
+ * value here; pointfromhpoint_pin_test.cpp checks that it leaves its argument
+ * unchanged.
  */
 
 #include <string>
@@ -75,9 +76,9 @@ template <typename T> void testConvertingConstructor() {
 }
 
 template <typename T> void testConstructFromHPoint() {
-  auto h = gman::HPoint<T>(2, 4, 6, 2);
+  const auto h = gman::HPoint<T>(2, 4, 6, 2);
   const auto p = gman::Point<T>(h);
-  expectExact(label<T>("Point(HPoint&) divides by w"), p, {1, 2, 3});
+  expectExact(label<T>("Point(HPoint const&) divides by w"), p, {1, 2, 3});
 }
 
 template <typename T> void testCopyConstruct() {

@@ -72,7 +72,8 @@ public:
   explicit Point(Point<U> const& p)
       : x(static_cast<T>(p.getX())), y(static_cast<T>(p.getY())), z(static_cast<T>(p.getZ())) {}
 
-  Point(HPoint<T>& p);
+  /// The point an HPoint names: its x, y and z divided by its w. The HPoint is unchanged.
+  Point(HPoint<T> const& p);
 
   // X
   T getX() const { return x; };

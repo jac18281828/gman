@@ -26,11 +26,12 @@
 
 namespace gman {
 
-template <typename T> Point<T>::Point(HPoint<T>& p) {
-  p.wToOne();
-  x = p.getX();
-  y = p.getY();
-  z = p.getZ();
+template <typename T> Point<T>::Point(HPoint<T> const& p) {
+  auto h = p;
+  h.wToOne();
+  x = h.getX();
+  y = h.getY();
+  z = h.getZ();
 }
 
 /* operators */
