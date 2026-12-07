@@ -2,6 +2,29 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.7.3 (2026-12-07)
+
+**Breaking.** Rebuild every plugin and program that links gman, and port code that changes a colour or an `HPoint` in place or projects through a `Vector4`; the Linux x86-64 tarball runs on Ubuntu 24.04.
+
+**Breaking changes**
+
+* The binary interface changes: `GMANTokenEntry` stores its class and type in one byte each and drops its inline flag; rebuild every shader and renderer plugin
+* `GMANColor` and `GMANAlpha` are immutable values: `setRed`, `setGreen`, `setBlue`, `scale`, `+=`, `-=` and `/=` are deleted and `maxSampleValue` is gone; build a new colour with `+`, `-`, `*` and `/`
+* `gman::HPoint` is an immutable value: `+=`, `*=` and `*=(Matrix4)` are deleted, and `wToOne()` is const and returns the point with w of 1
+* `gman::Vector4::projTransform` is static and returns the projection, and `perspective()` returns the divided `Point`; the overloads that wrote through a reference are gone
+
+**New**
+
+* `GMANColor` and `GMANAlpha` add, subtract and multiply two values of one type, and multiply or divide by a scalar, each returning a new value; adding a colour to an alpha fails to compile
+
+**Fixed**
+
+* The `linux-x86_64` tarball runs on glibc 2.39, Ubuntu 24.04, as `linux-arm64` already did; 1.7.2's needed glibc 2.43
+* Declaring a name again as an earlier declaration binds the name to that declaration; it kept resolving to the most recent different one
+* `HPoint`'s `+` and `*` act on all four components; they divided by w and then changed only w
+* A `Point` built from an `HPoint` divides by w whether or not the `HPoint` is const, and leaves the `HPoint` unchanged
+* A gman built without dynamic loading fails a plugin load with one `RIE_SYSTEM` error naming the plugin and the missing loader, where each caller blamed the plugin
+
 1.7.2 (2026-12-06)
 
 **Incremental.** Portrait frames render at their full height in every renderer, and a radiosity solve under `--progress` reports each phase and a time left you can plan by.
