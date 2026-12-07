@@ -34,7 +34,7 @@
 namespace {
 
 void checkRedeclaringAnEarlierDeclarationRebinds() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto first = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
   dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT);
   const auto again = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
@@ -43,7 +43,7 @@ void checkRedeclaringAnEarlierDeclarationRebinds() {
 }
 
 void checkDeclaringAnInlineEntryBindsItsName() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto inlined = dictionary.getTokenId("uniform float density");
   dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT);
   const auto declared = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);

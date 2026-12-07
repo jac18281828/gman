@@ -87,10 +87,10 @@ GMANDictionary::GMANDictionary() {
 
 GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt,
                                      RtInt qnt, bool inln) {
-  const GMANTokenEntry candidate(n, tc, tt, qnt);
+  const auto candidate = GMANTokenEntry(n, tc, tt, qnt);
   auto& slot = byName[n];
 
-  GMANTokenId id = 0;
+  auto id = GMANTokenId(0);
   for (const auto existing : slot.entries) {
     if (te[existing - 1] == candidate) {
       id = existing;
@@ -109,7 +109,7 @@ GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass t
 }
 
 GMANTokenId GMANDictionary::getTokenId(std::string_view token) {
-  gman::InlineParse inlineParse;
+  auto inlineParse = gman::InlineParse();
   inlineParse.parse(std::string(token));
   if (inlineParse.isInline()) {
     return addToken(inlineParse.getIdentifier(), inlineParse.getClass(), inlineParse.getType(),

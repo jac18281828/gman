@@ -62,7 +62,7 @@ struct Standard {
 };
 
 void checkStandardTokens() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const Standard standard[] = {
       {RI_P, GMANTokenEntry::VERTEX, GMANTokenEntry::POINT, 1},
       {RI_PZ, GMANTokenEntry::VERTEX, GMANTokenEntry::FLOAT, 1},
@@ -99,7 +99,7 @@ void checkStandardTokens() {
       {RI_CONSTANTWIDTH, GMANTokenEntry::CONSTANT, GMANTokenEntry::FLOAT, 1},
   };
   for (auto const& token : standard) {
-    const std::string name = token.name;
+    const auto name = std::string(token.name);
     const auto id = dictionary.getTokenId(name);
     check(dictionary.getClass(id) == token.tokenClass, "standard token \"" + name + "\" has its class");
     check(dictionary.getType(id) == token.tokenType, "standard token \"" + name + "\" has its type");
@@ -108,8 +108,8 @@ void checkStandardTokens() {
 }
 
 void checkStandardIdsAreStable() {
-  GMANDictionary first;
-  GMANDictionary second;
+  auto first = GMANDictionary();
+  auto second = GMANDictionary();
   check(first.getTokenId(RI_P) == 1, "the first standard token, P, is id 1");
   check(first.getTokenId(RI_P) == second.getTokenId(RI_P), "two dictionaries number P alike");
   check(first.getTokenId(RI_CONSTANTWIDTH) == second.getTokenId(RI_CONSTANTWIDTH),
@@ -117,7 +117,7 @@ void checkStandardIdsAreStable() {
 }
 
 void checkAddTokenNumbersFromTheEnd() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto last = dictionary.getTokenId(RI_CONSTANTWIDTH);
   const auto added = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
   check(added == last + 1, "a new token takes the next id");
@@ -128,7 +128,7 @@ void checkAddTokenNumbersFromTheEnd() {
 }
 
 void checkAddTokenDeduplicates() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto first = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 4);
   const auto again = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 4);
   check(first == again, "an identical declaration returns the existing id");
@@ -137,7 +137,7 @@ void checkAddTokenDeduplicates() {
 }
 
 void checkAddTokenKeepsDifferingTokensApart() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto base = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 4);
   const auto otherClass = dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT, 4);
   const auto otherType = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::COLOR, 4);
@@ -152,7 +152,7 @@ void checkAddTokenKeepsDifferingTokensApart() {
 }
 
 void checkUnknownTokenThrows() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   check(thrownCode([&] { dictionary.getTokenId("nosuchtoken"); }) == RIE_BADTOKEN,
         "an undeclared name throws RIE_BADTOKEN");
   check(thrownCode([&] { dictionary.getTokenId("P "); }) == RIE_BADTOKEN, "a standard name with trailing space throws");
@@ -161,12 +161,12 @@ void checkUnknownTokenThrows() {
 }
 
 void checkTokenIdAcceptsAnyStringSource() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto id = dictionary.getTokenId(RI_KD);
-  const std::string owned = "Kd";
+  const auto owned = std::string("Kd");
   check(dictionary.getTokenId(owned) == id, "a std::string resolves");
   check(dictionary.getTokenId(std::string_view("Kd")) == id, "a std::string_view resolves");
-  const std::string_view buffer = "Kd Ka";
+  const auto buffer = std::string_view("Kd Ka");
   check(dictionary.getTokenId(buffer.substr(0, 2)) == id, "a view into a longer buffer resolves by its own length");
   check(dictionary.getTokenId(buffer.substr(3, 2)) == dictionary.getTokenId(RI_KA), "a view's offset is honoured");
   check(thrownCode([&] { dictionary.getTokenId(buffer); }) != RIE_NOERROR, "the whole buffer is not the token Kd");
@@ -175,7 +175,7 @@ void checkTokenIdAcceptsAnyStringSource() {
 }
 
 void checkMissCarriesErrorFields() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   try {
     dictionary.getTokenId("nosuchtoken");
     check(false, "an undeclared name throws");
@@ -186,7 +186,7 @@ void checkMissCarriesErrorFields() {
 }
 
 void checkInlineDeclaration() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto id = dictionary.getTokenId("uniform float[4] item");
   check(dictionary.getClass(id) == GMANTokenEntry::UNIFORM, "an inline declaration keeps its class");
   check(dictionary.getType(id) == GMANTokenEntry::FLOAT, "an inline declaration keeps its type");
@@ -197,7 +197,7 @@ void checkInlineDeclaration() {
 }
 
 void checkInlineDefaultsQuantityToOne() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto id = dictionary.getTokenId("vertex color tint");
   check(dictionary.getClass(id) == GMANTokenEntry::VERTEX, "an inline declaration without a size keeps its class");
   check(dictionary.getType(id) == GMANTokenEntry::COLOR, "an inline declaration without a size keeps its type");
@@ -205,7 +205,7 @@ void checkInlineDefaultsQuantityToOne() {
 }
 
 void checkInlineDoesNotShadowStandard() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto standard = dictionary.getTokenId(RI_KD);
   const auto inlined = dictionary.getTokenId("varying float Kd");
   check(inlined != standard, "an inline redeclaration of Kd is its own token");
@@ -215,7 +215,7 @@ void checkInlineDoesNotShadowStandard() {
 }
 
 void checkLatestDeclarationWins() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto uniformId = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
   const auto varyingId = dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::COLOR, 2);
   check(uniformId != varyingId, "two declarations of a name that differ are two tokens");
@@ -226,7 +226,7 @@ void checkLatestDeclarationWins() {
 }
 
 void checkRedeclaringAStandardTokenRebindsIt() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto standard = dictionary.getTokenId(RI_KD);
   const auto redeclared = dictionary.addToken(RI_KD, GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT);
   check(redeclared != standard, "a different declaration of Kd is a new token");
@@ -235,7 +235,7 @@ void checkRedeclaringAStandardTokenRebindsIt() {
 }
 
 void checkInlineNeverRebindsAName() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto declared = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
   const auto inlined = dictionary.getTokenId("varying color density");
   check(inlined != declared, "an inline declaration that differs is its own token");
@@ -252,9 +252,9 @@ void checkInlineNeverRebindsAName() {
 }
 
 void checkManyTokensResolveToTheirOwnIds() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   constexpr auto count = 2000;
-  std::vector<GMANTokenId> ids;
+  auto ids = std::vector<GMANTokenId>();
   for (auto index = 0; index < count; ++index) {
     ids.push_back(dictionary.addToken("token" + std::to_string(index), GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT,
                                       index + 1));
@@ -269,7 +269,7 @@ void checkManyTokensResolveToTheirOwnIds() {
 }
 
 void checkDeclareMakesInlineNameResolvable() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto inlined = dictionary.getTokenId("uniform float[4] item");
   const auto declared = dictionary.addToken("item", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 4, false);
   check(declared == inlined, "a RiDeclare matching an inline declaration reuses its id");
@@ -277,7 +277,7 @@ void checkDeclareMakesInlineNameResolvable() {
 }
 
 void checkInlineAddKeepsDeclaredName() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto declared = dictionary.addToken("item", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 4, false);
   const auto inlined = dictionary.getTokenId("uniform float[4] item");
   check(inlined == declared, "an inline declaration matching a declared token reuses its id");
@@ -285,7 +285,7 @@ void checkInlineAddKeepsDeclaredName() {
 }
 
 void checkMalformedInlineThrows() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   check(thrownCode([&] { dictionary.getTokenId("uniform float[4]"); }) != RIE_NOERROR,
         "an inline declaration without an identifier throws");
   check(thrownCode([&] { dictionary.getTokenId("uniform float[x] item"); }) != RIE_NOERROR,
@@ -293,18 +293,18 @@ void checkMalformedInlineThrows() {
 }
 
 void checkTokenEntryAccessors() {
-  const GMANTokenEntry entry("density", GMANTokenEntry::FACEVARYING, GMANTokenEntry::MATRIX, 3);
+  const auto entry = GMANTokenEntry("density", GMANTokenEntry::FACEVARYING, GMANTokenEntry::MATRIX, 3);
   check(entry.getName() == "density", "the entry keeps its name");
   check(entry.getClass() == GMANTokenEntry::FACEVARYING, "the entry keeps its class");
   check(entry.getType() == GMANTokenEntry::MATRIX, "the entry keeps its type");
   check(entry.getQuantity() == 3, "the entry keeps its quantity");
 
-  const GMANTokenEntry defaults("plain", GMANTokenEntry::CONSTANT, GMANTokenEntry::FLOAT);
+  const auto defaults = GMANTokenEntry("plain", GMANTokenEntry::CONSTANT, GMANTokenEntry::FLOAT);
   check(defaults.getQuantity() == 1, "the quantity defaults to 1");
 }
 
 void checkTokenEntryEquality() {
-  const GMANTokenEntry base("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2);
+  const auto base = GMANTokenEntry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2);
   check(base == GMANTokenEntry("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2),
         "identical entries are equal");
   check(!(base == GMANTokenEntry("other", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT, 2)),
@@ -318,7 +318,7 @@ void checkTokenEntryEquality() {
 }
 
 void checkAllocSizeOfStandardTokens() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   constexpr RtInt vertex = 8;
   constexpr RtInt varying = 5;
   constexpr RtInt uniform = 3;
