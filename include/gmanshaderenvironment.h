@@ -214,10 +214,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // specular() sum the currently-active lights' contributions at P, so a
   // shader's own body stays the couple of lines matte/plastic/metal are
   // in the RISpec. Blinn-Phong for specular(), the common approximation
-  // to the RISpec's own (more expensive) integral. Each directional light
-  // is scaled by gman::bumpShadowing against N, so a normal bent toward a
-  // light beyond N's horizon receives none of it. ambient() sums the
-  // ambient lights, diffuse() every light but an ambient one and
+  // to the RISpec's own (more expensive) integral. Each light with a
+  // direction is scaled by gman::bumpShadowing against N, so a normal bent
+  // toward a light beyond N's horizon receives none of it. ambient() sums
+  // the ambient lights, diffuse() every light but an ambient one and
   // specular() every light but an ambient or a dome one. ----
   // Sums the ambient lights, then adds indirect when it is set. A shader
   // weights the whole term by Ka; a physically consistent scene sets
@@ -239,9 +239,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     return sum;
   }
 
-  // Adds each dome light's radiance once, unscaled and unshadowed: a
-  // Lambert surface under uniform radiance L reflects its albedo times L
-  // whichever way its normal faces.
+  // Sums every light with a direction, scaled by N.L, gman::bumpShadowing
+  // and this env's occluder, then adds each dome light's radiance once,
+  // unscaled and unshadowed: a Lambert surface under uniform radiance L
+  // reflects its albedo times L whichever way its normal faces.
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
     GMANColor sum;

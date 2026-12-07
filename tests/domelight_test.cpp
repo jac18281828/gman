@@ -43,7 +43,6 @@
 
 #include "check.h"
 #include "exposurescene.h"
-#include "gmanattributes.h"
 #include "gmancolor.h"
 #include "gmanemitter.h"
 #include "gmanlightsourcemgr.h"
@@ -51,6 +50,7 @@
 #include "gmanpoint.h"
 #include "gmanraysphere.h"
 #include "gmanshaderenvironment.h"
+#include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
 #include "goldenimage.h"
@@ -64,7 +64,6 @@ constexpr RtFloat kDomeReflectance = 0.5f;
 constexpr double kDomeExpected = 0.4;
 constexpr int kTolerance = 3;
 constexpr double kFullScale = 255.0;
-constexpr std::size_t kMinCovered = 400;
 constexpr RtFloat kRoughness = 0.1f;
 
 class BlockingOccluder : public gman::Occluder {
@@ -184,7 +183,8 @@ void checkRayTracerSphere() {
       }
     }
   }
-  check(values.size() >= 3 * kMinCovered, std::format("ray tracer: at least {} pixels are fully covered", kMinCovered));
+  check(values.size() >= 3 * kMinCoveredPixels,
+        std::format("ray tracer: at least {} pixels are fully covered", kMinCoveredPixels));
   if (values.empty()) {
     return;
   }
@@ -235,8 +235,8 @@ int runZBuffer(std::string const& gman, std::string const& ribDir) {
       }
     }
   }
-  check(covered >= kMinCovered,
-        std::format("z-buffer: {} pixels are fully covered, at least {}", covered, kMinCovered));
+  check(covered >= kMinCoveredPixels,
+        std::format("z-buffer: {} pixels are fully covered, at least {}", covered, kMinCoveredPixels));
   check(misses == 0,
         std::format("z-buffer: every fully covered pixel reads Kd * Cs * L, {} of {} do not", misses, covered));
   return checkSummary("the z-buffer reads Kd * Cs * L under a domelight");
