@@ -21,7 +21,7 @@
 /*
  * The path tracer draws a vertex's direct light only from the emitters its
  * own light list leaves on, and weighs both its techniques by that one
- * choice. Two scenes, rendered in process:
+ * choice. Three scenes, rendered in process:
  *
  * - A light scoped away changes nothing. The floor of pathtracerscene.h, its
  *   light list empty, under the emitting sphere of pathtracerarealightscene.h,
@@ -31,6 +31,11 @@
  *   equals a render whose sphere holds no light at all.
  * - The bounce survives. A floor whose list is empty still receives the light
  *   a lit wall reflects onto it.
+ * - The departure scope follows each bounce. A path that scatters at a floor
+ *   whose list is empty, scatters again at a wall that holds a point light and
+ *   reaches an emitting sphere by BSDF sampling weighs that hit by the wall's
+ *   scope, not the floor's: the floor reads the same with multiple importance
+ *   sampling on and off.
  */
 
 #include <algorithm>
@@ -79,6 +84,16 @@ constexpr double kResidualFloor = 1e-4;
 constexpr RtFloat kWallHeight = 3.0f;
 constexpr RtFloat kWallReflectance = 0.8f;
 constexpr RtFloat kDistantRadiance = 1.0f;
+constexpr RtFloat kTwoBounceWallHeight = 10.0f;
+constexpr RtFloat kTwoBounceSphereRadius = 2.5f;
+constexpr RtFloat kTwoBounceSphereX = 0.0f;
+constexpr RtFloat kTwoBounceSphereY = 3.0f;
+constexpr RtFloat kTwoBounceSphereZ = 11.0f;
+constexpr RtFloat kTwoBounceLightX = -6.0f;
+constexpr RtFloat kTwoBounceLightY = 0.0f;
+constexpr RtFloat kTwoBounceLightZ = 12.0f;
+constexpr RtFloat kTwoBounceLightIntensity = 800.0f;
+constexpr RtFloat kWallSphereShareCeiling = 0.5f;
 
 gman::Appearance floorAppearance() {
   return shadedAppearance(loadShader("matte", matteParams(1.0f)), kFloorReflectance, 1.0f, {});
@@ -130,6 +145,19 @@ void checkPointLightTakesAllOnChoice(GMANLight const& areaLight, GMANLight const
                                     "choice at the floor");
 }
 
+// Renders world over a black background at paths per pixel, with multiple
+// importance sampling on or off. Answers the dropped-path count.
+std::size_t renderBlackBackground(GMANWorld const& world, RtInt paths, bool misEnabled, GMANFrameBuffer& frameBuffer) {
+  auto options = exposureOptions(kFloorRes, 1, paths);
+  options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
+  auto view = exposureView(kFloorRes);
+  auto renderer = GMANPathtraceRenderer();
+  renderer.setMultipleImportanceSampling(misEnabled);
+  const auto attributes = GMANAttributes();
+  renderer.render(world, &frameBuffer, &view, options, attributes);
+  return renderer.droppedPathCount();
+}
+
 // Renders the floor under the emitting sphere, whose list is sphereLights,
 // with multiple importance sampling on or off. Answers the dropped-path
 // count.
@@ -138,15 +166,7 @@ std::size_t renderFloorUnderSphereLight(GMANLight const& areaLight, std::vector<
   auto builder = gman::WorldBuilder();
   addFloorUnderSphereLight(builder, areaLight, sphereLights);
   const auto world = std::move(builder).freeze();
-
-  auto options = exposureOptions(kFloorRes, 1, kFloorSamples);
-  options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
-  auto view = exposureView(kFloorRes);
-  auto renderer = GMANPathtraceRenderer();
-  renderer.setMultipleImportanceSampling(misEnabled);
-  const auto attributes = GMANAttributes();
-  renderer.render(world, &frameBuffer, &view, options, attributes);
-  return renderer.droppedPathCount();
+  return renderBlackBackground(world, kFloorSamples, misEnabled, frameBuffer);
 }
 
 void checkAgainstClosedForm(GMANFrameBuffer const& frameBuffer, std::string const& label) {
@@ -282,11 +302,152 @@ void testBounceSurvives() {
   }
 }
 
+struct TwoBounceScene {
+  GMANRayPrimitive const* floor;
+  GMANRayPrimitive const* wall;
+};
+
+// A floor whose light list is empty, a tall wall at its far edge that holds
+// pointLight, and an emitting sphere between them whose list is empty and whose
+// Cs is black. The floor's scope is the sphere alone and the wall's is both
+// lights, so a path that meets the floor, scatters to the wall, scatters again
+// and reaches the sphere by BSDF sampling leaves two non-delta departures
+// under different scopes.
+TwoBounceScene addTwoBounceScene(gman::WorldBuilder& builder, GMANLight const& areaLight, GMANLight const& pointLight) {
+  auto floor = buildFloor();
+  floor->setAppearance(floorAppearance());
+  auto const* const floorPrimitive = floor.get();
+  builder.add(std::move(floor));
+
+  auto wall = wallAtDepth(kFloorZMax, kFloorXMax, kFloorY, kFloorY + kTwoBounceWallHeight);
+  wall->setAppearance(matteAppearance(0.0f, 1.0f, kWallReflectance, {&pointLight}));
+  auto const* const wallPrimitive = wall.get();
+  builder.add(std::move(wall));
+
+  auto* const sphere = addEmittingSphere(builder, areaLight, kTwoBounceSphereRadius, kTwoBounceSphereX,
+                                         kTwoBounceSphereY, kTwoBounceSphereZ);
+  auto appearance = sphere->getAppearance();
+  appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
+  sphere->setAppearance(appearance);
+  return {floorPrimitive, wallPrimitive};
+}
+
+// The sphere's share of the light choice at a floor point is 1, the point
+// light being off for the floor, and at every probed wall point under the
+// wall's scope it is at most kWallSphereShareCeiling. The floor's scope read
+// at a wall point, which is what a departure scope never refreshed after the
+// floor would give the wall's departure, puts the whole choice on the sphere.
+void checkScopesDifferAcrossTheTwoDepartures(GMANLight const& areaLight, GMANLight const& pointLight) {
+  auto builder = gman::WorldBuilder();
+  const auto scene = addTwoBounceScene(builder, areaLight, pointLight);
+  const auto world = std::move(builder).freeze();
+  const auto emitters = gman::emitters(world);
+  check(emitters.size() == 2, "two bounces: the world enumerates the point light and the sphere");
+  if (emitters.size() != 2) {
+    return;
+  }
+
+  auto sphereIndex = std::size_t{0};
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
+    if (emitters[j].shape != nullptr) {
+      sphereIndex = j;
+    }
+  }
+  const auto floorScope = gman::emitterScope(emitters, scene.floor->getAppearance().lights);
+  const auto wallScope = gman::emitterScope(emitters, scene.wall->getAppearance().lights);
+  auto lightWeight = std::vector<RtFloat>(emitters.size());
+
+  const auto firstDeparture = GMANPoint(0.0f, kFloorY, kChoiceProbeZ);
+  const auto floorShare =
+      gman::lightChoiceProbability(emitters, floorScope, firstDeparture, scene.floor, sphereIndex, lightWeight);
+  check(floorShare == 1.0f, "two bounces: the sphere holds the whole light choice at a floor point");
+
+  auto largestWallShare = RtFloat{0};
+  auto smallestStaleShare = RtFloat{1};
+  for (auto const x : {-6.0f, -3.0f, 0.0f, 3.0f, 6.0f}) {
+    for (auto const y : {-3.0f, 0.0f, 3.0f}) {
+      const auto secondDeparture = GMANPoint(x, y, kFloorZMax);
+      const auto wallShare =
+          gman::lightChoiceProbability(emitters, wallScope, secondDeparture, scene.wall, sphereIndex, lightWeight);
+      const auto staleShare =
+          gman::lightChoiceProbability(emitters, floorScope, secondDeparture, scene.wall, sphereIndex, lightWeight);
+      largestWallShare = std::fmax(largestWallShare, wallShare);
+      smallestStaleShare = std::fmin(smallestStaleShare, staleShare);
+    }
+  }
+  std::printf("two bounces: the sphere's light choice at the floor is %.6f; over 15 wall points it is at most %.6f "
+              "under the wall's scope and at least %.6f under the floor's\n",
+              static_cast<double>(floorShare), static_cast<double>(largestWallShare),
+              static_cast<double>(smallestStaleShare));
+  check(largestWallShare <= kWallSphereShareCeiling,
+        "two bounces: under the wall's scope the sphere holds at most half the light choice at every probed wall "
+        "point");
+  check(smallestStaleShare == 1.0f,
+        "two bounces: under the floor's scope the sphere holds the whole light choice at every probed wall point");
+}
+
+// A path that scatters at the floor and again at the wall weighs its BSDF-
+// sampled hit of the sphere by the light choice at the wall, the second
+// departure. Read at the floor's scope instead, the hit weight and the
+// next-event weight at the wall stop summing to 1, so the two estimators
+// disagree: with multiple importance sampling on and off the floor reads the
+// same.
+void testDepartureScopeFollowsEachBounce() {
+  const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
+  const auto pointLight = GMANLight(
+      GMAN_LIGHT_POINT, GMANColor(kTwoBounceLightIntensity, kTwoBounceLightIntensity, kTwoBounceLightIntensity),
+      GMANPoint(kTwoBounceLightX, kTwoBounceLightY, kTwoBounceLightZ), GMANVector());
+  checkScopesDifferAcrossTheTwoDepartures(areaLight, pointLight);
+
+  auto builder = gman::WorldBuilder();
+  addTwoBounceScene(builder, areaLight, pointLight);
+  const auto world = std::move(builder).freeze();
+  const auto background = GMANColor(0.0f, 0.0f, 0.0f);
+  auto misOn = GMANFrameBuffer(kFloorRes, kFloorRes, background);
+  auto misOff = GMANFrameBuffer(kFloorRes, kFloorRes, background);
+  check(renderBlackBackground(world, kFloorSamples, true, misOn) == 0,
+        "two bounces: the path tracer drops no path with multiple importance sampling on");
+  check(renderBlackBackground(world, kFloorSamples, false, misOff) == 0,
+        "two bounces: the path tracer drops no path with multiple importance sampling off");
+
+  auto view = exposureView(kFloorRes);
+  std::vector<double> residuals[3];
+  std::vector<double> offReadings[3];
+  std::vector<double> onReadings[3];
+  for (auto py = 0; py < kFloorRes; ++py) {
+    for (auto px = 0; px < kFloorRes; ++px) {
+      if (!pixelMeasured(view, px, py)) {
+        continue;
+      }
+      for (auto c = 0; c < 3; ++c) {
+        const auto on = channel(misOn.getPixel(px, py), c);
+        const auto off = channel(misOff.getPixel(px, py), c);
+        onReadings[c].push_back(on);
+        offReadings[c].push_back(off);
+        residuals[c].push_back(on - off);
+      }
+    }
+  }
+  check(residuals[0].size() >= kMinMeasuredPixels, "two bounces: at least 400 measured pixels");
+  if (residuals[0].size() < kMinMeasuredPixels) {
+    return;
+  }
+  for (auto c = 0; c < 3; ++c) {
+    const auto on = meanStderr(onReadings[c]);
+    const auto off = meanStderr(offReadings[c]);
+    const auto difference = meanStderr(residuals[c]);
+    std::printf("two bounces %s: MIS on mean %.6f, MIS off mean %.6f, difference %.6f, stderr %.6f, expected 0\n",
+                channelName(c), on.mean, off.mean, difference.mean, difference.stderrOfMean);
+  }
+  checkResiduals(residuals, offReadings, kResidualFloor, "two bounces, MIS on less MIS off");
+}
+
 } // namespace
 
 int main() {
   testLightScopedAwayChangesNothing();
   testBounceSurvives();
+  testDepartureScopeFollowsEachBounce();
 
   return checkSummary("the path tracer draws and weighs each vertex's direct light by its own light list, and the "
                       "bounce off a lit surface still reaches a surface the light leaves out");

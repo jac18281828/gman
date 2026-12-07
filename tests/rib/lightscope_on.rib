@@ -1,8 +1,8 @@
 ## The floor of issue 72 under one spotlight at world scope, matte Ka 0 and Kd 0.8,
 ## the spot staged so the bottom third of the frame sees only floor inside the cone
 ## less its delta angle. Lit floor reads alike under both renderers. A Kd 0 Sphere
-## outside the frame holds the light, and a geometry request follows the light
-## request. Not third-party.
+## outside the frame follows the light request directly, in a TransformBegin that
+## shifts light and sphere together, and holds the light. Not third-party.
 Display "lightscope_on.tif" "file" "rgba"
 Format 96 96 1
 PixelSamples 1 1
@@ -12,12 +12,12 @@ Clipping 0.5 50
 Option "pathtracer" "integer samples" [16]
 Translate 0 0 5
 WorldBegin
-Surface "matte" "Ka" [0] "Kd" [0.8]
-LightSource "spotlight" 7 "from" [0 7 5] "to" [0 -2 5] "intensity" [80] "coneangle" [1]
-Polygon "P" [-8 -2 -4  -8 -2 12  8 -2 12  8 -2 -4]
-AttributeBegin
-  Surface "matte" "Ka" [0] "Kd" [0]
+Surface "matte" "Ka" [0] "Kd" [0]
+TransformBegin
   Translate 20 0 0
+  LightSource "spotlight" 7 "from" [-20 7 5] "to" [-20 -2 5] "intensity" [80] "coneangle" [1]
   Sphere 1 -1 1 360
-AttributeEnd
+TransformEnd
+Surface "matte" "Ka" [0] "Kd" [0.8]
+Polygon "P" [-8 -2 -4  -8 -2 12  8 -2 12  8 -2 -4]
 WorldEnd

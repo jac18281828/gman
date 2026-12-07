@@ -5001,9 +5001,10 @@ set_tests_properties(pathtracerarealightpane PROPERTIES
 # A path-traced vertex draws its direct light only from the emitters its own
 # light list leaves on, and weighs next-event estimation and an emitter hit by
 # that one choice: a point light scoped away from the floor leaves the floor's
-# reading under a sphere light unchanged, MIS on and off, and a floor no light
-# is on for still receives the bounce off a lit wall. Links against both
-# renderers' objects, as exposurebounce does. See
+# reading under a sphere light unchanged, MIS on and off, a floor no light is
+# on for still receives the bounce off a lit wall, and a path that scatters at
+# the floor and again at a wall under another scope reads alike with MIS on and
+# off. Links against both renderers' objects, as exposurebounce does. See
 # tests/pathtracerlightscope_test.cpp.
 add_executable(gman_pathtracerlightscope pathtracerlightscope_test.cpp)
 target_link_libraries(gman_pathtracerlightscope PRIVATE gman gman_internal_headers

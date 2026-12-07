@@ -61,7 +61,10 @@ int channelCount(std::uint32_t pixel, int channel) {
   if (channel == 0) {
     return static_cast<int>(TIFFGetR(pixel));
   }
-  return channel == 1 ? static_cast<int>(TIFFGetG(pixel)) : static_cast<int>(TIFFGetB(pixel));
+  if (channel == 1) {
+    return static_cast<int>(TIFFGetG(pixel));
+  }
+  return static_cast<int>(TIFFGetB(pixel));
 }
 
 char const* channelName(int channel) {
@@ -85,8 +88,8 @@ bool renderScene(std::string const& gman, std::string const& ribDir, std::string
 void checkEveryPixelBlack(GmanImage const& image, std::string const& scene, Renderer const& renderer) {
   auto nonBlack = std::size_t{0};
   auto brightest = 0;
-  for (std::uint32_t y = 0; y < kResolution; ++y) {
-    for (std::uint32_t x = 0; x < kResolution; ++x) {
+  for (auto y = std::uint32_t{0}; y < kResolution; ++y) {
+    for (auto x = std::uint32_t{0}; x < kResolution; ++x) {
       for (auto c = 0; c < 3; ++c) {
         const auto count = channelCount(image.at(x, y), c);
         brightest = std::max(brightest, count);
@@ -106,7 +109,7 @@ void checkLitFloorAgrees(GmanImage const& ray, GmanImage const& path) {
   auto litFloor = true;
   std::vector<double> difference[3];
   for (auto y = kBottomThirdFirstRow; y < kResolution; ++y) {
-    for (std::uint32_t x = 0; x < kResolution; ++x) {
+    for (auto x = std::uint32_t{0}; x < kResolution; ++x) {
       for (auto c = 0; c < 3; ++c) {
         const auto rayCount = channelCount(ray.at(x, y), c);
         litFloor = litFloor && rayCount >= kLowestLitCount && rayCount <= kHighestLitCount;
@@ -122,7 +125,9 @@ void checkLitFloorAgrees(GmanImage const& ray, GmanImage const& path) {
                 "pixels\n",
                 scene.c_str(), channelName(c), stat.mean, stat.stderrOfMean, kCountFloor, difference[c].size());
     checkNear(stat.mean, 0.0, stat.stderrOfMean, kCountFloor,
-              scene + ": the " + channelName(c) + " channel's path tracer less ray tracer mean is within 5 sigma of 0");
+              scene + ": the " + channelName(c) +
+                  " channel's path tracer less ray tracer mean is within the larger of 5 standard errors and one "
+                  "8-bit count of 0");
   }
 }
 

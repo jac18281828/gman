@@ -1015,22 +1015,25 @@ so every pixel of the frame's bottom third sees the floor inside the cone less i
 intensity varies smoothly. Both `gman -r gmanraytracer` and `gman -r gmanpathtracer` read the lit floor, and over
 the bottom third the two images' per-pixel difference has a mean within 5 sigma of 0 in every channel, its floor
 one 8-bit count. A matte `Kd` 0 `Sphere` outside the frame holds the light, since the path tracer's emitters are
-the lights some primitive holds. The light request is followed by the floor, which follows the desync convention.
-Registered in `tests/lightscope_test.cpp`. Not third-party.
+the lights some primitive holds. The `Sphere` follows the `LightSource` directly, which follows the desync
+convention, inside a `TransformBegin` whose `Translate 20 0 0` carries it out of the frame; the light's `from`
+and `to` are shifted by -20 in x to land where the spot aims. Registered in `tests/lightscope_test.cpp`. Not
+third-party.
 
 ## lightscope_illuminate.rib
 
 The `lightscope_on.rib` scene with the floor in a block that opens with `Illuminate 7 0`, the request under test:
-the spot is off for the floor, so every pixel of the frame reads 0 under both renderers. The `Sphere` after the
-block holds the light, and the `Illuminate` request is followed by the floor, which follows the desync convention.
-Registered in `tests/lightscope_test.cpp`. Not third-party.
+the spot is off for the floor, so every pixel of the frame reads 0 under both renderers. The `Sphere` follows the
+`LightSource` directly, as in `lightscope_on.rib`, which follows the desync convention, and holds the light; the
+`Polygon` floor follows the `Illuminate`. Registered in `tests/lightscope_test.cpp`. Not third-party.
 
 ## lightscope_block.rib
 
 The `lightscope_on.rib` scene with the `spotlight` declared in a block that ends before the floor, the request
 under test: the floor lies outside the light's scope, so every pixel of the frame reads 0 under both renderers.
-The `Sphere` outside the frame, in the block, holds the light, and follows the light request, which follows the
-desync convention. Registered in `tests/lightscope_test.cpp`. Not third-party.
+The `Sphere` outside the frame, in the block, follows the `LightSource` directly, as in `lightscope_on.rib`,
+which follows the desync convention, and holds the light. Registered in `tests/lightscope_test.cpp`. Not
+third-party.
 
 ## corpus/
 
