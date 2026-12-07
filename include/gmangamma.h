@@ -44,10 +44,9 @@ inline GMANColor gammaCorrected(GMANColor color, RtFloat gain, RtFloat gamma) {
   }
 
   const RtFloat exponent = 1.0f / gamma;
-  color.setRed(static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getRed(), exponent)));
-  color.setGreen(static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getGreen(), exponent)));
-  color.setBlue(static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getBlue(), exponent)));
-  return color;
+  return GMANColor(static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getRed(), exponent)),
+                   static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getGreen(), exponent)),
+                   static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getBlue(), exponent)));
 }
 
 } // namespace gman

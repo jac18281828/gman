@@ -195,7 +195,7 @@ RtVoid GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuant
           (alpha.getRed() + alpha.getGreen() + alpha.getBlue()) / static_cast<GMANColor::ColorSampleType>(3.0);
       GMANColor linear = getPixel(x, y);
       if (straightColor && coverage > 0 && coverage < 1) {
-        linear /= coverage;
+        linear = linear / coverage;
       }
       GMANColor const color = gman::gammaCorrected(linear, gain, gamma);
 

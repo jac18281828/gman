@@ -322,7 +322,7 @@ void checkLoadedDefault() {
 void checkAlbedoFollowsBsdf() {
   const auto se = envWith(kTwoLobeCs, kOpaqueOs);
   auto sum = kR1;
-  sum += kR2;
+  sum = sum + kR2;
 
   const auto light = TwoLobe(kR1, kR2);
   check(colorNear(light.albedo(se), sum, kTol), "albedo: a two-lobe bsdf's albedo is R1 + R2 within 1e-6");
@@ -380,7 +380,7 @@ void checkMatteNormal() {
   const auto closure = matte->bsdf(se);
 
   auto expectedEval = kdCs(kMatteKd, kCs);
-  expectedEval.scale(std::numbers::inv_pi_v<RtFloat>);
+  expectedEval = expectedEval * std::numbers::inv_pi_v<RtFloat>;
   const auto expectedPdf = unitN.dot(wi) / std::numbers::pi;
 
   check(colorNearRel(closure.eval(wo, wi), expectedEval, kTol),

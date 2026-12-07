@@ -394,8 +394,7 @@ private:
 std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance, std::vector<GMANColor> const& direct) {
   auto indirect = std::vector<GMANColor>(irradiance.size());
   for (auto side = std::size_t{0}; side < indirect.size(); ++side) {
-    indirect[side] = irradiance[side];
-    indirect[side] -= direct[side];
+    indirect[side] = irradiance[side] - direct[side];
   }
   return indirect;
 }
@@ -680,8 +679,8 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
         const auto factors = gman::radiosityFormFactors(occluder, receivers[receiver], shooterSamples, shootingSide);
         for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
           const auto gained = shot * factors[arrival];
-          solution.irradiance[2 * receiver + arrival] += gained;
-          unshot[2 * receiver + arrival] += reflectance[receiver] * gained;
+          solution.irradiance[2 * receiver + arrival] = solution.irradiance[2 * receiver + arrival] + gained;
+          unshot[2 * receiver + arrival] = unshot[2 * receiver + arrival] + reflectance[receiver] * gained;
         }
       },
       workers);

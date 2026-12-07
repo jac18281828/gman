@@ -401,8 +401,8 @@ GMANColor referenceIrradiance(Reference const& ref, GMANHit const& hit, GMANVect
   auto sum = GMANColor();
   for (auto k = std::size_t{0}; k < location.corners.size(); ++k) {
     auto term = ref.solution.getNodeIndirect(location.corners[k], side);
-    term.scale(location.weights[k]);
-    sum += term;
+    term = term * location.weights[k];
+    sum = sum + term;
   }
   return sum;
 }
@@ -849,8 +849,8 @@ void testSilhouetteSideFollowsHitNormal() {
           auto expected = GMANColor();
           for (auto k = std::size_t{0}; k < location.corners.size(); ++k) {
             auto term = ref.solution.getNodeIndirect(location.corners[k], GMANRadiositySide::front);
-            term.scale(location.weights[k]);
-            expected += term;
+            term = term * location.weights[k];
+            expected = expected + term;
           }
           const auto actual = pass.irradiance(hit, dir);
           auto worst = double{0};

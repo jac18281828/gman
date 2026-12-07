@@ -245,8 +245,8 @@ GMANColor GMANRadiosityPass::irradiance(GMANHit const& hit, GMANVector const& I)
   auto sum = GMANColor();
   for (auto corner = std::size_t{0}; corner < location.corners.size(); ++corner) {
     auto term = solution.getNodeIndirect(location.corners[corner], side);
-    term.scale(location.weights[corner]);
-    sum += term;
+    term = term * location.weights[corner];
+    sum = sum + term;
   }
   return sum;
 }

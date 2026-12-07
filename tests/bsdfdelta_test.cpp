@@ -186,18 +186,10 @@ double channelD(GMANColor const& c, int i) {
   return i == 1 ? c.getGreen() : c.getBlue();
 }
 
-GMANColor scaled(GMANColor c, double s) {
-  c.scale(static_cast<RtFloat>(s));
-  return c;
-}
-
-GMANColor summed(GMANColor a, GMANColor const& b) {
-  a += b;
-  return a;
-}
-
 // c = f * |cos(theta_i)|, a draw's branch coefficient.
-GMANColor drawC(GMANColor const& f, RtFloat cosThetaI) { return scaled(f, std::fabs(static_cast<double>(cosThetaI))); }
+GMANColor drawC(GMANColor const& f, RtFloat cosThetaI) {
+  return f * static_cast<RtFloat>(std::fabs(static_cast<double>(cosThetaI)));
+}
 
 bool nearRel(double value, double expected, double rel) {
   return std::fabs(value - expected) <= rel * std::max(std::fabs(value), std::fabs(expected));
@@ -615,8 +607,8 @@ void checkDielectricEnergy(DielectricAngleResult const& result, FRef const& fr, 
   if (!bothOccurred) {
     return;
   }
-  const auto transmittedOverScale = scaled(result.firstTransmittedC, 1.0 / scale);
-  const auto sum = summed(result.firstReflectedC, transmittedOverScale);
+  const auto transmittedOverScale = result.firstTransmittedC * static_cast<RtFloat>(1.0 / scale);
+  const auto sum = result.firstReflectedC + transmittedOverScale;
   check(colorNearAbs(sum, kWhite, kWeightRelTol),
         name + ": the first reflected draw's c plus the first transmitted draw's c divided by its scale is 1 "
                "within 1e-5");
@@ -734,7 +726,7 @@ void checkMixtureAngle(double angle, std::uint32_t dim) {
 
   check(colorExactly(closure.rhoD(), kMixtureLambert), name + ": rhoD is exactly (0.3, 0.2, 0.1)");
   check(closure.lobeCount() == 3, name + ": lobeCount is 3");
-  const auto expectedEval = scaled(kMixtureLambert, std::numbers::inv_pi);
+  const auto expectedEval = kMixtureLambert * static_cast<RtFloat>(std::numbers::inv_pi);
   check(colorNearRel(closure.eval(wo, wo), expectedEval, kTightRelTol),
         name + ": eval on wo's side is (0.3, 0.2, 0.1)/pi within 1e-6 relative");
   const auto expectedPdf = 0.2 * std::fabs(static_cast<double>(cosThetaO)) / std::numbers::pi;
@@ -1064,11 +1056,11 @@ void checkShadowTransmittance() {
     const auto angle = kDielectricAnglesDeg[k];
     const auto w = woAt(angle);
     const auto transmittance = 1.0 - fAir(w);
-    const auto expected = scaled(kWhite, transmittance);
+    const auto expected = kWhite * static_cast<RtFloat>(transmittance);
     check(colorNearAbs(white.shadowTransmittance(w), expected, kShadowAbsTol),
           "shadow, " + angleName(angle) + ": a white dielectric answers 1 - F_air within 1e-5 absolute");
     if (angle == 60.0) {
-      const auto expectedR = scaled(kR, transmittance);
+      const auto expectedR = kR * static_cast<RtFloat>(transmittance);
       check(colorNearRel(withR.shadowTransmittance(w), expectedR, kWeightRelTol),
             "shadow, " + angleName(angle) +
                 ": at weight R, the answer is R times the white answer within 1e-5 "
@@ -1307,7 +1299,7 @@ void checkUnequalWeightsUnbiased() {
   check(mixtureOk, "unequal weights beside a Lambert lobe: each branch's mean over a regular u1 grid equals its "
                    "coefficient at 60 and 150 degrees");
 
-  const auto shadowWant = scaled(kTransmitWeight, 1.0 - fAir(woAt(60.0)));
+  const auto shadowWant = kTransmitWeight * static_cast<RtFloat>(1.0 - fAir(woAt(60.0)));
   check(colorNearRel(alone.shadowTransmittance(woAt(60.0)), shadowWant, kWeightRelTol),
         "unequal weights: shadowTransmittance at 60 degrees is the transmit weight times 1 - F_air");
 }

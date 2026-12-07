@@ -229,17 +229,17 @@ RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filt
             weighted = folded->second.colour;
             weightedAlpha = folded->second.alpha;
           }
-          weighted.scale(weight);
-          sum += weighted;
-          weightedAlpha.scale(weight);
-          alphaSum += weightedAlpha;
+          weighted = weighted * weight;
+          sum = sum + weighted;
+          weightedAlpha = weightedAlpha * weight;
+          alphaSum = alphaSum + weightedAlpha;
           weightSum += weight;
         }
       }
 
       if (weightSum > RI_EPSILON || weightSum < -RI_EPSILON) {
-        sum /= weightSum;
-        alphaSum /= weightSum;
+        sum = sum / weightSum;
+        alphaSum = alphaSum / weightSum;
       }
 
       // Alpha is a coverage fraction, clamped to [0, 1]. Colour passes

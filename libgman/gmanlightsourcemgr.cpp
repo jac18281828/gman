@@ -51,11 +51,6 @@ RtFloat pointToLight(const GMANPoint& position, const GMANPoint& p, GMANVector& 
   return l.getX() * l.getX() + l.getY() * l.getY() + l.getZ() * l.getZ();
 }
 
-// cl scaled by a scalar falloff, applied uniformly across channels.
-GMANColor scaledColor(const GMANColor& cl, RtFloat falloff) {
-  return GMANColor(cl.getRed() * falloff, cl.getGreen() * falloff, cl.getBlue() * falloff);
-}
-
 } // namespace
 
 /*
@@ -82,7 +77,7 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
   case GMAN_LIGHT_POINT: {
     RtFloat dist2 = pointToLight(position, p, l);
     RtFloat falloff = (dist2 > RI_EPSILON) ? (1.0 / dist2) : 1.0;
-    lightCl = scaledColor(cl, falloff);
+    lightCl = cl * falloff;
     break;
   }
 
@@ -103,7 +98,7 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
     atten *= GMANSmoothStep(std::cos(coneAngle), std::cos(coneAngle - coneDeltaAngle), cosAngle);
 
     RtFloat falloff = (dist2 > RI_EPSILON) ? (atten / dist2) : atten;
-    lightCl = scaledColor(cl, falloff);
+    lightCl = cl * falloff;
     break;
   }
 

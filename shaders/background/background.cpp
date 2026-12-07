@@ -72,8 +72,8 @@ private:
 
 GMANColor const& background::computeCi(GMANImagerEnv& ie) const {
   GMANColor uncovered = backdrop;
-  uncovered.scale(1 - ie.alpha);
-  ie.Ci += uncovered;
+  uncovered = uncovered * (1 - ie.alpha);
+  ie.Ci = ie.Ci + uncovered;
   return ie.Ci;
 }
 

@@ -221,7 +221,7 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
       GMANRayTracer(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, textureCache, areaSample);
   const auto composited = child.compositeLayers(ray, hit, *hitPrimitive);
   auto result = composited.colour;
-  result += composited.transmission * background;
+  result = result + composited.transmission * background;
   return result;
 }
 
@@ -267,7 +267,7 @@ gman::Shading GMANRayTracer::shadeHit(GMANRayPrimitive const& hitPrimitive, GMAN
   auto shading = shadeLit(hitPrimitive, gman::hitSurfacePoint(ray, hit), indirect.ptr);
   const auto radiance = emitterRadiance(hitPrimitive, ray, hit);
   if (radiance) {
-    shading.Ci += *radiance;
+    shading.Ci = shading.Ci + *radiance;
   }
   return shading;
 }
@@ -353,7 +353,7 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   auto accumulated = composited.colour;
   const auto coverage = GMANColor(1) - composited.transmission;
   const auto alpha = GMANAlpha(coverage.getRed(), coverage.getGreen(), coverage.getBlue());
-  accumulated += composited.transmission * background;
+  accumulated = accumulated + composited.transmission * background;
   sampleBuffer->zTestAndSet(sampleX, sampleY, sampleDepth, accumulated, alpha);
 }
 

@@ -161,13 +161,13 @@ GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
   vf = gman::normalized(vf).value_or(vf);
 
   auto diffuseTerm = se.ambient();
-  diffuseTerm.scale(ka);
+  diffuseTerm = diffuseTerm * ka;
   auto d = se.diffuse(nf);
-  d.scale(kd);
-  diffuseTerm += d;
+  d = d * kd;
+  diffuseTerm = diffuseTerm + d;
 
   auto specularTerm = se.specular(nf, vf, roughness);
-  specularTerm.scale(ks);
+  specularTerm = specularTerm * ks;
   auto tintedSpecular =
       GMANColor(specularcolor.getRed() * specularTerm.getRed(), specularcolor.getGreen() * specularTerm.getGreen(),
                 specularcolor.getBlue() * specularTerm.getBlue());

@@ -228,10 +228,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       auto l = GMANVector();
       auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
-      sum += cl;
+      sum = sum + cl;
     }
     if (indirect != nullptr) {
-      sum += *indirect;
+      sum = sum + *indirect;
     }
     return sum;
   }
@@ -255,8 +255,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
           continue;
         }
         cl = occludedContribution(*lights[i], l, distance, cl);
-        cl.scale(nDotL * bump);
-        sum += cl;
+        cl = cl * (nDotL * bump);
+        sum = sum + cl;
       }
     }
     return sum;
@@ -291,8 +291,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
         }
         cl = occludedContribution(*lights[i], l, distance, cl);
         auto exponent = static_cast<RtFloat>((roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON));
-        cl.scale((RtFloat)pow(nDotH, exponent) * bump);
-        sum += cl;
+        cl = cl * ((RtFloat)pow(nDotH, exponent) * bump);
+        sum = sum + cl;
       }
     }
     return sum;
@@ -300,12 +300,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
 private:
   // Scales cl's three channels by transmission's own.
-  static GMANColor occluded(GMANColor cl, GMANColor const& transmission) {
-    cl.setRed(cl.getRed() * transmission.getRed());
-    cl.setGreen(cl.getGreen() * transmission.getGreen());
-    cl.setBlue(cl.getBlue() * transmission.getBlue());
-    return cl;
-  }
+  static GMANColor occluded(GMANColor cl, GMANColor const& transmission) { return cl * transmission; }
 
   // RI_INFINITY for a distant light, whose sample()'s l has the length of
   // its from-to vector, not a useful distance; otherwise l's own

@@ -40,13 +40,13 @@
  *   - Revert step 6 (GMANZBufferRenderer::getVertexInfo back to drand48):
  *     testGoldenImage fails immediately -- confetti has no relationship to
  *     the checked-in reference.
- *   - Break metal.cpp's Ka term (e.g. drop the `lit.scale(ka)` call):
+ *   - Break metal.cpp's Ka term (e.g. drop the `lit = lit * ka` statement):
  *     testMetalKaResponse's brightness-ratio assertion fails -- both Ka
  *     values would render identically instead of scaling.
  *   - Break metal.cpp's Ks/specular term (e.g. drop the specular
  *     summand): testMetalSpecularHighlight's "a lit pixel exists" check
  *     fails -- the sphere renders solid black.
- *   - Add a diffuse term to metal.cpp (e.g. `lit += se.diffuse(nf)`):
+ *   - Add a diffuse term to metal.cpp (e.g. `lit = lit + se.diffuse(nf)`):
  *     testMetalSpecularHighlight's lit-fraction assertion fails -- far
  *     more than a tight specular highlight would light up.
  */

@@ -27,18 +27,12 @@
 
 #include <type_traits>
 
-#include "gmanmath.h"
 #include "gmantypes.h"
 #include "ri.h"
 
-/*
- * RenderMan API GMANColor
- *
- * A simple color object...The atomic color object
- * used in this rendering system.
- *
- */
-
+/// A colour of three samples, immutable once built: the world frozen at RiWorldEnd is shared across threads, so a
+/// colour is replaced whole and every operation on it returns a new value. GMANColor and GMANAlpha name its two
+/// uses.
 template <class SampleType> class GMANColorBase {
 public:
   typedef SampleType ColorSampleType;
@@ -76,60 +70,17 @@ public:
   // less comparison for use by MSVC templates
   bool operator<(const GMANColorBase& c) const { return ((r < c.r) && (g < c.g) && (b < c.b)); }
 
-  // Red values
   inline SampleType getRed() const { return r; };
-  inline RtVoid setRed(SampleType rval) { r = rval; };
-
-  // Green values
   inline SampleType getGreen() const { return g; };
-  inline RtVoid setGreen(SampleType gval) { g = gval; };
-
-  // Blue values
   inline SampleType getBlue() const { return b; };
-  inline RtVoid setBlue(SampleType bval) { b = bval; };
 
-  // add a color value
-  GMANColorBase& operator+=(const GMANColorBase& c) {
-    r += c.r;
-    g += c.g;
-    b += c.b;
-    return *this;
-  };
-
-  // subtract a color value
-  GMANColorBase& operator-=(const GMANColorBase& c) {
-    r -= c.r;
-    g -= c.g;
-    b -= c.b;
-    return *this;
-  };
-
-  // divide the color by value
-  GMANColorBase& operator/=(SampleType s) {
-    r /= s;
-    g /= s;
-    b /= s;
-
-    return *this;
-  };
-
-  // get max color sample
-  SampleType maxSampleValue() {
-    SampleType maxval;
-
-    maxval = GMANMax(r, g);
-
-    maxval = GMANMax(maxval, b);
-
-    return maxval;
-  };
-
-  // scale the color by a value
-  RtVoid scale(SampleType s) {
-    r *= s;
-    g *= s;
-    b *= s;
-  }
+  RtVoid setRed(SampleType) = delete;
+  RtVoid setGreen(SampleType) = delete;
+  RtVoid setBlue(SampleType) = delete;
+  RtVoid scale(SampleType) = delete;
+  GMANColorBase& operator+=(const GMANColorBase&) = delete;
+  GMANColorBase& operator-=(const GMANColorBase&) = delete;
+  GMANColorBase& operator/=(SampleType) = delete;
 };
 
 // combine two colors

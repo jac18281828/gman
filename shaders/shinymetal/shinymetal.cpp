@@ -87,17 +87,17 @@ GMANColor shinymetal::computeCi(GMANSurfaceEnv const& se) const {
   vf = gman::normalized(vf).value_or(vf);
 
   auto lit = se.ambient();
-  lit.scale(ka);
+  lit = lit * ka;
 
   auto specularTerm = se.specular(nf, vf, roughness);
-  specularTerm.scale(ks);
-  lit += specularTerm;
+  specularTerm = specularTerm * ks;
+  lit = lit + specularTerm;
 
   if (!texturename.empty()) {
     auto reflected = se.reflect(se.I, nf);
     auto env = se.environment(texturename, se.toWorld(reflected));
-    env.scale(kr);
-    lit += env;
+    env = env * kr;
+    lit = lit + env;
   }
 
   return GMANColor(se.Os.getRed() * se.Cs.getRed() * lit.getRed(), se.Os.getGreen() * se.Cs.getGreen() * lit.getGreen(),

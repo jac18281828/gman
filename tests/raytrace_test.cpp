@@ -685,8 +685,7 @@ void checkIndirectPassReachesPrimaryHit() {
   const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
   const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
 
-  auto delta = boundResult;
-  delta -= unboundResult;
+  const auto delta = boundResult - unboundResult;
   check(colorNear(delta, c, kIndirectPassTol),
         "check 7: a primary hit through a bound indirect-light pass differs from the unbound trace by exactly c");
 }
@@ -751,8 +750,7 @@ void checkIndirectPassReachesChildTracer() {
   const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
   const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
 
-  auto delta = boundResult;
-  delta -= unboundResult;
+  const auto delta = boundResult - unboundResult;
   check(colorNear(delta, c, kIndirectPassTol),
         "check 8: a mirror's reflected hit, shaded by the child tracer, differs by exactly c -- the pass reaches "
         "through the child tracer");

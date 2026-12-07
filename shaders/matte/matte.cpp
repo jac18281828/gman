@@ -78,10 +78,10 @@ GMANColor matte::computeCi(GMANSurfaceEnv const& se) const {
   GMANVector nf = se.faceforward(se.N, se.I, se.Ng);
 
   GMANColor lit = se.ambient();
-  lit.scale(ka);
+  lit = lit * ka;
   GMANColor diff = se.diffuse(nf);
-  diff.scale(kd);
-  lit += diff;
+  diff = diff * kd;
+  lit = lit + diff;
 
   return GMANColor(se.Cs.getRed() * se.Os.getRed() * lit.getRed(), se.Cs.getGreen() * se.Os.getGreen() * lit.getGreen(),
                    se.Cs.getBlue() * se.Os.getBlue() * lit.getBlue());

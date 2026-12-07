@@ -405,8 +405,8 @@ void GMANZBufferRenderer::scanEdges(void) {
       // update intersection info
       ix += dx;
       iz += dz;
-      ic += dc;
-      ia += da;
+      ic = ic + dc;
+      ia = ia + da;
     }
   }
 }
@@ -507,8 +507,8 @@ void GMANZBufferRenderer::drawEdgeList(void) {
 
         // update pixel info
         iz += dz;
-        ic += dc;
-        ia += da;
+        ic = ic + dc;
+        ia = ia + da;
       }
     }
 

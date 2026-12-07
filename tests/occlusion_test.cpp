@@ -60,10 +60,6 @@ bool colorNear(GMANColor const& a, GMANColor const& b, RtFloat tol) {
          std::fabs(a.getBlue() - b.getBlue()) <= tol;
 }
 
-GMANColor scaledPerChannel(GMANColor const& c, GMANColor const& by) {
-  return GMANColor(c.getRed() * by.getRed(), c.getGreen() * by.getGreen(), c.getBlue() * by.getBlue());
-}
-
 // Returns a fixed transmission for every light. diffuse() and specular()
 // each call transmission() once per non-ambient light per env method
 // call; setPhase before each call routes what it reports into that
@@ -122,12 +118,12 @@ RecordingOccluder checkScaledByTransmission(GMANSurfaceEnv& env, GMANVector cons
 
   occluder.setPhase(RecordingOccluder::Phase::kDiffuse);
   const auto diffuseResult = env.diffuse(n);
-  check(colorNear(diffuseResult, scaledPerChannel(diffuseBaseline, transmission), kTol),
+  check(colorNear(diffuseResult, diffuseBaseline * transmission, kTol),
         label + ": diffuse() scales the baseline per channel");
 
   occluder.setPhase(RecordingOccluder::Phase::kSpecular);
   const auto specularResult = env.specular(n, v, roughness);
-  check(colorNear(specularResult, scaledPerChannel(specularBaseline, transmission), kTol),
+  check(colorNear(specularResult, specularBaseline * transmission, kTol),
         label + ": specular() scales the baseline per channel");
 
   return occluder;

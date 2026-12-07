@@ -178,18 +178,6 @@ bool colorFinite(GMANColor const& c) {
 
 bool colorBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() == 0.0f && c.getBlue() == 0.0f; }
 
-GMANColor scaleColor(GMANColor const& c, RtFloat s) {
-  return GMANColor(c.getRed() * s, c.getGreen() * s, c.getBlue() * s);
-}
-
-GMANColor divideColor(GMANColor const& c, RtFloat s) {
-  return GMANColor(c.getRed() / s, c.getGreen() / s, c.getBlue() / s);
-}
-
-GMANColor subtractColor(GMANColor const& a, GMANColor const& b) {
-  return GMANColor(a.getRed() - b.getRed(), a.getGreen() - b.getGreen(), a.getBlue() - b.getBlue());
-}
-
 bool colorsBitwiseEqual(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
@@ -228,7 +216,7 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
 // of more than kMaxCompositeLayers such vertices has ended the path.
 bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor const& os, RtFloat qPass,
                  RtFloat surfaceMagnitude, GMANColor& beta, int& passThroughRun, GMANRay& ray) {
-  beta = beta * divideColor(GMANColor(1) - os, qPass);
+  beta = beta * ((GMANColor(1) - os) / qPass);
   ++passThroughRun;
   if (passThroughRun > gman::kMaxCompositeLayers) {
     return false;
@@ -255,7 +243,7 @@ GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint co
   const auto lit = gman::shade(probe, point, cameraToWorld, nullptr, nullptr, textureCache, nullptr);
   probe.lights.clear();
   const auto unlit = gman::shade(probe, point, cameraToWorld, nullptr, nullptr, textureCache, nullptr);
-  return subtractColor(lit.Ci, unlit.Ci);
+  return lit.Ci - unlit.Ci;
 }
 
 // The ambient composite along the straight run that starts at ray, whose
@@ -365,14 +353,14 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat pLight, RtFloat weight,
                                GMANColor const& cl, gman::ShadowWalkResult const& walk) {
   if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
-    auto term = scaleColor(betaF, weight * cosTerm / pLight);
+    auto term = betaF * (weight * cosTerm / pLight);
     term = term * cl;
     return term * walk.v;
   }
 
-  const auto term = scaleColor(betaF, cosTerm / pLight) * cl;
-  auto combined = subtractColor(walk.v, walk.p);
-  combined += scaleColor(walk.p, weight);
+  const auto term = betaF * (cosTerm / pLight) * cl;
+  auto combined = walk.v - walk.p;
+  combined = combined + walk.p * weight;
   return term * combined;
 }
 
@@ -411,7 +399,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
     return kBlack;
   }
 
-  const auto f = scaleColor(closure.eval(wo, es.wi), gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi));
+  const auto f = closure.eval(wo, es.wi) * gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi);
   if (colorBlack(f)) {
     return kBlack;
   }
@@ -462,8 +450,8 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
   }
 
   const auto cosI = std::fabs(closure.shadingNormal().dot(sample.wi));
-  const auto f = scaleColor(sample.f, gman::bumpShadowing(point.N, closure.shadingNormal(), sample.wi));
-  beta = beta * scaleColor(f, cosI / sample.pdf);
+  const auto f = sample.f * gman::bumpShadowing(point.N, closure.shadingNormal(), sample.wi);
+  beta = beta * (f * (cosI / sample.pdf));
   if (!colorFinite(beta)) {
     finite = false;
     return std::nullopt;
@@ -484,12 +472,12 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
   }
 
   if (k >= 3) {
-    const auto q = GMANMin(kRouletteCap, maxChannel(scaleColor(beta, etaScale)));
+    const auto q = GMANMin(kRouletteCap, maxChannel(beta * etaScale));
     const auto rouletteU = gman::sample1D(seed, sx, sy, i, N, 5u + 5u * k);
     if (!(rouletteU < q)) {
       return std::nullopt;
     }
-    beta = divideColor(beta, q);
+    beta = beta / q;
   }
 
   // The geometric normal, not the shading one: the emitter-hit chain rule
@@ -542,7 +530,7 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
              gman::lightSolidAnglePdf(emitters[j], departureP, point.P, geometricNormal);
   }
   const auto weight = gman::emitterHitWeight(rayEligible, misEnabled, departurePdf, pLight);
-  return scaleColor(emitters[j].light->getCl(), weight);
+  return emitters[j].light->getCl() * weight;
 }
 
 // One path's own mutable state as it walks its vertices: its accumulated
@@ -589,8 +577,8 @@ void addRunAmbient(PathState& state, GMANRayBVH const& bvh, GMANHit const& hit, 
     return;
   }
   state.ambientDue = false;
-  state.result.L += scaleColor(state.beta, state.etaScale) *
-                    ambientAlongRun(bvh, state.ray, hit, hitPrimitive, cameraToWorld, textureCache);
+  state.result.L = state.result.L + state.beta * state.etaScale *
+                                        ambientAlongRun(bvh, state.ray, hit, hitPrimitive, cameraToWorld, textureCache);
 }
 
 // Ends the current straight run with a bounce: the path stays on its eye chain
@@ -620,9 +608,10 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 
   addRunAmbient(state, bvh, hit, *hitPrimitive, cameraToWorld, textureCache);
 
-  state.result.L +=
-      state.beta * emitterHitLe(emitters, hitPrimitive, appearance, hit, point, state.eligibility, misEnabled,
-                                state.departureP, state.departurePrimitive, state.departurePdf, state.lightWeight);
+  state.result.L =
+      state.result.L + state.beta * emitterHitLe(emitters, hitPrimitive, appearance, hit, point, state.eligibility,
+                                                 misEnabled, state.departureP, state.departurePrimitive,
+                                                 state.departurePdf, state.lightWeight);
 
   const auto os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld, textureCache));
   const auto qPass = meanChannel(GMANColor(1) - os);
@@ -634,12 +623,12 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   // Coverage: scatter.
   state.passThroughRun = 0;
   state.hasScattered = true;
-  state.beta = state.beta * divideColor(os, (RtFloat)1.0 - qPass);
+  state.beta = state.beta * (os / ((RtFloat)1.0 - qPass));
   const auto closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
   const auto wo = -point.I;
-  state.result.L +=
-      nextEventEstimation(bvh, emitters, hit, hitPrimitive, point, closure, wo, state.beta, surfaceMagnitude,
-                          cameraToWorld, textureCache, seed, sx, sy, i, N, k, state.lightWeight, misEnabled);
+  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, hit, hitPrimitive, point, closure, wo,
+                                                        state.beta, surfaceMagnitude, cameraToWorld, textureCache, seed,
+                                                        sx, sy, i, N, k, state.lightWeight, misEnabled);
   const auto draw =
       bsdfStepAndRoulette(closure, wo, point, seed, sx, sy, i, N, k, state.beta, state.etaScale, state.result.finite);
   if (!draw) {
@@ -681,7 +670,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
       state.result.firstHitZ = hit.point.getZ();
     }
     if (!hitFound) {
-      state.result.L += state.beta * background;
+      state.result.L = state.result.L + state.beta * background;
       escaped = true;
       break;
     }
@@ -774,10 +763,10 @@ void accumulateEstimate(SlotResult& result, PathResult const& path) {
     ++result.dropped;
     return;
   }
-  result.sumL += path.L;
-  result.sumAlpha += path.alphaHat;
-  result.sumAlbedo += path.albedo;
-  result.sumNormal += path.normal;
+  result.sumL = result.sumL + path.L;
+  result.sumAlpha = result.sumAlpha + path.alphaHat;
+  result.sumAlbedo = result.sumAlbedo + path.albedo;
+  result.sumNormal = result.sumNormal + path.normal;
 }
 
 void traceEstimate(SlotTrace const& slot, std::uint32_t seed, std::uint32_t count, SlotResult& result) {
@@ -966,15 +955,13 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
       if (!slot.anyHit) {
         continue;
       }
-      const auto meanL = divideColor(slot.sumL, (RtFloat)slot.estimatePaths);
-      const auto meanAlpha = divideColor(slot.sumAlpha, (RtFloat)slot.estimatePaths);
+      const auto meanL = slot.sumL / (RtFloat)slot.estimatePaths;
+      const auto meanAlpha = slot.sumAlpha / (RtFloat)slot.estimatePaths;
       const auto alpha = GMANAlpha(meanAlpha.getRed(), meanAlpha.getGreen(), meanAlpha.getBlue());
       sampleBuffer.zTestAndSet(sampleX, sampleY, slot.minZ, meanL, alpha);
       if (guides.albedo != nullptr) {
-        guides.albedo->zTestAndSet(sampleX, sampleY, slot.minZ,
-                                   divideColor(slot.sumAlbedo, (RtFloat)slot.estimatePaths), alpha);
-        guides.normal->zTestAndSet(sampleX, sampleY, slot.minZ,
-                                   divideColor(slot.sumNormal, (RtFloat)slot.estimatePaths), alpha);
+        guides.albedo->zTestAndSet(sampleX, sampleY, slot.minZ, slot.sumAlbedo / (RtFloat)slot.estimatePaths, alpha);
+        guides.normal->zTestAndSet(sampleX, sampleY, slot.minZ, slot.sumNormal / (RtFloat)slot.estimatePaths, alpha);
       }
     }
   }

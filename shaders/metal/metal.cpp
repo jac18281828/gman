@@ -79,12 +79,13 @@ GMANColor metal::computeCi(GMANSurfaceEnv const& se) const {
   vf = gman::normalized(vf).value_or(vf);
 
   auto lit = se.ambient();
-  lit.scale(ka);
+  lit = lit * ka;
 
   auto specularTerm = se.specular(nf, vf, roughness);
-  specularTerm.scale(ks);
-  lit += GMANColor(specularcolor.getRed() * specularTerm.getRed(), specularcolor.getGreen() * specularTerm.getGreen(),
-                   specularcolor.getBlue() * specularTerm.getBlue());
+  specularTerm = specularTerm * ks;
+  lit = lit + GMANColor(specularcolor.getRed() * specularTerm.getRed(),
+                        specularcolor.getGreen() * specularTerm.getGreen(),
+                        specularcolor.getBlue() * specularTerm.getBlue());
 
   return GMANColor(se.Os.getRed() * se.Cs.getRed() * lit.getRed(), se.Os.getGreen() * se.Cs.getGreen() * lit.getGreen(),
                    se.Os.getBlue() * se.Cs.getBlue() * lit.getBlue());

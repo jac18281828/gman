@@ -199,13 +199,8 @@ GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1
   return ne;
 }
 
-GMANColor scaledColor(GMANColor c, RtFloat s) {
-  c.scale(s);
-  return c;
-}
-
 // c / |cosTheta|, the delta draw's f from its branch coefficient c.
-GMANColor overAbsCos(GMANColor const& c, RtFloat cosTheta) { return scaledColor(c, 1.0f / std::fabs(cosTheta)); }
+GMANColor overAbsCos(GMANColor const& c, RtFloat cosTheta) { return c * (1.0f / std::fabs(cosTheta)); }
 
 // wo reflected about n: invariant to n's sign, so it serves both the
 // two-sided mirror lobe and the dielectric's reflection branch.
@@ -412,7 +407,7 @@ LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo
     if (isBlack(lobe.weight)) {
       return deltaDraw(failedSample());
     }
-    return deltaDraw(deltaReflect(normal, wo, cosThetaO, scaledColor(lobe.weight, fresnel.reflectance),
+    return deltaDraw(deltaReflect(normal, wo, cosThetaO, lobe.weight * fresnel.reflectance,
                                   pChosen * fresnel.reflectance, lobeIndex));
   }
   if (isBlack(lobe.transmitWeight)) {
@@ -426,8 +421,8 @@ LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo
   }
   const auto scale = ratio * ratio;
   const auto transmitted = 1.0f - fresnel.reflectance;
-  return deltaDraw({wi, overAbsCos(scaledColor(lobe.transmitWeight, transmitted * scale), cosThetaI),
-                    pChosen * transmitted, true, lobeIndex});
+  return deltaDraw(
+      {wi, overAbsCos(lobe.transmitWeight * (transmitted * scale), cosThetaI), pChosen * transmitted, true, lobeIndex});
 }
 
 GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
@@ -435,7 +430,7 @@ GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 // Fresnel taken as entering from index 1 into the lobe's eta.
 GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
   const auto fresnel = dielectricFresnel(1.0f, lobe.eta, cosTheta);
-  return scaledColor(lobe.transmitWeight, 1.0f - fresnel.reflectance);
+  return lobe.transmitWeight * (1.0f - fresnel.reflectance);
 }
 
 RtFloat selectionWeight(Lobe const& lobe) {
@@ -501,7 +496,7 @@ Lobe const& BSDF::lobe(std::size_t index) const {
 GMANColor BSDF::rhoD() const {
   auto sum = GMANColor(0.0f, 0.0f, 0.0f);
   for (auto i = std::size_t{0}; i < count; ++i) {
-    sum += answersFor(lobes[i]).diffuseReflectance(lobes[i]);
+    sum = sum + answersFor(lobes[i]).diffuseReflectance(lobes[i]);
   }
   return sum;
 }
@@ -510,7 +505,7 @@ GMANColor BSDF::eval(GMANVector const& wo, GMANVector const& wi) const {
   const auto directions = directionPair(normal, wo, wi);
   auto sum = GMANColor(0.0f, 0.0f, 0.0f);
   for (auto i = std::size_t{0}; i < count; ++i) {
-    sum += answersFor(lobes[i]).eval(lobes[i], directions);
+    sum = sum + answersFor(lobes[i]).eval(lobes[i], directions);
   }
   return sum;
 }
@@ -559,7 +554,7 @@ GMANColor BSDF::shadowTransmittance(GMANVector const& w) const {
   const auto cosTheta = std::fabs(normal.dot(w));
   auto sum = GMANColor(0.0f, 0.0f, 0.0f);
   for (auto i = std::size_t{0}; i < count; ++i) {
-    sum += answersFor(lobes[i]).thinTransmittance(lobes[i], cosTheta);
+    sum = sum + answersFor(lobes[i]).thinTransmittance(lobes[i], cosTheta);
   }
   return sum;
 }

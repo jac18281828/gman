@@ -137,16 +137,6 @@ double channel(GMANColor const& c, int i) {
   return i == 1 ? c.getGreen() : c.getBlue();
 }
 
-GMANColor scaled(GMANColor c, double s) {
-  c.scale(static_cast<RtFloat>(s));
-  return c;
-}
-
-GMANColor summed(GMANColor a, GMANColor const& b) {
-  a += b;
-  return a;
-}
-
 bool nearRel(double value, double expected, double rel) {
   return std::fabs(value - expected) <= rel * std::max(std::fabs(value), std::fabs(expected));
 }
@@ -277,7 +267,7 @@ void checkReciprocity() {
 void checkSides() {
   const auto atN0 = singleLobe(n0(), kR);
   const auto atTwiceN0 = singleLobe(n0() * 2.0f, kR);
-  const auto expected = scaled(kR, std::numbers::inv_pi);
+  const auto expected = kR * static_cast<RtFloat>(std::numbers::inv_pi);
 
   for (auto k = std::size_t{0}; k < kWoCount; ++k) {
     const auto wo = woAt(kWoAnglesDegrees[k]);
@@ -412,8 +402,8 @@ void checkSamplingMatchesPdf() {
 void checkTwoLobes() {
   const auto bsdf = twoLobe();
   const auto wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
-  const auto sum = summed(kR1, kR2);
-  const auto expectedEval = scaled(sum, std::numbers::inv_pi);
+  const auto sum = kR1 + kR2;
+  const auto expectedEval = sum * static_cast<RtFloat>(std::numbers::inv_pi);
 
   check(colorExactly(bsdf.rhoD(), sum), "two lobes: rhoD is R1 + R2");
   check(bsdf.lobeCount() == 2, "two lobes: lobeCount is 2");

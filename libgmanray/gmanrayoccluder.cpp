@@ -106,7 +106,7 @@ BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit cons
   const auto closure = bsdf(appearance, point, cameraToWorld, textureCache);
   const auto t = closure.shadowTransmittance(shadowRay.getDirection());
   result.transmittance = GMANColor(1) - result.coverage;
-  result.transmittance += result.coverage * t;
+  result.transmittance = result.transmittance + result.coverage * t;
   result.transmittance =
       GMANColor(blockedIfNotFinite(result.transmittance.getRed()), blockedIfNotFinite(result.transmittance.getGreen()),
                 blockedIfNotFinite(result.transmittance.getBlue()));
