@@ -57,8 +57,6 @@ const GMANTokenEntry& GMANTokenEntry::operator=(const GMANTokenEntry& ent) {
   return *this;
 }
 
-/**========CLASS Token_entry END========**/
-
 GMANDictionary::GMANDictionary() {
   //=== Standard Geometric Primitive Variables ===
   addToken(RI_P, GMANTokenEntry::VERTEX, GMANTokenEntry::POINT);
@@ -105,56 +103,43 @@ GMANDictionary::GMANDictionary() {
   addToken(RI_CONSTANTWIDTH, GMANTokenEntry::CONSTANT, GMANTokenEntry::FLOAT);
 }
 
-// If the token already exists, addToken return the corresponding id
 GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt,
                                      RtInt qnt, bool inln) {
-  std::vector<GMANTokenEntry>::iterator first = te.begin();
-  std::vector<GMANTokenEntry>::iterator last = te.end();
-  GMANTokenId i;
+  const GMANTokenEntry candidate(n, tc, tt, qnt, inln);
+  auto& slot = byName[n];
 
-  GMANTokenEntry tmp(n, tc, tt, qnt, inln);
-
-  for (i = 1; first != last; first++, i++) {
-    if (tmp == *first) {
-      if (inln == false)
-        (*first).inlineOff();
-      return i;
+  GMANTokenId id = 0;
+  for (const auto existing : slot.entries) {
+    if (te[existing - 1] == candidate) {
+      id = existing;
+      break;
     }
   }
-
-  te.push_back(tmp);
-  return i;
+  if (id == 0) {
+    te.push_back(candidate);
+    id = static_cast<GMANTokenId>(te.size());
+    slot.entries.push_back(id);
+  }
+  if (!inln) {
+    te[id - 1].inlineOff();
+    slot.declared = id;
+  }
+  return id;
 }
 
-// If getTokenId find that the token given as input is in fact an inline definition,
-// it will add it into the dictionary.
-// Be aware that once registered inline def can only be accessed with the returned id.
-// Example:
-//   getTokenId ("uniform float[4] item")-> id 24
-//   getClass (24)-> UNIFORM
-//   getTokenId ("item")-> an error is thrown
-//   (except if item was previously defined with RiDeclare)
 GMANTokenId GMANDictionary::getTokenId(std::string_view token) {
   gman::InlineParse inlineParse;
-  GMANTokenId found = 0;
-
   inlineParse.parse(std::string(token));
   if (inlineParse.isInline()) {
     return addToken(inlineParse.getIdentifier(), inlineParse.getClass(), inlineParse.getType(),
                     inlineParse.getQuantity(), true);
   }
 
-  GMANTokenId id = 1;
-  for (auto const& entry : te) {
-    if (token == entry.getName() && !entry.isInline()) {
-      found = id;
-    }
-    ++id;
-  }
-  if (found == 0) {
+  const auto slot = byName.find(token);
+  if (slot == byName.end() || slot->second.declared == 0) {
     throw GMANError(RIE_BADTOKEN, RIE_ERROR, "GMANDictionary: TOKEN_NOT_FOUND");
   }
-  return found;
+  return slot->second.declared;
 }
 GMANTokenEntry::TokenClass GMANDictionary::getClass(GMANTokenId id) {
   std::vector<GMANTokenEntry>::iterator first = te.begin();
@@ -253,4 +238,3 @@ int GMANDictionary::getQuantity(GMANTokenId id) {
   std::vector<GMANTokenEntry>::iterator first = te.begin();
   return ((first + id - 1)->getQuantity());
 }
-/**--------CLASS GMANDictionary END--------**/

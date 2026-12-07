@@ -2,7 +2,6 @@
 
 /*----------------------------------------------------------
   Copyright (C) Lionel Joseph Lacour 2000, 2001
-  2000/07/09  First release
   ----------------------------------------------------------
   This Dictionary can handle inline declaration as described in the
   RenderMan Spec v3.2
@@ -24,9 +23,12 @@
  */
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "gman/export.h"
@@ -74,11 +76,29 @@ public:
 
 class GMAN_EXPORT GMANDictionary {
 private:
+  struct NameHash {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
+  };
+
+  // Every entry that carries a name, and the one a bare use of the name means.
+  struct NameSlot {
+    std::vector<GMANTokenId> entries;
+    GMANTokenId declared = 0;
+  };
+
+  // An id is its entry's position plus one; entries are never removed.
   std::vector<GMANTokenEntry> te;
+  std::unordered_map<std::string, NameSlot, NameHash, std::equal_to<>> byName;
 
 public:
   GMANDictionary();
 
+  // A declaration (inln false) binds n to the entry it returns, whether the
+  // entry is new or an existing one with the same class, type and quantity.
+  // An inline declaration finds or creates its entry and leaves n's binding
+  // alone. getTokenId(n) resolves to n's bound entry and throws RIE_BADTOKEN
+  // for a name never declared; an id issued earlier keeps its entry.
   GMANTokenId addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt, RtInt qnt = 1,
                        bool inln = false);
   GMANTokenId getTokenId(std::string_view token);
