@@ -99,7 +99,7 @@ public:
     return z;
   }
 
-  operator Point<T>() {
+  operator Point<T>() const {
     auto res = Point<T>(getX(), getY(), getZ());
 
     return res;

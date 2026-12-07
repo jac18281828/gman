@@ -26,7 +26,7 @@
  * arithmetic of Vector4 applies to a const value. One named check per case,
  * type and instance.
  *
- * Point, Vector, Normal and Vector4 have no setter, no compound assignment, no
+ * Point, Vector, Normal, HPoint and Vector4 have no setter, no compound assignment, no
  * assignment from a scalar and, for the vectors, no write through operator[];
  * a scalar does not convert to a Point; and Vector4 reaches Vector::cross.
  */
@@ -167,6 +167,12 @@ template <typename T> void checkVector4ConstArithmetic() {
   expectExact(member<T>("Vector4", "operator/(T) of a const value"), four / T{2}, {1, 2, 3, 4});
 }
 
+template <typename T> void checkConstVectorConvertsToPoint() {
+  const auto vector = gman::Vector<T>(1, 2, 3);
+  expectExact(member<T>("Vector", "operator Point<T>() of a const value"), static_cast<gman::Point<T>>(vector),
+              {1, 2, 3});
+}
+
 template <typename G, typename Operand>
 concept CompoundAssignable = requires(G& g, Operand o) { g += o; } || requires(G& g, Operand o) { g -= o; } ||
                              requires(G& g, Operand o) { g *= o; } || requires(G& g, Operand o) { g /= o; };
@@ -211,6 +217,7 @@ template <typename T> void runAll() {
   checkImmutable<gman::Point<T>>("Point");
   checkImmutable<gman::Vector<T>>("Vector");
   checkImmutable<gman::Normal<T>>("Normal");
+  checkImmutable<gman::HPoint<T>>("HPoint");
   checkImmutable<gman::Vector4<T>>("Vector4");
   checkIndexIsReadOnly<gman::Vector<T>>("Vector");
   checkIndexIsReadOnly<gman::Normal<T>>("Normal");
@@ -224,6 +231,7 @@ template <typename T> void runAll() {
   checkWithAccessors<gman::Vector4<T>>("Vector4");
   checkMatrixProducts<T>();
   checkVector4ConstArithmetic<T>();
+  checkConstVectorConvertsToPoint<T>();
 }
 
 } // namespace

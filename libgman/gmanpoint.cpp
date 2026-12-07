@@ -27,8 +27,7 @@
 namespace gman {
 
 template <typename T> Point<T>::Point(HPoint<T> const& p) {
-  auto h = p;
-  h.wToOne();
+  const auto h = p.wToOne();
   x = h.getX();
   y = h.getY();
   z = h.getZ();

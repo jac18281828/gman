@@ -31,30 +31,10 @@
 
 namespace gman {
 
-template <typename T> void HPoint<T>::wToOne() {
-  w = 1.0 / w;
-  this->x *= w;
-  this->y *= w;
-  this->z *= w;
-  w = 1.0;
-}
-
-template <typename T> HPoint<T>& HPoint<T>::operator+=(HPoint const& p) {
-  *this = *this + p;
-  return *this;
-}
-
-template <typename T> HPoint<T>& HPoint<T>::operator*=(T f) {
-  *this = *this * f;
-  return *this;
-}
-
-template <typename T> HPoint<T>& HPoint<T>::operator*=(Matrix4<T> const& m) {
-
-  const auto vec = Vector4<T>(*this) * m;
-  auto res = HPoint(vec.getX(), vec.getY(), vec.getZ(), vec.getW());
-  *this = res;
-  return *this;
+template <typename T> HPoint<T> HPoint<T>::wToOne() const {
+  constexpr T one = 1;
+  const auto invw = one / w;
+  return HPoint(this->x * invw, this->y * invw, this->z * invw, one);
 }
 
 template <typename T> HPoint<T> HPoint<T>::operator+(HPoint const& p) const {
@@ -66,11 +46,8 @@ template <typename T> HPoint<T> HPoint<T>::operator*(T f) const {
 }
 
 template <typename T> HPoint<T> HPoint<T>::operator*(Matrix4<T> const& m) const {
-  auto res = HPoint(*this);
-
-  res *= m;
-
-  return res;
+  const auto vec = Vector4<T>(*this) * m;
+  return HPoint(vec.getX(), vec.getY(), vec.getZ(), vec.getW());
 }
 
 } // namespace gman

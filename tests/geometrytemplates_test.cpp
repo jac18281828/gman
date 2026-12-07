@@ -320,8 +320,7 @@ template <typename T> void checkOutOfLineMembers(std::string const& scalar) {
   check(fromPoint.getX() == 11 && fromPoint.getY() == 22 && fromPoint.getZ() == 33,
         scalar + ": Normal constructs from a Point");
 
-  auto homogeneous = gman::HPoint<T>(2, 4, 6, 2);
-  homogeneous.wToOne();
+  const auto homogeneous = gman::HPoint<T>(2, 4, 6, 2).wToOne();
   check(homogeneous.getX() == 1 && homogeneous.getY() == 2 && homogeneous.getZ() == 3 && homogeneous.getW() == 1,
         scalar + ": HPoint wToOne divides by w");
 

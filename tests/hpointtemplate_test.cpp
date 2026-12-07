@@ -118,35 +118,23 @@ template <typename T> void testIndexRead() {
 }
 
 template <typename T> void testWToOne() {
-  auto h = gman::HPoint<T>(2, 4, 6, 2);
-  h.wToOne();
-  expectExact(label<T>("wToOne by 2"), h, {1, 2, 3, 1});
+  const auto h = gman::HPoint<T>(2, 4, 6, 2);
+  expectExact(label<T>("wToOne by 2"), h.wToOne(), {1, 2, 3, 1});
 }
 
 template <typename T> void testWToOneByFour() {
-  auto h = gman::HPoint<T>(2, 4, 6, 4);
-  h.wToOne();
-  expectExact(label<T>("wToOne by 4"), h, {T(1) / 2, 1, T(3) / 2, 1});
+  const auto h = gman::HPoint<T>(2, 4, 6, 4);
+  expectExact(label<T>("wToOne by 4"), h.wToOne(), {T(1) / 2, 1, T(3) / 2, 1});
 }
 
 template <typename T> void testWToOneRoundsAtItsOwnPrecision() {
-  auto h = gman::HPoint<T>(1, 2, 3, 3);
-  h.wToOne();
-  expectClose(label<T>("wToOne by 3"), h, {T(1) / 3, T(2) / 3, 1, 1}, 2);
+  const auto h = gman::HPoint<T>(1, 2, 3, 3);
+  expectClose(label<T>("wToOne by 3"), h.wToOne(), {T(1) / 3, T(2) / 3, 1, 1}, 2);
 }
 
-template <typename T> void testMatrixMultiplyAssign() {
-  auto h = gman::HPoint<T>(1, 2, 3, 4);
-  auto const& result = (h *= sequentialMatrix<T>());
-  expectExact(label<T>("operator*=(Matrix4) applies the matrix to a row"), h, {90, 100, 110, 120});
-  expectBool(label<T>("operator*=(Matrix4) returns *this"), &result == &h, true);
-}
-
-template <typename T> void testMatrixMultiplyAssignTranslates() {
-  auto h = gman::HPoint<T>(1, 2, 3, 1);
-  const auto translation = gman::trans<T>(10, 20, 30);
-  h *= translation;
-  expectExact(label<T>("operator*=(Matrix4) by a translation"), h, {11, 22, 33, 1});
+template <typename T> void testMatrixMultiplyTranslates() {
+  const auto h = gman::HPoint<T>(1, 2, 3, 1);
+  expectExact(label<T>("operator*(Matrix4) by a translation"), h * gman::trans<T>(10, 20, 30), {11, 22, 33, 1});
 }
 
 template <typename T> void testMatrixMultiply() {
@@ -161,12 +149,6 @@ template <typename T> void testMatrixMultiplyLeavesItsOperand() {
   expectExact(label<T>("operator*(Matrix4) leaves its operand"), h, {1, 2, 3, 4});
 }
 
-template <typename T> void testAddAssignReturnsSelf() {
-  auto h = gman::HPoint<T>(1, 2, 3, 1);
-  auto const& result = (h += gman::HPoint<T>(10, 20, 40, 1));
-  expectBool(label<T>("operator+=(HPoint) returns *this"), &result == &h, true);
-}
-
 template <typename T> void testAddLeavesItsOperands() {
   const auto a = gman::HPoint<T>(1, 2, 3, 4);
   const auto b = gman::HPoint<T>(10, 20, 40, 80);
@@ -175,22 +157,10 @@ template <typename T> void testAddLeavesItsOperands() {
   expectExact(label<T>("operator+(HPoint) leaves the right operand"), b, {10, 20, 40, 80});
 }
 
-template <typename T> void testMultiplyAssignScalarReturnsSelf() {
-  auto h = gman::HPoint<T>(1, 2, 3, 1);
-  auto const& result = (h *= T(4));
-  expectBool(label<T>("operator*=(T) returns *this"), &result == &h, true);
-}
-
 template <typename T> void testMultiplyScalarLeavesItsOperand() {
   const auto h = gman::HPoint<T>(1, 2, 3, 4);
   static_cast<void>(h * T(2));
   expectExact(label<T>("operator*(T) leaves its operand"), h, {1, 2, 3, 4});
-}
-
-template <typename T> void testMatrixMultiplyAssignRoundsAtItsOwnPrecision() {
-  auto h = gman::HPoint<T>(reciprocal<T, 3>, reciprocal<T, 7>, reciprocal<T, 11>, 1);
-  h *= rowWitnessMatrix<T>();
-  expectClose(label<T>("operator*=(Matrix4) of non-dyadic entries"), h, {T(14) / 45, T(62) / 637, T(138) / 2057, 1}, 4);
 }
 
 template <typename T> void testMatrixMultiplyRoundsAtItsOwnPrecision() {
@@ -199,21 +169,9 @@ template <typename T> void testMatrixMultiplyRoundsAtItsOwnPrecision() {
               {T(14) / 45, T(62) / 637, T(138) / 2057, 1}, 4);
 }
 
-template <typename T> void testAddAssignAddsTheWComponents() {
-  auto h = gman::HPoint<T>(1, 2, 3, 1);
-  h += gman::HPoint<T>(10, 20, 40, 5);
-  expectExact(label<T>("operator+=(HPoint) adds the w components"), h.getW(), 6);
-}
-
 template <typename T> void testAddAddsTheWComponents() {
   const auto sum = gman::HPoint<T>(1, 2, 3, 1) + gman::HPoint<T>(10, 20, 40, 5);
   expectExact(label<T>("operator+(HPoint) adds the w components"), sum.getW(), 6);
-}
-
-template <typename T> void testMultiplyAssignScalarScalesW() {
-  auto h = gman::HPoint<T>(1, 2, 3, 1);
-  h *= T(4);
-  expectExact(label<T>("operator*=(T) scales w"), h.getW(), 4);
 }
 
 template <typename T> void testMultiplyScalarScalesW() {
@@ -236,19 +194,13 @@ template <typename T> void runAll() {
   testWToOne<T>();
   testWToOneByFour<T>();
   testWToOneRoundsAtItsOwnPrecision<T>();
-  testMatrixMultiplyAssign<T>();
-  testMatrixMultiplyAssignTranslates<T>();
+  testMatrixMultiplyTranslates<T>();
   testMatrixMultiply<T>();
   testMatrixMultiplyLeavesItsOperand<T>();
-  testAddAssignReturnsSelf<T>();
   testAddLeavesItsOperands<T>();
-  testMultiplyAssignScalarReturnsSelf<T>();
   testMultiplyScalarLeavesItsOperand<T>();
-  testMatrixMultiplyAssignRoundsAtItsOwnPrecision<T>();
   testMatrixMultiplyRoundsAtItsOwnPrecision<T>();
-  testAddAssignAddsTheWComponents<T>();
   testAddAddsTheWComponents<T>();
-  testMultiplyAssignScalarScalesW<T>();
   testMultiplyScalarScalesW<T>();
 }
 

@@ -196,7 +196,7 @@ template <typename T> void testNormalizedOfTheZeroVectorIsEmpty() {
 }
 
 template <typename T> void testDot() {
-  auto v = gman::Vector4<T>(1, 2, 3, 4);
+  const auto v = gman::Vector4<T>(1, 2, 3, 4);
   expectExact(label<T>("dot"), v.dot(gman::Vector4<T>(5, 6, 7, 8)), 70);
 }
 
@@ -226,7 +226,7 @@ template <typename T> void testMatrixMultiplyTranslates() {
 }
 
 template <typename T> void testConvertToHPoint() {
-  auto v = gman::Vector4<T>(1, 2, 3, 4);
+  const auto v = gman::Vector4<T>(1, 2, 3, 4);
   const auto h = static_cast<gman::HPoint<T>>(v);
   expectExact(label<T>("operator HPoint<T>()"), h, {1, 2, 3, 4});
 }

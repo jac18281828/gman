@@ -628,20 +628,6 @@ set_tests_properties(hpointtemplate PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-add_executable(gman_hpointaddassign_pin hpointaddassign_pin_test.cpp)
-target_link_libraries(gman_hpointaddassign_pin PRIVATE gman)
-add_test(NAME hpointaddassign_pin COMMAND gman_hpointaddassign_pin)
-set_tests_properties(hpointaddassign_pin PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
-
-add_executable(gman_hpointscaleassign_pin hpointscaleassign_pin_test.cpp)
-target_link_libraries(gman_hpointscaleassign_pin PRIVATE gman)
-add_test(NAME hpointscaleassign_pin COMMAND gman_hpointscaleassign_pin)
-set_tests_properties(hpointscaleassign_pin PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
-
 add_executable(gman_hpointadd_pin hpointadd_pin_test.cpp)
 target_link_libraries(gman_hpointadd_pin PRIVATE gman)
 add_test(NAME hpointadd_pin COMMAND gman_hpointadd_pin)

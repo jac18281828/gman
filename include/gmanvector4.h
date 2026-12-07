@@ -103,14 +103,14 @@ public:
   /// The row-vector product (x, y, z, w) * m over all four components.
   Vector4 operator*(Matrix4<T> const& m) const;
 
-  operator HPoint<T>() {
+  operator HPoint<T>() const {
     auto res = HPoint<T>(this->getX(), this->getY(), this->getZ(), getW());
 
     return res;
   }
 
   // compute the dot product of this vector with another
-  T dot(Vector4 const& vec) {
+  T dot(Vector4 const& vec) const {
     const auto sDot = Vector<T>(*this).dot(Vector<T>(vec));
     return sDot + w * vec.w;
   }
