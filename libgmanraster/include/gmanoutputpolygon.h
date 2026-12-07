@@ -57,7 +57,7 @@ public:
   GMANAlpha const& getAlpha() const { return alpha; }
 
   RtVoid set(const GMANVertex4& v) {
-    GMANVector4 c = v.getCoord();
+    auto c = v.getCoord();
     c.perspective(posn);
     color = v.getColor();
     alpha = v.getAlpha();
@@ -82,7 +82,7 @@ public:
   GMANAlpha const& getVertexAlpha(int n) { return vertexVec[n].getAlpha(); };
 
   RtVoid addVertex(const GMANVertex4& v) {
-    GMANOutVertex vert;
+    auto vert = GMANOutVertex();
 
     vert.set(v);
 
