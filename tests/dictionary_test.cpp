@@ -35,6 +35,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "check.h"
 #include "gmandictionary.h"
@@ -221,6 +222,54 @@ void checkInlineDoesNotShadowStandard() {
   check(dictionary.getClass(inlined) == GMANTokenEntry::VARYING, "the inline Kd has the inline class");
 }
 
+void checkLatestDeclarationWins() {
+  GMANDictionary dictionary;
+  const auto uniformId = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
+  const auto varyingId = dictionary.addToken("density", GMANTokenEntry::VARYING, GMANTokenEntry::COLOR, 2);
+  check(uniformId != varyingId, "two declarations of a name that differ are two tokens");
+  check(dictionary.getTokenId("density") == varyingId, "the bare name resolves to the latest declaration");
+  check(dictionary.getClass(uniformId) == GMANTokenEntry::UNIFORM, "an id issued earlier keeps its class");
+  check(dictionary.getType(uniformId) == GMANTokenEntry::FLOAT, "an id issued earlier keeps its type");
+  check(dictionary.getQuantity(uniformId) == 1, "an id issued earlier keeps its quantity");
+}
+
+void checkRedeclaringAStandardTokenRebindsIt() {
+  GMANDictionary dictionary;
+  const auto standard = dictionary.getTokenId(RI_KD);
+  const auto redeclared = dictionary.addToken(RI_KD, GMANTokenEntry::VARYING, GMANTokenEntry::FLOAT);
+  check(redeclared != standard, "a different declaration of Kd is a new token");
+  check(dictionary.getTokenId(RI_KD) == redeclared, "the bare name Kd resolves to the redeclaration");
+  check(dictionary.getClass(standard) == GMANTokenEntry::CONSTANT, "the standard Kd id keeps its class");
+}
+
+void checkInlineNeverRebindsAName() {
+  GMANDictionary dictionary;
+  const auto declared = dictionary.addToken("density", GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT);
+  const auto inlined = dictionary.getTokenId("varying color density");
+  check(inlined != declared, "an inline declaration that differs is its own token");
+  check(dictionary.getTokenId("density") == declared, "an inline declaration leaves the name's binding alone");
+  const auto repeated = dictionary.getTokenId("uniform float density");
+  check(repeated == declared, "an inline declaration equal to the declared token returns its id");
+  check(dictionary.getTokenId("density") == declared, "the binding is unchanged after the repeat");
+}
+
+void checkManyTokensResolveToTheirOwnIds() {
+  GMANDictionary dictionary;
+  constexpr auto count = 2000;
+  std::vector<GMANTokenId> ids;
+  for (auto index = 0; index < count; ++index) {
+    ids.push_back(dictionary.addToken("token" + std::to_string(index), GMANTokenEntry::UNIFORM, GMANTokenEntry::FLOAT,
+                                      index + 1));
+  }
+  auto resolved = true;
+  for (auto index = 0; index < count; ++index) {
+    const auto id = dictionary.getTokenId("token" + std::to_string(index));
+    resolved = resolved && id == ids[index] && dictionary.getQuantity(id) == index + 1;
+  }
+  check(resolved, "each of 2000 declared tokens resolves to its own id and quantity");
+  check(dictionary.getTokenId(RI_P) == 1, "the standard tokens still resolve after many additions");
+}
+
 void checkDeclareMakesInlineNameResolvable() {
   GMANDictionary dictionary;
   const auto inlined = dictionary.getTokenId("uniform float[4] item");
@@ -327,6 +376,10 @@ int main() {
   checkInlineDeclaration();
   checkInlineDefaultsQuantityToOne();
   checkInlineDoesNotShadowStandard();
+  checkLatestDeclarationWins();
+  checkRedeclaringAStandardTokenRebindsIt();
+  checkInlineNeverRebindsAName();
+  checkManyTokensResolveToTheirOwnIds();
   checkDeclareMakesInlineNameResolvable();
   checkInlineAddKeepsDeclaredName();
   checkMalformedInlineThrows();

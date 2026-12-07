@@ -232,6 +232,19 @@ set_tests_properties(dictionary PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A known defect: addToken returns an existing entry for a repeated
+# declaration without rebinding the name to it, so the bare name keeps
+# resolving to a later, different declaration. See
+# tests/dictionaryredeclare_test.cpp.
+add_executable(gman_dictionaryredeclare dictionaryredeclare_test.cpp)
+target_link_libraries(gman_dictionaryredeclare PRIVATE gman)
+
+add_test(NAME dictionaryredeclare COMMAND gman_dictionaryredeclare)
+set_tests_properties(dictionaryredeclare PROPERTIES
+  LABELS unit
+  TIMEOUT 30
+  WILL_FAIL TRUE)
+
 # Pins RIE_NOTSTARTED's and RiDeclare's RIE_SYNTAX messages through
 # RiErrorHandler.
 add_executable(gman_diagnostics diagnostics_test.cpp)
