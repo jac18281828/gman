@@ -47,17 +47,17 @@ template <class T> bool channelsAre(T const& c, RtFloat r, RtFloat g, RtFloat b)
 }
 
 template <class T> void checkArithmetic(std::string const& name) {
-  const T a(RtFloat{1}, RtFloat{2}, RtFloat{4});
-  const T b(RtFloat{8}, RtFloat{16}, RtFloat{32});
+  const auto a = T(RtFloat{3}, RtFloat{5}, RtFloat{7});
+  const auto b = T(RtFloat{8}, RtFloat{16}, RtFloat{32});
   constexpr RtFloat s = RtFloat{4};
 
-  check(channelsAre(a + b, 9, 18, 36), name + " sum is channel-wise");
-  check(channelsAre(b - a, 7, 14, 28), name + " difference is channel-wise");
-  check(channelsAre(a * b, 8, 32, 128), name + " product is channel-wise");
-  check(channelsAre(a * s, 4, 8, 16), name + " times a scalar scales every channel");
+  check(channelsAre(a + b, 11, 21, 39), name + " sum is channel-wise");
+  check(channelsAre(b - a, 5, 11, 25), name + " difference is channel-wise");
+  check(channelsAre(a * b, 24, 80, 224), name + " product is channel-wise");
+  check(channelsAre(a * s, 12, 20, 28), name + " times a scalar scales every channel");
   check(channelsAre(s * b, 32, 64, 128), name + " scalar times a colour scales every channel");
   check(channelsAre(b / s, 2, 4, 8), name + " quotient divides every channel");
-  check(channelsAre(a, 1, 2, 4) && channelsAre(b, 8, 16, 32), name + " operands are left unchanged");
+  check(channelsAre(a, 3, 5, 7) && channelsAre(b, 8, 16, 32), name + " operands are left unchanged");
 }
 
 } // namespace

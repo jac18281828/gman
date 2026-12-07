@@ -107,7 +107,7 @@ void checkThroughShadeGatedByKa() {
   gman::Shading const withIndirect = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, nullptr, &c);
   gman::Shading const withoutIndirect = gman::shade(appearance, point, cameraToWorld);
 
-  GMANColor const delta = withIndirect.Ci - withoutIndirect.Ci;
+  const auto delta = withIndirect.Ci - withoutIndirect.Ci;
   GMANColor const want(ka * c.getRed(), ka * c.getGreen(), ka * c.getBlue());
   check(colorNear(delta, want, kTol),
         "matte through gman::shade: Ci's own indirect delta is Ka * indirect, entering through ambient() alone");
