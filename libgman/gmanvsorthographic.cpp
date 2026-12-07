@@ -39,7 +39,7 @@ VSOrthographic::VSOrthographic(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStru
   mtrx = gman::prjOrtho(nearDist, farDist);
 }
 GMANPoint VSOrthographic::project(GMANPoint const& p) {
-  const auto a = GMANVector4::projTransform(p, mtrx.get()).perspective();
+  const auto a = GMANVector4::projTransform(p, mtrx.get()).perspective(); // w==1 under ortho; a no-op divide
   auto x = a.getX();
   auto y = a.getY();
   screenToRaster(x, y);
