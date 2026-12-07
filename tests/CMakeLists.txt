@@ -221,6 +221,17 @@ set_tests_properties(dictionaryerror PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# GMANDictionary's token table: the standard tokens, addToken's numbering and
+# deduplication, getTokenId's lookup and inline declarations, and
+# GMANTokenEntry. See tests/dictionary_test.cpp.
+add_executable(gman_dictionary dictionary_test.cpp)
+target_link_libraries(gman_dictionary PRIVATE gman)
+
+add_test(NAME dictionary COMMAND gman_dictionary)
+set_tests_properties(dictionary PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # Pins RIE_NOTSTARTED's and RiDeclare's RIE_SYNTAX messages through
 # RiErrorHandler.
 add_executable(gman_diagnostics diagnostics_test.cpp)
