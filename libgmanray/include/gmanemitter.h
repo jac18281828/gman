@@ -131,18 +131,19 @@ struct GMANRAY_EXPORT EmitterPoint {
 };
 
 // The union of every primitive's own Appearance::lights in world,
-// deduplicated by pointer in first-seen order, ambient excluded, each
-// becoming one delta Emitter; plus one area Emitter per primitive whose
-// Appearance::areaLight is non-null and whose shape is an eligible,
-// supported (sphere, disk or polygon mesh) primitive. A polygon request's
-// mesh is one emitter; a polygon outside a mesh is unsupported, and a mesh
-// holding a face with a hole, a reflex vertex or a non-finite vertex, or
-// with no area, is ineligible. Counts and warns once, naming the
-// count, when an Appearance::areaLight-tagged primitive is ineligible or
-// unsupported. ambientLights, when non-null, receives the same walk's own
-// distinct ambient lights, deduplicated by pointer in first-seen order and
-// replacing its contents -- a caller that also needs them takes them from
-// this one pass over world rather than walking it again.
+// deduplicated by pointer in first-seen order, ambient and dome lights
+// excluded, each becoming one delta Emitter; plus one area Emitter per
+// primitive whose Appearance::areaLight is non-null and whose shape is an
+// eligible, supported (sphere, disk or polygon mesh) primitive. A dome light
+// is neither a delta nor an ambient light, so no path or area sampling reads
+// it here. A polygon request's mesh is one emitter; a polygon outside a mesh
+// is unsupported, and a mesh holding a face with a hole, a reflex vertex or a
+// non-finite vertex, or with no area, is ineligible. Counts and warns once,
+// naming the count, when an Appearance::areaLight-tagged primitive is
+// ineligible or unsupported. ambientLights, when non-null, receives the same
+// walk's own distinct ambient lights, deduplicated by pointer in first-seen
+// order and replacing its contents -- a caller that also needs them takes
+// them from this one pass over world rather than walking it again.
 GMANRAY_EXPORT std::vector<Emitter> emitters(GMANWorld const& world,
                                              std::vector<GMANLight const*>* ambientLights = nullptr);
 

@@ -102,6 +102,11 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
     break;
   }
 
+  case GMAN_LIGHT_DOME:
+    l = GMANVector(0.0, 0.0, 0.0);
+    lightCl = cl;
+    break;
+
   case GMAN_LIGHT_AREA:
     // An arealight has no position of its own: its Cl and placement live
     // on the primitive it lights (gmanemitter.h's getCl(), read through

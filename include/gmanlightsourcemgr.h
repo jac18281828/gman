@@ -38,15 +38,24 @@
 #include "ri.h"
 
 /*
- * A built-in light: ambientlight, distantlight, pointlight, spotlight or
- * arealight. Position and direction are captured in camera space at
+ * A built-in light: ambientlight, distantlight, pointlight, spotlight,
+ * arealight or domelight. A domelight is a uniform radiance over the sphere
+ * at infinity: it has no position or direction, so the CTM at declaration
+ * is unread. Position and direction are captured in camera space at
  * RiLightSourceV time (the CTM then in effect): shading happens entirely
  * in camera space, so a light declared in any other space would make
  * every N.L wrong. An arealight's placement comes from the geometry it
  * lights instead (gmanemitter.h), so its position and direction stay at
  * the constructor's own defaults, unused.
  */
-enum GMANLightType { GMAN_LIGHT_AMBIENT, GMAN_LIGHT_DISTANT, GMAN_LIGHT_POINT, GMAN_LIGHT_SPOT, GMAN_LIGHT_AREA };
+enum GMANLightType {
+  GMAN_LIGHT_AMBIENT,
+  GMAN_LIGHT_DISTANT,
+  GMAN_LIGHT_POINT,
+  GMAN_LIGHT_SPOT,
+  GMAN_LIGHT_AREA,
+  GMAN_LIGHT_DOME
+};
 
 class GMAN_EXPORT GMANLight {
 private:
@@ -77,7 +86,9 @@ public:
   // The direction from a surface point toward this light and this
   // light's contribution there. Ambient has no direction -- illuminance
   // loops skip it, and a shader adds env.ambient() directly instead, per
-  // RiSL convention. Point and spotlights get inverse-square falloff
+  // RiSL convention. A domelight has no single direction either: l is zero
+  // and lightCl is its radiance, which GMANSurfaceEnv::diffuse() adds
+  // unscaled. Point and spotlights get inverse-square falloff
   // baked into Cl here, and spotlights their cone falloff too, so a
   // shader's own math stays a plain N.L.
   RtVoid sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const;

@@ -1,0 +1,17 @@
+## A matte sphere (Ka 0, Kd 1, Cs 0.5) lit by a domelight of radiance 0.8 alone: every
+## pixel the sphere covers entirely reads Kd * Cs * L = 0.4, whatever way its normal
+## faces. The LightSource request is the request under test; the Sphere follows it, so a
+## mis-counted parameter list fails the next parse. Registered in
+## `tests/domelight_test.cpp`. Not third-party.
+Display "domelight.tif" "file" "rgba"
+Format 128 128 1
+PixelSamples 1 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [0.8] "lightcolor" [1 1 1]
+Color [0.5 0.5 0.5]
+Surface "matte" "Ka" [0] "Kd" [1]
+Sphere 1 -1 1 360
+WorldEnd

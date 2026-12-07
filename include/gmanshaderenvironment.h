@@ -102,7 +102,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // by default so existing field offsets hold. Null means every light is
   // visible: the z-buffer passes none, and a shader built against an
   // older header ignores this until rebuilt. diffuse() and specular()
-  // consult it; ambient() cannot, having no direction to occlude.
+  // consult it for every light with a direction; ambient() and a dome
+  // light, which has none, bypass it.
   gman::Occluder const* occluder = nullptr;
 
   // The renderer's answer to trace(): null by default and last, after
@@ -210,12 +211,14 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   }
 
   // ---- illuminance loop, RiSL's own shape: ambient()/diffuse()/
-  // specular() sum every currently-active light's contribution at P, so a
+  // specular() sum the currently-active lights' contributions at P, so a
   // shader's own body stays the couple of lines matte/plastic/metal are
   // in the RISpec. Blinn-Phong for specular(), the common approximation
-  // to the RISpec's own (more expensive) integral. Each light is scaled by
-  // gman::bumpShadowing against N, so a normal bent toward a light beyond
-  // N's horizon receives none of it. ----
+  // to the RISpec's own (more expensive) integral. Each directional light
+  // is scaled by gman::bumpShadowing against N, so a normal bent toward a
+  // light beyond N's horizon receives none of it. ambient() sums the
+  // ambient lights, diffuse() every light but an ambient one and
+  // specular() every light but an ambient or a dome one. ----
   // Sums the ambient lights, then adds indirect when it is set. A shader
   // weights the whole term by Ka; a physically consistent scene sets
   // Ka = Kd.
@@ -236,6 +239,9 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     return sum;
   }
 
+  // Adds each dome light's radiance once, unscaled and unshadowed: a
+  // Lambert surface under uniform radiance L reflects its albedo times L
+  // whichever way its normal faces.
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
     GMANColor sum;
@@ -246,6 +252,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       auto l = GMANVector();
       auto cl = GMANColor();
       lights[i]->sample(P, l, cl);
+      if (lights[i]->getType() == GMAN_LIGHT_DOME) {
+        sum = sum + cl;
+        continue;
+      }
       const auto distance = lightDistance(*lights[i], l);
       l = gman::normalized(l).value_or(l);
       auto nDotL = nn.dot(l);
@@ -273,7 +283,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
     auto const& vv = *view;
     GMANColor sum;
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
-      if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
+      if (lights[i]->getType() == GMAN_LIGHT_AMBIENT || lights[i]->getType() == GMAN_LIGHT_DOME) {
         continue;
       }
       auto l = GMANVector();

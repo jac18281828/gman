@@ -5626,6 +5626,32 @@ set_tests_properties(exposureambient PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A domelight is a uniform radiance lit through diffuse() alone: the light, the
+# environment's sums, the emitter list and a matte sphere under a dome of radiance
+# 0.8 reading Kd * Cs * L in the ray tracer; the same sphere rendered from
+# tests/rib/domelight.rib reads it in the z-buffer. See tests/domelight_test.cpp.
+add_executable(gman_domelight domelight_test.cpp)
+target_link_libraries(gman_domelight PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects TIFF::TIFF)
+add_dependencies(gman_domelight gman_matte gman_zbuffer)
+
+add_test(NAME domelight COMMAND gman_domelight)
+set_tests_properties(domelight PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
+set(GMAN_DOMELIGHT_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/domelight-zbuffer-run")
+file(MAKE_DIRECTORY "${GMAN_DOMELIGHT_ZBUFFER_WORKDIR}")
+
+add_test(NAME domelight_zbuffer
+  COMMAND gman_domelight $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+  WORKING_DIRECTORY "${GMAN_DOMELIGHT_ZBUFFER_WORKDIR}")
+set_tests_properties(domelight_zbuffer PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS render
+  TIMEOUT 30)
+
 # The ambient sphere with Ka 0.25: both renderers read Ka * Cs * L, the
 # shader's own ambient term. See tests/exposureambientka_test.cpp.
 add_executable(gman_exposureambientka exposureambientka_test.cpp)

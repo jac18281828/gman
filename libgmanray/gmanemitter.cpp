@@ -1346,6 +1346,9 @@ std::vector<Emitter> emitters(GMANWorld const& world, std::vector<GMANLight cons
     auto const& appearance = primitive.getAppearance();
 
     for (auto const* light : appearance.lights) {
+      if (light->getType() == GMAN_LIGHT_DOME) {
+        continue;
+      }
       if (light->getType() == GMAN_LIGHT_AMBIENT) {
         if (ambientLights != nullptr && std::find(ambientSeen.begin(), ambientSeen.end(), light) == ambientSeen.end()) {
           ambientSeen.push_back(light);

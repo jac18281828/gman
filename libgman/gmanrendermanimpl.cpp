@@ -914,6 +914,8 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
     coneDeltaAngle = (RtFloat)0.0872664626;
     beamDistribution = (RtFloat)2.0;
     readSpotConeParams(dictionary, paramList, coneAngle, coneDeltaAngle, beamDistribution);
+  } else if (lightName == "domelight") {
+    type = GMAN_LIGHT_DOME;
   } else {
     warning("Unknown light shader '{}'; ignoring RiLightSource.", lightName.c_str());
     return (RtLightHandle)0;
@@ -939,7 +941,7 @@ RtLightHandle GMANRenderManImpl::RiAreaLightSourceV(RtToken name, RtInt n, RtTok
   }
   auto paramList = GMANParameterList(dictionary, n, tokens, parms);
 
-  // Case-sensitive, like RiLightSourceV's four built-in names and unlike
+  // Case-sensitive, like RiLightSourceV's five built-in names and unlike
   // the AreaLightSource request keyword itself.
   auto lightName = std::string(name);
   if (lightName != "arealight") {
