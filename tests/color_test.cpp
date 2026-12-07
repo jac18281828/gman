@@ -49,14 +49,14 @@ template <class T> bool channelsAre(T const& c, RtFloat r, RtFloat g, RtFloat b)
 template <class T> void checkArithmetic(std::string const& name) {
   const T a(RtFloat{1}, RtFloat{2}, RtFloat{4});
   const T b(RtFloat{8}, RtFloat{16}, RtFloat{32});
-  constexpr RtFloat s = RtFloat{2};
+  constexpr RtFloat s = RtFloat{4};
 
   check(channelsAre(a + b, 9, 18, 36), name + " sum is channel-wise");
   check(channelsAre(b - a, 7, 14, 28), name + " difference is channel-wise");
   check(channelsAre(a * b, 8, 32, 128), name + " product is channel-wise");
-  check(channelsAre(a * s, 2, 4, 8), name + " times a scalar scales every channel");
-  check(channelsAre(s * b, 16, 32, 64), name + " scalar times a colour scales every channel");
-  check(channelsAre(b / s, 4, 8, 16), name + " quotient divides every channel");
+  check(channelsAre(a * s, 4, 8, 16), name + " times a scalar scales every channel");
+  check(channelsAre(s * b, 32, 64, 128), name + " scalar times a colour scales every channel");
+  check(channelsAre(b / s, 2, 4, 8), name + " quotient divides every channel");
   check(channelsAre(a, 1, 2, 4) && channelsAre(b, 8, 16, 32), name + " operands are left unchanged");
 }
 
