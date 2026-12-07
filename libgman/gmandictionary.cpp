@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmandictionary.h"
@@ -133,26 +134,27 @@ GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass t
 //   getClass (24)-> UNIFORM
 //   getTokenId ("item")-> an error is thrown
 //   (except if item was previously defined with RiDeclare)
-GMANTokenId GMANDictionary::getTokenId(std::string n) {
-  gman::InlineParse ip;
-  GMANError error(RIE_BADTOKEN, RIE_ERROR, "GMANDictionary: TOKEN_NOT_FOUND");
-  GMANTokenId i, j = 0;
+GMANTokenId GMANDictionary::getTokenId(std::string_view token) {
+  gman::InlineParse inlineParse;
+  GMANTokenId found = 0;
 
-  ip.parse(n);
-  if (ip.isInline() == true) {
-    j = addToken(ip.getIdentifier(), ip.getClass(), ip.getType(), ip.getQuantity(), true);
-  } else {
-    std::vector<GMANTokenEntry>::iterator first = te.begin();
-    std::vector<GMANTokenEntry>::iterator last = te.end();
-
-    for (i = 1; first != last; first++, i++) {
-      if ((n == (first->getName())) && ((first->isInline()) == false))
-        j = i;
-    }
-    if (j == 0)
-      throw error;
+  inlineParse.parse(std::string(token));
+  if (inlineParse.isInline()) {
+    return addToken(inlineParse.getIdentifier(), inlineParse.getClass(), inlineParse.getType(),
+                    inlineParse.getQuantity(), true);
   }
-  return j;
+
+  GMANTokenId id = 1;
+  for (auto const& entry : te) {
+    if (token == entry.getName() && !entry.isInline()) {
+      found = id;
+    }
+    ++id;
+  }
+  if (found == 0) {
+    throw GMANError(RIE_BADTOKEN, RIE_ERROR, "GMANDictionary: TOKEN_NOT_FOUND");
+  }
+  return found;
 }
 GMANTokenEntry::TokenClass GMANDictionary::getClass(GMANTokenId id) {
   std::vector<GMANTokenEntry>::iterator first = te.begin();

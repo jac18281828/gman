@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gman/export.h"
@@ -80,7 +81,7 @@ public:
 
   GMANTokenId addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt, RtInt qnt = 1,
                        bool inln = false);
-  GMANTokenId getTokenId(std::string n);
+  GMANTokenId getTokenId(std::string_view token);
   GMANTokenEntry::TokenClass getClass(GMANTokenId id);
   GMANTokenEntry::TokenType getType(GMANTokenId id);
   // The element count of token id's array: its type's width times the count

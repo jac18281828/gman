@@ -34,6 +34,7 @@
  */
 
 #include <string>
+#include <string_view>
 
 #include "check.h"
 #include "gmandictionary.h"
@@ -155,6 +156,40 @@ void checkUnknownTokenThrows() {
   check(thrownCode([&] { dictionary.getTokenId("P "); }) == RIE_BADTOKEN, "a standard name with trailing space throws");
   check(thrownCode([&] { dictionary.getTokenId(""); }) == RIE_SYNTAX, "the empty name throws RIE_SYNTAX");
   check(thrownCode([&] { dictionary.getTokenId("p"); }) == RIE_BADTOKEN, "token names are case sensitive");
+}
+
+void checkTokenIdAcceptsAnyStringSource() {
+  GMANDictionary dictionary;
+  const auto id = dictionary.getTokenId(RI_KD);
+  const std::string owned = "Kd";
+  check(dictionary.getTokenId(owned) == id, "a std::string resolves");
+  check(dictionary.getTokenId(std::string_view("Kd")) == id, "a std::string_view resolves");
+  const std::string_view buffer = "Kd Ka";
+  check(dictionary.getTokenId(buffer.substr(0, 2)) == id, "a view into a longer buffer resolves by its own length");
+  check(dictionary.getTokenId(buffer.substr(3, 2)) == dictionary.getTokenId(RI_KA), "a view's offset is honoured");
+  check(thrownCode([&] { dictionary.getTokenId(buffer); }) != RIE_NOERROR, "the whole buffer is not the token Kd");
+  check(thrownCode([&] { dictionary.getTokenId(buffer.substr(0, 1)); }) == RIE_BADTOKEN,
+        "a view shorter than a token name does not match its prefix");
+}
+
+void checkRepeatedMissesKeepThrowing() {
+  GMANDictionary dictionary;
+  for (auto attempt = 0; attempt < 3; ++attempt) {
+    check(thrownCode([&] { dictionary.getTokenId("nosuchtoken"); }) == RIE_BADTOKEN,
+          "every lookup of an undeclared name throws RIE_BADTOKEN");
+  }
+  check(dictionary.getTokenId(RI_P) == 1, "a hit after misses still resolves");
+}
+
+void checkMissCarriesErrorFields() {
+  GMANDictionary dictionary;
+  try {
+    dictionary.getTokenId("nosuchtoken");
+    check(false, "an undeclared name throws");
+  } catch (GMANError const& error) {
+    check(error.getCode() == RIE_BADTOKEN, "the miss carries RIE_BADTOKEN");
+    check(error.getSeverity() == RIE_ERROR, "the miss carries RIE_ERROR");
+  }
 }
 
 void checkInlineDeclaration() {
@@ -286,6 +321,9 @@ int main() {
   checkAddTokenDeduplicates();
   checkAddTokenKeepsDifferingTokensApart();
   checkUnknownTokenThrows();
+  checkTokenIdAcceptsAnyStringSource();
+  checkRepeatedMissesKeepThrowing();
+  checkMissCarriesErrorFields();
   checkInlineDeclaration();
   checkInlineDefaultsQuantityToOne();
   checkInlineDoesNotShadowStandard();
