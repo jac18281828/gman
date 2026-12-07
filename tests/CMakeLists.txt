@@ -189,6 +189,17 @@ set_tests_properties(shaderparameters PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# GMANColor's and GMANAlpha's const arithmetic operators. See
+# tests/color_test.cpp.
+add_executable(gman_color color_test.cpp)
+target_link_libraries(gman_color PRIVATE gman)
+
+add_test(NAME color COMMAND gman_color)
+set_tests_properties(color PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
 # GMANBBox's two-point constructor and its getMin()/getMax() accessors.
 # See tests/bbox_test.cpp.
 add_executable(gman_bbox bbox_test.cpp)

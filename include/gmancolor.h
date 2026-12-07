@@ -181,16 +181,37 @@ public:
                                        (GMANColorSample)bval / GMAN_BYTEMAX) {}
 };
 
-// Channel-wise product: how an attenuation composes with a colour or with
-// another attenuation.
-inline GMANColor operator*(GMANColor const& a, GMANColor const& b) {
-  return GMANColor(a.getRed() * b.getRed(), a.getGreen() * b.getGreen(), a.getBlue() * b.getBlue());
+template <class T>
+concept GMANColorValue = std::is_same_v<T, GMANColor> || std::is_same_v<T, GMANAlpha>;
+
+/// Channel-wise sum.
+template <GMANColorValue T> T operator+(T const& a, T const& b) {
+  return T(a.getRed() + b.getRed(), a.getGreen() + b.getGreen(), a.getBlue() + b.getBlue());
 }
 
-// Channel-wise difference. GMANColor(1) - c is what a surface of opacity c
-// leaves for whatever lies behind it.
-inline GMANColor operator-(GMANColor const& a, GMANColor const& b) {
-  return GMANColor(a.getRed() - b.getRed(), a.getGreen() - b.getGreen(), a.getBlue() - b.getBlue());
+/// Channel-wise difference. GMANColor(1) - c is what a surface of opacity c leaves for whatever lies behind it.
+template <GMANColorValue T> T operator-(T const& a, T const& b) {
+  return T(a.getRed() - b.getRed(), a.getGreen() - b.getGreen(), a.getBlue() - b.getBlue());
+}
+
+/// Channel-wise product: how an attenuation composes with a colour or with another attenuation.
+template <GMANColorValue T> T operator*(T const& a, T const& b) {
+  return T(a.getRed() * b.getRed(), a.getGreen() * b.getGreen(), a.getBlue() * b.getBlue());
+}
+
+/// Every channel times the scalar.
+template <GMANColorValue T> T operator*(T const& a, typename T::ColorSampleType s) {
+  return T(a.getRed() * s, a.getGreen() * s, a.getBlue() * s);
+}
+
+/// Every channel times the scalar.
+template <GMANColorValue T> T operator*(typename T::ColorSampleType s, T const& a) {
+  return T(a.getRed() * s, a.getGreen() * s, a.getBlue() * s);
+}
+
+/// Every channel divided by the scalar.
+template <GMANColorValue T> T operator/(T const& a, typename T::ColorSampleType s) {
+  return T(a.getRed() / s, a.getGreen() / s, a.getBlue() / s);
 }
 
 typedef GMANCombineBase<GMANColor, GMANAlpha> GMANCombine;
