@@ -401,31 +401,72 @@ gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMA
   return pass;
 }
 
-// The draws per emitter and shading point options names: Option "raytracer"
-// "integer arealightsamples", at least 1. Anything else, including a value of
-// another type, logs a warning and answers kDefaultAreaLightSamples.
-std::uint32_t areaLightSamples(GMANOptions const& options) {
-  auto const* const named = options.getNamedOption("raytracer", "arealightsamples");
-  if (named == nullptr) {
-    return kDefaultAreaLightSamples;
-  }
-  auto const* const integers = std::get_if<std::vector<RtInt>>(named);
+// The shadow rays per shading point that every light with extent takes: the
+// draws on each area emitter, and the rays to each dome light.
+struct LightSamples {
+  std::uint32_t area = kDefaultAreaLightSamples;
+  std::uint32_t dome = gman::kDefaultDomeLightSamples;
+};
+
+// The first integer of named, when it holds one of at least 1.
+std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named) {
+  auto const* const integers = std::get_if<std::vector<RtInt>>(&named);
   if (integers == nullptr || integers->empty() || integers->front() < 1) {
-    warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" must be an integer of at least 1; using {}.",
-            kDefaultAreaLightSamples);
-    return kDefaultAreaLightSamples;
+    return std::nullopt;
   }
   return static_cast<std::uint32_t>(integers->front());
 }
 
-// world's area emitters, with the draw count options names: every emitter
+// The count the deprecated Option "raytracer" "integer arealightsamples"
+// names, when it names a valid one. A render that names the option at all
+// warns once of its deprecation, and an invalid value warns on top of that.
+std::optional<std::uint32_t> deprecatedAreaCount(GMANOptions const& options) {
+  auto const* const named = options.getNamedOption("raytracer", "arealightsamples");
+  if (named == nullptr) {
+    return std::nullopt;
+  }
+  warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is deprecated; use \"lightsamples\".");
+  const auto count = countOf(*named);
+  if (!count) {
+    warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" must be an integer of at least 1; using {}.",
+            kDefaultAreaLightSamples);
+  }
+  return count;
+}
+
+// The counts options names: Option "raytracer" "integer lightsamples", at least
+// 1, sets both. Anything else, including a value of another type, logs a
+// warning and answers each kind's default, and still counts as set, so the
+// deprecated arealightsamples sets the area count only while lightsamples is
+// absent.
+LightSamples lightSamples(GMANOptions const& options) {
+  auto samples = LightSamples();
+  const auto deprecated = deprecatedAreaCount(options);
+  auto const* const named = options.getNamedOption("raytracer", "lightsamples");
+  if (named == nullptr) {
+    samples.area = deprecated.value_or(kDefaultAreaLightSamples);
+    return samples;
+  }
+  const auto count = countOf(*named);
+  if (!count) {
+    warning("gmanraytracer: Option \"raytracer\" \"lightsamples\" must be an integer of at least 1; using {} for area "
+            "lights and {} for the dome.",
+            kDefaultAreaLightSamples, gman::kDefaultDomeLightSamples);
+    return samples;
+  }
+  samples.area = *count;
+  samples.dome = *count;
+  return samples;
+}
+
+// world's area emitters, with drawsPerEmitter draws on each: every emitter
 // gman::emitters enumerates that has a shape. Warns once, through
 // gman::emitters, of each area-light primitive it skips.
-GMANAreaLights areaLightsOf(GMANWorld const& world, GMANOptions const& options) {
+GMANAreaLights areaLightsOf(GMANWorld const& world, std::uint32_t drawsPerEmitter) {
   auto areaLights = GMANAreaLights();
   areaLights.emitters = gman::emitters(world);
   std::erase_if(areaLights.emitters, [](gman::Emitter const& emitter) { return emitter.shape == nullptr; });
-  areaLights.drawsPerEmitter = areaLightSamples(options);
+  areaLights.drawsPerEmitter = drawsPerEmitter;
   return areaLights;
 }
 
@@ -469,8 +510,9 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   // Gathered once per render() call from the same world bvh was built from,
   // so the emitters name primitives the tree holds.
-  const auto areaLights = areaLightsOf(world, options);
-  verbose("gmanraytracer: arealightsamples {}", areaLights.drawsPerEmitter);
+  const auto samples = lightSamples(options);
+  const auto areaLights = areaLightsOf(world, samples.area);
+  verbose("gmanraytracer: lightsamples area {}, dome {}", samples.area, samples.dome);
 
   // Loaded, prepared and released here, once per render() call: a pass
   // kept across calls would answer for a scene that no longer exists,

@@ -45,7 +45,7 @@ Format 32 24 1
 PixelSamples 3 3
 PixelFilter "box" 3 3
 PixelVariance 0.5
-Option "raytracer" "integer arealightsamples" [9]
+Option "raytracer" "integer lightsamples" [9]
 Option "pathtracer" "integer samples" [7]
 Option "pathtracer" "integer minsamples" [5]
 Option "pathtracer" "string denoise" ["atrous"]
@@ -181,7 +181,7 @@ int main(int argc, char* argv[]) {
 
   const auto known = std::vector<Sampling>{
       {"gmanzbuffer", "Rendering with gmanzbuffer", ""},
-      {"gmanraytracer", "Rendering with gmanraytracer, radiosity off", "gmanraytracer: arealightsamples 9"},
+      {"gmanraytracer", "Rendering with gmanraytracer, radiosity off", "gmanraytracer: lightsamples area 9, dome 9"},
       {"gmanpathtracer", "Rendering with gmanpathtracer", "gmanpathtracer: samples 7, minsamples 5, denoise atrous"},
   };
   for (auto i = 2; i < argc; ++i) {

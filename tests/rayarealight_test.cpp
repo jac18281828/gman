@@ -26,9 +26,11 @@
  * or a BSDF draw from the wall.
  *
  * Without arguments beyond the gman binary and the fixture directory, the test
- * checks Option "raytracer" "integer arealightsamples" on copies of the sphere
+ * checks Option "raytracer" "integer lightsamples" on copies of the sphere
  * fixture: it changes the draws only through its value, and a value below 1 or
- * one that is not an integer reads as the default of 4.
+ * one that is not an integer reads as the default of 4. The deprecated
+ * arealightsamples sets the draws alone, warning of its deprecation, while
+ * lightsamples is absent; an invalid lightsamples still counts as set.
  *
  * With --statistical, each fixture renders under both renderers and the ray
  * tracer's mean over a lit block and over the blocker's penumbra agrees with
@@ -86,7 +88,11 @@ constexpr char const* kSphereFixture = "rayarealight_sphere";
 constexpr char const* kDisplayLine = "Display \"rayarealight_sphere.tif\" \"file\" \"rgba\"";
 constexpr char const* kFormatLine = "Format 64 48 1";
 constexpr char const* kPixelSamplesLine = "PixelSamples 2 2";
-constexpr char const* kDrawsLine = "Option \"raytracer\" \"integer arealightsamples\" [64]";
+constexpr char const* kDrawsLine = "Option \"raytracer\" \"integer lightsamples\" [64]";
+constexpr char const* kDeprecationWarning =
+    "gmanraytracer: Option \"raytracer\" \"arealightsamples\" is deprecated; use \"lightsamples\".";
+constexpr char const* kInvalidWarning = "gmanraytracer: Option \"raytracer\" \"lightsamples\" must be an integer of "
+                                        "at least 1; using 4 for area lights and 16 for the dome.";
 
 constexpr char const* kStatisticalFlag = "--statistical";
 
@@ -142,14 +148,24 @@ bool sameImage(GmanImage const& a, GmanImage const& b) {
   return a.ok && b.ok && a.width == b.width && a.height == b.height && a.raster == b.raster;
 }
 
-GmanImage renderTo(std::string const& gman, std::string const& renderer, std::string const& rib,
-                   std::string const& tif) {
+struct Render {
+  GmanImage image;
+  std::string output;
+};
+
+Render renderWithOutput(std::string const& gman, std::string const& renderer, std::string const& rib,
+                        std::string const& tif) {
   std::remove(tif.c_str());
   GMANRunResult const run = runGman(gman, {"-r", renderer, rib});
   check(run.exitStatus == 0, renderer + " renders " + rib + " (exit " + std::to_string(run.exitStatus) + ")");
   auto image = readGmanTIFF(tif);
   check(image.ok, renderer + ": " + tif + " reads back");
-  return image;
+  return {std::move(image), run.output};
+}
+
+GmanImage renderTo(std::string const& gman, std::string const& renderer, std::string const& rib,
+                   std::string const& tif) {
+  return renderWithOutput(gman, renderer, rib, tif).image;
 }
 
 CroppedImage croppedImage(GmanImage image, std::string const& what) {
@@ -294,7 +310,7 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
   std::string const name = "rayarealight_draws";
   std::string const text =
       withLines(fixtureText(ribDir, kSphereFixture),
-                {{kDisplayLine, displayLine(name)}, {kDrawsLine, drawsLine("integer arealightsamples", "4")}}, "draws");
+                {{kDisplayLine, displayLine(name)}, {kDrawsLine, drawsLine("integer lightsamples", "4")}}, "draws");
   const auto croppedText = croppedRib(text, kCrop);
   check(!croppedText.empty(), "draws: the fixture holds a Format line to crop after");
   writeFile(name + ".rib", croppedText);
@@ -321,8 +337,8 @@ struct CountVariant {
   std::string drawsOption;
 };
 
-GmanImage renderCountVariant(std::string const& gman, std::string const& ribDir, CountVariant const& variant,
-                             std::string const& name) {
+Render renderCountVariant(std::string const& gman, std::string const& ribDir, CountVariant const& variant,
+                          std::string const& name) {
   std::string const text = withLines(fixtureText(ribDir, kSphereFixture),
                                      {{kDisplayLine, displayLine(name)},
                                       {kFormatLine, "Format 16 12 1"},
@@ -330,32 +346,61 @@ GmanImage renderCountVariant(std::string const& gman, std::string const& ribDir,
                                       {kDrawsLine, variant.drawsOption}},
                                      variant.label);
   writeFile(name + ".rib", text);
-  return renderTo(gman, kRayTracer, name + ".rib", name + ".tif");
+  return renderWithOutput(gman, kRayTracer, name + ".rib", name + ".tif");
+}
+
+std::size_t occurrences(std::string const& text, std::string const& needle) {
+  std::size_t count = 0;
+  for (auto at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size())) {
+    ++count;
+  }
+  return count;
 }
 
 void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
-  std::string const integer = "integer arealightsamples";
+  std::string const integer = "integer lightsamples";
+  std::string const alias = "integer arealightsamples";
   std::vector<CountVariant> const variants = {
       {"absent", ""},
       {"four", drawsLine(integer, "4")},
       {"sixteen", drawsLine(integer, "16")},
       {"zero", drawsLine(integer, "0")},
       {"negative", drawsLine(integer, "-3")},
-      {"float", drawsLine("float arealightsamples", "8")},
+      {"float", drawsLine("float lightsamples", "8")},
+      {"alias", drawsLine(alias, "16")},
+      {"aliasWithFour", drawsLine(alias, "16") + "\n" + drawsLine(integer, "4")},
+      {"aliasWithZero", drawsLine(alias, "16") + "\n" + drawsLine(integer, "0")},
   };
-  std::map<std::string, GmanImage> images;
+  std::map<std::string, Render> renders;
   for (CountVariant const& variant : variants) {
-    images[variant.label] =
+    renders[variant.label] =
         renderCountVariant(gman, ribDir, variant, std::string("rayarealight_count_") + variant.label);
   }
 
-  auto const& four = images["four"];
-  check(sameImage(images["absent"], four), "draw count: an absent option renders as 4 draws do");
-  check(four.ok && images["sixteen"].ok && !sameImage(images["sixteen"], four),
-        "draw count: 16 draws render differently from 4");
+  auto const& absent = renders["absent"].image;
+  auto const& four = renders["four"].image;
+  auto const& sixteen = renders["sixteen"].image;
+  check(sameImage(absent, four), "draw count: an absent option renders as 4 draws do");
+  check(four.ok && sixteen.ok && !sameImage(sixteen, four), "draw count: 16 draws render differently from 4");
   for (char const* label : {"zero", "negative", "float"}) {
-    check(sameImage(images[label], four),
+    check(sameImage(renders[label].image, absent),
           std::string("draw count ") + label + ": an invalid option renders as 4 draws do");
+  }
+  check(sameImage(renders["alias"].image, sixteen), "draw count: arealightsamples 16 alone renders as 16 draws do");
+  check(sameImage(renders["aliasWithFour"].image, four), "draw count: lightsamples 4 wins over arealightsamples 16");
+  check(sameImage(renders["aliasWithZero"].image, absent),
+        "draw count: an invalid lightsamples still counts as set, so arealightsamples 16 does not apply");
+
+  for (CountVariant const& variant : variants) {
+    auto const& output = renders[variant.label].output;
+    auto const named = variant.drawsOption.find("arealightsamples") != std::string::npos;
+    check(occurrences(output, kDeprecationWarning) == (named ? 1u : 0u),
+          std::string("draw count ") + variant.label +
+              ": the deprecation warning prints once if and only if arealightsamples is named");
+  }
+  for (char const* label : {"zero", "negative", "float", "aliasWithZero"}) {
+    check(occurrences(renders[label].output, kInvalidWarning) == 1,
+          std::string("draw count ") + label + ": an invalid lightsamples warns once, naming both defaults");
   }
 }
 

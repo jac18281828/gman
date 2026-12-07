@@ -304,7 +304,7 @@ struct EmitterScene : TracedScene {
       : TracedScene(kEmitterSize, kDirectPixelSamples, kDirectFov, kDirectNear, kDirectFar, kDirectLight,
                     pointIntensity),
         emitted(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector()), pointLit(pointLit) {
-    options.setNamedOption("raytracer", "arealightsamples", std::vector<RtInt>{kEmitterSamples});
+    options.setNamedOption("raytracer", "lightsamples", std::vector<RtInt>{kEmitterSamples});
   }
 
   gman::Appearance surface(std::shared_ptr<GMANSurfaceShader const> shader, GMANColor const& color) const {

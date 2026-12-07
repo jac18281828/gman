@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "gman/rayexport.h"
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"
@@ -44,6 +46,11 @@ namespace gman {
 // Read by GMANRayOccluder::transmission's own walk and by a render loop's
 // front-to-back composite over the same stack.
 inline constexpr int kMaxCompositeLayers = 16;
+
+// The shadow rays a dome light takes at a shading point when nothing names a
+// count: a full 4 x 4 multi-jittered grid. The ray tracer's lightsamples
+// option answers it when unset or invalid.
+inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 
 // hitPoint displaced along Ng by the self-shadow offset, oriented toward
 // reference by the sign of Ng . reference -- Ng carries no orientation

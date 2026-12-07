@@ -83,7 +83,7 @@ constexpr double kCropMargin = 0.25;
 
 constexpr char const* kRayTracer = "gmanraytracer";
 constexpr char const* kNearFixture = "arealight_nearfield";
-constexpr char const* kDrawsPrefix = "Option \"raytracer\" \"integer arealightsamples\"";
+constexpr char const* kDrawsPrefix = "Option \"raytracer\" \"integer lightsamples\"";
 constexpr char const* kDisplayPrefix = "Display ";
 constexpr char const* kFormatPrefix = "Format ";
 constexpr char const* kBlockerLine = "Translate 0 1.4 -2";

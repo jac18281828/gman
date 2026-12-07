@@ -60,9 +60,11 @@ class IndirectPass;
 /*
  * The area emitters a render lights every shading point from, and how many
  * draws each takes there. A render reads the count from
- * Option "raytracer" "integer arealightsamples"; the default is 4, and a
+ * Option "raytracer" "integer lightsamples"; the default is 4, and a
  * value below 1 or one that is not an integer logs a warning once and uses
- * the default. emitters holds area emitters only.
+ * the default. The deprecated Option "raytracer" "integer arealightsamples"
+ * sets this count alone, while lightsamples is absent, and warns of its
+ * deprecation. emitters holds area emitters only.
  */
 struct GMANAreaLights {
   std::vector<gman::Emitter> emitters;
@@ -277,12 +279,17 @@ public:
    *
    * An area light lights every shading point through its shader's own
    * illuminance loop: each emitter gman::emitters enumerates takes
-   * Option "raytracer" "integer arealightsamples" draws at a point (default
+   * Option "raytracer" "integer lightsamples" draws at a point (default
    * 4), each a point light on the emitter's surface whose shadow passes
    * glass and cut-outs as the path tracer's does, and a ray that meets an
    * emitter sees its radiance. A scene with no area emitter shades through
    * its delta lights alone. An emitter gman::emitters skips as ineligible or
    * unsupported is warned about once.
+   *
+   * A value below 1, or one that is not an integer, warns and takes the
+   * default. The deprecated Option "raytracer" "integer arealightsamples"
+   * warns of its deprecation and, while lightsamples is absent, sets the
+   * draws alone; lightsamples wins where both are set.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       const GMANOptions& options, const GMANAttributes& attributes);
