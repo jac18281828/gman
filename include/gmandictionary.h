@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 
-/*----------------------------------------------------------
-  Copyright (C) Lionel Joseph Lacour 2000, 2001
-  ----------------------------------------------------------
-  This Dictionary can handle inline declaration as described in the
-  RenderMan Spec v3.2
-*/
+/* This is part of GMAN, a RenderMan-compatible renderer.
+ *
+ * Copyright (c) Lionel Joseph Lacour 2000, 2001
+ * Copyright (c) 2026 John Cairns
+ *
+ */
+
 /*
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -21,6 +22,7 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
+
 #pragma once
 
 #include <cstddef>
