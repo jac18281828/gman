@@ -19,11 +19,8 @@
  */
 
 /*
- * Pins the wanted behavior: HPoint::operator+ yields the sum of x, y, z and w,
- * so (2, 4, 6, 2) + (10, 20, 40, 3) is (12, 24, 46, 5). The operator copies
- * its left operand and applies operator+=, which adds to a temporary, so the
- * sum keeps the left operand's x, y and z divided by its w. WILL_FAIL until
- * operator+= updates the point's own components.
+ * HPoint::operator+ yields the sum of x, y, z and w, so (2, 4, 6, 2) +
+ * (10, 20, 40, 3) is (12, 24, 46, 5).
  */
 
 #include "check.h"

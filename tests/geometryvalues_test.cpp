@@ -29,10 +29,6 @@
  * Point, Vector, Normal and Vector4 have no setter, no compound assignment, no
  * assignment from a scalar and, for the vectors, no write through operator[];
  * a scalar does not convert to a Point; and Vector4 reaches Vector::cross.
- *
- * The three HPoint checks are a characterization guard of the results that
- * HPoint::operator+= and operator*= give today for a w other than 1: both
- * normalise w first. They are defective.
  */
 
 #include <concepts>
@@ -171,21 +167,6 @@ template <typename T> void checkVector4ConstArithmetic() {
   expectExact(member<T>("Vector4", "operator/(T) of a const value"), four / T{2}, {1, 2, 3, 4});
 }
 
-template <typename T> void checkHPointKeptOperators() {
-  auto added = gman::HPoint<T>(2, 4, 6, 2);
-  added += gman::HPoint<T>(10, 20, 40, 3);
-  expectExact(member<T>("HPoint", "operator+= normalises w first (characterization of a defect)"), added, {1, 2, 3, 4});
-
-  auto scaled = gman::HPoint<T>(2, 4, 6, 2);
-  scaled *= T{4};
-  expectExact(member<T>("HPoint", "operator*=(T) normalises w first (characterization of a defect)"), scaled,
-              {1, 2, 3, 4});
-
-  const auto source = gman::HPoint<T>(2, 4, 6, 2);
-  expectExact(member<T>("HPoint", "operator*(T) normalises w first (characterization of a defect)"), source * T{4},
-              {1, 2, 3, 4});
-}
-
 template <typename G, typename Operand>
 concept CompoundAssignable = requires(G& g, Operand o) { g += o; } || requires(G& g, Operand o) { g -= o; } ||
                              requires(G& g, Operand o) { g *= o; } || requires(G& g, Operand o) { g /= o; };
@@ -243,7 +224,6 @@ template <typename T> void runAll() {
   checkWithAccessors<gman::Vector4<T>>("Vector4");
   checkMatrixProducts<T>();
   checkVector4ConstArithmetic<T>();
-  checkHPointKeptOperators<T>();
 }
 
 } // namespace

@@ -40,15 +40,12 @@ template <typename T> void HPoint<T>::wToOne() {
 }
 
 template <typename T> HPoint<T>& HPoint<T>::operator+=(HPoint const& p) {
-  wToOne();
-  w += p.getW();
-
+  *this = *this + p;
   return *this;
 }
 
 template <typename T> HPoint<T>& HPoint<T>::operator*=(T f) {
-  wToOne();
-  w *= f;
+  *this = *this * f;
   return *this;
 }
 
@@ -61,15 +58,11 @@ template <typename T> HPoint<T>& HPoint<T>::operator*=(Matrix4<T> const& m) {
 }
 
 template <typename T> HPoint<T> HPoint<T>::operator+(HPoint const& p) const {
-  auto res = HPoint(*this);
-  res += p;
-  return res;
+  return HPoint(this->x + p.x, this->y + p.y, this->z + p.z, w + p.w);
 }
 
 template <typename T> HPoint<T> HPoint<T>::operator*(T f) const {
-  auto res = HPoint(*this);
-  res *= f;
-  return res;
+  return HPoint(this->x * f, this->y * f, this->z * f, w * f);
 }
 
 template <typename T> HPoint<T> HPoint<T>::operator*(Matrix4<T> const& m) const {

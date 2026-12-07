@@ -19,11 +19,8 @@
  */
 
 /*
- * Pins the wanted behavior: HPoint::operator*(T) yields x, y, z and w scaled,
- * so (2, 4, 6, 2) * 4 is (8, 16, 24, 8). The operator copies its operand and
- * applies operator*=, which scales a temporary, so the product keeps the
- * operand's x, y and z divided by its w. WILL_FAIL until operator*= updates
- * the point's own components.
+ * HPoint::operator*(T) yields x, y, z and w scaled, so (2, 4, 6, 2) * 4 is
+ * (8, 16, 24, 8).
  */
 
 #include "check.h"

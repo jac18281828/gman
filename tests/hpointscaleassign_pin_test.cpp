@@ -19,11 +19,8 @@
  */
 
 /*
- * Pins the wanted behavior: HPoint::operator*=(T) scales x, y, z and w, so
- * (2, 4, 6, 2) *= 4 is (8, 16, 24, 8). The operator scales a temporary Point
- * built from *this, which on a non-const HPoint divides the point's own x, y
- * and z by w first, so x, y and z never take the factor. WILL_FAIL until the
- * operator updates the point's own components.
+ * HPoint::operator*=(T) scales x, y, z and w, so (2, 4, 6, 2) *= 4 is
+ * (8, 16, 24, 8).
  */
 
 #include "check.h"
