@@ -22,15 +22,20 @@
  * The path tracer lights with a dome light of radiance L: a matte sphere of
  * reflectance rho under the open dome reads rho * L with multiple importance
  * sampling on and off, a mirror sphere whose light list holds the dome reads
- * Kr * Cs * L and reads black when its list leaves the dome off, a clear card
- * filling the view shows the background and never the dome, and a closed matte
- * shell around the camera reads 0.
+ * Kr * Cs * L and reads black when its list leaves the dome off, a camera ray
+ * that reflects off two mirror spheres reads (Kr * Cs)^2 * L when the last
+ * mirror's list holds the dome and black when it leaves it off, whatever the
+ * first mirror's list holds, a clear card filling the view shows the
+ * background and never the dome, and a closed matte shell around the camera
+ * reads 0.
  */
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <format>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,15 +47,19 @@
 #include "gmandictionary.h"
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpathtracerenderer.h"
 #include "gmanpoint.h"
+#include "gmanray.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
+#include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
+#include "maketransform.h"
 #include "ri.h"
 #include "samplingstats.h"
 
@@ -66,6 +75,14 @@ constexpr RtFloat kMirrorCs = 0.6f;
 constexpr RtFloat kCardDepth = 2.0f;
 constexpr RtFloat kCardHalfWidth = 10.0f;
 constexpr RtFloat kShellRadius = 10.0f;
+constexpr RtFloat kPairRadius = 1.0f;
+constexpr RtFloat kPairCentreX = 1.1f;
+constexpr RtFloat kPairDepth = 3.2f;
+constexpr RtInt kPairPathSamples = 4;
+constexpr int kChainGrid = 5;
+constexpr int kMaxReflections = 3;
+constexpr std::size_t kMinChainPixels = 8;
+constexpr int kRightMirror = 1;
 
 GMANParameterList mirrorParams(RtFloat kr) {
   static GMANDictionary dictionary;
@@ -184,6 +201,170 @@ void testMirror(bool listHoldsDome) {
   }
 }
 
+using Vec3 = std::array<double, 3>;
+using Chain = std::vector<int>;
+using Pixel = std::pair<int, int>;
+
+double dot(Vec3 const& a, Vec3 const& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+// The mirror spheres, left then right, as their centres' x.
+std::array<double, 2> mirrorCentresX() {
+  return {-static_cast<double>(kPairCentreX), static_cast<double>(kPairCentreX)};
+}
+
+// The mirrors cameraRay reflects off, in order, until it escapes both; a ray
+// that reflects kMaxReflections times answers that many entries and no more.
+Chain reflectionChain(GMANRay const& cameraRay) {
+  const auto centresX = mirrorCentresX();
+  const auto radius = static_cast<double>(kPairRadius);
+  auto origin = Vec3{cameraRay.getOrigin().getX(), cameraRay.getOrigin().getY(), cameraRay.getOrigin().getZ()};
+  auto direction =
+      Vec3{cameraRay.getDirection().getX(), cameraRay.getDirection().getY(), cameraRay.getDirection().getZ()};
+  const auto length = std::sqrt(dot(direction, direction));
+  for (auto& component : direction) {
+    component /= length;
+  }
+
+  auto chain = Chain();
+  auto last = -1;
+  while (static_cast<int>(chain.size()) < kMaxReflections) {
+    auto nearest = std::numeric_limits<double>::infinity();
+    auto hit = -1;
+    for (auto i = 0; i < 2; ++i) {
+      if (i == last) {
+        continue;
+      }
+      const auto toCentre = Vec3{origin[0] - centresX[static_cast<std::size_t>(i)], origin[1],
+                                 origin[2] - static_cast<double>(kPairDepth)};
+      const auto b = dot(toCentre, direction);
+      const auto discriminant = b * b - (dot(toCentre, toCentre) - radius * radius);
+      if (discriminant < 0.0) {
+        continue;
+      }
+      const auto t = -b - std::sqrt(discriminant);
+      if (t > 0.0 && t < nearest) {
+        nearest = t;
+        hit = i;
+      }
+    }
+    if (hit < 0) {
+      return chain;
+    }
+    for (auto k = 0; k < 3; ++k) {
+      origin[static_cast<std::size_t>(k)] += nearest * direction[static_cast<std::size_t>(k)];
+    }
+    const auto normal = Vec3{(origin[0] - centresX[static_cast<std::size_t>(hit)]) / radius, origin[1] / radius,
+                             (origin[2] - static_cast<double>(kPairDepth)) / radius};
+    const auto along = dot(direction, normal);
+    for (auto k = 0; k < 3; ++k) {
+      direction[static_cast<std::size_t>(k)] -= 2.0 * along * normal[static_cast<std::size_t>(k)];
+    }
+    chain.push_back(hit);
+    last = hit;
+  }
+  return chain;
+}
+
+// The pixels every one of whose grid rays reflects off both mirrors and then
+// escapes, by the mirror the chain ends at, so that every path through the
+// pixel meets the same two mirrors in the same order.
+struct TwoMirrorPixels {
+  std::vector<Pixel> endsAtLeft;
+  std::vector<Pixel> endsAtRight;
+};
+
+TwoMirrorPixels pixelsReflectingOffBothMirrors() {
+  auto view = exposureView(kAmbientResolution);
+  auto pixels = TwoMirrorPixels();
+  for (auto py = 0; py < kAmbientResolution; ++py) {
+    for (auto px = 0; px < kAmbientResolution; ++px) {
+      const auto first = reflectionChain(view.cameraRay(static_cast<RtFloat>(px), static_cast<RtFloat>(py)));
+      auto steady = first.size() == 2;
+      for (auto gy = 0; gy < kChainGrid && steady; ++gy) {
+        for (auto gx = 0; gx < kChainGrid && steady; ++gx) {
+          const auto rx = static_cast<RtFloat>(px) + static_cast<RtFloat>(gx) / static_cast<RtFloat>(kChainGrid - 1);
+          const auto ry = static_cast<RtFloat>(py) + static_cast<RtFloat>(gy) / static_cast<RtFloat>(kChainGrid - 1);
+          steady = reflectionChain(view.cameraRay(rx, ry)) == first;
+        }
+      }
+      if (!steady) {
+        continue;
+      }
+      if (first.back() == kRightMirror) {
+        pixels.endsAtRight.emplace_back(px, py);
+      } else {
+        pixels.endsAtLeft.emplace_back(px, py);
+      }
+    }
+  }
+  return pixels;
+}
+
+gman::Owned<GMANRaySphere> mirrorSphereAt(RtFloat x, std::vector<GMANLight const*> const& lights) {
+  auto place = GMANMatrix4();
+  place = place * gman::trans<RtFloat>(x, 0.0f, kPairDepth);
+  const auto transform = makeTransform(place);
+  auto sphere =
+      gman::make<GMANRaySphere>(kPairRadius, -kPairRadius, kPairRadius, 360.0f, GMANParameterList(), transform);
+  sphere->setAppearance(shadedAppearance(loadShader("mirror", mirrorParams(kMirrorKr)), kMirrorCs, 1.0f, lights));
+  return sphere;
+}
+
+void checkChainsEndingAt(GMANFrameBuffer const& frameBuffer, std::vector<Pixel> const& pixels, double expected,
+                         std::string const& label) {
+  check(pixels.size() >= kMinChainPixels,
+        std::format("{}: at least {} pixels reflect off both mirrors, {} do", label, kMinChainPixels, pixels.size()));
+  auto covered = true;
+  for (auto const& [x, y] : pixels) {
+    covered = covered && fullyCovered(frameBuffer, x, y);
+  }
+  check(covered, label + ": every such pixel is fully covered");
+  for (auto c = 0; c < 3; ++c) {
+    auto worst = 0.0;
+    for (auto const& [x, y] : pixels) {
+      worst = std::fmax(worst, std::fabs(channel(frameBuffer.getPixel(x, y), c) - expected));
+    }
+    const auto bound = kFloatTolerance * expected;
+    std::printf("%s, %s: expected %.6f, worst pixel error %.3g over %zu pixels, bound %.1g\n", label.c_str(),
+                channelName(c), expected, worst, pixels.size(), bound);
+    check(worst <= bound,
+          std::format("{}: every such pixel's {} channel reads the expected value", label, channelName(c)));
+  }
+}
+
+// Two mirror spheres side by side, one holding the dome in its light list and
+// the other leaving it off, the dome also on a clear card's list. A camera ray
+// that reflects off both and escapes reads (Kr * Cs)^2 * L when the last mirror
+// holds the dome and black when it leaves it off, whichever mirror comes first.
+void testTwoMirrors(bool rightHoldsDome, TwoMirrorPixels const& pixels) {
+  const auto label = std::format("two mirror spheres, the {} one holds the dome", rightHoldsDome ? "right" : "left");
+  const auto dome = domeLight();
+  auto leftLights = std::vector<GMANLight const*>();
+  auto rightLights = std::vector<GMANLight const*>();
+  if (rightHoldsDome) {
+    rightLights.push_back(&dome);
+  } else {
+    leftLights.push_back(&dome);
+  }
+  auto builder = gman::WorldBuilder();
+  builder.add(mirrorSphereAt(-kPairCentreX, leftLights));
+  builder.add(mirrorSphereAt(kPairCentreX, rightLights));
+  builder.add(clearCard({&dome}));
+  const auto world = std::move(builder).freeze();
+
+  const auto options = exposureOptions(kAmbientResolution, 1, kPairPathSamples);
+  auto frameBuffer = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
+  const auto dropped = renderPath(world, options, true, frameBuffer);
+  check(dropped == 0, label + ": the path tracer drops no path");
+
+  const auto reflected = static_cast<double>(kMirrorKr * kMirrorCs);
+  const auto both = reflected * reflected * static_cast<double>(kDomeRadiance);
+  checkChainsEndingAt(frameBuffer, pixels.endsAtRight, rightHoldsDome ? both : 0.0,
+                      label + ", chains ending at the right mirror");
+  checkChainsEndingAt(frameBuffer, pixels.endsAtLeft, rightHoldsDome ? 0.0 : both,
+                      label + ", chains ending at the left mirror");
+}
+
 void testClearCard() {
   const auto dome = domeLight();
   auto builder = gman::WorldBuilder();
@@ -246,6 +427,9 @@ int main() {
   testOpenDome(false);
   testMirror(true);
   testMirror(false);
+  const auto pairPixels = pixelsReflectingOffBothMirrors();
+  testTwoMirrors(true, pairPixels);
+  testTwoMirrors(false, pairPixels);
   testClearCard();
   testClosedShell(true);
   testClosedShell(false);

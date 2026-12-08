@@ -5073,8 +5073,10 @@ set_tests_properties(pathtracerdomeweight PROPERTIES
 
 # The path tracer lights with a dome light: a matte sphere under the open dome
 # reads rho * L with MIS on and off, a mirror sphere reads Kr * Cs * L where its
-# light list holds the dome and black where it leaves it off, a clear card shows
-# the background and never the dome, and a closed shell reads 0. See
+# light list holds the dome and black where it leaves it off, a camera ray that
+# reflects off two mirror spheres reads (Kr * Cs)^2 * L where the last one's list
+# holds the dome and black where it leaves it off, a clear card shows the
+# background and never the dome, and a closed shell reads 0. See
 # tests/pathtracerdome_test.cpp.
 add_executable(gman_pathtracerdome pathtracerdome_test.cpp)
 target_link_libraries(gman_pathtracerdome PRIVATE gman gman_internal_headers
