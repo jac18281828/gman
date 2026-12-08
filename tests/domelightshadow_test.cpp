@@ -19,35 +19,39 @@
  */
 
 /*
- * A dome light is shadowed wherever diffuse() runs with an occluder that asks
- * for shadow rays. A Lambert surface under radiance L reflects its albedo times
- * L times V, the dome's cosine-weighted visible fraction about the shading
- * normal. The test reads V in process, against the closed form of a floor point
- * beside a vertical wall of height h and half-width W, d from the wall's plane
- * and x along it:
+ * A dome light is shadowed wherever diffuse() runs with an occluder that
+ * requests shadow rays. A Lambert surface under radiance L reflects its albedo
+ * times L times V, where V is the cosine-weighted fraction of the dome light
+ * that is visible about the shading normal. The test measures V in process and
+ * compares it with the closed form for a floor point beside a vertical wall of
+ * height h and half-width W, with d the distance from the plane of the wall and
+ * x the position along it:
  *
  *   s = sqrt(d^2 + h^2), Fc(a) = (atan(a / d) - (d / s) atan(a / s)) / 2 pi,
  *   V = 1 - Fc(W - x) - Fc(W + x).
  *
- * A reading of c shadow rays is held to 5 sigma of its closed form, sigma =
- * sqrt(V (1 - V) / c) times the scale of the reading, the bound a stratified
- * pattern stays under, and the mean of n readings to 5 sqrt(sum sigma^2) / n.
- * Each check prints its worst point in sigma and its mean residual.
+ * The result of c shadow rays must lie within 5 sigma of the closed form, with
+ * sigma = sqrt(V (1 - V) / c) times the scale of the result, a bound that a
+ * stratified pattern stays under. The mean of n results must lie within
+ * 5 sqrt(sum sigma^2) / n. Each check prints its worst point in sigma and its
+ * mean residual.
  *
- * Core: a convex sphere and an open floor read L exactly; a floor beside an
- * opaque wall, and beside a wall of Os 0.5, reads the closed form; counts 1 and
- * 3 read whole multiples of L / c; one point reads bit-identically twice; a
- * normal bent from N reads between 0 and L. gman::shade routes the dome through
- * an occluder that answers 4 samples, with and without a shadow origin, and
- * through one that answers 0. GMANRadiositySolver reads the closed form on a
- * floor's up-facing side and L on its open back. The ray tracer reads rho L on
- * a sphere, and rho L V on every pixel of a floor beside a wall, with and
- * without an area light under the floor. Option "raytracer" "integer
- * lightsamples" sets the rays of a dome light. An invalid value logs a warning
- * and sets the default. Option "raytracer" "integer arealightsamples" sets no
- * count. A frame that names it logs one warning that names lightsamples in its
- * place. The image holds at any worker count. With the radiosity pass on, the
- * indirect term follows lightsamples.
+ * In core, the result is exactly L for a convex sphere and for an open floor.
+ * It is the closed form for a floor beside an opaque wall and for a floor
+ * beside a wall of Os 0.5. With 1 ray and with 3 rays it is a whole multiple of
+ * L / c. Two evaluations of one point are bit-identical. A normal bent from N
+ * has a result between 0 and L. gman::shade passes the dome light to an
+ * occluder whose domeLightSamples() is 4 (with and without a shadow origin) and
+ * to one whose domeLightSamples() is 0. The GMANRadiositySolver result is the
+ * closed form on the up-facing side of a floor and L on its open back. The ray
+ * tracer result is rho L on a sphere and rho L V on every pixel of a floor
+ * beside a wall, with and without an area light under the floor.
+ *
+ * Option "raytracer" "integer lightsamples" sets the number of dome light rays.
+ * An invalid value logs a warning and the default applies. Option "raytracer"
+ * "integer arealightsamples" sets no count. One warning that names lightsamples is
+ * logged when a frame names it. The image is the same at any worker count. With the
+ * radiosity pass on, the indirect term uses the ray count of lightsamples.
  */
 
 #include <algorithm>
@@ -688,7 +692,7 @@ void checkRayTracerWallWithAreaLight() {
   auto const emitters = gman::emitters(world, &ambientLights);
   const auto area = std::ranges::find_if(emitters, [](gman::Emitter const& e) { return e.shape != nullptr; });
   check(emitters.size() == 2 && area != emitters.end(),
-        "area light frame setup: the world holds the dome and one area emitter");
+        "area light frame setup: gman::emitters returns the dome light and one area emitter");
   if (area != emitters.end()) {
     const auto onFloor = GMANPoint(kEmitterProbeX, kFloorY, kEmitterZ);
     const auto drawn = gman::sample(*area, onFloor, kEmitterProbeU, kEmitterProbeV);

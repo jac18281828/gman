@@ -19,15 +19,21 @@
  */
 
 /*
- * The path tracer counts a dome light once at a floor of reflectance 0.5, with
- * multiple importance sampling on and off: the open floor, its light list
- * holding the dome and a distant light of equal radiance, reads the dome's rho
- * * L plus the distant light's own term while a pointlight on a clear card's
- * list takes no share of the light choice; the same floor whose list holds the
- * distant light alone reads the distant term alone, the dome on the card's
- * list being off at the floor; and the floor under the dome beside a black wall
- * reads rho * L * V, V the share of the dome's cosine-weighted sky the wall
- * leaves open, in closed form.
+ * Path-traced radiance at a floor of reflectance 0.5 under a dome light, with
+ * multiple importance sampling on and off, in three scenes.
+ *
+ * Scene 1: the light list of the floor includes the dome light and a distant
+ * light of equal radiance, and the list of a clear card includes a pointlight.
+ * The mean radiance is rho * L from the dome light plus the term of the distant
+ * light, because the pointlight has no share of the light choice at the floor.
+ *
+ * Scene 2: the light list of the floor includes the distant light alone, and
+ * the list of the card includes the dome light. The mean radiance is the
+ * distant term alone, because the scope of the floor excludes the dome light.
+ *
+ * Scene 3: the light list of the floor includes the dome light, and a black
+ * wall stands beside the floor. The mean radiance is rho * L * V, with V the
+ * visible share of the cosine-weighted sky of the dome light, in closed form.
  */
 
 #include <cmath>
@@ -98,9 +104,9 @@ gman::Owned<GMANRayPolygon> floorUnder(std::vector<GMANLight const*> const& ligh
   return floor;
 }
 
-// A polygon of opacity 0 in front of the camera: no path scatters there and
-// every shadow walk passes it, so the lights on its list join the emitter set
-// and light nothing.
+// A polygon of opacity 0 in front of the camera. No path scatters at it, and
+// every shadow walk passes through it. The lights in its list therefore join
+// the emitter set and contribute no radiance.
 gman::Owned<GMANRayPolygon> clearCard(std::vector<GMANLight const*> const& lights) {
   auto card = wallAtDepth(kCardDepth, kCardHalfWidth, -kCardHalfWidth, kCardHalfWidth);
   card->setAppearance(shadedAppearance(loadShader("matte", matteParams(0.0f, 1.0f)), kFloorReflectance, 0.0f, lights));
@@ -124,9 +130,9 @@ double lateralFactor(double a, double d, double h) {
   return (std::atan(a / d) - (d / s) * std::atan(a / s)) / (2.0 * std::numbers::pi);
 }
 
-// The share of a floor point's cosine-weighted sky a wall of height h and
-// half-width halfWidth leaves open, the wall standing on the floor at distance
-// d, the point at lateral offset x.
+// The visible share of a floor point's cosine-weighted sky, with a wall of
+// height h and half-width halfWidth standing on the floor at distance d and the
+// point at lateral offset x.
 double openSky(double d, double h, double halfWidth, double x) {
   return 1.0 - (lateralFactor(halfWidth - x, d, h) + lateralFactor(halfWidth + x, d, h));
 }
@@ -209,7 +215,7 @@ GMANColor grey(double value) {
 }
 
 void testDomeAndDistantBesideAPointlightOffTheFloor(bool misEnabled) {
-  const auto label = std::format("floor under a dome and a distant light, MIS {}", misEnabled ? "on" : "off");
+  const auto label = std::format("floor under a dome light and a distant light, MIS {}", misEnabled ? "on" : "off");
   const auto dome = domeLight();
   const auto distant = distantLight();
   const auto point = pointLight();
@@ -221,7 +227,7 @@ void testDomeAndDistantBesideAPointlightOffTheFloor(bool misEnabled) {
   const auto options = floorOptions();
   auto frameBuffer = GMANFrameBuffer(kFloorResolution, kFloorResolution, options.getBackground());
   const auto dropped = renderFloor(world, options, misEnabled, frameBuffer);
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
 
   const auto rhoL = static_cast<double>(kFloorReflectance) * static_cast<double>(kDomeRadiance);
   const auto residuals = residualsAgainst(frameBuffer, [&](gman::VSPerspective& view, int px, int py) {
@@ -245,7 +251,8 @@ void checkPointlightWouldTakeMostOfTheChoice() {
   const auto world = std::move(builder).freeze();
 
   const auto emitters = gman::emitters(world);
-  check(emitters.size() == 3, "pointlight on the card: the world lists the dome, the distant light and the pointlight");
+  check(emitters.size() == 3,
+        "pointlight on the card: gman::emitters returns the dome light, the distant light and the pointlight");
   if (emitters.size() != 3) {
     return;
   }
@@ -262,16 +269,19 @@ void checkPointlightWouldTakeMostOfTheChoice() {
   const auto share = gman::lightChoiceProbability(emitters, allOn, farCorner, floorPrimitive, pointIndex, lightWeight);
   const auto shareAtFloor =
       gman::lightChoiceProbability(emitters, atFloor, farCorner, floorPrimitive, pointIndex, lightWeight);
-  std::printf("pointlight on the card: share of the light choice at the floor's far corner %.6f were it on, at least "
-              "%.1f; %.6f under the floor's own scope\n",
-              static_cast<double>(share), static_cast<double>(kPointShareAtLeast), static_cast<double>(shareAtFloor));
-  check(share >= kPointShareAtLeast, "pointlight on the card: were it on, the pointlight takes most of the choice");
-  check(shareAtFloor == 0.0f, "pointlight on the card: the floor's scope leaves it off, with no share of the choice");
+  std::printf(
+      "pointlight on the card: share of the light choice at the far corner of the floor %.6f under a scope that "
+      "includes it, at least %.1f; %.6f under the scope of the floor\n",
+      static_cast<double>(share), static_cast<double>(kPointShareAtLeast), static_cast<double>(shareAtFloor));
+  check(share >= kPointShareAtLeast,
+        "pointlight on the card: under a scope that includes it, its share of the light choice is most of the choice");
+  check(shareAtFloor == 0.0f,
+        "pointlight on the card: the scope of the floor excludes it, so its share of the light choice is 0");
 }
 
 void testDistantAloneBesideADomeOffTheFloor(bool misEnabled) {
   const auto label =
-      std::format("floor under a distant light, the dome on the card, MIS {}", misEnabled ? "on" : "off");
+      std::format("floor under a distant light, the dome light on the card, MIS {}", misEnabled ? "on" : "off");
   const auto dome = domeLight();
   const auto distant = distantLight();
   auto builder = gman::WorldBuilder();
@@ -282,7 +292,7 @@ void testDistantAloneBesideADomeOffTheFloor(bool misEnabled) {
   const auto options = floorOptions();
   auto frameBuffer = GMANFrameBuffer(kFloorResolution, kFloorResolution, options.getBackground());
   const auto dropped = renderFloor(world, options, misEnabled, frameBuffer);
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
 
   const auto residuals = residualsAgainst(frameBuffer, [&](gman::VSPerspective& view, int px, int py) {
     return analyticExpected(view, px, py, {&distant});
@@ -291,7 +301,7 @@ void testDistantAloneBesideADomeOffTheFloor(bool misEnabled) {
 }
 
 void testDomeBesideABlackWall(bool misEnabled) {
-  const auto label = std::format("floor under a dome beside a black wall, MIS {}", misEnabled ? "on" : "off");
+  const auto label = std::format("floor under a dome light beside a black wall, MIS {}", misEnabled ? "on" : "off");
   const auto dome = domeLight();
   auto builder = gman::WorldBuilder();
   builder.add(floorUnder({&dome}));
@@ -303,7 +313,7 @@ void testDomeBesideABlackWall(bool misEnabled) {
   const auto options = floorOptions();
   auto frameBuffer = GMANFrameBuffer(kFloorResolution, kFloorResolution, options.getBackground());
   const auto dropped = renderFloor(world, options, misEnabled, frameBuffer);
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
 
   const auto residuals = residualsAgainst(
       frameBuffer, [](gman::VSPerspective& view, int px, int py) { return grey(wallExpected(view, px, py)); });
@@ -321,5 +331,5 @@ int main() {
     testDomeBesideABlackWall(misEnabled);
   }
 
-  return checkSummary("the path tracer counts a dome once at a floor, whatever the light list and the occluder");
+  return checkSummary("dome light radiance enters each floor estimate once, whatever the light lists and the occluder");
 }

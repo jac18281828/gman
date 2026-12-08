@@ -47,107 +47,123 @@
 /*
  * RenderMan API GMANPathtraceRenderer
  *
- * Unidirectional path tracing with next-event estimation over the point,
- * spot, distant, dome and area lights in the scene, through the shared
- * gman::Emitter interface. Every path carries a throughput beta, starting
- * white, and a radiance L, starting black; at each hit, before anything
- * else, an eligible area-light primitive the ray may still credit adds its
- * own Le, then the path may pass straight through (coverage), otherwise it
- * evaluates next-event estimation against one emitter chosen by its
- * contribution, then samples the surface's own BSDF (gman::bsdf) for its
- * next direction, subject to Russian roulette from its fourth vertex on. An
- * escaped ray adds beta times the background, plus the dome lights a path that
- * has scattered finds, and ends the path. The emitter set is
- * gman::emitters(world), gathered once at the top of render(); an
- * ambientlight is no emitter. A surface takes direct light only from the
- * emitters its own light list leaves on, as the ray tracer lights it, so
+ * Unidirectional path tracing with next-event estimation over the point, spot,
+ * distant, area and dome lights of the scene, through the shared gman::Emitter
+ * interface.
+ *
+ * A path carries a throughput beta (initially white) and a radiance L
+ * (initially black). At each hit, an eligible area-light primitive that the ray
+ * may still credit first adds its Le. The path then either passes straight
+ * through (coverage) or scatters. A scattering vertex evaluates next-event
+ * estimation against one emitter chosen by its contribution. It then samples
+ * the BSDF of the surface (gman::bsdf) for the next direction, with Russian
+ * roulette from the fourth vertex on. An escaped ray ends the path and adds
+ * beta times the background. Once the path has scattered, an escaped ray also
+ * adds the dome light term described below.
+ *
+ * The emitter set is gman::emitters(world), gathered once at the top of
+ * render(). An ambientlight is not an emitter. A surface receives direct light
+ * only from the emitters that its light list includes, as in the ray tracer.
  * RiIlluminate and the scope of a LightSource declared inside an attribute
- * block decide which point, spot, distant and dome lights next-event
- * estimation draws at each vertex; an area light lights every surface, as it
- * does under the ray tracer. The light another surface reflects is that surface's own
- * radiance: a light a surface leaves off still reaches it by the bounce off a
- * surface that light lights. A non-finite path -- a NaN or infinite channel
- * anywhere in its throughput, radiance or coverage estimate -- is dropped: it
- * contributes zero to the slot's sums and is counted rather than filtered.
- * render() runs its rows through gman::parallelFor; each row is its own unit
- * of work, reading the BVH, the emitter set, the viewing system, the options
- * and the background as const and writing only its own slots of the sample
- * buffer, its own dropped-path count and the gman::TextureCache of the
- * worker that runs it. Every random draw is a pure function of its slot, so
- * the image, its alpha, its depth and droppedPathCount() are the same at
- * every worker count.
+ * block therefore determine which point, spot, distant and dome lights
+ * next-event estimation samples at each vertex. An area light illuminates every
+ * surface, as in the ray tracer. The light reflected from another surface is
+ * the radiance of that surface: a light that the list of a surface excludes
+ * still reaches it by the bounce off a surface that the light illuminates. A
+ * non-finite path, with a NaN or infinite channel anywhere in its throughput,
+ * radiance or coverage estimate, is dropped. It contributes zero to the sums of
+ * the slot and is counted rather than filtered.
  *
- * A domelight is a uniform radiance L over the sphere at infinity, and the
- * path tracer lights with it physically: under an open dome a Lambert surface
- * of reflectance rho reads rho * L, a closed shell reads 0 and a mirror reads
- * its reflectance times L. Next-event estimation draws the dome uniformly over
- * the sphere at the vertices whose light list holds it, weighted by the power
- * heuristic against the BSDF's own density; a path that escapes straight after
- * a non-delta bounce adds the dome at the complementary weight, so the dome
- * counts once. Where a delta chain, a mirror or glass reflecting the sky,
- * precedes the escape, the dome counts at weight 1 when the last delta vertex's
- * own light list holds it. A dome adds nothing where the last scattering
- * surface's light list leaves it off, nor after a delta transmission that
- * follows a non-delta bounce, whose next-event ray already carried the dome
- * through. The camera never sees the dome: a ray that escapes before its path
- * scatters reads the background alone, its coverage 1 - beta, so Option
- * "background" paints the backdrop. An escape draws no random number.
+ * render() runs its rows through gman::parallelFor. A row is a unit of work. It
+ * uses the BVH, the emitter set, the viewing system, the options and the
+ * background as const. It writes only its slots of the sample buffer, its
+ * dropped-path count and the gman::TextureCache of the worker that runs it.
+ * Every random draw is a pure function of its slot, so the image, its alpha,
+ * its depth and droppedPathCount() are the same at every worker count.
  *
- * Option "pathtracer" "integer samples" is each slot's pattern size and its
- * maximum path count. With PixelVariance 0 every slot traces that many
- * paths. Under a positive PixelVariance a slot samples in two stages: a
- * pilot of m paths estimates the largest per-channel variance of the
- * radiance and the coverage, which sizes a fresh batch of n paths with a
- * standard error, per channel and absolute, strictly below PixelVariance,
- * from m to the maximum less m; the fresh batch is the slot's whole
- * estimate and the pilot contributes nothing to its colour, alpha or depth.
- * The estimate is unbiased because n is fixed before the fresh paths are
- * drawn. m is Option "pathtracer" "integer minsamples" when that is an
- * integer of at least 2, otherwise the smallest integer whose square
- * reaches the maximum, but not below 2. The samples option bounds the paths
- * a slot traces, the pilot included, and the pilot is skipped when 2m
- * reaches it: the slot then draws what a PixelVariance of 0 draws. The
- * image and each slot's path count stay the same at every worker count.
+ * A dome light (LightSource "domelight") is a uniform radiance L over the
+ * sphere at infinity. Under an open dome light, the radiance is rho * L from a
+ * Lambert surface of reflectance rho and Kr * Cs * L from a mirror. Inside a
+ * closed shell it is 0.
  *
- * An ambientlight renders as the RenderMan ambient term, as the ray tracer
- * renders it: the shader's own Ka * ambient(), lit only by the ambient lights
- * in the hit primitive's own light list. A path's eye chain is its camera
- * ray's straight run and every straight run reached from it by delta
- * scattering alone, a mirror or glass reflection or refraction; it ends at
- * the path's first non-delta bounce. For each straight run on the chain the
- * path adds, once and whatever its coverage draws, the composite of the
- * layers along the run, as GMANRayTracer composites them: each layer's
- * Os-premultiplied ambient Ci, weighted by the transmission of the layers in
- * front of it, times beta and the dielectric etaScale entering the run. A
- * layer's ambient Ci is gman::shade on a copy of its Appearance holding only
- * its ambient lights, less gman::shade on a copy holding none, so a term the
- * shader adds beside them, such as shinymetal's environment term, cancels. A
- * layer with no ambient light or no shader adds none, and a mirror adds
- * none. The term draws no random number, so a scene with an ambientlight and
- * one without trace the same paths, and it lights no surface a bounce
- * reaches: no ambient after a non-delta bounce, in next-event estimation or
- * as an emitter. A run behind a partly opaque layer, through glass, past the
- * ray tracer's trace depth or weighted by Russian roulette is right on
- * average rather than per path. Option "pathtracer" "string ambient" is
- * removed: a scene that sets it gets one warning naming it and renders as if
- * it were absent.
+ * Next-event estimation samples the dome light at each vertex whose light list
+ * includes it. The direction is drawn uniformly over the sphere and weighted by
+ * the power heuristic against the density of the BSDF.
+ *
+ * A path that escapes straight after a non-delta bounce adds the dome light
+ * term with the complementary weight. The two weights sum to 1, so the
+ * contribution of the dome light enters the estimate once. After a delta chain
+ * (a mirror or glass reflecting the dome light), the escape adds the dome light
+ * with weight 1 where the light list of the last delta vertex includes it.
+ *
+ * The dome light term is 0 where the light list of the last scattering vertex
+ * excludes the dome light. It is also 0 after a delta transmission that comes
+ * after a non-delta bounce, because the shadow ray of that bounce already
+ * includes the contribution of the dome light through the transmitting surface.
+ * A camera ray that escapes before its path scatters returns the background
+ * with coverage 1 - beta, so Option "background" sets the backdrop. The escape
+ * term uses no random number.
+ *
+ * Option "pathtracer" "integer samples" is the pattern size of each slot and
+ * its maximum path count. With PixelVariance 0 every slot traces that many
+ * paths. With a positive PixelVariance a slot is sampled in two stages. A pilot
+ * of m paths estimates the largest per-channel variance of the radiance and the
+ * coverage. That variance sizes a fresh batch of n paths, with n from m to the
+ * maximum less m, whose standard error is strictly below PixelVariance per
+ * channel and in absolute value. The fresh batch is the whole estimate of the
+ * slot, and the pilot contributes nothing to its colour, alpha or depth. The
+ * estimate is unbiased because n is fixed before the fresh paths are drawn.
+ * m is Option "pathtracer" "integer minsamples" when that is an integer of at
+ * least 2, otherwise the smallest integer whose square reaches the maximum, but
+ * not below 2. The samples option bounds the paths of a slot, the pilot
+ * included. The pilot is skipped when 2m reaches that bound, and the slot then
+ * traces what a PixelVariance of 0 traces. The image and the path count of each
+ * slot are the same at every worker count.
+ *
+ * An ambientlight renders as the RenderMan ambient term, as in the ray tracer:
+ * the Ka * ambient() of the shader, lit only by the ambient lights in the light
+ * list of the hit primitive. The eye chain of a path is its camera ray's
+ * straight run together with every straight run reached from it by delta
+ * scattering alone (a mirror or glass reflection or refraction). It ends at the
+ * first non-delta bounce of the path. For each straight run on the eye chain,
+ * the path adds once, whatever its coverage draws, the composite of the layers
+ * along the run, composited as GMANRayTracer composites them: the
+ * Os-premultiplied ambient Ci of each layer, weighted by the transmission of
+ * the layers in front of it, times beta and the dielectric etaScale entering
+ * the run.
+ *
+ * The ambient Ci of a layer is gman::shade on a copy of its Appearance that
+ * holds only its ambient lights, less gman::shade on a copy that holds none. A
+ * term that the shader adds beside the ambient lights, such as the environment
+ * term of shinymetal, therefore cancels. A layer with no ambient light or no
+ * shader adds no ambient term, and a mirror adds none. The term uses no random
+ * number, so a scene with an ambientlight and one without trace the same
+ * paths. It illuminates no surface that a bounce reaches: there is no ambient
+ * after a non-delta bounce, in next-event estimation or as an emitter. A run
+ * behind a partly opaque layer, through glass, past the trace depth of the ray
+ * tracer or weighted by Russian roulette is right on average rather than per
+ * path. Option "pathtracer" "string ambient" is removed. A scene that sets it
+ * logs one warning that names the option and renders as if the option were
+ * absent.
  *
  * Option "pathtracer" "string denoise" ["atrous"] filters the resolved image
- * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter, as
- * the frame's last step before exposure, the imager and quantization. It is
- * off by default: absent or "none" computes no guide and writes the image an
- * unfiltered render writes, and any other value warns once and renders
- * without the filter. The filter is guided by the first hit of every camera
- * ray: its albedo, from gman::albedo, and its normal, camera space and facing
- * the camera. Both resolve through the pixel filter beside the colour, and a
- * pilot's paths add nothing to either. Option "pathtracer" "integer
- * denoiseiterations" is the level count, 5 by default and at least 1; "float
- * denoisecolor", "float denoisenormal" and "float denoisealbedo" are the
- * three weights' sigmas, each finite and positive, 0.5 and 0.2 by default for
- * the normal and the albedo and, for the colour, the lower median of the
- * positive colour norms in the image. An invalid value warns once and takes
- * its default. One info line reports the parameters the filter used, the
- * colour sigma included. Alpha and depth stay as sampling resolved them.
+ * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter, as the
+ * last step of the frame before exposure, the imager and quantization. The
+ * filter is off by default: an absent value or "none" computes no guide and
+ * writes the image that an unfiltered render writes, and any other value logs
+ * one warning and renders without the filter. The first hit of every camera ray
+ * guides the filter with its albedo, from gman::albedo, and its normal, in
+ * camera space and facing the camera. Both resolve through the pixel filter
+ * beside the colour, and the paths of a pilot add nothing to either.
+ *
+ * Option "pathtracer" "integer denoiseiterations" is the level count, 5 by
+ * default and at least 1. "float denoisecolor", "float denoisenormal" and
+ * "float denoisealbedo" are the sigmas of the three weights, each finite and
+ * positive. The defaults are 0.5 for the normal, 0.2 for the albedo and, for
+ * the colour, the lower median of the positive colour norms in the image. An
+ * invalid value logs one warning and the default applies. One info line reports
+ * the parameters that the filter used, the colour sigma included. Alpha and
+ * depth stay as sampling resolved them.
  */
 class GMAN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
@@ -161,10 +177,10 @@ private:
   // at the end of render(). getDepth reads its resolved depth.
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
-  // gman::emitters(world): every delta light, dome light and eligible area
-  // light in the scene. Gathered once at the top of render(); a vertex draws
-  // from the emitters its own hit primitive's light list leaves on, the area
-  // lights among them at every vertex.
+  // The emitters of the scene, gman::emitters(world): every delta light, dome
+  // light and eligible area light. They are gathered once at the top of
+  // render(). A vertex samples the emitters that the light list of its hit
+  // primitive includes, and the area lights among them at every vertex.
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite

@@ -19,17 +19,18 @@
  */
 
 /*
- * A domelight is a uniform radiance over the sphere at infinity, lit through
- * GMANSurfaceEnv::diffuse() alone. With no argument the test runs in process:
- * the light's sample() answers its radiance and a zero direction; diffuse()
- * adds that radiance once whichever way the normal faces, with an occluder
- * that blocks every ray or none; ambient() and specular() read black; two
- * domes sum; gman::emitters returns both the dome and the pointlight of a
- * world lit by them; and a matte sphere (Ka 0, Kd 1, Cs 0.5) under a dome of
- * radiance 0.8 reads Kd * Cs * L = 0.4 on every pixel the ray tracer covers
- * entirely. Given the gman binary and the tests/rib directory, the test
- * renders tests/rib/domelight.rib under the z-buffer and reads 0.4, within
- * the 8-bit budget of 3 counts, on every fully covered pixel.
+ * A dome light (LightSource "domelight") is a uniform radiance over the sphere
+ * at infinity, applied through GMANSurfaceEnv::diffuse() alone. With no
+ * argument the test runs in process. The sample() of the light returns its
+ * radiance and a zero direction. diffuse() adds that radiance once, whichever
+ * way the normal faces, with an occluder that blocks every ray and with one
+ * that blocks none. ambient() and specular() return black. Two dome lights sum.
+ * gman::emitters returns both the dome light and the pointlight of a world lit
+ * by them. A matte sphere (Ka 0, Kd 1, Cs 0.5) under a dome light of radiance
+ * 0.8 has pixel value Kd * Cs * L = 0.4 on every pixel that the ray tracer
+ * covers entirely. Given the gman binary and the tests/rib directory, the test
+ * renders tests/rib/domelight.rib with the z-buffer and checks that every fully
+ * covered pixel is 0.4, within a tolerance of 3 in the 8-bit scale.
  */
 
 #include <cmath>
@@ -156,12 +157,13 @@ void checkEmitters() {
   auto ambientLights = std::vector<GMANLight const*>();
   auto const list = gman::emitters(world, &ambientLights);
   check(ambientLights.empty(), "emitters: a dome is no ambient light");
-  check(list.size() == 2, "emitters: a world lit by a dome and a pointlight yields two emitters");
+  check(list.size() == 2,
+        "emitters: gman::emitters returns two emitters for a world lit by a dome light and a pointlight");
   if (list.size() != 2) {
     return;
   }
   check(list[0].light == &dome && list[0].shape == nullptr && list[0].power == 0.0f,
-        "emitters: the dome is the shapeless emitter {light, nullptr, 0}");
+        "emitters: the dome light is the shapeless emitter {light, nullptr, 0}");
   check(list[1].light == &point && list[1].shape == nullptr, "emitters: the pointlight is a shapeless emitter");
 }
 

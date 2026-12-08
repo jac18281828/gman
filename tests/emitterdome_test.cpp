@@ -19,11 +19,11 @@
  */
 
 /*
- * A dome light is an infinite emitter: gman::emitters lists each distinct dome
- * once however many primitives hold it, gman::sample draws a direction
- * uniformly over the sphere with the radiance unscaled, gman::samplePoint
- * places nothing and gman::lightChoiceWeight weighs the dome by the
- * irradiance an open surface receives, pi times its mean radiance.
+ * A dome light is an infinite emitter. gman::emitters lists each distinct dome
+ * light once, however many primitives hold it. gman::sample returns a
+ * direction uniform over the sphere with the radiance unscaled.
+ * gman::samplePoint returns no point (pdf 0). gman::lightChoiceWeight is pi
+ * times the mean radiance, the irradiance of an open surface.
  */
 
 #include <algorithm>
@@ -96,16 +96,17 @@ void testOneEmitterPerDome() {
   const auto world = std::move(builder).freeze();
 
   const auto list = gman::emitters(world);
-  check(list.size() == 3, "emitters: a dome on four primitives, a pointlight and a second dome make three emitters");
+  check(list.size() == 3,
+        "emitters: a dome light on four primitives, a pointlight and a second dome light make three emitters");
   if (list.size() != 3) {
     return;
   }
   const auto domeCount = std::ranges::count_if(list, [&dome](gman::Emitter const& e) { return e.light == &dome; });
-  check(domeCount == 1, "emitters: a dome on several primitives' light lists is one emitter");
+  check(domeCount == 1, "emitters: a dome light in the light lists of several primitives is one emitter");
   check(list[0].light == &dome && list[0].shape == nullptr && list[0].power == 0.0f,
-        "emitters: the dome is the shapeless emitter {light, nullptr, 0}, in first-seen order");
+        "emitters: the dome light is the shapeless emitter {light, nullptr, 0}, in first-seen order");
   check(list[1].light == &point && list[2].light == &otherDome,
-        "emitters: the other lights follow in first-seen order");
+        "emitters: the other lights are listed in first-seen order");
 }
 
 void testSample() {
@@ -116,7 +117,7 @@ void testSample() {
   const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   if (list.size() != 1) {
-    check(false, "sample: the world lists one emitter");
+    check(false, "sample: gman::emitters returns one emitter");
     return;
   }
 
@@ -144,9 +145,9 @@ void testSample() {
   check(directionMatches, "sample: wi is uniformSphere(u1, u2) at every draw and point");
   check(unitLength, "sample: wi is a unit vector");
   check(distanceInfinite, "sample: the distance is RI_INFINITY");
-  check(radianceUnscaled, "sample: Cl is the light's own radiance, unscaled by pi");
+  check(radianceUnscaled, "sample: Cl is the radiance of the light, unscaled by pi");
   check(pdfUniformSphere, "sample: the pdf is uniformSpherePdf()");
-  check(notDelta, "sample: the draw is no delta draw");
+  check(notDelta, "sample: isDelta is false");
 
   const auto es = gman::sample(list[0], kPoints[1], kDraws[2].u1, kDraws[2].u2);
   const auto fourPi = 4.0 * std::numbers::pi;
@@ -159,7 +160,7 @@ void testSample() {
     distinctDirections = distinctDirections || other.wi.getX() != first.wi.getX() ||
                          other.wi.getY() != first.wi.getY() || other.wi.getZ() != first.wi.getZ();
   }
-  check(distinctDirections, "sample: different draws give different directions");
+  check(distinctDirections, "sample: different draws return different directions");
 }
 
 void testLightChoiceWeight() {
@@ -172,7 +173,7 @@ void testLightChoiceWeight() {
   const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   if (list.size() != 3) {
-    check(false, "lightChoiceWeight: the world lists three emitters");
+    check(false, "lightChoiceWeight: gman::emitters returns three emitters");
     return;
   }
 
@@ -187,10 +188,12 @@ void testLightChoiceWeight() {
                 static_cast<double>(p.getZ()), expected);
     everyPointMatches = everyPointMatches && nearRelative(weight, expected);
   }
-  check(everyPointMatches, "lightChoiceWeight: a dome weighs pi times its mean radiance at every point");
-  check(gman::lightChoiceWeight(list[1], kPoints[0]) == 0.0f, "lightChoiceWeight: a black dome weighs 0");
+  check(everyPointMatches,
+        "lightChoiceWeight: the weight of a dome light is pi times its mean radiance at every point");
+  check(gman::lightChoiceWeight(list[1], kPoints[0]) == 0.0f,
+        "lightChoiceWeight: the weight of a black dome light is 0");
   check(gman::lightChoiceWeight(list[2], kPoints[0]) == 0.0f,
-        "lightChoiceWeight: a dome of infinite radiance weighs 0");
+        "lightChoiceWeight: the weight of a dome light of infinite radiance is 0");
 }
 
 void testSamplePoint() {
@@ -200,7 +203,7 @@ void testSamplePoint() {
   const auto world = std::move(builder).freeze();
   const auto list = gman::emitters(world);
   if (list.size() != 1) {
-    check(false, "samplePoint: the world lists one emitter");
+    check(false, "samplePoint: gman::emitters returns one emitter");
     return;
   }
 
@@ -212,7 +215,7 @@ void testSamplePoint() {
     const auto zeroRadiance = ep.Le.getRed() == 0.0f && ep.Le.getGreen() == 0.0f && ep.Le.getBlue() == 0.0f;
     placesNothing = placesNothing && ep.pdf == 0.0f && zeroPoint && zeroNormal && zeroRadiance && !ep.isDelta;
   }
-  check(placesNothing, "samplePoint: a dome places nothing: pdf 0, point, normal and Le zero, no delta");
+  check(placesNothing, "samplePoint: a dome light returns pdf 0 with point, normal and Le zero and isDelta false");
 }
 
 } // namespace
@@ -223,5 +226,6 @@ int main() {
   testLightChoiceWeight();
   testSamplePoint();
 
-  return checkSummary("a dome is one infinite emitter, drawn uniformly over the sphere and weighed by irradiance");
+  return checkSummary(
+      "a dome light is one infinite emitter, sampled uniformly over the sphere and weighted by irradiance");
 }

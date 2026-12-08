@@ -45,12 +45,12 @@
  */
 namespace gman {
 
-// Which emitters a surface's own light list leaves on, one flag per emitter,
-// in emitters' order: an area emitter is on at every surface, since the ray
-// tracer lights every point from every area emitter; a delta or dome emitter
-// is on exactly when its light is in lights, the Appearance::lights of the
-// primitive the surface belongs to, which RiIlluminate and attribute scope
-// have already settled.
+// The emitters that the light list of a surface includes, one flag per emitter
+// in the order of emitters. An area emitter is included at every surface,
+// because every point is illuminated by every area emitter in the ray tracer. A
+// delta emitter or a dome light is included exactly when its light is in
+// lights, the Appearance::lights of the primitive that the surface belongs to.
+// RiIlluminate and attribute scope have already settled that list.
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
 
 // One vertex's own light-choice weights at p: an emitter scope leaves off gets
@@ -113,15 +113,19 @@ enum class EmitterHitEligibility { eligible, weighted, suppressed };
 // an eligible chain eligible, since no departure exists yet to double.
 EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, bool isDelta, bool isTransmission);
 
-// The weight of the dome an escaped ray finds, a dome being the one emitter
-// no surface carries: 0 before the path's first scattering vertex
-// (hasScattered false), since the camera never sees the dome, and 0 when
-// eligibility is suppressed, since the departure's own shadow ray already
-// carried the dome through every surface since. Otherwise emitterHitWeight's
-// own answer, eligible keeping weight 1 and weighted the power heuristic
-// between the departing draw's own density (pBsdf) and the one next-event
-// estimation would have drawn the same direction with (pLight), so the two
-// weights sum to 1; 0 when misEnabled is false.
+// The weight of the dome light term that an escaped ray adds.
+//
+// The weight is 0 before the first scattering vertex of the path
+// (hasScattered false), because a camera ray that escapes before any bounce
+// returns the background. It is 0 when eligibility is suppressed, because the
+// shadow ray of the departure already includes the contribution of the dome
+// light through the surfaces since.
+//
+// Otherwise it is the value of emitterHitWeight. For eligible that is 1. For
+// weighted it is the power heuristic between the density of the departing draw
+// (pBsdf) and the density with which next-event estimation would have drawn the
+// same direction (pLight), or 0 when misEnabled is false. With MIS enabled,
+// this weight and the weight of next-event estimation sum to 1.
 RtFloat escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, RtFloat pBsdf,
                      RtFloat pLight);
 

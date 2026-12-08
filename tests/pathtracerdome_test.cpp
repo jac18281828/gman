@@ -19,15 +19,16 @@
  */
 
 /*
- * The path tracer lights with a dome light of radiance L: a matte sphere of
- * reflectance rho under the open dome reads rho * L with multiple importance
- * sampling on and off, a mirror sphere whose light list holds the dome reads
- * Kr * Cs * L and reads black when its list leaves the dome off, a camera ray
- * that reflects off two mirror spheres reads (Kr * Cs)^2 * L when the last
- * mirror's list holds the dome and black when it leaves it off, whatever the
- * first mirror's list holds, a clear card filling the view shows the
- * background and never the dome, and a closed matte shell around the camera
- * reads 0.
+ * Path-traced pixel values under a dome light of radiance L. A matte sphere of
+ * reflectance rho under the open dome light has mean pixel value rho * L, with
+ * multiple importance sampling on and off. A mirror sphere has pixel value
+ * Kr * Cs * L when its light list includes the dome light and 0 when its light
+ * list excludes it. A camera ray that reflects off two mirror spheres has pixel
+ * value (Kr * Cs)^2 * L when the light list of the last mirror includes the
+ * dome light and 0 when it excludes it, whatever the list of the first mirror
+ * includes. With a clear card filling the view, every pixel is the background
+ * with alpha 0. Inside a closed matte shell around the camera, every pixel is
+ * 0.
  */
 
 #include <array>
@@ -95,9 +96,9 @@ GMANLight domeLight() {
   return GMANLight(GMAN_LIGHT_DOME, GMANColor(kDomeRadiance, kDomeRadiance, kDomeRadiance), GMANPoint(), GMANVector());
 }
 
-// A polygon of opacity 0 in front of the camera: no path scatters there and
-// every shadow walk passes it, so the lights on its list join the emitter set
-// and light nothing.
+// A polygon of opacity 0 in front of the camera. No path scatters at it, and
+// every shadow walk passes through it. The lights in its list therefore join
+// the emitter set and contribute no radiance.
 gman::Owned<GMANRayPolygon> clearCard(std::vector<GMANLight const*> const& lights) {
   auto card = wallAtDepth(kCardDepth, kCardHalfWidth, -kCardHalfWidth, kCardHalfWidth);
   card->setAppearance(shadedAppearance(loadShader("matte", matteParams(0.0f, 1.0f)), kDomeReflectance, 0.0f, lights));
@@ -135,7 +136,7 @@ void checkMean(std::vector<double> const& values, double expected, std::string c
 }
 
 void testOpenDome(bool misEnabled) {
-  const auto label = std::format("matte sphere under the dome, MIS {}", misEnabled ? "on" : "off");
+  const auto label = std::format("matte sphere under the dome light, MIS {}", misEnabled ? "on" : "off");
   const auto dome = domeLight();
   auto sphere = sphereOnAxis(kAmbientSphereRadius, kAmbientSphereDepth);
   sphere->setAppearance(matteAppearance(0.0f, 1.0f, kDomeReflectance, {&dome}));
@@ -147,7 +148,7 @@ void testOpenDome(bool misEnabled) {
   auto frameBuffer = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
   const auto dropped = renderPath(world, options, misEnabled, frameBuffer);
 
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
   const auto covered = coveredChannel(frameBuffer, 0).size();
   check(covered >= kMinCoveredPixels,
         std::format("{}: at least {} pixels are fully covered", label, kMinCoveredPixels));
@@ -161,7 +162,8 @@ void testOpenDome(bool misEnabled) {
 }
 
 void testMirror(bool listHoldsDome) {
-  const auto label = std::format("mirror sphere whose list {} the dome", listHoldsDome ? "holds" : "leaves off");
+  const auto label =
+      std::format("mirror sphere whose light list {} the dome light", listHoldsDome ? "includes" : "excludes");
   const auto dome = domeLight();
   auto sphere = sphereOnAxis(kAmbientSphereRadius, kAmbientSphereDepth);
   auto mirrorLights = std::vector<GMANLight const*>();
@@ -183,7 +185,7 @@ void testMirror(bool listHoldsDome) {
   auto frameBuffer = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
   const auto dropped = renderPath(world, options, true, frameBuffer);
 
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
   const auto covered = coveredChannel(frameBuffer, 0).size();
   check(covered >= kMinCoveredPixels,
         std::format("{}: at least {} pixels are fully covered", label, kMinCoveredPixels));
@@ -196,7 +198,7 @@ void testMirror(bool listHoldsDome) {
     const auto bound = kFloatTolerance * expected;
     std::printf("%s, %s: expected %.6f, worst pixel error %.3g over %zu pixels, bound %.1g\n", label.c_str(),
                 channelName(c), expected, worst, values.size(), bound);
-    check(worst <= bound, std::format("{}: every fully covered pixel's {} channel reads {}", label, channelName(c),
+    check(worst <= bound, std::format("{}: every fully covered pixel's {} channel is {}", label, channelName(c),
                                       listHoldsDome ? "Kr * Cs * L" : "black"));
   }
 }
@@ -207,13 +209,14 @@ using Pixel = std::pair<int, int>;
 
 double dot(Vec3 const& a, Vec3 const& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-// The mirror spheres, left then right, as their centres' x.
+// The x coordinate of each mirror sphere's centre, left then right.
 std::array<double, 2> mirrorCentresX() {
   return {-static_cast<double>(kPairCentreX), static_cast<double>(kPairCentreX)};
 }
 
-// The mirrors cameraRay reflects off, in order, until it escapes both; a ray
-// that reflects kMaxReflections times answers that many entries and no more.
+// The sequence of mirrors cameraRay reflects off, in order, until it leaves
+// both. Tracing stops after kMaxReflections reflections, so a longer chain has
+// that many entries.
 Chain reflectionChain(GMANRay const& cameraRay) {
   const auto centresX = mirrorCentresX();
   const auto radius = static_cast<double>(kPairRadius);
@@ -265,9 +268,9 @@ Chain reflectionChain(GMANRay const& cameraRay) {
   return chain;
 }
 
-// The pixels every one of whose grid rays reflects off both mirrors and then
-// escapes, by the mirror the chain ends at, so that every path through the
-// pixel meets the same two mirrors in the same order.
+// The pixels all of whose grid rays reflect off both mirrors in one order and
+// then escape, grouped by the mirror where the chain ends. Every path through
+// such a pixel is deterministic.
 struct TwoMirrorPixels {
   std::vector<Pixel> endsAtLeft;
   std::vector<Pixel> endsAtRight;
@@ -312,8 +315,8 @@ gman::Owned<GMANRaySphere> mirrorSphereAt(RtFloat x, std::vector<GMANLight const
 
 void checkChainsEndingAt(GMANFrameBuffer const& frameBuffer, std::vector<Pixel> const& pixels, double expected,
                          std::string const& label) {
-  check(pixels.size() >= kMinChainPixels,
-        std::format("{}: at least {} pixels reflect off both mirrors, {} do", label, kMinChainPixels, pixels.size()));
+  check(pixels.size() >= kMinChainPixels, std::format("{}: at least {} pixels have a two-mirror chain (found {})",
+                                                      label, kMinChainPixels, pixels.size()));
   auto covered = true;
   for (auto const& [x, y] : pixels) {
     covered = covered && fullyCovered(frameBuffer, x, y);
@@ -327,17 +330,19 @@ void checkChainsEndingAt(GMANFrameBuffer const& frameBuffer, std::vector<Pixel> 
     const auto bound = kFloatTolerance * expected;
     std::printf("%s, %s: expected %.6f, worst pixel error %.3g over %zu pixels, bound %.1g\n", label.c_str(),
                 channelName(c), expected, worst, pixels.size(), bound);
-    check(worst <= bound,
-          std::format("{}: every such pixel's {} channel reads the expected value", label, channelName(c)));
+    check(worst <= bound, std::format("{}: every such pixel's {} channel is within tolerance of the expected value",
+                                      label, channelName(c)));
   }
 }
 
-// Two mirror spheres side by side, one holding the dome in its light list and
-// the other leaving it off, the dome also on a clear card's list. A camera ray
-// that reflects off both and escapes reads (Kr * Cs)^2 * L when the last mirror
-// holds the dome and black when it leaves it off, whichever mirror comes first.
+// Two mirror spheres side by side. The light list of one includes the dome light
+// and the light list of the other excludes it, and the dome light is also in the
+// list of a clear card. A camera ray that reflects off both mirrors and escapes
+// has pixel value (Kr * Cs)^2 * L when the list of the last mirror includes the
+// dome light and 0 when it excludes it, whichever mirror comes first.
 void testTwoMirrors(bool rightHoldsDome, TwoMirrorPixels const& pixels) {
-  const auto label = std::format("two mirror spheres, the {} one holds the dome", rightHoldsDome ? "right" : "left");
+  const auto label =
+      std::format("two mirror spheres, the dome light in the {} one's list", rightHoldsDome ? "right" : "left");
   const auto dome = domeLight();
   auto leftLights = std::vector<GMANLight const*>();
   auto rightLights = std::vector<GMANLight const*>();
@@ -355,7 +360,7 @@ void testTwoMirrors(bool rightHoldsDome, TwoMirrorPixels const& pixels) {
   const auto options = exposureOptions(kAmbientResolution, 1, kPairPathSamples);
   auto frameBuffer = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
   const auto dropped = renderPath(world, options, true, frameBuffer);
-  check(dropped == 0, label + ": the path tracer drops no path");
+  check(dropped == 0, label + ": no path is dropped");
 
   const auto reflected = static_cast<double>(kMirrorKr * kMirrorCs);
   const auto both = reflected * reflected * static_cast<double>(kDomeRadiance);
@@ -389,8 +394,8 @@ void testClearCard() {
     }
   }
   std::printf("clear card: worst colour error against the background %.3g, worst alpha %.3g\n", worstColor, worstAlpha);
-  check(dropped == 0, "clear card: the path tracer drops no path");
-  check(worstColor <= kFloatTolerance, "clear card: every pixel reads the background, the dome never seen");
+  check(dropped == 0, "clear card: no path is dropped");
+  check(worstColor <= kFloatTolerance, "clear card: every pixel equals the background, with no dome light term");
   check(worstAlpha == 0.0, "clear card: every pixel's alpha is 0");
 }
 
@@ -416,8 +421,8 @@ void testClosedShell(bool misEnabled) {
     }
   }
   std::printf("%s: largest channel reading %.3g, expected 0\n", label.c_str(), largest);
-  check(dropped == 0, label + ": the path tracer drops no path");
-  check(largest == 0.0, label + ": every pixel reads exactly 0");
+  check(dropped == 0, label + ": no path is dropped");
+  check(largest == 0.0, label + ": every pixel is exactly 0");
 }
 
 } // namespace
@@ -434,5 +439,6 @@ int main() {
   testClosedShell(true);
   testClosedShell(false);
 
-  return checkSummary("the path tracer lights with a dome light, counts it once and never shows it to the camera");
+  return checkSummary("dome light radiance enters each estimate once, and a camera ray that escapes without a bounce "
+                      "returns the background");
 }

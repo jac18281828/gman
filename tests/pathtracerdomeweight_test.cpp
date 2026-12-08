@@ -19,12 +19,12 @@
  */
 
 /*
- * The weights that make the path tracer count a dome light once, called
- * directly without rendering a frame: escapeWeight over every eligibility,
- * path state and MIS setting, its sum with next-event estimation's weight, and
- * the light choice a dome takes beside a distant light under a scope that
- * leaves it on and under one that leaves it off. The functions under test are
- * declared in renderers/pathtracer/gmanpathtracerweights.h and defined in
+ * The test evaluates escapeWeight for every eligibility, path state and MIS
+ * setting. It checks that escapeWeight and the weight of next-event estimation
+ * sum to 1, and that a dome light beside a distant light has the expected share
+ * of the light choice under a scope that includes it and under one that
+ * excludes it. No frame is rendered. The functions under test are declared in
+ * renderers/pathtracer/gmanpathtracerweights.h and defined in
  * gmanpathtracerenderer.cpp.
  */
 
@@ -104,8 +104,9 @@ void testEscapeWeightIgnoresDensitiesWhereFixed() {
                                       densities.second) == 0.0f;
     }
   }
-  check(eligibleIsOne, "escapeWeight: an eligible escape keeps weight 1 whatever the densities");
-  check(deadIsZero, "escapeWeight: a suppressed chain and a path that has not scattered add 0 whatever the densities");
+  check(eligibleIsOne, "escapeWeight: an eligible escape has weight 1 whatever the densities");
+  check(deadIsZero,
+        "escapeWeight: a suppressed chain and a path that has not scattered have weight 0 whatever the densities");
 }
 
 void testWeightsSumToOne() {
@@ -120,7 +121,7 @@ void testWeightsSumToOne() {
   std::printf("next-event weight plus escape weight: worst distance from 1 over %zu density pairs %.3g\n",
               densities.size(), worst);
   check(worst <= static_cast<double>(kWeightTolerance),
-        "nextEventWeight + escapeWeight: a weighted escape and a next-event draw weigh 1 together");
+        "nextEventWeight + escapeWeight: the weights of a weighted escape and a next-event draw sum to 1");
 }
 
 struct DomeAndDistant {
@@ -147,7 +148,7 @@ void testLightChoiceWithADome() {
   buildDomeAndDistant(scene);
   const auto emitters = gman::emitters(scene.world);
   if (emitters.size() != 2) {
-    check(false, "lightChoiceProbability: the world lists a dome and a distant light");
+    check(false, "lightChoiceProbability: gman::emitters returns a dome light and a distant light");
     return;
   }
   auto domeIndex = std::size_t{0};
@@ -164,20 +165,21 @@ void testLightChoiceWithADome() {
 
   const auto domeShare = gman::lightChoiceProbability(emitters, bothOn, p, scene.host, domeIndex, lightWeight);
   const auto distantShare = gman::lightChoiceProbability(emitters, bothOn, p, scene.host, distantIndex, lightWeight);
-  std::printf("lightChoiceProbability under both on: dome %.8f, distant %.8f, expected 0.5 each\n",
-              static_cast<double>(domeShare), static_cast<double>(distantShare));
+  std::printf(
+      "lightChoiceProbability under a scope that includes both: dome light %.8f, distant %.8f, expected 0.5 each\n",
+      static_cast<double>(domeShare), static_cast<double>(distantShare));
   check(std::fabs(domeShare - 0.5f) <= kWeightTolerance,
-        "lightChoiceProbability: a dome beside a distant light of equal radiance takes half the choice");
+        "lightChoiceProbability: a dome light beside a distant light of equal radiance has probability 0.5");
   check(std::fabs(distantShare - 0.5f) <= kWeightTolerance,
-        "lightChoiceProbability: the distant light takes the other half");
+        "lightChoiceProbability: the distant light has probability 0.5");
 
   const auto domeShareOff = gman::lightChoiceProbability(emitters, domeOff, p, scene.host, domeIndex, lightWeight);
   const auto distantShareOff =
       gman::lightChoiceProbability(emitters, domeOff, p, scene.host, distantIndex, lightWeight);
-  std::printf("lightChoiceProbability under a scope that leaves the dome off: dome %.8f, distant %.8f\n",
+  std::printf("lightChoiceProbability under a scope that excludes the dome light: dome light %.8f, distant %.8f\n",
               static_cast<double>(domeShareOff), static_cast<double>(distantShareOff));
-  check(domeShareOff == 0.0f, "lightChoiceProbability: a dome the scope leaves off takes probability 0");
-  check(distantShareOff == 1.0f, "lightChoiceProbability: the distant light alone takes probability 1");
+  check(domeShareOff == 0.0f, "lightChoiceProbability: a dome light that the scope excludes has probability 0");
+  check(distantShareOff == 1.0f, "lightChoiceProbability: the distant light alone has probability 1");
 }
 
 } // namespace
@@ -188,6 +190,7 @@ int main() {
   testWeightsSumToOne();
   testLightChoiceWithADome();
 
-  return checkSummary("a dome counts once: escapeWeight and next-event estimation's weight sum to 1 and the light "
-                      "choice follows the scope");
+  return checkSummary(
+      "escapeWeight and the weight of next-event estimation sum to 1, and the light choice is restricted "
+      "to the emitters that the scope includes");
 }
