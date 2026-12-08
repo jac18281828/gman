@@ -127,16 +127,16 @@ double channelOf(uint32_t pixel, std::size_t channel) {
 }
 
 Mean blockMean(CroppedImage const& image, PixelBlock const& block) {
-  Mean mean{};
-  for (uint32_t y = block.y; y < block.y + block.height; ++y) {
-    for (uint32_t x = block.x; x < block.x + block.width; ++x) {
-      for (std::size_t channel = 0; channel < kChannels; ++channel) {
+  auto mean = Mean{};
+  for (auto y = block.y; y < block.y + block.height; ++y) {
+    for (auto x = block.x; x < block.x + block.width; ++x) {
+      for (auto channel = std::size_t{0}; channel < kChannels; ++channel) {
         mean[channel] += channelOf(image.at(x, y), channel);
       }
     }
   }
-  double const count = static_cast<double>(block.width) * static_cast<double>(block.height);
-  for (double& value : mean) {
+  const auto count = static_cast<double>(block.width) * static_cast<double>(block.height);
+  for (auto& value : mean) {
     value /= count;
   }
   return mean;
@@ -177,7 +177,7 @@ CroppedImage croppedImage(GmanImage image, std::string const& what) {
 }
 
 Reading readingOf(CroppedImage image) {
-  Reading reading;
+  auto reading = Reading{};
   reading.lit = blockMean(image, kLit);
   reading.penumbra = blockMean(image, kPenumbra);
   reading.image = std::move(image);
@@ -186,7 +186,7 @@ Reading readingOf(CroppedImage image) {
 
 bool renderPair(std::string const& gman, std::string const& ribDir, std::string const& name, Pair& pair) {
   const auto rib = name + ".rib";
-  std::string const tif = name + ".tif";
+  const auto tif = name + ".tif";
   if (!writeCroppedRib(ribDir + "/" + rib, rib, kCrop)) {
     check(false, name + ": the fixture writes with a CropWindow after its Format line");
     return false;
@@ -207,8 +207,8 @@ bool renderPair(std::string const& gman, std::string const& ribDir, std::string 
 }
 
 void checkSetup(Pair const& pair, std::string const& name) {
-  for (std::size_t channel = 0; channel < kChannels; ++channel) {
-    std::string const label = name + " channel " + std::to_string(channel) + " setup: ";
+  for (auto channel = std::size_t{0}; channel < kChannels; ++channel) {
+    const auto label = name + " channel " + std::to_string(channel) + " setup: ";
     check(pair.path.lit[channel] > kLitFloor,
           label + "the path tracer's lit block exceeds 64 levels, " + describe(pair.path.lit));
     check(pair.path.penumbra[channel] > kPenumbraFloor &&
@@ -219,9 +219,9 @@ void checkSetup(Pair const& pair, std::string const& name) {
 }
 
 void checkAgreement(Pair const& pair, Fixture const& fixture) {
-  for (std::size_t channel = 0; channel < kChannels; ++channel) {
-    std::string const label = std::string(fixture.name) + " channel " + std::to_string(channel) + ": ";
-    double const lit = pair.ray.lit[channel] / pair.path.lit[channel] - 1.0;
+  for (auto channel = std::size_t{0}; channel < kChannels; ++channel) {
+    const auto label = std::string(fixture.name) + " channel " + std::to_string(channel) + ": ";
+    const auto lit = pair.ray.lit[channel] / pair.path.lit[channel] - 1.0;
     std::printf("%slit: ray %.4f, path %.4f, ratio - 1 %+.4f, tolerance %.3f\n", label.c_str(), pair.ray.lit[channel],
                 pair.path.lit[channel], lit, kLitTolerance);
     check(std::fabs(lit) <= kLitTolerance, label + "the ray tracer's lit block is within " +
@@ -230,7 +230,7 @@ void checkAgreement(Pair const& pair, Fixture const& fixture) {
     if (!fixture.penumbra) {
       continue;
     }
-    double const penumbra = pair.ray.penumbra[channel] / pair.path.penumbra[channel] - 1.0;
+    const auto penumbra = pair.ray.penumbra[channel] / pair.path.penumbra[channel] - 1.0;
     std::printf("%spenumbra: ray %.4f, path %.4f, ratio - 1 %+.4f, tolerance %.3f\n", label.c_str(),
                 pair.ray.penumbra[channel], pair.path.penumbra[channel], penumbra, kPenumbraTolerance);
     check(std::fabs(penumbra) <= kPenumbraTolerance,
@@ -240,10 +240,10 @@ void checkAgreement(Pair const& pair, Fixture const& fixture) {
 }
 
 void checkGlassTransmittance(Pair const& glass, Pair const& panel) {
-  for (std::size_t channel = 0; channel < kChannels; ++channel) {
-    std::string const label = "glass over panel, channel " + std::to_string(channel) + ": ";
-    double const ray = glass.ray.lit[channel] / panel.ray.lit[channel];
-    double const path = glass.path.lit[channel] / panel.path.lit[channel];
+  for (auto channel = std::size_t{0}; channel < kChannels; ++channel) {
+    const auto label = "glass over panel, channel " + std::to_string(channel) + ": ";
+    const auto ray = glass.ray.lit[channel] / panel.ray.lit[channel];
+    const auto path = glass.path.lit[channel] / panel.path.lit[channel];
     std::printf("%s ray tracer %.4f, path tracer %.4f\n", label.c_str(), ray, path);
     check(ray >= kGlassRatioLow && ray <= kGlassRatioHigh,
           label + "the ray tracer's lit block is " + std::to_string(ray) + " of the panel's, in [0.90, 0.94]");
@@ -261,10 +261,10 @@ std::string fixtureText(std::string const& ribDir, std::string const& name) {
 // text fails a check, so a variant cannot silently render the unedited fixture.
 std::string withLines(std::string const& text, std::map<std::string, std::string> const& edits,
                       std::string const& label) {
-  std::map<std::string, bool> found;
-  std::istringstream in(text);
-  std::ostringstream out;
-  std::string line;
+  auto found = std::map<std::string, bool>();
+  auto in = std::istringstream(text);
+  auto out = std::ostringstream();
+  auto line = std::string();
   while (std::getline(in, line)) {
     auto const edit = edits.find(line);
     if (edit == edits.end()) {
@@ -283,7 +283,7 @@ std::string withLines(std::string const& text, std::map<std::string, std::string
 }
 
 void writeFile(std::string const& path, std::string const& text) {
-  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  auto out = std::ofstream(path, std::ios::binary | std::ios::trunc);
   out << text;
 }
 
@@ -296,11 +296,11 @@ std::string drawsLine(std::string const& typeAndName, std::string const& value) 
 // The root-mean-square of ray's reading minus path's over the penumbra block,
 // every channel pooled.
 double penumbraRms(CroppedImage const& ray, CroppedImage const& path) {
-  double sum = 0.0;
-  for (uint32_t y = kPenumbra.y; y < kPenumbra.y + kPenumbra.height; ++y) {
-    for (uint32_t x = kPenumbra.x; x < kPenumbra.x + kPenumbra.width; ++x) {
-      for (std::size_t channel = 0; channel < kChannels; ++channel) {
-        double const difference = channelOf(ray.at(x, y), channel) - channelOf(path.at(x, y), channel);
+  auto sum = 0.0;
+  for (auto y = kPenumbra.y; y < kPenumbra.y + kPenumbra.height; ++y) {
+    for (auto x = kPenumbra.x; x < kPenumbra.x + kPenumbra.width; ++x) {
+      for (auto channel = std::size_t{0}; channel < kChannels; ++channel) {
+        const auto difference = channelOf(ray.at(x, y), channel) - channelOf(path.at(x, y), channel);
         sum += difference * difference;
       }
     }
@@ -309,8 +309,8 @@ double penumbraRms(CroppedImage const& ray, CroppedImage const& path) {
 }
 
 void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir, Pair const& sphere) {
-  std::string const name = "rayarealight_draws";
-  std::string const text =
+  const auto name = std::string("rayarealight_draws");
+  const auto text =
       withLines(fixtureText(ribDir, kSphereFixture),
                 {{kDisplayLine, displayLine(name)}, {kDrawsLine, drawsLine("integer lightsamples", "4")}}, "draws");
   const auto croppedText = croppedRib(text, kCrop);
@@ -325,7 +325,7 @@ void checkMoreDrawsSitCloser(std::string const& gman, std::string const& ribDir,
     return;
   }
   const auto fewRms = penumbraRms(fewImage, sphere.path.image);
-  double const manyRms = penumbraRms(sphere.ray.image, sphere.path.image);
+  const auto manyRms = penumbraRms(sphere.ray.image, sphere.path.image);
   std::printf("penumbra rms against the path tracer: 4 draws %.4f, 64 draws %.4f, ratio %.4f\n", fewRms, manyRms,
               manyRms / fewRms);
   check(manyRms <= kDrawsErrorShare * fewRms,
@@ -421,10 +421,10 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
 void runDefault(std::string const& gman, std::string const& ribDir) { checkDrawCountOption(gman, ribDir); }
 
 void runStatistical(std::string const& gman, std::string const& ribDir) {
-  std::map<std::string, Pair> pairs;
-  for (Fixture const& fixture : {Fixture{"rayarealight_sphere", true}, Fixture{"rayarealight_disk", true},
-                                 Fixture{"rayarealight_panel", true}, Fixture{"rayarealight_glass", false}}) {
-    Pair& pair = pairs[fixture.name];
+  auto pairs = std::map<std::string, Pair>();
+  for (auto const& fixture : {Fixture{"rayarealight_sphere", true}, Fixture{"rayarealight_disk", true},
+                              Fixture{"rayarealight_panel", true}, Fixture{"rayarealight_glass", false}}) {
+    auto& pair = pairs[fixture.name];
     if (!renderPair(gman, ribDir, fixture.name, pair)) {
       continue;
     }
@@ -448,8 +448,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir> [%s]\n", argv[0], kStatisticalFlag);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   if (statistical) {
     runStatistical(gman, ribDir);

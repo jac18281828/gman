@@ -214,7 +214,7 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
   const auto origin = gman::offsetOrigin(P, Ng, R, surfaceMagnitude);
   const auto ray = GMANRay(origin, R, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
-  GMANRayPrimitive const* hitPrimitive = nullptr;
+  auto hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
     return background;
   }
@@ -319,7 +319,7 @@ GMANRaytraceRenderer::~GMANRaytraceRenderer() = default;
 
 GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray) const {
   auto result = RayHit();
-  GMANRayPrimitive const* hitPrimitive = nullptr;
+  auto hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   if (bvh.nearestHit(ray, result.hit, hitPrimitive)) {
     result.primitive = hitPrimitive;
   }
