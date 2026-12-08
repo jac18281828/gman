@@ -20,12 +20,12 @@
 
 /*
  * A dome light is shadowed wherever diffuse() runs with an occluder whose
- * domeLightSamples() is positive. A Lambert surface under radiance L reflects its albedo
- * times L times V, where V is the cosine-weighted fraction of the dome light
- * that is visible about the shading normal. The test measures V in process and
- * compares it with the closed form for a floor point beside a vertical wall of
- * height h and half-width W, with d the distance from the plane of the wall and
- * x the position along it:
+ * domeLightSamples() is positive. A Lambert surface under radiance L reflects
+ * its albedo times L times V, where V is the cosine-weighted fraction of the
+ * dome light that is visible about the shading normal. The test measures V in
+ * process and compares it with the closed form for a floor point beside a
+ * vertical wall of height h and half-width W, with d the distance from the
+ * plane of the wall and x the position along it:
  *
  *   s = sqrt(d^2 + h^2), Fc(a) = (atan(a / d) - (d / s) atan(a / s)) / 2 pi,
  *   V = 1 - Fc(W - x) - Fc(W + x).
@@ -48,10 +48,11 @@
  * beside a wall, with and without an area light under the floor.
  *
  * Option "raytracer" "integer lightsamples" sets the number of dome light rays.
- * An invalid value logs a warning and the default applies. Option "raytracer"
- * "integer arealightsamples" sets no count. One warning that names lightsamples is
- * logged when a frame names it. The image is the same at any worker count. With the
- * radiosity pass on, the indirect term uses the ray count of lightsamples.
+ * A warning is logged for an invalid value, and the default applies. Option
+ * "raytracer" "integer arealightsamples" sets no count. One warning that names
+ * lightsamples is logged when a frame names it. The image is the same at any
+ * worker count. With the radiosity pass on, the indirect term uses the ray count
+ * of lightsamples.
  */
 
 #include <algorithm>

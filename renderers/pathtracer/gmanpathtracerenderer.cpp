@@ -325,14 +325,15 @@ GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit con
   return running.colour;
 }
 
-// Chooses one emitter at the shading point p and returns true. Returns false,
-// with chosen and pj unchanged, when no emitter has positive weight at p or the
-// total weight is not finite.
+// Chooses one emitter at the shading point p and returns true.
 //
 // chosen is set to the index of the selected emitter, and pj to its
 // probability, which is its weight divided by the total weight. The choice uses
 // the random number at dimension 2 + 5k of the path, with k the index of the
 // vertex.
+//
+// Returns false, with chosen and pj unchanged, when no emitter has positive
+// weight at p or the total weight is not finite.
 //
 // scope holds one on/off flag per emitter for the light list of the shading
 // point (see emitterScope). primitive is the primitive of the shading point.
@@ -429,8 +430,8 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
 }
 
 // Next-event estimation at a scattering vertex. Returns the shadowed
-// contribution of one light sample to L, scaled by the throughput beta of the
-// path.
+// contribution of one light sample to the radiance L of the path, scaled by the
+// throughput beta of the path.
 //
 // closure is the BSDF at the shading point, and wo is the direction back along
 // the incoming ray. k is the index of the vertex in the path. misEnabled is
@@ -440,8 +441,8 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
 // choice, because no light from a primitive reaches a point on that primitive.
 //
 // chooseLight selects one emitter from scope. The direction toward it is drawn
-// from (u1, u2) at dimension 3 + 5k, which is reserved for this draw and
-// distinct from the fixed preview draw of chooseLight.
+// from the random pair (u1, u2) at dimension 3 + 5k, which is reserved for this
+// draw and distinct from the fixed preview draw of chooseLight.
 //
 // The result is black when no emitter has positive weight, when the pdf of the
 // draw is 0 or when the closure is black toward the draw.
@@ -792,7 +793,7 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 // Traces one path from cameraRay.
 //
 // A vertex adds the ambient composite of its eye-chain run and the Le of an
-// emitter hit, weighted by emitterHitWeight. The path then either passes
+// emitter hit, weighted by gman::emitterHitWeight. The path then either passes
 // straight through (coverage) or scatters. A scattering vertex evaluates
 // next-event estimation with one emitter chosen from those that its scope
 // includes. It then samples a BSDF bounce, with Russian roulette.

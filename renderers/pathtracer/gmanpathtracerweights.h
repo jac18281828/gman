@@ -125,8 +125,9 @@ EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, b
 // Otherwise it is the value of emitterHitWeight. For eligible that is 1. For
 // weighted it is the power heuristic between the density of the departing draw
 // (pBsdf) and the density with which next-event estimation would have drawn the
-// same direction (pLight), or 0 when misEnabled is false. With MIS enabled,
-// this weight and the weight of next-event estimation sum to 1.
+// same direction (pLight), or 0 when misEnabled is false. With multiple
+// importance sampling enabled, this weight and the weight of next-event
+// estimation sum to 1.
 RtFloat escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, RtFloat pBsdf,
                      RtFloat pLight);
 

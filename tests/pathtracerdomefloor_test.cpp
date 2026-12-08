@@ -25,7 +25,8 @@
  * Scene 1: the light list of the floor includes the dome light and a distant
  * light of equal radiance, and the list of a clear card includes a pointlight.
  * The mean radiance is rho * L from the dome light plus the term of the distant
- * light, because the pointlight has no share of the light choice at the floor.
+ * light, because the scope of the floor excludes the pointlight, so its
+ * probability in the light choice at the floor is 0.
  *
  * Scene 2: the light list of the floor includes the distant light alone, and
  * the list of the card includes the dome light. The mean radiance is the
@@ -33,7 +34,7 @@
  *
  * Scene 3: the light list of the floor includes the dome light, and a black
  * wall stands beside the floor. The mean radiance is rho * L * V, with V the
- * visible share of the cosine-weighted sky of the dome light, in closed form.
+ * visible fraction of the cosine-weighted sky of the dome light, in closed form.
  */
 
 #include <cmath>
@@ -130,7 +131,7 @@ double lateralFactor(double a, double d, double h) {
   return (std::atan(a / d) - (d / s) * std::atan(a / s)) / (2.0 * std::numbers::pi);
 }
 
-// The visible share of a floor point's cosine-weighted sky, with a wall of
+// The visible fraction of a floor point's cosine-weighted sky, with a wall of
 // height h and half-width halfWidth standing on the floor at distance d and the
 // point at lateral offset x.
 double openSky(double d, double h, double halfWidth, double x) {
@@ -173,8 +174,8 @@ struct Residuals {
   std::vector<double> expected[3];
 };
 
-// Each measured pixel's residual against expected(px, py), a colour, per
-// channel.
+// expected(px, py) is a colour. The residual of each measured pixel is taken
+// against it, per channel.
 template <typename Expected> Residuals residualsAgainst(GMANFrameBuffer const& frameBuffer, Expected const& expected) {
   auto view = exposureView(kFloorResolution);
   auto result = Residuals();
@@ -270,13 +271,13 @@ void checkPointlightWouldTakeMostOfTheChoice() {
   const auto shareAtFloor =
       gman::lightChoiceProbability(emitters, atFloor, farCorner, floorPrimitive, pointIndex, lightWeight);
   std::printf(
-      "pointlight on the card: share of the light choice at the far corner of the floor %.6f under a scope that "
+      "pointlight on the card: probability of choosing it at the far corner of the floor %.6f under a scope that "
       "includes it, at least %.1f; %.6f under the scope of the floor\n",
       static_cast<double>(share), static_cast<double>(kPointShareAtLeast), static_cast<double>(shareAtFloor));
   check(share >= kPointShareAtLeast,
-        "pointlight on the card: under a scope that includes it, its share of the light choice is most of the choice");
+        "pointlight on the card: under a scope that includes it, the probability of choosing it is at least 0.8");
   check(shareAtFloor == 0.0f,
-        "pointlight on the card: the scope of the floor excludes it, so its share of the light choice is 0");
+        "pointlight on the card: the scope of the floor excludes it, so the probability of choosing it is 0");
 }
 
 void testDistantAloneBesideADomeOffTheFloor(bool misEnabled) {

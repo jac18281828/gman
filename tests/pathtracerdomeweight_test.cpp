@@ -19,11 +19,12 @@
  */
 
 /*
- * The test evaluates escapeWeight for every eligibility, path state and MIS
- * setting. It checks that escapeWeight and the weight of next-event estimation
- * sum to 1, and that a dome light beside a distant light has the expected share
- * of the light choice under a scope that includes it and under one that
- * excludes it. No frame is rendered. The functions under test are declared in
+ * The test evaluates escapeWeight for every eligibility, path state and
+ * multiple importance sampling setting. It checks that escapeWeight and the
+ * weight of next-event estimation sum to 1, and that a dome light beside a
+ * distant light has the expected probability in the light choice under a scope
+ * that includes it and under one that excludes it. No frame is rendered. The
+ * functions under test are declared in
  * renderers/pathtracer/gmanpathtracerweights.h and defined in
  * gmanpathtracerenderer.cpp.
  */

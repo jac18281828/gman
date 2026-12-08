@@ -5059,12 +5059,12 @@ set_tests_properties(pathtracermisweight PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# The test evaluates escapeWeight for every eligibility, path state and MIS
-# setting. It checks that escapeWeight and the weight of next-event estimation
-# sum to 1. It also checks the share of the light choice that a dome light has
-# beside a distant light, under a scope that includes the dome light and under
-# one that excludes it. No frame is rendered. See
-# tests/pathtracerdomeweight_test.cpp.
+# The test evaluates escapeWeight for every eligibility, path state and multiple
+# importance sampling (MIS) setting. It checks that escapeWeight and the weight
+# of next-event estimation sum to 1. It also checks the probability that a dome
+# light has in the light choice beside a distant light, under a scope that
+# includes the dome light and under one that excludes it. No frame is rendered.
+# See tests/pathtracerdomeweight_test.cpp.
 add_executable(gman_pathtracerdomeweight pathtracerdomeweight_test.cpp)
 target_link_libraries(gman_pathtracerdomeweight PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 
@@ -5074,12 +5074,13 @@ set_tests_properties(pathtracerdomeweight PROPERTIES
   TIMEOUT 30)
 
 # Path-traced pixel values under a dome light. A matte sphere under the open dome
-# light has mean rho * L, with MIS on and off. A mirror sphere has Kr * Cs * L
-# when its light list includes the dome light and 0 when it excludes it. A
-# camera ray that reflects off two mirror spheres has (Kr * Cs)^2 * L when the
-# list of the last sphere includes the dome light and 0 when it excludes it.
-# With a clear card filling the view, every pixel is the background. Inside a
-# closed shell, every pixel is 0. See tests/pathtracerdome_test.cpp.
+# light has mean rho * L, with multiple importance sampling (MIS) on and off. A
+# mirror sphere has Kr * Cs * L when its light list includes the dome light and
+# 0 when it excludes it. A camera ray that reflects off two mirror spheres has
+# (Kr * Cs)^2 * L when the list of the last sphere includes the dome light and
+# 0 when it excludes it. With a clear card filling the view, every pixel is the
+# background. Inside a closed shell, every pixel is 0. See
+# tests/pathtracerdome_test.cpp.
 add_executable(gman_pathtracerdome pathtracerdome_test.cpp)
 target_link_libraries(gman_pathtracerdome PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)
@@ -5091,14 +5092,15 @@ set_tests_properties(pathtracerdome PROPERTIES
   LABELS unit
   TIMEOUT 60)
 
-# Path-traced radiance at a floor of reflectance 0.5 under a dome light, with MIS
-# on and off. With the dome light and a distant light in the light list of the
-# floor, and a pointlight in the list of a clear card, the mean is rho * L from
-# the dome light plus the distant term, because the pointlight has no share of
-# the light choice. With the distant light alone in the list of the floor and
-# the dome light in the list of the card, the mean is the distant term alone.
-# Beside a black wall, with the dome light in the list of the floor, the mean is
-# rho * L * V in closed form. See tests/pathtracerdomefloor_test.cpp.
+# Path-traced radiance at a floor of reflectance 0.5 under a dome light, with
+# multiple importance sampling (MIS) on and off. With the dome light and a
+# distant light in the light list of the floor, and a pointlight in the list of
+# a clear card, the mean is rho * L from the dome light plus the distant term,
+# because the scope of the floor excludes the pointlight, so its probability in
+# the light choice is 0. With the distant light alone in the list of the floor
+# and the dome light in the list of the card, the mean is the distant term
+# alone. Beside a black wall, with the dome light in the list of the floor, the
+# mean is rho * L * V in closed form. See tests/pathtracerdomefloor_test.cpp.
 add_executable(gman_pathtracerdomefloor pathtracerdomefloor_test.cpp)
 target_link_libraries(gman_pathtracerdomefloor PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)

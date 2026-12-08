@@ -54,14 +54,16 @@
  * A path carries a throughput beta (initially white) and a radiance L
  * (initially black). At each hit on an eligible area-light primitive (one that
  * gman::emitters lists), the path first adds beta times the emitter radiance Le
- * times emitterHitWeight, unless the eligibility of the hit is suppressed (see
- * EmitterHitEligibility) or the surface faces away from the ray. The path then
- * either passes straight through (coverage) or scatters. A scattering vertex
- * evaluates next-event estimation against one emitter chosen by its
- * contribution. It then samples the BSDF of the surface (gman::bsdf) for the
- * next direction, with Russian roulette from the fourth vertex on. An escaped
- * ray ends the path and adds beta times the background. Once the path has
- * scattered, an escaped ray also adds the dome light term described below.
+ * times gman::emitterHitWeight, the weight of the hit under multiple importance
+ * sampling. Nothing is added when the eligibility of the hit is suppressed (see
+ * gman::EmitterHitEligibility in gmanpathtracerweights.h) or the surface faces
+ * away from the ray. The path then either passes straight through (coverage)
+ * or scatters. A scattering vertex evaluates next-event estimation against one
+ * emitter chosen by its contribution. It then samples the BSDF of the surface
+ * (gman::bsdf) for the next direction, with Russian roulette from the fourth
+ * vertex on. An escaped ray ends the path and adds beta times the background.
+ * Once the path has scattered, an escaped ray also adds the dome light term
+ * described below.
  *
  * The emitter set is gman::emitters(world), built once at the top of render().
  * An ambientlight is not an emitter. A surface receives direct light only from
@@ -90,11 +92,12 @@
  * closed shell it is 0.
  *
  * At each vertex, next-event estimation chooses one emitter from those that the
- * light list of the vertex includes. A vertex whose light list includes the dome
- * light has the dome light among the candidates, and the weight of the dome light
- * in the choice is lightChoiceWeight. When the dome light is chosen, the
- * direction is drawn uniformly over the sphere and the contribution is weighted
- * by the power heuristic against the density of the BSDF.
+ * light list of the vertex includes. A vertex whose light list includes the
+ * dome light has the dome light among the candidates. The weight of the dome
+ * light in the choice is gman::lightChoiceWeight (see gmanemitter.h). When the
+ * dome light is chosen, the direction is drawn uniformly over the sphere. The
+ * contribution is weighted by the power heuristic against the density of the
+ * BSDF.
  *
  * A path that escapes straight after a non-delta bounce adds the dome light
  * term with the complementary weight. The two weights sum to 1, so the
@@ -103,12 +106,12 @@
  * with weight 1 where the light list of the last delta vertex includes it.
  *
  * The dome light term is 0 where the light list of the last scattering vertex
- * excludes the dome light. It is also 0 after a delta transmission that comes
- * after a non-delta bounce, because the shadow ray of that bounce already
- * includes the contribution of the dome light through the transmitting surface.
- * A camera ray that escapes before its path scatters returns the background
- * with coverage 1 - beta, so Option "background" sets the backdrop. The escape
- * term uses no random number.
+ * excludes the dome light. It is also 0 after one or more delta transmissions
+ * that come immediately after a non-delta bounce, because the shadow ray of
+ * that bounce already includes the contribution of the dome light through the
+ * transmitting surfaces. A camera ray that escapes before its path scatters
+ * returns the background with coverage 1 - beta, so Option "background" sets
+ * the backdrop. The escape term uses no random number.
  *
  * Option "pathtracer" "integer samples" is the pattern size of each slot and
  * its maximum path count. With PixelVariance 0 every slot traces that many
@@ -149,28 +152,29 @@
  * after a non-delta bounce, in next-event estimation or as an emitter. A run
  * behind a partly opaque layer, through glass, past the trace depth of the ray
  * tracer or weighted by Russian roulette is right on average rather than per
- * path. Option "pathtracer" "string ambient" is removed. Setting it logs one
- * warning that names the option, and the scene renders as if the option were
- * absent.
+ * path. Option "pathtracer" "string ambient" is removed. One warning that names
+ * the option is logged when a scene sets it, and the scene renders as if the
+ * option were absent.
  *
  * Option "pathtracer" "string denoise" ["atrous"] filters the resolved image
  * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter. The
  * filter is the last step of the frame, before exposure, the imager and
- * quantization. It is off by default. An absent value or "none" computes no
- * guide and writes the image that an unfiltered render writes. Any other value
- * logs one warning and renders without the filter. The first hit of every
- * camera ray supplies two guides: its albedo (from gman::albedo) and its normal
- * (in camera space, facing the camera). Both guides resolve through the pixel
- * filter beside the colour. The paths of a pilot add nothing to either guide.
+ * quantization. It is off by default. With an absent value or "none", no guide
+ * is computed and the image equals an unfiltered render. Any other value is
+ * reported in one warning, and the render proceeds without the filter. The
+ * first hit of every camera ray supplies two guides: its albedo (from
+ * gman::albedo) and its normal (in camera space, facing the camera). Both
+ * guides resolve through the pixel filter beside the colour. The paths of a
+ * pilot add nothing to either guide.
  *
  * Option "pathtracer" "integer denoiseiterations" is the level count, 5 by
  * default and at least 1. "float denoisecolor", "float denoisenormal" and
  * "float denoisealbedo" are the sigmas of the three weights, each finite and
  * positive. The defaults are 0.5 for the normal, 0.2 for the albedo and, for
  * the colour, the lower median of the positive colour norms in the image. An
- * invalid value logs one warning and the default applies. One info line reports
- * the parameters that the filter used, the colour sigma included. Alpha and
- * depth are unchanged from the sampling stage.
+ * invalid value is reported in one warning, and the default applies. The
+ * parameters used by the filter, the colour sigma included, appear in one info
+ * line. Alpha and depth are unchanged from the sampling stage.
  */
 class GMAN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
