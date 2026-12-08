@@ -43,11 +43,11 @@
  * floor's up-facing side and L on its open back. The ray tracer reads rho L on
  * a sphere, and rho L V on every pixel of a floor beside a wall, with and
  * without an area light under the floor. Option "raytracer" "integer
- * lightsamples" sets the dome's rays, an invalid one warns and takes the
- * default, Option "raytracer" "integer arealightsamples" sets none of the
- * counts and logs one warning naming lightsamples in its place, and the image
- * holds at any worker count. With the radiosity pass on, the indirect term
- * follows lightsamples.
+ * lightsamples" sets the rays of a dome light. An invalid value logs a warning
+ * and sets the default. Option "raytracer" "integer arealightsamples" sets no
+ * count. A frame that names it logs one warning that names lightsamples in its
+ * place. The image holds at any worker count. With the radiosity pass on, the
+ * indirect term follows lightsamples.
  */
 
 #include <algorithm>
@@ -802,7 +802,8 @@ void checkOption() {
       {"negative", integers({-3}), std::nullopt},
       {"empty", integers({}), std::nullopt},
       {"float", GMANOptions::NamedOptionValue{std::vector<RtFloat>{8.0f}}, std::nullopt},
-      {"arealightsamples", std::nullopt, integers({16})},
+      {"arealightsamples 16", std::nullopt, integers({16})},
+      {"arealightsamples 64", std::nullopt, integers({64})},
   };
   auto rendered = std::vector<Rendered>();
   for (auto const& variant : variants) {
@@ -818,13 +819,17 @@ void checkOption() {
     check(occurrences(rendered[i].log, kInvalidWarning) == 1, label + " logs the invalid-value warning once");
     check(occurrences(rendered[i].log, kUnsupportedWarning) == 0, label + " logs no unsupported-option warning");
   }
-  check(samePixels(rendered[7].pixels, absent.pixels),
-        "option: arealightsamples 16 alone renders the dome frame as an absent option does");
-  check(occurrences(rendered[7].log, kUnsupportedWarning) == 1,
-        "option: arealightsamples 16 logs the unsupported-option warning once");
-  check(occurrences(rendered[7].log, kInvalidWarning) == 0,
-        "option: arealightsamples 16 logs no invalid-value warning");
-  check(occurrences(absent.log, kUnsupportedWarning) == 0 && occurrences(absent.log, kInvalidWarning) == 0,
+  for (auto i = std::size_t{7}; i < rendered.size(); ++i) {
+    const auto label = std::string("option: ") + variants[i].label;
+    check(samePixels(rendered[i].pixels, absent.pixels),
+          label + " alone renders the dome frame as an absent option does");
+    check(occurrences(rendered[i].log, kUnsupportedWarning) == 1, label + " logs the unsupported-option warning once");
+    check(occurrences(rendered[i].log, "arealightsamples") == 1, label + " logs one line that names the option");
+    check(occurrences(rendered[i].log, kInvalidWarning) == 0, label + " logs no invalid-value warning");
+    check(occurrences(rendered[i].log, "gmanraytracer: lightsamples area 4, dome 16") == 1,
+          label + " logs area 4, dome 16");
+  }
+  check(occurrences(absent.log, "arealightsamples") == 0 && occurrences(absent.log, kInvalidWarning) == 0,
         "option: an absent option logs no warning");
 
   check(occurrences(absent.log, "gmanraytracer: lightsamples area 4, dome 16") == 1,
@@ -833,8 +838,6 @@ void checkOption() {
         "option: lightsamples 16 logs area 16, dome 16");
   check(occurrences(rendered[2].log, "gmanraytracer: lightsamples area 4, dome 4") == 1,
         "option: lightsamples 4 logs area 4, dome 4");
-  check(occurrences(rendered[7].log, "gmanraytracer: lightsamples area 4, dome 16") == 1,
-        "option: arealightsamples 16 logs area 4, dome 16");
 
   const auto options = frameOptions(kOptionResolution, static_cast<RtInt>(kFewRays));
   const auto serial = renderLogged(world, options, kOptionResolution, kOneWorker);

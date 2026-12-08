@@ -419,8 +419,8 @@ std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named)
   return static_cast<std::uint32_t>(integers->front());
 }
 
-// Logs one warning when options holds Option "raytracer" "arealightsamples",
-// whatever its value. The option sets no count.
+// Logs one warning when options holds the unsupported option that the warning
+// names, whatever its value. That option sets no count.
 void warnOfUnsupportedOption(GMANOptions const& options) {
   if (options.getNamedOption("raytracer", "arealightsamples") == nullptr) {
     return;
@@ -428,9 +428,9 @@ void warnOfUnsupportedOption(GMANOptions const& options) {
   warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is no longer supported; use \"lightsamples\".");
 }
 
-// The counts options names: Option "raytracer" "integer lightsamples", at least
-// 1, sets both. Anything else, including a value of another type, logs a
-// warning and answers each kind's default.
+// The area and dome counts for options. Option "raytracer" "integer
+// lightsamples", at least 1, sets both. A value below 1, an empty array or
+// another type logs one warning and sets both counts to their defaults.
 LightSamples lightSamples(GMANOptions const& options) {
   auto samples = LightSamples();
   warnOfUnsupportedOption(options);

@@ -58,11 +58,11 @@ class IndirectPass;
 } // namespace gman
 
 /*
- * The area emitters a render lights every shading point from, and how many
- * draws each takes there. The count is Option "raytracer" "integer
- * lightsamples", 4 by default; a value below 1 or one that is not an integer
- * logs a warning once and takes the default. emitters holds area emitters
- * only.
+ * The area emitters a render lights every shading point from, and the draws
+ * on each emitter at a point. The draw count is Option "raytracer" "integer
+ * lightsamples", with a default of 4. A value below 1 or one that is not an
+ * integer logs one warning and sets the count to the default. emitters holds
+ * area emitters only.
  */
 struct GMANAreaLights {
   std::vector<gman::Emitter> emitters;
@@ -278,8 +278,8 @@ public:
    * The same option sets the shadow rays to each dome light at a point, with
    * its own default of 16: the dome is shaded through its shader's own
    * illuminance loop too, and the radiosity pass's direct light takes the
-   * same count. A value below 1, or one that is not an integer, warns and
-   * takes both defaults.
+   * same count. A value below 1 or one that is not an integer logs one warning
+   * and sets both counts to their defaults.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       const GMANOptions& options, const GMANAttributes& attributes);

@@ -27,11 +27,11 @@
  *
  * Without arguments beyond the gman binary and the fixture directory, the test
  * checks Option "raytracer" "integer lightsamples" on copies of the sphere
- * fixture: it changes the draws only through its value, and a value below 1 or
- * one that is not an integer takes the default of 4. Option "raytracer"
- * "integer arealightsamples" sets no draws: a copy that names it, valid or
- * not, renders as one that omits it and logs one warning naming lightsamples
- * in its place.
+ * fixture. The draws change only through its value. A value below 1 or one
+ * that is not an integer sets the draws to the default of 4. Option "raytracer"
+ * "integer arealightsamples" sets no draws. A copy that names it, valid or
+ * not, renders as a copy that omits it. Each such copy logs one warning that
+ * names lightsamples in its place.
  *
  * With --statistical, each fixture renders under both renderers and the ray
  * tracer's mean over a lit block and over the blocker's penumbra agrees with
@@ -370,6 +370,7 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
       {"float", drawsLine("float lightsamples", "8")},
       {"unsupported", drawsLine(unsupported, "16")},
       {"unsupportedWithFour", drawsLine(unsupported, "16") + "\n" + drawsLine(integer, "4")},
+      {"unsupportedWithSixteen", drawsLine(unsupported, "4") + "\n" + drawsLine(integer, "16")},
       {"unsupportedZero", drawsLine(unsupported, "0")},
   };
   auto renders = std::map<std::string, Render>();
@@ -391,6 +392,8 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
         "draw count: arealightsamples 16 alone renders as an absent option does");
   check(sameImage(renders["unsupportedWithFour"].image, four),
         "draw count: arealightsamples 16 beside lightsamples 4 renders as 4 draws do");
+  check(sameImage(renders["unsupportedWithSixteen"].image, sixteen),
+        "draw count: arealightsamples 4 beside lightsamples 16 renders as 16 draws do");
   check(sameImage(renders["unsupportedZero"].image, absent),
         "draw count: arealightsamples 0 alone renders as an absent option does");
 
@@ -399,7 +402,10 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
     const auto named = variant.drawsOption.find("arealightsamples") != std::string::npos;
     check(occurrences(output, kUnsupportedWarning) == (named ? 1u : 0u),
           std::string("draw count ") + variant.label +
-              ": the unsupported-option warning prints once if and only if arealightsamples is named");
+              ": the unsupported-option warning is logged once if and only if arealightsamples is named");
+    check(occurrences(output, "arealightsamples") == (named ? 1u : 0u),
+          std::string("draw count ") + variant.label +
+              ": one line of the log names arealightsamples if and only if it is named");
   }
   for (auto const* label : {"zero", "negative", "float"}) {
     check(occurrences(renders[label].output, kInvalidWarning) == 1,
