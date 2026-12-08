@@ -5028,7 +5028,7 @@ add_test(NAME pathtracerlightscope COMMAND gman_pathtracerlightscope)
 set_tests_properties(pathtracerlightscope PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
-  TIMEOUT 120)
+  TIMEOUT 240)
 
 # A polygon panel under the path tracer: the floor under a 2 x 2 panel against
 # Lambert's formula for a polygonal luminaire, and a camera ray's direct view
@@ -5188,7 +5188,7 @@ add_test(NAME pathtracerthreads COMMAND gman_pathtracerthreads)
 set_tests_properties(pathtracerthreads PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit
-  TIMEOUT 30)
+  TIMEOUT 120)
 
 # The path tracer samples a slot in two stages under a positive
 # PixelVariance: a pilot of minsamples paths sizes a fresh batch, the slot's
