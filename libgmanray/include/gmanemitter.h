@@ -257,7 +257,8 @@ GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFl
 
 // The weight of emitter in the light choice of next-event estimation at p.
 //
-// A delta emitter has the weight of a fixed preview draw of GMANLight::sample().
+// A delta emitter has the mean channel of the radiance Cl of a fixed preview
+// draw of sample().
 //
 // An area emitter has the weight power / (4 max(d^2, r^2)), with d the distance
 // from p to its placed centre and r its bounding radius. This weight is

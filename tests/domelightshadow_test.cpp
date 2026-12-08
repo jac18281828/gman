@@ -19,8 +19,8 @@
  */
 
 /*
- * A dome light is shadowed wherever diffuse() runs with an occluder that
- * requests shadow rays. A Lambert surface under radiance L reflects its albedo
+ * A dome light is shadowed wherever diffuse() runs with an occluder whose
+ * domeLightSamples() is positive. A Lambert surface under radiance L reflects its albedo
  * times L times V, where V is the cosine-weighted fraction of the dome light
  * that is visible about the shading normal. The test measures V in process and
  * compares it with the closed form for a floor point beside a vertical wall of

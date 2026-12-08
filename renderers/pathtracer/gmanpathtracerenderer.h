@@ -52,9 +52,10 @@
  * interface.
  *
  * A path carries a throughput beta (initially white) and a radiance L
- * (initially black). At each hit on an area-light primitive, the path first adds
- * the emitter radiance Le times emitterHitWeight, unless the eligibility of the
- * hit is suppressed or the surface faces away from the ray. The path then
+ * (initially black). At each hit on an eligible area-light primitive (one that
+ * gman::emitters lists), the path first adds beta times the emitter radiance Le
+ * times emitterHitWeight, unless the eligibility of the hit is suppressed (see
+ * EmitterHitEligibility) or the surface faces away from the ray. The path then
  * either passes straight through (coverage) or scatters. A scattering vertex
  * evaluates next-event estimation against one emitter chosen by its
  * contribution. It then samples the BSDF of the surface (gman::bsdf) for the
@@ -62,16 +63,17 @@
  * ray ends the path and adds beta times the background. Once the path has
  * scattered, an escaped ray also adds the dome light term described below.
  *
- * The emitter set is gman::emitters(world), gathered once at the top of
- * render(). An ambientlight is not an emitter. A surface receives direct light
- * only from the emitters that its light list includes, as in the ray tracer.
- * RiIlluminate and the scope of a LightSource declared inside an attribute
- * block therefore determine which point, spot, distant and dome lights are
- * candidates for next-event estimation at each vertex. An area light
- * illuminates every surface, as in the ray tracer. The light reflected from another surface is
+ * The emitter set is gman::emitters(world), built once at the top of render().
+ * An ambientlight is not an emitter. A surface receives direct light only from
+ * the emitters that its light list includes, as in the ray tracer. RiIlluminate
+ * and the scope of a LightSource declared inside an attribute block therefore
+ * determine which point, spot, distant and dome lights are candidates for
+ * next-event estimation at each vertex. An area light illuminates every
+ * surface, as in the ray tracer. The light reflected from another surface is
  * the radiance of that surface: a light that the list of a surface excludes
- * still reaches it by the bounce off a surface that the light illuminates. A
- * non-finite path, with a NaN or infinite channel anywhere in its throughput,
+ * still reaches it by the bounce off a surface that the light illuminates.
+ *
+ * A non-finite path, with a NaN or infinite channel anywhere in its throughput,
  * radiance or coverage estimate, is dropped. It contributes zero to the sums of
  * the slot and is counted rather than filtered.
  *
@@ -89,10 +91,10 @@
  *
  * At each vertex, next-event estimation chooses one emitter from those that the
  * light list of the vertex includes. A vertex whose light list includes the dome
- * light has the dome light among the candidates, and the share of the dome light
- * in the choice is given by lightChoiceWeight. When the dome light is chosen,
- * the direction is drawn uniformly over the sphere and weighted by the power
- * heuristic against the density of the BSDF.
+ * light has the dome light among the candidates, and the weight of the dome light
+ * in the choice is lightChoiceWeight. When the dome light is chosen, the
+ * direction is drawn uniformly over the sphere and the contribution is weighted
+ * by the power heuristic against the density of the BSDF.
  *
  * A path that escapes straight after a non-delta bounce adds the dome light
  * term with the complementary weight. The two weights sum to 1, so the
@@ -124,17 +126,18 @@
  * traces what a PixelVariance of 0 traces. The image and the path count of each
  * slot are the same at every worker count.
  *
- * An ambientlight renders as the RenderMan ambient term, as in the ray tracer:
- * the Ka * ambient() of the shader, lit only by the ambient lights in the light
- * list of the hit primitive. The eye chain of a path is its camera ray's
- * straight run together with every straight run reached from it by delta
+ * An ambientlight renders as the RenderMan ambient term, as in the ray tracer.
+ * The term is the Ka * ambient() of the shader, lit only by the ambient lights
+ * in the light list of the hit primitive. The eye chain of a path is its camera
+ * ray's straight run together with every straight run reached from it by delta
  * scattering alone (a mirror or glass reflection or refraction). It ends at the
- * first non-delta bounce of the path. For each straight run on the eye chain,
- * the path adds once, whatever its coverage draws, the composite of the layers
- * along the run, composited as GMANRayTracer composites them: the
- * Os-premultiplied ambient Ci of each layer, weighted by the transmission of
- * the layers in front of it, times beta and the dielectric etaScale entering
- * the run.
+ * first non-delta bounce of the path.
+ *
+ * On the eye chain, the path adds the ambient composite of each straight run
+ * once, however the coverage draw falls. The composite is the one that
+ * GMANRayTracer computes: the Os-premultiplied ambient Ci of each layer along
+ * the run, weighted by the transmission of the layers in front of it. The path
+ * adds it times beta and the dielectric etaScale entering the run.
  *
  * The ambient Ci of a layer is gman::shade on a copy of its Appearance that
  * holds only its ambient lights, less gman::shade on a copy that holds none. A
@@ -182,7 +185,7 @@ private:
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
   // The emitters of the scene, gman::emitters(world): every delta light, dome
-  // light and eligible area light. They are gathered once at the top of
+  // light and eligible area light. They are built once at the top of
   // render(). A vertex chooses among the emitters that the light list of its hit
   // primitive includes, and every vertex includes the area lights.
   std::vector<gman::Emitter> emitters;
