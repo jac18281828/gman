@@ -44,9 +44,10 @@
  * a sphere, and rho L V on every pixel of a floor beside a wall, with and
  * without an area light under the floor. Option "raytracer" "integer
  * lightsamples" sets the dome's rays, an invalid one warns and takes the
- * default, the deprecated arealightsamples sets nothing of the dome's, and the
- * image holds at any worker count. With the radiosity pass on, the indirect
- * term follows lightsamples.
+ * default, Option "raytracer" "integer arealightsamples" sets none of the
+ * counts and logs one warning naming lightsamples in its place, and the image
+ * holds at any worker count. With the radiosity pass on, the indirect term
+ * follows lightsamples.
  */
 
 #include <algorithm>
@@ -163,8 +164,8 @@ constexpr double kPassLeastDifference = 1e-4;
 const auto kUp = GMANVector(0.0f, 1.0f, 0.0f);
 
 constexpr char const* kRenderLog = "domelightshadow_render.log";
-constexpr char const* kDeprecationWarning =
-    "gmanraytracer: Option \"raytracer\" \"arealightsamples\" is deprecated; use \"lightsamples\".";
+constexpr char const* kUnsupportedWarning =
+    "gmanraytracer: Option \"raytracer\" \"arealightsamples\" is no longer supported; use \"lightsamples\".";
 constexpr char const* kInvalidWarning = "gmanraytracer: Option \"raytracer\" \"lightsamples\" must be an integer of "
                                         "at least 1; using 4 for area lights and 16 for the dome.";
 
@@ -801,7 +802,7 @@ void checkOption() {
       {"negative", integers({-3}), std::nullopt},
       {"empty", integers({}), std::nullopt},
       {"float", GMANOptions::NamedOptionValue{std::vector<RtFloat>{8.0f}}, std::nullopt},
-      {"alias", std::nullopt, integers({4})},
+      {"arealightsamples", std::nullopt, integers({16})},
   };
   auto rendered = std::vector<Rendered>();
   for (auto const& variant : variants) {
@@ -815,14 +816,15 @@ void checkOption() {
     const auto label = std::string("option: lightsamples ") + variants[i].label;
     check(samePixels(rendered[i].pixels, absent.pixels), label + " renders as an absent option does");
     check(occurrences(rendered[i].log, kInvalidWarning) == 1, label + " logs the invalid-value warning once");
-    check(occurrences(rendered[i].log, kDeprecationWarning) == 0, label + " logs no deprecation warning");
+    check(occurrences(rendered[i].log, kUnsupportedWarning) == 0, label + " logs no unsupported-option warning");
   }
   check(samePixels(rendered[7].pixels, absent.pixels),
-        "option: arealightsamples 4 alone leaves the dome at its default, as an absent option renders");
-  check(occurrences(rendered[7].log, kDeprecationWarning) == 1,
-        "option: arealightsamples logs the deprecation warning once");
-  check(occurrences(rendered[7].log, kInvalidWarning) == 0, "option: arealightsamples 4 logs no invalid-value warning");
-  check(occurrences(absent.log, "deprecated") == 0 && occurrences(absent.log, kInvalidWarning) == 0,
+        "option: arealightsamples 16 alone renders the dome frame as an absent option does");
+  check(occurrences(rendered[7].log, kUnsupportedWarning) == 1,
+        "option: arealightsamples 16 logs the unsupported-option warning once");
+  check(occurrences(rendered[7].log, kInvalidWarning) == 0,
+        "option: arealightsamples 16 logs no invalid-value warning");
+  check(occurrences(absent.log, kUnsupportedWarning) == 0 && occurrences(absent.log, kInvalidWarning) == 0,
         "option: an absent option logs no warning");
 
   check(occurrences(absent.log, "gmanraytracer: lightsamples area 4, dome 16") == 1,
@@ -832,7 +834,7 @@ void checkOption() {
   check(occurrences(rendered[2].log, "gmanraytracer: lightsamples area 4, dome 4") == 1,
         "option: lightsamples 4 logs area 4, dome 4");
   check(occurrences(rendered[7].log, "gmanraytracer: lightsamples area 4, dome 16") == 1,
-        "option: arealightsamples 4 logs area 4, dome 16");
+        "option: arealightsamples 16 logs area 4, dome 16");
 
   const auto options = frameOptions(kOptionResolution, static_cast<RtInt>(kFewRays));
   const auto serial = renderLogged(world, options, kOptionResolution, kOneWorker);

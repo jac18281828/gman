@@ -419,34 +419,23 @@ std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named)
   return static_cast<std::uint32_t>(integers->front());
 }
 
-// The count the deprecated Option "raytracer" "integer arealightsamples"
-// names, when it names a valid one. A render that names the option at all
-// warns once of its deprecation, and an invalid value warns on top of that.
-std::optional<std::uint32_t> deprecatedAreaCount(GMANOptions const& options) {
-  auto const* const named = options.getNamedOption("raytracer", "arealightsamples");
-  if (named == nullptr) {
-    return std::nullopt;
+// Logs one warning when options holds Option "raytracer" "arealightsamples",
+// whatever its value. The option sets no count.
+void warnOfUnsupportedOption(GMANOptions const& options) {
+  if (options.getNamedOption("raytracer", "arealightsamples") == nullptr) {
+    return;
   }
-  warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is deprecated; use \"lightsamples\".");
-  const auto count = countOf(*named);
-  if (!count) {
-    warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" must be an integer of at least 1; using {}.",
-            kDefaultAreaLightSamples);
-  }
-  return count;
+  warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is no longer supported; use \"lightsamples\".");
 }
 
 // The counts options names: Option "raytracer" "integer lightsamples", at least
 // 1, sets both. Anything else, including a value of another type, logs a
-// warning and answers each kind's default, and still counts as set, so the
-// deprecated arealightsamples sets the area count only while lightsamples is
-// absent.
+// warning and answers each kind's default.
 LightSamples lightSamples(GMANOptions const& options) {
   auto samples = LightSamples();
-  const auto deprecated = deprecatedAreaCount(options);
+  warnOfUnsupportedOption(options);
   auto const* const named = options.getNamedOption("raytracer", "lightsamples");
   if (named == nullptr) {
-    samples.area = deprecated.value_or(kDefaultAreaLightSamples);
     return samples;
   }
   const auto count = countOf(*named);

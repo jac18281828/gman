@@ -169,11 +169,11 @@ Then change one thing at a time and render again. Each picture starts from the f
 | <img src="samples/poke/first.png" width="320" alt="a red plastic sphere on a tiled floor before a tiled blue wall"><br>**The start.** One distant light from the upper left: a hard shadow on the floor. | <img src="samples/poke/glass.png" width="320" alt="the sphere in glass"><br>**Glass.** Make the red sphere's surface `Surface "glass"`. The ray tracer bends the tiles of the wall and floor through the sphere, upside down. |
 | <img src="samples/poke/light.png" width="320" alt="the sphere lit from the right"><br>**Move the light.** `"from" [3 1 -3]` swings the light to the right and low: the shadow lengthens to the left and climbs the wall. | <img src="samples/poke/area.png" width="320" alt="the sphere under a disk area light"><br>**An area light.** Replace the distant light with the disk below, and the shadow goes soft. |
 
-An area light has size, so its shadow has a penumbra. `arealightsamples` sets the draws per light
-(4 by default): more draws mean less grain.
+An area light has size, so its shadow has a penumbra. `lightsamples` sets the shadow rays per shading point for
+area lights and the dome (4 for an area light by default): more rays mean less grain.
 
 ```
-Option "raytracer" "integer arealightsamples" [32]
+Option "raytracer" "integer lightsamples" [32]
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.2]
 AttributeBegin

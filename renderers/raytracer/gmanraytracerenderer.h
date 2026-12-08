@@ -59,12 +59,10 @@ class IndirectPass;
 
 /*
  * The area emitters a render lights every shading point from, and how many
- * draws each takes there. A render reads the count from
- * Option "raytracer" "integer lightsamples"; the default is 4, and a
- * value below 1 or one that is not an integer logs a warning once and uses
- * the default. The deprecated Option "raytracer" "integer arealightsamples"
- * sets this count alone, while lightsamples is absent, and warns of its
- * deprecation. emitters holds area emitters only.
+ * draws each takes there. The count is Option "raytracer" "integer
+ * lightsamples", 4 by default; a value below 1 or one that is not an integer
+ * logs a warning once and takes the default. emitters holds area emitters
+ * only.
  */
 struct GMANAreaLights {
   std::vector<gman::Emitter> emitters;
@@ -281,10 +279,7 @@ public:
    * its own default of 16: the dome is shaded through its shader's own
    * illuminance loop too, and the radiosity pass's direct light takes the
    * same count. A value below 1, or one that is not an integer, warns and
-   * takes both defaults. The deprecated
-   * Option "raytracer" "integer arealightsamples" warns of its deprecation
-   * and, while lightsamples is absent, sets the area lights' draws alone;
-   * lightsamples wins where both are set.
+   * takes both defaults.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       const GMANOptions& options, const GMANAttributes& attributes);
