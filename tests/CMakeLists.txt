@@ -4889,6 +4889,18 @@ set_tests_properties(emitter PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# A dome light is an infinite emitter: gman::emitters lists a dome on several
+# primitives once, sample draws it uniformly over the sphere with its radiance
+# unscaled, samplePoint places nothing and lightChoiceWeight weighs it pi times
+# its mean radiance at every point. See tests/emitterdome_test.cpp.
+add_executable(gman_emitterdome emitterdome_test.cpp)
+target_link_libraries(gman_emitterdome PRIVATE gman gman_ray)
+
+add_test(NAME emitterdome COMMAND gman_emitterdome)
+set_tests_properties(emitterdome PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # gman::sample draws an area emitter uniformly in the solid angle it subtends:
 # from hand-built receiving points, the pdf integrates to the share of draws
 # accepted, every draw's pdf equals lightSolidAnglePdf at the hit its ray
@@ -5045,6 +5057,52 @@ add_test(NAME pathtracermisweight COMMAND gman_pathtracermisweight)
 set_tests_properties(pathtracermisweight PROPERTIES
   LABELS unit
   TIMEOUT 30)
+
+# The weights that make the path tracer count a dome light once, called
+# directly: escapeWeight over every eligibility, path state and MIS setting, its
+# sum with next-event estimation's weight, and a dome's share of the light
+# choice beside a distant light under a scope that leaves it on and one that
+# leaves it off. See tests/pathtracerdomeweight_test.cpp.
+add_executable(gman_pathtracerdomeweight pathtracerdomeweight_test.cpp)
+target_link_libraries(gman_pathtracerdomeweight PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtracerdomeweight COMMAND gman_pathtracerdomeweight)
+set_tests_properties(pathtracerdomeweight PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
+# The path tracer lights with a dome light: a matte sphere under the open dome
+# reads rho * L with MIS on and off, a mirror sphere reads Kr * Cs * L where its
+# light list holds the dome and black where it leaves it off, a clear card shows
+# the background and never the dome, and a closed shell reads 0. See
+# tests/pathtracerdome_test.cpp.
+add_executable(gman_pathtracerdome pathtracerdome_test.cpp)
+target_link_libraries(gman_pathtracerdome PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_pathtracerdome gman_matte gman_mirror)
+
+add_test(NAME pathtracerdome COMMAND gman_pathtracerdome)
+set_tests_properties(pathtracerdome PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 60)
+
+# The path tracer counts a dome light once at a floor of reflectance 0.5, with
+# MIS on and off: the open floor under a dome and a distant light reads the
+# dome's rho * L plus the distant term while a pointlight on a clear card's list
+# takes no share of the choice, the floor whose list holds the distant light
+# alone reads the distant term alone, and the floor under the dome beside a black
+# wall reads rho * L * V in closed form. See tests/pathtracerdomefloor_test.cpp.
+add_executable(gman_pathtracerdomefloor pathtracerdomefloor_test.cpp)
+target_link_libraries(gman_pathtracerdomefloor PRIVATE gman gman_internal_headers
+  gman_raytracer_objects gman_pathtracer_objects)
+add_dependencies(gman_pathtracerdomefloor gman_matte)
+
+add_test(NAME pathtracerdomefloor COMMAND gman_pathtracerdomefloor)
+set_tests_properties(pathtracerdomefloor PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 120)
 
 # Veach's plates: a sharp GGX lobe under a large area light. MIS-on and
 # light-only sampling must converge to the same high-sample reference

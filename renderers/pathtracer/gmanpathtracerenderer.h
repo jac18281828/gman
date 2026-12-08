@@ -48,7 +48,7 @@
  * RenderMan API GMANPathtraceRenderer
  *
  * Unidirectional path tracing with next-event estimation over the point,
- * spot, distant and area lights in the scene, through the shared
+ * spot, distant, dome and area lights in the scene, through the shared
  * gman::Emitter interface. Every path carries a throughput beta, starting
  * white, and a radiance L, starting black; at each hit, before anything
  * else, an eligible area-light primitive the ray may still credit adds its
@@ -56,14 +56,15 @@
  * evaluates next-event estimation against one emitter chosen by its
  * contribution, then samples the surface's own BSDF (gman::bsdf) for its
  * next direction, subject to Russian roulette from its fourth vertex on. An
- * escaped ray adds beta times the background and ends the path. The emitter
- * set is gman::emitters(world), gathered once at the top of render(); an
+ * escaped ray adds beta times the background, plus the dome lights a path that
+ * has scattered finds, and ends the path. The emitter set is
+ * gman::emitters(world), gathered once at the top of render(); an
  * ambientlight is no emitter. A surface takes direct light only from the
  * emitters its own light list leaves on, as the ray tracer lights it, so
  * RiIlluminate and the scope of a LightSource declared inside an attribute
- * block decide which point, spot and distant lights next-event estimation
- * draws at each vertex; an area light lights every surface, as it does under
- * the ray tracer. The light another surface reflects is that surface's own
+ * block decide which point, spot, distant and dome lights next-event
+ * estimation draws at each vertex; an area light lights every surface, as it
+ * does under the ray tracer. The light another surface reflects is that surface's own
  * radiance: a light a surface leaves off still reaches it by the bounce off a
  * surface that light lights. A non-finite path -- a NaN or infinite channel
  * anywhere in its throughput, radiance or coverage estimate -- is dropped: it
@@ -75,6 +76,22 @@
  * worker that runs it. Every random draw is a pure function of its slot, so
  * the image, its alpha, its depth and droppedPathCount() are the same at
  * every worker count.
+ *
+ * A domelight is a uniform radiance L over the sphere at infinity, and the
+ * path tracer lights with it physically: under an open dome a Lambert surface
+ * of reflectance rho reads rho * L, a closed shell reads 0 and a mirror reads
+ * its reflectance times L. Next-event estimation draws the dome uniformly over
+ * the sphere at the vertices whose light list holds it, weighted by the power
+ * heuristic against the BSDF's own density; a path that escapes straight after
+ * a non-delta bounce adds the dome at the complementary weight, so the dome
+ * counts once. Where a delta chain, a mirror or glass reflecting the sky,
+ * precedes the escape, the dome counts at weight 1 when the last delta vertex's
+ * own light list holds it. A dome adds nothing where the last scattering
+ * surface's light list leaves it off, nor after a delta transmission that
+ * follows a non-delta bounce, whose next-event ray already carried the dome
+ * through. The camera never sees the dome: a ray that escapes before its path
+ * scatters reads the background alone, its coverage 1 - beta, so Option
+ * "background" paints the backdrop. An escape draws no random number.
  *
  * Option "pathtracer" "integer samples" is each slot's pattern size and its
  * maximum path count. With PixelVariance 0 every slot traces that many
@@ -144,10 +161,10 @@ private:
   // at the end of render(). getDepth reads its resolved depth.
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
-  // gman::emitters(world): every delta light and eligible area light in the
-  // scene. Gathered once at the top of render(); a vertex draws from the
-  // emitters its own hit primitive's light list leaves on, the area lights
-  // among them at every vertex.
+  // gman::emitters(world): every delta light, dome light and eligible area
+  // light in the scene. Gathered once at the top of render(); a vertex draws
+  // from the emitters its own hit primitive's light list leaves on, the area
+  // lights among them at every vertex.
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite

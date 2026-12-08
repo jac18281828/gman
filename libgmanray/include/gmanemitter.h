@@ -48,7 +48,10 @@
  * starts rays from the light instead. A delta light (point, spot or
  * distant) answers both through GMANLight's own sample(); an area emitter
  * -- a sphere, disk or polygon mesh carrying a pending, illuminated
- * RiAreaLightSource -- answers both by sampling its own shape.
+ * RiAreaLightSource -- answers both by sampling its own shape. A dome light,
+ * a uniform radiance over the sphere at infinity, is a shapeless emitter that
+ * is no delta: sample draws it uniformly over the sphere, and samplePoint
+ * places nothing, since no ray starts at infinity.
  *
  * sample draws an area emitter uniformly in the solid angle it subtends from
  * the receiving point wherever that is the quieter draw, so a point near an
@@ -77,10 +80,11 @@
  */
 namespace gman {
 
-// One thing that radiates light: a delta light (shape null) or a sphere, disk
-// or polygon mesh primitive carrying an area light (shape non-null). light is
-// non-null -- the enumerated GMANLight itself for a delta emitter, the
-// arealight's own GMANLight for an area one.
+// One thing that radiates light: a delta light or a dome light (shape null) or
+// a sphere, disk or polygon mesh primitive carrying an area light (shape
+// non-null). light is non-null -- the enumerated GMANLight itself for a
+// shapeless emitter, the arealight's own GMANLight for an area one; a dome is
+// the shapeless emitter whose light's getType() is GMAN_LIGHT_DOME.
 struct GMANRAY_EXPORT Emitter {
   GMANLight const* light;
   GMANRayPrimitive const* shape;
@@ -90,7 +94,7 @@ struct GMANRAY_EXPORT Emitter {
   // estimate for a sphere under a non-uniform placement, whose Jacobian
   // varies pointwise. power feeds only the light-choice weight, where any
   // positive weight keeps the estimator unbiased, so the estimate costs
-  // variance alone. 0 for a delta emitter, which has no
+  // variance alone. 0 for a shapeless emitter, which has no
   // finite one.
   RtFloat power;
 };
@@ -98,11 +102,12 @@ struct GMANRAY_EXPORT Emitter {
 // One next-event-estimation draw: the direction toward the emitter, its
 // true distance to the sampled point (RI_INFINITY for a distant light),
 // the shadow walk's own end point for an area draw (off the emitter's own
-// surface, toward the query point; unset and unread for a delta
+// surface, toward the query point; unset and unread for a delta or dome
 // draw), the radiance arriving along wi already scaled for a delta
-// emitter's own pi convention, and the density that direction was drawn
-// with, per unit solid angle at the query point -- 1, by convention, for
-// a delta emitter's own discrete draw. An area draw by solid angle reports
+// emitter's own pi convention (a dome's radiance unscaled), and the density
+// that direction was drawn with, per unit solid angle at the query point --
+// 1, by convention, for a delta emitter's own discrete draw, 1 / (4 pi) for a
+// dome's uniform draw over the sphere. An area draw by solid angle reports
 // the same density at every point it can land on under a rigid or uniformly
 // scaled placement; one by area reports d^2 / (A J cos), larger the nearer
 // and the more oblique the point. A draw that places nothing has pdf 0 and
@@ -121,7 +126,7 @@ struct GMANRAY_EXPORT EmitterSample {
 // (undefined for a delta emitter, which has no surface), the radiance it
 // emits there (undoubled -- no pi scale, unlike EmitterSample's Cl), and
 // the density that point was drawn with, per unit area for an area
-// emitter.
+// emitter. A dome places nothing: pdf 0 with every other field zero.
 struct GMANRAY_EXPORT EmitterPoint {
   GMANPoint point;
   GMANNormal normal;
@@ -131,12 +136,11 @@ struct GMANRAY_EXPORT EmitterPoint {
 };
 
 // The union of every primitive's own Appearance::lights in world,
-// deduplicated by pointer in first-seen order, ambient and dome lights
-// excluded, each becoming one delta Emitter; plus one area Emitter per
-// primitive whose Appearance::areaLight is non-null and whose shape is an
-// eligible, supported (sphere, disk or polygon mesh) primitive. A dome light
-// is neither a delta nor an ambient light, so no path or area sampling reads
-// it here. A polygon request's mesh is one emitter; a polygon outside a mesh
+// deduplicated by pointer in first-seen order, ambient lights excluded, each
+// becoming one shapeless Emitter, a delta light or a dome; plus one area
+// Emitter per primitive whose Appearance::areaLight is non-null and whose
+// shape is an eligible, supported (sphere, disk or polygon mesh) primitive.
+// A polygon request's mesh is one emitter; a polygon outside a mesh
 // is unsupported, and a mesh holding a face with a hole, a reflex vertex or a
 // non-finite vertex, or with no area, is ineligible. Counts and warns once,
 // naming the count, when an Appearance::areaLight-tagged primitive is
@@ -155,9 +159,12 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
                                                        GMANRayPrimitive const* hitPrimitive);
 
 // A next-event-estimation draw toward emitter from p. A delta emitter
-// ignores u1/u2 and forwards to its own light->sample(). An area emitter
-// draws as follows; a draw by solid angle lands only where the emitter faces
-// p and reports Cl as its light's radiance.
+// ignores u1/u2 and forwards to its own light->sample(). A dome ignores p and
+// draws the direction uniformSphere(u1, u2), at distance RI_INFINITY, with pdf
+// uniformSpherePdf(), isDelta false and Cl its light's own radiance, no pi
+// scale; no shadowTarget is set. An area emitter draws as follows; a draw by
+// solid angle lands only where the emitter faces p and reports Cl as its
+// light's radiance.
 //
 // - A polygon mesh draws uniformly in the solid angle its emitting faces
 //   subtend from p: u1 picks a face, then one of its fan triangles (v0,
@@ -220,7 +227,8 @@ GMANRAY_EXPORT RtFloat lightSolidAnglePdf(Emitter const& emitter, GMANPoint cons
 // emitter; a polygon mesh draws uniformly by area with its face's plane
 // normal and pdf 1 / area. An area emitter whose shape's placement is
 // singular, as under Scale 1 1 0, or whose polygon mesh has no area, answers
-// pdf 0 with point, normal and Le all zero and isDelta false.
+// pdf 0 with point, normal and Le all zero and isDelta false, as does a dome,
+// which has no point to start a ray from.
 GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFloat u2);
 
 // emitter's own weight for next-event estimation's light choice at p: a
@@ -231,7 +239,9 @@ GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFl
 // object-space point may face away from p; a polygon mesh's centre and
 // radius are those of its camera-space bounding box's centre and half its
 // diagonal. 0 for an area emitter whose shape's placement is singular, as
-// under Scale 1 1 0.
+// under Scale 1 1 0. A dome's is pi times its light's mean radiance at every
+// p, the irradiance a surface facing the open dome receives, and 0 when that
+// is not finite and positive.
 GMANRAY_EXPORT RtFloat lightChoiceWeight(Emitter const& emitter, GMANPoint const& p);
 
 } // namespace gman

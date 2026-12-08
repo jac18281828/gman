@@ -47,8 +47,8 @@ namespace gman {
 
 // Which emitters a surface's own light list leaves on, one flag per emitter,
 // in emitters' order: an area emitter is on at every surface, since the ray
-// tracer lights every point from every area emitter; a delta emitter is on
-// exactly when its light is in lights, the Appearance::lights of the
+// tracer lights every point from every area emitter; a delta or dome emitter
+// is on exactly when its light is in lights, the Appearance::lights of the
 // primitive the surface belongs to, which RiIlluminate and attribute scope
 // have already settled.
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
@@ -112,6 +112,18 @@ enum class EmitterHitEligibility { eligible, weighted, suppressed };
 // since a departure already exists to carry the light through; it leaves
 // an eligible chain eligible, since no departure exists yet to double.
 EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, bool isDelta, bool isTransmission);
+
+// The weight of the dome an escaped ray finds, a dome being the one emitter
+// no surface carries: 0 before the path's first scattering vertex
+// (hasScattered false), since the camera never sees the dome, and 0 when
+// eligibility is suppressed, since the departure's own shadow ray already
+// carried the dome through every surface since. Otherwise emitterHitWeight's
+// own answer, eligible keeping weight 1 and weighted the power heuristic
+// between the departing draw's own density (pBsdf) and the one next-event
+// estimation would have drawn the same direction with (pLight), so the two
+// weights sum to 1; 0 when misEnabled is false.
+RtFloat escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, RtFloat pBsdf,
+                     RtFloat pLight);
 
 // The running mean and sum of squared deviations, in double, of the six
 // channels one slot's pilot paths estimate: the radiance's red, green and blue,

@@ -120,6 +120,14 @@ RtFloat emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, RtFloat
   return gman::powerHeuristic(pBsdf, pLight);
 }
 
+RtFloat escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, RtFloat pBsdf,
+                     RtFloat pLight) {
+  if (!hasScattered || eligibility == EmitterHitEligibility::suppressed) {
+    return 0.0f;
+  }
+  return emitterHitWeight(eligibility == EmitterHitEligibility::eligible, misEnabled, pBsdf, pLight);
+}
+
 EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, bool isDelta, bool isTransmission) {
   if (!isDelta) {
     return EmitterHitEligibility::weighted;
@@ -266,6 +274,8 @@ bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor 
 
 bool isAmbient(GMANLight const* light) { return light->getType() == GMAN_LIGHT_AMBIENT; }
 
+bool isDome(gman::Emitter const& emitter) { return emitter.light->getType() == GMAN_LIGHT_DOME; }
+
 // What the ambient lights in appearance's own light list add to the shader's
 // Ci: gman::shade under those lights alone less gman::shade under none, so
 // whatever else the shader adds, an environment, constant or emission term,
@@ -316,14 +326,14 @@ GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit con
 }
 
 // Picks one emitter at p by its own contribution there, lightChoiceWeights'
-// own weight for each: a delta emitter's fixed preview draw, or an area
-// emitter's power over its own placed distance from p, floored at its own
-// bounding radius so it is positive wherever it contributes; an emitter
-// scope leaves off is excluded, as is one whose shape is primitive, since p
-// sits on its own surface. j is drawn with probability its weight's share of
-// the total. lightWeight is the caller's own per-path buffer, sized to
-// emitters.size() and overwritten in place. Answers false, chosen and pj
-// untouched, when no emitter has positive weight there.
+// own weight for each: a delta emitter's fixed preview draw, a dome's pi times
+// its mean radiance, or an area emitter's power over its own placed distance
+// from p, floored at its own bounding radius so it is positive wherever it
+// contributes; an emitter scope leaves off is excluded, as is one whose shape
+// is primitive, since p sits on its own surface. j is drawn with probability
+// its weight's share of the total. lightWeight is the caller's own per-path
+// buffer, sized to emitters.size() and overwritten in place. Answers false,
+// chosen and pj untouched, when no emitter has positive weight there.
 bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope, GMANPoint const& p,
                  GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                  std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, std::size_t& chosen,
@@ -361,18 +371,19 @@ bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> c
   return true;
 }
 
-// The shadow walk's own initial direction and distance from origin: a
-// delta draw's own fixed wi and true distance, unchanged; an area draw's
-// own unit direction to its shadowTarget and their distance, since
-// origin's own small offset off the shading point moves the true walk's
-// endpoint by a comparable amount.
+// The shadow walk's own initial direction and distance from origin: where
+// keepsDirection holds, a delta or dome draw's own fixed wi and true distance
+// (RI_INFINITY for a distant light and a dome), unchanged; an area draw's own
+// unit direction to its shadowTarget and their distance, since origin's own
+// small offset off the shading point moves the true walk's endpoint by a
+// comparable amount.
 struct ShadowWalkStart {
   GMANVector wi;
   RtFloat distance;
 };
 
-ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample const& es) {
-  if (es.isDelta) {
+ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample const& es, bool keepsDirection) {
+  if (keepsDirection) {
     return {es.wi, es.distance};
   }
   auto toTarget = GMANVector(origin, es.shadowTarget);
@@ -409,9 +420,11 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
 // own fixed preview draw -- and, where its solid-angle pdf is positive and the
 // closure's response toward it is non-black, returns its shadowed contribution
 // to L, weighted against the closure's own density toward the same direction
-// whenever misEnabled and the chosen light is an area emitter
+// whenever misEnabled and the chosen light is an area emitter or a dome
 // (nextEventWeight): a delta light keeps weight 1, since nothing can ever land
-// on it by chance. Answers black where no emitter has positive weight there, the draw's pdf
+// on it by chance. A dome draw is uniform over the sphere and walks its shadow
+// ray along that fixed direction to infinity, as a distant light's walk does.
+// Answers black where no emitter has positive weight there, the draw's pdf
 // is 0 or the closure is black toward it. lightWeight is the caller's own
 // per-path buffer, sized to emitters.size() and overwritten in place.
 // scope is the emitterScope of the shading point's own light list, and
@@ -452,10 +465,11 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
   const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
   const auto shadowStart = shadowStartsAtOrigin ? *point.shadowOrigin : hit.point;
   const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, surfaceMagnitude);
-  const auto walkStart = shadowWalkStart(origin, es);
+  const auto keepsDirection = es.isDelta || isDome(emitters[chosen]);
+  const auto walkStart = shadowWalkStart(origin, es, keepsDirection);
   const auto startsInsideFacets =
       shadowStartsAtOrigin && es.wi.dot(point.Ng) < (RtFloat)0.0 && point.primitive != nullptr;
-  const auto walk = gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, es.isDelta, es.shadowTarget,
+  const auto walk = gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget,
                                      cameraToWorld, textureCache, startsInsideFacets ? point.primitive : nullptr);
 
   return weightedShadowedTerm(beta * f, cosTerm, pLight, weight, es.Cl, walk);
@@ -581,8 +595,10 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // current ray, its run of straight pass-through vertices, the current
 // emitter-hit eligibility, the departing vertex's own shading point,
 // primitive, emitter scope and BSDF-sample density behind a non-delta
-// departure (read only when eligibility is weighted), and the chooseLight
-// scratch buffer, sized once to emitters.size() and reused at every vertex.
+// departure (read only when eligibility is weighted), the emitter scope of the
+// last scattering vertex, delta or not (null until the path scatters), and the
+// chooseLight scratch buffer, sized once to emitters.size() and reused at
+// every vertex.
 // guided asks the first vertex for its guides. onEyeChain holds until the
 // path's first non-delta bounce; ambientDue holds from the start of each
 // straight run on the eye chain until its first hit adds the run's ambient
@@ -603,6 +619,7 @@ struct PathState {
   GMANRayPrimitive const* departurePrimitive = nullptr;
   std::vector<bool> const* departureScope = nullptr;
   RtFloat departurePdf = 0.0f;
+  std::vector<bool> const* lastScope = nullptr;
   int passThroughRun = 0;
   GMANRay ray;
   std::vector<RtFloat> lightWeight;
@@ -672,6 +689,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
   const auto wo = -point.I;
   auto const& scope = scopes.at(appearance.lights);
+  state.lastScope = &scope;
   state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, closure, wo,
                                                         state.beta, surfaceMagnitude, cameraToWorld, textureCache, seed,
                                                         sx, sy, i, N, k, state.lightWeight, misEnabled);
@@ -693,15 +711,52 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   return true;
 }
 
+// The dome radiance an escaped ray adds, summed over every dome the escape's
+// scope leaves on. Black before the path's first scattering vertex, since the
+// camera never sees the dome. The scope is the last scattering vertex's own: a
+// weighted escape, straight after a non-delta departure, reads that departure's
+// scope, departureScope, which next-event estimation drew from there, and
+// weighs the dome against the density next-event estimation would have drawn
+// the same direction with, the light choice under departureScope times the
+// uniform sphere's pdf, so the two weights sum to 1; after a delta chain the
+// last delta vertex's own scope decides at weight 1, since no competing
+// technique exists there, and a suppressed chain adds nothing. A dome the scope
+// leaves off adds nothing either, as next-event estimation never draws it.
+// Draws no random number. lightWeight is free at this point.
+GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& state, bool misEnabled) {
+  if (!state.hasScattered) {
+    return kBlack;
+  }
+  const auto weighted = state.eligibility == gman::EmitterHitEligibility::weighted;
+  auto const* const scope = weighted ? state.departureScope : state.lastScope;
+  auto radiance = kBlack;
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
+    if (!isDome(emitters[j]) || !(*scope)[j]) {
+      continue;
+    }
+    auto pLight = RtFloat{0};
+    if (weighted && misEnabled) {
+      pLight = gman::lightChoiceProbability(emitters, *state.departureScope, state.departureP, state.departurePrimitive,
+                                            j, state.lightWeight) *
+               gman::uniformSpherePdf();
+    }
+    const auto weight =
+        gman::escapeWeight(state.eligibility, state.hasScattered, misEnabled, state.departurePdf, pLight);
+    radiance = radiance + emitters[j].light->getCl() * weight;
+  }
+  return radiance;
+}
+
 // Traces one path from cameraRay: the ambient composite of each eye-chain run,
 // an eligible emitter hit's own Le, coverage, next-event estimation over the
 // emitters its vertex's own scope leaves on, a BSDF-sampled bounce and
-// Russian roulette at each scattering vertex, until the path escapes, is
-// rouletted out, fails a BSDF draw or runs past the composite-layer cap on a
-// straight run of pass-throughs. (sx, sy) is the slot's absolute sample-grid
-// coordinate and (i, N) the path's own index among the N of its pattern; every
-// random draw is a pure function of seed, these four and a per-vertex
-// dimension, so no state passes between paths or slots.
+// Russian roulette at each scattering vertex, until the path escapes, adding
+// the background and the dome it has scattered under, is rouletted out, fails a
+// BSDF draw or runs past the composite-layer cap on a straight run of
+// pass-throughs. (sx, sy) is the slot's absolute sample-grid coordinate and
+// (i, N) the path's own index among the N of its pattern; every random draw is
+// a pure function of seed, these four and a per-vertex dimension, so no state
+// passes between paths or slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
@@ -718,6 +773,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     }
     if (!hitFound) {
       state.result.L = state.result.L + state.beta * background;
+      state.result.L = state.result.L + state.beta * escapedDome(emitters, state, misEnabled);
       escaped = true;
       break;
     }

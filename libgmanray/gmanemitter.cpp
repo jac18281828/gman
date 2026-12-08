@@ -51,6 +51,7 @@
 #include "gmanrayprimitive.h"
 #include "gmanraysphere.h"
 #include "gmanreal.h"
+#include "gmansampling.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
@@ -1334,11 +1335,28 @@ std::optional<RtFloat> areaEmitterPower(GMANRayPrimitive const& shape, GMANLight
                     classifyEmittingShape(shape));
 }
 
+bool isDome(Emitter const& emitter) { return emitter.light->getType() == GMAN_LIGHT_DOME; }
+
+EmitterSample sampleDome(Emitter const& emitter, RtFloat u1, RtFloat u2) {
+  auto result = EmitterSample();
+  result.wi = gman::uniformSphere(u1, u2);
+  result.distance = RI_INFINITY;
+  result.Cl = emitter.light->getCl();
+  result.pdf = gman::uniformSpherePdf();
+  result.isDelta = false;
+  return result;
+}
+
+RtFloat domeChoiceWeight(Emitter const& emitter) {
+  const auto irradiance = std::numbers::pi_v<RtFloat> * meanChannel(emitter.light->getCl());
+  return (std::isfinite(irradiance) && irradiance > 0.0f) ? irradiance : 0.0f;
+}
+
 } // namespace
 
 std::vector<Emitter> emitters(GMANWorld const& world, std::vector<GMANLight const*>* ambientLights) {
   auto result = std::vector<Emitter>();
-  auto deltaSeen = std::vector<GMANLight const*>();
+  auto shapelessSeen = std::vector<GMANLight const*>();
   auto ambientSeen = std::vector<GMANLight const*>();
   auto ineligibleCount = std::size_t{0};
 
@@ -1346,17 +1364,14 @@ std::vector<Emitter> emitters(GMANWorld const& world, std::vector<GMANLight cons
     auto const& appearance = primitive.getAppearance();
 
     for (auto const* light : appearance.lights) {
-      if (light->getType() == GMAN_LIGHT_DOME) {
-        continue;
-      }
       if (light->getType() == GMAN_LIGHT_AMBIENT) {
         if (ambientLights != nullptr && std::find(ambientSeen.begin(), ambientSeen.end(), light) == ambientSeen.end()) {
           ambientSeen.push_back(light);
         }
         continue;
       }
-      if (std::find(deltaSeen.begin(), deltaSeen.end(), light) == deltaSeen.end()) {
-        deltaSeen.push_back(light);
+      if (std::find(shapelessSeen.begin(), shapelessSeen.end(), light) == shapelessSeen.end()) {
+        shapelessSeen.push_back(light);
         result.push_back({light, nullptr, (RtFloat)0.0});
       }
     }
@@ -1397,6 +1412,9 @@ std::optional<std::size_t> emitterIndex(std::vector<Emitter> const& emitters, GM
 EmitterSample sample(Emitter const& emitter, GMANPoint const& p, RtFloat u1, RtFloat u2) {
   if (emitter.shape != nullptr) {
     return sampleArea(emitter, p, u1, u2);
+  }
+  if (isDome(emitter)) {
+    return sampleDome(emitter, u1, u2);
   }
 
   auto result = EmitterSample();
@@ -1450,6 +1468,9 @@ EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFloat u2) {
   if (emitter.shape != nullptr) {
     return samplePointArea(emitter, u1, u2);
   }
+  if (isDome(emitter)) {
+    return EmitterPoint();
+  }
 
   auto result = EmitterPoint();
   result.isDelta = true;
@@ -1471,6 +1492,9 @@ EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFloat u2) {
 
 RtFloat lightChoiceWeight(Emitter const& emitter, GMANPoint const& p) {
   if (emitter.shape == nullptr) {
+    if (isDome(emitter)) {
+      return domeChoiceWeight(emitter);
+    }
     const auto preview = sample(emitter, p, 0.5f, 0.5f);
     const auto mean = meanChannel(preview.Cl);
     return (std::isfinite(mean) && mean > 0.0f) ? mean : 0.0f;

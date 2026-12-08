@@ -686,11 +686,12 @@ void checkRayTracerWallWithAreaLight() {
 
   auto ambientLights = std::vector<GMANLight const*>();
   auto const emitters = gman::emitters(world, &ambientLights);
-  check(emitters.size() == 1 && emitters[0].shape != nullptr,
-        "area light frame setup: the world holds one area emitter");
-  if (!emitters.empty()) {
+  const auto area = std::ranges::find_if(emitters, [](gman::Emitter const& e) { return e.shape != nullptr; });
+  check(emitters.size() == 2 && area != emitters.end(),
+        "area light frame setup: the world holds the dome and one area emitter");
+  if (area != emitters.end()) {
     const auto onFloor = GMANPoint(kEmitterProbeX, kFloorY, kEmitterZ);
-    const auto drawn = gman::sample(emitters[0], onFloor, kEmitterProbeU, kEmitterProbeV);
+    const auto drawn = gman::sample(*area, onFloor, kEmitterProbeU, kEmitterProbeV);
     check(drawn.pdf > 0.0f && drawn.Cl.getRed() > 0.0f,
           "area light frame setup: the emitter under the floor lights the floor's points, so each shades with a draw");
   }
