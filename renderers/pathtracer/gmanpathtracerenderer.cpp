@@ -325,17 +325,22 @@ GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit con
   return running.colour;
 }
 
-// Chooses one emitter at p, with probability proportional to its weight. The
-// weights are those of lightChoiceWeights: for a delta emitter the fixed preview
-// draw, for a dome light pi times its mean radiance and for an area emitter the
-// power over the placed distance from p, floored at the bounding radius so the
-// weight is positive wherever the emitter contributes. An emitter that scope
-// excludes has weight 0, and so has an emitter whose shape is primitive,
-// because p lies on that surface. j is drawn with probability equal to its
-// share of the total weight, and pj receives that share. lightWeight is the
-// per-path buffer of the caller, sized to emitters.size() and overwritten in
-// place. Returns false, with chosen and pj unchanged, when no emitter has
-// positive weight at p.
+// Chooses one emitter at p and returns true. Returns false, with chosen and pj
+// unchanged, when no emitter has positive weight at p.
+//
+// The weight of an emitter comes from lightChoiceWeights. It is 0 when scope
+// excludes the emitter. It is also 0 when the shape of the emitter is
+// primitive, because p lies on that surface. Otherwise it is
+// gman::lightChoiceWeight. That is the fixed preview draw for a delta emitter
+// and pi times the mean radiance for a dome light. For an area emitter it is
+// power / (4 max(d^2, r^2)), with d the distance from p to the placed centre
+// and r the bounding radius. The floor r keeps the weight positive wherever the
+// emitter contributes.
+//
+// chosen is the index of the selected emitter. Its probability is its weight
+// divided by the total weight, and pj is set to that probability. lightWeight
+// is the per-path buffer of the caller, sized to emitters.size() and
+// overwritten in place.
 bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope, GMANPoint const& p,
                  GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                  std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, std::size_t& chosen,
@@ -375,10 +380,11 @@ bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> c
 
 // The initial direction and distance of a shadow walk from origin. When
 // keepsDirection holds (a delta or dome light draw), the walk keeps the wi and
-// the true distance of the draw; the distance is RI_INFINITY for a distant light
-// and a dome light. An area draw starts along the unit direction from origin to
-// shadowTarget, over their distance, because the small offset of origin from the
-// shading point moves the end point of the true walk by a comparable amount.
+// the true distance of the draw. That distance is RI_INFINITY for a distant
+// light and a dome light. An area draw starts along the unit direction from
+// origin to shadowTarget, over their distance, because the small offset of
+// origin from the shading point moves the end point of the true walk by a
+// comparable amount.
 struct ShadowWalkStart {
   GMANVector wi;
   RtFloat distance;
@@ -416,23 +422,29 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
   return term * combined;
 }
 
-// Next-event estimation at a scattering vertex. chooseLight selects one emitter
-// from the scope of the vertex. Its direction is drawn from (u1, u2) at
+// Next-event estimation at a scattering vertex. Returns the shadowed
+// contribution of one light sample to L.
+//
+// chooseLight selects one emitter from scope, the emitterScope of the light list
+// of the shading point. The direction toward it is drawn from (u1, u2) at
 // dimension 3 + 5k, which is reserved for this draw and distinct from the fixed
-// preview draw of chooseLight. Where the solid-angle pdf of the draw is
-// positive and the response of the closure toward it is non-black, the function
-// returns the shadowed contribution to L. The contribution is weighted by
-// nextEventWeight against the density of the closure toward the same direction
-// when misEnabled and the chosen light is an area emitter or a dome light. A
-// delta light has weight 1, since a BSDF-sampled ray cannot reach it. A dome
-// light draw is uniform over the sphere, and its shadow walk keeps that
-// direction to infinity, like the walk of a distant light. The result is black
-// where no emitter has positive weight, the pdf of the draw is 0 or the closure
-// is black toward the draw. lightWeight is the per-path buffer of the caller,
-// sized to emitters.size() and overwritten in place. scope is the emitterScope
-// of the light list of the shading point, and hitPrimitive is its primitive,
-// which is excluded from the choice because no light from a primitive reaches a
-// point on that primitive.
+// preview draw of chooseLight. hitPrimitive is the primitive of the shading
+// point. It is excluded from the choice, because no light from a primitive
+// reaches a point on that primitive.
+//
+// The result is black when no emitter has positive weight, when the pdf of the
+// draw is 0 and when the closure is black toward the draw.
+//
+// The weight of the contribution is 1 for a delta light, since a BSDF-sampled
+// ray cannot reach it. It is also 1 when misEnabled is false. Otherwise the
+// emitter is an area emitter or a dome light, and the weight is
+// nextEventWeight: the power heuristic between the density of the draw and the
+// density of the closure toward the same direction. A dome light draw is
+// uniform over the sphere. Its shadow walk keeps that direction to infinity,
+// like the walk of a distant light.
+//
+// lightWeight is the per-path buffer of the caller, sized to emitters.size() and
+// overwritten in place.
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                               std::vector<bool> const& scope, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDF const& closure, GMANVector const& wo,
@@ -593,22 +605,28 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
   return emitters[j].light->getCl() * weight;
 }
 
-// The mutable state of one path as it walks its vertices. result accumulates the
-// radiance and coverage of the path, beta and etaScale are its throughput and
-// eta-scale, hasScattered records whether it has scattered yet, ray is the current
-// ray and passThroughRun is its run of straight pass-through vertices.
+// The mutable state of one path as it walks its vertices.
+//
+// result accumulates the radiance and coverage of the path. beta and etaScale
+// are its throughput and eta-scale. hasScattered records whether the path has
+// scattered yet. ray is the current ray, and passThroughRun is the length of its
+// run of straight pass-through vertices.
+//
 // eligibility is the current emitter-hit eligibility. After a non-delta
 // departure, departureP, departurePrimitive, departureScope and departurePdf
 // hold the shading point, primitive, emitter scope and BSDF-sample density of
 // that departure. They are read only when eligibility is weighted. lastScope is
 // the emitter scope of the last scattering vertex, delta or not. It is null
-// until the path scatters. lightWeight is the chooseLight scratch buffer, sized
-// once to emitters.size() and reused at every vertex. guided requests the
-// guides at the first vertex. onEyeChain holds until the first non-delta bounce
-// of the path. ambientDue holds from the start of each straight run on the eye
-// chain until the first hit of the run adds its ambient composite.
-// ambientPresent records whether any primitive's light list holds an ambient
-// light. Without one, ambientDue never holds and no run is walked.
+// until the path scatters.
+//
+// lightWeight is the chooseLight scratch buffer, sized once to emitters.size()
+// and reused at every vertex. guided requests the guides at the first vertex.
+//
+// onEyeChain holds until the first non-delta bounce of the path. ambientDue
+// holds from the start of each straight run on the eye chain until the first
+// hit of the run adds its ambient composite. ambientPresent records whether any
+// primitive's light list holds an ambient light. Without one, ambientDue never
+// holds and no run is walked.
 struct PathState {
   PathResult result;
   GMANColor beta = kWhite;
@@ -716,19 +734,24 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   return true;
 }
 
-// The dome light radiance that an escaped ray adds: the radiance of each dome
-// light that the escape scope includes, times escapeWeight. The term is black
-// before the first scattering vertex of the path, because a camera ray that
-// escapes before any bounce returns the background. The escape scope is the
-// scope of the last scattering vertex. After a non-delta departure (weighted)
-// it is departureScope, the scope from which next-event estimation sampled. The
-// weight is then the power heuristic against the density with which
-// next-event estimation would have drawn the same direction: the light choice
-// under departureScope times the pdf of the uniform sphere. This weight and the
-// weight of next-event estimation sum to 1. After a delta chain, the scope of
-// the last delta vertex applies with weight 1, because no competing technique
-// exists there. A suppressed chain adds 0, and so does a dome light that the
-// scope excludes, because next-event estimation never samples it.
+// The dome light radiance that an escaped ray adds. It is the radiance of each
+// dome light that the escape scope includes, times escapeWeight.
+//
+// The term is black before the first scattering vertex of the path, because a
+// camera ray that escapes before any bounce returns the background.
+//
+// The escape scope is the scope of the last scattering vertex. After a
+// non-delta departure (weighted) that is departureScope, the scope from which
+// next-event estimation sampled. The weight is then the power heuristic against
+// the density with which next-event estimation would have drawn the same
+// direction, which is the light choice under departureScope times the pdf of
+// the uniform sphere. This weight and the weight of next-event estimation sum
+// to 1.
+//
+// After a delta chain, the scope of the last delta vertex applies with weight
+// 1, because no competing technique exists there. A suppressed chain adds 0. A
+// dome light that the scope excludes also adds 0, because next-event estimation
+// never samples it.
 GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& state, bool misEnabled) {
   if (!state.hasScattered) {
     return kBlack;
@@ -753,17 +776,22 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
   return radiance;
 }
 
-// Traces one path from cameraRay. A vertex adds the ambient composite of its
-// eye-chain run and the Le of an eligible emitter hit. The path then either
-// passes straight through (coverage) or scatters. A scattering vertex evaluates
-// next-event estimation over the emitters that its scope includes, then samples
-// a BSDF bounce, with Russian roulette. The path ends when it escapes (adding
-// the background and, once it has scattered, the dome light term), is rouletted
-// out, fails a BSDF draw or runs past the composite-layer cap on a straight run
-// of pass-throughs. (sx, sy) is the absolute sample-grid coordinate of the slot.
-// (i, N) is the index of the path among the N of its pattern. Every random
-// draw is a pure function of seed, these four values and a per-vertex
-// dimension, so no state passes between paths or slots.
+// Traces one path from cameraRay.
+//
+// A vertex adds the ambient composite of its eye-chain run and the Le of an
+// emitter hit, weighted by emitterHitWeight. The path then either passes
+// straight through (coverage) or scatters. A scattering vertex evaluates
+// next-event estimation with one emitter chosen from those that its scope
+// includes. It then samples a BSDF bounce, with Russian roulette.
+//
+// The path ends when it escapes, is rouletted out, fails a BSDF draw or runs
+// past the composite-layer cap on a straight run of pass-throughs. An escape
+// adds the background and, once the path has scattered, the dome light term.
+//
+// (sx, sy) is the absolute sample-grid coordinate of the slot. (i, N) is the
+// index of the path among the N of its pattern. Every random draw is a pure
+// function of seed, these four values and a per-vertex dimension, so no state
+// passes between paths or slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,

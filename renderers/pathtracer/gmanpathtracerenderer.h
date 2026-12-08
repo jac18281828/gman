@@ -52,22 +52,23 @@
  * interface.
  *
  * A path carries a throughput beta (initially white) and a radiance L
- * (initially black). At each hit, an eligible area-light primitive that the ray
- * may still credit first adds its Le. The path then either passes straight
- * through (coverage) or scatters. A scattering vertex evaluates next-event
- * estimation against one emitter chosen by its contribution. It then samples
- * the BSDF of the surface (gman::bsdf) for the next direction, with Russian
- * roulette from the fourth vertex on. An escaped ray ends the path and adds
- * beta times the background. Once the path has scattered, an escaped ray also
- * adds the dome light term described below.
+ * (initially black). At each hit on an area-light primitive, the path first adds
+ * the emitter radiance Le times emitterHitWeight, unless the eligibility of the
+ * hit is suppressed or the surface faces away from the ray. The path then
+ * either passes straight through (coverage) or scatters. A scattering vertex
+ * evaluates next-event estimation against one emitter chosen by its
+ * contribution. It then samples the BSDF of the surface (gman::bsdf) for the
+ * next direction, with Russian roulette from the fourth vertex on. An escaped
+ * ray ends the path and adds beta times the background. Once the path has
+ * scattered, an escaped ray also adds the dome light term described below.
  *
  * The emitter set is gman::emitters(world), gathered once at the top of
  * render(). An ambientlight is not an emitter. A surface receives direct light
  * only from the emitters that its light list includes, as in the ray tracer.
  * RiIlluminate and the scope of a LightSource declared inside an attribute
- * block therefore determine which point, spot, distant and dome lights
- * next-event estimation samples at each vertex. An area light illuminates every
- * surface, as in the ray tracer. The light reflected from another surface is
+ * block therefore determine which point, spot, distant and dome lights are
+ * candidates for next-event estimation at each vertex. An area light
+ * illuminates every surface, as in the ray tracer. The light reflected from another surface is
  * the radiance of that surface: a light that the list of a surface excludes
  * still reaches it by the bounce off a surface that the light illuminates. A
  * non-finite path, with a NaN or infinite channel anywhere in its throughput,
@@ -86,9 +87,12 @@
  * Lambert surface of reflectance rho and Kr * Cs * L from a mirror. Inside a
  * closed shell it is 0.
  *
- * Next-event estimation samples the dome light at each vertex whose light list
- * includes it. The direction is drawn uniformly over the sphere and weighted by
- * the power heuristic against the density of the BSDF.
+ * At each vertex, next-event estimation chooses one emitter from those that the
+ * light list of the vertex includes. A vertex whose light list includes the dome
+ * light has the dome light among the candidates, and the share of the dome light
+ * in the choice is given by lightChoiceWeight. When the dome light is chosen,
+ * the direction is drawn uniformly over the sphere and weighted by the power
+ * heuristic against the density of the BSDF.
  *
  * A path that escapes straight after a non-delta bounce adds the dome light
  * term with the complementary weight. The two weights sum to 1, so the
@@ -142,19 +146,19 @@
  * after a non-delta bounce, in next-event estimation or as an emitter. A run
  * behind a partly opaque layer, through glass, past the trace depth of the ray
  * tracer or weighted by Russian roulette is right on average rather than per
- * path. Option "pathtracer" "string ambient" is removed. A scene that sets it
- * logs one warning that names the option and renders as if the option were
+ * path. Option "pathtracer" "string ambient" is removed. Setting it logs one
+ * warning that names the option, and the scene renders as if the option were
  * absent.
  *
  * Option "pathtracer" "string denoise" ["atrous"] filters the resolved image
- * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter, as the
- * last step of the frame before exposure, the imager and quantization. The
- * filter is off by default: an absent value or "none" computes no guide and
- * writes the image that an unfiltered render writes, and any other value logs
- * one warning and renders without the filter. The first hit of every camera ray
- * guides the filter with its albedo, from gman::albedo, and its normal, in
- * camera space and facing the camera. Both resolve through the pixel filter
- * beside the colour, and the paths of a pilot add nothing to either.
+ * through gman::atrousDenoise, the edge-avoiding a-trous wavelet filter. The
+ * filter is the last step of the frame, before exposure, the imager and
+ * quantization. It is off by default. An absent value or "none" computes no
+ * guide and writes the image that an unfiltered render writes. Any other value
+ * logs one warning and renders without the filter. The first hit of every
+ * camera ray supplies two guides: its albedo (from gman::albedo) and its normal
+ * (in camera space, facing the camera). Both guides resolve through the pixel
+ * filter beside the colour. The paths of a pilot add nothing to either guide.
  *
  * Option "pathtracer" "integer denoiseiterations" is the level count, 5 by
  * default and at least 1. "float denoisecolor", "float denoisenormal" and
@@ -163,7 +167,7 @@
  * the colour, the lower median of the positive colour norms in the image. An
  * invalid value logs one warning and the default applies. One info line reports
  * the parameters that the filter used, the colour sigma included. Alpha and
- * depth stay as sampling resolved them.
+ * depth are unchanged from the sampling stage.
  */
 class GMAN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
@@ -179,8 +183,8 @@ private:
 
   // The emitters of the scene, gman::emitters(world): every delta light, dome
   // light and eligible area light. They are gathered once at the top of
-  // render(). A vertex samples the emitters that the light list of its hit
-  // primitive includes, and the area lights among them at every vertex.
+  // render(). A vertex chooses among the emitters that the light list of its hit
+  // primitive includes, and every vertex includes the area lights.
   std::vector<gman::Emitter> emitters;
 
   // The last render() call's count of paths dropped for a non-finite

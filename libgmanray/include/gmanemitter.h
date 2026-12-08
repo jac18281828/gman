@@ -65,8 +65,8 @@
  * contains it, and only the draws that land on it are kept. Beyond a distance
  * scaled by its size, a disk or a partial sphere is drawn uniformly by area,
  * which has the lower variance there. lightSolidAnglePdf returns the density
- * of the draw that the same receiving point selects. samplePoint draws every
- * area emitter uniformly by area.
+ * of the draw that sample selects at the same receiving point. samplePoint
+ * draws every area emitter uniformly by area.
  *
  * A polygon mesh is one emitter. Every Polygon, GeneralPolygon, PointsPolygons
  * and PointsGeneralPolygons request builds one. sample fans each face into
@@ -160,8 +160,7 @@ struct GMANRAY_EXPORT EmitterPoint {
 //
 // When ambientLights is non-null, its contents are replaced by the distinct
 // ambient lights of the same pass, deduplicated by pointer in first-seen order.
-// A caller that needs them gets them from this pass and need not walk world
-// again.
+// This avoids a second walk over world.
 GMANRAY_EXPORT std::vector<Emitter> emitters(GMANWorld const& world,
                                              std::vector<GMANLight const*>* ambientLights = nullptr);
 

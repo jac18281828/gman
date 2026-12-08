@@ -50,7 +50,7 @@ namespace gman {
 // because every point is illuminated by every area emitter in the ray tracer. A
 // delta emitter or a dome light is included exactly when its light is in
 // lights, the Appearance::lights of the primitive that the surface belongs to.
-// RiIlluminate and attribute scope have already settled that list.
+// RiIlluminate and attribute scope determine that list.
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
 
 // One vertex's own light-choice weights at p: an emitter scope leaves off gets
@@ -117,9 +117,10 @@ EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, b
 //
 // The weight is 0 before the first scattering vertex of the path
 // (hasScattered false), because a camera ray that escapes before any bounce
-// returns the background. It is 0 when eligibility is suppressed, because the
-// shadow ray of the departure already includes the contribution of the dome
-// light through the surfaces since.
+// returns the background. It is 0 when eligibility is suppressed. Every draw
+// since the last non-delta departure was then a delta transmission, and the
+// shadow ray of that departure already includes the dome light transmitted
+// through those surfaces.
 //
 // Otherwise it is the value of emitterHitWeight. For eligible that is 1. For
 // weighted it is the power heuristic between the density of the departing draw
