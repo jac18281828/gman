@@ -53,64 +53,65 @@ namespace gman {
 // RiIlluminate and attribute scope determine that list.
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
 
-// One vertex's own light-choice weights at p: an emitter scope leaves off gets
-// weight 0, and so does an emitter whose shape is primitive, since a point on
-// an emitter's own surface cannot light itself; the rest keep
-// gman::lightChoiceWeight's own value. scope is the vertex's emitterScope,
-// sized to emitters.size(). lightWeight is the caller's own per-path buffer,
+// The light-choice weights of one vertex at p. An emitter that scope excludes
+// has weight 0, and so does an emitter whose shape is primitive, since a point
+// on the surface of an emitter cannot light itself. Every other emitter has the
+// value of gman::lightChoiceWeight. scope is the emitterScope of the vertex,
+// sized to emitters.size(). lightWeight is the per-path buffer of the caller,
 // sized to emitters.size() and overwritten in place.
-// Returns the weights' own sum. The one function chooseLight's draw and
-// every probability read below share, so a value read at a different
-// vertex through it is provably the probability next-event estimation
-// would have drawn for that emitter, had it drawn from p (under the same
-// scope, excluding the same primitive) that round.
+// Returns the sum of the weights. chooseLight's draw and every probability
+// below use this one function, so the probability computed through it for an
+// emitter at p equals the probability with which next-event estimation chooses
+// that emitter when it draws from p, under the same scope and excluding the
+// same primitive.
 RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
                            GMANPoint const& p, GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight);
 
-// emitters[index]'s own share of lightChoiceWeights' own sum at p under
-// scope, excluding primitive. lightWeight is the caller's own buffer, sized
-// to emitters.size(); its contents are overwritten.
+// The probability of choosing emitters[index] at p under scope, excluding
+// primitive: its weight divided by the sum of lightChoiceWeights, and 0 when
+// that sum is not positive. lightWeight is the caller's buffer, sized to
+// emitters.size(); its contents are overwritten.
 RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
                                GMANPoint const& p, GMANRayPrimitive const* primitive, std::size_t index,
                                std::vector<RtFloat>& lightWeight);
 
-// Next-event estimation's own weight toward a chosen light: 1 for a delta
-// light at any vertex, since nothing can ever land on one by chance and no
-// competing technique exists; 1 also when misEnabled is false, light-only
-// sampling's own rule. Otherwise the power heuristic between the light's
-// own solid-angle density (pLight, pChoice(j) times the draw's own
-// EmitterSample::pdf) and the departing BSDF's own density toward the same
-// direction (pBsdf).
+// The weight of next-event estimation toward a chosen light: 1 for a delta
+// light at any vertex, since no BSDF-sampled ray hits a delta light and no
+// competing technique exists; 1 also when misEnabled is false, the rule of
+// light-only sampling. Otherwise the power heuristic between the solid-angle
+// density of the light (pLight, pChoice(j) times EmitterSample::pdf of the
+// draw) and the density of the departing BSDF toward the same direction
+// (pBsdf).
 RtFloat nextEventWeight(bool lightIsDelta, bool misEnabled, RtFloat pLight, RtFloat pBsdf);
 
-// An emitter hit's own weight: 1 whenever no BSDF draw produced the
-// arriving ray at all, or the most recent one was a delta lobe -- the one
-// case with no competing technique, and the one where next-event
-// estimation's own term at that vertex is already black, so nothing here
-// can double either. Otherwise the power heuristic between the departing
-// draw's own density (pBsdf) and the light-choice/solid-angle density
-// next-event estimation would have used for this same emitter from that
-// same vertex (pLight); 0, not 1, when misEnabled is false, since
-// light-only sampling gives this case no credit.
+// The weight of an emitter hit: 1 whenever no BSDF draw produced the
+// arriving ray, or the most recent one was a delta lobe. That is the one case
+// with no competing technique, and the one where the next-event estimation
+// term at that vertex is already black, so the hit duplicates no light that
+// next-event estimation adds. Otherwise the power heuristic between the
+// density of the departing draw (pBsdf) and the light-choice and solid-angle
+// density that next-event estimation would have used for this same emitter
+// from that same vertex (pLight). It is 0, not 1, when misEnabled is false,
+// since light-only sampling gives this case no weight.
 RtFloat emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, RtFloat pBsdf, RtFloat pLight);
 
-// An emitter hit's own eligibility, tracked across delta draws since the
+// The eligibility of an emitter hit, tracked across delta draws since the
 // most recent non-delta departure: eligible (no departure yet, or a delta
-// reflection since, which its departure's shadow ray cannot pass through),
-// weighted (the immediate next hit after a non-delta departure, MIS
-// weighted against it) or suppressed (every draw since a non-delta
-// departure was a delta transmission, so that departure's own shadow ray
-// already carried the light through those surfaces and the hit adds
-// nothing).
+// reflection since, which the shadow ray of that departure cannot pass
+// through), weighted (the immediate next hit after a non-delta departure,
+// weighted against it by multiple importance sampling (MIS)) or suppressed
+// (every draw since a non-delta departure was a delta transmission, so the
+// shadow ray of that departure already carried the light through those
+// surfaces and the hit adds nothing).
 enum class EmitterHitEligibility { eligible, weighted, suppressed };
 
-// current is the eligibility before this draw; isDelta and isTransmission
-// describe the draw just taken (isTransmission meaningless unless
-// isDelta). A non-delta draw always departs afresh (weighted). A delta
-// reflection always restores eligible, whatever current was. A delta
-// transmission extends a suppressed or weighted chain into suppressed,
-// since a departure already exists to carry the light through; it leaves
-// an eligible chain eligible, since no departure exists yet to double.
+// current is the eligibility before this draw. isDelta and isTransmission
+// describe the draw just taken, and isTransmission has no meaning unless
+// isDelta. A non-delta draw is always a new departure (weighted). A delta
+// reflection always gives eligible, whatever current was. A delta
+// transmission gives suppressed from a suppressed or weighted chain, since a
+// departure already exists to carry the light through, and eligible from an
+// eligible chain, since no departure exists yet to duplicate.
 EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, bool isDelta, bool isTransmission);
 
 // The weight of the dome light term that an escaped ray adds.
@@ -144,7 +145,7 @@ struct SlotStatistics {
 };
 
 // Adds one path's radiance L and coverage estimate alphaHat to stats. A
-// dropped path enters as black L and black alphaHat, as it counts as a zero
+// dropped path enters as black L and black alphaHat, as it is a zero
 // sample in the pilot's variance.
 void addPath(SlotStatistics& stats, GMANColor const& L, GMANColor const& alphaHat);
 
@@ -156,7 +157,7 @@ void addPath(SlotStatistics& stats, GMANColor const& L, GMANColor const& alphaHa
 // to an integer, so a tolerance far below the variance saturates at
 // maxPaths rather than overflowing. A pilot of fewer than two paths, a
 // non-finite variance and a tolerance that is not positive (zero, negative
-// or NaN) answer maxPaths. minPaths <= maxPaths is the caller's
+// or NaN) give maxPaths. minPaths <= maxPaths is the caller's
 // precondition.
 std::uint32_t requiredPaths(SlotStatistics const& pilot, RtFloat tolerance, std::uint32_t minPaths,
                             std::uint32_t maxPaths);

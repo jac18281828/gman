@@ -66,11 +66,11 @@
 #include "gmanworld.h"
 #include "ri.h"
 
-// GMANRayTracer::trace()'s own recursion bound: independent of
+// The recursion bound of GMANRayTracer::trace(), independent of
 // gman::kMaxCompositeLayers (gmanrayoccluder.h), which bounds
-// semi-transparent layers along one ray's own path, not recursion
-// branching. A primary ray shades at depth 0; each trace() call a hit's
-// own shader makes recurses at depth + 1.
+// semi-transparent layers along the path of one ray, not recursion
+// branching. A primary ray shades at depth 0, and each trace() call that the
+// shader of a hit makes recurses at depth + 1.
 constexpr int kMaxTraceDepth = 4;
 
 namespace {
@@ -103,13 +103,14 @@ bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
 }
 
-// The point light one draw es on an emitter is, seen from P among drawCount
-// draws: at the draw's shadow target, coloured so that GMANLight::sample,
-// which divides a point light's colour by the squared distance, answers the
-// emitter's radiance over pi, its draw's solid-angle density and drawCount.
-// Summed over an emitter's draws that is the irradiance over pi a Lambert
-// lobe of reflectance 1 reads. Empty when the density is not positive and
-// finite, the radiance is black or the colour is not finite.
+// The point light that the draw es on an emitter gives at P, among drawCount
+// draws: at the shadow target of the draw, coloured so that GMANLight::sample,
+// which divides the colour of a point light by the squared distance, gives the
+// radiance of the emitter over pi, the solid-angle density of the draw and
+// drawCount. Summed over the draws of an emitter that is the irradiance over
+// pi, which is the radiance reflected by a Lambert lobe of reflectance 1.
+// Empty when the density is not positive and finite, the radiance is black or
+// the colour is not finite.
 std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint const& P, std::uint32_t drawCount) {
   if (!(es.pdf > 0.0f && std::isfinite(es.pdf)) || colorBlack(es.Cl)) {
     return std::nullopt;
@@ -123,12 +124,12 @@ std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint con
   return GMANLight(GMAN_LIGHT_POINT, colour, es.shadowTarget, GMANVector());
 }
 
-// The shading occluder of a point holding area draws. A light among draws
-// is shadowed by the area walk, aimed at the light's own position from an
-// origin offset off the point and re-aimed after every blocker, which a
-// target only its own offset off an emitter's surface needs; every other
-// light, a delta one or a dome, goes to deltaOccluder unchanged, which also
-// answers the dome's ray count. draws outlives the occluder.
+// The shading occluder of a point that has area draws. A light among draws is
+// shadowed by the area walk, aimed at the position of the light from an origin
+// offset off the point and re-aimed after every blocker, as a target offset
+// off the surface of an emitter requires. Every other light, a delta light or
+// a dome light, goes to deltaOccluder unchanged, which also supplies the ray
+// count of the dome light. draws outlives the occluder.
 class AreaDrawOccluder : public gman::Occluder {
 public:
   AreaDrawOccluder(GMANRayOccluder const& deltaOccluder, GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
@@ -291,8 +292,8 @@ gman::Composite GMANRayTracer::compositeLayers(GMANRay const& ray, GMANHit const
     // Offset along Ng rather than the ray direction: offsetting along the
     // direction gives a perpendicular clearance of offset * |Ng . D|,
     // which vanishes at a grazing hit and lets a silhouette-grazing
-    // surface composite itself repeatedly. The hit primitive's own M, not
-    // the previous layer's: each layer composited here can be a different
+    // surface composite itself repeatedly. The M of the hit primitive, not that
+    // of the previous layer: each layer composited here can be a different
     // surface.
     const auto magnitude = layerHit.primitive->getMagnitude();
     const auto origin = gman::offsetOrigin(layerHit.point, layerHit.normal, layerRay.getDirection(), magnitude);
@@ -337,17 +338,17 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
     return;
   }
 
-  // Camera-space z of the hit point (see getDepth's own comment on why
-  // this differs from the z-buffer's post-projection depth). The first
-  // hit owns the sample's depth even when it is only partly opaque:
-  // getDepth answers "what is nearest", not "what is opaque".
+  // Camera-space z of the hit point (see the comment of getDepth on why this
+  // differs from the post-projection depth of the z-buffer). The first hit sets
+  // the depth of the sample even when it is only partly opaque: getDepth
+  // returns what is nearest, not what is opaque.
   const auto sampleDepth = hit.hit.point.getZ();
 
-  // Depth 0: a primary ray's own hit. A shader's trace() call recurses
-  // into a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()),
-  // carrying indirectPass, textureCache and areaSample forward so a
-  // reflected or refracted hit gets indirect light too, samples through this
-  // worker's cache and draws on the same sample's area emitters.
+  // Depth 0: the hit of a primary ray. A trace() call of a shader recurses into
+  // a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()), passing
+  // indirectPass, textureCache and areaSample on so a reflected or refracted
+  // hit has indirect light too, samples through the cache of this worker and
+  // draws on the area emitters of the same sample.
   const auto tracer =
       GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, textureCache, &areaSample);
 
@@ -367,11 +368,11 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
   for (auto px = 0; px < width; px++) {
     for (auto subY = 0; subY < ysamples; subY++) {
       for (auto subX = 0; subX < xsamples; subX++) {
-        // The raster point at this sample's centre, in the full
-        // (uncropped) raster grid GMANViewingSystem::cameraRay expects --
-        // raster.rxmin/rymin place this (possibly cropped) buffer's
-        // local (px, py) there, the same origin the z-buffer's render
-        // reads.
+        // The raster point at the centre of this sample, in the full
+        // (uncropped) raster grid that GMANViewingSystem::cameraRay takes as
+        // input. raster.rxmin and raster.rymin place the local (px, py) of
+        // this (possibly cropped) buffer there, the same origin that render
+        // of the z-buffer uses.
         const auto sampleX = px * xsamples + subX;
         const auto sampleY = py * ysamples + subY;
         const auto rasterX = gman::sampleCentre(raster.rxmin, sampleX, xsamples);
@@ -387,8 +388,8 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
 
 namespace {
 
-// Loads the pass options names and prepares it over world, or returns an
-// empty owning pointer when no Option named one. The caller's BVH must
+// Loads the pass that options names and prepares it over world, or returns an
+// empty pointer when no Option names one. The caller's BVH must
 // already be built into occluder: prepare() may query transmission
 // through it.
 gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMANWorld const& world,
@@ -428,7 +429,7 @@ void warnOfUnsupportedOption(GMANOptions const& options) {
   warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is no longer supported; use \"lightsamples\".");
 }
 
-// The area and dome counts for options. Option "raytracer" "integer
+// The area light and dome light counts for options. Option "raytracer" "integer
 // lightsamples", at least 1, sets both. A value below 1, an empty array or
 // another type logs one warning and sets both counts to their defaults.
 LightSamples lightSamples(GMANOptions const& options) {
@@ -461,8 +462,8 @@ GMANAreaLights areaLightsOf(GMANWorld const& world, std::uint32_t drawsPerEmitte
   return areaLights;
 }
 
-// How the render line names the indirect pass options select: off when none, on for the radiosity
-// pass, and the pass's own name for any other.
+// How the render line names the indirect pass that options select: off when
+// none, on for the radiosity pass and the name of the pass for any other.
 std::string indirectPassLabel(GMANOptions const& options) {
   auto const& name = options.getIndirectPass();
   if (name.empty()) {
@@ -474,7 +475,7 @@ std::string indirectPassLabel(GMANOptions const& options) {
   return std::format("indirect pass \"{}\"", name);
 }
 
-// One shading occluder per worker, each built on that worker's own cache and
+// One shading occluder per worker, each built on the cache of that worker and
 // in the same order as textureCaches, so a blocker's shader samples its
 // textures through the cache of the worker whose shadow ray crossed it.
 std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
@@ -506,9 +507,9 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   const auto areaLights = areaLightsOf(world, samples.area);
   verbose("gmanraytracer: lightsamples area {}, dome {}", samples.area, samples.dome);
 
-  // Loaded, prepared and released here, once per render() call: a pass
-  // kept across calls would answer for a scene that no longer exists,
-  // since bvh above is rebuilt every time too.
+  // Loaded, prepared and released here, once per render() call: a pass kept
+  // across calls would describe the scene of an earlier call, since bvh above
+  // is rebuilt every time too.
   const auto indirectOccluder = GMANRayOccluder(bvh, samples.dome);
   const auto ownedIndirectPass = loadAndPrepareIndirectPass(options, world, indirectOccluder);
   auto* const indirectPass = ownedIndirectPass.get();
@@ -519,8 +520,8 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   const auto raster = options.getRasterInfo();
 
   // GMANRenderManImpl::RiPixelSamples already rounds to an integer count
-  // and clamps to [1,16]; GMANMax here is just the floor this renderer
-  // itself relies on for a default-constructed GMANOptions.
+  // and clamps to [1,16]; GMANMax here is the floor that this renderer uses
+  // for a default-constructed GMANOptions.
   auto const& ps = options.getPixelSamples();
   const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
   const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
@@ -529,7 +530,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // depth, so an uncovered sample resolves to background rather than to
   // indeterminate or black; frameBuffer is already erased to background
   // at construction. shadeSample composites the same colour under
-  // whatever transmission a sample's own layers leave.
+  // whatever transmission remains after the layers of a sample.
   const auto background = frameBuffer->getPixel(0, 0);
   sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
 
@@ -537,7 +538,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   // One cache per worker, cold at the start of every render: a worker's
   // rows are the only code that touches its cache. Each worker shades
-  // through an occluder built on its own cache.
+  // through an occluder built on the cache of that worker.
   auto textureCaches =
       std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
   const auto shadingOccluders = shadingOccludersFor(bvh, cameraToWorld, textureCaches, samples.dome);

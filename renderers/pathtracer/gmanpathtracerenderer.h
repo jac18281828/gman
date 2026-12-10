@@ -59,7 +59,8 @@
  * gman::EmitterHitEligibility in gmanpathtracerweights.h) or the surface faces
  * away from the ray. The path then either passes straight through (coverage)
  * or scatters. A scattering vertex evaluates next-event estimation against one
- * emitter chosen by its contribution. It then samples the BSDF of the surface
+ * emitter, chosen with probability proportional to gman::lightChoiceWeight
+ * (see gmanemitter.h). It then samples the BSDF of the surface
  * (gman::bsdf) for the next direction, with Russian roulette from the fourth
  * vertex on. An escaped ray ends the path and adds beta times the background.
  * Once the path has scattered, an escaped ray also adds the dome light term
@@ -180,12 +181,12 @@ class GMAN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
   GMANRayPrimitiveFactory primitiveFactory;
 
-  // Rebuilt from the world render() borrows, at the top of every render()
-  // call, as GMANRaytraceRenderer's own bvh is.
+  // Rebuilt from the world that render() borrows, at the top of every render()
+  // call, as the bvh of GMANRaytraceRenderer is.
   GMANRayBVH bvh;
 
   // The real per-slot colour and alpha store; resolved into frameBuffer
-  // at the end of render(). getDepth reads its resolved depth.
+  // at the end of render(). getDepth returns its resolved depth.
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
   // The emitters of the scene, gman::emitters(world): every delta light, dome
@@ -198,28 +199,27 @@ private:
   // channel.
   std::size_t droppedPaths = 0;
 
-  // Weights next-event estimation and an emitter hit by the power
-  // heuristic where both can reach the same area light; false is
-  // light-only sampling, next-event estimation alone at weight 1. Not a
-  // RIB option: a correctness/variance proof's own switch, set only
-  // through setMultipleImportanceSampling.
+  // When true, next-event estimation and an emitter hit are weighted by the
+  // power heuristic where both can reach the same area light. False is
+  // light-only sampling: next-event estimation alone at weight 1. Not a RIB
+  // option: a switch for correctness and variance proofs, set only through
+  // setMultipleImportanceSampling.
   bool multipleImportanceSamplingEnabled = true;
 
-  // The worker count render() requests from gman::parallelFor; 0 lets it
-  // choose the hardware's concurrency. Not a RIB option or an environment
-  // variable: a determinism proof's own switch, set only through
-  // setWorkers.
+  // The worker count that render() passes to gman::parallelFor; 0 selects the
+  // hardware's concurrency. Not a RIB option or an environment variable: a
+  // switch for determinism proofs, set only through setWorkers.
   RtInt requestedWorkers = 0;
 
   // The worker that rendered each row of the last render() call, indexed
   // by row. render() sizes it to the frame's height before its rows run
-  // and each row writes only its own element, so no two threads write one
+  // and each row writes only its element, so no two threads write one
   // location.
   std::vector<RtInt> rowWorker;
 
   // The paths each slot traced in the last render() call, indexed by
   // sampleY * (width * xsamples) + sampleX. render() sizes it before its
-  // rows run and each row writes only its own slots.
+  // rows run and each row writes only its slots.
   std::vector<std::uint32_t> slotPaths;
 
   // The last render() call's resolved colour, albedo and normal when it ran
@@ -227,7 +227,8 @@ private:
   gman::GuidedImage guided;
 
   // Filters guided.color through gman::atrousDenoise, writes the result into
-  // frameBuffer's pixels, leaving its alpha, and logs the parameters used.
+  // the pixels of frameBuffer with its alpha unchanged and logs the parameters
+  // used.
   void denoiseFrame(GMANFrameBuffer* frameBuffer, gman::AtrousParameters const& parameters);
 
 public:

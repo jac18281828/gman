@@ -177,10 +177,10 @@ namespace {
 // Pins every image this plugin renders; changing it moves all of them.
 constexpr std::uint32_t kSeed = 0x9e3779b9u;
 
-// Seeds the fresh batch's own pattern, an independent hash stream from kSeed's.
+// Seeds the pattern of the fresh batch, a hash stream independent of kSeed's.
 constexpr std::uint32_t kFreshSeed = 0x7f4a7c15u;
 
-// Russian roulette's own survival cap: every path ends with probability 1.
+// The survival cap of Russian roulette: every path ends with probability 1.
 constexpr RtFloat kRouletteCap = (RtFloat)0.95;
 
 constexpr char const* kDenoiseAtrous = "atrous";
@@ -203,8 +203,8 @@ bool colorsBitwiseEqual(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
 
-// Orders light lists by their contents, so a vertex finds the scope of its
-// own primitive's list without a primitive pointer.
+// Orders light lists by their contents, so a vertex finds the scope of the
+// list of its primitive without a primitive pointer.
 struct LightListOrder {
   bool operator()(std::vector<GMANLight const*> const& a, std::vector<GMANLight const*> const& b) const {
     return std::ranges::lexicographical_compare(a, b, std::less<>());
@@ -212,9 +212,9 @@ struct LightListOrder {
 };
 
 // gman::emitterScope of each distinct Appearance::lights among the world's
-// primitives, built once before the rows run and read as const by every one of
-// them. A mesh's faces, which the BVH holds in its place, carry the mesh's own
-// light list.
+// primitives, built once before the rows run and used as const by every one of
+// them. The faces of a mesh, which the BVH holds in its place, carry the light
+// list of the mesh.
 using EmitterScopes = std::map<std::vector<GMANLight const*>, std::vector<bool>, LightListOrder>;
 
 EmitterScopes buildEmitterScopes(GMANWorld const& world, std::vector<gman::Emitter> const& emitters) {
@@ -228,12 +228,12 @@ EmitterScopes buildEmitterScopes(GMANWorld const& world, std::vector<gman::Emitt
   return scopes;
 }
 
-// A single path's own contribution to a slot: its radiance and coverage
-// estimate, whether its camera ray ever hit anything and, if so, that
-// first hit's own camera-space z, and whether every channel it touched
-// stayed finite. A guided path also carries that first hit's albedo and its
-// camera-facing normal, the normal in the channels of a colour, each black
-// where it was not finite.
+// The contribution of a single path to a slot: its radiance and coverage
+// estimate, whether its camera ray hit anything, the camera-space z of that
+// first hit if so and whether every channel it touched stayed finite. A
+// guided path also carries the albedo of that first hit and its camera-facing
+// normal, the normal in the channels of a colour, each black where it was not
+// finite.
 struct PathResult {
   GMANColor L = kBlack;
   GMANColor alphaHat = kBlack;
@@ -246,8 +246,8 @@ struct PathResult {
 
 GMANColor finiteOrBlack(GMANColor const& c) { return colorFinite(c) ? c : kBlack; }
 
-// The camera ray's first hit's own guides: its albedo, where shade would
-// shade point, and its normal, unit length and turned to face the ray.
+// The guides of the first hit of the camera ray: its albedo, where shade
+// would shade point, and its normal, unit length and turned to face the ray.
 void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::SurfacePoint const& point,
                   GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
   result.albedo = finiteOrBlack(gman::albedo(appearance, point, cameraToWorld, textureCache));
@@ -257,9 +257,9 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
   result.normal = finiteOrBlack(GMANColor(side * facing.getX(), side * facing.getY(), side * facing.getZ()));
 }
 
-// Coverage's pass-through branch: the path continues straight along its own
-// direction, weighted by (1 - Os)/qPass. Answers false once a straight run
-// of more than kMaxCompositeLayers such vertices has ended the path.
+// The pass-through branch of coverage: the path continues straight along its
+// direction, weighted by (1 - Os)/qPass. Returns false once a straight run of
+// more than kMaxCompositeLayers such vertices ends the path.
 bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor const& os, RtFloat qPass,
                  RtFloat surfaceMagnitude, GMANColor& beta, int& passThroughRun, GMANRay& ray) {
   beta = beta * ((GMANColor(1) - os) / qPass);
@@ -276,8 +276,8 @@ bool isAmbient(GMANLight const* light) { return light->getType() == GMAN_LIGHT_A
 
 bool isDome(gman::Emitter const& emitter) { return emitter.light->getType() == GMAN_LIGHT_DOME; }
 
-// What the ambient lights in appearance's own light list add to the shader's
-// Ci: gman::shade under those lights alone less gman::shade under none, so
+// What the ambient lights in the light list of appearance add to the Ci of the
+// shader: gman::shade under those lights alone less gman::shade under none, so
 // whatever else the shader adds, an environment, constant or emission term,
 // cancels. Black where the layer has no shader or no ambient light.
 GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint const& point,
@@ -297,7 +297,7 @@ GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint co
 // The ambient composite along the straight run that starts at ray, whose
 // nearest hit is hit on hitPrimitive: each layer's ambient Ci, composited
 // front to back as GMANRayTracer::compositeLayers composites a run, ending
-// where it ends: at a layer that leaves no transmission, at no further hit
+// where it ends: at a layer with no transmission, at no further hit
 // or after gman::kMaxCompositeLayers layers.
 GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit const& hit,
                           GMANRayPrimitive const& hitPrimitive, GMANMatrix4 const& cameraToWorld,
@@ -377,10 +377,9 @@ bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> c
     chosen = lastPositive;
   }
 
-  // lightChoiceWeights already computed this vertex's own weights once,
-  // above; an emitter-hit's own weight recomputes this same share through
-  // that one function again, from this vertex's own point, primitive and
-  // scope, so the two sides provably agree.
+  // lightChoiceWeights computed the weights of this vertex above. The weight of
+  // an emitter hit computes this same probability through that one function
+  // again, from the same point, primitive and scope, so the two sides agree.
   pj = lightWeight[chosen] / totalWeight;
   return true;
 }
@@ -408,13 +407,14 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 }
 
 // One light sample's shadowed contribution: betaF (throughput times the
-// closure's response) scaled by cosTerm / pLight, the light's Cl and the
-// walk's transmittance, weighted. The walk's pass-through share p (what
-// coverage's own passThrough can also reach) takes weight; the remainder
-// v - p, every crossing of a dielectric's shadowTransmittance, takes weight
-// 1, since an emitter hit through a delta-transmission chain adds nothing.
-// A weight of 1, or a walk with no dielectric crossing (v equal to p
-// bitwise), weights the whole transmittance v at once.
+// response of the closure) scaled by cosTerm / pLight, the Cl of the light and
+// the transmittance of the walk, weighted. The pass-through part p of the walk,
+// which the passThrough of coverage can also reach, is multiplied by weight.
+// The remainder v - p, every crossing of the shadowTransmittance of a
+// dielectric, is multiplied by 1, since an emitter hit through a
+// delta-transmission chain adds nothing. When weight is 1, or the walk has no
+// dielectric crossing (v equal to p bitwise), weight multiplies the whole
+// transmittance v at once.
 GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat pLight, RtFloat weight,
                                GMANColor const& cl, gman::ShadowWalkResult const& walk) {
   if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
@@ -503,12 +503,12 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
   return weightedShadowedTerm(beta * f, cosTerm, pLight, weight, es.Cl, walk);
 }
 
-// The BSDF draw that carries a path onward: its direction, its own
-// solid-angle pdf (an emitter-hit's own MIS weight reads this, for a
-// non-delta departure), whether the lobe sampled was a delta one, and
-// whether wi fell on the opposite side of the geometric normal from wo (a
-// delta transmission; meaningless unless isDelta) -- the emitter-hit
-// eligibility chain's own input.
+// The BSDF draw that carries a path onward: its direction, its solid-angle
+// pdf (the multiple importance sampling (MIS) weight of an emitter hit uses it
+// for a non-delta departure), whether the lobe sampled is a delta lobe and
+// whether wi lies on the opposite side of the geometric normal from wo (a
+// delta transmission; meaningless unless isDelta). The last is the input of
+// the emitter-hit eligibility chain.
 struct BSDFStepDraw {
   GMANVector wi;
   RtFloat pdf;
@@ -517,10 +517,10 @@ struct BSDFStepDraw {
 };
 
 // The BSDF step: draws a direction and updates beta by f*|wi.N|/pdf,
-// tracking a dielectric transmission's own etaScale; then, from the fourth
-// vertex on, Russian roulette. Answers nullopt, ending the path, on a pdf
-// of 0 or a lost roulette draw; a beta gone non-finite likewise ends it and
-// clears finite.
+// tracking the etaScale of a dielectric transmission; then, from the fourth
+// vertex on, Russian roulette. Returns nullopt, ending the path, on a pdf of 0
+// or a lost roulette draw. A non-finite beta likewise ends the path and clears
+// finite.
 std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANVector const& wo,
                                                 gman::SurfacePoint const& point, std::uint32_t seed, RtInt sx, RtInt sy,
                                                 std::uint32_t i, std::uint32_t N, std::uint32_t k, GMANColor& beta,
@@ -562,32 +562,34 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANV
     beta = beta / q;
   }
 
-  // The geometric normal, not the shading one: the emitter-hit chain rule
-  // asks whether a crossing left the surface's own geometric side, not
-  // whether a bump-perturbed shading normal did.
+  // The geometric normal, not the shading normal: the emitter-hit chain rule
+  // tests whether a crossing leaves the geometric side of the surface, not
+  // whether a bump-perturbed shading normal does.
   const auto isTransmission = (point.Ng.dot(wo) > 0.0f) != (point.Ng.dot(sample.wi) > 0.0f);
   return BSDFStepDraw{sample.wi, sample.pdf, sample.isDelta, isTransmission};
 }
 
 // The emitter-hit term at a hit, added once per vertex before anything else
-// there: black unless the hit's own area light is eligible and supported
-// (present in emitters, which already filtered both; a face of a polygon
-// mesh matches the emitter naming its mesh) and the hit's own geometric
-// normal faces the incoming ray, and eligibility is not suppressed
-// (a straight delta-transmission chain back to a non-delta departure,
-// whose own shadow ray already carried this light through those
-// surfaces). eligible keeps weight 1: the one case with no competing
-// technique, or the one where next-event estimation's own term at the
-// departing vertex is already black, so nothing here can double it.
-// Otherwise (weighted) the departure was a non-delta draw, from departureP
-// on departurePrimitive under departureScope, the departing vertex's own
-// emitterScope, with its own reported density departurePdf; the term is
-// weighted by emitterHitWeight against the light-choice/solid-angle density
-// next-event estimation would have used for this same emitter from that same
-// departure, 0 outright when misEnabled is false. departureScope is the
-// departure's, never this hit's own: next-event estimation at the departure
-// drew from it, so a weight read through any other scope would not sum with
-// that draw's own to 1. lightWeight is the caller's own per-path buffer,
+// there. It is black unless the area light of the hit is eligible and
+// supported, the geometric normal of the hit faces the incoming ray and
+// eligibility is not suppressed. An eligible and supported area light is
+// present in emitters, which already filters both, and a face of a polygon
+// mesh matches the emitter that names its mesh. Eligibility is suppressed
+// after a straight delta-transmission chain back to a non-delta departure,
+// whose shadow ray already carried this light through those surfaces.
+// Eligibility eligible gives weight 1: the one case with no competing
+// technique, or the one where the next-event estimation term at the departing
+// vertex is already black, so the hit duplicates no light that next-event
+// estimation adds. Otherwise (weighted) the departure was a non-delta draw,
+// from departureP on departurePrimitive under departureScope, the
+// emitterScope of the departing vertex, with the density departurePdf that
+// the draw reports. The term is weighted by emitterHitWeight against the
+// light-choice and solid-angle density that next-event estimation would have
+// used for this same emitter from that same departure, and the weight is 0
+// when misEnabled is false. departureScope is the scope of the departure,
+// never that of this hit: next-event estimation at the departure drew from
+// it, so a weight computed through any other scope would not sum to 1 with
+// the weight of that draw. lightWeight is the per-path buffer of the caller,
 // sized to emitters.size() and free at this point, since next-event
 // estimation at the same vertex runs after it.
 GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimitive const* hitPrimitive,
@@ -628,7 +630,7 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // eligibility is the current emitter-hit eligibility. After a non-delta
 // departure, departureP, departurePrimitive, departureScope and departurePdf
 // hold the shading point, primitive, emitter scope and BSDF-sample density of
-// that departure. They are read only when eligibility is weighted. lastScope is
+// that departure. They are used only when eligibility is weighted. lastScope is
 // the emitter scope of the last scattering vertex, delta or not. It is null
 // until the path scatters.
 //
@@ -687,12 +689,12 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
   state.ambientDue = state.onEyeChain && state.ambientPresent;
 }
 
-// One vertex's own work, once a hit is known: the ambient composite along the
-// straight run this hit starts, when one is due, an eligible emitter hit's own
-// Le, then coverage's pass-through or scattering with next-event
-// estimation, drawn from the emitters the hit primitive's own light list
-// leaves on, and a BSDF-sampled bounce. Updates state in place; answers
-// false to end the path here.
+// The work of one vertex, once a hit is found: the ambient composite along the
+// straight run that this hit starts, when one is due, then the Le of an
+// eligible emitter hit, then the pass-through of coverage or scattering with
+// next-event estimation, drawn from the emitters that the light list of the
+// hit primitive includes, then a BSDF-sampled bounce. Updates state in place
+// and returns false to end the path here.
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache, GMANHit const& hit,
                      GMANRayPrimitive const* hitPrimitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
@@ -832,7 +834,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     }
   }
   // 1 - beta only for a path escaping before its first scattering vertex;
-  // any other ending, the pass-through cap included, reads fully covered.
+  // any other ending, the pass-through cap included, is fully covered.
   state.result.alphaHat = (escaped && !state.hasScattered) ? GMANColor(1) - state.beta : kWhite;
   // finite also fails here when L or alphaHat itself went non-finite, not
   // only when the BSDF step already cleared it.
@@ -840,12 +842,12 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   return state.result;
 }
 
-// One slot's own estimate, summed for render(): the mean radiance and
-// coverage estimate, and the guides' means, go to the row's calls to
-// zTestAndSet once the row knows whether any averaged path's camera ray ever
-// hit anything; a dropped path contributes zero to every sum and is counted.
-// estimatePaths is how many paths the sums average, and paths how many the
-// slot traced in all, a pilot's included.
+// The estimate of one slot, summed for render(): the mean radiance and
+// coverage estimate, and the means of the guides, go to the calls of the row
+// to zTestAndSet once it is known whether the camera ray of any averaged path
+// hit anything. A dropped path contributes zero to every sum and is counted.
+// estimatePaths is the number of paths that the sums average, and paths the
+// number the slot traced in all, a pilot's included.
 struct SlotResult {
   GMANColor sumL = kBlack;
   GMANColor sumAlpha = kBlack;
@@ -870,8 +872,9 @@ bool usesPilot(SamplingPlan const& plan, std::uint32_t N) {
   return plan.pixelVariance > 0.0f && static_cast<std::uint64_t>(plan.pilotSize) * 2 < N;
 }
 
-// Everything one slot's paths share: the scene they trace, the slot's own
-// absolute sample-grid coordinate (sx, sy) and the pixel's sample layout.
+// Everything the paths of one slot have in common: the scene they trace, the
+// absolute sample-grid coordinate (sx, sy) of the slot and the sample layout
+// of the pixel.
 struct SlotTrace {
   GMANRayBVH const& bvh;
   std::vector<gman::Emitter> const& emitters;
@@ -1077,12 +1080,12 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
   return result;
 }
 
-// One row's own unit of work: traces every one of its slots and writes
-// only its own slots of sampleBuffer and slotPaths, the dropped count and
-// the texture cache it is handed, reading the BVH, the light set, its scopes,
-// the viewing system and the raster data it is handed as const. render() runs
-// one row per gman::parallelFor body, handing each row the cache of the
-// worker that runs it.
+// The unit of work of one row: traces every one of its slots and writes only
+// its slots of sampleBuffer and slotPaths, the dropped count and the texture
+// cache it is given. It uses the BVH, the light set, its scopes, the viewing
+// system and the raster data it is given as const. render() runs one row per
+// gman::parallelFor body, giving each row the cache of the worker that runs
+// it.
 void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                GMANViewingSystem const* viewingSys, GMANMatrix4 const& cameraToWorld,
                GMANOptions::RasterInfo const& raster, RtInt width, int xsamples, int ysamples, std::uint32_t N,
