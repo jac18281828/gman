@@ -38,15 +38,15 @@
 #include "ri.h"
 
 /*
- * A built-in light: ambientlight, distantlight, pointlight, spotlight,
- * arealight or domelight. A domelight is a uniform radiance over the sphere
- * at infinity: it has no position or direction, so the CTM at declaration
- * is unread. Position and direction are captured in camera space at
- * RiLightSourceV time (the CTM then in effect): shading happens entirely
- * in camera space, so a light declared in any other space would make
- * every N.L wrong. An arealight's placement comes from the geometry it
- * lights instead (gmanemitter.h), so its position and direction stay at
- * the constructor's own defaults, unused.
+ * A built-in light, declared by the RIB light shader ambientlight,
+ * distantlight, pointlight, spotlight, arealight or domelight. A dome light
+ * is a uniform radiance over the sphere at infinity. It has no position or
+ * direction, so the CTM at declaration does not affect it. Position and
+ * direction are captured in camera space at RiLightSourceV time, from the CTM
+ * in effect then. Shading happens entirely in camera space, so a light
+ * declared in any other space would make every N.L wrong. An arealight's
+ * placement comes from the geometry it lights (gmanemitter.h), so its
+ * position and direction stay at the constructor's defaults and are unused.
  */
 enum GMANLightType {
   GMAN_LIGHT_AMBIENT,
@@ -76,31 +76,29 @@ public:
 
   GMANLightType getType() const { return type; }
 
-  // Read-only access to state that is otherwise private: gmanemitter.h is
-  // a different translation unit, and an arealight's own Cl, unlike the
-  // per-query Cl sample() computes, is read directly.
+  // Const access to state that is otherwise private. gmanemitter.h is a
+  // different translation unit, and it uses an arealight's Cl directly,
+  // unlike the per-query Cl that sample() computes.
   GMANColor const& getCl() const { return cl; }
   GMANPoint const& getPosition() const { return position; }
   GMANVector const& getDirection() const { return direction; }
 
-  // The direction from a surface point toward this light and this
-  // light's contribution there. Ambient has no direction -- illuminance
-  // loops skip it, and a shader adds env.ambient() directly instead, per
-  // RiSL convention. A domelight has no single direction either: l is zero
-  // and lightCl is its radiance, which GMANSurfaceEnv::diffuse() adds
-  // unscaled. Point and spotlights get inverse-square falloff
-  // baked into Cl here, and spotlights their cone falloff too, so a
-  // shader's own math stays a plain N.L.
+  // The direction from a surface point toward this light, and this light's
+  // contribution there. An ambient light has no direction: illuminance loops
+  // skip it, and a shader adds env.ambient() directly, per RiSL convention.
+  // A dome light has no single direction either: l is zero and lightCl is its
+  // radiance, which GMANSurfaceEnv::diffuse() adds without an N.L factor.
+  // For point lights and spotlights, Cl includes inverse-square falloff, and
+  // for spotlights the cone falloff, so a shader's math stays a plain N.L.
   RtVoid sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const;
 };
 
 /*
  * RenderMan API GMANLightSourceMgr
  *
- * Owns every light RiLightSourceV has declared, keyed by the handle it
- * returned. GMANLightList (below, attribute-scoped) tracks which handles
- * are currently switched on; this is where a handle resolves to the
- * actual light.
+ * Holds every light RiLightSourceV has declared, keyed by the handle it
+ * returned. GMANLightList (below, attribute-scoped) lists the handles
+ * currently switched on. A handle resolves to its light here.
  */
 
 class GMANLightSourceMgr {
@@ -116,9 +114,9 @@ public:
 
   ~GMANLightSourceMgr(); // default destructor
 
-  // Takes ownership of light; returns the handle RiLightSourceV hands back
-  // to the caller and RiIlluminate later toggles. An empty owner stores
-  // nothing and returns the null handle, (RtLightHandle)0.
+  // Stores light and returns the handle that RiLightSourceV returns to the
+  // caller and RiIlluminate later toggles. An empty light stores nothing and
+  // returns the null handle, (RtLightHandle)0.
   RtLightHandle add(gman::Owned<GMANLight> light);
 
   // NULL if h names no light this manager holds.

@@ -40,19 +40,19 @@
 
 namespace {
 
-// Pins the directions every dome estimate draws; changing it moves every
-// image in which a dome light and an occluder both shade.
+// Seeds the directions that every dome light estimate draws. Changing it
+// changes every image in which a dome light and an occluder both shade.
 constexpr std::uint32_t kDomeLightSeed = 0x6e41c7d5u;
 
-// The bits of v as a single-precision value: the exact coordinate a dome
-// estimate's pattern is keyed on.
+// The bits of v as a single-precision value: the exact coordinate that keys
+// the sample pattern of a dome light estimate.
 std::uint32_t coordinateBits(RtFloat v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
 
 // One generator for every GMANSurfaceEnv, matching real SL's noise()
 // being a pure function of its argument, not of shader instance. A fresh
 // instance per shading call would be wasteful: Noise's constructor does
-// real work -- shuffling the permutation tables, drawing gradient
-// vectors -- that only needs to happen once.
+// real work, shuffling the permutation tables and drawing gradient
+// vectors, that needs to happen once.
 gman::Noise& noiseGenerator() {
   static gman::Noise generator;
   return generator;
@@ -121,11 +121,11 @@ GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
 // bottom is -90 degrees and at the top is 90 degrees," with
 // x=cos(lon)cos(lat), y=sin(lon)cos(lat), z=sin(lat). lat = asin(z);
 // lon = atan2(y, x) wrapped into [0, 2*pi). s = lon / 2*pi, and
-// t = (pi/2 - lat) / pi, since t=0 is gman::Texture's own top row and the
+// t = (pi/2 - lat) / pi, since t=0 is the top row of gman::Texture and the
 // top of the picture is the north pole. environment() does no space
-// conversion; the shader picks the space R is given in, as RSL's does.
+// conversion: the shader selects the space that R is given in, as in RSL.
 // An R with no direction, the zero vector or one with a non-finite
-// component, looks up black.
+// component, gives black.
 GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const& R) const {
   const auto unit = gman::normalized(R);
   if (!unit) {

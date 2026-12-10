@@ -94,7 +94,7 @@ constexpr char const* kSamplesToken = "integer samples";
 
 // Scans an Option's (token, parm) pairs for the exact declaration token
 // and, on a match, wraps that one pair in a GMANParameterList. Returns
-// false, leaving matched untouched, when the token is absent.
+// false and does not modify matched when the token is absent.
 bool matchOptionToken(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[], char const* token,
                       GMANParameterList& matched) {
   for (auto i = 0; i < n; ++i) {
@@ -160,9 +160,9 @@ void handlePathtracerOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[
   options.setPathtracerSamples(value[0]);
 }
 
-// True for the three pairs the typed handlers above read: "indirect" under
-// "render", "elementsize" under "radiosity" and "samples" under "pathtracer",
-// whatever type the token declares.
+// True for the three pairs that the typed handlers above process: "indirect"
+// under "render", "elementsize" under "radiosity" and "samples" under
+// "pathtracer", whatever type the token declares.
 bool isTypedOption(std::string const& option, std::string const& identifier) {
   return (option == "render" && identifier == "indirect") || (option == "radiosity" && identifier == "elementsize") ||
          (option == "pathtracer" && identifier == "samples");
@@ -201,8 +201,8 @@ GMANOptions::NamedOptionValue copyOptionValue(GMANDictionary& dictionary, GMANTo
 }
 
 // Stores every (token, parm) pair under the Option name except the pairs the
-// typed handlers read. A pair whose token the dictionary cannot resolve, or
-// whose value is null, is dropped without a report.
+// typed handlers process. A pair whose token the dictionary cannot resolve,
+// or whose value is null, is dropped without a report.
 void storeNamedOptions(GMANDictionary& dictionary, std::string const& option, RtInt n, RtToken tokens[],
                        RtPointer parms[], GMANOptions& options) {
   for (auto i = 0; i < n; ++i) {
@@ -358,10 +358,10 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   forgetWarningsOnce();
   gman::textureCache().clear();
 
-  // RiProjection is legal only before RiWorldBegin, so the CTM right here
-  // *is* the world-to-camera transform -- nothing after this point can
-  // still be camera setup. RenderMan's camera looks down +z (left-handed);
-  // gman::prjPersp relies on that to give w=z its sign.
+  // RiProjection is legal only before RiWorldBegin, so the CTM at this point
+  // *is* the world-to-camera transform, and nothing after this point is camera
+  // setup. RenderMan's camera looks down +z (left-handed), and gman::prjPersp
+  // relies on that to give w=z its sign.
   auto worldToCamera = getTransform().interpolate(0.0);
 
   // FIXME FIXME FIXME
@@ -398,12 +398,12 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
                                                   ri.rymax - ri.rymin + 1);
   }
 
-  // The inputs both this renderer and the z-buffer polygon dicer
-  // (GMANRasterPrimitiveFactory) build their own viewing system from, so a
-  // triangle's raster-space size matches what actually renders. dictionary
-  // is the same one RiProjectionV resolved the projection's parameter list
-  // through, so a redeclared "fov" still resolves here. The warning fires
-  // once, before either projection branch, per RiWorldBegin.
+  // The inputs from which both this renderer and the z-buffer polygon dicer
+  // (GMANRasterPrimitiveFactory) build a viewing system, so a triangle's
+  // raster-space size matches what renders. dictionary is the one that
+  // RiProjectionV resolved the projection's parameter list through, so a
+  // redeclared "fov" still resolves here. The warning is issued once per
+  // RiWorldBegin, before either projection branch.
   const auto vsi = gman::resolveViewingSystemInputs(getOptions(), dictionary);
   if (vsi.fovDefaulted) {
     warning("FOV not set, defaulting to 90.0.");
@@ -411,13 +411,12 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 
   viewingSystem = gman::makeViewingSystem(vsi, worldToCamera);
 
-  // The shading path's only route to camera-to-world (this task's own
-  // goal, AGENTS.md's "Handedness and matrix convention"): the same
-  // inverse GMANViewingSystem already computed, recorded once here rather
-  // than inverted again downstream. optionsStack is not pushed on
-  // entering World (GMANGraphicState::enterMode), so every getRS* call
-  // for a primitive declared in this world block reads the same
-  // GMANOptions this sets.
+  // The only route from the shading path to camera-to-world (AGENTS.md's
+  // "Handedness and matrix convention"): the inverse that GMANViewingSystem
+  // computes, recorded once here, not inverted again downstream. optionsStack
+  // is not pushed on entering World (GMANGraphicState::enterMode), so every
+  // getRS* call for a primitive declared in this world block uses the
+  // GMANOptions that this call sets.
   getOptions().setCameraToWorld(viewingSystem->getCameraToWorld());
 
   output = std::move(newOutput);
@@ -440,8 +439,8 @@ RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::Disp
             getOptions().getDisplay().mode.c_str());
   }
 
-  // Colour's own Quantize request serves every mode: no driver writes
-  // depth, so no driver reads a "z" request stored by RiQuantize.
+  // The Quantize request for colour serves every mode: no driver writes
+  // depth, so no driver uses a "z" request stored by RiQuantize.
   if (auto const* const imager = getOptions().getImager()) {
     gman::runImager(*output, *imager, getOptions());
     output->save(dMode, 1.0f, 1.0f, gman::quantizeRequest(*output, getOptions(), bitDepth));
@@ -458,7 +457,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
     return;
   }
 
-  // Every renderer reads pixel (0, 0) as its background, so it needs a
+  // Every renderer takes pixel (0, 0) as its background, so it needs a
   // frame buffer with at least one pixel. With no Display, or a framebuffer
   // one, RiWorldBegin builds gman::OutputX11's 0x0 stub; report that instead
   // of handing it to the renderer.
@@ -602,10 +601,10 @@ RtVoid GMANRenderManImpl::RiPixelSamples(RtFloat xsamples, RtFloat ysamples) {
     return;
   }
 
-  // A RIB-supplied count has no defense of its own against a fractional
-  // value or an enormous allocation. Round to the nearest integer sample
-  // count and clamp to [1, kMaxPixelSamples] -- 16 per axis is a
-  // reasonable engineering limit for this renderer's scale.
+  // A RIB-supplied count has no defense against a fractional value or an
+  // enormous allocation. Round to the nearest integer sample count and clamp
+  // to [1, kMaxPixelSamples], which is 16 per axis, a reasonable engineering
+  // limit for this renderer's scale.
   xsamples = GMANRound(xsamples);
   ysamples = GMANRound(ysamples);
   if (xsamples < 1.0 || xsamples > gman::kMaxPixelSamples) {
@@ -626,17 +625,15 @@ RtVoid GMANRenderManImpl::RiPixelFilter(RtFilterFunc filterfunc, RtFloat xwidth,
     return;
   }
 
-  // The resolve's support box (GMANSampleBuffer::resolve) tests each
-  // sample's offset from the pixel center against half the filter
-  // width. A width below 1/xsamples can place every legal sample
-  // offset outside that box, so weightSum stays zero and the
-  // pixel silently keeps its default-constructed (black) value: no
-  // error, no diagnostic. This only bites at even sample counts --
-  // odd counts always have a centre sample at offset 0, which is
-  // always in support. A width of 1.0 is the narrowest that is
-  // guaranteed to cover at least one full pixel of sample offsets
-  // regardless of sample count, so floor any width below it, not
-  // just non-positive ones.
+  // The resolve's support box (GMANSampleBuffer::resolve) tests the offset of
+  // each sample from the pixel center against half the filter width. A width
+  // below 1/xsamples can place every legal sample offset outside that box, so
+  // weightSum stays zero and the pixel has its default-constructed (black)
+  // value, with no error and no diagnostic. This happens only at even sample
+  // counts: odd counts always have a centre sample at offset 0, which is
+  // always in support. A width of 1.0 is the narrowest that is guaranteed to
+  // cover at least one full pixel of sample offsets regardless of sample
+  // count, so any width below it is floored, not just a non-positive one.
   const auto kMinFilterWidth = RtFloat{1.0};
   if (xwidth < kMinFilterWidth) {
     warning("PixelFilter xwidth {:.3f} is non-positive or too narrow, "
@@ -746,8 +743,8 @@ RtVoid GMANRenderManImpl::RiRelativeDetail(RtFloat relativedetail) {
 // elementsize" ["<size>"] and Option "pathtracer" "integer samples" ["<n>"]
 // set their typed options, each only when it carries its exact token. Every
 // other pair under any name, those three names included, is copied into the
-// options' named store, keyed by Option name and parameter identifier, and
-// read back through GMANOptions::getNamedOption. A token the dictionary cannot
+// options' named store, keyed by Option name and parameter identifier.
+// GMANOptions::getNamedOption returns it. A token the dictionary cannot
 // resolve is dropped silently. No allowed(cmdOption) call: that mask is all
 // zero, so it would reject every Option the corpus already relies on.
 RtVoid GMANRenderManImpl::RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
@@ -789,7 +786,7 @@ RtVoid GMANRenderManImpl::RiTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s
 namespace {
 
 // GMANParameterList::getPointer returns NULL for a token this parameter
-// list doesn't carry -- every light parameter here is optional, so probing
+// list doesn't carry. Every light parameter here is optional, so probing
 // for one is routine. The try/catch covers a token the dictionary has not
 // declared at all, which makes getTokenId throw.
 RtFloat* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToken token) {
@@ -800,8 +797,8 @@ RtFloat* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToke
   }
 }
 
-// "intensity" (RtFloat) and "lightcolor" (RtColor), the two parameters the
-// three built-in light types share.
+// "intensity" (RtFloat) and "lightcolor" (RtColor), the two parameters common
+// to the three built-in light types.
 RtVoid readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& intensity, GMANColor& color) {
   auto* ip = tryGetPointer(dictionary, pl, RI_INTENSITY);
   if (ip) {
@@ -813,7 +810,7 @@ RtVoid readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, 
   }
 }
 
-// RiLightSourceV and RiAreaLightSourceV's own shared draw: lightcolor times
+// The draw common to RiLightSourceV and RiAreaLightSourceV: lightcolor times
 // intensity, each defaulting to white and 1 where absent.
 GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
   auto intensity = RtFloat{1.0};
@@ -822,9 +819,9 @@ GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
   return GMANColor(color.getRed() * intensity, color.getGreen() * intensity, color.getBlue() * intensity);
 }
 
-// "from"/"to" (RtPoint), read with the RISpec's own defaults: from
-// (0,0,0), to (0,0,1) -- a distantlight or pointlight with no explicit
-// position or direction still declares something sane.
+// "from" and "to" (RtPoint), defaulting to the RISpec values from (0,0,0) and
+// to (0,0,1), so a distantlight or pointlight with no explicit position or
+// direction still has a sensible one.
 RtVoid readFromTo(GMANDictionary& dictionary, GMANParameterList& pl, GMANPoint& from, GMANPoint& to) {
   auto* fp = tryGetPointer(dictionary, pl, RI_FROM);
   if (fp) {
@@ -862,12 +859,12 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
   }
   auto paramList = GMANParameterList(dictionary, n, tokens, parms);
 
-  // Captured at declaration time, exactly the mechanism every primitive
-  // uses (RiSphereV et al, near :803): the light's position/direction
-  // travel through the CTM now in effect, landing in camera space to
-  // match every other quantity shading math touches. A light is a point
-  // or a direction, not a solid, so no inverse transpose is needed here --
-  // that correction is for surface normals only.
+  // Captured at declaration time, by the mechanism every primitive uses
+  // (RiSphereV and the others): the position and direction of the light are
+  // transformed by the CTM in effect, giving camera space like every other
+  // quantity that shading math uses. A light is a point or a direction, not a
+  // solid, so no inverse transpose is needed here. That correction is for
+  // surface normals only.
   auto transform = GMANTransform(getTransform());
 
   auto lightName = std::string(name);
@@ -907,9 +904,9 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
     direction = GMANVector(position, camTo);
     direction = gman::normalized(direction).value_or(direction);
 
-    // RISpec defaults: 30 degrees, 5 degrees and 2 -- radians throughout
-    // per the RISpec, not degrees: a scene's "coneangle" [30] means 30
-    // radians, not 30 degrees.
+    // RISpec defaults: 30 degrees, 5 degrees and 2, stored in radians. The
+    // RISpec takes "coneangle" in radians, so a scene's "coneangle" [30] means
+    // 30 radians, not 30 degrees.
     coneAngle = (RtFloat)0.5235987756;
     coneDeltaAngle = (RtFloat)0.0872664626;
     beamDistribution = (RtFloat)2.0;
@@ -924,13 +921,13 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
   auto light = gman::make<GMANLight>(type, cl, position, direction, coneAngle, coneDeltaAngle, beamDistribution);
   auto handle = gmanLightSourceMgr().add(std::move(light));
 
-  // Per the RISpec: a light is active in the current graphics state the
-  // instant it is declared, as if RiIlluminate(handle, RI_TRUE) had just
-  // been called. Without this, GMANAttributes::lightList would lack
-  // the handle and no light this call creates would reach a shader --
-  // RiIlluminate only needs to be called explicitly to turn a light back
-  // on after RiIlluminate(handle, RI_FALSE) turned it off, or to bring an
-  // outer-scope light into a nested attribute block.
+  // Per the RISpec: a light is active in the current graphics state as soon
+  // as it is declared, as if RiIlluminate(handle, RI_TRUE) had just been
+  // called. Without this, GMANAttributes::lightList would lack the handle and
+  // no light that this call creates would reach a shader. RiIlluminate needs
+  // an explicit call only to turn a light back on after
+  // RiIlluminate(handle, RI_FALSE) turned it off, or to bring an outer-scope
+  // light into a nested attribute block.
   getAttributes().setIlluminate(handle, RI_TRUE);
 
   return handle;
@@ -952,14 +949,14 @@ RtLightHandle GMANRenderManImpl::RiAreaLightSourceV(RtToken name, RtInt n, RtTok
   auto cl = readLightCl(dictionary, paramList);
 
   // No position, direction or cone parameters: a sphere or disk emitter's
-  // placement comes from its own geometry, so this light's position and
-  // direction stay at GMANLight's own defaults, unused.
+  // placement comes from its geometry, so this light's position and direction
+  // stay at the GMANLight defaults and are unused.
   auto light = gman::make<GMANLight>(GMAN_LIGHT_AREA, cl, GMANPoint(0.0, 0.0, 0.0), GMANVector(0.0, 0.0, 1.0));
   auto handle = gmanLightSourceMgr().add(std::move(light));
 
-  // Active the instant it is declared, exactly as RiLightSourceV's own
-  // handle is: getAttributes().getLightList() already gives RiIlluminate
-  // and AttributeBegin/AttributeEnd their scoping for free.
+  // Active as soon as it is declared, as the handle of RiLightSourceV is.
+  // getAttributes().getLightList() supplies the scoping of RiIlluminate and
+  // of AttributeBegin and AttributeEnd.
   getAttributes().setIlluminate(handle, RI_TRUE);
   getAttributes().setAreaLight(handle);
 
@@ -1289,10 +1286,10 @@ RtVoid GMANRenderManImpl::RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPo
     return;
   }
 
-  // A bicubic patch carries sixteen vertex-class "P" values, not four;
-  // sizing this for every type as bilinear's four truncates "P" and reads
-  // past it. An unrecognized type gets the conservative floor and is
-  // rejected by getRSPatch's own fallback.
+  // A bicubic patch has sixteen vertex-class "P" values, not four. Sizing
+  // every type as bilinear's four truncates "P" and reads past it. An
+  // unrecognized type gets the conservative floor and is rejected by the
+  // fallback of getRSPatch.
   auto vertex = (strcmp(type, RI_BICUBIC) == 0) ? 16 : 4;
   auto paramList = GMANParameterList(dictionary, n, tokens, parms, vertex, 4, 1, 1, counts);
 
@@ -1318,15 +1315,15 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   auto vPeriodic = strcmp(vwrap, RI_PERIODIC) == 0;
   auto bicubicType = strcmp(type, RI_BICUBIC) == 0;
 
-  // Bilinear's step is fixed at 1 by the RISpec; bicubic reads its step
-  // off the current basis, which RiBasis sets and getRSPatchMesh resolves
-  // the same way. nupatches/nvpatches mirror the sub-patch count that
-  // evaluator actually iterates over -- getRSPatchMesh rejects an nu/nv
-  // its own arithmetic cannot align to the current basis step, but that
-  // check is over nu/nv alone; the parameter list below confirms the
-  // RIB-supplied "P" array actually holds nu*nv points, and stops the file
-  // with RIE_CONSISTENCY when it holds fewer. Clamping a negative count to
-  // zero here only keeps this sizing arithmetic itself from going negative.
+  // The RISpec fixes the step of a bilinear patch at 1. A bicubic patch takes
+  // its step from the current basis, which RiBasis sets and getRSPatchMesh
+  // resolves the same way. nupatches and nvpatches equal the sub-patch count
+  // that the evaluator iterates over. getRSPatchMesh rejects an nu or nv that
+  // its arithmetic cannot align to the current basis step, but that check
+  // covers nu and nv alone. The parameter list below checks that the
+  // RIB-supplied "P" array holds nu*nv points, and stops the file with
+  // RIE_CONSISTENCY when it holds fewer. Clamping a negative count to zero
+  // here only keeps this sizing arithmetic from going negative.
   auto uStep = RtInt{1};
   auto vStep = RtInt{1};
   if (bicubicType) {
@@ -1334,8 +1331,8 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
     uStep = basis.getUStep();
     vStep = basis.getVStep();
     // nupatches/nvpatches divide by uStep/vStep below; neither RiBasis nor
-    // the RIB parser rejects a zero (or negative) step, and getRSPatchMesh's
-    // own step<1 checks run after this division, too late to guard it.
+    // the RIB parser rejects a zero (or negative) step, and the step<1 checks
+    // of getRSPatchMesh run after this division, too late to guard it.
     if (uStep < 1 || vStep < 1) {
       warning("PatchMesh \"bicubic\": basis step must be >= 1 (uStep={} "
               "vStep={}); ignoring.",
@@ -1380,10 +1377,10 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
 }
 namespace {
 
-// The predicates validateNuPatch shares between its u and v axes. Each
-// axis keeps its own full warning literal, so the text a violation
-// prints always names the axis that failed; only the test itself is
-// shared here.
+// The predicates that validateNuPatch applies to both its u and v axes. Each
+// axis has a separate, full warning literal, so the text a violation prints
+// always names the axis that failed. Only the test itself is common to both
+// axes.
 bool nuPatchOrderValid(RtInt n, RtInt order) { return order >= 1 && n >= order; }
 
 // Index of the first knot less than its predecessor, or -1 when the
@@ -1402,14 +1399,14 @@ bool nuPatchRangeAboveFloor(RtFloat min, RtFloat const* knot, RtInt order) { ret
 bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, RtInt n) { return max <= knot[n]; }
 
 // RiSpec 3.2's RiNuPatch rules, checked once before the parameter list is
-// built: order positive and no greater than its own point count,
-// non-decreasing knots, both range rules, and nu*nv*4 (the "Pw" case's own
-// float count) fitting in RtInt. Warns once naming the rule and its values
-// on the first violation and returns false; the caller returns without adding
-// anything, RiPatchMeshV's own "ignoring" shape.
-// The first violated rule decides the one warning, so the sequence below
-// -- order, overflow, knots, range -- each axis checked in turn, is part
-// of the contract, not an implementation detail free to reorder.
+// built: order positive and no greater than its point count, non-decreasing
+// knots, both range rules and nu*nv*4 (the float count of the "Pw" case)
+// fitting in RtInt. On the first violation it warns once, naming the rule and
+// its values, and returns false. The caller then returns without adding
+// anything, as RiPatchMeshV does when it ignores a patch.
+// The first violated rule determines the one warning, so the sequence below
+// (order, overflow, knots, range, each axis checked in turn) is part of the
+// contract and may not be reordered.
 bool validateNuPatch(RtInt nu, RtInt uorder, RtFloat const* uknot, RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
                      RtFloat const* vknot, RtFloat vmin, RtFloat vmax) {
   if (!nuPatchOrderValid(nu, uorder)) {

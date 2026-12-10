@@ -37,66 +37,66 @@ class GMANPrimitive;
 namespace gman {
 
 /*
- * What a renderer answers when the illuminance loop
- * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) asks whether
- * light reaches a point. White is unblocked, black fully blocked; the
- * colour leaves room for a semi-transparent occluder's partial
- * transmission, and the light argument for a per-light shadow switch
- * (RenderMan's Attribute "light" "shadows") or an area light, both without
- * a further signature change. A renderer that casts no shadows -- the
- * z-buffer -- passes no Occluder at all rather than one that always
- * returns white.
+ * What a renderer supplies to the illuminance loop
+ * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) as the light
+ * that reaches a point. White is unblocked and black fully blocked. The
+ * colour carries a semi-transparent occluder's partial transmission, and the
+ * light argument carries a per-light shadow switch (RenderMan's Attribute
+ * "light" "shadows") or an area light, both without a further signature
+ * change. A renderer that casts no shadows, such as the z-buffer, passes no
+ * Occluder, not one that always returns white.
  *
- * Ng, unlike the light argument above, already cost this signature a
- * change: offsetting a self-hit's origin is a ray tracer's own numerical
- * business, and P and towardLight alone say nothing about the surface the
- * offset must clear.
+ * Ng, unlike the light argument above, has already changed this signature:
+ * offsetting the origin of a self-hit is a numerical matter of the ray tracer,
+ * and P and towardLight do not describe the surface the offset must clear.
  *
- * A dome light has no direction, so diffuse() estimates the share of it the
- * scene leaves visible: it calls transmission once for each of
- * domeLightSamples() directions it draws about the shading normal, with
- * RI_INFINITY for the distance. An occluder answering 0, the default, leaves
- * every dome unshadowed.
+ * A dome light has no direction, so diffuse() estimates the fraction of it
+ * that is visible through the scene. It calls transmission once for each of
+ * domeLightSamples() directions drawn about the shading normal, with
+ * RI_INFINITY as the distance. An occluder whose domeLightSamples() is 0, the
+ * default, shadows no dome light.
  *
- * A shader built outside this tree against an older header, before this
- * class existed, still links and runs: its own diffuse()/specular() were
- * inlined into its binary at that header's revision, so its compiled code
- * predates the check and ignores GMANSurfaceEnv's occluder, whatever the
- * member holds. Rebuilding against this header picks it up.
+ * A shader built outside this tree against an older header, from before this
+ * class existed, still links and runs. Its diffuse() and specular() are
+ * inlined into its binary at the revision of the header it was built against,
+ * so its compiled code does not check GMANSurfaceEnv's occluder, whatever the
+ * member holds. Rebuilding against this header adds the check.
  */
 class GMAN_EXPORT Occluder {
 public:
   // Defined out of line, in libgman/gmanshading.cpp.
   virtual ~Occluder();
 
-  // towardLight and Ng are each unit length -- towardLight from P toward
-  // light, Ng the geometric normal of the surface P sits on. A caller
-  // shading a point with no surface passes a zero vector for Ng, which
-  // degrades a ray tracer's own origin offset to none rather than a NaN.
-  // distance is RI_INFINITY when light has none to report (a distant
-  // light); otherwise the length GMANLight::sample's own l carried before
-  // the illuminance loop normalized it. surfaceMagnitude is P's own
-  // surface's camera-space magnitude (gman::SurfacePoint's own field), 0
-  // for a caller with no surface -- no default: a default argument on a
-  // virtual binds by static type, not the override actually called.
+  // towardLight and Ng are each unit length. towardLight points from P
+  // toward light, and Ng is the geometric normal of the surface that P lies
+  // on. A caller shading a point with no surface passes a zero vector for Ng,
+  // which reduces a ray tracer's origin offset to none rather than a NaN.
+  // distance is RI_INFINITY when light has no distance (a distant light), and
+  // otherwise the length of the l that GMANLight::sample returned, before the
+  // illuminance loop normalized it. surfaceMagnitude is the camera-space
+  // magnitude of the surface of P (gman::SurfacePoint::surfaceMagnitude), and
+  // 0 for a caller with no surface. It has no default value: a default
+  // argument on a virtual function binds by the static type, not by the
+  // override called.
   virtual GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                                  GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const = 0;
 
-  // transmission's twin for a shadow ray that starts inside its mesh's
-  // facets: gman::shade calls it where the point's shading normal faces the
-  // light while its facet, Ng, faces away. origin is the primitive P lies
-  // on. The default returns transmission called with the first six
-  // arguments. An override may let the ray pass the first surface it crosses
-  // from behind when that surface belongs to origin's own mesh and lies
-  // within origin's own size, since that crossing is the ray leaving the
-  // faceted solid it started in; it still shadows for every other blocker.
+  // The variant of transmission for a shadow ray that starts inside the
+  // facets of its mesh. gman::shade calls it where the shading normal of the
+  // point faces the light and its facet normal Ng faces away. origin is the
+  // primitive that P lies on. The default returns transmission called with
+  // the first six arguments. An override may let the ray pass the first
+  // surface it crosses from behind when that surface belongs to the mesh of
+  // origin and lies within the size of origin, since that crossing is the ray
+  // leaving the faceted solid it started in. It still shadows for every other
+  // blocker.
   virtual GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,
                                                GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
                                                RtFloat surfaceMagnitude, GMANPrimitive const& origin) const;
 
-  // The shadow rays diffuse() casts for each dome light, each through
-  // transmission. 0, the default, leaves every dome unshadowed: an occluder
-  // that does not override it takes no dome rays.
+  // The number of shadow rays diffuse() casts for each dome light, each
+  // through transmission. The default is 0: an occluder that does not
+  // override it casts no dome light rays, so it shadows no dome light.
   virtual std::uint32_t domeLightSamples() const;
 };
 

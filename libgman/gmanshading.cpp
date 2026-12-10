@@ -65,7 +65,7 @@ Tracer::~Tracer() = default;
 
 namespace {
 
-// The RISpec's own default: a scene with no RiSurface call still
+// The default of the RISpec: a scene with no RiSurface call still
 // shades, as matte. One instance for the process, built from an empty
 // parameter list and shared by every Appearance that needs it. The
 // function-local statics hold the module and the aliasing shared_ptr for
@@ -87,17 +87,17 @@ Appearance appearanceOf(GMANAttributes const& attributes) {
   auto const& handles = attributes.getLightList().getHandles();
   for (const auto handle : handles) {
     auto const* light = gmanLightSourceMgr().get(handle);
-    // An area light is read through appearance.areaLight, below; this list
-    // holds positioned lights only, since a shader's
-    // ambient()/diffuse()/specular() loops have no notion of an area
-    // light's shape.
+    // An area light is held in appearance.areaLight, below. This list
+    // holds positioned lights only, since the ambient(), diffuse() and
+    // specular() loops of a shader do not handle the shape of an area
+    // light.
     if (light && light->getType() != GMAN_LIGHT_AREA) {
       appearance.lights.push_back(light);
     }
   }
 
-  // The same "was it on when this primitive was declared" rule the light
-  // list above already applies: a pending area light counts only when it
+  // The light list above applies the same rule, that the light is on when
+  // the primitive is declared: a pending area light is used only when it
   // is also currently illuminated.
   const auto pendingAreaLight = attributes.getAreaLight();
   if (pendingAreaLight != 0 && std::find(handles.begin(), handles.end(), pendingAreaLight) != handles.end()) {

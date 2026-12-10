@@ -108,12 +108,12 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
     break;
 
   case GMAN_LIGHT_AREA:
-    // An arealight has no position of its own: its Cl and placement live
-    // on the primitive it lights (gmanemitter.h's getCl(), read through
-    // the emitter interface), not in this per-light lookup.
-    // Reporting black rather than something derived from a position this
-    // light does not have keeps a caller that reaches this case by
-    // mistake dark, not lit as if the light had no footprint.
+    // An arealight has no position: its Cl and placement belong to the
+    // primitive it lights (getCl() of gmanemitter.h, called through the
+    // emitter interface), not to this per-light lookup. Returning black,
+    // not a value derived from a position this light lacks, keeps a caller
+    // that reaches this case by mistake dark, not lit as if the light had
+    // no footprint.
     l = GMANVector(0.0, 0.0, 0.0);
     lightCl = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     break;
@@ -135,9 +135,9 @@ RtLightHandle GMANLightSourceMgr::add(gman::Owned<GMANLight> light) {
   if (!light) {
     return (RtLightHandle)0;
   }
-  // RtLightHandle is RtPointer; go through uintptr_t rather than casting
-  // an int straight to a pointer -- the same integer<->pointer-width
-  // mismatch class also affects RiObjectInstance/RiIlluminate.
+  // RtLightHandle is RtPointer. The cast goes through uintptr_t, not
+  // straight from an int to a pointer, because the same integer<->pointer
+  // width mismatch also affects RiObjectInstance and RiIlluminate.
   RtLightHandle h = (RtLightHandle)(std::uintptr_t)nextHandle;
   lights[h] = std::move(light);
   ++nextHandle;
