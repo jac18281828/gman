@@ -102,8 +102,8 @@ void checkSample() {
   auto l = GMANVector(1.0f, 1.0f, 1.0f);
   auto cl = GMANColor();
   dome.sample(GMANPoint(1.0f, 2.0f, 3.0f), l, cl);
-  check(colorNear(cl, radiance), "sample(): a dome's lightCl is its radiance");
-  check(l.getX() == 0.0f && l.getY() == 0.0f && l.getZ() == 0.0f, "sample(): a dome's direction is zero");
+  check(colorNear(cl, radiance), "sample(): lightCl of a dome light is its radiance");
+  check(l.getX() == 0.0f && l.getY() == 0.0f && l.getZ() == 0.0f, "sample(): the direction of a dome light is zero");
 }
 
 void checkDiffuse() {
@@ -117,10 +117,14 @@ void checkDiffuse() {
   };
   for (auto const& [name, n] : directions) {
     auto env = envLitBy({&dome}, n);
-    check(colorNear(env.diffuse(n), radiance), std::format("diffuse(): a dome reads its radiance facing {}", name));
-    env.occluder = &blocker;
     check(colorNear(env.diffuse(n), radiance),
-          std::format("diffuse(): a dome reads its radiance facing {} under an occluder that blocks every ray", name));
+          std::format("diffuse(): facing {}, the result is the radiance of a dome light", name));
+    env.occluder = &blocker;
+    check(
+        colorNear(env.diffuse(n), radiance),
+        std::format(
+            "diffuse(): facing {} under an occluder that blocks every ray, the result is the radiance of a dome light",
+            name));
   }
 }
 
@@ -130,8 +134,8 @@ void checkAmbientAndSpecular() {
   const auto n = GMANVector(0.0f, 0.0f, -1.0f);
   const auto view = GMANVector(0.0f, 0.6f, -0.8f);
   auto env = envLitBy({&dome}, n);
-  check(isBlack(env.ambient()), "ambient(): a dome adds nothing");
-  check(isBlack(env.specular(n, view, kRoughness)), "specular(): a dome adds nothing");
+  check(isBlack(env.ambient()), "ambient(): the result under a dome light is black");
+  check(isBlack(env.specular(n, view, kRoughness)), "specular(): the result under a dome light is black");
 }
 
 void checkTwoDomesSum() {
@@ -139,7 +143,8 @@ void checkTwoDomesSum() {
   const auto second = domeLight(GMANColor(0.1f, 0.2f, 0.3f));
   const auto n = GMANVector(0.0f, 0.0f, -1.0f);
   const auto env = envLitBy({&first, &second}, n);
-  check(colorNear(env.diffuse(n), GMANColor(0.9f, 0.7f, 0.5f)), "diffuse(): two domes sum");
+  check(colorNear(env.diffuse(n), GMANColor(0.9f, 0.7f, 0.5f)),
+        "diffuse(): the result under two dome lights is the sum of their radiances");
 }
 
 void checkEmitters() {
@@ -156,7 +161,7 @@ void checkEmitters() {
 
   auto ambientLights = std::vector<GMANLight const*>();
   auto const list = gman::emitters(world, &ambientLights);
-  check(ambientLights.empty(), "emitters: a dome is no ambient light");
+  check(ambientLights.empty(), "emitters: a dome light is not an ambient light");
   check(list.size() == 2,
         "emitters: gman::emitters returns two emitters for a world lit by a dome light and a pointlight");
   if (list.size() != 2) {
@@ -198,7 +203,7 @@ void checkRayTracerSphere() {
   const auto error = largestRelativeError(values, kDomeExpected);
   std::printf("ray tracer: expected %.6f; worst pixel error %.3g over %zu channel readings\n", kDomeExpected, error,
               values.size());
-  check(error <= kFloatTolerance, "ray tracer: every fully covered pixel reads Kd * Cs * L");
+  check(error <= kFloatTolerance, "ray tracer: every fully covered pixel is Kd * Cs * L");
 }
 
 int runInProcess() {
@@ -208,7 +213,7 @@ int runInProcess() {
   checkTwoDomesSum();
   checkEmitters();
   checkRayTracerSphere();
-  return checkSummary("a dome lights a surface through diffuse() alone, unshadowed, in both renderers");
+  return checkSummary("under a dome light a surface is lit through diffuse() alone, unshadowed, in both renderers");
 }
 
 int runZBuffer(std::string const& gman, std::string const& ribDir) {
@@ -219,9 +224,9 @@ int runZBuffer(std::string const& gman, std::string const& ribDir) {
   check(run.output.find("Unknown light shader") == std::string::npos, "z-buffer: domelight is a known light shader");
 
   const auto image = readGmanTIFF(output);
-  check(image.ok, "z-buffer: the TIFF reads back");
+  check(image.ok, "z-buffer: the TIFF can be read back");
   if (!image.ok) {
-    return checkSummary("the z-buffer reads Kd * Cs * L under a domelight");
+    return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a domelight");
   }
 
   auto covered = std::size_t{0};
@@ -245,8 +250,8 @@ int runZBuffer(std::string const& gman, std::string const& ribDir) {
   check(covered >= kMinCoveredPixels,
         std::format("z-buffer: {} pixels are fully covered, at least {}", covered, kMinCoveredPixels));
   check(misses == 0,
-        std::format("z-buffer: every fully covered pixel reads Kd * Cs * L, {} of {} do not", misses, covered));
-  return checkSummary("the z-buffer reads Kd * Cs * L under a domelight");
+        std::format("z-buffer: every fully covered pixel is Kd * Cs * L, but {} of {} differ", misses, covered));
+  return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a domelight");
 }
 
 } // namespace

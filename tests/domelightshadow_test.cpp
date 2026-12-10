@@ -230,8 +230,7 @@ void checkReadings(std::string const& label, std::vector<Reading> const& reading
               label.c_str(), readings.size(), worst, meanResidual, meanResidual / meanSigma);
   check(!readings.empty(), label + ": there are readings");
   check(worst <= kSigmas, label + ": every reading is within 5 sigma of its closed form");
-  check(std::fabs(meanResidual) <= kSigmas * meanSigma,
-        label + ": the mean residual is within 5 sigma of the mean's own");
+  check(std::fabs(meanResidual) <= kSigmas * meanSigma, label + ": the mean residual is within 5 sigma of the mean");
 }
 
 struct Probe {
@@ -323,12 +322,12 @@ void checkOpenPoints() {
   auto onSphere = envAt(point.P, normal, dome, occluder);
   onSphere.Ng = point.Ng;
   onSphere.surfaceMagnitude = point.surfaceMagnitude;
-  check(sameColor(onSphere.diffuse(normal), radiance()), "a point on a convex sphere reads L exactly");
+  check(sameColor(onSphere.diffuse(normal), radiance()), "diffuse() at a point on a convex sphere is L exactly");
 
   const auto floor = floorScene();
   const auto open = GMANRayOccluder(floor.bvh);
   const auto onFloor = envAt(GMANPoint(kFloorAimX, 0.0f, kFloorAimZ), kUp, dome, open);
-  check(sameColor(onFloor.diffuse(kUp), radiance()), "an open floor point reads L exactly");
+  check(sameColor(onFloor.diffuse(kUp), radiance()), "diffuse() at an open floor point is L exactly");
 }
 
 void checkClosedForm() {
@@ -381,9 +380,9 @@ void checkWholeMultiples() {
       }
     }
     std::printf("%u shadow rays: worst distance from a whole multiple of L / c %.3e\n", rays, worst);
-    check(worst <= kFloatTolerance, std::to_string(rays) + " shadow rays read whole multiples of L / c");
+    check(worst <= kFloatTolerance, std::to_string(rays) + " shadow rays give whole multiples of L / c");
   }
-  check(between, "3 shadow rays read strictly between 0 and L at some point");
+  check(between, "3 shadow rays give a result strictly between 0 and L at some point");
 }
 
 void checkConstructorCounts() {
@@ -391,13 +390,13 @@ void checkConstructorCounts() {
   auto cache = gman::TextureCache();
   const auto matrix = GMANMatrix4();
   check(GMANRayOccluder(scene.bvh).domeLightSamples() == gman::kDefaultDomeLightSamples,
-        "a bvh-only occluder takes the default dome count");
+        "a bvh-only occluder has the default dome light count");
   check(GMANRayOccluder(scene.bvh, kThreeRays).domeLightSamples() == kThreeRays,
-        "a bvh-only occluder reports the dome count it was built with");
+        "a bvh-only occluder has the dome light count it was built with");
   check(GMANRayOccluder(scene.bvh, matrix, cache).domeLightSamples() == gman::kDefaultDomeLightSamples,
-        "a cached occluder takes the default dome count");
+        "a cached occluder has the default dome light count");
   check(GMANRayOccluder(scene.bvh, matrix, cache, kThreeRays).domeLightSamples() == kThreeRays,
-        "a cached occluder reports the dome count it was built with");
+        "a cached occluder has the dome light count it was built with");
 }
 
 void checkDeterminism() {
@@ -410,7 +409,7 @@ void checkDeterminism() {
     const auto env = envAt(floorPoint(probe), kUp, dome, occluder);
     identical = identical && sameColor(env.diffuse(kUp), env.diffuse(kUp));
   }
-  check(identical, "every probe point reads bit-identically twice");
+  check(identical, "diffuse() at every probe point is bit-identical across two evaluations");
 }
 
 void checkBentNormal() {
@@ -426,10 +425,10 @@ void checkBentNormal() {
   }
   std::printf("bent normal: reads (%.6f, %.6f, %.6f) of L = (%.1f, %.1f, %.1f)\n", channel(bent, 0), channel(bent, 1),
               channel(bent, 2), domeChannel(0), domeChannel(1), domeChannel(2));
-  check(between, "under an open sky a normal bent from N reads strictly between 0 and L");
-  check(sameColor(env.diffuse(kUp), radiance()), "under an open sky a normal parallel to N reads L");
+  check(between, "under an open sky a normal bent from N has a result strictly between 0 and L");
+  check(sameColor(env.diffuse(kUp), radiance()), "under an open sky a normal parallel to N has the result L");
   check(sameColor(env.diffuse(GMANVector(0.0f, 2.0f, 0.0f)), radiance()),
-        "under an open sky a longer normal parallel to N reads L");
+        "under an open sky a longer normal parallel to N has the result L");
 }
 
 class StubOccluder : public gman::Occluder {
@@ -481,7 +480,8 @@ bool sameDirections(Directions const& a, Directions const& b) {
 void checkPointPatterns() {
   const auto base = GMANPoint(kPatternX, kPatternY, kPatternZ);
   const auto first = directionsAt(base);
-  check(first.size() == kPatternRays, "point patterns: a point draws as many directions as the occluder asks");
+  check(first.size() == kPatternRays,
+        "point patterns: a point draws as many directions as the occluder's domeLightSamples()");
   check(sameDirections(first, directionsAt(base)), "point patterns: one point draws the same directions twice");
 
   const auto moved = std::vector<std::pair<char const*, GMANPoint>>{
@@ -516,20 +516,20 @@ void checkShade() {
       }
       const auto shading = gman::shade(look, point, cameraToWorld, &stub, nullptr, nullptr, nullptr);
       const auto label =
-          std::to_string(rays) + " dome samples " + (withOrigin ? "with" : "without") + " a shadow origin";
+          std::to_string(rays) + " dome light samples " + (withOrigin ? "with" : "without") + " a shadow origin";
       if (rays == 0) {
-        check(colorNear(shading.Ci, lit, kFloatTolerance), "shade, " + label + ": the matte reads Kd Cs L");
-        check(stub.calls == 0, "shade, " + label + ": the occluder is not asked");
+        check(colorNear(shading.Ci, lit, kFloatTolerance), "shade, " + label + ": the matte colour is Kd Cs L");
+        check(stub.calls == 0, "shade, " + label + ": the occluder is not called");
         continue;
       }
       check(colorNear(shading.Ci, GMANColor(0.0f, 0.0f, 0.0f), kFloatTolerance),
-            "shade, " + label + ": a black transmission reads black");
+            "shade, " + label + ": a black transmission gives black");
       check(stub.calls == rays && stub.infinite, "shade, " + label + ": one transmission per direction, at infinity");
       auto routed = true;
       for (auto const& origin : stub.origins) {
         routed = routed && (withOrigin ? origin.getY() == shadowOrigin.getY() : origin.getY() == 0.0f);
       }
-      check(routed, "shade, " + label + ": every direction leaves from the point its terminator routing picks");
+      check(routed, "shade, " + label + ": every direction starts at the point that its terminator routing selects");
     }
   }
 }
@@ -576,7 +576,7 @@ void checkRadiositySolver() {
   for (auto c = 0; c < 3; ++c) {
     checkReadings(std::string("radiosity direct, up-facing side, ") + channelName(c), up[static_cast<std::size_t>(c)]);
   }
-  check(openBelow, "radiosity direct: every floor element's open back side reads L exactly");
+  check(openBelow, "radiosity direct: the open back side of every floor element is L exactly");
 }
 
 GMANWorld floorAndWall(gman::Appearance const& look, GMANLight const* emitter) {
@@ -638,7 +638,7 @@ void checkFurnace() {
     const auto error = largestRelativeError(values, expected);
     std::printf("furnace, %s: expected %.6f; worst pixel error %.3g over %zu pixels\n", channelName(c), expected, error,
                 values.size());
-    check(error <= kFloatTolerance, std::string("furnace, ") + channelName(c) + ": every pixel reads rho L");
+    check(error <= kFloatTolerance, std::string("furnace, ") + channelName(c) + ": every pixel is rho L");
   }
 }
 
@@ -828,7 +828,7 @@ void checkOption() {
   for (auto i = std::size_t{7}; i < rendered.size(); ++i) {
     const auto label = std::string("option: ") + variants[i].label;
     check(samePixels(rendered[i].pixels, absent.pixels),
-          label + " alone renders the dome frame as an absent option does");
+          label + " alone renders the dome light frame as an absent option does");
     check(occurrences(rendered[i].log, kUnsupportedWarning) == 1, label + " logs the unsupported-option warning once");
     check(occurrences(rendered[i].log, "arealightsamples") == 1, label + " logs one line that names the option");
     check(occurrences(rendered[i].log, kInvalidWarning) == 0, label + " logs no invalid-value warning");
@@ -848,7 +848,8 @@ void checkOption() {
   const auto options = frameOptions(kOptionResolution, static_cast<RtInt>(kFewRays));
   const auto serial = renderLogged(world, options, kOptionResolution, kOneWorker);
   const auto threaded = renderLogged(world, options, kOptionResolution, kThreeWorkers);
-  check(samePixels(serial.pixels, threaded.pixels), "option: the dome frame is byte-identical at 1 and 3 workers");
+  check(samePixels(serial.pixels, threaded.pixels),
+        "option: the dome light frame is byte-identical at 1 and 3 workers");
 }
 
 Pixels indirectOf(GMANWorld const& world, RtInt rays) {

@@ -19,22 +19,23 @@
  */
 
 /*
- * The ray tracer's area-light noise near an emitter and far from it. Near:
- * tests/rib/arealight_nearfield.rib's matte sphere 0.3 above a large panel,
- * and copies with a radius-4 disk in the panel's place and with an emitting
- * unit sphere 0.3 below it, each read on the sphere's lit underside, where a
- * draw's weight varies most across the emitter. Far: tests/rib/
- * rayarealight_panel.rib, rayarealight_disk.rib and rayarealight_sphere.rib
- * without their blocker, read on the wall's lit block. Each case renders at a
- * low draw count and at 1,024 draws, every reference pixel in its block
- * exceeds 16 levels, and the root-mean-square over the block's pixels and
- * channels of (low - reference) / reference stays within its bound: 0.12 at
- * 16 draws near the emitter, 0.02 at 4 draws far from it. Every render is
- * cropped to its block grown by one pixel on each side, the reach of the
- * default Gaussian filter, so each block pixel resolves from the samples it
- * would in the full frame; a pixel's draws follow its absolute sample
- * coordinates, so the crop leaves them alone. Each image read back measures the
- * grown block, and the block is read at its offset inside it.
+ * The area-light noise of the ray tracer near an emitter and far from it.
+ * Near: the matte sphere of tests/rib/arealight_nearfield.rib 0.3 above a
+ * large panel, and copies with a radius-4 disk in the place of the panel and
+ * with an emitting unit sphere 0.3 below it, each measured on the lit
+ * underside of the sphere, where the weight of a draw varies most across the
+ * emitter. Far: tests/rib/rayarealight_panel.rib, rayarealight_disk.rib and
+ * rayarealight_sphere.rib without their blocker, measured on the lit block of
+ * the wall. Each case renders at a low draw count and at 1,024 draws. Every
+ * reference pixel in its block exceeds 16 levels. The root-mean-square over
+ * the pixels and channels of the block of (low - reference) / reference stays
+ * within its bound: 0.12 at 16 draws near the emitter, 0.02 at 4 draws far
+ * from it. Every render is cropped to its block grown by one pixel on each
+ * side, the reach of the default Gaussian filter, so each block pixel resolves
+ * from the samples it would in the full frame. The draws of a pixel follow its
+ * absolute sample coordinates, so the crop does not change them. The size of
+ * each image loaded from its TIFF is the grown block, and the block lies at
+ * its offset inside it.
  */
 
 #include <algorithm>
@@ -95,7 +96,7 @@ constexpr char const* kSphereLines = "Translate 0 -2.3 0\nSphere 1 -1 1 360";
 
 // One noise case: the fixture its variant copies, the lines it replaces (a
 // value may hold several lines), whether it drops the blocker's attribute
-// block, the block it reads, its low draw count and its bound.
+// block, the block it measures, its low draw count and its bound.
 struct NoiseCase {
   std::string name;
   std::string fixture;
@@ -227,7 +228,7 @@ std::optional<GmanImage> render(std::string const& gman, std::string const& ribD
   const auto crop = grown(c.block);
   const auto sized = image.width == crop.width && image.height == crop.height;
   check(sized, name + ".tif measures the block grown by the filter's reach (" + std::to_string(image.width) + " by " +
-                   std::to_string(image.height) + ", wanted " + std::to_string(crop.width) + " by " +
+                   std::to_string(image.height) + ", required " + std::to_string(crop.width) + " by " +
                    std::to_string(crop.height) + ")");
   if (!sized) {
     return std::nullopt;

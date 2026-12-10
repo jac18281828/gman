@@ -20,15 +20,15 @@
 
 /*
  * The ray tracer renders its rows through gman::parallelFor, and the worker
- * count leaves every pixel unchanged. A scene with shadows, a partly
- * transparent sphere and a mirror renders byte-identically, colour, alpha and
- * depth, from one, three and eight workers, and so does a closed box lit
- * through the radiosity pass; the renderer reports which worker rendered each
- * row. A wall lit by one disk emitter and shadowed by a sphere renders
- * byte-identically from one, three and eight workers, every area-light draw
- * a function of its camera sample alone; and a disk emitter whose radiance
- * holds a NaN adds nothing to a scene a point light lights, not even on the
- * disk's own pixels, and leaves every pixel finite.
+ * count does not change any pixel. A scene with shadows, a partly transparent
+ * sphere and a mirror renders byte-identically, colour, alpha and depth, from
+ * one, three and eight workers. So does a closed box lit through the radiosity
+ * pass. The renderer reports which worker rendered each row. A wall lit by one
+ * disk emitter and shadowed by a sphere renders byte-identically from one,
+ * three and eight workers, with every area-light draw a function of its camera
+ * sample alone. A disk emitter whose radiance holds a NaN adds nothing to a
+ * scene that a point light lights, not even on the pixels of the disk, and
+ * every pixel stays finite.
  *
  * With the argument --scaling the program does none of that. It times the
  * direct scene at one and at eight workers and prints the two wall times and
@@ -187,9 +187,9 @@ std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMA
   return attributes.getSurface(0.0);
 }
 
-// A scene in camera space, lit by one point light, rendered by its own
-// GMANRaytraceRenderer at the worker count its caller names. Owns the light
-// the primitives' appearances point at.
+// A scene in camera space, lit by one point light, rendered by a separate
+// GMANRaytraceRenderer at the worker count that its caller gives. It holds the
+// light that the appearances of the primitives point at.
 struct TracedScene {
   GMANLight const light;
   GMANOptions options;
@@ -253,8 +253,8 @@ struct DirectVariant {
 
 // A matte floor and back wall, an opaque sphere shadowing the floor, a sphere
 // at half opacity compositing over the wall and a mirror sphere reflecting
-// the floor. A variant leaves the blocker or the translucent sphere out, or
-// makes the mirror sphere matte.
+// the floor. A variant omits the blocker or the translucent sphere, or makes
+// the mirror sphere matte.
 std::unique_ptr<TracedScene> directScene(FrameSize const& size, RtFloat pixelSamples, DirectVariant const& variant) {
   auto scene = std::make_unique<TracedScene>(size, pixelSamples, kDirectFov, kDirectNear, kDirectFar, kDirectLight,
                                              kDirectIntensity);
@@ -275,7 +275,7 @@ std::unique_ptr<TracedScene> directScene(FrameSize const& size, RtFloat pixelSam
 }
 
 // The six polygons of tests/rib/cornellbox.rib, in camera space, lit by its
-// point light; indirect names the radiosity pass or leaves it unnamed.
+// point light; indirect true names the radiosity pass and false names no pass.
 std::unique_ptr<TracedScene> boxScene(bool indirect) {
   auto scene =
       std::make_unique<TracedScene>(kBoxSize, kSinglePixelSample, kBoxFov, kBoxNear, kBoxFar, kBoxLight, kBoxIntensity);
@@ -294,8 +294,8 @@ std::unique_ptr<TracedScene> boxScene(bool indirect) {
 }
 
 // A TracedScene with one disk emitter: radiance is its area light's colour, and
-// pointLit says whether the point light also lights the scene's surfaces. The
-// scene asks for kEmitterSamples draws per shading point.
+// pointLit is true when the point light also lights the surfaces of the scene.
+// The scene has kEmitterSamples draws per shading point.
 struct EmitterScene : TracedScene {
   GMANLight const emitted;
   bool const pointLit;
@@ -331,8 +331,8 @@ struct EmitterScene : TracedScene {
 };
 
 // A matte wall lit by a disk emitter that faces it, shadowed by a sphere
-// between them; emitting false leaves the disk's area light off and blocker
-// false leaves the sphere out. Nothing else lights the wall.
+// between them; emitting false omits the area light of the disk and blocker
+// false omits the sphere. Nothing else lights the wall.
 std::unique_ptr<EmitterScene> shadowedWallScene(bool emitting, bool blocker) {
   auto scene = std::make_unique<EmitterScene>(GMANColor(kEmitterRadianceValue), false, kEmitterDark);
   auto const matte = loadShader("matte", matteParams(1.0f, 1.0f));
@@ -346,7 +346,7 @@ std::unique_ptr<EmitterScene> shadowedWallScene(bool emitting, bool blocker) {
 
 // The direct scene's floor and wall under its point light, with a disk
 // facing the camera in view whose area light has the given radiance; emitting
-// false leaves the area light off and disk false leaves the disk out.
+// false omits the area light and disk false omits the disk.
 std::unique_ptr<EmitterScene> viewedEmitterScene(GMANColor const& radiance, bool emitting, bool disk) {
   auto scene = std::make_unique<EmitterScene>(radiance, true, kDirectIntensity);
   auto const matte = loadShader("matte", matteParams(1.0f, 1.0f));

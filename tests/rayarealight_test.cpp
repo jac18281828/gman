@@ -38,11 +38,11 @@
  * the path tracer's within a tolerance of four standard errors of the two
  * renderers' noise plus a bias budget: 1.5% on the lit block, 4% on the
  * penumbra. The glass fixture, which puts a clear slab in front of the
- * emitter, checks the lit block alone, and its lit block over the panel
- * fixture's reads the two faces' transmittance. More draws per shading point
- * sit closer to the path tracer. Each block read renders through a CropWindow
- * over the lit and penumbra blocks grown by one pixel, the reach of the
- * default Gaussian filter.
+ * emitter, checks the lit block alone, and its lit block over the lit block
+ * of the panel fixture gives the transmittance of the two faces. More draws
+ * per shading point sit closer to the path tracer. Each block measurement
+ * renders through a CropWindow over the lit and penumbra blocks grown by one
+ * pixel, the reach of the default Gaussian filter.
  */
 
 #include <array>
@@ -409,7 +409,7 @@ void checkDrawCountOption(std::string const& gman, std::string const& ribDir) {
   }
   for (auto const* label : {"zero", "negative", "float"}) {
     check(occurrences(renders[label].output, kInvalidWarning) == 1,
-          std::string("draw count ") + label + ": an invalid lightsamples warns once, naming both defaults");
+          std::string("draw count ") + label + ": an invalid lightsamples logs one warning that names both defaults");
   }
 }
 

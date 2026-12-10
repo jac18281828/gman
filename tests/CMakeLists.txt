@@ -3015,9 +3015,10 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     TIMEOUT 60)
 endif()
 
-# A render names its renderer by default, the ray tracer says whether radiosity is on, and
-# -v adds the world's primitive count, the settings core holds and the sampling options
-# only the renderer reads. See tests/renderlog_test.cpp.
+# A render logs a line that names its renderer by default, and for the ray tracer states
+# whether radiosity is on. Under -v it adds the primitive count of the world, the settings
+# held by core and the sampling options that only the renderer uses. See
+# tests/renderlog_test.cpp.
 add_executable(gman_renderlog renderlog_test.cpp)
 add_dependencies(gman_renderlog gman_zbuffer gman_matte)
 set(GMAN_RENDERLOG_RENDERERS gmanzbuffer)
@@ -5011,13 +5012,14 @@ set_tests_properties(pathtracerarealightpane PROPERTIES
   LABELS "unit;integration"
   TIMEOUT 30)
 
-# A path-traced vertex draws its direct light only from the emitters its own
-# light list leaves on, and weighs next-event estimation and an emitter hit by
-# that one choice: a point light scoped away from the floor leaves the floor's
-# reading under a sphere light unchanged, MIS on and off, a floor no light is
-# on for still receives the bounce off a lit wall, and a path that scatters at
-# the floor and again at a wall under another scope reads alike with MIS on and
-# off. Links against both renderers' objects, as exposurebounce does. See
+# A path-traced vertex draws its direct light only from the emitters that its
+# light list includes, and weights next-event estimation and an emitter hit by
+# that one choice. A point light scoped away from the floor does not change the
+# floor values under a sphere light, with multiple importance sampling (MIS) on
+# and off. A floor whose list holds no light still receives the bounce off a
+# lit wall. A path that scatters at the floor and again at a wall under another
+# scope gives the same floor values with MIS on and off. Links against both
+# renderers' objects, as exposurebounce does. See
 # tests/pathtracerlightscope_test.cpp.
 add_executable(gman_pathtracerlightscope pathtracerlightscope_test.cpp)
 target_link_libraries(gman_pathtracerlightscope PRIVATE gman gman_internal_headers
@@ -5753,10 +5755,11 @@ set_tests_properties(exposureambient PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# A domelight is a uniform radiance lit through diffuse() alone: the light, the
-# environment's sums, the emitter list and a matte sphere under a dome of radiance
-# 0.8 reading Kd * Cs * L in the ray tracer; the same sphere rendered from
-# tests/rib/domelight.rib reads it in the z-buffer. See tests/domelight_test.cpp.
+# A dome light (LightSource "domelight") is a uniform radiance applied through
+# diffuse() alone: the light, the sums of the environment, the emitter list and
+# a matte sphere under a dome light of radiance 0.8, which is Kd * Cs * L in the
+# ray tracer. The same sphere rendered from tests/rib/domelight.rib is
+# Kd * Cs * L in the z-buffer. See tests/domelight_test.cpp.
 add_executable(gman_domelight domelight_test.cpp)
 target_link_libraries(gman_domelight PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects TIFF::TIFF)
@@ -5779,14 +5782,14 @@ set_tests_properties(domelight_zbuffer PROPERTIES
   LABELS render
   TIMEOUT 30)
 
-# A dome light, shadowed wherever diffuse() runs with an occluder that asks for
-# shadow rays: a floor beside a wall reads the closed form of the dome's
-# cosine-weighted visible fraction within 5 sigma, through diffuse() against a
-# bvh, the radiosity solver and the ray tracer, with and without an area light
-# under the floor. Option "raytracer" "integer lightsamples" sets the rays, and
-# with the radiosity pass on the indirect term follows it. It loads
-# libradiosity.so, so it builds only where the radiosity plugin does. See
-# tests/domelightshadow_test.cpp.
+# A dome light is shadowed wherever diffuse() runs with an occluder that casts
+# dome light rays. On a floor beside a wall the result is within 5 sigma of the
+# closed form of the cosine-weighted visible fraction of the dome light,
+# through diffuse() against a bvh, the radiosity solver and the ray tracer,
+# with and without an area light under the floor. Option "raytracer" "integer
+# lightsamples" sets the number of rays, and with the radiosity pass on the
+# indirect term uses it. It loads libradiosity.so, so it builds only where the
+# radiosity plugin does. See tests/domelightshadow_test.cpp.
 if(GMAN_BUILD_RADIOSITY)
   add_executable(gman_domelightshadow domelightshadow_test.cpp)
   target_link_libraries(gman_domelightshadow PRIVATE gman gman_internal_headers

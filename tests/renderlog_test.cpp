@@ -19,10 +19,10 @@
  */
 
 /*
- * What a render says it is about to do. By default the renderer's own line names it, and the ray
- * tracer says whether the radiosity pass is on; -w silences it. Under -v the frozen world's
- * primitive count, the settings core holds and the sampling options only the renderer reads follow,
- * each carrying the value the render uses.
+ * The log lines of a render before it runs. By default one line names the renderer, and for the ray
+ * tracer it states whether the radiosity pass is on. -w suppresses it. Under -v the primitive count
+ * of the frozen world, the settings held by core and the sampling options that only the renderer
+ * uses follow, each with the value that the render uses.
  */
 
 #include <array>
@@ -146,7 +146,7 @@ void checkRenderer(std::string const& gman, Sampling const& sampling) {
   const auto world = indexOf(verbose, kWorldLine);
   const auto settings = indexOf(verbose, kSettingsLine);
   const auto renderLine = indexOf(verbose, sampling.renderLine);
-  check(world >= 0, name + ": -v counts the world's four primitives");
+  check(world >= 0, name + ": -v logs a world line with four primitives");
   check(settings >= 0, name + ": -v logs the settings the RIB sets");
   check(renderLine >= 0, name + ": -v keeps the renderer line");
   check(world < settings && settings < renderLine, name + ": -v logs the world, the settings, then the renderer");

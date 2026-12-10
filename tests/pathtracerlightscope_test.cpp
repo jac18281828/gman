@@ -19,23 +19,24 @@
  */
 
 /*
- * The path tracer draws a vertex's direct light only from the emitters its
- * own light list leaves on, and weighs both its techniques by that one
- * choice. Three scenes, rendered in process:
+ * The path tracer draws the direct light of a vertex only from the emitters
+ * that the light list of the vertex includes, and weights both its techniques
+ * by that one choice. Three scenes, rendered in process:
  *
  * - A light scoped away changes nothing. The floor of pathtracerscene.h, its
  *   light list empty, under the emitting sphere of pathtracerarealightscene.h,
- *   whose own list holds a point light that would take nearly all the light
- *   choice at the floor were it on. The floor reads the sphere's closed form
- *   with multiple importance sampling on and off, and with it on every pixel
- *   equals a render whose sphere holds no light at all.
+ *   whose list holds a point light that would have nearly all the probability
+ *   of the light choice at the floor were it included. The floor pixels equal
+ *   the closed form of the sphere with multiple importance sampling on and
+ *   off, and with it on every pixel equals a render whose sphere holds no
+ *   light at all.
  * - The bounce survives. A floor whose list is empty still receives the light
- *   a lit wall reflects onto it.
- * - The departure scope follows each bounce. A path that scatters at a floor
- *   whose list is empty, scatters again at a wall that holds a point light and
- *   reaches an emitting sphere by BSDF sampling weighs that hit by the wall's
- *   scope, not the floor's: the floor reads the same with multiple importance
- *   sampling on and off.
+ *   that a lit wall reflects onto it.
+ * - The departure scope follows each bounce. A path scatters at a floor whose
+ *   list is empty, scatters again at a wall that holds a point light and
+ *   reaches an emitting sphere by BSDF sampling. That hit is weighted by the
+ *   scope of the wall, not that of the floor: the floor values are the same
+ *   with multiple importance sampling on and off.
  */
 
 #include <algorithm>
@@ -99,9 +100,9 @@ gman::Appearance floorAppearance() {
   return shadedAppearance(loadShader("matte", matteParams(1.0f)), kFloorReflectance, 1.0f, {});
 }
 
-// The floor under the emitting sphere, whose own light list is sphereLights
-// and whose Cs is black, so a vertex on it reflects nothing. Answers the
-// floor, which holds no light.
+// The floor under the emitting sphere. The light list of the sphere is
+// sphereLights and its Cs is black, so a vertex on the sphere reflects
+// nothing. Returns the floor, which holds no light.
 GMANRayPolygon* addFloorUnderSphereLight(gman::WorldBuilder& builder, GMANLight const& areaLight,
                                          std::vector<GMANLight const*> const& sphereLights) {
   auto floor = buildFloor();
@@ -146,7 +147,7 @@ void checkPointLightTakesAllOnChoice(GMANLight const& areaLight, GMANLight const
 }
 
 // Renders world over a black background at paths per pixel, with multiple
-// importance sampling on or off. Answers the dropped-path count.
+// importance sampling on or off. Returns the dropped-path count.
 std::size_t renderBlackBackground(GMANWorld const& world, RtInt paths, bool misEnabled, GMANFrameBuffer& frameBuffer) {
   auto options = exposureOptions(kFloorRes, 1, paths);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
@@ -159,7 +160,7 @@ std::size_t renderBlackBackground(GMANWorld const& world, RtInt paths, bool misE
 }
 
 // Renders the floor under the emitting sphere, whose list is sphereLights,
-// with multiple importance sampling on or off. Answers the dropped-path
+// with multiple importance sampling on or off. Returns the dropped-path
 // count.
 std::size_t renderFloorUnderSphereLight(GMANLight const& areaLight, std::vector<GMANLight const*> const& sphereLights,
                                         bool misEnabled, GMANFrameBuffer& frameBuffer) {
@@ -242,7 +243,7 @@ void testLightScopedAwayChangesNothing() {
 // Renders the floor, its light list empty, behind which a wall of the given
 // Kd stands at the floor's far edge, lit on its camera-facing side by a
 // distant light that only the wall holds. Fills readings with the measured
-// floor pixels' channels and answers the dropped-path count.
+// floor pixels' channels and returns the dropped-path count.
 std::size_t renderFloorBesideLitWall(RtFloat wallKd, std::vector<double> (&readings)[3]) {
   const auto distant = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantRadiance, kDistantRadiance, kDistantRadiance),
                                  GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));
@@ -298,7 +299,7 @@ void testBounceSurvives() {
                 brightest);
     check(brightest == 0.0 && dimmest == 0.0,
           std::string("bounce: every measured floor pixel's ") + channelName(c) +
-              " channel reads exactly 0 beside a Kd 0 wall, since no light is on for the floor");
+              " channel is exactly 0 beside a Kd 0 wall, since no light is on for the floor");
   }
 }
 
@@ -308,11 +309,11 @@ struct TwoBounceScene {
 };
 
 // A floor whose light list is empty, a tall wall at its far edge that holds
-// pointLight, and an emitting sphere between them whose list is empty and whose
+// pointLight and an emitting sphere between them whose list is empty and whose
 // Cs is black. The floor's scope is the sphere alone and the wall's is both
 // lights, so a path that meets the floor, scatters to the wall, scatters again
-// and reaches the sphere by BSDF sampling leaves two non-delta departures
-// under different scopes.
+// and reaches the sphere by BSDF sampling has two non-delta departures under
+// different scopes.
 TwoBounceScene addTwoBounceScene(gman::WorldBuilder& builder, GMANLight const& areaLight, GMANLight const& pointLight) {
   auto floor = buildFloor();
   floor->setAppearance(floorAppearance());
@@ -332,11 +333,12 @@ TwoBounceScene addTwoBounceScene(gman::WorldBuilder& builder, GMANLight const& a
   return {floorPrimitive, wallPrimitive};
 }
 
-// The sphere's share of the light choice at a floor point is 1, the point
-// light being off for the floor, and at every probed wall point under the
-// wall's scope it is at most kWallSphereShareCeiling. The floor's scope read
-// at a wall point, which is what a departure scope never refreshed after the
-// floor would give the wall's departure, puts the whole choice on the sphere.
+// The probability that the light choice selects the sphere at a floor point is
+// 1, the point light being excluded from the scope of the floor, and at every
+// probed wall point under the scope of the wall it is at most
+// kWallSphereShareCeiling. The scope of the floor applied at a wall point,
+// which is what a departure scope never refreshed after the floor would give
+// the departure at the wall, puts the whole choice on the sphere.
 void checkScopesDifferAcrossTheTwoDepartures(GMANLight const& areaLight, GMANLight const& pointLight) {
   auto builder = gman::WorldBuilder();
   const auto scene = addTwoBounceScene(builder, areaLight, pointLight);
@@ -386,12 +388,12 @@ void checkScopesDifferAcrossTheTwoDepartures(GMANLight const& areaLight, GMANLig
         "two bounces: under the floor's scope the sphere holds the whole light choice at every probed wall point");
 }
 
-// A path that scatters at the floor and again at the wall weighs its BSDF-
-// sampled hit of the sphere by the light choice at the wall, the second
-// departure. Read at the floor's scope instead, the hit weight and the
-// next-event weight at the wall stop summing to 1, so the two estimators
-// disagree: with multiple importance sampling on and off the floor reads the
-// same.
+// A path that scatters at the floor and again at the wall weights its
+// BSDF-sampled hit of the sphere by the light choice at the wall, the second
+// departure. Under the scope of the floor instead, the hit weight and the
+// next-event weight at the wall would stop summing to 1, so the two
+// estimators would disagree. With multiple importance sampling on and off,
+// the floor values are the same.
 void testDepartureScopeFollowsEachBounce() {
   const auto areaLight = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
   const auto pointLight = GMANLight(
@@ -449,6 +451,6 @@ int main() {
   testBounceSurvives();
   testDepartureScopeFollowsEachBounce();
 
-  return checkSummary("the path tracer draws and weighs each vertex's direct light by its own light list, and the "
-                      "bounce off a lit surface still reaches a surface the light leaves out");
+  return checkSummary("the path tracer draws and weights the direct light of each vertex by its light list, "
+                      "and the bounce off a lit surface still lights a surface whose light list excludes that light");
 }
