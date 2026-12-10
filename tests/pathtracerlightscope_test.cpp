@@ -142,8 +142,9 @@ void checkPointLightTakesAllOnChoice(GMANLight const& areaLight, GMANLight const
   std::printf("light scoped away: under a scope that leaves both on the point light's light choice at the floor is "
               "%.6f, at least %.1f\n",
               static_cast<double>(share), static_cast<double>(kAllOnChoiceShare));
-  check(share >= kAllOnChoiceShare, "light scoped away: with both on the point light takes at least 0.9 of the light "
-                                    "choice at the floor");
+  check(share >= kAllOnChoiceShare,
+        "light scoped away: with both on the point light has at least 0.9 of the probability in the light "
+        "choice at the floor");
 }
 
 // Renders world over a black background at paths per pixel, with multiple
@@ -308,9 +309,9 @@ struct TwoBounceScene {
   GMANRayPrimitive const* wall;
 };
 
-// A floor whose light list is empty, a tall wall at its far edge that holds
-// pointLight and an emitting sphere between them whose list is empty and whose
-// Cs is black. The floor's scope is the sphere alone and the wall's is both
+// The floor's light list is empty. A tall wall at its far edge holds
+// pointLight. An emitting sphere between them has an empty list and a black Cs.
+// The floor's scope is the sphere alone and the wall's is both
 // lights, so a path that meets the floor, scatters to the wall, scatters again
 // and reaches the sphere by BSDF sampling has two non-delta departures under
 // different scopes.

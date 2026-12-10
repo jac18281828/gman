@@ -230,7 +230,8 @@ void checkReadings(std::string const& label, std::vector<Reading> const& reading
               label.c_str(), readings.size(), worst, meanResidual, meanResidual / meanSigma);
   check(!readings.empty(), label + ": there are readings");
   check(worst <= kSigmas, label + ": every reading is within 5 sigma of its closed form");
-  check(std::fabs(meanResidual) <= kSigmas * meanSigma, label + ": the mean residual is within 5 sigma of the mean");
+  check(std::fabs(meanResidual) <= kSigmas * meanSigma,
+        label + ": the mean residual is within 5 sigma of the mean of 0");
 }
 
 struct Probe {

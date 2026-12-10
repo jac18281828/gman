@@ -49,8 +49,8 @@ inline constexpr int kMaxCompositeLayers = 16;
 
 // The number of shadow rays cast for a dome light at a shading point when no
 // count is given: a full 4 x 4 multi-jittered grid. The constructors of
-// GMANRayOccluder default to it, and the ray tracer's lightsamples option is
-// it when unset or invalid.
+// GMANRayOccluder default to it, and the dome light count of the ray tracer
+// is this value when its lightsamples option is unset or invalid.
 inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 
 // hitPoint displaced along Ng by the self-shadow offset, oriented toward

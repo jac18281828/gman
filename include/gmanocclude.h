@@ -40,15 +40,15 @@ namespace gman {
  * What a renderer supplies to the illuminance loop
  * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) as the light
  * that reaches a point. White is unblocked and black fully blocked. The
- * colour carries a semi-transparent occluder's partial transmission, and the
- * light argument carries a per-light shadow switch (RenderMan's Attribute
- * "light" "shadows") or an area light, both without a further signature
- * change. A renderer that casts no shadows, such as the z-buffer, passes no
- * Occluder, not one that always returns white.
+ * colour can carry a semi-transparent occluder's partial transmission, and
+ * the light argument can carry a per-light shadow switch (RenderMan's
+ * Attribute "light" "shadows") or an area light, both without a further
+ * signature change. A renderer that casts no shadows, such as the z-buffer,
+ * passes no Occluder, not one that always returns white.
  *
- * Ng, unlike the light argument above, has already changed this signature:
- * offsetting the origin of a self-hit is a numerical matter of the ray tracer,
- * and P and towardLight do not describe the surface the offset must clear.
+ * Ng is a parameter because offsetting the origin of a self-hit is a
+ * numerical matter of the ray tracer, and P and towardLight do not describe
+ * the surface the offset must clear.
  *
  * A dome light has no direction, so diffuse() estimates the fraction of it
  * that is visible through the scene. It calls transmission once for each of
@@ -95,8 +95,9 @@ public:
                                                RtFloat surfaceMagnitude, GMANPrimitive const& origin) const;
 
   // The number of shadow rays diffuse() casts for each dome light, each
-  // through transmission. The default is 0: an occluder that does not
-  // override it casts no dome light rays, so it shadows no dome light.
+  // through transmission. The default is 0: diffuse() casts no dome light
+  // rays through an occluder that does not override it, so it shadows no
+  // dome light.
   virtual std::uint32_t domeLightSamples() const;
 };
 

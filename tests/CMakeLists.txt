@@ -5757,9 +5757,10 @@ set_tests_properties(exposureambient PROPERTIES
 
 # A dome light (LightSource "domelight") is a uniform radiance applied through
 # diffuse() alone: the light, the sums of the environment, the emitter list and
-# a matte sphere under a dome light of radiance 0.8, which is Kd * Cs * L in the
-# ray tracer. The same sphere rendered from tests/rib/domelight.rib is
-# Kd * Cs * L in the z-buffer. See tests/domelight_test.cpp.
+# a matte sphere under a dome light of radiance 0.8, whose fully covered pixels
+# are Kd * Cs * L in the ray tracer. The same sphere rendered from
+# tests/rib/domelight.rib has fully covered pixels of Kd * Cs * L in the
+# z-buffer. See tests/domelight_test.cpp.
 add_executable(gman_domelight domelight_test.cpp)
 target_link_libraries(gman_domelight PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects TIFF::TIFF)
@@ -5782,14 +5783,15 @@ set_tests_properties(domelight_zbuffer PROPERTIES
   LABELS render
   TIMEOUT 30)
 
-# A dome light is shadowed wherever diffuse() runs with an occluder that casts
-# dome light rays. On a floor beside a wall the result is within 5 sigma of the
-# closed form of the cosine-weighted visible fraction of the dome light,
-# through diffuse() against a bvh, the radiosity solver and the ray tracer,
-# with and without an area light under the floor. Option "raytracer" "integer
-# lightsamples" sets the number of rays, and with the radiosity pass on the
-# indirect term uses it. It loads libradiosity.so, so it builds only where the
-# radiosity plugin does. See tests/domelightshadow_test.cpp.
+# A dome light is shadowed wherever diffuse() runs with an occluder whose
+# domeLightSamples() is positive. On a floor beside a wall the result is within
+# 5 sigma of the closed form of the cosine-weighted visible fraction of the
+# dome light, through diffuse() against a bvh, the radiosity solver and the
+# ray tracer, with and without an area light under the floor. Option
+# "raytracer" "integer lightsamples" sets the number of rays, and with the
+# radiosity pass on the indirect term uses it. It loads libradiosity.so, so it
+# builds only where the radiosity plugin does. See
+# tests/domelightshadow_test.cpp.
 if(GMAN_BUILD_RADIOSITY)
   add_executable(gman_domelightshadow domelightshadow_test.cpp)
   target_link_libraries(gman_domelightshadow PRIVATE gman gman_internal_headers

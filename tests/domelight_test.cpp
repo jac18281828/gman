@@ -226,7 +226,7 @@ int runZBuffer(std::string const& gman, std::string const& ribDir) {
   const auto image = readGmanTIFF(output);
   check(image.ok, "z-buffer: the TIFF can be read back");
   if (!image.ok) {
-    return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a domelight");
+    return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a dome light");
   }
 
   auto covered = std::size_t{0};
@@ -251,7 +251,7 @@ int runZBuffer(std::string const& gman, std::string const& ribDir) {
         std::format("z-buffer: {} pixels are fully covered, at least {}", covered, kMinCoveredPixels));
   check(misses == 0,
         std::format("z-buffer: every fully covered pixel is Kd * Cs * L, but {} of {} differ", misses, covered));
-  return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a domelight");
+  return checkSummary("every fully covered z-buffer pixel is Kd * Cs * L under a dome light");
 }
 
 } // namespace

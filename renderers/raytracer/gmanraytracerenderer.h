@@ -180,8 +180,8 @@ private:
 
   // The camera sample whose area emitters light this tracer's hits; null
   // means none do. Passed to every child GMANRayTracer that trace() builds,
-  // so a reflected or refracted hit takes its draws from the same sample. The
-  // tracer does not free it, and the caller keeps it alive.
+  // so the draws of a reflected or refracted hit come from the same sample.
+  // The tracer does not free it, and the caller keeps it alive.
   GMANAreaLightSample* areaSample;
 };
 

@@ -115,8 +115,8 @@ public:
   ~GMANLightSourceMgr(); // default destructor
 
   // Stores light and returns the handle that RiLightSourceV returns to the
-  // caller and RiIlluminate later toggles. An empty light stores nothing and
-  // returns the null handle, (RtLightHandle)0.
+  // caller and RiIlluminate later toggles. For an empty light, add stores
+  // nothing and returns the null handle, (RtLightHandle)0.
   RtLightHandle add(gman::Owned<GMANLight> light);
 
   // NULL if h names no light this manager holds.

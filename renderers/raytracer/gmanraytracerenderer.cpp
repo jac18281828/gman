@@ -78,7 +78,7 @@ namespace {
 // The draws per emitter and shading point when no Option names a count.
 constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 
-// Pins every area-light draw this renderer takes; changing it moves every
+// Seeds every area-light draw of this renderer. Changing it changes every
 // image with an area emitter in it.
 constexpr std::uint32_t kAreaLightSeed = 0x2f6b1d93u;
 
@@ -404,8 +404,8 @@ gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMA
   return pass;
 }
 
-// The shadow rays per shading point that every light with extent takes: the
-// draws on each area emitter, and the rays to each dome light.
+// The number of shadow rays per shading point for every light with extent:
+// the draws on each area emitter and the rays to each dome light.
 struct LightSamples {
   std::uint32_t area = kDefaultAreaLightSamples;
   std::uint32_t dome = gman::kDefaultDomeLightSamples;

@@ -27,10 +27,10 @@
  * emitter. Far: tests/rib/rayarealight_panel.rib, rayarealight_disk.rib and
  * rayarealight_sphere.rib without their blocker, measured on the lit block of
  * the wall. Each case renders at a low draw count and at 1,024 draws. Every
- * reference pixel in its block exceeds 16 levels. The root-mean-square over
- * the pixels and channels of the block of (low - reference) / reference stays
- * within its bound: 0.12 at 16 draws near the emitter, 0.02 at 4 draws far
- * from it. Every render is cropped to its block grown by one pixel on each
+ * reference pixel in its block exceeds 16 levels. The root-mean-square of
+ * (low - reference) / reference over the pixels and channels of the block
+ * stays within its bound: 0.12 at 16 draws near the emitter, 0.02 at 4 draws
+ * far from it. Every render is cropped to its block grown by one pixel on each
  * side, the reach of the default Gaussian filter, so each block pixel resolves
  * from the samples it would in the full frame. The draws of a pixel follow its
  * absolute sample coordinates, so the crop does not change them. The size of
@@ -128,8 +128,8 @@ Block grown(Block const& block) {
 }
 
 // The CropWindow line for the block grown by the filter's reach. Each fraction
-// sits a quarter pixel below a pixel boundary, where the crop rule rounds it
-// onto that boundary.
+// is a quarter pixel below a pixel boundary, so the crop rule rounds it onto
+// that boundary.
 std::string cropLine(Block const& block) {
   const auto crop = grown(block);
   const auto left = crop.x - kCropMargin;
@@ -237,7 +237,7 @@ std::optional<GmanImage> render(std::string const& gman, std::string const& ribD
 }
 
 // Renders c at its draw count and at kReferenceDraws, and checks the block's
-// relative root-mean-square deviation against its bound. The block sits
+// relative root-mean-square deviation against its bound. The block starts
 // kFilterReach pixels inside each cropped image.
 void checkCase(std::string const& gman, std::string const& ribDir, NoiseCase const& c) {
   const auto low = render(gman, ribDir, c, c.draws);

@@ -466,8 +466,8 @@ bool concaveFace(GMANRayPolygon const& face) {
   return false;
 }
 
-// Whether mesh can emit: every vertex finite, no face with a hole or a reflex
-// vertex and a finite positive area.
+// Whether mesh can emit: every vertex finite, a finite positive area and no
+// face with a hole or a reflex vertex.
 bool meshEligible(GMANRayPolygonMesh const& mesh) {
   for (auto f = std::size_t{0}; f < mesh.getFaceCount(); ++f) {
     auto const& face = mesh.getFace(f);

@@ -187,9 +187,9 @@ std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMA
   return attributes.getSurface(0.0);
 }
 
-// A scene in camera space, lit by one point light, rendered by a separate
-// GMANRaytraceRenderer at the worker count that its caller gives. It holds the
-// light that the appearances of the primitives point at.
+// A scene in camera space, lit by one point light, rendered by the
+// GMANRaytraceRenderer it holds at the worker count that its caller gives. It
+// holds the light that the appearances of the primitives point at.
 struct TracedScene {
   GMANLight const light;
   GMANOptions options;

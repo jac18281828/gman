@@ -39,8 +39,9 @@
  * renderers' noise plus a bias budget: 1.5% on the lit block, 4% on the
  * penumbra. The glass fixture, which puts a clear slab in front of the
  * emitter, checks the lit block alone, and its lit block over the lit block
- * of the panel fixture gives the transmittance of the two faces. More draws
- * per shading point sit closer to the path tracer. Each block measurement
+ * of the panel fixture gives the transmittance of the two faces. With more
+ * draws per shading point the ray tracer is closer to the path tracer. Each
+ * block measurement
  * renders through a CropWindow over the lit and penumbra blocks grown by one
  * pixel, the reach of the default Gaussian filter.
  */

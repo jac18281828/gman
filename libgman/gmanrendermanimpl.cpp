@@ -457,7 +457,7 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
     return;
   }
 
-  // Every renderer takes pixel (0, 0) as its background, so it needs a
+  // Every renderer uses pixel (0, 0) as its background, so it needs a
   // frame buffer with at least one pixel. With no Display, or a framebuffer
   // one, RiWorldBegin builds gman::OutputX11's 0x0 stub; report that instead
   // of handing it to the renderer.
@@ -744,9 +744,10 @@ RtVoid GMANRenderManImpl::RiRelativeDetail(RtFloat relativedetail) {
 // set their typed options, each only when it carries its exact token. Every
 // other pair under any name, those three names included, is copied into the
 // options' named store, keyed by Option name and parameter identifier.
-// GMANOptions::getNamedOption returns it. A token the dictionary cannot
-// resolve is dropped silently. No allowed(cmdOption) call: that mask is all
-// zero, so it would reject every Option the corpus already relies on.
+// GMANOptions::getNamedOption returns the stored value. A token the
+// dictionary cannot resolve is dropped silently. No allowed(cmdOption) call:
+// that mask is all zero, so it would reject every Option the corpus already
+// relies on.
 RtVoid GMANRenderManImpl::RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   const auto optionName = std::string(name);
   if (optionName == "render") {
@@ -1315,8 +1316,8 @@ RtVoid GMANRenderManImpl::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, Rt
   auto vPeriodic = strcmp(vwrap, RI_PERIODIC) == 0;
   auto bicubicType = strcmp(type, RI_BICUBIC) == 0;
 
-  // The RISpec fixes the step of a bilinear patch at 1. A bicubic patch takes
-  // its step from the current basis, which RiBasis sets and getRSPatchMesh
+  // The RISpec fixes the step of a bilinear patch at 1. The step of a bicubic
+  // patch comes from the current basis, which RiBasis sets and getRSPatchMesh
   // resolves the same way. nupatches and nvpatches equal the sub-patch count
   // that the evaluator iterates over. getRSPatchMesh rejects an nu or nv that
   // its arithmetic cannot align to the current basis step, but that check
