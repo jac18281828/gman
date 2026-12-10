@@ -92,15 +92,15 @@ constexpr WideReal kAreaDeterminantExponent = WideReal{2} / WideReal{3};
 // from a receiving point to the point they place.
 using WideVector = Vector<WideReal>;
 
-// The placement a shape without one answers: empty, as a singular placement is.
+// The placement of a shape that has none: empty, as a singular placement is.
 const auto kNoPlacement = std::optional<InvertibleMatrix>();
 
 RtFloat meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.getBlue()) / (RtFloat)3.0; }
 
 // A degenerate sphere zone emits nothing: a non-positive radius, an empty or
-// reversed z range, a z range reaching outside the sphere's own surface (a
-// zone samplePoint's own r = sqrt(max(0, radius^2 - z^2)) would floor at 0
-// rather than describe a real point), or a non-positive thetamax.
+// reversed z range, a z range reaching outside the surface of the sphere (for
+// such a zone, r = sqrt(max(0, radius^2 - z^2)) in samplePoint would floor at
+// 0 rather than describe a real point) or a non-positive thetamax.
 bool sphereEligible(GMANRaySphere const& sphere) {
   const auto radius = sphere.getRadius();
   if (!(radius > 0.0f)) {
@@ -162,7 +162,7 @@ GMANRayPrimitive const* emittingShapeOf(GMANRayPrimitive const* primitive) {
 
 // True, and the object-space area filled, for a geometrically eligible sphere
 // or disk. False for any other primitive type, a polygon mesh included, or a
-// degenerate one; area is left untouched.
+// degenerate one; area is not modified.
 bool emittingShapeArea(GMANRayPrimitive const& shape, RtFloat& area) {
   return std::visit(Overloaded{[&area](GMANRaySphere const* sphere) {
                                  if (!sphereEligible(*sphere)) {
@@ -182,7 +182,7 @@ bool emittingShapeArea(GMANRayPrimitive const& shape, RtFloat& area) {
                     classifyEmittingShape(shape));
 }
 
-// shape's own shutter-open placement: empty for a singular one and for a
+// The shutter-open placement of shape: empty for a singular one and for a
 // shape of any type but GMANRaySphere or GMANRayDisk, the two emitting types
 // a placement describes.
 std::optional<InvertibleMatrix> const& emittingShapeObjectToCamera(GMANRayPrimitive const& shape) {
@@ -196,8 +196,9 @@ std::optional<InvertibleMatrix> const& emittingShapeObjectToCamera(GMANRayPrimit
                     classifyEmittingShape(shape));
 }
 
-// shape's own uniform-by-area draw, in object space, for a GMANRaySphere or
-// GMANRayDisk; the origin, normal untouched, for a shape of any other type.
+// The uniform-by-area draw of shape, in object space, for a GMANRaySphere or
+// GMANRayDisk; the origin, with normal unchanged, for a shape of any other
+// type.
 GMANPoint emittingShapeSamplePoint(GMANRayPrimitive const& shape, WideReal u1, WideReal u2, GMANVector& normal) {
   return std::visit(
       Overloaded{[u1, u2, &normal](GMANRaySphere const* sphere) { return sphere->samplePoint(u1, u2, normal); },
@@ -207,9 +208,9 @@ GMANPoint emittingShapeSamplePoint(GMANRayPrimitive const& shape, WideReal u1, W
 }
 
 // Places an object-space point and normal by objectToCamera, the normal
-// through its inverse transpose, then normalized --
-// renderers/radiosity/gmanradiositymesh.cpp's own pattern, reused exactly.
-// RiOrientation/RiSides are not consulted, matching that file's own choice.
+// through its inverse transpose, then normalized, as in
+// renderers/radiosity/gmanradiositymesh.cpp. RiOrientation and RiSides do not
+// apply, as in that file.
 void placeEmitterPoint(InvertibleMatrix const& objectToCamera, GMANPoint const& objectPoint,
                        GMANVector const& objectNormal, GMANPoint& cameraPoint, GMANVector& cameraNormal) {
   cameraPoint = gman::transformPoint(objectToCamera, objectPoint);
@@ -217,12 +218,12 @@ void placeEmitterPoint(InvertibleMatrix const& objectToCamera, GMANPoint const& 
   cameraNormal = gman::normalized(cameraNormal).value_or(cameraNormal);
 }
 
-// The camera-space area element's own Jacobian at a point whose object-space
-// unit normal is objectNormal: |det L| * |n'|, L the linear part of
-// objectToCamera (an affine matrix's own 4x4 determinant already is det L,
-// its translation contributing nothing) and n' objectNormal transformed by
-// objectToCamera's inverse transpose, before normalizing. Exact for any
-// invertible affine placement; 1 within float rounding for a rigid one.
+// The Jacobian of the camera-space area element at a point whose object-space
+// unit normal is objectNormal: |det L| * |n'|, with L the linear part of
+// objectToCamera (the 4x4 determinant of an affine matrix equals det L, since
+// the translation contributes nothing) and n' objectNormal transformed by the
+// inverse transpose of objectToCamera, before normalizing. Exact for any
+// invertible affine placement, and 1 within float rounding for a rigid one.
 RtFloat areaJacobian(InvertibleMatrix const& objectToCamera, GMANVector const& objectNormal) {
   const auto linearDet = objectToCamera.determinant();
   const auto nPrime = gman::transformNormal(objectToCamera, objectNormal);
@@ -363,7 +364,7 @@ std::optional<WideVector> rayPlanePoint(WideVector const& p, WideVector const& d
 }
 
 // A point drawn uniformly in the solid angle an emitter subtends from a
-// receiving point, the camera-space normal of its emitting side there, and
+// receiving point, the camera-space normal of its emitting side there and
 // the density of the draw per unit solid angle.
 struct SolidAngleDraw {
   WideVector point;
@@ -466,7 +467,7 @@ bool concaveFace(GMANRayPolygon const& face) {
 }
 
 // Whether mesh can emit: every vertex finite, no face with a hole or a reflex
-// vertex, and a finite positive area.
+// vertex and a finite positive area.
 bool meshEligible(GMANRayPolygonMesh const& mesh) {
   for (auto f = std::size_t{0}; f < mesh.getFaceCount(); ++f) {
     auto const& face = mesh.getFace(f);
@@ -495,12 +496,13 @@ void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, RtFl
 
 // The solid angle from p of face's fan triangle (v0, v[i], v[i + 1]): 0
 // unless its area is positive, p lies strictly in front of the face's float
-// plane and of the triangle's own plane, and that solid angle is finite and
+// plane and of the plane of the triangle and that solid angle is finite and
 // positive; empty where triangleSolidAngle is. The float plane rejects a
-// receiver behind the face: a sliver's exact cross can point against the
-// face's normal despite a positive float area, so its side alone proves
-// nothing about the face. planeSide rejects, exactly, a receiver in the
-// triangle's plane, where float arithmetic reads either side.
+// receiver behind the face: the exact cross of a sliver can point against the
+// normal of the face despite a positive float area, so the side of that cross
+// alone does not determine the side of the face. planeSide rejects, exactly, a
+// receiver in the plane of the triangle, where float arithmetic gives either
+// side.
 std::optional<WideReal> fanTriangleSolidAngle(GMANRayPolygon const& face, std::size_t i, WideVector const& p) {
   if (!(fanTriangleArea(face, i) > 0.0)) {
     return 0.0;
@@ -556,7 +558,7 @@ struct Pick {
 
 // The item whose interval in the running sum of weightOf(0 .. count - 1)
 // holds u * total, and u rescaled to [0, 1) within it; the last item of
-// positive weight when rounding leaves u * total past the sum; empty when no
+// positive weight when rounding puts u * total past the sum; empty when no
 // weight is positive.
 template <class WeightOf>
 std::optional<Pick> pickByWeight(std::size_t count, WideReal total, WideReal u, WeightOf const& weightOf) {
@@ -579,7 +581,7 @@ std::optional<Pick> pickByWeight(std::size_t count, WideReal total, WideReal u, 
 }
 
 // A point drawn uniformly in the solid angle mesh's emitting sides subtend
-// from p: u1 picks a face, then one of its fan triangles, each in proportion
+// from p: u1 selects a face, then one of its fan triangles, each in proportion
 // to its solid angle, and the rescaled u1 and u2 draw a direction in that
 // triangle's spherical triangle. The density is 1 / that solid angle at
 // every point. Empty when the mesh subtends none from p, a face has no unit
@@ -676,24 +678,24 @@ std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMa
 
 // How a disk draws from a receiving point: nothing from on or behind its
 // plane, which its object-space normal (0, 0, -1) faces away from, the side
-// planeSide decides exactly against three corners of its placed bounding
-// rectangle; through that rectangle by solid angle, with rejection, nearer it
-// than kDiskNearField times the radius of a full disk of its sector's area; by
-// area beyond.
+// that planeSide determines exactly against three corners of its placed
+// bounding rectangle; through that rectangle by solid angle, with rejection,
+// nearer it than kDiskNearField times the radius of a full disk of its
+// sector's area; by area beyond.
 enum class DiskStrategy { none, rectangle, area };
 
 // Whether p lies strictly in front of the plane of the placed bounding
 // rectangle, the side its object-space normal (0, 0, -1) faces. The corners
-// wind counter-clockwise about object +z, so planeSide reads that side as -1
-// for a placement of positive determinant and as 1 for a mirrored one.
+// wind counter-clockwise about object +z, so planeSide returns -1 for that
+// side under a placement of positive determinant and 1 under a mirrored one.
 bool inFrontOfPlacedRectangle(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
   const auto corners = rectangleCorners(disk, objectToCamera);
   const auto front = objectToCamera.determinant() > 0.0 ? -1 : 1;
   return planeSide(corners[0], corners[1], corners[2], widePoint(p)) == front;
 }
 
-// The one decision sample() and lightSolidAnglePdf() share, so both answer
-// the same density at the same p.
+// The single decision that both sample() and lightSolidAnglePdf() use, so
+// both give the same density at the same p.
 DiskStrategy diskStrategy(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
   if (!inFrontOfPlacedRectangle(disk, objectToCamera, p)) {
     return DiskStrategy::none;
@@ -756,7 +758,7 @@ bool inSector(GMANRayDisk const& disk, WideReal x, WideReal y) {
 }
 
 // A point drawn uniformly in the solid angle the disk's bounding rectangle
-// subtends from p, its two triangles picked by u1 in proportion to their
+// subtends from p, its two triangles selected by u1 in proportion to their
 // solid angles as a mesh's are, kept when it maps back inside the sector.
 // The density is 1 / the rectangle's solid angle. Empty for a rejected or
 // non-finite draw.
@@ -809,8 +811,8 @@ bool fullSphere(GMANRaySphere const& sphere) {
 // beyond.
 enum class SphereStrategy { none, cone, area };
 
-// The one decision sample() and lightSolidAnglePdf() share, so both answer
-// the same density at the same p.
+// The single decision that both sample() and lightSolidAnglePdf() use, so
+// both give the same density at the same p.
 SphereStrategy sphereStrategy(GMANRaySphere const& sphere, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
   const auto radius = static_cast<WideReal>(sphere.getRadius());
   const auto distance = gman::magnitude(objectPoint(objectToCamera, p));
@@ -825,8 +827,8 @@ SphereStrategy sphereStrategy(GMANRaySphere const& sphere, InvertibleMatrix cons
 
 // The cone of directions from an object-space point q outside a sphere of
 // radius about the origin that meet it: the unit direction from the centre
-// toward q, q's distance, 1 - cos theta_max computed as sin^2 / (1 + cos),
-// and the cone's solid angle 2 pi (1 - cos theta_max).
+// toward q, q's distance, 1 - cos theta_max computed as sin^2 / (1 + cos) and
+// the cone's solid angle 2 pi (1 - cos theta_max).
 struct SphereCone {
   WideVector outward;
   WideReal distance;
@@ -932,12 +934,12 @@ std::optional<SolidAngleDraw> drawSphereByCone(GMANRaySphere const& sphere, Inve
   return SolidAngleDraw{placedPoint(Matrix4<WideReal>(objectToCamera.forward()), onSphere), normal, *density};
 }
 
-// shape's own placed centre (camera space) and bounding radius: the
-// sphere's own centre and radius, or the disk's own point at its height
-// and radius, each placed by shape's own object-to-camera transform; a
-// polygon mesh's own bounding box's centre and half its diagonal.
-// False, centre and radius untouched, for a singular placement and for a
-// shape of any other type.
+// The placed centre (camera space) and bounding radius of shape: the centre
+// and radius of a sphere, or the point of a disk at its height and radius,
+// each placed by the object-to-camera transform of shape; the centre of the
+// bounding box of a polygon mesh and half its diagonal. False, with centre
+// and radius unchanged, for a singular placement and for a shape of any other
+// type.
 bool emittingShapeCentreAndRadius(GMANRayPrimitive const& shape, GMANPoint& centre, RtFloat& radius) {
   return std::visit(Overloaded{[&centre, &radius](GMANRaySphere const* sphere) {
                                  auto const& objectToCamera = sphere->getObjectToCamera();
@@ -966,13 +968,13 @@ bool emittingShapeCentreAndRadius(GMANRayPrimitive const& shape, GMANPoint& cent
                     classifyEmittingShape(shape));
 }
 
-// The camera-space area emitters() needs for power: exact for a disk,
-// whose area Jacobian is constant over its own plane and so needs no
-// sampled point, evaluated from its own fixed (0, 0, -1) normal; an
-// estimate for a sphere, whose Jacobian varies pointwise, via |det L|^(2/3)
-// -- the area factor a uniform scale of that same determinant would give,
+// The camera-space area that emitters() needs for power. It is exact for a
+// disk, whose area Jacobian is constant over its plane and so needs no
+// sampled point, evaluated from its fixed (0, 0, -1) normal. It is an
+// estimate for a sphere, whose Jacobian varies pointwise, via |det L|^(2/3),
+// the area factor that a uniform scale of that same determinant would give,
 // exact under a rigid or uniformly scaled placement. A shape of any type but
-// GMANRayDisk takes the estimate.
+// GMANRayDisk gets the estimate.
 RtFloat emittingShapeCameraArea(GMANRayPrimitive const& shape, InvertibleMatrix const& objectToCamera,
                                 RtFloat objectArea) {
   return std::visit(Overloaded{[&objectToCamera, objectArea](GMANRayDisk const*) {
@@ -988,8 +990,8 @@ RtFloat emittingShapeCameraArea(GMANRayPrimitive const& shape, InvertibleMatrix 
 }
 
 // One draw on an area emitter's shape, placed into camera space: sample(),
-// samplePoint() and drawEmitterPoint's own callers all need the same
-// point, normal, area and area Jacobian from the same draw.
+// samplePoint() and the callers of drawEmitterPoint all need the same point,
+// normal, area and area Jacobian from the same draw.
 struct EmitterDraw {
   GMANPoint point;
   GMANVector normal;
@@ -997,7 +999,7 @@ struct EmitterDraw {
   RtFloat jacobian;
 };
 
-// The point of triangle (a, b, c) that the square-root warp of (u1, u2) picks,
+// The point of triangle (a, b, c) that the square-root warp of (u1, u2) gives,
 // uniform by area: barycentric weights (1 - sqrt(u1), u2 sqrt(u1), sqrt(u1) (1 - u2)).
 GMANPoint pointInTriangle(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, WideReal u1, WideReal u2) {
   const auto root = std::sqrt(u1);
@@ -1061,7 +1063,7 @@ std::optional<EmitterDraw> drawEmitterPoint(Emitter const& emitter, RtFloat u1, 
   return draw;
 }
 
-// The draw sample() answers when it places nothing: every field zero, Cl
+// The draw that sample() returns when it places nothing: every field zero, Cl
 // black and pdf 0.
 EmitterSample zeroSample() {
   auto result = EmitterSample();
@@ -1076,7 +1078,7 @@ EmitterSample zeroSample() {
 
 // The sample a solid-angle draw makes from p: the direction and distance to
 // the drawn point, emitter's radiance, which the draw's emitting side sends
-// toward p, the draw's density, and the shadow walk's end point off the
+// toward p, the draw's density and the shadow walk's end point off the
 // emitter's surface. zeroSample() when any of them is not finite or the drawn
 // point is p, where it has no direction.
 EmitterSample solidAngleSample(Emitter const& emitter, GMANPoint const& p, SolidAngleDraw const& draw) {
@@ -1100,10 +1102,10 @@ EmitterSample solidAngleSample(Emitter const& emitter, GMANPoint const& p, Solid
   return result;
 }
 
-// Draws a point on emitter's shape uniformly by area, places it, and reports
-// the solid-angle pdf the area-to-solid-angle Jacobian gives, black and 0 on
-// the emitter's own non-emitting side. zeroSample() for a singular placement
-// or a polygon mesh with no area.
+// Draws a point on emitter's shape uniformly by area, places it and reports
+// the solid-angle pdf that the area-to-solid-angle Jacobian gives, with Cl
+// black on the non-emitting side of the emitter. zeroSample() for a singular
+// placement or a polygon mesh with no area.
 EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u1, RtFloat u2) {
   auto result = zeroSample();
 
@@ -1122,9 +1124,9 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   const auto cosTheta = draw.normal.dot(-toEmitter);
   const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
 
-  // pdf uses the area-to-solid-angle Jacobian's own abs(cosTheta), 0 only
-  // where that Jacobian is singular; Cl goes black separately, on the
-  // emitter's far side, per its one-sided emission.
+  // pdf uses abs(cosTheta) of the area-to-solid-angle Jacobian, and is 0 only
+  // where that Jacobian is singular. Cl is black separately, on the far side of
+  // the emitter, since its emission is one-sided.
   if (cosTheta == 0.0f || !(distance > 0.0f)) {
     return result;
   }
@@ -1135,14 +1137,14 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
     result.Cl = black;
   }
 
-  // The shadow walk's own end point: the sampled point offset off the
-  // emitter's own surface, back toward p, so the walk ends short of that
-  // surface rather than on it.
+  // The end point of the shadow walk: the sampled point, offset off the surface
+  // of the emitter back toward p, so the walk ends short of that surface rather
+  // than on it.
   result.shadowTarget = gman::offsetOrigin(draw.point, draw.normal, -toEmitter, emitter.shape->getMagnitude());
   return result;
 }
 
-// sample() for a disk, by the strategy diskStrategy picks at p.
+// sample() for a disk, by the strategy that diskStrategy selects at p.
 EmitterSample sampleDisk(Emitter const& emitter, GMANRayDisk const& disk, GMANPoint const& p, RtFloat u1, RtFloat u2) {
   auto const& placement = disk.getObjectToCamera();
   if (!placement) {
@@ -1162,7 +1164,7 @@ EmitterSample sampleDisk(Emitter const& emitter, GMANRayDisk const& disk, GMANPo
   return solidAngleSample(emitter, p, *drawn);
 }
 
-// sample() for a sphere, by the strategy sphereStrategy picks at p.
+// sample() for a sphere, by the strategy that sphereStrategy selects at p.
 EmitterSample sampleSphere(Emitter const& emitter, GMANRaySphere const& sphere, GMANPoint const& p, RtFloat u1,
                            RtFloat u2) {
   auto const& placement = sphere.getObjectToCamera();
@@ -1215,10 +1217,10 @@ RtFloat areaPdf(Emitter const& emitter, GMANNormal const& hitNormal, RtFloat dis
   auto area = RtFloat{0.0f};
   emittingShapeArea(*emitter.shape, area);
 
-  // hitPoint's own object-space normal, recovered by the inverse of the
-  // object-to-camera map placeEmitterPoint applies to a freshly drawn
-  // one -- exact for the point a real draw or a real ray hit actually
-  // placed, which hitPoint always is.
+  // The object-space normal of hitPoint, recovered by the inverse of the
+  // object-to-camera map that placeEmitterPoint applies to a freshly drawn
+  // one. It is exact for a point that a real draw or a real ray hit placed,
+  // which hitPoint always is.
   auto objectNormal = gman::transformNormal(objectToCamera.inverse(), hitNormal);
   objectNormal = gman::normalized(objectNormal).value_or(objectNormal);
   const auto jacobian = areaJacobian(objectToCamera, objectNormal);
@@ -1226,7 +1228,8 @@ RtFloat areaPdf(Emitter const& emitter, GMANNormal const& hitNormal, RtFloat dis
   return (distance * distance) / (area * jacobian * cosTheta);
 }
 
-// lightSolidAnglePdf() for a disk, by the strategy diskStrategy picks at p.
+// lightSolidAnglePdf() for a disk, by the strategy that diskStrategy selects
+// at p.
 RtFloat diskPdf(Emitter const& emitter, GMANRayDisk const& disk, GMANPoint const& p, GMANNormal const& hitNormal,
                 RtFloat distance, RtFloat cosTheta) {
   auto const& placement = disk.getObjectToCamera();
@@ -1257,8 +1260,8 @@ RtFloat meshPdf(GMANRayPolygonMesh const& mesh, GMANPoint const& p) {
   return positiveDensity(1.0 / *solidAngle);
 }
 
-// lightSolidAnglePdf() for a sphere, by the strategy sphereStrategy picks at
-// p.
+// lightSolidAnglePdf() for a sphere, by the strategy that sphereStrategy
+// selects at p.
 RtFloat spherePdf(Emitter const& emitter, GMANRaySphere const& sphere, GMANPoint const& p, GMANPoint const& hitPoint,
                   GMANNormal const& hitNormal, RtFloat distance, RtFloat cosTheta) {
   auto const& placement = sphere.getObjectToCamera();
@@ -1482,9 +1485,8 @@ EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFloat u2) {
     result.point = emitter.light->getPosition();
     break;
   default:
-    // No position exists for a distant or ambient light; point and
-    // normal are left default-constructed, as no caller reads either
-    // for a delta emitter.
+    // A distant or ambient light has no position: point and normal stay
+    // default-constructed, as no caller uses either for a delta emitter.
     break;
   }
   return result;

@@ -187,7 +187,7 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
 //
 // Polygon mesh: the draw is uniform in the solid angle that its emitting faces
 // subtend from p. u1 selects a face and then one of its fan triangles (v0,
-// v[i], v[i + 1]), each in proportion to its solid angle, counting only
+// v[i], v[i + 1]), each in proportion to its solid angle, over only the
 // triangles of faces that have p strictly in front of them. The rescaled u1
 // and u2 select a direction within the spherical triangle of that triangle
 // (Arvo 1995). The drawn point is where that ray meets the plane of the
@@ -222,28 +222,30 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
 // that is not finite.
 GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, RtFloat u1, RtFloat u2);
 
-// The solid-angle density sample() reports in EmitterSample::pdf for a
-// freshly drawn point on emitter, generalized to a point already known --
-// a BSDF-sampled bounce's own hit, which sample() did not draw. p is the
+// The solid-angle density that sample() reports in EmitterSample::pdf for a
+// freshly drawn point on emitter, evaluated at a point already known: the
+// hit of a BSDF-sampled bounce, which sample() did not draw. p is the
 // receiving point, hitPoint the known point on emitter and hitNormal its
-// outward normal there (a polygon face's plane normal), all camera space.
-// It answers the density of the draw sample() selects at the same p, from
-// p and the emitter alone, so the two agree at every p: for a polygon mesh 1
-// / the solid angle its emitting faces subtend from p, whichever face
-// hitPoint lies on; for a disk near p 1 / the solid angle of its bounding
-// rectangle; for a sphere drawn in its cone |L w|^3 / (|det L| * the cone's
-// solid angle), w the object-space direction from p to hitPoint; and for a
-// draw by area d^2 / (A J cos) at hitPoint. 0 when hitNormal's cosine to the
-// direction from hitPoint back to p is at or below 0 (emitter's own
-// non-emitting side) or when p and hitPoint coincide -- unlike
-// EmitterSample::pdf, which a back-facing draw by area still reports
-// nonzero, since that draw's own Cl already goes black on that side and no
-// weight computed from either pdf ever multiplies it. 0 too when emitter's
-// shape has a singular placement, as under Scale 1 1 0, is a polygon mesh
-// with no area or subtending no solid angle from p, a disk seen from on or
-// behind its plane or a sphere seen from on or inside it. Precondition:
-// emitter.shape != nullptr (an area emitter, which alone has a surface to
-// place a known point against); checked by assert.
+// outward normal there (a polygon face's plane normal), all in camera space.
+// It is the density of the draw that sample() selects at the same p,
+// computed from p and the emitter alone, so the two agree at every p.
+// For a polygon mesh it is 1 / the solid angle that its emitting faces
+// subtend from p, whichever face hitPoint lies on. For a disk near p it is
+// 1 / the solid angle of its bounding rectangle. For a sphere drawn in its
+// cone it is |L w|^3 / (|det L| * the cone's solid angle), with w the
+// object-space direction from p to hitPoint. For a draw by area it is
+// d^2 / (A J cos) at hitPoint.
+// It is 0 when the cosine between hitNormal and the direction from hitPoint
+// back to p is at or below 0 (the non-emitting side of emitter), or when p
+// and hitPoint coincide. EmitterSample::pdf differs: it is nonzero for a
+// back-facing draw by area, since the Cl of that draw is already black on
+// that side and no weight computed from either pdf multiplies it.
+// It is also 0 when the shape of emitter has a singular placement, as under
+// Scale 1 1 0, is a polygon mesh with no area or one that subtends no solid
+// angle from p, is a disk seen from on or behind its plane or is a sphere
+// seen from on or inside it. Precondition: emitter.shape != nullptr (only an
+// area emitter has a surface to place a known point against), checked by
+// assert.
 GMANRAY_EXPORT RtFloat lightSolidAnglePdf(Emitter const& emitter, GMANPoint const& p, GMANPoint const& hitPoint,
                                           GMANNormal const& hitNormal);
 
