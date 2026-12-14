@@ -315,6 +315,40 @@ constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTran
 
 } // namespace lambertLobe
 
+namespace diffuseTransmissionLobe {
+
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
+  if (!oppositeSide(directions.cosThetaO, directions.cosThetaI)) {
+    return blackColor();
+  }
+  const auto factor = std::numbers::inv_pi_v<RtFloat>;
+  return GMANColor(lobe.weight.getRed() * factor, lobe.weight.getGreen() * factor, lobe.weight.getBlue() * factor);
+}
+
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) {
+  if (!oppositeSide(directions.cosThetaO, directions.cosThetaI)) {
+    return 0.0f;
+  }
+  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<RtFloat>;
+}
+
+LobeDraw sample(Lobe const& /*lobe*/, GMANVector const& normal, GMANVector const& wo, RtFloat /*cosThetaO*/,
+                RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+  auto local = cosineHemisphere(u1, u2);
+  local = local.withZ(-local.getZ());
+  return directionDraw(tangentFrame(flipToSide(normal, wo)).toWorld(local), lobeIndex);
+}
+
+GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
+
+GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
+
+RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
+
+constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+
+} // namespace diffuseTransmissionLobe
+
 namespace ggxLobe {
 
 GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
@@ -448,6 +482,8 @@ LobeAnswers const& answersFor(Lobe const& lobe) {
   switch (lobe.kind) {
   case LobeKind::lambert:
     return lambertLobe::answers;
+  case LobeKind::diffuseTransmission:
+    return diffuseTransmissionLobe::answers;
   case LobeKind::ggx:
     return ggxLobe::answers;
   case LobeKind::mirror:
@@ -465,6 +501,12 @@ BSDF::BSDF(GMANVector const& shadingNormal) : normal(gman::normalized(shadingNor
 void BSDF::addLambert(GMANColor const& reflectance) {
   const auto weight = clampColor(reflectance);
   appendLobe(lobes, count, {LobeKind::lambert, weight, 0.0f, 0.0f, GMANColor()}, "addLambert");
+}
+
+void BSDF::addDiffuseTransmission(GMANColor const& transmittance) {
+  const auto weight = clampColor(transmittance);
+  appendLobe(lobes, count, {LobeKind::diffuseTransmission, weight, 0.0f, 0.0f, GMANColor()},
+             "addDiffuseTransmission");
 }
 
 void BSDF::addGGX(GMANColor const& reflectance, RtFloat alpha) {
@@ -538,9 +580,12 @@ BSDFSample BSDF::sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const {
     return draw.report;
   }
   // A non-delta draw's trailing report: eval and pdf at the drawn wi,
-  // failing where wi lands off wo's side or the density is non-positive.
+  // failing where wi lands outside the chosen lobe's hemisphere or the
+  // density is non-positive.
   auto const& wi = draw.report.wi;
-  if (!sameSide(cosThetaO, normal.dot(wi))) {
+  const auto cosThetaI = normal.dot(wi);
+  const auto opposite = lobe.kind == LobeKind::diffuseTransmission;
+  if (!(opposite ? oppositeSide(cosThetaO, cosThetaI) : sameSide(cosThetaO, cosThetaI))) {
     return failedSample();
   }
   const auto density = pdf(wo, wi);

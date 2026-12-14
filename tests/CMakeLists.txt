@@ -4492,6 +4492,14 @@ set_tests_properties(bsdf PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+add_executable(gman_diffusetransmission diffusetransmission_test.cpp)
+target_link_libraries(gman_diffusetransmission PRIVATE gman)
+
+add_test(NAME diffusetransmission COMMAND gman_diffusetransmission)
+set_tests_properties(diffusetransmission PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # gman::BSDF's GGX lobe: a double-precision reference, reciprocity,
 # sidedness, the eval underflow guard, clamping, capacity and no heap
 # allocation. Links raybvhallocator.cpp as bsdf's own test does.

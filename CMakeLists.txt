@@ -475,6 +475,7 @@ if(GMAN_BUILD_RADIOSITY)
 endif()
 
 add_subdirectory(shaders/matte)
+add_subdirectory(shaders/translucent)
 add_subdirectory(shaders/plastic)
 add_subdirectory(shaders/metal)
 add_subdirectory(shaders/paintedplastic)

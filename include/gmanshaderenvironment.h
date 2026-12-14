@@ -256,6 +256,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // answering 0, or an n with no direction leaves the dome unshadowed.
   GMANColor diffuse(const GMANVector& n) const {
     const auto nn = gman::normalized(n).value_or(n);
+    const auto baseNormal = N.dot(nn) < 0.0f ? -N : N;
     auto sum = GMANColor();
     for (auto i = std::size_t{0}; i < lights.size(); ++i) {
       if (lights[i]->getType() == GMAN_LIGHT_AMBIENT) {
@@ -272,7 +273,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       l = gman::normalized(l).value_or(l);
       auto nDotL = nn.dot(l);
       if (nDotL > 0.0) {
-        const auto bump = gman::bumpShadowing(N, nn, l);
+        const auto bump = gman::bumpShadowing(baseNormal, nn, l);
         if (!(bump > 0.0)) {
           continue;
         }
