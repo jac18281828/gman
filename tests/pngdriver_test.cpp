@@ -64,7 +64,8 @@
  * smaller files as the level rises. A level outside 0 to 9, a value of another
  * type and an array of several integers each give one RIE_RANGE warning that
  * names the value and the range, exit 0 and write at level 6. The same
- * parameter on a TIFF Display renders the same image with nothing logged.
+ * parameter on a TIFF Display renders the same image with nothing logged. The
+ * default arguments of gman::makeFileOutput and gman::OutputPNG write level 6.
  */
 
 #include <algorithm>
@@ -86,6 +87,10 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "gmanfiledrivers.h"
+#include "gmanoutput.h"
+#include "gmanoutputpng.h"
+#include "gmanquantize.h"
 #include "rungman.h"
 
 namespace {
@@ -489,6 +494,26 @@ void checkOtherDriversLeaveLevelUnused(const std::string& gman, const Image& tif
   }
 }
 
+// Saves a 2x2 image through `output` to its path and returns the level class
+// of the file.
+std::optional<int> savedLevelClass(GMANOutput& output, const std::string& path) {
+  std::remove(path.c_str());
+  output.save(GMANOutput::RGB, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
+  return levelClassOf(path);
+}
+
+// A PNG made without a level is written at level 6, through the constructor
+// and through the file driver table.
+void checkDefaultArguments() {
+  auto constructed = gman::OutputPNG("pngdriver_default_constructed.png", 2, 2);
+  check(savedLevelClass(constructed, "pngdriver_default_constructed.png") == 2,
+        "gman::OutputPNG with no level writes at zlib level 6");
+
+  const auto tabled = gman::makeFileOutput("png", "pngdriver_default_table.png", 2, 2);
+  check(tabled != nullptr && savedLevelClass(*tabled, "pngdriver_default_table.png") == 2,
+        "gman::makeFileOutput with no level writes a PNG at zlib level 6");
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -503,6 +528,7 @@ int main(int argc, char* argv[]) {
   checkLevelsReachTheFile(gman, baseline.png);
   checkInvalidLevels(gman);
   checkOtherDriversLeaveLevelUnused(gman, baseline.tif);
+  checkDefaultArguments();
 
   return checkSummary("png driver holds");
 }

@@ -1502,7 +1502,7 @@ set_tests_properties(attributesdetail PROPERTIES
 # invisible to ctest.
 if(GMAN_WITH_PNG)
   add_executable(gman_pngdriver pngdriver_test.cpp)
-  target_link_libraries(gman_pngdriver PRIVATE gman PNG::PNG TIFF::TIFF)
+  target_link_libraries(gman_pngdriver PRIVATE gman gman_internal_headers PNG::PNG TIFF::TIFF)
 
   set(GMAN_PNGDRIVER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/pngdriver-run")
   file(MAKE_DIRECTORY "${GMAN_PNGDRIVER_WORKDIR}")
