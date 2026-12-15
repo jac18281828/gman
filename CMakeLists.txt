@@ -166,10 +166,17 @@ function(gman_add_file_driver name)
   endif()
 
   set(GMAN_${upper}_INCLUDE "#include \"gmanoutput${name}.h\"" PARENT_SCOPE)
+  set(factoryLevelParameter "int /*compressionLevel*/")
+  set(factoryLevelArgument "")
+  if(name STREQUAL "png")
+    set(factoryLevelParameter "int compressionLevel")
+    set(factoryLevelArgument ", compressionLevel")
+  endif()
   set(GMAN_${upper}_FACTORY_DEFINITION
 "std::unique_ptr<GMANOutput> gmanMake${upper}Output(char const *path,
-                                          int width, int height) {
-  return std::make_unique<gman::Output${upper}>(path, width, height);
+                                          int width, int height,
+                                          ${factoryLevelParameter}) {
+  return std::make_unique<gman::Output${upper}>(path, width, height${factoryLevelArgument});
 }" PARENT_SCOPE)
   set(GMAN_${upper}_FACTORY_REF "&gmanMake${upper}Output" PARENT_SCOPE)
   set(GMAN_${upper}_MATCHER "&isOutputOf<gman::Output${upper}>" PARENT_SCOPE)

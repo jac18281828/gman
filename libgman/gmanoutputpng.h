@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gmanfiledrivers.h"
 #include "gmanoutput.h"
 #include "ri.h"
 
@@ -40,7 +41,9 @@ namespace gman {
 
 class OutputPNG : public GMANOutput {
 public:
-  OutputPNG(char const* path, int width, int height); // default constructor
+  // Writes the file at zlib level `compressionLevel`, 0 to 9: higher levels
+  // write smaller files more slowly.
+  OutputPNG(char const* path, int width, int height, int compressionLevel = kDefaultPngCompressionLevel);
 
   ~OutputPNG(); // default destructor
 
@@ -51,6 +54,9 @@ public:
 protected:
   RtVoid writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
                     RtFloat gamma) override;
+
+private:
+  int compressionLevel;
 };
 
 } // namespace gman

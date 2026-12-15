@@ -384,9 +384,13 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 
     // Throws RIE_BADFILE for a known but disabled driver's extension, or
     // an unrecognized one, so newOutput is non-null from here on.
+    auto compressionLevel = gman::kDefaultPngCompressionLevel;
+    if (ext == "png") {
+      compressionLevel = gman::pngCompressionLevel(getOptions().getDisplay().pl);
+    }
     newOutput = gman::makeFileOutput(ext, getOptions().getDisplay().name.c_str(),
                                      ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
-                                     ri.rymax - ri.rymin + 1);
+                                     ri.rymax - ri.rymin + 1, compressionLevel);
 
     // Stops a request the driver cannot store here, before the frame renders.
     gman::checkQuantize(*newOutput, gman::quantizeRequest(*newOutput, getOptions(), bitDepth));

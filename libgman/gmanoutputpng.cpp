@@ -31,7 +31,6 @@
 #include <vector>
 extern "C" {
 #include <png.h>
-#include <zlib.h>
 }
 
 #include "gmandefaults.h"
@@ -72,7 +71,7 @@ std::size_t channelsOf(int colorType) {
 // only: no object with a destructor lives here. Returns false when libpng
 // fails or its row size differs from rowStride, the bytes per row of rows.
 bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDepth, int colorType,
-              png_bytep const* rows, std::size_t rowStride) noexcept {
+              png_bytep const* rows, std::size_t rowStride, int compressionLevel) noexcept {
   /* initialize png */
   auto* png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
   if (png_ptr == NULL) {
@@ -98,8 +97,7 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
   /* setup C stream */
   png_init_io(png_ptr, file);
 
-  // zlib's default level, 6
-  png_set_compression_level(png_ptr, Z_DEFAULT_COMPRESSION);
+  png_set_compression_level(png_ptr, compressionLevel);
 
   /* setup image information... */
   png_set_IHDR(png_ptr, info_ptr, width, height, bitDepth, colorType, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
@@ -160,7 +158,8 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
  */
 
 // default constructor
-OutputPNG::OutputPNG(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
+OutputPNG::OutputPNG(char const* path, int width, int height, int compressionLevel)
+    : GMANOutput(path, width, height, DefaultBGColor), compressionLevel(compressionLevel) {};
 
 // default destructor
 OutputPNG::~OutputPNG() = default;
@@ -231,7 +230,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     }
   }
 
-  if (!writePng(pngFile, xres, yres, bitsPerSample, colorType, row_pointers.data(), rowStride)) {
+  if (!writePng(pngFile, xres, yres, bitsPerSample, colorType, row_pointers.data(), rowStride, compressionLevel)) {
     fclose(pngFile);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Internal PNG library error."));
   }

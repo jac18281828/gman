@@ -45,6 +45,7 @@
 #include "gmanoutput.h"
 #include "gmanoutputpnm.h"
 #include "gmanoutputtiff.h"
+#include "gmanparameterlist.h"
 #include "gmanquantize.h"
 #include "ri.h"
 @GMAN_PNG_INCLUDE@
@@ -61,12 +62,12 @@ template <typename Driver> bool isOutputOf(GMANOutput const &output) {
 }
 
 std::unique_ptr<GMANOutput> gmanMakeTIFFOutput(char const *path, int width,
-                                                int height) {
+                                                int height, int /*compressionLevel*/) {
   return std::make_unique<gman::OutputTIFF>(path, width, height);
 }
 
 std::unique_ptr<GMANOutput> gmanMakePNMOutput(char const *path, int width,
-                                               int height) {
+                                               int height, int /*compressionLevel*/) {
   return std::make_unique<gman::OutputPNM>(path, width, height);
 }
 
@@ -99,7 +100,7 @@ namespace gman {
 
 std::unique_ptr<GMANOutput> makeFileOutput(std::string const &extension,
                                             char const *path, int width,
-                                            int height) {
+                                            int height, int compressionLevel) {
   for (auto const &entry : kFileDrivers) {
     for (auto const &candidate : entry.extensions) {
       if (candidate != extension) {
@@ -110,7 +111,7 @@ std::unique_ptr<GMANOutput> makeFileOutput(std::string const &extension,
             "Display \"{}\": built without {}", extension, entry.library);
         throw(GMANError(RIE_BADFILE, RIE_ERROR, errorMsg.c_str()));
       }
-      return entry.factory(path, width, height);
+      return entry.factory(path, width, height, compressionLevel);
     }
   }
   std::string errorMsg("Unrecognized Display file extension: ");
@@ -202,6 +203,34 @@ GMANQuantize quantizeRequest(GMANOutput const &output,
   }
   checkDepthCapable(output, *entry, *depth);
   return GMANQuantize{kSixteenBitMax, 0, kSixteenBitMax, kSixteenBitDither};
+}
+
+int pngCompressionLevel(GMANParameterList const &display) {
+  constexpr auto name = "compressionlevel";
+  auto const levels = display.integers(name);
+  if (levels.empty() && !display.storageClass(name)) {
+    return kDefaultPngCompressionLevel;
+  }
+  if (levels.empty()) {
+    const auto errorMsg = std::format(
+        "Display \"{}\" needs an integer from {} to {}; writing at level {}",
+        name, kLowestPngCompressionLevel, kHighestPngCompressionLevel,
+        kDefaultPngCompressionLevel);
+    auto error = GMANError(RIE_RANGE, RIE_WARNING, errorMsg.c_str());
+    GMANHandleError(error);
+    return kDefaultPngCompressionLevel;
+  }
+  const auto level = levels.front();
+  if (level >= kLowestPngCompressionLevel && level <= kHighestPngCompressionLevel) {
+    return level;
+  }
+  const auto errorMsg = std::format(
+      "Display \"{}\" {} is outside {} to {}; writing at level {}", name, level,
+      kLowestPngCompressionLevel, kHighestPngCompressionLevel,
+      kDefaultPngCompressionLevel);
+  auto error = GMANError(RIE_RANGE, RIE_WARNING, errorMsg.c_str());
+  GMANHandleError(error);
+  return kDefaultPngCompressionLevel;
 }
 
 std::vector<std::string> fileDrivers() {

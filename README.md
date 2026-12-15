@@ -221,7 +221,12 @@ only the ray tracer hosts the radiosity pass. Every render logs the renderer it 
 world's primitive count and the settings the render uses.
 
 The image lands where the scene's `Display` names it, relative to the current directory, and
-`gman --help` lists every flag.
+`gman --help` lists every flag. PNG output takes `"integer compressionlevel"` from 0 to 9, 6 by
+default: higher levels write smaller files more slowly.
+
+```
+Display "first.png" "file" "rgba" "integer compressionlevel" [9]
+```
 
 Flat or z-narrow geometry needs an explicit `Clipping <near> <far>`; at the default it renders
 corrupted or blank.

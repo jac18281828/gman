@@ -48,10 +48,17 @@
  * colour well above the TIFF's, so a premultiplied PNG cannot pass.
  *
  * Compression: a PNG written with no compression parameter carries zlib's
- * default level, 6. The test reads the written file's first IDAT chunk and
- * checks the FLEVEL field of its zlib header (RFC 1950 section 2.2), which
- * holds the compressor's level class: 0 for levels 0 and 1, 1 for 2 to 5,
- * 2 for 6 and 3 for 7 to 9.
+ * default level, 6. The FLEVEL field of the zlib header that opens the written
+ * file's first IDAT chunk (RFC 1950 section 2.2) holds the compressor's level
+ * class: 0 for levels 0 and 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. The test
+ * checks that field.
+ *
+ * Display "integer compressionlevel" [n] writes at level n for 0 to 9: levels
+ * 1, 6 and 9 give the three level classes, decode to identical pixels and give
+ * smaller files as the level rises. A level outside 0 to 9 and a value of
+ * another type each log one RIE_RANGE warning naming the parameter, exit 0 and
+ * write at level 6. The same parameter on a TIFF Display renders the same
+ * image and logs nothing about it.
  *
  * Revert check: reverting any of the three closes coverage differently --
  * (1) makes both "renders" checks go red (back to exit 139); (2) does not
@@ -66,6 +73,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <optional>
@@ -124,6 +132,41 @@ std::optional<int> levelClassOf(const std::string& path) {
     return zlibHeader[1] >> 6;
   }
   return std::nullopt;
+}
+
+std::optional<std::streamoff> sizeOf(const std::string& path) {
+  struct stat st;
+  if (stat(path.c_str(), &st) != 0) {
+    return std::nullopt;
+  }
+  return std::streamoff{st.st_size};
+}
+
+std::size_t occurrences(const std::string& text, const std::string& needle) {
+  auto count = std::size_t{0};
+  for (auto at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size())) {
+    ++count;
+  }
+  return count;
+}
+
+// A render of the lit rgb scene to `output`, with `displayParameters` after
+// the Display line's mode.
+GMANRunResult renderLitScene(const std::string& gman, const std::string& output, const std::string& displayParameters) {
+  const auto rib = output + ".rib";
+  writeFile(rib, std::format("Display \"{}\" \"file\" \"rgb\" {}\n"
+                             "Format 64 64 1\n"
+                             "Projection \"perspective\" \"fov\" [45]\n"
+                             "WorldBegin\n"
+                             "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
+                             "AttributeBegin\n"
+                             "  Translate 0 0 5\n"
+                             "  Sphere 1 -1 1 360\n"
+                             "AttributeEnd\n"
+                             "WorldEnd\n",
+                             output, displayParameters));
+  std::remove(output.c_str());
+  return ::runGman(gman, {rib});
 }
 
 struct Image {
@@ -404,6 +447,65 @@ int main(int argc, char* argv[]) {
     check(mismatches == 0, "rgba PNG colour times alpha reconstructs the TIFF's premultiplied colour (" +
                                std::to_string(mismatches) + " channel mismatches)");
     check(largestExcess > 2, "a partial pixel's PNG colour exceeds the TIFF's, so premultiplied colour cannot pass");
+  }
+
+  const auto level = [](int value) { return std::format("\"integer compressionlevel\" [{}]", value); };
+
+  const auto level1 = renderLitScene(gman, "pngdriver_level1.png", level(1));
+  const auto level6 = renderLitScene(gman, "pngdriver_level6.png", level(6));
+  const auto level9 = renderLitScene(gman, "pngdriver_level9.png", level(9));
+  check(level1.exitStatus == 0 && level6.exitStatus == 0 && level9.exitStatus == 0,
+        "PNG scenes at levels 1, 6 and 9 render");
+  check(levelClassOf("pngdriver_level1.png") == 0, "compressionlevel 1 writes the zlib level class of levels 0 and 1");
+  check(levelClassOf("pngdriver_level6.png") == 2, "compressionlevel 6 writes the zlib level class of level 6");
+  check(levelClassOf("pngdriver_level9.png") == 3, "compressionlevel 9 writes the zlib level class of levels 7 to 9");
+
+  const auto decoded1 = readPNG("pngdriver_level1.png");
+  const auto decoded6 = readPNG("pngdriver_level6.png");
+  const auto decoded9 = readPNG("pngdriver_level9.png");
+  check(decoded1.ok && decoded6.ok && decoded9.ok, "PNGs at levels 1, 6 and 9 decode as well-formed");
+  check(decoded1.rgb == decoded6.rgb && decoded6.rgb == decoded9.rgb, "decoded pixels are identical at every level");
+  check(decoded6.rgb == png.rgb, "level 6 decodes to the pixels of a PNG written with no parameter");
+  const auto size1 = sizeOf("pngdriver_level1.png");
+  const auto size6 = sizeOf("pngdriver_level6.png");
+  const auto size9 = sizeOf("pngdriver_level9.png");
+  check(size1 && size6 && size9 && *size1 > *size6 && *size6 > *size9,
+        "a higher compression level writes a smaller file on the lit scene");
+
+  for (const auto value : {10, -1}) {
+    const auto output = std::format("pngdriver_range{}.png", value < 0 ? "negative" : "high");
+    const auto outOfRange = renderLitScene(gman, output, level(value));
+    check(outOfRange.exitStatus == 0, std::format("compressionlevel {} renders", value));
+    check(occurrences(outOfRange.output, "RIE_RANGE") == 1,
+          std::format("compressionlevel {} logs one RIE_RANGE warning", value));
+    check(occurrences(outOfRange.output, std::format("{} is outside 0 to 9", value)) == 1,
+          std::format("the warning for compressionlevel {} names the value and the range", value));
+    check(levelClassOf(output) == 2, std::format("compressionlevel {} writes at zlib level 6", value));
+  }
+
+  struct WrongType {
+    std::string type;
+    std::string parameter;
+  };
+  const auto wrongTypes = std::vector<WrongType>{{"float", "\"float compressionlevel\" [9]"},
+                                                 {"string", "\"string compressionlevel\" [\"9\"]"}};
+  for (const auto& [type, parameter] : wrongTypes) {
+    const auto output = std::format("pngdriver_type{}.png", type);
+    const auto wrongType = renderLitScene(gman, output, parameter);
+    check(wrongType.exitStatus == 0, std::format("{} renders", parameter));
+    check(occurrences(wrongType.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
+    check(levelClassOf(output) == 2, std::format("{} writes at zlib level 6", parameter));
+  }
+
+  for (const auto value : {9, 10}) {
+    const auto output = std::format("pngdriver_level{}.tif", value);
+    const auto tiff = renderLitScene(gman, output, level(value));
+    check(tiff.exitStatus == 0, std::format("a TIFF Display with compressionlevel {} renders", value));
+    check(occurrences(tiff.output, "compressionlevel") == 0,
+          std::format("a TIFF Display with compressionlevel {} logs nothing about it", value));
+    const auto written = readTIFF(output);
+    check(written.ok && written.rgb == tif.rgb,
+          std::format("a TIFF Display with compressionlevel {} matches the TIFF without it", value));
   }
 
   return checkSummary("png driver holds");

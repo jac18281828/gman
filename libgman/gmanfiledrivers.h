@@ -31,6 +31,7 @@
 #include "gman/export.h"
 #include "gmanoptions.h"
 #include "gmanoutput.h"
+#include "gmanparameterlist.h"
 #include "gmanquantize.h"
 
 /*
@@ -48,7 +49,15 @@ namespace gman {
 // bits, the only two depths core is handed.
 enum class BitDepth { eight, sixteen };
 
-using FileDriverFactory = std::unique_ptr<GMANOutput> (*)(char const*, int, int);
+// The zlib compression levels a PNG can be written at, and the level a PNG gets
+// when its Display sets none.
+inline constexpr int kLowestPngCompressionLevel = 0;
+inline constexpr int kHighestPngCompressionLevel = 9;
+inline constexpr int kDefaultPngCompressionLevel = 6;
+
+// Takes the path, the width, the height and the zlib compression level, which
+// reaches the PNG driver alone.
+using FileDriverFactory = std::unique_ptr<GMANOutput> (*)(char const*, int, int, int);
 using FileDriverMatcher = bool (*)(GMANOutput const&);
 
 struct FileDriverEntry {
@@ -62,10 +71,20 @@ struct FileDriverEntry {
   bool doesNotQuantize;      // writes float and refuses a nonzero Quantize one
 };
 
-// Returns the driver for `extension` (compared case-sensitively). Throws
-// GMANError(RIE_BADFILE, ...) for a known but disabled extension, naming
-// the extension and the missing library, or for an unrecognized one.
-std::unique_ptr<GMANOutput> makeFileOutput(std::string const& extension, char const* path, int width, int height);
+// Returns the driver for `extension` (compared case-sensitively). A PNG is
+// written at zlib level `compressionLevel`; the other drivers do not use it.
+// Throws GMANError(RIE_BADFILE, ...) for a known but disabled extension,
+// naming the extension and the missing library, or for an unrecognized one.
+std::unique_ptr<GMANOutput> makeFileOutput(std::string const& extension, char const* path, int width, int height,
+                                           int compressionLevel = kDefaultPngCompressionLevel);
+
+// The zlib level `display`'s "integer compressionlevel" names, from
+// kLowestPngCompressionLevel to kHighestPngCompressionLevel, and
+// kDefaultPngCompressionLevel when the parameter is absent. A value outside
+// that range, a parameter of another type or one with no value is reported
+// through GMANHandleError as RIE_RANGE at RIE_WARNING, naming the Display
+// parameter, and also yields kDefaultPngCompressionLevel.
+int pngCompressionLevel(GMANParameterList const& display);
 
 // The compiled file drivers' names, in table order.
 GMAN_EXPORT std::vector<std::string> fileDrivers();
