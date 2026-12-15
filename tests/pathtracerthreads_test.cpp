@@ -336,7 +336,7 @@ void checkAdaptiveSamplingAcrossWorkers() {
   auto serial = SphereLitFloor(kFloorSize, kSerialWorkers);
   auto three = SphereLitFloor(kFloorSize, kThreeWorkers);
   auto parallel = SphereLitFloor(kFloorSize, kParallelWorkers);
-  for (SphereLitFloor* scene : {&serial, &three, &parallel}) {
+  for (auto* scene : {&serial, &three, &parallel}) {
     scene->options.setPixelVariance(kAdaptiveVariance);
     scene->render();
   }
@@ -441,7 +441,7 @@ void checkDropCounts() {
 // A one-entry parameter list carrying "texturename", the way RiSurfaceV
 // builds one for a single string parameter.
 GMANParameterList textureNameParam(std::string const& name) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_TEXTURENAME};
   char* strs[1] = {const_cast<char*>(name.c_str())};
   RtPointer parms[1] = {strs};

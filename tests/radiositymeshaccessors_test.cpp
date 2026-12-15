@@ -353,7 +353,7 @@ void testMeshFaces() {
     const auto origin = element.centre + element.normal * 0.5f;
     const auto ray = GMANRay(origin, -element.normal);
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
       everyFaceHit = false;
       continue;

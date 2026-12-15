@@ -55,16 +55,16 @@ namespace {
 constexpr float kTolerance = 1e-5f;
 
 bool matricesEqual(GMANMatrix4 const& a, GMANMatrix4 const& b) {
-  for (std::size_t i = 0; i < 4; ++i)
-    for (std::size_t j = 0; j < 4; ++j)
+  for (auto i = std::size_t{0}; i < 4; ++i)
+    for (auto j = std::size_t{0}; j < 4; ++j)
       if (a[i][j] != b[i][j])
         return false;
   return true;
 }
 
 bool isIdentity(GMANMatrix4 const& m, float tolerance) {
-  for (std::size_t i = 0; i < 4; ++i)
-    for (std::size_t j = 0; j < 4; ++j)
+  for (auto i = std::size_t{0}; i < 4; ++i)
+    for (auto j = std::size_t{0}; j < 4; ++j)
       if (std::fabs(m[i][j] - (i == j ? 1.0f : 0.0f)) > tolerance)
         return false;
   return true;
@@ -207,7 +207,7 @@ void checkInverse() {
 }
 
 void checkDefault() {
-  gman::InvertibleMatrix const identity;
+  const auto identity = gman::InvertibleMatrix();
   check(matricesEqual(identity.forward(), GMANMatrix4()) && matricesEqual(identity.backward(), GMANMatrix4()),
         "the default pair is two identities");
 }
@@ -220,22 +220,23 @@ void checkPointAndDirection() {
     return;
   }
 
-  GMANPoint const p(1.5f, -2.0f, 0.25f);
+  const auto p = GMANPoint(1.5f, -2.0f, 0.25f);
   const auto viaPair = gman::transformPoint(*placement, p);
-  GMANPoint const viaMatrix = gman::transformPoint(placement->forward(), p);
+  const auto viaMatrix = gman::transformPoint(placement->forward(), p);
   check(viaPair.getX() == viaMatrix.getX() && viaPair.getY() == viaMatrix.getY() && viaPair.getZ() == viaMatrix.getZ(),
         "transformPoint on the pair equals the GMANMatrix4 form on forward()");
 
-  GMANVector const v(0.3f, -1.2f, 0.8f);
+  const auto v = GMANVector(0.3f, -1.2f, 0.8f);
   check(vectorsEqual(gman::transformDirection(*placement, v), gman::transformDirection(placement->forward(), v)),
         "transformDirection on the pair equals the GMANMatrix4 form on forward()");
 }
 
 void checkNormalRules() {
-  std::vector<TangentPair> const pairs = {{"axis", GMANVector(1.0f, 0.0f, 0.0f), GMANVector(0.0f, 1.0f, 0.0f)},
-                                          {"generic", GMANVector(0.3f, -1.2f, 0.8f), GMANVector(1.1f, 0.4f, -0.6f)}};
-  for (NormalCase const& matrixCase : normalCases())
-    for (TangentPair const& pair : pairs)
+  const auto pairs =
+      std::vector<TangentPair>{{"axis", GMANVector(1.0f, 0.0f, 0.0f), GMANVector(0.0f, 1.0f, 0.0f)},
+                               {"generic", GMANVector(0.3f, -1.2f, 0.8f), GMANVector(1.1f, 0.4f, -0.6f)}};
+  for (auto const& matrixCase : normalCases())
+    for (auto const& pair : pairs)
       checkNormalRule(matrixCase, pair);
 }
 

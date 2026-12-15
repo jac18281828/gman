@@ -60,7 +60,7 @@ constexpr RtFloat kTolerance = 1e-4f;
 bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a - b) <= tol; }
 
 GMANOptions::ScreenWindowStruct squareWindow() {
-  GMANOptions::ScreenWindowStruct sw;
+  auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0;
   sw.right = 1.0;
   sw.bottom = -1.0;
@@ -71,7 +71,7 @@ GMANOptions::ScreenWindowStruct squareWindow() {
 // Translation plus a rotation off the view axis -- see the file
 // comment for why identity or a z-only rotation would not do.
 GMANMatrix4 nonIdentityWorldToCamera() {
-  GMANMatrix4 m;
+  auto m = GMANMatrix4();
   const auto axis = gman::normalized(GMANVector(1.0, 0.3, 0.0)).value();
   m = m * gman::rot<RtFloat>(0.4, axis.getX(), axis.getY(), axis.getZ());
   m = m * gman::trans<RtFloat>(2.0, -1.5, 4.0);

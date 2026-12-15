@@ -88,7 +88,7 @@ double dotOf(GMANVector const& a, GMANVector const& b) {
 bool isZero(GMANVector const& v) { return v.getX() == 0.0f && v.getY() == 0.0f && v.getZ() == 0.0f; }
 
 GMANMatrix4 placementMatrix() {
-  GMANMatrix4 matrix;
+  auto matrix = GMANMatrix4();
   const auto axis = gman::normalized(GMANVector(1.0f, 2.0f, 0.5f)).value();
   matrix = matrix * gman::rot<RtFloat>(0.5f, axis.getX(), axis.getY(), axis.getZ());
   matrix = matrix * gman::scale<RtFloat>(1.0f, 1.4f, 0.8f);
@@ -264,7 +264,7 @@ void checkPolygons() {
 }
 
 GMANHit axisHit(std::string const& name, GMANRayPrimitive const& primitive) {
-  GMANHit hit;
+  auto hit = GMANHit();
   const auto hitAxis = primitive.intersect(GMANRay(kCameraOrigin, GMANVector(0.0f, 0.0f, 1.0f)), hit);
   check(hitAxis, name + ": the axis ray hits");
   return hit;
