@@ -85,7 +85,10 @@ GMANMatrix4 shear() {
   return GMANMatrix4(sheared);
 }
 
-GMANMatrix4 rotationAboutNonAxis() { return gman::rot<RtFloat>(0.7f, 1.0f, 2.0f, 3.0f); }
+GMANMatrix4 rotationAboutNonAxis() {
+  const auto axis = gman::normalized(GMANVector(1.0f, 2.0f, 3.0f)).value();
+  return gman::rot<RtFloat>(0.7f, axis.getX(), axis.getY(), axis.getZ());
+}
 
 GMANMatrix4 composition() {
   return nonUniformScale() * shear() * rotationAboutNonAxis() * gman::trans<RtFloat>(4.0f, -2.0f, 7.0f);

@@ -89,7 +89,8 @@ bool isZero(GMANVector const& v) { return v.getX() == 0.0f && v.getY() == 0.0f &
 
 GMANMatrix4 placementMatrix() {
   GMANMatrix4 matrix;
-  matrix = matrix * gman::rot<RtFloat>(0.5f, 1.0f, 2.0f, 0.5f);
+  const auto axis = gman::normalized(GMANVector(1.0f, 2.0f, 0.5f)).value();
+  matrix = matrix * gman::rot<RtFloat>(0.5f, axis.getX(), axis.getY(), axis.getZ());
   matrix = matrix * gman::scale<RtFloat>(1.0f, 1.4f, 0.8f);
   matrix = matrix * gman::trans<RtFloat>(0.2f, -0.1f, 5.0f);
   return matrix;

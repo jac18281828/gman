@@ -197,13 +197,16 @@ template <typename T> void testRotQuarterTurnAboutZ() {
   expectClose(label<T>("rot a quarter turn about z"), m, {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, 4);
 }
 
-template <typename T> void testRotNormalizesItsAxis() {
-  const auto m = gman::rot<T>(std::numbers::pi_v<T> / 2, 0, 0, 2);
-  expectClose(label<T>("rot about an axis of length 2"), m, {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, 4);
+template <typename T> void testRotQuarterTurnAboutANormalizedAxisOfLengthTwo() {
+  const auto axis = gman::normalized(gman::Vector<T>(0, 0, 2)).value();
+  const auto m = gman::rot<T>(std::numbers::pi_v<T> / 2, axis.getX(), axis.getY(), axis.getZ());
+  expectClose(label<T>("rot about a normalized axis of length 2"), m, {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+              4);
 }
 
 template <typename T> void testRotThirdTurnAboutTheDiagonal() {
-  const auto m = gman::rot<T>(T(2) * std::numbers::pi_v<T> / 3, 1, 1, 1);
+  const auto axis = gman::normalized(gman::Vector<T>(1, 1, 1)).value();
+  const auto m = gman::rot<T>(T(2) * std::numbers::pi_v<T> / 3, axis.getX(), axis.getY(), axis.getZ());
   expectClose(label<T>("rot a third turn about (1, 1, 1)"), m, {0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1}, 8);
 }
 
@@ -524,7 +527,7 @@ template <typename T> void runAll() {
   testPerspRoundsAtItsOwnPrecision<T>();
   testTrans<T>();
   testRotQuarterTurnAboutZ<T>();
-  testRotNormalizesItsAxis<T>();
+  testRotQuarterTurnAboutANormalizedAxisOfLengthTwo<T>();
   testRotThirdTurnAboutTheDiagonal<T>();
   testScale<T>();
   testSkew<T>();

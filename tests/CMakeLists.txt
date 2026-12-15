@@ -2101,15 +2101,15 @@ set_tests_properties(imageroutputnonfinite PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# RiRotate about a zero axis leaves a transformation of NaN entries. Pins the
-# wanted behavior; WILL_FAIL until RiRotate refuses a zero axis or answers a
-# finite matrix for one. See tests/rotatezeroaxis_pin_test.cpp.
-add_executable(gman_rotatezeroaxis_pin rotatezeroaxis_pin_test.cpp)
-target_link_libraries(gman_rotatezeroaxis_pin PRIVATE gman gman_internal_headers)
+# RiRotate, RiSkew and GMANRotate with an axis that has no direction: a zero or
+# non-finite axis, or parallel Skew axes. Each request reports RIE_MATH once and
+# leaves the transformation unchanged; an axis of any length or scale gives the
+# transformation of its unit axis. See tests/degenerateaxis_test.cpp.
+add_executable(gman_degenerateaxis degenerateaxis_test.cpp)
+target_link_libraries(gman_degenerateaxis PRIVATE gman gman_internal_headers)
 
-add_test(NAME rotatezeroaxis_pin COMMAND gman_rotatezeroaxis_pin)
-set_tests_properties(rotatezeroaxis_pin PROPERTIES
-  WILL_FAIL TRUE
+add_test(NAME degenerateaxis COMMAND gman_degenerateaxis)
+set_tests_properties(degenerateaxis PROPERTIES
   LABELS unit
   TIMEOUT 30)
 

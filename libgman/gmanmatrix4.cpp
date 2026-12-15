@@ -52,23 +52,15 @@ template <typename T> Matrix4<T> trans(T dx, T dy, T dz) {
 }
 
 template <typename T> Matrix4<T> rot(T angle, T dx, T dy, T dz) {
-  T s, c, omc, xx, xy, xz, yy, yz, zz;
-
-  // Normalize the axis
-  auto mag = sqrt(dx * dx + dy * dy + dz * dz);
-  dx /= mag;
-  dy /= mag;
-  dz /= mag;
-
-  s = sin(angle);
-  c = cos(angle);
-  omc = 1 - c;
-  xx = dx * dx;
-  xy = dx * dy;
-  xz = dx * dz;
-  yy = dy * dy;
-  yz = dy * dz;
-  zz = dz * dz;
+  const auto s = std::sin(angle);
+  const auto c = std::cos(angle);
+  const auto omc = 1 - c;
+  const auto xx = dx * dx;
+  const auto xy = dx * dy;
+  const auto xz = dx * dz;
+  const auto yy = dy * dy;
+  const auto yz = dy * dz;
+  const auto zz = dz * dz;
 
   const T entries[4][4] = {{omc * xx + c, omc * xy + dz * s, omc * xz - dy * s, 0},
                            {omc * xy - dz * s, omc * yy + c, omc * yz + dx * s, 0},

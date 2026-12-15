@@ -93,7 +93,9 @@ struct Placement {
 
 std::vector<Placement> placements() {
   const auto identity = GMANMatrix4();
-  const auto transformed = gman::scale<RtFloat>(1.0, 2.0, 0.5) * gman::rot<RtFloat>(30.0, 1.0, 1.0, 0.0) *
+  const auto axis = gman::normalized(GMANVector(1.0, 1.0, 0.0)).value();
+  const auto transformed = gman::scale<RtFloat>(1.0, 2.0, 0.5) *
+                           gman::rot<RtFloat>(30.0, axis.getX(), axis.getY(), axis.getZ()) *
                            gman::trans<RtFloat>(0.3, -0.2, 1.5);
   return {{"identity", identity}, {"transformed", transformed}};
 }

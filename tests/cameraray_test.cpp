@@ -72,7 +72,8 @@ GMANOptions::ScreenWindowStruct squareWindow() {
 // comment for why identity or a z-only rotation would not do.
 GMANMatrix4 nonIdentityWorldToCamera() {
   GMANMatrix4 m;
-  m = m * gman::rot<RtFloat>(0.4, 1.0, 0.3, 0.0);
+  const auto axis = gman::normalized(GMANVector(1.0, 0.3, 0.0)).value();
+  m = m * gman::rot<RtFloat>(0.4, axis.getX(), axis.getY(), axis.getZ());
   m = m * gman::trans<RtFloat>(2.0, -1.5, 4.0);
   return m;
 }

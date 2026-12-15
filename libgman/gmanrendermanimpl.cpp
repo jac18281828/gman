@@ -41,6 +41,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -79,6 +80,9 @@
 
 namespace {
 
+// The severity of the report that ignores a Rotate or a Skew whose axis has no direction.
+constexpr RtInt kDegenerateAxisSeverity = RIE_ERROR;
+
 // Option "render" "string indirect" ["<name>"]'s declaration token, type
 // included: RiOptionV matches it literally, so a scene without it
 // triggers no GMANParameterList construction.
@@ -91,6 +95,13 @@ constexpr char const* kElementSizeToken = "float elementsize";
 // Option "pathtracer" "integer samples" ["<n>"]'s declaration token, matched
 // the same literal way beside kIndirectPassToken and kElementSizeToken.
 constexpr char const* kSamplesToken = "integer samples";
+
+// Reports through the error handler that request is ignored because of reason.
+void reportIgnoredDegenerateAxis(std::string_view request, std::string_view reason) {
+  const auto message = std::format("{}: {}; the request is ignored.", request, reason);
+  auto error = GMANError(RIE_MATH, kDegenerateAxisSeverity, message.c_str());
+  GMANHandleError(error);
+}
 
 // Scans an Option's (token, parm) pairs for the exact declaration token
 // and, on a match, wraps that one pair in a GMANParameterList. Returns
@@ -1152,7 +1163,12 @@ RtVoid GMANRenderManImpl::RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloa
   if (!allowed(cmdRotate)) {
     return;
   }
-  buildTransform(gman::rot<RtFloat>(angle * DEGTORAD, dx, dy, dz));
+  const auto axis = gman::normalized(GMANVector(dx, dy, dz));
+  if (!axis) {
+    reportIgnoredDegenerateAxis("Rotate", "the axis has no direction");
+    return;
+  }
+  buildTransform(gman::rot<RtFloat>(angle * DEGTORAD, axis->getX(), axis->getY(), axis->getZ()));
 }
 RtVoid GMANRenderManImpl::RiScale(RtFloat sx, RtFloat sy, RtFloat sz) {
   if (!allowed(cmdScale)) {

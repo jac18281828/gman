@@ -515,7 +515,8 @@ void checkMissingTextureWarnsOnce() {
 
 GMANMatrix4 offAxisWorldToCamera() {
   auto m = GMANMatrix4();
-  m = m * gman::rot<RtFloat>(kViewRotateAngle, kViewRotateAxisX, kViewRotateAxisY, kViewRotateAxisZ);
+  const auto axis = gman::normalized(GMANVector(kViewRotateAxisX, kViewRotateAxisY, kViewRotateAxisZ)).value();
+  m = m * gman::rot<RtFloat>(kViewRotateAngle, axis.getX(), axis.getY(), axis.getZ());
   m = m * gman::trans<RtFloat>(kViewTranslateX, kViewTranslateY, kViewTranslateZ);
   return m;
 }

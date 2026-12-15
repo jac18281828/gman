@@ -214,7 +214,8 @@ void testSphereDensity() {
   const auto centre = GMANPoint(0.3f, -0.2f, 5.0f);
   // Rotate, then translate: p * M applies the left operand of operator* first.
   auto placement = GMANMatrix4();
-  placement = placement * gman::rot<RtFloat>(GMANRadians(31.0), 0.2, 1.0, 0.4);
+  const auto axis = gman::normalized(GMANVector(0.2, 1.0, 0.4)).value();
+  placement = placement * gman::rot<RtFloat>(GMANRadians(31.0), axis.getX(), axis.getY(), axis.getZ());
   auto move = GMANMatrix4();
   move = move * gman::trans<RtFloat>(centre.getX(), centre.getY(), centre.getZ());
   placement = placement * move;

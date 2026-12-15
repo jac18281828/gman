@@ -112,7 +112,8 @@ GMANMatrix4 uniformPlacement(RtFloat scale) {
   auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(2.0, -1.0, 8.0);
   auto r = GMANMatrix4();
-  r = r * gman::rot<RtFloat>(GMANRadians(23.0), 0.3, 1.0, 0.2);
+  const auto axis = gman::normalized(GMANVector(0.3, 1.0, 0.2)).value();
+  r = r * gman::rot<RtFloat>(GMANRadians(23.0), axis.getX(), axis.getY(), axis.getZ());
   m = m * r;
   auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(scale, scale, scale);
@@ -441,7 +442,8 @@ void testPolygonArea() {
   auto m = GMANMatrix4();
   m = m * gman::scale<RtFloat>(sx, sy, sz);
   auto r = GMANMatrix4();
-  r = r * gman::rot<RtFloat>(GMANRadians(35.0), 0.4, 1.0, 0.2);
+  const auto axis = gman::normalized(GMANVector(0.4, 1.0, 0.2)).value();
+  r = r * gman::rot<RtFloat>(GMANRadians(35.0), axis.getX(), axis.getY(), axis.getZ());
   m = m * r;
   auto t = GMANMatrix4();
   t = t * gman::trans<RtFloat>(2.0, -3.0, 10.0);
@@ -898,7 +900,8 @@ void testNonUniformScaleNormal() {
   auto m = GMANMatrix4();
   m = m * gman::trans<RtFloat>(1.0, 2.0, 9.0);
   auto r = GMANMatrix4();
-  r = r * gman::rot<RtFloat>(GMANRadians(17.0), 0.2, 1.0, 0.4);
+  const auto axis = gman::normalized(GMANVector(0.2, 1.0, 0.4)).value();
+  r = r * gman::rot<RtFloat>(GMANRadians(17.0), axis.getX(), axis.getY(), axis.getZ());
   m = m * r;
   auto s = GMANMatrix4();
   s = s * gman::scale<RtFloat>(5.0, 1.0, 1.0);
