@@ -47,24 +47,24 @@
  * no reader un-premultiplies it. At least one such pixel must hold PNG
  * colour well above the TIFF's, so a premultiplied PNG cannot pass.
  *
- * Compression: a PNG written with no compression parameter carries zlib's
- * default level, 6. The FLEVEL field of the zlib header that opens the written
- * file's first IDAT chunk (RFC 1950 section 2.2) holds the compressor's level
- * class: 0 for levels 0 and 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. The test
- * checks that field.
- *
- * Display "integer compressionlevel" [n] writes at level n for 0 to 9: levels
- * 1, 6 and 9 give the three level classes, decode to identical pixels and give
- * smaller files as the level rises. A level outside 0 to 9 and a value of
- * another type each log one RIE_RANGE warning naming the parameter, exit 0 and
- * write at level 6. The same parameter on a TIFF Display renders the same
- * image and logs nothing about it.
- *
  * Revert check: reverting any of the three closes coverage differently --
  * (1) makes both "renders" checks go red (back to exit 139); (2) does not
  * reproduce on this test's square Format, which is why (3) matters too;
  * (3) alone (with (1) and (2) fixed) leaves "renders" green but every
  * pixel-match assertion red.
+ *
+ * Compression: a PNG written with no compression parameter is written at
+ * zlib's default level, 6. The FLEVEL field of the zlib header that opens the
+ * file's first IDAT chunk (RFC 1950 section 2.2) holds the compressor's level
+ * class: 0 for levels 0 and 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. Each
+ * compression assertion compares that field with the class of the wanted level.
+ *
+ * Display "integer compressionlevel" [n] writes at level n for 0 to 9. Levels
+ * 1, 6 and 9 fall in three level classes, decode to identical pixels and write
+ * smaller files as the level rises. A level outside 0 to 9 and a value of
+ * another type each give one RIE_RANGE warning that names the range, exit 0
+ * and write at level 6. The same parameter on a TIFF Display renders the same
+ * image with nothing logged.
  */
 
 #include <algorithm>
@@ -89,8 +89,6 @@
 #include "rungman.h"
 
 namespace {
-
-int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
 void writeFile(const std::string& path, const std::string& contents) {
   auto out = std::ofstream(path);
@@ -150,13 +148,24 @@ std::size_t occurrences(const std::string& text, const std::string& needle) {
   return count;
 }
 
-// A render of the lit rgb scene to `output`, with `displayParameters` after
-// the Display line's mode.
-GMANRunResult renderLitScene(const std::string& gman, const std::string& output, const std::string& displayParameters) {
+// What a render of the lit scene varies: the Display's mode, the parameters
+// after the mode and any request placed before WorldBegin.
+struct LitScene {
+  std::string mode = "rgb";
+  std::string displayParameters;
+  std::string options;
+};
+
+// Renders the lit scene to `output` and returns the run. The file is removed
+// first: a build directory is reused across ctest invocations, and a failure
+// that stops the render before it opens the display would otherwise leave the
+// previous good file in place.
+GMANRunResult renderLitScene(const std::string& gman, const std::string& output, const LitScene& scene = {}) {
   const auto rib = output + ".rib";
-  writeFile(rib, std::format("Display \"{}\" \"file\" \"rgb\" {}\n"
+  writeFile(rib, std::format("Display \"{}\" \"file\" \"{}\" {}\n"
                              "Format 64 64 1\n"
                              "Projection \"perspective\" \"fov\" [45]\n"
+                             "{}"
                              "WorldBegin\n"
                              "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
                              "AttributeBegin\n"
@@ -164,7 +173,7 @@ GMANRunResult renderLitScene(const std::string& gman, const std::string& output,
                              "  Sphere 1 -1 1 360\n"
                              "AttributeEnd\n"
                              "WorldEnd\n",
-                             output, displayParameters));
+                             output, scene.mode, scene.displayParameters, scene.options));
   std::remove(output.c_str());
   return ::runGman(gman, {rib});
 }
@@ -326,93 +335,58 @@ Image readRawRGBATIFF(std::string const& path) {
   return img;
 }
 
-} // namespace
+// The Display parameter that sets the PNG level to `value`.
+std::string levelParameter(int value) { return std::format("\"integer compressionlevel\" [{}]", value); }
 
-int main(int argc, char* argv[]) {
-  if (argc < 2) {
-    std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
-    return 2;
-  }
-  const auto gman = std::string(argv[1]);
+struct Baseline {
+  Image png;
+  Image tif;
+};
 
-  auto const* sceneTemplate = "Display \"%s\" \"file\" \"rgb\"\n"
-                              "Format 64 64 1\n"
-                              "Projection \"perspective\" \"fov\" [45]\n"
-                              "WorldBegin\n"
-                              "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
-                              "AttributeBegin\n"
-                              "  Translate 0 0 5\n"
-                              "  Sphere 1 -1 1 360\n"
-                              "AttributeEnd\n"
-                              "WorldEnd\n";
-
-  char scene[1024];
-  std::snprintf(scene, sizeof scene, sceneTemplate, "pngdriver.png");
-  writeFile("pngdriver.rib", scene);
-  // Removed ahead of the run: a build directory is reused across ctest
-  // invocations, and a reverted fix that throws before opening the
-  // display would otherwise leave the previous good file in place.
-  std::remove("pngdriver.png");
-  check(runGman(gman, "pngdriver.rib") == 0, "PNG scene renders");
+// Renders the lit scene to PNG and to TIFF with no compression parameter and
+// compares them pixel for pixel.
+Baseline checkPngMatchesTiff(const std::string& gman) {
+  check(renderLitScene(gman, "pngdriver.png").exitStatus == 0, "PNG scene renders");
   check(nonEmptyFile("pngdriver.png"), "PNG file is non-empty");
   check(levelClassOf("pngdriver.png") == 2, "a PNG with no compression parameter is written at zlib level 6");
+  check(renderLitScene(gman, "pngdriver.tif").exitStatus == 0, "equivalent TIFF scene renders");
 
-  std::snprintf(scene, sizeof scene, sceneTemplate, "pngdriver.tif");
-  writeFile("pngdriver_tif.rib", scene);
-  std::remove("pngdriver.tif");
-  check(runGman(gman, "pngdriver_tif.rib") == 0, "equivalent TIFF scene renders");
-
-  const auto png = readPNG("pngdriver.png");
+  auto baseline = Baseline{readPNG("pngdriver.png"), readTIFF("pngdriver.tif")};
+  const auto& [png, tif] = baseline;
   check(png.ok, "PNG decodes as well-formed");
   check(png.width == 64 && png.height == 64, "PNG has the requested dimensions");
-
-  const auto tif = readTIFF("pngdriver.tif");
   check(tif.ok, "TIFF decodes as well-formed");
-
-  if (png.ok && tif.ok && png.width == tif.width && png.height == tif.height) {
-    const auto allMatch = png.rgb == tif.rgb;
-    check(allMatch, "PNG pixels match the equivalent TIFF render exactly");
-
-    // A silhouette has to be present past the first column -- catches the
-    // "only x=0 was written" shape directly, independent of the TIFF
-    // comparison above.
-    auto nonFirstColumnDiffers = false;
-    const auto bg0 = png.rgb[0];
-    const auto bg1 = png.rgb[1];
-    const auto bg2 = png.rgb[2];
-    for (auto y = 0; y < png.height && !nonFirstColumnDiffers; ++y) {
-      for (auto x = 1; x < png.width; ++x) {
-        const auto i = (size_t(y) * png.width + x) * 3;
-        if (png.rgb[i] != bg0 || png.rgb[i + 1] != bg1 || png.rgb[i + 2] != bg2) {
-          nonFirstColumnDiffers = true;
-          break;
-        }
-      }
-    }
-    check(nonFirstColumnDiffers, "PNG has non-background content past column 0");
+  if (!png.ok || !tif.ok || png.width != tif.width || png.height != tif.height) {
+    return baseline;
   }
 
-  auto const* alphaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
-                                   "Format 64 64 1\n"
-                                   "Projection \"perspective\" \"fov\" [45]\n"
-                                   "Quantize \"rgba\" 255 0 255 0\n"
-                                   "WorldBegin\n"
-                                   "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
-                                   "AttributeBegin\n"
-                                   "  Translate 0 0 5\n"
-                                   "  Sphere 1 -1 1 360\n"
-                                   "AttributeEnd\n"
-                                   "WorldEnd\n";
+  check(png.rgb == tif.rgb, "PNG pixels match the equivalent TIFF render exactly");
 
-  std::snprintf(scene, sizeof scene, alphaSceneTemplate, "pngdriver_rgba.png");
-  writeFile("pngdriver_rgba_png.rib", scene);
-  std::remove("pngdriver_rgba.png");
-  check(runGman(gman, "pngdriver_rgba_png.rib") == 0, "rgba PNG scene renders");
+  // A silhouette has to be present past the first column, which catches the
+  // "only x=0 was written" shape independent of the TIFF comparison above.
+  auto nonFirstColumnDiffers = false;
+  const auto bg0 = png.rgb[0];
+  const auto bg1 = png.rgb[1];
+  const auto bg2 = png.rgb[2];
+  for (auto y = 0; y < png.height && !nonFirstColumnDiffers; ++y) {
+    for (auto x = 1; x < png.width; ++x) {
+      const auto i = (size_t(y) * png.width + x) * 3;
+      if (png.rgb[i] != bg0 || png.rgb[i + 1] != bg1 || png.rgb[i + 2] != bg2) {
+        nonFirstColumnDiffers = true;
+        break;
+      }
+    }
+  }
+  check(nonFirstColumnDiffers, "PNG has non-background content past column 0");
+  return baseline;
+}
 
-  std::snprintf(scene, sizeof scene, alphaSceneTemplate, "pngdriver_rgba.tif");
-  writeFile("pngdriver_rgba_tif.rib", scene);
-  std::remove("pngdriver_rgba.tif");
-  check(runGman(gman, "pngdriver_rgba_tif.rib") == 0, "rgba TIFF scene renders");
+// Renders the lit scene as rgba to PNG and to TIFF and compares the straight
+// colour of the PNG with the premultiplied colour of the TIFF.
+void checkStraightAlpha(const std::string& gman) {
+  const auto scene = LitScene{.mode = "rgba", .options = "Quantize \"rgba\" 255 0 255 0\n"};
+  check(renderLitScene(gman, "pngdriver_rgba.png", scene).exitStatus == 0, "rgba PNG scene renders");
+  check(renderLitScene(gman, "pngdriver_rgba.tif", scene).exitStatus == 0, "rgba TIFF scene renders");
 
   const auto rgbaPNG = readPNG("pngdriver_rgba.png");
   const auto rgbaTIFF = readRawRGBATIFF("pngdriver_rgba.tif");
@@ -420,40 +394,43 @@ int main(int argc, char* argv[]) {
   check(rgbaTIFF.ok, "rgba TIFF reads back raw");
 
   check(rgbaPNG.width == rgbaTIFF.width && rgbaPNG.height == rgbaTIFF.height, "rgba PNG and TIFF share dimensions");
-
-  if (rgbaPNG.ok && rgbaTIFF.ok && rgbaPNG.width == rgbaTIFF.width && rgbaPNG.height == rgbaTIFF.height) {
-    check(rgbaPNG.alpha == rgbaTIFF.alpha, "rgba PNG alpha bytes match the TIFF's exactly");
-
-    auto partialPixels = 0;
-    auto mismatches = 0;
-    auto largestExcess = 0;
-    for (auto i = size_t{0}; i < rgbaPNG.alpha.size(); ++i) {
-      const auto alpha = int{rgbaPNG.alpha[i]};
-      if (alpha == 0 || alpha == 255) {
-        continue;
-      }
-      ++partialPixels;
-      for (auto c = size_t{0}; c < 3; ++c) {
-        const auto straight = int{rgbaPNG.rgb[i * 3 + c]};
-        const auto premultiplied = int{rgbaTIFF.rgb[i * 3 + c]};
-        if (std::abs(straight * alpha / 255.0 - premultiplied) > 2.0) {
-          ++mismatches;
-        }
-        largestExcess = std::max(largestExcess, straight - premultiplied);
-      }
-    }
-    std::printf("partial pixels: %d, largest PNG-over-TIFF excess: %d\n", partialPixels, largestExcess);
-    check(partialPixels > 0, "the rgba scene has partial-coverage pixels");
-    check(mismatches == 0, "rgba PNG colour times alpha reconstructs the TIFF's premultiplied colour (" +
-                               std::to_string(mismatches) + " channel mismatches)");
-    check(largestExcess > 2, "a partial pixel's PNG colour exceeds the TIFF's, so premultiplied colour cannot pass");
+  if (!rgbaPNG.ok || !rgbaTIFF.ok || rgbaPNG.width != rgbaTIFF.width || rgbaPNG.height != rgbaTIFF.height) {
+    return;
   }
 
-  const auto level = [](int value) { return std::format("\"integer compressionlevel\" [{}]", value); };
+  check(rgbaPNG.alpha == rgbaTIFF.alpha, "rgba PNG alpha bytes match the TIFF's exactly");
 
-  const auto level1 = renderLitScene(gman, "pngdriver_level1.png", level(1));
-  const auto level6 = renderLitScene(gman, "pngdriver_level6.png", level(6));
-  const auto level9 = renderLitScene(gman, "pngdriver_level9.png", level(9));
+  auto partialPixels = 0;
+  auto mismatches = 0;
+  auto largestExcess = 0;
+  for (auto i = size_t{0}; i < rgbaPNG.alpha.size(); ++i) {
+    const auto alpha = int{rgbaPNG.alpha[i]};
+    if (alpha == 0 || alpha == 255) {
+      continue;
+    }
+    ++partialPixels;
+    for (auto c = size_t{0}; c < 3; ++c) {
+      const auto straight = int{rgbaPNG.rgb[i * 3 + c]};
+      const auto premultiplied = int{rgbaTIFF.rgb[i * 3 + c]};
+      if (std::abs(straight * alpha / 255.0 - premultiplied) > 2.0) {
+        ++mismatches;
+      }
+      largestExcess = std::max(largestExcess, straight - premultiplied);
+    }
+  }
+  std::printf("partial pixels: %d, largest PNG-over-TIFF excess: %d\n", partialPixels, largestExcess);
+  check(partialPixels > 0, "the rgba scene has partial-coverage pixels");
+  check(mismatches == 0, "rgba PNG colour times alpha reconstructs the TIFF's premultiplied colour (" +
+                             std::to_string(mismatches) + " channel mismatches)");
+  check(largestExcess > 2, "a partial pixel's PNG colour exceeds the TIFF's, so premultiplied colour cannot pass");
+}
+
+// Levels 1, 6 and 9 each write their level class, decode to the pixels of the
+// PNG written with no parameter and write smaller files as the level rises.
+void checkLevelsReachTheFile(const std::string& gman, const Image& defaultPng) {
+  const auto level1 = renderLitScene(gman, "pngdriver_level1.png", {.displayParameters = levelParameter(1)});
+  const auto level6 = renderLitScene(gman, "pngdriver_level6.png", {.displayParameters = levelParameter(6)});
+  const auto level9 = renderLitScene(gman, "pngdriver_level9.png", {.displayParameters = levelParameter(9)});
   check(level1.exitStatus == 0 && level6.exitStatus == 0 && level9.exitStatus == 0,
         "PNG scenes at levels 1, 6 and 9 render");
   check(levelClassOf("pngdriver_level1.png") == 0, "compressionlevel 1 writes the zlib level class of levels 0 and 1");
@@ -465,48 +442,67 @@ int main(int argc, char* argv[]) {
   const auto decoded9 = readPNG("pngdriver_level9.png");
   check(decoded1.ok && decoded6.ok && decoded9.ok, "PNGs at levels 1, 6 and 9 decode as well-formed");
   check(decoded1.rgb == decoded6.rgb && decoded6.rgb == decoded9.rgb, "decoded pixels are identical at every level");
-  check(decoded6.rgb == png.rgb, "level 6 decodes to the pixels of a PNG written with no parameter");
+  check(decoded6.rgb == defaultPng.rgb, "level 6 decodes to the pixels of a PNG written with no parameter");
+
   const auto size1 = sizeOf("pngdriver_level1.png");
   const auto size6 = sizeOf("pngdriver_level6.png");
   const auto size9 = sizeOf("pngdriver_level9.png");
   check(size1 && size6 && size9 && *size1 > *size6 && *size6 > *size9,
         "a higher compression level writes a smaller file on the lit scene");
+}
 
-  for (const auto value : {10, -1}) {
-    const auto output = std::format("pngdriver_range{}.png", value < 0 ? "negative" : "high");
-    const auto outOfRange = renderLitScene(gman, output, level(value));
-    check(outOfRange.exitStatus == 0, std::format("compressionlevel {} renders", value));
-    check(occurrences(outOfRange.output, "RIE_RANGE") == 1,
-          std::format("compressionlevel {} logs one RIE_RANGE warning", value));
-    check(occurrences(outOfRange.output, std::format("{} is outside 0 to 9", value)) == 1,
-          std::format("the warning for compressionlevel {} names the value and the range", value));
-    check(levelClassOf(output) == 2, std::format("compressionlevel {} writes at zlib level 6", value));
-  }
+// Renders the lit scene to `output` with `parameter` as its only Display
+// parameter and checks that the run exits 0, logs one RIE_RANGE warning that
+// holds `valueText` and writes at level 6.
+void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& output, const std::string& parameter,
+                                 const std::string& valueText) {
+  const auto run = renderLitScene(gman, output, {.displayParameters = parameter});
+  check(run.exitStatus == 0, std::format("{} renders", parameter));
+  check(occurrences(run.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
+  check(occurrences(run.output, valueText) == 1, std::format("the warning for {} names {}", parameter, valueText));
+  check(occurrences(run.output, " 0 to 9") >= 1, std::format("the warning for {} names the range", parameter));
+  check(levelClassOf(output) == 2, std::format("{} writes at zlib level 6", parameter));
+}
 
-  struct WrongType {
-    std::string type;
-    std::string parameter;
-  };
-  const auto wrongTypes = std::vector<WrongType>{{"float", "\"float compressionlevel\" [9]"},
-                                                 {"string", "\"string compressionlevel\" [\"9\"]"}};
-  for (const auto& [type, parameter] : wrongTypes) {
-    const auto output = std::format("pngdriver_type{}.png", type);
-    const auto wrongType = renderLitScene(gman, output, parameter);
-    check(wrongType.exitStatus == 0, std::format("{} renders", parameter));
-    check(occurrences(wrongType.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
-    check(levelClassOf(output) == 2, std::format("{} writes at zlib level 6", parameter));
-  }
+// Levels outside 0 to 9, a value of another type and an array of several
+// integers, each of which draws the warning and the default level.
+void checkInvalidLevels(const std::string& gman) {
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_range_high.png", levelParameter(10), "10 is outside");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_range_negative.png", levelParameter(-1), "-1 is outside");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_float.png", "\"float compressionlevel\" [9]", "compressionlevel");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_string.png", "\"string compressionlevel\" [\"9\"]",
+                              "compressionlevel");
+}
 
+// A Display that is not PNG renders the same image with the parameter and logs
+// nothing about it, whether its level is valid or not.
+void checkOtherDriversLeaveLevelUnused(const std::string& gman, const Image& tif) {
   for (const auto value : {9, 10}) {
     const auto output = std::format("pngdriver_level{}.tif", value);
-    const auto tiff = renderLitScene(gman, output, level(value));
-    check(tiff.exitStatus == 0, std::format("a TIFF Display with compressionlevel {} renders", value));
-    check(occurrences(tiff.output, "compressionlevel") == 0,
+    const auto run = renderLitScene(gman, output, {.displayParameters = levelParameter(value)});
+    check(run.exitStatus == 0, std::format("a TIFF Display with compressionlevel {} renders", value));
+    check(occurrences(run.output, "compressionlevel") == 0,
           std::format("a TIFF Display with compressionlevel {} logs nothing about it", value));
     const auto written = readTIFF(output);
     check(written.ok && written.rgb == tif.rgb,
           std::format("a TIFF Display with compressionlevel {} matches the TIFF without it", value));
   }
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+  if (argc < 2) {
+    std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
+    return 2;
+  }
+  const auto gman = std::string(argv[1]);
+
+  const auto baseline = checkPngMatchesTiff(gman);
+  checkStraightAlpha(gman);
+  checkLevelsReachTheFile(gman, baseline.png);
+  checkInvalidLevels(gman);
+  checkOtherDriversLeaveLevelUnused(gman, baseline.tif);
 
   return checkSummary("png driver holds");
 }
