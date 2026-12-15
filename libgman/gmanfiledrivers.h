@@ -78,13 +78,13 @@ struct FileDriverEntry {
 std::unique_ptr<GMANOutput> makeFileOutput(std::string const& extension, char const* path, int width, int height,
                                            int compressionLevel = kDefaultPngCompressionLevel);
 
-// The zlib level `display`'s "integer compressionlevel" names, from
-// kLowestPngCompressionLevel to kHighestPngCompressionLevel, and
-// kDefaultPngCompressionLevel when the parameter is absent. An integer outside
-// that range, a float or string value and an integer array of several values
-// are each reported through GMANHandleError as RIE_RANGE at RIE_WARNING. The
-// message names the value, or the values of an array, and the range. The
-// result is kDefaultPngCompressionLevel.
+// The zlib level that `display`'s "integer compressionlevel" sets. An absent
+// parameter gives kDefaultPngCompressionLevel. One integer from
+// kLowestPngCompressionLevel to kHighestPngCompressionLevel is the level.
+// Anything else is reported through GMANHandleError as RIE_RANGE at
+// RIE_WARNING and gives kDefaultPngCompressionLevel. That covers an integer out
+// of range, a float, a string and an integer array of several values. The
+// message holds the value and the range. For an array it holds every value.
 int pngCompressionLevel(GMANParameterList const& display);
 
 // The compiled file drivers' names, in table order.

@@ -57,7 +57,8 @@
  * zlib's default level, 6. The FLEVEL field of the zlib header that opens the
  * file's first IDAT chunk (RFC 1950 section 2.2) holds the compressor's level
  * class: 0 for levels 0 and 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. Each
- * compression assertion compares that field with the class of the wanted level.
+ * compression assertion holds when that field equals the class of the wanted
+ * level.
  *
  * Display "integer compressionlevel" [n] writes at level n for 0 to 9. Levels
  * 1, 6 and 9 fall in three level classes, decode to identical pixels and write
@@ -108,7 +109,7 @@ bool nonEmptyFile(const std::string& path) {
 // The FLEVEL field of the first IDAT chunk's zlib header: 0 for levels 0 and
 // 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. Empty when the file holds no
 // IDAT chunk or the chunk does not open with a zlib header.
-std::optional<int> levelClassOf(const std::string& path) {
+std::optional<int> levelClassOf(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
   auto signature = std::array<char, 8>{};
   if (!in.read(signature.data(), signature.size())) {
@@ -118,7 +119,7 @@ std::optional<int> levelClassOf(const std::string& path) {
   while (in.read(reinterpret_cast<char*>(header.data()), header.size())) {
     const auto length = (std::uint32_t{header[0]} << 24) | (std::uint32_t{header[1]} << 16) |
                         (std::uint32_t{header[2]} << 8) | std::uint32_t{header[3]};
-    const auto type = std::string(reinterpret_cast<const char*>(header.data()) + 4, 4);
+    const auto type = std::string(reinterpret_cast<char const*>(header.data()) + 4, 4);
     if (type != "IDAT") {
       in.seekg(std::streamoff{length} + 4, std::ios::cur);
       continue;
@@ -137,7 +138,7 @@ std::optional<int> levelClassOf(const std::string& path) {
   return std::nullopt;
 }
 
-std::optional<std::streamoff> sizeOf(const std::string& path) {
+std::optional<std::streamoff> sizeOf(std::string const& path) {
   struct stat st;
   if (stat(path.c_str(), &st) != 0) {
     return std::nullopt;
@@ -145,7 +146,7 @@ std::optional<std::streamoff> sizeOf(const std::string& path) {
   return std::streamoff{st.st_size};
 }
 
-std::size_t occurrences(const std::string& text, const std::string& needle) {
+std::size_t occurrences(std::string const& text, std::string const& needle) {
   auto count = std::size_t{0};
   for (auto at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size())) {
     ++count;
@@ -165,7 +166,7 @@ struct LitScene {
 // first: a build directory is reused across ctest invocations, and a failure
 // that stops the render before the display opens would otherwise keep the
 // previous good file.
-GMANRunResult renderLitScene(const std::string& gman, const std::string& output, const LitScene& scene = {}) {
+GMANRunResult renderLitScene(std::string const& gman, std::string const& output, LitScene const& scene = {}) {
   const auto rib = output + ".rib";
   writeFile(rib, std::format("Display \"{}\" \"file\" \"{}\" {}\n"
                              "Format 64 64 1\n"
@@ -350,14 +351,14 @@ struct Baseline {
 
 // Renders the lit scene to PNG and to TIFF with no compression parameter and
 // compares them pixel for pixel.
-Baseline checkPngMatchesTiff(const std::string& gman) {
+Baseline checkPngMatchesTiff(std::string const& gman) {
   check(renderLitScene(gman, "pngdriver.png").exitStatus == 0, "PNG scene renders");
   check(nonEmptyFile("pngdriver.png"), "PNG file is non-empty");
   check(levelClassOf("pngdriver.png") == 2, "a PNG with no compression parameter is written at zlib level 6");
   check(renderLitScene(gman, "pngdriver.tif").exitStatus == 0, "equivalent TIFF scene renders");
 
   auto baseline = Baseline{readPNG("pngdriver.png"), readTIFF("pngdriver.tif")};
-  const auto& [png, tif] = baseline;
+  auto const& [png, tif] = baseline;
   check(png.ok, "PNG decodes as well-formed");
   check(png.width == 64 && png.height == 64, "PNG has the requested dimensions");
   check(tif.ok, "TIFF decodes as well-formed");
@@ -388,7 +389,7 @@ Baseline checkPngMatchesTiff(const std::string& gman) {
 
 // Renders the lit scene as rgba to PNG and to TIFF and compares the straight
 // colour of the PNG with the premultiplied colour of the TIFF.
-void checkStraightAlpha(const std::string& gman) {
+void checkStraightAlpha(std::string const& gman) {
   const auto scene = LitScene{.mode = "rgba", .options = "Quantize \"rgba\" 255 0 255 0\n"};
   check(renderLitScene(gman, "pngdriver_rgba.png", scene).exitStatus == 0, "rgba PNG scene renders");
   check(renderLitScene(gman, "pngdriver_rgba.tif", scene).exitStatus == 0, "rgba TIFF scene renders");
@@ -432,7 +433,7 @@ void checkStraightAlpha(const std::string& gman) {
 
 // Levels 1, 6 and 9 each write their level class, decode to the pixels of the
 // PNG written with no parameter and write smaller files as the level rises.
-void checkLevelsReachTheFile(const std::string& gman, const Image& defaultPng) {
+void checkLevelsReachTheFile(std::string const& gman, Image const& defaultPng) {
   const auto level1 = renderLitScene(gman, "pngdriver_level1.png", {.displayParameters = levelParameter(1)});
   const auto level6 = renderLitScene(gman, "pngdriver_level6.png", {.displayParameters = levelParameter(6)});
   const auto level9 = renderLitScene(gman, "pngdriver_level9.png", {.displayParameters = levelParameter(9)});
@@ -457,10 +458,10 @@ void checkLevelsReachTheFile(const std::string& gman, const Image& defaultPng) {
 }
 
 // Renders the lit scene to `output` with `parameter` as its only Display
-// parameter. The run exits 0, logs one RIE_RANGE warning that holds `valueText`
-// and the range, and the file is at level 6.
-void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& output, const std::string& parameter,
-                                 const std::string& valueText) {
+// parameter. The run exits 0 and logs one RIE_RANGE warning. The warning holds
+// `valueText` and the range. The file is at level 6.
+void checkWarnsAndWritesLevelSix(std::string const& gman, std::string const& output, std::string const& parameter,
+                                 std::string const& valueText) {
   const auto run = renderLitScene(gman, output, {.displayParameters = parameter});
   check(run.exitStatus == 0, std::format("{} renders", parameter));
   check(occurrences(run.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
@@ -471,8 +472,8 @@ void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& out
 }
 
 // Levels outside 0 to 9, a value of another type and an array of several
-// integers, each of which draws the warning and the default level.
-void checkInvalidLevels(const std::string& gman) {
+// integers each log the warning once and write at the default level.
+void checkInvalidLevels(std::string const& gman) {
   checkWarnsAndWritesLevelSix(gman, "pngdriver_range_high.png", levelParameter(10), "10 is outside");
   checkWarnsAndWritesLevelSix(gman, "pngdriver_range_negative.png", levelParameter(-1), "-1 is outside");
   checkWarnsAndWritesLevelSix(gman, "pngdriver_type_float.png", "\"float compressionlevel\" [9.5]", "9.5");
@@ -482,7 +483,7 @@ void checkInvalidLevels(const std::string& gman) {
 
 // A Display that is not PNG renders the same image with the parameter and logs
 // nothing about it, whether its level is valid or not.
-void checkOtherDriversLeaveLevelUnused(const std::string& gman, const Image& tif) {
+void checkNonPngDisplayIgnoresLevelParameter(std::string const& gman, Image const& tif) {
   for (const auto value : {9, 10}) {
     const auto output = std::format("pngdriver_level{}.tif", value);
     const auto run = renderLitScene(gman, output, {.displayParameters = levelParameter(value)});
@@ -497,7 +498,7 @@ void checkOtherDriversLeaveLevelUnused(const std::string& gman, const Image& tif
 
 // Saves a 2x2 image through `output` to its path and returns the level class
 // of the file.
-std::optional<int> savedLevelClass(GMANOutput& output, const std::string& path) {
+std::optional<int> savedLevelClass(GMANOutput& output, std::string const& path) {
   std::remove(path.c_str());
   output.save(GMANOutput::RGB, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
   return levelClassOf(path);
@@ -528,7 +529,7 @@ int main(int argc, char* argv[]) {
   checkStraightAlpha(gman);
   checkLevelsReachTheFile(gman, baseline.png);
   checkInvalidLevels(gman);
-  checkOtherDriversLeaveLevelUnused(gman, baseline.tif);
+  checkNonPngDisplayIgnoresLevelParameter(gman, baseline.tif);
   checkDefaultArguments();
 
   return checkSummary("png driver holds");
