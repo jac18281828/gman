@@ -107,14 +107,14 @@ std::unique_ptr<GMANOutput> makeFileOutput(std::string const &extension,
         continue;
       }
       if (entry.factory == nullptr) {
-        const std::string errorMsg = std::format(
+        const auto errorMsg = std::format(
             "Display \"{}\": built without {}", extension, entry.library);
         throw(GMANError(RIE_BADFILE, RIE_ERROR, errorMsg.c_str()));
       }
       return entry.factory(path, width, height, compressionLevel);
     }
   }
-  std::string errorMsg("Unrecognized Display file extension: ");
+  auto errorMsg = std::string("Unrecognized Display file extension: ");
   errorMsg.append(extension);
   throw(GMANError(RIE_BADFILE, RIE_ERROR, errorMsg.c_str()));
 }
@@ -180,8 +180,8 @@ void checkDepthCapable(GMANOutput const &output, FileDriverEntry const &entry,
 GMANQuantize quantizeRequest(GMANOutput const &output,
                              GMANOptions const &options,
                              std::optional<BitDepth> depth) {
-  GMANQuantize request = options.getColorQuantize();
-  FileDriverEntry const *const entry = fileDriverEntry(output);
+  auto request = options.getColorQuantize();
+  auto const *const entry = fileDriverEntry(output);
   if (entry == nullptr) {
     return request;
   }
@@ -207,7 +207,7 @@ GMANQuantize quantizeRequest(GMANOutput const &output,
 
 int pngCompressionLevel(GMANParameterList const &display) {
   constexpr auto name = "compressionlevel";
-  auto const levels = display.integers(name);
+  const auto levels = display.integers(name);
   if (levels.empty() && !display.storageClass(name)) {
     return kDefaultPngCompressionLevel;
   }
@@ -234,7 +234,7 @@ int pngCompressionLevel(GMANParameterList const &display) {
 }
 
 std::vector<std::string> fileDrivers() {
-  std::vector<std::string> names;
+  auto names = std::vector<std::string>();
   for (auto const &entry : kFileDrivers) {
     if (entry.factory != nullptr) {
       names.push_back(entry.name);

@@ -381,7 +381,7 @@ int main(int argc, char* argv[]) {
     const auto bg1 = png.rgb[1];
     const auto bg2 = png.rgb[2];
     for (auto y = 0; y < png.height && !nonFirstColumnDiffers; ++y) {
-      for (int x = 1; x < png.width; ++x) {
+      for (auto x = 1; x < png.width; ++x) {
         const auto i = (size_t(y) * png.width + x) * 3;
         if (png.rgb[i] != bg0 || png.rgb[i + 1] != bg1 || png.rgb[i + 2] != bg2) {
           nonFirstColumnDiffers = true;
