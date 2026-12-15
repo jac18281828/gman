@@ -390,7 +390,7 @@ Baseline checkPngMatchesTiff(std::string const& gman) {
 // Renders the lit scene as rgba to PNG and to TIFF and compares the straight
 // colour of the PNG with the premultiplied colour of the TIFF.
 void checkStraightAlpha(std::string const& gman) {
-  const auto scene = LitScene{.mode = "rgba", .options = "Quantize \"rgba\" 255 0 255 0\n"};
+  const auto scene = LitScene{.mode = "rgba", .displayParameters = {}, .options = "Quantize \"rgba\" 255 0 255 0\n"};
   check(renderLitScene(gman, "pngdriver_rgba.png", scene).exitStatus == 0, "rgba PNG scene renders");
   check(renderLitScene(gman, "pngdriver_rgba.tif", scene).exitStatus == 0, "rgba TIFF scene renders");
 
@@ -434,9 +434,12 @@ void checkStraightAlpha(std::string const& gman) {
 // Levels 1, 6 and 9 each write their level class, decode to the pixels of the
 // PNG written with no parameter and write smaller files as the level rises.
 void checkLevelsReachTheFile(std::string const& gman, Image const& defaultPng) {
-  const auto level1 = renderLitScene(gman, "pngdriver_level1.png", {.displayParameters = levelParameter(1)});
-  const auto level6 = renderLitScene(gman, "pngdriver_level6.png", {.displayParameters = levelParameter(6)});
-  const auto level9 = renderLitScene(gman, "pngdriver_level9.png", {.displayParameters = levelParameter(9)});
+  const auto level1 = renderLitScene(gman, "pngdriver_level1.png",
+                                     {.mode = "rgb", .displayParameters = levelParameter(1), .options = {}});
+  const auto level6 = renderLitScene(gman, "pngdriver_level6.png",
+                                     {.mode = "rgb", .displayParameters = levelParameter(6), .options = {}});
+  const auto level9 = renderLitScene(gman, "pngdriver_level9.png",
+                                     {.mode = "rgb", .displayParameters = levelParameter(9), .options = {}});
   check(level1.exitStatus == 0 && level6.exitStatus == 0 && level9.exitStatus == 0,
         "PNG scenes at levels 1, 6 and 9 render");
   check(levelClassOf("pngdriver_level1.png") == 0, "compressionlevel 1 writes the zlib level class of levels 0 and 1");
@@ -462,7 +465,7 @@ void checkLevelsReachTheFile(std::string const& gman, Image const& defaultPng) {
 // `valueText` and the range. The file is at level 6.
 void checkWarnsAndWritesLevelSix(std::string const& gman, std::string const& output, std::string const& parameter,
                                  std::string const& valueText) {
-  const auto run = renderLitScene(gman, output, {.displayParameters = parameter});
+  const auto run = renderLitScene(gman, output, {.mode = "rgb", .displayParameters = parameter, .options = {}});
   check(run.exitStatus == 0, std::format("{} renders", parameter));
   check(occurrences(run.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
   check(occurrences(run.output, valueText) == 1,
@@ -486,7 +489,8 @@ void checkInvalidLevels(std::string const& gman) {
 void checkNonPngDisplayIgnoresLevelParameter(std::string const& gman, Image const& tif) {
   for (const auto value : {9, 10}) {
     const auto output = std::format("pngdriver_level{}.tif", value);
-    const auto run = renderLitScene(gman, output, {.displayParameters = levelParameter(value)});
+    const auto run =
+        renderLitScene(gman, output, {.mode = "rgb", .displayParameters = levelParameter(value), .options = {}});
     check(run.exitStatus == 0, std::format("a TIFF Display with compressionlevel {} renders", value));
     check(occurrences(run.output, "compressionlevel") == 0,
           std::format("a TIFF Display with compressionlevel {} logs nothing about it", value));
