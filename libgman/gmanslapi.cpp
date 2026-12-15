@@ -67,10 +67,9 @@ RtFloat GMANPTLined(const GMANPoint& p0, const GMANPoint& p1, const GMANPoint& q
   if (p0 == p1)
     return gman::magnitude(p0q);
 
-  RtFloat u;
   auto p0p1 = GMANVector(p0, p1);
 
-  u = p0p1.dot(p0q) / p0p1.dot(p0p1);
+  const auto u = p0p1.dot(p0q) / p0p1.dot(p0p1);
   if (u < 0) {
     auto res = GMANVector(p0, q);
     return gman::magnitude(res);
