@@ -157,7 +157,6 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
  *
  */
 
-// default constructor
 OutputPNG::OutputPNG(char const* path, int width, int height, int compressionLevel)
     : GMANOutput(path, width, height, DefaultBGColor), compressionLevel(compressionLevel) {};
 

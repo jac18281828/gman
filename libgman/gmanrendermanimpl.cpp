@@ -160,6 +160,16 @@ void handlePathtracerOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[
   options.setPathtracerSamples(value[0]);
 }
 
+// The zlib level a Display's parameter list sets for a file with `extension`:
+// the "integer compressionlevel" of a PNG, and the default level for every
+// other driver, which uses none.
+int displayCompressionLevel(std::string const& extension, GMANParameterList const& display) {
+  if (extension == "png") {
+    return gman::pngCompressionLevel(display);
+  }
+  return gman::kDefaultPngCompressionLevel;
+}
+
 // True for the three pairs that the typed handlers above process: "indirect"
 // under "render", "elementsize" under "radiosity" and "samples" under
 // "pathtracer", whatever type the token declares.
@@ -384,13 +394,10 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 
     // Throws RIE_BADFILE for a known but disabled driver's extension, or
     // an unrecognized one, so newOutput is non-null from here on.
-    auto compressionLevel = gman::kDefaultPngCompressionLevel;
-    if (ext == "png") {
-      compressionLevel = gman::pngCompressionLevel(getOptions().getDisplay().pl);
-    }
-    newOutput = gman::makeFileOutput(ext, getOptions().getDisplay().name.c_str(),
-                                     ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
-                                     ri.rymax - ri.rymin + 1, compressionLevel);
+    newOutput =
+        gman::makeFileOutput(ext, getOptions().getDisplay().name.c_str(),
+                             ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
+                             ri.rymax - ri.rymin + 1, displayCompressionLevel(ext, getOptions().getDisplay().pl));
 
     // Stops a request the driver cannot store here, before the frame renders.
     gman::checkQuantize(*newOutput, gman::quantizeRequest(*newOutput, getOptions(), bitDepth));
