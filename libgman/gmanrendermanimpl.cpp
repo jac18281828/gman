@@ -1165,8 +1165,8 @@ RtVoid GMANRenderManImpl::RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloa
   if (!allowed(cmdSkew)) {
     return;
   }
-  auto a = GMANVector(dx1, dy1, dz1);
-  auto b = GMANVector(dx2, dy2, dz2);
+  const auto a = GMANVector(dx1, dy1, dz1);
+  const auto b = GMANVector(dx2, dy2, dz2);
   buildTransform(gman::skew(angle, a, b));
 }
 RtVoid GMANRenderManImpl::RiDeformationV(RtToken /*name*/, RtInt /*n*/, RtToken /*tokens*/[], RtPointer /*parms*/[]) {}

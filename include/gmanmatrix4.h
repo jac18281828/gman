@@ -74,7 +74,7 @@ public:
   void trans(T dx, T dy, T dz) = delete;
   void rot(T angle, T dx, T dy, T dz) = delete;
   void scale(T sx, T sy, T sz) = delete;
-  void skew(T angle, Vector<T>& a, Vector<T>& b) = delete;
+  void skew(T angle, Vector<T> const& a, Vector<T> const& b) = delete;
   void prjPersp(T fov, T nearOne, T farOne) = delete;
   void prjOrtho(T nearOne, T farOne) = delete;
 
@@ -90,7 +90,7 @@ template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> persp(T fov);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> trans(T dx, T dy, T dz);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> rot(T angle, T dx, T dy, T dz);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> scale(T sx, T sy, T sz);
-template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b);
+template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> const& b);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjPersp(T fov, T nearOne, T farOne);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjOrtho(T nearOne, T farOne);
 

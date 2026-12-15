@@ -26,6 +26,7 @@
  */
 
 #include <cmath>
+#include <numbers>
 
 #include "gmanerror.h"
 #include "gmanmath.h"
@@ -81,45 +82,34 @@ template <typename T> Matrix4<T> scale(T sx, T sy, T sz) {
   return Matrix4<T>(entries);
 }
 
-template <typename T> Matrix4<T> skew(T angle, Vector<T>& a, Vector<T>& b) {
-  auto n1 = Vector<T>();
-  auto n2 = Vector<T>();
-  auto a1 = Vector<T>();
-  auto a2 = Vector<T>();
-  T an1, an2;
-  T rx, ry;
-  auto alpha = T();
+template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> const& b) {
+  const auto n2 = gman::normalized(b).value_or(b);
+  const auto a2 = a - n2 * a.dot(n2);
+  const auto n1 = gman::normalized(a2).value_or(a2);
 
-  n2 = gman::normalized(b).value_or(b);
-  a1 = n2 * a.dot(n2);
-  a2 = a - a1;
-  n1 = gman::normalized(a2).value_or(a2);
+  const auto an1 = a.dot(n1);
+  const auto an2 = a.dot(n2);
 
-  an1 = a.dot(n1);
-  an2 = a.dot(n2);
+  constexpr T radiansPerDegree = std::numbers::pi_v<T> / 180;
+  const auto radians = angle * radiansPerDegree;
+  const auto sine = std::sin(radians);
+  const auto cosine = std::cos(radians);
+  const auto rx = an1 * cosine - an2 * sine;
+  const auto ry = an1 * sine + an2 * cosine;
 
-  rx = an1 * cos(angle * DEGTORAD) - an2 * sin(angle * DEGTORAD);
-  ry = an1 * sin(angle * DEGTORAD) + an2 * cos(angle * DEGTORAD);
-
-  if (rx <= 0.0) {
+  if (rx <= 0) {
     auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "Skew: angle too large");
     throw error;
   }
 
-  // A parallel to B??
-  if (an1 == 0) {
-    alpha = 0;
-  } else {
-    alpha = ry / rx - an2 / an1;
-  }
+  const auto alpha = an1 == 0 ? T(0) : ry / rx - an2 / an1;
+  const auto shear = [alpha](T row, T column) { return row * column * alpha; };
 
-  const T entries[4][4] = {{static_cast<T>(n1.getX() * n2.getX() * alpha + 1.0), n1.getX() * n2.getY() * alpha,
-                            n1.getX() * n2.getZ() * alpha, 0},
-                           {n1.getY() * n2.getX() * alpha, static_cast<T>(n1.getY() * n2.getY() * alpha + 1.0),
-                            n1.getY() * n2.getZ() * alpha, 0},
-                           {n1.getZ() * n2.getX() * alpha, n1.getZ() * n2.getY() * alpha,
-                            static_cast<T>(n1.getZ() * n2.getZ() * alpha + 1.0), 0},
-                           {0, 0, 0, 1}};
+  const T entries[4][4] = {
+      {1 + shear(n1.getX(), n2.getX()), shear(n1.getX(), n2.getY()), shear(n1.getX(), n2.getZ()), 0},
+      {shear(n1.getY(), n2.getX()), 1 + shear(n1.getY(), n2.getY()), shear(n1.getY(), n2.getZ()), 0},
+      {shear(n1.getZ(), n2.getX()), shear(n1.getZ(), n2.getY()), 1 + shear(n1.getZ(), n2.getZ()), 0},
+      {0, 0, 0, 1}};
   return Matrix4<T>(entries);
 }
 
@@ -185,7 +175,8 @@ template gman::Matrix4<RtFloat> gman::persp<RtFloat>(RtFloat);
 template gman::Matrix4<RtFloat> gman::trans<RtFloat>(RtFloat, RtFloat, RtFloat);
 template gman::Matrix4<RtFloat> gman::rot<RtFloat>(RtFloat, RtFloat, RtFloat, RtFloat);
 template gman::Matrix4<RtFloat> gman::scale<RtFloat>(RtFloat, RtFloat, RtFloat);
-template gman::Matrix4<RtFloat> gman::skew<RtFloat>(RtFloat, gman::Vector<RtFloat>&, gman::Vector<RtFloat>&);
+template gman::Matrix4<RtFloat> gman::skew<RtFloat>(RtFloat, gman::Vector<RtFloat> const&,
+                                                    gman::Vector<RtFloat> const&);
 template gman::Matrix4<RtFloat> gman::prjPersp<RtFloat>(RtFloat, RtFloat, RtFloat);
 template gman::Matrix4<RtFloat> gman::prjOrtho<RtFloat>(RtFloat, RtFloat);
 
@@ -196,8 +187,9 @@ template gman::Matrix4<gman::PartnerReal> gman::rot<gman::PartnerReal>(gman::Par
                                                                        gman::PartnerReal, gman::PartnerReal);
 template gman::Matrix4<gman::PartnerReal> gman::scale<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
                                                                          gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal>
-gman::skew<gman::PartnerReal>(gman::PartnerReal, gman::Vector<gman::PartnerReal>&, gman::Vector<gman::PartnerReal>&);
+template gman::Matrix4<gman::PartnerReal> gman::skew<gman::PartnerReal>(gman::PartnerReal,
+                                                                        gman::Vector<gman::PartnerReal> const&,
+                                                                        gman::Vector<gman::PartnerReal> const&);
 template gman::Matrix4<gman::PartnerReal> gman::prjPersp<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
                                                                             gman::PartnerReal);
 template gman::Matrix4<gman::PartnerReal> gman::prjOrtho<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal);
