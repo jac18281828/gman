@@ -37,6 +37,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmanerror.h"
@@ -205,32 +206,66 @@ GMANQuantize quantizeRequest(GMANOutput const &output,
   return GMANQuantize{kSixteenBitMax, 0, kSixteenBitMax, kSixteenBitDither};
 }
 
+namespace {
+
+constexpr auto kCompressionLevelName = "compressionlevel";
+
+// Reports `problem` with the Display's name and the fallback level through
+// GMANHandleError as RIE_RANGE at RIE_WARNING, and returns the fallback level.
+int defaultAfterWarning(std::string const &problem) {
+  const auto message = std::format("Display \"{}\" {}; writing at level {}",
+                                   kCompressionLevelName, problem,
+                                   kDefaultPngCompressionLevel);
+  auto error = GMANError(RIE_RANGE, RIE_WARNING, message.c_str());
+  GMANHandleError(error);
+  return kDefaultPngCompressionLevel;
+}
+
+// What is wrong with a "compressionlevel" that is not one integer: the values
+// of an integer array, the first value of a float or string parameter.
+std::string describeNonLevel(GMANParameterList const &display) {
+  const auto wanted = std::format("one integer from {} to {}",
+                                  kLowestPngCompressionLevel,
+                                  kHighestPngCompressionLevel);
+  if (const auto levels = display.integers(kCompressionLevelName);
+      levels.size() > 1) {
+    auto values = std::string();
+    for (const auto level : levels) {
+      values.append(values.empty() ? "" : " ");
+      values.append(std::to_string(level));
+    }
+    return std::format("holds {} values ({}), not {}", levels.size(), values,
+                       wanted);
+  }
+  if (const auto floats = display.floats(kCompressionLevelName);
+      !floats.empty()) {
+    return std::format("{} is not {}", floats.front(), wanted);
+  }
+  if (const auto strings = display.strings(kCompressionLevelName);
+      !strings.empty()) {
+    return std::format("\"{}\" is not {}", strings.front(), wanted);
+  }
+  return std::format("is not {}", wanted);
+}
+
+} // namespace
+
 int pngCompressionLevel(GMANParameterList const &display) {
-  constexpr auto name = "compressionlevel";
-  const auto levels = display.integers(name);
-  if (levels.empty() && !display.storageClass(name)) {
+  const auto name = std::string_view(kCompressionLevelName);
+  if (!display.storageClass(name)) {
     return kDefaultPngCompressionLevel;
   }
-  if (levels.empty()) {
-    const auto errorMsg = std::format(
-        "Display \"{}\" needs an integer from {} to {}; writing at level {}",
-        name, kLowestPngCompressionLevel, kHighestPngCompressionLevel,
-        kDefaultPngCompressionLevel);
-    auto error = GMANError(RIE_RANGE, RIE_WARNING, errorMsg.c_str());
-    GMANHandleError(error);
-    return kDefaultPngCompressionLevel;
+  const auto levels = display.integers(name);
+  if (levels.size() != 1) {
+    return defaultAfterWarning(describeNonLevel(display));
   }
   const auto level = levels.front();
   if (level >= kLowestPngCompressionLevel && level <= kHighestPngCompressionLevel) {
     return level;
   }
-  const auto errorMsg = std::format(
-      "Display \"{}\" {} is outside {} to {}; writing at level {}", name, level,
-      kLowestPngCompressionLevel, kHighestPngCompressionLevel,
-      kDefaultPngCompressionLevel);
-  auto error = GMANError(RIE_RANGE, RIE_WARNING, errorMsg.c_str());
-  GMANHandleError(error);
-  return kDefaultPngCompressionLevel;
+  return defaultAfterWarning(std::format("{} is outside {} to {}", level,
+                                         kLowestPngCompressionLevel,
+                                         kHighestPngCompressionLevel));
 }
 
 std::vector<std::string> fileDrivers() {

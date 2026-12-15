@@ -80,10 +80,11 @@ std::unique_ptr<GMANOutput> makeFileOutput(std::string const& extension, char co
 
 // The zlib level `display`'s "integer compressionlevel" names, from
 // kLowestPngCompressionLevel to kHighestPngCompressionLevel, and
-// kDefaultPngCompressionLevel when the parameter is absent. A value outside
-// that range, a parameter of another type or one with no value is reported
-// through GMANHandleError as RIE_RANGE at RIE_WARNING, naming the Display
-// parameter, and also yields kDefaultPngCompressionLevel.
+// kDefaultPngCompressionLevel when the parameter is absent. An integer outside
+// that range, a float or string value and an integer array of several values
+// are each reported through GMANHandleError as RIE_RANGE at RIE_WARNING. The
+// message names the value, or the values of an array, and the range. The
+// result is kDefaultPngCompressionLevel.
 int pngCompressionLevel(GMANParameterList const& display);
 
 // The compiled file drivers' names, in table order.

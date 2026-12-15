@@ -61,10 +61,10 @@
  *
  * Display "integer compressionlevel" [n] writes at level n for 0 to 9. Levels
  * 1, 6 and 9 fall in three level classes, decode to identical pixels and write
- * smaller files as the level rises. A level outside 0 to 9 and a value of
- * another type each give one RIE_RANGE warning that names the range, exit 0
- * and write at level 6. The same parameter on a TIFF Display renders the same
- * image with nothing logged.
+ * smaller files as the level rises. A level outside 0 to 9, a value of another
+ * type and an array of several integers each give one RIE_RANGE warning that
+ * names the value and the range, exit 0 and write at level 6. The same
+ * parameter on a TIFF Display renders the same image with nothing logged.
  */
 
 #include <algorithm>
@@ -469,9 +469,9 @@ void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& out
 void checkInvalidLevels(const std::string& gman) {
   checkWarnsAndWritesLevelSix(gman, "pngdriver_range_high.png", levelParameter(10), "10 is outside");
   checkWarnsAndWritesLevelSix(gman, "pngdriver_range_negative.png", levelParameter(-1), "-1 is outside");
-  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_float.png", "\"float compressionlevel\" [9]", "compressionlevel");
-  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_string.png", "\"string compressionlevel\" [\"9\"]",
-                              "compressionlevel");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_float.png", "\"float compressionlevel\" [9.5]", "9.5");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_type_string.png", "\"string compressionlevel\" [\"best\"]", "best");
+  checkWarnsAndWritesLevelSix(gman, "pngdriver_array.png", "\"integer[2] compressionlevel\" [3 9]", "3 9");
 }
 
 // A Display that is not PNG renders the same image with the parameter and logs
