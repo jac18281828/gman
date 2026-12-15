@@ -163,8 +163,8 @@ struct LitScene {
 
 // Renders the lit scene to `output` and returns the run. The file is removed
 // first: a build directory is reused across ctest invocations, and a failure
-// that stops the render before it opens the display would otherwise leave the
-// previous good file in place.
+// that stops the render before the display opens would otherwise keep the
+// previous good file.
 GMANRunResult renderLitScene(const std::string& gman, const std::string& output, const LitScene& scene = {}) {
   const auto rib = output + ".rib";
   writeFile(rib, std::format("Display \"{}\" \"file\" \"{}\" {}\n"
@@ -457,8 +457,8 @@ void checkLevelsReachTheFile(const std::string& gman, const Image& defaultPng) {
 }
 
 // Renders the lit scene to `output` with `parameter` as its only Display
-// parameter and checks that the run exits 0, logs one RIE_RANGE warning that
-// holds `valueText` and writes at level 6.
+// parameter. The run exits 0, logs one RIE_RANGE warning that holds `valueText`
+// and the range, and the file is at level 6.
 void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& output, const std::string& parameter,
                                  const std::string& valueText) {
   const auto run = renderLitScene(gman, output, {.displayParameters = parameter});

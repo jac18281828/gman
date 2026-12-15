@@ -221,8 +221,8 @@ only the ray tracer hosts the radiosity pass. Every render logs the renderer it 
 world's primitive count and the settings the render uses.
 
 The image lands where the scene's `Display` names it, relative to the current directory, and
-`gman --help` lists every flag. PNG output takes `"integer compressionlevel"` from 0 to 9, 6 by
-default: higher levels write smaller files more slowly.
+`gman --help` lists every flag. The Display parameter `"integer compressionlevel"` sets the zlib
+level of a PNG, from 0 to 9 and 6 by default. A higher level writes a smaller file more slowly.
 
 ```
 Display "first.png" "file" "rgba" "integer compressionlevel" [9]

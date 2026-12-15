@@ -55,8 +55,8 @@ inline constexpr int kLowestPngCompressionLevel = 0;
 inline constexpr int kHighestPngCompressionLevel = 9;
 inline constexpr int kDefaultPngCompressionLevel = 6;
 
-// Takes the path, the width, the height and the zlib compression level, which
-// reaches the PNG driver alone.
+// A factory is called with the path, the width, the height and the zlib
+// compression level. The level reaches the PNG driver alone.
 using FileDriverFactory = std::unique_ptr<GMANOutput> (*)(char const*, int, int, int);
 using FileDriverMatcher = bool (*)(GMANOutput const&);
 
