@@ -98,8 +98,8 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
   /* setup C stream */
   png_init_io(png_ptr, file);
 
-  // set compression level
-  png_set_compression_level(png_ptr, Z_BEST_COMPRESSION);
+  // zlib's default level, 6
+  png_set_compression_level(png_ptr, Z_DEFAULT_COMPRESSION);
 
   /* setup image information... */
   png_set_IHDR(png_ptr, info_ptr, width, height, bitDepth, colorType, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,

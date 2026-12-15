@@ -47,6 +47,12 @@
  * no reader un-premultiplies it. At least one such pixel must hold PNG
  * colour well above the TIFF's, so a premultiplied PNG cannot pass.
  *
+ * Compression: a PNG written with no compression parameter carries zlib's
+ * default level, 6. The test reads the written file's first IDAT chunk and
+ * checks the FLEVEL field of its zlib header (RFC 1950 section 2.2), which
+ * holds the compressor's level class: 0 for levels 0 and 1, 1 for 2 to 5,
+ * 2 for 6 and 3 for 7 to 9.
+ *
  * Revert check: reverting any of the three closes coverage differently --
  * (1) makes both "renders" checks go red (back to exit 139); (2) does not
  * reproduce on this test's square Format, which is why (3) matters too;
@@ -55,10 +61,14 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <ios>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -82,6 +92,38 @@ void writeFile(const std::string& path, const std::string& contents) {
 bool nonEmptyFile(const std::string& path) {
   struct stat st;
   return stat(path.c_str(), &st) == 0 && st.st_size > 0;
+}
+
+// The FLEVEL field of the first IDAT chunk's zlib header: 0 for levels 0 and
+// 1, 1 for 2 to 5, 2 for 6 and 3 for 7 to 9. Empty when the file holds no
+// IDAT chunk or the chunk does not open with a zlib header.
+std::optional<int> levelClassOf(const std::string& path) {
+  auto in = std::ifstream(path, std::ios::binary);
+  auto signature = std::array<char, 8>{};
+  if (!in.read(signature.data(), signature.size())) {
+    return std::nullopt;
+  }
+  auto header = std::array<unsigned char, 8>{};
+  while (in.read(reinterpret_cast<char*>(header.data()), header.size())) {
+    const auto length = (std::uint32_t{header[0]} << 24) | (std::uint32_t{header[1]} << 16) |
+                        (std::uint32_t{header[2]} << 8) | std::uint32_t{header[3]};
+    const auto type = std::string(reinterpret_cast<const char*>(header.data()) + 4, 4);
+    if (type != "IDAT") {
+      in.seekg(std::streamoff{length} + 4, std::ios::cur);
+      continue;
+    }
+    auto zlibHeader = std::array<unsigned char, 2>{};
+    if (!in.read(reinterpret_cast<char*>(zlibHeader.data()), zlibHeader.size())) {
+      return std::nullopt;
+    }
+    const auto checksumHolds = (zlibHeader[0] * 256 + zlibHeader[1]) % 31 == 0;
+    const auto deflate = (zlibHeader[0] & 0x0f) == 8;
+    if (!checksumHolds || !deflate) {
+      return std::nullopt;
+    }
+    return zlibHeader[1] >> 6;
+  }
+  return std::nullopt;
 }
 
 struct Image {
@@ -270,6 +312,7 @@ int main(int argc, char* argv[]) {
   std::remove("pngdriver.png");
   check(runGman(gman, "pngdriver.rib") == 0, "PNG scene renders");
   check(nonEmptyFile("pngdriver.png"), "PNG file is non-empty");
+  check(levelClassOf("pngdriver.png") == 2, "a PNG with no compression parameter is written at zlib level 6");
 
   std::snprintf(scene, sizeof scene, sceneTemplate, "pngdriver.tif");
   writeFile("pngdriver_tif.rib", scene);
