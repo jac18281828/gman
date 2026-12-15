@@ -75,7 +75,7 @@ namespace {
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
 void writeFile(const std::string& path, const std::string& contents) {
-  std::ofstream out(path);
+  auto out = std::ofstream(path);
   out << contents;
 }
 
@@ -94,18 +94,18 @@ struct Image {
 // Decodes a PNG to top-down 8-bit RGB and alpha, the alpha 255 for a file
 // that carries none.
 Image readPNG(const std::string& path) {
-  Image img;
-  FILE* fp = std::fopen(path.c_str(), "rb");
+  auto img = Image{};
+  auto* fp = std::fopen(path.c_str(), "rb");
   if (fp == nullptr) {
     return img;
   }
 
-  png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+  auto* png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
   if (png_ptr == nullptr) {
     std::fclose(fp);
     return img;
   }
-  png_infop info_ptr = png_create_info_struct(png_ptr);
+  auto* info_ptr = png_create_info_struct(png_ptr);
   if (info_ptr == nullptr) {
     png_destroy_read_struct(&png_ptr, nullptr, nullptr);
     std::fclose(fp);
@@ -122,8 +122,10 @@ Image readPNG(const std::string& path) {
   png_init_io(png_ptr, fp);
   png_read_info(png_ptr, info_ptr);
 
-  png_uint_32 width = 0, height = 0;
-  int bitDepth = 0, colorType = 0;
+  auto width = png_uint_32{0};
+  auto height = png_uint_32{0};
+  auto bitDepth = 0;
+  auto colorType = 0;
   png_get_IHDR(png_ptr, info_ptr, &width, &height, &bitDepth, &colorType, nullptr, nullptr, nullptr);
 
   // Normalize to 8-bit RGBA regardless of what's on disk, so this reader
@@ -142,10 +144,10 @@ Image readPNG(const std::string& path) {
     png_set_filler(png_ptr, 0xff, PNG_FILLER_AFTER);
   png_read_update_info(png_ptr, info_ptr); // read side: legitimate here
 
-  png_uint_32 rowbytes = png_get_rowbytes(png_ptr, info_ptr);
-  std::vector<png_byte> buffer(rowbytes * height);
-  std::vector<png_bytep> rows(height);
-  for (png_uint_32 y = 0; y < height; ++y) {
+  const auto rowbytes = png_get_rowbytes(png_ptr, info_ptr);
+  auto buffer = std::vector<png_byte>(rowbytes * height);
+  auto rows = std::vector<png_bytep>(height);
+  for (auto y = png_uint_32{0}; y < height; ++y) {
     rows[y] = buffer.data() + y * rowbytes;
   }
   png_read_image(png_ptr, rows.data());
@@ -157,10 +159,10 @@ Image readPNG(const std::string& path) {
   img.height = int(height);
   img.rgb.resize(size_t(width) * height * 3);
   img.alpha.resize(size_t(width) * height);
-  for (png_uint_32 y = 0; y < height; ++y) {
-    for (png_uint_32 x = 0; x < width; ++x) {
-      png_bytep px = rows[y] + x * 4;
-      size_t dst = (size_t(y) * width + x) * 3;
+  for (auto y = png_uint_32{0}; y < height; ++y) {
+    for (auto x = png_uint_32{0}; x < width; ++x) {
+      auto* px = rows[y] + x * 4;
+      const auto dst = (size_t(y) * width + x) * 3;
       img.rgb[dst + 0] = px[0];
       img.rgb[dst + 1] = px[1];
       img.rgb[dst + 2] = px[2];
@@ -171,16 +173,17 @@ Image readPNG(const std::string& path) {
 }
 
 Image readTIFF(const std::string& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image{};
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
-  uint32_t width = 0, height = 0;
+  auto width = uint32_t{0};
+  auto height = uint32_t{0};
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
 
-  std::vector<uint32_t> raster(size_t(width) * height);
+  auto raster = std::vector<uint32_t>(size_t(width) * height);
   if (!TIFFReadRGBAImageOriented(tif, width, height, raster.data(), ORIENTATION_TOPLEFT, 0)) {
     TIFFClose(tif);
     return img;
@@ -191,7 +194,7 @@ Image readTIFF(const std::string& path) {
   img.width = int(width);
   img.height = int(height);
   img.rgb.resize(size_t(width) * height * 3);
-  for (size_t i = 0; i < size_t(width) * height; ++i) {
+  for (auto i = size_t{0}; i < size_t(width) * height; ++i) {
     img.rgb[i * 3 + 0] = TIFFGetR(raster[i]);
     img.rgb[i * 3 + 1] = TIFFGetG(raster[i]);
     img.rgb[i * 3 + 2] = TIFFGetB(raster[i]);
@@ -200,13 +203,14 @@ Image readTIFF(const std::string& path) {
 }
 
 Image readRawRGBATIFF(std::string const& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image{};
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
-  uint32_t width = 0, height = 0;
-  uint16_t samplesPerPixel = 0;
+  auto width = uint32_t{0};
+  auto height = uint32_t{0};
+  auto samplesPerPixel = uint16_t{0};
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
   TIFFGetField(tif, TIFFTAG_SAMPLESPERPIXEL, &samplesPerPixel);
@@ -215,18 +219,18 @@ Image readRawRGBATIFF(std::string const& path) {
     return img;
   }
 
-  std::vector<unsigned char> scanline(size_t(TIFFScanlineSize(tif)));
+  auto scanline = std::vector<unsigned char>(size_t(TIFFScanlineSize(tif)));
   img.width = int(width);
   img.height = int(height);
   img.rgb.resize(size_t(width) * height * 3);
   img.alpha.resize(size_t(width) * height);
-  for (uint32_t y = 0; y < height; ++y) {
+  for (auto y = uint32_t{0}; y < height; ++y) {
     if (TIFFReadScanline(tif, scanline.data(), y) < 0) {
       TIFFClose(tif);
       return Image();
     }
-    for (uint32_t x = 0; x < width; ++x) {
-      for (size_t c = 0; c < 3; ++c) {
+    for (auto x = uint32_t{0}; x < width; ++x) {
+      for (auto c = size_t{0}; c < 3; ++c) {
         img.rgb[(size_t(y) * width + x) * 3 + c] = scanline[size_t(x) * 4 + c];
       }
       img.alpha[size_t(y) * width + x] = scanline[size_t(x) * 4 + 3];
@@ -244,9 +248,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
+  const auto gman = std::string(argv[1]);
 
-  const char* sceneTemplate = "Display \"%s\" \"file\" \"rgb\"\n"
+  auto const* sceneTemplate = "Display \"%s\" \"file\" \"rgb\"\n"
                               "Format 64 64 1\n"
                               "Projection \"perspective\" \"fov\" [45]\n"
                               "WorldBegin\n"
@@ -272,25 +276,27 @@ int main(int argc, char* argv[]) {
   std::remove("pngdriver.tif");
   check(runGman(gman, "pngdriver_tif.rib") == 0, "equivalent TIFF scene renders");
 
-  Image png = readPNG("pngdriver.png");
+  const auto png = readPNG("pngdriver.png");
   check(png.ok, "PNG decodes as well-formed");
   check(png.width == 64 && png.height == 64, "PNG has the requested dimensions");
 
-  Image tif = readTIFF("pngdriver.tif");
+  const auto tif = readTIFF("pngdriver.tif");
   check(tif.ok, "TIFF decodes as well-formed");
 
   if (png.ok && tif.ok && png.width == tif.width && png.height == tif.height) {
-    bool allMatch = png.rgb == tif.rgb;
+    const auto allMatch = png.rgb == tif.rgb;
     check(allMatch, "PNG pixels match the equivalent TIFF render exactly");
 
     // A silhouette has to be present past the first column -- catches the
     // "only x=0 was written" shape directly, independent of the TIFF
     // comparison above.
-    bool nonFirstColumnDiffers = false;
-    const unsigned char bg0 = png.rgb[0], bg1 = png.rgb[1], bg2 = png.rgb[2];
-    for (int y = 0; y < png.height && !nonFirstColumnDiffers; ++y) {
+    auto nonFirstColumnDiffers = false;
+    const auto bg0 = png.rgb[0];
+    const auto bg1 = png.rgb[1];
+    const auto bg2 = png.rgb[2];
+    for (auto y = 0; y < png.height && !nonFirstColumnDiffers; ++y) {
       for (int x = 1; x < png.width; ++x) {
-        size_t i = (size_t(y) * png.width + x) * 3;
+        const auto i = (size_t(y) * png.width + x) * 3;
         if (png.rgb[i] != bg0 || png.rgb[i + 1] != bg1 || png.rgb[i + 2] != bg2) {
           nonFirstColumnDiffers = true;
           break;
@@ -300,7 +306,7 @@ int main(int argc, char* argv[]) {
     check(nonFirstColumnDiffers, "PNG has non-background content past column 0");
   }
 
-  char const* alphaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
+  auto const* alphaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
                                    "Format 64 64 1\n"
                                    "Projection \"perspective\" \"fov\" [45]\n"
                                    "Quantize \"rgba\" 255 0 255 0\n"
@@ -322,8 +328,8 @@ int main(int argc, char* argv[]) {
   std::remove("pngdriver_rgba.tif");
   check(runGman(gman, "pngdriver_rgba_tif.rib") == 0, "rgba TIFF scene renders");
 
-  Image rgbaPNG = readPNG("pngdriver_rgba.png");
-  Image rgbaTIFF = readRawRGBATIFF("pngdriver_rgba.tif");
+  const auto rgbaPNG = readPNG("pngdriver_rgba.png");
+  const auto rgbaTIFF = readRawRGBATIFF("pngdriver_rgba.tif");
   check(rgbaPNG.ok, "rgba PNG decodes as well-formed");
   check(rgbaTIFF.ok, "rgba TIFF reads back raw");
 
@@ -332,18 +338,18 @@ int main(int argc, char* argv[]) {
   if (rgbaPNG.ok && rgbaTIFF.ok && rgbaPNG.width == rgbaTIFF.width && rgbaPNG.height == rgbaTIFF.height) {
     check(rgbaPNG.alpha == rgbaTIFF.alpha, "rgba PNG alpha bytes match the TIFF's exactly");
 
-    int partialPixels = 0;
-    int mismatches = 0;
-    int largestExcess = 0;
-    for (size_t i = 0; i < rgbaPNG.alpha.size(); ++i) {
-      const int alpha = rgbaPNG.alpha[i];
+    auto partialPixels = 0;
+    auto mismatches = 0;
+    auto largestExcess = 0;
+    for (auto i = size_t{0}; i < rgbaPNG.alpha.size(); ++i) {
+      const auto alpha = int{rgbaPNG.alpha[i]};
       if (alpha == 0 || alpha == 255) {
         continue;
       }
       ++partialPixels;
-      for (size_t c = 0; c < 3; ++c) {
-        const int straight = rgbaPNG.rgb[i * 3 + c];
-        const int premultiplied = rgbaTIFF.rgb[i * 3 + c];
+      for (auto c = size_t{0}; c < 3; ++c) {
+        const auto straight = int{rgbaPNG.rgb[i * 3 + c]};
+        const auto premultiplied = int{rgbaTIFF.rgb[i * 3 + c]};
         if (std::abs(straight * alpha / 255.0 - premultiplied) > 2.0) {
           ++mismatches;
         }
