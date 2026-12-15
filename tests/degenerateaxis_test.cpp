@@ -19,12 +19,13 @@
  */
 
 /*
- * RiRotate and GMANRotate with an axis that has no direction. RiRotate
- * normalizes its axis once: a zero or non-finite axis reaches the error handler
- * once as RIE_MATH at RIE_ERROR and the current transformation stays as it was,
- * while an axis of any length or scale gives the transformation of its unit
- * axis. GMANRotate has no error channel and returns its point unchanged for an
- * axis with no direction. RiTransformPoints is a stub that returns null, so the
+ * RiRotate, RiSkew and GMANRotate with an axis that has no direction. RiRotate
+ * and RiSkew normalize their axes once: a zero or non-finite axis, or Skew axes
+ * that are parallel, reach the error handler once as RIE_MATH at RIE_ERROR and
+ * the current transformation stays as it was, while an axis of any length or
+ * scale gives the transformation of its unit axis. A valid Skew at too large an
+ * angle throws RIE_CONSISTENCY. GMANRotate has no error channel and returns its
+ * point unchanged for an axis with no direction. RiTransformPoints is a stub that returns null, so the
  * test reads the current transformation itself.
  */
 
@@ -187,6 +188,53 @@ void checkGMANRotate() {
               partsOf(point));
 }
 
+void checkSkewControl() {
+  auto renderMan = TransformReadingRenderMan();
+  const auto observation =
+      observe(renderMan, [](auto& impl) { impl.RiSkew(30.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f); });
+
+  check(!observation.threw && observation.reports.empty(), "Skew of (1, 0, 0) toward (0, 1, 0): no report");
+  check(std::fabs(renderMan.current()[0][1]) > 0.5f, "Skew of (1, 0, 0) toward (0, 1, 0): the transformation changes");
+}
+
+void checkSkewRefusesAxesWithNoDirection() {
+  constexpr auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  constexpr auto infinity = std::numeric_limits<RtFloat>::infinity();
+  for (const auto angle : {30.0f, -30.0f}) {
+    const auto suffix = std::format(" at {} degrees", angle);
+    checkIgnoredWithReport("Skew with a zero b" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f); });
+    checkIgnoredWithReport("Skew with a zero a" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f); });
+    checkIgnoredWithReport("Skew with a NaN component" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, nan, 0.0f, 0.0f, 1.0f, 0.0f); });
+    checkIgnoredWithReport("Skew with an infinite component" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 0.0f, infinity, 0.0f); });
+    checkIgnoredWithReport("Skew with a parallel pair" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f); });
+    checkIgnoredWithReport("Skew with an antiparallel pair" + suffix, "Skew",
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f); });
+  }
+}
+
+void checkSkewAtATooLargeAngle() {
+  auto renderMan = TransformReadingRenderMan();
+  renderMan.RiTranslate(1.0f, 2.0f, 3.0f);
+  const auto before = renderMan.current();
+  const auto observation =
+      observe(renderMan, [](auto& impl) { impl.RiSkew(135.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f); });
+
+  check(observation.threw && observation.thrownCode == RIE_CONSISTENCY, "Skew of 135 degrees: throws RIE_CONSISTENCY");
+  check(observation.reports.empty(), "Skew of 135 degrees: no report reaches the handler");
+  expectExact("Skew of 135 degrees: the transformation is as it was", renderMan.current(), partsOf(before));
+}
+
+void checkSkewNormalizesItsAxes() {
+  const auto unit = transformAfter([](auto& impl) { impl.RiSkew(30.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f); });
+  const auto scaled = transformAfter([](auto& impl) { impl.RiSkew(30.0f, 5.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.0f); });
+  expectExact("Skew of axes (5, 0, 0) and (0, 0.25, 0) matches the unit axes", scaled, partsOf(unit));
+}
+
 } // namespace
 
 int main() {
@@ -195,5 +243,9 @@ int main() {
   checkRotateNormalizesItsAxis();
   checkRotateIsScaleSafe();
   checkGMANRotate();
+  checkSkewControl();
+  checkSkewRefusesAxesWithNoDirection();
+  checkSkewAtATooLargeAngle();
+  checkSkewNormalizesItsAxes();
   return checkSummary("degenerateaxis: all checks passed");
 }

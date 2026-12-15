@@ -103,6 +103,18 @@ void reportIgnoredDegenerateAxis(std::string_view request, std::string_view reas
   GMANHandleError(error);
 }
 
+// The matrix of Skew's unit axes, or empty when gman::skew refuses them with RIE_MATH. Any other error propagates.
+std::optional<GMANMatrix4> skewOrNone(RtFloat angle, GMANVector const& a, GMANVector const& b) {
+  try {
+    return gman::skew(angle, a, b);
+  } catch (GMANError const& error) {
+    if (error.getCode() != RIE_MATH) {
+      throw;
+    }
+    return std::nullopt;
+  }
+}
+
 // Scans an Option's (token, parm) pairs for the exact declaration token
 // and, on a match, wraps that one pair in a GMANParameterList. Returns
 // false and does not modify matched when the token is absent.
@@ -1181,9 +1193,18 @@ RtVoid GMANRenderManImpl::RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloa
   if (!allowed(cmdSkew)) {
     return;
   }
-  const auto a = GMANVector(dx1, dy1, dz1);
-  const auto b = GMANVector(dx2, dy2, dz2);
-  buildTransform(gman::skew(angle, a, b));
+  const auto a = gman::normalized(GMANVector(dx1, dy1, dz1));
+  const auto b = gman::normalized(GMANVector(dx2, dy2, dz2));
+  if (!a || !b) {
+    reportIgnoredDegenerateAxis("Skew", "an axis has no direction");
+    return;
+  }
+  const auto matrix = skewOrNone(angle, *a, *b);
+  if (!matrix) {
+    reportIgnoredDegenerateAxis("Skew", "the axes are parallel");
+    return;
+  }
+  buildTransform(*matrix);
 }
 RtVoid GMANRenderManImpl::RiDeformationV(RtToken /*name*/, RtInt /*n*/, RtToken /*tokens*/[], RtPointer /*parms*/[]) {}
 RtVoid GMANRenderManImpl::RiCoordinateSystem(RtToken /*space*/) {

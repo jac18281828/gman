@@ -30,6 +30,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <numbers>
 #include <string>
@@ -230,10 +231,48 @@ template <typename T> void testSkewRoundsAtItsOwnPrecision() {
   expectClose(label<T>("skew of 30 degrees"), m, {1, 0, 0, 0, t, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, 8);
 }
 
+template <typename F> void expectGMANError(std::string const& what, RtInt code, F&& action) {
+  auto thrownCode = RtInt{0};
+  auto thrownSeverity = RtInt{0};
+  auto thrown = false;
+  try {
+    action();
+  } catch (GMANError const& error) {
+    thrown = true;
+    thrownCode = error.getCode();
+    thrownSeverity = error.getSeverity();
+  }
+  check(thrown, std::format("{} : expected a throw", what));
+  check(thrown && thrownCode == code && thrownSeverity == RIE_ERROR,
+        std::format("{} : expected code {} at severity {}, got code {} at severity {}", what, code, RIE_ERROR,
+                    thrownCode, thrownSeverity));
+}
+
 template <typename T> void testSkewTooLargeThrows() {
-  auto a = gman::Vector<T>(0, 1, 0);
-  auto b = gman::Vector<T>(1, 0, 0);
-  expectThrows<GMANError>(label<T>("skew of 135 degrees"), [&] { static_cast<void>(gman::skew<T>(135, a, b)); });
+  const auto a = gman::Vector<T>(0, 1, 0);
+  const auto b = gman::Vector<T>(1, 0, 0);
+  expectGMANError(label<T>("skew of 135 degrees"), RIE_CONSISTENCY,
+                  [&] { static_cast<void>(gman::skew<T>(135, a, b)); });
+}
+
+template <typename T> void testSkewRefusesADegeneratePair() {
+  const auto zero = gman::Vector<T>(0, 0, 0);
+  const auto unitX = gman::Vector<T>(1, 0, 0);
+  const auto unitY = gman::Vector<T>(0, 1, 0);
+  const auto negativeX = gman::Vector<T>(-1, 0, 0);
+  for (const auto angle : {T(30), T(-30)}) {
+    const auto suffix = std::format(" at {} degrees", angle);
+    expectGMANError(label<T>("skew with a zero b" + suffix), RIE_MATH,
+                    [&] { static_cast<void>(gman::skew<T>(angle, unitY, zero)); });
+    expectGMANError(label<T>("skew with a zero a" + suffix), RIE_MATH,
+                    [&] { static_cast<void>(gman::skew<T>(angle, zero, unitY)); });
+    expectGMANError(label<T>("skew with a parallel pair" + suffix), RIE_MATH,
+                    [&] { static_cast<void>(gman::skew<T>(angle, unitX, unitX)); });
+    expectGMANError(label<T>("skew with an antiparallel pair" + suffix), RIE_MATH,
+                    [&] { static_cast<void>(gman::skew<T>(angle, unitX, negativeX)); });
+  }
+  expectGMANError(label<T>("skew of a parallel pair at 135 degrees"), RIE_MATH,
+                  [&] { static_cast<void>(gman::skew<T>(135, unitX, unitX)); });
 }
 
 template <typename T> void testPrjPersp() {
@@ -533,6 +572,7 @@ template <typename T> void runAll() {
   testSkew<T>();
   testSkewRoundsAtItsOwnPrecision<T>();
   testSkewTooLargeThrows<T>();
+  testSkewRefusesADegeneratePair<T>();
   testPrjPersp<T>();
   testPrjPerspRoundsAtItsOwnPrecision<T>();
   testPrjOrtho<T>();

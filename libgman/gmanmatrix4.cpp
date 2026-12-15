@@ -74,13 +74,29 @@ template <typename T> Matrix4<T> scale(T sx, T sy, T sz) {
   return Matrix4<T>(entries);
 }
 
-template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> const& b) {
-  const auto n2 = gman::normalized(b).value_or(b);
-  const auto a2 = a - n2 * a.dot(n2);
-  const auto n1 = gman::normalized(a2).value_or(a2);
+namespace {
 
+[[noreturn]] void refuseSkewAxes() {
+  throw GMANError(RIE_MATH, RIE_ERROR, "Skew: an axis has no direction or the axes are parallel");
+}
+
+} // namespace
+
+template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> const& b) {
+  if (!gman::normalized(b)) {
+    refuseSkewAxes();
+  }
+  const auto a2 = a - b * a.dot(b);
+  const auto remainder = gman::normalized(a2);
+  if (!remainder) {
+    refuseSkewAxes();
+  }
+  const auto n1 = *remainder;
   const auto an1 = a.dot(n1);
-  const auto an2 = a.dot(n2);
+  if (an1 == 0) {
+    refuseSkewAxes();
+  }
+  const auto an2 = a.dot(b);
 
   constexpr T radiansPerDegree = std::numbers::pi_v<T> / 180;
   const auto radians = angle * radiansPerDegree;
@@ -94,14 +110,13 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> con
     throw error;
   }
 
-  const auto alpha = an1 == 0 ? T(0) : ry / rx - an2 / an1;
+  const auto alpha = ry / rx - an2 / an1;
   const auto shear = [alpha](T row, T column) { return row * column * alpha; };
 
-  const T entries[4][4] = {
-      {1 + shear(n1.getX(), n2.getX()), shear(n1.getX(), n2.getY()), shear(n1.getX(), n2.getZ()), 0},
-      {shear(n1.getY(), n2.getX()), 1 + shear(n1.getY(), n2.getY()), shear(n1.getY(), n2.getZ()), 0},
-      {shear(n1.getZ(), n2.getX()), shear(n1.getZ(), n2.getY()), 1 + shear(n1.getZ(), n2.getZ()), 0},
-      {0, 0, 0, 1}};
+  const T entries[4][4] = {{1 + shear(n1.getX(), b.getX()), shear(n1.getX(), b.getY()), shear(n1.getX(), b.getZ()), 0},
+                           {shear(n1.getY(), b.getX()), 1 + shear(n1.getY(), b.getY()), shear(n1.getY(), b.getZ()), 0},
+                           {shear(n1.getZ(), b.getX()), shear(n1.getZ(), b.getY()), 1 + shear(n1.getZ(), b.getZ()), 0},
+                           {0, 0, 0, 1}};
   return Matrix4<T>(entries);
 }
 

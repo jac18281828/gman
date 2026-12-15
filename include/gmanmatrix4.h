@@ -93,6 +93,11 @@ template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> trans(T dx, T dy, T d
 /// matrix of NaN entries. Take a unit axis from gman::normalized, which is empty for a vector with no direction.
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> rot(T angle, T dx, T dy, T dz);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> scale(T sx, T sy, T sz);
+/// The matrix of the RenderMan Skew: a shear that turns the axis a toward the axis b by angle degrees and holds b
+/// fixed, applied to a row vector as p * M. Both axes must have unit length; take them from gman::normalized, which is
+/// empty for a vector with no direction. Throws GMANError with code RIE_MATH when b has no direction, when a has none
+/// or when a is parallel or antiparallel to b, since the shear has no plane. Throws GMANError with code
+/// RIE_CONSISTENCY when angle turns a onto b or past it.
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> const& b);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjPersp(T fov, T nearOne, T farOne);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjOrtho(T nearOne, T farOne);
