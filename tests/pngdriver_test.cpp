@@ -464,8 +464,9 @@ void checkWarnsAndWritesLevelSix(const std::string& gman, const std::string& out
   const auto run = renderLitScene(gman, output, {.displayParameters = parameter});
   check(run.exitStatus == 0, std::format("{} renders", parameter));
   check(occurrences(run.output, "RIE_RANGE") == 1, std::format("{} logs one RIE_RANGE warning", parameter));
-  check(occurrences(run.output, valueText) == 1, std::format("the warning for {} names {}", parameter, valueText));
-  check(occurrences(run.output, " 0 to 9") >= 1, std::format("the warning for {} names the range", parameter));
+  check(occurrences(run.output, valueText) == 1,
+        std::format("the warning for {} contains \"{}\"", parameter, valueText));
+  check(occurrences(run.output, " 0 to 9") >= 1, std::format("the warning for {} contains the range", parameter));
   check(levelClassOf(output) == 2, std::format("{} writes at zlib level 6", parameter));
 }
 
