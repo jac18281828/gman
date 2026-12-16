@@ -517,7 +517,7 @@ set_target_properties(gman_cli gman PROPERTIES
   BUILD_RPATH "${CMAKE_BINARY_DIR}")
 
 add_dependencies(gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
-                 gman_mirror gman_glass gman_background gman_rib)
+                 gman_translucent gman_mirror gman_glass gman_background gman_rib)
 
 # ---------------------------------------------------------------------------
 # Install
@@ -531,7 +531,7 @@ install(TARGETS gman gman_ray gman_raster
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
   LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(TARGETS gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
-                gman_mirror gman_glass gman_background gman_rib
+                gman_translucent gman_mirror gman_glass gman_background gman_rib
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
   LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 if(GMAN_BUILD_RAYTRACER)

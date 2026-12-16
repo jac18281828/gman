@@ -505,8 +505,7 @@ void BSDF::addLambert(GMANColor const& reflectance) {
 
 void BSDF::addDiffuseTransmission(GMANColor const& transmittance) {
   const auto weight = clampColor(transmittance);
-  appendLobe(lobes, count, {LobeKind::diffuseTransmission, weight, 0.0f, 0.0f, GMANColor()},
-             "addDiffuseTransmission");
+  appendLobe(lobes, count, {LobeKind::diffuseTransmission, weight, 0.0f, 0.0f, GMANColor()}, "addDiffuseTransmission");
 }
 
 void BSDF::addGGX(GMANColor const& reflectance, RtFloat alpha) {

@@ -91,8 +91,6 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
   if (count == 0 || !nn) {
     return cl;
   }
-  const auto baseNormal = N.dot(*nn) < 0.0f ? -N : N;
-
   const auto frame = gman::tangentFrame(*nn);
   const auto x = static_cast<RtInt>(coordinateBits(P.getX()));
   const auto y = static_cast<RtInt>(coordinateBits(P.getY()));
@@ -102,7 +100,7 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
     const auto uv = gman::sample2D(kDomeLightSeed, x, y, i, count, dimension);
     const auto towardDome = frame.toWorld(gman::cosineHemisphere(uv.u1, uv.u2));
     const auto transmission = occluder->transmission(dome, P, towardDome, Ng, RI_INFINITY, surfaceMagnitude);
-    visible = visible + transmission * gman::bumpShadowing(baseNormal, *nn, towardDome);
+    visible = visible + transmission * gman::bumpShadowing(N, *nn, towardDome);
   }
   return cl * (visible / static_cast<RtFloat>(count));
 }

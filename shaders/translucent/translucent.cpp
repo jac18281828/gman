@@ -45,8 +45,7 @@ GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
   auto lit = se.ambient() * ka;
   lit = lit + se.diffuse(nf) * kd;
   lit = lit + se.diffuse(-nf) * kt;
-  return GMANColor(se.Cs.getRed() * se.Os.getRed() * lit.getRed(),
-                   se.Cs.getGreen() * se.Os.getGreen() * lit.getGreen(),
+  return GMANColor(se.Cs.getRed() * se.Os.getRed() * lit.getRed(), se.Cs.getGreen() * se.Os.getGreen() * lit.getGreen(),
                    se.Cs.getBlue() * se.Os.getBlue() * lit.getBlue());
 }
 

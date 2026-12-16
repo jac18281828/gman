@@ -18,12 +18,10 @@ void checkOppositeHemisphere() {
   const auto value = closure.eval(wo, wi);
   check(std::fabs(value.getRed() - 0.4f * std::numbers::inv_pi_v<RtFloat>) < 1.0e-6f,
         "diffuse transmission evaluates reflectance / pi on the opposite hemisphere");
-  check(closure.eval(wo, normal).getRed() == 0.0f,
-        "diffuse transmission evaluates black on the same hemisphere");
+  check(closure.eval(wo, normal).getRed() == 0.0f, "diffuse transmission evaluates black on the same hemisphere");
   check(std::fabs(closure.pdf(wo, wi) - std::numbers::inv_pi_v<RtFloat>) < 1.0e-6f,
         "normal incidence has the cosine hemisphere density");
-  check(closure.rhoD().getRed() == 0.0f,
-        "diffuse transmission does not count as diffuse reflectance");
+  check(closure.rhoD().getRed() == 0.0f, "diffuse transmission does not count as diffuse reflectance");
 
   const auto draw = closure.sample(wo, 0.5f, 0.25f);
   check(draw.pdf > 0.0f && !draw.isDelta && draw.wi.dot(normal) < 0.0f,
