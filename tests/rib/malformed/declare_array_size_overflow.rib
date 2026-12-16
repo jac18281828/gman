@@ -1,4 +1,4 @@
-# A declared array size between INT_MAX and LONG_MAX, beyond RtInt.
+# A declared array size beyond RtInt's maximum.
 # gman::InlineParse::parseSize raises RIE_RANGE for it, so no cast turns it
 # negative. Declare alone only adds to the dictionary and would exit 0; the
 # crash (an uncaught std::bad_alloc, SIGABRT) would happen where a request

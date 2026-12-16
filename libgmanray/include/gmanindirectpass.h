@@ -70,8 +70,8 @@ public:
 // one type instead of repeating the deleter's signature.
 using IndirectPassPtr = std::unique_ptr<IndirectPass, void (*)(IndirectPass*)>;
 
-// Loads name's module (the file gman::pluginFileName(name) names, as
-// Surface "plastic" loads the file for "plastic") and returns a new IndirectPass through its
+// Loads the plugin file gman::pluginFileName(name) names, as Surface
+// "plastic" does, and returns a new IndirectPass through its
 // GMANCreateIndirectPass, deleted through that same module's
 // GMANDestroyIndirectPass -- an instance, not a process singleton, freed
 // by the module that allocated it. Returns null, after logging one

@@ -58,18 +58,10 @@ std::string withCase(std::string const& text, bool upperFirst) {
   return spelled;
 }
 
-std::string allUpper(std::string const& text) {
+std::string folded(std::string const& text, int (*fold)(int)) {
   auto spelled = text;
   for (auto& letter : spelled) {
-    letter = static_cast<char>(std::toupper(static_cast<unsigned char>(letter)));
-  }
-  return spelled;
-}
-
-std::string allLower(std::string const& text) {
-  auto spelled = text;
-  for (auto& letter : spelled) {
-    letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+    letter = static_cast<char>(fold(static_cast<unsigned char>(letter)));
   }
   return spelled;
 }
@@ -84,19 +76,22 @@ int main() {
       {"pointsGeneralPolygons", GMANToken::RI_POINTS_GENERAL_POLYGONS},
   };
   for (auto const& row : rows) {
-    const auto spellings = std::vector<std::string>{row.name, allUpper(row.name), allLower(row.name),
-                                                    withCase(row.name, true), withCase(row.name, false)};
+    const auto spellings =
+        std::vector<std::string>{row.name, folded(row.name, std::toupper), folded(row.name, std::tolower),
+                                 withCase(row.name, true), withCase(row.name, false)};
     for (auto const& spelling : spellings) {
       check(tokenTypeOf(spelling) == row.type, spelling + ": the token type of " + row.name);
     }
 
     const auto longer = row.name + "s";
     check(tokenTypeOf(longer) == GMANToken::RI_UNKNOWN_REQUEST, longer + ": no request");
-    check(tokenTypeOf(allUpper(longer)) == GMANToken::RI_UNKNOWN_REQUEST, allUpper(longer) + ": no request");
+    const auto longerUpper = folded(longer, std::toupper);
+    check(tokenTypeOf(longerUpper) == GMANToken::RI_UNKNOWN_REQUEST, longerUpper + ": no request");
 
     const auto shorter = row.name.substr(0, row.name.size() - 1);
     check(tokenTypeOf(shorter) == GMANToken::RI_UNKNOWN_REQUEST, shorter + ": no request");
-    check(tokenTypeOf(allUpper(shorter)) == GMANToken::RI_UNKNOWN_REQUEST, allUpper(shorter) + ": no request");
+    const auto shorterUpper = folded(shorter, std::toupper);
+    check(tokenTypeOf(shorterUpper) == GMANToken::RI_UNKNOWN_REQUEST, shorterUpper + ": no request");
   }
 
   return checkSummary("RIB request names match without regard to ASCII case");

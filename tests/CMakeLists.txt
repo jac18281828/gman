@@ -1394,7 +1394,7 @@ target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
 add_test(NAME ribrequestcase COMMAND gman_ribrequestcase)
 set_tests_properties(ribrequestcase PROPERTIES LABELS unit TIMEOUT 30)
 
-# gman::pluginFileName against the file names the plugin targets build. See
+# Compares gman::pluginFileName with the file name of each plugin target. See
 # tests/pluginfilename_test.cpp.
 add_executable(gman_pluginfilename pluginfilename_test.cpp)
 target_link_libraries(gman_pluginfilename PRIVATE gman)

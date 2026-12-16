@@ -55,9 +55,9 @@ const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 namespace {
 
 #ifdef _WIN32
-RtVoid* openModule(const char* path) { return LoadLibraryA(path); }
+RtVoid* openModule(char const* path) { return LoadLibraryA(path); }
 
-RtVoid* findSymbol(RtVoid* module, const char* name) {
+RtVoid* findSymbol(RtVoid* module, char const* name) {
   return reinterpret_cast<RtVoid*>(GetProcAddress(static_cast<HMODULE>(module), name));
 }
 
@@ -66,9 +66,9 @@ std::string moduleError() {
   return std::format("{} (error {})", std::system_category().message(static_cast<int>(code)), code);
 }
 #else
-RtVoid* openModule(const char* path) { return dlopen(path, RTLD_LAZY); }
+RtVoid* openModule(char const* path) { return dlopen(path, RTLD_LAZY); }
 
-RtVoid* findSymbol(RtVoid* module, const char* name) { return dlsym(module, name); }
+RtVoid* findSymbol(RtVoid* module, char const* name) { return dlsym(module, name); }
 
 std::string moduleError() { return dlerror(); }
 #endif

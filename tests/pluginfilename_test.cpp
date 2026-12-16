@@ -27,10 +27,8 @@
  * A token is not inspected: one that ends in .so is composed like any other.
  */
 
-#include <cstddef>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 #include "check.h"
 #include "gmanloadable.h"

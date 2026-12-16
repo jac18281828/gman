@@ -327,11 +327,11 @@ Add `add_subdirectory(shaders/myshader)` beside the others in the root
 `CMakeLists.txt`.
 
 `Surface "myshader"` then loads `libmyshader.so` on Linux and macOS and
-`myshader.dll` on Windows, the name `OUTPUT_NAME` gives it. The installed package
-exports no `gman_add_plugin`, but it ships `<gman/gmanshaderparams.h>`, whose helpers
-read a parameter by name, declared
-or inline. An out-of-tree shader builds as a `MODULE` library linking
-`gman::gman`, with CMake's default module prefix and suffix, as
+`myshader.dll` on Windows, the name `OUTPUT_NAME` gives it. The installed
+package exports no `gman_add_plugin`, but it ships
+`<gman/gmanshaderparams.h>`, whose functions return a parameter by name,
+declared or inline. An out-of-tree shader builds as a `MODULE` library
+linking `gman::gman`, with CMake's default module prefix and suffix, as
 `tests/install/CMakeLists.txt` does.
 
 ## Link gman from C

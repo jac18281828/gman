@@ -142,7 +142,7 @@ const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
     buffer += c;
   }
 
-  auto const request = std::string_view(buffer);
+  const auto request = std::string_view(buffer);
 
   if (request == "NaN") {
     return GMANToken((RtFloat)sqrt(-1));
@@ -419,7 +419,7 @@ bool GMANRIBTokenize::decodeEscape(std::istream& ribFile) {
     // non-octal character would; the caller's own end-of-input handling
     // then closes the string.
     auto value = c - '0';
-    for (int digits = 1; digits < 3; ++digits) {
+    for (auto digits = 1; digits < 3; ++digits) {
       char next;
       if (!readChar(ribFile, next)) {
         break;
@@ -461,7 +461,7 @@ IntegerLiteral parseInteger(std::string const& text, RtInt& value) {
   auto const* const last = first + text.size();
   if (first != last && *first == '+') {
     ++first;
-    // from_chars accepts the "-5" in "+-5", which is no integer.
+    // from_chars parses the "-5" in "+-5", which is no integer.
     if (first != last && *first == '-') {
       return IntegerLiteral::Absent;
     }

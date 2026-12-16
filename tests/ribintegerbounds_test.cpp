@@ -70,10 +70,9 @@ int main(int argc, char* argv[]) {
 
   // Checks 1 through 5: each fixture's overflowing value must be refused
   // with RIE_RANGE, and the run must exit with failure rather than
-  // rendering a truncated result or, for check 4, crashing. 1 and 2 are
-  // the "fits long, not RtInt" former failure range; 3 is the "overflows
-  // long itself" former failure range; 4 is parseSize's own Declare-array
-  // bound, unrelated to parseNum; 5 is the newer rule that an
+  // rendering a truncated result or, for check 4, crashing. 1 and 2 fit
+  // `long` but not RtInt; 3 overflows `long` itself; 4 is parseSize's
+  // Declare-array bound, unrelated to parseNum; 5 is the rule that an
   // out-of-range integer literal is an error even in a float slot.
   char const* rangeFixtures[] = {
       "sides_overflow.rib",

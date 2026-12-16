@@ -104,11 +104,11 @@ namespace {
 // The article-and-noun phrase for the wrong-type report, one per
 // GMANShader::ShaderType.
 std::string const& nounPhraseFor(GMANShader::ShaderType type) {
-  static auto const surface = std::string("a surface");
-  static auto const displacement = std::string("a displacement");
-  static auto const volume = std::string("a volume");
-  static auto const imager = std::string("an imager");
-  static auto const lightSource = std::string("a light source");
+  static const auto surface = std::string("a surface");
+  static const auto displacement = std::string("a displacement");
+  static const auto volume = std::string("a volume");
+  static const auto imager = std::string("an imager");
+  static const auto lightSource = std::string("a light source");
   switch (type) {
   case GMANShader::SURFACE:
     return surface;
