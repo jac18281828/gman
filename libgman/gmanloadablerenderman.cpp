@@ -20,11 +20,10 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
-#include <memory>
-
 #include "gmanerror.h"
 #include "gmanloadable.h"
 #include "gmanloadablerenderman.h"
+#include "gmanowned.h"
 #include "gmanrenderman.h"
 #include "ri.h"
 
@@ -38,7 +37,7 @@ class RenderManLoader : public GMANLoadable {
 public:
   using GMANLoadable::GMANLoadable;
 
-  OwnedRenderMan load() {
+  Owned<GMANRenderMan, Unload<GMANRenderMan>> load() {
     typedef GMANRenderMan* (*LoadRenderManFnc)();
     const auto loadRenderManFnc = reinterpret_cast<LoadRenderManFnc>(loadSymbol("GMANLoadRenderMan"));
 
@@ -50,13 +49,13 @@ public:
     if (renderMan == nullptr) {
       throw GMANError(RIE_SYSTEM, RIE_SEVERE, "GMANLoadRenderMan returned no RenderMan instance.");
     }
-    return {object, std::unique_ptr<GMANRenderMan>(renderMan)};
+    return {renderMan, Unload<GMANRenderMan>(object)};
   }
 };
 
 } // namespace
 
-OwnedRenderMan loadRenderMan(char const* path) {
+Owned<GMANRenderMan, Unload<GMANRenderMan>> loadRenderMan(char const* path) {
   auto loader = RenderManLoader(path);
   return loader.load();
 }

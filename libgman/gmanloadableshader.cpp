@@ -33,6 +33,7 @@
 #include "gmanlightsourceshader.h"
 #include "gmanloadable.h"
 #include "gmanloadableshader.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "gmansurfaceshader.h"
@@ -53,7 +54,7 @@ char const* GMANLoadableShader::DestroyShaderFncName = "GMANDestroyShader";
 // through this signature and then destroying its static would be
 // undefined behaviour.
 GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const& parameters)
-    : GMANShader(), GMANLoadable(path), destroyShader(nullptr), shader(nullptr) {
+    : GMANShader(), GMANLoadable(path) {
 
   auto loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
 
@@ -61,22 +62,20 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
 
-  destroyShader = (DestroyShaderFnc)loadSymbol(DestroyShaderFncName);
+  const auto destroyShader = reinterpret_cast<DestroyShaderFnc>(loadSymbol(DestroyShaderFncName));
 
   if (destroyShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing GMANDestroyShader."));
   }
 
-  shader = loadShader(parameters);
+  auto* const built = loadShader(parameters);
 
-  if (shader == nullptr) {
+  if (built == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
-};
 
-// Reached only once construction finished without throwing, so
-// destroyShader and shader are both known good here.
-GMANLoadableShader::~GMANLoadableShader() { destroyShader(shader); }
+  shader = gman::Owned<GMANShader, gman::Unload<GMANShader>>(built, gman::Unload<GMANShader>(destroyShader, object));
+};
 
 GMANShader::ShaderType GMANLoadableShader::getType() const
 
@@ -87,15 +86,19 @@ GMANShader::ShaderType GMANLoadableShader::getType() const
   return shader->getType();
 }
 
-GMANImagerShader* GMANLoadableShader::getImager() { return dynamic_cast<GMANImagerShader*>(shader); }
+GMANImagerShader* GMANLoadableShader::getImager() { return dynamic_cast<GMANImagerShader*>(shader.get()); }
 
-GMANDisplacementShader* GMANLoadableShader::getDisplacement() { return dynamic_cast<GMANDisplacementShader*>(shader); }
+GMANDisplacementShader* GMANLoadableShader::getDisplacement() {
+  return dynamic_cast<GMANDisplacementShader*>(shader.get());
+}
 
-GMANLightSourceShader* GMANLoadableShader::getLightSource() { return dynamic_cast<GMANLightSourceShader*>(shader); }
+GMANLightSourceShader* GMANLoadableShader::getLightSource() {
+  return dynamic_cast<GMANLightSourceShader*>(shader.get());
+}
 
-GMANSurfaceShader* GMANLoadableShader::getSurface() { return dynamic_cast<GMANSurfaceShader*>(shader); }
+GMANSurfaceShader* GMANLoadableShader::getSurface() { return dynamic_cast<GMANSurfaceShader*>(shader.get()); }
 
-GMANVolumeShader* GMANLoadableShader::getVolume() { return dynamic_cast<GMANVolumeShader*>(shader); }
+GMANVolumeShader* GMANLoadableShader::getVolume() { return dynamic_cast<GMANVolumeShader*>(shader.get()); }
 
 namespace gman {
 

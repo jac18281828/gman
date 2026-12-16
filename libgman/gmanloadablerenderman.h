@@ -22,24 +22,16 @@
  */
 #pragma once
 
-#include <memory>
-
+#include "gmanowned.h"
 #include "gmanrenderman.h"
 
 namespace gman {
 
-// A RenderMan context with the module that built it; a context built in
-// process has no module. A plugin's context is destroyed through its virtual
-// destructor, which is plugin code, so the members are declared in the order
-// that releases the module after the context.
-struct OwnedRenderMan {
-  std::shared_ptr<void> module;
-  std::unique_ptr<GMANRenderMan> renderMan;
-};
-
 // Loads path as a GMANLoadable plugin exporting GMANLoadRenderMan and
-// returns the GMANRenderMan instance it constructs, held with the plugin's
-// module. The module stays open while the result lives.
-OwnedRenderMan loadRenderMan(char const* path);
+// returns the GMANRenderMan instance it constructs, owned with the plugin's
+// module. The plugin exports no destroy function, so the instance is deleted
+// through its virtual destructor, which is plugin code, and the module is
+// released after it. The module stays open while the result lives.
+Owned<GMANRenderMan, Unload<GMANRenderMan>> loadRenderMan(char const* path);
 
 } // namespace gman

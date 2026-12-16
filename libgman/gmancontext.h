@@ -26,7 +26,7 @@
 
 #include <list>
 
-#include "gmanloadablerenderman.h"
+#include "gmanowned.h"
 #include "gmanrenderman.h"
 #include "ri.h"
 
@@ -34,7 +34,7 @@ namespace gman {
 
 class Context {
 private:
-  std::list<OwnedRenderMan> chl;
+  std::list<Owned<GMANRenderMan, Unload<GMANRenderMan>>> chl;
   GMANRenderMan* active;
 
   // Loads the RIB-writer plugin and makes it current; clears current and

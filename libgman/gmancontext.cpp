@@ -32,6 +32,7 @@
 #include "gmanerror.h"
 #include "gmanloadable.h"
 #include "gmanloadablerenderman.h"
+#include "gmanowned.h"
 #include "gmanrenderman.h"
 #include "gmanrendermanimpl.h"
 #include "ri.h"
@@ -67,7 +68,7 @@ RtVoid Context::activateRibWriter() {
     active = (GMANRenderMan*)RI_NULL;
     throw;
   }
-  active = chl.back().renderMan.get();
+  active = chl.back().get();
 }
 
 RtVoid Context::addContext(RtToken name) {
@@ -75,9 +76,9 @@ RtVoid Context::addContext(RtToken name) {
     activateRibWriter();
     return;
   }
-  auto renderer = std::make_unique<GMANRenderManImpl>();
+  auto renderer = Owned<GMANRenderMan, Unload<GMANRenderMan>>(std::make_unique<GMANRenderManImpl>().release());
   active = renderer.get();
-  chl.push_back({nullptr, std::move(renderer)});
+  chl.push_back(std::move(renderer));
 }
 
 RtVoid Context::beginContext(RtToken name) {
@@ -102,7 +103,7 @@ GMANRenderMan& Context::current() {
 RtVoid Context::switchTo(RtContextHandle ch) {
   auto* r = (GMANRenderMan*)ch;
   for (auto const& owned : chl) {
-    if (owned.renderMan.get() == r) {
+    if (owned.get() == r) {
       active = r;
       return;
     }
@@ -111,8 +112,7 @@ RtVoid Context::switchTo(RtContextHandle ch) {
   throw(error);
 }
 RtVoid Context::removeCurrent() {
-  auto const owned =
-      std::ranges::find_if(chl, [this](auto const& context) { return context.renderMan.get() == active; });
+  auto const owned = std::ranges::find_if(chl, [this](auto const& context) { return context.get() == active; });
   if (owned == chl.end()) {
     return;
   }

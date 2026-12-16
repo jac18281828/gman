@@ -23,13 +23,12 @@
 
 #pragma once
 
-#include <memory>
 #include <string>
-#include <utility>
 
 #include "gman/rayexport.h"
 #include "gmancolor.h"
 #include "gmanoptions.h"
+#include "gmanowned.h"
 #include "gmanray.h"
 #include "gmanrayoccluder.h"
 #include "gmanvector.h"
@@ -67,38 +66,6 @@ public:
   virtual GMANColor irradiance(GMANHit const& hit, GMANVector const& I) const = 0;
 };
 
-// Destroys an IndirectPass and releases the module that created it. A deleter
-// built with a destroy function and a module handle calls that function, the
-// module's GMANDestroyIndirectPass. The module stays open until the deleter is
-// destroyed. A default-constructed deleter has no module and deletes the pass
-// through its virtual destructor, as std::default_delete does. The pass is
-// destroyed before the deleter.
-class IndirectPassDeleter {
-public:
-  using DestroyFn = void (*)(IndirectPass*);
-
-  IndirectPassDeleter() = default;
-
-  IndirectPassDeleter(DestroyFn destroyFn, std::shared_ptr<void> moduleHandle)
-      : destroy(destroyFn), module(std::move(moduleHandle)) {}
-
-  void operator()(IndirectPass* pass) const {
-    if (destroy == nullptr) {
-      std::default_delete<IndirectPass>{}(pass);
-      return;
-    }
-    destroy(pass);
-  }
-
-private:
-  DestroyFn destroy = nullptr;
-  std::shared_ptr<void> module;
-};
-
-// The owning pointer loadIndirectPass returns, named once so a host binds
-// one type.
-using IndirectPassPtr = std::unique_ptr<IndirectPass, IndirectPassDeleter>;
-
 // Loads the plugin file gman::pluginFileName(name) names, as Surface
 // "plastic" does, and returns a new IndirectPass through its
 // GMANCreateIndirectPass. The pass is an instance, not a process singleton,
@@ -108,6 +75,6 @@ using IndirectPassPtr = std::unique_ptr<IndirectPass, IndirectPassDeleter>;
 // reason, when the module fails to open, lacks either entry point or
 // GMANCreateIndirectPass returns null: a missing pass costs the indirect
 // light and the frame still renders.
-GMANRAY_EXPORT IndirectPassPtr loadIndirectPass(std::string const& name);
+GMANRAY_EXPORT Owned<IndirectPass, Unload<IndirectPass>> loadIndirectPass(std::string const& name);
 
 } // namespace gman

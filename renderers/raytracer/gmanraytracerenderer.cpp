@@ -46,6 +46,7 @@
 #include "gmanmatrix4.h"
 #include "gmanocclude.h"
 #include "gmanoptions.h"
+#include "gmanowned.h"
 #include "gmanparallel.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
@@ -392,8 +393,8 @@ namespace {
 // empty pointer when no Option names one. The caller's BVH must
 // already be built into occluder: prepare() may query transmission
 // through it.
-gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMANWorld const& world,
-                                                 GMANRayOccluder const& occluder) {
+gman::Owned<gman::IndirectPass, gman::Unload<gman::IndirectPass>>
+loadAndPrepareIndirectPass(GMANOptions const& options, GMANWorld const& world, GMANRayOccluder const& occluder) {
   if (options.getIndirectPass().empty()) {
     return {};
   }

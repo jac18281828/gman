@@ -40,17 +40,10 @@
 #include <vector>
 
 #include "check.h"
-#include "gmancolor.h"
-#include "gmanindirectpass.h"
 #include "gmanloadablecache.h"
 #include "gmanloadableshader.h"
-#include "gmanoptions.h"
 #include "gmanparameterlist.h"
-#include "gmanray.h"
-#include "gmanrayoccluder.h"
 #include "gmanshader.h"
-#include "gmanvector.h"
-#include "gmanworld.h"
 
 namespace {
 
@@ -90,31 +83,6 @@ std::unique_ptr<GMANLoadableShader> loadProbe() {
   return gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), GMANShader::SURFACE);
 }
 
-class DestroyedFlagPass : public gman::IndirectPass {
-public:
-  explicit DestroyedFlagPass(bool* destroyedFlag) : destroyed(destroyedFlag) {}
-
-  ~DestroyedFlagPass() override { *destroyed = true; }
-
-  void prepare(GMANWorld const& /*world*/, GMANRayOccluder const& /*occluder*/,
-               GMANOptions const& /*options*/) override {}
-
-  GMANColor irradiance(GMANHit const& /*hit*/, GMANVector const& /*I*/) const override { return GMANColor(); }
-
-private:
-  bool* destroyed;
-};
-
-void checkDefaultOwnerDestroysPass() {
-  auto destroyed = false;
-  {
-    const auto owner = gman::IndirectPassPtr(std::make_unique<DestroyedFlagPass>(&destroyed).release());
-    check(owner != nullptr, "a default-constructed pass owner points at the pass");
-    check(!destroyed, "the pass is alive while its owner lives");
-  }
-  check(destroyed, "a default-constructed pass owner destroys the pass");
-}
-
 } // namespace
 
 int main() {
@@ -144,8 +112,6 @@ int main() {
   const auto expected = std::vector<std::string>{"loaded",    "created", "created",   "destroyed",
                                                  "destroyed", "created", "destroyed", "unloaded"};
   check(lines == expected, "E: the whole log is one load, three instances destroyed, one unload");
-
-  checkDefaultOwnerDestroysPass();
 
   return checkSummary("loadablelifetime: a module closes after its last user, once");
 }

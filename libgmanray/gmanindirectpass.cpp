@@ -28,6 +28,7 @@
 #include "gmanindirectpass.h"
 #include "gmanloadable.h"
 #include "gmanlog.h"
+#include "gmanowned.h"
 
 namespace gman {
 
@@ -58,18 +59,18 @@ public:
 
 } // namespace
 
-IndirectPassPtr loadIndirectPass(std::string const& name) {
+Owned<IndirectPass, Unload<IndirectPass>> loadIndirectPass(std::string const& name) {
   const auto path = pluginFileName(name);
   try {
     auto module = IndirectPassModule(path.c_str());
     auto const create = reinterpret_cast<CreateFn>(module.loadSymbol(kCreateFnName));
-    auto const destroy = reinterpret_cast<IndirectPassDeleter::DestroyFn>(module.loadSymbol(kDestroyFnName));
+    auto const destroy = reinterpret_cast<Unload<IndirectPass>::DestroyFn>(module.loadSymbol(kDestroyFnName));
     if (create == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kCreateFnName);
     } else if (destroy == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kDestroyFnName);
     } else if (auto* const pass = create(); pass != nullptr) {
-      return {pass, IndirectPassDeleter(destroy, module.handle())};
+      return {pass, Unload<IndirectPass>(destroy, module.handle())};
     } else {
       warning("Indirect-light pass \"{}\": {}'s {} returned null.", name, path, kCreateFnName);
     }

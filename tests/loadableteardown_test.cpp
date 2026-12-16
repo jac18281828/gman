@@ -39,6 +39,7 @@
 #include "check.h"
 #include "gmanindirectpass.h"
 #include "gmanloadableshader.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "ri.h"
@@ -46,7 +47,7 @@
 namespace {
 
 std::unique_ptr<GMANLoadableShader> heldShader;
-gman::IndirectPassPtr heldPass;
+gman::Owned<gman::IndirectPass, gman::Unload<gman::IndirectPass>> heldPass;
 
 } // namespace
 

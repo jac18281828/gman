@@ -33,6 +33,7 @@
 #include "gmanimagershader.h"
 #include "gmanlightsourceshader.h"
 #include "gmanloadable.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "gmansurfaceshader.h"
@@ -55,18 +56,15 @@ public:
   static char const* DestroyShaderFncName;
 
 private:
-  DestroyShaderFnc destroyShader;
-  GMANShader* shader;
+  // The one instance GMANLoadShader returned. It is destroyed through the same
+  // plugin's GMANDestroyShader rather than delete, since the plugin's
+  // allocator built it, and the module is released after it.
+  gman::Owned<GMANShader, gman::Unload<GMANShader>> shader;
 
 public:
   // Builds one instance from parameters through the plugin's own
   // GMANLoadShader.
   GMANLoadableShader(char const* path, GMANParameterList const& parameters);
-
-  // Owns the one instance GMANLoadShader returned: frees it through the
-  // same plugin's own GMANDestroyShader rather than delete, since the
-  // plugin's own allocator built it.
-  virtual ~GMANLoadableShader();
 
   GMANLoadableShader(GMANLoadableShader const&) = delete;
   GMANLoadableShader& operator=(GMANLoadableShader const&) = delete;
