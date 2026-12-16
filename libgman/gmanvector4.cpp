@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include "gman/export.h"
 #include "gmanmatrix4.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
@@ -51,5 +52,5 @@ template <typename T> Vector4<T> Vector4<T>::operator*(Matrix4<T> const& m) cons
 
 } // namespace gman
 
-template class gman::Vector4<RtFloat>;
-template class gman::Vector4<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Vector4<RtFloat>;
+template class GMAN_TEMPLATE_EXPORT gman::Vector4<gman::PartnerReal>;

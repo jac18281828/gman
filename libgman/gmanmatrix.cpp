@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <optional>
 
+#include "gman/export.h"
 #include "gmanmatrix.h"
 #include "gmanmatrixlu.h"
 #include "gmanreal.h"
@@ -94,7 +95,7 @@ template <typename T, std::size_t N> Matrix<T, N> Matrix<T, N>::operator+(Matrix
 
 } // namespace gman
 
-template class gman::Matrix<RtFloat, 3>;
-template class gman::Matrix<RtFloat, 4>;
-template class gman::Matrix<gman::PartnerReal, 3>;
-template class gman::Matrix<gman::PartnerReal, 4>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix<RtFloat, 3>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix<RtFloat, 4>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix<gman::PartnerReal, 3>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix<gman::PartnerReal, 4>;

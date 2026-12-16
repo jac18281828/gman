@@ -88,7 +88,9 @@ scans the tree.
   macro: `GMAN_EXPORT` for core, `GMANRAY_EXPORT` for ray, `GMANRASTER_EXPORT`
   for raster. A plugin's entry points and the classes a plugin defines use
   `GMAN_PLUGIN_EXPORT`, which `gman/export.h` defines as dllexport on Windows
-  and as default visibility elsewhere; a test's use needs none.
+  and as default visibility elsewhere; a test's use needs none. The explicit
+  instantiation definition of an exported class template uses
+  `GMAN_TEMPLATE_EXPORT`, which is empty off Windows.
 - An exported class template carries its export macro on every declaration,
   forward declarations included.
 

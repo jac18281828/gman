@@ -17,6 +17,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include "gman/export.h"
 #include "gmanhpoint.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
@@ -53,5 +54,5 @@ template <typename T> Point<T> Point<T>::operator*(Matrix4<T> const& m) const {
 
 } // namespace gman
 
-template class gman::Point<RtFloat>;
-template class gman::Point<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Point<RtFloat>;
+template class GMAN_TEMPLATE_EXPORT gman::Point<gman::PartnerReal>;

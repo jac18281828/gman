@@ -283,12 +283,16 @@ set_source_files_properties(libgman/gmanpluginfilename.cpp PROPERTIES
 # directory there would collide with the gman executable.
 # GMAN_PLUGIN_EXPORT tags what a plugin defines: its entry points and its
 # classes. GMAN_EXPORT is dllimport inside a plugin on Windows, which a
-# definition may not carry.
+# definition may not carry. GMAN_TEMPLATE_EXPORT tags an explicit instantiation
+# definition in libgman, which clang-cl exports only when tagged; it is empty
+# off Windows.
 set(GMAN_EXPORT_CUSTOM_CONTENT [[
 #ifdef _WIN32
 #define GMAN_PLUGIN_EXPORT __declspec(dllexport)
+#define GMAN_TEMPLATE_EXPORT GMAN_EXPORT
 #else
 #define GMAN_PLUGIN_EXPORT __attribute__((visibility("default")))
+#define GMAN_TEMPLATE_EXPORT
 #endif
 ]])
 generate_export_header(gman

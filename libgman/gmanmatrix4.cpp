@@ -28,6 +28,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "gman/export.h"
 #include "gmanerror.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -175,8 +176,8 @@ GMANVector transformDirection(GMANMatrix4 const& m, GMANVector const& v) { retur
 
 } // namespace gman
 
-template class gman::Matrix4<RtFloat>;
-template class gman::Matrix4<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix4<RtFloat>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix4<gman::PartnerReal>;
 
 template gman::Matrix4<RtFloat> gman::persp<RtFloat>(RtFloat);
 template gman::Matrix4<RtFloat> gman::trans<RtFloat>(RtFloat, RtFloat, RtFloat);

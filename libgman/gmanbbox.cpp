@@ -27,6 +27,7 @@
 #include <array>
 #include <cmath>
 
+#include "gman/export.h"
 #include "gmanbbox.h"
 #include "gmanmath.h"
 #include "gmanpoint.h"
@@ -112,5 +113,5 @@ template <typename T> BBox<T> BBox<T>::padded(T scale, T floorPad) const {
 
 } // namespace gman
 
-template class gman::BBox<RtFloat>;
-template class gman::BBox<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::BBox<RtFloat>;
+template class GMAN_TEMPLATE_EXPORT gman::BBox<gman::PartnerReal>;
