@@ -89,8 +89,8 @@ public:
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> persp(T fov);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> trans(T dx, T dy, T dz);
 /// The matrix of a rotation by angle radians about the axis (dx, dy, dz) through the origin, applied to a row vector
-/// as p * M. The axis must have unit length: the matrix of any other axis is not a rotation, and a zero axis gives a
-/// matrix of NaN entries. Take a unit axis from gman::normalized, which is empty for a vector with no direction.
+/// as p * M. The axis must have unit length: the matrix of any other axis is not a rotation. Take a unit axis from
+/// gman::normalized, which is empty for a vector with no direction.
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> rot(T angle, T dx, T dy, T dz);
 template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> scale(T sx, T sy, T sz);
 /// The matrix of the RenderMan Skew: a shear that turns the axis a toward the axis b by angle degrees and holds b

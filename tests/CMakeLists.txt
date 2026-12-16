@@ -2102,9 +2102,10 @@ set_tests_properties(imageroutputnonfinite PROPERTIES
   TIMEOUT 30)
 
 # RiRotate, RiSkew and GMANRotate with an axis that has no direction: a zero or
-# non-finite axis, or parallel Skew axes. Each request reports RIE_MATH once and
-# leaves the transformation unchanged; an axis of any length or scale gives the
-# transformation of its unit axis. See tests/degenerateaxis_test.cpp.
+# non-finite axis, or parallel Skew axes. Such a request sends one RIE_MATH
+# report to the error handler and the transformation is unchanged; an axis of
+# any length or scale gives the transformation of its unit axis. See
+# tests/degenerateaxis_test.cpp.
 add_executable(gman_degenerateaxis degenerateaxis_test.cpp)
 target_link_libraries(gman_degenerateaxis PRIVATE gman gman_internal_headers)
 

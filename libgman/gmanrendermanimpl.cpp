@@ -80,7 +80,8 @@
 
 namespace {
 
-// The severity of the report that ignores a Rotate or a Skew whose axis has no direction.
+// The severity of the RIE_MATH report for a Rotate axis with no direction and for a Skew axis with no direction or
+// parallel to the other Skew axis. The request is ignored.
 constexpr RtInt kDegenerateAxisSeverity = RIE_ERROR;
 
 // Option "render" "string indirect" ["<name>"]'s declaration token, type
@@ -96,14 +97,15 @@ constexpr char const* kElementSizeToken = "float elementsize";
 // the same literal way beside kIndirectPassToken and kElementSizeToken.
 constexpr char const* kSamplesToken = "integer samples";
 
-// Reports through the error handler that request is ignored because of reason.
+// The RIE_MATH report passed to the error handler for an ignored request. The message names request, gives reason
+// and says the request is ignored.
 void reportIgnoredDegenerateAxis(std::string_view request, std::string_view reason) {
   const auto message = std::format("{}: {}; the request is ignored.", request, reason);
   auto error = GMANError(RIE_MATH, kDegenerateAxisSeverity, message.c_str());
   GMANHandleError(error);
 }
 
-// The matrix of Skew's unit axes, or empty when gman::skew refuses them with RIE_MATH. Any other error propagates.
+// The matrix of Skew's unit axes, or empty when gman::skew throws RIE_MATH for them. Any other error propagates.
 std::optional<GMANMatrix4> skewOrNone(RtFloat angle, GMANVector const& a, GMANVector const& b) {
   try {
     return gman::skew(angle, a, b);

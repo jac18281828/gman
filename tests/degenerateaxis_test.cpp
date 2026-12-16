@@ -25,8 +25,9 @@
  * the current transformation stays as it was, while an axis of any length or
  * scale gives the transformation of its unit axis. A valid Skew at too large an
  * angle throws RIE_CONSISTENCY. GMANRotate has no error channel and returns its
- * point unchanged for an axis with no direction. RiTransformPoints is a stub that returns null, so the
- * test reads the current transformation itself.
+ * point unchanged for an axis with no direction. RiTransformPoints is a stub
+ * that returns null, so the current transformation is read through
+ * getTransform.
  */
 
 #include <cmath>
