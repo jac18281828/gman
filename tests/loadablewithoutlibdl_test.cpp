@@ -19,9 +19,9 @@
  */
 
 /*
- * A GMANLoadable built over libgman/gmanmodulenone.cpp cannot load a plugin, and its
- * constructor says so: RIE_SYSTEM at RIE_SEVERE, naming the path and the missing
- * dynamic loading, whatever the path.
+ * A GMANLoadable built over libgman/gmanmodulenone.cpp cannot load a plugin. Its
+ * constructor throws RIE_SYSTEM at RIE_SEVERE with a message naming the path and the
+ * missing dynamic loading, whatever the path.
  *
  * This test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
  * and does not link gman: linking it beside a second definition of GMANLoadable

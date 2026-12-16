@@ -39,7 +39,7 @@ RtVoid* openModule(char const* path);
 // The address of the named symbol in module; null when the module has none.
 RtVoid* findSymbol(RtVoid* module, char const* name);
 
-// The reason the last failed openModule or findSymbol gave.
+// The reason for the last failed openModule or findSymbol.
 std::string moduleError();
 
 } // namespace gman

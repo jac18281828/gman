@@ -315,10 +315,10 @@ target_compile_features(gman PUBLIC cxx_std_20)
 target_include_directories(gman PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 
-# GMANLoadable loads plugins through the platform calls of one source file:
-# gmanmodulewin32.cpp on Windows (LoadLibraryA), gmanmoduleposix.cpp where
-# dlopen exists, and otherwise gmanmodulenone.cpp, whose loads throw a GMANError
-# saying gman was built without dynamic loading.
+# GMANLoadable's platform calls come from one source file: gmanmodulewin32.cpp on
+# Windows (LoadLibraryA), gmanmoduleposix.cpp where dlopen exists and
+# gmanmodulenone.cpp elsewhere. A build over gmanmodulenone.cpp throws a GMANError
+# on every plugin load, naming the missing dynamic loading.
 if(WIN32)
   target_sources(gman PRIVATE libgman/gmanmodulewin32.cpp)
 else()

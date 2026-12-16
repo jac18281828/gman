@@ -6022,8 +6022,8 @@ set_tests_properties(riblocationscope PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# A GMANLoadable built over libgman/gmanmodulenone.cpp throws a clear GMANError for any
-# path. The test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
+# A GMANLoadable built over libgman/gmanmodulenone.cpp throws a GMANError naming the
+# missing dynamic loading for any path. The test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
 # and does not link gman. See tests/loadablewithoutlibdl_test.cpp.
 add_executable(gman_loadablewithoutlibdl loadablewithoutlibdl_test.cpp
   "${CMAKE_SOURCE_DIR}/libgman/gmanloadable.cpp"
