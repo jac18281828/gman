@@ -76,21 +76,21 @@ int main() {
       {"pointsGeneralPolygons", GMANToken::RI_POINTS_GENERAL_POLYGONS},
   };
   for (auto const& row : rows) {
-    const auto spellings =
-        std::vector<std::string>{row.name, folded(row.name, std::toupper), folded(row.name, std::tolower),
-                                 withCase(row.name, true), withCase(row.name, false)};
+    const auto spellings = std::vector<std::string>{row.name, folded(row.name, [](int c) { return std::toupper(c); }),
+                                                    folded(row.name, [](int c) { return std::tolower(c); }),
+                                                    withCase(row.name, true), withCase(row.name, false)};
     for (auto const& spelling : spellings) {
       check(tokenTypeOf(spelling) == row.type, spelling + ": the token type of " + row.name);
     }
 
     const auto longer = row.name + "s";
     check(tokenTypeOf(longer) == GMANToken::RI_UNKNOWN_REQUEST, longer + ": no request");
-    const auto longerUpper = folded(longer, std::toupper);
+    const auto longerUpper = folded(longer, [](int c) { return std::toupper(c); });
     check(tokenTypeOf(longerUpper) == GMANToken::RI_UNKNOWN_REQUEST, longerUpper + ": no request");
 
     const auto shorter = row.name.substr(0, row.name.size() - 1);
     check(tokenTypeOf(shorter) == GMANToken::RI_UNKNOWN_REQUEST, shorter + ": no request");
-    const auto shorterUpper = folded(shorter, std::toupper);
+    const auto shorterUpper = folded(shorter, [](int c) { return std::toupper(c); });
     check(tokenTypeOf(shorterUpper) == GMANToken::RI_UNKNOWN_REQUEST, shorterUpper + ": no request");
   }
 
