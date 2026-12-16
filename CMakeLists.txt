@@ -320,6 +320,12 @@ target_include_directories(gman PRIVATE
 # built without dynamic loading.
 target_compile_definitions(gman PUBLIC HAVE_LIBDL)
 
+if(WIN32)
+  target_sources(gman PRIVATE libgman/gmanmodulewin32.cpp)
+else()
+  target_sources(gman PRIVATE libgman/gmanmoduleposix.cpp)
+endif()
+
 target_link_libraries(gman PUBLIC ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(gman PRIVATE TIFF::TIFF)
 
