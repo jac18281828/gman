@@ -57,7 +57,15 @@ void declareLevelFlag(CLI::App& app, CommandLine& into, std::string const& names
   app.add_flag_callback(names, setLevel, description)->trigger_on_parse()->group(loggingGroup);
 }
 
+void matchOptionNamesIgnoringCase([[maybe_unused]] CLI::App& app) {
+#ifdef _WIN32
+  app.option_defaults()->ignore_case();
+  app.get_help_ptr()->ignore_case();
+#endif
+}
+
 void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::string()> const& versionText) {
+  matchOptionNamesIgnoringCase(app);
   auto const printVersion = [&versionText] { throw CLI::CallForVersion(versionText(), 0); };
   app.add_flag_callback("--version", printVersion, "Print the version and the drivers built in, then exit")
       ->trigger_on_parse();
