@@ -127,7 +127,8 @@ void checkModuleReleasedAfterReset() {
   {
     auto owner = ownerOf(gman::Unload<Probe>(destroyProbe, moduleHandle()));
     owner.reset();
-    checkEvents({"destroy function", "deleted"}, "after reset: the object is destroyed and the module is still mapped");
+    checkEvents({"destroy function", "deleted"},
+                "after reset: the object is destroyed and the module is not yet released");
   }
   checkEvents({"destroy function", "deleted", "module released"}, "after reset: the module goes with the owner");
 }

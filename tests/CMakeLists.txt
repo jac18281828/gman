@@ -170,7 +170,7 @@ set(GMAN_LOADABLELIFETIME_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/loadablelifetime-
 file(MAKE_DIRECTORY "${GMAN_LOADABLELIFETIME_WORKDIR}")
 
 add_executable(gman_loadablelifetime loadablelifetime_test.cpp)
-target_link_libraries(gman_loadablelifetime PRIVATE gman gman_ray gman_internal_headers)
+target_link_libraries(gman_loadablelifetime PRIVATE gman gman_internal_headers)
 add_dependencies(gman_loadablelifetime gman_lifetimeprobe)
 
 add_test(NAME loadablelifetime
@@ -200,9 +200,9 @@ set_tests_properties(loadableteardown PROPERTIES
   TIMEOUT 30
   RESOURCE_LOCK gmanrib_plugin_file)
 
-# gman::Unload as the Destroy of a gman::Owned, in-process and with no plugin:
-# the destroy function runs and then the module is released, an Unload with no
-# destroy function deletes the object, and that order applies after a move or reset.
+# gman::Unload as the Destroy of a gman::Owned, in-process and with no plugin.
+# The destroy function runs, then the module is released. An Unload with no
+# destroy function deletes the object. The order holds after a move or a reset.
 # See tests/unload_test.cpp.
 add_executable(gman_unload unload_test.cpp)
 target_link_libraries(gman_unload PRIVATE gman)

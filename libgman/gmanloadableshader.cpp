@@ -74,7 +74,7 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
 
-  shader = gman::Owned<GMANShader, gman::Unload<GMANShader>>(built, gman::Unload<GMANShader>(destroyShader, object));
+  shader = {built, gman::Unload<GMANShader>(destroyShader, object)};
 };
 
 GMANShader::ShaderType GMANLoadableShader::getType() const

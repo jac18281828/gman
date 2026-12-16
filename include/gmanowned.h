@@ -31,9 +31,10 @@ namespace gman {
 /*
  * GMAN ownership
  *
- * The one owner a primitive or a light has. A factory returns an Owned, the
- * world or the light manager takes one, and the owned object dies with its
- * owner. An empty Owned stands for a request that built nothing.
+ * The one owner a primitive, a light or a plugin object has. A factory
+ * returns an Owned, the world or the light manager takes one, and the owned
+ * object dies with its owner. An empty Owned stands for a request that built
+ * nothing.
  */
 
 // An owner of one T, destroying it when the owner goes. Destroy is the
