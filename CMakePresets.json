@@ -41,6 +41,54 @@
         "BUILD_TESTING": "OFF",
         "GMAN_LTO": "ON"
       }
+    },
+    {
+      "name": "windows",
+      "displayName": "windows (cl)",
+      "description": "Release build with cl for x64 on a Windows host. The generator is the newest installed Visual Studio unless -G names another Visual Studio generator.",
+      "binaryDir": "${sourceDir}/build-windows",
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "BUILD_TESTING": "OFF"
+      },
+      "environment": {
+        "CXXFLAGS": "-W4",
+        "CFLAGS": "-W4"
+      }
+    },
+    {
+      "name": "windows-clang-cl",
+      "displayName": "windows (clang-cl)",
+      "description": "Release build with clang-cl, the ClangCL toolset, for x64 on a Windows host. The generator is the newest installed Visual Studio unless -G names another Visual Studio generator.",
+      "binaryDir": "${sourceDir}/build-windows-clang-cl",
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "toolset": {
+        "value": "ClangCL",
+        "strategy": "set"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "BUILD_TESTING": "OFF"
+      },
+      "environment": {
+        "CXXFLAGS": "-W4",
+        "CFLAGS": "-W4"
+      }
     }
   ],
   "buildPresets": [
@@ -55,6 +103,26 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "windows",
+      "configurePreset": "windows",
+      "configuration": "Release",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "windows-clang-cl",
+      "configurePreset": "windows-clang-cl",
+      "configuration": "Release",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
     }
   ],
   "testPresets": [
