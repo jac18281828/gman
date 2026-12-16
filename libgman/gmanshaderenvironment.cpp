@@ -91,7 +91,6 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
   if (count == 0 || !nn) {
     return cl;
   }
-
   const auto frame = gman::tangentFrame(*nn);
   const auto x = static_cast<RtInt>(coordinateBits(P.getX()));
   const auto y = static_cast<RtInt>(coordinateBits(P.getY()));

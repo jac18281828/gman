@@ -64,11 +64,12 @@
 
 namespace gman {
 
-enum class LobeKind { lambert, ggx, mirror, dielectric };
+enum class LobeKind { lambert, diffuseTransmission, ggx, mirror, dielectric };
 
 // One lobe of a closure: a kind and the fields that kind reads. Every kind
 // reads kind.
 //   lambert     weight, the lobe's reflectance
+//   diffuseTransmission  weight, its transmitted diffuse reflectance
 //   ggx         weight, its reflectance; alpha, its width
 //   mirror      weight, its reflectance
 //   dielectric  weight, the factor on the reflection branch; transmitWeight,
@@ -112,6 +113,11 @@ public:
   // to [0, 1], a NaN channel to 0, so the lobe creates no energy. Past
   // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
   void addLambert(GMANColor const& reflectance);
+
+  // A cosine sampled Lambert lobe on the hemisphere opposite wo. Its weight
+  // clamps as addLambert's does. Past kMaxLobes, throws GMANError(RIE_LIMIT)
+  // and leaves the closure unchanged.
+  void addDiffuseTransmission(GMANColor const& transmittance);
 
   // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
   // visible normals. reflectance clamps as addLambert's does. alpha bounds

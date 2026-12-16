@@ -190,8 +190,8 @@ AttributeEnd
   (`gman --radiosity`) and `gmanpathtracer`.
 - **Geometry.** Polygons, the seven quadrics, and bilinear and bicubic patches under every renderer;
   NURBS patches under the z-buffer. Per-vertex `"N"` shades smoothly.
-- **Surfaces.** `matte`, `plastic`, `metal`, `shinymetal`, `glass`, `mirror` and `paintedplastic`,
-  which takes texture, opacity and normal maps.
+- **Surfaces.** `matte`, `translucent`, `plastic`, `metal`, `shinymetal`, `glass`, `mirror` and
+  `paintedplastic`, which takes texture, opacity and normal maps.
 - **Lights.** Ambient, distant, point, spot and area lights; a sphere, disk or polygon emits under
   both tracers.
 - **Imager.** `background`, which fills each pixel's uncovered part.
