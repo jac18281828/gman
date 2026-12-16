@@ -1,7 +1,6 @@
 # A digit-string literal beyond even `long`, in Clipping's far-plane float
-# slot. strtol saturates it at LONG_MAX, which itself exceeds RtInt's
-# range, so GMANRIBTokenize::parseNum's range check rejects it with
-# RIE_RANGE where it is tokenized, before nextFloat ever sees it --
+# slot. The literal exceeds RtInt's range, so GMANRIBTokenize::parseNum
+# raises RIE_RANGE where it is tokenized, before nextFloat is called.
 # nextFloat carries no RtInt bound of its own. See
 # clipping_float_slot_rtint_overflow.rib for the other former failure
 # range (a literal that fits `long` but not RtInt) reaching this same

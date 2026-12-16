@@ -1104,9 +1104,9 @@ set_tests_properties(paramclamp PROPERTIES
   LABELS render
   TIMEOUT 60)
 
-# A RIB integer narrows twice, unchecked, on its way to RtInt: the
-# tokenizer's strtol, then nextInt/toRtIntVector's own implicit
-# conversion. See tests/ribintegerbounds_test.cpp.
+# A RIB integer literal beyond RtInt's range raises RIE_RANGE in the
+# tokenizer; nextInt and toRtIntVector use the value as is. See
+# tests/ribintegerbounds_test.cpp.
 add_executable(gman_ribintegerbounds ribintegerbounds_test.cpp)
 target_link_libraries(gman_ribintegerbounds PRIVATE gman)
 
@@ -1367,6 +1367,14 @@ target_link_libraries(gman_ribctypeunsigned PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribctypeunsigned COMMAND gman_ribctypeunsigned)
 set_tests_properties(ribctypeunsigned PROPERTIES LABELS unit TIMEOUT 30)
+
+# GMANRIBTokenize::getNext parses an integer literal straight into RtInt. See
+# tests/ribintegerparse_test.cpp.
+add_executable(gman_ribintegerparse ribintegerparse_test.cpp)
+target_link_libraries(gman_ribintegerparse PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribintegerparse COMMAND gman_ribintegerparse)
+set_tests_properties(ribintegerparse PROPERTIES LABELS unit TIMEOUT 30)
 
 # Bilinear and bicubic Patch rasterization. See tests/patchnorender_test.cpp.
 add_executable(gman_patchnorender patchnorender_test.cpp)

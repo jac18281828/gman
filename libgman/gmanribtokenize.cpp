@@ -24,10 +24,12 @@
  */
 
 #include <cctype>
+#include <charconv>
 #include <cstdlib>
 #include <istream>
 #include <limits>
 #include <string>
+#include <system_error>
 #include <type_traits>
 
 #include <math.h>
@@ -438,6 +440,28 @@ RtFloat parseReal(char const* text, char** end) {
   }
 }
 
+enum class IntegerLiteral { Absent, InRange, OutOfRange };
+
+IntegerLiteral parseInteger(std::string const& text, RtInt& value) {
+  auto const* first = text.data();
+  auto const* const last = first + text.size();
+  if (first != last && *first == '+') {
+    ++first;
+    // from_chars accepts the "-5" in "+-5", which is no integer.
+    if (first != last && *first == '-') {
+      return IntegerLiteral::Absent;
+    }
+  }
+  const auto [end, status] = std::from_chars(first, last, value);
+  if (end != last) {
+    return IntegerLiteral::Absent;
+  }
+  if (status == std::errc::result_out_of_range) {
+    return IntegerLiteral::OutOfRange;
+  }
+  return status == std::errc() ? IntegerLiteral::InRange : IntegerLiteral::Absent;
+}
+
 } // namespace
 
 const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
@@ -454,37 +478,29 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
     buffer += c;
   }
 
-  // attempt to parse as a long int
-  char* endptr;
-  auto longIntValue = strtol(buffer.c_str(), &endptr, 10);
-  if (*endptr == '\0') {
-    // RtInt is the only destination a RIB integer ever narrows to; strtol's
-    // own saturation at LONG_MIN/LONG_MAX already falls outside this range,
-    // so one check here catches both an over-long literal and one that fits
-    // a long but not an RtInt.
-    if (longIntValue < std::numeric_limits<RtInt>::min() || longIntValue > std::numeric_limits<RtInt>::max()) {
-      auto error = GMANError(RIE_RANGE, RIE_ERROR,
-                             ("RIB integer literal \"" + buffer + "\" exceeds RtInt's range [" +
-                              std::to_string(std::numeric_limits<RtInt>::min()) + ", " +
-                              std::to_string(std::numeric_limits<RtInt>::max()) + "]")
-                                 .c_str());
-      error.setLocation({std::string(), line});
-      throw(error);
-    }
-    return GMANToken(static_cast<RtInt>(longIntValue));
-  } else {
-    char* floatEndPtr;
-    const auto floatValue = parseReal(buffer.c_str(), &floatEndPtr);
-    if (floatEndPtr != buffer.c_str()) {
-      return GMANToken(floatValue);
-    } else {
-      auto error = GMANError(RIE_BADFILE, RIE_WARNING, "Unparseable number");
-      error.setLocation({std::string(), line});
-      throw(error);
-    }
+  auto integerValue = RtInt{0};
+  const auto integer = parseInteger(buffer, integerValue);
+  if (integer == IntegerLiteral::InRange) {
+    return GMANToken(integerValue);
   }
-  // win32 requires return even if its unreached
-  return GMANToken(GMANToken::UNKNOWN);
+  if (integer == IntegerLiteral::OutOfRange) {
+    auto error = GMANError(RIE_RANGE, RIE_ERROR,
+                           ("RIB integer literal \"" + buffer + "\" exceeds RtInt's range [" +
+                            std::to_string(std::numeric_limits<RtInt>::min()) + ", " +
+                            std::to_string(std::numeric_limits<RtInt>::max()) + "]")
+                               .c_str());
+    error.setLocation({std::string(), line});
+    throw(error);
+  }
+
+  char* floatEndPtr;
+  const auto floatValue = parseReal(buffer.c_str(), &floatEndPtr);
+  if (floatEndPtr == buffer.c_str()) {
+    auto error = GMANError(RIE_BADFILE, RIE_WARNING, "Unparseable number");
+    error.setLocation({std::string(), line});
+    throw(error);
+  }
+  return GMANToken(floatValue);
 };
 
 void GMANRIBTokenize::consumeWhitespace(std::istream& ribFile) {

@@ -20,13 +20,11 @@
 
 /*
  * A RIB integer literal is bounded once, in GMANRIBTokenize::parseNum,
- * directly against RtInt's own range, where the token is built -- strtol's
- * own saturation at LONG_MIN/LONG_MAX already falls outside that range, so
- * the one check catches a literal that overflows `long` itself and one
- * that merely exceeds RtInt. GMANRIBParse::nextInt and
- * GMANRIBParse::TokenVector::toRtIntVector then take the token's value
- * directly; neither re-checks it. gman::InlineParse::get_size narrows a
- * Declare array size the same way, on its own path.
+ * which parses it straight into RtInt. A literal that overflows `long`
+ * itself and one that merely exceeds RtInt both raise RIE_RANGE there.
+ * GMANRIBParse::nextInt and GMANRIBParse::TokenVector::toRtIntVector use
+ * the token's value as is. gman::InlineParse::get_size narrows a Declare
+ * array size the same way, on its own path.
  *
  * sides_overflow.rib and generalpolygon_nverts_overflow.rib cover the
  * "fits `long`, not RtInt" former failure range (4294967297) in an integer
