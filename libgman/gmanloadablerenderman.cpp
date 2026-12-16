@@ -38,13 +38,13 @@ public:
 
   GMANRenderMan* load() {
     typedef GMANRenderMan* (*LoadRenderManFnc)();
-    LoadRenderManFnc loadRenderManFnc = reinterpret_cast<LoadRenderManFnc>(loadSymbol("GMANLoadRenderMan"));
+    const auto loadRenderManFnc = reinterpret_cast<LoadRenderManFnc>(loadSymbol("GMANLoadRenderMan"));
 
     if (loadRenderManFnc == nullptr) {
       throw GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing GMANLoadRenderMan.");
     }
 
-    GMANRenderMan* renderMan = loadRenderManFnc();
+    auto* const renderMan = loadRenderManFnc();
     if (renderMan == nullptr) {
       throw GMANError(RIE_SYSTEM, RIE_SEVERE, "GMANLoadRenderMan returned no RenderMan instance.");
     }
@@ -55,7 +55,7 @@ public:
 } // namespace
 
 GMANRenderMan* loadRenderMan(char const* path) {
-  RenderManLoader loader(path);
+  auto loader = RenderManLoader(path);
   return loader.load();
 }
 

@@ -61,7 +61,7 @@ Context::Context() { active = (GMANRenderMan*)RI_NULL; }
 // this call is untouched here, so it survives for RiContext to return to;
 // nothing falls back to rendering.
 RtVoid Context::activateRibWriter() {
-  std::unique_ptr<GMANRenderMan> loaded;
+  auto loaded = std::unique_ptr<GMANRenderMan>();
   try {
     loaded.reset(loadRenderMan(pluginFileName(kRibWriterToken).c_str()));
   } catch (GMANError&) {
