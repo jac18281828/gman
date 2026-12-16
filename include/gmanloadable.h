@@ -25,6 +25,9 @@
 
 #pragma once
 
+#include <string>
+#include <string_view>
+
 #include "gman/export.h"
 #include "ri.h"
 
@@ -37,6 +40,17 @@ typedef struct {
   const char* author;
   const char* description;
 } GMANLoadableObjectInfo;
+
+namespace gman {
+
+// The file name of the plugin for token on this platform: CMake's module
+// prefix, the token and CMake's module suffix, as in libmatte.so on Linux and
+// macOS and matte.dll on Windows. The token is not inspected: "plastic.so"
+// maps to the prefix, "plastic.so" and the suffix. Every plugin file name in
+// the tree comes from this function.
+GMAN_EXPORT std::string pluginFileName(std::string_view token);
+
+} // namespace gman
 
 /*
  * RenderMan API GMANLoadable

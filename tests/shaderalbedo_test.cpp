@@ -33,6 +33,7 @@
 #include "check.h"
 #include "checkertexture.h"
 #include "gmandictionary.h"
+#include "gmanloadable.h"
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
@@ -132,7 +133,7 @@ void checkMatteNaN() {
   GMANColor const want((RtFloat)0.0, (RtFloat)0.5, (RtFloat)0.4);
   GMANSurfaceEnv se;
   se.Cs = cs;
-  check(colorExactly(loadAlbedo("libmatte.so", GMANParameterList(), se), want),
+  check(colorExactly(loadAlbedo(gman::pluginFileName("matte"), GMANParameterList(), se), want),
         "matte: albedo maps a NaN Cs channel to exactly 0");
 }
 
@@ -221,7 +222,7 @@ void checkPlasticKsExcluded() {
   RtFloat const specularMagnitude = specularTerm.getRed() + specularTerm.getGreen() + specularTerm.getBlue();
   check(specularMagnitude > (RtFloat)0.0, "B Ks-excluded: se.specular(...) at this env is nonzero");
 
-  check(colorExactly(loadAlbedo("libplastic.so", kdAndKsParam(kd, ks), se), kdCs(kd, cs)),
+  check(colorExactly(loadAlbedo(gman::pluginFileName("plastic"), kdAndKsParam(kd, ks), se), kdCs(kd, cs)),
         "B Ks-excluded: plastic's albedo excludes the nonzero specular term at Ks = 0.8");
 }
 
@@ -236,7 +237,8 @@ void checkPaintedPlastic() {
   {
     GMANSurfaceEnv se;
     se.Cs = cs;
-    check(colorNear(loadAlbedo("libpaintedplastic.so", kdAndTextureParam(kd, std::string()), se), kdCs(kd, cs), kTol),
+    check(colorNear(loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(kd, std::string()), se),
+                    kdCs(kd, cs), kTol),
           "C: paintedplastic albedo with an empty texturename equals Kd*Cs, matching B's matte/plastic case");
   }
 
@@ -260,7 +262,8 @@ void checkPaintedPlastic() {
 
     GMANColor const want(kd * cs.getRed() * tex.getRed(), kd * cs.getGreen() * tex.getGreen(),
                          kd * cs.getBlue() * tex.getBlue());
-    check(colorNear(loadAlbedo("libpaintedplastic.so", kdAndTextureParam(kd, textureName), se), want, kTol),
+    check(colorNear(loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(kd, textureName), se), want,
+                    kTol),
           "C: paintedplastic albedo equals Kd*Cs*tex within tolerance, at (s, t) whose swap reads a different "
           "texel");
   }
@@ -271,7 +274,8 @@ void checkPaintedPlastic() {
     GMANColor const want((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
     GMANSurfaceEnv se;
     se.Cs = highCs;
-    check(colorExactly(loadAlbedo("libpaintedplastic.so", kdAndTextureParam(highKd, std::string()), se), want),
+    check(colorExactly(loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(highKd, std::string()), se),
+                       want),
           "paintedplastic: C albedo clamps a raw product above 1 to exactly 1");
   }
 
@@ -280,8 +284,10 @@ void checkPaintedPlastic() {
     GMANColor const want((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     GMANSurfaceEnv se;
     se.Cs = cs;
-    check(colorExactly(loadAlbedo("libpaintedplastic.so", kdAndTextureParam(negativeKd, std::string()), se), want),
-          "paintedplastic: C albedo clamps a raw negative product to exactly 0");
+    check(
+        colorExactly(
+            loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(negativeKd, std::string()), se), want),
+        "paintedplastic: C albedo clamps a raw negative product to exactly 0");
   }
 }
 
@@ -304,17 +310,17 @@ void checkBlackShader(std::string const& path, std::string const& name) {
 int main() {
   checkBaseDefault();
 
-  checkMatteOrPlastic("libmatte.so", "matte", (RtFloat)0.6);
+  checkMatteOrPlastic(gman::pluginFileName("matte"), "matte", (RtFloat)0.6);
   checkMatteNaN();
-  checkMatteOrPlastic("libplastic.so", "plastic", (RtFloat)0.7);
+  checkMatteOrPlastic(gman::pluginFileName("plastic"), "plastic", (RtFloat)0.7);
   checkPlasticKsExcluded();
 
   checkPaintedPlastic();
 
-  checkBlackShader("libmetal.so", "metal");
-  checkBlackShader("libshinymetal.so", "shinymetal");
-  checkBlackShader("libmirror.so", "mirror");
-  checkBlackShader("libglass.so", "glass");
+  checkBlackShader(gman::pluginFileName("metal"), "metal");
+  checkBlackShader(gman::pluginFileName("shinymetal"), "shinymetal");
+  checkBlackShader(gman::pluginFileName("mirror"), "mirror");
+  checkBlackShader(gman::pluginFileName("glass"), "glass");
 
   return checkSummary("albedo: the base default, each built-in shader's own diffuse reflectance, its clamp and its "
                       "exclusions");

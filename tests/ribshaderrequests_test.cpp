@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "check.h"
+#include "gmanloadable.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
@@ -91,7 +92,7 @@ void checkMissingShader(std::string const& gman, std::string const& renderer, st
         tag + ": names " + request.request + " \"" + request.missingShader + "\"");
   std::string const failure = request.request + " \"" + request.missingShader + "\" failed to load";
   std::string const reason =
-      failure + ": Unable to open shared object specified by: lib" + request.missingShader + ".so";
+      failure + ": Unable to open shared object specified by: " + gman::pluginFileName(request.missingShader);
   check(output.find(reason) != std::string::npos, tag + ": reports failed to load with its reason");
   check(output.find(failure + ";") == std::string::npos, tag + ": follows failed to load with no ; clause");
   check(output.find("SEVERE:") == std::string::npos, tag + ": reports no SEVERE");

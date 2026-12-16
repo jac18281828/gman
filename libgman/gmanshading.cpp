@@ -32,6 +32,7 @@
 #include "gmancolor.h"
 #include "gmanfinitecolor.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanloadable.h"
 #include "gmanloadableshader.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
@@ -71,7 +72,7 @@ namespace {
 // function-local statics hold the module and the aliasing shared_ptr for
 // the life of the process.
 std::shared_ptr<GMANSurfaceShader const> defaultSurfaceShader() {
-  static auto const module = std::make_shared<GMANLoadableShader>("libmatte.so", GMANParameterList());
+  static auto const module = std::make_shared<GMANLoadableShader>(pluginFileName("matte").c_str(), GMANParameterList());
   static auto const shader = std::shared_ptr<GMANSurfaceShader const>(module, module->getSurface());
   return shader;
 }

@@ -30,6 +30,7 @@
 
 #include "gmancontext.h"
 #include "gmanerror.h"
+#include "gmanloadable.h"
 #include "gmanloadablerenderman.h"
 #include "gmanrenderman.h"
 #include "gmanrendermanimpl.h"
@@ -40,7 +41,7 @@ namespace gman {
 namespace {
 
 char const* const kRibSuffix = ".rib";
-char const* const kRibWriterPlugin = "libgmanrib.so";
+char const* const kRibWriterToken = "gmanrib";
 
 // A name ending in ".rib" selects the RIB-writer plugin; any other name,
 // RI_NULL included, keeps the renderer.
@@ -62,7 +63,7 @@ Context::Context() { active = (GMANRenderMan*)RI_NULL; }
 RtVoid Context::activateRibWriter() {
   std::unique_ptr<GMANRenderMan> loaded;
   try {
-    loaded.reset(loadRenderMan(kRibWriterPlugin));
+    loaded.reset(loadRenderMan(pluginFileName(kRibWriterToken).c_str()));
   } catch (GMANError&) {
     active = (GMANRenderMan*)RI_NULL;
     throw;

@@ -36,6 +36,7 @@
 #include "check.h"
 #include "constantindirectconstants.h"
 #include "gmanindirectpass.h"
+#include "gmanloadable.h"
 #include "gmanlog.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
@@ -55,7 +56,7 @@ namespace {
 int constantIndirectLiveCount() {
   using LiveCountFn = int (*)();
   static LiveCountFn const fn = []() -> LiveCountFn {
-    auto* const handle = dlopen("libconstantindirect.so", RTLD_LAZY);
+    auto* const handle = dlopen(gman::pluginFileName("constantindirect").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -140,7 +141,8 @@ void checkCreateReturningNullWarns() {
   auto contents = std::ostringstream();
   contents << in.rdbuf();
   const auto log = contents.str();
-  check(log.find("libnullindirect.so") != std::string::npos, "the warning names libnullindirect.so");
+  const auto nullIndirectFile = gman::pluginFileName("nullindirect");
+  check(log.find(nullIndirectFile) != std::string::npos, "the warning names " + nullIndirectFile);
   check(log.find("GMANCreateIndirectPass returned null") != std::string::npos,
         "the warning says the create function returned null");
 }

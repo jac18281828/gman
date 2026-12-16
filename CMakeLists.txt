@@ -60,8 +60,8 @@ if(NOT GMAN_HAS_CXX20_FORMAT_JTHREAD)
   message(FATAL_ERROR "C++20 with <format>: GCC 13 or Clang 17 or newer")
 endif()
 
-# Plugins are dlopen'd by bare "lib<name>.so", so the loader must find them
-# beside the executable in the build tree.
+# Plugins load by the bare file name gman::pluginFileName composes, so the
+# loader must find them beside the executable in the build tree.
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
@@ -229,6 +229,7 @@ add_library(gman SHARED
   libgman/gmanoutputx11.cpp
   libgman/gmanparallel.cpp
   libgman/gmanparameterlist.cpp
+  libgman/gmanpluginfilename.cpp
   libgman/gmanpoint.cpp
   libgman/gmanpolygon.cpp
   libgman/gmanpolygonmesh.cpp
@@ -263,6 +264,14 @@ add_library(gman SHARED
   libgman/gmanvsperspective.cpp
   libgman/gmanwindowoutput.cpp
   libgman/gmanworld.cpp)
+
+# gman::pluginFileName composes a plugin's file name from the module prefix and
+# suffix CMake uses for this platform: lib and .so on Linux and macOS, nothing
+# and .dll on Windows. gman_add_plugin leaves both to CMake, so the built file
+# name and the name the loader opens come from the same two variables.
+set_source_files_properties(libgman/gmanpluginfilename.cpp PROPERTIES
+  COMPILE_DEFINITIONS
+    "GMAN_PLUGIN_PREFIX=\"${CMAKE_SHARED_MODULE_PREFIX}\";GMAN_PLUGIN_SUFFIX=\"${CMAKE_SHARED_MODULE_SUFFIX}\"")
 
 # libgman's export header; GMAN_EXPORT replaces the MSVC-era
 # GMANDLL/NOTGMANDLL macro maze.
@@ -407,9 +416,6 @@ target_include_directories(gman_raster PUBLIC
 function(gman_add_plugin target)
   add_library(${target} MODULE ${ARGN})
   target_link_libraries(${target} PRIVATE gman)
-  set_target_properties(${target} PROPERTIES
-    PREFIX "lib"
-    SUFFIX ".so")
 endfunction()
 
 gman_add_plugin(gman_zbuffer
@@ -484,8 +490,9 @@ if(GMAN_BUILD_RADIOSITY OR BUILD_TESTING)
 endif()
 
 # The token "radiosity" (Option "render" "string indirect" ["radiosity"])
-# opens "libradiosity.so" by gman::loadIndirectPass's bare-name rule,
-# hence OUTPUT_NAME "radiosity" rather than this target's name.
+# opens the file gman::pluginFileName("radiosity") names, by
+# gman::loadIndirectPass's bare-name rule, hence OUTPUT_NAME "radiosity"
+# rather than this target's name.
 if(GMAN_BUILD_RADIOSITY)
   gman_add_plugin(gman_radiosity
     renderers/radiosity/radiosityloader.cpp)
@@ -530,8 +537,9 @@ target_include_directories(gman_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman
 target_compile_definitions(gman_cli PRIVATE
   GMAN_PROJECT_VERSION="${PROJECT_VERSION}")
 
-# RiBegin dlopen's "lib<renderer>.so" by bare name, so the build tree itself
-# has to be on the runtime search path or no renderer ever loads.
+# RiBegin loads the renderer's plugin by the bare file name
+# gman::pluginFileName composes, so the build tree itself has to be on the
+# runtime search path or no renderer ever loads.
 set_target_properties(gman_cli gman PROPERTIES
   BUILD_RPATH "${CMAKE_BINARY_DIR}")
 

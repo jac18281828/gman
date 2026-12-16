@@ -49,7 +49,7 @@ std::string loadedLibraryName() {
   if (name == nullptr || *name == '\0') {
     throw GMANError(RIE_SYSTEM, RIE_SEVERE, "GMAN_CLONE_RENDERER names no renderer.");
   }
-  return "lib" + std::string(name) + ".so";
+  return gman::pluginFileName(name);
 }
 
 class CloneRenderer : public GMANRenderer {

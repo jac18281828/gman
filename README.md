@@ -56,10 +56,10 @@ installed `gman --version`, and on macOS clears the download quarantine from the
 - `libgman_raster`, the body, face and vertex model, the patch and polygon primitive factory and the
   polygon clipper that the z-buffer renderer uses.
 
-The renderers and shaders sit beside them as `lib<name>.so` plugins, which `gman` loads by
-name. On macOS a `lib<name>.so` in the directory you run `gman` from is loaded
-before any installed version, so run `gman` on macOS from a folder that holds no older or
-development build of gman.
+The renderers and shaders sit beside them as plugins, `lib<name>.so` on Linux and macOS and
+`<name>.dll` on Windows, which `gman` loads by name. On macOS a `lib<name>.so` in the directory you
+run `gman` from is loaded before any installed version, so run `gman` on macOS from a folder that
+holds no older or development build of gman.
 
 To build gman yourself and install it with CMake, see [Build from source](#build-from-source).
 
@@ -326,11 +326,12 @@ set_target_properties(gman_myshader PROPERTIES OUTPUT_NAME "myshader")
 Add `add_subdirectory(shaders/myshader)` beside the others in the root
 `CMakeLists.txt`.
 
-`Surface "myshader"` then loads `libmyshader.so`, the name `OUTPUT_NAME`
-gives it. The installed package exports no `gman_add_plugin`, but it ships
-`<gman/gmanshaderparams.h>`, whose helpers read a parameter by name, declared
+`Surface "myshader"` then loads `libmyshader.so` on Linux and macOS and
+`myshader.dll` on Windows, the name `OUTPUT_NAME` gives it. The installed package
+exports no `gman_add_plugin`, but it ships `<gman/gmanshaderparams.h>`, whose helpers
+read a parameter by name, declared
 or inline. An out-of-tree shader builds as a `MODULE` library linking
-`gman::gman`, with prefix `lib` and suffix `.so`, as
+`gman::gman`, with CMake's default module prefix and suffix, as
 `tests/install/CMakeLists.txt` does.
 
 ## Link gman from C

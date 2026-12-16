@@ -99,7 +99,7 @@ public:
 
 namespace gman {
 
-// Maps name to "lib" + name + ".so", with no inspection of name, resolves
+// Maps name to gman::pluginFileName(name), with no inspection of name, resolves
 // it and checks its type against expected. On success, returns the loaded
 // module. On any failure -- no module, no GMANLoadShader, no
 // GMANDestroyShader, a null shader, or the wrong type -- reports through

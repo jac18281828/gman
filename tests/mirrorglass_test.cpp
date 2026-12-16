@@ -629,8 +629,8 @@ void checkGlassReentrant(std::string const& glassPath) {
 } // namespace
 
 int main() {
-  std::string const mirrorPath = "libmirror.so";
-  std::string const glassPath = "libglass.so";
+  std::string const mirrorPath = gman::pluginFileName("mirror");
+  std::string const glassPath = gman::pluginFileName("glass");
 
   checkMirrorCi(mirrorPath);
   checkGlassCi(glassPath);

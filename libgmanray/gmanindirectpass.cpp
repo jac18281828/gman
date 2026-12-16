@@ -59,7 +59,7 @@ public:
 } // namespace
 
 IndirectPassPtr loadIndirectPass(std::string const& name) {
-  const auto path = "lib" + name + ".so";
+  const auto path = pluginFileName(name);
   try {
     auto module = IndirectPassModule(path.c_str());
     auto const create = reinterpret_cast<CreateFn>(module.loadSymbol(kCreateFnName));

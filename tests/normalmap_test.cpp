@@ -32,6 +32,7 @@
 #include "gmancolor.h"
 #include "gmandictionary.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanloadable.h"
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
@@ -160,7 +161,7 @@ GMANParameterList paintedParams(Setup const& setup) {
 class Card {
 public:
   explicit Card(Setup const& setup)
-      : params(paintedParams(setup)), loader("libpaintedplastic.so", params),
+      : params(paintedParams(setup)), loader(gman::pluginFileName("paintedplastic").c_str(), params),
         light(GMAN_LIGHT_DISTANT, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0), GMANPoint(), -setup.toLight) {
     env.P = GMANPoint((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     env.N = GMANNormal((RtFloat)0.0, (RtFloat)0.0, (RtFloat)1.0);

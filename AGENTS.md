@@ -78,6 +78,9 @@ scans the tree.
   `libgman/gmanparallel.cpp` and `libgman/gmanlog.cpp` alone may name a thread
   primitive; `custom-gman-thread-seam` enforces it.
 - libtiff: only `libgman/gmantiff.cpp` includes `<tiffio.h>` (`tests/` exempt).
+- Plugin file names: only `gman::pluginFileName` (`include/gmanloadable.h`) composes one, from CMake's
+  module prefix and suffix. No code spells `lib<name>.so` or `<name>.dll` for a plugin the build
+  produces, and `gman_add_plugin` sets no prefix or suffix.
 - Symbol visibility follows `BUILD_TESTING`. A test build exports every
   symbol, so tests reach internals; a build with tests off exports only what
   an export macro tags, and `release.yml` ships that build. A declaration

@@ -55,6 +55,7 @@
 #include "gmanimagerpass.h"
 #include "gmaninlineparse.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanloadable.h"
 #include "gmanloadablerenderer.h"
 #include "gmanlog.h"
 #include "gmanmath.h"
@@ -341,9 +342,7 @@ RtVoid GMANRenderManImpl::RiBegin(RtToken name) {
 
   //
   // Load the renderer from a shared object by name
-  auto objectName = std::string("lib");
-  objectName += name;
-  objectName += ".so";
+  const auto objectName = gman::pluginFileName(name);
   renderer = std::make_unique<GMANLoadableRenderer>(objectName.c_str());
   primitiveFactory = renderer->getPrimitiveFactory();
 

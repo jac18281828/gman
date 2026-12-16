@@ -28,8 +28,6 @@ target_link_libraries(consumer_all PRIVATE gman::gman gman::gman_ray gman::gman_
 # exported symbols are all an out-of-tree shader or renderer needs.
 add_library(shader_plugin MODULE shader_plugin.cpp)
 target_link_libraries(shader_plugin PRIVATE gman::gman)
-set_target_properties(shader_plugin PROPERTIES PREFIX "lib" SUFFIX ".so")
 
 add_library(renderer_plugin MODULE renderer_plugin.cpp)
 target_link_libraries(renderer_plugin PRIVATE gman::gman gman::gman_ray)
-set_target_properties(renderer_plugin PROPERTIES PREFIX "lib" SUFFIX ".so")

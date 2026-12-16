@@ -63,7 +63,7 @@ void resetRecorded() {
 int countingImagerLiveCount() {
   using LiveCountFn = int (*)();
   static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen("libcountingimager.so", RTLD_LAZY);
+    void* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -79,7 +79,7 @@ int countingImagerLiveCount() {
 int countingVolumeLiveCount() {
   using LiveCountFn = int (*)();
   static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen("libcountingvolume.so", RTLD_LAZY);
+    void* const handle = dlopen(gman::pluginFileName("countingvolume").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }

@@ -34,6 +34,7 @@
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
+#include "gmanloadable.h"
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
@@ -65,7 +66,7 @@ GMANParameterList floatParam(RtToken token, RtFloat value) {
 int countingShaderLiveCount() {
   using LiveCountFn = int (*)();
   static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen("libcountingshader.so", RTLD_LAZY);
+    void* const handle = dlopen(gman::pluginFileName("countingshader").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -244,7 +245,7 @@ void checkRefusalInProcess() {
   RtInt code = 0;
   std::string message;
   try {
-    GMANLoadableShader const loader("libnodestroyshader.so", GMANParameterList());
+    GMANLoadableShader const loader(gman::pluginFileName("nodestroyshader").c_str(), GMANParameterList());
   } catch (GMANError const& error) {
     threw = true;
     code = error.getCode();

@@ -45,6 +45,7 @@
 
 #include "check.h"
 #include "constantindirectconstants.h"
+#include "gmanloadable.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
@@ -167,8 +168,9 @@ void checkSphereFamily(std::string const& gman, std::string const& ribDir) {
   checkPixelIdentical(nosuchpass.image, none.image, "sphere family: nosuchpass matches the baseline");
   checkPixelIdentical(cleared.image, none.image, "sphere family: cleared matches the baseline");
 
-  check(nosuchpass.result.output.find("libnosuchpass.so") != std::string::npos,
-        "sphere family: nosuchpass's own run names libnosuchpass.so");
+  const auto nosuchpassFile = gman::pluginFileName("nosuchpass");
+  check(nosuchpass.result.output.find(nosuchpassFile) != std::string::npos,
+        "sphere family: nosuchpass's own run names " + nosuchpassFile);
 }
 
 // An undeclared token beside indirect must not reach parameter-list

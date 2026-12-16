@@ -57,7 +57,7 @@ static void check(int ok, const char* what) {
 
 int main(int argc, char** argv) {
   if (argc != 2) {
-    fprintf(stderr, "usage: %s <path-to-libgmanrib.so>\n", argv[0]);
+    fprintf(stderr, "usage: %s <path-to-gmanrib-plugin>\n", argv[0]);
     return 1;
   }
   const char* pluginPath = argv[1];

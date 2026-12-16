@@ -39,6 +39,7 @@
 
 #include "check.h"
 #include "gmanerror.h"
+#include "gmanloadable.h"
 #include "gmanrendermanimpl.h"
 #include "ri.h"
 
@@ -64,7 +65,7 @@ struct Probe {
 };
 
 Probe openProbe() {
-  auto* const handle = dlopen("libworldprobe.so", RTLD_LAZY);
+  auto* const handle = dlopen(gman::pluginFileName("worldprobe").c_str(), RTLD_LAZY);
   auto probe = Probe();
   if (handle == nullptr) {
     return probe;

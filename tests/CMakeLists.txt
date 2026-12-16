@@ -1394,6 +1394,18 @@ target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
 add_test(NAME ribrequestcase COMMAND gman_ribrequestcase)
 set_tests_properties(ribrequestcase PROPERTIES LABELS unit TIMEOUT 30)
 
+# gman::pluginFileName against the file names the plugin targets build. See
+# tests/pluginfilename_test.cpp.
+add_executable(gman_pluginfilename pluginfilename_test.cpp)
+target_link_libraries(gman_pluginfilename PRIVATE gman)
+
+add_test(NAME pluginfilename
+  COMMAND gman_pluginfilename
+          gmanzbuffer $<TARGET_FILE_NAME:gman_zbuffer>
+          matte $<TARGET_FILE_NAME:gman_matte>
+          gmanrib $<TARGET_FILE_NAME:gman_rib>)
+set_tests_properties(pluginfilename PROPERTIES LABELS unit TIMEOUT 30)
+
 # Bilinear and bicubic Patch rasterization. See tests/patchnorender_test.cpp.
 add_executable(gman_patchnorender patchnorender_test.cpp)
 target_link_libraries(gman_patchnorender PRIVATE gman TIFF::TIFF)
@@ -5526,6 +5538,8 @@ add_test(NAME install
           -D "GMAN_BINDIR=${CMAKE_INSTALL_BINDIR}"
           -D "GMAN_LIBDIR=${CMAKE_INSTALL_LIBDIR}"
           -D "GMAN_VERSION=${PROJECT_VERSION}"
+          -D "GMAN_PLUGIN_PREFIX=${CMAKE_SHARED_MODULE_PREFIX}"
+          -D "GMAN_PLUGIN_SUFFIX=${CMAKE_SHARED_MODULE_SUFFIX}"
           -D "GMAN_GENERATOR=${CMAKE_GENERATOR}"
           -D "GMAN_C_COMPILER=${CMAKE_C_COMPILER}"
           -D "GMAN_CXX_COMPILER=${CMAKE_CXX_COMPILER}"

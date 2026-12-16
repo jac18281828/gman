@@ -18,6 +18,8 @@ foreach(var
     GMAN_BINDIR
     GMAN_LIBDIR
     GMAN_VERSION
+    GMAN_PLUGIN_PREFIX
+    GMAN_PLUGIN_SUFFIX
     GMAN_GENERATOR
     GMAN_C_COMPILER
     GMAN_CXX_COMPILER
@@ -254,20 +256,20 @@ foreach(renderer IN LISTS GMAN_SMOKE_RENDERERS)
 endforeach()
 
 # The prefix installs exactly the renderers the smoke rows render. A
-# renderer's file is libgman and a lower-case letter, then the rest
-# (libgmanzbuffer.so, libgmanraytracer.so, libgmanpathtracer.so); the RIB
-# writer, libgmanrib.so, is the one other file of that form and no renderer.
+# renderer's file holds gman and a lower-case letter, then the rest, between
+# the plugin prefix and suffix (gmanzbuffer, gmanraytracer, gmanpathtracer);
+# the RIB writer, gmanrib, is the one other file of that form and no renderer.
 # A renderer named otherwise escapes this check. A difference fails the step,
 # each name carrying its sign: "+" installed and no row renders it, "-" a row
 # names it and it is not installed.
 file(GLOB GMAN_INSTALLED_RENDERER_FILES LIST_DIRECTORIES false
   RELATIVE "${GMAN_PREFIX}/${GMAN_LIBDIR}"
-  "${GMAN_PREFIX}/${GMAN_LIBDIR}/libgman[a-z]*.so")
-list(REMOVE_ITEM GMAN_INSTALLED_RENDERER_FILES libgmanrib.so)
+  "${GMAN_PREFIX}/${GMAN_LIBDIR}/${GMAN_PLUGIN_PREFIX}gman[a-z]*${GMAN_PLUGIN_SUFFIX}")
+list(REMOVE_ITEM GMAN_INSTALLED_RENDERER_FILES "${GMAN_PLUGIN_PREFIX}gmanrib${GMAN_PLUGIN_SUFFIX}")
 
 set(GMAN_SMOKE_RENDERER_FILES "")
 foreach(renderer IN LISTS GMAN_SMOKE_RENDERERS)
-  list(APPEND GMAN_SMOKE_RENDERER_FILES "lib${renderer}.so")
+  list(APPEND GMAN_SMOKE_RENDERER_FILES "${GMAN_PLUGIN_PREFIX}${renderer}${GMAN_PLUGIN_SUFFIX}")
 endforeach()
 
 set(GMAN_RENDERER_DIFFERENCES "")
@@ -277,7 +279,7 @@ gman_append_signed_differences(GMAN_RENDERER_DIFFERENCES
 if(GMAN_RENDERER_DIFFERENCES)
   message(FATAL_ERROR
     "step 2 (smoke): the installed renderers differ from the smoke rows:${GMAN_RENDERER_DIFFERENCES}\n"
-    "A renderer's file is libgman followed by a lower-case letter, as in libgmanzbuffer.so; "
+    "A renderer's file holds gman followed by a lower-case letter, as in ${GMAN_PLUGIN_PREFIX}gmanzbuffer${GMAN_PLUGIN_SUFFIX}; "
     "this check finds renderers by that name, so a renderer named otherwise escapes it.")
 endif()
 
@@ -327,7 +329,7 @@ gman_check_image("step 3 (consumer): consumer_all"
   "${GMAN_CONSUMER_ALL_DIR}/consumer_all.tif" ${GMAN_SMOKE_WIDTH} ${GMAN_SMOKE_HEIGHT} LIT)
 
 foreach(plugin shader_plugin renderer_plugin)
-  set(GMAN_PLUGIN_FILE "${GMAN_CONSUMER_BUILD_DIR}/lib${plugin}.so")
+  set(GMAN_PLUGIN_FILE "${GMAN_CONSUMER_BUILD_DIR}/${GMAN_PLUGIN_PREFIX}${plugin}${GMAN_PLUGIN_SUFFIX}")
   if(NOT EXISTS "${GMAN_PLUGIN_FILE}")
     message(FATAL_ERROR "step 3 (consumer): ${GMAN_PLUGIN_FILE} was not built")
   endif()

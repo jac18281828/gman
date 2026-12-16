@@ -129,7 +129,7 @@ std::string const& nounPhraseFor(GMANShader::ShaderType type) {
 std::unique_ptr<GMANLoadableShader> resolveLoadableShader(std::string const& requestName, std::string const& name,
                                                           GMANParameterList const& parameters,
                                                           GMANShader::ShaderType expected) {
-  const auto objectName = "lib" + name + ".so";
+  const auto objectName = pluginFileName(name);
   try {
     auto resolved = std::make_unique<GMANLoadableShader>(objectName.c_str(), parameters);
     if (resolved->getType() != expected) {
