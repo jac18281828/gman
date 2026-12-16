@@ -152,10 +152,12 @@ private:
  *
  * Units are the ray tracer's shading units. H, a side's incident shading
  * irradiance, is what GMANSurfaceEnv::diffuse returns and a shader scales
- * by Kd * Cs; rho is a side's diffuse reflectance per channel; B = rho * H
- * is its radiosity. A surface of radiosity B adds B * F to a receiver's
- * H, F the point-to-area form factor. In a closed enclosure of uniform rho
- * and direct H_d, H = H_d / (1 - rho).
+ * by Kd * Cs; rho is a side's diffuse reflectance per channel and tau its
+ * diffuse transmittance, the fraction of the light arriving on a side that
+ * leaves by the opposite side; B = rho * H is its radiosity. A surface of
+ * radiosity B adds B * F to a receiver's H, F the point-to-area form factor.
+ * In a closed enclosure of uniform rho, no tau and direct H_d, H = H_d / (1 -
+ * rho).
  *
  * Every element is two-sided: front along its normal, back against it,
  * each with its own H_d, H, B and unshot radiosity. A side's H_d is
@@ -181,10 +183,16 @@ private:
  *
  * Each shot takes the side of largest unshot power, max-channel(unshot) *
  * A_i, ties to the lowest element and then front, zeroes its unshot and
- * adds U * F to every receiver side's H and rho * U * F to its B and
- * unshot. The solve stops once total unshot power falls to kConvergence
- * of the total direct power, sum max-channel(rho H_d) A_i, which in a
- * closed enclosure bounds the relative error left in H_ind; or after
+ * adds U * F to every receiver side's H, rho * U * F to its B and unshot,
+ * and tau * U * F to the unshot of its opposite side, so a diffuse
+ * transmitting element passes the indirect light it receives on to the far
+ * side. The initial unshot is rho * H_d alone: the direct pass shadows
+ * through 1 - Os and evaluates no shader, and the ray tracer's shadow ray
+ * already delivers the direct light a diffuse sheet passes, so seeding
+ * tau * H_d would count that light twice. The solve stops once total unshot
+ * power falls to kConvergence of the total direct power, sum
+ * max-channel(rho H_d) A_i, which in a closed enclosure bounds the relative
+ * error left in H_ind; or after
  * kMaxShotsPerSide shots per side in total, reported by reachedShotCap.
  * With no direct power it shoots nothing, and every H_ind is 0.
  *
@@ -198,9 +206,9 @@ private:
  * gman::parallelFor. A receiver's body writes only its own two sides' H
  * and unshot, once per shot, and sums its samples in a fixed order, so the
  * solution depends only on the mesh's element and node order, and is the
- * same at any worker count. GMANError on a reflectance count other than the
- * mesh's element count, a channel outside [0, 1], or a sample count that
- * is not a perfect square with an even root.
+ * same at any worker count. GMANError on a reflectance or transmittance count
+ * other than the mesh's element count, a channel of either outside [0, 1], or
+ * a sample count that is not a perfect square with an even root.
  */
 class GMANRadiositySolver {
 public:
@@ -232,9 +240,18 @@ public:
   // beginning "Radiosity: trace:": the shot's number, the shooter's side index,
   // its share of the unshot power before it, that unshot power as a fraction
   // of the direct power, and the seconds the shot took.
+  //
+  // A solve given no transmittance answers as one given a black tau for
+  // every element.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
                               RtInt workers = 0, bool progress = false,
+                              std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
+
+  // The solve with transmittance, each element's tau, one per element.
+  GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                              std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
+                              std::size_t samples = kDefaultSamples, RtInt workers = 0, bool progress = false,
                               std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
 
 private:
@@ -256,12 +273,13 @@ private:
 
   // Fires shooterSide's shot at every receiver element (the shooter itself
   // included when it shoots to itself), adding dH to each receiver side's
-  // irradiance and rho * dH to its unshot.
+  // irradiance, rho * dH to its unshot and tau * dH to the unshot of the
+  // opposite side.
   static void fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                        std::vector<gman::RadiosityReceiver> const& receivers, std::vector<bool> const& shootsItself,
-                       std::vector<GMANColor> const& reflectance, std::size_t samples, std::size_t shooterSide,
-                       GMANColor const& shot, GMANRadiositySolution& solution, std::vector<GMANColor>& unshot,
-                       RtInt workers);
+                       std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
+                       std::size_t samples, std::size_t shooterSide, GMANColor const& shot,
+                       GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, RtInt workers);
 
   // H_ind = H - H_d per side, and each node side's A_i-weighted mean
   // H_ind, once the solve is complete.

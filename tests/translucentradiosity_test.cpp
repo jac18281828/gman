@@ -23,7 +23,11 @@
  * room lit by one spotlight aimed at the floor, so the wall receives indirect
  * light alone. Under gmanraytracer with the radiosity pass the centre of the
  * wall reads what a matte wall of Kd 1 reads in its place, within one 8-bit
- * level, and what it reads is lit.
+ * level, and what it reads is lit. tests/rib/translucent_sheet_lit_panel.rib,
+ * which puts a translucent sheet between a distant light and a receiver and
+ * gives the pass direct power to solve, reads the same under the pass as
+ * without it: the pass transmits indirect light only, so the light the sheet
+ * passes from the lamp counts once.
  */
 
 #include <cstdio>
@@ -38,6 +42,10 @@
 namespace {
 
 constexpr double kLitReading = 50.0;
+constexpr double kKt = 0.5;
+constexpr double kLightIntensity = 0.8;
+constexpr double kSheetHalfWidth = 200.0;
+constexpr double kSheetDistance = 5.5;
 const std::string kRenderer = "gmanraytracer";
 
 void checkIndirectReflection(std::string const& gman, std::string const& ribDir) {
@@ -54,6 +62,25 @@ void checkIndirectReflection(std::string const& gman, std::string const& ribDir)
                                                        ", the matte wall's " + translucenttest::describe(expected));
 }
 
+double coveredFraction() {
+  const auto halfWidthSquared = kSheetHalfWidth * kSheetHalfWidth;
+  return halfWidthSquared / (halfWidthSquared + kSheetDistance * kSheetDistance);
+}
+
+void checkSingleCount(std::string const& gman, std::string const& ribDir) {
+  const auto radiosity =
+      translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_sheet_lit_panel", {"--radiosity"});
+  if (!radiosity.image.ok) {
+    return;
+  }
+  const auto level = kKt * kLightIntensity * coveredFraction() * translucenttest::kEightBitSteps;
+  const auto actual = translucenttest::centreMean(radiosity.image);
+  const auto expected = translucenttest::ChannelMean{level, level, level};
+  check(translucenttest::nearTo(actual, expected), "under the radiosity pass the receiver behind a sheet reads " +
+                                                       translucenttest::describe(actual) + ", expected " +
+                                                       translucenttest::describe(expected));
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -65,6 +92,8 @@ int main(int argc, char* argv[]) {
   const std::string ribDir = argv[2];
 
   checkIndirectReflection(gman, ribDir);
+  checkSingleCount(gman, ribDir);
 
-  return checkSummary("a translucent surface reflects radiosity's indirect light as a matte surface does");
+  return checkSummary("a translucent surface reflects radiosity's indirect light as a matte surface does, and the pass "
+                      "adds none of the light a sheet passes from a lamp");
 }

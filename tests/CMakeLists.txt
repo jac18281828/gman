@@ -6162,7 +6162,8 @@ endif()
 # tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a room lit by
 # one spotlight aimed at the floor, so the wall receives indirect light alone: under
 # gmanraytracer with the radiosity pass it reads what translucent_indirect_matte.rib's
-# matte wall reads. See tests/translucentradiosity_test.cpp.
+# matte wall reads. tests/rib/translucent_sheet_lit_panel.rib reads under the pass what it
+# reads without it. See tests/translucentradiosity_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
   add_executable(gman_translucentradiosity translucentradiosity_test.cpp)
   target_link_libraries(gman_translucentradiosity PRIVATE gman TIFF::TIFF)

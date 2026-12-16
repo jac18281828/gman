@@ -21,7 +21,7 @@
 /*
  * GMANRadiositySolver against analytic answers: a closed sphere lit from
  * inside, form-factor closure in a cube, transmission through a
- * translucent square, two-sided squares, a sphere lit from outside beside
+ * translucent square, diffuse transmission through a panel, two-sided squares, a sphere lit from outside beside
  * a floor, bitwise identity across worker counts, a solve that stops at
  * the shot cap, and the fit that predicts a solve's shots from its unshot
  * power. With --scaling it skips every check and times a solve at one
@@ -116,6 +116,18 @@ constexpr RtFloat kSquareMaxEdge = 0.5f;
 // its value with the middle square absent: the same rays, scaled exactly,
 // so float rounding only.
 constexpr double kTransmissionTolerance = 1e-4;
+
+// ---- Diffuse transmission through a panel ----
+
+// Receiver C's mean H_ind with panel tau against tau times its value at tau 1. The solve
+// stops within kConvergence of the direct power, and the order of shots varies with tau.
+constexpr double kPanelTolerance = 1e-3;
+
+// The panel's tau for the proportional and the per-channel checks.
+constexpr RtFloat kPanelHalfTau = 0.5f;
+constexpr RtFloat kPanelTintRed = 0.25f;
+constexpr RtFloat kPanelTintGreen = 0.5f;
+constexpr RtFloat kPanelTintBlue = 1.0f;
 
 // ---- Two sides ----
 
@@ -497,6 +509,77 @@ void testTransmission() {
         "transmission: Os (0.25, 0.5, 1) scales each channel by 1 - Os");
 }
 
+struct PanelSolve {
+  GMANRadiositySolution solution;
+  GMANColor receiverIndirect;
+};
+
+// Square A (z = 5, rho 0.5, lit), a larger panel (z = 6, rho 0, tau given, unlit) covering every segment from A to
+// receiver C (z = 7, rho 0, unlit). Light reaches C only as indirect light that the panel transmits. C's mean H_ind
+// is on the side facing the panel. withTransmittance false solves through the overload that gives none.
+PanelSolve solveBehindPanel(GMANColor const& tau, bool withTransmittance) {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.25f), 1.0);
+  auto builder = gman::WorldBuilder();
+  auto squareAOwner = polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light}));
+  auto* const squareA = squareAOwner.get();
+  auto panelOwner = polygon(squareXY(-0.5, 1.5, -0.5, 1.5, 6), opaqueAppearance({}));
+  auto* const panel = panelOwner.get();
+  auto receiverOwner = polygon(squareXY(0, 1, 0, 1, 7), opaqueAppearance({}));
+  builder.add(std::move(squareAOwner));
+  builder.add(std::move(panelOwner));
+  builder.add(std::move(receiverOwner));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kSquareMaxEdge);
+
+  const auto endA = runEnd(mesh, 0, squareA);
+  const auto endPanel = runEnd(mesh, endA, panel);
+  auto reflectance = std::vector<GMANColor>(mesh.getElementCount(), GMANColor(0.0f, 0.0f, 0.0f));
+  auto transmittance = reflectance;
+  for (auto e = std::size_t{0}; e < endA; ++e) {
+    reflectance[e] = GMANColor(0.5f, 0.5f, 0.5f);
+  }
+  for (auto e = endA; e < endPanel; ++e) {
+    transmittance[e] = tau;
+  }
+  const auto solution = withTransmittance ? GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance)
+                                          : GMANRadiositySolver().solve(mesh, occluder, reflectance);
+  report("panel", solution);
+
+  const auto facingPanel = GMANPoint(0.5f, 0.5f, 6.0f);
+  const auto receiverIndirect = areaMean(solution, endPanel, mesh.getElementCount(), [&](std::size_t e) {
+    return solution.getIndirect(e, sideFacing(mesh, e, facingPanel));
+  });
+  return {solution, receiverIndirect};
+}
+
+void testDiffuseTransmission() {
+  const auto full = solveBehindPanel(GMANColor(1.0f, 1.0f, 1.0f), true).receiverIndirect;
+  const auto half = solveBehindPanel(GMANColor(kPanelHalfTau, kPanelHalfTau, kPanelHalfTau), true).receiverIndirect;
+  const auto tinted =
+      solveBehindPanel(GMANColor(kPanelTintRed, kPanelTintGreen, kPanelTintBlue), true).receiverIndirect;
+  const auto none = solveBehindPanel(GMANColor(0.0f, 0.0f, 0.0f), true);
+  const auto omitted = solveBehindPanel(GMANColor(1.0f, 1.0f, 1.0f), false);
+
+  std::printf("panel: full=%.6g half=%.6g tinted=(%.6g, %.6g, %.6g) none=%.6g\n", full.getRed(), half.getRed(),
+              tinted.getRed(), tinted.getGreen(), tinted.getBlue(), none.receiverIndirect.getRed());
+  check(full.getRed() > 0, "panel: receiver C gains indirect irradiance through a panel of tau 1");
+  check(relativeError(half.getRed(), kPanelHalfTau * full.getRed()) < kPanelTolerance,
+        "panel: a panel of tau 0.5 passes half of what tau 1 passes");
+  check(relativeError(tinted.getRed(), kPanelTintRed * full.getRed()) < kPanelTolerance &&
+            relativeError(tinted.getGreen(), kPanelTintGreen * full.getGreen()) < kPanelTolerance &&
+            relativeError(tinted.getBlue(), kPanelTintBlue * full.getBlue()) < kPanelTolerance,
+        "panel: a panel of tau (0.25, 0.5, 1) scales each channel by its tau");
+  const auto dark = none.receiverIndirect;
+  check(dark.getRed() == 0 && dark.getGreen() == 0 && dark.getBlue() == 0,
+        "panel: with tau 0 receiver C gains no irradiance");
+  check(solutionsBitwiseEqual(omitted.solution, none.solution),
+        "panel: a solve given no transmittance is bitwise a solve given black");
+}
+
 struct LitSquare {
   GMANRadiositySide litSide = GMANRadiositySide::front;
   double litMeanDirect = 0;
@@ -767,6 +850,17 @@ bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std
   return false;
 }
 
+// True when solve throws GMANError for this transmittance beside a valid reflectance.
+bool rejectsTransmittance(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                          std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance) {
+  try {
+    GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance);
+  } catch (GMANError const&) {
+    return true;
+  }
+  return false;
+}
+
 void testRejectsBadInput() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 6.0f), 1.0);
   auto builder = gman::WorldBuilder();
@@ -793,6 +887,18 @@ void testRejectsBadInput() {
         "bad input: a reflectance channel outside [0, 1] throws");
   check(rejects(mesh, occluder, valid, 9) && rejects(mesh, occluder, valid, 15) && rejects(mesh, occluder, valid, 0),
         "bad input: a sample count that is not a square of an even root throws");
+
+  const auto noTransmission = uniformReflectance(count, 0.0);
+  auto transmitsTooMuch = noTransmission;
+  transmitsTooMuch[1] = GMANColor(0.5f, 1.5f, 0.5f);
+  auto transmitsNegative = noTransmission;
+  transmitsNegative[0] = GMANColor(0.5f, 0.5f, -0.1f);
+  check(!rejectsTransmittance(mesh, occluder, valid, noTransmission), "bad input: a valid transmittance solves");
+  check(rejectsTransmittance(mesh, occluder, valid, uniformReflectance(count + 1, 0.0)),
+        "bad input: a transmittance count mismatch throws");
+  check(rejectsTransmittance(mesh, occluder, valid, transmitsTooMuch) &&
+            rejectsTransmittance(mesh, occluder, valid, transmitsNegative),
+        "bad input: a transmittance channel outside [0, 1] throws");
 }
 
 // A closed box of polygons lit by a point light inside it, a sphere that
@@ -1110,6 +1216,7 @@ int main(int argc, char** argv) {
   testClosedSphere();
   testCubeClosure();
   testTransmission();
+  testDiffuseTransmission();
   testTwoSides();
   testLitFromOutside();
   testPredictedShots();

@@ -1097,6 +1097,13 @@ one 8-bit level. The block ends on a `Sphere` outside the frame, which follows t
 The sheet fixture with the sheet at `Opacity` 0.5. The receiver reads `E * ((1 - Os) + Os * Kt) * F` = 152.9 of 255
 under both renderers. Registered in `tests/translucentshadow_test.cpp`. Not third-party.
 
+## translucent_sheet_lit_panel.rib
+
+The sheet fixture with a lit white matte panel 90 units off axis, out of frame and facing the light, which gives the
+radiosity pass direct power to solve without lighting anything else. Under `gman -r gmanraytracer --radiosity` the
+receiver reads 101.9 of 255 as it does without the pass: the pass transmits indirect light only, so the light the sheet
+passes from the lamp counts once. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
+
 ## translucent_sheet_kt0.rib
 
 The sheet fixture with `Kt` 0. The receiver reads 0 under both renderers. Registered in

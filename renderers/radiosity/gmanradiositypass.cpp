@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "gmanbbox.h"
+#include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
@@ -145,6 +146,19 @@ std::vector<GMANColor> elementReflectance(GMANRadiosityMesh const& mesh, GMANMat
   return reflectance;
 }
 
+// Every element's diffuse transmittance: gman::bsdf's tauD at elementSurfacePoint, through the element
+// primitive's appearance, unclamped, so GMANRadiositySolver::solve's transmittance check rejects a
+// shader whose lobes transmit more than they receive.
+std::vector<GMANColor> elementTransmittance(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
+  auto transmittance = std::vector<GMANColor>(mesh.getElementCount());
+  for (auto element = std::size_t{0}; element < transmittance.size(); ++element) {
+    auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
+    const auto point = elementSurfacePoint(mesh, element);
+    transmittance[element] = gman::bsdf(appearance, point, cameraToWorld).tauD();
+  }
+  return transmittance;
+}
+
 // The whole seconds since start, as gman::formatDuration writes them.
 std::string elapsedSince(std::chrono::steady_clock::time_point start) {
   return gman::formatDuration(
@@ -203,10 +217,11 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
     setup.meshed(mesh.getElementCount());
 
     const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
+    const auto transmittance = elementTransmittance(mesh, options.getCameraToWorld());
     setup.reflected(reflectance.size());
 
-    solution =
-        GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 0, progress);
+    solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance,
+                                           GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
     warning("Radiosity: {}; the frame renders with no indirect light.", error.getMessage());

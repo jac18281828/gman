@@ -399,14 +399,19 @@ std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance,
   return indirect;
 }
 
-void checkReflectance(GMANRadiosityMesh const& mesh, std::vector<GMANColor> const& reflectance) {
-  if (reflectance.size() != mesh.getElementCount()) {
-    throw GMANError(RIE_CONSISTENCY, RIE_ERROR, "radiosity: one reflectance per element");
+// Throws unless values holds one color per element, each channel in [0, 1]; quantity names the
+// values in the message.
+void checkPerElementColors(GMANRadiosityMesh const& mesh, std::vector<GMANColor> const& values,
+                           std::string_view quantity) {
+  if (values.size() != mesh.getElementCount()) {
+    const auto message = std::format("radiosity: one {} per element", quantity);
+    throw GMANError(RIE_CONSISTENCY, RIE_ERROR, message.c_str());
   }
-  for (auto const& rho : reflectance) {
-    for (const auto channel : {rho.getRed(), rho.getGreen(), rho.getBlue()}) {
+  for (auto const& value : values) {
+    for (const auto channel : {value.getRed(), value.getGreen(), value.getBlue()}) {
       if (!(channel >= 0 && channel <= 1)) {
-        throw GMANError(RIE_RANGE, RIE_ERROR, "radiosity: reflectance channels lie in [0, 1]");
+        const auto message = std::format("radiosity: {} channels lie in [0, 1]", quantity);
+        throw GMANError(RIE_RANGE, RIE_ERROR, message.c_str());
       }
     }
   }
@@ -664,8 +669,9 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
 void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                    std::vector<gman::RadiosityReceiver> const& receivers,
                                    std::vector<bool> const& shootsItself, std::vector<GMANColor> const& reflectance,
-                                   std::size_t samples, std::size_t shooterSide, GMANColor const& shot,
-                                   GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, RtInt workers) {
+                                   std::vector<GMANColor> const& transmittance, std::size_t samples,
+                                   std::size_t shooterSide, GMANColor const& shot, GMANRadiositySolution& solution,
+                                   std::vector<GMANColor>& unshot, RtInt workers) {
   const auto element = shooterSide / 2;
   auto const shootingSide = static_cast<GMANRadiositySide>(shooterSide % 2);
   const auto shooterSamples = gman::placeRadiositySamples(mesh, element, solution.areas[element], samples);
@@ -681,6 +687,8 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
           const auto gained = shot * factors[arrival];
           solution.irradiance[2 * receiver + arrival] = solution.irradiance[2 * receiver + arrival] + gained;
           unshot[2 * receiver + arrival] = unshot[2 * receiver + arrival] + reflectance[receiver] * gained;
+          const auto opposite = 1 - arrival;
+          unshot[2 * receiver + opposite] = unshot[2 * receiver + opposite] + transmittance[receiver] * gained;
         }
       },
       workers);
@@ -697,7 +705,17 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
                                                  std::vector<GMANColor> const& reflectance, std::size_t samples,
                                                  RtInt workers, bool progress,
                                                  std::chrono::duration<gman::WideReal> heartbeat) const {
-  checkReflectance(mesh, reflectance);
+  const auto opaque = std::vector<GMANColor>(mesh.getElementCount());
+  return solve(mesh, occluder, reflectance, opaque, samples, workers, progress, heartbeat);
+}
+
+GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                                                 std::vector<GMANColor> const& reflectance,
+                                                 std::vector<GMANColor> const& transmittance, std::size_t samples,
+                                                 RtInt workers, bool progress,
+                                                 std::chrono::duration<gman::WideReal> heartbeat) const {
+  checkPerElementColors(mesh, reflectance, "reflectance");
+  checkPerElementColors(mesh, transmittance, "transmittance");
   sampleRoot(samples);
 
   const auto elementCount = mesh.getElementCount();
@@ -736,7 +754,8 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
     const auto shot = unshot[pick.side];
     trace.begin();
     unshot[pick.side] = GMANColor();
-    fireShot(mesh, occluder, receivers, shootsItself, reflectance, samples, pick.side, shot, solution, unshot, workers);
+    fireShot(mesh, occluder, receivers, shootsItself, reflectance, transmittance, samples, pick.side, shot, solution,
+             unshot, workers);
     ++solution.shotCount;
     trace.fired(solution.shotCount, pick, shot, solution.areas, directPower);
   }
