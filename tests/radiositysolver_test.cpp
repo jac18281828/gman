@@ -21,11 +21,11 @@
 /*
  * GMANRadiositySolver against analytic answers: a closed sphere lit from
  * inside, form-factor closure in a cube, transmission through a
- * translucent square, diffuse transmission through a panel, two-sided squares, a sphere lit from outside beside
- * a floor, bitwise identity across worker counts, a solve that stops at
- * the shot cap, and the fit that predicts a solve's shots from its unshot
- * power. With --scaling it skips every check and times a solve at one
- * and eight workers.
+ * translucent square, diffuse transmission through a panel, two-sided
+ * squares, a sphere lit from outside beside a floor, bitwise identity
+ * across worker counts, a solve that stops at the shot cap, and the fit
+ * that predicts a solve's shots from its unshot power. With --scaling it
+ * skips every check and times a solve at one and eight workers.
  */
 
 #include <array>
@@ -515,7 +515,7 @@ struct PanelSolve {
 };
 
 // Square A (z = 5, rho 0.5, lit), a larger panel (z = 6, rho 0, tau given, unlit) covering every segment from A to
-// receiver C (z = 7, rho 0, unlit). Light reaches C only as indirect light that the panel transmits. C's mean H_ind
+// receiver C (z = 7, rho 0, unlit). The light at C is the indirect light that the panel transmits. C's mean H_ind
 // is on the side facing the panel. withTransmittance false solves through the overload that gives none.
 PanelSolve solveBehindPanel(GMANColor const& tau, bool withTransmittance) {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.25f), 1.0);

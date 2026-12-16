@@ -21,12 +21,11 @@
 /*
  * tests/rib/translucent_sheet.rib puts a translucent sheet (Kd 0, Kt 0.5), 400
  * units square, between a distant light of intensity 0.8 and a white matte
- * receiver, with camera rays reaching the receiver and never the sheet. The
- * sheet covers the fraction F = w^2 / (w^2 + d^2) of the receiver's
- * hemisphere, w its half width and d its distance. Under gmanraytracer and
- * gmanpathtracer alike the receiver is Os * Kt * E * F, E the light's
- * irradiance, and at Os 0.5 it is E * ((1 - Os) + Os * Kt) * F, each within
- * one 8-bit level; at Kt 0 it is 0.
+ * receiver, out of every camera ray's path. The sheet covers the fraction
+ * F = w^2 / (w^2 + d^2) of the receiver's hemisphere, w its half width and d
+ * its distance. Under gmanraytracer and gmanpathtracer alike the receiver is
+ * Os * Kt * E * F, E the light's irradiance, and at Os 0.5 it is
+ * E * ((1 - Os) + Os * Kt) * F, each within one 8-bit level; at Kt 0 it is 0.
  */
 
 #include <cstdio>

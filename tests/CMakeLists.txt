@@ -4589,9 +4589,9 @@ set_tests_properties(bsdf PROPERTIES
 
 # gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
 # on the side opposite wo, a wo below the normal, the weight clamp, the lobe
-# limit, a histogram of sample against pdf and the white-furnace energy of a
-# closure that pairs it with a Lambert lobe. See
-# tests/diffusetransmission_test.cpp.
+# limit, a histogram of sample against pdf, tauD summing the transmission
+# weights alone and the white-furnace energy of a closure that pairs it with a
+# Lambert lobe. See tests/diffusetransmission_test.cpp.
 add_executable(gman_diffusetransmission diffusetransmission_test.cpp)
 target_link_libraries(gman_diffusetransmission PRIVATE gman)
 
@@ -6160,7 +6160,7 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a room lit by
-# one spotlight aimed at the floor, so only indirect light reaches the wall. Under
+# one spotlight aimed at the floor, so the wall's light is indirect alone. Under
 # gmanraytracer with the radiosity pass the centre of the wall equals the centre of
 # translucent_indirect_matte.rib's matte wall. tests/rib/translucent_sheet_lit_panel.rib
 # is the same under the pass as without it. See tests/translucentradiosity_test.cpp.

@@ -53,15 +53,15 @@
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5]
  *
  * Kd clamps to [0, 1] and Kt to [0, 1 - Kd], so the surface returns no more
- * light than it receives; a NaN clamps to 0. When a coefficient the scene
- * supplies differs from the one used, the shader logs one warning naming the
- * values given and the values used. A Kt the scene omits clamps without a
- * warning.
+ * light than it receives; every non-finite value maps to 0. When a
+ * coefficient the scene supplies differs from the one used, the shader logs
+ * one warning naming the values given and the values used. A Kt the scene
+ * omits clamps without a warning.
  *
  * The path tracer samples one Lambert lobe of Kd * Cs and one diffuse
- * transmission lobe of Kt * Cs. In the ray tracer a shadow ray crossing the
- * sheet passes Kt * Cs of the light, so a lit sheet lights what lies behind
- * it.
+ * transmission lobe of Kt * Cs. The ray tracer attenuates a shadow ray
+ * crossing the sheet by Kt * Cs at Os 1 and by (1 - Os) + Os * Kt * Cs in
+ * general, so a lit sheet lights what lies behind it.
  */
 namespace gmanshader {
 

@@ -268,7 +268,7 @@ BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, RtFloat 
   return {wi, overAbsCos(c, cosThetaI), pdf, true, lobeIndex};
 }
 
-// The weight over pi where onSide holds for wo and wi, else black: the f of a
+// The weight over pi where onSide is true for wo and wi, else black: the f of a
 // diffuse lobe, which scatters its weight evenly over its side's hemisphere.
 GMANColor weightOverPi(Lobe const& lobe, DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
   if (!onSide(directions.cosThetaO, directions.cosThetaI)) {
@@ -279,7 +279,7 @@ GMANColor weightOverPi(Lobe const& lobe, DirectionPair const& directions, bool (
                    lobe.weight.getBlue() * std::numbers::inv_pi_v<RtFloat>);
 }
 
-// |cos(theta_i)| over pi where onSide holds for wo and wi, else 0: the
+// |cos(theta_i)| over pi where onSide is true for wo and wi, else 0: the
 // density of a cosine-weighted draw onto its side's hemisphere.
 RtFloat cosineOverPi(DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
   if (!onSide(directions.cosThetaO, directions.cosThetaI)) {

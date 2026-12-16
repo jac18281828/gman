@@ -1,5 +1,5 @@
-## A room lit by one spotlight aimed at the floor, whose cone does not reach the back wall. The back wall is a
-## translucent surface (Kd 1, Kt 0) that only indirect light reaches under the radiosity pass. Its centre equals the
+## A room lit by one spotlight aimed at the floor, whose cone excludes the back wall. The back wall is a
+## translucent surface (Kd 1, Kt 0) whose only light under the radiosity pass is indirect. Its centre equals the
 ## centre of the matte back wall (Kd 1) of translucent_indirect_matte.rib. The Surface request is the request under test.
 ## The Sphere follows the block, outside the frame, so a mis-counted parameter list fails the next parse. Registered in
 ## `tests/translucentradiosity_test.cpp`. Not third-party.

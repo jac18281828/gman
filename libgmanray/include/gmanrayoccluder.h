@@ -161,22 +161,22 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * builds. It is GMANRAY_EXPORT, along with GMANRayBVH, as the API that the
  * path tracer uses.
  *
- * The two constructors differ in the factor of a blocker. Built on a bvh
- * alone, each blocker contributes 1 - Appearance::Os and its shader is not
- * evaluated, so a clear glass blocker stops the light and an opacity map has
- * no effect, and a diffuse sheet passes no light. The occluder is const and re-entrant, the contract stated in
- * the class comment of GMANRayBVH, and the radiosity solver and its indirect
- * pass shoot through it from threads that have no cache. Built with a camera
- * transform and a gman::TextureCache, each blocker contributes the factor of
- * gman::blockerTransmittance in mode straightAndDiffuse, (1 - c) + c * (T + D)
- * per channel, from its shader's opacity, thin transmittance and diffuse
- * transmittance. Light then passes glass by the transmittance of the
- * dielectric, a diffuse sheet by its diffuse transmittance, which lights what
- * lies close behind a lit sheet, and a cut-out card shadows by its opacity
- * map. That occluder samples textures through the cache it was built on,
- * under the rule of gman::TextureCache of one thread per cache: a caller
- * running threads builds one such occluder per thread, each on the cache of
- * that thread.
+ * The two constructors differ in the factor of a blocker. Built on a bvh alone,
+ * each blocker contributes 1 - Appearance::Os and its shader is not evaluated,
+ * so a clear glass blocker stops the light, an opacity map has no effect and a
+ * diffuse sheet passes no light. The occluder is const and re-entrant, the
+ * contract stated in the class comment of GMANRayBVH, and the radiosity solver
+ * and its indirect pass shoot through it from threads that have no cache. Built
+ * with a camera transform and a gman::TextureCache, each blocker contributes
+ * the factor of gman::blockerTransmittance in mode straightAndDiffuse,
+ * (1 - c) + c * (T + D) per channel, from its shader's opacity, thin
+ * transmittance and diffuse transmittance. Light then passes glass by the
+ * transmittance of the dielectric, a diffuse sheet by its diffuse
+ * transmittance, which lights what lies close behind a lit sheet, and a
+ * cut-out card shadows by its opacity map.
+ * That occluder samples textures through the cache it was built on, under the
+ * rule of gman::TextureCache of one thread per cache: a caller running threads
+ * builds one such occluder per thread, each on the cache of that thread.
  *
  * Either constructor also sets domeLightSamples(), the number of shadow rays
  * cast for a dome light at a shading point. It is
@@ -190,9 +190,9 @@ public:
       : bvh(bvh), domeSamples(domeLightSamples) {}
 
   // Blockers contribute gman::blockerTransmittance's factor in mode
-  // straightAndDiffuse. cameraToWorld
-  // is copied; textureCache is borrowed and must outlive
-  // the occluder and be used by no other thread while the occluder is.
+  // straightAndDiffuse. cameraToWorld is copied; textureCache is borrowed and
+  // must outlive the occluder and be used by no other thread while the
+  // occluder is.
   GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
       : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples),

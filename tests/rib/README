@@ -1071,9 +1071,9 @@ computed in `RtFloat`. Neither coefficient clamps, so the centre is `0.4 * Cs * 
 
 ## translucent_indirect.rib
 
-A room of four matte walls (`Kd` 0.8) lit by one spotlight aimed at the floor, whose cone does not reach the back wall,
-naming the radiosity pass. The back wall is a translucent surface (`Kd` 1, `"float Kt"` 0) that only indirect light
-reaches. Under `gmanraytracer` its centre equals that of `translucent_indirect_matte.rib`. The block ends on a `Sphere`
+A room of four matte walls (`Kd` 0.8) lit by one spotlight aimed at the floor, whose cone excludes the back wall,
+naming the radiosity pass. The back wall is a translucent surface (`Kd` 1, `"float Kt"` 0) whose only light is
+indirect. Under `gmanraytracer` its centre equals that of `translucent_indirect_matte.rib`. The block ends on a `Sphere`
 outside the frame, which follows the desync convention. Registered in `tests/translucentradiosity_test.cpp`. Not
 third-party.
 
@@ -1085,8 +1085,8 @@ the translucent wall. Registered in `tests/translucentradiosity_test.cpp`. Not t
 ## translucent_sheet.rib
 
 A white matte receiver at world z = 0 and, behind the camera at z = -5.5, a translucent sheet (`Kd` 0, `"float Kt"`
-0.5, `Cs` 1), 400 units square, between the receiver and a distant light of intensity 0.8 that shines along +z. Camera
-rays reach the receiver and never the sheet. The sheet covers the fraction F = 0.99924 of the receiver's hemisphere, so
+0.5, `Cs` 1), 400 units square, between the receiver and a distant light of intensity 0.8 that shines along +z. The
+sheet lies out of every camera ray's path. The sheet covers the fraction F = 0.99924 of the receiver's hemisphere, so
 under `gmanraytracer` and `gmanpathtracer` the receiver is `Kt * E * F` = 101.9 of 255 at `Exposure 1 1`, within one
 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentshadow_test.cpp`. Not third-party.

@@ -156,8 +156,8 @@ private:
  * diffuse transmittance, the fraction of the light arriving on a side that
  * exits by the opposite side; B = rho * H is its radiosity. A surface of
  * radiosity B adds B * F to a receiver's H, F the point-to-area form factor.
- * In a closed enclosure of uniform rho, no tau and direct H_d, H = H_d / (1 -
- * rho).
+ * In a closed enclosure of uniform rho, no tau and direct H_d,
+ * H = H_d / (1 - rho).
  *
  * Every element is two-sided: front along its normal, back against it,
  * each with its own H_d, H, B and unshot radiosity. A side's H_d is
@@ -189,12 +189,12 @@ private:
  * side. The initial unshot is rho * H_d alone: the direct pass shadows
  * through 1 - Os and evaluates no shader, and the ray tracer's shadow ray
  * already delivers the direct light a diffuse sheet passes, so seeding
- * tau * H_d would count that light twice. The solve stops once total unshot
+ * tau * H_d would add that light twice. The solve stops once total unshot
  * power falls to kConvergence of the total direct power, sum
- * max-channel(rho H_d) A_i, which in a closed enclosure bounds the relative
- * error left in H_ind; or after
- * kMaxShotsPerSide shots per side in total, reported by reachedShotCap.
- * With no direct power it shoots nothing, and every H_ind is 0.
+ * max-channel(rho H_d) A_i, which in a closed enclosure bounds the
+ * relative error left in H_ind; or after kMaxShotsPerSide shots per side
+ * in total, reported by reachedShotCap. With no direct power it shoots
+ * nothing, and every H_ind is 0.
  *
  * The result, a GMANRadiositySolution, holds each element's A_i, H_d, H
  * and H_ind = H - H_d per side, and each node's H_ind per side: the

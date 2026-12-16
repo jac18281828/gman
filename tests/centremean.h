@@ -21,7 +21,7 @@
 /*
  * What the translucent render tests share: a fixture rendered through the
  * gman binary, the mean of the rendered image's centre pixels per channel in
- * 8-bit steps, and the comparison they hold it to, one 8-bit level.
+ * 8-bit steps, and the one-level comparison applied to it.
  */
 
 #pragma once

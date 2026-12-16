@@ -204,10 +204,10 @@ public:
   GMANColor shadowTransmittance(GMANVector const& w) const;
 
   // The sum of the diffuse transmission lobes' weights alone, unclamped: the
-  // fraction of the light arriving on one side that reaches the other side
+  // fraction of the light arriving on one side that exits the other side
   // diffusely, a dielectric's straight-through transmission excluded. Black
-  // when the closure has no diffuse transmission lobe. Stays at or below 1
-  // per channel when those weights sum to at most 1 per channel. A caller
+  // when the closure has no diffuse transmission lobe. Each channel is at
+  // most 1 when those weights sum to at most 1 per channel. A caller
   // that lets a shadow ray carry that light past a surface of coverage Os
   // attenuates the ray by (1 - Os) + Os * (T + D), T being
   // shadowTransmittance and D this query.
