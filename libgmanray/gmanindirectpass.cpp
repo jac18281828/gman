@@ -45,7 +45,7 @@ using CreateFn = IndirectPass* (*)(void);
 constexpr char const* kCreateFnName = "GMANCreateIndirectPass";
 constexpr char const* kDestroyFnName = "GMANDestroyIndirectPass";
 
-// GMANLoadable's dlopen/dlsym plumbing is protected there for its two
+// GMANLoadable's module plumbing is protected there for its two
 // derived loaders (GMANLoadableRenderer, GMANLoadableShader). This class
 // exposes loadSymbol the same way and the module's handle through handle(),
 // for an IndirectPass's two entry points instead of a shader's or renderer's.
