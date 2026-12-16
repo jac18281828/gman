@@ -63,7 +63,7 @@ inline Render renderFixture(std::string const& gman, std::string const& renderer
   check(render.run.exitStatus == 0,
         name + ".rib renders under " + rendererFlag + " (exit " + std::to_string(render.run.exitStatus) + ")");
   render.image = readGmanTIFF(tifPath);
-  check(render.image.ok, tifPath + " reads back");
+  check(render.image.ok, tifPath + " is readable");
   return render;
 }
 

@@ -119,7 +119,7 @@ public:
   // lie strictly on opposite sides of the normal, 0 elsewhere, sampled by
   // cosine on the side opposite wo. Each channel of transmittance clamps to
   // [0, 1], a NaN channel to 0, as addLambert's reflectance does. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
+  // kMaxLobes, throws GMANError(RIE_LIMIT) and the closure is unchanged.
   void addDiffuseTransmission(GMANColor const& transmittance);
 
   // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
@@ -185,7 +185,7 @@ public:
 
   // Summarize a closure with answers that need no sampling: the diffuse
   // reflectance a radiosity pass or a guide recording reads, and the
-  // transmittances a shadow ray and a radiosity pass read.
+  // transmittances a shadow ray and a radiosity pass use.
 
   // The sum of the Lambert lobes' weights alone, unclamped: the closure's
   // diffuse reflectance, with a glossy lobe's and a diffuse transmission

@@ -22,12 +22,12 @@
  * tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a
  * room lit by one spotlight aimed at the floor, so the wall receives indirect
  * light alone. Under gmanraytracer with the radiosity pass the centre of the
- * wall reads what a matte wall of Kd 1 reads in its place, within one 8-bit
- * level, and what it reads is lit. tests/rib/translucent_sheet_lit_panel.rib,
- * which puts a translucent sheet between a distant light and a receiver and
- * gives the pass direct power to solve, reads the same under the pass as
- * without it: the pass transmits indirect light only, so the light the sheet
- * passes from the lamp counts once.
+ * wall equals the centre of a matte wall of Kd 1 in its place, within one
+ * 8-bit level, and is lit. tests/rib/translucent_sheet_lit_panel.rib, which
+ * puts a translucent sheet between a distant light and a receiver and gives
+ * the pass direct power to solve, is the same under the pass as without it:
+ * the pass transmits indirect light only, so the light the sheet passes from
+ * the lamp arrives once.
  */
 
 #include <cstdio>
@@ -57,8 +57,8 @@ void checkIndirectReflection(std::string const& gman, std::string const& ribDir)
   const auto actual = translucenttest::centreMean(translucent.image);
   const auto expected = translucenttest::centreMean(matte.image);
   check(expected.red > kLitReading,
-        "the matte wall reads " + translucenttest::describe(expected) + ", lit by indirect light alone");
-  check(translucenttest::nearTo(actual, expected), "the translucent wall reads " + translucenttest::describe(actual) +
+        "the matte wall is " + translucenttest::describe(expected) + ", lit by indirect light alone");
+  check(translucenttest::nearTo(actual, expected), "the translucent wall is " + translucenttest::describe(actual) +
                                                        ", the matte wall's " + translucenttest::describe(expected));
 }
 
@@ -76,7 +76,7 @@ void checkSingleCount(std::string const& gman, std::string const& ribDir) {
   const auto level = kKt * kLightIntensity * coveredFraction() * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(radiosity.image);
   const auto expected = translucenttest::ChannelMean{level, level, level};
-  check(translucenttest::nearTo(actual, expected), "under the radiosity pass the receiver behind a sheet reads " +
+  check(translucenttest::nearTo(actual, expected), "under the radiosity pass the receiver behind a sheet is " +
                                                        translucenttest::describe(actual) + ", expected " +
                                                        translucenttest::describe(expected));
 }

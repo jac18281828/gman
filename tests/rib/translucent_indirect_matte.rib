@@ -1,8 +1,5 @@
-## A room lit by one spotlight aimed at the floor, whose cone leaves the back wall unlit. The back wall is a
-## translucent surface (Kd 1, Kt 0) that receives indirect light alone under the radiosity pass, and reads what
-## translucent_indirect_matte.rib's matte wall (Kd 1) reads in its place. The Surface request on the wall is the
-## request under test; the Sphere follows the block, outside the frame, so a mis-counted parameter list fails the
-## next parse. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
+## translucent_indirect.rib with a matte back wall (Kd 1) in place of the translucent one: the reference for the centre
+## of the translucent wall. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
 Display "translucent_indirect_matte.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 2 2

@@ -4589,7 +4589,7 @@ set_tests_properties(bsdf PROPERTIES
 
 # gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
 # on the side opposite wo, a wo below the normal, the weight clamp, the lobe
-# limit, a histogram of sample against pdf, and the white-furnace energy of a
+# limit, a histogram of sample against pdf and the white-furnace energy of a
 # closure that pairs it with a Lambert lobe. See
 # tests/diffusetransmission_test.cpp.
 add_executable(gman_diffusetransmission diffusetransmission_test.cpp)
@@ -6096,12 +6096,12 @@ set_tests_properties(loadablewithoutlibdl PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# tests/rib/translucent_backlit_behind.rib and translucent_backlit_front.rib light a
-# translucent square by one distant light at cos theta 0.8, from behind it and from in
-# front of it: under gmanraytracer and under gmanpathtracer the centre of the square
-# reads Kt * Cs * Cl * cos lit from behind and Kd * Cs * Cl * cos lit from in front, each
-# within one 8-bit level. One add_test per renderer flag, each in its own working
-# directory. See tests/translucentbacklit_test.cpp.
+# tests/rib/translucent_backlit_behind.rib and translucent_backlit_front.rib put a
+# translucent square under one distant light at cos theta 0.8, behind the square and in
+# front of it. Under gmanraytracer and under gmanpathtracer the centre of the square is
+# Kt * Cs * Cl * cos lit from behind and Kd * Cs * Cl * cos lit from in front, each within
+# one 8-bit level. One add_test per renderer flag, each in a separate working directory.
+# See tests/translucentbacklit_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentbacklit translucentbacklit_test.cpp)
   target_link_libraries(gman_translucentbacklit PRIVATE gman TIFF::TIFF)
@@ -6138,9 +6138,9 @@ if(GMAN_BUILD_RAYTRACER)
     TIMEOUT 30)
 endif()
 
-# tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and Kt 0.5: under
-# gmanraytracer Kt clamps to 0.2, the centre of the square reads 0.2 * Cs * Cl * cos, and
-# the render logs one warning naming the values given and used. Kd 0.3 with Kt 0.6, Kd 0.6
+# tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and Kt 0.5. Under
+# gmanraytracer Kt clamps to 0.2, the centre of the square is 0.2 * Cs * Cl * cos, and the
+# render logs one warning naming the values given and used. Kd 0.3 with Kt 0.6, Kd 0.6
 # with Kt 0.4 and Kd 0.8 with no Kt given log none. See tests/translucentclamp_test.cpp.
 if(GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentclamp translucentclamp_test.cpp)
@@ -6160,10 +6160,10 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a room lit by
-# one spotlight aimed at the floor, so the wall receives indirect light alone: under
-# gmanraytracer with the radiosity pass it reads what translucent_indirect_matte.rib's
-# matte wall reads. tests/rib/translucent_sheet_lit_panel.rib reads under the pass what it
-# reads without it. See tests/translucentradiosity_test.cpp.
+# one spotlight aimed at the floor, so only indirect light reaches the wall. Under
+# gmanraytracer with the radiosity pass the centre of the wall equals the centre of
+# translucent_indirect_matte.rib's matte wall. tests/rib/translucent_sheet_lit_panel.rib
+# is the same under the pass as without it. See tests/translucentradiosity_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
   add_executable(gman_translucentradiosity translucentradiosity_test.cpp)
   target_link_libraries(gman_translucentradiosity PRIVATE gman TIFF::TIFF)
@@ -6182,10 +6182,11 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
 endif()
 
 # tests/rib/translucent_sheet*.rib put a translucent sheet between a distant light and a
-# white matte receiver: under gmanraytracer and under gmanpathtracer the receiver reads
-# Kt * E * F behind a sheet of Os 1, E * ((1 - Os) + Os * Kt) * F behind one of Os 0.5 and 0
-# behind one of Kt 0, F the fraction of its hemisphere the sheet covers. One add_test per
-# renderer flag, each in its own working directory. See tests/translucentshadow_test.cpp.
+# white matte receiver. Under gmanraytracer and under gmanpathtracer the receiver is
+# Kt * E * F behind a sheet of Os 1, E * ((1 - Os) + Os * Kt) * F behind one of Os 0.5 and
+# 0 behind one of Kt 0, F being the fraction of its hemisphere the sheet covers. One
+# add_test per renderer flag, each in a separate working directory. See
+# tests/translucentshadow_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentshadow translucentshadow_test.cpp)
   target_link_libraries(gman_translucentshadow PRIVATE gman TIFF::TIFF)
@@ -6223,8 +6224,8 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
-# receiver and a square area light: under gmanraytracer the receiver reads Kt of what
-# translucent_area_bare.rib's receiver reads with the sheet removed. See
+# receiver and a square area light. Under gmanraytracer the receiver is Kt times the
+# receiver of translucent_area_bare.rib, which has the sheet removed. See
 # tests/translucentareashadow_test.cpp.
 if(GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentareashadow translucentareashadow_test.cpp)
@@ -6244,8 +6245,8 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4, Kt 0.6) in a
-# domelight of intensity 0.5: Kd + Kt = 1, so under gmanpathtracer the sphere reads the
-# dome's intensity. See tests/translucentfurnace_test.cpp.
+# dome light of intensity 0.5. Kd + Kt = 1, so under gmanpathtracer the sphere equals the
+# dome light. See tests/translucentfurnace_test.cpp.
 if(GMAN_BUILD_PATHTRACER)
   add_executable(gman_translucentfurnace translucentfurnace_test.cpp)
   target_link_libraries(gman_translucentfurnace PRIVATE gman TIFF::TIFF)

@@ -1,11 +1,10 @@
-## The receiver reads 0 at Exposure 1 1: a sheet of Kt 0 and Os 1 passes none of the light.
+## The receiver is 0 at Exposure 1 1: a sheet of Kt 0 and Os 1 passes none of the light.
 ## A white matte receiver at world z = 0 faces the camera. A translucent sheet (Kd 0, Kt 0, Cs 1, Os 1), 400 units
-## square, sits at z = -5.5, half a unit behind the camera, so camera rays reach the receiver and never the sheet.
-## A distant light of intensity 0.8 shines along +z: it lights the sheet's far face only, and the sheet lies
-## between the light and the receiver. Kd 0 keeps the receiver's own light from reflecting back off the sheet.
-## The Surface request is the request under test; the Sphere follows the block, outside the frame, so a
-## mis-counted parameter list fails the next parse. Registered in `tests/translucentshadow_test.cpp`. Not
-## third-party.
+## square, sits at z = -5.5, half a unit behind the camera, so camera rays reach the receiver and never the sheet. A
+## distant light of intensity 0.8 shines along +z, onto the sheet's far face, and the sheet lies between the light and
+## the receiver. With Kd 0 the sheet reflects no light back to the receiver.
+## The Surface request is the request under test. The Sphere follows the block, outside the frame, so a mis-counted
+## parameter list fails the next parse. Registered in `tests/translucentshadow_test.cpp`. Not third-party.
 Display "translucent_sheet_kt0.tif" "file" "rgb"
 Format 64 64 1
 PixelSamples 4 4

@@ -1,7 +1,7 @@
-## translucent_sheet.rib with a lit white matte panel 90 units off axis and out of frame, which gives the radiosity
-## pass direct power to solve. The receiver reads Kt * E * F = 101.9 of 255 at Exposure 1 1 with the pass as without
-## it: the pass transmits indirect light only, so the light the sheet passes from the lamp counts once. The panel
-## faces the light and the sheet, receiver and camera lie off its hemisphere, so it lights nothing else. Registered in
+## translucent_sheet.rib with a lit white matte panel 90 units off axis and out of frame, which gives the radiosity pass
+## direct power to solve. The receiver is Kt * E * F = 101.9 of 255 at Exposure 1 1 with the pass as without it: the pass
+## transmits indirect light only, so the light the sheet passes from the lamp arrives once. The panel faces the light,
+## and the sheet, the receiver and the camera lie off its hemisphere, so it lights nothing else. Registered in
 ## `tests/translucentradiosity_test.cpp`. Not third-party.
 Display "translucent_sheet_lit_panel.tif" "file" "rgb"
 Format 64 64 1

@@ -1037,96 +1037,95 @@ third-party.
 
 ## translucent_backlit_behind.rib
 
-A translucent square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) lit by one distant light of intensity 1 at
-cos theta 0.8, from behind the square. Under `gmanraytracer` and `gmanpathtracer` the centre of the square reads
-`Kt * Cs * Cl * cos`: 97.92, 73.44 and 48.96 of 255 at `Exposure 1 1`, each within one 8-bit level. The block
-ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
-`tests/translucentbacklit_test.cpp`. Not third-party.
+A translucent square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) under one distant light of intensity 1 at cos
+theta 0.8, behind the square. Under `gmanraytracer` and `gmanpathtracer` the centre of the square is
+`Kt * Cs * Cl * cos`: 97.92, 73.44 and 48.96 of 255 at `Exposure 1 1`, each within one 8-bit level. The block ends on
+a `Sphere` outside the frame, which follows the desync convention. Registered in `tests/translucentbacklit_test.cpp`.
+Not third-party.
 
 ## translucent_backlit_front.rib
 
-The behind fixture with the light moved to the camera's side of the square. The centre reads `Kd * Cs * Cl * cos`:
-48.96, 36.72 and 24.48 of 255 under both renderers, each within one 8-bit level. Registered in
-`tests/translucentbacklit_test.cpp`. Not third-party.
+The behind fixture with the light on the camera's side of the square. The centre is `Kd * Cs * Cl * cos`: 48.96, 36.72
+and 24.48 of 255 under both renderers, each within one 8-bit level. Registered in `tests/translucentbacklit_test.cpp`.
+Not third-party.
 
 ## translucent_clamp.rib
 
 The `translucent_backlit_behind.rib` scene at `Kd` 0.8 and `"float Kt"` 0.5, which sum past 1. `Kt` clamps to
-`1 - Kd` = 0.2, so the centre of the square reads `0.2 * Cs * Cl * cos`: 32.64, 24.48 and 16.32 of 255 under
-`gmanraytracer`, and the render logs one warning naming `Kd` 0.8, `Kt` 0.5 and the `Kt` 0.2 used. The block ends on
-a `Sphere` outside the frame, which follows the desync convention. Registered in `tests/translucentclamp_test.cpp`.
-Not third-party.
+`1 - Kd` = 0.2, so under `gmanraytracer` the centre of the square is `0.2 * Cs * Cl * cos`: 32.64, 24.48 and 16.32 of
+255, and the render logs one warning naming `Kd` 0.8, `Kt` 0.5 and the `Kt` 0.2 used. The block ends on a `Sphere`
+outside the frame, which follows the desync convention. Registered in `tests/translucentclamp_test.cpp`. Not
+third-party.
 
 ## translucent_clamp_default_kt.rib
 
-The clamp fixture with no `Kt` given. The default `Kt` 0.5 clamps to 0.2, so the reading is the clamp fixture's, and
-the render logs no warning, since the scene supplied no `Kt`. Registered in `tests/translucentclamp_test.cpp`. Not
+The clamp fixture with no `Kt` given. The default `Kt` 0.5 clamps to 0.2, so the centre is the clamp fixture's, and the
+render logs no warning, since the scene supplied no `Kt`. Registered in `tests/translucentclamp_test.cpp`. Not
 third-party.
 
 ## translucent_clamp_unit_sum.rib
 
-The clamp fixture at `Kd` 0.6 and `"float Kt"` 0.4, which sum to 1 as `RtFloat` values, though `Kt` exceeds
-`1 - Kd` computed in `RtFloat`. Neither coefficient clamps, so the centre reads `0.4 * Cs * Cl * cos`: 65.28, 48.96
-and 32.64 of 255, and the render logs no warning.
-Registered in `tests/translucentclamp_test.cpp`. Not third-party.
+The clamp fixture at `Kd` 0.6 and `"float Kt"` 0.4, which sum to 1 as `RtFloat` values although `Kt` exceeds `1 - Kd`
+computed in `RtFloat`. Neither coefficient clamps, so the centre is `0.4 * Cs * Cl * cos`: 65.28, 48.96 and 32.64 of
+255, and the render logs no warning. Registered in `tests/translucentclamp_test.cpp`. Not third-party.
 
 ## translucent_indirect.rib
 
-A room of four matte walls (`Kd` 0.8) lit by one spotlight aimed at the floor, whose cone leaves the back wall
-unlit, naming the radiosity pass. The back wall is a translucent surface (`Kd` 1, `"float Kt"` 0) that receives
-indirect light alone. Under `gmanraytracer` its centre reads what `translucent_indirect_matte.rib` reads. The block
-ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
-`tests/translucentradiosity_test.cpp`. Not third-party.
+A room of four matte walls (`Kd` 0.8) lit by one spotlight aimed at the floor, whose cone does not reach the back wall,
+naming the radiosity pass. The back wall is a translucent surface (`Kd` 1, `"float Kt"` 0) that only indirect light
+reaches. Under `gmanraytracer` its centre equals that of `translucent_indirect_matte.rib`. The block ends on a `Sphere`
+outside the frame, which follows the desync convention. Registered in `tests/translucentradiosity_test.cpp`. Not
+third-party.
 
 ## translucent_indirect_matte.rib
 
-The indirect fixture with a matte back wall (`Kd` 1) in place of the translucent one: the reference the translucent
-wall's reading is held to. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
+The indirect fixture with a matte back wall (`Kd` 1) in place of the translucent one: the reference for the centre of
+the translucent wall. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
 
 ## translucent_sheet.rib
 
 A white matte receiver at world z = 0 and, behind the camera at z = -5.5, a translucent sheet (`Kd` 0, `"float Kt"`
 0.5, `Cs` 1), 400 units square, between the receiver and a distant light of intensity 0.8 that shines along +z. Camera
-rays reach the receiver and never the sheet. The sheet covers the fraction F = 0.99924 of the receiver's hemisphere,
-so under `gmanraytracer` and `gmanpathtracer` the receiver reads `Kt * E * F` = 101.9 of 255 at `Exposure 1 1`, within
-one 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
+rays reach the receiver and never the sheet. The sheet covers the fraction F = 0.99924 of the receiver's hemisphere, so
+under `gmanraytracer` and `gmanpathtracer` the receiver is `Kt * E * F` = 101.9 of 255 at `Exposure 1 1`, within one
+8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentshadow_test.cpp`. Not third-party.
 
 ## translucent_sheet_os05.rib
 
-The sheet fixture with the sheet at `Opacity` 0.5. The receiver reads `E * ((1 - Os) + Os * Kt) * F` = 152.9 of 255
-under both renderers. Registered in `tests/translucentshadow_test.cpp`. Not third-party.
+The sheet fixture with the sheet at `Opacity` 0.5. The receiver is `E * ((1 - Os) + Os * Kt) * F` = 152.9 of 255 under
+both renderers. Registered in `tests/translucentshadow_test.cpp`. Not third-party.
+
+## translucent_sheet_kt0.rib
+
+The sheet fixture with `Kt` 0. The receiver is 0 under both renderers. Registered in
+`tests/translucentshadow_test.cpp`. Not third-party.
 
 ## translucent_sheet_lit_panel.rib
 
 The sheet fixture with a lit white matte panel 90 units off axis, out of frame and facing the light, which gives the
 radiosity pass direct power to solve without lighting anything else. Under `gman -r gmanraytracer --radiosity` the
-receiver reads 101.9 of 255 as it does without the pass: the pass transmits indirect light only, so the light the sheet
-passes from the lamp counts once. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
-
-## translucent_sheet_kt0.rib
-
-The sheet fixture with `Kt` 0. The receiver reads 0 under both renderers. Registered in
-`tests/translucentshadow_test.cpp`. Not third-party.
+receiver is 101.9 of 255 as it is without the pass: the pass transmits indirect light only, so the light the sheet
+passes from the lamp arrives once. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
 
 ## translucent_area_sheet.rib
 
 A white matte receiver at world z = 0, the sheet fixture's translucent sheet at z = -5.5 and a square area light 30
 units across at z = -8, wound to emit toward the receiver, so every ray from the receiver to the emitter crosses the
-sheet. Under `gmanraytracer` the receiver reads `Kt` of what `translucent_area_bare.rib` reads. The block ends on a
+sheet. Under `gmanraytracer` the receiver is `Kt` times the receiver of `translucent_area_bare.rib`. The block ends on a
 `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentareashadow_test.cpp`. Not third-party.
 
 ## translucent_area_bare.rib
 
-The area fixture with the sheet removed: the receiver's reading the sheet's is held to. Registered in
-`tests/translucentareashadow_test.cpp`. Not third-party.
+The area fixture with the sheet removed: the unshadowed value of the receiver, the reference for the value behind the
+sheet. Registered in `tests/translucentareashadow_test.cpp`. Not third-party.
 
 ## translucent_furnace.rib
 
-A white translucent sphere (`Kd` 0.4, `"float Kt"` 0.6, `Ka` 0) in a `domelight` of intensity 0.5, rendered with 256
-paths per sample. `Kd + Kt` is 1, so under `gmanpathtracer` the centre of the sphere reads the dome: 127.5 of 255 at
-`Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
+A white translucent sphere (`Kd` 0.4, `"float Kt"` 0.6, `Ka` 0) in a dome light of intensity 0.5, rendered with 256
+paths per sample. `Kd + Kt` is 1, so under `gmanpathtracer` the centre of the sphere equals the dome light: 127.5 of 255
+at `Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
 
 ## corpus/
 

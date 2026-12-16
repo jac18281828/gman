@@ -119,8 +119,8 @@ GMANRAY_EXPORT bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive co
 // blocker, which the weight of a next-event estimate credits at weight 1,
 // since a suppressed emitter hit adds none of it. In mode straightAndDiffuse
 // v multiplies (1 - Os) + Os * (T + D) per blocker, and v - p then also
-// carries the diffuse transmittance D, which only a renderer that samples no
-// bounce through a diffuse sheet should read. p <= v, since the factor of
+// carries the diffuse transmittance D, which a renderer that samples no
+// bounce through a diffuse sheet uses. p <= v, since the factor of
 // each blocker is at least its (1 - Os) term, except where
 // gman::blockerTransmittance blocks a non-finite channel: the factor of v is
 // then 0 while that of p stays (1 - Os).

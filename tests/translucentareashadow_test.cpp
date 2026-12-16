@@ -22,8 +22,8 @@
  * tests/rib/translucent_area_sheet.rib puts a translucent sheet (Kd 0, Kt 0.5)
  * between a white matte receiver and a square area light, every ray from the
  * receiver to the emitter crossing the sheet. Under gmanraytracer the
- * receiver reads Kt of what tests/rib/translucent_area_bare.rib's receiver
- * reads with the sheet removed, within one 8-bit level.
+ * receiver is Kt times the receiver of tests/rib/translucent_area_bare.rib,
+ * which has the sheet removed, within one 8-bit level.
  */
 
 #include <cstdio>
@@ -56,8 +56,8 @@ int main(int argc, char* argv[]) {
   const auto unshaded = translucenttest::centreMean(bare.image);
   const auto actual = translucenttest::centreMean(sheet.image);
   const auto expected = translucenttest::ChannelMean{kKt * unshaded.red, kKt * unshaded.green, kKt * unshaded.blue};
-  check(unshaded.red > kLitReading, "the receiver without the sheet reads " + translucenttest::describe(unshaded));
-  check(translucenttest::nearTo(actual, expected), "the receiver behind the sheet reads " +
+  check(unshaded.red > kLitReading, "the receiver without the sheet is " + translucenttest::describe(unshaded));
+  check(translucenttest::nearTo(actual, expected), "the receiver behind the sheet is " +
                                                        translucenttest::describe(actual) + ", Kt of the bare " +
                                                        translucenttest::describe(expected));
 

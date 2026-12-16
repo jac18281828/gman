@@ -21,10 +21,10 @@
 /*
  * tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and
  * Kt 0.5. Under gmanraytracer Kt clamps to 1 - Kd = 0.2 and the centre of the
- * square reads 0.2 * Cs * Cl * cos, and the render logs one warning naming
+ * square is 0.2 * Cs * Cl * cos, and the render logs one warning naming
  * the given Kd and Kt and the values used. At Kd 0.3 and Kt 0.6, which need
- * no clamp, at Kd 0.6 and Kt 0.4, which sum to 1 as RtFloat values, and at
- * Kd 0.8 with no Kt given, the render logs no warning.
+ * no clamp, the render logs no warning. It logs none at Kd 0.6 and Kt 0.4,
+ * which sum to 1 as RtFloat values, or at Kd 0.8 with no Kt given.
  */
 
 #include <cstdio>
@@ -65,7 +65,7 @@ void checkReading(translucenttest::Render const& render, std::string const& name
       translucenttest::ChannelMean{scale * kSurfaceColor[0], scale * kSurfaceColor[1], scale * kSurfaceColor[2]};
   const auto actual = translucenttest::centreMean(render.image);
   check(translucenttest::nearTo(actual, expected),
-        name + " reads " + translucenttest::describe(actual) + ", expected " + translucenttest::describe(expected));
+        name + " is " + translucenttest::describe(actual) + ", expected " + translucenttest::describe(expected));
 }
 
 } // namespace

@@ -1,5 +1,5 @@
-## translucent_area_sheet.rib with the sheet removed: the area light's own reading of the white matte receiver, the
-## reference the sheet's reading is held to. Registered in `tests/translucentareashadow_test.cpp`. Not third-party.
+## translucent_area_sheet.rib with the sheet removed: the unshadowed value of the white matte receiver, the reference for
+## the value behind the sheet. Registered in `tests/translucentareashadow_test.cpp`. Not third-party.
 Display "translucent_area_bare.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 2 2

@@ -1,8 +1,7 @@
-## translucent_clamp.rib with no Kt given: the default Kt 0.5 clamps to 1 - Kd = 0.2, so every pixel the square
-## covers reads 32.64, 24.48 and 16.32 of 255 at Exposure 1 1, and the render logs no warning since the scene
-## supplied no Kt. The Surface request is the request under test; the Sphere follows the block, outside the
-## frame, so a mis-counted parameter list fails the next parse. Registered in
-## `tests/translucentclamp_test.cpp`. Not third-party.
+## translucent_clamp.rib with no Kt given. The default Kt 0.5 clamps to 1 - Kd = 0.2, so the centre of the square is
+## 32.64, 24.48 and 16.32 of 255 at Exposure 1 1. The render logs no warning, since the scene supplied no Kt. The Surface
+## request is the request under test. The Sphere follows the block, outside the frame, so a mis-counted parameter list
+## fails the next parse. Registered in `tests/translucentclamp_test.cpp`. Not third-party.
 Display "translucent_clamp_default_kt.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 4 4

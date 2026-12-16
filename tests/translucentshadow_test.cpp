@@ -24,9 +24,9 @@
  * receiver, with camera rays reaching the receiver and never the sheet. The
  * sheet covers the fraction F = w^2 / (w^2 + d^2) of the receiver's
  * hemisphere, w its half width and d its distance. Under gmanraytracer and
- * gmanpathtracer alike the receiver reads Os * Kt * E * F, E the light's
- * irradiance, and at Os 0.5 reads E * ((1 - Os) + Os * Kt) * F, each within
- * one 8-bit level; at Kt 0 it reads 0.
+ * gmanpathtracer alike the receiver is Os * Kt * E * F, E the light's
+ * irradiance, and at Os 0.5 it is E * ((1 - Os) + Os * Kt) * F, each within
+ * one 8-bit level; at Kt 0 it is 0.
  */
 
 #include <cstdio>
@@ -57,7 +57,7 @@ void checkReading(std::string const& gman, std::string const& rendererFlag, std:
   const auto level = passedFraction * kLightIntensity * coveredFraction() * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(render.image);
   const auto expected = translucenttest::ChannelMean{level, level, level};
-  check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " reads " +
+  check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " is " +
                                                        translucenttest::describe(actual) + ", expected " +
                                                        translucenttest::describe(expected));
 }

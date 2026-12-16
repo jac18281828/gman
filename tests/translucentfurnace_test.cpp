@@ -20,10 +20,10 @@
 
 /*
  * tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4,
- * Kt 0.6, Ka 0) in a domelight of intensity 0.5. Kd + Kt = 1, so every path
- * leaves the sphere with the energy it carried in, and under gmanpathtracer
- * the centre of the sphere reads the dome's intensity, within one 8-bit
- * level.
+ * Kt 0.6, Ka 0) in a dome light of intensity 0.5. Kd + Kt = 1, so every path
+ * exits the sphere with the energy it carried in, and under gmanpathtracer
+ * the centre of the sphere equals the dome light's intensity, within one
+ * 8-bit level.
  */
 
 #include <cstdio>
@@ -54,8 +54,8 @@ int main(int argc, char* argv[]) {
   const auto level = kDomeIntensity * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(render.image);
   const auto expected = translucenttest::ChannelMean{level, level, level};
-  check(translucenttest::nearTo(actual, expected), "the sphere reads " + translucenttest::describe(actual) +
-                                                       ", the dome's " + translucenttest::describe(expected));
+  check(translucenttest::nearTo(actual, expected),
+        "the sphere is " + translucenttest::describe(actual) + ", the dome's " + translucenttest::describe(expected));
 
-  return checkSummary("a translucent sphere with Kd + Kt = 1 reads the dome under gmanpathtracer");
+  return checkSummary("a translucent sphere with Kd + Kt = 1 equals the dome light under gmanpathtracer");
 }

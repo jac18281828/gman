@@ -154,7 +154,7 @@ private:
  * irradiance, is what GMANSurfaceEnv::diffuse returns and a shader scales
  * by Kd * Cs; rho is a side's diffuse reflectance per channel and tau its
  * diffuse transmittance, the fraction of the light arriving on a side that
- * leaves by the opposite side; B = rho * H is its radiosity. A surface of
+ * exits by the opposite side; B = rho * H is its radiosity. A surface of
  * radiosity B adds B * F to a receiver's H, F the point-to-area form factor.
  * In a closed enclosure of uniform rho, no tau and direct H_d, H = H_d / (1 -
  * rho).
@@ -241,8 +241,8 @@ public:
   // its share of the unshot power before it, that unshot power as a fraction
   // of the direct power, and the seconds the shot took.
   //
-  // A solve given no transmittance answers as one given a black tau for
-  // every element.
+  // A solve given no transmittance gives the result of one given a black tau
+  // for every element.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
                               RtInt workers = 0, bool progress = false,

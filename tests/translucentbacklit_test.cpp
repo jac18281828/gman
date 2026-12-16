@@ -23,7 +23,7 @@
  * light a translucent square (Kd 0.3, Kt 0.6, Cs 0.8 0.6 0.4) by one distant
  * light of intensity 1 at cos theta 0.8, from behind the square and from in
  * front of it. Under gmanraytracer and gmanpathtracer alike the centre of the
- * square reads Kt * Cs * Cl * cos lit from behind and Kd * Cs * Cl * cos lit
+ * square is Kt * Cs * Cl * cos lit from behind and Kd * Cs * Cl * cos lit
  * from in front, each within one 8-bit level.
  */
 
@@ -57,7 +57,7 @@ void checkLitSide(std::string const& gman, std::string const& rendererFlag, std:
   }
   const auto actual = translucenttest::centreMean(render.image);
   const auto expected = expectedMean(coefficient);
-  check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " reads " +
+  check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " is " +
                                                        translucenttest::describe(actual) + ", expected " +
                                                        translucenttest::describe(expected));
 }
@@ -79,7 +79,7 @@ int main(int argc, char* argv[]) {
                "a square lit from in front (Kd * Cs * Cl * cos)");
 
   return checkSummary(
-      ("a translucent square reads Kt * Cs * Cl * cos from behind and Kd * Cs * Cl * cos from in front under " +
+      ("the centre of a translucent square is Kt * Cs * Cl * cos from behind and Kd * Cs * Cl * cos from in front under " +
        rendererFlag)
           .c_str());
 }

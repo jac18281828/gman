@@ -399,7 +399,7 @@ std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance,
   return indirect;
 }
 
-// Throws unless values holds one color per element, each channel in [0, 1]; quantity names the
+// Throws unless values has one color per element, each channel in [0, 1]; quantity names the
 // values in the message.
 void checkPerElementColors(GMANRadiosityMesh const& mesh, std::vector<GMANColor> const& values,
                            std::string_view quantity) {

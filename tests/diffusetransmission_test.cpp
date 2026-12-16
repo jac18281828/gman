@@ -24,7 +24,7 @@
 /*
  * gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
  * on the side opposite wo, a wo below the normal, the weight clamp, the lobe
- * limit, tauD, a histogram of sample against pdf, and the white-furnace energy
+ * limit, tauD, a histogram of sample against pdf and the white-furnace energy
  * of a closure that pairs the lobe with a Lambert lobe.
  */
 
@@ -171,7 +171,7 @@ void checkLobeLimit() {
   check(threwLimit, "addDiffuseTransmission past kMaxLobes throws GMANError with code RIE_LIMIT");
   check(closure.lobeCount() == gman::BSDF::kMaxLobes &&
             equalColors(closure.eval(kAxisNormal, GMANVector(0.0f, 0.0f, -1.0f)), before),
-        "a refused addDiffuseTransmission leaves the closure unchanged");
+        "the closure is unchanged after addDiffuseTransmission is refused");
 }
 
 void checkTauD() {
