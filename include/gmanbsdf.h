@@ -64,7 +64,7 @@
 
 namespace gman {
 
-enum class LobeKind { lambert, diffuseTransmission, ggx, mirror, dielectric };
+enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission };
 
 // One lobe of a closure: a kind and the fields that kind reads. Every kind
 // reads kind.

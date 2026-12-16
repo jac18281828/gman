@@ -49,9 +49,17 @@ void checkFurnaceEnergy() {
         "a white furnace returns unit radiance when diffuse reflection plus transmission equals one");
 }
 
+void checkLobeKindValues() {
+  check(static_cast<int>(gman::LobeKind::lambert) == 0 && static_cast<int>(gman::LobeKind::ggx) == 1 &&
+            static_cast<int>(gman::LobeKind::mirror) == 2 && static_cast<int>(gman::LobeKind::dielectric) == 3 &&
+            static_cast<int>(gman::LobeKind::diffuseTransmission) == 4,
+        "LobeKind values are lambert 0, ggx 1, mirror 2, dielectric 3 and diffuseTransmission 4");
+}
+
 } // namespace
 
 int main() {
+  checkLobeKindValues();
   checkOppositeHemisphere();
   checkFurnaceEnergy();
   return checkSummary("diffuse transmission scatters to the far hemisphere and conserves white-furnace energy");
