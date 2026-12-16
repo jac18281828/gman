@@ -3210,7 +3210,7 @@ set_tests_properties(rayquartic PROPERTIES
 # of the filter round each operation as written, as the predicate's source
 # does. See tests/planeside_test.cpp.
 add_executable(gman_planeside planeside_test.cpp)
-target_compile_options(gman_planeside PRIVATE -ffp-contract=off)
+target_compile_options(gman_planeside PRIVATE ${GMAN_NO_CONTRACT_OPTION})
 target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_headers)
 
 add_test(NAME planeside COMMAND gman_planeside)
