@@ -56,7 +56,7 @@
  *
  */
 
-class GMAN_EXPORT GMANZBufferRenderer : public GMANRenderer {
+class GMAN_PLUGIN_EXPORT GMANZBufferRenderer : public GMANRenderer {
 private:
   // private types
 

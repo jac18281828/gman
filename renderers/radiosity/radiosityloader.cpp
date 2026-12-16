@@ -37,8 +37,8 @@ static GMANLoadableObjectInfo loadableInfo = {
     "irradiance, and answers it at a hit through gman::IndirectPass.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return new GMANRadiosityPass(); }
+extern "C" GMAN_PLUGIN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return new GMANRadiosityPass(); }
 
-extern "C" GMAN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }

@@ -85,9 +85,9 @@ GMANLoadableObjectInfo loadableInfo = {
 
 } // namespace
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANRenderer* GMANLoadRenderer(void) {
+extern "C" GMAN_PLUGIN_EXPORT GMANRenderer* GMANLoadRenderer(void) {
   static auto renderer = CloneRenderer();
   return &renderer;
 }

@@ -73,13 +73,13 @@ bool recordedAt(int call) { return call >= 0 && static_cast<std::size_t>(call) <
 
 } // namespace
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANRenderer* GMANLoadRenderer(void) { return &renderer; }
+extern "C" GMAN_PLUGIN_EXPORT GMANRenderer* GMANLoadRenderer(void) { return &renderer; }
 
-extern "C" GMAN_EXPORT int GMANWorldProbeRenderCount() { return static_cast<int>(records().size()); }
+extern "C" GMAN_PLUGIN_EXPORT int GMANWorldProbeRenderCount() { return static_cast<int>(records().size()); }
 
-extern "C" GMAN_EXPORT int GMANWorldProbePrimitiveCount(int call) {
+extern "C" GMAN_PLUGIN_EXPORT int GMANWorldProbePrimitiveCount(int call) {
   if (!recordedAt(call)) {
     return -1;
   }

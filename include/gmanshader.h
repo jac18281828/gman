@@ -71,5 +71,5 @@ public:
 // construction, or returns null on failure. The instance outlives the
 // Surface call that built it, shared for as long as any Appearance holds
 // it; GMANDestroyShader frees it when its last owner releases it.
-extern "C" GMAN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters);
-extern "C" GMAN_EXPORT void GMANDestroyShader(GMANShader* shader);
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters);
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader);

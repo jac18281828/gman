@@ -38,6 +38,6 @@ static GMANLoadableObjectInfo loadableInfo = {
 
 static GMANRaytraceRenderer renderer;
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANRenderer* GMANLoadRenderer(void) { return &renderer; }
+extern "C" GMAN_PLUGIN_EXPORT GMANRenderer* GMANLoadRenderer(void) { return &renderer; }

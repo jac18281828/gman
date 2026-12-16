@@ -177,7 +177,7 @@
  * parameters used by the filter, the colour sigma included, appear in one info
  * line. Alpha and depth are unchanged from the sampling stage.
  */
-class GMAN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
+class GMAN_PLUGIN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
   GMANRayPrimitiveFactory primitiveFactory;
 

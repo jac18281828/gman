@@ -113,10 +113,10 @@ static GMANLoadableObjectInfo loadableInfo = {
     "no diffuse term.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
   return new gmanshader::metal(parameters);
 }
 
-extern "C" GMAN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }

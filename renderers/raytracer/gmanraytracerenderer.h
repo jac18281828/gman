@@ -192,7 +192,7 @@ private:
  *
  */
 
-class GMAN_EXPORT GMANRaytraceRenderer : public GMANRenderer {
+class GMAN_PLUGIN_EXPORT GMANRaytraceRenderer : public GMANRenderer {
 private:
   GMANRayPrimitiveFactory primitiveFactory;
 

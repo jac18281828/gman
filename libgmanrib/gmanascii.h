@@ -30,7 +30,7 @@
 #include "gmanrenderman.h"
 #include "ri.h"
 
-class GMAN_EXPORT GMANASCII : public GMANRenderMan {
+class GMAN_PLUGIN_EXPORT GMANASCII : public GMANRenderMan {
 protected:
   std::ofstream out;
   RtVoid printArray(RtInt n, RtInt* p);

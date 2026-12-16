@@ -65,10 +65,10 @@ static GMANLoadableObjectInfo loadableInfo = {
     "Test-only: answers black until prepare() has seen a primitive, kConstantIndirect after.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return new ConstantIndirectPass(); }
+extern "C" GMAN_PLUGIN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return new ConstantIndirectPass(); }
 
-extern "C" GMAN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }
 
-extern "C" GMAN_EXPORT int GMANConstantIndirectLiveCount() { return liveCount(); }
+extern "C" GMAN_PLUGIN_EXPORT int GMANConstantIndirectLiveCount() { return liveCount(); }

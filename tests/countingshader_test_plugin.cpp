@@ -54,12 +54,12 @@ static GMANLoadableObjectInfo loadableInfo = {
     "GMANLoadableShader's ownership from outside.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
   return new gmanshader::countingshader(parameters);
 }
 
-extern "C" GMAN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }
 
-extern "C" GMAN_EXPORT int GMANCountingShaderLiveCount() { return gmanshader::countingShaderLiveCount(); }
+extern "C" GMAN_PLUGIN_EXPORT int GMANCountingShaderLiveCount() { return gmanshader::countingShaderLiveCount(); }

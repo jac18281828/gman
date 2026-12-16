@@ -24,8 +24,12 @@ include(CheckCXXSourceCompiles)
 include(CMakePackageConfigHelpers)
 
 # Tests reach internals through the shared library, so a test build exports
-# every symbol.
-if(NOT BUILD_TESTING)
+# every symbol: default visibility on POSIX and every function of a DLL on
+# Windows. Export-all skips data, so a data symbol a test reads carries its
+# export macro.
+if(BUILD_TESTING)
+  set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+else()
   set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 endif()
 
@@ -277,9 +281,20 @@ set_source_files_properties(libgman/gmanpluginfilename.cpp PROPERTIES
 # GMANDLL/NOTGMANDLL macro maze.
 # Under include/ rather than directly in the binary dir: a bare "gman"
 # directory there would collide with the gman executable.
+# GMAN_PLUGIN_EXPORT tags what a plugin defines: its entry points and its
+# classes. GMAN_EXPORT is dllimport inside a plugin on Windows, which a
+# definition may not carry.
+set(GMAN_EXPORT_CUSTOM_CONTENT [[
+#ifdef _WIN32
+#define GMAN_PLUGIN_EXPORT __declspec(dllexport)
+#else
+#define GMAN_PLUGIN_EXPORT __attribute__((visibility("default")))
+#endif
+]])
 generate_export_header(gman
   BASE_NAME GMAN
-  EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/include/gman/export.h")
+  EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/include/gman/export.h"
+  CUSTOM_CONTENT_FROM_VARIABLE GMAN_EXPORT_CUSTOM_CONTENT)
 
 # The installed headers quote-include "gman/export.h" and each other, so an
 # install-interface consumer needs only the include root, not the two
@@ -365,7 +380,7 @@ set_source_files_properties(libgmanray/gmanplaneside.cpp PROPERTIES
   COMPILE_OPTIONS "${GMAN_NO_CONTRACT_OPTION}")
 
 # GMANRAY_EXPORT tags what the ray headers declare; the plugin entry points
-# keep GMAN_EXPORT. Beside gman/export.h, so libgman's public include
+# use GMAN_PLUGIN_EXPORT. Beside gman/export.h, so libgman's public include
 # directories reach it.
 generate_export_header(gman_ray
   BASE_NAME GMANRAY
@@ -396,7 +411,7 @@ add_library(gman_raster SHARED
   libgmanraster/gmanrasterprimitivefactory.cpp)
 
 # GMANRASTER_EXPORT tags what the raster headers declare; the plugin entry
-# points keep GMAN_EXPORT. Beside gman/export.h, so libgman's public include
+# points use GMAN_PLUGIN_EXPORT. Beside gman/export.h, so libgman's public include
 # directories reach it.
 generate_export_header(gman_raster
   BASE_NAME GMANRASTER

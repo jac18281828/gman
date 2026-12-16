@@ -34,7 +34,7 @@ static GMANLoadableObjectInfo loadableInfo = {
     "A GMAN RenderMan implementation that writes RIB text.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
 // A new instance per call: each context writes its own file.
-extern "C" GMAN_EXPORT GMANRenderMan* GMANLoadRenderMan(void) { return new GMANASCII; }
+extern "C" GMAN_PLUGIN_EXPORT GMANRenderMan* GMANLoadRenderMan(void) { return new GMANASCII; }

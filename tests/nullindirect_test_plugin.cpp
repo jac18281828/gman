@@ -32,8 +32,8 @@ static GMANLoadableObjectInfo loadableInfo = {
     "Test-only: GMANCreateIndirectPass always returns null.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return nullptr; }
+extern "C" GMAN_PLUGIN_EXPORT gman::IndirectPass* GMANCreateIndirectPass(void) { return nullptr; }
 
-extern "C" GMAN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }
+extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyIndirectPass(gman::IndirectPass* pass) { delete pass; }

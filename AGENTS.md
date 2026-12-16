@@ -86,8 +86,9 @@ scans the tree.
   an export macro tags, and `release.yml` ships that build. A declaration
   production code uses outside its own library carries that library's export
   macro: `GMAN_EXPORT` for core, `GMANRAY_EXPORT` for ray, `GMANRASTER_EXPORT`
-  for raster. A plugin's entry points keep `GMAN_EXPORT`; a test's use needs
-  none.
+  for raster. A plugin's entry points and the classes a plugin defines use
+  `GMAN_PLUGIN_EXPORT`, which `gman/export.h` defines as dllexport on Windows
+  and as default visibility elsewhere; a test's use needs none.
 - An exported class template carries its export macro on every declaration,
   forward declarations included.
 
@@ -159,7 +160,7 @@ scans the tree.
   truth.
 - Shader plugins: subclass `GMANSurfaceShader` in `namespace gmanshader`;
   define `GMANGetLoadableInfo`, `GMANLoadShader` and `GMANDestroyShader` at
-  global scope as `extern "C" GMAN_EXPORT`, build with `gman_add_plugin`.
+  global scope as `extern "C" GMAN_PLUGIN_EXPORT`, build with `gman_add_plugin`.
   See `shaders/matte/matte.cpp`. A shader may override
   `bsdf(GMANSurfaceEnv const&) const` to return the `gman::BSDF` the path
   tracer samples, defaulting to a Lambert lobe of `Cs`; a `bsdf` override
