@@ -90,6 +90,9 @@ bool sameSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cosThet
 // wo and wi lie strictly on opposite sides of the surface.
 bool oppositeSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cosThetaI < 0.0f; }
 
+// The side test of a delta kind: true, since its sample() has tested the draw's side.
+bool anySide(RtFloat /*cosThetaO*/, RtFloat /*cosThetaI*/) { return true; }
+
 // shadingNormal flipped to lie on wo's side, so a lobe measures wo's and
 // wi's angles, and builds its tangent frame, against a normal wo is above.
 GMANVector flipToSide(GMANVector const& shadingNormal, GMANVector const& wo) {
@@ -265,8 +268,29 @@ BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, RtFloat 
   return {wi, overAbsCos(c, cosThetaI), pdf, true, lobeIndex};
 }
 
+// The weight over pi where onSide holds for wo and wi, else black: the f of a
+// diffuse lobe, which scatters its weight evenly over its side's hemisphere.
+GMANColor weightOverPi(Lobe const& lobe, DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
+  if (!onSide(directions.cosThetaO, directions.cosThetaI)) {
+    return blackColor();
+  }
+  return GMANColor(lobe.weight.getRed() * std::numbers::inv_pi_v<RtFloat>,
+                   lobe.weight.getGreen() * std::numbers::inv_pi_v<RtFloat>,
+                   lobe.weight.getBlue() * std::numbers::inv_pi_v<RtFloat>);
+}
+
+// |cos(theta_i)| over pi where onSide holds for wo and wi, else 0: the
+// density of a cosine-weighted draw onto its side's hemisphere.
+RtFloat cosineOverPi(DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
+  if (!onSide(directions.cosThetaO, directions.cosThetaI)) {
+    return 0.0f;
+  }
+  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<RtFloat>;
+}
+
 // A lobe kind's answers to the closure's questions, one function each. A
-// kind with nothing to contribute answers black or 0.
+// kind with nothing to contribute answers black or 0. onSide is the side wi
+// must lie on relative to wo for a non-delta draw to stand.
 struct LobeAnswers {
   GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions);
   RtFloat (*pdf)(Lobe const& lobe, DirectionPair const& directions);
@@ -275,25 +299,14 @@ struct LobeAnswers {
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
   GMANColor (*thinTransmittance)(Lobe const& lobe, RtFloat cosTheta);
   RtFloat (*selectionWeight)(Lobe const& lobe);
+  bool (*onSide)(RtFloat cosThetaO, RtFloat cosThetaI);
 };
 
 namespace lambertLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
-  if (!sameSide(directions.cosThetaO, directions.cosThetaI)) {
-    return GMANColor(0.0f, 0.0f, 0.0f);
-  }
-  return GMANColor(lobe.weight.getRed() * std::numbers::inv_pi_v<RtFloat>,
-                   lobe.weight.getGreen() * std::numbers::inv_pi_v<RtFloat>,
-                   lobe.weight.getBlue() * std::numbers::inv_pi_v<RtFloat>);
-}
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) { return weightOverPi(lobe, directions, sameSide); }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) {
-  if (!sameSide(directions.cosThetaO, directions.cosThetaI)) {
-    return 0.0f;
-  }
-  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<RtFloat>;
-}
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, sameSide); }
 
 // A cosine-weighted direction about the normal, mirrored to wo's side.
 LobeDraw sample(Lobe const& /*lobe*/, GMANVector const& normal, GMANVector const& /*wo*/, RtFloat cosThetaO,
@@ -311,26 +324,17 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, sameSide};
 
 } // namespace lambertLobe
 
 namespace diffuseTransmissionLobe {
 
 GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
-  if (!oppositeSide(directions.cosThetaO, directions.cosThetaI)) {
-    return blackColor();
-  }
-  const auto factor = std::numbers::inv_pi_v<RtFloat>;
-  return GMANColor(lobe.weight.getRed() * factor, lobe.weight.getGreen() * factor, lobe.weight.getBlue() * factor);
+  return weightOverPi(lobe, directions, oppositeSide);
 }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) {
-  if (!oppositeSide(directions.cosThetaO, directions.cosThetaI)) {
-    return 0.0f;
-  }
-  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<RtFloat>;
-}
+RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, oppositeSide); }
 
 LobeDraw sample(Lobe const& /*lobe*/, GMANVector const& normal, GMANVector const& wo, RtFloat /*cosThetaO*/,
                 RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
@@ -345,7 +349,8 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+constexpr LobeAnswers answers = {eval,        pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight,
+                                 oppositeSide};
 
 } // namespace diffuseTransmissionLobe
 
@@ -396,7 +401,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, sameSide};
 
 } // namespace ggxLobe
 
@@ -418,7 +423,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, anySide};
 
 } // namespace mirrorLobe
 
@@ -472,7 +477,7 @@ RtFloat selectionWeight(Lobe const& lobe) {
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
 }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight};
+constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, anySide};
 
 } // namespace dielectricLobe
 
@@ -583,8 +588,7 @@ BSDFSample BSDF::sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const {
   // density is non-positive.
   auto const& wi = draw.report.wi;
   const auto cosThetaI = normal.dot(wi);
-  const auto opposite = lobe.kind == LobeKind::diffuseTransmission;
-  if (!(opposite ? oppositeSide(cosThetaO, cosThetaI) : sameSide(cosThetaO, cosThetaI))) {
+  if (!answersFor(lobe).onSide(cosThetaO, cosThetaI)) {
     return failedSample();
   }
   const auto density = pdf(wo, wi);
