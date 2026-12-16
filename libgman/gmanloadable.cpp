@@ -29,6 +29,7 @@
 
 #include "gmanerror.h"
 #include "gmanloadable.h"
+#include "gmanloadablecache.h"
 #include "gmanmodule.h"
 #include "ri.h"
 
@@ -41,8 +42,6 @@ const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 
 namespace {
 
-void closeModule(GMANLoadableObjectHandle /*module*/) {}
-
 // One module opened by path, with the info block its GMANGetLoadableInfo
 // returned.
 struct GMANLoadableCacheEntry {
@@ -50,10 +49,12 @@ struct GMANLoadableCacheEntry {
   const GMANLoadableObjectInfo* objInfo;
 };
 
-// Holds one reference to every module it opens for as long as it lives. A
-// second GMANLoadable naming an open module reuses its entry instead of
-// opening it again. A module that opens but gives no info has no entry; its
-// reference is kept in rejected.
+// Holds one reference to every module it opens, until the cache is destroyed
+// or gman::releaseLoadableCache drops them. A module closes after the cache
+// and every other holder have released their references. A second
+// GMANLoadable naming an open module reuses its entry instead of opening it
+// again. A module that opens but gives no info has no entry; its reference is
+// kept in rejected.
 struct GMANLoadableCache {
   std::map<std::string, GMANLoadableCacheEntry> entries;
   std::vector<std::shared_ptr<void>> rejected;
@@ -91,7 +92,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
-  object = std::shared_ptr<void>(opened, closeModule);
+  object = std::shared_ptr<void>(opened, gman::closeModule);
 
   auto getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
 
@@ -118,7 +119,8 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 };
 
 // default destructor
-// Releases this loadable's reference to its module.
+// Releases this loadable's reference to its module. The module closes when the
+// loader cache and every other holder have released theirs.
 GMANLoadable::~GMANLoadable() = default;
 
 RtVoid* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object.get(), symName); }
@@ -143,3 +145,13 @@ const char* GMANLoadable::getDescription() const {
     return "Unknown";
   return objInfo->description;
 }
+
+namespace gman {
+
+void releaseLoadableCache() {
+  auto& cache = loadableCache();
+  cache.entries.clear();
+  cache.rejected.clear();
+}
+
+} // namespace gman

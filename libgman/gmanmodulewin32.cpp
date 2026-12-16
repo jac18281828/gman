@@ -41,6 +41,8 @@ RtVoid* findSymbol(RtVoid* module, char const* name) {
   return reinterpret_cast<RtVoid*>(GetProcAddress(static_cast<HMODULE>(module), name));
 }
 
+void closeModule(RtVoid*) {}
+
 std::string moduleError() {
   const auto code = GetLastError();
   return std::format("{} (error {})", std::system_category().message(static_cast<int>(code)), code);

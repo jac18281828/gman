@@ -77,7 +77,8 @@ public:
 
 protected:
   // The module's handle, shared by the loader cache and by every holder of an
-  // object the module built.
+  // object the module built. The module closes when the last of them releases
+  // its reference.
   std::shared_ptr<void> object;
 
   const GMANLoadableObjectInfo* objInfo;

@@ -157,6 +157,49 @@ set_tests_properties(shaderoutlivesrenderer PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# Test-only surface shader (see its own comment): appends created, destroyed,
+# loaded and unloaded to loadablelifetime.log in the working directory, the
+# unload record of loadablelifetime and loadableteardown.
+gman_add_plugin(gman_lifetimeprobe loadablelifetime_test_plugin.cpp)
+set_target_properties(gman_lifetimeprobe PROPERTIES OUTPUT_NAME "lifetimeprobe")
+
+# A plugin module closes after its last user, and once: two loads share a
+# module, the loader cache keeps it open after both drop, and it closes when
+# the last load is destroyed. See tests/loadablelifetime_test.cpp.
+set(GMAN_LOADABLELIFETIME_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/loadablelifetime-run")
+file(MAKE_DIRECTORY "${GMAN_LOADABLELIFETIME_WORKDIR}")
+
+add_executable(gman_loadablelifetime loadablelifetime_test.cpp)
+target_link_libraries(gman_loadablelifetime PRIVATE gman gman_ray gman_internal_headers)
+add_dependencies(gman_loadablelifetime gman_lifetimeprobe)
+
+add_test(NAME loadablelifetime
+  COMMAND gman_loadablelifetime
+  WORKING_DIRECTORY "${GMAN_LOADABLELIFETIME_WORKDIR}")
+set_tests_properties(loadablelifetime PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
+# A shader, an indirect pass and a RIB writer context outlive the loader
+# cache and die at process exit. See tests/loadableteardown_test.cpp, which
+# loads libgmanrib.so and so carries the same lock as ribwriter.
+set(GMAN_LOADABLETEARDOWN_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/loadableteardown-run")
+file(MAKE_DIRECTORY "${GMAN_LOADABLETEARDOWN_WORKDIR}")
+
+add_executable(gman_loadableteardown loadableteardown_test.cpp)
+target_link_libraries(gman_loadableteardown PRIVATE gman gman_ray)
+add_dependencies(gman_loadableteardown gman_lifetimeprobe gman_constantindirect gman_rib)
+
+add_test(NAME loadableteardown
+  COMMAND gman_loadableteardown
+  WORKING_DIRECTORY "${GMAN_LOADABLETEARDOWN_WORKDIR}")
+set_tests_properties(loadableteardown PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30
+  RESOURCE_LOCK gmanrib_plugin_file)
+
 # GMANParameterList's own contract, in-process: default/moved-from/copy
 # lifetime and throw-safety. See tests/paramlist_test.cpp.
 add_executable(gman_paramlist paramlist_test.cpp)

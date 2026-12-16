@@ -35,6 +35,8 @@ RtVoid* openModule(char const* path) { return dlopen(path, RTLD_LAZY); }
 
 RtVoid* findSymbol(RtVoid* module, char const* name) { return dlsym(module, name); }
 
+void closeModule(RtVoid* module) { dlclose(module); }
+
 std::string moduleError() { return dlerror(); }
 
 } // namespace gman

@@ -33,6 +33,8 @@ RtVoid* openModule(char const*) { return nullptr; }
 
 RtVoid* findSymbol(RtVoid*, char const*) { return nullptr; }
 
+void closeModule(RtVoid*) {}
+
 std::string moduleError() { return "gman was built without dynamic loading"; }
 
 } // namespace gman

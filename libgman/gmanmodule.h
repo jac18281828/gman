@@ -39,6 +39,11 @@ RtVoid* openModule(char const* path);
 // The address of the named symbol in module; null when the module has none.
 RtVoid* findSymbol(RtVoid* module, char const* name);
 
+// Closes module, a handle openModule returned; the module's statics are
+// destroyed as it unmaps. No module is closed on Windows or in a build with no
+// loading.
+void closeModule(RtVoid* module);
+
 // The reason for the last failed openModule or findSymbol.
 std::string moduleError();
 
