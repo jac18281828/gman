@@ -50,6 +50,9 @@ GMANPoint GMANRotate(const GMANPoint& q, RtFloat angle, const GMANPoint& p1, con
 
 namespace {
 
+constexpr RtFloat kNotANumber = std::numeric_limits<RtFloat>::quiet_NaN();
+constexpr RtFloat kPositiveInfinity = std::numeric_limits<RtFloat>::infinity();
+
 using namespace geometrycheck;
 
 struct RecordedError {
@@ -140,14 +143,12 @@ void checkRotateControl() {
 }
 
 void checkRotateRefusesAnAxisWithNoDirection() {
-  constexpr auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  constexpr auto infinity = std::numeric_limits<RtFloat>::infinity();
   checkIgnoredWithReport("Rotate about the zero axis", "Rotate",
                          [](auto& impl) { impl.RiRotate(30.0f, 0.0f, 0.0f, 0.0f); });
   checkIgnoredWithReport("Rotate about an axis with a NaN component", "Rotate",
-                         [](auto& impl) { impl.RiRotate(30.0f, 0.0f, nan, 1.0f); });
+                         [](auto& impl) { impl.RiRotate(30.0f, 0.0f, kNotANumber, 1.0f); });
   checkIgnoredWithReport("Rotate about an axis with an infinite component", "Rotate",
-                         [](auto& impl) { impl.RiRotate(30.0f, infinity, 0.0f, 1.0f); });
+                         [](auto& impl) { impl.RiRotate(30.0f, kPositiveInfinity, 0.0f, 1.0f); });
 }
 
 void checkRotateNormalizesItsAxis() {
@@ -199,8 +200,6 @@ void checkSkewControl() {
 }
 
 void checkSkewRefusesAxesWithNoDirection() {
-  constexpr auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  constexpr auto infinity = std::numeric_limits<RtFloat>::infinity();
   for (const auto angle : {30.0f, -30.0f}) {
     const auto suffix = std::format(" at {} degrees", angle);
     checkIgnoredWithReport("Skew with a zero b" + suffix, "Skew",
@@ -208,9 +207,10 @@ void checkSkewRefusesAxesWithNoDirection() {
     checkIgnoredWithReport("Skew with a zero a" + suffix, "Skew",
                            [angle](auto& impl) { impl.RiSkew(angle, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f); });
     checkIgnoredWithReport("Skew with a NaN component" + suffix, "Skew",
-                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, nan, 0.0f, 0.0f, 1.0f, 0.0f); });
-    checkIgnoredWithReport("Skew with an infinite component" + suffix, "Skew",
-                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 0.0f, infinity, 0.0f); });
+                           [angle](auto& impl) { impl.RiSkew(angle, 1.0f, kNotANumber, 0.0f, 0.0f, 1.0f, 0.0f); });
+    checkIgnoredWithReport("Skew with an infinite component" + suffix, "Skew", [angle](auto& impl) {
+      impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 0.0f, kPositiveInfinity, 0.0f);
+    });
     checkIgnoredWithReport("Skew with a parallel pair" + suffix, "Skew",
                            [angle](auto& impl) { impl.RiSkew(angle, 1.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f); });
     checkIgnoredWithReport("Skew with an antiparallel pair" + suffix, "Skew",
