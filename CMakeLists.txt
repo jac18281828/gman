@@ -21,7 +21,7 @@ include(CMakePackageConfigHelpers)
 
 # Tests reach internals through the shared library, so a test build exports
 # every symbol: default visibility on POSIX and every function of a DLL on
-# Windows. Export-all skips data, so a data symbol a test reads carries its
+# Windows. Export-all skips data, so a data symbol that a test uses carries its
 # export macro.
 if(BUILD_TESTING)
   set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
@@ -267,8 +267,8 @@ add_library(gman SHARED
 
 # gman::pluginFileName composes a plugin's file name from the module prefix and
 # suffix CMake uses for this platform: lib and .so on Linux and macOS, nothing
-# and .dll on Windows. gman_add_plugin leaves both to CMake, so the built file
-# name and the name the loader opens come from the same two variables.
+# and .dll on Windows. gman_add_plugin sets neither, so the built file name and
+# the name the loader opens come from the same two variables.
 set_source_files_properties(libgman/gmanpluginfilename.cpp PROPERTIES
   COMPILE_DEFINITIONS
     "GMAN_PLUGIN_PREFIX=\"${CMAKE_SHARED_MODULE_PREFIX}\";GMAN_PLUGIN_SUFFIX=\"${CMAKE_SHARED_MODULE_SUFFIX}\"")
@@ -365,8 +365,8 @@ add_library(gman_ray SHARED
 # file alone; exactSide stays out of line for that reason. A filter that a
 # compiler fuses anyway stays sound: a fusion only removes a rounding.
 # GMAN_NO_CONTRACT_OPTION is -ffp-contract=off for gcc and clang, /fp:precise
-# for cl and /clang:-ffp-contract=off for clang-cl, whose command line takes a
-# clang option through /clang:.
+# for cl and /clang:-ffp-contract=off for clang-cl, which passes a clang option
+# through /clang:.
 if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(GMAN_NO_CONTRACT_OPTION "/clang:-ffp-contract=off")

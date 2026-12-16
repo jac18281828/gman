@@ -21,11 +21,10 @@
 /*
  * gman::pluginFileName gives the file name of a plugin: CMake's module
  * prefix, the token and CMake's module suffix. The command line holds
- * (token, built file name) pairs, each built name read from the plugin
- * target's own file name, so renaming the file or the function fails this
- * test. The prefix and suffix are the text around the token in the first
- * built name. A token is not inspected: one that ends in .so is composed
- * like any other.
+ * (token, built file name) pairs, each built name being the file name of a
+ * plugin target, so renaming the file or the function fails this test. The
+ * prefix and suffix are the text around the token in the first built name.
+ * A token is not inspected: one that ends in .so is composed like any other.
  */
 
 #include <cstddef>

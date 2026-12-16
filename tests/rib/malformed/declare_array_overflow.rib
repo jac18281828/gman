@@ -1,8 +1,8 @@
 # A Declare array-size digit string that overflows even `long`
 # (gman::InlineParse::parseSize raises RIE_RANGE for it, so no garbage
 # quantity later sizes a `new RtFloat[]` in GMANParameterList's
-# constructor). gman is expected to fail cleanly on the Declare itself,
-# not crash sizing the Surface parameter that follows.
+# constructor). The run ends with an error on the Declare itself, and sizing
+# the Surface parameter that follows never crashes.
 #
 # A trailing Sphere follows AGENTS.md's "RIB authoring" section, "The
 # desync convention."

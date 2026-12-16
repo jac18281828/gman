@@ -91,7 +91,7 @@ scans the tree.
   and as default visibility elsewhere; a test's use needs none. The explicit
   instantiation definition of an exported class template uses
   `GMAN_TEMPLATE_EXPORT`, which is empty off Windows. A Windows test build
-  exports functions but no data, so a data symbol a test reads carries its
+  exports functions but no data, so a data symbol that a test uses carries its
   export macro.
 - An exported class template carries its export macro on every declaration,
   forward declarations included.
