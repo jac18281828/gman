@@ -25,7 +25,16 @@
 #ifdef HAVE_LIBDL
 #include <map>
 
+#ifdef _WIN32
+#include <format>
+#include <system_error>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #else
 #include <format>
 #endif
@@ -44,6 +53,25 @@ const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 
 #ifdef HAVE_LIBDL
 namespace {
+
+#ifdef _WIN32
+RtVoid* openModule(const char* path) { return LoadLibraryA(path); }
+
+RtVoid* findSymbol(RtVoid* module, const char* name) {
+  return reinterpret_cast<RtVoid*>(GetProcAddress(static_cast<HMODULE>(module), name));
+}
+
+std::string moduleError() {
+  const auto code = GetLastError();
+  return std::format("{} (error {})", std::system_category().message(static_cast<int>(code)), code);
+}
+#else
+RtVoid* openModule(const char* path) { return dlopen(path, RTLD_LAZY); }
+
+RtVoid* findSymbol(RtVoid* module, const char* name) { return dlsym(module, name); }
+
+std::string moduleError() { return dlerror(); }
+#endif
 
 // Handles are keyed by path and retained for the process lifetime: a
 // second GMANLoadable naming an already-open module reuses this entry
@@ -73,15 +101,16 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
     return;
   }
 
-  // call dlopen to load the specified path
+  // load the specified path
 
-  object = dlopen(path, RTLD_LAZY);
+  object = openModule(path);
 
   if (object == nullptr) {
+    const auto reason = moduleError();
     auto errorMsg = std::string("Unable to open shared object specified by: ");
     errorMsg.append(path);
     errorMsg.append(": ");
-    errorMsg.append(dlerror());
+    errorMsg.append(reason);
 
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
@@ -89,11 +118,12 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
   auto getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
 
   if (getInfo == nullptr) {
+    const auto reason = moduleError();
     auto errorMsg = std::string("Loadable Info function not found: ");
 
     errorMsg.append(getInfoFncName);
     errorMsg.append(": ");
-    errorMsg.append(dlerror());
+    errorMsg.append(reason);
 
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
@@ -119,7 +149,7 @@ GMANLoadable::~GMANLoadable() = default;
 
 RtVoid* GMANLoadable::loadSymbol([[maybe_unused]] const char* symName) {
 #ifdef HAVE_LIBDL
-  return dlsym(object, symName);
+  return findSymbol(object, symName);
 #else
   return nullptr;
 #endif

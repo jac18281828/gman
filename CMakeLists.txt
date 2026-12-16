@@ -300,8 +300,9 @@ target_compile_features(gman PUBLIC cxx_std_20)
 target_include_directories(gman PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 
-# With HAVE_LIBDL, GMANLoadable loads plugins through dlopen. Without it, every
-# plugin load throws a GMANError saying gman was built without dynamic loading.
+# With HAVE_LIBDL, GMANLoadable loads plugins through dlopen, or LoadLibrary on
+# Windows. Without it, every plugin load throws a GMANError saying gman was
+# built without dynamic loading.
 target_compile_definitions(gman PUBLIC HAVE_LIBDL)
 
 target_link_libraries(gman PUBLIC ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})
