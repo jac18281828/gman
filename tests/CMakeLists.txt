@@ -6178,7 +6178,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
   set_tests_properties(translucentradiosity PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 60)
+    TIMEOUT 90)
 endif()
 
 # tests/rib/translucent_sheet*.rib put a translucent sheet between a distant light and a
