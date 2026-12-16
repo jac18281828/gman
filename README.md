@@ -13,8 +13,8 @@ Begun in [1999](https://gman-toolkit.sourceforge.net), revived in [2026](https:/
 ## Install
 
 GMAN ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64 on the
-[releases page](https://github.com/jac18281828/gman/releases). Install
-dependencies as follows.
+[releases page](https://github.com/jac18281828/gman/releases). To build gman on Windows, see
+[Windows](#windows). On Linux and macOS, install dependencies as follows.
 
 On Linux:
 
@@ -56,10 +56,9 @@ installed `gman --version`, and on macOS clears the download quarantine from the
 - `libgman_raster`, the body, face and vertex model, the patch and polygon primitive factory and the
   polygon clipper that the z-buffer renderer uses.
 
-The renderers and shaders sit beside them as plugins, `lib<name>.so` on Linux and macOS and
-`<name>.dll` on Windows, which `gman` loads by name. On macOS a `lib<name>.so` in the directory you
-run `gman` from is loaded before any installed version, so run `gman` on macOS from a folder that
-holds no older or development build of gman.
+The renderers and shaders sit beside them as `lib<name>.so` plugins, which `gman` loads by name. On
+macOS a `lib<name>.so` in the directory you run `gman` from is loaded before any installed version,
+so run `gman` on macOS from a folder that holds no older or development build of gman.
 
 To build gman yourself and install it with CMake, see [Build from source](#build-from-source).
 
@@ -233,12 +232,11 @@ corrupted or blank.
 
 ## Build from source
 
-Requires CMake 3.24 or newer, a C++20 compiler with `<format>` (GCC 13 or
-Clang 17 or newer), libtiff, zlib and CLI11 2.4 or newer. CMake uses an
-installed CLI11 and otherwise downloads a pinned release at configure time,
-checked by its SHA-256. libpng and libjpeg are optional: a build without one
-rejects that `Display` extension with `RIE_BADFILE`, and `gman --version`
-lists the drivers compiled in. POSIX only: macOS and Linux.
+Requires CMake 3.24 or newer, a C++20 compiler with `<format>` (GCC 13 or Clang 17 or newer),
+libtiff, zlib and CLI11 2.4 or newer. CMake uses an installed CLI11 and otherwise downloads a pinned
+release at configure time, checked by its SHA-256. libpng and libjpeg are optional: a build without
+one rejects that `Display` extension with `RIE_BADFILE`, and `gman --version` lists the drivers
+compiled in. The steps below are for macOS and Linux; for Windows, see [Windows](#windows).
 
 On Linux, install the libraries first:
 
@@ -326,9 +324,8 @@ set_target_properties(gman_myshader PROPERTIES OUTPUT_NAME "myshader")
 Add `add_subdirectory(shaders/myshader)` beside the others in the root
 `CMakeLists.txt`.
 
-`Surface "myshader"` then loads `libmyshader.so` on Linux and macOS and
-`myshader.dll` on Windows, the name `OUTPUT_NAME` gives it. The installed
-package exports no `gman_add_plugin`, but it ships
+`Surface "myshader"` then loads `libmyshader.so`, the name `OUTPUT_NAME`
+gives it. The installed package exports no `gman_add_plugin`, but it ships
 `<gman/gmanshaderparams.h>`, whose functions return a parameter by name,
 declared or inline. An out-of-tree shader builds as a `MODULE` library
 linking `gman::gman`, with CMake's default module prefix and suffix, as
@@ -455,3 +452,57 @@ programs first: a competing build slows a run by a third.
 | AMD EPYC 9R45 | 16 | 16 | 22 |
 
 Add a row for your machine with a pull request.
+
+## Windows
+
+Build GMAN on Windows from source with Visual Studio and run it from the build folder. Every command
+here is PowerShell.
+
+### Install
+
+Install these first:
+
+- Visual Studio 2026 with its C++ tools.
+- A standalone CMake, 4.2 or newer, on `PATH`. CMake 4.2 is the first release with the Visual Studio
+  2026 generator.
+- Git.
+- [vcpkg](https://github.com/microsoft/vcpkg), which supplies zlib, libpng, libtiff, libjpeg-turbo
+  and CLI11. Install it as its README directs.
+
+Set `VCPKG_ROOT` to vcpkg's folder, install the libraries and build:
+
+```powershell
+git clone https://github.com/jac18281828/gman
+cd gman
+$env:VCPKG_ROOT = 'C:\vcpkg'
+& "$env:VCPKG_ROOT\vcpkg.exe" install zlib libpng tiff libjpeg-turbo cli11 --triplet x64-windows
+cmake --preset windows "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+cmake --build --preset windows
+```
+
+The result is an x64 Release build with tests off, in `build-windows\Release\`. With vcpkg's libpng
+and libjpeg-turbo, the PNG and JPEG drivers build with no further option. For clang-cl, use the
+`windows-clang-cl` preset in both `cmake` commands; its build folder is
+`build-windows-clang-cl\Release\`.
+
+### Run
+
+`gman.exe` runs as is from `build-windows\Release\`, beside `gman.dll`, `gman_ray.dll`,
+`gman_raster.dll`, every plugin as `<name>.dll` and vcpkg's runtime DLLs. Put the folder on `PATH`
+for the session and render `samples/vase.rib` from the repository root:
+
+```powershell
+$env:PATH = "$PWD\build-windows\Release;$env:PATH"
+gman -r gmanraytracer samples/vase.rib
+```
+
+That writes `vase.png` to the current directory, the ray-traced preview from [Try it](#try-it).
+
+The options in [Render](#render) carry over. On Windows `/` introduces an option as `-` does, and
+option names match in any case, so `-r gmanraytracer`, `/r:gmanraytracer`, `/radiosity` and
+`/RADIOSITY` all work.
+
+`gman` loads each plugin, `<name>.dll`, from the folder that holds `gman.exe`, whatever the working
+directory. `-r gmanraytracer` loads `gmanraytracer.dll` and `Surface "matte"` loads `matte.dll`. A
+shader built in-tree, as in [Write a shader](#write-a-shader), lands in the same folder, and
+`Surface "myshader"` loads `myshader.dll`.
