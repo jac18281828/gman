@@ -43,26 +43,10 @@ constexpr double kUnitSumKt = 0.4;
 constexpr double kCosTheta = 0.8;
 constexpr double kLightIntensity = 1.0;
 constexpr double kSurfaceColor[3] = {0.8, 0.6, 0.4};
+const std::string kRenderer = "gmanraytracer";
 const std::string kWarningPrefix = "translucent:";
 const std::string kGivenValues = "Kd 0.8 and Kt 0.5";
 const std::string kUsedValues = "using Kd 0.8 and Kt 0.2";
-
-struct Render {
-  GMANRunResult run;
-  GmanImage image;
-};
-
-Render renderFixture(std::string const& gman, std::string const& ribDir, std::string const& name) {
-  const auto tifPath = name + ".tif";
-  std::remove(tifPath.c_str());
-  auto render = Render();
-  render.run = runGman(gman, {"-r", "gmanraytracer", ribDir + "/" + name + ".rib"});
-  check(render.run.exitStatus == 0,
-        name + ".rib renders under gmanraytracer (exit " + std::to_string(render.run.exitStatus) + ")");
-  render.image = readGmanTIFF(tifPath);
-  check(render.image.ok, tifPath + " reads back");
-  return render;
-}
 
 std::size_t occurrences(std::string const& text, std::string const& needle) {
   auto count = std::size_t{0};
@@ -72,7 +56,7 @@ std::size_t occurrences(std::string const& text, std::string const& needle) {
   return count;
 }
 
-void checkReading(Render const& render, std::string const& name, double coefficient) {
+void checkReading(translucenttest::Render const& render, std::string const& name, double coefficient) {
   if (!render.image.ok) {
     return;
   }
@@ -94,20 +78,20 @@ int main(int argc, char* argv[]) {
   const std::string gman = argv[1];
   const std::string ribDir = argv[2];
 
-  const auto clamped = renderFixture(gman, ribDir, "translucent_clamp");
+  const auto clamped = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_clamp");
   checkReading(clamped, "Kd 0.8 with Kt 0.5", kClampedKt);
   check(occurrences(clamped.run.output, kWarningPrefix) == 1, "Kd 0.8 with Kt 0.5 logs one translucent warning");
   check(clamped.run.output.find(kGivenValues) != std::string::npos, "the warning names the given Kd 0.8 and Kt 0.5");
   check(clamped.run.output.find(kUsedValues) != std::string::npos, "the warning names the used Kd 0.8 and Kt 0.2");
 
-  const auto inRange = renderFixture(gman, ribDir, "translucent_backlit_behind");
+  const auto inRange = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_backlit_behind");
   check(occurrences(inRange.run.output, kWarningPrefix) == 0, "Kd 0.3 with Kt 0.6 logs no translucent warning");
 
-  const auto unitSum = renderFixture(gman, ribDir, "translucent_clamp_unit_sum");
+  const auto unitSum = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_clamp_unit_sum");
   checkReading(unitSum, "Kd 0.6 with Kt 0.4", kUnitSumKt);
   check(occurrences(unitSum.run.output, kWarningPrefix) == 0, "Kd 0.6 with Kt 0.4 logs no translucent warning");
 
-  const auto defaulted = renderFixture(gman, ribDir, "translucent_clamp_default_kt");
+  const auto defaulted = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_clamp_default_kt");
   checkReading(defaulted, "Kd 0.8 with no Kt", kClampedKt);
   check(occurrences(defaulted.run.output, kWarningPrefix) == 0, "Kd 0.8 with no Kt logs no translucent warning");
 

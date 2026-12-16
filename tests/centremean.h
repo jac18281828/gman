@@ -19,25 +19,53 @@
  */
 
 /*
- * The mean of a rendered image's centre pixels, per channel in 8-bit
- * steps, and the comparison the translucent render tests hold it to: one
- * 8-bit level.
+ * What the translucent render tests share: a fixture rendered through the
+ * gman binary, the mean of the rendered image's centre pixels per channel in
+ * 8-bit steps, and the comparison they hold it to, one 8-bit level.
  */
 
 #pragma once
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <format>
 #include <string>
+#include <vector>
 
+#include "check.h"
 #include "goldenimage.h"
+#include "rungman.h"
 
 namespace translucenttest {
 
 constexpr std::uint32_t kCentreHalfWidth = 2;
 constexpr double kOneLevel = 1.0;
 constexpr double kEightBitSteps = 255.0;
+
+struct Render {
+  GMANRunResult run;
+  GmanImage image;
+};
+
+// name.rib of ribDir under rendererFlag, with extraArgs before the file, and the
+// name.tif it writes in the working directory. Records the exit status and the
+// readback as checks.
+inline Render renderFixture(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
+                            std::string const& name, std::vector<std::string> const& extraArgs = {}) {
+  const auto tifPath = name + ".tif";
+  std::remove(tifPath.c_str());
+  auto args = std::vector<std::string>{"-r", rendererFlag};
+  args.insert(args.end(), extraArgs.begin(), extraArgs.end());
+  args.push_back(ribDir + "/" + name + ".rib");
+  auto render = Render();
+  render.run = runGman(gman, args);
+  check(render.run.exitStatus == 0,
+        name + ".rib renders under " + rendererFlag + " (exit " + std::to_string(render.run.exitStatus) + ")");
+  render.image = readGmanTIFF(tifPath);
+  check(render.image.ok, tifPath + " reads back");
+  return render;
+}
 
 struct ChannelMean {
   double red = 0.0;

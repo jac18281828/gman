@@ -6159,6 +6159,27 @@ if(GMAN_BUILD_RAYTRACER)
     TIMEOUT 30)
 endif()
 
+# tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a room lit by
+# one spotlight aimed at the floor, so the wall receives indirect light alone: under
+# gmanraytracer with the radiosity pass it reads what translucent_indirect_matte.rib's
+# matte wall reads. See tests/translucentradiosity_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  add_executable(gman_translucentradiosity translucentradiosity_test.cpp)
+  target_link_libraries(gman_translucentradiosity PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentradiosity gman_translucent gman_matte gman_raytracer gman_radiosity)
+
+  set(GMAN_TRANSLUCENTRADIOSITY_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentradiosity-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTRADIOSITY_WORKDIR}")
+
+  add_test(NAME translucentradiosity
+    COMMAND gman_translucentradiosity $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTRADIOSITY_WORKDIR}")
+  set_tests_properties(translucentradiosity PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 60)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

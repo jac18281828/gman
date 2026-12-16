@@ -51,19 +51,11 @@ translucenttest::ChannelMean expectedMean(double coefficient) {
 
 void checkLitSide(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
                   std::string const& name, double coefficient, std::string const& what) {
-  const auto tifPath = name + ".tif";
-  std::remove(tifPath.c_str());
-
-  const auto run = runGman(gman, {"-r", rendererFlag, ribDir + "/" + name + ".rib"});
-  check(run.exitStatus == 0,
-        name + ".rib renders under " + rendererFlag + " (exit " + std::to_string(run.exitStatus) + ")");
-
-  const auto image = readGmanTIFF(tifPath);
-  check(image.ok, tifPath + " reads back");
-  if (!image.ok) {
+  const auto render = translucenttest::renderFixture(gman, rendererFlag, ribDir, name);
+  if (!render.image.ok) {
     return;
   }
-  const auto actual = translucenttest::centreMean(image);
+  const auto actual = translucenttest::centreMean(render.image);
   const auto expected = expectedMean(coefficient);
   check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " reads " +
                                                        translucenttest::describe(actual) + ", expected " +

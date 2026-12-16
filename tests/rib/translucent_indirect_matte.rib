@@ -1,0 +1,32 @@
+## A room lit by one spotlight aimed at the floor, whose cone leaves the back wall unlit. The back wall is a
+## translucent surface (Kd 1, Kt 0) that receives indirect light alone under the radiosity pass, and reads what
+## translucent_indirect_matte.rib's matte wall (Kd 1) reads in its place. The Surface request on the wall is the
+## request under test; the Sphere follows the block, outside the frame, so a mis-counted parameter list fails the
+## next parse. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
+Display "translucent_indirect_matte.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Exposure 1 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Option "render" "string indirect" ["radiosity"]
+Option "radiosity" "float elementsize" [1.0]
+Translate 0 0 5
+WorldBegin
+LightSource "spotlight" 1 "from" [0 2 -1] "to" [0 -3 -1] "coneangle" [0.5] "conedeltaangle" [0] "intensity" [60]
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [0.8]
+Color [1 1 1]
+Polygon "P" [-3 -3 -6  3 -3 -6  3 -3 4  -3 -3 4]
+Polygon "P" [-3 3 -6  -3 3 4  3 3 4  3 3 -6]
+Polygon "P" [-3 -3 -6  -3 -3 4  -3 3 4  -3 3 -6]
+Polygon "P" [3 -3 -6  3 3 -6  3 3 4  3 -3 4]
+AttributeEnd
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-3 -3 4  3 -3 4  3 3 4  -3 3 4]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd
