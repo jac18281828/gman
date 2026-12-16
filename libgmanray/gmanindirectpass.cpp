@@ -40,15 +40,14 @@ IndirectPass::~IndirectPass() = default;
 namespace {
 
 using CreateFn = IndirectPass* (*)(void);
-using DestroyFn = void (*)(IndirectPass*);
 
 constexpr char const* kCreateFnName = "GMANCreateIndirectPass";
 constexpr char const* kDestroyFnName = "GMANDestroyIndirectPass";
 
-// GMANLoadable's dlopen/dlsym plumbing, protected there for its two
-// derived loaders (GMANLoadableRenderer, GMANLoadableShader); loadSymbol
-// and the module's handle are exposed here the same way, for an
-// IndirectPass's two entry points instead of a shader's or renderer's.
+// GMANLoadable's dlopen/dlsym plumbing is protected there for its two
+// derived loaders (GMANLoadableRenderer, GMANLoadableShader). This class
+// exposes loadSymbol the same way and the module's handle through handle(),
+// for an IndirectPass's two entry points instead of a shader's or renderer's.
 class IndirectPassModule : public GMANLoadable {
 public:
   explicit IndirectPassModule(char const* path) : GMANLoadable(path) {}
@@ -64,7 +63,7 @@ IndirectPassPtr loadIndirectPass(std::string const& name) {
   try {
     auto module = IndirectPassModule(path.c_str());
     auto const create = reinterpret_cast<CreateFn>(module.loadSymbol(kCreateFnName));
-    auto const destroy = reinterpret_cast<DestroyFn>(module.loadSymbol(kDestroyFnName));
+    auto const destroy = reinterpret_cast<IndirectPassDeleter::DestroyFn>(module.loadSymbol(kDestroyFnName));
     if (create == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kCreateFnName);
     } else if (destroy == nullptr) {

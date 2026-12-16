@@ -19,7 +19,7 @@
  */
 
 /*
- * Test-only surface shader that records its own life in loadablelifetime.log,
+ * Test-only surface shader that records its life in loadablelifetime.log,
  * in the working directory, one line per event: "created" when GMANLoadShader
  * builds an instance, "destroyed" when GMANDestroyShader frees one, "loaded"
  * when the module is mapped and "unloaded" when it is unmapped. The mapping
@@ -69,7 +69,7 @@ public:
 static GMANLoadableObjectInfo loadableInfo = {
     "Life-recording probe (test-only)",
     "John Cairns <john@2ad.com>",
-    "Test-only: records its own mapping, instances and unmapping in loadablelifetime.log.",
+    "Test-only: records its mapping, instances and unmapping in loadablelifetime.log.",
 };
 
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }

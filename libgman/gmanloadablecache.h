@@ -24,12 +24,12 @@
 
 namespace gman {
 
-// Drops every reference the loader cache holds to a plugin module. A module
-// that a shader, a renderer, a RIB writer or an indirect pass still holds stays
-// open until that holder releases it; any other module closes. A later load of
-// a closed module opens it again. May be called again. The cache of a build
-// with no loading is empty, so the call releases nothing. A test uses it to
-// observe a close that otherwise happens at process exit.
+// Drops every reference to a plugin module that is kept in the loader cache. A
+// module with a reference from a shader, a renderer, a RIB writer or an
+// indirect pass stays open until that reference is released; any other module
+// closes. A later load of a closed module opens it again. May be called again.
+// The cache of a build with no loading is empty, so the call releases nothing.
+// A close otherwise happens at process exit.
 void releaseLoadableCache();
 
 } // namespace gman

@@ -22,8 +22,8 @@
  * A plugin module closes after its last user, and once. The lifetimeprobe
  * plugin appends one line to loadablelifetime.log for each event in its life
  * (see loadablelifetime_test_plugin.cpp), so the order of the lines is the
- * unload record. Two loads share one module. The loader cache keeps the
- * module open after both loads drop. The cache's release function drops the
+ * unload record. Two loads share one module. The module stays open in the
+ * loader cache after both loads drop. The cache's release function drops the
  * cache's reference, and the module stays open for a load that is still
  * alive. The module closes when that load is destroyed, after its shader.
  *
@@ -127,7 +127,7 @@ int main() {
 
   first.reset();
   second.reset();
-  checkCounts("B: both dropped, the cache holds the module", {1, 2, 2, 0});
+  checkCounts("B: both dropped, the module stays open in the cache", {1, 2, 2, 0});
 
   auto third = loadProbe();
   check(third != nullptr, "C: the third load of lifetimeprobe succeeds");

@@ -28,10 +28,10 @@
  * libgman, which is built before the file-scope objects of this test and
  * destroyed after them.
  *
- * Each holder keeps its module open until its plugin object is destroyed, so
- * every destructor runs in mapped code. The assertion is a clean exit: a
- * holder that released its module early runs a destructor in unmapped code
- * and the process dies.
+ * The module of each holder stays open until the holder's plugin object is
+ * destroyed, so every destructor runs in mapped code. The test passes on a
+ * clean exit once the three holders are filled. A holder that released its
+ * module early runs a destructor in unmapped code and the process dies.
  */
 
 #include <memory>

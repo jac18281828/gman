@@ -49,12 +49,12 @@ struct GMANLoadableCacheEntry {
   const GMANLoadableObjectInfo* objInfo;
 };
 
-// Holds one reference to every module it opens, until the cache is destroyed
-// or gman::releaseLoadableCache drops them. A module closes after the cache
-// and every other holder have released their references. A second
+// One reference to each module a GMANLoadable opened, kept until the cache is
+// destroyed or gman::releaseLoadableCache drops it. A module closes after the
+// cache and every other holder have released their references. A second
 // GMANLoadable naming an open module reuses its entry instead of opening it
-// again. A module that opens but gives no info has no entry; its reference is
-// kept in rejected.
+// again. A module that opens but returns no info has no entry; its reference
+// is kept in rejected.
 struct GMANLoadableCache {
   std::map<std::string, GMANLoadableCacheEntry> entries;
   std::vector<std::shared_ptr<void>> rejected;

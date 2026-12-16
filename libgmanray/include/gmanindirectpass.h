@@ -101,13 +101,13 @@ using IndirectPassPtr = std::unique_ptr<IndirectPass, IndirectPassDeleter>;
 
 // Loads the plugin file gman::pluginFileName(name) names, as Surface
 // "plastic" does, and returns a new IndirectPass through its
-// GMANCreateIndirectPass, deleted through that same module's
-// GMANDestroyIndirectPass -- an instance, not a process singleton, freed
-// by the module that allocated it. The module stays open while the pass
+// GMANCreateIndirectPass. The pass is an instance, not a process singleton,
+// and is deleted through the same module's GMANDestroyIndirectPass, so the
+// module that allocated it frees it. The module stays open while the pass
 // lives. Returns null, after logging one warning naming the library and the
-// reason, when the module fails to open, lacks either entry point, or its
-// GMANCreateIndirectPass itself returns null: a missing pass costs the
-// indirect light and the frame still renders.
+// reason, when the module fails to open, lacks either entry point or
+// GMANCreateIndirectPass returns null: a missing pass costs the indirect
+// light and the frame still renders.
 GMANRAY_EXPORT IndirectPassPtr loadIndirectPass(std::string const& name);
 
 } // namespace gman
