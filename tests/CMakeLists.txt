@@ -557,6 +557,16 @@ set_tests_properties(inlineparsewordbound PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# The size of a declared array: a plain run of positive digits within RtInt.
+# See tests/inlineparsesize_test.cpp.
+add_executable(gman_inlineparsesize inlineparsesize_test.cpp)
+target_link_libraries(gman_inlineparsesize PRIVATE gman gman_internal_headers)
+
+add_test(NAME inlineparsesize COMMAND gman_inlineparsesize)
+set_tests_properties(inlineparsesize PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # The object -> world -> camera -> screen -> NDC -> raster chain.
 add_executable(gman_matrix4 gmanmatrix4_test.cpp)
 target_link_libraries(gman_matrix4 PRIVATE gman)

@@ -1,8 +1,7 @@
-# A declared array size between INT_MAX and LONG_MAX. is_int accepts it --
-# it fits in a long and is positive -- but gman::InlineParse::get_size must
-# still refuse it with RIE_RANGE rather than let static_cast<int> turn it
+# A declared array size between INT_MAX and LONG_MAX, beyond RtInt.
+# gman::InlineParse::parseSize raises RIE_RANGE for it, so no cast turns it
 # negative. Declare alone only adds to the dictionary and would exit 0; the
-# crash (today, an uncaught std::bad_alloc, SIGABRT) happens where a request
+# crash (an uncaught std::bad_alloc, SIGABRT) would happen where a request
 # *uses* the token and GMANParameterList sizes an allocation from the
 # resulting negative quantity, so this fixture uses "big" the way
 # tests/rib/malformed/declare_array_overflow.rib uses "hugearray".

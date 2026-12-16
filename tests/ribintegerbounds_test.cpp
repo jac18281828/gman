@@ -23,7 +23,7 @@
  * which parses it straight into RtInt. A literal that overflows `long`
  * itself and one that merely exceeds RtInt both raise RIE_RANGE there.
  * GMANRIBParse::nextInt and GMANRIBParse::TokenVector::toRtIntVector use
- * the token's value as is. gman::InlineParse::get_size narrows a Declare
+ * the token's value as is. gman::InlineParse::parseSize bounds a Declare
  * array size the same way, on its own path.
  *
  * sides_overflow.rib and generalpolygon_nverts_overflow.rib cover the
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
   // with RIE_RANGE, and the run must exit with failure rather than
   // rendering a truncated result or, for check 4, crashing. 1 and 2 are
   // the "fits long, not RtInt" former failure range; 3 is the "overflows
-  // long itself" former failure range; 4 is get_size's own Declare-array
+  // long itself" former failure range; 4 is parseSize's own Declare-array
   // bound, unrelated to parseNum; 5 is the newer rule that an
   // out-of-range integer literal is an error even in a float slot.
   char const* rangeFixtures[] = {

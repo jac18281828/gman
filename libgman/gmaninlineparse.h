@@ -48,11 +48,10 @@ private:
 
   bool is_class(std::string str);
   bool is_type(std::string str);
-  bool is_int(std::string str);
 
   GMANTokenEntry::TokenClass get_class(std::string str);
   GMANTokenEntry::TokenType get_type(std::string str);
-  RtInt get_size(std::string str);
+  RtInt parseSize(std::string const& word);
 
   RtVoid check_syntax();
   RtVoid lc(std::string&);

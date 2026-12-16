@@ -22,11 +22,11 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 #include <cctype>
-#include <cerrno>
+#include <charconv>
 #include <cstddef>
-#include <cstdlib>
 #include <limits>
 #include <string>
+#include <system_error>
 
 #include "gmandictionary.h"
 #include "gmanerror.h"
@@ -81,26 +81,25 @@ RtVoid InlineParse::check_syntax() {
     break;
   case 5:
     lc(word[0]);
-    if ((is_type(word[0]) == false) || (word[1] != "[") || (is_int(word[2]) == false) || (word[3] != "]")) {
+    if ((is_type(word[0]) == false) || (word[1] != "[") || (word[3] != "]")) {
       throw error;
     }
     inline_def = true;
     tc = GMANTokenEntry::UNIFORM;
     tt = get_type(word[0]);
-    size = get_size(word[2]);
+    size = parseSize(word[2]);
     identifier = word[4];
     break;
   case 6:
     lc(word[0]);
     lc(word[1]);
-    if ((is_class(word[0]) == false) || (is_type(word[1]) == false) || (word[2] != "[") || (is_int(word[3]) == false) ||
-        (word[4] != "]")) {
+    if ((is_class(word[0]) == false) || (is_type(word[1]) == false) || (word[2] != "[") || (word[4] != "]")) {
       throw error;
     }
     inline_def = true;
     tc = get_class(word[0]);
     tt = get_type(word[1]);
-    size = get_size(word[3]);
+    size = parseSize(word[3]);
     identifier = word[5];
     break;
   }
@@ -182,16 +181,6 @@ bool InlineParse::is_type(std::string str) {
   return false;
 }
 
-// check if this int is >0 too
-bool InlineParse::is_int(std::string str) {
-  char* end;
-  errno = 0;
-  const auto j = strtol(str.c_str(), &end, 10);
-  if ((end == str.c_str()) || (errno == ERANGE) || (j <= 0))
-    return false;
-  return true;
-}
-
 GMANTokenEntry::TokenClass InlineParse::get_class(std::string str) {
   if (str == "constant")
     return GMANTokenEntry::CONSTANT;
@@ -225,19 +214,30 @@ GMANTokenEntry::TokenType InlineParse::get_type(std::string str) {
   return GMANTokenEntry::INTEGER;
 }
 
-// is_int has already rejected a string with no leading digits, a value
-// beyond long's range (ERANGE) and a non-positive one; this is the one
-// narrowing left, to RtInt.
-int InlineParse::get_size(std::string str) {
-  const auto value = strtol(str.c_str(), nullptr, 10);
-  if (value > std::numeric_limits<RtInt>::max()) {
-    auto error = GMANError(RIE_RANGE, RIE_ERROR,
-                           ("InlineParse: declared array size " + str + " exceeds RtInt's limit of " +
-                            std::to_string(std::numeric_limits<RtInt>::max()))
-                               .c_str());
-    throw error;
+// A declared size is a plain run of digits that is positive and fits RtInt:
+// RIE_SYNTAX for any other text, RIE_RANGE for a run beyond RtInt.
+RtInt InlineParse::parseSize(std::string const& word) {
+  auto syntaxError = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
+  if (word.empty() || !std::isdigit(static_cast<unsigned char>(word.front()))) {
+    throw syntaxError;
   }
-  return static_cast<int>(value);
+  auto size = RtInt{0};
+  auto const* const last = word.data() + word.size();
+  const auto [end, status] = std::from_chars(word.data(), last, size);
+  if (end != last) {
+    throw syntaxError;
+  }
+  if (status == std::errc::result_out_of_range) {
+    auto rangeError = GMANError(RIE_RANGE, RIE_ERROR,
+                                ("InlineParse: declared array size " + word + " exceeds RtInt's limit of " +
+                                 std::to_string(std::numeric_limits<RtInt>::max()))
+                                    .c_str());
+    throw rangeError;
+  }
+  if (size <= 0) {
+    throw syntaxError;
+  }
+  return size;
 }
 
 RtVoid InlineParse::lc(std::string& str) {
