@@ -164,7 +164,5 @@ CheckOptions:
   # header: <png.h>, not <pngconf.h>. CLI11 is the same: a file includes the
   # umbrella <CLI/CLI.hpp>, which carries the inline definitions CLI11 links
   # against, while 2.4.1 names a component header as each symbol's provider.
-  # strcasecmp is POSIX with no std:: form, and macOS and Linux declare it in
-  # different headers. Each entry anchors at a / because clang-tidy matches it
-  # as a path suffix.
-  misc-include-cleaner.IgnoreHeaders: '/pngconf\.h;/pnglibconf\.h;/tiff\.h;/tiffconf\.h;/tiffvers\.h;/jconfig\.h;/jmorecfg\.h;/zconf\.h;/_?strings\.h;/CLI/[A-Za-z]+\.hpp'
+  # Each entry anchors at a / because clang-tidy matches it as a path suffix.
+  misc-include-cleaner.IgnoreHeaders: '/pngconf\.h;/pnglibconf\.h;/tiff\.h;/tiffconf\.h;/tiffvers\.h;/jconfig\.h;/jmorecfg\.h;/zconf\.h;/CLI/[A-Za-z]+\.hpp'

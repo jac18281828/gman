@@ -23,17 +23,18 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <cstdlib>
 #include <istream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 
 #include <math.h>
-#include <string.h>
 
 #include "gmanerror.h"
 #include "gmanlog.h"
@@ -108,6 +109,21 @@ const GMANToken GMANRIBTokenize::readToken(std::istream& ribFile) {
   return GMANToken(GMANToken::UNKNOWN);
 }
 
+namespace {
+
+char asciiLower(char c) {
+  if (c < 'A' || c > 'Z') {
+    return c;
+  }
+  return static_cast<char>(c - 'A' + 'a');
+}
+
+bool sameRequest(std::string_view text, std::string_view name) {
+  return std::ranges::equal(text, name, [](char a, char b) { return asciiLower(a) == asciiLower(b); });
+}
+
+} // namespace
+
 const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
   char c;
 
@@ -126,208 +142,206 @@ const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
     buffer += c;
   }
 
-  // buffer.c_str() is already a null-terminated view; no need to copy it
-  // onto the heap just to strcasecmp against it.
-  auto const* tokenChars = buffer.c_str();
+  auto const request = std::string_view(buffer);
 
-  if (!strcmp(tokenChars, "NaN")) {
+  if (request == "NaN") {
     return GMANToken((RtFloat)sqrt(-1));
-  } else if (!strcasecmp(tokenChars, "display")) {
+  } else if (sameRequest(request, "display")) {
     return GMANToken(GMANToken::RI_DISPLAY);
-  } else if (!strcasecmp(tokenChars, "projection")) {
+  } else if (sameRequest(request, "projection")) {
     return GMANToken(GMANToken::RI_PROJECTION);
-  } else if (!strcasecmp(tokenChars, "format")) {
+  } else if (sameRequest(request, "format")) {
     return GMANToken(GMANToken::RI_FORMAT);
-  } else if (!strcasecmp(tokenChars, "identity")) {
+  } else if (sameRequest(request, "identity")) {
     return GMANToken(GMANToken::RI_IDENTITY);
-  } else if (!strcasecmp(tokenChars, "rotate")) {
+  } else if (sameRequest(request, "rotate")) {
     return GMANToken(GMANToken::RI_ROTATE);
-  } else if (!strcasecmp(tokenChars, "translate")) {
+  } else if (sameRequest(request, "translate")) {
     return GMANToken(GMANToken::RI_TRANSLATE);
-  } else if (!strcasecmp(tokenChars, "scale")) {
+  } else if (sameRequest(request, "scale")) {
     return GMANToken(GMANToken::RI_SCALE);
-  } else if (!strcasecmp(tokenChars, "transform")) {
+  } else if (sameRequest(request, "transform")) {
     return GMANToken(GMANToken::RI_TRANSFORM);
-  } else if (!strcasecmp(tokenChars, "concatTransform")) {
+  } else if (sameRequest(request, "concatTransform")) {
     return GMANToken(GMANToken::RI_CONCAT_TRANSFORM);
-  } else if (!strcasecmp(tokenChars, "transformBegin")) {
+  } else if (sameRequest(request, "transformBegin")) {
     return GMANToken(GMANToken::RI_TRANSFORM_BEGIN);
-  } else if (!strcasecmp(tokenChars, "transformEnd")) {
+  } else if (sameRequest(request, "transformEnd")) {
     return GMANToken(GMANToken::RI_TRANSFORM_END);
-  } else if (!strcasecmp(tokenChars, "worldBegin")) {
+  } else if (sameRequest(request, "worldBegin")) {
     return GMANToken(GMANToken::RI_WORLD_BEGIN);
-  } else if (!strcasecmp(tokenChars, "worldEnd")) {
+  } else if (sameRequest(request, "worldEnd")) {
     return GMANToken(GMANToken::RI_WORLD_END);
-  } else if (!strcasecmp(tokenChars, "frameBegin")) {
+  } else if (sameRequest(request, "frameBegin")) {
     return GMANToken(GMANToken::RI_FRAME_BEGIN);
-  } else if (!strcasecmp(tokenChars, "frameEnd")) {
+  } else if (sameRequest(request, "frameEnd")) {
     return GMANToken(GMANToken::RI_FRAME_END);
-  } else if (!strcasecmp(tokenChars, "lightSource")) {
+  } else if (sameRequest(request, "lightSource")) {
     return GMANToken(GMANToken::RI_LIGHT_SOURCE);
-  } else if (!strcasecmp(tokenChars, "areaLightSource")) {
+  } else if (sameRequest(request, "areaLightSource")) {
     return GMANToken(GMANToken::RI_AREA_LIGHT_SOURCE);
-  } else if (!strcasecmp(tokenChars, "attribute")) {
+  } else if (sameRequest(request, "attribute")) {
     return GMANToken(GMANToken::RI_ATTRIBUTE);
-  } else if (!strcasecmp(tokenChars, "attributeBegin")) {
+  } else if (sameRequest(request, "attributeBegin")) {
     return GMANToken(GMANToken::RI_ATTRIBUTE_BEGIN);
-  } else if (!strcasecmp(tokenChars, "attributeEnd")) {
+  } else if (sameRequest(request, "attributeEnd")) {
     return GMANToken(GMANToken::RI_ATTRIBUTE_END);
-  } else if (!strcasecmp(tokenChars, "shadingInterpolation")) {
+  } else if (sameRequest(request, "shadingInterpolation")) {
     return GMANToken(GMANToken::RI_SHADING_INTERPOLATION);
-  } else if (!strcasecmp(tokenChars, "surface")) {
+  } else if (sameRequest(request, "surface")) {
     return GMANToken(GMANToken::RI_SURFACE);
-  } else if (!strcasecmp(tokenChars, "opacity")) {
+  } else if (sameRequest(request, "opacity")) {
     return GMANToken(GMANToken::RI_OPACITY);
-  } else if (!strcasecmp(tokenChars, "displacement")) {
+  } else if (sameRequest(request, "displacement")) {
     return GMANToken(GMANToken::RI_DISPLACEMENT);
-  } else if (!strcasecmp(tokenChars, "declare")) {
+  } else if (sameRequest(request, "declare")) {
     return GMANToken(GMANToken::RI_DECLARE);
-  } else if (!strcasecmp(tokenChars, "color")) {
+  } else if (sameRequest(request, "color")) {
     return GMANToken(GMANToken::RI_COLOR);
-  } else if (!strcasecmp(tokenChars, "sphere")) {
+  } else if (sameRequest(request, "sphere")) {
     return GMANToken(GMANToken::RI_SPHERE);
-  } else if (!strcasecmp(tokenChars, "cone")) {
+  } else if (sameRequest(request, "cone")) {
     return GMANToken(GMANToken::RI_CONE);
-  } else if (!strcasecmp(tokenChars, "cylinder")) {
+  } else if (sameRequest(request, "cylinder")) {
     return GMANToken(GMANToken::RI_CYLINDER);
-  } else if (!strcasecmp(tokenChars, "sides")) {
+  } else if (sameRequest(request, "sides")) {
     return GMANToken(GMANToken::RI_SIDES);
-  } else if (!strcasecmp(tokenChars, "hyperboloid")) {
+  } else if (sameRequest(request, "hyperboloid")) {
     return GMANToken(GMANToken::RI_HYPERBOLOID);
-  } else if (!strcasecmp(tokenChars, "paraboloid")) {
+  } else if (sameRequest(request, "paraboloid")) {
     return GMANToken(GMANToken::RI_PARABOLOID);
-  } else if (!strcasecmp(tokenChars, "torus")) {
+  } else if (sameRequest(request, "torus")) {
     return GMANToken(GMANToken::RI_TORUS);
-  } else if (!strcasecmp(tokenChars, "polygon")) {
+  } else if (sameRequest(request, "polygon")) {
     return GMANToken(GMANToken::RI_POLYGON);
-  } else if (!strcasecmp(tokenChars, "generalPolygon")) {
+  } else if (sameRequest(request, "generalPolygon")) {
     return GMANToken(GMANToken::RI_GENERAL_POLYGON);
-  } else if (!strcasecmp(tokenChars, "points")) {
+  } else if (sameRequest(request, "points")) {
     return GMANToken(GMANToken::RI_POINTS);
-  } else if (!strcasecmp(tokenChars, "pointsPolygons")) {
+  } else if (sameRequest(request, "pointsPolygons")) {
     return GMANToken(GMANToken::RI_POINTS_POLYGONS);
-  } else if (!strcasecmp(tokenChars, "pointsGeneralPolygons")) {
+  } else if (sameRequest(request, "pointsGeneralPolygons")) {
     return GMANToken(GMANToken::RI_POINTS_GENERAL_POLYGONS);
-  } else if (!strcasecmp(tokenChars, "disk")) {
+  } else if (sameRequest(request, "disk")) {
     return GMANToken(GMANToken::RI_DISK);
-  } else if (!strcasecmp(tokenChars, "patch")) {
+  } else if (sameRequest(request, "patch")) {
     return GMANToken(GMANToken::RI_PATCH);
-  } else if (!strcasecmp(tokenChars, "patchMesh")) {
+  } else if (sameRequest(request, "patchMesh")) {
     return GMANToken(GMANToken::RI_PATCH_MESH);
-  } else if (!strcasecmp(tokenChars, "nuPatch")) {
+  } else if (sameRequest(request, "nuPatch")) {
     return GMANToken(GMANToken::RI_NU_PATCH);
-  } else if (!strcasecmp(tokenChars, "objectBegin")) {
+  } else if (sameRequest(request, "objectBegin")) {
     return GMANToken(GMANToken::RI_OBJECT_BEGIN);
-  } else if (!strcasecmp(tokenChars, "objectEnd")) {
+  } else if (sameRequest(request, "objectEnd")) {
     return GMANToken(GMANToken::RI_OBJECT_END);
-  } else if (!strcasecmp(tokenChars, "objectInstance")) {
+  } else if (sameRequest(request, "objectInstance")) {
     return GMANToken(GMANToken::RI_OBJECT_INSTANCE);
-  } else if (!strcasecmp(tokenChars, "shadingRate")) {
+  } else if (sameRequest(request, "shadingRate")) {
     return GMANToken(GMANToken::RI_SHADING_RATE);
-  } else if (!strcasecmp(tokenChars, "screenWindow")) {
+  } else if (sameRequest(request, "screenWindow")) {
     return GMANToken(GMANToken::RI_SCREEN_WINDOW);
-  } else if (!strcasecmp(tokenChars, "pixelSamples")) {
+  } else if (sameRequest(request, "pixelSamples")) {
     return GMANToken(GMANToken::RI_PIXEL_SAMPLES);
-  } else if (!strcasecmp(tokenChars, "pixelVariance")) {
+  } else if (sameRequest(request, "pixelVariance")) {
     return GMANToken(GMANToken::RI_PIXEL_VARIANCE);
-  } else if (!strcasecmp(tokenChars, "depthOfField")) {
+  } else if (sameRequest(request, "depthOfField")) {
     return GMANToken(GMANToken::RI_DEPTH_OF_FIELD);
-  } else if (!strcasecmp(tokenChars, "shutter")) {
+  } else if (sameRequest(request, "shutter")) {
     return GMANToken(GMANToken::RI_SHUTTER);
-  } else if (!strcasecmp(tokenChars, "exposure")) {
+  } else if (sameRequest(request, "exposure")) {
     return GMANToken(GMANToken::RI_EXPOSURE);
-  } else if (!strcasecmp(tokenChars, "quantize")) {
+  } else if (sameRequest(request, "quantize")) {
     return GMANToken(GMANToken::RI_QUANTIZE);
-  } else if (!strcasecmp(tokenChars, "colorSamples")) {
+  } else if (sameRequest(request, "colorSamples")) {
     return GMANToken(GMANToken::RI_COLOR_SAMPLES);
-  } else if (!strcasecmp(tokenChars, "clipping")) {
+  } else if (sameRequest(request, "clipping")) {
     return GMANToken(GMANToken::RI_CLIPPING);
-  } else if (!strcasecmp(tokenChars, "cropWindow")) {
+  } else if (sameRequest(request, "cropWindow")) {
     return GMANToken(GMANToken::RI_CROP_WINDOW);
-  } else if (!strcasecmp(tokenChars, "hider")) {
+  } else if (sameRequest(request, "hider")) {
     return GMANToken(GMANToken::RI_HIDER);
-  } else if (!strcasecmp(tokenChars, "imager")) {
+  } else if (sameRequest(request, "imager")) {
     return GMANToken(GMANToken::RI_IMAGER);
-  } else if (!strcasecmp(tokenChars, "atmosphere")) {
+  } else if (sameRequest(request, "atmosphere")) {
     return GMANToken(GMANToken::RI_ATMOSPHERE);
-  } else if (!strcasecmp(tokenChars, "illuminate")) {
+  } else if (sameRequest(request, "illuminate")) {
     return GMANToken(GMANToken::RI_ILLUMINATE);
-  } else if (!strcasecmp(tokenChars, "basis")) {
+  } else if (sameRequest(request, "basis")) {
     return GMANToken(GMANToken::RI_BASIS);
-  } else if (!strcasecmp(tokenChars, "coordinateSystem")) {
+  } else if (sameRequest(request, "coordinateSystem")) {
     return GMANToken(GMANToken::RI_COORDINATE_SYSTEM);
-  } else if (!strcasecmp(tokenChars, "textureCoordinates")) {
+  } else if (sameRequest(request, "textureCoordinates")) {
     return GMANToken(GMANToken::RI_TEXTURE_COORDINATES);
-  } else if (!strcasecmp(tokenChars, "motionBegin")) {
+  } else if (sameRequest(request, "motionBegin")) {
     return GMANToken(GMANToken::RI_MOTION_BEGIN);
-  } else if (!strcasecmp(tokenChars, "motionEnd")) {
+  } else if (sameRequest(request, "motionEnd")) {
     return GMANToken(GMANToken::RI_MOTION_END);
-  } else if (!strcasecmp(tokenChars, "orientation")) {
+  } else if (sameRequest(request, "orientation")) {
     return GMANToken(GMANToken::RI_ORIENTATION);
-  } else if (!strcasecmp(tokenChars, "reverseOrientation")) {
+  } else if (sameRequest(request, "reverseOrientation")) {
     return GMANToken(GMANToken::RI_REVERSE_ORIENTATION);
-  } else if (!strcasecmp(tokenChars, "version")) {
+  } else if (sameRequest(request, "version")) {
     return GMANToken(GMANToken::RI_VERSION);
-  } else if (!strcasecmp(tokenChars, "option")) {
+  } else if (sameRequest(request, "option")) {
     return GMANToken(GMANToken::RI_OPTION);
-  } else if (!strcasecmp(tokenChars, "readArchive")) {
+  } else if (sameRequest(request, "readArchive")) {
     return GMANToken(GMANToken::RI_READ_ARCHIVE);
-  } else if (!strcasecmp(tokenChars, "curves")) {
+  } else if (sameRequest(request, "curves")) {
     return GMANToken(GMANToken::RI_CURVES);
-  } else if (!strcasecmp(tokenChars, "blobby")) {
+  } else if (sameRequest(request, "blobby")) {
     return GMANToken(GMANToken::RI_BLOBBY);
-  } else if (!strcasecmp(tokenChars, "subdivisionMesh")) {
+  } else if (sameRequest(request, "subdivisionMesh")) {
     return GMANToken(GMANToken::RI_SUBDIVISION_MESH);
-  } else if (!strcasecmp(tokenChars, "procedural")) {
+  } else if (sameRequest(request, "procedural")) {
     return GMANToken(GMANToken::RI_PROCEDURAL);
-  } else if (!strcasecmp(tokenChars, "solidBegin")) {
+  } else if (sameRequest(request, "solidBegin")) {
     return GMANToken(GMANToken::RI_SOLID_BEGIN);
-  } else if (!strcasecmp(tokenChars, "solidEnd")) {
+  } else if (sameRequest(request, "solidEnd")) {
     return GMANToken(GMANToken::RI_SOLID_END);
-  } else if (!strcasecmp(tokenChars, "detail")) {
+  } else if (sameRequest(request, "detail")) {
     return GMANToken(GMANToken::RI_DETAIL);
-  } else if (!strcasecmp(tokenChars, "detailRange")) {
+  } else if (sameRequest(request, "detailRange")) {
     return GMANToken(GMANToken::RI_DETAIL_RANGE);
-  } else if (!strcasecmp(tokenChars, "relativeDetail")) {
+  } else if (sameRequest(request, "relativeDetail")) {
     return GMANToken(GMANToken::RI_RELATIVE_DETAIL);
-  } else if (!strcasecmp(tokenChars, "skew")) {
+  } else if (sameRequest(request, "skew")) {
     return GMANToken(GMANToken::RI_SKEW);
-  } else if (!strcasecmp(tokenChars, "matte")) {
+  } else if (sameRequest(request, "matte")) {
     return GMANToken(GMANToken::RI_MATTE);
-  } else if (!strcasecmp(tokenChars, "trimCurve")) {
+  } else if (sameRequest(request, "trimCurve")) {
     return GMANToken(GMANToken::RI_TRIM_CURVE);
-  } else if (!strcasecmp(tokenChars, "errorHandler")) {
+  } else if (sameRequest(request, "errorHandler")) {
     return GMANToken(GMANToken::RI_ERROR_HANDLER);
-  } else if (!strcasecmp(tokenChars, "archiveRecord")) {
+  } else if (sameRequest(request, "archiveRecord")) {
     return GMANToken(GMANToken::RI_ARCHIVE_RECORD);
-  } else if (!strcasecmp(tokenChars, "makeTexture")) {
+  } else if (sameRequest(request, "makeTexture")) {
     return GMANToken(GMANToken::RI_MAKE_TEXTURE);
-  } else if (!strcasecmp(tokenChars, "makeBump")) {
+  } else if (sameRequest(request, "makeBump")) {
     return GMANToken(GMANToken::RI_MAKE_BUMP);
-  } else if (!strcasecmp(tokenChars, "makeLatLongEnvironment")) {
+  } else if (sameRequest(request, "makeLatLongEnvironment")) {
     return GMANToken(GMANToken::RI_MAKE_LAT_LONG_ENVIRONMENT);
-  } else if (!strcasecmp(tokenChars, "makeCubeFaceEnvironment")) {
+  } else if (sameRequest(request, "makeCubeFaceEnvironment")) {
     return GMANToken(GMANToken::RI_MAKE_CUBE_FACE_ENVIRONMENT);
-  } else if (!strcasecmp(tokenChars, "makeShadow")) {
+  } else if (sameRequest(request, "makeShadow")) {
     return GMANToken(GMANToken::RI_MAKE_SHADOW);
-  } else if (!strcasecmp(tokenChars, "ifBegin")) {
+  } else if (sameRequest(request, "ifBegin")) {
     return GMANToken(GMANToken::RI_IF_BEGIN);
-  } else if (!strcasecmp(tokenChars, "elseIf")) {
+  } else if (sameRequest(request, "elseIf")) {
     return GMANToken(GMANToken::RI_ELSE_IF);
-  } else if (!strcasecmp(tokenChars, "else")) {
+  } else if (sameRequest(request, "else")) {
     return GMANToken(GMANToken::RI_ELSE);
-  } else if (!strcasecmp(tokenChars, "ifEnd")) {
+  } else if (sameRequest(request, "ifEnd")) {
     return GMANToken(GMANToken::RI_IF_END);
-  } else if (!strcasecmp(tokenChars, "pixelFilter")) {
+  } else if (sameRequest(request, "pixelFilter")) {
     return GMANToken(GMANToken::RI_PIXEL_FILTER);
-  } else if (!strcasecmp(tokenChars, "geometricApproximation")) {
+  } else if (sameRequest(request, "geometricApproximation")) {
     return GMANToken(GMANToken::RI_GEOMETRIC_APPROXIMATION);
   } else {
     // A request GMAN does not recognize is not a parse error -- production
     // RIB from any real exporter routinely uses requests this front end
     // does not know. The parser warns once and skips it; see
     // GMANRIBParse::skipUnknownRequest.
-    debug("Unrecognized keyword: '{}'", tokenChars);
+    debug("Unrecognized keyword: '{}'", request);
     return GMANToken(GMANToken::RI_UNKNOWN_REQUEST, buffer);
   }
 };

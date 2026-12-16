@@ -1386,6 +1386,14 @@ target_link_libraries(gman_ribintegerparse PRIVATE gman gman_internal_headers)
 add_test(NAME ribintegerparse COMMAND gman_ribintegerparse)
 set_tests_properties(ribintegerparse PROPERTIES LABELS unit TIMEOUT 30)
 
+# GMANRIBTokenize::getNext matches a request name without regard to ASCII
+# case. See tests/ribrequestcase_test.cpp.
+add_executable(gman_ribrequestcase ribrequestcase_test.cpp)
+target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribrequestcase COMMAND gman_ribrequestcase)
+set_tests_properties(ribrequestcase PROPERTIES LABELS unit TIMEOUT 30)
+
 # Bilinear and bicubic Patch rasterization. See tests/patchnorender_test.cpp.
 add_executable(gman_patchnorender patchnorender_test.cpp)
 target_link_libraries(gman_patchnorender PRIVATE gman TIFF::TIFF)
