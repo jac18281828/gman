@@ -275,6 +275,18 @@ template <typename T> void testSkewRefusesADegeneratePair() {
                   [&] { static_cast<void>(gman::skew<T>(135, unitX, unitX)); });
 }
 
+template <typename T> void testSkewRefusesWhatEachGuardAloneCatches() {
+  const auto unitX = gman::Vector<T>(1, 0, 0);
+  const auto unitY = gman::Vector<T>(0, 1, 0);
+  const auto infinite = gman::Vector<T>(std::numeric_limits<T>::infinity(), 0, 0);
+  expectGMANError(label<T>("skew with an infinite a at 30 degrees"), RIE_MATH,
+                  [&] { static_cast<void>(gman::skew<T>(30, infinite, unitY)); });
+
+  const auto nearlyParallel = gman::normalized(gman::Vector<T>(1, std::numeric_limits<T>::epsilon() / 4, 0)).value();
+  expectGMANError(label<T>("skew with a nearly parallel pair whose remainder is orthogonal to a at -30 degrees"),
+                  RIE_MATH, [&] { static_cast<void>(gman::skew<T>(-30, unitX, nearlyParallel)); });
+}
+
 template <typename T> void testPrjPersp() {
   const auto m = gman::prjPersp<T>(90, 1, 3);
   expectClose(label<T>("prjPersp of 90 degrees from 1 to 3"), m, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, -3, 0, 0, 1, 0}, 2);
@@ -573,6 +585,7 @@ template <typename T> void runAll() {
   testSkewRoundsAtItsOwnPrecision<T>();
   testSkewTooLargeThrows<T>();
   testSkewRefusesADegeneratePair<T>();
+  testSkewRefusesWhatEachGuardAloneCatches<T>();
   testPrjPersp<T>();
   testPrjPerspRoundsAtItsOwnPrecision<T>();
   testPrjOrtho<T>();
