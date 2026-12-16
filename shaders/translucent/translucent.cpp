@@ -1,5 +1,26 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 
+/* This is part of GMAN, a RenderMan-compatible renderer.
+ *
+ * Copyright (c) 2026 Shriraj <shriraj399@gmail.com>
+ */
+
+/*
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ */
+
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -16,6 +37,30 @@
 #include "gmansurfaceshader.h"
 #include "ri.h"
 
+/**
+ * surface translucent(float Ka = 1, Kd = 0.5, Kt = 0.5)
+ * {
+ *   normal Nf = faceforward(normalize(N), I);
+ *   Oi = Os;
+ *   Ci = Os * Cs * (Ka*ambient() + Kd*(diffuse(Nf) + indirectDiffuse())
+ *                   + Kt*diffuse(-Nf));
+ * }
+ *
+ * A thin surface that reflects diffuse light on the side it arrives from by
+ * Kd and passes it diffusely to the other side by Kt, so a sheet lit from
+ * behind glows. Kt is not a standard token, so a scene declares it inline:
+ *
+ *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5]
+ *
+ * Kd clamps to [0, 1] and Kt to [0, 1 - Kd], so the surface returns no more
+ * light than it receives; a NaN clamps to 0. When a coefficient the scene
+ * supplies differs from the one used, the shader logs one warning naming the
+ * values given and the values used. A Kt the scene omits clamps without a
+ * warning.
+ *
+ * The path tracer samples one Lambert lobe of Kd * Cs and one diffuse
+ * transmission lobe of Kt * Cs.
+ */
 namespace gmanshader {
 
 namespace {
@@ -97,7 +142,7 @@ gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
 
 static GMANLoadableObjectInfo loadableInfo = {
     "Translucent surface shader",
-    "GMAN",
+    "Shriraj",
     "A thin surface shader with diffuse transmission.",
 };
 
