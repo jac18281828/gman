@@ -90,7 +90,9 @@ scans the tree.
   `GMAN_PLUGIN_EXPORT`, which `gman/export.h` defines as dllexport on Windows
   and as default visibility elsewhere; a test's use needs none. The explicit
   instantiation definition of an exported class template uses
-  `GMAN_TEMPLATE_EXPORT`, which is empty off Windows.
+  `GMAN_TEMPLATE_EXPORT`, which is empty off Windows. A Windows test build
+  exports functions but no data, so a data symbol a test reads carries its
+  export macro.
 - An exported class template carries its export macro on every declaration,
   forward declarations included.
 

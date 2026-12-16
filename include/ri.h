@@ -68,10 +68,6 @@ typedef RtVoid (*RtProcSubdivFunc)(RtPointer, RtFloat);
 typedef RtVoid (*RtProcFreeFunc)(RtPointer);
 typedef RtVoid (*RtArchiveCallback)(RtToken, char*, ...);
 
-#ifdef __cplusplus
-}
-#endif
-
 typedef RtPointer RtObjectHandle; /* Pointer to an internal
                                    * object
                                    */
@@ -137,9 +133,6 @@ extern GMAN_EXPORT RtBasis RiBezierBasis, RiBSplineBasis, RiCatmullRomBasis, RiH
 extern GMAN_EXPORT RtInt RiLastError;
 
 /* RenderMan Interface Subroutines */
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 extern GMAN_EXPORT RtFloat RiGaussianFilter(RtFloat x, RtFloat y, RtFloat xwidth, RtFloat ywidth);
 
