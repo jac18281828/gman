@@ -53,6 +53,12 @@ namespace gman {
  */
 class GMAN_EXPORT WorldBuilder {
 public:
+  WorldBuilder() = default;
+  WorldBuilder(WorldBuilder const&) = delete;
+  WorldBuilder& operator=(WorldBuilder const&) = delete;
+  WorldBuilder(WorldBuilder&&) = default;
+  WorldBuilder& operator=(WorldBuilder&&) = default;
+
   // Appends primitive and takes ownership. An empty owner adds nothing.
   void add(Owned<GMANPrimitive> primitive);
 

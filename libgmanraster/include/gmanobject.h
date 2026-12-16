@@ -58,6 +58,9 @@ private:
 public:
   GMANObject(); // default constructor
 
+  GMANObject(GMANObject const&) = delete;
+  GMANObject& operator=(GMANObject const&) = delete;
+
   ~GMANObject(); // default destructor
 
   // intersection test
