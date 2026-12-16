@@ -6096,6 +6096,48 @@ set_tests_properties(loadablewithoutlibdl PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# tests/rib/translucent_backlit_behind.rib and translucent_backlit_front.rib light a
+# translucent square by one distant light at cos theta 0.8, from behind it and from in
+# front of it: under gmanraytracer and under gmanpathtracer the centre of the square
+# reads Kt * Cs * Cl * cos lit from behind and Kd * Cs * Cl * cos lit from in front, each
+# within one 8-bit level. One add_test per renderer flag, each in its own working
+# directory. See tests/translucentbacklit_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentbacklit translucentbacklit_test.cpp)
+  target_link_libraries(gman_translucentbacklit PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentbacklit gman_translucent)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_translucentbacklit gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTBACKLIT_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentbacklit-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_WORKDIR}")
+
+  add_test(NAME translucentbacklit
+    COMMAND gman_translucentbacklit $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_WORKDIR}")
+  set_tests_properties(translucentbacklit PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_translucentbacklit gman_raytracer)
+
+  set(GMAN_TRANSLUCENTBACKLIT_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentbacklit-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_RAYTRACER_WORKDIR}")
+
+  add_test(NAME translucentbacklit_raytracer
+    COMMAND gman_translucentbacklit $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_RAYTRACER_WORKDIR}")
+  set_tests_properties(translucentbacklit_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
