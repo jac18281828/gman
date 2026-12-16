@@ -61,15 +61,13 @@ Context::Context() { active = (GMANRenderMan*)RI_NULL; }
 // this call is untouched here, so it survives for RiContext to return to;
 // nothing falls back to rendering.
 RtVoid Context::activateRibWriter() {
-  auto loaded = std::unique_ptr<GMANRenderMan>();
   try {
-    loaded.reset(loadRenderMan(pluginFileName(kRibWriterToken).c_str()));
+    chl.push_back(loadRenderMan(pluginFileName(kRibWriterToken).c_str()));
   } catch (GMANError&) {
     active = (GMANRenderMan*)RI_NULL;
     throw;
   }
-  active = loaded.get();
-  chl.push_back(std::move(loaded));
+  active = chl.back().renderMan.get();
 }
 
 RtVoid Context::addContext(RtToken name) {
@@ -79,7 +77,7 @@ RtVoid Context::addContext(RtToken name) {
   }
   auto renderer = std::make_unique<GMANRenderManImpl>();
   active = renderer.get();
-  chl.push_back(std::move(renderer));
+  chl.push_back({nullptr, std::move(renderer)});
 }
 
 RtVoid Context::beginContext(RtToken name) {
@@ -104,7 +102,7 @@ GMANRenderMan& Context::current() {
 RtVoid Context::switchTo(RtContextHandle ch) {
   auto* r = (GMANRenderMan*)ch;
   for (auto const& owned : chl) {
-    if (owned.get() == r) {
+    if (owned.renderMan.get() == r) {
       active = r;
       return;
     }
@@ -113,7 +111,8 @@ RtVoid Context::switchTo(RtContextHandle ch) {
   throw(error);
 }
 RtVoid Context::removeCurrent() {
-  auto const owned = std::ranges::find_if(chl, [this](auto const& context) { return context.get() == active; });
+  auto const owned =
+      std::ranges::find_if(chl, [this](auto const& context) { return context.renderMan.get() == active; });
   if (owned == chl.end()) {
     return;
   }

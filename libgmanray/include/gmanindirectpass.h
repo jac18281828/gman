@@ -25,6 +25,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "gman/rayexport.h"
 #include "gmancolor.h"
@@ -66,19 +67,44 @@ public:
   virtual GMANColor irradiance(GMANHit const& hit, GMANVector const& I) const = 0;
 };
 
+// Destroys an IndirectPass through the GMANDestroyIndirectPass of the module
+// that created it, and keeps that module open until the deleter is destroyed.
+// The owner of a pass destroys the pass first and the deleter after it. A
+// default-constructed deleter has no destroy function, accompanies a null
+// pointer and destroys nothing.
+class IndirectPassDeleter {
+public:
+  using DestroyFn = void (*)(IndirectPass*);
+
+  IndirectPassDeleter() = default;
+
+  IndirectPassDeleter(DestroyFn destroyFn, std::shared_ptr<void> moduleHandle)
+      : destroy(destroyFn), module(std::move(moduleHandle)) {}
+
+  void operator()(IndirectPass* pass) const {
+    if (destroy != nullptr) {
+      destroy(pass);
+    }
+  }
+
+private:
+  DestroyFn destroy = nullptr;
+  std::shared_ptr<void> module;
+};
+
 // The owning pointer loadIndirectPass returns, named once so a host binds
-// one type instead of repeating the deleter's signature.
-using IndirectPassPtr = std::unique_ptr<IndirectPass, void (*)(IndirectPass*)>;
+// one type.
+using IndirectPassPtr = std::unique_ptr<IndirectPass, IndirectPassDeleter>;
 
 // Loads the plugin file gman::pluginFileName(name) names, as Surface
 // "plastic" does, and returns a new IndirectPass through its
 // GMANCreateIndirectPass, deleted through that same module's
 // GMANDestroyIndirectPass -- an instance, not a process singleton, freed
-// by the module that allocated it. Returns null, after logging one
-// warning naming the library and the reason, when the module fails to
-// open, lacks either entry point, or its GMANCreateIndirectPass itself
-// returns null: a missing pass costs the indirect light and the frame still
-// renders.
+// by the module that allocated it. The module stays open while the pass
+// lives. Returns null, after logging one warning naming the library and the
+// reason, when the module fails to open, lacks either entry point, or its
+// GMANCreateIndirectPass itself returns null: a missing pass costs the
+// indirect light and the frame still renders.
 GMANRAY_EXPORT IndirectPassPtr loadIndirectPass(std::string const& name);
 
 } // namespace gman

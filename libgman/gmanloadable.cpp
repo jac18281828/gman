@@ -23,7 +23,9 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 #include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "gmanerror.h"
 #include "gmanloadable.h"
@@ -39,16 +41,26 @@ const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 
 namespace {
 
-// Handles are keyed by path and retained for the process lifetime: a
-// second GMANLoadable naming an already-open module reuses this entry
-// instead of dlopen'ing (and, at teardown, dlclose'ing) it again.
+void closeModule(GMANLoadableObjectHandle /*module*/) {}
+
+// One module opened by path, with the info block its GMANGetLoadableInfo
+// returned.
 struct GMANLoadableCacheEntry {
-  GMANLoadableObjectHandle object;
+  std::shared_ptr<void> module;
   const GMANLoadableObjectInfo* objInfo;
 };
 
-std::map<std::string, GMANLoadableCacheEntry>& loadableCache() {
-  static std::map<std::string, GMANLoadableCacheEntry> cache;
+// Holds one reference to every module it opens for as long as it lives. A
+// second GMANLoadable naming an open module reuses its entry instead of
+// opening it again. A module that opens but gives no info has no entry; its
+// reference is kept in rejected.
+struct GMANLoadableCache {
+  std::map<std::string, GMANLoadableCacheEntry> entries;
+  std::vector<std::shared_ptr<void>> rejected;
+};
+
+GMANLoadableCache& loadableCache() {
+  static GMANLoadableCache cache;
   return cache;
 }
 
@@ -58,18 +70,18 @@ std::map<std::string, GMANLoadableCacheEntry>& loadableCache() {
 GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr) {
 
   auto& cache = loadableCache();
-  auto cached = cache.find(path);
-  if (cached != cache.end()) {
-    object = cached->second.object;
+  auto cached = cache.entries.find(path);
+  if (cached != cache.entries.end()) {
+    object = cached->second.module;
     objInfo = cached->second.objInfo;
     return;
   }
 
   // load the specified path
 
-  object = gman::openModule(path);
+  const auto opened = gman::openModule(path);
 
-  if (object == nullptr) {
+  if (opened == nullptr) {
     const auto reason = gman::moduleError();
     auto errorMsg = std::string("Unable to open shared object specified by: ");
     errorMsg.append(path);
@@ -78,6 +90,8 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
+
+  object = std::shared_ptr<void>(opened, closeModule);
 
   auto getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
 
@@ -89,25 +103,25 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
     errorMsg.append(": ");
     errorMsg.append(reason);
 
+    cache.rejected.push_back(object);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
   objInfo = getInfo();
 
   if (objInfo == nullptr) {
+    cache.rejected.push_back(object);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing info data."));
   }
 
-  cache[path] = {object, objInfo};
+  cache.entries[path] = {object, objInfo};
 };
 
 // default destructor
-// Handles stay open: the cache above retains them for the process
-// lifetime, since dlclose'ing one lets the dynamic linker remap another,
-// still-live module into the freed address range.
+// Releases this loadable's reference to its module.
 GMANLoadable::~GMANLoadable() = default;
 
-RtVoid* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object, symName); }
+RtVoid* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object.get(), symName); }
 
 // get name of DSO
 const char* GMANLoadable::getName() const {

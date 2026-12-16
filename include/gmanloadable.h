@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -75,7 +76,9 @@ public:
   static const char* getInfoFncName;
 
 protected:
-  GMANLoadableObjectHandle object;
+  // The module's handle, shared by the loader cache and by every holder of an
+  // object the module built.
+  std::shared_ptr<void> object;
 
   const GMANLoadableObjectInfo* objInfo;
 

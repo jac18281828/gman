@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <memory>
 #include <string>
 
 #include "gmanerror.h"
@@ -44,16 +45,16 @@ using DestroyFn = void (*)(IndirectPass*);
 constexpr char const* kCreateFnName = "GMANCreateIndirectPass";
 constexpr char const* kDestroyFnName = "GMANDestroyIndirectPass";
 
-void noopDestroy(IndirectPass*) {}
-
 // GMANLoadable's dlopen/dlsym plumbing, protected there for its two
 // derived loaders (GMANLoadableRenderer, GMANLoadableShader); loadSymbol
-// is exposed here the same way, for an IndirectPass's two entry points
-// instead of a shader's or renderer's.
+// and the module's handle are exposed here the same way, for an
+// IndirectPass's two entry points instead of a shader's or renderer's.
 class IndirectPassModule : public GMANLoadable {
 public:
   explicit IndirectPassModule(char const* path) : GMANLoadable(path) {}
   using GMANLoadable::loadSymbol;
+
+  std::shared_ptr<void> const& handle() const { return object; }
 };
 
 } // namespace
@@ -69,14 +70,14 @@ IndirectPassPtr loadIndirectPass(std::string const& name) {
     } else if (destroy == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kDestroyFnName);
     } else if (auto* const pass = create(); pass != nullptr) {
-      return {pass, destroy};
+      return {pass, IndirectPassDeleter(destroy, module.handle())};
     } else {
       warning("Indirect-light pass \"{}\": {}'s {} returned null.", name, path, kCreateFnName);
     }
   } catch (GMANError const& error) {
     warning("Indirect-light pass \"{}\": {} ({}).", name, path, error.getMessage());
   }
-  return {nullptr, noopDestroy};
+  return {};
 }
 
 } // namespace gman

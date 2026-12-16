@@ -395,7 +395,7 @@ namespace {
 gman::IndirectPassPtr loadAndPrepareIndirectPass(GMANOptions const& options, GMANWorld const& world,
                                                  GMANRayOccluder const& occluder) {
   if (options.getIndirectPass().empty()) {
-    return {nullptr, [](gman::IndirectPass*) {}};
+    return {};
   }
   auto pass = gman::loadIndirectPass(options.getIndirectPass());
   if (pass != nullptr) {
