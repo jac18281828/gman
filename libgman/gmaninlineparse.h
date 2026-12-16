@@ -51,7 +51,7 @@ private:
 
   GMANTokenEntry::TokenClass get_class(std::string str);
   GMANTokenEntry::TokenType get_type(std::string str);
-  RtInt parseSize(std::string const& word);
+  RtInt parseSize(std::string const& text);
 
   RtVoid check_syntax();
   RtVoid lc(std::string&);

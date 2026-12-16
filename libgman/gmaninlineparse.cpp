@@ -216,28 +216,28 @@ GMANTokenEntry::TokenType InlineParse::get_type(std::string str) {
 
 // A declared size is a plain run of digits that is positive and fits RtInt:
 // RIE_SYNTAX for any other text, RIE_RANGE for a run beyond RtInt.
-RtInt InlineParse::parseSize(std::string const& word) {
+RtInt InlineParse::parseSize(std::string const& text) {
   auto syntaxError = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
-  if (word.empty() || !std::isdigit(static_cast<unsigned char>(word.front()))) {
+  if (text.empty() || !std::isdigit(static_cast<unsigned char>(text.front()))) {
     throw syntaxError;
   }
-  auto size = RtInt{0};
-  auto const* const last = word.data() + word.size();
-  const auto [end, status] = std::from_chars(word.data(), last, size);
+  auto parsed = RtInt{0};
+  auto const* const last = text.data() + text.size();
+  const auto [end, status] = std::from_chars(text.data(), last, parsed);
   if (end != last) {
     throw syntaxError;
   }
   if (status == std::errc::result_out_of_range) {
     auto rangeError = GMANError(RIE_RANGE, RIE_ERROR,
-                                ("InlineParse: declared array size " + word + " exceeds RtInt's limit of " +
+                                ("InlineParse: declared array size " + text + " exceeds RtInt's limit of " +
                                  std::to_string(std::numeric_limits<RtInt>::max()))
                                     .c_str());
     throw rangeError;
   }
-  if (size <= 0) {
+  if (parsed <= 0) {
     throw syntaxError;
   }
-  return size;
+  return parsed;
 }
 
 RtVoid InlineParse::lc(std::string& str) {
