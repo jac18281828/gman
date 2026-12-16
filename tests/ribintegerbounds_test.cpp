@@ -24,7 +24,7 @@
  * itself and one that merely exceeds RtInt both raise RIE_RANGE there.
  * GMANRIBParse::nextInt and GMANRIBParse::TokenVector::toRtIntVector use
  * the token's value as is. gman::InlineParse::parseSize bounds a Declare
- * array size the same way, on its own path.
+ * array size the same way, on a separate path.
  *
  * sides_overflow.rib and generalpolygon_nverts_overflow.rib cover the
  * "fits `long`, not RtInt" former failure range (4294967297) in an integer

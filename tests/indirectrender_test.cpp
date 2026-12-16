@@ -170,7 +170,7 @@ void checkSphereFamily(std::string const& gman, std::string const& ribDir) {
 
   const auto nosuchpassFile = gman::pluginFileName("nosuchpass");
   check(nosuchpass.result.output.find(nosuchpassFile) != std::string::npos,
-        "sphere family: nosuchpass's own run names " + nosuchpassFile);
+        "sphere family: nosuchpass's run names " + nosuchpassFile);
 }
 
 // An undeclared token beside indirect must not reach parameter-list
