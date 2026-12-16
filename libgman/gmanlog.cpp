@@ -108,7 +108,7 @@ void setLogFile(const char* path) {
     if (logFile != NULL) {
       std::fclose(logFile);
     }
-    logFile = std::fopen(path, "a");
+    logFile = std::fopen(path, "ab");
   }
   info("Setting log: {}", path);
 }

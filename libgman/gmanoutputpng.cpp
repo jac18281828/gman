@@ -170,7 +170,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
   // write a PNG file to 'fileName'
 
   // open jpeg output file for writing
-  auto* pngFile = fopen(outputName.c_str(), "w");
+  auto* pngFile = fopen(outputName.c_str(), "wb");
   if (pngFile == NULL) {
     auto errorMsg = std::string("Unable to open output file: ");
     errorMsg.append(outputName);

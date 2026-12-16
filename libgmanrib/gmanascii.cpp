@@ -107,7 +107,7 @@ RtToken GMANASCII::RiDeclare(const char* name, const char* declaration) {
   return name;
 }
 RtVoid GMANASCII::RiBegin(RtToken name) {
-  out.open(name, std::ios::out);
+  out.open(name, std::ios::out | std::ios::binary);
   if (!out) {
     GMANError error(RIE_BADFILE, RIE_SEVERE, "Unable to open file");
     throw error;

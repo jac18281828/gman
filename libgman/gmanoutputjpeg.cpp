@@ -85,7 +85,7 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     warning("JPEG cannot carry alpha or depth samples for this display mode; writing RGB only.");
   }
 
-  auto* jpegFile = fopen(outputName.c_str(), "w");
+  auto* jpegFile = fopen(outputName.c_str(), "wb");
   if (jpegFile) {
     struct jpeg_compress_struct cinfo; // jpeg compression params
     JPEGErrorManager jerr;             // error handler
