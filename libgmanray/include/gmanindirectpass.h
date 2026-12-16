@@ -67,11 +67,12 @@ public:
   virtual GMANColor irradiance(GMANHit const& hit, GMANVector const& I) const = 0;
 };
 
-// Destroys an IndirectPass through the GMANDestroyIndirectPass of the module
-// that created it, and keeps that module open until the deleter is destroyed.
-// The owner of a pass destroys the pass first and the deleter after it. A
-// default-constructed deleter has no destroy function, accompanies a null
-// pointer and destroys nothing.
+// Destroys an IndirectPass and releases the module that created it. A deleter
+// built with a destroy function and a module handle calls that function, the
+// module's GMANDestroyIndirectPass. The module stays open until the deleter is
+// destroyed. A default-constructed deleter has no module and deletes the pass
+// through its virtual destructor, as std::default_delete does. The pass is
+// destroyed before the deleter.
 class IndirectPassDeleter {
 public:
   using DestroyFn = void (*)(IndirectPass*);
@@ -82,9 +83,11 @@ public:
       : destroy(destroyFn), module(std::move(moduleHandle)) {}
 
   void operator()(IndirectPass* pass) const {
-    if (destroy != nullptr) {
-      destroy(pass);
+    if (destroy == nullptr) {
+      std::default_delete<IndirectPass>{}(pass);
+      return;
     }
+    destroy(pass);
   }
 
 private:

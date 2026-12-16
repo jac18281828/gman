@@ -90,25 +90,29 @@ std::unique_ptr<GMANLoadableShader> loadProbe() {
   return gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), GMANShader::SURFACE);
 }
 
-class InertPass : public gman::IndirectPass {
+class DestroyedFlagPass : public gman::IndirectPass {
 public:
-  bool destroyed = false;
+  explicit DestroyedFlagPass(bool* destroyedFlag) : destroyed(destroyedFlag) {}
 
-  ~InertPass() override { destroyed = true; }
+  ~DestroyedFlagPass() override { *destroyed = true; }
 
   void prepare(GMANWorld const& /*world*/, GMANRayOccluder const& /*occluder*/,
                GMANOptions const& /*options*/) override {}
 
   GMANColor irradiance(GMANHit const& /*hit*/, GMANVector const& /*I*/) const override { return GMANColor(); }
+
+private:
+  bool* destroyed;
 };
 
-void checkPassOwnerWithoutModule() {
-  auto pass = InertPass();
+void checkDefaultOwnerDestroysPass() {
+  auto destroyed = false;
   {
-    const auto owner = gman::IndirectPassPtr(&pass);
-    check(owner != nullptr, "a pass owner built without a module holds the pass");
+    const auto owner = gman::IndirectPassPtr(std::make_unique<DestroyedFlagPass>(&destroyed).release());
+    check(owner != nullptr, "a default-constructed pass owner points at the pass");
+    check(!destroyed, "the pass is alive while its owner lives");
   }
-  check(!pass.destroyed, "a pass owner built without a module destroys nothing");
+  check(destroyed, "a default-constructed pass owner destroys the pass");
 }
 
 } // namespace
@@ -141,7 +145,7 @@ int main() {
                                                  "destroyed", "created", "destroyed", "unloaded"};
   check(lines == expected, "E: the whole log is one load, three instances destroyed, one unload");
 
-  checkPassOwnerWithoutModule();
+  checkDefaultOwnerDestroysPass();
 
   return checkSummary("loadablelifetime: a module closes after its last user, once");
 }
