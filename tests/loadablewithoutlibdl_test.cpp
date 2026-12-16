@@ -19,15 +19,14 @@
  */
 
 /*
- * A GMANLoadable built without HAVE_LIBDL cannot load a plugin, and its
- * constructor says so: RIE_SYSTEM at RIE_SEVERE, naming the path and the
- * missing dynamic loading, whatever the path.
+ * A GMANLoadable built over libgman/gmanmodulenone.cpp cannot load a plugin, and its
+ * constructor says so: RIE_SYSTEM at RIE_SEVERE, naming the path and the missing
+ * dynamic loading, whatever the path.
  *
- * This test compiles libgman/gmanloadable.cpp itself, without the HAVE_LIBDL
- * definition that the gman target exports, and does not link gman: linking it
- * beside a second definition of GMANLoadable would put two exported
- * definitions in one process. The GMANError constructor below stands in for
- * libgman/gmanerror.cpp's.
+ * This test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
+ * and does not link gman: linking it beside a second definition of GMANLoadable
+ * would put two exported definitions in one process. The GMANError constructor
+ * below stands in for libgman/gmanerror.cpp's.
  */
 
 #include <cstdio>
@@ -66,7 +65,8 @@ void checkRefused(char const* path) {
   check(caught.threw, std::format("{} is refused", path));
   check(caught.code == RIE_SYSTEM, std::format("{} reports RIE_SYSTEM", path));
   check(caught.severity == RIE_SEVERE, std::format("{} reports RIE_SEVERE", path));
-  const auto expected = std::format("Unable to load {}: gman was built without dynamic loading (HAVE_LIBDL)", path);
+  const auto expected =
+      std::format("Unable to open shared object specified by: {}: gman was built without dynamic loading", path);
   check(caught.message == expected, std::format("{} reports the build's missing dynamic loading", path));
 }
 

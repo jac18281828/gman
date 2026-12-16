@@ -315,15 +315,24 @@ target_compile_features(gman PUBLIC cxx_std_20)
 target_include_directories(gman PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 
-# With HAVE_LIBDL, GMANLoadable loads plugins through dlopen, or LoadLibrary on
-# Windows. Without it, every plugin load throws a GMANError saying gman was
-# built without dynamic loading.
-target_compile_definitions(gman PUBLIC HAVE_LIBDL)
-
+# GMANLoadable loads plugins through the platform calls of one source file:
+# gmanmodulewin32.cpp on Windows (LoadLibraryA), gmanmoduleposix.cpp where
+# dlopen exists, and otherwise gmanmodulenone.cpp, whose loads throw a GMANError
+# saying gman was built without dynamic loading.
 if(WIN32)
   target_sources(gman PRIVATE libgman/gmanmodulewin32.cpp)
 else()
-  target_sources(gman PRIVATE libgman/gmanmoduleposix.cpp)
+  include(CheckSymbolExists)
+  include(CMakePushCheckState)
+  cmake_push_check_state()
+  set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_DL_LIBS})
+  check_symbol_exists(dlopen "dlfcn.h" GMAN_HAVE_DLOPEN)
+  cmake_pop_check_state()
+  if(GMAN_HAVE_DLOPEN)
+    target_sources(gman PRIVATE libgman/gmanmoduleposix.cpp)
+  else()
+    target_sources(gman PRIVATE libgman/gmanmodulenone.cpp)
+  endif()
 endif()
 
 target_link_libraries(gman PUBLIC ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})

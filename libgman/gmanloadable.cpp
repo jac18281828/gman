@@ -22,18 +22,12 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
-#ifdef HAVE_LIBDL
 #include <map>
-#else
-#include <format>
-#endif
 #include <string>
 
 #include "gmanerror.h"
 #include "gmanloadable.h"
-#ifdef HAVE_LIBDL
 #include "gmanmodule.h"
-#endif
 #include "ri.h"
 
 /*
@@ -43,7 +37,6 @@
 
 const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 
-#ifdef HAVE_LIBDL
 namespace {
 
 // Handles are keyed by path and retained for the process lifetime: a
@@ -60,12 +53,10 @@ std::map<std::string, GMANLoadableCacheEntry>& loadableCache() {
 }
 
 } // namespace
-#endif
 
 // default constructor
 GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr) {
 
-#ifdef HAVE_LIBDL
   auto& cache = loadableCache();
   auto cached = cache.find(path);
   if (cached != cache.end()) {
@@ -108,10 +99,6 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
   }
 
   cache[path] = {object, objInfo};
-#else
-  const auto errorMsg = std::format("Unable to load {}: gman was built without dynamic loading (HAVE_LIBDL)", path);
-  throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
-#endif
 };
 
 // default destructor
@@ -120,13 +107,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 // still-live module into the freed address range.
 GMANLoadable::~GMANLoadable() = default;
 
-RtVoid* GMANLoadable::loadSymbol([[maybe_unused]] const char* symName) {
-#ifdef HAVE_LIBDL
-  return gman::findSymbol(object, symName);
-#else
-  return nullptr;
-#endif
-}
+RtVoid* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object, symName); }
 
 // get name of DSO
 const char* GMANLoadable::getName() const {
