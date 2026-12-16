@@ -1122,6 +1122,12 @@ sheet. Under `gmanraytracer` the receiver reads `Kt` of what `translucent_area_b
 The area fixture with the sheet removed: the receiver's reading the sheet's is held to. Registered in
 `tests/translucentareashadow_test.cpp`. Not third-party.
 
+## translucent_furnace.rib
+
+A white translucent sphere (`Kd` 0.4, `"float Kt"` 0.6, `Ka` 0) in a `domelight` of intensity 0.5, rendered with 256
+paths per sample. `Kd + Kt` is 1, so under `gmanpathtracer` the centre of the sphere reads the dome: 127.5 of 255 at
+`Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

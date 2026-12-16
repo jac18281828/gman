@@ -1,0 +1,18 @@
+## A white translucent sphere (Kd 0.4, Kt 0.6, Ka 0) in a domelight of intensity 0.5. Kd + Kt = 1, so every path
+## leaves the sphere with the energy it carried in and the sphere reads the dome: 0.5, or 127.5 of 255 at
+## Exposure 1 1. The Surface request is the request under test; the Sphere follows it. Registered in
+## `tests/translucentfurnace_test.cpp`. Not third-party.
+Display "translucent_furnace.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Option "pathtracer" "integer samples" [256]
+Exposure 1 1
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [0.5] "lightcolor" [1 1 1]
+Color [1 1 1]
+Surface "translucent" "Ka" [0] "Kd" [0.4] "float Kt" [0.6]
+Sphere 1 -1 1 360
+WorldEnd

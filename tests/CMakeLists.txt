@@ -6243,6 +6243,26 @@ if(GMAN_BUILD_RAYTRACER)
     TIMEOUT 30)
 endif()
 
+# tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4, Kt 0.6) in a
+# domelight of intensity 0.5: Kd + Kt = 1, so under gmanpathtracer the sphere reads the
+# dome's intensity. See tests/translucentfurnace_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_translucentfurnace translucentfurnace_test.cpp)
+  target_link_libraries(gman_translucentfurnace PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentfurnace gman_translucent gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTFURNACE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentfurnace-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTFURNACE_WORKDIR}")
+
+  add_test(NAME translucentfurnace
+    COMMAND gman_translucentfurnace $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTFURNACE_WORKDIR}")
+  set_tests_properties(translucentfurnace PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
