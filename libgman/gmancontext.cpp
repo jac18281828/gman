@@ -95,20 +95,20 @@ RtContextHandle Context::getContext() { return (RtContextHandle)active; }
 
 GMANRenderMan& Context::current() {
   if (active == ((GMANRenderMan*)RI_NULL)) {
-    GMANError error(RIE_NOTSTARTED, RIE_SEVERE, "No active context");
+    auto error = GMANError(RIE_NOTSTARTED, RIE_SEVERE, "No active context");
     throw error;
   }
   return *active;
 }
 RtVoid Context::switchTo(RtContextHandle ch) {
-  GMANRenderMan* r = (GMANRenderMan*)ch;
+  auto* r = (GMANRenderMan*)ch;
   for (auto const& owned : chl) {
     if (owned.get() == r) {
       active = r;
       return;
     }
   }
-  GMANError error(RIE_NESTING, RIE_SEVERE, "invalid Context Handle");
+  auto error = GMANError(RIE_NESTING, RIE_SEVERE, "invalid Context Handle");
   throw(error);
 }
 RtVoid Context::removeCurrent() {

@@ -59,16 +59,16 @@ public:
 } // namespace
 
 IndirectPassPtr loadIndirectPass(std::string const& name) {
-  std::string const path = "lib" + name + ".so";
+  const auto path = "lib" + name + ".so";
   try {
-    IndirectPassModule module(path.c_str());
+    auto module = IndirectPassModule(path.c_str());
     auto const create = reinterpret_cast<CreateFn>(module.loadSymbol(kCreateFnName));
     auto const destroy = reinterpret_cast<DestroyFn>(module.loadSymbol(kDestroyFnName));
     if (create == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kCreateFnName);
     } else if (destroy == nullptr) {
       warning("Indirect-light pass \"{}\": {} is missing {}.", name, path, kDestroyFnName);
-    } else if (IndirectPass* const pass = create(); pass != nullptr) {
+    } else if (auto* const pass = create(); pass != nullptr) {
       return {pass, destroy};
     } else {
       warning("Indirect-light pass \"{}\": {}'s {} returned null.", name, path, kCreateFnName);

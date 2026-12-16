@@ -78,7 +78,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
   object = dlopen(path, RTLD_LAZY);
 
   if (object == nullptr) {
-    std::string errorMsg("Unable to open shared object specified by: ");
+    auto errorMsg = std::string("Unable to open shared object specified by: ");
     errorMsg.append(path);
     errorMsg.append(": ");
     errorMsg.append(dlerror());
@@ -86,10 +86,10 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
-  LoadInfoFnc getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
+  auto getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
 
   if (getInfo == nullptr) {
-    std::string errorMsg("Loadable Info function not found: ");
+    auto errorMsg = std::string("Loadable Info function not found: ");
 
     errorMsg.append(getInfoFncName);
     errorMsg.append(": ");

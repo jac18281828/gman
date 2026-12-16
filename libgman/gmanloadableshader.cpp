@@ -55,7 +55,7 @@ char const* GMANLoadableShader::DestroyShaderFncName = "GMANDestroyShader";
 GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const& parameters)
     : GMANShader(), GMANLoadable(path), destroyShader(nullptr), shader(nullptr) {
 
-  LoadShaderFnc loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
+  auto loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
 
   if (loadShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
@@ -104,11 +104,11 @@ namespace {
 // The article-and-noun phrase for the wrong-type report, one per
 // GMANShader::ShaderType.
 std::string const& nounPhraseFor(GMANShader::ShaderType type) {
-  static std::string const surface = "a surface";
-  static std::string const displacement = "a displacement";
-  static std::string const volume = "a volume";
-  static std::string const imager = "an imager";
-  static std::string const lightSource = "a light source";
+  static auto const surface = std::string("a surface");
+  static auto const displacement = std::string("a displacement");
+  static auto const volume = std::string("a volume");
+  static auto const imager = std::string("an imager");
+  static auto const lightSource = std::string("a light source");
   switch (type) {
   case GMANShader::SURFACE:
     return surface;
@@ -129,22 +129,21 @@ std::string const& nounPhraseFor(GMANShader::ShaderType type) {
 std::unique_ptr<GMANLoadableShader> resolveLoadableShader(std::string const& requestName, std::string const& name,
                                                           GMANParameterList const& parameters,
                                                           GMANShader::ShaderType expected) {
-  std::string const objectName = "lib" + name + ".so";
+  const auto objectName = "lib" + name + ".so";
   try {
     auto resolved = std::make_unique<GMANLoadableShader>(objectName.c_str(), parameters);
     if (resolved->getType() != expected) {
-      std::string requestedKind = requestName;
+      auto requestedKind = requestName;
       if (!requestedKind.empty()) {
         requestedKind.front() = static_cast<char>(std::tolower(static_cast<unsigned char>(requestedKind.front())));
       }
-      std::string const message =
-          "Specified " + requestedKind + " shader is not " + nounPhraseFor(expected) + " shader.";
+      const auto message = "Specified " + requestedKind + " shader is not " + nounPhraseFor(expected) + " shader.";
       throw(GMANError(RIE_NOSHADER, RIE_SEVERE, message.c_str()));
     }
     return resolved;
   } catch (GMANError const& loadError) {
-    std::string const message = requestName + " \"" + name + "\" failed to load: " + loadError.getMessage();
-    GMANError report(RIE_NOSHADER, RIE_ERROR, message.c_str());
+    const auto message = requestName + " \"" + name + "\" failed to load: " + loadError.getMessage();
+    auto report = GMANError(RIE_NOSHADER, RIE_ERROR, message.c_str());
     GMANHandleError(report);
     return nullptr;
   }

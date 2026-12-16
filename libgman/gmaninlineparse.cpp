@@ -23,6 +23,7 @@
  */
 #include <cctype>
 #include <cerrno>
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -43,7 +44,7 @@ RtVoid InlineParse::check_syntax() {
   // number_of_words =5 ---> type [ size ] id
   // number_of_words =6 ---> class type [ size ] id
   // number_of_words =7 ---> ERROR
-  GMANError error(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
+  auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
 
   switch (number_of_words) {
   case 0:
@@ -106,18 +107,13 @@ RtVoid InlineParse::check_syntax() {
 }
 
 RtVoid InlineParse::parse(std::string str) {
-  GMANError error(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
-  RtInt j;
-  size_t sp;
-  size_t sz;
-  bool start_found;
+  auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
+  auto j = RtInt{0};
+  auto sp = std::size_t{0};
+  auto sz = std::size_t{1};
+  auto start_found = false;
 
-  sp = 0;
-  sz = 1;
-  j = 0;
-  start_found = false;
-
-  for (unsigned int i = 0; (i < str.length()) && (j < kWordCount); i++) {
+  for (auto i = std::size_t{0}; (i < str.length()) && (j < kWordCount); i++) {
     switch (str[i]) {
     case ' ':
     case '\t':
@@ -190,7 +186,7 @@ bool InlineParse::is_type(std::string str) {
 bool InlineParse::is_int(std::string str) {
   char* end;
   errno = 0;
-  const long j = strtol(str.c_str(), &end, 10);
+  const auto j = strtol(str.c_str(), &end, 10);
   if ((end == str.c_str()) || (errno == ERANGE) || (j <= 0))
     return false;
   return true;
@@ -233,19 +229,19 @@ GMANTokenEntry::TokenType InlineParse::get_type(std::string str) {
 // beyond long's range (ERANGE) and a non-positive one; this is the one
 // narrowing left, to RtInt.
 int InlineParse::get_size(std::string str) {
-  const long value = strtol(str.c_str(), nullptr, 10);
+  const auto value = strtol(str.c_str(), nullptr, 10);
   if (value > std::numeric_limits<RtInt>::max()) {
-    GMANError error(RIE_RANGE, RIE_ERROR,
-                    ("InlineParse: declared array size " + str + " exceeds RtInt's limit of " +
-                     std::to_string(std::numeric_limits<RtInt>::max()))
-                        .c_str());
+    auto error = GMANError(RIE_RANGE, RIE_ERROR,
+                           ("InlineParse: declared array size " + str + " exceeds RtInt's limit of " +
+                            std::to_string(std::numeric_limits<RtInt>::max()))
+                               .c_str());
     throw error;
   }
   return static_cast<int>(value);
 }
 
 RtVoid InlineParse::lc(std::string& str) {
-  for (unsigned int i = 0; i < str.length(); i++) {
+  for (auto i = std::size_t{0}; i < str.length(); i++) {
     str[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
   }
 }
