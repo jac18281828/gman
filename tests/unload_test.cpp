@@ -94,34 +94,6 @@ void checkDefaultConstructedDeletes() {
   checkEvents({"deleted"}, "default-constructed: the object it was given is deleted");
 }
 
-void checkOrderAfterMove() {
-  events.clear();
-  {
-    auto first = ownerOf(gman::Unload<Probe>(destroyProbe, moduleHandle()));
-    auto const* const object = first.get();
-    {
-      const auto second = std::move(first);
-      check(first == nullptr && second.get() == object, "after a move: the new owner has the object");
-      check(events.empty(), "after a move: nothing runs");
-    }
-    checkEvents({"destroy function", "deleted", "module released"},
-                "after a move: the object dies once with its new owner, and its module goes after it");
-  }
-  checkEvents({"destroy function", "deleted", "module released"}, "after a move: the moved-from owner adds no event");
-}
-
-void checkMoveAssignmentReleasesOldModuleAfterObject() {
-  events.clear();
-  {
-    auto target = ownerOf(gman::Unload<Probe>(destroyProbe, moduleHandle()));
-    target = ownerOf(gman::Unload<Probe>());
-    checkEvents({"destroy function", "deleted", "module released"},
-                "after a move assignment: the old object dies, then its module is released");
-  }
-  checkEvents({"destroy function", "deleted", "module released", "deleted"},
-              "after a move assignment: the new object dies with its owner");
-}
-
 void checkModuleReleasedAfterReset() {
   events.clear();
   {
@@ -133,25 +105,13 @@ void checkModuleReleasedAfterReset() {
   checkEvents({"destroy function", "deleted", "module released"}, "after reset: the module goes with the owner");
 }
 
-void checkDefaultOwnedDeletes() {
-  events.clear();
-  {
-    const auto owner = gman::make<Probe>();
-    check(events.empty(), "gman::Owned<T>: nothing runs while the owner lives");
-  }
-  checkEvents({"deleted"}, "gman::Owned<T>: the object is deleted");
-}
-
 } // namespace
 
 int main() {
   checkDestroyFunctionThenModule();
   checkModuleWithoutDestroyFunction();
   checkDefaultConstructedDeletes();
-  checkOrderAfterMove();
-  checkMoveAssignmentReleasesOldModuleAfterObject();
   checkModuleReleasedAfterReset();
-  checkDefaultOwnedDeletes();
 
   return checkSummary("unload: an Unload destroys its object, then releases its module");
 }

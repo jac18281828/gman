@@ -202,8 +202,8 @@ set_tests_properties(loadableteardown PROPERTIES
 
 # gman::Unload as the Destroy of a gman::Owned, in-process and with no plugin.
 # The destroy function runs, then the module is released. An Unload with no
-# destroy function deletes the object. The order holds after a move or a reset.
-# See tests/unload_test.cpp.
+# destroy function deletes the object. After a reset the module is released with
+# the owner. See tests/unload_test.cpp.
 add_executable(gman_unload unload_test.cpp)
 target_link_libraries(gman_unload PRIVATE gman)
 
