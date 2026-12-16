@@ -185,7 +185,7 @@ public:
 
   // Summarize a closure with answers that need no sampling: the diffuse
   // reflectance a radiosity pass or a guide recording reads, and the
-  // transmittance a shadow ray reads.
+  // transmittances a shadow ray and a radiosity pass read.
 
   // The sum of the Lambert lobes' weights alone, unclamped: the closure's
   // diffuse reflectance, with a glossy lobe's and a diffuse transmission
@@ -202,6 +202,16 @@ public:
   // (1 - Os) + Os * T, T this query. Unclamped; |w . shadingNormal| == 0
   // answers black.
   GMANColor shadowTransmittance(GMANVector const& w) const;
+
+  // The sum of the diffuse transmission lobes' weights alone, unclamped: the
+  // fraction of the light arriving on one side that reaches the other side
+  // diffusely, a dielectric's straight-through transmission excluded. Black
+  // when the closure has no diffuse transmission lobe. Stays at or below 1
+  // per channel when those weights sum to at most 1 per channel. A caller
+  // that lets a shadow ray carry that light past a surface of coverage Os
+  // attenuates the ray by (1 - Os) + Os * (T + D), T being
+  // shadowTransmittance and D this query.
+  GMANColor tauD() const;
 
   // Inspect a closure's lobes, in the order the adders added them.
 

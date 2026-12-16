@@ -498,7 +498,8 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
   const auto startsInsideFacets =
       shadowStartsAtOrigin && es.wi.dot(point.Ng) < (RtFloat)0.0 && point.primitive != nullptr;
   const auto walk = gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget,
-                                     cameraToWorld, textureCache, startsInsideFacets ? point.primitive : nullptr);
+                                     cameraToWorld, textureCache, startsInsideFacets ? point.primitive : nullptr,
+                                     gman::ShadowTransmissionMode::straightThrough);
 
   return weightedShadowedTerm(beta * f, cosTerm, pLight, weight, es.Cl, walk);
 }

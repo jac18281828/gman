@@ -59,7 +59,9 @@
  * warning.
  *
  * The path tracer samples one Lambert lobe of Kd * Cs and one diffuse
- * transmission lobe of Kt * Cs.
+ * transmission lobe of Kt * Cs. In the ray tracer a shadow ray crossing the
+ * sheet passes Kt * Cs of the light, so a lit sheet lights what lies behind
+ * it.
  */
 namespace gmanshader {
 

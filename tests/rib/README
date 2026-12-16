@@ -1083,6 +1083,38 @@ ends on a `Sphere` outside the frame, which follows the desync convention. Regis
 The indirect fixture with a matte back wall (`Kd` 1) in place of the translucent one: the reference the translucent
 wall's reading is held to. Registered in `tests/translucentradiosity_test.cpp`. Not third-party.
 
+## translucent_sheet.rib
+
+A white matte receiver at world z = 0 and, behind the camera at z = -5.5, a translucent sheet (`Kd` 0, `"float Kt"`
+0.5, `Cs` 1), 400 units square, between the receiver and a distant light of intensity 0.8 that shines along +z. Camera
+rays reach the receiver and never the sheet. The sheet covers the fraction F = 0.99924 of the receiver's hemisphere,
+so under `gmanraytracer` and `gmanpathtracer` the receiver reads `Kt * E * F` = 101.9 of 255 at `Exposure 1 1`, within
+one 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/translucentshadow_test.cpp`. Not third-party.
+
+## translucent_sheet_os05.rib
+
+The sheet fixture with the sheet at `Opacity` 0.5. The receiver reads `E * ((1 - Os) + Os * Kt) * F` = 152.9 of 255
+under both renderers. Registered in `tests/translucentshadow_test.cpp`. Not third-party.
+
+## translucent_sheet_kt0.rib
+
+The sheet fixture with `Kt` 0. The receiver reads 0 under both renderers. Registered in
+`tests/translucentshadow_test.cpp`. Not third-party.
+
+## translucent_area_sheet.rib
+
+A white matte receiver at world z = 0, the sheet fixture's translucent sheet at z = -5.5 and a square area light 30
+units across at z = -8, wound to emit toward the receiver, so every ray from the receiver to the emitter crosses the
+sheet. Under `gmanraytracer` the receiver reads `Kt` of what `translucent_area_bare.rib` reads. The block ends on a
+`Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/translucentareashadow_test.cpp`. Not third-party.
+
+## translucent_area_bare.rib
+
+The area fixture with the sheet removed: the receiver's reading the sheet's is held to. Registered in
+`tests/translucentareashadow_test.cpp`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

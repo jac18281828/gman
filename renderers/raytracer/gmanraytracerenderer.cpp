@@ -172,7 +172,7 @@ private:
     const auto distance = gman::magnitude(toTarget);
     toTarget = gman::normalized(toTarget).value_or(toTarget);
     return gman::shadowWalk(bvh, origin, toTarget, distance, false, target, cameraToWorld, textureCache,
-                            terminatorOrigin)
+                            terminatorOrigin, gman::ShadowTransmissionMode::straightAndDiffuse)
         .v;
   }
 

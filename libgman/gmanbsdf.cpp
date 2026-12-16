@@ -298,6 +298,7 @@ struct LobeAnswers {
                      RtFloat pChosen, std::size_t lobeIndex, RtFloat u1, RtFloat u2);
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
   GMANColor (*thinTransmittance)(Lobe const& lobe, RtFloat cosTheta);
+  GMANColor (*diffuseTransmittance)(Lobe const& lobe);
   RtFloat (*selectionWeight)(Lobe const& lobe);
   bool (*onSide)(RtFloat cosThetaO, RtFloat cosThetaI);
 };
@@ -322,9 +323,12 @@ GMANColor diffuseReflectance(Lobe const& lobe) { return lobe.weight; }
 
 GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
+GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
+
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, sameSide};
+constexpr LobeAnswers answers = {
+    eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace lambertLobe
 
@@ -347,10 +351,12 @@ GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
 GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
+GMANColor diffuseTransmittance(Lobe const& lobe) { return lobe.weight; }
+
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval,        pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight,
-                                 oppositeSide};
+constexpr LobeAnswers answers = {
+    eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, oppositeSide};
 
 } // namespace diffuseTransmissionLobe
 
@@ -399,9 +405,12 @@ GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
 GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
+GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
+
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, sameSide};
+constexpr LobeAnswers answers = {
+    eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace ggxLobe
 
@@ -421,9 +430,12 @@ GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return blackColor(); }
 
 GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return blackColor(); }
 
+GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
+
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, anySide};
+constexpr LobeAnswers answers = {
+    eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
 
 } // namespace mirrorLobe
 
@@ -472,12 +484,15 @@ GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
   return lobe.transmitWeight * (1.0f - fresnel.reflectance);
 }
 
+GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
+
 RtFloat selectionWeight(Lobe const& lobe) {
   const auto reflect = channelMean(lobe.weight);
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
 }
 
-constexpr LobeAnswers answers = {eval, pdf, sample, diffuseReflectance, thinTransmittance, selectionWeight, anySide};
+constexpr LobeAnswers answers = {
+    eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
 
 } // namespace dielectricLobe
 
@@ -603,6 +618,14 @@ GMANColor BSDF::shadowTransmittance(GMANVector const& w) const {
   auto sum = GMANColor(0.0f, 0.0f, 0.0f);
   for (auto i = std::size_t{0}; i < count; ++i) {
     sum = sum + answersFor(lobes[i]).thinTransmittance(lobes[i], cosTheta);
+  }
+  return sum;
+}
+
+GMANColor BSDF::tauD() const {
+  auto sum = GMANColor(0.0f, 0.0f, 0.0f);
+  for (auto i = std::size_t{0}; i < count; ++i) {
+    sum = sum + answersFor(lobes[i]).diffuseTransmittance(lobes[i]);
   }
   return sum;
 }

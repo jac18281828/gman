@@ -6180,6 +6180,68 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
     TIMEOUT 60)
 endif()
 
+# tests/rib/translucent_sheet*.rib put a translucent sheet between a distant light and a
+# white matte receiver: under gmanraytracer and under gmanpathtracer the receiver reads
+# Kt * E * F behind a sheet of Os 1, E * ((1 - Os) + Os * Kt) * F behind one of Os 0.5 and 0
+# behind one of Kt 0, F the fraction of its hemisphere the sheet covers. One add_test per
+# renderer flag, each in its own working directory. See tests/translucentshadow_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentshadow translucentshadow_test.cpp)
+  target_link_libraries(gman_translucentshadow PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentshadow gman_translucent gman_matte)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_translucentshadow gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTSHADOW_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentshadow-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_WORKDIR}")
+
+  add_test(NAME translucentshadow
+    COMMAND gman_translucentshadow $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_WORKDIR}")
+  set_tests_properties(translucentshadow PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_translucentshadow gman_raytracer)
+
+  set(GMAN_TRANSLUCENTSHADOW_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentshadow-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_RAYTRACER_WORKDIR}")
+
+  add_test(NAME translucentshadow_raytracer
+    COMMAND gman_translucentshadow $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_RAYTRACER_WORKDIR}")
+  set_tests_properties(translucentshadow_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
+# tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
+# receiver and a square area light: under gmanraytracer the receiver reads Kt of what
+# translucent_area_bare.rib's receiver reads with the sheet removed. See
+# tests/translucentareashadow_test.cpp.
+if(GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentareashadow translucentareashadow_test.cpp)
+  target_link_libraries(gman_translucentareashadow PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentareashadow gman_translucent gman_matte gman_raytracer)
+
+  set(GMAN_TRANSLUCENTAREASHADOW_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentareashadow-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTAREASHADOW_WORKDIR}")
+
+  add_test(NAME translucentareashadow
+    COMMAND gman_translucentareashadow $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTAREASHADOW_WORKDIR}")
+  set_tests_properties(translucentareashadow PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
