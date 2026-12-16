@@ -36,8 +36,40 @@ namespace gman {
  * owner. An empty Owned stands for a request that built nothing.
  */
 
-// An owner of one T, destroying it when the owner goes.
-template <typename T> using Owned = std::unique_ptr<T>;
+// An owner of one T, destroying it when the owner goes. Destroy is the
+// callable that destroys the object; it defaults to delete.
+template <typename T, typename Destroy = std::default_delete<T>> using Owned = std::unique_ptr<T, Destroy>;
+
+// The Destroy for an object a plugin built, as Owned<T, Unload<T>>. Built with
+// the plugin's destroy function and the module's handle, an Unload runs that
+// function on the object. Built with the handle alone, it deletes the object,
+// as a plugin with no destroy function needs. Default-constructed, it has no
+// module and deletes the object. The object is destroyed first. The handle is
+// released after, when the owner is destroyed or reassigned, so the module
+// stays mapped while plugin code runs. A reset() destroys the object alone.
+template <typename T> class Unload {
+public:
+  using DestroyFn = void (*)(T*);
+
+  Unload() = default;
+
+  explicit Unload(std::shared_ptr<void> moduleHandle) : module(std::move(moduleHandle)) {}
+
+  Unload(DestroyFn destroyFn, std::shared_ptr<void> moduleHandle)
+      : destroy(destroyFn), module(std::move(moduleHandle)) {}
+
+  void operator()(T* object) const {
+    if (destroy == nullptr) {
+      std::default_delete<T>{}(object);
+      return;
+    }
+    destroy(object);
+  }
+
+private:
+  DestroyFn destroy = nullptr;
+  std::shared_ptr<void> module;
+};
 
 // Builds a T from args and returns its owner.
 template <typename T, typename... Args> Owned<T> make(Args&&... args) {

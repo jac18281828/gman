@@ -200,6 +200,18 @@ set_tests_properties(loadableteardown PROPERTIES
   TIMEOUT 30
   RESOURCE_LOCK gmanrib_plugin_file)
 
+# gman::Unload as the Destroy of a gman::Owned, in-process and with no plugin:
+# the destroy function runs and then the module is released, an Unload with no
+# destroy function deletes the object, and that order applies after a move or reset.
+# See tests/unload_test.cpp.
+add_executable(gman_unload unload_test.cpp)
+target_link_libraries(gman_unload PRIVATE gman)
+
+add_test(NAME unload COMMAND gman_unload)
+set_tests_properties(unload PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # GMANParameterList's own contract, in-process: default/moved-from/copy
 # lifetime and throw-safety. See tests/paramlist_test.cpp.
 add_executable(gman_paramlist paramlist_test.cpp)
