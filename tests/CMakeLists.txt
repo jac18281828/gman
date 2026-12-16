@@ -4587,6 +4587,11 @@ set_tests_properties(bsdf PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
+# on the side opposite wo, a wo below the normal, the weight clamp, the lobe
+# limit, a histogram of sample against pdf, and the white-furnace energy of a
+# closure that pairs it with a Lambert lobe. See
+# tests/diffusetransmission_test.cpp.
 add_executable(gman_diffusetransmission diffusetransmission_test.cpp)
 target_link_libraries(gman_diffusetransmission PRIVATE gman)
 

@@ -68,13 +68,14 @@ enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission };
 
 // One lobe of a closure: a kind and the fields that kind reads. Every kind
 // reads kind.
-//   lambert     weight, the lobe's reflectance
-//   diffuseTransmission  weight, its transmitted diffuse reflectance
-//   ggx         weight, its reflectance; alpha, its width
-//   mirror      weight, its reflectance
-//   dielectric  weight, the factor on the reflection branch; transmitWeight,
-//               the factor on the transmission branch and on
-//               shadowTransmittance; eta, the relative index
+//   lambert              weight, the lobe's reflectance
+//   ggx                  weight, its reflectance; alpha, its width
+//   mirror               weight, its reflectance
+//   dielectric           weight, the factor on the reflection branch;
+//                        transmitWeight, the factor on the transmission
+//                        branch and on shadowTransmittance; eta, the
+//                        relative index
+//   diffuseTransmission  weight, its transmittance
 // The adders store 0 in alpha and eta, and black in transmitWeight, for each
 // kind that does not read them.
 struct GMAN_EXPORT Lobe {
@@ -114,9 +115,11 @@ public:
   // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
   void addLambert(GMANColor const& reflectance);
 
-  // A cosine sampled Lambert lobe on the hemisphere opposite wo. Its weight
-  // clamps as addLambert's does. Past kMaxLobes, throws GMANError(RIE_LIMIT)
-  // and leaves the closure unchanged.
+  // A diffuse transmission lobe: f = transmittance / pi wherever wo and wi
+  // lie strictly on opposite sides of the normal, 0 elsewhere, sampled by
+  // cosine on the side opposite wo. Each channel of transmittance clamps to
+  // [0, 1], a NaN channel to 0, as addLambert's reflectance does. Past
+  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
   void addDiffuseTransmission(GMANColor const& transmittance);
 
   // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
@@ -185,9 +188,9 @@ public:
   // transmittance a shadow ray reads.
 
   // The sum of the Lambert lobes' weights alone, unclamped: the closure's
-  // diffuse reflectance, a glossy lobe's contribution excluded. Stays at
-  // or below 1 per channel when the Lambert weights sum to at most 1 per
-  // channel.
+  // diffuse reflectance, with a glossy lobe's and a diffuse transmission
+  // lobe's contribution excluded. Stays at or below 1 per channel when the
+  // Lambert weights sum to at most 1 per channel.
   GMANColor rhoD() const;
 
   // The closure's straight-through thin transmittance along a unit
