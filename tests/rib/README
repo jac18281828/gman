@@ -1049,6 +1049,27 @@ The behind fixture with the light moved to the camera's side of the square. The 
 48.96, 36.72 and 24.48 of 255 under both renderers, each within one 8-bit level. Registered in
 `tests/translucentbacklit_test.cpp`. Not third-party.
 
+## translucent_clamp.rib
+
+The `translucent_backlit_behind.rib` scene at `Kd` 0.8 and `"float Kt"` 0.5, which sum past 1. `Kt` clamps to
+`1 - Kd` = 0.2, so the centre of the square reads `0.2 * Cs * Cl * cos`: 32.64, 24.48 and 16.32 of 255 under
+`gmanraytracer`, and the render logs one warning naming `Kd` 0.8, `Kt` 0.5 and the `Kt` 0.2 used. The block ends on
+a `Sphere` outside the frame, which follows the desync convention. Registered in `tests/translucentclamp_test.cpp`.
+Not third-party.
+
+## translucent_clamp_default_kt.rib
+
+The clamp fixture with no `Kt` given. The default `Kt` 0.5 clamps to 0.2, so the reading is the clamp fixture's, and
+the render logs no warning, since the scene supplied no `Kt`. Registered in `tests/translucentclamp_test.cpp`. Not
+third-party.
+
+## translucent_clamp_unit_sum.rib
+
+The clamp fixture at `Kd` 0.6 and `"float Kt"` 0.4, which sum to 1 as `RtFloat` values, though `Kt` exceeds
+`1 - Kd` computed in `RtFloat`. Neither coefficient clamps, so the centre reads `0.4 * Cs * Cl * cos`: 65.28, 48.96
+and 32.64 of 255, and the render logs no warning.
+Registered in `tests/translucentclamp_test.cpp`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

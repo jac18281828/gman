@@ -1,0 +1,22 @@
+## translucent_clamp.rib with no Kt given: the default Kt 0.5 clamps to 1 - Kd = 0.2, so every pixel the square
+## covers reads 32.64, 24.48 and 16.32 of 255 at Exposure 1 1, and the render logs no warning since the scene
+## supplied no Kt. The Surface request is the request under test; the Sphere follows the block, outside the
+## frame, so a mis-counted parameter list fails the next parse. Registered in
+## `tests/translucentclamp_test.cpp`. Not third-party.
+Display "translucent_clamp_default_kt.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 4 4
+Exposure 1 1
+Projection "orthographic"
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0.6 0.8] "to" [0 0 0] "intensity" [1]
+AttributeBegin
+Color [0.8 0.6 0.4]
+Surface "translucent" "Kd" [0.8]
+Polygon "P" [-2 -2 0  -2 2 0  2 2 0  2 -2 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

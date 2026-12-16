@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "gman/export.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanloadable.h"
+#include "gmanlog.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
@@ -18,8 +20,40 @@ namespace gmanshader {
 
 namespace {
 
+constexpr RtFloat kDefaultKd = 0.5f;
+constexpr RtFloat kDefaultKt = 0.5f;
+
 RtFloat coefficient(RtFloat value) {
   return std::isfinite(value) ? std::clamp(value, RtFloat{0}, RtFloat{1}) : RtFloat{0};
+}
+
+bool supplied(GMANParameterList const& parameters, std::string_view name) { return !parameters.floats(name).empty(); }
+
+RtFloat limitedToHeadroom(RtFloat kd, RtFloat kt) {
+  if (kd + kt > RtFloat{1}) {
+    return RtFloat{1} - kd;
+  }
+  return kt;
+}
+
+struct Coefficients {
+  RtFloat kd;
+  RtFloat kt;
+};
+
+Coefficients coefficientsOf(GMANParameterList const& parameters) {
+  const auto givenKd = getFloatParam(parameters, RI_KD, kDefaultKd);
+  const auto givenKt = getFloatParam(parameters, "Kt", kDefaultKt);
+  const auto kd = coefficient(givenKd);
+  const auto kt = limitedToHeadroom(kd, coefficient(givenKt));
+  const auto changedKd = supplied(parameters, RI_KD) && givenKd != kd;
+  const auto changedKt = supplied(parameters, "Kt") && givenKt != kt;
+  if (changedKd || changedKt) {
+    warningOnce("translucent: Kd {:.3g} and Kt {:.3g} must each lie in [0, 1] and sum to at most 1; using Kd {:.3g} "
+                "and Kt {:.3g}",
+                givenKd, givenKt, kd, kt);
+  }
+  return {kd, kt};
 }
 
 } // namespace
@@ -27,14 +61,15 @@ RtFloat coefficient(RtFloat value) {
 class translucent : public GMANSurfaceShader {
 public:
   explicit translucent(GMANParameterList const& parameters)
-      : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(coefficient(getFloatParam(parameters, RI_KD, 0.5))),
-        kt(std::min(coefficient(getFloatParam(parameters, "Kt", 0.5)), RtFloat{1} - kd)) {}
+      : translucent(getFloatParam(parameters, RI_KA, 1.0), coefficientsOf(parameters)) {}
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override;
   GMANColor computeOi(GMANSurfaceEnv const& se) const override;
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override;
 
 private:
+  translucent(RtFloat ka, Coefficients const& coefficients) : ka(ka), kd(coefficients.kd), kt(coefficients.kt) {}
+
   const RtFloat ka;
   const RtFloat kd;
   const RtFloat kt;

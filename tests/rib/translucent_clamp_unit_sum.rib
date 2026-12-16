@@ -1,0 +1,22 @@
+## translucent_clamp.rib with Kd 0.6 and Kt 0.4, which sum to 1 as RtFloat values, though Kt exceeds 1 - Kd
+## computed in RtFloat. Neither coefficient clamps, so every pixel the square covers reads 0.4 * Cs * Cl * cos: 65.28,
+## 48.96 and 32.64 of 255 at Exposure 1 1, and the render logs no warning. The Surface request is the request under test; the Sphere follows
+## the block, outside the frame, so a mis-counted parameter list fails the next parse. Registered in
+## `tests/translucentclamp_test.cpp`. Not third-party.
+Display "translucent_clamp_unit_sum.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 4 4
+Exposure 1 1
+Projection "orthographic"
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0.6 0.8] "to" [0 0 0] "intensity" [1]
+AttributeBegin
+Color [0.8 0.6 0.4]
+Surface "translucent" "Kd" [0.6] "float Kt" [0.4]
+Polygon "P" [-2 -2 0  -2 2 0  2 2 0  2 -2 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

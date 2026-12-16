@@ -6138,6 +6138,27 @@ if(GMAN_BUILD_RAYTRACER)
     TIMEOUT 30)
 endif()
 
+# tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and Kt 0.5: under
+# gmanraytracer Kt clamps to 0.2, the centre of the square reads 0.2 * Cs * Cl * cos, and
+# the render logs one warning naming the values given and used. Kd 0.3 with Kt 0.6, Kd 0.6
+# with Kt 0.4 and Kd 0.8 with no Kt given log none. See tests/translucentclamp_test.cpp.
+if(GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentclamp translucentclamp_test.cpp)
+  target_link_libraries(gman_translucentclamp PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentclamp gman_translucent gman_raytracer)
+
+  set(GMAN_TRANSLUCENTCLAMP_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentclamp-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTCLAMP_WORKDIR}")
+
+  add_test(NAME translucentclamp
+    COMMAND gman_translucentclamp $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTCLAMP_WORKDIR}")
+  set_tests_properties(translucentclamp PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

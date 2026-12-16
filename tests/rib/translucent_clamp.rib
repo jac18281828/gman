@@ -1,0 +1,22 @@
+## translucent_backlit_behind.rib with Kd 0.8 and Kt 0.5, which sum past 1. Kt clamps to 1 - Kd = 0.2, so every
+## pixel the square covers reads 0.2 * Cs * Cl * cos: 32.64, 24.48 and 16.32 of 255 at Exposure 1 1, and the
+## render logs one warning naming Kd 0.8, Kt 0.5 and the Kt 0.2 used. The Surface request is the request under
+## test; the Sphere follows the block, outside the frame, so a mis-counted parameter list fails the next parse.
+## Registered in `tests/translucentclamp_test.cpp`. Not third-party.
+Display "translucent_clamp.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 4 4
+Exposure 1 1
+Projection "orthographic"
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0.6 0.8] "to" [0 0 0] "intensity" [1]
+AttributeBegin
+Color [0.8 0.6 0.4]
+Surface "translucent" "Kd" [0.8] "float Kt" [0.5]
+Polygon "P" [-2 -2 0  -2 2 0  2 2 0  2 -2 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd
