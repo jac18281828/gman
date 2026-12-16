@@ -1,53 +1,87 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 
+/* This is part of GMAN, a RenderMan-compatible renderer.
+ *
+ * Copyright (c) 2026 Shriraj <shriraj399@gmail.com>
+ */
+
+/*
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ */
+
+/*
+ * gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
+ * on the side opposite wo, a wo below the normal, the weight clamp, the lobe
+ * limit, tauD, a histogram of sample against pdf, and the white-furnace energy
+ * of a closure that pairs the lobe with a Lambert lobe.
+ */
+
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <limits>
 #include <numbers>
+#include <string>
+#include <vector>
 
 #include "check.h"
 #include "gmanbsdf.h"
+#include "gmancolor.h"
+#include "gmanerror.h"
+#include "gmansampling.h"
+#include "gmanvector.h"
+#include "ri.h"
 
 namespace {
 
-void checkOppositeHemisphere() {
-  const auto normal = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto wo = normal;
-  const auto wi = GMANVector(0.0f, 0.0f, -1.0f);
-  auto closure = gman::BSDF(normal);
-  closure.addDiffuseTransmission(GMANColor(0.4f, 0.6f, 0.8f));
+constexpr RtFloat kTolerance = 1.0e-6f;
+constexpr RtFloat kFurnaceTolerance = 1.0e-3f;
+constexpr std::size_t kFurnaceDraws = 4096;
+constexpr RtFloat kFurnaceU2 = 0.37f;
+constexpr RtFloat kNotANumber = std::numeric_limits<RtFloat>::quiet_NaN();
 
-  const auto value = closure.eval(wo, wi);
-  check(std::fabs(value.getRed() - 0.4f * std::numbers::inv_pi_v<RtFloat>) < 1.0e-6f,
-        "diffuse transmission evaluates reflectance / pi on the opposite hemisphere");
-  check(closure.eval(wo, normal).getRed() == 0.0f, "diffuse transmission evaluates black on the same hemisphere");
-  check(std::fabs(closure.pdf(wo, wi) - std::numbers::inv_pi_v<RtFloat>) < 1.0e-6f,
-        "normal incidence has the cosine hemisphere density");
-  check(closure.rhoD().getRed() == 0.0f, "diffuse transmission does not count as diffuse reflectance");
+constexpr std::uint32_t kSeed = 20261216u;
+constexpr std::uint32_t kHistogramDraws = 1u << 16;
+constexpr std::uint32_t kHistogramDimension = 0u;
+constexpr int kCosineBins = 16;
+constexpr int kAzimuthBins = 8;
+constexpr int kMassPoints = 8;
+constexpr double kSigmaBound = 5.0;
+constexpr double kMassSumTolerance = 1.0e-4;
+constexpr double kMinSuccessFraction = 0.9999;
+constexpr std::size_t kBelowNormalDraws = 64;
 
-  const auto draw = closure.sample(wo, 0.5f, 0.25f);
-  check(draw.pdf > 0.0f && !draw.isDelta && draw.wi.dot(normal) < 0.0f,
-        "the transmission lobe cosine-samples below the normal");
-  check(std::fabs(draw.f.getGreen() - 0.6f * std::numbers::inv_pi_v<RtFloat>) < 1.0e-6f,
-        "the sampled transmission carries the closure evaluation");
+GMANVector const kAxisNormal(0.0f, 0.0f, 1.0f);
+GMANVector const kObliqueNormal(0.3f, -0.5f, 0.8f);
+GMANVector const kWoAbove(0.6f, 0.2f, 0.8f);
+GMANVector const kWoBelowNormal(0.6f, 0.2f, -0.8f);
+GMANColor const kTransmittance(0.4f, 0.6f, 0.8f);
+GMANColor const kOutOfRange(1.5f, -0.2f, kNotANumber);
+GMANColor const kOutOfRangeClamped(1.0f, 0.0f, 0.0f);
+GMANColor const kSecondTransmittance(0.1f, 0.2f, 0.3f);
+GMANColor const kLambertWeight(0.35f, 0.5f, 0.2f);
+GMANColor const kComplementWeight(0.65f, 0.5f, 0.8f);
+GMANColor const kBlack(0.0f, 0.0f, 0.0f);
+
+bool equalColors(GMANColor const& a, GMANColor const& b) {
+  return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
 
-void checkFurnaceEnergy() {
-  const auto normal = GMANVector(0.0f, 0.0f, 1.0f);
-  auto closure = gman::BSDF(normal);
-  closure.addLambert(GMANColor(0.35f, 0.5f, 0.2f));
-  closure.addDiffuseTransmission(GMANColor(0.65f, 0.5f, 0.8f));
-
-  auto mean = GMANColor();
-  for (auto i = std::size_t{0}; i < std::size_t{4096}; ++i) {
-    const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / 4096.0f;
-    const auto draw = closure.sample(normal, u1, 0.37f);
-    const auto cosine = std::fabs(draw.wi.dot(normal));
-    mean = mean + draw.f * (cosine / draw.pdf);
-  }
-  mean = mean / 4096.0f;
-  check(std::fabs(mean.getRed() - 1.0f) < 1.0e-3f && std::fabs(mean.getGreen() - 1.0f) < 1.0e-3f &&
-            std::fabs(mean.getBlue() - 1.0f) < 1.0e-3f,
-        "a white furnace returns unit radiance when diffuse reflection plus transmission equals one");
-}
+GMANVector unit(GMANVector const& v) { return gman::normalized(v).value_or(v); }
 
 void checkLobeKindValues() {
   check(static_cast<int>(gman::LobeKind::lambert) == 0 && static_cast<int>(gman::LobeKind::ggx) == 1 &&
@@ -56,11 +90,196 @@ void checkLobeKindValues() {
         "LobeKind values are lambert 0, ggx 1, mirror 2, dielectric 3 and diffuseTransmission 4");
 }
 
+void checkOppositeHemisphere() {
+  const auto wo = kAxisNormal;
+  const auto wi = GMANVector(0.0f, 0.0f, -1.0f);
+  auto closure = gman::BSDF(kAxisNormal);
+  closure.addDiffuseTransmission(kTransmittance);
+
+  const auto value = closure.eval(wo, wi);
+  check(std::fabs(value.getRed() - kTransmittance.getRed() * std::numbers::inv_pi_v<RtFloat>) < kTolerance,
+        "diffuse transmission evaluates transmittance / pi on the opposite hemisphere");
+  check(closure.eval(wo, kAxisNormal).getRed() == 0.0f, "diffuse transmission evaluates black on the same hemisphere");
+  check(std::fabs(closure.pdf(wo, wi) - std::numbers::inv_pi_v<RtFloat>) < kTolerance,
+        "normal incidence has the cosine hemisphere density");
+  check(closure.rhoD().getRed() == 0.0f, "diffuse transmission does not count as diffuse reflectance");
+
+  const auto draw = closure.sample(wo, 0.5f, 0.25f);
+  check(draw.pdf > 0.0f && !draw.isDelta && draw.wi.dot(kAxisNormal) < 0.0f,
+        "the transmission lobe cosine-samples below the normal");
+  check(std::fabs(draw.f.getGreen() - kTransmittance.getGreen() * std::numbers::inv_pi_v<RtFloat>) < kTolerance,
+        "the sampled transmission carries the closure evaluation");
+}
+
+void checkFurnaceEnergy() {
+  auto closure = gman::BSDF(kAxisNormal);
+  closure.addLambert(kLambertWeight);
+  closure.addDiffuseTransmission(kComplementWeight);
+
+  auto mean = GMANColor();
+  for (auto i = std::size_t{0}; i < kFurnaceDraws; ++i) {
+    const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / static_cast<RtFloat>(kFurnaceDraws);
+    const auto draw = closure.sample(kAxisNormal, u1, kFurnaceU2);
+    const auto cosine = std::fabs(draw.wi.dot(kAxisNormal));
+    mean = mean + draw.f * (cosine / draw.pdf);
+  }
+  mean = mean / static_cast<RtFloat>(kFurnaceDraws);
+  check(std::fabs(mean.getRed() - 1.0f) < kFurnaceTolerance && std::fabs(mean.getGreen() - 1.0f) < kFurnaceTolerance &&
+            std::fabs(mean.getBlue() - 1.0f) < kFurnaceTolerance,
+        "a white furnace returns unit radiance when diffuse reflection plus transmission equals one");
+}
+
+void checkWoBelowNormal() {
+  auto closure = gman::BSDF(kAxisNormal);
+  closure.addDiffuseTransmission(kTransmittance);
+  const auto wo = unit(kWoBelowNormal);
+
+  auto allSucceed = true;
+  auto allAboveNormal = true;
+  for (auto i = std::size_t{0}; i < kBelowNormalDraws; ++i) {
+    const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / static_cast<RtFloat>(kBelowNormalDraws);
+    const auto draw = closure.sample(wo, u1, kFurnaceU2);
+    allSucceed = allSucceed && draw.pdf > 0.0f;
+    allAboveNormal = allAboveNormal && draw.wi.dot(kAxisNormal) > 0.0f;
+  }
+  check(allSucceed, "a wo below the normal draws a transmitted direction every time");
+  check(allAboveNormal, "a wo below the normal transmits to the side above the normal");
+  check(closure.eval(wo, unit(kWoAbove)).getRed() > 0.0f && closure.eval(wo, wo).getRed() == 0.0f,
+        "a wo below the normal evaluates above the normal and black below it");
+}
+
+void checkWeightClamp() {
+  auto closure = gman::BSDF(kAxisNormal);
+  closure.addDiffuseTransmission(kOutOfRange);
+  check(equalColors(closure.lobe(0).weight, kOutOfRangeClamped),
+        "addDiffuseTransmission clamps a channel above 1 to 1 and a negative or NaN channel to 0");
+}
+
+void checkLobeLimit() {
+  auto closure = gman::BSDF(kAxisNormal);
+  for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
+    closure.addDiffuseTransmission(kTransmittance);
+  }
+  const auto before = closure.eval(kAxisNormal, GMANVector(0.0f, 0.0f, -1.0f));
+
+  auto threwLimit = false;
+  try {
+    closure.addDiffuseTransmission(kSecondTransmittance);
+  } catch (GMANError const& error) {
+    threwLimit = error.getCode() == RIE_LIMIT;
+  }
+  check(threwLimit, "addDiffuseTransmission past kMaxLobes throws GMANError with code RIE_LIMIT");
+  check(closure.lobeCount() == gman::BSDF::kMaxLobes &&
+            equalColors(closure.eval(kAxisNormal, GMANVector(0.0f, 0.0f, -1.0f)), before),
+        "a refused addDiffuseTransmission leaves the closure unchanged");
+}
+
+void checkTauD() {
+  auto lambertOnly = gman::BSDF(kAxisNormal);
+  lambertOnly.addLambert(kLambertWeight);
+  auto dielectricOnly = gman::BSDF(kAxisNormal);
+  dielectricOnly.addDielectric(kComplementWeight, kLambertWeight, 1.5f);
+  check(equalColors(lambertOnly.tauD(), kBlack) && equalColors(dielectricOnly.tauD(), kBlack),
+        "tauD is black for a Lambert lobe and for a dielectric lobe");
+
+  auto mixed = gman::BSDF(kAxisNormal);
+  mixed.addLambert(kLambertWeight);
+  mixed.addDiffuseTransmission(kTransmittance);
+  mixed.addDielectric(kComplementWeight, kLambertWeight, 1.5f);
+  mixed.addDiffuseTransmission(kSecondTransmittance);
+  check(equalColors(mixed.tauD(), kTransmittance + kSecondTransmittance),
+        "tauD sums the diffuse transmission lobes' weights and no others");
+}
+
+struct HistogramResult {
+  bool binsOk = true;
+  double massSum = 0.0;
+};
+
+// Bins directions over the whole sphere in (cosTheta, phi) about the closure's normal and compares each count with
+// N * mass, mass integrated from pdf by a midpoint rule of kMassPoints^2 points per bin.
+HistogramResult histogram(gman::BSDF const& closure, GMANVector const& wo, std::vector<GMANVector> const& wis) {
+  const auto frame = gman::tangentFrame(closure.shadingNormal());
+  const auto dCos = 2.0 / kCosineBins;
+  const auto dPhi = 2.0 * std::numbers::pi / kAzimuthBins;
+
+  auto counts = std::vector<double>(kCosineBins * kAzimuthBins, 0.0);
+  for (GMANVector const& wi : wis) {
+    const auto local = frame.toLocal(wi);
+    auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
+    if (phi < 0.0) {
+      phi += 2.0 * std::numbers::pi;
+    }
+    const auto cosBin = std::clamp(static_cast<int>((local.getZ() + 1.0) / dCos), 0, kCosineBins - 1);
+    const auto phiBin = std::clamp(static_cast<int>(phi / dPhi), 0, kAzimuthBins - 1);
+    counts[cosBin * kAzimuthBins + phiBin] += 1.0;
+  }
+
+  const auto n = static_cast<double>(wis.size());
+  const auto cellArea = (dCos / kMassPoints) * (dPhi / kMassPoints);
+  auto result = HistogramResult();
+  for (auto i = 0; i < kCosineBins; ++i) {
+    for (auto j = 0; j < kAzimuthBins; ++j) {
+      auto mass = 0.0;
+      for (auto a = 0; a < kMassPoints; ++a) {
+        const auto cosTheta = -1.0 + (i + (a + 0.5) / kMassPoints) * dCos;
+        const auto sinTheta = std::sqrt(std::max(0.0, 1.0 - cosTheta * cosTheta));
+        for (auto b = 0; b < kMassPoints; ++b) {
+          const auto phi = (j + (b + 0.5) / kMassPoints) * dPhi;
+          const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
+                                        static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
+          mass += static_cast<double>(closure.pdf(wo, frame.toWorld(local))) * cellArea;
+        }
+      }
+      result.massSum += mass;
+      const auto sigma = std::sqrt(n * mass * (1.0 - mass));
+      result.binsOk = result.binsOk && std::fabs(counts[i * kAzimuthBins + j] - n * mass) <= kSigmaBound * sigma;
+    }
+  }
+  return result;
+}
+
+RtFloat uniform(std::uint32_t index, std::uint32_t dimension) {
+  return gman::unitFloat(gman::sampleHash(kSeed, 0, 0, index, dimension));
+}
+
+void checkSampleMatchesPdf(GMANVector const& wo, std::string const& name) {
+  auto closure = gman::BSDF(kObliqueNormal);
+  closure.addLambert(kLambertWeight);
+  closure.addDiffuseTransmission(kComplementWeight);
+
+  auto wis = std::vector<GMANVector>();
+  auto transmitted = std::size_t{0};
+  for (auto i = std::uint32_t{0}; i < kHistogramDraws; ++i) {
+    const auto draw = closure.sample(wo, uniform(i, kHistogramDimension), uniform(i, kHistogramDimension + 1u));
+    if (!(draw.pdf > 0.0f)) {
+      continue;
+    }
+    wis.push_back(draw.wi);
+    if (draw.lobeIndex == 1) {
+      ++transmitted;
+    }
+  }
+  const auto h = histogram(closure, wo, wis);
+  check(static_cast<double>(wis.size()) >= kMinSuccessFraction * kHistogramDraws,
+        name + ": at least 99.99% of sample draws succeed");
+  check(transmitted > 0, name + ": the transmission lobe is drawn");
+  check(std::fabs(h.massSum - 1.0) <= kMassSumTolerance, name + ": the pdf's bin masses sum to 1 within 1e-4");
+  check(h.binsOk, name + ": every (cosTheta, phi) bin count is within 5 sigma of N * mass");
+}
+
 } // namespace
 
 int main() {
   checkLobeKindValues();
   checkOppositeHemisphere();
   checkFurnaceEnergy();
-  return checkSummary("diffuse transmission scatters to the far hemisphere and conserves white-furnace energy");
+  checkWoBelowNormal();
+  checkWeightClamp();
+  checkLobeLimit();
+  checkTauD();
+  checkSampleMatchesPdf(unit(kWoAbove), "wo above the normal");
+  checkSampleMatchesPdf(unit(kWoBelowNormal), "wo below the normal");
+  return checkSummary("diffuse transmission scatters to the far hemisphere, samples as it evaluates and conserves "
+                      "white-furnace energy");
 }
