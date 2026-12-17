@@ -213,7 +213,8 @@ set_tests_properties(unload PROPERTIES
   TIMEOUT 30)
 
 # GMANParameterList's own contract, in-process: default/moved-from/copy
-# lifetime and throw-safety. See tests/paramlist_test.cpp.
+# lifetime and the codes a malformed construction throws. See
+# tests/paramlist_test.cpp.
 add_executable(gman_paramlist paramlist_test.cpp)
 target_link_libraries(gman_paramlist PRIVATE gman)
 

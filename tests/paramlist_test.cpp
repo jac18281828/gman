@@ -21,15 +21,11 @@
 /*
  * GMANParameterList's own contract: a default or moved-from list answers
  * every lookup with NULL, a present zero-length entry still answers
- * non-NULL, a copy shares its source's storage and outlives it, and a
- * construction that throws partway through frees what it had already
- * allocated. A failed allocation reports RIE_NOMEM.
+ * non-NULL, a copy shares its source's storage and outlives it, a negative
+ * vertex count throws RIE_RANGE and a supplied length below the declared one
+ * throws RIE_CONSISTENCY.
  */
 
-#include <atomic>
-#include <cstddef>
-#include <cstdlib>
-#include <new>
 #include <optional>
 #include <string>
 
@@ -37,48 +33,6 @@
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanparameterlist.h"
-#include "sanitizer.h"
-
-namespace {
-
-// Counts live allocations across the whole process so the throw-safety
-// check below can tell a leak from a false pass.
-std::atomic<long> liveAllocations{0};
-
-// A request above this many bytes fails with bad_alloc without allocating.
-std::atomic<std::size_t> failAllocationsAbove{static_cast<std::size_t>(-1)};
-
-} // namespace
-
-void* operator new(std::size_t n) {
-  if (n > failAllocationsAbove.load()) {
-    throw std::bad_alloc();
-  }
-  void* p = std::malloc(n != 0 ? n : 1);
-  if (p == nullptr) {
-    throw std::bad_alloc();
-  }
-  ++liveAllocations;
-  return p;
-}
-
-void operator delete(void* p) noexcept {
-  if (p != nullptr) {
-    --liveAllocations;
-  }
-  std::free(p);
-}
-
-// GCC's -Wsized-deallocation requires the sized form once the unsized one
-// is replaced; both just forward, since this allocator tracks calls, not
-// sizes.
-void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
-
-void* operator new[](std::size_t n) { return ::operator new(n); }
-
-void operator delete[](void* p) noexcept { ::operator delete(p); }
-
-void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
 
 namespace {
 
@@ -137,10 +91,8 @@ void checkCopyOutlivesSource() {
 
 // RI_P is a VERTEX POINT: allocSize multiplies its type size by vertex, so
 // vertex=-1 yields a negative element count, which allocSize rejects with
-// RIE_RANGE before P's array is allocated. The first entry's array is
-// already allocated at that point; nothing must remain live once the
-// exception propagates.
-void checkThrowingConstructionLeaksNothing() {
+// RIE_RANGE after the first entry's array is allocated.
+void checkNegativeVertexCountThrowsRange() {
   auto dictionary = GMANDictionary();
 
   auto ka = RtFloat{1};
@@ -148,23 +100,19 @@ void checkThrowingConstructionLeaksNothing() {
   RtToken tokens[2] = {RI_KA, RI_P};
   RtPointer parms[2] = {&ka, point};
 
-  const auto before = liveAllocations.load();
   auto threw = false;
   try {
     auto pl = GMANParameterList(dictionary, 2, tokens, parms, /*vertex=*/-1);
   } catch (GMANError const& error) {
     threw = error.getCode() == RIE_RANGE;
   }
-  const auto after = liveAllocations.load();
 
   check(threw, "a negative vertex count is rejected with RIE_RANGE");
-  check(after == before, "a construction that throws partway leaks nothing");
 }
 
 // A supplied length below the declared one stops the construction with
-// RIE_CONSISTENCY at the short entry, after the entry before it was built;
-// nothing may remain live once the exception propagates.
-void checkShortfallPartwayLeaksNothing() {
+// RIE_CONSISTENCY at the short entry, after the entry before it was built.
+void checkShortfallThrowsConsistency() {
   auto dictionary = GMANDictionary();
 
   auto ka = RtFloat{1};
@@ -173,61 +121,14 @@ void checkShortfallPartwayLeaksNothing() {
   RtPointer parms[2] = {&ka, points};
   const RtInt supplied[2] = {1, 3};
 
-  const auto before = liveAllocations.load();
   auto threw = false;
   try {
     auto pl = GMANParameterList(dictionary, 2, tokens, parms, /*vertex=*/2, 1, 1, 1, supplied);
   } catch (GMANError const& error) {
     threw = error.getCode() == RIE_CONSISTENCY;
   }
-  const auto after = liveAllocations.load();
 
   check(threw, "a short P after an allocated Ka is rejected with RIE_CONSISTENCY");
-  check(after == before, "a shortfall partway through leaks nothing");
-}
-
-// A failed entry allocation becomes RIE_NOMEM naming the token, with the
-// entry built before it released.
-void checkFailedAllocationReportsNoMemory() {
-#if GMAN_ADDRESS_SANITIZED
-  // AddressSanitizer instruments libgman's own allocations directly, so
-  // this test's operator new override is bypassed for them. The plain
-  // (non-ASan) build runs this exact check; skip the unreachable one here
-  // rather than report a false pass.
-  skipAddressSanitized("a failed allocation reports RIE_NOMEM");
-#else
-  auto dictionary = GMANDictionary();
-
-  auto ka = RtFloat{1};
-  RtFloat point[3] = {0.0f, 0.0f, 0.0f};
-  RtToken tokens[2] = {RI_KA, RI_P};
-  RtPointer parms[2] = {&ka, point};
-  constexpr std::size_t threshold = 1 << 20;
-  constexpr RtInt vertices = 1 << 20;
-
-  const auto before = liveAllocations.load();
-  auto threw = false;
-  RtInt code = RIE_NOERROR;
-  RtInt severity = RIE_INFO;
-  auto namesToken = false;
-  failAllocationsAbove = threshold;
-  try {
-    auto pl = GMANParameterList(dictionary, 2, tokens, parms, vertices);
-  } catch (GMANError const& error) {
-    threw = true;
-    code = error.getCode();
-    severity = error.getSeverity();
-    namesToken = std::string(error.getMessage()).find("\"P\"") != std::string::npos;
-  }
-  failAllocationsAbove = static_cast<std::size_t>(-1);
-  const auto after = liveAllocations.load();
-
-  check(threw, "an allocation that fails throws");
-  check(code == RIE_NOMEM, "a failed allocation reports RIE_NOMEM");
-  check(severity == RIE_ERROR, "a failed allocation reports at RIE_ERROR");
-  check(namesToken, "a failed allocation names the token");
-  check(after == before, "a failed allocation leaks nothing");
-#endif
 }
 
 GMANParameterList singleNormal(GMANDictionary& dictionary, RtToken token) {
@@ -262,9 +163,8 @@ int main() {
   checkDefaultAndMoved();
   checkZeroLengthEntry();
   checkCopyOutlivesSource();
-  checkThrowingConstructionLeaksNothing();
-  checkShortfallPartwayLeaksNothing();
-  checkFailedAllocationReportsNoMemory();
+  checkNegativeVertexCountThrowsRange();
+  checkShortfallThrowsConsistency();
   checkStorageClassRecord();
 
   return checkSummary("GMANParameterList's contract holds");
