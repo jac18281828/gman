@@ -69,16 +69,14 @@ inline RtFloat GMANMod(RtFloat a, RtFloat b) {
 constexpr RtFloat GMANSign(RtFloat x) { return (RtFloat)(x < 0.0 ? -1.0 : x > 0.0 ? 1.0 : 0.0); }
 
 // Comparison functions - asandro
-//
-// GMANMin, GMANMax and GMANClamp drop a NaN operand. For a floating type,
-// GMANMin and GMANMax return the number when one operand is NaN and NaN only
-// when both are, as IEEE 754-2008 minNum and maxNum do. The test is x != x, a
-// constant expression in C++20 on every compiler. GMANClamp(v, lo, hi) is
-// GMANMin(GMANMax(v, lo), hi): a NaN v gives lo and a NaN bound is ignored.
-// Every other type follows std::min, std::max and std::clamp. All three are
-// constexpr.
-template <class T> constexpr T GMANMin(T a, T b) {
-  if constexpr (std::floating_point<T>) {
+
+namespace gman {
+
+// pick(a, b) with a NaN operand dropped: b when a is NaN, a when b is NaN, and
+// NaN when both are. The test is x != x, a constant expression in C++20 on every
+// compiler. A type that is not floating point goes straight to pick.
+template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operand b, Pick pick) {
+  if constexpr (std::floating_point<Operand>) {
     if (a != a) {
       return b;
     }
@@ -86,20 +84,20 @@ template <class T> constexpr T GMANMin(T a, T b) {
       return a;
     }
   }
-  return std::min(a, b);
+  return pick(a, b);
 }
 
-template <class T> constexpr T GMANMax(T a, T b) {
-  if constexpr (std::floating_point<T>) {
-    if (a != a) {
-      return b;
-    }
-    if (b != b) {
-      return a;
-    }
-  }
-  return std::max(a, b);
-}
+} // namespace gman
+
+// GMANMin, GMANMax and GMANClamp drop a NaN operand. For a floating type,
+// GMANMin and GMANMax return the number when one operand is NaN and NaN only
+// when both are, as IEEE 754-2008 minNum and maxNum do. GMANClamp(v, lo, hi) is
+// GMANMin(GMANMax(v, lo), hi): a NaN v gives lo and a NaN bound is ignored.
+// Every other type follows std::ranges::min, std::ranges::max and std::clamp.
+// All three are constexpr.
+template <class T> constexpr T GMANMin(T a, T b) { return gman::dropNaN(a, b, std::ranges::min); }
+
+template <class T> constexpr T GMANMax(T a, T b) { return gman::dropNaN(a, b, std::ranges::max); }
 
 template <class T> constexpr T GMANClamp(T a, T min, T max) {
   if constexpr (std::floating_point<T>) {
