@@ -166,7 +166,7 @@ bool colorWithinTolerance(GMANColor const& actual, GMANColor const& expected, do
   const auto dr = relativeDeviation(actual.getRed(), expected.getRed());
   const auto dg = relativeDeviation(actual.getGreen(), expected.getGreen());
   const auto db = relativeDeviation(actual.getBlue(), expected.getBlue());
-  worstOut = GMANMax(worstOut, GMANMax(dr, GMANMax(dg, db)));
+  worstOut = GMANMax(worstOut, dr, dg, db);
   const auto okR = std::fabs((double)actual.getRed() - (double)expected.getRed()) <=
                    GMANMax(kRelativeTol * std::fabs((double)expected.getRed()), kAbsoluteFloor);
   const auto okG = std::fabs((double)actual.getGreen() - (double)expected.getGreen()) <=
@@ -621,7 +621,7 @@ void testDefaultSizeMatchesReference(MainFixture& fixture) {
       const auto dx = boxMax.getX() - boxMin.getX();
       const auto dy = boxMax.getY() - boxMin.getY();
       const auto dz = boxMax.getZ() - boxMin.getZ();
-      expectedDefault = GMANMax(GMANMax(dx, dy), dz) / (RtFloat)8;
+      expectedDefault = GMANMax(dx, dy, dz) / (RtFloat)8;
     }
   }
 

@@ -62,6 +62,7 @@
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanlightsourcemgr.h"
+#include "gmanmath.h"
 #include "gmanobject.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -344,7 +345,7 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
   check((int)vertices.size() == (n + 1) * (n + 2) / 2,
         label + ": equal counts dice to " + std::to_string((n + 1) * (n + 2) / 2) + " vertices");
 
-  const auto longest = std::max({length(minus(a, b)), length(minus(b, c)), length(minus(c, a))});
+  const auto longest = GMANMax(length(minus(a, b)), length(minus(b, c)), length(minus(c, a)));
   auto latticeId = std::map<GMANVertex const*, int>();
   auto claimed = std::set<int>();
   auto onLattice = true;
@@ -596,11 +597,11 @@ void checkAttributes() {
     const auto ca = sideA[k]->getColor();
     const auto cb = sideB[k]->getColor();
     worstDifference =
-        std::max({worstDifference, (double)std::fabs(ca.getRed() - cb.getRed()),
-                  (double)std::fabs(ca.getGreen() - cb.getGreen()), (double)std::fabs(ca.getBlue() - cb.getBlue())});
-    spread = std::max({spread, (double)std::fabs(ca.getRed() - first.getRed()),
-                       (double)std::fabs(ca.getGreen() - first.getGreen()),
-                       (double)std::fabs(ca.getBlue() - first.getBlue())});
+        GMANMax(worstDifference, (double)std::fabs(ca.getRed() - cb.getRed()),
+                (double)std::fabs(ca.getGreen() - cb.getGreen()), (double)std::fabs(ca.getBlue() - cb.getBlue()));
+    spread =
+        GMANMax(spread, (double)std::fabs(ca.getRed() - first.getRed()),
+                (double)std::fabs(ca.getGreen() - first.getGreen()), (double)std::fabs(ca.getBlue() - first.getBlue()));
   }
   check(spread > 1e-3, "attributes: the colour varies along the shared edge, so equal colours say something");
   check(worstDifference <= kTextureColourTolerance,

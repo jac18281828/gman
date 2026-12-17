@@ -45,6 +45,7 @@
 #include "gmanbasis.h"
 #include "gmandictionary.h"
 #include "gmanface.h"
+#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanobject.h"
 #include "gmanoptions.h"
@@ -369,7 +370,7 @@ void checkVertexNormals(Placement const& placement) {
     auto worst = 0.0;
     for (auto i = 0; i <= kSegments; ++i) {
       const auto normal = sphereDiced.at(i, row).getNormal();
-      worst = std::max({worst, length(normal - expected), std::fabs(length(normal) - 1.0)});
+      worst = GMANMax(worst, length(normal - expected), std::fabs(length(normal) - 1.0));
     }
     check(worst < kUnitTolerance, labelled(placement, "Sphere 1 -1 1 360") + ": row " + std::to_string(row) +
                                       " vertex normals are unit and along the transformed axis, worst " +

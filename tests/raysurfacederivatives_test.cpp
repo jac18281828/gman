@@ -37,6 +37,7 @@
 
 #include "check.h"
 #include "gmancolor.h"
+#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -149,7 +150,7 @@ void checkTangency(std::string const& name, GMANHit const& hit) {
 
   const auto tangentU = std::fabs(dotOf(hit.dPdu, normal)) / lengthU;
   const auto tangentV = std::fabs(dotOf(hit.dPdv, normal)) / lengthV;
-  worst.tangent = std::fmax(worst.tangent, std::fmax(tangentU, tangentV));
+  worst.tangent = GMANMax(worst.tangent, tangentU, tangentV);
   check(tangentU <= kTangentTolerance, name + ": dPdu is perpendicular to the normal");
   check(tangentV <= kTangentTolerance, name + ": dPdv is perpendicular to the normal");
 
