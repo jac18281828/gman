@@ -30,6 +30,9 @@
  * tests/rib/translucent_sheen_half_opacity.rib is the same square at Opacity
  * 0.5, where the ray tracer's centre is half the front fixture's: Os scales
  * the highlight with the diffuse term.
+ * tests/rib/translucent_sheen_ks0_grazing_light.rib is the backlit square at Ks 0
+ * under a second distant light of infinite intensity at N.L 0, where the ray
+ * tracer's centre is the diffuse term alone: a Ks of 0 adds no highlight.
  */
 
 #include <cmath>
@@ -59,6 +62,7 @@ constexpr RtFloat kGgxAlpha = 0.607387f;
 const std::string kRayTracer = "gmanraytracer";
 const std::string kFront = "translucent_sheen_front";
 const std::string kHalfOpacity = "translucent_sheen_half_opacity";
+const std::string kGrazingLight = "translucent_sheen_ks0_grazing_light";
 
 double normalDotHalf() {
   const auto halfY = kLightY;
@@ -124,6 +128,8 @@ int main(int argc, char* argv[]) {
     const auto front = rayTracerFront();
     checkCentre(rendererFlag, ribDir, gman, kFront, front, "the lit square with a highlight");
     checkCentre(rendererFlag, ribDir, gman, kHalfOpacity, scaled(front, kOpacity), "the same square at Opacity 0.5");
+    checkCentre(rendererFlag, ribDir, gman, kGrazingLight, diffuseMean(),
+                "the square at Ks 0 under a light of infinite intensity at N.L 0");
   } else {
     checkCentre(rendererFlag, ribDir, gman, kFront, pathTracerFront(), "the lit square with a highlight");
   }

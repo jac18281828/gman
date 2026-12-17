@@ -157,7 +157,10 @@ GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
   auto lit = se.ambient() * ka;
   lit = lit + (se.diffuse(nf) + se.indirectDiffuse()) * kd;
   lit = lit + se.diffuse(-nf) * kt;
-  const auto highlight = se.specular(nf, vf, roughness) * ks;
+  auto highlight = GMANColor();
+  if (ks != RtFloat{0}) {
+    highlight = se.specular(nf, vf, roughness) * ks;
+  }
   return GMANColor(se.Cs.getRed() * se.Os.getRed() * lit.getRed() +
                        se.Os.getRed() * specularcolor.getRed() * highlight.getRed(),
                    se.Cs.getGreen() * se.Os.getGreen() * lit.getGreen() +

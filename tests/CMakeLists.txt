@@ -6271,7 +6271,9 @@ set_tests_properties(translucentsheen PROPERTIES
 # (Ks 0.5, roughness 0.2, specularcolor 1 0.5 0.25) by one distant light at cos theta 0.8.
 # Under gmanraytracer the centre of the square is Kd * Cs * Cl * cos + Ks * specularcolor *
 # Cl * (N.H)^(1 / roughness), and half that at Opacity 0.5 in
-# tests/rib/translucent_sheen_half_opacity.rib. Under gmanpathtracer it is the Lambert term
+# tests/rib/translucent_sheen_half_opacity.rib. Under gmanraytracer the square at Ks 0 under a
+# second light of infinite intensity at N.L 0, in tests/rib/translucent_sheen_ks0_grazing_light.rib,
+# is its diffuse term alone. Under gmanpathtracer it is the Lambert term
 # plus the GGX lobe's eval, each within one 8-bit level. One add_test per renderer flag,
 # each in a separate working directory. See tests/translucentsheenhighlight_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
