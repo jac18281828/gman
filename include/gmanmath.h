@@ -48,7 +48,7 @@ inline RtFloat GMANAtan(RtFloat y, RtFloat x) { return (RtFloat)atan2(y, x); }
 
 // Square root & logarithmic - asandro
 inline RtFloat GMANInversesqrt(RtFloat x) {
-  RtFloat y = (RtFloat)sqrt(x);
+  const auto y = (RtFloat)sqrt(x);
   // avoid division by zero
   if (y - RI_EPSILON > 0.0) {
     return (RtFloat)(1.0 / y);
