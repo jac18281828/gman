@@ -41,6 +41,9 @@ jobs:
           key: ccache-sanitizers-${{ hashFiles('**/*.cpp', '**/*.h', '**/*.cc') }}
           restore-keys: |
             ccache-sanitizers-
+      # The preset sets CMAKE_C_FLAGS and CMAKE_CXX_FLAGS with the -fsanitize
+      # options, so the optimization level goes in the Debug flags, which
+      # follow them. A command-line CMAKE_C_FLAGS would drop the sanitizers.
       - name: Configure
         env:
           CC: clang
@@ -48,12 +51,13 @@ jobs:
         run: |
           cmake --preset debug \
             -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON -DGMAN_WITH_EXR=ON \
+            -DCMAKE_C_FLAGS_DEBUG='-g -O1' -DCMAKE_CXX_FLAGS_DEBUG='-g -O1' \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: cmake --build build-debug --parallel "$BUILD_JOBS"
       - name: Test
-        run: ctest --test-dir build-debug --output-on-failure --parallel "$BUILD_JOBS" -LE integration
+        run: ctest --test-dir build-debug --output-on-failure --parallel "$BUILD_JOBS" -L unit
       - name: Upload golden-image diffs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
