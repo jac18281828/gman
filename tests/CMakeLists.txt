@@ -4212,6 +4212,15 @@ add_test(NAME quantizedsample COMMAND gman_quantizedsample)
 set_tests_properties(quantizedsample PROPERTIES
   LABELS unit)
 
+# gman::quantizedBitsPerSample is 8 for a Quantize max of 255 or below and 16
+# above it. Direct unit test against the header function, no gman binary.
+add_executable(gman_quantizedbits quantizedbits_test.cpp)
+target_link_libraries(gman_quantizedbits PRIVATE gman gman_internal_headers)
+
+add_test(NAME quantizedbits COMMAND gman_quantizedbits)
+set_tests_properties(quantizedbits PROPERTIES
+  LABELS unit)
+
 # gman::OutputPNG's own DisplayMode contract: "rgb" writes three samples
 # with no alpha, "rgbaz" keeps four with coverage in the fourth, "a"
 # writes the coverage byte alone, and every mode but "rgb" writes straight

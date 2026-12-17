@@ -44,6 +44,7 @@
 #include "gmanfiledrivers.h"
 #include "gmanoptions.h"
 #include "gmanoutput.h"
+#include "gmanoutputnarrow.h"
 #include "gmanoutputpnm.h"
 #include "gmanoutputtiff.h"
 #include "gmanparameterlist.h"
@@ -139,7 +140,7 @@ int bitsOf(BitDepth depth) {
 }
 
 BitDepth depthOf(GMANQuantize const &request) {
-  if (request.max > 255) {
+  if (quantizedBitsPerSample(request.max) == 16) {
     return BitDepth::sixteen;
   }
   return BitDepth::eight;

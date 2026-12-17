@@ -30,6 +30,7 @@
 
 #include "gmanerror.h"
 #include "gmanoutput.h"
+#include "gmanoutputnarrow.h"
 #include "gmanoutputpnm.h"
 #include "ri.h"
 
@@ -94,7 +95,7 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::
     throw(writeFailure());
   }
 
-  const auto wide = maxval > 255;
+  const auto wide = quantizedBitsPerSample(maxval) == 16;
 
   for (auto row = 0; row < yres; row++) {
     for (auto col = 0; col < xres; col++) {

@@ -181,7 +181,7 @@ RtVoid GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuant
     return;
   }
 
-  const auto bitsPerSample = quantize.max > 255 ? 16 : 8;
+  const auto bitsPerSample = gman::quantizedBitsPerSample(quantize.max);
 
   auto const* const entry = gman::fileDriverEntry(*this);
   auto const straightColor = entry != nullptr && entry->straightAlpha && mode != RGB;
