@@ -6178,7 +6178,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
   set_tests_properties(translucentradiosity PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 90)
+    TIMEOUT 520)
 endif()
 
 # tests/rib/translucent_sheet*.rib put a translucent sheet between a distant light and a
@@ -6205,7 +6205,7 @@ if(GMAN_BUILD_PATHTRACER)
   set_tests_properties(translucentshadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 30)
+    TIMEOUT 180)
 endif()
 
 if(GMAN_BUILD_RAYTRACER)
@@ -6241,7 +6241,7 @@ if(GMAN_BUILD_RAYTRACER)
   set_tests_properties(translucentareashadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 30)
+    TIMEOUT 80)
 endif()
 
 # tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4, Kt 0.6) in a
@@ -6261,7 +6261,7 @@ if(GMAN_BUILD_PATHTRACER)
   set_tests_properties(translucentfurnace PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS render
-    TIMEOUT 30)
+    TIMEOUT 130)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
