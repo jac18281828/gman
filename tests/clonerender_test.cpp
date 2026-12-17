@@ -30,7 +30,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -39,6 +38,7 @@
 #include <vector>
 
 #include "check.h"
+#include "environment.h"
 #include "rungman.h"
 
 namespace {
@@ -114,15 +114,15 @@ void checkPair(std::string const& gman, std::string const& ribDir, Pair const& p
         label + ": the small copy of the fixture writes");
   const auto image = std::string(pair.fixture) + ".tif";
 
-  unsetenv("GMAN_CLONE_RENDERER");
+  unsetEnvironment("GMAN_CLONE_RENDERER");
   const auto directDirectory = freshDirectory(std::string(pair.renderer) + "-" + pair.fixture + "-direct");
   const auto direct = render(gman, directDirectory, {"-r", pair.renderer, rib});
   check(direct.exitStatus == 0 && !direct.crashed && !direct.timedOut, label + ": the direct render exits 0");
 
-  setenv("GMAN_CLONE_RENDERER", pair.renderer, 1);
+  setEnvironment("GMAN_CLONE_RENDERER", pair.renderer);
   const auto cloneDirectory = freshDirectory(std::string(pair.renderer) + "-" + pair.fixture + "-clone");
   const auto cloned = render(gman, cloneDirectory, {"-r", "clonerender", rib});
-  unsetenv("GMAN_CLONE_RENDERER");
+  unsetEnvironment("GMAN_CLONE_RENDERER");
   check(cloned.exitStatus == 0 && !cloned.crashed && !cloned.timedOut, label + ": the render of a clone exits 0");
 
   const auto directImage = slurp(directDirectory / image);

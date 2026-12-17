@@ -27,7 +27,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -37,6 +36,7 @@
 #include <vector>
 
 #include "check.h"
+#include "environment.h"
 #include "gmancommandline.h"
 #include "rungman.h"
 
@@ -104,7 +104,7 @@ void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arg
 }
 
 void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
-  unsetenv(kRadiosityVariable);
+  unsetEnvironment(kRadiosityVariable);
   const auto control = run(gmanPath, {kMissingRib}, Capture::combined);
   check(control.output.find("Parsing " + kMissingRib) != std::string::npos,
         "a missing RIB path reaches parsing when nothing is refused");
@@ -113,9 +113,9 @@ void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
   checkRefusedBeforeParsing(gmanPath, {"--radiosity", "-r", "gmanpathtracer", kMissingRib},
                             "--radiosity -r gmanpathtracer");
 
-  setenv(kRadiosityVariable, "1", 1);
+  setEnvironment(kRadiosityVariable, "1");
   checkRefusedBeforeParsing(gmanPath, {"-r", "gmanzbuffer", kMissingRib}, "GMAN_RADIOSITY=1 -r gmanzbuffer");
-  unsetenv(kRadiosityVariable);
+  unsetEnvironment(kRadiosityVariable);
 }
 
 } // namespace

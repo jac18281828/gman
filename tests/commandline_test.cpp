@@ -24,13 +24,13 @@
  */
 
 #include <array>
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "check.h"
+#include "environment.h"
 #include "gmancommandline.h"
 #include "gmanlog.h"
 
@@ -196,7 +196,7 @@ void expectRadiosityRefused(Arguments const& arguments, std::string const& rende
 }
 
 void checkRadiosityFlag() {
-  unsetenv(kRadiosityVariable);
+  unsetEnvironment(kRadiosityVariable);
   expectRadiosity({"a.rib"}, {false, std::nullopt});
   expectRadiosity({"--radiosity", "a.rib"}, {true, kRadiosityRenderer});
   expectRadiosity({"a.rib", "--radiosity"}, {true, kRadiosityRenderer});
@@ -209,24 +209,24 @@ void checkRadiosityFlag() {
 }
 
 void checkRadiosityVariable() {
-  setenv(kRadiosityVariable, "1", 1);
+  setEnvironment(kRadiosityVariable, "1");
   expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
   expectRadiosity({"-r", "gmanraytracer", "a.rib"}, {true, kRadiosityRenderer});
   expectRadiosity({"--radiosity", "a.rib"}, {true, kRadiosityRenderer});
   expectRadiosityRefused({"-r", "gmanzbuffer", "a.rib"}, "gmanzbuffer");
   expectRadiosityRefused({"-r", "gmanpathtracer", "a.rib"}, "gmanpathtracer");
 
-  setenv(kRadiosityVariable, "0", 1);
+  setEnvironment(kRadiosityVariable, "0");
   expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
 
-  setenv(kRadiosityVariable, "yes", 1);
+  setEnvironment(kRadiosityVariable, "yes");
   expectRadiosity({"a.rib"}, {true, kRadiosityRenderer});
 
-  setenv(kRadiosityVariable, "", 1);
+  setEnvironment(kRadiosityVariable, "");
   expectRadiosity({"a.rib"}, {false, std::nullopt});
   expectRadiosity({"-r", "gmanzbuffer", "a.rib"}, {false, "gmanzbuffer"});
 
-  unsetenv(kRadiosityVariable);
+  unsetEnvironment(kRadiosityVariable);
   expectRadiosity({"a.rib"}, {false, std::nullopt});
 }
 

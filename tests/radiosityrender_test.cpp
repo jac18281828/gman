@@ -29,7 +29,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -37,6 +36,7 @@
 #include <tiffio.h>
 
 #include "check.h"
+#include "environment.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
@@ -234,9 +234,9 @@ void checkCommandLineSwitch(std::string const& gman, std::string const& ribDir) 
 
   const auto progress = renderBoxOff(gman, {"--progress", "--radiosity", base}, "--progress --radiosity", true);
 
-  setenv(kRadiosityVariable, "1", 1);
+  setEnvironment(kRadiosityVariable, "1");
   const auto variable = renderBoxOff(gman, {base}, "GMAN_RADIOSITY=1");
-  unsetenv(kRadiosityVariable);
+  unsetEnvironment(kRadiosityVariable);
 
   const auto replaced = renderBoxOff(gman, {"--radiosity", cleared}, "--radiosity over a RIB clearing the pass");
 
