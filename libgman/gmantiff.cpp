@@ -234,9 +234,7 @@ std::uint32_t TIFFWriter::defaultStripSize(std::uint32_t hint) const {
   return (std::uint32_t)TIFFDefaultStripSize(handle, hint);
 }
 
-void TIFFWriter::setImageDescription(std::string const& text) {
-  TIFFSetField(handle, TIFFTAG_IMAGEDESCRIPTION, text.c_str());
-}
+void TIFFWriter::setSoftware(std::string const& text) { TIFFSetField(handle, TIFFTAG_SOFTWARE, text.c_str()); }
 
 void TIFFWriter::setWrapModes(std::string const& modes) {
   TIFFSetField(handle, TIFFTAG_PIXAR_WRAPMODES, modes.c_str());

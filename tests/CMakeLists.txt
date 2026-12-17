@@ -1416,6 +1416,27 @@ add_test(NAME tiffdisplaymode
 set_tests_properties(tiffdisplaymode PROPERTIES
   LABELS integration)
 
+# The text a written image carries: gman::OutputTIFF stores the Software tag
+# "gman X.Y.Z" and no ImageDescription, and gman::OutputPNG stores one tEXt
+# chunk, keyword Software, with the same text. Direct test against those
+# classes, no gman binary, in the test's own working directory. The PNG check
+# compiles and links only under GMAN_WITH_PNG.
+add_executable(gman_imagemetadata imagemetadata_test.cpp)
+target_link_libraries(gman_imagemetadata PRIVATE gman TIFF::TIFF gman_internal_headers)
+if(GMAN_WITH_PNG)
+  target_compile_definitions(gman_imagemetadata PRIVATE GMAN_WITH_PNG)
+  target_link_libraries(gman_imagemetadata PRIVATE PNG::PNG)
+endif()
+
+set(GMAN_IMAGEMETADATA_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/imagemetadata-run")
+file(MAKE_DIRECTORY "${GMAN_IMAGEMETADATA_WORKDIR}")
+
+add_test(NAME imagemetadata
+  COMMAND gman_imagemetadata "${PROJECT_VERSION}"
+  WORKING_DIRECTORY "${GMAN_IMAGEMETADATA_WORKDIR}")
+set_tests_properties(imagemetadata PROPERTIES
+  LABELS integration)
+
 # A Projection with no explicit "fov" defaults to 90 per RISpec 3.2,
 # rather than throwing.
 add_executable(gman_fovdefault fovdefault_test.cpp)

@@ -35,6 +35,7 @@ extern "C" {
 
 #include "gmandefaults.h"
 #include "gmanerror.h"
+#include "gmanfiledrivers.h"
 #include "gmanoutput.h"
 #include "gmanoutputpng.h"
 #include "ri.h"
@@ -68,10 +69,11 @@ std::size_t channelsOf(int colorType) {
 }
 
 // Makes every libpng call, so the frame libpng may longjmp into holds C state
-// only: no object with a destructor lives here. Returns false when libpng
-// fails or its row size differs from rowStride, the bytes per row of rows.
+// only: no object with a destructor lives here. Writes software as the
+// file's one text chunk, keyword Software. Returns false when libpng fails or
+// its row size differs from rowStride, the bytes per row of rows.
 bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDepth, int colorType,
-              png_bytep const* rows, std::size_t rowStride, int compressionLevel) noexcept {
+              png_bytep const* rows, std::size_t rowStride, int compressionLevel, char const* software) noexcept {
   /* initialize png */
   auto* png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
   if (png_ptr == NULL) {
@@ -120,18 +122,11 @@ bool writePng(std::FILE* file, png_uint_32 width, png_uint_32 height, int bitDep
   bgcolor.blue = 0x0;
   png_set_bKGD(png_ptr, info_ptr, &bgcolor);
 
-  // write useful comments
-  png_text text_ptr[3];
-  text_ptr[0].key = const_cast<png_charp>("Title");
-  text_ptr[0].text = const_cast<png_charp>("GMAN Generated Image");
-  text_ptr[0].compression = PNG_TEXT_COMPRESSION_NONE;
-  text_ptr[1].key = const_cast<png_charp>("Copyright");
-  text_ptr[1].text = const_cast<png_charp>("Copyright (c) 2002 John Cairns");
-  text_ptr[1].compression = PNG_TEXT_COMPRESSION_NONE;
-  text_ptr[2].key = const_cast<png_charp>("Author");
-  text_ptr[2].text = const_cast<png_charp>("John Cairns <john@2ad.com> ");
-  text_ptr[2].compression = PNG_TEXT_COMPRESSION_NONE;
-  png_set_text(png_ptr, info_ptr, text_ptr, 2);
+  auto softwareText = png_text{};
+  softwareText.compression = PNG_TEXT_COMPRESSION_NONE;
+  softwareText.key = const_cast<png_charp>("Software");
+  softwareText.text = const_cast<png_charp>(software);
+  png_set_text(png_ptr, info_ptr, &softwareText, 1);
   png_write_info(png_ptr, info_ptr);
 
   // make sure < 8-bit images are packed into pixels as much as possible
@@ -229,7 +224,9 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     }
   }
 
-  if (!writePng(pngFile, xres, yres, bitsPerSample, colorType, row_pointers.data(), rowStride, compressionLevel)) {
+  const auto software = softwareTag();
+  if (!writePng(pngFile, xres, yres, bitsPerSample, colorType, row_pointers.data(), rowStride, compressionLevel,
+                software.c_str())) {
     fclose(pngFile);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Internal PNG library error."));
   }

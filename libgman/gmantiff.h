@@ -116,7 +116,7 @@ public:
   // libtiff's own default strip size for a row of hint bytes.
   std::uint32_t defaultStripSize(std::uint32_t hint) const;
 
-  void setImageDescription(std::string const& text);
+  void setSoftware(std::string const& text);
   void setWrapModes(std::string const& modes);
   void setTextureFormat(std::string const& format);
 

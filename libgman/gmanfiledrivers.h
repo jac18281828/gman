@@ -87,6 +87,10 @@ std::unique_ptr<GMANOutput> makeFileOutput(std::string const& extension, char co
 // message holds the value and the range. For an array it holds every value.
 int pngCompressionLevel(GMANParameterList const& display);
 
+// The generator tag of a written image, "gman X.Y.Z" for the version that
+// built libgman. The PNG and TIFF drivers store it as their one text field.
+std::string softwareTag();
+
 // The compiled file drivers' names, in table order.
 GMAN_EXPORT std::vector<std::string> fileDrivers();
 

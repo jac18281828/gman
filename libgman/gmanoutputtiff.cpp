@@ -31,6 +31,7 @@
 
 #include "gmandefaults.h"
 #include "gmanerror.h"
+#include "gmanfiledrivers.h"
 #include "gmanoutput.h"
 #include "gmanoutputtiff.h"
 #include "gmantiff.h"
@@ -82,9 +83,7 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
     writer.tagIEEEFloat();
   }
 
-  writer.setImageDescription("GMAN Generated TIFF Image.\n"
-                             "Copyright (c) 2002 John Cairns <john@2ad.com>\n"
-                             "Licensed under the GNU Lesser General Public License v2.1 or later.\n");
+  writer.setSoftware(softwareTag());
 
   // length in memory of one row of pixels in the image
   const auto bytesPerSample = (std::size_t)bits / 8;
