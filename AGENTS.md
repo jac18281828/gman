@@ -135,7 +135,7 @@ scans the tree.
 - Test behavior and contracts, not language or library internals.
 - Avoid vacuous tests: breaking the target code must fail a test.
 - Hermetic: no network, no files outside the tree.
-- Test gman's own APIs and code choices, function by function; one API may depend
+- Test gman's APIs and code choices, function by function; one API may depend
   on another. Test no `malloc`, `operator new`, operating-system primitive or
   test harness.
 - gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak

@@ -21,14 +21,13 @@
 /*
  * GMANRayBVH::nearestHit's own traversal, and GMANRayOccluder::transmission's
  * walk across it, make no heap allocation. raybvhallocator.cpp's global
- * operator new/delete override counts every allocation this process makes; a
- * zero delta across a batch of calls is evidence only once the counter is
- * shown to see the library at all, by first checking that build() -- which
- * does allocate -- moves it. AddressSanitizer replaces allocation at a level
- * this override cannot see, and a Windows DLL allocates through its own C
- * runtime, so the counting checks skip (and print so) under ASan and on
- * Windows; the nearestHit and transmission calls themselves still run either
- * way.
+ * operator new/delete override increments a counter on every allocation in
+ * this process. A zero delta across a batch of calls is evidence only after
+ * build(), which allocates, is shown to move the counter. AddressSanitizer
+ * replaces allocation below this override. A Windows DLL allocates through a C
+ * runtime that differs from the test executable's. In both builds the counting
+ * checks print a skip line, and the nearestHit and transmission calls still
+ * run.
  *
  * The fixture: 20 spheres at x = 0, 10, ..., 190 (alternating y = +1.2/-1.2,
  * radius 1), plus 3 more overlapping spheres isolated at x = -1000 (used
@@ -243,7 +242,7 @@ int main() {
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto afterBuild = raybvhAllocationCount();
-  checkAllocationCount(afterBuild > beforeBuild, "the counter sees build()'s own allocations");
+  checkAllocationCount(afterBuild > beforeBuild, "the allocation count rises across build()");
 
   auto occluder = GMANRayOccluder(bvh);
 

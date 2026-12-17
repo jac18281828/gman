@@ -4640,9 +4640,10 @@ foreach(counting_allocator_test IN LISTS counting_allocator_tests)
     "$<$<PLATFORM_ID:Darwin>:LINKER:-export_dynamic>")
 endforeach()
 
-# A Windows DLL allocates through its own C runtime, so the replacement
-# operator new of these tests never sees the library's allocations there. The
-# tests skip their counting checks and run every other check.
+# A Windows DLL allocates through a C runtime that differs from the test
+# executable's. The replacement operator new of these tests is not called for
+# the library's allocations there. The tests skip their counting checks and run
+# every other check.
 if(WIN32)
   foreach(counting_allocator_test IN LISTS counting_allocator_tests)
     target_compile_definitions(${counting_allocator_test} PRIVATE

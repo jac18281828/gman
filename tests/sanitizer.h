@@ -19,12 +19,13 @@
  */
 
 /*
- * Detection of the builds in which a test's replacement operator new cannot
- * see a library's allocations, for tests that count them. Under
- * AddressSanitizer the sanitizer's allocator interposes. A Windows DLL
- * allocates through its own C runtime; CMake defines GMAN_ALLOCATOR_NOT_SHARED
- * for the tests that count allocations there. A counting check in either build
- * is skipped, with its reason printed, and never reported as a false pass.
+ * Detection of the builds in which a replacement operator new in a test
+ * executable is not called for a library's allocations, for the tests whose
+ * checks compare allocation counts. Under AddressSanitizer the sanitizer's
+ * allocator interposes. A Windows DLL allocates through a C runtime that
+ * differs from the test executable's; CMake defines GMAN_ALLOCATOR_NOT_SHARED
+ * for those tests there. In either build checkAllocationCount prints a skip
+ * line with its reason and reports no pass.
  *
  * GMAN_ADDRESS_SANITIZED is 1 in an ASan build and 0 otherwise.
  */
@@ -47,8 +48,9 @@
 #define GMAN_ADDRESS_SANITIZED 0
 #endif
 
-// check(holds, what) where a replacement operator new sees the library's
-// allocations, a skip line elsewhere. The caller computes `holds` either way.
+// Runs check(holds, what) where the test's replacement operator new is called
+// for the library's allocations and prints a skip line elsewhere. The caller
+// computes `holds` in every build.
 inline void checkAllocationCount(bool holds, std::string const& what) {
 #if GMAN_ADDRESS_SANITIZED
   (void)holds;
