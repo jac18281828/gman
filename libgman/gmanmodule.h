@@ -39,9 +39,9 @@ RtVoid* openModule(char const* path);
 // The address of the named symbol in module; null when the module has none.
 RtVoid* findSymbol(RtVoid* module, char const* name);
 
-// Closes module, a handle openModule returned. The module's statics are
-// destroyed as it unmaps. No module is closed on Windows or in a build with no
-// loading.
+// Closes module, a handle openModule returned: dlclose on POSIX, FreeLibrary on
+// Windows. The module's statics are destroyed as it unmaps. A build with no
+// loading has no module to close.
 void closeModule(RtVoid* module);
 
 // The reason for the last failed openModule or findSymbol.
