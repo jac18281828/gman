@@ -24,11 +24,13 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmanparallel.h"
 #include "ri.h"
 
 namespace gman {
@@ -84,18 +86,29 @@ private:
  * shader instance or its parameter list: the same file decodes to the
  * same texels regardless of which surface samples it, so every
  * "paintedplastic" surface naming that file shares one decode per cache
- * even though each now shades with its own parameters.
+ * even though each shades with its own parameters.
  *
- * One cache serves one thread: sample() and forget() take no lock, so two
- * threads sharing a cache race on its map. A cache its caller owns holds
- * whatever it decoded, stale entries included, until the caller destroys
- * it -- makeTexture and makeLatLongEnvironment below forget from the
- * process cache alone.
+ * Threads share one cache. A gman::Mutex guards its table, so threads that
+ * look up one name together decode it once and sample the same texels. The
+ * texels of a lookup are alive until its sample returns, so a forget() or
+ * clear() on another thread frees nothing a running sample uses. Entries
+ * last until forget(), clear() or the destruction of the cache, stale ones
+ * included -- makeTexture and makeLatLongEnvironment below forget from the
+ * process cache alone. Neither copyable nor movable: a copy of a shared
+ * table would fork it.
  */
 class GMAN_EXPORT TextureCache {
 public:
+  TextureCache() = default;
+
+  TextureCache(TextureCache const&) = delete;
+  TextureCache& operator=(TextureCache const&) = delete;
+  TextureCache(TextureCache&&) = delete;
+  TextureCache& operator=(TextureCache&&) = delete;
+
   // Loads and decodes name on first request; every later request for the
-  // same name, hit or miss, reads no file.
+  // same name, hit or miss, reads no file. If a decode throws, name is
+  // undecoded and the next request decodes it again.
   GMANColor sample(std::string const& name, RtFloat s, RtFloat t, TextureWrap wrap);
 
   // Samples with the texture's own recorded wrap modes.
@@ -110,19 +123,19 @@ public:
 private:
   // Loads and decodes name on first request; every later request for the
   // same name, hit or miss, reads no file. Both sample overloads route
-  // through this.
-  Texture& entry(std::string const& name);
+  // through this. The texture is alive for as long as any returned pointer to
+  // it exists.
+  std::shared_ptr<Texture const> entry(std::string const& name);
 
-  std::map<std::string, Texture> textures;
+  Mutex mutex;
+  std::map<std::string, std::shared_ptr<Texture const>> textures;
 };
 
 // One cache per process, like gmanLightSourceMgr(), emptied at every
-// RiWorldBegin so each world block reads its textures anew. Serves
-// single-threaded shading: the z-buffer, and any GMANSurfaceEnv whose
-// textureCache member is null, sample through this one cache. The ray
-// tracer samples through one cache per worker instead. A threaded caller
-// that forgets its own cache races here.
-TextureCache& textureCache();
+// RiWorldBegin so each world block reads its textures anew. The z-buffer, the
+// ray tracer and the path tracer sample through it, the workers of a tracer
+// sharing it, and so does a shading call that names no cache.
+GMAN_EXPORT TextureCache& textureCache();
 
 // RiMakeTexture's implementation: decodes picture the way Texture does
 // and writes texture as a single-level RGB TIFF carrying swrap and twrap in

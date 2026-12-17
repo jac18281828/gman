@@ -1862,7 +1862,9 @@ set_tests_properties(texture PROPERTIES
 # The texture cache as an argument: two caches decoding one file
 # independently, a hand-built GMANSurfaceEnv and gman::shade routing
 # through the cache each names (gman::textureCache() when they name none),
-# and one cache per gman::parallelFor worker with no cross-worker hit. See
+# and one cache shared by every gman::parallelFor worker: a name decodes once,
+# forget() and clear() take effect for every worker and sampling while another
+# worker forgets the name still reads the decoded texels. See
 # tests/texturecache_test.cpp.
 add_executable(gman_texturecache texturecache_test.cpp)
 target_link_libraries(gman_texturecache PRIVATE gman TIFF::TIFF gman_internal_headers)
@@ -3399,13 +3401,19 @@ if(GMAN_BUILD_RADIOSITY)
   # byte-identical at one, three and eight workers, direct and through the
   # radiosity pass, the worker each row ran on, a wall lit by one disk emitter
   # in an image byte-identical at the same worker counts, and a disk emitter
-  # whose radiance holds a NaN adding nothing. Loads libradiosity.so, so it
-  # sits in this block. See tests/raytracerthreads_test.cpp.
+  # whose radiance holds a NaN adding nothing, and a textured quad whose image
+  # is byte-identical at one and at eight workers and whose renders sample
+  # gman::textureCache(). Loads libradiosity.so, so it sits in this block. See
+  # tests/raytracerthreads_test.cpp.
   add_executable(gman_raytracerthreads raytracerthreads_test.cpp)
-  target_link_libraries(gman_raytracerthreads PRIVATE gman gman_internal_headers gman_raytracer_objects)
-  add_dependencies(gman_raytracerthreads gman_radiosity gman_matte gman_mirror)
+  target_link_libraries(gman_raytracerthreads PRIVATE gman gman_internal_headers gman_raytracer_objects TIFF::TIFF)
+  add_dependencies(gman_raytracerthreads gman_radiosity gman_matte gman_mirror gman_paintedplastic)
 
-  add_test(NAME raytracerthreads COMMAND gman_raytracerthreads)
+  set(GMAN_RAYTRACERTHREADS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/raytracerthreads-run")
+  file(MAKE_DIRECTORY "${GMAN_RAYTRACERTHREADS_WORKDIR}")
+
+  add_test(NAME raytracerthreads COMMAND gman_raytracerthreads
+    WORKING_DIRECTORY "${GMAN_RAYTRACERTHREADS_WORKDIR}")
   set_tests_properties(raytracerthreads PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
@@ -4939,17 +4947,22 @@ set_tests_properties(pathtracerglasscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
-# The path tracer renders its rows through gman::parallelFor, one texture
-# cache per worker: an image byte-identical at one and at eight workers,
+# The path tracer renders its rows through gman::parallelFor, sharing
+# gman::textureCache(): an image byte-identical at one and at eight workers,
 # the worker each row ran on, an equal dropped-path count at one, three and
-# eight workers, one missing-texture warning however many workers ran, and a
-# viewing system's camera calls through a const reference. See
+# eight workers, one missing-texture warning per render however many workers
+# ran, a render that samples the process texture cache, and a viewing
+# system's camera calls through a const reference. See
 # tests/pathtracerthreads_test.cpp.
 add_executable(gman_pathtracerthreads pathtracerthreads_test.cpp)
-target_link_libraries(gman_pathtracerthreads PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+target_link_libraries(gman_pathtracerthreads PRIVATE gman gman_internal_headers gman_pathtracer_objects TIFF::TIFF)
 add_dependencies(gman_pathtracerthreads gman_matte gman_paintedplastic)
 
-add_test(NAME pathtracerthreads COMMAND gman_pathtracerthreads)
+set(GMAN_PATHTRACERTHREADS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/pathtracerthreads-run")
+file(MAKE_DIRECTORY "${GMAN_PATHTRACERTHREADS_WORKDIR}")
+
+add_test(NAME pathtracerthreads COMMAND gman_pathtracerthreads
+  WORKING_DIRECTORY "${GMAN_PATHTRACERTHREADS_WORKDIR}")
 set_tests_properties(pathtracerthreads PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)

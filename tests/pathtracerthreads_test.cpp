@@ -19,8 +19,8 @@
  */
 
 /*
- * The path tracer renders its rows through gman::parallelFor, one
- * gman::TextureCache per worker and one dropped-path count per row, and
+ * The path tracer renders its rows through gman::parallelFor, sharing
+ * gman::textureCache() and keeping one dropped-path count per row, and
  * the worker count leaves every pixel unchanged. A floor lit by a point light
  * and an emitting sphere renders byte-identically, colour, alpha and
  * depth, from one worker and from eight, with the same dropped-path count;
@@ -30,10 +30,13 @@
  * the renderer reports which worker rendered each row; a scene that drops
  * paths drops the same count, matching an independent tally of the alpha
  * channel, at one, three and eight workers; a texture no file carries
- * warns once however many workers ran; and a viewing system answers its four
+ * warns once per render however many workers ran; a render of a texture that
+ * no file carried at the first lookup is as black as the first until the
+ * process cache forgets the name; and a viewing system answers its four
  * camera calls through a const reference.
  */
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +50,7 @@
 #include <vector>
 
 #include "check.h"
+#include "checkertexture.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanframebuffer.h"
@@ -59,10 +63,12 @@
 #include "gmanparameterlist.h"
 #include "gmanpathtracerenderer.h"
 #include "gmanpoint.h"
+#include "gmanpolygon.h"
 #include "gmanray.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
 #include "gmanshading.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanvsperspective.h"
@@ -113,6 +119,9 @@ constexpr double kDropTolerance = 0.5;
 constexpr RtFloat kQuadDepth = 5.0f;
 constexpr RtFloat kQuadHalfExtent = 6.0f;
 char const* const kMissingTexture = "pathtracerthreads_missing.tif";
+char const* const kProcessCacheTexture = "pathtracerthreads_process_cache.tif";
+char const* const kProcessCacheLog = "pathtracerthreads_process_cache.log";
+GMANLight const kAmbientLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
 char const* const kSerialLog = "pathtracerthreads_serial.log";
 char const* const kParallelLog = "pathtracerthreads_parallel.log";
 char const* const kDropLog = "pathtracerthreads_drops.log";
@@ -441,14 +450,32 @@ GMANParameterList textureNameParam(std::string const& name) {
   return GMANParameterList(dictionary, 1, tokens, parms);
 }
 
+// "P" and "st" for a quad whose texture coordinates span the unit square, the
+// parameter list RiPolygonV builds, so a hit reads the texture at its place on
+// the quad.
+GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
+  RtFloat p[12];
+  for (auto i = std::size_t{0}; i < corners.size(); ++i) {
+    p[3 * i + 0] = corners[i].getX();
+    p[3 * i + 1] = corners[i].getY();
+    p[3 * i + 2] = corners[i].getZ();
+  }
+  RtFloat st[8] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
+  RtToken tokens[2] = {RI_P, RI_ST};
+  RtPointer parms[2] = {p, st};
+  return GMANParameterList(gman::standardDictionary(), 2, tokens, parms, 4, 4, 1, 1);
+}
+
 gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
   auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
   return gman::appearanceOf(attributes);
 }
 
-// A quad filling the frame, painted plastic naming a texture no file
-// carries: every camera ray shades through the worker's texture cache.
+// A quad filling the frame, painted plastic naming textureName and lit by
+// light when it is not null: every camera ray shades through the process
+// texture cache. A quad without a light renders black whatever the texture
+// holds.
 struct MissingTextureQuad {
   GMANOptions options;
   GMANMatrix4 const identity;
@@ -457,7 +484,7 @@ struct MissingTextureQuad {
   GMANPathtraceRenderer renderer;
   GMANWorld world;
 
-  explicit MissingTextureQuad(RtInt workers)
+  MissingTextureQuad(RtInt workers, char const* textureName, GMANLight const* light)
       : options(pathtracerOptions(kTextureSize, GMANColor(0.0f, 0.0f, 0.0f))),
         viewingSys(sceneViewingSystem(kTextureSize, identity)),
         frameBuffer(kTextureSize.width, kTextureSize.height, GMANColor(0.0f, 0.0f, 0.0f)) {
@@ -467,8 +494,12 @@ struct MissingTextureQuad {
                                               GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
                                               GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
                                               GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
-    auto quad = gman::make<GMANRayPolygon>(verts, GMANParameterList());
-    quad->setAppearance(paintedPlasticAppearance(kMissingTexture));
+    auto quad = gman::make<GMANRayPolygon>(verts, quadWithTextureCoordinates(verts));
+    auto appearance = paintedPlasticAppearance(textureName);
+    if (light != nullptr) {
+      appearance.lights = {light};
+    }
+    quad->setAppearance(appearance);
     auto builder = gman::WorldBuilder();
     builder.add(std::move(quad));
     world = std::move(builder).freeze();
@@ -485,7 +516,8 @@ struct MissingTextureRun {
 
 MissingTextureRun missingTextureRun(RtInt workers, char const* logPath) {
   beginLogCapture(logPath);
-  auto scene = MissingTextureQuad(workers);
+  gman::textureCache().forget(kMissingTexture);
+  auto scene = MissingTextureQuad(workers, kMissingTexture, nullptr);
   scene.render();
   return {countOccurrences(endLogCapture(logPath), kMissingTexture), distinctWorkerIds(scene.renderer.rowWorkers())};
 }
@@ -494,8 +526,8 @@ void checkMissingTextureWarnsOnce() {
   const auto existing = std::ifstream(kMissingTexture);
   check(!existing.good(), "D setup: no file carries the missing texture's name");
 
-  const auto parallelCaches = gman::parallelWorkers(kTextureSize.height, kParallelWorkers);
-  check(parallelCaches == kParallelWorkers, "D setup: the frame is tall enough for 8 workers");
+  const auto workerCount = gman::parallelWorkers(kTextureSize.height, kParallelWorkers);
+  check(workerCount == kParallelWorkers, "D setup: the frame is tall enough for 8 workers");
 
   check(missingTextureRun(kSerialWorkers, kSerialLog).warnings == 1,
         "D: the 1-worker render warns once about the missing texture");
@@ -504,6 +536,53 @@ void checkMissingTextureWarnsOnce() {
   check(parallel.warnings == 1, "D: the 8-worker render warns once however many workers ran (" +
                                     std::to_string(parallel.warnings) + " from " +
                                     std::to_string(parallel.workersThatRan) + " workers)");
+}
+
+struct QuadImage {
+  std::vector<std::array<RtFloat, 6>> pixels;
+};
+
+QuadImage renderQuad(RtInt workers, char const* textureName) {
+  beginLogCapture(kProcessCacheLog);
+  auto scene = MissingTextureQuad(workers, textureName, &kAmbientLight);
+  scene.render();
+  endLogCapture(kProcessCacheLog);
+
+  auto image = QuadImage();
+  for (auto y = 0; y < kTextureSize.height; ++y) {
+    for (auto x = 0; x < kTextureSize.width; ++x) {
+      const auto color = scene.frameBuffer.getPixel(x, y);
+      const auto alpha = scene.frameBuffer.getAlpha(x, y);
+      image.pixels.push_back(
+          {color.getRed(), color.getGreen(), color.getBlue(), alpha.getRed(), alpha.getGreen(), alpha.getBlue()});
+    }
+  }
+  return image;
+}
+
+std::size_t distinctColours(QuadImage const& image) {
+  auto colours = std::set<std::array<RtFloat, 3>>();
+  for (auto const& pixel : image.pixels) {
+    colours.insert({pixel[0], pixel[1], pixel[2]});
+  }
+  return colours.size();
+}
+
+void checkProcessCache() {
+  std::remove(kProcessCacheTexture);
+  gman::textureCache().forget(kProcessCacheTexture);
+
+  const auto missing = renderQuad(kParallelWorkers, kProcessCacheTexture);
+  check(distinctColours(missing) == 1, "P2 setup: a lit quad naming a missing texture renders one colour");
+
+  check(writeCheckerTexture(kProcessCacheTexture), std::string(kProcessCacheTexture) + " writes");
+  const auto again = renderQuad(kParallelWorkers, kProcessCacheTexture);
+  check(again.pixels == missing.pixels, "P2: a second render matches the first although the file exists");
+
+  gman::textureCache().forget(kProcessCacheTexture);
+  const auto forgotten = renderQuad(kParallelWorkers, kProcessCacheTexture);
+  check(forgotten.pixels != missing.pixels && distinctColours(forgotten) >= 2,
+        "P2: after the process cache forgets the texture, a render shows the checker");
 }
 
 GMANMatrix4 offAxisWorldToCamera() {
@@ -557,11 +636,13 @@ int runChecks() {
   checkAdaptiveSamplingAcrossWorkers();
   checkDropCounts();
   checkMissingTextureWarnsOnce();
+  checkProcessCache();
   checkConstViewingSystem();
 
   return checkSummary("the path tracer's rows render through gman::parallelFor: the image, its worker ids, its dropped "
-                      "paths and its missing-texture warning hold at every worker count, and a viewing system "
-                      "answers its camera calls through a const reference");
+                      "paths and its missing-texture warning hold at every worker count, every render samples the "
+                      "process texture cache, and a viewing system answers its camera calls through a const "
+                      "reference");
 }
 
 } // namespace

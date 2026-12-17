@@ -1082,11 +1082,11 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
 }
 
 // The unit of work of one row: traces every one of its slots and writes only
-// its slots of sampleBuffer and slotPaths, the dropped count and the texture
-// cache it is given. It uses the BVH, the light set, its scopes, the viewing
-// system and the raster data it is given as const. render() runs one row per
-// gman::parallelFor body, giving each row the cache of the worker that runs
-// it.
+// its slots of sampleBuffer and slotPaths and the dropped count. It uses the
+// BVH, the light set, its scopes, the viewing system and the raster data it is
+// given as const, and samples textures through the cache it is given, which
+// locks its table. render() runs one row per gman::parallelFor body, giving
+// every row the process cache.
 void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                GMANViewingSystem const* viewingSys, GMANMatrix4 const& cameraToWorld,
                GMANOptions::RasterInfo const& raster, RtInt width, int xsamples, int ysamples, std::uint32_t N,
@@ -1185,8 +1185,6 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   auto const& cameraToWorld = options.getCameraToWorld();
   const auto misEnabled = multipleImportanceSamplingEnabled;
 
-  auto textureCaches =
-      std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
   auto droppedPerRow = std::vector<std::size_t>(static_cast<std::size_t>(height), 0);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
   const auto slotCount = static_cast<std::size_t>(width * xsamples) * static_cast<std::size_t>(height * ysamples);
@@ -1196,8 +1194,8 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
     renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
-              textureCaches[static_cast<std::size_t>(worker)], row, *sampleBuffer, guides, slotPaths,
-              droppedPerRow[rowIndex], misEnabled, ambientPresent);
+              gman::textureCache(), row, *sampleBuffer, guides, slotPaths, droppedPerRow[rowIndex], misEnabled,
+              ambientPresent);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanpathtracer", "rows", height);

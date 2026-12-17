@@ -348,8 +348,8 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   // Depth 0: the hit of a primary ray. A trace() call of a shader recurses into
   // a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()), passing
   // indirectPass, textureCache and areaSample on so a reflected or refracted
-  // hit has indirect light too, samples through the cache of this worker and
-  // draws on the area emitters of the same sample.
+  // hit has indirect light too, samples through the same cache and draws on
+  // the area emitters of the same sample.
   const auto tracer =
       GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, textureCache, &areaSample);
 
@@ -476,20 +476,6 @@ std::string indirectPassLabel(GMANOptions const& options) {
   return std::format("indirect pass \"{}\"", name);
 }
 
-// One shading occluder per worker, each built on the cache of that worker and
-// in the same order as textureCaches, so a blocker's shader samples its
-// textures through the cache of the worker whose shadow ray crossed it.
-std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
-                                                 std::vector<gman::TextureCache>& textureCaches,
-                                                 std::uint32_t domeLightSamples) {
-  auto shadingOccluders = std::vector<GMANRayOccluder>();
-  shadingOccluders.reserve(textureCaches.size());
-  for (auto& textureCache : textureCaches) {
-    shadingOccluders.emplace_back(bvh, cameraToWorld, textureCache, domeLightSamples);
-  }
-  return shadingOccluders;
-}
-
 } // namespace
 
 void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
@@ -537,19 +523,17 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   auto const& cameraToWorld = options.getCameraToWorld();
 
-  // One cache per worker, cold at the start of every render: a worker's
-  // rows are the only code that touches its cache. Each worker shades
-  // through an occluder built on the cache of that worker.
-  auto textureCaches =
-      std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
-  const auto shadingOccluders = shadingOccludersFor(bvh, cameraToWorld, textureCaches, samples.dome);
+  // Every worker shades through one occluder built on the process cache and
+  // samples through that cache. The cache locks its table, so the workers
+  // share it.
+  auto& cache = gman::textureCache();
+  const auto shadingOccluder = GMANRayOccluder(bvh, cameraToWorld, cache, samples.dome);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
 
   auto const shadeRowAt = [&](RtInt row, RtInt worker) {
     rowWorker[static_cast<std::size_t>(row)] = worker;
     shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, indirectPass,
-             shadingOccluders[static_cast<std::size_t>(worker)], &textureCaches[static_cast<std::size_t>(worker)],
-             areaLights);
+             shadingOccluder, &cache, areaLights);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanraytracer", "rows", height);

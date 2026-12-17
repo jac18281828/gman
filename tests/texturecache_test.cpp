@@ -22,8 +22,10 @@
  * gman::TextureCache as an argument: independent caches proved directly,
  * GMANSurfaceEnv and gman::shade routing through whichever cache they are
  * given (or gman::textureCache()'s single process cache when given none),
- * and gman::parallelFor workers each decoding into their own cache with no
- * cross-worker hit.
+ * and the workers of one gman::parallelFor call sharing one cache: a name
+ * decodes once however many workers look it up, forget() and clear() take
+ * effect for every worker, and sampling while another worker forgets the
+ * name still reads the decoded checker.
  *
  * Every check turns on one contrast: a cache asked for a name before its
  * file exists holds opaque black for that name forever after, while a
@@ -34,11 +36,11 @@
  * check counts its own warnings.
  */
 
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -59,6 +61,9 @@
 namespace {
 
 const RtFloat kSampleTol = (RtFloat)1.0e-4;
+
+constexpr RtInt kSharedWorkers = 8;
+constexpr RtInt kSharedIndices = 64;
 
 const GMANColor kRed((RtFloat)1.0, (RtFloat)0.0, (RtFloat)0.0);
 const GMANColor kBlack((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
@@ -240,68 +245,90 @@ void testShadeForwardsCache() {
   checkColor(withProcessCache.Ci, kRed, "Ci follows gman::textureCache() when the call passes none, decoding fresh");
 }
 
-// ---- one cache per worker ----
+// ---- one cache shared by every worker ----
 
-void testOneCachePerWorker() {
-  const auto name = std::string("texturecache_worker.tif");
+// body(index) for every index in [0, kSharedIndices), run by kSharedWorkers
+// workers of one gman::parallelFor call. Every index writes its own slot.
+std::vector<GMANColor> everyIndex(std::function<GMANColor(RtInt index)> const& body) {
+  auto results = std::vector<GMANColor>(static_cast<std::size_t>(kSharedIndices), kBlack);
+  gman::parallelFor(
+      kSharedIndices, [&](RtInt index, RtInt /*worker*/) { results[static_cast<std::size_t>(index)] = body(index); },
+      kSharedWorkers);
+  return results;
+}
+
+void checkEvery(std::vector<GMANColor> const& got, GMANColor const& want, std::string const& what) {
+  auto differing = std::size_t{0};
+  for (auto const& sample : got) {
+    if (!colorNear(sample, want, kSampleTol)) {
+      ++differing;
+    }
+  }
+  check(differing == 0, what + ": " + std::to_string(differing) + " of " + std::to_string(got.size()) +
+                            " samples differ from " + describe(want));
+}
+
+void testSharedCacheDecodesOnce() {
+  const auto name = std::string("texturecache_shared.tif");
   std::remove(name.c_str());
-  const auto logPath = std::string("texturecache_worker.log");
+  const auto logPath = std::string("texturecache_shared.log");
   std::remove(logPath.c_str());
+  setLogFile(logPath.c_str());
+  setScreenOutput(false);
 
-  const auto count = RtInt{16};
-  const auto requestedWorkers = RtInt{4};
-  const auto numWorkers = gman::parallelWorkers(count, requestedWorkers);
-  check(numWorkers == 4, "gman::parallelWorkers(16, 4) reports 4 workers");
+  check(gman::parallelWorkers(kSharedIndices, kSharedWorkers) == kSharedWorkers,
+        "gman::parallelWorkers reports the worker count the shared-cache checks name");
 
-  auto caches = std::vector<gman::TextureCache>(static_cast<std::size_t>(numWorkers));
-
+  gman::TextureCache cache;
   auto appearance = paintedPlasticAppearance(name);
   appearance.lights = {&kAmbient};
   auto const point = texelCentrePoint();
   GMANMatrix4 const cameraToWorld;
 
-  setLogFile(logPath.c_str());
-  setScreenOutput(false);
+  const auto sampleDirect = [&](RtInt /*index*/) { return cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP); };
+  const auto sampleShaded = [&](RtInt /*index*/) {
+    return gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache).Ci;
+  };
 
-  auto workerHits = std::vector<int>(static_cast<std::size_t>(numWorkers), 0);
-  auto workerOutOfRange = std::atomic<bool>{false};
-  gman::parallelFor(
-      count,
-      [&](RtInt /*index*/, RtInt worker) {
-        if (worker < 0 || worker >= numWorkers) {
-          workerOutOfRange = true;
-          return;
-        }
-        workerHits[static_cast<std::size_t>(worker)]++;
-        gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &caches[static_cast<std::size_t>(worker)]);
-      },
-      requestedWorkers);
-
-  check(!workerOutOfRange.load(), "every worker id the body receives lies in [0, numWorkers)");
-
-  auto workersThatRan = 0;
-  for (const auto hits : workerHits) {
-    if (hits > 0) {
-      ++workersThatRan;
-    }
-  }
-  check(workersThatRan >= 1, "at least one worker ran a body");
+  checkEvery(everyIndex(sampleDirect), kBlack, "S1: every sample of a missing name through the cache is black");
+  checkEvery(everyIndex(sampleShaded), kBlack, "S1: every sample of a missing name through gman::shade is black");
   check(countOccurrences(readFile(logPath), name) == 1,
-        "the log holds one warning naming the missing texture, however many workers ran a body");
+        "S1: the log holds one warning naming the missing texture, however many workers sampled it");
 
   check(writeCheckerTexture(name), name + " writes");
 
-  for (auto w = RtInt{0}; w < numWorkers; ++w) {
-    if (workerHits[static_cast<std::size_t>(w)] == 0) {
-      continue;
-    }
-    checkColor(caches[static_cast<std::size_t>(w)].sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack,
-               "worker " + std::to_string(w) + "'s cache still answers black once the file exists");
-  }
+  checkEvery(everyIndex(sampleDirect), kBlack,
+             "S1: once the file exists, every sample through the cache is still black");
+  checkEvery(everyIndex(sampleShaded), kBlack,
+             "S1: once the file exists, every sample through gman::shade is still black");
 
-  gman::TextureCache freshCache;
-  checkColor(freshCache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
-             "a fresh cache decodes the checker once the file exists");
+  cache.forget(name);
+  checkEvery(everyIndex(sampleDirect), kRed, "S2: after forget(), every sample through the cache is the checker's red");
+  checkEvery(everyIndex(sampleShaded), kRed,
+             "S2: after forget(), every sample through gman::shade is the checker's red");
+
+  std::remove(name.c_str());
+  cache.clear();
+  checkEvery(everyIndex(sampleDirect), kBlack,
+             "S3: after clear() with the file removed, every sample through the cache is black");
+  checkEvery(everyIndex(sampleShaded), kBlack,
+             "S3: after clear() with the file removed, every sample through gman::shade is black");
+}
+
+void testForgetWhileSampling() {
+  const auto name = std::string("texturecache_forgetwhilesampling.tif");
+  std::remove(name.c_str());
+  check(writeCheckerTexture(name), name + " writes");
+
+  gman::TextureCache cache;
+  const auto results = everyIndex([&](RtInt index) {
+    if (index % 2 == 0) {
+      cache.forget(name);
+      return kRed;
+    }
+    return cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
+  });
+  checkEvery(results, kRed, "S4: every sample taken while other workers forget() the name is the checker's red");
 }
 
 } // namespace
@@ -312,8 +339,9 @@ int main() {
   testEnvRoutesTexture();
   testEnvRoutesEnvironment();
   testShadeForwardsCache();
-  testOneCachePerWorker();
+  testSharedCacheDecodesOnce();
+  testForgetWhileSampling();
 
   return checkSummary("gman::TextureCache holds as an argument: independent caches, GMANSurfaceEnv and gman::shade "
-                      "routing, and one cache per parallelFor worker");
+                      "routing, and one cache shared by every parallelFor worker");
 }

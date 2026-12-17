@@ -174,8 +174,9 @@ private:
   // The cache through which a hit of this tracer samples textures; null means
   // the process cache of gman::textureCache(). Passed to every child
   // GMANRayTracer that trace() builds, so a reflected or refracted hit samples
-  // through the cache of the tracer that cast it, which no other thread uses.
-  // The tracer does not free it, and the caller keeps it alive.
+  // through the cache of the tracer that cast it. The cache locks its table,
+  // so tracers on several threads share it. The tracer does not free it, and
+  // the caller keeps it alive.
   gman::TextureCache* textureCache;
 
   // The camera sample whose area emitters light this tracer's hits; null
@@ -231,7 +232,7 @@ private:
   // background is the seed colour of the sample buffer (the corner pixel of
   // frameBuffer), the colour that remains after the transmission of every
   // layer composites over. indirectPass is null when no Option names one.
-  // textureCache is the cache of the calling worker and shadingOccluder the
+  // textureCache is the cache that every worker shares and shadingOccluder the
   // occluder built on it, which every shadow ray of the sample goes through.
   // The sample writes only its slot of sampleBuffer, so rows shaded on
   // different workers have no state in common. areaSample holds the draws of
@@ -243,9 +244,9 @@ private:
                    GMANAreaLightSample& areaSample) const;
 
   // Shades every sample of pixel row py, in raster order, through
-  // shadingOccluder and the textureCache of the calling worker: one
-  // gman::parallelFor body. Writes only the sample rows of py. Each sample
-  // draws on areaLights, keyed by its absolute sample-grid coordinate.
+  // shadingOccluder and textureCache: one gman::parallelFor body. Writes only
+  // the sample rows of py. Each sample draws on areaLights, keyed by its
+  // absolute sample-grid coordinate.
   void shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                 GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, int py,
                 gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
@@ -263,8 +264,8 @@ public:
   /*
    * Apply a ray-tracing environment to the objects in world
    * to generate a frameBuffer output. Pixel rows render through
-   * gman::parallelFor, one gman::TextureCache and one shading
-   * GMANRayOccluder per worker; every sample's
+   * gman::parallelFor, sharing gman::textureCache() and one shading
+   * GMANRayOccluder; every sample's
    * value depends on the scene alone, so the image is byte-identical at
    * any worker count.
    *

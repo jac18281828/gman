@@ -93,8 +93,7 @@ struct GMANRAY_EXPORT BlockerTransmittance {
 // non-finite channel of the factor is taken as 0, so a NaN transmittance
 // blocks the light. hit is the hit of shadowRay on the blocker whose
 // appearance is appearance. textureCache is the argument of gman::opacity and
-// of gman::bsdf: a caller running threads passes the cache of the calling
-// thread, and a null cache samples through the process cache of
+// of gman::bsdf, and a null cache samples through the process cache of
 // gman::textureCache().
 GMANRAY_EXPORT BlockerTransmittance blockerTransmittance(
     GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
@@ -174,9 +173,8 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * transmittance of the dielectric and a diffuse sheet by its diffuse
  * transmittance, which lights what lies close behind a lit sheet. A
  * cut-out card shadows by its opacity map.
- * That occluder samples textures through the cache it was built on, under the
- * rule of gman::TextureCache of one thread per cache: a caller running threads
- * builds one such occluder per thread, each on the cache of that thread.
+ * That occluder samples textures through the cache it was built on. The cache
+ * locks its table, so threads share one such occluder and one cache.
  *
  * Either constructor also sets domeLightSamples(), the number of shadow rays
  * cast for a dome light at a shading point. It is
@@ -191,8 +189,7 @@ public:
 
   // Blockers contribute gman::blockerTransmittance's factor in mode
   // straightAndDiffuse. cameraToWorld is copied; textureCache is borrowed and
-  // must outlive the occluder and be used by no other thread while the
-  // occluder is.
+  // must outlive the occluder.
   GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
       : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples) {}

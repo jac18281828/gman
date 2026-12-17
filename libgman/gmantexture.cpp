@@ -28,12 +28,14 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "gmancolor.h"
 #include "gmanlog.h"
 #include "gmanoutputtiff.h"
+#include "gmanparallel.h"
 #include "gmantexture.h"
 #include "gmantiff.h"
 #include "ri.h"
@@ -318,26 +320,33 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
                    w00 * c00.getBlue() + w10 * c10.getBlue() + w01 * c01.getBlue() + w11 * c11.getBlue());
 }
 
-Texture& TextureCache::entry(std::string const& name) {
+std::shared_ptr<Texture const> TextureCache::entry(std::string const& name) {
+  const auto lock = MutexLock(mutex);
   auto it = textures.find(name);
   if (it == textures.end()) {
-    it = textures.emplace(name, Texture(name)).first;
+    it = textures.emplace(name, std::make_shared<Texture const>(name)).first;
   }
   return it->second;
 }
 
 GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t, TextureWrap wrap) {
-  return entry(name).sample(s, t, wrap);
+  return entry(name)->sample(s, t, wrap);
 }
 
 GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t) {
-  auto& tex = entry(name);
-  return tex.sample(s, t, tex.swrap, tex.twrap);
+  const auto tex = entry(name);
+  return tex->sample(s, t, tex->swrap, tex->twrap);
 }
 
-void TextureCache::forget(std::string const& name) { textures.erase(name); }
+void TextureCache::forget(std::string const& name) {
+  const auto lock = MutexLock(mutex);
+  textures.erase(name);
+}
 
-void TextureCache::clear() { textures.clear(); }
+void TextureCache::clear() {
+  const auto lock = MutexLock(mutex);
+  textures.clear();
+}
 
 TextureCache& textureCache() {
   static TextureCache cache;

@@ -28,7 +28,11 @@
  * three and eight workers, with every area-light draw a function of its camera
  * sample alone. A disk emitter whose radiance holds a NaN adds nothing to a
  * scene that a point light lights, not even on the pixels of the disk, and
- * every pixel stays finite.
+ * every pixel stays finite. A quad that carries a texture renders
+ * byte-identically from one and from eight workers, and every render samples
+ * through gman::textureCache(): a render of a texture that no file carried at
+ * the first lookup is as black as the first until the process cache forgets
+ * the name.
  */
 
 #include <array>
@@ -44,6 +48,7 @@
 #include <vector>
 
 #include "check.h"
+#include "checkertexture.h"
 #include "gmanattributes.h"
 #include "gmancolor.h"
 #include "gmandictionary.h"
@@ -55,12 +60,14 @@
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanpolygon.h"
 #include "gmanraydisk.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
 #include "gmanraytracerenderer.h"
 #include "gmanshading.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
@@ -151,6 +158,17 @@ constexpr RtFloat kEmitterBlockerRadius = 0.8f;
 GMANColor const kEmitterBlack(0.0f, 0.0f, 0.0f);
 GMANColor const kNaNRadiance(std::numeric_limits<RtFloat>::quiet_NaN(), kEmitterRadianceValue, kEmitterRadianceValue);
 
+constexpr FrameSize kQuadSize{16, 16};
+constexpr RtFloat kQuadKa = 1.0f;
+constexpr RtFloat kQuadKd = 0.0f;
+constexpr RtFloat kQuadKs = 0.0f;
+char const* const kCheckerTexture = "raytracerthreads_checker.tif";
+char const* const kProcessCacheTexture = "raytracerthreads_process_cache.tif";
+GMANColor const kQuadColor(1.0f, 1.0f, 1.0f);
+GMANLight const kAmbientLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+std::array<GMANPoint, 4> const kTexturedQuad = {GMANPoint(-3.0f, -3.0f, 8.0f), GMANPoint(-3.0f, 3.0f, 8.0f),
+                                                GMANPoint(3.0f, 3.0f, 8.0f), GMANPoint(3.0f, -3.0f, 8.0f)};
+
 GMANOptions::ScreenWindowStruct squareScreenWindow() {
   auto sw = GMANOptions::ScreenWindowStruct();
   sw.left = -1.0f;
@@ -171,6 +189,33 @@ GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<Rt
 }
 
 GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_KA, RI_KD}, {ka, kd}); }
+
+// "P" and "st" for a quad whose texture coordinates span the unit square, the
+// parameter list RiPolygonV builds, so a hit reads the texture at its place on
+// the quad.
+GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
+  RtFloat p[12];
+  for (auto i = std::size_t{0}; i < corners.size(); ++i) {
+    p[3 * i + 0] = corners[i].getX();
+    p[3 * i + 1] = corners[i].getY();
+    p[3 * i + 2] = corners[i].getZ();
+  }
+  RtFloat st[8] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
+  RtToken tokens[2] = {RI_P, RI_ST};
+  RtPointer parms[2] = {p, st};
+  return GMANParameterList(gman::standardDictionary(), 2, tokens, parms, 4, 4, 1, 1);
+}
+
+GMANParameterList paintedPlasticParams(std::string const& textureName) {
+  static auto dictionary = GMANDictionary();
+  auto ka = kQuadKa;
+  auto kd = kQuadKd;
+  auto ks = kQuadKs;
+  RtToken tokens[4] = {RI_KA, RI_KD, RI_KS, RI_TEXTURENAME};
+  char* strs[1] = {const_cast<char*>(textureName.c_str())};
+  RtPointer parms[4] = {&ka, &kd, &ks, strs};
+  return GMANParameterList(dictionary, 4, tokens, parms);
+}
 
 std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
   auto attributes = GMANAttributes();
@@ -210,9 +255,9 @@ struct TracedScene {
     return result;
   }
 
-  void addPolygon(std::array<GMANPoint, 4> const& corners, gman::Appearance const& look) {
-    auto polygon =
-        gman::make<GMANRayPolygon>(std::vector<GMANPoint>(corners.begin(), corners.end()), GMANParameterList());
+  void addPolygon(std::array<GMANPoint, 4> const& corners, gman::Appearance const& look,
+                  GMANParameterList const& parameters = GMANParameterList()) {
+    auto polygon = gman::make<GMANRayPolygon>(std::vector<GMANPoint>(corners.begin(), corners.end()), parameters);
     polygon->setAppearance(look);
     builder.add(std::move(polygon));
   }
@@ -262,6 +307,19 @@ std::unique_ptr<TracedScene> directScene(FrameSize const& size, RtFloat pixelSam
   }
   scene->addSphere(kMirrorCentre, kMirrorRadius,
                    scene->appearance(variant.mirror ? mirror : matte, kMirrorColor, 1.0f));
+  return scene;
+}
+
+// A quad filling the frame, painted plastic naming textureName under one
+// white ambient light: the colour of each pixel is the texture sample at it.
+std::unique_ptr<TracedScene> texturedQuadScene(std::string const& textureName) {
+  auto scene = std::make_unique<TracedScene>(kQuadSize, kSinglePixelSample, kDirectFov, kDirectNear, kDirectFar,
+                                             kDirectLight, kDirectIntensity);
+  auto const shader = loadShader("paintedplastic", paintedPlasticParams(textureName));
+  auto look = scene->appearance(shader, kQuadColor, 1.0f);
+  look.lights = {&kAmbientLight};
+  scene->addPolygon(kTexturedQuad, look,
+                    quadWithTextureCoordinates(std::vector<GMANPoint>(kTexturedQuad.begin(), kTexturedQuad.end())));
   return scene;
 }
 
@@ -398,6 +456,14 @@ std::size_t relitPixels(Snapshot const& a, Snapshot const& b) {
   return relit;
 }
 
+std::size_t distinctColours(Snapshot const& snapshot) {
+  auto colours = std::set<std::array<RtFloat, 3>>();
+  for (auto const& pixel : snapshot.pixels) {
+    colours.insert({pixel[0], pixel[1], pixel[2]});
+  }
+  return colours.size();
+}
+
 bool everyWorkerIdIs(std::vector<RtInt> const& workers, RtInt expected) {
   for (auto worker : workers) {
     if (worker != expected) {
@@ -519,15 +585,49 @@ void checkNonFiniteEmitter() {
   check(everyChannelFinite(withNaN), "G: every channel of every pixel is finite");
 }
 
+void checkTexturedWorkers() {
+  std::remove(kCheckerTexture);
+  check(writeCheckerTexture(kCheckerTexture), std::string(kCheckerTexture) + " writes");
+  gman::textureCache().forget(kCheckerTexture);
+
+  const auto serial = renderAt(*texturedQuadScene(kCheckerTexture), kQuadSize, kSerialWorkers);
+  const auto parallel = renderAt(*texturedQuadScene(kCheckerTexture), kQuadSize, kParallelWorkers);
+  check(distinctColours(serial) >= 2, "R1 setup: the textured quad shows at least two distinct checker colours");
+
+  const auto differing = differingPixels(serial, parallel);
+  check(differing == 0, "R1: colour, alpha and depth of the textured quad match between 1 and 8 workers (" +
+                            std::to_string(differing) + " of " + std::to_string(serial.pixels.size()) +
+                            " pixels differ)");
+}
+
+void checkProcessCache() {
+  std::remove(kProcessCacheTexture);
+  gman::textureCache().forget(kProcessCacheTexture);
+
+  const auto missing = renderAt(*texturedQuadScene(kProcessCacheTexture), kQuadSize, kParallelWorkers);
+  check(distinctColours(missing) == 1, "R2 setup: a quad naming a missing texture renders one colour");
+
+  check(writeCheckerTexture(kProcessCacheTexture), std::string(kProcessCacheTexture) + " writes");
+  const auto again = renderAt(*texturedQuadScene(kProcessCacheTexture), kQuadSize, kParallelWorkers);
+  check(differingPixels(missing, again) == 0, "R2: a second render matches the first although the file exists");
+
+  gman::textureCache().forget(kProcessCacheTexture);
+  const auto forgotten = renderAt(*texturedQuadScene(kProcessCacheTexture), kQuadSize, kParallelWorkers);
+  check(differingPixels(missing, forgotten) > 0 && distinctColours(forgotten) >= 2,
+        "R2: after the process cache forgets the texture, a render shows the checker");
+}
+
 int runChecks() {
   checkDirectScene();
   checkIndirectScene();
   checkAreaLightWorkers();
   checkNonFiniteEmitter();
+  checkTexturedWorkers();
+  checkProcessCache();
 
   return checkSummary("the ray tracer's rows render through gman::parallelFor: the image and its worker ids hold at "
-                      "every worker count, area-light draws hold at every worker count and a non-finite emitter adds "
-                      "nothing");
+                      "every worker count, area-light draws hold at every worker count, a non-finite emitter adds "
+                      "nothing and every render samples the process texture cache");
 }
 
 } // namespace
