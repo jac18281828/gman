@@ -83,49 +83,49 @@ void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
 namespace {
 
 void checkDefaultAndMoved() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto kaId = dictionary.getTokenId(std::string(RI_KA));
 
-  GMANParameterList empty;
+  const auto empty = GMANParameterList();
   check(empty.getPointer(kaId) == nullptr, "a default list answers every lookup with NULL");
 
-  RtFloat ka = 1.0f;
+  auto ka = RtFloat{1};
   RtToken tokens[1] = {RI_KA};
   RtPointer parms[1] = {&ka};
 
-  GMANParameterList movedFromByCtor(dictionary, 1, tokens, parms);
-  GMANParameterList movedInto(std::move(movedFromByCtor));
+  auto movedFromByCtor = GMANParameterList(dictionary, 1, tokens, parms);
+  auto movedInto = GMANParameterList(std::move(movedFromByCtor));
   check(movedFromByCtor.getPointer(kaId) == nullptr, "a list moved-from by construction answers NULL");
   check(movedInto.getPointer(kaId) != nullptr, "the list moved into holds the data");
 
-  GMANParameterList movedFromByAssign(dictionary, 1, tokens, parms);
-  GMANParameterList assignTarget;
+  auto movedFromByAssign = GMANParameterList(dictionary, 1, tokens, parms);
+  auto assignTarget = GMANParameterList();
   assignTarget = std::move(movedFromByAssign);
   check(movedFromByAssign.getPointer(kaId) == nullptr, "a list moved-from by assignment answers NULL");
   check(assignTarget.getPointer(kaId) != nullptr, "the list assigned into holds the data");
 }
 
 void checkZeroLengthEntry() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto widthId = dictionary.getTokenId(std::string(RI_WIDTH));
 
   RtToken tokens[1] = {RI_WIDTH};
   RtPointer parms[1] = {nullptr};
-  GMANParameterList pl(dictionary, 1, tokens, parms, /*vertex=*/1, /*varying=*/0);
+  auto pl = GMANParameterList(dictionary, 1, tokens, parms, /*vertex=*/1, /*varying=*/0);
 
   check(pl.getPointer(widthId) != nullptr, "a present zero-length entry still answers non-NULL");
 }
 
 void checkCopyOutlivesSource() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
   const auto kaId = dictionary.getTokenId(std::string(RI_KA));
 
-  RtFloat ka = 2.5f;
+  auto ka = RtFloat{2.5};
   RtToken tokens[1] = {RI_KA};
   RtPointer parms[1] = {&ka};
 
   auto source = std::make_optional<GMANParameterList>(dictionary, 1, tokens, parms);
-  GMANParameterList copy = *source;
+  auto copy = *source;
   const auto sourcePointer = source->getPointer(kaId);
   const auto copyPointer = copy.getPointer(kaId);
   check(copyPointer == sourcePointer, "a copy starts out sharing its source's pointer");
@@ -141,17 +141,17 @@ void checkCopyOutlivesSource() {
 // already allocated at that point; nothing must remain live once the
 // exception propagates.
 void checkThrowingConstructionLeaksNothing() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
 
-  RtFloat ka = 1.0f;
+  auto ka = RtFloat{1};
   RtFloat point[3] = {0.0f, 0.0f, 0.0f};
   RtToken tokens[2] = {RI_KA, RI_P};
   RtPointer parms[2] = {&ka, point};
 
   const auto before = liveAllocations.load();
-  bool threw = false;
+  auto threw = false;
   try {
-    GMANParameterList pl(dictionary, 2, tokens, parms, /*vertex=*/-1);
+    auto pl = GMANParameterList(dictionary, 2, tokens, parms, /*vertex=*/-1);
   } catch (GMANError const& error) {
     threw = error.getCode() == RIE_RANGE;
   }
@@ -165,18 +165,18 @@ void checkThrowingConstructionLeaksNothing() {
 // RIE_CONSISTENCY at the short entry, after the entry before it was built;
 // nothing may remain live once the exception propagates.
 void checkShortfallPartwayLeaksNothing() {
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
 
-  RtFloat ka = 1.0f;
+  auto ka = RtFloat{1};
   RtFloat points[6] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
   RtToken tokens[2] = {RI_KA, RI_P};
   RtPointer parms[2] = {&ka, points};
   const RtInt supplied[2] = {1, 3};
 
   const auto before = liveAllocations.load();
-  bool threw = false;
+  auto threw = false;
   try {
-    GMANParameterList pl(dictionary, 2, tokens, parms, /*vertex=*/2, 1, 1, 1, supplied);
+    auto pl = GMANParameterList(dictionary, 2, tokens, parms, /*vertex=*/2, 1, 1, 1, supplied);
   } catch (GMANError const& error) {
     threw = error.getCode() == RIE_CONSISTENCY;
   }
@@ -196,9 +196,9 @@ void checkFailedAllocationReportsNoMemory() {
   // rather than report a false pass.
   skipAddressSanitized("a failed allocation reports RIE_NOMEM");
 #else
-  GMANDictionary dictionary;
+  auto dictionary = GMANDictionary();
 
-  RtFloat ka = 1.0f;
+  auto ka = RtFloat{1};
   RtFloat point[3] = {0.0f, 0.0f, 0.0f};
   RtToken tokens[2] = {RI_KA, RI_P};
   RtPointer parms[2] = {&ka, point};
@@ -206,13 +206,13 @@ void checkFailedAllocationReportsNoMemory() {
   constexpr RtInt vertices = 1 << 20;
 
   const auto before = liveAllocations.load();
-  bool threw = false;
+  auto threw = false;
   RtInt code = RIE_NOERROR;
   RtInt severity = RIE_INFO;
-  bool namesToken = false;
+  auto namesToken = false;
   failAllocationsAbove = threshold;
   try {
-    GMANParameterList pl(dictionary, 2, tokens, parms, vertices);
+    auto pl = GMANParameterList(dictionary, 2, tokens, parms, vertices);
   } catch (GMANError const& error) {
     threw = true;
     code = error.getCode();
@@ -238,11 +238,11 @@ GMANParameterList singleNormal(GMANDictionary& dictionary, RtToken token) {
 }
 
 void checkStorageClassRecord() {
-  GMANDictionary dictionary;
-  GMANParameterList const uniform = singleNormal(dictionary, "uniform normal N");
-  GMANParameterList const facevarying = singleNormal(dictionary, "facevarying normal N");
-  GMANParameterList const vertex = singleNormal(dictionary, "vertex normal N");
-  GMANParameterList const predeclared = singleNormal(dictionary, RI_N);
+  auto dictionary = GMANDictionary();
+  const auto uniform = singleNormal(dictionary, "uniform normal N");
+  const auto facevarying = singleNormal(dictionary, "facevarying normal N");
+  const auto vertex = singleNormal(dictionary, "vertex normal N");
+  const auto predeclared = singleNormal(dictionary, RI_N);
 
   check(uniform.storageClass("N") == GMANTokenEntry::UNIFORM, "an inline uniform normal N records UNIFORM");
   check(facevarying.storageClass("N") == GMANTokenEntry::FACEVARYING,
@@ -252,7 +252,7 @@ void checkStorageClassRecord() {
   check(!uniform.storageClass("Cs").has_value(), "a name the list lacks answers empty");
   check(!GMANParameterList().storageClass("N").has_value(), "a default list answers empty");
 
-  GMANParameterList const copy = uniform;
+  const auto copy = uniform;
   check(copy.storageClass("N") == GMANTokenEntry::UNIFORM, "a copy of the uniform list records UNIFORM");
 }
 

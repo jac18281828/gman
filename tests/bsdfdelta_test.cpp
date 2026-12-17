@@ -491,7 +491,7 @@ DielectricAngleResult checkDielectricAngle(double angle, RefGeometry const& geo,
   const auto transmittedD =
       fr.tir ? Vec3{0.0, 0.0, 0.0} : refRefract(geo.nOriented, woD, geo.etaO / geo.etaI, geo.cosThetaO, fr.cosThetaT);
 
-  DielectricAngleResult result;
+  auto result = DielectricAngleResult();
   auto successes = std::uint32_t{0};
   auto reflected = std::uint32_t{0};
   auto deltaOk = true;
@@ -1183,7 +1183,7 @@ struct BranchTally {
 };
 
 BranchTally tallyBranches(gman::BSDF const& closure, GMANVector const& wo, std::size_t lobeIndex, std::uint32_t draws) {
-  BranchTally tally;
+  auto tally = BranchTally();
   const auto cosThetaO = n0().dot(wo);
   for (auto i = std::uint32_t{0}; i < draws; ++i) {
     const auto s = closure.sample(wo, gridU1(i, draws), kFixedU2);

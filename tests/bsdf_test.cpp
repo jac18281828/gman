@@ -312,7 +312,7 @@ HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vec
   const auto dPhi = 2.0 * std::numbers::pi / kBins;
 
   auto counts = std::vector<double>(kBins * kBins, 0.0);
-  for (GMANVector const& wi : wis) {
+  for (auto const& wi : wis) {
     const auto local = frame.toLocal(wi);
     auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
     if (phi < 0.0) {

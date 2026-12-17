@@ -114,7 +114,7 @@ void setPartlyTransparent(GMANRayPrimitive* primitive) {
 // 3 more, overlapping along z well away from them (the hit/transmission
 // probes' own target).
 void buildFixture(gman::WorldBuilder& builder) {
-  for (std::size_t i = 0; i < kStackSphereCount; ++i) {
+  for (auto i = std::size_t{0}; i < kStackSphereCount; ++i) {
     const auto x = kStackSpacing * (RtFloat)i;
     const auto y = (i % 2 == 0) ? kStackOffset : -kStackOffset;
     auto sphere = gman::make<GMANRaySphere>(kStackRadius, -kStackRadius, kStackRadius, 360.0, GMANParameterList(),
@@ -123,7 +123,7 @@ void buildFixture(gman::WorldBuilder& builder) {
     builder.add(std::move(sphere));
   }
 
-  for (std::size_t i = 0; i < kOverlapSphereCount; ++i) {
+  for (auto i = std::size_t{0}; i < kOverlapSphereCount; ++i) {
     const auto z = kOverlapZStart + kOverlapSpacing * (RtFloat)i;
     auto sphere = gman::make<GMANRaySphere>(kOverlapRadius, -kOverlapRadius, kOverlapRadius, 360.0, GMANParameterList(),
                                             translated(kOverlapX, 0.0, z));
