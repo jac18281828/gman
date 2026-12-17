@@ -31,13 +31,12 @@
 #include <sstream>
 #include <string>
 
-#include <dlfcn.h>
-
 #include "check.h"
 #include "constantindirectconstants.h"
 #include "gmanindirectpass.h"
 #include "gmanloadable.h"
 #include "gmanlog.h"
+#include "gmanmodule.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanraybvh.h"
@@ -49,18 +48,18 @@
 
 namespace {
 
-// constantindirect is a plugin that gman::loadIndirectPass dlopens at
-// runtime, so its own live-count function is resolved the same way: dlopen
-// (idempotent -- the plugin may already be loaded) then dlsym, once,
-// memoized here.
+// constantindirect is a plugin that gman::loadIndirectPass loads at runtime,
+// so its own live-count function is resolved the same way:
+// gman::openModule (idempotent: the plugin may already be loaded) then
+// gman::findSymbol, once, memoized here. The handle is never closed.
 int constantIndirectLiveCount() {
   using LiveCountFn = int (*)();
   static const auto fn = []() -> LiveCountFn {
-    auto* const handle = dlopen(gman::pluginFileName("constantindirect").c_str(), RTLD_LAZY);
+    auto* const handle = gman::openModule(gman::pluginFileName("constantindirect").c_str());
     if (handle == nullptr) {
       return nullptr;
     }
-    return reinterpret_cast<LiveCountFn>(dlsym(handle, "GMANConstantIndirectLiveCount"));
+    return reinterpret_cast<LiveCountFn>(gman::findSymbol(handle, "GMANConstantIndirectLiveCount"));
   }();
   return fn ? fn() : -1;
 }

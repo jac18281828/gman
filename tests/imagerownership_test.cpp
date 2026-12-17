@@ -30,10 +30,9 @@
 
 #include <string>
 
-#include <dlfcn.h>
-
 #include "check.h"
 #include "gmanloadable.h"
+#include "gmanmodule.h"
 #include "ri.h"
 
 namespace {
@@ -48,18 +47,18 @@ RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
   lastMessage = message;
 }
 
-// countingimager is a plugin that GMANOptions::setImager dlopens at
-// runtime, so its own live-count function is resolved the same way: dlopen
-// (idempotent -- the plugin may already be loaded) then dlsym, once,
-// memoized here.
+// countingimager is a plugin that GMANOptions::setImager loads at runtime,
+// so its own live-count function is resolved the same way:
+// gman::openModule (idempotent: the plugin may already be loaded) then
+// gman::findSymbol, once, memoized here. The handle is never closed.
 int countingImagerLiveCount() {
   using LiveCountFn = int (*)();
   static const auto fn = []() -> LiveCountFn {
-    auto* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
+    auto* const handle = gman::openModule(gman::pluginFileName("countingimager").c_str());
     if (handle == nullptr) {
       return nullptr;
     }
-    return reinterpret_cast<LiveCountFn>(dlsym(handle, "GMANCountingImagerLiveCount"));
+    return reinterpret_cast<LiveCountFn>(gman::findSymbol(handle, "GMANCountingImagerLiveCount"));
   }();
   return fn ? fn() : -1;
 }

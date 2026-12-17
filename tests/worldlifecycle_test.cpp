@@ -35,11 +35,10 @@
 #include <string>
 #include <vector>
 
-#include <dlfcn.h>
-
 #include "check.h"
 #include "gmanerror.h"
 #include "gmanloadable.h"
+#include "gmanmodule.h"
 #include "gmanrendermanimpl.h"
 #include "ri.h"
 
@@ -65,13 +64,13 @@ struct Probe {
 };
 
 Probe openProbe() {
-  auto* const handle = dlopen(gman::pluginFileName("worldprobe").c_str(), RTLD_LAZY);
+  auto* const handle = gman::openModule(gman::pluginFileName("worldprobe").c_str());
   auto probe = Probe();
   if (handle == nullptr) {
     return probe;
   }
-  probe.renderCount = reinterpret_cast<int (*)()>(dlsym(handle, "GMANWorldProbeRenderCount"));
-  probe.primitiveCount = reinterpret_cast<int (*)(int)>(dlsym(handle, "GMANWorldProbePrimitiveCount"));
+  probe.renderCount = reinterpret_cast<int (*)()>(gman::findSymbol(handle, "GMANWorldProbeRenderCount"));
+  probe.primitiveCount = reinterpret_cast<int (*)(int)>(gman::findSymbol(handle, "GMANWorldProbePrimitiveCount"));
   return probe;
 }
 

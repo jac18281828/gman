@@ -29,11 +29,10 @@
 #include <memory>
 #include <string>
 
-#include <dlfcn.h>
-
 #include "check.h"
 #include "gmanattributes.h"
 #include "gmanloadableshader.h"
+#include "gmanmodule.h"
 #include "gmanoptions.h"
 #include "gmanparameterlist.h"
 #include "ri.h"
@@ -56,34 +55,34 @@ void resetRecorded() {
   lastMessage.clear();
 }
 
-// countingimager is a plugin, dlopened at runtime by GMANOptions::
-// setImager and not linked into this binary, so its own live-count function
-// is resolved the same way: dlopen (idempotent) then dlsym, once, memoized
-// here.
+// countingimager is a plugin, loaded at runtime by GMANOptions::setImager
+// and not linked into this binary, so its own live-count function is
+// resolved the same way: gman::openModule (idempotent) then
+// gman::findSymbol, once, memoized here. The handle is never closed.
 int countingImagerLiveCount() {
   using LiveCountFn = int (*)();
   static const auto fn = []() -> LiveCountFn {
-    auto* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
+    auto* const handle = gman::openModule(gman::pluginFileName("countingimager").c_str());
     if (handle == nullptr) {
       return nullptr;
     }
-    return reinterpret_cast<LiveCountFn>(dlsym(handle, "GMANCountingImagerLiveCount"));
+    return reinterpret_cast<LiveCountFn>(gman::findSymbol(handle, "GMANCountingImagerLiveCount"));
   }();
   return fn ? fn() : -1;
 }
 
-// countingvolume is a plugin, dlopened at runtime by GMANAttributes::
+// countingvolume is a plugin, loaded at runtime by GMANAttributes::
 // setAtmosphere and not linked into this binary, so its own live-count
-// function is resolved the same way: dlopen (idempotent) then dlsym, once,
-// memoized here.
+// function is resolved the same way: gman::openModule (idempotent) then
+// gman::findSymbol, once, memoized here. The handle is never closed.
 int countingVolumeLiveCount() {
   using LiveCountFn = int (*)();
   static const auto fn = []() -> LiveCountFn {
-    auto* const handle = dlopen(gman::pluginFileName("countingvolume").c_str(), RTLD_LAZY);
+    auto* const handle = gman::openModule(gman::pluginFileName("countingvolume").c_str());
     if (handle == nullptr) {
       return nullptr;
     }
-    return reinterpret_cast<LiveCountFn>(dlsym(handle, "GMANCountingVolumeLiveCount"));
+    return reinterpret_cast<LiveCountFn>(gman::findSymbol(handle, "GMANCountingVolumeLiveCount"));
   }();
   return fn ? fn() : -1;
 }

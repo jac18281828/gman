@@ -28,14 +28,13 @@
 #include <string>
 #include <vector>
 
-#include <dlfcn.h>
-
 #include "check.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanloadable.h"
 #include "gmanloadableshader.h"
+#include "gmanmodule.h"
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
@@ -59,18 +58,19 @@ GMANParameterList floatParam(RtToken token, RtFloat value) {
   return GMANParameterList(dictionary, 1, tokens, parms);
 }
 
-// countingshader is a plugin, dlopened at runtime by GMANAttributes::
+// countingshader is a plugin, loaded at runtime by GMANAttributes::
 // setSurface and not linked into this binary, so its own live-count
-// function is resolved the same way: dlopen (idempotent -- the plugin may
-// already be loaded) then dlsym, once, memoized here.
+// function is resolved the same way: gman::openModule (idempotent: the
+// plugin may already be loaded) then gman::findSymbol, once, memoized here.
+// The handle is never closed.
 int countingShaderLiveCount() {
   using LiveCountFn = int (*)();
   static const auto fn = []() -> LiveCountFn {
-    auto* const handle = dlopen(gman::pluginFileName("countingshader").c_str(), RTLD_LAZY);
+    auto* const handle = gman::openModule(gman::pluginFileName("countingshader").c_str());
     if (handle == nullptr) {
       return nullptr;
     }
-    return reinterpret_cast<LiveCountFn>(dlsym(handle, "GMANCountingShaderLiveCount"));
+    return reinterpret_cast<LiveCountFn>(gman::findSymbol(handle, "GMANCountingShaderLiveCount"));
   }();
   return fn ? fn() : -1;
 }

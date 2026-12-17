@@ -2804,7 +2804,7 @@ set_target_properties(gman_nullindirect PROPERTIES OUTPUT_NAME "nullindirect")
 # shading with no cross-talk, correct lifetime and destruction, and a
 # plugin missing GMANDestroyShader refused. See tests/shaderinstance_test.cpp.
 add_executable(gman_shaderinstance shaderinstance_test.cpp)
-target_link_libraries(gman_shaderinstance PRIVATE gman)
+target_link_libraries(gman_shaderinstance PRIVATE gman gman_internal_headers)
 add_dependencies(gman_shaderinstance gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
   gman_mirror gman_glass gman_countingshader gman_nodestroyshader)
 
@@ -2837,7 +2837,7 @@ set_target_properties(gman_countingvolume PROPERTIES OUTPUT_NAME "countingvolume
 # Every shader kind resolves its token to lib<name>.so and falls back to a
 # clean, unset state on failure. See tests/shadermodulenames_test.cpp.
 add_executable(gman_shadermodulenames shadermodulenames_test.cpp)
-target_link_libraries(gman_shadermodulenames PRIVATE gman)
+target_link_libraries(gman_shadermodulenames PRIVATE gman gman_internal_headers)
 add_dependencies(gman_shadermodulenames gman_zbuffer gman_matte gman_notasurface gman_nodestroyshader
   gman_identitydisplacement gman_plastic gman_countingimager gman_countingvolume)
 
@@ -2852,7 +2852,7 @@ set_tests_properties(shadermodulenames PROPERTIES
 # an instance lives until its last owning frame releases it. See
 # tests/imagerownership_test.cpp.
 add_executable(gman_imagerownership imagerownership_test.cpp)
-target_link_libraries(gman_imagerownership PRIVATE gman)
+target_link_libraries(gman_imagerownership PRIVATE gman gman_internal_headers)
 add_dependencies(gman_imagerownership gman_countingimager gman_zbuffer)
 
 add_test(NAME imagerownership COMMAND gman_imagerownership)
