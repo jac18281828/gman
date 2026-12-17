@@ -40,21 +40,15 @@ CustomChecks:
   # typeLoc names types, declRefExpr functions, varDecl a deduced type.
   - Name: gman-thread-seam
     Query: |
-      let threading namedDecl(matchesName("^::std::(thread|jthread|this_thread|stop_token|stop_source|stop_callback|async|future|shared_future|promise|packaged_task|once_flag|call_once|latch|barrier|counting_semaphore|binary_semaphore)(::|$)"))
-      let locking namedDecl(matchesName("^::std::(mutex|timed_mutex|recursive_mutex|recursive_timed_mutex|shared_mutex|shared_timed_mutex|lock_guard|scoped_lock|unique_lock|shared_lock|lock|try_lock|condition_variable|condition_variable_any)(::|$)"))
-      let atomics namedDecl(matchesName("^::std::atomic(_[a-z0-9_]+)?(::|$)"))
-      let posix namedDecl(matchesName("^::pthread_"))
-      let threadName anyOf(threading, locking, atomics, posix)
-      let outsideSeam unless(anyOf(isExpansionInSystemHeader(), isExpansionInFileMatching("/libgman/gmanparallel[.]cpp$")))
-      let gmanlogLock allOf(isExpansionInFileMatching("/libgman/gmanlog[.]cpp$"), loc(qualType(hasDeclaration(namedDecl(matchesName("^::std::(mutex|lock_guard)$"))))))
-      match typeLoc(outsideSeam, loc(qualType(hasDeclaration(threadName))), unless(gmanlogLock)).bind("site")
+      let threadName namedDecl(matchesName("^::(std::(thread|jthread|async|condition_variable|condition_variable_any)|pthread_create)(::|$)"))
+      let outsideSeam unless(anyOf(isExpansionInSystemHeader(), isExpansionInFileMatching("/libgman/(gmanparallel|gmanlog)[.]cpp$")))
+      match typeLoc(outsideSeam, loc(qualType(hasDeclaration(threadName)))).bind("site")
       match declRefExpr(outsideSeam, to(threadName)).bind("site")
-      let gmanlogCtad allOf(isExpansionInFileMatching("/libgman/gmanlog[.]cpp$"), hasType(hasCanonicalType(hasDeclaration(namedDecl(matchesName("^::std::(mutex|lock_guard)$"))))))
-      match varDecl(outsideSeam, hasType(deducedTemplateSpecializationType()), hasType(hasCanonicalType(hasDeclaration(threadName))), unless(gmanlogCtad)).bind("site")
-      match cxxConstructExpr(outsideSeam, hasType(deducedTemplateSpecializationType()), hasType(hasCanonicalType(hasDeclaration(threadName))), unless(gmanlogCtad)).bind("site")
+      match varDecl(outsideSeam, hasType(deducedTemplateSpecializationType()), hasType(hasCanonicalType(hasDeclaration(threadName)))).bind("site")
+      match cxxConstructExpr(outsideSeam, hasType(deducedTemplateSpecializationType()), hasType(hasCanonicalType(hasDeclaration(threadName)))).bind("site")
     Diagnostic:
       - BindName: site
-        Message: "name no thread primitive outside libgman/gmanparallel.cpp; run the work through gman::parallelFor"
+        Message: "start no thread outside libgman/gmanparallel.cpp and libgman/gmanlog.cpp; run the work through gman::parallelFor"
         Level: Warning
   - Name: gman-tiff-seam
     Query: |

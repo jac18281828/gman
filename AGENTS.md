@@ -79,10 +79,11 @@ scans the tree.
 - No universal base class; logging is the free functions in `gmanlog.h`.
 
 ## Seams
-- Threads: only `gman::parallelFor` and `gman::Mutex`, locked through `gman::MutexLock` or
-  `gman::SharedMutexLock` (`include/gmanparallel.h`).
-  `libgman/gmanparallel.cpp` and `libgman/gmanlog.cpp` alone may name a thread
-  primitive; `custom-gman-thread-seam` enforces it.
+- Threads: start one only through `gman::parallelFor` (`include/gmanparallel.h`).
+  `libgman/gmanparallel.cpp` and `libgman/gmanlog.cpp` alone may name a
+  thread-creation primitive; `custom-gman-thread-seam` enforces it. Guard
+  shared data with the standard locks (`std::mutex`, `std::shared_mutex` and
+  their guards) in the class that holds the data.
 - libtiff: only `libgman/gmantiff.cpp` includes `<tiffio.h>` (`tests/` exempt).
 - Plugin file names: only `gman::pluginFileName` (`include/gmanloadable.h`) composes one, from CMake's
   module prefix and suffix. No code spells `lib<name>.so` or `<name>.dll` for a plugin the build
