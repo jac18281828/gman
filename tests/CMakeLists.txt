@@ -309,7 +309,7 @@ target_link_libraries(gman_transformpointsnull PRIVATE gman)
 
 add_test(NAME transformpointsnull COMMAND gman_transformpointsnull)
 set_tests_properties(transformpointsnull PROPERTIES
-  LABELS integration)
+  LABELS unit)
 
 # RiErrorPrint writes through gmanlog at the level its severity maps to
 # instead of straight to std::cout. See tests/errorprintlog_test.cpp.
@@ -1402,8 +1402,8 @@ set_tests_properties(filters PROPERTIES
 
 # OutputTIFF::save ignored its DisplayMode and always wrote 4 samples with
 # no ExtraSamples tag. Direct test against gman::OutputTIFF, no gman binary,
-# in the test's own working directory: "rgb" writes 3 samples and no tag, "rgba" keeps 4 and tags the
-# fourth EXTRASAMPLE_ASSOCALPHA.
+# in the test's own working directory: "rgb" writes 3 samples and no tag,
+# "rgba" keeps 4 and tags the fourth EXTRASAMPLE_ASSOCALPHA.
 add_executable(gman_tiffdisplaymode tiffdisplaymode_test.cpp)
 target_link_libraries(gman_tiffdisplaymode PRIVATE gman TIFF::TIFF gman_internal_headers)
 
@@ -1580,7 +1580,7 @@ target_link_libraries(gman_commandline PRIVATE gman_commandline_module)
 
 add_test(NAME commandline COMMAND gman_commandline)
 set_tests_properties(commandline PROPERTIES
-  LABELS integration)
+  LABELS unit)
 
 add_executable(gman_commandlinerun commandlinerun_test.cpp)
 target_link_libraries(gman_commandlinerun PRIVATE gman_commandline_module)
@@ -4716,12 +4716,12 @@ set_tests_properties(emitterprecision PROPERTIES
 
 # The path tracer's own area-light behaviour, split three ways into one binary
 # each: a sphere light over the shared floor scene against its closed-form
-# irradiance and a smoke check
-# that droppedPathCount and alpha still hold on that render; the same floor
-# on the far side of the sphere's own fixed preview point; and emitter-hit
-# accounting covering a direct camera hit, a mirror bounce and a glass
-# transmission. Each links against gman_pathtracer_objects, which still
-# compiles GMANPathtraceRenderer itself. See tests/pathtracerarealight_test.cpp,
+# irradiance and a smoke check that droppedPathCount and alpha still hold on
+# that render; the same floor on the far side of the sphere's own fixed
+# preview point; and emitter-hit accounting covering a direct camera hit, a
+# mirror bounce and a glass transmission. Each links against
+# gman_pathtracer_objects, which still compiles GMANPathtraceRenderer itself.
+# See tests/pathtracerarealight_test.cpp,
 # tests/pathtracerarealightfarside_test.cpp and
 # tests/pathtracerarealighthit_test.cpp.
 add_executable(gman_pathtracerarealight pathtracerarealight_test.cpp)
