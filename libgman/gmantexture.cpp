@@ -28,7 +28,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
-#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -239,6 +239,13 @@ bool openAndDecodePicture(char const* who, std::string const& pictureName, std::
   return true;
 }
 
+GMANColor sampleTexture(Texture const& texture, RtFloat s, RtFloat t, std::optional<TextureWrap> wrap) {
+  if (wrap) {
+    return texture.sample(s, t, *wrap);
+  }
+  return texture.sample(s, t, texture.swrap, texture.twrap);
+}
+
 } // namespace
 
 Texture::Texture(std::string const& name) : width(1), height(1) {
@@ -320,22 +327,28 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
                    w00 * c00.getBlue() + w10 * c10.getBlue() + w01 * c01.getBlue() + w11 * c11.getBlue());
 }
 
-std::shared_ptr<Texture const> TextureCache::entry(std::string const& name) {
-  const auto lock = MutexLock(mutex);
+GMANColor TextureCache::lookup(std::string const& name, RtFloat s, RtFloat t, std::optional<TextureWrap> wrap) {
+  {
+    const auto shared = SharedMutexLock(mutex);
+    const auto found = textures.find(name);
+    if (found != textures.end()) {
+      return sampleTexture(found->second, s, t, wrap);
+    }
+  }
+  const auto exclusive = MutexLock(mutex);
   auto it = textures.find(name);
   if (it == textures.end()) {
-    it = textures.emplace(name, std::make_shared<Texture const>(name)).first;
+    it = textures.emplace(name, Texture(name)).first;
   }
-  return it->second;
+  return sampleTexture(it->second, s, t, wrap);
 }
 
 GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t, TextureWrap wrap) {
-  return entry(name)->sample(s, t, wrap);
+  return lookup(name, s, t, wrap);
 }
 
 GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t) {
-  const auto tex = entry(name);
-  return tex->sample(s, t, tex->swrap, tex->twrap);
+  return lookup(name, s, t, std::nullopt);
 }
 
 void TextureCache::forget(std::string const& name) {

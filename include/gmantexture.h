@@ -24,7 +24,7 @@
 #pragma once
 
 #include <map>
-#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,12 +88,13 @@ private:
  * "paintedplastic" surface naming that file shares one decode per cache
  * even though each shades with its own parameters.
  *
- * Threads share one cache. A gman::Mutex guards its table, so threads that
- * look up one name together decode it once and sample the same texels. The
- * texels of a lookup are alive until its sample returns, so a forget() or
- * clear() on another thread frees nothing a running sample uses. Entries
- * last until forget(), clear() or the destruction of the cache, stale ones
- * included -- makeTexture and makeLatLongEnvironment below forget from the
+ * Threads share one cache. A gman::Mutex guards its table. A lookup of a
+ * decoded name locks it shared and samples under that lock, so threads sample
+ * together. A decode, forget() and clear() lock it exclusively, so threads
+ * that look up one name together decode it once, and a forget() or clear() on
+ * another thread waits for the samples running and frees nothing one uses.
+ * Entries last until forget(), clear() or the destruction of the cache, stale
+ * ones included -- makeTexture and makeLatLongEnvironment below forget from the
  * process cache alone. Neither copyable nor movable: a copy of a shared
  * table would fork it.
  */
@@ -123,12 +124,11 @@ public:
 private:
   // Loads and decodes name on first request; every later request for the
   // same name, hit or miss, reads no file. Both sample overloads route
-  // through this. The texture is alive for as long as any returned pointer to
-  // it exists.
-  std::shared_ptr<Texture const> entry(std::string const& name);
+  // through this, with the wrap modes of the texture when wrap is empty.
+  GMANColor lookup(std::string const& name, RtFloat s, RtFloat t, std::optional<TextureWrap> wrap);
 
   Mutex mutex;
-  std::map<std::string, std::shared_ptr<Texture const>> textures;
+  std::map<std::string, Texture> textures;
 };
 
 // One cache per process, like gmanLightSourceMgr(), emptied at every

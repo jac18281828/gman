@@ -76,8 +76,9 @@ GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt 
 GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt worker)> const& body, RtInt workers,
                              std::function<void(RtInt done)> const& onIndexDone);
 
-// A mutual-exclusion lock for state that the workers of a parallelFor call
-// share and write. A MutexLock locks it. Neither copyable nor movable.
+// A reader-writer lock for state that the workers of a parallelFor call share
+// and write. A MutexLock locks it exclusively. Any number of SharedMutexLocks
+// lock it together while no MutexLock does. Neither copyable nor movable.
 class GMAN_EXPORT Mutex {
 public:
   Mutex();
@@ -90,15 +91,16 @@ public:
 
 private:
   friend class MutexLock;
+  friend class SharedMutexLock;
 
   struct Impl;
   std::unique_ptr<Impl> impl;
 };
 
 // Constructing a MutexLock on a Mutex blocks until the Mutex is free, then
-// locks it. Destroying the MutexLock unlocks it, on a return and on an
-// exception alike. Locking a Mutex twice on one thread deadlocks. Neither
-// copyable nor movable.
+// locks it exclusively. Destroying the MutexLock unlocks it, on a return and
+// on an exception alike. Locking a Mutex twice on one thread deadlocks.
+// Neither copyable nor movable.
 class GMAN_EXPORT MutexLock {
 public:
   explicit MutexLock(Mutex& toLock);
@@ -108,6 +110,25 @@ public:
   MutexLock& operator=(MutexLock const&) = delete;
   MutexLock(MutexLock&&) = delete;
   MutexLock& operator=(MutexLock&&) = delete;
+
+private:
+  Mutex& mutex;
+};
+
+// Constructing a SharedMutexLock on a Mutex blocks until no MutexLock locks
+// the Mutex, then locks it shared. Destroying the SharedMutexLock unlocks it,
+// on a return and on an exception alike. Locking a Mutex shared while the
+// same thread has it locked exclusively deadlocks. Neither copyable nor
+// movable.
+class GMAN_EXPORT SharedMutexLock {
+public:
+  explicit SharedMutexLock(Mutex& toLock);
+  ~SharedMutexLock();
+
+  SharedMutexLock(SharedMutexLock const&) = delete;
+  SharedMutexLock& operator=(SharedMutexLock const&) = delete;
+  SharedMutexLock(SharedMutexLock&&) = delete;
+  SharedMutexLock& operator=(SharedMutexLock&&) = delete;
 
 private:
   Mutex& mutex;
