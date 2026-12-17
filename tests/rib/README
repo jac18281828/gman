@@ -1,5 +1,21 @@
 # tests/rib
 
+## Shader scenes
+
+Each shipped surface or imager shader has one demonstrative scene: a representative use, not a sweep of its parameters.
+
+| Shader | Scene |
+|---|---|
+| `matte` | `shaders.rib` |
+| `plastic` | `shaders.rib` |
+| `metal` | `shaders.rib` |
+| `mirror` | `r8_mirror.rib` |
+| `glass` | `r8_glass.rib` |
+| `background` | `imagerbackground.rib` |
+| `paintedplastic` | `paintedplastic_maps.rib` |
+| `shinymetal` | `shinymetal_env.rib` |
+| `translucent` | `translucent_demo.rib` |
+
 ## sphere.rib
 
 The runtime baseline. Not third-party.
@@ -1181,6 +1197,18 @@ writes the result into its working directory, and the result is never committed.
 | `opacity_polka.tif` | opaque field with a 4 x 4 grid of transparent dots | 64 x 64 | 8-bit greyscale |
 | `normal_bumps.tif` | tangent-space normals of a 4 x 4 grid of round bumps on a flat field | 64 x 64 | 16-bit RGB |
 | `environment_latlong.tif` | lat-long sky with a sun disc and six colored longitude bands above a two-tone checker ground | 128 x 64 | 8-bit RGB |
+
+Each texture path runs from a committed file in these scenes:
+
+| Path | Scene |
+|---|---|
+| 8-bit RGB decode, a diffuse map | `paintedplastic_maps.rib`, `texture_shared.rib` |
+| 8-bit greyscale decode, an opacity map | `paintedplastic_maps.rib` |
+| 16-bit RGB decode, a normal map | `paintedplastic_maps.rib`, `vase_small.rib` (which reads `samples/floor16.tif`) |
+| `MakeTexture` write, wrap modes, periodic and black wrap | `texture_frames.rib` |
+| `MakeLatLongEnvironment` write, `environment()` lookup | `shinymetal_env.rib` |
+| one texture shared by two attributes | `texture_shared.rib` |
+| a texture remade between frames in one process | `texture_frames.rib` |
 
 The two 8-bit RGB pictures reach `decodeEightBit`, the greyscale picture reaches its greyscale conversion and the 16-bit
 picture reaches `decodeFullDepth`, all in `libgman/gmantiff.cpp`.
