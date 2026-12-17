@@ -206,5 +206,6 @@ int main() {
   testAppendsOwnTheirChildren();
   testCornersBorrowTheObjectsVertices();
   testMeshHoldsABodyPerFace();
-  return checkSummary("a GMANObject's appends and corner vertices are as the factory builds them");
+  return checkSummary("appends on a hand-built GMANObject, GMANBody and GMANSurface return the child they store, and "
+                      "the factory's corners are vertices of their object");
 }
