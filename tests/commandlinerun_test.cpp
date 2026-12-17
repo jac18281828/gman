@@ -48,7 +48,7 @@ using Capture = GMANRunOptions::Capture;
 std::string versionText() { return "gman test\ndrivers: tiff"; }
 
 GMANRunResult run(std::string const& gmanPath, Arguments const& arguments, Capture capture) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.capture = capture;
   return runGman(gmanPath, arguments, options);
 }
@@ -56,7 +56,7 @@ GMANRunResult run(std::string const& gmanPath, Arguments const& arguments, Captu
 std::string firstLine(std::string const& text) { return text.substr(0, text.find('\n')); }
 
 gman::CommandLineExit expectedExit(std::string const& gmanPath, Arguments const& arguments) {
-  Arguments argv{gmanPath};
+  auto argv = Arguments{gmanPath};
   argv.insert(argv.end(), arguments.begin(), arguments.end());
   auto const parsed = gman::parseCommandLine(argv, versionText);
   if (auto const* const leave = std::get_if<gman::CommandLineExit>(&parsed)) {
@@ -66,9 +66,9 @@ gman::CommandLineExit expectedExit(std::string const& gmanPath, Arguments const&
 }
 
 void checkMatchesModule(std::string const& gmanPath, Arguments const& arguments, std::string const& name) {
-  gman::CommandLineExit const expected = expectedExit(gmanPath, arguments);
-  GMANRunResult const out = run(gmanPath, arguments, Capture::stdoutOnly);
-  GMANRunResult const err = run(gmanPath, arguments, Capture::stderrOnly);
+  const auto expected = expectedExit(gmanPath, arguments);
+  const auto out = run(gmanPath, arguments, Capture::stdoutOnly);
+  const auto err = run(gmanPath, arguments, Capture::stderrOnly);
   check(out.exitStatus == expected.status && out.exitStatus == err.exitStatus, name + " exits as the module says");
   check(out.output == expected.out, name + " writes the module's stdout");
   check(err.output == expected.err, name + " writes the module's stderr");
@@ -125,15 +125,15 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <sphere.rib>\n", argv[0]);
     return 2;
   }
-  std::string const gmanPath = argv[1];
-  std::string const rib = "sphere.rib";
+  const auto gmanPath = std::string(argv[1]);
+  const auto rib = std::string("sphere.rib");
   check(writeTinyFrameRib(argv[2], rib), "sphere.rib writes at 8 x 6");
 
   checkMatchesModule(gmanPath, {}, "no arguments");
   checkMatchesModule(gmanPath, {"-h"}, "-h");
 
-  GMANRunResult const versionOut = run(gmanPath, {"--version"}, Capture::stdoutOnly);
-  GMANRunResult const versionErr = run(gmanPath, {"--version"}, Capture::stderrOnly);
+  const auto versionOut = run(gmanPath, {"--version"}, Capture::stdoutOnly);
+  const auto versionErr = run(gmanPath, {"--version"}, Capture::stderrOnly);
   check(versionOut.exitStatus == 0, "--version exits 0");
   check(versionErr.output.empty(), "--version writes nothing to stderr");
   check(std::ranges::count(versionOut.output, '\n') == 2 &&
@@ -145,17 +145,17 @@ int main(int argc, char* argv[]) {
   check(!std::filesystem::exists("sphere.tif"), "-x renders no image");
 
   std::filesystem::remove("sphere.tif");
-  GMANRunResult const render = run(gmanPath, {rib}, Capture::stdoutOnly);
+  const auto render = run(gmanPath, {rib}, Capture::stdoutOnly);
   check(render.exitStatus == 0, "a rib file renders and exits 0");
   check(std::filesystem::exists("sphere.tif"), "a rib file renders sphere.tif");
   check(std::ranges::count(render.output, '\n') > 1, "a rib file reports its progress after the banner");
 
   std::filesystem::remove("sphere.log");
-  GMANRunResult const logged = run(gmanPath, {"-l", rib}, Capture::stdoutOnly);
+  const auto logged = run(gmanPath, {"-l", rib}, Capture::stdoutOnly);
   check(logged.exitStatus == 0, "-l renders and exits 0");
   check(std::filesystem::exists("sphere.log"), "-l writes sphere.log");
 
-  GMANRunResult const quiet = run(gmanPath, {rib, "-q"}, Capture::stdoutOnly);
+  const auto quiet = run(gmanPath, {rib, "-q"}, Capture::stdoutOnly);
   check(quiet.exitStatus == 0, "a flag after the file renders and exits 0");
   check(quiet.output == firstLine(render.output) + "\n",
         "a flag after the file applies: a quiet run prints the banner alone");

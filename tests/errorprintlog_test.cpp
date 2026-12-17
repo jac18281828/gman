@@ -41,8 +41,8 @@
 namespace {
 
 std::string slurp(char const* path) {
-  std::ifstream in(path);
-  std::stringstream text;
+  auto in = std::ifstream(path);
+  auto text = std::stringstream();
   text << in.rdbuf();
   return text.str();
 }

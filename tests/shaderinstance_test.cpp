@@ -53,7 +53,7 @@ bool colorNear(GMANColor const& a, GMANColor const& b, RtFloat tol) {
 }
 
 GMANParameterList floatParam(RtToken token, RtFloat value) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[1] = {token};
   RtPointer parms[1] = {&value};
   return GMANParameterList(dictionary, 1, tokens, parms);
@@ -65,8 +65,8 @@ GMANParameterList floatParam(RtToken token, RtFloat value) {
 // already be loaded) then dlsym, once, memoized here.
 int countingShaderLiveCount() {
   using LiveCountFn = int (*)();
-  static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen(gman::pluginFileName("countingshader").c_str(), RTLD_LAZY);
+  static const auto fn = []() -> LiveCountFn {
+    auto* const handle = dlopen(gman::pluginFileName("countingshader").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -89,12 +89,12 @@ private:
 // For each of the seven shipped plugins, two setSurface calls on two
 // GMANAttributes yield distinct, non-null shader instances.
 void checkDistinctInstances() {
-  std::vector<std::string> const plugins = {RI_MATTE,      RI_PLASTIC, RI_METAL, RI_PAINTEDPLASTIC,
-                                            RI_SHINYMETAL, "mirror",   "glass"};
-  GMANParameterList const emptyPl;
-  for (std::string const& name : plugins) {
-    GMANAttributes attrA;
-    GMANAttributes attrB;
+  const auto plugins =
+      std::vector<std::string>{RI_MATTE, RI_PLASTIC, RI_METAL, RI_PAINTEDPLASTIC, RI_SHINYMETAL, "mirror", "glass"};
+  const auto emptyPl = GMANParameterList();
+  for (auto const& name : plugins) {
+    auto attrA = GMANAttributes();
+    auto attrB = GMANAttributes();
     attrA.setSurface(name, emptyPl);
     attrB.setSurface(name, emptyPl);
     auto const shaderA = attrA.getSurface(0.0);
@@ -109,8 +109,8 @@ void checkDistinctInstances() {
 // singleton or a rebound parameter list would leak one instance's own
 // value into the other's Ci.
 void checkInterleavedShading() {
-  GMANMatrix4 const cameraToWorld;
-  gman::SurfacePoint point;
+  const auto cameraToWorld = GMANMatrix4();
+  auto point = gman::SurfacePoint();
   point.P = GMANPoint(0.0f, 0.0f, 0.0f);
   point.N = GMANNormal(0.0f, 0.0f, 1.0f);
   point.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -118,13 +118,13 @@ void checkInterleavedShading() {
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
 
   // ---- mirror pair: differ in Kr ----
-  GMANColor const mirrorCsA(0.5f, 0.4f, 0.3f);
-  GMANColor const mirrorCsB(0.2f, 0.6f, 0.9f);
-  RtFloat const krA = 0.3f;
-  RtFloat const krB = 0.7f;
+  const auto mirrorCsA = GMANColor(0.5f, 0.4f, 0.3f);
+  const auto mirrorCsB = GMANColor(0.2f, 0.6f, 0.9f);
+  const auto krA = RtFloat{0.3};
+  const auto krB = RtFloat{0.7};
 
-  GMANAttributes mirrorAttrA;
-  GMANAttributes mirrorAttrB;
+  auto mirrorAttrA = GMANAttributes();
+  auto mirrorAttrB = GMANAttributes();
   RtColor mirrorColorA = {mirrorCsA.getRed(), mirrorCsA.getGreen(), mirrorCsA.getBlue()};
   RtColor mirrorColorB = {mirrorCsB.getRed(), mirrorCsB.getGreen(), mirrorCsB.getBlue()};
   mirrorAttrA.setColor(mirrorColorA);
@@ -132,17 +132,17 @@ void checkInterleavedShading() {
   mirrorAttrA.setSurface("mirror", floatParam(RI_KR, krA));
   mirrorAttrB.setSurface("mirror", floatParam(RI_KR, krB));
 
-  gman::Appearance const mirrorAppA = gman::appearanceOf(mirrorAttrA);
-  gman::Appearance const mirrorAppB = gman::appearanceOf(mirrorAttrB);
+  const auto mirrorAppA = gman::appearanceOf(mirrorAttrA);
+  const auto mirrorAppB = gman::appearanceOf(mirrorAttrB);
 
   // ---- matte pair: differ in Ka, lit by one ambient light ----
-  GMANColor const matteCsA(0.6f, 0.2f, 0.8f);
-  GMANColor const matteCsB(0.3f, 0.5f, 0.1f);
-  RtFloat const kaA = 0.4f;
-  RtFloat const kaB = 0.9f;
+  const auto matteCsA = GMANColor(0.6f, 0.2f, 0.8f);
+  const auto matteCsB = GMANColor(0.3f, 0.5f, 0.1f);
+  const auto kaA = RtFloat{0.4};
+  const auto kaB = RtFloat{0.9};
 
-  GMANAttributes matteAttrA;
-  GMANAttributes matteAttrB;
+  auto matteAttrA = GMANAttributes();
+  auto matteAttrB = GMANAttributes();
   RtColor matteColorA = {matteCsA.getRed(), matteCsA.getGreen(), matteCsA.getBlue()};
   RtColor matteColorB = {matteCsB.getRed(), matteCsB.getGreen(), matteCsB.getBlue()};
   matteAttrA.setColor(matteColorA);
@@ -150,39 +150,39 @@ void checkInterleavedShading() {
   matteAttrA.setSurface(RI_MATTE, floatParam(RI_KA, kaA));
   matteAttrB.setSurface(RI_MATTE, floatParam(RI_KA, kaB));
 
-  gman::Appearance matteAppA = gman::appearanceOf(matteAttrA);
-  gman::Appearance matteAppB = gman::appearanceOf(matteAttrB);
-  GMANLight const ambient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
+  auto matteAppA = gman::appearanceOf(matteAttrA);
+  auto matteAppB = gman::appearanceOf(matteAttrB);
+  const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   matteAppA.lights = {&ambient};
   matteAppB.lights = {&ambient};
 
   // Only once all four instances above exist does any shading run.
 
-  GMANColor const tracerAnswer(0.5f, 0.25f, 0.75f);
-  FixedAnswerTracer tracer(tracerAnswer);
-  GMANColor const wantMirrorA(mirrorCsA.getRed() * krA * tracerAnswer.getRed(),
-                              mirrorCsA.getGreen() * krA * tracerAnswer.getGreen(),
-                              mirrorCsA.getBlue() * krA * tracerAnswer.getBlue());
-  GMANColor const wantMirrorB(mirrorCsB.getRed() * krB * tracerAnswer.getRed(),
-                              mirrorCsB.getGreen() * krB * tracerAnswer.getGreen(),
-                              mirrorCsB.getBlue() * krB * tracerAnswer.getBlue());
+  const auto tracerAnswer = GMANColor(0.5f, 0.25f, 0.75f);
+  auto tracer = FixedAnswerTracer(tracerAnswer);
+  const auto wantMirrorA =
+      GMANColor(mirrorCsA.getRed() * krA * tracerAnswer.getRed(), mirrorCsA.getGreen() * krA * tracerAnswer.getGreen(),
+                mirrorCsA.getBlue() * krA * tracerAnswer.getBlue());
+  const auto wantMirrorB =
+      GMANColor(mirrorCsB.getRed() * krB * tracerAnswer.getRed(), mirrorCsB.getGreen() * krB * tracerAnswer.getGreen(),
+                mirrorCsB.getBlue() * krB * tracerAnswer.getBlue());
 
-  gman::Shading const mirrorA1 = gman::shade(mirrorAppA, point, cameraToWorld, nullptr, &tracer);
-  gman::Shading const mirrorB1 = gman::shade(mirrorAppB, point, cameraToWorld, nullptr, &tracer);
-  gman::Shading const mirrorA2 = gman::shade(mirrorAppA, point, cameraToWorld, nullptr, &tracer);
-  gman::Shading const mirrorB2 = gman::shade(mirrorAppB, point, cameraToWorld, nullptr, &tracer);
+  const auto mirrorA1 = gman::shade(mirrorAppA, point, cameraToWorld, nullptr, &tracer);
+  const auto mirrorB1 = gman::shade(mirrorAppB, point, cameraToWorld, nullptr, &tracer);
+  const auto mirrorA2 = gman::shade(mirrorAppA, point, cameraToWorld, nullptr, &tracer);
+  const auto mirrorB2 = gman::shade(mirrorAppB, point, cameraToWorld, nullptr, &tracer);
   check(colorNear(mirrorA1.Ci, wantMirrorA, kTol), "mirror: A's first interleaved Ci matches its own Kr");
   check(colorNear(mirrorB1.Ci, wantMirrorB, kTol), "mirror: B's first interleaved Ci matches its own Kr");
   check(colorNear(mirrorA2.Ci, wantMirrorA, kTol), "mirror: A's second interleaved Ci still matches its own Kr");
   check(colorNear(mirrorB2.Ci, wantMirrorB, kTol), "mirror: B's second interleaved Ci still matches its own Kr");
 
-  GMANColor const wantMatteA(matteCsA.getRed() * kaA, matteCsA.getGreen() * kaA, matteCsA.getBlue() * kaA);
-  GMANColor const wantMatteB(matteCsB.getRed() * kaB, matteCsB.getGreen() * kaB, matteCsB.getBlue() * kaB);
+  const auto wantMatteA = GMANColor(matteCsA.getRed() * kaA, matteCsA.getGreen() * kaA, matteCsA.getBlue() * kaA);
+  const auto wantMatteB = GMANColor(matteCsB.getRed() * kaB, matteCsB.getGreen() * kaB, matteCsB.getBlue() * kaB);
 
-  gman::Shading const matteA1 = gman::shade(matteAppA, point, cameraToWorld);
-  gman::Shading const matteB1 = gman::shade(matteAppB, point, cameraToWorld);
-  gman::Shading const matteA2 = gman::shade(matteAppA, point, cameraToWorld);
-  gman::Shading const matteB2 = gman::shade(matteAppB, point, cameraToWorld);
+  const auto matteA1 = gman::shade(matteAppA, point, cameraToWorld);
+  const auto matteB1 = gman::shade(matteAppB, point, cameraToWorld);
+  const auto matteA2 = gman::shade(matteAppA, point, cameraToWorld);
+  const auto matteB2 = gman::shade(matteAppB, point, cameraToWorld);
   check(colorNear(matteA1.Ci, wantMatteA, kTol), "matte: A's first interleaved Ci matches its own Ka");
   check(colorNear(matteB1.Ci, wantMatteB, kTol), "matte: B's first interleaved Ci matches its own Ka");
   check(colorNear(matteA2.Ci, wantMatteA, kTol), "matte: A's second interleaved Ci still matches its own Ka");
@@ -194,25 +194,25 @@ void checkInterleavedShading() {
 void checkLifetimeAndDestruction() {
   check(countingShaderLiveCount() == 0, "countingshader's live count starts at 0");
 
-  GMANColor const csA(0.2f, 0.4f, 0.6f);
-  GMANColor const csB(0.8f, 0.1f, 0.3f);
+  const auto csA = GMANColor(0.2f, 0.4f, 0.6f);
+  const auto csB = GMANColor(0.8f, 0.1f, 0.3f);
 
-  gman::Appearance appearanceA;
-  gman::Appearance appearanceB;
+  auto appearanceA = gman::Appearance();
+  auto appearanceB = gman::Appearance();
   {
-    GMANAttributes attrA;
-    GMANAttributes attrB;
+    auto attrA = GMANAttributes();
+    auto attrB = GMANAttributes();
     RtColor colorA = {csA.getRed(), csA.getGreen(), csA.getBlue()};
     RtColor colorB = {csB.getRed(), csB.getGreen(), csB.getBlue()};
     attrA.setColor(colorA);
     attrB.setColor(colorB);
 
-    GMANParameterList const emptyPl;
+    const auto emptyPl = GMANParameterList();
     attrA.setSurface("countingshader", emptyPl);
     attrB.setSurface("countingshader", emptyPl);
     check(countingShaderLiveCount() == 2, "the count is 2 after setSurface on two GMANAttributes");
 
-    GMANAttributes const copyOfAttrA(attrA); // AttributeBegin's own copy
+    const auto copyOfAttrA = GMANAttributes(attrA); // AttributeBegin's own copy
     check(countingShaderLiveCount() == 2, "copying a GMANAttributes leaves the count at 2");
 
     appearanceA = gman::appearanceOf(attrA);
@@ -220,16 +220,16 @@ void checkLifetimeAndDestruction() {
   }
   check(countingShaderLiveCount() == 2, "the count stays 2 once every GMANAttributes holding the shader is destroyed");
 
-  gman::SurfacePoint point;
+  auto point = gman::SurfacePoint();
   point.P = GMANPoint(0.0f, 0.0f, 0.0f);
   point.N = GMANNormal(0.0f, 0.0f, 1.0f);
   point.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
   point.I = GMANVector(0.0f, 0.0f, -1.0f);
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
-  GMANMatrix4 const cameraToWorld;
+  const auto cameraToWorld = GMANMatrix4();
 
-  gman::Shading const shadingA = gman::shade(appearanceA, point, cameraToWorld);
-  gman::Shading const shadingB = gman::shade(appearanceB, point, cameraToWorld);
+  const auto shadingA = gman::shade(appearanceA, point, cameraToWorld);
+  const auto shadingB = gman::shade(appearanceB, point, cameraToWorld);
   check(colorNear(shadingA.Ci, csA, kTol), "shading through the first Appearance returns its expected colour");
   check(colorNear(shadingB.Ci, csB, kTol), "shading through the second Appearance returns its expected colour");
 
@@ -241,11 +241,11 @@ void checkLifetimeAndDestruction() {
 // nodestroyshader defines GMANLoadShader but not GMANDestroyShader,
 // standing in for a plugin lacking the destroy entry point.
 void checkRefusalInProcess() {
-  bool threw = false;
-  RtInt code = 0;
-  std::string message;
+  auto threw = false;
+  auto code = RtInt{0};
+  auto message = std::string();
   try {
-    GMANLoadableShader const loader(gman::pluginFileName("nodestroyshader").c_str(), GMANParameterList());
+    const auto loader = GMANLoadableShader(gman::pluginFileName("nodestroyshader").c_str(), GMANParameterList());
   } catch (GMANError const& error) {
     threw = true;
     code = error.getCode();
@@ -255,12 +255,12 @@ void checkRefusalInProcess() {
   check(code == RIE_NOSHADER, "the thrown error carries RIE_NOSHADER");
   check(message.find("GMANDestroyShader") != std::string::npos, "the thrown error names GMANDestroyShader");
 
-  GMANAttributes attr;
-  GMANParameterList const emptyPl;
+  auto attr = GMANAttributes();
+  const auto emptyPl = GMANParameterList();
   attr.setSurface("nodestroyshader", emptyPl); // must throw nothing
   check(attr.getSurface(0.0) == nullptr, "setSurface leaves getSurface() null");
 
-  gman::Appearance const appearance = gman::appearanceOf(attr);
+  const auto appearance = gman::appearanceOf(attr);
   check(appearance.shader == gman::appearanceOf(GMANAttributes()).shader,
         "appearanceOf falls back to the default surface's instance");
 }

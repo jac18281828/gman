@@ -50,20 +50,20 @@ const std::string kScratchRib = "progress_override.rib";
 
 std::vector<int> percentsIn(std::string const& log, std::string const& noun = "rows") {
   const auto progressMark = " " + noun + "), ";
-  std::vector<int> percents;
-  std::size_t lineStart = 0;
+  auto percents = std::vector<int>();
+  auto lineStart = std::size_t{0};
   while (lineStart < log.size()) {
-    std::size_t lineEnd = log.find('\n', lineStart);
+    auto lineEnd = log.find('\n', lineStart);
     if (lineEnd == std::string::npos) {
       lineEnd = log.size();
     }
-    const std::string line = log.substr(lineStart, lineEnd - lineStart);
+    const auto line = log.substr(lineStart, lineEnd - lineStart);
     lineStart = lineEnd + 1;
-    const std::size_t mark = line.find("% (");
+    const auto mark = line.find("% (");
     if (mark == std::string::npos || line.find(progressMark) == std::string::npos) {
       continue;
     }
-    std::size_t digits = mark;
+    auto digits = mark;
     while (digits > 0 && line[digits - 1] >= '0' && line[digits - 1] <= '9') {
       --digits;
     }
@@ -73,8 +73,8 @@ std::vector<int> percentsIn(std::string const& log, std::string const& noun = "r
 }
 
 std::vector<int> wholePercentsOf(int total) {
-  std::vector<int> percents;
-  for (int done = 1; done <= total; ++done) {
+  auto percents = std::vector<int>();
+  for (auto done = 1; done <= total; ++done) {
     percents.push_back(done * 100 / total);
   }
   return percents;
@@ -83,35 +83,35 @@ std::vector<int> wholePercentsOf(int total) {
 std::vector<int> wholePercentsOfRows() { return wholePercentsOf(kRows); }
 
 std::string slurp(std::string const& path) {
-  std::ifstream in(path, std::ios::binary);
+  auto in = std::ifstream(path, std::ios::binary);
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 GMANRunResult renderIn(std::string const& gman, std::string const& renderer, std::string const& rib,
                        std::string const& workdir) {
   mkdir(workdir.c_str(), 0755);
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.workingDirectory = workdir;
   return runGman(gman, {"-r", renderer, rib}, options);
 }
 
 void checkRenderer(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
-  const std::string on = renderer + "-progress-on";
-  const std::string off = renderer + "-progress-off";
-  GMANRunResult const withOption = renderIn(gman, renderer, ribDir + "/progress.rib", on);
-  GMANRunResult const without = renderIn(gman, renderer, ribDir + "/progress_off.rib", off);
+  const auto on = renderer + "-progress-on";
+  const auto off = renderer + "-progress-off";
+  const auto withOption = renderIn(gman, renderer, ribDir + "/progress.rib", on);
+  const auto without = renderIn(gman, renderer, ribDir + "/progress_off.rib", off);
 
   check(withOption.exitStatus == 0, renderer + ": renders with the option");
   check(without.exitStatus == 0, renderer + ": renders without the option");
 
-  const std::vector<int> percents = percentsIn(withOption.output);
+  const auto percents = percentsIn(withOption.output);
   check(percents == wholePercentsOfRows(), renderer + ": one line per row, at each row's whole percent");
   check(withOption.output.find(kLastLine) != std::string::npos, renderer + ": the lines end at " + kLastLine);
   check(withOption.output.find(renderer + ": ") != std::string::npos, renderer + ": the lines name the renderer");
   check(percentsIn(without.output).empty(), renderer + ": no option, no progress line");
 
-  const std::string imageOn = slurp(on + "/progress.tif");
-  const std::string imageOff = slurp(off + "/progress.tif");
+  const auto imageOn = slurp(on + "/progress.tif");
+  const auto imageOff = slurp(off + "/progress.tif");
   check(!imageOn.empty() && imageOn == imageOff, renderer + ": the image is byte for byte the same either way");
 }
 
@@ -193,9 +193,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir> <renderer>...\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
-  for (int i = 3; i < argc; ++i) {
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
+  for (auto i = 3; i < argc; ++i) {
     const auto renderer = std::string{argv[i]};
     if (renderer != kZBuffer) {
       checkRenderer(gman, ribDir, renderer);

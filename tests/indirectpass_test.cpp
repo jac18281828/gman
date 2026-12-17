@@ -55,7 +55,7 @@ namespace {
 // memoized here.
 int constantIndirectLiveCount() {
   using LiveCountFn = int (*)();
-  static LiveCountFn const fn = []() -> LiveCountFn {
+  static const auto fn = []() -> LiveCountFn {
     auto* const handle = dlopen(gman::pluginFileName("constantindirect").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;

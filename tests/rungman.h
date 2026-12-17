@@ -71,7 +71,7 @@ namespace gmanrungmandetail {
 // capture, dropping the uncaptured stream on /dev/null. Async-signal-safe:
 // runs between fork and exec.
 inline void redirectChildStreams(int pipeWriteFd, GMANRunOptions::Capture capture) {
-  int const nullIn = open("/dev/null", O_RDONLY);
+  const auto nullIn = open("/dev/null", O_RDONLY);
   dup2(nullIn, STDIN_FILENO);
   close(nullIn);
 
@@ -82,14 +82,14 @@ inline void redirectChildStreams(int pipeWriteFd, GMANRunOptions::Capture captur
     break;
   case GMANRunOptions::Capture::stdoutOnly: {
     dup2(pipeWriteFd, STDOUT_FILENO);
-    int const nullOut = open("/dev/null", O_WRONLY);
+    const auto nullOut = open("/dev/null", O_WRONLY);
     dup2(nullOut, STDERR_FILENO);
     close(nullOut);
     break;
   }
   case GMANRunOptions::Capture::stderrOnly: {
     dup2(pipeWriteFd, STDERR_FILENO);
-    int const nullOut = open("/dev/null", O_WRONLY);
+    const auto nullOut = open("/dev/null", O_WRONLY);
     dup2(nullOut, STDOUT_FILENO);
     close(nullOut);
     break;
@@ -123,8 +123,8 @@ inline bool readUntilEofOrDeadline(int pipeReadFd, Clock::time_point deadline, b
         return false;
       }
       auto const remainingMs = std::chrono::duration_cast<std::chrono::milliseconds>(remaining).count();
-      pollfd pfd{pipeReadFd, POLLIN, 0};
-      int const rc = poll(&pfd, 1, static_cast<int>(remainingMs) + 1);
+      auto pfd = pollfd{pipeReadFd, POLLIN, 0};
+      const auto rc = poll(&pfd, 1, static_cast<int>(remainingMs) + 1);
       if (rc == 0) {
         return false;
       }
@@ -135,7 +135,7 @@ inline bool readUntilEofOrDeadline(int pipeReadFd, Clock::time_point deadline, b
         return true;
       }
     }
-    ssize_t const n = read(pipeReadFd, buf, sizeof(buf));
+    const auto n = read(pipeReadFd, buf, sizeof(buf));
     if (n > 0) {
       output.append(buf, static_cast<std::size_t>(n));
       continue;
@@ -159,7 +159,7 @@ enum class WaitOutcome { exited, timedOut, failed };
 inline WaitOutcome waitUntilExitOrDeadline(pid_t pid, Clock::time_point deadline, bool bounded, int& status) {
   if (!bounded) {
     for (;;) {
-      pid_t const r = waitpid(pid, &status, 0);
+      const auto r = waitpid(pid, &status, 0);
       if (r == pid) {
         return WaitOutcome::exited;
       }
@@ -170,7 +170,7 @@ inline WaitOutcome waitUntilExitOrDeadline(pid_t pid, Clock::time_point deadline
     }
   }
   for (;;) {
-    pid_t const r = waitpid(pid, &status, WNOHANG);
+    const auto r = waitpid(pid, &status, WNOHANG);
     if (r == pid) {
       return WaitOutcome::exited;
     }
@@ -184,7 +184,7 @@ inline WaitOutcome waitUntilExitOrDeadline(pid_t pid, Clock::time_point deadline
 // Kills and reaps pid, marking result timed out.
 inline GMANRunResult killAndReportTimeout(pid_t pid, GMANRunResult result) {
   kill(pid, SIGKILL);
-  int status = 0;
+  auto status = 0;
   waitpid(pid, &status, 0);
   result.timedOut = true;
   return result;
@@ -196,11 +196,11 @@ inline GMANRunResult runGman(std::string const& gman, std::vector<std::string> c
                              GMANRunOptions const& options = {}) {
   using namespace gmanrungmandetail;
 
-  GMANRunResult result;
+  auto result = GMANRunResult();
 
-  std::vector<char*> argv;
+  auto argv = std::vector<char*>();
   argv.push_back(const_cast<char*>(gman.c_str()));
-  for (std::string const& arg : args) {
+  for (auto const& arg : args) {
     argv.push_back(const_cast<char*>(arg.c_str()));
   }
   argv.push_back(nullptr);
@@ -210,7 +210,7 @@ inline GMANRunResult runGman(std::string const& gman, std::vector<std::string> c
     return result;
   }
 
-  pid_t const pid = fork();
+  const auto pid = fork();
   if (pid < 0) {
     close(pipeFds[0]);
     close(pipeFds[1]);
@@ -218,21 +218,21 @@ inline GMANRunResult runGman(std::string const& gman, std::vector<std::string> c
   }
 
   auto const deadline = Clock::now() + std::chrono::seconds(options.timeoutSeconds);
-  bool const bounded = options.timeoutSeconds > 0;
+  const auto bounded = options.timeoutSeconds > 0;
 
   if (pid == 0) {
     execChild(pipeFds[0], pipeFds[1], options.workingDirectory, options.capture, argv.data());
   }
   close(pipeFds[1]);
 
-  bool const readComplete = readUntilEofOrDeadline(pipeFds[0], deadline, bounded, result.output);
+  const auto readComplete = readUntilEofOrDeadline(pipeFds[0], deadline, bounded, result.output);
   close(pipeFds[0]);
 
   if (!readComplete) {
     return killAndReportTimeout(pid, result);
   }
 
-  int status = 0;
+  auto status = 0;
   switch (waitUntilExitOrDeadline(pid, deadline, bounded, status)) {
   case WaitOutcome::exited:
     if (WIFEXITED(status)) {

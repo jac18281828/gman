@@ -54,8 +54,8 @@ RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
 // memoized here.
 int countingImagerLiveCount() {
   using LiveCountFn = int (*)();
-  static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
+  static const auto fn = []() -> LiveCountFn {
+    auto* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -71,7 +71,7 @@ int countingImagerLiveCount() {
 // catches a raw imagerModule with an empty destructor leaking the outer's
 // own instance.
 void checkNestedOwnership() {
-  int const base = countingImagerLiveCount();
+  const auto base = countingImagerLiveCount();
 
   RiBegin(RI_NULL);
   check(countingImagerLiveCount() == base, "nested: no imager is loaded before RiImagerV");
@@ -96,7 +96,7 @@ void checkNestedOwnership() {
 // A nested call that fails to load resets only the copy's own reference,
 // leaving the outer scope's instance alone.
 void checkFailedNestedCallLeavesOuterAlone() {
-  int const base = countingImagerLiveCount();
+  const auto base = countingImagerLiveCount();
 
   RiBegin(RI_NULL);
   RiImagerV("countingimager", 0, nullptr, nullptr);
@@ -123,7 +123,7 @@ void checkFailedNestedCallLeavesOuterAlone() {
 // objects: replacing the imager in place is safe either way, but only a
 // shared_ptr frees the second instance once its one owner is destroyed.
 void checkReplacementNoNesting() {
-  int const base = countingImagerLiveCount();
+  const auto base = countingImagerLiveCount();
 
   RiBegin(RI_NULL);
   RiImagerV("countingimager", 0, nullptr, nullptr);

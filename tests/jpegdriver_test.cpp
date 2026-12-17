@@ -39,6 +39,8 @@
  */
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio> // jpeglib.h expects FILE already declared
 #include <cstdlib>
 #include <fstream>
@@ -58,13 +60,13 @@ namespace {
 // GMANHandleError prints to stdout (gmanerror.cpp's print()), so a caller
 // after a diagnostic reads the result's stdout-only output.
 GMANRunResult runGman(std::string const& gman, std::string const& rib) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.capture = GMANRunOptions::Capture::stdoutOnly;
   return ::runGman(gman, {rib}, options);
 }
 
 void writeFile(const std::string& path, const std::string& contents) {
-  std::ofstream out(path);
+  auto out = std::ofstream(path);
   out << contents;
 }
 
@@ -85,14 +87,14 @@ struct Image {
 };
 
 Image readJPEG(const std::string& path) {
-  Image img;
-  FILE* fp = std::fopen(path.c_str(), "rb");
+  auto img = Image();
+  auto* fp = std::fopen(path.c_str(), "rb");
   if (fp == nullptr) {
     return img;
   }
 
-  jpeg_decompress_struct cinfo;
-  jpeg_error_mgr jerr;
+  auto cinfo = jpeg_decompress_struct();
+  auto jerr = jpeg_error_mgr();
   cinfo.err = jpeg_std_error(&jerr);
   jpeg_create_decompress(&cinfo);
   jpeg_stdio_src(&cinfo, fp);
@@ -108,10 +110,10 @@ Image readJPEG(const std::string& path) {
   img.height = int(cinfo.output_height);
   img.rgb.resize(size_t(img.width) * img.height * 3);
 
-  const int rowStride = img.width * cinfo.output_components;
-  std::vector<unsigned char> row(rowStride);
+  const auto rowStride = img.width * cinfo.output_components;
+  auto row = std::vector<unsigned char>(rowStride);
   unsigned char* rowPtr[1];
-  int y = 0;
+  auto y = 0;
   while (cinfo.output_scanline < cinfo.output_height) {
     rowPtr[0] = row.data();
     jpeg_read_scanlines(&cinfo, rowPtr, 1);
@@ -127,16 +129,17 @@ Image readJPEG(const std::string& path) {
 }
 
 Image readTIFF(const std::string& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image();
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
-  uint32_t width = 0, height = 0;
+  auto width = std::uint32_t{0};
+  auto height = std::uint32_t{0};
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
 
-  std::vector<uint32_t> raster(size_t(width) * height);
+  auto raster = std::vector<std::uint32_t>(size_t(width) * height);
   if (!TIFFReadRGBAImageOriented(tif, width, height, raster.data(), ORIENTATION_TOPLEFT, 0)) {
     TIFFClose(tif);
     return img;
@@ -147,7 +150,7 @@ Image readTIFF(const std::string& path) {
   img.width = int(width);
   img.height = int(height);
   img.rgb.resize(size_t(width) * height * 3);
-  for (size_t i = 0; i < size_t(width) * height; ++i) {
+  for (auto i = std::size_t{0}; i < size_t(width) * height; ++i) {
     img.rgb[i * 3 + 0] = TIFFGetR(raster[i]);
     img.rgb[i * 3 + 1] = TIFFGetG(raster[i]);
     img.rgb[i * 3 + 2] = TIFFGetB(raster[i]);
@@ -162,9 +165,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
+  const auto gman = std::string(argv[1]);
 
-  const char* sceneTemplate = "Display \"%s\" \"file\" \"rgb\"\n"
+  auto const* sceneTemplate = "Display \"%s\" \"file\" \"rgb\"\n"
                               "Format 64 64 1\n"
                               "Projection \"perspective\" \"fov\" [45]\n"
                               "WorldBegin\n"
@@ -175,7 +178,7 @@ int main(int argc, char* argv[]) {
                               "AttributeEnd\n"
                               "WorldEnd\n";
 
-  char const* rgbaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
+  auto const* rgbaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
                                   "Format 64 64 1\n"
                                   "Projection \"perspective\" \"fov\" [45]\n"
                                   "WorldBegin\n"
@@ -201,11 +204,11 @@ int main(int argc, char* argv[]) {
   std::remove("jpegdriver.tif");
   check(runGman(gman, "jpegdriver_tif.rib").exitStatus == 0, "equivalent TIFF scene renders");
 
-  Image jpg = readJPEG("jpegdriver.jpg");
+  auto jpg = readJPEG("jpegdriver.jpg");
   check(jpg.ok, "JPEG decodes as well-formed");
   check(jpg.width == 64 && jpg.height == 64, "JPEG has the requested dimensions");
 
-  Image tif = readTIFF("jpegdriver.tif");
+  auto tif = readTIFF("jpegdriver.tif");
   check(tif.ok, "TIFF decodes as well-formed");
 
   if (jpg.ok && tif.ok && jpg.width == tif.width && jpg.height == tif.height) {
@@ -219,14 +222,14 @@ int main(int argc, char* argv[]) {
     // while still catching a real defect: a wrong axis, a swapped
     // channel, or a badly misplaced silhouette moves far more than a
     // thin edge band, closer to "most of the image differs."
-    const int tol = 24;
-    size_t mismatches = 0;
-    for (size_t i = 0; i < jpg.rgb.size(); ++i) {
+    const auto tol = 24;
+    auto mismatches = std::size_t{0};
+    for (auto i = std::size_t{0}; i < jpg.rgb.size(); ++i) {
       if (std::abs(int(jpg.rgb[i]) - int(tif.rgb[i])) > tol) {
         ++mismatches;
       }
     }
-    const double mismatchFraction = double(mismatches) / double(jpg.rgb.size());
+    const auto mismatchFraction = double(mismatches) / double(jpg.rgb.size());
     check(mismatchFraction < 0.10, "JPEG pixels are within tolerance of the equivalent TIFF render "
                                    "(fewer than 10% of channel samples exceed +-24/255)");
   }
@@ -235,7 +238,7 @@ int main(int argc, char* argv[]) {
   std::snprintf(scene, sizeof scene, rgbaSceneTemplate, "jpegdriver_rgba.jpg");
   writeFile("jpegdriver_rgba.rib", scene);
   std::remove("jpegdriver_rgba.jpg");
-  GMANRunResult const rgbaRun = runGman(gman, "jpegdriver_rgba.rib");
+  const auto rgbaRun = runGman(gman, "jpegdriver_rgba.rib");
   check(rgbaRun.exitStatus == 0, "a Display asking for \"rgba\" still exits 0");
   // gmanlog.cpp's screen sink writes a warning's raw text with no "GMAN
   // WARNING: " prefix (only its optional log file gets one), so this
@@ -243,7 +246,7 @@ int main(int argc, char* argv[]) {
   check(rgbaRun.output.find("JPEG cannot carry alpha or depth samples") != std::string::npos,
         "stdout names the mode JPEG cannot fully carry");
 
-  Image rgbaJpg = readJPEG("jpegdriver_rgba.jpg");
+  auto rgbaJpg = readJPEG("jpegdriver_rgba.jpg");
   check(rgbaJpg.ok, "the \"rgba\"-requested file still decodes as well-formed JPEG");
   check(rgbaJpg.width == 64 && rgbaJpg.height == 64, "the \"rgba\"-requested file has the requested dimensions");
 
@@ -251,7 +254,7 @@ int main(int argc, char* argv[]) {
   std::snprintf(scene, sizeof scene, sceneTemplate, "jpegdriver.bogus");
   writeFile("jpegdriver_bogus.rib", scene);
   std::remove("jpegdriver.bogus");
-  int const bogusExit = runGman(gman, "jpegdriver_bogus.rib").exitStatus;
+  const auto bogusExit = runGman(gman, "jpegdriver_bogus.rib").exitStatus;
   check(bogusExit != 0 && bogusExit != -1, "an unrecognized Display extension fails cleanly (not a crash)");
   check(!fileExists("jpegdriver.bogus"), "an unrecognized Display extension writes no file");
 
@@ -259,7 +262,7 @@ int main(int argc, char* argv[]) {
   // not silently report success ----
   std::snprintf(scene, sizeof scene, sceneTemplate, "nonexistent-dir/jpegdriver.jpg");
   writeFile("jpegdriver_unwritable.rib", scene);
-  GMANRunResult const unwritableRun = runGman(gman, "jpegdriver_unwritable.rib");
+  const auto unwritableRun = runGman(gman, "jpegdriver_unwritable.rib");
   check(unwritableRun.exitStatus != 0, "a Display path inside a nonexistent directory fails");
   check(unwritableRun.output.find("Unable to open output file") != std::string::npos,
         "the failure names \"Unable to open output file\"");

@@ -63,7 +63,7 @@
 namespace {
 
 GMANRunResult runCapturingOutput(std::string const& gman, std::string const& rib, int timeoutSeconds) {
-  GMANRunOptions options;
+  auto options = GMANRunOptions();
   options.timeoutSeconds = timeoutSeconds;
   return runGman(gman, {rib}, options);
 }
@@ -78,10 +78,10 @@ public:
   std::string capturedNote;
 
   RtVoid RiAttributeV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) override {
-    for (RtInt i = 0; i < n; ++i) {
+    for (auto i = RtInt{0}; i < n; ++i) {
       if (std::string(tokens[i]) == "note") {
         found = true;
-        RtToken* values = (RtToken*)parms[i];
+        auto* values = (RtToken*)parms[i];
         capturedNote = std::string(values[0]);
       }
     }
@@ -91,7 +91,7 @@ public:
 
 // Decodes one RIB string token through the tokenizer's public entry point.
 std::string decode(GMANRIBTokenize& tokenizer, std::string const& ribText) {
-  std::istringstream stream(ribText);
+  auto stream = std::istringstream(ribText);
   return tokenizer.getNext(stream).getString();
 }
 
@@ -135,13 +135,13 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string dir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto dir = std::string(argv[2]);
 
   // 1. An escaped quote inside a bracketed array does not close the
   // string early.
   {
-    GMANRunResult r = runCapturingOutput(gman, dir + "/string_escape.rib", 10);
+    auto r = runCapturingOutput(gman, dir + "/string_escape.rib", 10);
     check(!r.timedOut, "string_escape: does not hang (10s bound)");
     check(!r.crashed, "string_escape: does not crash");
     check(r.exitStatus == EXIT_SUCCESS, "string_escape: exits cleanly");
@@ -149,10 +149,10 @@ int main(int argc, char* argv[]) {
           "string_escape: no \"unterminated array\" anywhere in the output");
   }
   {
-    CapturingRenderMan renderMan;
-    const std::string rib = dir + "/string_escape.rib";
+    auto renderMan = CapturingRenderMan();
+    const auto rib = dir + "/string_escape.rib";
     {
-      GMANRIBParse parser(renderMan, rib.c_str());
+      auto parser = GMANRIBParse(renderMan, rib.c_str());
       parser.parse();
     }
     check(renderMan.found, "string_escape: \"note\" reaches RiAttributeV");
@@ -161,7 +161,7 @@ int main(int argc, char* argv[]) {
 
   // 2. Each row of the escape table decodes to its stated byte(s).
   {
-    GMANRIBTokenize tokenizer;
+    auto tokenizer = GMANRIBTokenize();
     check(decode(tokenizer, "\"\\n\"") == "\n", "table: \\n decodes to newline");
     check(decode(tokenizer, "\"\\r\"") == "\r", "table: \\r decodes to carriage return");
     check(decode(tokenizer, "\"\\t\"") == "\t", "table: \\t decodes to tab");
@@ -178,7 +178,7 @@ int main(int argc, char* argv[]) {
   // ending at the first non-octal character or the third digit, whichever
   // comes first.
   {
-    GMANRIBTokenize tokenizer;
+    auto tokenizer = GMANRIBTokenize();
     check(decode(tokenizer, "\"\\101\"") == "A", "octal: \\101 is 'A'");
     check(decode(tokenizer, "\"\\1013\"") == "A3", "octal: \\1013 is 'A' then a literal '3'");
     check(decode(tokenizer, "\"\\129\"") == "\n9", "octal: \\12 ends at the non-octal '9' that follows it");
@@ -188,7 +188,7 @@ int main(int argc, char* argv[]) {
   // 4. An unknown escape drops the backslash silently: the decoded
   // character, and no diagnostic on the way.
   {
-    GMANRIBTokenize tokenizer;
+    auto tokenizer = GMANRIBTokenize();
     std::string captured = captureStdout(
         [](GMANRIBTokenize& t, std::string const& text) {
           std::istringstream stream(text);
@@ -202,10 +202,10 @@ int main(int argc, char* argv[]) {
   // 4b. A truncated octal escape at end of input is clean: no throw, no
   // hang, no read past the end -- exactly like a bare trailing backslash.
   {
-    GMANRIBTokenize tokenizer;
-    bool threw = false;
+    auto tokenizer = GMANRIBTokenize();
+    auto threw = false;
     try {
-      std::istringstream stream("\"\\1");
+      auto stream = std::istringstream("\"\\1");
       tokenizer.getNext(stream);
     } catch (...) {
       threw = true;
@@ -214,7 +214,7 @@ int main(int argc, char* argv[]) {
 
     threw = false;
     try {
-      std::istringstream stream("\"\\10");
+      auto stream = std::istringstream("\"\\10");
       tokenizer.getNext(stream);
     } catch (...) {
       threw = true;

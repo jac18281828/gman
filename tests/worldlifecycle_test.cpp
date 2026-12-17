@@ -87,7 +87,7 @@ void sphere(GMANRenderManImpl& renderMan) { renderMan.RiSphereV(1.0f, -1.0f, 1.0
 
 void worldBlockOfSpheres(GMANRenderManImpl& renderMan, int spheres) {
   renderMan.RiWorldBegin();
-  for (int i = 0; i < spheres; ++i) {
+  for (auto i = 0; i < spheres; ++i) {
     sphere(renderMan);
   }
   renderMan.RiWorldEnd();
@@ -154,7 +154,7 @@ void testPrimitivesOutsideAWorldAreIgnored() {
   check(!threw, "L3: a primitive outside a world block throws nothing");
   check(recorded.size() == 3, "L3: the handler sees exactly three reports, one per ignored sphere");
   auto expectedReports = true;
-  for (RecordedError const& error : recorded) {
+  for (auto const& error : recorded) {
     expectedReports = expectedReports && error.code == RIE_ILLSTATE && error.severity == RIE_WARNING &&
                       error.message == ignoredMessage;
   }

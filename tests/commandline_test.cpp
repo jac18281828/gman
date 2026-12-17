@@ -27,7 +27,6 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -64,7 +63,7 @@ std::optional<std::string> const noRenderer;
 std::string versionText() { return "gman test\ndrivers: tiff"; }
 
 Arguments withProgramName(Arguments const& arguments) {
-  Arguments argv{"gman"};
+  auto argv = Arguments{"gman"};
   argv.insert(argv.end(), arguments.begin(), arguments.end());
   return argv;
 }
@@ -72,8 +71,8 @@ Arguments withProgramName(Arguments const& arguments) {
 Parsed parse(Arguments const& arguments) { return gman::parseCommandLine(withProgramName(arguments), versionText); }
 
 std::string describe(Arguments const& arguments) {
-  std::string text = "gman";
-  for (std::string const& argument : arguments) {
+  auto text = std::string("gman");
+  for (auto const& argument : arguments) {
     text += " '" + argument + "'";
   }
   return text;
@@ -81,8 +80,8 @@ std::string describe(Arguments const& arguments) {
 
 void expectRun(Arguments const& arguments, GMANLogLevel level, bool writeLog,
                std::optional<std::string> const& renderer, Arguments const& files) {
-  Parsed const parsed = parse(arguments);
-  CommandLine const* const run = std::get_if<CommandLine>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const run = std::get_if<CommandLine>(&parsed);
   check(run != nullptr && run->level == level && run->writeLog == writeLog && run->renderer == renderer &&
             run->files == files,
         describe(arguments) + " renders " + describe(files) + " at level " + std::to_string(static_cast<int>(level)) +
@@ -91,36 +90,36 @@ void expectRun(Arguments const& arguments, GMANLogLevel level, bool writeLog,
 }
 
 void expectBitDepth(Arguments const& arguments, std::optional<int> bitDepth) {
-  Parsed const parsed = parse(arguments);
-  CommandLine const* const run = std::get_if<CommandLine>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const run = std::get_if<CommandLine>(&parsed);
   check(run != nullptr && run->bitDepth == bitDepth && run->files == Arguments{"a.rib"},
         describe(arguments) + " parses to " + (bitDepth ? "bit depth " + std::to_string(*bitDepth) : "no bit depth"));
 }
 
 void expectHelp(Arguments const& arguments) {
-  Parsed const parsed = parse(arguments);
-  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const leave = std::get_if<CommandLineExit>(&parsed);
   check(leave != nullptr && leave->status == 0 && leave->err.empty() && !leave->out.empty(),
         describe(arguments) + " prints help to stdout and exits 0");
 }
 
 void expectVersion(Arguments const& arguments) {
-  Parsed const parsed = parse(arguments);
-  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const leave = std::get_if<CommandLineExit>(&parsed);
   check(leave != nullptr && leave->status == 0 && leave->err.empty() && leave->out == versionText() + "\n",
         describe(arguments) + " prints the version to stdout and exits 0");
 }
 
 void expectUsageError(Arguments const& arguments) {
-  Parsed const parsed = parse(arguments);
-  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const leave = std::get_if<CommandLineExit>(&parsed);
   check(leave != nullptr && leave->status != 0 && leave->out.empty() && !leave->err.empty(),
         describe(arguments) + " reports a usage error on stderr and exits non-zero");
 }
 
 void expectUnexpected(Arguments const& arguments, std::string const& token) {
-  Parsed const parsed = parse(arguments);
-  CommandLineExit const* const leave = std::get_if<CommandLineExit>(&parsed);
+  const auto parsed = parse(arguments);
+  auto const* const leave = std::get_if<CommandLineExit>(&parsed);
   check(leave != nullptr && leave->status != 0 && leave->out.empty() && leave->err.find(token) != std::string::npos,
         describe(arguments) + " names '" + token + "' as the unexpected argument");
 }
@@ -132,8 +131,8 @@ void checkFiles() {
 }
 
 void checkLevels() {
-  for (LevelFlag const& flag : levelFlags) {
-    for (std::string_view const name : {flag.shortName, flag.longName}) {
+  for (auto const& flag : levelFlags) {
+    for (const auto name : {flag.shortName, flag.longName}) {
       expectRun({std::string(name), "a.rib"}, flag.level, noLog, noRenderer, {"a.rib"});
     }
   }
@@ -237,16 +236,15 @@ void checkHelp() {
   expectHelp({"--help"});
   expectHelp({"-h", "-x"});
 
-  Parsed const none = parse({});
-  Parsed const help = parse({"-h"});
-  CommandLineExit const* const noneExit = std::get_if<CommandLineExit>(&none);
-  CommandLineExit const* const helpExit = std::get_if<CommandLineExit>(&help);
+  const auto none = parse({});
+  const auto help = parse({"-h"});
+  auto const* const noneExit = std::get_if<CommandLineExit>(&none);
+  auto const* const helpExit = std::get_if<CommandLineExit>(&help);
   check(noneExit != nullptr && helpExit != nullptr && noneExit->out == helpExit->out,
         "no arguments prints what -h prints");
 
-  for (std::string_view const flag :
-       {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error", "--quiet", "--log-file",
-        "--renderer", "--radiosity", "--progress", "--bit-depth"}) {
+  for (const auto flag : {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error", "--quiet",
+                          "--log-file", "--renderer", "--radiosity", "--progress", "--bit-depth"}) {
     check(helpExit != nullptr && helpExit->out.find(flag) != std::string::npos, "-h lists " + std::string(flag));
   }
 }
@@ -274,10 +272,10 @@ void checkUsageErrors() {
 }
 
 void checkEmptyArgv() {
-  Parsed const alone = parse({});
-  Parsed const empty = gman::parseCommandLine({}, versionText);
-  CommandLineExit const* const aloneExit = std::get_if<CommandLineExit>(&alone);
-  CommandLineExit const* const emptyExit = std::get_if<CommandLineExit>(&empty);
+  const auto alone = parse({});
+  const auto empty = gman::parseCommandLine({}, versionText);
+  auto const* const aloneExit = std::get_if<CommandLineExit>(&alone);
+  auto const* const emptyExit = std::get_if<CommandLineExit>(&empty);
   check(aloneExit != nullptr && emptyExit != nullptr && aloneExit->status == emptyExit->status &&
             aloneExit->out == emptyExit->out && aloneExit->err == emptyExit->err,
         "an empty argv acts as the program name alone");

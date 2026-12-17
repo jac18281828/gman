@@ -43,14 +43,14 @@
 namespace {
 
 std::string readFile(const std::string& path) {
-  std::ifstream in(path, std::ios::binary);
-  std::ostringstream contents;
+  auto in = std::ifstream(path, std::ios::binary);
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
 
 int countOccurrences(const std::string& haystack, const std::string& needle) {
-  int count = 0;
+  auto count = 0;
   for (auto at = haystack.find(needle); at != std::string::npos; at = haystack.find(needle, at + needle.size())) {
     ++count;
   }
@@ -90,7 +90,7 @@ void testNoDeadlock() {
   setLogFile("log_basic.log");
   warning("{} {}", "alpha", 42);
 
-  const std::string contents = readFile("log_basic.log");
+  const auto contents = readFile("log_basic.log");
   check(contents.find("GMAN WARNING: alpha 42") != std::string::npos,
         "setLogFile returns and a following warning lands in the file");
 }
@@ -115,8 +115,8 @@ void testBothOutputsSeeMessage() {
   close(savedStdout);
   setScreenOutput(false);
 
-  const std::string logContents = readFile("log_both.log");
-  const std::string screenContents = readFile("log_both.screen");
+  const auto logContents = readFile("log_both.log");
+  const auto screenContents = readFile("log_both.screen");
   check(logContents.find("both outputs see this line") != std::string::npos, "the log file sees the message");
   check(screenContents.find("both outputs see this line") != std::string::npos, "stdout sees the message");
 }
@@ -129,7 +129,7 @@ void testOneNewline() {
   setLogFile("log_newline.log");
   info("line\n");
 
-  const std::string contents = readFile("log_newline.log");
+  const auto contents = readFile("log_newline.log");
   check(contents.find("GMAN INFO: line\n\n") == std::string::npos, "info(\"line\\n\") leaves no blank line after it");
   check(contents.find("GMAN INFO: line\n") != std::string::npos,
         "info(\"line\\n\") lands with exactly one trailing newline");
@@ -156,13 +156,13 @@ void testConcurrentLinesStayWhole() {
   setLogLevel(LOGLVL_DEBUG);
   setScreenOutput(false);
 
-  constexpr int kThreads = 8;
-  constexpr int kPerThread = 1000;
+  constexpr auto kThreads = 8;
+  constexpr auto kPerThread = 1000;
 
-  std::vector<std::thread> threads;
-  for (int t = 0; t < kThreads; ++t) {
+  auto threads = std::vector<std::thread>();
+  for (auto t = 0; t < kThreads; ++t) {
     threads.emplace_back([t] {
-      for (int i = 0; i < kPerThread; ++i) {
+      for (auto i = 0; i < kPerThread; ++i) {
         warning("worker {} line {}", t, i);
       }
     });
@@ -171,15 +171,15 @@ void testConcurrentLinesStayWhole() {
     th.join();
   }
 
-  const std::string contents = readFile("log_concurrent.log");
-  std::istringstream lines(contents);
-  std::string line;
-  int total = 0;
-  int malformed = 0;
+  const auto contents = readFile("log_concurrent.log");
+  auto lines = std::istringstream(contents);
+  auto line = std::string();
+  auto total = 0;
+  auto malformed = 0;
   while (std::getline(lines, line)) {
     ++total;
-    int worker = -1;
-    int index = -1;
+    auto worker = -1;
+    auto index = -1;
     if (std::sscanf(line.c_str(), "GMAN WARNING: worker %d line %d", &worker, &index) != 2) {
       ++malformed;
     }

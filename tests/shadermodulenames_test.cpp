@@ -62,8 +62,8 @@ void resetRecorded() {
 // here.
 int countingImagerLiveCount() {
   using LiveCountFn = int (*)();
-  static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
+  static const auto fn = []() -> LiveCountFn {
+    auto* const handle = dlopen(gman::pluginFileName("countingimager").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -78,8 +78,8 @@ int countingImagerLiveCount() {
 // memoized here.
 int countingVolumeLiveCount() {
   using LiveCountFn = int (*)();
-  static LiveCountFn const fn = []() -> LiveCountFn {
-    void* const handle = dlopen(gman::pluginFileName("countingvolume").c_str(), RTLD_LAZY);
+  static const auto fn = []() -> LiveCountFn {
+    auto* const handle = dlopen(gman::pluginFileName("countingvolume").c_str(), RTLD_LAZY);
     if (handle == nullptr) {
       return nullptr;
     }
@@ -92,10 +92,10 @@ int countingVolumeLiveCount() {
 // verbatim in its report. ----
 
 void checkSurfaceUnchanged() {
-  GMANParameterList const emptyPl;
+  const auto emptyPl = GMANParameterList();
 
   {
-    GMANAttributes attr;
+    auto attr = GMANAttributes();
     resetRecorded();
     attr.setSurface("nosuchshader", emptyPl);
     check(lastMessage.rfind("Surface \"nosuchshader\" failed to load: ", 0) == 0,
@@ -103,7 +103,7 @@ void checkSurfaceUnchanged() {
     check(attr.getSurface(0.0) == nullptr, "Surface \"nosuchshader\": getSurface is null");
   }
   {
-    GMANAttributes attr;
+    auto attr = GMANAttributes();
     resetRecorded();
     attr.setSurface("gmanzbuffer", emptyPl);
     check(lastMessage == "Surface \"gmanzbuffer\" failed to load: Loadable module missing shader.",
@@ -111,7 +111,7 @@ void checkSurfaceUnchanged() {
     check(attr.getSurface(0.0) == nullptr, "Surface \"gmanzbuffer\": getSurface is null");
   }
   {
-    GMANAttributes attr;
+    auto attr = GMANAttributes();
     resetRecorded();
     attr.setSurface("notasurface", emptyPl);
     check(lastMessage == "Surface \"notasurface\" failed to load: Specified surface shader is not a surface shader.",
@@ -119,7 +119,7 @@ void checkSurfaceUnchanged() {
     check(attr.getSurface(0.0) == nullptr, "Surface \"notasurface\": getSurface is null");
   }
   {
-    GMANAttributes attr;
+    auto attr = GMANAttributes();
     resetRecorded();
     attr.setSurface("plastic.so", emptyPl);
     check(lastMessage.rfind("Surface \"plastic.so\" failed to load: ", 0) == 0,
@@ -145,7 +145,7 @@ struct KindFixture {
 
 KindFixture displacementFixture() {
   auto attr = std::make_shared<GMANAttributes>();
-  KindFixture kind;
+  auto kind = KindFixture();
   kind.requestName = "Displacement";
   kind.successName = "identitydisplacement";
   kind.setter = [attr](std::string const& name) { attr->setDisplacement(name, GMANParameterList()); };
@@ -155,7 +155,7 @@ KindFixture displacementFixture() {
 
 KindFixture atmosphereFixture() {
   auto attr = std::make_shared<GMANAttributes>();
-  KindFixture kind;
+  auto kind = KindFixture();
   kind.requestName = "Atmosphere";
   kind.successName = "countingvolume";
   kind.setter = [attr](std::string const& name) { attr->setAtmosphere(name, GMANParameterList()); };
@@ -166,7 +166,7 @@ KindFixture atmosphereFixture() {
 
 KindFixture interiorFixture() {
   auto attr = std::make_shared<GMANAttributes>();
-  KindFixture kind;
+  auto kind = KindFixture();
   kind.requestName = "Interior";
   kind.successName = "notasurface";
   kind.setter = [attr](std::string const& name) { attr->setInterior(name, GMANParameterList()); };
@@ -176,7 +176,7 @@ KindFixture interiorFixture() {
 
 KindFixture exteriorFixture() {
   auto attr = std::make_shared<GMANAttributes>();
-  KindFixture kind;
+  auto kind = KindFixture();
   kind.requestName = "Exterior";
   kind.successName = "notasurface";
   kind.setter = [attr](std::string const& name) { attr->setExterior(name, GMANParameterList()); };
@@ -186,7 +186,7 @@ KindFixture exteriorFixture() {
 
 KindFixture imagerFixture() {
   auto opt = std::make_shared<GMANOptions>();
-  KindFixture kind;
+  auto kind = KindFixture();
   kind.requestName = "Imager";
   kind.successName = "countingimager";
   kind.setter = [opt](std::string const& name) { opt->setImager(name, GMANParameterList()); };
@@ -201,7 +201,7 @@ KindFixture imagerFixture() {
 void checkFailure(KindFixture const& kind, std::string const& name, std::string const& tag,
                   std::string const& mustContain = "") {
   resetRecorded();
-  bool threw = false;
+  auto threw = false;
   try {
     kind.setter(name);
   } catch (...) {
@@ -222,7 +222,7 @@ void checkFailure(KindFixture const& kind, std::string const& name, std::string 
 }
 
 void checkDotSoNotSniffed(KindFixture const& kind) {
-  std::string const doubled = kind.successName + ".so";
+  const auto doubled = kind.successName + ".so";
   checkFailure(kind, doubled, "a name already ending in .so");
   check(lastMessage.find("did you mean") == std::string::npos,
         kind.requestName + " \"" + doubled + "\": the message suggests nothing");
@@ -232,7 +232,7 @@ void checkDotSoNotSniffed(KindFixture const& kind) {
 
 void checkSuccessThenReset(KindFixture const& kind) {
   resetRecorded();
-  bool threw = false;
+  auto threw = false;
   try {
     kind.setter(kind.successName);
   } catch (...) {
@@ -246,7 +246,7 @@ void checkSuccessThenReset(KindFixture const& kind) {
   }
 
   resetRecorded();
-  bool resetThrew = false;
+  auto resetThrew = false;
   try {
     kind.setter("nosuchshader");
   } catch (...) {
@@ -267,7 +267,7 @@ void checkKind(std::function<KindFixture()> const& makeFixture, std::string cons
   checkFailure(makeFixture(), "gmanzbuffer", "opens, no shader");
   checkFailure(makeFixture(), "nodestroyshader", "missing GMANDestroyShader", "GMANDestroyShader");
   {
-    KindFixture const kind = makeFixture();
+    const auto kind = makeFixture();
     checkFailure(kind, RI_MATTE, "wrong type");
     if (!wrongTypeExactMessage.empty()) {
       check(lastMessage == wrongTypeExactMessage, kind.requestName + " wrong type: the message matches exactly");
@@ -286,7 +286,7 @@ void checkLightSourceWrongType() {
       gman::resolveLoadableShader("LightSource", "matte", GMANParameterList(), GMANShader::LIGHTSOURCE);
   check(resolved == nullptr, "LightSource wrong type: nothing resolves");
   check(lastCode == RIE_NOSHADER && lastSeverity == RIE_ERROR, "LightSource wrong type: RIE_NOSHADER at RIE_ERROR");
-  std::string const ending = "is not a light source shader.";
+  const auto ending = std::string("is not a light source shader.");
   check(lastMessage.size() >= ending.size() &&
             lastMessage.compare(lastMessage.size() - ending.size(), ending.size(), ending) == 0,
         "LightSource wrong type: the message names a light source");
