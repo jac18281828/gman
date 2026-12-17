@@ -1166,6 +1166,25 @@ the centre of the square is `Kd * Cs * Cl * cos`: 48.96, 36.72 and 24.48 of 255 
 The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentsheenhighlight_test.cpp`. Not third-party.
 
+## textures/
+
+Small pictures that scenes in this directory read. A scene names a texture by its path from the repository root, as
+`samples/vase.rib` names `samples/floor16.tif`. gman opens a texture relative to its working directory, and a run
+starts at the repository root. Each picture is uncompressed baseline TIFF, at most 64 x 64 texels and 32 KB, the
+lat-long picture at most 128 x 64, and the directory holds under 128 KB. A scene that makes a texture from one of them
+writes the result into its working directory, and the result is never committed. Not third-party.
+
+| File | Content | Size | Encoding |
+|---|---|---|---|
+| `diffuse_checker.tif` | 8 x 8 checker of warm yellow and deep blue cells, a red cell at the top left and a green cell at the top right | 64 x 64 | 8-bit RGB |
+| `diffuse_stripes.tif` | diagonal stripes of magenta, teal and cream | 64 x 64 | 8-bit RGB |
+| `opacity_polka.tif` | opaque field with a 4 x 4 grid of transparent dots | 64 x 64 | 8-bit greyscale |
+| `normal_bumps.tif` | tangent-space normals of a 4 x 4 grid of round bumps on a flat field | 64 x 64 | 16-bit RGB |
+| `environment_latlong.tif` | lat-long sky with a sun disc and six colored longitude bands above a two-tone checker ground | 128 x 64 | 8-bit RGB |
+
+The two 8-bit RGB pictures reach `decodeEightBit`, the greyscale picture reaches its greyscale conversion and the 16-bit
+picture reaches `decodeFullDepth`, all in `libgman/gmantiff.cpp`.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
