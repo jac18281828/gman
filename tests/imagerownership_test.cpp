@@ -48,7 +48,7 @@ RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
 }
 
 // countingimager is a plugin that GMANOptions::setImager loads at runtime,
-// so its own live-count function is resolved the same way:
+// so its live-count function is resolved the same way:
 // gman::openModule (idempotent: the plugin may already be loaded) then
 // gman::findSymbol, once, memoized here. The handle is never closed.
 int countingImagerLiveCount() {

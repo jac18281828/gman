@@ -56,7 +56,7 @@ void resetRecorded() {
 }
 
 // countingimager is a plugin, loaded at runtime by GMANOptions::setImager
-// and not linked into this binary, so its own live-count function is
+// and not linked into this binary, so its live-count function is
 // resolved the same way: gman::openModule (idempotent) then
 // gman::findSymbol, once, memoized here. The handle is never closed.
 int countingImagerLiveCount() {

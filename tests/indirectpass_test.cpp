@@ -49,7 +49,7 @@
 namespace {
 
 // constantindirect is a plugin that gman::loadIndirectPass loads at runtime,
-// so its own live-count function is resolved the same way:
+// so its live-count function is resolved the same way:
 // gman::openModule (idempotent: the plugin may already be loaded) then
 // gman::findSymbol, once, memoized here. The handle is never closed.
 int constantIndirectLiveCount() {
