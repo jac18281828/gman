@@ -193,7 +193,7 @@ RtFloat bilerpCorner(double u, double v, RtFloat c00, RtFloat c10, RtFloat c01, 
 // faceNormal turned to N's side, as gman::hitSurfacePoint turns a ray hit's.
 gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal const& shadingNormal,
                                       GMANNormal const& faceNormal, RtFloat u, RtFloat v, RtFloat s, RtFloat t) {
-  GMANVector const& face = faceNormal;
+  auto const& face = static_cast<GMANVector const&>(faceNormal);
   const auto geometric = face.dot(shadingNormal) < (RtFloat)0.0 ? -face : face;
   auto point = gman::SurfacePoint();
   point.P = location;

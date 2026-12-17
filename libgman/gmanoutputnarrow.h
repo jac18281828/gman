@@ -43,10 +43,10 @@ namespace gman {
 inline std::uint16_t quantizedSample(GMANColor::ColorSampleType v, GMANQuantize const& quantize, RtFloat xi) {
   static_assert(GMANColor::hasFloatingPointSamples, "quantizing designed for normalized floating point math");
 
-  const double value = std::isnan(v) ? 0.0 : static_cast<double>(v);
-  const double rounded = std::floor(static_cast<double>(quantize.one) * value + 0.5 +
-                                    static_cast<double>(quantize.ditheramplitude) * static_cast<double>(xi));
-  const double clamped = std::clamp(rounded, static_cast<double>(quantize.min), static_cast<double>(quantize.max));
+  const auto value = std::isnan(v) ? 0.0 : static_cast<double>(v);
+  const auto rounded = std::floor(static_cast<double>(quantize.one) * value + 0.5 +
+                                  static_cast<double>(quantize.ditheramplitude) * static_cast<double>(xi));
+  const auto clamped = std::clamp(rounded, static_cast<double>(quantize.min), static_cast<double>(quantize.max));
   return static_cast<std::uint16_t>(clamped);
 }
 
