@@ -327,7 +327,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {
+constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace lambertLobe
@@ -355,7 +355,7 @@ GMANColor diffuseTransmittance(Lobe const& lobe) { return lobe.weight; }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {
+constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, oppositeSide};
 
 } // namespace diffuseTransmissionLobe
@@ -409,7 +409,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {
+constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace ggxLobe
@@ -434,7 +434,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return blackColor(); }
 
 RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
 
-constexpr LobeAnswers answers = {
+constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
 
 } // namespace mirrorLobe
@@ -491,7 +491,7 @@ RtFloat selectionWeight(Lobe const& lobe) {
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
 }
 
-constexpr LobeAnswers answers = {
+constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
 
 } // namespace dielectricLobe

@@ -817,7 +817,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     const auto hitFound = bvh.nearestHit(state.ray, hit, hitPrimitive);
     if (k == 0 && hitFound) {
       state.result.hasFirstHit = true;

@@ -133,7 +133,7 @@ std::vector<std::size_t> nodeGroupRoots(GMANRadiosityMesh const& mesh, double la
     parent[node] = node;
   }
   for (auto i = std::size_t{0}; i < count; ++i) {
-    for (std::size_t j = i + 1; j < count && order[j].first - order[i].first <= window; ++j) {
+    for (auto j = i + 1; j < count && order[j].first - order[i].first <= window; ++j) {
       if (mesh.sameNode(order[i].second, order[j].second)) {
         gman::uniteGroups(parent, order[i].second, order[j].second);
       }
@@ -170,7 +170,7 @@ std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vec
       auto sum = std::array<double, 3>{0, 0, 0};
       for (const auto element : members) {
         auto const& value = indirect[2 * element + side];
-        double const area = areas[element];
+        const auto area = double{areas[element]};
         weight += area;
         sum[0] += area * value.getRed();
         sum[1] += area * value.getGreen();
@@ -499,10 +499,18 @@ struct RadiositySampleContribution {
 bool sampleFormFactorContribution(GMANRayOccluder const& occluder, gman::RadiosityReceiver const& receiver,
                                   gman::RadiositySample const& sample, double shootingSign, double receiverScale,
                                   RadiositySampleContribution& contribution) {
-  double const rx = receiver.P.getX(), ry = receiver.P.getY(), rz = receiver.P.getZ();
-  double const nx = receiver.N.getX(), ny = receiver.N.getY(), nz = receiver.N.getZ();
-  double const sx = sample.P.getX(), sy = sample.P.getY(), sz = sample.P.getZ();
-  double dx = sx - rx, dy = sy - ry, dz = sz - rz;
+  const auto rx = double{receiver.P.getX()};
+  const auto ry = double{receiver.P.getY()};
+  const auto rz = double{receiver.P.getZ()};
+  const auto nx = double{receiver.N.getX()};
+  const auto ny = double{receiver.N.getY()};
+  const auto nz = double{receiver.N.getZ()};
+  const auto sx = double{sample.P.getX()};
+  const auto sy = double{sample.P.getY()};
+  const auto sz = double{sample.P.getZ()};
+  auto dx = sx - rx;
+  auto dy = sy - ry;
+  auto dz = sz - rz;
   const auto distanceSquared = dx * dx + dy * dy + dz * dz;
   if (distanceSquared <= 0) {
     return false;
@@ -530,7 +538,7 @@ bool sampleFormFactorContribution(GMANRayOccluder const& occluder, gman::Radiosi
       occluder.transmission(light, receiver.P, direction, receiver.N, (RtFloat)std::fmax(distance - clearance, 0.0),
                             receiver.surfaceMagnitude);
 
-  double const weight = sample.weight;
+  const auto weight = double{sample.weight};
   const auto geometric = weight * std::fabs(cosReceiver) * cosShooter / (std::numbers::pi * distanceSquared + weight);
   contribution.red = geometric * transmission.getRed();
   contribution.green = geometric * transmission.getGreen();

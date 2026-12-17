@@ -143,7 +143,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
   for (auto layer = 0; layer < kMaxCompositeLayers; ++layer) {
     const auto shadowRay = GMANRay(origin, wi, RI_EPSILON, remaining);
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!bvh.nearestHit(shadowRay, hit, hitPrimitive)) {
       return result;
     }
@@ -183,7 +183,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
   // leak of light through a wall deeper than the cap.
   const auto capRay = GMANRay(origin, wi, RI_EPSILON, remaining);
   auto capHit = GMANHit();
-  GMANRayPrimitive const* capPrimitive = nullptr;
+  auto const* capPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   if (bvh.nearestHit(capRay, capHit, capPrimitive)) {
     const auto black = GMANColor(0.0f, 0.0f, 0.0f);
     return {black, black};
@@ -242,7 +242,7 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
     }
     const auto shadowRay = GMANRay(origin, towardLight, RI_EPSILON, remaining);
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!bvh.nearestHit(shadowRay, hit, hitPrimitive)) {
       break;
     }

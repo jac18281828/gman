@@ -300,7 +300,7 @@ bool solutionsBitwiseEqual(GMANRadiositySolution const& a, GMANRadiositySolution
       a.getShotCount() != b.getShotCount()) {
     return false;
   }
-  for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+  for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
     for (auto e = std::size_t{0}; e < a.getElementCount(); ++e) {
       if (!bitwiseEqual(a.getDirect(e, side), b.getDirect(e, side)) ||
           !bitwiseEqual(a.getIrradiance(e, side), b.getIrradiance(e, side)) ||
@@ -721,7 +721,7 @@ template <class Curve> std::vector<gman::WideReal> unshotCurve(std::size_t shots
 }
 
 void testPredictedShots() {
-  constexpr gman::WideReal target = GMANRadiositySolver::kConvergence;
+  constexpr auto target = gman::WideReal{GMANRadiositySolver::kConvergence};
 
   const auto powerLaw = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kPowerLawExponent); });
   const auto powerLawPrediction = gman::predictedShotsToConverge(powerLaw, target);
@@ -815,7 +815,7 @@ void testNoDirectPower() {
   auto everyIndirectZero = true;
   for (auto e = std::size_t{0}; e < count; ++e) {
     litDirect = GMANMax(litDirect, (double)solution.getDirect(e, lit).getRed());
-    for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       everyHEqualsHd = everyHEqualsHd && bitwiseEqual(solution.getDirect(e, side), solution.getIrradiance(e, side));
       auto const& indirect = solution.getIndirect(e, side);
       everyIndirectZero =
@@ -825,7 +825,7 @@ void testNoDirectPower() {
 
   auto everyNodeIndirectZero = true;
   for (auto n = std::size_t{0}; n < mesh.getNodeCount(); ++n) {
-    for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       auto const& nodeIndirect = solution.getNodeIndirect(n, side);
       everyNodeIndirectZero = everyNodeIndirectZero && nodeIndirect.getRed() == 0 && nodeIndirect.getGreen() == 0 &&
                               nodeIndirect.getBlue() == 0;
@@ -1132,7 +1132,7 @@ TimedSolve timedSolve(Enclosure const& enclosure, RtInt workers) {
 
 bool hasNonzeroIndirect(GMANRadiositySolution const& solution) {
   for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
-    for (GMANRadiositySide const side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       auto const& indirect = solution.getIndirect(e, side);
       if (indirect.getRed() != 0 || indirect.getGreen() != 0 || indirect.getBlue() != 0) {
         return true;
