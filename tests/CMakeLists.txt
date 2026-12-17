@@ -5620,8 +5620,9 @@ set_tests_properties(helperscan PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# GMANMin, GMANMax and GMANClamp drop a NaN operand for float and double, as
-# fmin and fmax do, and follow the standard library for every other type. See
+# GMANMin and GMANMax take two or more operands of one type. GMANMin, GMANMax
+# and GMANClamp ignore a NaN operand for float and double, as fmin and fmax do,
+# and follow the standard library for every other type. See
 # tests/gmanmathminmax_test.cpp.
 add_executable(gman_gmanmathminmax gmanmathminmax_test.cpp)
 target_link_libraries(gman_gmanmathminmax PRIVATE gman)

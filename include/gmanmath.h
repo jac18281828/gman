@@ -89,17 +89,29 @@ template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operan
 
 } // namespace gman
 
-// GMANMin, GMANMax and GMANClamp drop a NaN operand. For a floating type,
-// GMANMin and GMANMax return the number when one operand is NaN and NaN only
-// when both are, as IEEE 754-2008 minNum and maxNum do. GMANClamp(v, lo, hi) is
-// GMANMin(GMANMax(v, lo), hi). GMANClamp of a NaN v is lo, and a NaN bound is ignored.
-// GMANMin and GMANMax require std::totally_ordered<T>, as std::ranges::min and
-// std::ranges::max do. A type with only operator< does not satisfy it, and a
-// defaulted operator<=> supplies it. GMANClamp of a non-floating type is std::clamp.
+// GMANMin and GMANMax take two or more operands of one type and return the least
+// or greatest number among them. For a floating type a NaN operand is ignored,
+// as in IEEE 754-2008 minNum and maxNum, and the result is NaN only when every
+// operand is NaN. Three or more operands fold left to right through the
+// two-operand form. Which of -0 and +0 returns is unspecified. Both require
+// std::totally_ordered<T>, as std::ranges::min and std::ranges::max do. A type
+// with only operator< does not satisfy it, and a defaulted operator<=> supplies it.
+// GMANClamp(v, lo, hi) is GMANMin(GMANMax(v, lo), hi) for a floating type and
+// std::clamp otherwise. GMANClamp of a NaN v is lo, and a NaN bound is ignored.
 // All three are constexpr.
 template <class T> constexpr T GMANMin(T a, T b) { return gman::dropNaN(a, b, std::ranges::min); }
 
 template <class T> constexpr T GMANMax(T a, T b) { return gman::dropNaN(a, b, std::ranges::max); }
+
+template <class T, std::same_as<T>... Rest> constexpr T GMANMin(T a, T b, T c, Rest... rest) {
+  const auto folded = GMANMin(a, b);
+  return GMANMin(folded, c, rest...);
+}
+
+template <class T, std::same_as<T>... Rest> constexpr T GMANMax(T a, T b, T c, Rest... rest) {
+  const auto folded = GMANMax(a, b);
+  return GMANMax(folded, c, rest...);
+}
 
 template <class T> constexpr T GMANClamp(T a, T min, T max) {
   if constexpr (std::floating_point<T>) {

@@ -19,12 +19,13 @@
  */
 
 /*
- * GMANMin, GMANMax and GMANClamp drop a NaN operand for float and double, as
- * C's fmin and fmax do: the number answers whichever side the NaN is on, a NaN
- * value clamps to the lower bound, and only two NaN operands answer NaN. The
+ * GMANMin and GMANMax take two or more operands of one type. For float and
+ * double a NaN operand is ignored, as C's fmin and fmax do: the number answers
+ * wherever the NaN sits, and the result is NaN only when every operand is NaN.
+ * GMANClamp takes a NaN value to the lower bound and ignores a NaN bound. The
  * contract holds in constant expressions and at run time. Every other type
  * answers as std::min, std::max and std::clamp do, including 64-bit integers
- * beyond a double's 53-bit mantissa.
+ * beyond a double's 53-bit mantissa. Operands of mixed types do not compile.
  *
  * The arithmetic helpers GMANRadians, GMANDegrees, GMANSign, GMANMin,
  * GMANMax, GMANClamp and GMANMix are constexpr. The static_asserts below
@@ -32,12 +33,15 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <format>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "check.h"
@@ -62,6 +66,97 @@ template <class T> constexpr bool ordersNumbers() {
          GMANClamp(static_cast<T>(0), low, high) == low && GMANClamp(static_cast<T>(3), low, high) == high &&
          GMANClamp(static_cast<T>(2), low, high) == static_cast<T>(2);
 }
+
+constexpr auto leastOf = [](auto... operands) { return GMANMin(operands...); };
+constexpr auto greatestOf = [](auto... operands) { return GMANMax(operands...); };
+
+template <class T> constexpr bool isNaN(T value) { return value != value; }
+
+template <class T, std::size_t N> constexpr std::array<T, N> ascendingFrom(T first, T step) {
+  auto numbers = std::array<T, N>();
+  for (auto i = std::size_t{0}; i < N; ++i) {
+    numbers[i] = static_cast<T>(first + static_cast<T>(i) * step);
+  }
+  return numbers;
+}
+
+template <class T, std::size_t N> constexpr bool dropsNaNInEveryPosition() {
+  constexpr T nan = std::numeric_limits<T>::quiet_NaN();
+  auto numbers = ascendingFrom<T, N>(static_cast<T>(1.5), static_cast<T>(1));
+  auto agrees = true;
+  do {
+    for (auto mask = 1u; mask < (1u << N); ++mask) {
+      auto operands = numbers;
+      auto numberCount = std::size_t{0};
+      auto lowest = nan;
+      auto highest = nan;
+      for (auto i = std::size_t{0}; i < N; ++i) {
+        if (((mask >> i) & 1u) != 0) {
+          operands[i] = nan;
+          continue;
+        }
+        if (numberCount == 0 || numbers[i] < lowest) {
+          lowest = numbers[i];
+        }
+        if (numberCount == 0 || numbers[i] > highest) {
+          highest = numbers[i];
+        }
+        ++numberCount;
+      }
+      const auto least = std::apply(leastOf, operands);
+      const auto greatest = std::apply(greatestOf, operands);
+      if (numberCount == 0) {
+        agrees = agrees && isNaN(least) && isNaN(greatest);
+      } else {
+        agrees = agrees && least == lowest && greatest == highest;
+      }
+    }
+  } while (std::next_permutation(numbers.begin(), numbers.end()));
+  return agrees;
+}
+
+template <class T, std::size_t N> constexpr bool ordersEveryPermutation(std::array<T, N> numbers) {
+  const auto lowest = numbers.front();
+  const auto highest = numbers.back();
+  auto orders = true;
+  do {
+    orders = orders && std::apply(leastOf, numbers) == lowest && std::apply(greatestOf, numbers) == highest;
+  } while (std::next_permutation(numbers.begin(), numbers.end()));
+  return orders;
+}
+
+template <class T> constexpr bool repeatsReturnThatValue() {
+  constexpr T low = static_cast<T>(1);
+  constexpr T high = static_cast<T>(2);
+  return GMANMin(high, high, high) == high && GMANMax(high, high, high) == high && GMANMin(low, low, low, low) == low &&
+         GMANMax(low, low, low, low) == low && GMANMin(low, high, high) == low && GMANMax(low, low, high) == high &&
+         GMANMin(high, low, high, low) == low && GMANMax(high, low, high, low) == high;
+}
+
+template <class... Operands>
+concept acceptedByGMANMin = requires(Operands... operands) { GMANMin(operands...); };
+
+template <class... Operands>
+concept acceptedByGMANMax = requires(Operands... operands) { GMANMax(operands...); };
+
+static_assert(acceptedByGMANMin<float, float, float> && acceptedByGMANMin<float, float, float, float>);
+static_assert(acceptedByGMANMax<float, float, float> && acceptedByGMANMax<float, float, float, float>);
+static_assert(!acceptedByGMANMin<float, float, double> && !acceptedByGMANMin<int, int, long>);
+static_assert(!acceptedByGMANMax<float, float, double> && !acceptedByGMANMax<int, int, long>);
+static_assert(!acceptedByGMANMin<float, float, float, double> && !acceptedByGMANMin<int, int, int, long>);
+static_assert(!acceptedByGMANMax<float, float, float, double> && !acceptedByGMANMax<int, int, int, long>);
+
+static_assert(dropsNaNInEveryPosition<float, 3>());
+static_assert(dropsNaNInEveryPosition<float, 4>());
+static_assert(dropsNaNInEveryPosition<double, 3>());
+static_assert(dropsNaNInEveryPosition<double, 4>());
+static_assert(ordersEveryPermutation(ascendingFrom<float, 3>(1.5f, 1.0f)));
+static_assert(ordersEveryPermutation(ascendingFrom<float, 4>(1.5f, 1.0f)));
+static_assert(ordersEveryPermutation(ascendingFrom<double, 3>(1.5, 1.0)));
+static_assert(ordersEveryPermutation(ascendingFrom<double, 4>(1.5, 1.0)));
+static_assert(ordersEveryPermutation(ascendingFrom<int, 3>(-7, 4)));
+static_assert(ordersEveryPermutation(ascendingFrom<int, 4>(-7, 4)));
+static_assert(repeatsReturnThatValue<float>() && repeatsReturnThatValue<double>() && repeatsReturnThatValue<int>());
 
 static_assert(dropsNaN<float>());
 static_assert(dropsNaN<double>());
@@ -96,6 +191,19 @@ template <class T> void checkFloating(std::string const& type) {
             GMANClamp(static_cast<T>(2), low, high) == static_cast<T>(2),
         type + ": GMANClamp bounds an ordinary value");
   check(dropsNaN<T>() && ordersNumbers<T>(), type + ": the run-time path agrees with the constant-expression path");
+}
+
+template <class T> void checkNaNPositions(std::string const& type) {
+  check(dropsNaNInEveryPosition<T, 3>(), type + ": three operands ignore every set of NaN positions");
+  check(dropsNaNInEveryPosition<T, 4>(), type + ": four operands ignore every set of NaN positions");
+}
+
+template <class T> void checkOperandOrder(std::string const& type, T first, T step) {
+  check(ordersEveryPermutation(ascendingFrom<T, 3>(first, step)),
+        type + ": three operands return the least and the greatest in any order");
+  check(ordersEveryPermutation(ascendingFrom<T, 4>(first, step)),
+        type + ": four operands return the least and the greatest in any order");
+  check(repeatsReturnThatValue<T>(), type + ": repeated operands return that value");
 }
 
 template <class T> void checkStandard(std::string const& type, std::vector<T> const& values) {
@@ -223,6 +331,13 @@ int main() {
   checkStandard<std::int64_t>("int64_t", {-(std::int64_t{1} << 53) - 1, -3, 0, 3, (std::int64_t{1} << 53) + 1,
                                           (std::int64_t{1} << 53) + 2, (std::int64_t{1} << 53) + 3});
   checkWideIntegers();
+  checkNaNPositions<float>("float");
+  checkNaNPositions<double>("double");
+  checkOperandOrder<float>("float", 1.5f, 1.0f);
+  checkOperandOrder<double>("double", 1.5, 1.0);
+  checkOperandOrder<int>("int", -7, 4);
+  checkOperandOrder<unsigned>("unsigned", 0u, 1300000000u);
+  checkOperandOrder<std::int64_t>("int64_t", (std::int64_t{1} << 53) + 1, 1);
   checkInfinities<float>("float");
   checkInfinities<double>("double");
   checkNaNBounds<float>("float");
