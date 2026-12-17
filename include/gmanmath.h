@@ -72,7 +72,7 @@ constexpr RtFloat GMANSign(RtFloat x) { return (RtFloat)(x < 0.0 ? -1.0 : x > 0.
 
 namespace gman {
 
-// pick(a, b) with a NaN operand dropped: b when a is NaN, a when b is NaN, and
+// pick(a, b) with a NaN operand dropped: b when a is NaN, a when b is NaN and
 // NaN when both are. The test is x != x, a constant expression in C++20 on every
 // compiler. A type that is not floating point goes straight to pick.
 template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operand b, Pick pick) {
@@ -92,8 +92,10 @@ template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operan
 // GMANMin, GMANMax and GMANClamp drop a NaN operand. For a floating type,
 // GMANMin and GMANMax return the number when one operand is NaN and NaN only
 // when both are, as IEEE 754-2008 minNum and maxNum do. GMANClamp(v, lo, hi) is
-// GMANMin(GMANMax(v, lo), hi): a NaN v gives lo and a NaN bound is ignored.
-// Every other type follows std::ranges::min, std::ranges::max and std::clamp.
+// GMANMin(GMANMax(v, lo), hi). GMANClamp of a NaN v is lo, and a NaN bound is ignored.
+// GMANMin and GMANMax require std::totally_ordered<T>, as std::ranges::min and
+// std::ranges::max do. A type with only operator< does not satisfy it, and a
+// defaulted operator<=> supplies it. GMANClamp of a non-floating type is std::clamp.
 // All three are constexpr.
 template <class T> constexpr T GMANMin(T a, T b) { return gman::dropNaN(a, b, std::ranges::min); }
 
