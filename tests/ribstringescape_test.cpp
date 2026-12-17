@@ -36,6 +36,12 @@
  * request's own parseStream iteration ends, so the pointer is read before
  * the override returns, not after.
  *
+ * Check 4 drives tests/rib/string_escape_unknown.rib, which has one
+ * unknown escape, out of process the same way. gman prints a banner and
+ * progress lines at its default level, so an empty output proves nothing;
+ * the combined output must equal check 1's with the fixture's name swapped
+ * in, which a diagnostic of any wording breaks.
+ *
  * Checks 2 through 4b drive GMANRIBTokenize::getNext directly on a
  * std::istringstream, reading each result with getString(). parseString
  * itself is private and stays private; getNext is the tokenizer's public
@@ -49,9 +55,6 @@
 #include <cstdlib>
 #include <sstream>
 #include <string>
-
-#include <fcntl.h>
-#include <unistd.h>
 
 #include "check.h"
 #include "gmanrendermanimpl.h"
@@ -95,37 +98,12 @@ std::string decode(GMANRIBTokenize& tokenizer, std::string const& ribText) {
   return tokenizer.getNext(stream).getString();
 }
 
-// Runs fn with the current process's own stdout redirected to a pipe, and
-// returns what it wrote. Used by check 4 to confirm an unknown escape
-// prints no diagnostic, the same bar checks 1-4 of
-// tests/paramlistdeclaredtype_test.cpp hold gman's own process output to.
-std::string captureStdout(void (*fn)(GMANRIBTokenize&, std::string const&), GMANRIBTokenize& tokenizer,
-                          std::string const& ribText) {
-  std::fflush(stdout);
-  int savedStdout = dup(STDOUT_FILENO);
-  int pipeFds[2];
-  if (pipe(pipeFds) != 0) {
-    close(savedStdout);
-    return std::string();
+// text with every occurrence of from replaced by to.
+std::string swapped(std::string text, std::string const& from, std::string const& to) {
+  for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) {
+    text.replace(at, from.size(), to);
   }
-  dup2(pipeFds[1], STDOUT_FILENO);
-  close(pipeFds[1]);
-
-  fn(tokenizer, ribText);
-
-  std::fflush(stdout);
-  dup2(savedStdout, STDOUT_FILENO);
-  close(savedStdout);
-
-  fcntl(pipeFds[0], F_SETFL, O_NONBLOCK);
-  std::string output;
-  char buf[4096];
-  ssize_t n;
-  while ((n = read(pipeFds[0], buf, sizeof(buf))) > 0) {
-    output.append(buf, (size_t)n);
-  }
-  close(pipeFds[0]);
-  return output;
+  return text;
 }
 
 } // namespace
@@ -140,6 +118,7 @@ int main(int argc, char* argv[]) {
 
   // 1. An escaped quote inside a bracketed array does not close the
   // string early.
+  auto knownEscapeOutput = std::string();
   {
     auto r = runCapturingOutput(gman, dir + "/string_escape.rib", 10);
     check(!r.timedOut, "string_escape: does not hang (10s bound)");
@@ -147,6 +126,9 @@ int main(int argc, char* argv[]) {
     check(r.exitStatus == EXIT_SUCCESS, "string_escape: exits cleanly");
     check(r.output.find("unterminated array") == std::string::npos,
           "string_escape: no \"unterminated array\" anywhere in the output");
+    check(r.output.find("string_escape.rib") != std::string::npos,
+          "string_escape: the output names the file it parses");
+    knownEscapeOutput = r.output;
   }
   {
     auto renderMan = CapturingRenderMan();
@@ -188,14 +170,13 @@ int main(int argc, char* argv[]) {
   // 4. An unknown escape drops the backslash silently: the decoded
   // character, and no diagnostic on the way.
   {
+    const auto unknown = runCapturingOutput(gman, dir + "/string_escape_unknown.rib", 10);
+    check(!unknown.timedOut, "string_escape_unknown: does not hang (10s bound)");
+    check(!unknown.crashed, "string_escape_unknown: does not crash");
+    check(unknown.exitStatus == EXIT_SUCCESS, "string_escape_unknown: exits cleanly");
+    check(unknown.output == swapped(knownEscapeOutput, "string_escape.rib", "string_escape_unknown.rib"),
+          "unknown escape: \\q adds nothing to the output of a file with no unknown escape");
     auto tokenizer = GMANRIBTokenize();
-    std::string captured = captureStdout(
-        [](GMANRIBTokenize& t, std::string const& text) {
-          std::istringstream stream(text);
-          t.getNext(stream);
-        },
-        tokenizer, "\"\\q\"");
-    check(captured.empty(), "unknown escape: \\q emits no diagnostic");
     check(decode(tokenizer, "\"\\q\"") == "q", "unknown escape: \\q decodes to 'q'");
   }
 

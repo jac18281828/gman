@@ -1,0 +1,12 @@
+# An unknown escape, a backslash before q, inside a bracketed string array.
+# GMANRIBTokenize::parseString drops the backslash and yields q with no
+# diagnostic, so this file renders as string_escape.rib does. A trailing
+# Sphere follows the desync convention of AGENTS.md's "RIB authoring"
+# section.
+Display "string_escape_unknown.tif" "file" "rgba"
+Format 16 16 1
+Projection "perspective" "fov" [30]
+WorldBegin
+Attribute "user" "note" ["\q"]
+Sphere 1 -1 1 360
+WorldEnd
