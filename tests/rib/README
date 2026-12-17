@@ -1265,6 +1265,39 @@ The seam repeats its vertices, so `st` runs from 0 to 1 without a wrap and there
 decimals. `tessellated_mesh.rib.gz` is `N = 72`, `M = 48`, 6,912 triangles, wrapped in the scene's header and compressed
 with `gzip -9 -n`. `tessellated_mesh_radiosity.rib` is `N = 18`, `M = 14`, 504 triangles.
 
+## materials_small.rib
+
+A copy of `samples/materials.rib`: a gold `shinymetal` ball, a glass ball, a mirror ball and a blue `plastic` torus before
+a clay wall, lit by two area lights. Four lines differ from the source:
+
+| Source line | This file |
+|---|---|
+| `Display "materials.png" "file" "rgba"` | `Display "materials_small.png" "file" "rgba"` |
+| `Format 640 400 1` | `Format 160 100 1` |
+| `PixelSamples 2 2` | `PixelSamples 1 1` |
+| `Option "pathtracer" "integer samples" [64]` | `Option "pathtracer" "integer samples" [16]` |
+
+Area lights glow only under the path tracer, so the image is noisy path-traced light and has no golden. A run costs
+under 0.7 CPU seconds under each of the four renderer configurations on a `RelWithDebInfo` build. The copy is gman's
+own, not third-party.
+
+## vase_small.rib
+
+A copy of `samples/vase.rib`: a room with a table, a vase of flowers and water, and a small robot on six wheels. The
+floor carries `samples/floor16.tif`, a 16-bit TIFF, and the water is read from `ReadArchive "samples/vasewater.rib"`.
+Three lines differ from the source:
+
+| Source line | This file |
+|---|---|
+| `Display "vase.png" "file" "rgba"` | `Display "vase_small.png" "file" "rgba"` |
+| `Format 1280 800 1` | `Format 320 200 1` |
+| `PixelSamples 2 2` | `PixelSamples 1 1` |
+
+The texture and the archive keep their repository-root paths, so a run starts at the repository root, or in a
+directory that holds `samples/`. The scene writes PNG, which `tests/goldenimage.h` cannot read, so it has no golden. A
+run costs 0.04, 0.18 and 0.96 CPU seconds under the z-buffer, the ray tracer and the path tracer, and 4.8 under
+`-r gmanraytracer --radiosity`, on a `RelWithDebInfo` build. The copy is gman's own, not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
