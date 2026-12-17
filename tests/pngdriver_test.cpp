@@ -75,14 +75,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <ios>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
-
-#include <sys/stat.h>
 
 #include <png.h>
 #include <tiffio.h>
@@ -102,8 +102,9 @@ void writeFile(const std::string& path, const std::string& contents) {
 }
 
 bool nonEmptyFile(const std::string& path) {
-  struct stat st;
-  return stat(path.c_str(), &st) == 0 && st.st_size > 0;
+  auto error = std::error_code();
+  const auto size = std::filesystem::file_size(path, error);
+  return !error && size > 0;
 }
 
 // The FLEVEL field of the first IDAT chunk's zlib header: 0 for levels 0 and
@@ -139,11 +140,12 @@ std::optional<int> levelClassOf(std::string const& path) {
 }
 
 std::optional<std::streamoff> sizeOf(std::string const& path) {
-  struct stat st;
-  if (stat(path.c_str(), &st) != 0) {
+  auto error = std::error_code();
+  const auto size = std::filesystem::file_size(path, error);
+  if (error) {
     return std::nullopt;
   }
-  return std::streamoff{st.st_size};
+  return static_cast<std::streamoff>(size);
 }
 
 std::size_t occurrences(std::string const& text, std::string const& needle) {

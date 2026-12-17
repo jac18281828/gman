@@ -31,12 +31,12 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <system_error>
 #include <vector>
-
-#include <sys/stat.h>
 
 #include "check.h"
 #include "rungman.h"
@@ -82,6 +82,11 @@ std::vector<int> wholePercentsOf(int total) {
 
 std::vector<int> wholePercentsOfRows() { return wholePercentsOf(kRows); }
 
+void makeDirectory(std::string const& path) {
+  auto error = std::error_code();
+  std::filesystem::create_directory(path, error);
+}
+
 std::string slurp(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -89,7 +94,7 @@ std::string slurp(std::string const& path) {
 
 GMANRunResult renderIn(std::string const& gman, std::string const& renderer, std::string const& rib,
                        std::string const& workdir) {
-  mkdir(workdir.c_str(), 0755);
+  makeDirectory(workdir);
   auto options = GMANRunOptions();
   options.workingDirectory = workdir;
   return runGman(gman, {"-r", renderer, rib}, options);
@@ -117,7 +122,7 @@ void checkRenderer(std::string const& gman, std::string const& ribDir, std::stri
 
 GMANRunResult renderWith(std::string const& gman, std::vector<std::string> const& arguments,
                          std::string const& workdir) {
-  mkdir(workdir.c_str(), 0755);
+  makeDirectory(workdir);
   auto options = GMANRunOptions{};
   options.workingDirectory = workdir;
   return runGman(gman, arguments, options);
@@ -159,7 +164,7 @@ void checkFlag(std::string const& gman, std::string const& ribDir, std::string c
 
 void checkOverride(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
   const auto workdir = renderer + "-override";
-  mkdir(workdir.c_str(), 0755);
+  makeDirectory(workdir);
   auto text = slurp(ribDir + "/progress_off.rib");
   const auto anchor = std::string{"Translate 0 0 5\n"};
   const auto at = text.find(anchor);

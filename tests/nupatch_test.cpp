@@ -49,12 +49,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <numbers>
 #include <string>
+#include <system_error>
 #include <vector>
-
-#include <sys/stat.h>
 
 #include "check.h"
 #include "checkertexture.h"
@@ -493,7 +493,8 @@ void testMalformedFixtures(std::string const& gman, std::string const& malformed
 // ray-traced image never overwrites the golden comparison's nupatch_bilinear.tif.
 void testRayTracerWarnsOnceForNuPatch(std::string const& gman, std::string const& ribDir) {
   const auto workingDirectory = std::string("nupatch_raytracer");
-  mkdir(workingDirectory.c_str(), 0755);
+  auto error = std::error_code();
+  std::filesystem::create_directory(workingDirectory, error);
 
   auto options = GMANRunOptions();
   options.workingDirectory = workingDirectory;

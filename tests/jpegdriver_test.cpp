@@ -43,11 +43,11 @@
 #include <cstdint>
 #include <cstdio> // jpeglib.h expects FILE already declared
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 #include <vector>
-
-#include <sys/stat.h>
 
 #include <jpeglib.h>
 #include <tiffio.h>
@@ -71,13 +71,14 @@ void writeFile(const std::string& path, const std::string& contents) {
 }
 
 bool nonEmptyFile(const std::string& path) {
-  struct stat st;
-  return stat(path.c_str(), &st) == 0 && st.st_size > 0;
+  auto error = std::error_code();
+  const auto size = std::filesystem::file_size(path, error);
+  return !error && size > 0;
 }
 
 bool fileExists(const std::string& path) {
-  struct stat st;
-  return stat(path.c_str(), &st) == 0;
+  auto error = std::error_code();
+  return std::filesystem::exists(path, error);
 }
 
 struct Image {
