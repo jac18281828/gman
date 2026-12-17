@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -71,7 +72,7 @@ inline RtFloat alphaFromRoughness(RtFloat roughness) {
   if (!(roughness > (RtFloat)0.0)) {
     return (RtFloat)0.0;
   }
-  double const cosSquaredHalfMax = std::pow(4.0, -(double)roughness);
+  const auto cosSquaredHalfMax = std::pow(4.0, -(double)roughness);
   return (RtFloat)std::sqrt((1.0 - cosSquaredHalfMax) / (std::numbers::sqrt2 - cosSquaredHalfMax));
 }
 
@@ -81,10 +82,10 @@ inline RtFloat alphaFromRoughness(RtFloat roughness) {
 // when every specular_c is 0. diffuse and specular are each already
 // clamped to [0, 1].
 inline RtFloat ggxHeadroom(GMANColor const& diffuse, GMANColor const& specular) {
-  RtFloat k = (RtFloat)1.0;
-  RtFloat const d[3] = {diffuse.getRed(), diffuse.getGreen(), diffuse.getBlue()};
-  RtFloat const s[3] = {specular.getRed(), specular.getGreen(), specular.getBlue()};
-  for (int c = 0; c < 3; ++c) {
+  auto k = RtFloat{1.0};
+  const auto d = std::array{diffuse.getRed(), diffuse.getGreen(), diffuse.getBlue()};
+  const auto s = std::array{specular.getRed(), specular.getGreen(), specular.getBlue()};
+  for (auto c = 0; c < 3; ++c) {
     if (s[c] > (RtFloat)0.0) {
       k = GMANMin(k, (1.0f - d[c]) / s[c]);
     }
@@ -96,7 +97,7 @@ inline RtFloat ggxHeadroom(GMANColor const& diffuse, GMANColor const& specular) 
 // lobe of s scaled by the headroom d leaves it, at roughness's alpha. d
 // and s are each already clamped to [0, 1].
 inline void addPlasticLobes(gman::BSDF& closure, GMANColor const& d, GMANColor const& s, RtFloat roughness) {
-  RtFloat const k = ggxHeadroom(d, s);
+  const auto k = ggxHeadroom(d, s);
   closure.addLambert(d);
   closure.addGGX(GMANColor(k * s.getRed(), k * s.getGreen(), k * s.getBlue()), alphaFromRoughness(roughness));
 }

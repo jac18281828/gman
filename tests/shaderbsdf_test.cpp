@@ -230,7 +230,7 @@ bool lobeNear(gman::Lobe const& lobe, gman::LobeKind kind, GMANColor const& weig
 }
 
 GMANSurfaceEnv envWith(GMANColor const& cs, GMANColor const& os) {
-  GMANSurfaceEnv se;
+  auto se = GMANSurfaceEnv();
   se.Cs = cs;
   se.Os = os;
   se.N = kUpNormal;
@@ -239,14 +239,14 @@ GMANSurfaceEnv envWith(GMANColor const& cs, GMANColor const& os) {
 }
 
 GMANParameterList floatParam(RtToken token, RtFloat value) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[1] = {token};
   RtPointer parms[1] = {&value};
   return GMANParameterList(dictionary, 1, tokens, parms);
 }
 
 GMANParameterList kdAndKaParam(RtFloat kd, RtFloat ka) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[2] = {RI_KD, RI_KA};
   RtPointer parms[2] = {&kd, &ka};
   return GMANParameterList(dictionary, 2, tokens, parms);
@@ -255,7 +255,7 @@ GMANParameterList kdAndKaParam(RtFloat kd, RtFloat ka) {
 GMANParameterList plasticParams(RtFloat kd = 0.5f, RtFloat ks = 0.5f,
                                 GMANColor const& specularcolor = kDefaultSpecularColor,
                                 RtFloat roughness = kDefaultRoughness) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[4] = {RI_KD, RI_KS, RI_SPECULARCOLOR, RI_ROUGHNESS};
   RtFloat sc[3] = {specularcolor.getRed(), specularcolor.getGreen(), specularcolor.getBlue()};
   RtPointer parms[4] = {&kd, &ks, sc, &roughness};
@@ -264,7 +264,7 @@ GMANParameterList plasticParams(RtFloat kd = 0.5f, RtFloat ks = 0.5f,
 
 GMANParameterList paintedplasticParams(RtFloat kd, RtFloat ks, GMANColor const& specularcolor, RtFloat roughness,
                                        std::string const& texturename) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[5] = {RI_KD, RI_KS, RI_SPECULARCOLOR, RI_ROUGHNESS, RI_TEXTURENAME};
   RtFloat sc[3] = {specularcolor.getRed(), specularcolor.getGreen(), specularcolor.getBlue()};
   auto* textureCStr = const_cast<char*>(texturename.c_str());
@@ -274,7 +274,7 @@ GMANParameterList paintedplasticParams(RtFloat kd, RtFloat ks, GMANColor const& 
 
 GMANParameterList metalParams(RtFloat ks = 1.0f, GMANColor const& specularcolor = kDefaultSpecularColor,
                               RtFloat roughness = kDefaultRoughness) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[3] = {RI_KS, RI_SPECULARCOLOR, RI_ROUGHNESS};
   RtFloat sc[3] = {specularcolor.getRed(), specularcolor.getGreen(), specularcolor.getBlue()};
   RtPointer parms[3] = {&ks, sc, &roughness};
@@ -282,7 +282,7 @@ GMANParameterList metalParams(RtFloat ks = 1.0f, GMANColor const& specularcolor 
 }
 
 GMANParameterList shinymetalParams(RtFloat ks = 1.0f, RtFloat kr = 1.0f, RtFloat roughness = kDefaultRoughness) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[3] = {RI_KS, RI_KR, RI_ROUGHNESS};
   RtPointer parms[3] = {&ks, &kr, &roughness};
   return GMANParameterList(dictionary, 3, tokens, parms);
@@ -462,8 +462,8 @@ void checkPlasticHeadroom() {
   GMANColor const csValues[] = {kCs, GMANColor(1.0f, 0.0f, 0.0f), kWhite};
   GMANColor const specularValues[] = {kWhite, GMANColor(1.0f, 0.5f, 0.0f)};
   auto sweepOk = true;
-  for (RtFloat kd : sweepValues) {
-    for (RtFloat ks : sweepValues) {
+  for (const auto kd : sweepValues) {
+    for (const auto ks : sweepValues) {
       for (auto const& cs : csValues) {
         for (auto const& sc : specularValues) {
           auto const shader = loadSurface("plastic", plasticParams(kd, ks, sc, kDefaultRoughness));
@@ -497,9 +497,9 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty at plastic's default parameters, its closure equals plastic's lobe "
         "for lobe, in kind, weight and alpha");
 
-  constexpr RtFloat kd = 0.8f;
+  constexpr auto kd = RtFloat{0.8f};
   const auto cs = GMANColor(1.0f, 0.0f, 0.0f);
-  constexpr RtFloat ks = 0.5f;
+  constexpr auto ks = RtFloat{0.5f};
   auto const painted = loadSurface(
       "paintedplastic", paintedplasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness, std::string()));
   auto const plastic = loadSurface("plastic", plasticParams(kd, ks, kDefaultSpecularColor, kDefaultRoughness));
@@ -508,8 +508,8 @@ void checkPaintedPlasticGGX() {
         "paintedplastic: with texturename empty, its closure equals plastic's lobe for lobe, in kind, weight and "
         "alpha");
 
-  constexpr RtFloat texturedKd = 0.8f;
-  constexpr RtFloat texturedKs = 0.5f;
+  constexpr auto texturedKd = RtFloat{0.8f};
+  constexpr auto texturedKs = RtFloat{0.5f};
   const auto texturedCs = GMANColor(1.0f, 0.5f, 1.0f);
   check(writeCheckerTexture(kCheckerTextureName),
         "paintedplastic: " + kCheckerTextureName + " writes into the test's own working directory");
@@ -703,7 +703,7 @@ void checkInputsOnly() {
     GMANParameterList params;
   };
   const auto cases = [] {
-    std::vector<ShaderCase> v;
+    auto v = std::vector<ShaderCase>();
     v.push_back({"plastic", plasticParams()});
     v.push_back(
         {"paintedplastic", paintedplasticParams(0.5f, 0.5f, kDefaultSpecularColor, kDefaultRoughness, std::string())});
