@@ -66,10 +66,10 @@ static GMANLoadableObjectInfo loadableInfo = {
     "A thin surface shader with diffuse transmission.",
 };
 
-extern "C" GMAN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
+extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
   return new gmanshader::translucent(parameters);
 }
 
-extern "C" GMAN_EXPORT RtVoid GMANDestroyShader(GMANShader* shader) { delete shader; }
+extern "C" GMAN_PLUGIN_EXPORT RtVoid GMANDestroyShader(GMANShader* shader) { delete shader; }
