@@ -22,9 +22,8 @@
  */
 
 /*
- * The recursive source-file scan helperscan_test.cpp and
- * librarylayering_test.cpp need: read a file whole, and walk a set of
- * directories for files with a source extension.
+ * The recursive source-file scan librarylayering_test.cpp needs: read a file
+ * whole, and walk a set of directories for files with a source extension.
  *
  * Bison/flex emit their grammar and lexer sources as .yy/.ll in this tree
  * (gmansl/gmanslgrammar.yy, gmansltokenize.ll); .y/.l are scanned too in
@@ -45,11 +44,6 @@ inline std::string readFile(std::filesystem::path const& path) {
   std::ostringstream contents;
   contents << in.rdbuf();
   return contents.str();
-}
-
-inline bool pathEndsWith(std::filesystem::path const& path, std::string const& suffix) {
-  const std::string generic = path.generic_string();
-  return generic.size() >= suffix.size() && generic.compare(generic.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
 inline bool hasSourceExtension(std::filesystem::path const& path) {

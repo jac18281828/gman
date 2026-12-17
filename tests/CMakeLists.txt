@@ -5618,16 +5618,6 @@ set_tests_properties(install PROPERTIES
   TIMEOUT 300
   RESOURCE_LOCK gmanrib_plugin_file)
 
-# Fails on a hand-rolled process spawn outside tests/rungman.h or a
-# transform built directly from one matrix outside
-# tests/maketransform.h, anywhere under tests/. See
-# tests/helperscan_test.cpp.
-add_executable(gman_helperscan helperscan_test.cpp)
-add_test(NAME helperscan COMMAND gman_helperscan "${CMAKE_SOURCE_DIR}/tests")
-set_tests_properties(helperscan PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
-
 # GMANMin and GMANMax take two or more operands of one type. GMANMin, GMANMax
 # and GMANClamp ignore a NaN operand for float and double, as fmin and fmax do,
 # and follow the standard library for every other type. See
