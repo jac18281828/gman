@@ -1,6 +1,6 @@
 # AGENTS.md
 
-GMAN — a RenderMan-compatible renderer in C++20. POSIX only: macOS and Linux.
+GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 
 ## Workflow
 1. Summarize current behavior and invariants before proposing edits.
@@ -135,6 +135,14 @@ scans the tree.
 - Test behavior and contracts, not language or library internals.
 - Avoid vacuous tests: breaking the target code must fail a test.
 - Hermetic: no network, no files outside the tree.
+- Test gman's own APIs and code choices, function by function; one API may depend
+  on another. Test no `malloc`, `operator new`, operating-system primitive or
+  test harness.
+- gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak
+  checker and valgrind detect leaks, so no test balances allocations against
+  frees.
+- Skip a test on a platform only when its mechanism cannot work there. A size,
+  ABI or platform assumption in gman is a defect to fix.
 - Add or update tests for every behavior change.
 - One `tests/<name>_test.cpp` per test, using `tests/check.h`; golden renders
   use `tests/goldenimage.h`. Register it in `tests/CMakeLists.txt` with
@@ -187,6 +195,8 @@ ctest --test-dir build --output-on-failure
 cmake --build build --target format-check
 cmake --build build --target tidy-check
 ```
+
+The gates run on macOS or Linux.
 
 `tidy-check` needs clang-tidy 22.1.8 on `PATH`, installed with `uv tool install
 clang-tidy==22.1.8`, as `format-check` needs clang-format 23.
