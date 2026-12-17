@@ -21,13 +21,14 @@
 /*
  * GMANRayBVH::nearestHit's own traversal, and GMANRayOccluder::transmission's
  * walk across it, make no heap allocation. raybvhallocator.cpp's global
- * operator new/delete override counts every allocation this process makes
- * (paramlist_test.cpp's own technique); a zero delta across a batch of calls
- * is evidence only once the counter is shown to see the library at all, by
- * first checking that build() -- which does allocate -- moves it.
- * AddressSanitizer replaces allocation at a level this override cannot see,
- * so the counting checks skip (and print so) under it; the nearestHit and
- * transmission calls themselves still run either way.
+ * operator new/delete override counts every allocation this process makes; a
+ * zero delta across a batch of calls is evidence only once the counter is
+ * shown to see the library at all, by first checking that build() -- which
+ * does allocate -- moves it. AddressSanitizer replaces allocation at a level
+ * this override cannot see, and a Windows DLL allocates through its own C
+ * runtime, so the counting checks skip (and print so) under ASan and on
+ * Windows; the nearestHit and transmission calls themselves still run either
+ * way.
  *
  * The fixture: 20 spheres at x = 0, 10, ..., 190 (alternating y = +1.2/-1.2,
  * radius 1), plus 3 more overlapping spheres isolated at x = -1000 (used
@@ -196,8 +197,7 @@ void testHitAndMissBatch(GMANRayBVH const& bvh) {
     check(!peakFound[i], "hit/miss batch: the peak-stack ray misses");
   }
 
-  checkUnlessAddressSanitized(after == before,
-                              "a batch of nearestHit calls (hits and misses) makes no heap allocation");
+  checkAllocationCount(after == before, "a batch of nearestHit calls (hits and misses) makes no heap allocation");
 }
 
 void testTransmissionBatch(GMANRayOccluder const& occluder) {
@@ -228,8 +228,8 @@ void testTransmissionBatch(GMANRayOccluder const& occluder) {
           "transmission batch: the walk crosses all 3 overlapping spheres");
   }
 
-  checkUnlessAddressSanitized(
-      after == before, "a batch of transmission walks (each crossing multiple spheres) makes no heap allocation");
+  checkAllocationCount(after == before,
+                       "a batch of transmission walks (each crossing multiple spheres) makes no heap allocation");
 }
 
 } // namespace
@@ -243,7 +243,7 @@ int main() {
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto afterBuild = raybvhAllocationCount();
-  checkUnlessAddressSanitized(afterBuild > beforeBuild, "the counter sees build()'s own allocations");
+  checkAllocationCount(afterBuild > beforeBuild, "the counter sees build()'s own allocations");
 
   auto occluder = GMANRayOccluder(bvh);
 

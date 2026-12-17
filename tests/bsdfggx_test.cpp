@@ -436,8 +436,7 @@ void checkNoAllocation() {
   const auto after = raybvhAllocationCount();
 
   check(sink >= 0.0, "the counted calls answered");
-  checkUnlessAddressSanitized(after == before,
-                              "1000 calls each of eval, pdf and sample on a full closure allocate nothing");
+  checkAllocationCount(after == before, "1000 calls each of eval, pdf and sample on a full closure allocate nothing");
 }
 
 } // namespace

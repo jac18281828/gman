@@ -4638,6 +4638,17 @@ foreach(counting_allocator_test
     "$<$<PLATFORM_ID:Darwin>:LINKER:-export_dynamic>")
 endforeach()
 
+# A Windows DLL allocates through its own C runtime, so the replacement
+# operator new of these tests never sees the library's allocations there. The
+# tests skip their counting checks and run every other check.
+if(WIN32)
+  foreach(counting_allocator_test
+      gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
+    target_compile_definitions(${counting_allocator_test} PRIVATE
+      GMAN_ALLOCATOR_NOT_SHARED)
+  endforeach()
+endif()
+
 # gman::bsdf, the shading API's free function: plastic matches a hand-built
 # env, matte builds at the shading normal, a null shader answers Cs as one
 # Lambert lobe, and glass answers its dielectric lobe. Shaders load through

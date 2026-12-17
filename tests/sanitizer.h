@@ -19,12 +19,15 @@
  */
 
 /*
- * AddressSanitizer detection for tests that count allocations. Under ASan the
- * sanitizer's allocator interposes, so a test's replacement operator new never
- * sees the library's own allocations; such a check is skipped, not reported as
- * a false pass.
+ * Detection of the builds in which a test's replacement operator new cannot
+ * see a library's allocations, for tests that count them. Under
+ * AddressSanitizer the sanitizer's allocator interposes. A Windows DLL
+ * allocates through its own C runtime; CMake defines GMAN_ALLOCATOR_NOT_SHARED
+ * for the tests that count allocations there. A counting check in either build
+ * is skipped, with its reason printed, and never reported as a false pass.
  *
  * GMAN_ADDRESS_SANITIZED is 1 in an ASan build and 0 otherwise.
+ * GMAN_ALLOCATION_COUNTS_SKIPPED is 1 where counting checks skip.
  */
 
 #pragma once
@@ -45,14 +48,26 @@
 #define GMAN_ADDRESS_SANITIZED 0
 #endif
 
-inline void skipAddressSanitized(std::string const& what) { std::printf("skip: %s (ASan-built)\n", what.c_str()); }
+#if GMAN_ADDRESS_SANITIZED || defined(GMAN_ALLOCATOR_NOT_SHARED)
+#define GMAN_ALLOCATION_COUNTS_SKIPPED 1
+#else
+#define GMAN_ALLOCATION_COUNTS_SKIPPED 0
+#endif
 
-// check(holds, what) in a plain build, a skip line in an ASan build. The
-// caller computes `holds` either way.
-inline void checkUnlessAddressSanitized(bool holds, std::string const& what) {
+inline void skipAllocationCount(std::string const& what) {
 #if GMAN_ADDRESS_SANITIZED
+  std::printf("skip: %s (ASan-built)\n", what.c_str());
+#else
+  std::printf("skip: %s (a DLL allocates through its own C runtime)\n", what.c_str());
+#endif
+}
+
+// check(holds, what) where a replacement operator new sees the library's
+// allocations, a skip line elsewhere. The caller computes `holds` either way.
+inline void checkAllocationCount(bool holds, std::string const& what) {
+#if GMAN_ALLOCATION_COUNTS_SKIPPED
   (void)holds;
-  skipAddressSanitized(what);
+  skipAllocationCount(what);
 #else
   check(holds, what);
 #endif

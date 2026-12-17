@@ -28,8 +28,9 @@
  * closure's own pdf, so they tie sample() to pdf().
  *
  * raybvhallocator.cpp's counting operator new brackets the allocation
- * check. AddressSanitizer replaces allocation below that override, so the
- * counting checks skip under it and print so.
+ * check. AddressSanitizer replaces allocation below that override, and a
+ * Windows DLL allocates through its own C runtime, so the counting checks skip
+ * under ASan and on Windows and print so.
  */
 
 #include <algorithm>
@@ -542,9 +543,9 @@ void checkNoAllocation() {
   const auto after = raybvhAllocationCount();
 
   check(sink > 0.0, "the counted calls answered");
-  checkUnlessAddressSanitized(afterThrow > beforeThrow, "the counter sees an allocation libgman makes");
-  checkUnlessAddressSanitized(
-      after == before, "building a kMaxLobes closure and 1000 calls each of eval, pdf and sample allocate nothing");
+  checkAllocationCount(afterThrow > beforeThrow, "the counter sees an allocation libgman makes");
+  checkAllocationCount(after == before,
+                       "building a kMaxLobes closure and 1000 calls each of eval, pdf and sample allocate nothing");
 }
 
 struct Vec3 {
