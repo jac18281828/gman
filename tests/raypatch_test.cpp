@@ -164,7 +164,7 @@ double dot(Vec3 const& a, Vec3 const& b) { return a[0] * b[0] + a[1] * b[1] + a[
 double length(Vec3 const& a) { return std::sqrt(dot(a, a)); }
 
 Vec3 surfaceCross(SurfaceDef const& s, double u, double v) {
-  constexpr auto h = 1e-5;
+  constexpr double h = 1e-5;
   const auto du = evaluate(s, u + h, v) - evaluate(s, u - h, v);
   const auto dv = evaluate(s, u, v + h) - evaluate(s, u, v - h);
   return cross(du, dv);
