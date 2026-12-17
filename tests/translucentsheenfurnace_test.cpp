@@ -39,6 +39,7 @@ namespace {
 
 constexpr double kDomeIntensity = 0.5;
 const std::string kRenderer = "gmanpathtracer";
+constexpr char const* kSummary = "a translucent sphere's GGX lobe adds light and conserves energy under gmanpathtracer";
 
 } // namespace
 
@@ -53,7 +54,7 @@ int main(int argc, char* argv[]) {
   const auto sheen = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_sheen_furnace");
   const auto twin = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_sheen_furnace_ks0");
   if (!sheen.image.ok || !twin.image.ok) {
-    return checkSummary("");
+    return checkSummary(kSummary);
   }
   const auto level = kDomeIntensity * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(sheen.image);
@@ -68,5 +69,5 @@ int main(int argc, char* argv[]) {
         "the sphere is " + translucenttest::describe(actual) + ", above the Ks 0 sphere's " +
             translucenttest::describe(reference) + " by more than one level");
 
-  return checkSummary("a translucent sphere's GGX lobe adds light and conserves energy under gmanpathtracer");
+  return checkSummary(kSummary);
 }
