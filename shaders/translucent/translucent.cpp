@@ -3,6 +3,7 @@
 /* This is part of GMAN, a RenderMan-compatible renderer.
  *
  * Copyright (c) 2026 Shriraj <shriraj399@gmail.com>
+ * Copyright (c) 2026 John Cairns <john@2ad.com>
  */
 
 /*
@@ -144,7 +145,7 @@ gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
 
 static GMANLoadableObjectInfo loadableInfo = {
     "Translucent surface shader",
-    "Shriraj",
+    "Shriraj and John Cairns",
     "A thin surface shader with diffuse transmission.",
 };
 
