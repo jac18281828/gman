@@ -79,7 +79,8 @@ scans the tree.
 - No universal base class; logging is the free functions in `gmanlog.h`.
 
 ## Seams
-- Threads: only `gman::parallelFor` (`include/gmanparallel.h`).
+- Threads: only `gman::parallelFor` and `gman::Mutex` with its scoped `gman::MutexLock`
+  (`include/gmanparallel.h`).
   `libgman/gmanparallel.cpp` and `libgman/gmanlog.cpp` alone may name a thread
   primitive; `custom-gman-thread-seam` enforces it.
 - libtiff: only `libgman/gmantiff.cpp` includes `<tiffio.h>` (`tests/` exempt).

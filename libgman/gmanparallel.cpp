@@ -24,6 +24,7 @@
 #include <atomic>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <stop_token>
 #include <thread>
@@ -52,6 +53,18 @@ RtInt claimIndex(std::atomic<RtInt>& next, RtInt count) {
 }
 
 } // namespace
+
+struct Mutex::Impl {
+  std::mutex mutex;
+};
+
+Mutex::Mutex() : impl(std::make_unique<Impl>()) {}
+
+Mutex::~Mutex() = default;
+
+MutexLock::MutexLock(Mutex& toLock) : mutex(toLock) { mutex.impl->mutex.lock(); }
+
+MutexLock::~MutexLock() { mutex.impl->mutex.unlock(); }
 
 RtInt parallelWorkers(RtInt count, RtInt workers) {
   if (count <= 0) {
