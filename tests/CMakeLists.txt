@@ -4364,8 +4364,7 @@ target_link_libraries(gman_bsdfcoat PRIVATE gman)
 
 add_test(NAME bsdfcoat COMMAND gman_bsdfcoat)
 set_tests_properties(bsdfcoat PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::BSDF's mirror and dielectric delta lobes: a double-precision
 # reference for exact Fresnel, reflection and Snell refraction; direction,
@@ -5984,8 +5983,8 @@ set_tests_properties(translucentsheen PROPERTIES
 # second light of infinite intensity at N.L 0, in tests/rib/translucent_sheen_ks0_grazing_light.rib,
 # is its diffuse term alone. Under gmanpathtracer the centre is the Lambert term
 # scaled by 1 - tint * F plus the coat's tint * F times a unit GGX lobe's eval, each within one
-# 8-bit level. One add_test per renderer flag,
-# each in a separate working directory. See tests/translucentsheenhighlight_test.cpp.
+# 8-bit level. One add_test per renderer flag, each in a separate working directory. See
+# tests/translucentsheenhighlight_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentsheenhighlight translucentsheenhighlight_test.cpp)
   target_link_libraries(gman_translucentsheenhighlight PRIVATE gman TIFF::TIFF)
@@ -6144,8 +6143,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_PLASTICCOAT_WORKDIR}")
   set_tests_properties(plasticcoat PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,

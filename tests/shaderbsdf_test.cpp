@@ -23,12 +23,12 @@
  * se.N), albedo answered from the BSDF's rhoD, matte's Lambert lobe of
  * Kd * Cs, the closures of plastic and paintedplastic (a Lambert lobe under a
  * coat of Ks * specularcolor, its index eta, its flat GGX lobe through
- * withFlatCoats fitted to the headroom, its roughness-to-alpha mapping, and
+ * withFlatCoats fitted to the headroom, its roughness-to-alpha mapping and
  * the inputs each uses), the GGX closures of metal and shinymetal, and
- * mirror's and glass's delta closures, glass's orientation by Ng included. Plugins load through
- * GMANAttributes::setSurface, the path RiSurfaceV takes; countingshader
- * stands in for a plugin without a bsdf override, and Plain and TwoLobe
- * in-file for out-of-tree ones.
+ * mirror's and glass's delta closures, glass's orientation by Ng included.
+ * Plugins load through GMANAttributes::setSurface, the path RiSurfaceV takes;
+ * countingshader stands in for a plugin without a bsdf override, and Plain and
+ * TwoLobe in-file for out-of-tree ones.
  */
 
 #include <cmath>

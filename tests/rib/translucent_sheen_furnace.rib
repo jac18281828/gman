@@ -2,8 +2,7 @@
 ## intensity 0.5. The coat reflects at most 0.5 F of the light and scales both diffuse lobes by 1 - 0.5 F, so under
 ## gmanpathtracer the centre of the sphere is at most the dome light, 127.5 of 255 at Exposure 1 1, and within one level
 ## of translucent_sheen_furnace_ks0.rib's. The Surface request is the request under test, and the Sphere follows it.
-## Registered in
-## `tests/translucentsheenfurnace_test.cpp`. Not third-party.
+## Registered in `tests/translucentsheenfurnace_test.cpp`. Not third-party.
 Display "translucent_sheen_furnace.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 2 2

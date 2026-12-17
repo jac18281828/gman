@@ -206,8 +206,9 @@ public:
   // the tangent plane, a reflection landing off wo's side, a transmission
   // landing off the far side, a dielectric draw into a branch whose weight
   // is black, or a wi whose cos(theta_i) is 0. A coat draws as a GGX lobe of
-  // its alpha does, with a share equal to the mean of its tint's channels. A
-  // coat added after a delta lobe scales that draw's f by 1 - tint * F.
+  // its alpha does, with a selection fraction equal to the mean of its tint's
+  // channels. A coat added after a delta lobe scales that draw's f by
+  // 1 - tint * F.
   BSDFSample sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const;
 
   // The normal every lobe measures its angles against, the constructor's

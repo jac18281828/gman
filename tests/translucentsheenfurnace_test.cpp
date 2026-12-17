@@ -24,11 +24,15 @@
  * tint 0.5 reflects at most 0.5 F of the light and scales both diffuse lobes
  * by 1 - 0.5 F, so the closure reflects and transmits at most the light that
  * arrives: under gmanpathtracer the centre of the sphere is at most the dome
- * light's intensity plus one 8-bit level. F is 0.04 facing the viewer, so the
- * coat adds light and removes nearly as much from the diffuse lobes, and the
- * centre lies within one level of tests/rib/translucent_sheen_furnace_ks0.rib's
- * sphere, the same sphere at Ks 0. A flat GGX lobe of weight 0.2, the headroom
- * below Kd + Kt, lifts the centre more than one level above that sphere's.
+ * light's intensity plus one 8-bit level. Facing the viewer the coat adds
+ * 0.5 F E of the dome light and removes 0.5 F of the diffuse reading, nearly
+ * equal. E is the head-on albedo of a unit GGX lobe. Inside the sphere the
+ * coat scales the light that the back wall transmits by 1 - 0.5 F at each
+ * interior angle, F about 0.09 on average. The centre therefore lies below
+ * that of tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same
+ * sphere at Ks 0, by 0.66 level in closed form, within one level. A flat GGX
+ * lobe of weight 0.2, the headroom below Kd + Kt, lifts the centre more than
+ * one level above that sphere's.
  */
 
 #include <cstdio>

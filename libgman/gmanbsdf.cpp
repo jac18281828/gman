@@ -319,9 +319,10 @@ RtFloat cosineOverPi(DirectionPair const& directions, bool (*onSide)(RtFloat, Rt
 GMANColor passesAll(Lobe const& /*lobe*/, RtFloat /*cosThetaO*/) { return whiteColor(); }
 
 // A lobe kind's answers to the closure's questions, one function each. A
-// kind with nothing to contribute has black or 0 for each answer. onSide is the side wi
-// must lie on relative to wo for a non-delta draw to stand. beneathFactor is the factor, per channel,
-// on the f of every lobe added before this one, given wo's cosine against the normal; white by default.
+// kind with nothing to contribute has black or 0 for each answer. onSide is
+// the side wi must lie on relative to wo for a non-delta draw to stand.
+// beneathFactor is the factor, per channel, on the f of every lobe added
+// before this one, given wo's cosine against the normal; white by default.
 struct LobeAnswers {
   GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions);
   RtFloat (*pdf)(Lobe const& lobe, DirectionPair const& directions);
