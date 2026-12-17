@@ -63,16 +63,16 @@ uint16_t libtiffCompression(OutputTIFF::Compression compression) {
 
 // Whether the file carries exactly one associated-alpha extra sample.
 bool hasOnlyAssociatedAlpha(TIFF* handle) {
-  std::uint16_t count = 0;
-  std::uint16_t const* types = nullptr;
+  auto count = std::uint16_t{0};
+  auto const* types = static_cast<std::uint16_t const*>(nullptr);
   return TIFFGetField(handle, TIFFTAG_EXTRASAMPLES, &count, &types) != 0 && count == 1 && types != nullptr &&
          types[0] == EXTRASAMPLE_ASSOCALPHA;
 }
 
 // Whether the file carries no extra samples.
 bool hasNoExtraSamples(TIFF* handle) {
-  std::uint16_t count = 0;
-  std::uint16_t const* types = nullptr;
+  auto count = std::uint16_t{0};
+  auto const* types = static_cast<std::uint16_t const*>(nullptr);
   return TIFFGetField(handle, TIFFTAG_EXTRASAMPLES, &count, &types) == 0 || count == 0;
 }
 
@@ -82,8 +82,12 @@ bool hasNoExtraSamples(TIFF* handle) {
 // associated-alpha fourth sample, or one-sample greyscale, the first and last
 // with no extra samples.
 std::uint16_t fullDepthSamplesPerPixel(TIFF* handle) {
-  std::uint16_t bitsPerSample = 0, sampleFormat = 0, planarConfig = 0, orientation = 0, samplesPerPixel = 0,
-                photometric = 0;
+  auto bitsPerSample = std::uint16_t{0};
+  auto sampleFormat = std::uint16_t{0};
+  auto planarConfig = std::uint16_t{0};
+  auto orientation = std::uint16_t{0};
+  auto samplesPerPixel = std::uint16_t{0};
+  auto photometric = std::uint16_t{0};
   TIFFGetFieldDefaulted(handle, TIFFTAG_BITSPERSAMPLE, &bitsPerSample);
   TIFFGetFieldDefaulted(handle, TIFFTAG_SAMPLEFORMAT, &sampleFormat);
   TIFFGetFieldDefaulted(handle, TIFFTAG_PLANARCONFIG, &planarConfig);
@@ -112,16 +116,16 @@ std::uint16_t fullDepthSamplesPerPixel(TIFF* handle) {
 // False on a scanline error.
 bool decodeFullDepth(TIFF* handle, std::uint32_t width, std::uint32_t height, std::uint16_t samplesPerPixel,
                      std::vector<std::uint16_t>& rgb) {
-  std::vector<std::uint16_t> scanline(((std::size_t)TIFFScanlineSize(handle) + 1) / 2);
+  auto scanline = std::vector<std::uint16_t>(((std::size_t)TIFFScanlineSize(handle) + 1) / 2);
   rgb.resize((std::size_t)width * (std::size_t)height * 3);
-  for (std::uint32_t y = 0; y < height; ++y) {
+  for (auto y = std::uint32_t{0}; y < height; ++y) {
     if (TIFFReadScanline(handle, scanline.data(), y, 0) < 0) {
       return false;
     }
-    std::uint16_t* out = rgb.data() + (std::size_t)y * (std::size_t)width * 3;
-    for (std::size_t x = 0; x < width; ++x) {
-      std::uint16_t const* in = scanline.data() + x * samplesPerPixel;
-      const bool grey = samplesPerPixel == 1;
+    auto* out = rgb.data() + (std::size_t)y * (std::size_t)width * 3;
+    for (auto x = std::size_t{0}; x < width; ++x) {
+      auto const* in = scanline.data() + x * samplesPerPixel;
+      const auto grey = samplesPerPixel == 1;
       out[x * 3 + 0] = in[0];
       out[x * 3 + 1] = grey ? in[0] : in[1];
       out[x * 3 + 2] = grey ? in[0] : in[2];
@@ -132,14 +136,14 @@ bool decodeFullDepth(TIFF* handle, std::uint32_t width, std::uint32_t height, st
 
 // Reads any file through libtiff's own 8-bit RGBA conversion.
 bool decodeEightBit(TIFF* handle, std::uint32_t width, std::uint32_t height, std::vector<std::uint16_t>& rgb) {
-  std::vector<std::uint32_t> raster((std::size_t)width * (std::size_t)height, 0);
-  const int ok = TIFFReadRGBAImageOriented(handle, width, height, raster.data(), ORIENTATION_TOPLEFT, 0);
+  auto raster = std::vector<std::uint32_t>((std::size_t)width * (std::size_t)height, 0);
+  const auto ok = TIFFReadRGBAImageOriented(handle, width, height, raster.data(), ORIENTATION_TOPLEFT, 0);
   if (ok == 0 || width == 0 || height == 0) {
     return false;
   }
 
   rgb.resize((std::size_t)width * (std::size_t)height * 3);
-  for (std::size_t i = 0; i < raster.size(); ++i) {
+  for (auto i = std::size_t{0}; i < raster.size(); ++i) {
     rgb[i * 3 + 0] = TIFFGetR(raster[i]);
     rgb[i * 3 + 1] = TIFFGetG(raster[i]);
     rgb[i * 3 + 2] = TIFFGetB(raster[i]);
@@ -148,7 +152,7 @@ bool decodeEightBit(TIFF* handle, std::uint32_t width, std::uint32_t height, std
 }
 
 TIFF* openSilently(char const* path, char const* mode) {
-  [[maybe_unused]] static const bool handlersSilenced = [] {
+  [[maybe_unused]] static const auto handlersSilenced = [] {
     TIFFSetErrorHandler(nullptr);
     TIFFSetWarningHandler(nullptr);
     return true;
@@ -169,7 +173,7 @@ TIFFReader::~TIFFReader() {
 bool TIFFReader::isOpen() const { return handle != nullptr; }
 
 std::optional<std::string> TIFFReader::wrapModes() const {
-  char* tag = nullptr;
+  auto* tag = static_cast<char*>(nullptr);
   if (TIFFGetField(handle, TIFFTAG_PIXAR_WRAPMODES, &tag) && tag != nullptr) {
     return std::string(tag);
   }
@@ -177,7 +181,7 @@ std::optional<std::string> TIFFReader::wrapModes() const {
 }
 
 std::uint16_t TIFFReader::storedBitsPerSample() const {
-  std::uint16_t bitsPerSample = 0;
+  auto bitsPerSample = std::uint16_t{0};
   TIFFGetFieldDefaulted(handle, TIFFTAG_BITSPERSAMPLE, &bitsPerSample);
   return bitsPerSample;
 }
@@ -187,7 +191,7 @@ bool TIFFReader::decode(std::uint32_t& width, std::uint32_t& height, std::uint16
   TIFFGetField(handle, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(handle, TIFFTAG_IMAGELENGTH, &height);
 
-  const std::uint16_t samplesPerPixel = fullDepthSamplesPerPixel(handle);
+  const auto samplesPerPixel = fullDepthSamplesPerPixel(handle);
   if (samplesPerPixel == 0) {
     bitsPerSample = 8;
     return decodeEightBit(handle, width, height, rgb);
@@ -242,7 +246,7 @@ void TIFFWriter::setTextureFormat(std::string const& format) {
 }
 
 void TIFFWriter::tagAlphaAssociated() {
-  const uint16_t extraSample = EXTRASAMPLE_ASSOCALPHA;
+  const auto extraSample = std::uint16_t{EXTRASAMPLE_ASSOCALPHA};
   TIFFSetField(handle, TIFFTAG_EXTRASAMPLES, 1, &extraSample);
 }
 

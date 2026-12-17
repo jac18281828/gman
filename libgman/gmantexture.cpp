@@ -60,7 +60,7 @@ RtInt wrapIndex(RtInt i, RtInt dim, TextureWrap wrap, bool& valid) {
   valid = true;
   switch (wrap) {
   case TEXTURE_PERIODIC: {
-    RtInt m = i % dim;
+    const auto m = i % dim;
     return m < 0 ? m + dim : m;
   }
   case TEXTURE_BLACK:
@@ -88,7 +88,7 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
   if (wrap != TEXTURE_PERIODIC) {
     return std::copysign(kIndexLimit, x);
   }
-  double position = static_cast<double>(x);
+  auto position = static_cast<double>(x);
   if (!std::isfinite(x)) {
     position = static_cast<double>(s) * dim;
   }
@@ -100,19 +100,19 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
 // half-integer means "exactly between two centres" -- what the direct cache
 // assertions in tests/texture_test.cpp pin.
 TexelAxis texelAxis(RtFloat s, RtInt dim, TextureWrap wrap) {
-  RtFloat x = s * (RtFloat)dim - (RtFloat)0.5;
+  auto x = s * (RtFloat)dim - (RtFloat)0.5;
   if (std::fabs(x) >= kIndexLimit) {
     x = texelPastIndexRange(s, x, dim, wrap);
   }
-  RtInt const index = (RtInt)std::floor(x);
+  auto const index = (RtInt)std::floor(x);
   return {index, x - (RtFloat)index};
 }
 
 // Matches a wrap name case-insensitively, the way gmanribparse.cpp's
 // filterByName matches a pixel filter.
 bool wrapByName(std::string const& name, TextureWrap& wrap) {
-  std::string lower = name;
-  for (std::string::size_type i = 0; i < lower.size(); ++i) {
+  auto lower = name;
+  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
     lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
   }
   if (lower == "periodic") {
@@ -139,7 +139,8 @@ bool parseWrapModes(char const* tag, TextureWrap& swrap, TextureWrap& twrap) {
   if (comma == std::string::npos) {
     return false;
   }
-  TextureWrap s, t;
+  auto s = TextureWrap{};
+  auto t = TextureWrap{};
   if (!wrapByName(joined.substr(0, comma), s) || !wrapByName(joined.substr(comma + 1), t)) {
     return false;
   }
@@ -172,10 +173,10 @@ bool readNarrowed(TIFFReader const& reader, std::uint16_t bitsPerSample) {
 // host-order uint16 per sample at 16.
 std::vector<unsigned char> scanlineBytes(std::vector<std::uint16_t> const& rgb, std::uint32_t w, std::uint32_t y,
                                          std::uint16_t bitsPerSample) {
-  const std::size_t samples = (std::size_t)w * 3;
+  const auto samples = (std::size_t)w * 3;
   const auto first = rgb.begin() + (std::size_t)y * samples;
   if (bitsPerSample == 16) {
-    std::vector<unsigned char> row(samples * sizeof(std::uint16_t));
+    auto row = std::vector<unsigned char>(samples * sizeof(std::uint16_t));
     std::memcpy(row.data(), &*first, row.size());
     return row;
   }
@@ -189,19 +190,19 @@ std::vector<unsigned char> scanlineBytes(std::vector<std::uint16_t> const& rgb, 
 // file, if the file cannot be opened or a scanline fails to write.
 bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t bitsPerSample,
                   std::vector<std::uint16_t> const& rgb, TextureWrap sw, TextureWrap tw, std::string const& format) {
-  TIFFWriter writer(name, w, h, 3, bitsPerSample, OutputTIFF::NONE);
+  auto writer = TIFFWriter(name, w, h, 3, bitsPerSample, OutputTIFF::NONE);
   if (!writer.isOpen()) {
     return false;
   }
 
   writer.setRowsPerStrip(1);
-  const std::string wrapModes = std::string(wrapName(sw)) + "," + wrapName(tw);
+  const auto wrapModes = std::string(wrapName(sw)) + "," + wrapName(tw);
   writer.setWrapModes(wrapModes);
   writer.setTextureFormat(format);
 
-  bool writeOk = true;
-  for (uint32_t y = 0; y < h && writeOk; ++y) {
-    std::vector<unsigned char> row = scanlineBytes(rgb, w, y, bitsPerSample);
+  auto writeOk = true;
+  for (auto y = std::uint32_t{0}; y < h && writeOk; ++y) {
+    auto row = scanlineBytes(rgb, w, y, bitsPerSample);
     writeOk = writer.writeScanline(row.data(), y);
   }
 
@@ -219,7 +220,7 @@ bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t
 // failure.
 bool openAndDecodePicture(char const* who, std::string const& pictureName, std::string const& textureName, uint32_t& w,
                           uint32_t& h, std::uint16_t& bitsPerSample, std::vector<std::uint16_t>& rgb) {
-  TIFFReader reader(pictureName);
+  auto reader = TIFFReader(pictureName);
   if (!reader.isOpen()) {
     warning("{} \"{}\": cannot open picture \"{}\"", who, textureName.c_str(), pictureName.c_str());
     return false;
@@ -240,7 +241,7 @@ bool openAndDecodePicture(char const* who, std::string const& pictureName, std::
 } // namespace
 
 Texture::Texture(std::string const& name) : width(1), height(1) {
-  TIFFReader reader(name);
+  auto reader = TIFFReader(name);
   if (!reader.isOpen()) {
     warningOnce("texture \"{}\": cannot open, using opaque black", name.c_str());
     texels = blackTexel();
@@ -252,15 +253,16 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
     warningOnce("texture \"{}\": unrecognized wrap modes \"{}\", using clamp", name.c_str(), wrapModes->c_str());
   }
 
-  uint32_t w = 0, h = 0;
-  std::uint16_t bitsPerSample = 0;
-  std::vector<std::uint16_t> rgb;
+  auto w = std::uint32_t{0};
+  auto h = std::uint32_t{0};
+  auto bitsPerSample = std::uint16_t{0};
+  auto rgb = std::vector<std::uint16_t>();
   // A 16-bit RGB or greyscale file reads at full depth; every other layout
   // libtiff knows -- greyscale, palette, RGB, RGBA -- reads through its
   // 8-bit conversion instead of a switch over the photometric tag.
   // Top-left oriented: row 0 comes back as the image's top row, which is
   // texture space's own convention -- t=0 is the top, with no flip.
-  bool ok = reader.decode(w, h, bitsPerSample, rgb);
+  const auto ok = reader.decode(w, h, bitsPerSample, rgb);
 
   if (!ok) {
     warningOnce("texture \"{}\": cannot decode, using opaque black", name.c_str());
@@ -274,9 +276,9 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
 
   width = (RtInt)w;
   height = (RtInt)h;
-  const RtFloat maxSample = (RtFloat)((1u << bitsPerSample) - 1u);
+  const auto maxSample = (RtFloat)((1u << bitsPerSample) - 1u);
   texels.reserve((std::size_t)width * (std::size_t)height);
-  for (std::size_t i = 0; i < rgb.size(); i += 3) {
+  for (auto i = std::size_t{0}; i < rgb.size(); i += 3) {
     texels.push_back(
         GMANColor((RtFloat)rgb[i + 0] / maxSample, (RtFloat)rgb[i + 1] / maxSample, (RtFloat)rgb[i + 2] / maxSample));
   }
@@ -289,29 +291,32 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
     constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
     return GMANColor(kNaN, kNaN, kNaN);
   }
-  TexelAxis const xAxis = texelAxis(s, width, swrap);
-  TexelAxis const yAxis = texelAxis(t, height, twrap);
-  RtInt const x0 = xAxis.index;
-  RtInt const y0 = yAxis.index;
-  RtFloat const fx = xAxis.fraction;
-  RtFloat const fy = yAxis.fraction;
+  auto const xAxis = texelAxis(s, width, swrap);
+  auto const yAxis = texelAxis(t, height, twrap);
+  auto const x0 = xAxis.index;
+  auto const y0 = yAxis.index;
+  auto const fx = xAxis.fraction;
+  auto const fy = yAxis.fraction;
 
-  bool xValid0, xValid1, yValid0, yValid1;
-  RtInt ix0 = wrapIndex(x0, width, swrap, xValid0);
-  RtInt ix1 = wrapIndex(x0 + 1, width, swrap, xValid1);
-  RtInt iy0 = wrapIndex(y0, height, twrap, yValid0);
-  RtInt iy1 = wrapIndex(y0 + 1, height, twrap, yValid1);
+  auto xValid0 = false;
+  auto xValid1 = false;
+  auto yValid0 = false;
+  auto yValid1 = false;
+  auto ix0 = wrapIndex(x0, width, swrap, xValid0);
+  auto ix1 = wrapIndex(x0 + 1, width, swrap, xValid1);
+  auto iy0 = wrapIndex(y0, height, twrap, yValid0);
+  auto iy1 = wrapIndex(y0 + 1, height, twrap, yValid1);
 
-  const GMANColor black((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
-  GMANColor c00 = (xValid0 && yValid0) ? texel(ix0, iy0) : black;
-  GMANColor c10 = (xValid1 && yValid0) ? texel(ix1, iy0) : black;
-  GMANColor c01 = (xValid0 && yValid1) ? texel(ix0, iy1) : black;
-  GMANColor c11 = (xValid1 && yValid1) ? texel(ix1, iy1) : black;
+  const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+  auto c00 = (xValid0 && yValid0) ? texel(ix0, iy0) : black;
+  auto c10 = (xValid1 && yValid0) ? texel(ix1, iy0) : black;
+  auto c01 = (xValid0 && yValid1) ? texel(ix0, iy1) : black;
+  auto c11 = (xValid1 && yValid1) ? texel(ix1, iy1) : black;
 
-  RtFloat w00 = (1 - fx) * (1 - fy);
-  RtFloat w10 = fx * (1 - fy);
-  RtFloat w01 = (1 - fx) * fy;
-  RtFloat w11 = fx * fy;
+  auto w00 = (1 - fx) * (1 - fy);
+  auto w10 = fx * (1 - fy);
+  auto w01 = (1 - fx) * fy;
+  auto w11 = fx * fy;
 
   return GMANColor(w00 * c00.getRed() + w10 * c10.getRed() + w01 * c01.getRed() + w11 * c11.getRed(),
                    w00 * c00.getGreen() + w10 * c10.getGreen() + w01 * c01.getGreen() + w11 * c11.getGreen(),
@@ -319,7 +324,7 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
 }
 
 Texture& TextureCache::entry(std::string const& name) {
-  std::map<std::string, Texture>::iterator it = textures.find(name);
+  auto it = textures.find(name);
   if (it == textures.end()) {
     it = textures.emplace(name, Texture(name)).first;
   }
@@ -331,7 +336,7 @@ GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t, Te
 }
 
 GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t) {
-  Texture& tex = entry(name);
+  auto& tex = entry(name);
   return tex.sample(s, t, tex.swrap, tex.twrap);
 }
 
@@ -340,28 +345,30 @@ void TextureCache::forget(std::string const& name) { textures.erase(name); }
 void TextureCache::clear() { textures.clear(); }
 
 TextureCache& textureCache() {
-  static TextureCache cache;
+  static auto cache = TextureCache();
   return cache;
 }
 
 bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap) {
-  const std::string textureName = texture != nullptr ? texture : "";
+  const auto textureName = std::string(texture != nullptr ? texture : "");
   if (textureName.empty()) {
     warning("MakeTexture: empty texture name; request skipped.");
     return false;
   }
 
-  TextureWrap sw, tw;
+  auto sw = TextureWrap{};
+  auto tw = TextureWrap{};
   if (!wrapByName(swrap != nullptr ? swrap : "", sw) || !wrapByName(twrap != nullptr ? twrap : "", tw)) {
     warning("MakeTexture \"{}\": unknown wrap mode \"{}\",\"{}\"", textureName.c_str(), swrap != nullptr ? swrap : "",
             twrap != nullptr ? twrap : "");
     return false;
   }
 
-  const std::string pictureName = picture != nullptr ? picture : "";
-  uint32_t w = 0, h = 0;
-  std::uint16_t bitsPerSample = 0;
-  std::vector<std::uint16_t> rgb;
+  const auto pictureName = std::string(picture != nullptr ? picture : "");
+  auto w = std::uint32_t{0};
+  auto h = std::uint32_t{0};
+  auto bitsPerSample = std::uint16_t{0};
+  auto rgb = std::vector<std::uint16_t>();
   // Same decode call Texture's own constructor uses: a texture made
   // from a picture samples identically to that picture at every texel
   // centre.
@@ -379,16 +386,17 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
 }
 
 bool makeLatLongEnvironment(char const* picture, char const* texture) {
-  const std::string textureName = texture != nullptr ? texture : "";
+  const auto textureName = std::string(texture != nullptr ? texture : "");
   if (textureName.empty()) {
     warning("MakeLatLongEnvironment: empty texture name; request skipped.");
     return false;
   }
 
-  const std::string pictureName = picture != nullptr ? picture : "";
-  uint32_t w = 0, h = 0;
-  std::uint16_t bitsPerSample = 0;
-  std::vector<std::uint16_t> rgb;
+  const auto pictureName = std::string(picture != nullptr ? picture : "");
+  auto w = std::uint32_t{0};
+  auto h = std::uint32_t{0};
+  auto bitsPerSample = std::uint16_t{0};
+  auto rgb = std::vector<std::uint16_t>();
   if (!openAndDecodePicture("MakeLatLongEnvironment", pictureName, textureName, w, h, bitsPerSample, rgb)) {
     return false;
   }

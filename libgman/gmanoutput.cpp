@@ -116,17 +116,16 @@ auto const kQuantizeRefusals = std::to_array<QuantizeRefusal>({
 float floatSample(GMANColor::ColorSampleType v) { return std::isnan(v) ? 0.0f : static_cast<float>(v); }
 
 std::vector<float> floatSamples(GMANBitmap const& image, RtFloat gain, RtFloat gamma) {
-  std::size_t const width = static_cast<std::size_t>(image.getWidth());
-  std::size_t const height = static_cast<std::size_t>(image.getHeight());
-  std::vector<float> floats(4 * width * height);
-  for (std::size_t y = 0; y < height; y++) {
-    for (std::size_t x = 0; x < width; x++) {
-      GMANColor const color =
-          gman::gammaCorrected(image.getPixel(static_cast<int>(x), static_cast<int>(y)), gain, gamma);
-      GMANAlpha const& alpha = image.getAlpha(static_cast<int>(x), static_cast<int>(y));
-      GMANColor::ColorSampleType const coverage =
+  auto const width = static_cast<std::size_t>(image.getWidth());
+  auto const height = static_cast<std::size_t>(image.getHeight());
+  auto floats = std::vector<float>(4 * width * height);
+  for (auto y = std::size_t{0}; y < height; y++) {
+    for (auto x = std::size_t{0}; x < width; x++) {
+      auto const color = gman::gammaCorrected(image.getPixel(static_cast<int>(x), static_cast<int>(y)), gain, gamma);
+      auto const& alpha = image.getAlpha(static_cast<int>(x), static_cast<int>(y));
+      auto const coverage =
           (alpha.getRed() + alpha.getGreen() + alpha.getBlue()) / static_cast<GMANColor::ColorSampleType>(3.0);
-      std::size_t const idx = 4 * (y * width + x);
+      auto const idx = 4 * (y * width + x);
       floats[idx + 0] = floatSample(color.getRed());
       floats[idx + 1] = floatSample(color.getGreen());
       floats[idx + 2] = floatSample(color.getBlue());
@@ -161,11 +160,11 @@ RtVoid GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> cons
 namespace gman {
 
 void checkQuantize(GMANOutput const& output, GMANQuantize const& quantize) {
-  FileDriverEntry const* const entry = fileDriverEntry(output);
-  QuantizeTraits const traits{entry != nullptr ? std::string_view(entry->displayName) : "output",
-                              output.maxBitsPerSample(), output.writesFloat(),
-                              entry != nullptr && entry->doesNotQuantize};
-  for (QuantizeRefusal const& refusal : kQuantizeRefusals) {
+  auto const* const entry = fileDriverEntry(output);
+  auto const traits =
+      QuantizeTraits{entry != nullptr ? std::string_view(entry->displayName) : "output", output.maxBitsPerSample(),
+                     output.writesFloat(), entry != nullptr && entry->doesNotQuantize};
+  for (auto const& refusal : kQuantizeRefusals) {
     if (refusal.applies(traits, quantize)) {
       throw GMANError(refusal.code, RIE_ERROR, refusal.message(traits, quantize).c_str());
     }
@@ -182,29 +181,28 @@ RtVoid GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuant
     return;
   }
 
-  const int bitsPerSample = quantize.max > 255 ? 16 : 8;
+  const auto bitsPerSample = quantize.max > 255 ? 16 : 8;
 
-  gman::FileDriverEntry const* const entry = gman::fileDriverEntry(*this);
-  bool const straightColor = entry != nullptr && entry->straightAlpha && mode != RGB;
+  auto const* const entry = gman::fileDriverEntry(*this);
+  auto const straightColor = entry != nullptr && entry->straightAlpha && mode != RGB;
 
-  std::vector<std::uint16_t> samples(4 * static_cast<std::size_t>(xres) * static_cast<std::size_t>(yres));
-  for (int y = 0; y < yres; y++) {
-    for (int x = 0; x < xres; x++) {
-      GMANAlpha const& alpha = getAlpha(x, y);
-      GMANColor::ColorSampleType const coverage =
+  auto samples = std::vector<std::uint16_t>(4 * static_cast<std::size_t>(xres) * static_cast<std::size_t>(yres));
+  for (auto y = 0; y < yres; y++) {
+    for (auto x = 0; x < xres; x++) {
+      auto const& alpha = getAlpha(x, y);
+      auto const coverage =
           (alpha.getRed() + alpha.getGreen() + alpha.getBlue()) / static_cast<GMANColor::ColorSampleType>(3.0);
-      GMANColor linear = getPixel(x, y);
+      auto linear = getPixel(x, y);
       if (straightColor && coverage > 0 && coverage < 1) {
         linear = linear / coverage;
       }
-      GMANColor const color = gman::gammaCorrected(linear, gain, gamma);
+      auto const color = gman::gammaCorrected(linear, gain, gamma);
 
       // One draw per pixel serves R, G, B and alpha: the rule is monotone
       // in v for a fixed draw, so equal channels in stay equal out.
-      RtFloat const xi = 2.0f * gman::unitFloat(gman::sampleHash(kDitherSeed, x, y, 0, 0)) - 1.0f;
+      auto const xi = RtFloat{2.0f * gman::unitFloat(gman::sampleHash(kDitherSeed, x, y, 0, 0)) - 1.0f};
 
-      std::size_t const idx =
-          4 * (static_cast<std::size_t>(y) * static_cast<std::size_t>(xres) + static_cast<std::size_t>(x));
+      auto const idx = 4 * (static_cast<std::size_t>(y) * static_cast<std::size_t>(xres) + static_cast<std::size_t>(x));
       samples[idx + 0] = gman::quantizedSample(color.getRed(), quantize, xi);
       samples[idx + 1] = gman::quantizedSample(color.getGreen(), quantize, xi);
       samples[idx + 2] = gman::quantizedSample(color.getBlue(), quantize, xi);

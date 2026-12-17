@@ -73,9 +73,9 @@ int OutputPNM::maxBitsPerSample() const { return 16; }
 RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& samples,
                              int /*bitsPerSample*/, RtFloat /*gamma*/) {
 
-  FILE* ppmFile = std::fopen(outputName.c_str(), "wb");
+  auto* ppmFile = std::fopen(outputName.c_str(), "wb");
   if (!ppmFile) {
-    std::string errorMsg("Unable to open output file: ");
+    auto errorMsg = std::string("Unable to open output file: ");
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
@@ -84,7 +84,7 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::
   // flushes there, so a write can still fail at that point), all report
   // the same "Unable to write output file" error, built once here.
   auto writeFailure = [this]() {
-    std::string errorMsg("Unable to write output file: ");
+    auto errorMsg = std::string("Unable to write output file: ");
     errorMsg.append(outputName);
     return GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str());
   };
@@ -96,13 +96,13 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::
 
   const auto wide = maxval > 255;
 
-  for (int row = 0; row < yres; row++) {
-    for (int col = 0; col < xres; col++) {
-      const std::size_t idx = 4 * ((std::size_t)row * (std::size_t)xres + (std::size_t)col);
+  for (auto row = 0; row < yres; row++) {
+    for (auto col = 0; col < xres; col++) {
+      const auto idx = 4 * ((std::size_t)row * (std::size_t)xres + (std::size_t)col);
 
       unsigned char rgb[6];
-      std::size_t pixelBytes = 0;
-      for (std::size_t channel = 0; channel < 3; channel++) {
+      auto pixelBytes = std::size_t{0};
+      for (auto channel = std::size_t{0}; channel < 3; channel++) {
         pixelBytes += putSample(rgb + pixelBytes, samples[idx + channel], wide);
       }
       if (std::fwrite(rgb, 1, pixelBytes, ppmFile) != pixelBytes) {

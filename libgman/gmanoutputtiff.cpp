@@ -64,12 +64,13 @@ std::size_t storeSample(unsigned char* out, float sample, int /*bitsPerSample*/)
 template <typename Sample>
 void writeTIFF(std::string const& outputName, OutputTIFF::Compression compression, int xres, int yres,
                GMANOutput::DisplayMode mode, int bitsPerSample, std::vector<Sample> const& samples) {
-  const RtInt samplesperpixel = (mode == GMANOutput::RGB) ? 3 : 4;
-  int const bits = std::is_same_v<Sample, float> ? kFloatBitsPerSample : bitsPerSample;
+  const auto samplesperpixel = RtInt{(mode == GMANOutput::RGB) ? 3 : 4};
+  auto const bits = std::is_same_v<Sample, float> ? kFloatBitsPerSample : bitsPerSample;
 
-  TIFFWriter writer(outputName, (uint32_t)xres, (uint32_t)yres, (uint16_t)samplesperpixel, (uint16_t)bits, compression);
+  auto writer =
+      TIFFWriter(outputName, (uint32_t)xres, (uint32_t)yres, (uint16_t)samplesperpixel, (uint16_t)bits, compression);
   if (!writer.isOpen()) {
-    std::string errorMsg("Unable to open output file: ");
+    auto errorMsg = std::string("Unable to open output file: ");
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
@@ -86,9 +87,9 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
                              "Licensed under the GNU Lesser General Public License v2.1 or later.\n");
 
   // length in memory of one row of pixels in the image
-  const std::size_t bytesPerSample = (std::size_t)bits / 8;
-  const std::size_t linebytes = (std::size_t)samplesperpixel * (std::size_t)xres * bytesPerSample;
-  std::vector<unsigned char> buf;
+  const auto bytesPerSample = (std::size_t)bits / 8;
+  const auto linebytes = (std::size_t)samplesperpixel * (std::size_t)xres * bytesPerSample;
+  auto buf = std::vector<unsigned char>();
   if (writer.scanlineSize() == linebytes) {
     buf.assign(linebytes, 0);
   } else {
@@ -100,18 +101,18 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
 
   // Alpha comes from samples already: save resolved it alongside colour, so
   // this driver writes it as is.
-  for (int y = 0; y < yres; y++) {
-    std::size_t byteOff = 0;
-    int rowOff = y;
-    for (int x = 0; x < xres; x++) {
-      const std::size_t idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
-      for (int channel = 0; channel < samplesperpixel; ++channel) {
+  for (auto y = 0; y < yres; y++) {
+    auto byteOff = std::size_t{0};
+    auto rowOff = y;
+    for (auto x = 0; x < xres; x++) {
+      const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
+      for (auto channel = 0; channel < samplesperpixel; ++channel) {
         byteOff += storeSample(&buf[byteOff], samples[idx + (std::size_t)channel], bitsPerSample);
       }
     }
     // now write a scanline into the image
     if (!writer.writeScanline(buf.data(), rowOff)) {
-      std::string errorMsg("Unable to write TIFF scanline ");
+      auto errorMsg = std::string("Unable to write TIFF scanline ");
       errorMsg.append(std::to_string(rowOff));
       errorMsg.append(": ");
       errorMsg.append(outputName);
