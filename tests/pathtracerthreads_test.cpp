@@ -32,18 +32,12 @@
  * channel, at one, three and eight workers; a texture no file carries
  * warns once however many workers ran; and a viewing system answers its four
  * camera calls through a const reference.
- *
- * With the argument --scaling the program does none of that. It times the
- * floor scene at one and at eight workers and prints the two wall times
- * and their ratio, asserting nothing.
  */
 
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <fstream>
 #include <limits>
 #include <set>
@@ -86,7 +80,6 @@ struct SceneSize {
 };
 
 constexpr SceneSize kFloorSize{48, 32, 12};
-constexpr SceneSize kScalingSize{256, 192, 32};
 constexpr SceneSize kDropSize{16, 16, 16};
 constexpr SceneSize kTextureSize{16, 16, 2};
 
@@ -571,29 +564,6 @@ int runChecks() {
                       "answers its camera calls through a const reference");
 }
 
-double timedRenderSeconds(RtInt workers) {
-  auto scene = SphereLitFloor(kScalingSize, workers);
-  scene.render();
-  auto const start = std::chrono::steady_clock::now();
-  scene.render();
-  return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-}
-
-int runScaling() {
-  const auto serialSeconds = timedRenderSeconds(kSerialWorkers);
-  const auto parallelSeconds = timedRenderSeconds(kParallelWorkers);
-  std::printf("scaling: %d x %d at %d samples, 1 worker %.3f s, %d workers %.3f s, ratio %.2f, "
-              "hardware default %d workers\n",
-              kScalingSize.width, kScalingSize.height, kScalingSize.samples, serialSeconds, kParallelWorkers,
-              parallelSeconds, serialSeconds / parallelSeconds, gman::parallelWorkers(kScalingSize.height, 0));
-  return 0;
-}
-
 } // namespace
 
-int main(int argc, char** argv) {
-  if (argc > 1 && std::strcmp(argv[1], "--scaling") == 0) {
-    return runScaling();
-  }
-  return runChecks();
-}
+int main() { return runChecks(); }

@@ -5287,9 +5287,8 @@ set_tests_properties(pathtracerglasscount PROPERTIES
 # cache per worker: an image byte-identical at one and at eight workers,
 # the worker each row ran on, an equal dropped-path count at one, three and
 # eight workers, one missing-texture warning however many workers ran, and a
-# viewing system's camera calls through a const reference. The argument
-# --scaling times the floor scene at one and at eight workers and asserts
-# nothing. See tests/pathtracerthreads_test.cpp.
+# viewing system's camera calls through a const reference. See
+# tests/pathtracerthreads_test.cpp.
 add_executable(gman_pathtracerthreads pathtracerthreads_test.cpp)
 target_link_libraries(gman_pathtracerthreads PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 add_dependencies(gman_pathtracerthreads gman_matte gman_paintedplastic)
