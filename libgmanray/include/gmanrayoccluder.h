@@ -195,8 +195,7 @@ public:
   // occluder is.
   GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
-      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples),
-        shadowMode(gman::ShadowTransmissionMode::straightAndDiffuse) {}
+      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override;
@@ -221,5 +220,4 @@ private:
   GMANMatrix4 cameraToWorld;
   gman::TextureCache* textureCache = nullptr;
   std::uint32_t domeSamples;
-  gman::ShadowTransmissionMode shadowMode = gman::ShadowTransmissionMode::straightThrough;
 };

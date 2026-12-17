@@ -210,7 +210,8 @@ GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const
   if (textureCache == nullptr) {
     return GMANColor(1) - blocker.getAppearance().Os;
   }
-  return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld, textureCache, shadowMode)
+  return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld, textureCache,
+                                    gman::ShadowTransmissionMode::straightAndDiffuse)
       .transmittance;
 }
 

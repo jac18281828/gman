@@ -131,32 +131,24 @@ gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_
   return gman::hitSurfacePoint(receiverRay, fallback);
 }
 
-// Every element's reflectance: gman::albedo at elementSurfacePoint,
-// through the element primitive's appearance, unclamped -- the albedo
-// contract's bound, so a shader breaking it surfaces through
-// GMANRadiositySolver::solve's reflectance check rather than being
-// silently clipped here.
-std::vector<GMANColor> elementReflectance(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
-  auto reflectance = std::vector<GMANColor>(mesh.getElementCount());
-  for (auto element = std::size_t{0}; element < reflectance.size(); ++element) {
-    auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
-    const auto point = elementSurfacePoint(mesh, element);
-    reflectance[element] = gman::albedo(appearance, point, cameraToWorld);
-  }
-  return reflectance;
-}
+struct ElementCoefficients {
+  std::vector<GMANColor> reflectance;
+  std::vector<GMANColor> transmittance;
+};
 
-// Every element's diffuse transmittance: gman::bsdf's tauD at elementSurfacePoint, through the element
-// primitive's appearance, unclamped, so GMANRadiositySolver::solve's transmittance check rejects a
-// shader whose lobes transmit more than they receive.
-std::vector<GMANColor> elementTransmittance(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
-  auto transmittance = std::vector<GMANColor>(mesh.getElementCount());
-  for (auto element = std::size_t{0}; element < transmittance.size(); ++element) {
+// Every element's reflectance, gman::albedo, and diffuse transmittance, gman::bsdf's tauD, each at
+// elementSurfacePoint through the element primitive's appearance and unclamped. A shader that breaks
+// either bound fails GMANRadiositySolver::solve's checks rather than being silently clipped here.
+ElementCoefficients elementCoefficients(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
+  auto coefficients = ElementCoefficients{std::vector<GMANColor>(mesh.getElementCount()),
+                                          std::vector<GMANColor>(mesh.getElementCount())};
+  for (auto element = std::size_t{0}; element < mesh.getElementCount(); ++element) {
     auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
     const auto point = elementSurfacePoint(mesh, element);
-    transmittance[element] = gman::bsdf(appearance, point, cameraToWorld).tauD();
+    coefficients.reflectance[element] = gman::albedo(appearance, point, cameraToWorld);
+    coefficients.transmittance[element] = gman::bsdf(appearance, point, cameraToWorld).tauD();
   }
-  return transmittance;
+  return coefficients;
 }
 
 // The whole seconds since start, as gman::formatDuration writes them.
@@ -216,11 +208,10 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
     mesh.build(world, elementSize);
     setup.meshed(mesh.getElementCount());
 
-    const auto reflectance = elementReflectance(mesh, options.getCameraToWorld());
-    const auto transmittance = elementTransmittance(mesh, options.getCameraToWorld());
-    setup.reflected(reflectance.size());
+    const auto coefficients = elementCoefficients(mesh, options.getCameraToWorld());
+    setup.reflected(coefficients.reflectance.size());
 
-    solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance,
+    solution = GMANRadiositySolver().solve(mesh, occluder, coefficients.reflectance, coefficients.transmittance,
                                            GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
