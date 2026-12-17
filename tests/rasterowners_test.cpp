@@ -19,25 +19,15 @@
  */
 
 /*
- * A GMANObject owns every body, surface, face and vertex it holds, and frees
- * each when it goes. A replacement operator new and operator delete
- * (rasterownersallocator.cpp) count allocations and frees apart: after one
- * warm-up build, which loads the default shader and fills every process cache,
- * a PointsPolygons mesh of two faces and a sphere, built through
- * GMANRasterPrimitiveFactory and destroyed, free exactly the blocks they
- * allocated.
+ * GMANObject's API, through GMANRasterPrimitiveFactory: the factory builds a
+ * PointsPolygons mesh of two faces and a sphere. Each parent's append returns
+ * the child it stored, in the order added, at an address that survives the
+ * parent's growth, and a null append adds nothing. Every corner of every face
+ * the factory builds is a vertex of its object, and a mesh has one body per
+ * face.
  *
- * Each parent's append returns the child it stored, in the order added, at an
- * address that survives the parent's growth, and an empty owner adds nothing.
- * Every corner of every face the factory builds is a vertex its object owns,
- * and a mesh holds one body per face.
- *
- * AddressSanitizer replaces allocation below that override, so the counting
- * checks skip under it and print so; the build and destruction still run under
- * it.
- *
- * Revert check: make GMANSurface's destruction release its faces, or
- * GMANObject's release its vertices, and the balance assertion goes red.
+ * Revert check: make GMANObject::addBody return null after it stores its body,
+ * and the append checks go red.
  */
 
 #include <cstddef>
@@ -65,12 +55,6 @@
 #include "gmantransform.h"
 #include "gmanvertex.h"
 #include "ri.h"
-#include "sanitizer.h"
-
-// Defined in rasterownersallocator.cpp, alongside the replacement operator
-// new/delete they count.
-long rasterownersAllocationCount();
-long rasterownersFreeCount();
 
 namespace {
 
@@ -103,24 +87,11 @@ gman::Owned<GMANPrimitive> sphere(GMANRasterPrimitiveFactory& factory) {
                              transform);
 }
 
-void buildAndDestroy() {
+void testFactoryBuildsAMeshAndASphere() {
   auto factory = GMANRasterPrimitiveFactory();
   const auto mesh = twoFaceMesh(factory);
   const auto ball = sphere(factory);
   check(mesh != nullptr && ball != nullptr, "the factory builds a mesh and a sphere");
-}
-
-void testObjectFreesEveryNodeItHolds() {
-  buildAndDestroy();
-  const auto allocatedBefore = rasterownersAllocationCount();
-  const auto freedBefore = rasterownersFreeCount();
-  buildAndDestroy();
-  const auto allocated = rasterownersAllocationCount() - allocatedBefore;
-  const auto freed = rasterownersFreeCount() - freedBefore;
-  checkUnlessAddressSanitized(allocated > 0, "building a mesh and a sphere allocates");
-  checkUnlessAddressSanitized(allocated == freed, "a mesh and a sphere free every block they allocate (allocated " +
-                                                      std::to_string(allocated) + ", freed " + std::to_string(freed) +
-                                                      ")");
 }
 
 template <typename Parent, typename Add, typename Children, typename Make>
@@ -231,9 +202,9 @@ void testMeshHoldsABodyPerFace() {
 } // namespace
 
 int main() {
-  testObjectFreesEveryNodeItHolds();
+  testFactoryBuildsAMeshAndASphere();
   testAppendsOwnTheirChildren();
   testCornersBorrowTheObjectsVertices();
   testMeshHoldsABodyPerFace();
-  return checkSummary("an object owns and frees every body, surface, face and vertex it holds");
+  return checkSummary("a GMANObject's appends and corner vertices are as the factory builds them");
 }

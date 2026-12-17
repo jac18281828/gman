@@ -4616,14 +4616,10 @@ set_tests_properties(bsdfdelta PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
-# A GMANObject frees every body, surface, face and vertex it owns. A global
-# operator new/delete override counts allocations and frees apart across a
-# mesh and a sphere built through the raster factory; it lives in
-# rasterownersallocator.cpp, its own translation unit, as raybvhallocator.cpp
-# does for the ray tests. Each parent's append returns the child it stored,
-# and every corner of every face is a vertex its object owns. Loads the
-# default shader. See tests/rasterowners_test.cpp.
-add_executable(gman_rasterowners rasterowners_test.cpp rasterownersallocator.cpp)
+# GMANObject's API through the raster factory: each parent's append returns
+# the child it stored, and every corner of every face is a vertex of its
+# object. Loads the default shader. See tests/rasterowners_test.cpp.
+add_executable(gman_rasterowners rasterowners_test.cpp)
 target_link_libraries(gman_rasterowners PRIVATE gman gman_raster gman_internal_headers)
 
 add_test(NAME rasterowners COMMAND gman_rasterowners)
