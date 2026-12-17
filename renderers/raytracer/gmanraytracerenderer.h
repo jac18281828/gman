@@ -175,7 +175,7 @@ private:
   // every child GMANRayTracer that trace() builds, so a reflected or refracted
   // hit samples through the cache of the tracer that cast it. The cache locks
   // its table, so tracers on several threads share it. The tracer does not
-  // free it, and the caller keeps it alive.
+  // free it, and it must outlive the tracer.
   gman::TextureCache& textureCache;
 
   // The camera sample whose area emitters light this tracer's hits; null

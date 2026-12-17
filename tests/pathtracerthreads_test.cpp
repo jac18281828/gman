@@ -451,7 +451,7 @@ GMANParameterList textureNameParam(std::string const& name) {
 }
 
 // "P" and "st" for a quad whose texture coordinates span the unit square, the
-// parameter list RiPolygonV builds, so a hit reads the texture at its place on
+// parameter list RiPolygonV builds, so a hit samples the texture at its place on
 // the quad.
 GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
   RtFloat p[12];
@@ -474,8 +474,7 @@ gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
 
 // A quad filling the frame, painted plastic naming textureName and lit by
 // light when it is not null: every camera ray shades through the process
-// texture cache. A quad without a light renders black whatever the texture
-// holds.
+// texture cache. A quad without a light renders black for any texture.
 struct MissingTextureQuad {
   GMANOptions options;
   GMANMatrix4 const identity;

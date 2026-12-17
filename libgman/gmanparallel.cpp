@@ -41,7 +41,7 @@ namespace {
 
 constexpr RtInt kNoIndexLeft = -1;
 
-// The reader counts of a Mutex: one per slot, each on a cache line of its own,
+// The reader counts of a Mutex: one per slot, each on a separate cache line,
 // so threads that lock shared on different slots touch different lines.
 constexpr auto kReaderSlots = std::size_t{64};
 constexpr auto kCacheLine = std::size_t{128};
@@ -69,8 +69,8 @@ struct Mutex::Impl {
   };
 
   // Locking shared increments the count of a slot and, with a writer active,
-  // undoes it and waits at the gate. Locking exclusively takes the gate, raises
-  // writerActive and waits for every slot to drain. Both sides store before
+  // undoes it and waits at the gate. Locking exclusively acquires the gate,
+  // raises writerActive and waits for every slot to drain. Both sides store before
   // they load, so at least one of them observes the other.
   void lockShared() {
     auto& readers = slots[readerSlotOfThisThread()].readers;

@@ -25,7 +25,7 @@
  * and the workers of one gman::parallelFor call sharing one cache: a name
  * decodes once however many workers look it up, forget() and clear() take
  * effect for every worker, and sampling while another worker forgets the
- * name still reads the decoded checker.
+ * name returns the decoded checker.
  *
  * Every check turns on one contrast: a cache asked for a name before its
  * file exists holds opaque black for that name forever after, while a
@@ -191,7 +191,8 @@ void testEnvRoutesTexture() {
   check(writeCheckerTexture(name), name + " writes");
 
   auto envNamed = GMANSurfaceEnv{.textureCache = cacheA};
-  checkColor(envNamed.texture(name, 0.25, 0.25), kBlack, "texture() through an env built on cache A is its own miss");
+  checkColor(envNamed.texture(name, 0.25, 0.25), kBlack,
+             "texture() through an env built on cache A is that cache's miss");
 
   auto envDefault = GMANSurfaceEnv();
   checkColor(envDefault.texture(name, 0.25, 0.25), kRed,
@@ -212,7 +213,8 @@ void testEnvRoutesEnvironment() {
   const auto r = GMANVector(0.0f, 1.0f, 1.0f);
 
   auto envNamed = GMANSurfaceEnv{.textureCache = cacheA};
-  checkColor(envNamed.environment(name, r), kBlack, "environment() through an env built on cache A is its own miss");
+  checkColor(envNamed.environment(name, r), kBlack,
+             "environment() through an env built on cache A is that cache's miss");
 
   auto envDefault = GMANSurfaceEnv();
   checkColor(envDefault.environment(name, r), kRed,
@@ -237,7 +239,7 @@ void testShadeForwardsCache() {
   GMANMatrix4 const cameraToWorld;
 
   auto const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, cache);
-  checkColor(withCache.Ci, kBlack, "Ci from gman::shade given the shading cache is that cache's own miss");
+  checkColor(withCache.Ci, kBlack, "Ci from gman::shade given the shading cache is that cache's miss");
 
   auto const withProcessCache = gman::shade(appearance, point, cameraToWorld);
   checkColor(withProcessCache.Ci, kRed, "Ci from gman::shade given no cache is the process cache's fresh decode");
@@ -246,7 +248,7 @@ void testShadeForwardsCache() {
 // ---- one cache shared by every worker ----
 
 // body(index) for every index in [0, kSharedIndices), run by kSharedWorkers
-// workers of one gman::parallelFor call. Every index writes its own slot.
+// workers of one gman::parallelFor call. Every index writes one slot.
 std::vector<GMANColor> everyIndex(std::function<GMANColor(RtInt index)> const& body) {
   auto results = std::vector<GMANColor>(static_cast<std::size_t>(kSharedIndices), kBlack);
   gman::parallelFor(

@@ -1864,7 +1864,7 @@ set_tests_properties(texture PROPERTIES
 # through the cache each names (gman::textureCache() when they name none),
 # and one cache shared by every gman::parallelFor worker: a name decodes once,
 # forget() and clear() take effect for every worker and sampling while another
-# worker forgets the name still reads the decoded texels. See
+# worker forgets the name returns the decoded texels. See
 # tests/texturecache_test.cpp.
 add_executable(gman_texturecache texturecache_test.cpp)
 target_link_libraries(gman_texturecache PRIVATE gman TIFF::TIFF gman_internal_headers)

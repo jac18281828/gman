@@ -191,7 +191,7 @@ GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<Rt
 GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_KA, RI_KD}, {ka, kd}); }
 
 // "P" and "st" for a quad whose texture coordinates span the unit square, the
-// parameter list RiPolygonV builds, so a hit reads the texture at its place on
+// parameter list RiPolygonV builds, so a hit samples the texture at its place on
 // the quad.
 GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
   RtFloat p[12];

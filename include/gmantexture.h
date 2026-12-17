@@ -86,7 +86,7 @@ private:
  * shader instance or its parameter list: the same file decodes to the
  * same texels regardless of which surface samples it, so every
  * "paintedplastic" surface naming that file shares one decode per cache
- * even though each shades with its own parameters.
+ * even though the parameters differ per surface.
  *
  * Threads share one cache. A gman::Mutex guards its table. A lookup of a
  * decoded name locks it shared and samples under that lock, so threads sample
@@ -132,8 +132,8 @@ private:
 };
 
 // One cache per process, like gmanLightSourceMgr(), emptied at every
-// RiWorldBegin so each world block reads its textures anew. The z-buffer, the
-// ray tracer and the path tracer sample through it, the workers of a tracer
+// RiWorldBegin, so every world block decodes its textures anew. The z-buffer,
+// the ray tracer and the path tracer sample through it, the workers of a tracer
 // sharing it, and so does a shading call that names no cache.
 GMAN_EXPORT TextureCache& textureCache();
 

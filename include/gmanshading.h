@@ -154,9 +154,9 @@ struct GMAN_EXPORT Shading {
 // it leaves trace() returning black.
 // textureCache is what texture() and environment() sample through; a
 // caller that omits it samples through gman::textureCache(), the process
-// cache. A shade re-entered through a Tracer forwards its caller's own
-// textureCache, so a reflected or refracted ray decodes into the same cache.
-// The cache locks its table, so threads share one. indirect is the host's
+// cache. A shade re-entered through a Tracer forwards the textureCache of its
+// caller, so a reflected or refracted ray decodes into the same cache. The
+// cache locks its table, so threads share one. indirect is the host's
 // answer for indirect light at this point (GMANSurfaceEnv::indirectDiffuse()
 // returns it, for a shader to reflect with Kd); a caller that omits it
 // leaves indirectDiffuse() black.
