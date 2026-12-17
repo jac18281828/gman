@@ -690,6 +690,15 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
   state.ambientDue = state.onEyeChain && state.ambientPresent;
 }
 
+// The closure a path scatters with: shaded as the shader built it, or with each coat replaced by its flat GGX lobe
+// when the scene sets Option "pathtracer" "integer fresnel" [0].
+gman::BSDF tracedClosure(gman::BSDF const& shaded, bool fresnelCoats) {
+  if (fresnelCoats) {
+    return shaded;
+  }
+  return shaded.withFlatCoats();
+}
+
 // The work of one vertex, once a hit is found: the ambient composite along the
 // straight run that this hit starts, when one is due, then the Le of an
 // eligible emitter hit, then the pass-through of coverage or scattering with
@@ -699,7 +708,7 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache, GMANHit const& hit,
                      GMANRayPrimitive const* hitPrimitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
-                     std::uint32_t N, std::uint32_t k, bool misEnabled, PathState& state) {
+                     std::uint32_t N, std::uint32_t k, bool misEnabled, bool fresnelCoats, PathState& state) {
   const auto point = gman::hitSurfacePoint(state.ray, hit);
   auto const& appearance = hitPrimitive->getAppearance();
   const auto surfaceMagnitude = point.surfaceMagnitude;
@@ -726,7 +735,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.passThroughRun = 0;
   state.hasScattered = true;
   state.beta = state.beta * (os / ((RtFloat)1.0 - qPass));
-  const auto closure = gman::bsdf(appearance, point, cameraToWorld, textureCache);
+  const auto closure = tracedClosure(gman::bsdf(appearance, point, cameraToWorld, textureCache), fresnelCoats);
   const auto wo = -point.I;
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
@@ -812,7 +821,7 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
-                     bool misEnabled, bool guided, bool ambientPresent) {
+                     bool misEnabled, bool guided, bool ambientPresent, bool fresnelCoats) {
   auto state = PathState(cameraRay, emitters.size(), guided, ambientPresent);
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
@@ -830,7 +839,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
       break;
     }
     if (!tracePathVertex(bvh, emitters, scopes, cameraToWorld, textureCache, hit, hitPrimitive, seed, sx, sy, i, N, k,
-                         misEnabled, state)) {
+                         misEnabled, fresnelCoats, state)) {
       break;
     }
   }
@@ -891,6 +900,7 @@ struct SlotTrace {
   bool misEnabled;
   bool guided;
   bool ambientPresent;
+  bool fresnelCoats;
 };
 
 // The sample buffers the guides accumulate into, both null when the render
@@ -906,8 +916,8 @@ PathResult tracePathInSlot(SlotTrace const& slot, std::uint32_t seed, std::uint3
   const auto rasterY = ((RtFloat)slot.sy + uv0.u2) / (RtFloat)slot.ysamples;
   const auto cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
   return tracePath(slot.bvh, slot.emitters, slot.scopes, slot.cameraToWorld, slot.background, slot.textureCache,
-                   cameraRay, seed, slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided,
-                   slot.ambientPresent);
+                   cameraRay, seed, slot.sx, slot.sy, i, patternSize, slot.misEnabled, slot.guided, slot.ambientPresent,
+                   slot.fresnelCoats);
 }
 
 void accumulateEstimate(SlotResult& result, PathResult const& path) {
@@ -986,6 +996,36 @@ bool denoiseRequested(GMANOptions const& options) {
             kDenoiseAtrous, kDenoiseNone);
   }
   return false;
+}
+
+std::string describeNamedOption(GMANOptions::NamedOptionValue const& value) {
+  return std::visit(
+      [](auto const& values) {
+        auto listed = std::string();
+        for (auto const& each : values) {
+          if (!listed.empty()) {
+            listed += ' ';
+          }
+          listed += std::format("{}", each);
+        }
+        return "[" + listed + "]";
+      },
+      value);
+}
+
+bool fresnelCoatsRequested(GMANOptions const& options) {
+  auto const* const named = options.getNamedOption("pathtracer", "fresnel");
+  if (named == nullptr) {
+    return true;
+  }
+  auto const* const integers = std::get_if<std::vector<RtInt>>(named);
+  if (integers != nullptr && !integers->empty() && (integers->front() == 0 || integers->front() == 1)) {
+    return integers->front() == 1;
+  }
+  warning("gmanpathtracer: Option \"pathtracer\" \"fresnel\" must be the integer 0 or 1, not {}; rendering with "
+          "Fresnel coats.",
+          describeNamedOption(*named));
+  return true;
 }
 
 void warnOfRemovedAmbientOption(GMANOptions const& options) {
@@ -1092,7 +1132,7 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
                GMANOptions::RasterInfo const& raster, RtInt width, int xsamples, int ysamples, std::uint32_t N,
                SamplingPlan const& plan, GMANColor const& background, gman::TextureCache& textureCache, int py,
                GMANSampleBuffer& sampleBuffer, GuideSamples const& guides, std::vector<std::uint32_t>& slotPaths,
-               std::size_t& dropped, bool misEnabled, bool ambientPresent) {
+               std::size_t& dropped, bool misEnabled, bool ambientPresent, bool fresnelCoats) {
   const auto subsPerColumn = xsamples * ysamples;
   for (auto px = 0; px < width; ++px) {
     for (auto sub = 0; sub < subsPerColumn; ++sub) {
@@ -1116,7 +1156,8 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
                                    ysamples,
                                    misEnabled,
                                    guides.albedo != nullptr,
-                                   ambientPresent};
+                                   ambientPresent,
+                                   fresnelCoats};
       const auto slot = renderSlot(trace, N, plan);
       slotPaths[static_cast<std::size_t>(sampleY) * static_cast<std::size_t>(width * xsamples) +
                 static_cast<std::size_t>(sampleX)] = slot.paths;
@@ -1158,6 +1199,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   droppedPaths = 0;
   guided = gman::GuidedImage();
   const auto denoise = denoiseRequested(options);
+  const auto fresnelCoats = fresnelCoatsRequested(options);
 
   const auto width = frameBuffer->getWidth();
   const auto height = frameBuffer->getHeight();
@@ -1197,7 +1239,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     rowWorker[rowIndex] = worker;
     renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
               textureCaches[static_cast<std::size_t>(worker)], row, *sampleBuffer, guides, slotPaths,
-              droppedPerRow[rowIndex], misEnabled, ambientPresent);
+              droppedPerRow[rowIndex], misEnabled, ambientPresent, fresnelCoats);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanpathtracer", "rows", height);

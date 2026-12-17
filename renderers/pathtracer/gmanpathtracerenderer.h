@@ -176,6 +176,18 @@
  * invalid value is reported in one warning, and the default applies. The
  * parameters used by the filter, the colour sigma included, appear in one info
  * line. Alpha and depth are unchanged from the sampling stage.
+ *
+ * A plastic, paintedplastic or translucent surface scatters through a coat
+ * (gman::BSDF::addCoat): a GGX reflection weighted by the dielectric Fresnel
+ * reflectance F of the surface's "float eta", which scales the lobes beneath
+ * it by 1 - tint * F. At eta 1.5, F is 0.04 facing the viewer and 1 at
+ * grazing incidence. Option "pathtracer" "integer fresnel" [0] replaces each
+ * coat with a flat GGX lobe of weight k * tint, k at most 1 so that the lobes
+ * of the closure sum to at most 1 per channel (gman::BSDF::withFlatCoats), for
+ * every surface in the scene. With an absent value or [1], every surface is
+ * coated. Any other value or type is reported in one warning that names the
+ * option and the value, and the surfaces are coated as for [1]. render()
+ * evaluates the option once.
  */
 class GMAN_PLUGIN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:
