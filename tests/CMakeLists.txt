@@ -4472,6 +4472,17 @@ set_tests_properties(outputnarrowing PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+# gman::quantizedSample of a NaN rounded value is the request's min: one 0
+# with an infinite v, and a dither amplitude that is NaN or is infinite with
+# a draw of 0. Direct unit test against the header function, no gman binary.
+add_executable(gman_quantizedsample quantizedsample_test.cpp)
+target_link_libraries(gman_quantizedsample PRIVATE gman gman_internal_headers)
+
+add_test(NAME quantizedsample COMMAND gman_quantizedsample)
+set_tests_properties(quantizedsample PROPERTIES
+  LABELS unit
+  TIMEOUT 30)
+
 # gman::OutputPNG's own DisplayMode contract: "rgb" writes three samples
 # with no alpha, "rgbaz" keeps four with coverage in the fourth, "a"
 # writes the coverage byte alone, and every mode but "rgb" writes straight
