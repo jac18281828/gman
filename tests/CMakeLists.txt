@@ -6072,6 +6072,7 @@ add_executable(gman_loadablewithoutlibdl loadablewithoutlibdl_test.cpp
   "${CMAKE_SOURCE_DIR}/libgman/gmanmodulenone.cpp")
 target_include_directories(gman_loadablewithoutlibdl PRIVATE
   "$<TARGET_PROPERTY:gman,INTERFACE_INCLUDE_DIRECTORIES>")
+target_compile_definitions(gman_loadablewithoutlibdl PRIVATE gman_EXPORTS)
 
 add_test(NAME loadablewithoutlibdl COMMAND gman_loadablewithoutlibdl)
 set_tests_properties(loadablewithoutlibdl PROPERTIES
