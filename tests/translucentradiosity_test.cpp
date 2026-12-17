@@ -31,21 +31,13 @@
  */
 
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 #include "centremean.h"
 #include "check.h"
-#include "goldenimage.h"
-#include "rungman.h"
 
 namespace {
 
-constexpr double kLitReading = 50.0;
-constexpr double kKt = 0.5;
-constexpr double kLightIntensity = 0.8;
-constexpr double kSheetHalfWidth = 200.0;
-constexpr double kSheetDistance = 5.5;
 const std::string kRenderer = "gmanraytracer";
 
 void checkIndirectReflection(std::string const& gman, std::string const& ribDir) {
@@ -56,15 +48,10 @@ void checkIndirectReflection(std::string const& gman, std::string const& ribDir)
   }
   const auto actual = translucenttest::centreMean(translucent.image);
   const auto expected = translucenttest::centreMean(matte.image);
-  check(expected.red > kLitReading,
+  check(expected.red > translucenttest::kLitReading,
         "the matte wall is " + translucenttest::describe(expected) + ", lit by indirect light alone");
   check(translucenttest::nearTo(actual, expected), "the translucent wall is " + translucenttest::describe(actual) +
                                                        ", the matte wall's " + translucenttest::describe(expected));
-}
-
-double coveredFraction() {
-  const auto halfWidthSquared = kSheetHalfWidth * kSheetHalfWidth;
-  return halfWidthSquared / (halfWidthSquared + kSheetDistance * kSheetDistance);
 }
 
 void checkSingleCount(std::string const& gman, std::string const& ribDir) {
@@ -73,7 +60,8 @@ void checkSingleCount(std::string const& gman, std::string const& ribDir) {
   if (!radiosity.image.ok) {
     return;
   }
-  const auto level = kKt * kLightIntensity * coveredFraction() * translucenttest::kEightBitSteps;
+  const auto level = translucenttest::kSheetKt * translucenttest::kSheetLightIntensity *
+                     translucenttest::coveredFraction() * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(radiosity.image);
   const auto expected = translucenttest::ChannelMean{level, level, level};
   check(translucenttest::nearTo(actual, expected), "under the radiosity pass the receiver behind a sheet is " +
@@ -88,8 +76,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   checkIndirectReflection(gman, ribDir);
   checkSingleCount(gman, ribDir);

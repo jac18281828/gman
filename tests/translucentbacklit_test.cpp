@@ -28,26 +28,15 @@
  */
 
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 #include "centremean.h"
 #include "check.h"
-#include "goldenimage.h"
-#include "rungman.h"
 
 namespace {
 
 constexpr double kKd = 0.3;
 constexpr double kKt = 0.6;
-constexpr double kCosTheta = 0.8;
-constexpr double kLightIntensity = 1.0;
-constexpr double kSurfaceColor[3] = {0.8, 0.6, 0.4};
-
-translucenttest::ChannelMean expectedMean(double coefficient) {
-  const auto scale = coefficient * kCosTheta * kLightIntensity * translucenttest::kEightBitSteps;
-  return {scale * kSurfaceColor[0], scale * kSurfaceColor[1], scale * kSurfaceColor[2]};
-}
 
 void checkLitSide(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
                   std::string const& name, double coefficient, std::string const& what) {
@@ -56,7 +45,7 @@ void checkLitSide(std::string const& gman, std::string const& rendererFlag, std:
     return;
   }
   const auto actual = translucenttest::centreMean(render.image);
-  const auto expected = expectedMean(coefficient);
+  const auto expected = translucenttest::backlitMean(coefficient);
   check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " is " +
                                                        translucenttest::describe(actual) + ", expected " +
                                                        translucenttest::describe(expected));
@@ -69,9 +58,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer-flag> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string rendererFlag = argv[2];
-  const std::string ribDir = argv[3];
+  const auto gman = std::string(argv[1]);
+  const auto rendererFlag = std::string(argv[2]);
+  const auto ribDir = std::string(argv[3]);
 
   checkLitSide(gman, rendererFlag, ribDir, "translucent_backlit_behind", kKt,
                "a square lit from behind (Kt * Cs * Cl * cos)");

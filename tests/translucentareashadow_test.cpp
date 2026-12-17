@@ -35,7 +35,6 @@
 namespace {
 
 constexpr double kKt = 0.5;
-constexpr double kLitReading = 50.0;
 const std::string kRenderer = "gmanraytracer";
 
 } // namespace
@@ -45,8 +44,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   const auto bare = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_area_bare");
   const auto sheet = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_area_sheet");
@@ -56,7 +55,8 @@ int main(int argc, char* argv[]) {
   const auto unshaded = translucenttest::centreMean(bare.image);
   const auto actual = translucenttest::centreMean(sheet.image);
   const auto expected = translucenttest::ChannelMean{kKt * unshaded.red, kKt * unshaded.green, kKt * unshaded.blue};
-  check(unshaded.red > kLitReading, "the receiver without the sheet is " + translucenttest::describe(unshaded));
+  check(unshaded.red > translucenttest::kLitReading,
+        "the receiver without the sheet is " + translucenttest::describe(unshaded));
   check(translucenttest::nearTo(actual, expected), "the receiver behind the sheet is " +
                                                        translucenttest::describe(actual) + ", Kt of the bare " +
                                                        translucenttest::describe(expected));

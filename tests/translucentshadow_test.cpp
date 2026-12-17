@@ -36,16 +36,7 @@
 
 namespace {
 
-constexpr double kLightIntensity = 0.8;
-constexpr double kKt = 0.5;
 constexpr double kCoverage = 0.5;
-constexpr double kSheetHalfWidth = 200.0;
-constexpr double kSheetDistance = 5.5;
-
-double coveredFraction() {
-  const auto halfWidthSquared = kSheetHalfWidth * kSheetHalfWidth;
-  return halfWidthSquared / (halfWidthSquared + kSheetDistance * kSheetDistance);
-}
 
 void checkReading(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
                   std::string const& name, double passedFraction, std::string const& what) {
@@ -53,7 +44,8 @@ void checkReading(std::string const& gman, std::string const& rendererFlag, std:
   if (!render.image.ok) {
     return;
   }
-  const auto level = passedFraction * kLightIntensity * coveredFraction() * translucenttest::kEightBitSteps;
+  const auto level = passedFraction * translucenttest::kSheetLightIntensity * translucenttest::coveredFraction() *
+                     translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(render.image);
   const auto expected = translucenttest::ChannelMean{level, level, level};
   check(translucenttest::nearTo(actual, expected), rendererFlag + ": " + what + " is " +
@@ -68,12 +60,14 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer-flag> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string rendererFlag = argv[2];
-  const std::string ribDir = argv[3];
+  const auto gman = std::string(argv[1]);
+  const auto rendererFlag = std::string(argv[2]);
+  const auto ribDir = std::string(argv[3]);
 
-  checkReading(gman, rendererFlag, ribDir, "translucent_sheet", kKt, "a receiver behind a sheet of Os 1 (Kt * E * F)");
-  checkReading(gman, rendererFlag, ribDir, "translucent_sheet_os05", (1.0 - kCoverage) + kCoverage * kKt,
+  checkReading(gman, rendererFlag, ribDir, "translucent_sheet", translucenttest::kSheetKt,
+               "a receiver behind a sheet of Os 1 (Kt * E * F)");
+  checkReading(gman, rendererFlag, ribDir, "translucent_sheet_os05",
+               (1.0 - kCoverage) + kCoverage * translucenttest::kSheetKt,
                "a receiver behind a sheet of Os 0.5 (E * ((1 - Os) + Os * Kt) * F)");
   checkReading(gman, rendererFlag, ribDir, "translucent_sheet_kt0", 0.0, "a receiver behind a sheet of Kt 0");
 

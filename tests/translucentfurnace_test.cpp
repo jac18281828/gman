@@ -44,8 +44,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   const auto render = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_furnace");
   if (!render.image.ok) {

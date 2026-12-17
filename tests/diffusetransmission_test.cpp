@@ -64,8 +64,11 @@ constexpr double kSigmaBound = 5.0;
 constexpr double kMassSumTolerance = 1.0e-4;
 constexpr double kMinSuccessFraction = 0.9999;
 constexpr std::size_t kBelowNormalDraws = 64;
+constexpr std::size_t kTransmissionLobeIndex = 1;
+constexpr RtFloat kGlassEta = 1.5f;
 
 GMANVector const kAxisNormal(0.0f, 0.0f, 1.0f);
+GMANVector const kOppositeAxis(0.0f, 0.0f, -1.0f);
 GMANVector const kObliqueNormal(0.3f, -0.5f, 0.8f);
 GMANVector const kWoAbove(0.6f, 0.2f, 0.8f);
 GMANVector const kWoBelowNormal(0.6f, 0.2f, -0.8f);
@@ -92,7 +95,7 @@ void checkLobeKindValues() {
 
 void checkOppositeHemisphere() {
   const auto wo = kAxisNormal;
-  const auto wi = GMANVector(0.0f, 0.0f, -1.0f);
+  const auto wi = kOppositeAxis;
   auto closure = gman::BSDF(kAxisNormal);
   closure.addDiffuseTransmission(kTransmittance);
 
@@ -160,7 +163,7 @@ void checkLobeLimit() {
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     closure.addDiffuseTransmission(kTransmittance);
   }
-  const auto before = closure.eval(kAxisNormal, GMANVector(0.0f, 0.0f, -1.0f));
+  const auto before = closure.eval(kAxisNormal, kOppositeAxis);
 
   auto threwLimit = false;
   try {
@@ -169,8 +172,7 @@ void checkLobeLimit() {
     threwLimit = error.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "addDiffuseTransmission past kMaxLobes throws GMANError with code RIE_LIMIT");
-  check(closure.lobeCount() == gman::BSDF::kMaxLobes &&
-            equalColors(closure.eval(kAxisNormal, GMANVector(0.0f, 0.0f, -1.0f)), before),
+  check(closure.lobeCount() == gman::BSDF::kMaxLobes && equalColors(closure.eval(kAxisNormal, kOppositeAxis), before),
         "the closure is unchanged after addDiffuseTransmission is refused");
 }
 
@@ -178,14 +180,14 @@ void checkTauD() {
   auto lambertOnly = gman::BSDF(kAxisNormal);
   lambertOnly.addLambert(kLambertWeight);
   auto dielectricOnly = gman::BSDF(kAxisNormal);
-  dielectricOnly.addDielectric(kComplementWeight, kLambertWeight, 1.5f);
+  dielectricOnly.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
   check(equalColors(lambertOnly.tauD(), kBlack) && equalColors(dielectricOnly.tauD(), kBlack),
         "tauD is black for a Lambert lobe and for a dielectric lobe");
 
   auto mixed = gman::BSDF(kAxisNormal);
   mixed.addLambert(kLambertWeight);
   mixed.addDiffuseTransmission(kTransmittance);
-  mixed.addDielectric(kComplementWeight, kLambertWeight, 1.5f);
+  mixed.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
   mixed.addDiffuseTransmission(kSecondTransmittance);
   check(equalColors(mixed.tauD(), kTransmittance + kSecondTransmittance),
         "tauD sums the diffuse transmission lobes' weights and no others");
@@ -204,7 +206,7 @@ HistogramResult histogram(gman::BSDF const& closure, GMANVector const& wo, std::
   const auto dPhi = 2.0 * std::numbers::pi / kAzimuthBins;
 
   auto counts = std::vector<double>(kCosineBins * kAzimuthBins, 0.0);
-  for (GMANVector const& wi : wis) {
+  for (auto const& wi : wis) {
     const auto local = frame.toLocal(wi);
     auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
     if (phi < 0.0) {
@@ -256,7 +258,7 @@ void checkSampleMatchesPdf(GMANVector const& wo, std::string const& name) {
       continue;
     }
     wis.push_back(draw.wi);
-    if (draw.lobeIndex == 1) {
+    if (draw.lobeIndex == kTransmissionLobeIndex) {
       ++transmitted;
     }
   }

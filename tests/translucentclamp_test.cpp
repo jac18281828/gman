@@ -28,21 +28,15 @@
  */
 
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 #include "centremean.h"
 #include "check.h"
-#include "goldenimage.h"
-#include "rungman.h"
 
 namespace {
 
 constexpr double kClampedKt = 0.2;
 constexpr double kUnitSumKt = 0.4;
-constexpr double kCosTheta = 0.8;
-constexpr double kLightIntensity = 1.0;
-constexpr double kSurfaceColor[3] = {0.8, 0.6, 0.4};
 const std::string kRenderer = "gmanraytracer";
 const std::string kWarningPrefix = "translucent:";
 const std::string kGivenValues = "Kd 0.8 and Kt 0.5";
@@ -60,9 +54,7 @@ void checkReading(translucenttest::Render const& render, std::string const& name
   if (!render.image.ok) {
     return;
   }
-  const auto scale = coefficient * kCosTheta * kLightIntensity * translucenttest::kEightBitSteps;
-  const auto expected =
-      translucenttest::ChannelMean{scale * kSurfaceColor[0], scale * kSurfaceColor[1], scale * kSurfaceColor[2]};
+  const auto expected = translucenttest::backlitMean(coefficient);
   const auto actual = translucenttest::centreMean(render.image);
   check(translucenttest::nearTo(actual, expected),
         name + " is " + translucenttest::describe(actual) + ", expected " + translucenttest::describe(expected));
@@ -75,8 +67,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   const auto clamped = translucenttest::renderFixture(gman, kRenderer, ribDir, "translucent_clamp");
   checkReading(clamped, "Kd 0.8 with Kt 0.5", kClampedKt);

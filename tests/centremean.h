@@ -42,6 +42,14 @@ namespace translucenttest {
 constexpr std::uint32_t kCentreHalfWidth = 2;
 constexpr double kOneLevel = 1.0;
 constexpr double kEightBitSteps = 255.0;
+constexpr double kLitReading = 50.0;
+constexpr double kSheetKt = 0.5;
+constexpr double kSheetLightIntensity = 0.8;
+constexpr double kSheetHalfWidth = 200.0;
+constexpr double kSheetDistance = 5.5;
+constexpr double kBacklitCosTheta = 0.8;
+constexpr double kBacklitLightIntensity = 1.0;
+constexpr double kBacklitSurfaceColor[3] = {0.8, 0.6, 0.4};
 
 struct Render {
   GMANRunResult run;
@@ -89,6 +97,18 @@ inline ChannelMean centreMean(GmanImage const& image) {
     }
   }
   return {sum.red / count, sum.green / count, sum.blue / count};
+}
+
+// The fraction of a receiver's hemisphere that a sheet of half width kSheetHalfWidth covers at kSheetDistance.
+inline double coveredFraction() {
+  const auto halfWidthSquared = kSheetHalfWidth * kSheetHalfWidth;
+  return halfWidthSquared / (halfWidthSquared + kSheetDistance * kSheetDistance);
+}
+
+// The centre of the backlit square when its coefficient is Kd or Kt: coefficient * Cs * Cl * cos, in 8-bit steps.
+inline ChannelMean backlitMean(double coefficient) {
+  const auto scale = coefficient * kBacklitCosTheta * kBacklitLightIntensity * kEightBitSteps;
+  return {scale * kBacklitSurfaceColor[0], scale * kBacklitSurfaceColor[1], scale * kBacklitSurfaceColor[2]};
 }
 
 inline bool nearTo(double actual, double expected) { return std::fabs(actual - expected) <= kOneLevel; }
