@@ -27,7 +27,6 @@
  * is skipped, with its reason printed, and never reported as a false pass.
  *
  * GMAN_ADDRESS_SANITIZED is 1 in an ASan build and 0 otherwise.
- * GMAN_ALLOCATION_COUNTS_SKIPPED is 1 where counting checks skip.
  */
 
 #pragma once
@@ -48,26 +47,15 @@
 #define GMAN_ADDRESS_SANITIZED 0
 #endif
 
-#if GMAN_ADDRESS_SANITIZED || defined(GMAN_ALLOCATOR_NOT_SHARED)
-#define GMAN_ALLOCATION_COUNTS_SKIPPED 1
-#else
-#define GMAN_ALLOCATION_COUNTS_SKIPPED 0
-#endif
-
-inline void skipAllocationCount(std::string const& what) {
-#if GMAN_ADDRESS_SANITIZED
-  std::printf("skip: %s (ASan-built)\n", what.c_str());
-#else
-  std::printf("skip: %s (a DLL allocates through its own C runtime)\n", what.c_str());
-#endif
-}
-
 // check(holds, what) where a replacement operator new sees the library's
 // allocations, a skip line elsewhere. The caller computes `holds` either way.
 inline void checkAllocationCount(bool holds, std::string const& what) {
-#if GMAN_ALLOCATION_COUNTS_SKIPPED
+#if GMAN_ADDRESS_SANITIZED
   (void)holds;
-  skipAllocationCount(what);
+  std::printf("skip: %s (ASan-built)\n", what.c_str());
+#elif defined(GMAN_ALLOCATOR_NOT_SHARED)
+  (void)holds;
+  std::printf("skip: %s (a DLL and the test executable use different C runtimes)\n", what.c_str());
 #else
   check(holds, what);
 #endif
