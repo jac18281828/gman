@@ -25,12 +25,12 @@
 
 #include <map>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
 #include "gman/export.h"
 #include "gmancolor.h"
-#include "gmanparallel.h"
 #include "ri.h"
 
 namespace gman {
@@ -88,15 +88,15 @@ private:
  * "paintedplastic" surface naming that file shares one decode per cache
  * even though the parameters differ per surface.
  *
- * Threads share one cache. A gman::Mutex guards its table. A lookup of a
- * decoded name locks it shared and samples under that lock, so threads sample
- * together. A decode, forget() and clear() lock it exclusively, so threads
- * that look up one name together decode it once, and a forget() or clear() on
- * another thread waits for the samples running and frees nothing one uses.
- * Entries last until forget(), clear() or the destruction of the cache, stale
- * ones included -- makeTexture and makeLatLongEnvironment below forget from the
- * process cache alone. Neither copyable nor movable: a copy of a shared
- * table would fork it.
+ * Threads share one cache. A std::shared_mutex guards its table. A lookup of
+ * a decoded name locks it with a std::shared_lock and samples under that lock,
+ * so threads sample together. A decode, forget() and clear() lock it with a
+ * std::unique_lock, so threads that look up one name together decode it once.
+ * A forget() or clear() on another thread waits for the samples running, so it
+ * frees nothing a sample uses. Entries last until forget(), clear() or the
+ * destruction of the cache, stale ones included. makeTexture and
+ * makeLatLongEnvironment below forget from the process cache alone. A cache is
+ * neither copyable nor movable, since a copy of a shared table would fork it.
  */
 class GMAN_EXPORT TextureCache {
 public:
@@ -127,7 +127,7 @@ private:
   // through this, with the wrap modes of the texture when wrap is empty.
   GMANColor lookup(std::string const& name, RtFloat s, RtFloat t, std::optional<TextureWrap> wrap);
 
-  Mutex mutex;
+  std::shared_mutex mutex;
   std::map<std::string, Texture> textures;
 };
 

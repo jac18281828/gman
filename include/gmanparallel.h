@@ -24,7 +24,6 @@
 #pragma once
 
 #include <functional>
-#include <memory>
 
 #include "gman/export.h"
 #include "ri.h"
@@ -42,8 +41,8 @@ namespace gman {
  * them. A caller partitions its own state by worker index -- each
  * worker's indices run on one thread, one at a time, so state a worker
  * owns outright needs no lock. State that workers share must already be
- * read-only for the call. Two kinds are exceptions: logging, and state
- * guarded by a gman::Mutex. parallelWorkers reports the worker count a
+ * read-only for the call. Logging and state guarded by a standard lock are
+ * the exceptions. parallelWorkers reports the worker count a
  * call with the same arguments would use, so a caller sizes its
  * per-worker state by it before making the call; state no worker
  * touched stays as the caller left it.
@@ -75,63 +74,5 @@ GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt 
 // onIndexDone behaves as the overload above.
 GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt worker)> const& body, RtInt workers,
                              std::function<void(RtInt done)> const& onIndexDone);
-
-// A reader-writer lock for state that the workers of a parallelFor call share
-// and write. A MutexLock locks it exclusively. Any number of SharedMutexLocks
-// lock it together while no MutexLock does. Neither copyable nor movable.
-class GMAN_EXPORT Mutex {
-public:
-  Mutex();
-  ~Mutex();
-
-  Mutex(Mutex const&) = delete;
-  Mutex& operator=(Mutex const&) = delete;
-  Mutex(Mutex&&) = delete;
-  Mutex& operator=(Mutex&&) = delete;
-
-private:
-  friend class MutexLock;
-  friend class SharedMutexLock;
-
-  struct Impl;
-  std::unique_ptr<Impl> impl;
-};
-
-// Constructing a MutexLock on a Mutex blocks until the Mutex is free, then
-// locks it exclusively. Destroying the MutexLock unlocks it, on a return and
-// on an exception alike. Locking a Mutex twice on one thread deadlocks.
-// Neither copyable nor movable.
-class GMAN_EXPORT MutexLock {
-public:
-  explicit MutexLock(Mutex& toLock);
-  ~MutexLock();
-
-  MutexLock(MutexLock const&) = delete;
-  MutexLock& operator=(MutexLock const&) = delete;
-  MutexLock(MutexLock&&) = delete;
-  MutexLock& operator=(MutexLock&&) = delete;
-
-private:
-  Mutex& mutex;
-};
-
-// Constructing a SharedMutexLock on a Mutex blocks until no MutexLock locks
-// the Mutex, then locks it shared. Destroying the SharedMutexLock unlocks it,
-// on a return and on an exception alike. Locking a Mutex shared while the
-// same thread has it locked exclusively deadlocks. Neither copyable nor
-// movable.
-class GMAN_EXPORT SharedMutexLock {
-public:
-  explicit SharedMutexLock(Mutex& toLock);
-  ~SharedMutexLock();
-
-  SharedMutexLock(SharedMutexLock const&) = delete;
-  SharedMutexLock& operator=(SharedMutexLock const&) = delete;
-  SharedMutexLock(SharedMutexLock&&) = delete;
-  SharedMutexLock& operator=(SharedMutexLock&&) = delete;
-
-private:
-  Mutex& mutex;
-};
 
 } // namespace gman

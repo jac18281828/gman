@@ -21,12 +21,9 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <array>
 #include <atomic>
-#include <cstddef>
 #include <exception>
 #include <functional>
-#include <memory>
 #include <mutex>
 #include <stop_token>
 #include <thread>
@@ -40,13 +37,6 @@ namespace gman {
 namespace {
 
 constexpr RtInt kNoIndexLeft = -1;
-
-// The reader counts of a Mutex: one per slot, each on a separate cache line,
-// so threads that lock shared on different slots touch different lines.
-constexpr auto kReaderSlots = std::size_t{64};
-constexpr auto kCacheLine = std::size_t{128};
-
-std::size_t readerSlotOfThisThread() { return std::hash<std::thread::id>{}(std::this_thread::get_id()) % kReaderSlots; }
 
 // Takes the next unclaimed index in [0, count), or kNoIndexLeft once all are
 // claimed. The counter only advances while it is below count, so it is
@@ -62,61 +52,6 @@ RtInt claimIndex(std::atomic<RtInt>& next, RtInt count) {
 }
 
 } // namespace
-
-struct Mutex::Impl {
-  struct alignas(kCacheLine) ReaderSlot {
-    std::atomic<int> readers{0};
-  };
-
-  // Locking shared increments the count of a slot and, with a writer active,
-  // undoes it and waits at the gate. Locking exclusively acquires the gate,
-  // raises writerActive and waits for every slot to drain. Both sides store before
-  // they load, so at least one of them observes the other.
-  void lockShared() {
-    auto& readers = slots[readerSlotOfThisThread()].readers;
-    for (;;) {
-      readers.fetch_add(1);
-      if (!writerActive.load()) {
-        return;
-      }
-      readers.fetch_sub(1);
-      const auto parked = std::lock_guard<std::mutex>(gate);
-    }
-  }
-
-  void unlockShared() { slots[readerSlotOfThisThread()].readers.fetch_sub(1); }
-
-  void lock() {
-    gate.lock();
-    writerActive.store(true);
-    for (auto& slot : slots) {
-      while (slot.readers.load() != 0) {
-        std::this_thread::yield();
-      }
-    }
-  }
-
-  void unlock() {
-    writerActive.store(false);
-    gate.unlock();
-  }
-
-  std::array<ReaderSlot, kReaderSlots> slots;
-  std::atomic<bool> writerActive{false};
-  std::mutex gate;
-};
-
-Mutex::Mutex() : impl(std::make_unique<Impl>()) {}
-
-Mutex::~Mutex() = default;
-
-MutexLock::MutexLock(Mutex& toLock) : mutex(toLock) { mutex.impl->lock(); }
-
-MutexLock::~MutexLock() { mutex.impl->unlock(); }
-
-SharedMutexLock::SharedMutexLock(Mutex& toLock) : mutex(toLock) { mutex.impl->lockShared(); }
-
-SharedMutexLock::~SharedMutexLock() { mutex.impl->unlockShared(); }
 
 RtInt parallelWorkers(RtInt count, RtInt workers) {
   if (count <= 0) {

@@ -28,14 +28,15 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
 #include "gmancolor.h"
 #include "gmanlog.h"
 #include "gmanoutputtiff.h"
-#include "gmanparallel.h"
 #include "gmantexture.h"
 #include "gmantiff.h"
 #include "ri.h"
@@ -329,13 +330,13 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
 
 GMANColor TextureCache::lookup(std::string const& name, RtFloat s, RtFloat t, std::optional<TextureWrap> wrap) {
   {
-    const auto shared = SharedMutexLock(mutex);
+    const auto shared = std::shared_lock(mutex);
     const auto found = textures.find(name);
     if (found != textures.end()) {
       return sampleTexture(found->second, s, t, wrap);
     }
   }
-  const auto exclusive = MutexLock(mutex);
+  const auto exclusive = std::unique_lock(mutex);
   auto it = textures.find(name);
   if (it == textures.end()) {
     it = textures.emplace(name, Texture(name)).first;
@@ -352,12 +353,12 @@ GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t) {
 }
 
 void TextureCache::forget(std::string const& name) {
-  const auto lock = MutexLock(mutex);
+  const auto lock = std::unique_lock(mutex);
   textures.erase(name);
 }
 
 void TextureCache::clear() {
-  const auto lock = MutexLock(mutex);
+  const auto lock = std::unique_lock(mutex);
   textures.clear();
 }
 
