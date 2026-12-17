@@ -34,9 +34,9 @@
 
 namespace {
 
-constexpr RtInt kMin = 5;
+constexpr int kMin = 5;
 
-constexpr RtInt kMax = 250;
+constexpr int kMax = 250;
 
 constexpr RtFloat kNoAmplitude{0.0};
 
