@@ -85,7 +85,7 @@ RtFloat defaultElementSize(GMANWorld const& world) {
   const auto dx = boxMax.getX() - boxMin.getX();
   const auto dy = boxMax.getY() - boxMin.getY();
   const auto dz = boxMax.getZ() - boxMin.getZ();
-  const auto largest = GMANMax(GMANMax(dx, dy), dz);
+  const auto largest = GMANMax(dx, dy, dz);
   return largest / (RtFloat)kDefaultElementDivisions;
 }
 

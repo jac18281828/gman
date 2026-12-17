@@ -88,9 +88,7 @@ std::size_t sampleRoot(std::size_t samples) {
   return root;
 }
 
-double maxChannel(GMANColor const& c) {
-  return GMANMax(GMANMax((double)c.getRed(), (double)c.getGreen()), (double)c.getBlue());
-}
+double maxChannel(GMANColor const& c) { return GMANMax((double)c.getRed(), (double)c.getGreen(), (double)c.getBlue()); }
 
 bool isPolygon(GMANRayPrimitive const* primitive) { return dynamic_cast<GMANRayPolygon const*>(primitive) != nullptr; }
 
@@ -529,7 +527,7 @@ bool sampleFormFactorContribution(GMANRayOccluder const& occluder, gman::Radiosi
   }
   contribution.arrival = static_cast<std::size_t>(cosReceiver > 0 ? GMANRadiositySide::front : GMANRadiositySide::back);
 
-  const auto sampleScale = std::fmax(std::fmax(std::fabs(sx), std::fabs(sy)), std::fabs(sz));
+  const auto sampleScale = gman::maxAbsCoordinate(sample.P);
   const auto clearance =
       std::fmax(kShooterClearance * distance, kClearanceFloor * std::fmax(receiverScale, sampleScale));
   const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), sample.P, GMANVector());

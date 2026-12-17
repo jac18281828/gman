@@ -174,7 +174,7 @@ namespace gman {
 
 int quarticScaleExponent(double bb, double cc, double dd, double ee) {
   const auto scale =
-      std::max({std::abs(bb), std::sqrt(std::abs(cc)), std::cbrt(std::abs(dd)), std::sqrt(std::sqrt(std::abs(ee)))});
+      GMANMax(std::abs(bb), std::sqrt(std::abs(cc)), std::cbrt(std::abs(dd)), std::sqrt(std::sqrt(std::abs(ee))));
   if (!(scale > 0.0 && scale < kTinyQuarticScale))
     return 0;
   auto exponent = 0;

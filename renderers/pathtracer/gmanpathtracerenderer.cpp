@@ -191,7 +191,7 @@ GMANColor const kBlack(0.0f, 0.0f, 0.0f);
 
 RtFloat meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.getBlue()) / (RtFloat)3.0; }
 
-RtFloat maxChannel(GMANColor const& c) { return GMANMax(GMANMax(c.getRed(), c.getGreen()), c.getBlue()); }
+RtFloat maxChannel(GMANColor const& c) { return GMANMax(c.getRed(), c.getGreen(), c.getBlue()); }
 
 bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());

@@ -73,8 +73,7 @@ constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
 // surfaceMagnitude is the hit primitive's own M (0 for a free point, no
 // surface known), so max|P| alone applies there.
 RtFloat selfShadowOffsetMagnitude(GMANPoint const& hitPoint, RtFloat surfaceMagnitude) {
-  const auto maxP =
-      GMANMax(GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY())), std::fabs(hitPoint.getZ()));
+  const auto maxP = GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ()));
   const auto keyMagnitude = GMANMax(maxP, surfaceMagnitude);
   const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, kSelfShadowOffsetScale * keyMagnitude);
   return GMANMax(kSelfShadowOffsetFloor, scaled);

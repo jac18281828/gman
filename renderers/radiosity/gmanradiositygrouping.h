@@ -50,7 +50,7 @@ inline double nodeGroupSweepProjection(GMANPoint const& p) {
 }
 
 inline double maxAbsCoordinate(GMANPoint const& p) {
-  return GMANMax(GMANMax(std::fabs((double)p.getX()), std::fabs((double)p.getY())), std::fabs((double)p.getZ()));
+  return GMANMax(std::fabs((double)p.getX()), std::fabs((double)p.getY()), std::fabs((double)p.getZ()));
 }
 
 // The root of index's union-find set, compressing the path walked.
