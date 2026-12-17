@@ -47,6 +47,7 @@
 #include "gmanraysphere.h"
 #include "gmanshading.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
 #include "maketransform.h"
@@ -121,7 +122,7 @@ struct Blocker {
   }
 
   gman::BlockerTransmittance transmittance() const {
-    return gman::blockerTransmittance(ray, hit, primitive->getAppearance(), GMANMatrix4(), nullptr);
+    return gman::blockerTransmittance(ray, hit, primitive->getAppearance(), GMANMatrix4(), gman::textureCache());
   }
 };
 

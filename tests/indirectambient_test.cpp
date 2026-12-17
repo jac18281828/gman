@@ -37,6 +37,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {
@@ -121,7 +122,7 @@ GMANColor indirectDelta(std::string const& shader, RtFloat ka, RtFloat kd, GMANC
   point.E = GMANPoint(0.0, 0.0, 5.0);
   const auto cameraToWorld = GMANMatrix4();
 
-  const auto withIndirect = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, nullptr, &c);
+  const auto withIndirect = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, gman::textureCache(), &c);
   const auto withoutIndirect = gman::shade(appearance, point, cameraToWorld);
   return withIndirect.Ci - withoutIndirect.Ci;
 }

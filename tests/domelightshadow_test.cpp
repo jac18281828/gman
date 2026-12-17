@@ -515,7 +515,7 @@ void checkShade() {
       if (withOrigin) {
         point.shadowOrigin = shadowOrigin;
       }
-      const auto shading = gman::shade(look, point, cameraToWorld, &stub, nullptr, nullptr, nullptr);
+      const auto shading = gman::shade(look, point, cameraToWorld, &stub, nullptr, gman::textureCache(), nullptr);
       const auto label =
           std::to_string(rays) + " dome light samples " + (withOrigin ? "with" : "without") + " a shadow origin";
       if (rays == 0) {

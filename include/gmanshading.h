@@ -52,6 +52,7 @@ class GMANSurfaceShader;
 namespace gman {
 
 class TextureCache;
+GMAN_EXPORT TextureCache& textureCache();
 
 // What a primitive looks like, fixed when it is declared: its surface
 // shader (the RISpec's matte default when the scene sets no surface,
@@ -152,16 +153,16 @@ struct GMAN_EXPORT Shading {
 // answers a shader's own trace() calls (gmantrace.h); a caller that omits
 // it leaves trace() returning black.
 // textureCache is what texture() and environment() sample through; a
-// caller that omits it leaves them reading gman::textureCache()'s single
-// process cache. A shade re-entered through a Tracer forwards its
-// caller's own textureCache, so a reflected or refracted ray keeps
-// decoding into the same worker's cache. indirect is the host's answer
-// for indirect light at this point (GMANSurfaceEnv::indirectDiffuse()
+// caller that omits it samples through gman::textureCache(), the process
+// cache. A shade re-entered through a Tracer forwards its caller's own
+// textureCache, so a reflected or refracted ray decodes into the same cache.
+// The cache locks its table, so threads share one. indirect is the host's
+// answer for indirect light at this point (GMANSurfaceEnv::indirectDiffuse()
 // returns it, for a shader to reflect with Kd); a caller that omits it
 // leaves indirectDiffuse() black.
 GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                           Occluder const* occluder = nullptr, Tracer const* tracer = nullptr,
-                          TextureCache* textureCache = nullptr, GMANColor const* indirect = nullptr);
+                          TextureCache& textureCache = gman::textureCache(), GMANColor const* indirect = nullptr);
 
 // A surface's diffuse reflectance where shade would shade point: fills a
 // GMANSurfaceEnv from appearance and point exactly as shade does, through
@@ -170,32 +171,29 @@ GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& poin
 // infinite channel read as 0. A null shader answers appearance.Cs clamped
 // to [0, 1] per channel, a NaN channel to 0 -- what the default surface,
 // matte with Kd = 1, answers.
-// textureCache is shade's argument; a caller running serially, ahead of
-// the first pixel, omits it and samples through gman::textureCache()'s
+// textureCache is shade's argument; omitted, it is gman::textureCache(), the
 // process cache.
 GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                             TextureCache* textureCache = nullptr);
+                             TextureCache& textureCache = gman::textureCache());
 
 // A surface's BSDF where shade would shade point: fills a GMANSurfaceEnv
 // from appearance and point exactly as shade and albedo do, through the
 // same fill, with no occluder, tracer or indirect bound, and returns
 // appearance.shader->bsdf(env). A null shader answers one Lambert lobe of
 // appearance.Cs at point.N, the base default's own answer.
-// textureCache is shade's argument; a caller running serially, ahead of
-// the first pixel, omits it and samples through gman::textureCache()'s
+// textureCache is shade's argument; omitted, it is gman::textureCache(), the
 // process cache.
 GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                      TextureCache* textureCache = nullptr);
+                      TextureCache& textureCache = gman::textureCache());
 
 // A surface's opacity where shade would shade point: fills a
 // GMANSurfaceEnv from appearance and point exactly as shade, albedo and
 // bsdf do, through the same fill, with no occluder, tracer or indirect
 // bound, and returns appearance.shader->computeOi(env). A null shader
 // answers appearance.Os, the opacity the default surface, matte, answers.
-// textureCache is shade's argument; a caller running serially, ahead of
-// the first pixel, omits it and samples through gman::textureCache()'s
+// textureCache is shade's argument; omitted, it is gman::textureCache(), the
 // process cache.
 GMAN_EXPORT GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                              TextureCache* textureCache = nullptr);
+                              TextureCache& textureCache = gman::textureCache());
 
 } // namespace gman

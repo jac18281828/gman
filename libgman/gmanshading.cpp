@@ -136,8 +136,8 @@ namespace {
 // shade's and albedo's shared fill, so the two agree: every field but
 // occluder, tracer and indirect, which each caller binds for itself.
 GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                       TextureCache* textureCache) {
-  auto env = GMANSurfaceEnv();
+                       TextureCache& textureCache) {
+  auto env = GMANSurfaceEnv{.textureCache = textureCache};
   env.Cs = appearance.Cs;
   env.Os = appearance.Os;
   env.P = point.P;
@@ -154,7 +154,6 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   env.surfaceMagnitude = point.surfaceMagnitude;
   env.lights = appearance.lights;
   env.cameraToWorld = cameraToWorld;
-  env.textureCache = textureCache;
   return env;
 }
 
@@ -187,7 +186,7 @@ private:
 } // namespace
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-              Occluder const* occluder, Tracer const* tracer, TextureCache* textureCache, GMANColor const* indirect) {
+              Occluder const* occluder, Tracer const* tracer, TextureCache& textureCache, GMANColor const* indirect) {
   auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
   env.occluder = occluder;
@@ -205,7 +204,7 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
 }
 
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                 TextureCache* textureCache) {
+                 TextureCache& textureCache) {
   if (!appearance.shader) {
     return GMANColor(GMANClamp(appearance.Cs.getRed(), RtFloat(0.0), RtFloat(1.0)),
                      GMANClamp(appearance.Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
@@ -216,7 +215,7 @@ GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMa
 }
 
 BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-          TextureCache* textureCache) {
+          TextureCache& textureCache) {
   if (!appearance.shader) {
     auto closure = BSDF(point.N);
     closure.addLambert(appearance.Cs);
@@ -227,7 +226,7 @@ BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 c
 }
 
 GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                  TextureCache* textureCache) {
+                  TextureCache& textureCache) {
   if (!appearance.shader) {
     return appearance.Os;
   }

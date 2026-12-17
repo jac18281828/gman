@@ -249,7 +249,7 @@ GMANColor finiteOrBlack(GMANColor const& c) { return colorFinite(c) ? c : kBlack
 // The guides of the first hit of the camera ray: its albedo, where shade
 // would shade point, and its normal, unit length and turned to face the ray.
 void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::SurfacePoint const& point,
-                  GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
+                  GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache) {
   result.albedo = finiteOrBlack(gman::albedo(appearance, point, cameraToWorld, textureCache));
   auto facing = point.N;
   facing = gman::normalized(facing).value_or(facing);
@@ -281,7 +281,7 @@ bool isDome(gman::Emitter const& emitter) { return emitter.light->getType() == G
 // whatever else the shader adds, an environment, constant or emission term,
 // cancels. Black where the layer has no shader or no ambient light.
 GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint const& point,
-                       GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
+                       GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache) {
   if (!appearance.shader || !std::ranges::any_of(appearance.lights, isAmbient)) {
     return kBlack;
   }
@@ -301,7 +301,7 @@ GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint co
 // or after gman::kMaxCompositeLayers layers.
 GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit const& hit,
                           GMANRayPrimitive const& hitPrimitive, GMANMatrix4 const& cameraToWorld,
-                          gman::TextureCache* textureCache) {
+                          gman::TextureCache& textureCache) {
   auto running = gman::Composite{};
   auto layerRay = ray;
   auto layerHit = hit;
@@ -462,7 +462,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
                               std::vector<bool> const& scope, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDF const& closure, GMANVector const& wo,
                               GMANColor const& beta, RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld,
-                              gman::TextureCache* textureCache, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
+                              gman::TextureCache& textureCache, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                               std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, bool misEnabled) {
   if (emitters.empty()) {
     return kBlack;
@@ -673,7 +673,7 @@ struct PathState {
 // Adds the ambient composite along the straight run that hit starts, weighted
 // by the path's delta throughput, when the run is due one.
 void addRunAmbient(PathState& state, GMANRayBVH const& bvh, GMANHit const& hit, GMANRayPrimitive const& hitPrimitive,
-                   GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
+                   GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache) {
   if (!state.ambientDue) {
     return;
   }
@@ -697,7 +697,7 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
 // hit primitive includes, then a BSDF-sampled bounce. Updates state in place
 // and returns false to end the path here.
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
-                     GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache, GMANHit const& hit,
+                     GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache, GMANHit const& hit,
                      GMANRayPrimitive const* hitPrimitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                      std::uint32_t N, std::uint32_t k, bool misEnabled, PathState& state) {
   const auto point = gman::hitSurfacePoint(state.ray, hit);
@@ -810,7 +810,7 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 // function of seed, these four values and a per-vertex dimension, so no state
 // passes between paths or slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
-                     GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache* textureCache,
+                     GMANMatrix4 const& cameraToWorld, GMANColor const& background, gman::TextureCache& textureCache,
                      GMANRay cameraRay, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N,
                      bool misEnabled, bool guided, bool ambientPresent) {
   auto state = PathState(cameraRay, emitters.size(), guided, ambientPresent);
@@ -883,7 +883,7 @@ struct SlotTrace {
   GMANViewingSystem const* viewingSys;
   GMANMatrix4 const& cameraToWorld;
   GMANColor const& background;
-  gman::TextureCache* textureCache;
+  gman::TextureCache& textureCache;
   RtInt sx;
   RtInt sy;
   int xsamples;
@@ -1109,7 +1109,7 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
                                    viewingSys,
                                    cameraToWorld,
                                    background,
-                                   &textureCache,
+                                   textureCache,
                                    sx,
                                    sy,
                                    xsamples,

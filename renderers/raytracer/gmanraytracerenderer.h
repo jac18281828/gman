@@ -129,7 +129,7 @@ class GMANRayTracer : public gman::Tracer {
 public:
   GMANRayTracer(GMANRayBVH const& bvh, GMANRayOccluder const& occluder, GMANMatrix4 const& cameraToWorld,
                 GMANColor const& background, int depth, gman::IndirectPass const* indirectPass = nullptr,
-                gman::TextureCache* textureCache = nullptr, GMANAreaLightSample* areaSample = nullptr)
+                gman::TextureCache& textureCache = gman::textureCache(), GMANAreaLightSample* areaSample = nullptr)
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
         indirectPass(indirectPass), textureCache(textureCache), areaSample(areaSample) {}
 
@@ -171,13 +171,12 @@ private:
   // gets indirect light too.
   gman::IndirectPass const* indirectPass;
 
-  // The cache through which a hit of this tracer samples textures; null means
-  // the process cache of gman::textureCache(). Passed to every child
-  // GMANRayTracer that trace() builds, so a reflected or refracted hit samples
-  // through the cache of the tracer that cast it. The cache locks its table,
-  // so tracers on several threads share it. The tracer does not free it, and
-  // the caller keeps it alive.
-  gman::TextureCache* textureCache;
+  // The cache through which a hit of this tracer samples textures. Passed to
+  // every child GMANRayTracer that trace() builds, so a reflected or refracted
+  // hit samples through the cache of the tracer that cast it. The cache locks
+  // its table, so tracers on several threads share it. The tracer does not
+  // free it, and the caller keeps it alive.
+  gman::TextureCache& textureCache;
 
   // The camera sample whose area emitters light this tracer's hits; null
   // means none do. Passed to every child GMANRayTracer that trace() builds,
@@ -240,7 +239,7 @@ private:
   // the sample reaches draws from.
   void shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                    RtFloat rasterX, RtFloat rasterY, int sampleX, int sampleY, gman::IndirectPass const* indirectPass,
-                   GMANRayOccluder const& shadingOccluder, gman::TextureCache* textureCache,
+                   GMANRayOccluder const& shadingOccluder, gman::TextureCache& textureCache,
                    GMANAreaLightSample& areaSample) const;
 
   // Shades every sample of pixel row py, in raster order, through
@@ -250,7 +249,7 @@ private:
   void shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                 GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, int py,
                 gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
-                gman::TextureCache* textureCache, GMANAreaLights const& areaLights) const;
+                gman::TextureCache& textureCache, GMANAreaLights const& areaLights) const;
 
 public:
   GMANRaytraceRenderer(); // default constructor

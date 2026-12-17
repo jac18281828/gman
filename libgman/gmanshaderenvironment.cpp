@@ -79,7 +79,7 @@ RtFloat GMANSurfaceEnv::cellnoise(RtFloat v) const { return noiseGenerator().cel
 RtFloat GMANSurfaceEnv::cellnoise(const GMANPoint& p) const { return noiseGenerator().cellnoise(p); }
 
 GMANColor GMANSurfaceEnv::texture(const std::string& name, RtFloat s, RtFloat t) const {
-  return (textureCache ? *textureCache : gman::textureCache()).sample(name, s, t);
+  return textureCache.sample(name, s, t);
 }
 
 GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector const& n, GMANColor const& cl) const {
@@ -139,5 +139,5 @@ GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const&
   }
   auto s = lon / (RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
   auto t = (std::numbers::pi_v<RtFloat> / RtFloat(2.0) - lat) / std::numbers::pi_v<RtFloat>;
-  return (textureCache ? *textureCache : gman::textureCache()).sample(name, s, t);
+  return textureCache.sample(name, s, t);
 }

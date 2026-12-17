@@ -49,6 +49,7 @@
 
 namespace gman {
 class TextureCache;
+GMAN_EXPORT TextureCache& textureCache();
 } // namespace gman
 
 /*
@@ -122,14 +123,14 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // unchanged to occluder and tracer.
   RtFloat surfaceMagnitude = 0.0;
 
-  // The cache that texture() and environment() sample through when set: one
-  // per gman::parallelFor worker (gmanparallel.h), so no two threads use the
-  // same cache. Null, the default, selects gman::textureCache(), the single
-  // process cache, which serves the z-buffer's single shading thread. The ray
-  // tracer passes one cache per worker. The pointer is never freed through
-  // this member and is valid for one shading call. A shade re-entered through
-  // a Tracer forwards the cache of its caller.
-  gman::TextureCache* textureCache = nullptr;
+  // The cache that texture() and environment() sample through, bound when the
+  // env is built. An env built without a cache binds gman::textureCache(), the
+  // process cache. The cache locks its table, so the envs of several
+  // gman::parallelFor workers (gmanparallel.h) share one. Assigning to this
+  // member writes into the cache it names, so build an env with the cache it
+  // needs. The reference is valid for one shading call. A shade re-entered
+  // through a Tracer forwards the cache of its caller.
+  gman::TextureCache& textureCache = gman::textureCache();
 
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
   // is null by default and last, after textureCache, so existing field
@@ -163,8 +164,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // Declared here and defined there because this header is included by
   // every translation unit that shades, and the decoder in gmantexture.h
   // must not follow it in.
-  // Samples through textureCache's three-argument sample when set, and
-  // through gman::textureCache()'s process cache otherwise, applying the wrap
+  // Samples through textureCache's three-argument sample, applying the wrap
   // modes that RiMakeTexture recorded in the file, or clamp when the file
   // records none.
   GMANColor texture(const std::string& name, RtFloat s, RtFloat t) const;
@@ -180,8 +180,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // RISpec 3.2 Sec 15.7.2: the map's colour in world-space direction R,
   // where "the length of this vector is unimportant." environment() does no
   // space conversion: the shader selects the space, as in RSL. It samples
-  // through textureCache when set and gman::textureCache() otherwise, the
-  // same fallback as texture() above.
+  // through textureCache, as texture() above does.
   GMANColor environment(std::string const& name, GMANVector const& R) const;
 
   // ---- gmanslapi.cpp: already free functions, forwarded here so a

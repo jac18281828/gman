@@ -190,13 +190,12 @@ void testEnvRoutesTexture() {
 
   check(writeCheckerTexture(name), name + " writes");
 
-  GMANSurfaceEnv envNamed;
-  envNamed.textureCache = &cacheA;
-  checkColor(envNamed.texture(name, 0.25, 0.25), kBlack, "texture() through a named cache holds that cache's own miss");
+  auto envNamed = GMANSurfaceEnv{.textureCache = cacheA};
+  checkColor(envNamed.texture(name, 0.25, 0.25), kBlack, "texture() through an env built on cache A is its own miss");
 
-  GMANSurfaceEnv envDefault;
+  auto envDefault = GMANSurfaceEnv();
   checkColor(envDefault.texture(name, 0.25, 0.25), kRed,
-             "texture() through a null cache reaches the process cache's fresh decode");
+             "texture() through an env built without a cache is the process cache's fresh decode");
 }
 
 void testEnvRoutesEnvironment() {
@@ -212,13 +211,12 @@ void testEnvRoutesEnvironment() {
   // (0.25, 0.25), the checker's top-left texel centre.
   const auto r = GMANVector(0.0f, 1.0f, 1.0f);
 
-  GMANSurfaceEnv envNamed;
-  envNamed.textureCache = &cacheA;
-  checkColor(envNamed.environment(name, r), kBlack, "environment() through a named cache holds that cache's own miss");
+  auto envNamed = GMANSurfaceEnv{.textureCache = cacheA};
+  checkColor(envNamed.environment(name, r), kBlack, "environment() through an env built on cache A is its own miss");
 
-  GMANSurfaceEnv envDefault;
+  auto envDefault = GMANSurfaceEnv();
   checkColor(envDefault.environment(name, r), kRed,
-             "environment() through a null cache reaches the process cache's fresh decode");
+             "environment() through an env built without a cache is the process cache's fresh decode");
 }
 
 // ---- gman::shade forwards its cache ----
@@ -238,11 +236,11 @@ void testShadeForwardsCache() {
   auto const point = texelCentrePoint();
   GMANMatrix4 const cameraToWorld;
 
-  auto const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache);
-  checkColor(withCache.Ci, kBlack, "Ci follows the cache passed to gman::shade, still holding its own miss");
+  auto const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, cache);
+  checkColor(withCache.Ci, kBlack, "Ci from gman::shade given the shading cache is that cache's own miss");
 
   auto const withProcessCache = gman::shade(appearance, point, cameraToWorld);
-  checkColor(withProcessCache.Ci, kRed, "Ci follows gman::textureCache() when the call passes none, decoding fresh");
+  checkColor(withProcessCache.Ci, kRed, "Ci from gman::shade given no cache is the process cache's fresh decode");
 }
 
 // ---- one cache shared by every worker ----
@@ -287,7 +285,7 @@ void testSharedCacheDecodesOnce() {
 
   const auto sampleDirect = [&](RtInt /*index*/) { return cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP); };
   const auto sampleShaded = [&](RtInt /*index*/) {
-    return gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache).Ci;
+    return gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, cache).Ci;
   };
 
   checkEvery(everyIndex(sampleDirect), kBlack, "S1: every sample of a missing name through the cache is black");

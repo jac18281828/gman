@@ -98,7 +98,7 @@ GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVect
 }
 
 BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance,
-                                          GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,
+                                          GMANMatrix4 const& cameraToWorld, TextureCache& textureCache,
                                           ShadowTransmissionMode mode) {
   const auto point = hitSurfacePoint(shadowRay, hit);
   auto result = BlockerTransmittance();
@@ -134,7 +134,7 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
 }
 
 ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance, bool isDelta,
-                            GMANPoint const& shadowTarget, GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,
+                            GMANPoint const& shadowTarget, GMANMatrix4 const& cameraToWorld, TextureCache& textureCache,
                             GMANPrimitive const* terminatorOrigin, ShadowTransmissionMode mode) {
   auto result = ShadowWalkResult();
   auto remaining = maxDistance;
@@ -206,7 +206,7 @@ GMANColor GMANRayOccluder::transmissionFromTerminator(GMANLight const& /*light*/
 
 GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const& hit,
                                          GMANRayPrimitive const& blocker) const {
-  if (textureCache == nullptr) {
+  if (!evaluatesShaders) {
     return GMANColor(1) - blocker.getAppearance().Os;
   }
   return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld, textureCache,
