@@ -24,9 +24,9 @@
 /*
  * A world block with no display output -- no Display request, or one naming
  * "framebuffer" -- reports RIE_ILLSTATE, "No display output to render
- * into.", at RiWorldEnd instead of rendering into gman::OutputX11's 0x0
- * stub. The world closes on the error: a following RiFormat, legal only
- * outside a world, reports nothing.
+ * into.", at RiWorldEnd, since RiWorldBegin builds no output for it. The
+ * world closes on the error: a following RiFormat, legal only outside a
+ * world, reports nothing.
  */
 
 #include <string>

@@ -62,7 +62,6 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanoutput.h"
-#include "gmanoutputx11.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpixelsamples.h"
@@ -425,12 +424,6 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 
     // Stops a request the driver cannot store here, before the frame renders.
     gman::checkQuantize(*newOutput, gman::quantizeRequest(*newOutput, getOptions(), bitDepth));
-
-  } else { // type == framebuffer
-    // our frame buffer
-    newOutput = std::make_unique<gman::OutputX11>(getOptions().getDisplay().name.c_str(),
-                                                  ri.rxmax - ri.rxmin + 1, // if the user use RiCropWindow
-                                                  ri.rymax - ri.rymin + 1);
   }
 
   // The inputs from which both this renderer and the z-buffer polygon dicer
@@ -494,8 +487,8 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
 
   // Every renderer uses pixel (0, 0) as its background, so it needs a
   // frame buffer with at least one pixel. With no Display, or a framebuffer
-  // one, RiWorldBegin builds gman::OutputX11's 0x0 stub; report that instead
-  // of handing it to the renderer.
+  // one, RiWorldBegin builds no output; report that, and a 0x0 output,
+  // instead of handing it to the renderer.
   if (output == nullptr || output->getWidth() == 0 || output->getHeight() == 0) {
     abandonWorld();
     throw GMANError(RIE_ILLSTATE, RIE_ERROR, "No display output to render into.");

@@ -333,8 +333,8 @@ set_tests_properties(motionbeginerror PROPERTIES
   LABELS unit)
 
 # A world block with no display output -- no Display, or one naming
-# "framebuffer" -- reports RIE_ILLSTATE instead of rendering into
-# gman::OutputX11's 0x0 stub. See tests/worldnodisplay_test.cpp.
+# "framebuffer" -- reports RIE_ILLSTATE at RiWorldEnd, since RiWorldBegin
+# builds no output for it. See tests/worldnodisplay_test.cpp.
 add_executable(gman_worldnodisplay worldnodisplay_test.cpp)
 target_link_libraries(gman_worldnodisplay PRIVATE gman)
 add_dependencies(gman_worldnodisplay gman_zbuffer)

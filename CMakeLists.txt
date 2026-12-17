@@ -226,7 +226,6 @@ add_library(gman SHARED
   libgman/gmanoutput.cpp
   libgman/gmanoutputpnm.cpp
   libgman/gmanoutputtiff.cpp
-  libgman/gmanoutputx11.cpp
   libgman/gmanparallel.cpp
   libgman/gmanparameterlist.cpp
   libgman/gmanpluginfilename.cpp
@@ -262,7 +261,6 @@ add_library(gman SHARED
   libgman/gmanvolumeshader.cpp
   libgman/gmanvsorthographic.cpp
   libgman/gmanvsperspective.cpp
-  libgman/gmanwindowoutput.cpp
   libgman/gmanworld.cpp)
 
 # gman::pluginFileName composes a plugin's file name from the module prefix and
