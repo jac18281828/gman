@@ -19,13 +19,14 @@
  */
 
 /*
- * GMANMin and GMANMax take two or more operands of one type. For float and
- * double a NaN operand is ignored, as C's fmin and fmax do: the number answers
- * wherever the NaN sits, and the result is NaN only when every operand is NaN.
- * GMANClamp takes a NaN value to the lower bound and ignores a NaN bound. The
- * contract holds in constant expressions and at run time. Every other type
- * answers as std::min, std::max and std::clamp do, including 64-bit integers
- * beyond a double's 53-bit mantissa. Operands of mixed types do not compile.
+ * GMANMin and GMANMax are defined for two or more operands of one type. For
+ * float and double a NaN operand is ignored, as C's fmin and fmax do: the
+ * result is the number wherever the NaN sits, and NaN only when every operand
+ * is NaN. GMANClamp of a NaN value is the lower bound, and a NaN bound is
+ * ignored. The contract is the same in constant expressions and at run time.
+ * Every other type matches std::min, std::max and std::clamp, including 64-bit
+ * integers beyond a double's 53-bit mantissa. Operands of mixed types do not
+ * compile.
  *
  * The arithmetic helpers GMANRadians, GMANDegrees, GMANSign, GMANMin,
  * GMANMax, GMANClamp and GMANMix are constexpr. The static_asserts below
@@ -80,36 +81,39 @@ template <class T, std::size_t N> constexpr std::array<T, N> ascendingFrom(T fir
   return numbers;
 }
 
-template <class T, std::size_t N> constexpr bool dropsNaNInEveryPosition() {
+template <class T, std::size_t N> constexpr bool dropsNaNAt(std::array<T, N> const& numbers, unsigned mask) {
   constexpr T nan = std::numeric_limits<T>::quiet_NaN();
+  auto operands = numbers;
+  auto numberCount = std::size_t{0};
+  auto lowest = nan;
+  auto highest = nan;
+  for (auto i = std::size_t{0}; i < N; ++i) {
+    if (((mask >> i) & 1u) != 0) {
+      operands[i] = nan;
+      continue;
+    }
+    if (numberCount == 0 || numbers[i] < lowest) {
+      lowest = numbers[i];
+    }
+    if (numberCount == 0 || numbers[i] > highest) {
+      highest = numbers[i];
+    }
+    ++numberCount;
+  }
+  const auto least = std::apply(leastOf, operands);
+  const auto greatest = std::apply(greatestOf, operands);
+  if (numberCount == 0) {
+    return isNaN(least) && isNaN(greatest);
+  }
+  return least == lowest && greatest == highest;
+}
+
+template <class T, std::size_t N> constexpr bool dropsNaNInEveryPosition() {
   auto numbers = ascendingFrom<T, N>(static_cast<T>(1.5), static_cast<T>(1));
   auto agrees = true;
   do {
     for (auto mask = 1u; mask < (1u << N); ++mask) {
-      auto operands = numbers;
-      auto numberCount = std::size_t{0};
-      auto lowest = nan;
-      auto highest = nan;
-      for (auto i = std::size_t{0}; i < N; ++i) {
-        if (((mask >> i) & 1u) != 0) {
-          operands[i] = nan;
-          continue;
-        }
-        if (numberCount == 0 || numbers[i] < lowest) {
-          lowest = numbers[i];
-        }
-        if (numberCount == 0 || numbers[i] > highest) {
-          highest = numbers[i];
-        }
-        ++numberCount;
-      }
-      const auto least = std::apply(leastOf, operands);
-      const auto greatest = std::apply(greatestOf, operands);
-      if (numberCount == 0) {
-        agrees = agrees && isNaN(least) && isNaN(greatest);
-      } else {
-        agrees = agrees && least == lowest && greatest == highest;
-      }
+      agrees = agrees && dropsNaNAt(numbers, mask);
     }
   } while (std::next_permutation(numbers.begin(), numbers.end()));
   return agrees;
@@ -176,8 +180,8 @@ template <class T> void checkFloating(std::string const& type) {
   check(std::isnan(GMANMin(nan, nan)), type + ": GMANMin(NaN, NaN) is NaN");
 
   check(GMANClamp(nan, low, high) == low, type + ": GMANClamp(NaN, lo, hi) == lo");
-  check(GMANClamp(high, nan, low) == low, type + ": GMANClamp(t, NaN, hi) takes hi");
-  check(GMANClamp(low, low, nan) == low, type + ": GMANClamp(t, lo, NaN) ignores the NaN bound");
+  check(GMANClamp(high, nan, low) == low, type + ": GMANClamp(t, NaN, hi) == hi");
+  check(GMANClamp(low, low, nan) == low, type + ": GMANClamp(t, lo, NaN) == lo, the NaN bound drops");
   check(GMANClamp(static_cast<T>(0), static_cast<T>(0), static_cast<T>(1)) == static_cast<T>(0) &&
             GMANClamp(nan, static_cast<T>(0), static_cast<T>(1)) == static_cast<T>(0),
         type + ": a NaN channel clamped to [0, 1] is 0");
@@ -194,8 +198,8 @@ template <class T> void checkFloating(std::string const& type) {
 }
 
 template <class T> void checkNaNPositions(std::string const& type) {
-  check(dropsNaNInEveryPosition<T, 3>(), type + ": three operands ignore every set of NaN positions");
-  check(dropsNaNInEveryPosition<T, 4>(), type + ": four operands ignore every set of NaN positions");
+  check(dropsNaNInEveryPosition<T, 3>(), type + ": three operands: a NaN in any set of positions drops");
+  check(dropsNaNInEveryPosition<T, 4>(), type + ": four operands: a NaN in any set of positions drops");
 }
 
 template <class T> void checkOperandOrder(std::string const& type, T first, T step) {
