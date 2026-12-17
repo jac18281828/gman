@@ -64,7 +64,7 @@
 
 namespace gman {
 
-enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission };
+enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission, coat };
 
 // One lobe of a closure: a kind and the fields that kind reads. Every kind
 // reads kind.
@@ -76,6 +76,8 @@ enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission };
 //                        branch and on shadowTransmittance; eta, the
 //                        relative index
 //   diffuseTransmission  weight, its transmittance
+//   coat                 weight, its tint; alpha, its width; eta, the index of
+//                        the interface it sits on
 // The adders store 0 in alpha and eta, and black in transmitWeight, for each
 // kind that does not read them.
 struct GMAN_EXPORT Lobe {
@@ -134,6 +136,22 @@ public:
   // unchanged.
   void addMirror(GMANColor const& reflectance);
 
+  // A glossy coat over every lobe added before it: a two-sided GGX
+  // reflection of width alpha weighted by F, the unpolarized Fresnel
+  // reflectance of an interface from index 1 into eta at |wo . n|, n the
+  // shadingNormal. f is tint * F * g, g being the f of a GGX lobe of weight 1
+  // at the same wo, wi and alpha. At eta 1.5, F is 0.04 facing the surface and
+  // 1 at grazing incidence. The coat reflects at most tint * F of the light
+  // and lets the rest through to the lobes added before it, so it scales
+  // their f by 1 - tint * F per channel in eval and in every draw sample()
+  // reports, a delta draw's included. Lobes added after the coat are not
+  // scaled. A closure whose lobes beneath the coat reflect and transmit at
+  // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
+  // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
+  // as addGGX's and eta as addDielectric's. Past kMaxLobes, throws
+  // GMANError(RIE_LIMIT) and the closure is unchanged.
+  void addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta);
+
   // A smooth dielectric interface: the closure's normal faces the side of
   // index 1, eta the relative index of the side behind it. Reflects with
   // Fresnel probability F and transmits with 1 - F, both delta branches.
@@ -152,11 +170,23 @@ public:
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, RtFloat eta);
 
+  // A closure of this one's normal and lobes, in the same order, with each
+  // coat replaced by a GGX lobe of the coat's alpha and weight k * tint: the
+  // flat lobe of an interface that reflects the same fraction at every
+  // angle. k is the least of (1 - b_c) / tint_c over the channels c where
+  // tint_c is above 0, and 1 where none is. b is the sum of the weights of
+  // the lobes before the coat in the returned closure, each channel clamped
+  // to [0, 1], so those lobes and the flat lobe sum to at most 1 per channel
+  // where the lobes before the coat do. A closure without a coat is returned
+  // as it is.
+  BSDF withFlatCoats() const;
+
   // Scatter with a closure, for a renderer that samples: eval and pdf answer
   // for a given wi, sample draws one, and shadingNormal is the normal whose
   // |wi . n| weights a sample.
 
-  // The sum of every lobe's f.
+  // The sum of every lobe's f, each lobe's scaled by 1 - tint * F of every
+  // coat added after it.
   GMANColor eval(GMANVector const& wo, GMANVector const& wi) const;
 
   // The mixture sum of p_i * pdf_i, p_i being the probability sample()
@@ -175,7 +205,9 @@ public:
   // integrator. A draw fails for an empty or all-black closure, a wo in
   // the tangent plane, a reflection landing off wo's side, a transmission
   // landing off the far side, a dielectric draw into a branch whose weight
-  // is black, or a wi whose cos(theta_i) is 0.
+  // is black, or a wi whose cos(theta_i) is 0. A coat draws as a GGX lobe of
+  // its alpha does, with a share equal to the mean of its tint's channels. A
+  // coat added after a delta lobe scales that draw's f by 1 - tint * F.
   BSDFSample sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const;
 
   // The normal every lobe measures its angles against, the constructor's
@@ -185,7 +217,9 @@ public:
 
   // Summarize a closure with answers that need no sampling: the diffuse
   // reflectance a radiosity pass or a guide recording reads, and the
-  // transmittances a shadow ray and a radiosity pass use.
+  // transmittances a shadow ray and a radiosity pass use. A coat does not
+  // enter any of them, since its F needs a wo and these queries have no wo
+  // parameter.
 
   // The sum of the Lambert lobes' weights alone, unclamped: the closure's
   // diffuse reflectance, with a glossy lobe's and a diffuse transmission

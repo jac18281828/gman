@@ -89,8 +89,8 @@ GMANVector unit(GMANVector const& v) { return gman::normalized(v).value_or(v); }
 void checkLobeKindValues() {
   check(static_cast<int>(gman::LobeKind::lambert) == 0 && static_cast<int>(gman::LobeKind::ggx) == 1 &&
             static_cast<int>(gman::LobeKind::mirror) == 2 && static_cast<int>(gman::LobeKind::dielectric) == 3 &&
-            static_cast<int>(gman::LobeKind::diffuseTransmission) == 4,
-        "LobeKind values are lambert 0, ggx 1, mirror 2, dielectric 3 and diffuseTransmission 4");
+            static_cast<int>(gman::LobeKind::diffuseTransmission) == 4 && static_cast<int>(gman::LobeKind::coat) == 5,
+        "LobeKind values are lambert 0, ggx 1, mirror 2, dielectric 3, diffuseTransmission 4 and coat 5");
 }
 
 void checkOppositeHemisphere() {
