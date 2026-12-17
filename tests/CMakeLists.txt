@@ -5977,6 +5977,16 @@ if(GMAN_BUILD_RAYTRACER)
     MADE texture_frames.tex)
   gman_add_scene_golden_test(translucent_demo translucent_demo.rib gmanraytracer
     IMAGES translucent_demo.tif)
+  gman_add_scene_golden_test(tessellated_mesh tessellated_mesh.rib.gz gmanraytracer
+    IMAGES tessellated_mesh.tif
+    TEXTURES diffuse_checker.tif)
+endif()
+
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  add_dependencies(gman_scenegolden gman_radiosity)
+  gman_add_scene_golden_test(tessellated_mesh_radiosity tessellated_mesh_radiosity.rib gmanraytracer
+    IMAGES tessellated_mesh_radiosity.tif
+    TEXTURES diffuse_checker.tif)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,

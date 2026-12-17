@@ -1228,6 +1228,43 @@ sphere blocks the point light under the ray tracer and `Kt` then adds no glow. `
 so the shader clamps neither. It is the demonstrative scene for `translucent`. Registered as
 `scenegolden_translucent_demo`, against `translucent_demo_golden.tif`. Not third-party.
 
+## tessellated_mesh.rib.gz
+
+A closed torus of 6,912 triangles: one `PointsPolygons` of 6,912 faces of 3 vertices, with per-vertex `"N"` and `"st"`,
+shaded by `paintedplastic` with `textures/diffuse_checker.tif`. The scene is one complete gzip'd file, 60 KB; the same
+mesh as plain text runs to 323 KB. It is the largest explicit mesh in the directory: every other
+`PointsPolygons` fixture holds at most 8 faces. Registered as
+`scenegolden_tessellated_mesh`, against `tessellated_mesh_golden.tif`.
+
+Under `-r gmanraytracer --radiosity` the scene is too slow for a run over every scene: it took 153.9 user and 1.9 system
+CPU seconds, 10.3 s of wall time on 16 cores, on a `RelWithDebInfo` build. A radiosity leg runs
+`tessellated_mesh_radiosity.rib` in its place. The other three configurations each cost under 0.3 CPU seconds. Not
+third-party.
+
+## tessellated_mesh_radiosity.rib
+
+The `tessellated_mesh.rib.gz` torus at 504 triangles over a floor polygon 160 units square, naming the radiosity pass
+as `cornellbox.rib` does. The radiosity pass meshes at least one element per triangle, so cost follows the triangle
+count, and a larger floor raises the default element size. This scene costs about 1.2 CPU seconds under
+`-r gmanraytracer`. Registered as `scenegolden_tessellated_mesh_radiosity`, against
+`tessellated_mesh_radiosity_golden.tif`. Not third-party.
+
+### Rebuilding the two meshes
+
+Both meshes are one surface at two resolutions. A torus of major radius 1 and minor radius 0.45 has its axis on z. For
+`N` quads around the ring and `M` around the tube, vertex `(i, j)` for `i` in 0 to `N` and `j` in 0 to `M` sits at
+`u = 2 pi i / N` and `v = 2 pi j / M`:
+
+- `P = ((1 + 0.45 cos v) cos u, (1 + 0.45 cos v) sin u, 0.45 sin v)`
+- `N = (cos v cos u, cos v sin u, sin v)`
+- `st = (i / N, j / M)`
+
+The seam repeats its vertices, so `st` runs from 0 to 1 without a wrap and there are `(N + 1)(M + 1)` vertices. Vertex
+`(i, j)` is numbered `i (M + 1) + j`. Quad `(i, j)` splits into the triangles `(a, b, c)` and `(a, c, d)` with
+`a = (i, j)`, `b = (i + 1, j)`, `c = (i + 1, j + 1)` and `d = (i, j + 1)`. Each face lists 3 vertices. Numbers carry 4
+decimals. `tessellated_mesh.rib.gz` is `N = 72`, `M = 48`, 6,912 triangles, wrapped in the scene's header and compressed
+with `gzip -9 -n`. `tessellated_mesh_radiosity.rib` is `N = 18`, `M = 14`, 504 triangles.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
