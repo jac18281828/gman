@@ -1,6 +1,6 @@
 ## The translucent_backlit_front.rib square (Kd 0.3, Kt 0.6, Cs 0.8 0.6 0.4, no Ks) under its distant light of intensity 1
 ## at cos theta 0.8 and a second distant light of intensity 1e39, which overflows to infinity, that travels along the
-## square at N.L 0. The second light reaches no diffuse term, and Ks 0 adds no highlight, so under gmanraytracer the
+## square at N.L 0. No diffuse term includes the second light, and Ks 0 adds no highlight, so under gmanraytracer the
 ## centre of the square is Kd * Cs * Cl * cos: 48.96, 36.72 and 24.48 of 255 at Exposure 1 1. The Surface request is the
 ## request under test. The Sphere follows the block, outside the frame, so a mis-counted parameter list fails the next
 ## parse. Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
