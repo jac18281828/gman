@@ -31,11 +31,9 @@
 #include <sstream>
 #include <string>
 
-#include <fcntl.h>
-#include <unistd.h>
-
 #include "check.h"
 #include "gmanlog.h"
+#include "redirectstdout.h"
 #include "ri.h"
 
 namespace {
@@ -61,31 +59,29 @@ int main() {
 
   // Stdout goes to a file while the reports run, so a report that bypasses
   // gmanlog and writes to std::cout shows up there.
-  std::fflush(stdout);
-  const auto savedStdout = dup(STDOUT_FILENO);
-  const auto captured = open(stdoutPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-  dup2(captured, STDOUT_FILENO);
-  close(captured);
+  auto redirected = false;
+  auto lastError = RiLastError;
+  {
+    const auto redirect = GMANRedirectStdout(stdoutPath);
+    redirected = redirect.active();
 
-  setScreenOutput(false);
-  setLogFile(logPath);
-  setLogLevel(LOGLVL_INFO);
+    setScreenOutput(false);
+    setLogFile(logPath);
+    setLogLevel(LOGLVL_INFO);
 
-  RiErrorPrint(RIE_NOMEM, RIE_INFO, "info text");
-  RiErrorPrint(RIE_RANGE, RIE_WARNING, "warning text");
-  RiErrorPrint(RIE_BADTOKEN, RIE_ERROR, "error text");
-  RiErrorPrint(RIE_BUG, RIE_SEVERE, "severe text");
-  const auto lastError = RiLastError;
+    RiErrorPrint(RIE_NOMEM, RIE_INFO, "info text");
+    RiErrorPrint(RIE_RANGE, RIE_WARNING, "warning text");
+    RiErrorPrint(RIE_BADTOKEN, RIE_ERROR, "error text");
+    RiErrorPrint(RIE_BUG, RIE_SEVERE, "severe text");
+    lastError = RiLastError;
 
-  setLogLevel(LOGLVL_DISASTER);
-  RiErrorPrint(RIE_RANGE, RIE_WARNING, "hidden warning");
-  RiErrorPrint(RIE_BUG, RIE_SEVERE, "shown severe");
-
-  std::fflush(stdout);
-  dup2(savedStdout, STDOUT_FILENO);
-  close(savedStdout);
+    setLogLevel(LOGLVL_DISASTER);
+    RiErrorPrint(RIE_RANGE, RIE_WARNING, "hidden warning");
+    RiErrorPrint(RIE_BUG, RIE_SEVERE, "shown severe");
+  }
   setLogFile("/dev/null");
 
+  check(redirected, "stdout redirects to a file while the reports run");
   const auto log = slurp(logPath);
   check(contains(log, "GMAN INFO: INFO: RIE_NOMEM -- info text\n"), "RIE_INFO is written at info level");
   check(contains(log, "GMAN WARNING: WARNING: RIE_RANGE -- warning text\n"), "RIE_WARNING is written at warning level");

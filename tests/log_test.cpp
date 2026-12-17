@@ -35,10 +35,9 @@
 #include <thread>
 #include <vector>
 
-#include <unistd.h>
-
 #include "check.h"
 #include "gmanlog.h"
+#include "redirectstdout.h"
 
 namespace {
 
@@ -103,18 +102,15 @@ void testBothOutputsSeeMessage() {
   setLogFile("log_both.log");
   setScreenOutput(true);
 
-  std::fflush(stdout);
-  int savedStdout = dup(fileno(stdout));
-  FILE* redirected = std::freopen("log_both.screen", "w", stdout);
-  check(redirected != nullptr, "stdout redirected to a file");
-
-  info("both outputs see this line");
-
-  std::fflush(stdout);
-  dup2(savedStdout, fileno(stdout));
-  close(savedStdout);
+  auto redirected = false;
+  {
+    const auto redirect = GMANRedirectStdout("log_both.screen");
+    redirected = redirect.active();
+    info("both outputs see this line");
+  }
   setScreenOutput(false);
 
+  check(redirected, "stdout redirected to a file");
   const auto logContents = readFile("log_both.log");
   const auto screenContents = readFile("log_both.screen");
   check(logContents.find("both outputs see this line") != std::string::npos, "the log file sees the message");
