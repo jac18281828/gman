@@ -4633,7 +4633,7 @@ set_tests_properties(rasterowners PROPERTIES
 # libraries it links bind the replacement under link-time optimization on
 # Mach-O; ELF exports it already.
 foreach(counting_allocator_test
-    gman_paramlist gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta gman_rasterowners)
+    gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
   target_link_options(${counting_allocator_test} PRIVATE
     "$<$<PLATFORM_ID:Darwin>:LINKER:-export_dynamic>")
 endforeach()
