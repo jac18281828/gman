@@ -136,6 +136,12 @@ public:
   // Writes one scanline at row; false on failure.
   bool writeScanline(unsigned char* data, std::uint32_t row);
 
+  // Writes the pending strip and the directory, then closes the file. False
+  // when libtiff's flush or the descriptor's close fails, the two failures the
+  // destructor discards. Afterwards isOpen is false and a second call returns
+  // true.
+  bool close();
+
 private:
   struct tiff* handle;
 };

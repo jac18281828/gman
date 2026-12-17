@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gmanoutputtiff.h"
@@ -256,6 +257,19 @@ std::size_t TIFFWriter::scanlineSize() const { return (std::size_t)TIFFScanlineS
 
 bool TIFFWriter::writeScanline(unsigned char* data, std::uint32_t row) {
   return TIFFWriteScanline(handle, data, row, 0) >= 0;
+}
+
+bool TIFFWriter::close() {
+  if (handle == nullptr) {
+    return true;
+  }
+  auto* const closing = std::exchange(handle, nullptr);
+  const auto flushed = TIFFFlush(closing) != 0;
+  const auto closeDescriptor = TIFFGetCloseProc(closing);
+  const auto descriptor = TIFFClientdata(closing);
+  TIFFCleanup(closing);
+  const auto closed = closeDescriptor(descriptor) == 0;
+  return flushed && closed;
 }
 
 } // namespace gman

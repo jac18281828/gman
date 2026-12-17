@@ -119,6 +119,12 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
       throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
     }
   }
+
+  if (!writer.close()) {
+    auto errorMsg = std::string("Unable to write output file: ");
+    errorMsg.append(outputName);
+    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
+  }
 }
 
 } // namespace

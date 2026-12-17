@@ -187,7 +187,8 @@ std::vector<unsigned char> scanlineBytes(std::vector<std::uint16_t> const& rgb, 
 // [0, 2^bitsPerSample - 1]) to name as a single-level RGB TIFF of
 // bitsPerSample bits, 8 or 16, carrying sw/tw in the Pixar wrap-modes tag
 // and format in the Pixar texture-format tag. False, removing any partial
-// file, if the file cannot be opened or a scanline fails to write.
+// file, if the file cannot be opened, a scanline fails to write or the file
+// fails to close.
 bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t bitsPerSample,
                   std::vector<std::uint16_t> const& rgb, TextureWrap sw, TextureWrap tw, std::string const& format) {
   auto writer = TIFFWriter(name, w, h, 3, bitsPerSample, OutputTIFF::NONE);
@@ -206,10 +207,12 @@ bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t
     writeOk = writer.writeScanline(row.data(), y);
   }
 
-  if (!writeOk) {
+  const auto closed = writer.close();
+  const auto written = writeOk && closed;
+  if (!written) {
     std::remove(name.c_str());
   }
-  return writeOk;
+  return written;
 }
 
 // Opens pictureName and decodes it into w/h/bitsPerSample/rgb, the shape
