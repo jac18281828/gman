@@ -1174,9 +1174,10 @@ The `translucent_backlit_front.rib` square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8
 intensity 1 at cos theta 0.8, with `Ks` 0.5, `roughness` 0.2 and `specularcolor` 1 0.5 0.25. At the centre `N.H` is
 `3 / sqrt(10)`. Under `gmanraytracer` the centre of the square is
 `Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 / roughness)`: 146.94, 85.71 and 48.97 of 255 at `Exposure 1 1`.
-Under `gmanpathtracer` it is the Lambert term plus the GGX lobe's `eval`: 82.58, 53.53 and 32.88. Each is within one
-8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
-`tests/translucentsheenhighlight_test.cpp`. Not third-party.
+Under `gmanpathtracer` it is the Lambert term scaled by `1 - tint * F` plus the coat's `tint * F` times a unit GGX
+lobe's `eval`, `tint` being `Ks * specularcolor` and `F` the facing reflectance 0.04 at eta 1.5: 50.38, 37.55 and 24.96.
+Each is within one 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention.
+Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
 
 ## translucent_sheen_half_opacity.rib
 
@@ -1188,10 +1189,10 @@ block ends on a `Sphere` outside the frame, which follows the desync convention.
 ## translucent_sheen_furnace.rib
 
 A white translucent sphere (`Kd` 0.3, `"float Kt"` 0.5, `Ka` 0) with `Ks` 0.5 in a dome light of intensity 0.5, rendered
-with 256 paths per sample. `Kd + Kt` is 0.8, so 0.2 of headroom limits the GGX lobe's weight. Under `gmanpathtracer`
-the centre of the sphere is at most the dome light, 127.5 of 255 at `Exposure 1 1`, plus one 8-bit level, and above
-`translucent_sheen_furnace_ks0.rib` by more than one level. Registered in `tests/translucentsheenfurnace_test.cpp`. Not
-third-party.
+with 256 paths per sample. The coat reflects at most `0.5 * F` of the light and scales both diffuse lobes by
+`1 - 0.5 * F`. Under `gmanpathtracer` the centre of the sphere is at most the dome light, 127.5 of 255 at
+`Exposure 1 1`, plus one 8-bit level, and within one level of `translucent_sheen_furnace_ks0.rib`. Registered in
+`tests/translucentsheenfurnace_test.cpp`. Not third-party.
 
 ## translucent_sheen_furnace_ks0.rib
 
@@ -1376,6 +1377,34 @@ A matte sphere on a matte floor under a distant light, 64 x 48 pixels, path trac
 The sphere's edge and the floor put an edge in the normal and albedo guides. The scene has no golden:
 `tests/pathtracerdenoisescene_test.cpp` runs it under `-r gmanpathtracer` and compares the stage's log line with those
 four values. Only the path tracer runs the denoise stage. Registered as `pathtracerdenoisescene`. Not third-party.
+
+## plasticcoat_white.rib
+
+A white plastic sphere (`Kd` 1, `Ks` 1, `Ka` 0) in a dome light of intensity 0.5, rendered with 256 paths per
+sample. The Lambert lobe of weight 1 sits under a coat of tint 1, so under `gmanpathtracer` the centre of the sphere is
+at most the dome light, 127.5 of 255 at `Exposure 1 1`, plus one 8-bit level, and at least `1 - F` of it, `F` being 0.04
+at eta 1.5. Registered in `tests/plasticcoat_test.cpp`. Not third-party.
+
+## plasticcoat_default.rib
+
+A white plastic sphere at its default `Kd` 0.5, `Ks` 0.5 and eta 1.5 (`Ka` 0) in a dome light of intensity 0.5. The coat
+of tint 0.5 reflects `0.5 * F` of the light and scales the Lambert lobe of weight 0.5 by `1 - 0.5 * F`, `F` being 0.04
+facing the viewer. Under `gmanpathtracer` the centre of the sphere lies from the dome light times
+`(1 - 0.5 * F) * 0.5` to the dome light times `0.5 * F + (1 - 0.5 * F) * 0.5`: 62.5 to 65.0 of 255 at `Exposure 1 1`,
+within one 8-bit level. Registered in `tests/plasticcoat_test.cpp`. Not third-party.
+
+## plasticcoat_flat.rib
+
+The `plasticcoat_default.rib` sphere with `Option "pathtracer" "integer fresnel" [0]`, which replaces the coat with the
+flat GGX lobe of weight 0.5. Under `gmanpathtracer` the centre of the sphere is above the 65.0 of 255 that
+`plasticcoat_default.rib` is at most by more than ten levels. Registered in `tests/plasticcoat_test.cpp`. Not
+third-party.
+
+## plasticcoat_option_two.rib
+
+The `plasticcoat_default.rib` sphere with `Option "pathtracer" "integer fresnel" [2]`, a value other than 0 or 1.
+One warning names the option and the value, and the image equals `plasticcoat_default.rib`'s byte for byte. Registered
+in `tests/plasticcoat_test.cpp`. Not third-party.
 
 ## corpus/
 

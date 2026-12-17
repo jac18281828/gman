@@ -1,0 +1,20 @@
+## A white plastic sphere at its default Kd 0.5, Ks 0.5 and eta 1.5 (Ka 0) in a dome light of intensity 0.5. The coat of
+## tint 0.5 reflects 0.5 * F of the light, F being 0.04 facing the viewer, and scales the Lambert lobe of weight 0.5 by
+## 1 - 0.5 * F. Under gmanpathtracer the centre of the sphere is between the dome light times (1 - 0.5 * F) * 0.5 and the
+## dome light times (0.5 * F + (1 - 0.5 * F) * 0.5): 62.5 to 65.0 of 255 at Exposure 1 1, within one 8-bit level. The
+## Surface request is the request under test, and the Sphere follows it. Registered in `tests/plasticcoat_test.cpp`. Not
+## third-party.
+Display "plasticcoat_default.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Option "pathtracer" "integer samples" [256]
+Exposure 1 1
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [0.5] "lightcolor" [1 1 1]
+Color [1 1 1]
+Surface "plastic" "Ka" [0]
+Sphere 1 -1 1 360
+WorldEnd

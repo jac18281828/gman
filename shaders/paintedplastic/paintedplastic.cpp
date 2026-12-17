@@ -66,6 +66,12 @@
  * viewer turns toward the viewer by the least amount that puts the
  * reflection of the view direction above Ng (gman::ensureValidReflection),
  * so both renderers shade it from the viewer's side.
+ *
+ * The path tracer samples plastic's closure over the textured base: one
+ * Lambert lobe of Kd * Cs * texture under a coat of tint Ks * specularcolor,
+ * with plastic's alpha, its "float eta" parameter and its Fresnel weighting
+ * (plastic.cpp). Option "pathtracer" "integer fresnel" [0] replaces the coat
+ * with a flat GGX lobe, as it does for plastic. albedo is Kd * Cs * texture.
  */
 namespace gmanshader {
 
@@ -75,7 +81,7 @@ public:
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0))),
-        texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())),
+        eta(getEtaParam(parameters)), texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())),
         opacityname(getStringParam(parameters, "opacityname", std::string())),
         normalname(getStringParam(parameters, "normalname", std::string())),
         normalgreendown(getFloatParam(parameters, "normalgreendown", 0.0) != 0.0) {}
@@ -94,6 +100,7 @@ private:
   RtFloat const ks;
   RtFloat const roughness;
   GMANColor const specularcolor;
+  RtFloat const eta;
   std::string const texturename;
   std::string const opacityname;
   std::string const normalname;
@@ -192,8 +199,8 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
 }
 
 // plastic's closure (plastic.cpp) with the diffuse base tinted by the
-// texture, white when texturename is empty; the headroom the GGX lobe
-// takes is fitted to that textured diffuse, texel by texel.
+// texture, white when texturename is empty. The coat scales that textured
+// Lambert lobe, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
   const auto tex =
       texturename.empty() ? GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0) : se.texture(texturename, se.s, se.t);
@@ -203,7 +210,7 @@ gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
                                        kd * se.Cs.getBlue() * tex.getBlue()));
   const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
-  addPlasticLobes(closure, d, s, roughness);
+  addPlasticLobes(closure, d, s, roughness, eta);
   return closure;
 }
 

@@ -20,13 +20,15 @@
 
 /*
  * tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere
- * (Kd 0.3, Kt 0.5, Ks 0.5, Ka 0) in a dome light of intensity 0.5. Kd + Kt
- * is 0.8, so 0.2 of headroom bounds the GGX lobe's weight and the closure
- * reflects and transmits at most the light that arrives: under
- * gmanpathtracer the centre of the sphere is at most the dome light's
- * intensity plus one 8-bit level. The lobe adds light, so the centre exceeds
- * that of tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same
- * sphere at Ks 0, by more than one level.
+ * (Kd 0.3, Kt 0.5, Ks 0.5, Ka 0) in a dome light of intensity 0.5. The coat of
+ * tint 0.5 reflects at most 0.5 F of the light and scales both diffuse lobes
+ * by 1 - 0.5 F, so the closure reflects and transmits at most the light that
+ * arrives: under gmanpathtracer the centre of the sphere is at most the dome
+ * light's intensity plus one 8-bit level. F is 0.04 facing the viewer, so the
+ * coat adds light and removes nearly as much from the diffuse lobes, and the
+ * centre lies within one level of tests/rib/translucent_sheen_furnace_ks0.rib's
+ * sphere, the same sphere at Ks 0. A flat GGX lobe of weight 0.2, the headroom
+ * below Kd + Kt, lifts the centre more than one level above that sphere's.
  */
 
 #include <cstdio>
@@ -39,7 +41,8 @@ namespace {
 
 constexpr double kDomeIntensity = 0.5;
 const std::string kRenderer = "gmanpathtracer";
-constexpr char const* kSummary = "a translucent sphere's GGX lobe adds light and conserves energy under gmanpathtracer";
+constexpr char const* kSummary =
+    "a translucent sphere's coat conserves energy and lies near the Ks 0 sphere under gmanpathtracer";
 
 } // namespace
 
@@ -63,11 +66,9 @@ int main(int argc, char* argv[]) {
   check(actual.red <= limit && actual.green <= limit && actual.blue <= limit,
         "the sphere is " + translucenttest::describe(actual) + ", at most the dome light level of " +
             translucenttest::describe({level, level, level}) + " plus one level");
-  const auto margin = translucenttest::kOneLevel;
-  check(actual.red > reference.red + margin && actual.green > reference.green + margin &&
-            actual.blue > reference.blue + margin,
-        "the sphere is " + translucenttest::describe(actual) + ", above the Ks 0 sphere's " +
-            translucenttest::describe(reference) + " by more than one level");
+  check(translucenttest::nearTo(actual, reference), "the sphere is " + translucenttest::describe(actual) +
+                                                        ", within one level of the Ks 0 sphere's " +
+                                                        translucenttest::describe(reference));
 
   return checkSummary(kSummary);
 }

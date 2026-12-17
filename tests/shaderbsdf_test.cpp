@@ -21,10 +21,11 @@
 /*
  * A surface shader's BSDF: the base default (one Lambert lobe of Cs, at
  * se.N), albedo answered from the BSDF's rhoD, matte's Lambert lobe of
- * Kd * Cs, the GGX closures of plastic, paintedplastic, metal and
- * shinymetal (their headroom-fitted specular lobe, their roughness-to-
- * alpha mapping, and the inputs each reads), and mirror's and glass's
- * delta closures, glass's orientation by Ng included. Plugins load through
+ * Kd * Cs, the closures of plastic and paintedplastic (a Lambert lobe under a
+ * coat of Ks * specularcolor, its index eta, its flat GGX lobe through
+ * withFlatCoats fitted to the headroom, its roughness-to-alpha mapping, and
+ * the inputs each uses), the GGX closures of metal and shinymetal, and
+ * mirror's and glass's delta closures, glass's orientation by Ng included. Plugins load through
  * GMANAttributes::setSurface, the path RiSurfaceV takes; countingshader
  * stands in for a plugin without a bsdf override, and Plain and TwoLobe
  * in-file for out-of-tree ones.
@@ -32,6 +33,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -57,6 +59,8 @@ constexpr double kTol = 1e-6;
 constexpr std::uint32_t kSeed = 20260927u;
 constexpr std::uint32_t kOrientDraws = 256u;
 constexpr RtFloat kGlassIor = 1.5f;
+constexpr RtFloat kCoatEta = 1.5f;
+constexpr RtFloat kMaxCoatEta = 100.0f;
 
 RtFloat uniform(std::uint32_t index, std::uint32_t dimension) {
   return gman::unitFloat(gman::sampleHash(kSeed, 0, 0, index, dimension));
@@ -399,12 +403,13 @@ void checkPlasticDefaults() {
   const auto se = envWith(kCs, kOpaqueOs);
   const auto closure = plastic->bsdf(se);
   const auto expectedLambert = GMANColor(0.25f, 0.2f, 0.15f);
-  const auto expectedGgx = GMANColor(0.5f, 0.5f, 0.5f);
+  const auto expectedTint = GMANColor(0.5f, 0.5f, 0.5f);
   const auto expectedAlpha = alphaFromRoughness(kDefaultRoughness);
   check(closure.lobeCount() == 2 && lobeNear(closure.lobe(0), gman::LobeKind::lambert, expectedLambert, 0.0f, kTol) &&
-            lobeNear(closure.lobe(1), gman::LobeKind::ggx, expectedGgx, expectedAlpha, kTol),
-        "plastic: at defaults, lobe 0 is lambert of Kd*Cs = (0.25, 0.2, 0.15) and lobe 1 is ggx of (0.5, 0.5, 0.5) "
-        "and alpha 0.487961, each within 1e-6");
+            lobeNear(closure.lobe(1), gman::LobeKind::coat, expectedTint, expectedAlpha, kTol) &&
+            closure.lobe(1).eta == kCoatEta,
+        "plastic: at defaults, lobe 0 is lambert of Kd*Cs = (0.25, 0.2, 0.15) and lobe 1 is a coat of tint "
+        "(0.5, 0.5, 0.5), alpha 0.487961 and eta 1.5, each within 1e-6");
   check(colorExactly(plastic->albedo(se), closure.lobe(0).weight), "plastic: albedo equals lobe 0's weight exactly");
 
   auto const atZero = loadSurface("plastic", plasticParams(0.5f, 0.5f, kDefaultSpecularColor, 0.0f));
@@ -441,20 +446,23 @@ void checkPlasticHeadroom() {
       namedOk = false;
       continue;
     }
-    const auto closure = plastic->bsdf(envWith(c.cs, kOpaqueOs));
+    const auto closure = plastic->bsdf(envWith(c.cs, kOpaqueOs)).withFlatCoats();
     namedOk =
         namedOk && colorNear(closure.lobe(0).weight, c.lambert, kTol) && colorNear(closure.lobe(1).weight, c.ggx, kTol);
   }
-  check(namedOk, "plastic headroom: the two named cases' lambert and ggx weights match within 1e-6");
+  check(namedOk, "plastic headroom: through withFlatCoats, the two named cases' lambert and ggx weights match within "
+                 "1e-6");
 
   auto const saturated = loadSurface("plastic", plasticParams(2.0f, 0.5f, kDefaultSpecularColor, kDefaultRoughness));
   check(saturated != nullptr, "plastic headroom: the Kd = 2 saturation case loads through setSurface");
   if (saturated == nullptr) {
     return;
   }
-  const auto saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs));
-  check(colorExactly(saturatedClosure.lobe(0).weight, kWhite) && colorExactly(saturatedClosure.lobe(1).weight, kBlack),
-        "plastic headroom: Kd = 2 at Cs = 0.9 clamps lambert to exactly (1, 1, 1) and zeroes ggx exactly");
+  const auto saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs)).withFlatCoats();
+  check(
+      colorExactly(saturatedClosure.lobe(0).weight, kWhite) && colorExactly(saturatedClosure.lobe(1).weight, kBlack),
+      "plastic headroom: through withFlatCoats, Kd = 2 at Cs = 0.9 clamps lambert to exactly (1, 1, 1) and zeroes ggx "
+      "exactly");
   check(colorExactly(saturated->albedo(envWith(kHighCs, kOpaqueOs)), kWhite),
         "plastic headroom: Kd = 2 at Cs = 0.9 answers albedo exactly (1, 1, 1)");
 
@@ -471,7 +479,7 @@ void checkPlasticHeadroom() {
             sweepOk = false;
             continue;
           }
-          const auto closure = shader->bsdf(envWith(cs, kOpaqueOs));
+          const auto closure = shader->bsdf(envWith(cs, kOpaqueOs)).withFlatCoats();
           const auto expectedLambert = clampToUnit(kdCs(kd, cs));
           sweepOk = sweepOk && colorNear(closure.lobe(0).weight, expectedLambert, kTol);
           for (auto c = 0; c < 3; ++c) {
@@ -481,8 +489,8 @@ void checkPlasticHeadroom() {
       }
     }
   }
-  check(sweepOk, "plastic headroom: over Kd, Ks, Cs and specularcolor, lobe 0 is Kd*Cs clamped and the two weights "
-                 "sum to at most 1 + 1e-6 per channel");
+  check(sweepOk, "plastic headroom: through withFlatCoats, over Kd, Ks, Cs and specularcolor, lobe 0 is Kd*Cs clamped "
+                 "and the two weights sum to at most 1 + 1e-6 per channel");
 }
 
 // paintedplastic: an empty texturename degrades to plastic, and a real
@@ -524,8 +532,18 @@ void checkPaintedPlasticGGX() {
   if (textured != nullptr) {
     const auto closure = textured->bsdf(texturedSe);
     check(colorNear(closure.lobe(0).weight, GMANColor(0.0f, 0.4f, 0.0f), kTol) &&
+              closure.lobe(1).kind == gman::LobeKind::coat &&
               colorNear(closure.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
-          "paintedplastic: at the checker's green texel, lambert (0, 0.4, 0) and ggx (0.5, 0.5, 0.5) within 1e-6");
+          "paintedplastic: at the checker's green texel, lambert (0, 0.4, 0) and a coat of tint (0.5, 0.5, 0.5) within "
+          "1e-6");
+    const auto flat = closure.withFlatCoats();
+    check(colorNear(flat.lobe(0).weight, GMANColor(0.0f, 0.4f, 0.0f), kTol) &&
+              flat.lobe(1).kind == gman::LobeKind::ggx &&
+              colorNear(flat.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
+          "paintedplastic: through withFlatCoats, at the checker's green texel, lambert (0, 0.4, 0) and ggx (0.5, 0.5, "
+          "0.5) within 1e-6");
+    check(colorExactly(textured->albedo(texturedSe), closure.lobe(0).weight),
+          "paintedplastic: albedo equals lobe 0's weight exactly");
   }
 
   auto const untextured =
@@ -533,11 +551,39 @@ void checkPaintedPlasticGGX() {
                                                          kDefaultRoughness, std::string()));
   check(untextured != nullptr, "paintedplastic: untextured shader loads through setSurface");
   if (untextured != nullptr) {
-    const auto closure = untextured->bsdf(texturedSe);
+    const auto closure = untextured->bsdf(texturedSe).withFlatCoats();
     check(colorNear(closure.lobe(0).weight, GMANColor(0.8f, 0.4f, 0.8f), kTol) &&
               colorNear(closure.lobe(1).weight, GMANColor(0.2f, 0.2f, 0.2f), kTol),
-          "paintedplastic: with the same parameters and an empty texturename, lambert (0.8, 0.4, 0.8) and ggx "
-          "(0.2, 0.2, 0.2) within 1e-6, so the texel sets the headroom");
+          "paintedplastic: through withFlatCoats, with the same parameters and an empty texturename, lambert "
+          "(0.8, 0.4, 0.8) and ggx (0.2, 0.2, 0.2) within 1e-6, so the texel sets the headroom");
+  }
+}
+
+// plastic and paintedplastic store the coat's index from "float eta": 1.5
+// when absent, not finite or not above 0, otherwise clamped to at most 100.
+void checkCoatEta() {
+  struct EtaCase {
+    RtFloat supplied;
+    RtFloat stored;
+    char const* label;
+  };
+  const auto notANumber = std::numeric_limits<RtFloat>::quiet_NaN();
+  EtaCase const cases[] = {{RtFloat{1.33f}, RtFloat{1.33f}, "1.33"},
+                           {notANumber, kCoatEta, "NaN"},
+                           {RtFloat{0}, kCoatEta, "0"},
+                           {RtFloat{-1}, kCoatEta, "-1"},
+                           {RtFloat{1000}, kMaxCoatEta, "1000"}};
+  char const* const shaders[] = {"plastic", "paintedplastic"};
+  const auto se = envWith(kCs, kOpaqueOs);
+  for (auto const* const name : shaders) {
+    auto const absent = loadSurface(name, GMANParameterList());
+    check(absent != nullptr && absent->bsdf(se).lobe(1).eta == kCoatEta,
+          std::string(name) + ": with no eta the coat's index is exactly 1.5");
+    for (auto const& each : cases) {
+      auto const shader = loadSurface(name, floatParam("float eta", each.supplied));
+      check(shader != nullptr && shader->bsdf(se).lobe(1).eta == each.stored,
+            std::string(name) + ": eta " + each.label + " stores the coat's index " + std::to_string(each.stored));
+    }
   }
 }
 
@@ -751,6 +797,7 @@ int main() {
   checkPlasticDefaults();
   checkPlasticHeadroom();
   checkPaintedPlasticGGX();
+  checkCoatEta();
   checkMetalGGX();
   checkShinyMetalGGX();
   checkMirrorBsdf();
@@ -759,6 +806,7 @@ int main() {
   checkInputsOnly();
   checkLoadedDefault();
 
-  return checkSummary("a surface's BSDF: the Lambert-of-Cs default, albedo from rhoD, matte's Kd * Cs, the four GGX "
-                      "shaders' closures, and mirror's and glass's delta closures");
+  return checkSummary("a surface's BSDF: the Lambert-of-Cs default, albedo from rhoD and matte's Kd * Cs; plastic's "
+                      "and paintedplastic's coated closures; metal's and shinymetal's GGX closures; mirror's and "
+                      "glass's delta closures");
 }

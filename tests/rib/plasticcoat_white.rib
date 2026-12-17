@@ -1,0 +1,18 @@
+## A white plastic sphere (Kd 1, Ks 1, Ka 0) in a dome light of intensity 0.5. The Lambert lobe of weight 1 sits under a
+## coat of tint 1, so the sphere reflects at most the light that arrives: under gmanpathtracer the centre is at most the
+## dome light, 127.5 of 255 at Exposure 1 1, and at least (1 - F) of it, F being 0.04 at eta 1.5. The Surface request is
+## the request under test, and the Sphere follows it. Registered in `tests/plasticcoat_test.cpp`. Not third-party.
+Display "plasticcoat_white.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Option "pathtracer" "integer samples" [256]
+Exposure 1 1
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [0.5] "lightcolor" [1 1 1]
+Color [1 1 1]
+Surface "plastic" "Ka" [0] "Kd" [1] "Ks" [1]
+Sphere 1 -1 1 360
+WorldEnd

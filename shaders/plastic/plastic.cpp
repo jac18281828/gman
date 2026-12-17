@@ -46,6 +46,25 @@
  * The standard RenderMan plastic shader: a diffuse base tinted by Cs, plus
  * a specular highlight tinted by specularcolor (not Cs -- this is what
  * makes plastic look like plastic instead of metal).
+ *
+ * The path tracer samples one Lambert lobe of Kd * Cs under a coat of tint
+ * Ks * specularcolor, each clamped to [0, 1], at the alpha roughness maps to.
+ * The coat is a GGX reflection weighted by F, the dielectric Fresnel
+ * reflectance of an interface from index 1 into eta, and it scales the
+ * Lambert lobe by 1 - tint * F per channel. eta is a float parameter that a
+ * scene declares inline, 1.5 by default and for a value that is not finite or
+ * not above 0:
+ *
+ *   Surface "plastic" "float eta" [1.33]
+ *
+ * At eta 1.5, F is 0.04 facing the viewer and 1 at grazing incidence, so the
+ * default Ks 0.5 reflects 2% of the light head-on and 50% at grazing
+ * incidence, and a Ks of 0 reflects nothing through the coat. Option
+ * "pathtracer" "integer fresnel" [0] replaces the coat with a flat GGX lobe
+ * of weight k * tint, k at most 1 so that the two lobes sum to at most 1 per
+ * channel (gman::BSDF::withFlatCoats). computeCi, the ray tracer's shadow
+ * rays, the radiosity pass and albedo do not use eta or the coat: albedo is
+ * Kd * Cs.
  */
 namespace gmanshader {
 
@@ -54,8 +73,8 @@ public:
   explicit plastic(GMANParameterList const& parameters)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
-        specularcolor(
-            getColorParam(parameters, RI_SPECULARCOLOR, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0))) {}
+        specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0))),
+        eta(getEtaParam(parameters)) {}
 
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
@@ -69,6 +88,7 @@ private:
   RtFloat const ks;
   RtFloat const roughness;
   GMANColor const specularcolor;
+  RtFloat const eta;
 };
 
 RtVoid plastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
@@ -102,17 +122,16 @@ GMANColor plastic::computeCi(GMANSurfaceEnv const& se) const {
 
 GMANColor plastic::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 
-// A Lambert lobe of Kd*Cs plus a GGX lobe of the specular headroom that
-// leaves: the two sum to at most 1, so the highlight vanishes rather than
-// break energy conservation once Kd*Cs alone reaches 1 in a channel. albedo
-// (the base default's bsdf(se).rhoD()) answers Kd*Cs exactly, unaffected by
-// the specular term.
+// A Lambert lobe of Kd*Cs under a coat of Ks*specularcolor: the coat scales
+// the Lambert lobe by 1 - tint * F, so the two reflect at most the light that
+// arrives. albedo (the base default's bsdf(se).rhoD()) is Kd*Cs exactly, as
+// the coat does not enter rhoD.
 gman::BSDF plastic::bsdf(GMANSurfaceEnv const& se) const {
   auto closure = gman::BSDF(se.N);
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
   const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
-  addPlasticLobes(closure, d, s, roughness);
+  addPlasticLobes(closure, d, s, roughness, eta);
   return closure;
 }
 

@@ -5983,7 +5983,8 @@ set_tests_properties(translucentsheen PROPERTIES
 # tests/rib/translucent_sheen_half_opacity.rib. Under gmanraytracer the square at Ks 0 under a
 # second light of infinite intensity at N.L 0, in tests/rib/translucent_sheen_ks0_grazing_light.rib,
 # is its diffuse term alone. Under gmanpathtracer the centre is the Lambert term
-# plus the GGX lobe's eval, each within one 8-bit level. One add_test per renderer flag,
+# scaled by 1 - tint * F plus the coat's tint * F times a unit GGX lobe's eval, each within one
+# 8-bit level. One add_test per renderer flag,
 # each in a separate working directory. See tests/translucentsheenhighlight_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentsheenhighlight translucentsheenhighlight_test.cpp)
@@ -6021,10 +6022,11 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere (Kd 0.3, Kt 0.5,
-# Ks 0.5) in a dome light of intensity 0.5. Under gmanpathtracer the GGX lobe's weight is
-# limited to the 0.2 that remains after Kd + Kt, so the centre of the sphere is at most the dome
-# light plus one 8-bit level, and above tests/rib/translucent_sheen_furnace_ks0.rib's sphere,
-# the same at Ks 0, by more than one level. See tests/translucentsheenfurnace_test.cpp.
+# Ks 0.5) in a dome light of intensity 0.5. Under gmanpathtracer the coat reflects at most
+# 0.5 F of the light and scales both diffuse lobes by 1 - 0.5 F, so the centre of the sphere is
+# at most the dome light plus one 8-bit level, and within one level of
+# tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same at Ks 0. See
+# tests/translucentsheenfurnace_test.cpp.
 if(GMAN_BUILD_PATHTRACER)
   add_executable(gman_translucentsheenfurnace translucentsheenfurnace_test.cpp)
   target_link_libraries(gman_translucentsheenfurnace PRIVATE gman TIFF::TIFF)
@@ -6122,6 +6124,28 @@ if(GMAN_BUILD_PATHTRACER)
   set_tests_properties(pathtracerdenoisescene PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
+endif()
+
+# tests/rib/plasticcoat_*.rib put a white plastic sphere in a dome light of intensity 0.5. Under
+# gmanpathtracer the coat of tint Ks reflects Ks * F of the light and scales the Lambert lobe beneath
+# it by 1 - Ks * F, so the centre of the sphere lies within the bounds that those weights set. Option
+# "pathtracer" "integer fresnel" [0] restores the flat GGX lobe, more than ten levels brighter. A
+# value of 2 logs one warning and renders as the default sphere does. See tests/plasticcoat_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_plasticcoat plasticcoat_test.cpp)
+  target_link_libraries(gman_plasticcoat PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_plasticcoat gman_plastic gman_pathtracer)
+
+  set(GMAN_PLASTICCOAT_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/plasticcoat-run")
+  file(MAKE_DIRECTORY "${GMAN_PLASTICCOAT_WORKDIR}")
+
+  add_test(NAME plasticcoat
+    COMMAND gman_plasticcoat $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_PLASTICCOAT_WORKDIR}")
+  set_tests_properties(plasticcoat PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 30)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,

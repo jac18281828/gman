@@ -25,8 +25,10 @@
  * The centre of the square, within one 8-bit level, is
  *   gmanraytracer: Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 /
  *                  roughness), the highlight tinted by specularcolor alone;
- *   gmanpathtracer: Kd * Cs * Cl * cos + pi * Cl * cos * f, f the BSDF's eval
- *                  of the closure's GGX lobe.
+ *   gmanpathtracer: (1 - tint * F) * Kd * Cs * Cl * cos + pi * Cl * cos *
+ *                  tint * F * g, tint being Ks * specularcolor, F the Fresnel
+ *                  reflectance ((eta - 1) / (eta + 1))^2 of the coat facing the
+ *                  viewer at eta 1.5 and g the f of a GGX lobe of weight 1.
  * tests/rib/translucent_sheen_half_opacity.rib is the same square at Opacity
  * 0.5, where the ray tracer's centre is half the front fixture's: Os scales
  * the highlight with the diffuse term.
@@ -53,11 +55,12 @@ constexpr double kKd = 0.3;
 constexpr double kKs = 0.5;
 constexpr double kRoughness = 0.2;
 constexpr double kSpecularColor[3] = {1.0, 0.5, 0.25};
+constexpr double kCoatEta = 1.5;
+constexpr double kFacingFresnel = ((kCoatEta - 1.0) / (kCoatEta + 1.0)) * ((kCoatEta - 1.0) / (kCoatEta + 1.0));
 constexpr double kOpacity = 0.5;
 constexpr double kLightY = 0.6;
 constexpr double kLightZ = -0.8;
 constexpr double kViewZ = -1.0;
-constexpr RtFloat kGgxWeight[3] = {0.28f, 0.14f, 0.07f};
 constexpr RtFloat kGgxAlpha = 0.607387f;
 const std::string kRayTracer = "gmanraytracer";
 const std::string kFront = "translucent_sheen_front";
@@ -90,15 +93,20 @@ translucenttest::ChannelMean scaled(translucenttest::ChannelMean const& mean, do
 }
 
 translucenttest::ChannelMean pathTracerFront() {
-  auto closure = gman::BSDF(GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ)));
-  closure.addGGX(GMANColor(kGgxWeight[0], kGgxWeight[1], kGgxWeight[2]), kGgxAlpha);
+  auto unitGgx = gman::BSDF(GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ)));
+  unitGgx.addGGX(GMANColor(1.0f, 1.0f, 1.0f), kGgxAlpha);
   const auto wo = GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ));
   const auto wi = GMANVector(0.0f, static_cast<RtFloat>(kLightY), static_cast<RtFloat>(kLightZ));
-  const auto f = closure.eval(wo, wi);
+  const auto g = static_cast<double>(unitGgx.eval(wo, wi).getRed());
   const auto diffuse = diffuseMean();
   const auto scale = std::numbers::pi * translucenttest::kBacklitLightIntensity * translucenttest::kBacklitCosTheta *
                      translucenttest::kEightBitSteps;
-  return {diffuse.red + scale * f.getRed(), diffuse.green + scale * f.getGreen(), diffuse.blue + scale * f.getBlue()};
+  const auto coated = [&](double diffuseReading, double specularColor) {
+    const auto tint = kKs * specularColor;
+    return diffuseReading * (1.0 - tint * kFacingFresnel) + scale * tint * kFacingFresnel * g;
+  };
+  return {coated(diffuse.red, kSpecularColor[0]), coated(diffuse.green, kSpecularColor[1]),
+          coated(diffuse.blue, kSpecularColor[2])};
 }
 
 void checkCentre(std::string const& rendererFlag, std::string const& ribDir, std::string const& gman,

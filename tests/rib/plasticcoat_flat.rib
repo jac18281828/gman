@@ -1,0 +1,19 @@
+## The plasticcoat_default.rib sphere with Option "pathtracer" "integer fresnel" [0], which replaces the coat with the
+## flat GGX lobe of weight 0.5. The centre of the sphere under gmanpathtracer is above plasticcoat_default.rib's upper
+## bound of 65.0 of 255 by more than ten levels. The Option request precedes WorldBegin, and the Sphere follows the
+## Surface request. Registered in `tests/plasticcoat_test.cpp`. Not third-party.
+Display "plasticcoat_flat.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Option "pathtracer" "integer samples" [256]
+Option "pathtracer" "integer fresnel" [0]
+Exposure 1 1
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [0.5] "lightcolor" [1 1 1]
+Color [1 1 1]
+Surface "plastic" "Ka" [0]
+Sphere 1 -1 1 360
+WorldEnd

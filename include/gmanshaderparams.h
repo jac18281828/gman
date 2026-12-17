@@ -37,6 +37,9 @@
 
 namespace gmanshader {
 
+// The index of refraction of a coat when a shader's "float eta" is absent, not finite or not above 0.
+constexpr RtFloat kDefaultCoatEta = 1.5f;
+
 // Every shader parameter is optional (RiSurface "matte" may pass none of
 // them), so each helper answers its default for a name the list does not
 // carry. A name matches a parameter declared by RiDeclare or inline, in any
@@ -55,6 +58,16 @@ inline GMANColor getColorParam(GMANParameterList const& pl, std::string_view nam
 inline std::string getStringParam(GMANParameterList const& pl, std::string_view name, std::string const& def) {
   auto const values = pl.strings(name);
   return values.empty() ? def : values[0];
+}
+
+// The index of refraction of a shader's coat: the inline-declared "float eta", kDefaultCoatEta when it is absent,
+// not finite or not above 0. gman::BSDF::addCoat clamps any other value to [0.01, 100].
+inline RtFloat getEtaParam(GMANParameterList const& pl) {
+  const auto eta = getFloatParam(pl, "eta", kDefaultCoatEta);
+  if (!(std::isfinite(eta) && eta > RtFloat{0})) {
+    return kDefaultCoatEta;
+  }
+  return eta;
 }
 
 // Clamps an albedo() answer's channels to [0, 1], the range every override
@@ -76,11 +89,12 @@ inline RtFloat alphaFromRoughness(RtFloat roughness) {
   return (RtFloat)std::sqrt((1.0 - cosSquaredHalfMax) / (std::numbers::sqrt2 - cosSquaredHalfMax));
 }
 
-// The scalar plastic's and paintedplastic's GGX lobe shares across
-// channels so the two lobes sum to at most 1: the least headroom
-// (1 - diffuse_c) / specular_c over channels with specular_c > 0, or 1
-// when every specular_c is 0. diffuse and specular are each already
-// clamped to [0, 1].
+// The scalar a flat GGX lobe of weight k * specular shares across channels so
+// that it and the lobes of weight diffuse sum to at most 1: the least headroom
+// (1 - diffuse_c) / specular_c over channels with specular_c > 0, or 1 when
+// every specular_c is 0. diffuse and specular are each already clamped to
+// [0, 1]. gman::BSDF::withFlatCoats applies this rule to each coat, the flat
+// closure that Option "pathtracer" "integer fresnel" [0] selects.
 inline RtFloat ggxHeadroom(GMANColor const& diffuse, GMANColor const& specular) {
   auto k = RtFloat{1.0};
   const auto d = std::array{diffuse.getRed(), diffuse.getGreen(), diffuse.getBlue()};
@@ -93,13 +107,14 @@ inline RtFloat ggxHeadroom(GMANColor const& diffuse, GMANColor const& specular) 
   return k;
 }
 
-// plastic's and paintedplastic's closure: a Lambert lobe of d plus a GGX
-// lobe of s scaled by the headroom d leaves it, at roughness's alpha. d
-// and s are each already clamped to [0, 1].
-inline void addPlasticLobes(gman::BSDF& closure, GMANColor const& d, GMANColor const& s, RtFloat roughness) {
-  const auto k = ggxHeadroom(d, s);
+// plastic's and paintedplastic's closure: a Lambert lobe of d under a coat of
+// tint s (gman::BSDF::addCoat) at roughness's alpha and the index eta. d and s
+// are each already clamped to [0, 1]. The coat scales the Lambert lobe by
+// 1 - s * F per channel, so the two reflect at most the light that arrives.
+inline void addPlasticLobes(gman::BSDF& closure, GMANColor const& d, GMANColor const& s, RtFloat roughness,
+                            RtFloat eta) {
   closure.addLambert(d);
-  closure.addGGX(GMANColor(k * s.getRed(), k * s.getGreen(), k * s.getBlue()), alphaFromRoughness(roughness));
+  closure.addCoat(s, alphaFromRoughness(roughness), eta);
 }
 
 } // namespace gmanshader

@@ -69,14 +69,24 @@
  * it; Cs does not tint it.
  *
  * The path tracer samples one Lambert lobe of Kd * Cs, one diffuse
- * transmission lobe of Kt * Cs and, when Ks is above 0, one GGX lobe of
- * k * s at the alpha roughness maps to. Here s is Ks * specularcolor clamped
- * to [0, 1] and c is (Kd + Kt) * Cs clamped to [0, 1]. The scalar k is the
- * least of (1 - c) / s over the channels where s is above 0, at most 1, so
- * the three weights sum to at most 1 in every channel and the closure
- * reflects and transmits at most the light that arrives. The GGX weight is 0
- * in each channel where s is 0 and in every channel when c is 1 in a channel
- * where s is above 0, because k is 0 then.
+ * transmission lobe of Kt * Cs and, when Ks is above 0, a coat of tint s at
+ * the alpha roughness maps to. Here s is Ks * specularcolor clamped to
+ * [0, 1]. The coat is a GGX reflection weighted by F, the dielectric Fresnel
+ * reflectance of an interface from index 1 into eta, and it scales both
+ * diffuse lobes by 1 - s * F per channel, so the closure reflects and
+ * transmits at most the light that arrives. eta is a float parameter that a
+ * scene declares inline, 1.5 by default and for a value that is not finite or
+ * not above 0:
+ *
+ *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
+ *           "float eta" [1.33]
+ *
+ * Option "pathtracer" "integer fresnel" [0] replaces the coat with a flat GGX
+ * lobe of weight k * s (gman::BSDF::withFlatCoats). Here c is (Kd + Kt) * Cs
+ * clamped to [0, 1], and k is the least of (1 - c) / s over the channels where
+ * s is above 0, at most 1, so the three weights sum to at most 1 in every
+ * channel. That weight is 0 in each channel where s is 0 and in every channel
+ * when c is 1 in a channel where s is above 0, because k is 0 then.
  *
  * The ray tracer attenuates a shadow ray crossing the sheet by Kt * Cs at Os 1
  * and by (1 - Os) + Os * Kt * Cs in general, so a lit sheet lights what lies
@@ -143,7 +153,8 @@ private:
         roughness(getFloatParam(parameters, RI_ROUGHNESS, kDefaultRoughness)),
         specularcolor(
             getColorParam(parameters, RI_SPECULARCOLOR,
-                          GMANColor(kDefaultSpecularChannel, kDefaultSpecularChannel, kDefaultSpecularChannel))) {}
+                          GMANColor(kDefaultSpecularChannel, kDefaultSpecularChannel, kDefaultSpecularChannel))),
+        eta(getEtaParam(parameters)) {}
 
   const RtFloat ka;
   const RtFloat kd;
@@ -151,6 +162,7 @@ private:
   const RtFloat ks;
   const RtFloat roughness;
   const GMANColor specularcolor;
+  const RtFloat eta;
 };
 
 GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
@@ -179,8 +191,7 @@ gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
     return closure;
   }
   const auto s = clampAlbedo(specularcolor * ks);
-  const auto k = ggxHeadroom(clampAlbedo(d + t), s);
-  closure.addGGX(s * k, alphaFromRoughness(roughness));
+  closure.addCoat(s, alphaFromRoughness(roughness), eta);
   return closure;
 }
 
