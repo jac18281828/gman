@@ -132,12 +132,31 @@ scans the tree.
   name it uses and no header it does not use; `tidy-check` enforces it.
 
 ## Tests
-- Test behavior and contracts, not language or library internals.
+gman has two kinds of test, unit and integration. Each test carries exactly
+one ctest label naming its kind, and CI runs both kinds on every pull request.
+
+- **Unit.** A unit test proves the ground truth of one function or API: a
+  closed form, an identity or a contract. It runs far below 1 s, does no I/O
+  and has no external dependency: it runs no process, loads no plugin, reads
+  or writes no file and renders no scene.
+- **Integration.** An integration test couples subsystems, or shows the effect
+  of adding or removing a feature: a render compared with a golden image, a
+  renderer read against a greycard, a driver writing a file. A test that runs
+  `gman`, loads a plugin, reads or writes a file, renders a scene or reaches a
+  library through gman's own code, such as writing a JPEG, is an integration
+  test. Scale it down until it is fast, with a small image, a crop window, few
+  samples or a coarse radiosity element size: 5–15 s, never above 60 s.
+- One ctest timeout of 120 s, set once in `tests/CMakeLists.txt`, covers every
+  test. It catches a hang or a slow runner and is no performance budget. No
+  test sets its own `TIMEOUT`; a test that outgrows its target is shrunk,
+  never given a longer limit. A test registered after the statement gets no
+  timeout, so the statement follows the last registration.
+- Test gman's behavior and contracts, function by function; one API may
+  depend on another. gman never tests an operating-system or language feature
+  (a clock, a thread, `shared_ptr`, `operator new`, `malloc`), a library it
+  depends on (libjpeg, libpng, zlib, libtiff, OpenEXR) or the test harness.
 - Avoid vacuous tests: breaking the target code must fail a test.
 - Hermetic: no network, no files outside the tree.
-- Test gman's APIs and code choices, function by function; one API may depend
-  on another. Test no `malloc`, `operator new`, operating-system primitive or
-  test harness.
 - gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak
   checker and valgrind detect leaks, so no test balances allocations against
   frees.
@@ -146,10 +165,9 @@ scans the tree.
 - Add or update tests for every behavior change.
 - One `tests/<name>_test.cpp` per test, using `tests/check.h`; golden renders
   use `tests/goldenimage.h`. Register it in `tests/CMakeLists.txt` with
-  `LABELS` (`render` if it runs `gman`, else `unit`) and a `TIMEOUT` of at
-  least 30. A soak or build heavy by design, or too slow for the sanitizer
-  job, adds the `integration` label (`"unit;integration"`): CI runs it on a
-  push to `main` and never under the sanitizers.
+  `LABELS unit` or `LABELS integration`.
+- A test starts a process only through `tests/rungman.h`, and builds a
+  transform from one matrix only through `tests/maketransform.h`.
 - Pin a known defect with `WILL_FAIL TRUE` asserting the wanted behavior;
   remove it with the fix.
 - Regenerate a golden image only for a reviewed behavior change, and say so
@@ -158,6 +176,8 @@ scans the tree.
   each card at its closed-form value. A change to any renderer keeps every
   `greycard_*` test passing; a failing card is a defect to fix, never a
   `WILL_FAIL` pin.
+- Until gman's memory-safety rig lands, `memory.yml` runs the unit tests under
+  ASan and UBSan, and its valgrind legs run `gman` over a fixed list of scenes.
 
 ## RIB authoring
 - **Handedness and matrix convention.** Camera looks down `+z`, left-handed.

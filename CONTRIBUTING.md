@@ -20,12 +20,12 @@ rendering.
 ```sh
 cmake --preset dev && cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-ctest --test-dir build -LE integration
+ctest --test-dir build -L unit
 cmake --build build --target format-check
 ```
 
-The second `ctest` is the fast loop: it skips the soaks and builds labelled
-`integration`, which CI runs on a push to `main`.
+The second `ctest` is the fast loop: it runs the unit tests alone. CI runs
+both kinds on every pull request.
 
 Green on every command above, and green in CI. CI also runs a sanitizer
 build, valgrind and gcc alongside clang, so it catches what one local build
