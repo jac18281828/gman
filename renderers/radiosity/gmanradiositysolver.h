@@ -207,8 +207,8 @@ private:
  * and unshot, once per shot, and sums its samples in a fixed order, so the
  * solution depends only on the mesh's element and node order, and is the
  * same at any worker count. GMANError on a reflectance or transmittance count
- * other than the mesh's element count, a channel of either outside [0, 1], or
- * a sample count that is not a perfect square with an even root.
+ * other than the mesh's element count, on a channel of either outside [0, 1]
+ * or on a sample count that is not a perfect square with an even root.
  */
 class GMANRadiositySolver {
 public:

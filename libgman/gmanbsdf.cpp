@@ -289,7 +289,7 @@ RtFloat cosineOverPi(DirectionPair const& directions, bool (*onSide)(RtFloat, Rt
 }
 
 // A lobe kind's answers to the closure's questions, one function each. A
-// kind with nothing to contribute answers black or 0. onSide is the side wi
+// kind with nothing to contribute has black or 0 for each answer. onSide is the side wi
 // must lie on relative to wo for a non-delta draw to stand.
 struct LobeAnswers {
   GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions);

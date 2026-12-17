@@ -23,7 +23,7 @@
  * inside, form-factor closure in a cube, transmission through a
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, bitwise identity
- * across worker counts, a solve that stops at the shot cap, and the fit
+ * across worker counts, a solve that stops at the shot cap and the fit
  * that predicts a solve's shots from its unshot power. With --scaling it
  * skips every check and times a solve at one and eight workers.
  */

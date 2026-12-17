@@ -171,8 +171,8 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * the factor of gman::blockerTransmittance in mode straightAndDiffuse,
  * (1 - c) + c * (T + D) per channel, from its shader's opacity, thin
  * transmittance and diffuse transmittance. Light then passes glass by the
- * transmittance of the dielectric, a diffuse sheet by its diffuse
- * transmittance, which lights what lies close behind a lit sheet, and a
+ * transmittance of the dielectric and a diffuse sheet by its diffuse
+ * transmittance, which lights what lies close behind a lit sheet. A
  * cut-out card shadows by its opacity map.
  * That occluder samples textures through the cache it was built on, under the
  * rule of gman::TextureCache of one thread per cache: a caller running threads

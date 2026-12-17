@@ -6139,7 +6139,7 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and Kt 0.5. Under
-# gmanraytracer Kt clamps to 0.2, the centre of the square is 0.2 * Cs * Cl * cos, and the
+# gmanraytracer Kt clamps to 0.2. The centre of the square is 0.2 * Cs * Cl * cos. The
 # render logs one warning naming the values given and used. Kd 0.3 with Kt 0.6, Kd 0.6
 # with Kt 0.4 and Kd 0.8 with no Kt given log none. See tests/translucentclamp_test.cpp.
 if(GMAN_BUILD_RAYTRACER)

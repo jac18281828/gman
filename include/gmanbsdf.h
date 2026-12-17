@@ -189,7 +189,7 @@ public:
 
   // The sum of the Lambert lobes' weights alone, unclamped: the closure's
   // diffuse reflectance, with a glossy lobe's and a diffuse transmission
-  // lobe's contribution excluded. Stays at or below 1 per channel when the
+  // lobe's contribution excluded. Each channel is at most 1 when the
   // Lambert weights sum to at most 1 per channel.
   GMANColor rhoD() const;
 

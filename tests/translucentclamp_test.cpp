@@ -20,8 +20,8 @@
 
 /*
  * tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and
- * Kt 0.5. Under gmanraytracer Kt clamps to 1 - Kd = 0.2 and the centre of the
- * square is 0.2 * Cs * Cl * cos, and the render logs one warning naming
+ * Kt 0.5. Under gmanraytracer Kt clamps to 1 - Kd = 0.2. The centre of the
+ * square is 0.2 * Cs * Cl * cos. The render logs one warning naming
  * the given Kd and Kt and the values used. At Kd 0.3 and Kt 0.6, which need
  * no clamp, the render logs no warning. It logs none at Kd 0.6 and Kt 0.4,
  * which sum to 1 as RtFloat values, or at Kd 0.8 with no Kt given.
