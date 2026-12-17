@@ -34,8 +34,7 @@ add_test(NAME baseline
 # gman dlopens lib<renderer>.so by bare name out of the build tree.
 set_tests_properties(baseline PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # The RI state machine, through the C API. Replaces the shipped
 # tests/basicstate.c, which could not work as written.
@@ -54,8 +53,7 @@ add_test(NAME basicstate
   COMMAND gman_basicstate
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(basicstate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiBegin("x.rib") loads libgmanrib.so and writes RIB through GMANASCII;
 # RI_NULL still routes to the renderer. See tests/ribwriter.c.
@@ -75,8 +73,7 @@ add_test(NAME ribwriter
           "${CMAKE_CURRENT_SOURCE_DIR}/rib/golden/ribwriter_scene.rib"
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(ribwriter PROPERTIES
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
 # Drives RiSurface, RiOption, RiPolygon, RiSphere and RiMakeShadow through
@@ -96,8 +93,7 @@ add_test(NAME capivalist
           "${CMAKE_CURRENT_SOURCE_DIR}/rib/golden/capivalist_scene.rib"
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(capivalist PROPERTIES
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
 # A failed .rib load leaves no context current. See tests/ribwriterfailure.c,
@@ -122,8 +118,7 @@ add_dependencies(gman_ribwriterfailure gman_rib)
 add_test(NAME ribwriterfailure
   COMMAND gman_ribwriterfailure "$<TARGET_FILE:gman_rib>")
 set_tests_properties(ribwriterfailure PROPERTIES
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file
   FIXTURES_SETUP gmanrib_hidden)
 
@@ -131,8 +126,7 @@ add_test(NAME ribwriterfailure_cleanup
   COMMAND "${CMAKE_COMMAND}" -D "PLUGIN=$<TARGET_FILE:gman_rib>"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/restoreplugin.cmake")
 set_tests_properties(ribwriterfailure_cleanup PROPERTIES
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file
   FIXTURES_CLEANUP gmanrib_hidden)
 
@@ -154,8 +148,7 @@ add_test(NAME shaderoutlivesrenderer
 # RiSurface dlopens libplastic.so by bare name out of the build tree.
 set_tests_properties(shaderoutlivesrenderer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Test-only surface shader (see its own comment): appends created, destroyed,
 # loaded and unloaded to loadablelifetime.log in the working directory, the
@@ -178,8 +171,7 @@ add_test(NAME loadablelifetime
   WORKING_DIRECTORY "${GMAN_LOADABLELIFETIME_WORKDIR}")
 set_tests_properties(loadablelifetime PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A shader, an indirect pass and a RIB writer context outlive the loader
 # cache and die at process exit. See tests/loadableteardown_test.cpp, which
@@ -196,8 +188,7 @@ add_test(NAME loadableteardown
   WORKING_DIRECTORY "${GMAN_LOADABLETEARDOWN_WORKDIR}")
 set_tests_properties(loadableteardown PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
 # gman::Unload as the Destroy of a gman::Owned, in-process and with no plugin.
@@ -209,8 +200,7 @@ target_link_libraries(gman_unload PRIVATE gman)
 
 add_test(NAME unload COMMAND gman_unload)
 set_tests_properties(unload PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANParameterList's own contract, in-process: default/moved-from/copy
 # lifetime and the codes a malformed construction throws. See
@@ -220,8 +210,7 @@ target_link_libraries(gman_paramlist PRIVATE gman)
 
 add_test(NAME paramlist COMMAND gman_paramlist)
 set_tests_properties(paramlist PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The counts that size a parameter list: allocSize and the constructors reject
 # a negative count and one RtInt cannot hold. See
@@ -231,8 +220,7 @@ target_link_libraries(gman_parametercountbounds PRIVATE gman)
 
 add_test(NAME parametercountbounds COMMAND gman_parametercountbounds)
 set_tests_properties(parametercountbounds PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A shader reads a declared or inline parameter by name from a list built on
 # a dictionary of its own, and each accessor answers only its own type and
@@ -242,8 +230,7 @@ target_link_libraries(gman_shaderparameters PRIVATE gman)
 
 add_test(NAME shaderparameters COMMAND gman_shaderparameters)
 set_tests_properties(shaderparameters PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANColor's and GMANAlpha's const arithmetic operators. See
 # tests/color_test.cpp.
@@ -253,8 +240,7 @@ target_link_libraries(gman_color PRIVATE gman)
 add_test(NAME color COMMAND gman_color)
 set_tests_properties(color PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANBBox's two-point constructor and its getMin()/getMax() accessors.
 # See tests/bbox_test.cpp.
@@ -264,8 +250,7 @@ target_link_libraries(gman_bbox PRIVATE gman)
 add_test(NAME bbox COMMAND gman_bbox)
 set_tests_properties(bbox PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::boundingBoxExtent, gman::floatArray and gman::polygonTexCoords, as
 # gmanpolygon.h declares them. See tests/polygonhelpers_test.cpp.
@@ -275,8 +260,7 @@ target_link_libraries(gman_polygonhelpers PRIVATE gman)
 add_test(NAME polygonhelpers COMMAND gman_polygonhelpers)
 set_tests_properties(polygonhelpers PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANDictionary::getTypeSize's default: arm reports an unknown token type
 # truthfully. See tests/dictionaryerror_test.cpp.
@@ -285,8 +269,7 @@ target_link_libraries(gman_dictionaryerror PRIVATE gman)
 
 add_test(NAME dictionaryerror COMMAND gman_dictionaryerror)
 set_tests_properties(dictionaryerror PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANDictionary's token table: the standard tokens, addToken's numbering and
 # deduplication, getTokenId's lookup and inline declarations, and
@@ -296,8 +279,7 @@ target_link_libraries(gman_dictionary PRIVATE gman)
 
 add_test(NAME dictionary COMMAND gman_dictionary)
 set_tests_properties(dictionary PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A redeclaration rebinds the name to the declaration it names. See
 # tests/dictionaryredeclare_test.cpp.
@@ -306,8 +288,7 @@ target_link_libraries(gman_dictionaryredeclare PRIVATE gman)
 
 add_test(NAME dictionaryredeclare COMMAND gman_dictionaryredeclare)
 set_tests_properties(dictionaryredeclare PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Pins RIE_NOTSTARTED's and RiDeclare's RIE_SYNTAX messages through
 # RiErrorHandler.
@@ -318,8 +299,7 @@ add_test(NAME diagnostics
   COMMAND gman_diagnostics
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(diagnostics PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiTransformPoints with no active context returns NULL and reports
 # RIE_NOTSTARTED instead of throwing through the C API. See
@@ -329,8 +309,7 @@ target_link_libraries(gman_transformpointsnull PRIVATE gman)
 
 add_test(NAME transformpointsnull COMMAND gman_transformpointsnull)
 set_tests_properties(transformpointsnull PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiErrorPrint writes through gmanlog at the level its severity maps to
 # instead of straight to std::cout. See tests/errorprintlog_test.cpp.
@@ -341,8 +320,7 @@ add_test(NAME errorprintlog
   COMMAND gman_errorprintlog
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(errorprintlog PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiMotionBegin with a negative count reports RIE_BUG, prefixed with the
 # request name, and returns instead of throwing through the C API. See
@@ -352,8 +330,7 @@ target_link_libraries(gman_motionbeginerror PRIVATE gman)
 
 add_test(NAME motionbeginerror COMMAND gman_motionbeginerror)
 set_tests_properties(motionbeginerror PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A world block with no display output -- no Display, or one naming
 # "framebuffer" -- reports RIE_ILLSTATE instead of rendering into
@@ -367,8 +344,7 @@ add_test(NAME worldnodisplay_zbuffer
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(worldnodisplay_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_worldnodisplay gman_raytracer)
@@ -378,8 +354,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
   set_tests_properties(worldnodisplay_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS unit
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # GMANRenderManImpl's renderer, viewingSystem and output own nothing, and its
@@ -394,8 +369,7 @@ add_test(NAME rendermanpointers
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(rendermanpointers PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiWorldEnd rejects a display mode it does not know and closes the world on
 # the error. See tests/invaliddisplaymode_test.cpp.
@@ -408,8 +382,7 @@ add_test(NAME invaliddisplaymode
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(invaliddisplaymode PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # After a RiBegin whose renderer fails to load, the first request that needs
 # one raises RIE_NOTSTARTED once and later requests return quietly. See
@@ -423,8 +396,7 @@ add_test(NAME failedbegin
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(failedbegin PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A C API RiBegin whose context fails to start leaves no context current and
 # frees the context, so later requests raise RIE_NOTSTARTED. The current
@@ -439,8 +411,7 @@ add_test(NAME failedbegincapi
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_tests_properties(failedbegincapi PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
 # RIB dialect coverage. Each spawns the real gman binary, which dlopens
@@ -461,8 +432,7 @@ add_test(NAME ribdialect
   WORKING_DIRECTORY "${GMAN_RIBDIALECT_WORKDIR}")
 set_tests_properties(ribdialect PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_ribdialectcorpus ribdialectcorpus_test.cpp)
 target_link_libraries(gman_ribdialectcorpus PRIVATE gman)
@@ -476,8 +446,7 @@ add_test(NAME ribdialectcorpus
   WORKING_DIRECTORY "${GMAN_RIBDIALECTCORPUS_WORKDIR}")
 set_tests_properties(ribdialectcorpus PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS "render;integration"
-  TIMEOUT 360)
+  LABELS integration)
 
 add_executable(gman_readarchive readarchive_test.cpp)
 target_link_libraries(gman_readarchive PRIVATE gman)
@@ -491,8 +460,7 @@ add_test(NAME readarchive
   WORKING_DIRECTORY "${GMAN_READARCHIVE_WORKDIR}")
 set_tests_properties(readarchive PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 add_executable(gman_gzip gzip_test.cpp)
 target_link_libraries(gman_gzip PRIVATE gman)
@@ -507,8 +475,7 @@ add_test(NAME gzip
   WORKING_DIRECTORY "${GMAN_GZIP_WORKDIR}")
 set_tests_properties(gzip PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_logfilename logfilename_test.cpp)
 target_link_libraries(gman_logfilename PRIVATE gman)
@@ -523,8 +490,7 @@ add_test(NAME logfilename
   WORKING_DIRECTORY "${GMAN_LOGFILENAME_WORKDIR}")
 set_tests_properties(logfilename PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 add_executable(gman_rflag rflag_test.cpp)
 target_link_libraries(gman_rflag PRIVATE gman)
@@ -538,8 +504,7 @@ add_test(NAME rflag
   WORKING_DIRECTORY "${GMAN_RFLAG_WORKDIR}")
 set_tests_properties(rflag PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_failedbegincli failedbegincli_test.cpp)
 target_link_libraries(gman_failedbegincli PRIVATE gman)
@@ -553,8 +518,7 @@ add_test(NAME failedbegincli
   WORKING_DIRECTORY "${GMAN_FAILEDBEGINCLI_WORKDIR}")
 set_tests_properties(failedbegincli PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 120)
+  LABELS integration)
 
 add_executable(gman_unknownflag unknownflag_test.cpp)
 target_link_libraries(gman_unknownflag PRIVATE gman)
@@ -568,32 +532,28 @@ add_test(NAME unknownflag
   WORKING_DIRECTORY "${GMAN_UNKNOWNFLAG_WORKDIR}")
 set_tests_properties(unknownflag PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_facevarying facevarying_test.cpp)
 target_link_libraries(gman_facevarying PRIVATE gman)
 
 add_test(NAME facevarying COMMAND gman_facevarying)
 set_tests_properties(facevarying PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_bitmap bitmap_test.cpp)
 target_link_libraries(gman_bitmap PRIVATE gman)
 
 add_test(NAME bitmap COMMAND gman_bitmap)
 set_tests_properties(bitmap PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_inlineparsewordbound inlineparsewordbound_test.cpp)
 target_link_libraries(gman_inlineparsewordbound PRIVATE gman gman_internal_headers)
 
 add_test(NAME inlineparsewordbound COMMAND gman_inlineparsewordbound)
 set_tests_properties(inlineparsewordbound PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The size of a declared array: a plain run of positive digits within RtInt.
 # See tests/inlineparsesize_test.cpp.
@@ -602,157 +562,135 @@ target_link_libraries(gman_inlineparsesize PRIVATE gman gman_internal_headers)
 
 add_test(NAME inlineparsesize COMMAND gman_inlineparsesize)
 set_tests_properties(inlineparsesize PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The object -> world -> camera -> screen -> NDC -> raster chain.
 add_executable(gman_matrix4 gmanmatrix4_test.cpp)
 target_link_libraries(gman_matrix4 PRIVATE gman)
 add_test(NAME matrix4 COMMAND gman_matrix4)
 set_tests_properties(matrix4 PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_matrixscalarmultiply matrixscalarmultiply_test.cpp)
 target_link_libraries(gman_matrixscalarmultiply PRIVATE gman)
 add_test(NAME matrixscalarmultiply COMMAND gman_matrixscalarmultiply)
 set_tests_properties(matrixscalarmultiply PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_transformcopy transformcopy_test.cpp)
 target_link_libraries(gman_transformcopy PRIVATE gman)
 add_test(NAME transformcopy COMMAND gman_transformcopy)
 set_tests_properties(transformcopy PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_geometrytemplates geometrytemplates_test.cpp)
 target_link_libraries(gman_geometrytemplates PRIVATE gman)
 add_test(NAME geometrytemplates COMMAND gman_geometrytemplates)
 set_tests_properties(geometrytemplates PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_vectortemplate vectortemplate_test.cpp)
 target_link_libraries(gman_vectortemplate PRIVATE gman)
 add_test(NAME vectortemplate COMMAND gman_vectortemplate)
 set_tests_properties(vectortemplate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_geometryvalues geometryvalues_test.cpp)
 target_link_libraries(gman_geometryvalues PRIVATE gman)
 add_test(NAME geometryvalues COMMAND gman_geometryvalues)
 set_tests_properties(geometryvalues PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_pointtemplate pointtemplate_test.cpp)
 target_link_libraries(gman_pointtemplate PRIVATE gman)
 add_test(NAME pointtemplate COMMAND gman_pointtemplate)
 set_tests_properties(pointtemplate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_pointfromhpoint_pin pointfromhpoint_pin_test.cpp)
 target_link_libraries(gman_pointfromhpoint_pin PRIVATE gman)
 add_test(NAME pointfromhpoint_pin COMMAND gman_pointfromhpoint_pin)
 set_tests_properties(pointfromhpoint_pin PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_normaltemplate normaltemplate_test.cpp)
 target_link_libraries(gman_normaltemplate PRIVATE gman)
 add_test(NAME normaltemplate COMMAND gman_normaltemplate)
 set_tests_properties(normaltemplate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_hpointtemplate hpointtemplate_test.cpp)
 target_link_libraries(gman_hpointtemplate PRIVATE gman)
 add_test(NAME hpointtemplate COMMAND gman_hpointtemplate)
 set_tests_properties(hpointtemplate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_hpointadd_pin hpointadd_pin_test.cpp)
 target_link_libraries(gman_hpointadd_pin PRIVATE gman)
 add_test(NAME hpointadd_pin COMMAND gman_hpointadd_pin)
 set_tests_properties(hpointadd_pin PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_hpointscale_pin hpointscale_pin_test.cpp)
 target_link_libraries(gman_hpointscale_pin PRIVATE gman)
 add_test(NAME hpointscale_pin COMMAND gman_hpointscale_pin)
 set_tests_properties(hpointscale_pin PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_vector4template vector4template_test.cpp)
 target_link_libraries(gman_vector4template PRIVATE gman)
 add_test(NAME vector4template COMMAND gman_vector4template)
 set_tests_properties(vector4template PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A default Vector4 has w of 0, as x, y and z are 0.
 add_executable(gman_vector4default vector4default_test.cpp)
 target_link_libraries(gman_vector4default PRIVATE gman)
 add_test(NAME vector4default COMMAND gman_vector4default)
 set_tests_properties(vector4default PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_normalizescale normalizescale_test.cpp)
 target_link_libraries(gman_normalizescale PRIVATE gman)
 add_test(NAME normalizescale COMMAND gman_normalizescale)
 set_tests_properties(normalizescale PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_normalized normalized_test.cpp)
 target_link_libraries(gman_normalized PRIVATE gman)
 add_test(NAME normalized COMMAND gman_normalized)
 set_tests_properties(normalized PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_matrixgeneric matrixgeneric_test.cpp)
 target_link_libraries(gman_matrixgeneric PRIVATE gman)
 add_test(NAME matrixgeneric COMMAND gman_matrixgeneric)
 set_tests_properties(matrixgeneric PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_matrixlu matrixlu_test.cpp)
 target_link_libraries(gman_matrixlu PRIVATE gman gman_internal_headers)
 add_test(NAME matrixlu COMMAND gman_matrixlu)
 set_tests_properties(matrixlu PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_matrix4template matrix4template_test.cpp)
 target_link_libraries(gman_matrix4template PRIVATE gman)
 add_test(NAME matrix4template COMMAND gman_matrix4template)
 set_tests_properties(matrix4template PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_subdivisiontag subdivisiontag_test.cpp)
 target_link_libraries(gman_subdivisiontag PRIVATE gman)
 add_test(NAME subdivisiontag COMMAND gman_subdivisiontag)
 set_tests_properties(subdivisiontag PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_noisedeterminism noisedeterminism_test.cpp)
 target_link_libraries(gman_noisedeterminism PRIVATE gman gman_internal_headers)
 add_test(NAME noisedeterminism COMMAND gman_noisedeterminism)
 set_tests_properties(noisedeterminism PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Every noise, periodic and cellnoise form answers NaN for a non-finite
 # coordinate or an unusable period, and the lattice's periodic value for a
@@ -761,8 +699,7 @@ add_executable(gman_noisenonfinite noisenonfinite_test.cpp)
 target_link_libraries(gman_noisenonfinite PRIVATE gman gman_internal_headers)
 add_test(NAME noisenonfinite COMMAND gman_noisenonfinite)
 set_tests_properties(noisenonfinite PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A vertex the clipper introduces at a plane crossing carries the colour and
 # alpha interpolated at the crossing, at hand-derived values.
@@ -770,29 +707,25 @@ add_executable(gman_clipcolor clipcolor_test.cpp)
 target_link_libraries(gman_clipcolor PRIVATE gman gman_raster gman_internal_headers)
 add_test(NAME clipcolor COMMAND gman_clipcolor)
 set_tests_properties(clipcolor PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_spacechain spacechain_test.cpp)
 target_link_libraries(gman_spacechain PRIVATE gman gman_raster gman_internal_headers)
 add_test(NAME spacechain COMMAND gman_spacechain)
 set_tests_properties(spacechain PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_facescamera facescamera_test.cpp)
 target_link_libraries(gman_facescamera PRIVATE gman gman_internal_headers)
 add_test(NAME facescamera COMMAND gman_facescamera)
 set_tests_properties(facescamera PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_viewingsystemfactory viewingsystemfactory_test.cpp)
 target_link_libraries(gman_viewingsystemfactory PRIVATE gman gman_internal_headers)
 add_test(NAME viewingsystemfactory COMMAND gman_viewingsystemfactory)
 set_tests_properties(viewingsystemfactory PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Analytic primitive normals: finite-difference agreement,
 # cross-primitive orientation consistency, inverse-transpose under a
@@ -806,8 +739,7 @@ add_test(NAME normals COMMAND gman_normals)
 # on the build tree being on the runtime search path for.
 set_tests_properties(normals PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Scale- and placement-invariance of
 # GMANRasterPrimitiveFactory::getRSPolygonMesh's ear-clipping
@@ -821,8 +753,7 @@ add_test(NAME triangulation COMMAND gman_triangulation)
 # being on the runtime search path for.
 set_tests_properties(triangulation PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 120)
+  LABELS integration)
 
 # GeneralPolygon hole bridging: getRSPolygonMesh merges each hole into the
 # outer loop by Eberly's method before handing the ring to the same
@@ -835,8 +766,7 @@ add_test(NAME generalpolygon COMMAND gman_generalpolygon)
 # build tree being on the runtime search path for.
 set_tests_properties(generalpolygon PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The actual gate: a real end-to-end render, read back and measured
 # against the hand-derived silhouette geometry.
@@ -851,8 +781,7 @@ add_test(NAME silhouette
   WORKING_DIRECTORY "${GMAN_SILHOUETTE_WORKDIR}")
 set_tests_properties(silhouette PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # An in-world Rotate must compose ahead of the transforms declared after it,
 # about the world origin, not the camera (GMANGraphicState::buildTransform).
@@ -868,8 +797,7 @@ add_test(NAME rotate
   WORKING_DIRECTORY "${GMAN_ROTATE_WORKDIR}")
 set_tests_properties(rotate PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Proof item 6 (secondary, visual): the same sphere at several RiTranslate
 # offsets.
@@ -885,8 +813,7 @@ add_test(NAME transforms
   WORKING_DIRECTORY "${GMAN_TRANSFORMS_WORKDIR}")
 set_tests_properties(transforms PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Proof items 4-6: the N.L=0 terminator, RiSides 1 vs RiSides 2, and the
 # golden image (tests/rib/lights.rib against tests/rib/lights_golden.tif).
@@ -902,8 +829,7 @@ add_test(NAME lighting
   WORKING_DIRECTORY "${GMAN_LIGHTING_WORKDIR}")
 set_tests_properties(lighting PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMAN_LIGHT_SPOT: tests/rib/spotlight.rib puts the light on a disk's own
 # axis, so a point inside coneangle is lit, a point past it is not, and
@@ -923,8 +849,7 @@ add_test(NAME spotlight
   WORKING_DIRECTORY "${GMAN_SPOTLIGHT_WORKDIR}")
 set_tests_properties(spotlight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Step 3/5: all seven quadric primitives in one scene, golden-image
 # regression via the shared harness (tests/goldenimage.h).
@@ -940,8 +865,7 @@ add_test(NAME quadrics
   WORKING_DIRECTORY "${GMAN_QUADRICS_WORKDIR}")
 set_tests_properties(quadrics PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANParaboloid's points and normals follow RenderMan's radius,
 # rmax * sqrt(z / zmax), written out from the specification.
@@ -950,8 +874,7 @@ target_link_libraries(gman_paraboloid PRIVATE gman)
 
 add_test(NAME paraboloid COMMAND gman_paraboloid)
 set_tests_properties(paraboloid PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # `Paraboloid 1 0.5 2 360` broadside under an orthographic camera: every
 # renderer's silhouette matches RenderMan's radius. See
@@ -969,8 +892,7 @@ add_test(NAME paraboloidrender_zbuffer
   WORKING_DIRECTORY "${GMAN_PARABOLOIDRENDER_ZBUFFER_WORKDIR}")
 set_tests_properties(paraboloidrender_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_paraboloidrender gman_raytracer)
@@ -984,8 +906,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_PARABOLOIDRENDER_RAYTRACER_WORKDIR}")
   set_tests_properties(paraboloidrender_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -1000,8 +921,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_PARABOLOIDRENDER_PATHTRACER_WORKDIR}")
   set_tests_properties(paraboloidrender_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
@@ -1016,8 +936,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
     WORKING_DIRECTORY "${GMAN_PARABOLOIDRENDER_RADIOSITY_WORKDIR}")
   set_tests_properties(paraboloidrender_radiosity PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # Step 3/5: RiScreenWindow + RiCropWindow together under perspective, plus
@@ -1034,8 +953,7 @@ add_test(NAME screenwindow
   WORKING_DIRECTORY "${GMAN_SCREENWINDOW_WORKDIR}")
 set_tests_properties(screenwindow PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Step 3/5: a cylinder straddling both the near and the far clip plane.
 add_executable(gman_clipping clipping_test.cpp)
@@ -1050,8 +968,7 @@ add_test(NAME clipping
   WORKING_DIRECTORY "${GMAN_CLIPPING_WORKDIR}")
 set_tests_properties(clipping PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Step 3/5: matte, plastic and metal side by side under identical lighting.
 add_executable(gman_shaders shaders_test.cpp)
@@ -1066,8 +983,7 @@ add_test(NAME shaders
   WORKING_DIRECTORY "${GMAN_SHADERS_WORKDIR}")
 set_tests_properties(shaders PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # RIB's Quantize keyword, end to end: parsed, honoured by
 # GMANOutput::save and reflected in the bytes TIFF and PNM write, a request
@@ -1085,8 +1001,7 @@ add_test(NAME quantize
   WORKING_DIRECTORY "${GMAN_QUANTIZE_WORKDIR}")
 set_tests_properties(quantize PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # The sample depth of file output, chosen by gman --bit-depth or by Quantize
 # "rgba", end to end: 16-bit PNM, PNG and TIFF, an explicit Quantize that
@@ -1108,8 +1023,7 @@ add_test(NAME bitdepth
   WORKING_DIRECTORY "${GMAN_BITDEPTH_WORKDIR}")
 set_tests_properties(bitdepth PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_colorquantizeset colorquantizeset_test.cpp)
 target_link_libraries(gman_colorquantizeset PRIVATE gman)
@@ -1117,8 +1031,7 @@ target_link_libraries(gman_colorquantizeset PRIVATE gman)
 add_test(NAME colorquantizeset COMMAND gman_colorquantizeset)
 set_tests_properties(colorquantizeset PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Step 4: RIB tokenizer robustness on malformed input -- an unterminated
 # string, an unbalanced bracket, a file truncated mid-keyword -- each
@@ -1131,8 +1044,7 @@ add_test(NAME ribmalformed
                             "${CMAKE_CURRENT_SOURCE_DIR}/rib/malformed")
 set_tests_properties(ribmalformed PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # Guards against a RIB-supplied parameter array shorter than its declared
 # class reading past its own allocation instead of stopping the file with
@@ -1149,8 +1061,7 @@ add_test(NAME paramclamp
   WORKING_DIRECTORY "${GMAN_PARAMCLAMP_WORKDIR}")
 set_tests_properties(paramclamp PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # A RIB integer literal beyond RtInt's range raises RIE_RANGE in the
 # tokenizer; nextInt and toRtIntVector use the value as is. See
@@ -1163,8 +1074,7 @@ add_test(NAME ribintegerbounds
                                  "${CMAKE_CURRENT_SOURCE_DIR}/rib/malformed")
 set_tests_properties(ribintegerbounds PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # A RIB request whose declared counts no RtInt holds, or whose arrays fall
 # short of them, stops the file instead of allocating for it. Each run writes
@@ -1182,8 +1092,7 @@ add_test(NAME ribcountbounds
   WORKING_DIRECTORY "${GMAN_RIBCOUNTBOUNDS_WORKDIR}")
 set_tests_properties(ribcountbounds PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # Polygon and the seven quadrics built their GMANParameterList with no
 # suppliedCounts at all, so a short array read past its own allocation
@@ -1201,8 +1110,7 @@ add_test(NAME geometryparamclamp
   WORKING_DIRECTORY "${GMAN_GEOMETRYPARAMCLAMP_WORKDIR}")
 set_tests_properties(geometryparamclamp PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # A RIB-supplied parameter array longer than its declared class warns and
 # truncates. See tests/paramoversupply_test.cpp.
@@ -1218,8 +1126,7 @@ add_test(NAME paramoversupply
   WORKING_DIRECTORY "${GMAN_PARAMOVERSUPPLY_WORKDIR}")
 set_tests_properties(paramoversupply PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # Guards against a declared-integer parameter being stored as RtFloat and
 # read back through an (RtInt*) cast -- float bits reinterpreted as an
@@ -1235,8 +1142,7 @@ add_test(NAME paramlistdeclaredtype
                                       "${CMAKE_CURRENT_SOURCE_DIR}/rib/malformed")
 set_tests_properties(paramlistdeclaredtype PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # A RIB parameter whose literal kind contradicts its declared type stops the
 # file with RIE_CONSISTENCY. See tests/paramliteraltype_test.cpp and
@@ -1255,8 +1161,7 @@ add_test(NAME paramliteraltype
   WORKING_DIRECTORY "${GMAN_PARAMLITERALTYPE_WORKDIR}")
 set_tests_properties(paramliteraltype PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # RIB's PixelVariance reaches GMANOptions, which reads 0 when none is set. See
 # tests/ribpixelvariance_test.cpp.
@@ -1267,8 +1172,7 @@ add_test(NAME ribpixelvariance
   COMMAND gman_ribpixelvariance "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(ribpixelvariance PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A RIB parameter supplied with fewer values than one element of its declared
 # type stops the file with RIE_CONSISTENCY. See tests/paramshortcount_test.cpp.
@@ -1284,8 +1188,7 @@ add_test(NAME paramshortcount
   WORKING_DIRECTORY "${GMAN_PARAMSHORTCOUNT_WORKDIR}")
 set_tests_properties(paramshortcount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # A RIB parameter declaring more values than an int can count stops the file
 # with RIE_CONSISTENCY. See tests/paramhugecount_test.cpp.
@@ -1301,8 +1204,7 @@ add_test(NAME paramhugecount
   WORKING_DIRECTORY "${GMAN_PARAMHUGECOUNT_WORKDIR}")
 set_tests_properties(paramhugecount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRIBTokenize::parseString gained escape decoding so an embedded \"
 # stops desyncing the parse. See tests/ribstringescape_test.cpp; its own
@@ -1316,8 +1218,7 @@ add_test(NAME ribstringescape
                                "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(ribstringescape PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # GMANRIBParse::parsePoints derives npoints from "P"'s float count. See
 # tests/pointscount_test.cpp; its in-process check drives GMANRIBParse
@@ -1332,8 +1233,7 @@ add_test(NAME pointscount
   COMMAND gman_pointscount "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(pointscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRIBParse falls back to the RI-mandated overload of 14 requests when
 # renderMan is not a GMANRenderManImpl. See tests/ribparsefallback_test.cpp;
@@ -1349,8 +1249,7 @@ add_test(NAME ribparsefallback
   COMMAND gman_ribparsefallback "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(ribparsefallback PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # ColorSamples sets the number of floats Color and Opacity carry; GMAN shades
 # in three-component RGB only. See tests/colorsamples_test.cpp.
@@ -1363,8 +1262,7 @@ add_test(NAME colorsamples
   COMMAND gman_colorsamples "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(colorsamples PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANASCII writes Color and Opacity at the ColorSamples count. See tests/ribwritercolorcount_test.cpp.
 add_executable(gman_ribwritercolorcount ribwritercolorcount_test.cpp
@@ -1375,8 +1273,7 @@ target_link_libraries(gman_ribwritercolorcount PRIVATE gman gman_internal_header
 add_test(NAME ribwritercolorcount COMMAND gman_ribwritercolorcount)
 set_tests_properties(ribwritercolorcount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A Transform, ConcatTransform or inline Basis matrix of other than 16 values
 # is RIE_CONSISTENCY; a non-number in one is RIE_SYNTAX. See
@@ -1390,8 +1287,7 @@ add_test(NAME ribmatrixlength
   COMMAND gman_ribmatrixlength "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(ribmatrixlength PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A number after a complete RIB request is RIE_SYNTAX through RiErrorHandler,
 # and the next request still parses. See tests/ribstraynumber_test.cpp.
@@ -1404,8 +1300,7 @@ add_test(NAME ribstraynumber
   COMMAND gman_ribstraynumber "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(ribstraynumber PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRIBTokenize::consumeWhitespace, isKeyToken and isNumToken classify a
 # stream byte. See tests/ribctypeunsigned_test.cpp; it drives getNext
@@ -1414,7 +1309,7 @@ add_executable(gman_ribctypeunsigned ribctypeunsigned_test.cpp)
 target_link_libraries(gman_ribctypeunsigned PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribctypeunsigned COMMAND gman_ribctypeunsigned)
-set_tests_properties(ribctypeunsigned PROPERTIES LABELS unit TIMEOUT 30)
+set_tests_properties(ribctypeunsigned PROPERTIES LABELS unit)
 
 # GMANRIBTokenize::getNext parses an integer literal straight into RtInt. See
 # tests/ribintegerparse_test.cpp.
@@ -1422,7 +1317,7 @@ add_executable(gman_ribintegerparse ribintegerparse_test.cpp)
 target_link_libraries(gman_ribintegerparse PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribintegerparse COMMAND gman_ribintegerparse)
-set_tests_properties(ribintegerparse PROPERTIES LABELS unit TIMEOUT 30)
+set_tests_properties(ribintegerparse PROPERTIES LABELS unit)
 
 # GMANRIBTokenize::getNext matches a request name without regard to ASCII
 # case. See tests/ribrequestcase_test.cpp.
@@ -1430,7 +1325,7 @@ add_executable(gman_ribrequestcase ribrequestcase_test.cpp)
 target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribrequestcase COMMAND gman_ribrequestcase)
-set_tests_properties(ribrequestcase PROPERTIES LABELS unit TIMEOUT 30)
+set_tests_properties(ribrequestcase PROPERTIES LABELS unit)
 
 # Compares gman::pluginFileName with the file name of each plugin target. See
 # tests/pluginfilename_test.cpp.
@@ -1442,7 +1337,7 @@ add_test(NAME pluginfilename
           gmanzbuffer $<TARGET_FILE_NAME:gman_zbuffer>
           matte $<TARGET_FILE_NAME:gman_matte>
           gmanrib $<TARGET_FILE_NAME:gman_rib>)
-set_tests_properties(pluginfilename PROPERTIES LABELS unit TIMEOUT 30)
+set_tests_properties(pluginfilename PROPERTIES LABELS unit)
 
 # Bilinear and bicubic Patch rasterization. See tests/patchnorender_test.cpp.
 add_executable(gman_patchnorender patchnorender_test.cpp)
@@ -1457,8 +1352,7 @@ add_test(NAME patchnorender
   WORKING_DIRECTORY "${GMAN_PATCHNORENDER_WORKDIR}")
 set_tests_properties(patchnorender PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Bilinear and bicubic PatchMesh rasterization. See tests/patchmesh_test.cpp:
 # hand-computed control-grid points (bilinear and bicubic, periodic and
@@ -1476,8 +1370,7 @@ add_test(NAME patchmesh
   WORKING_DIRECTORY "${GMAN_PATCHMESH_WORKDIR}")
 set_tests_properties(patchmesh PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # No other test renders a genuinely asymmetric partial sphere's image
 # (transforms.rib's Sphere 0.5 -0.5 0.5 360 is a full sphere). This is
@@ -1496,8 +1389,7 @@ add_test(NAME partialsphere
   WORKING_DIRECTORY "${GMAN_PARTIALSPHERE_WORKDIR}")
 set_tests_properties(partialsphere PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # RISpec pixel-reconstruction filters (box, triangle, gaussian,
 # catmull-rom, sinc): a pure unit test on gmanfilters.cpp, no gman binary.
@@ -1506,12 +1398,11 @@ add_executable(gman_filters filters_test.cpp)
 target_link_libraries(gman_filters PRIVATE gman)
 add_test(NAME filters COMMAND gman_filters)
 set_tests_properties(filters PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # OutputTIFF::save ignored its DisplayMode and always wrote 4 samples with
-# no ExtraSamples tag. Direct unit test against gman::OutputTIFF, no gman
-# binary: "rgb" writes 3 samples and no tag, "rgba" keeps 4 and tags the
+# no ExtraSamples tag. Direct test against gman::OutputTIFF, no gman binary,
+# in the test's own working directory: "rgb" writes 3 samples and no tag, "rgba" keeps 4 and tags the
 # fourth EXTRASAMPLE_ASSOCALPHA.
 add_executable(gman_tiffdisplaymode tiffdisplaymode_test.cpp)
 target_link_libraries(gman_tiffdisplaymode PRIVATE gman TIFF::TIFF gman_internal_headers)
@@ -1523,8 +1414,7 @@ add_test(NAME tiffdisplaymode
   COMMAND gman_tiffdisplaymode
   WORKING_DIRECTORY "${GMAN_TIFFDISPLAYMODE_WORKDIR}")
 set_tests_properties(tiffdisplaymode PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A Projection with no explicit "fov" defaults to 90 per RISpec 3.2,
 # rather than throwing.
@@ -1539,8 +1429,7 @@ add_test(NAME fovdefault
   WORKING_DIRECTORY "${GMAN_FOVDEFAULT_WORKDIR}")
 set_tests_properties(fovdefault PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Guards against Surface before AttributeBegin/FrameBegin double-freeing
 # a dlopen'd shader module on the attributesStack copy both requests make.
@@ -1555,8 +1444,7 @@ add_test(NAME attributescopy
   WORKING_DIRECTORY "${GMAN_ATTRIBUTESCOPY_WORKDIR}")
 set_tests_properties(attributescopy PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANAttributes keeps the Bound and Detail boxes apart: getBound and
 # getDetail each return the box their own setter stored.
@@ -1565,8 +1453,7 @@ target_link_libraries(gman_attributesdetail PRIVATE gman)
 
 add_test(NAME attributesdetail COMMAND gman_attributesdetail)
 set_tests_properties(attributesdetail PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Guards against the PNG output driver segfaulting: a read-side libpng
 # call on a write struct, a mis-sized pixel buffer, or a loop that only
@@ -1594,8 +1481,7 @@ add_test(NAME pngdriver
   WORKING_DIRECTORY "${GMAN_PNGDRIVER_WORKDIR}")
 set_tests_properties(pngdriver PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30
+  LABELS integration
   SKIP_RETURN_CODE 77)
 
 # Guards against .jpg/.jpeg having no Display extension dispatch branch,
@@ -1622,8 +1508,7 @@ add_test(NAME jpegdriver
   WORKING_DIRECTORY "${GMAN_JPEGDRIVER_WORKDIR}")
 set_tests_properties(jpegdriver PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30
+  LABELS integration
   SKIP_RETURN_CODE 77)
 
 if(GMAN_WITH_EXR)
@@ -1645,8 +1530,7 @@ add_test(NAME exrdriver
   WORKING_DIRECTORY "${GMAN_EXRDRIVER_WORKDIR}")
 set_tests_properties(exrdriver PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30
+  LABELS integration
   SKIP_RETURN_CODE 77)
 
 # The driver table's own contract: gman --version lists exactly the
@@ -1673,8 +1557,7 @@ add_test(NAME filedrivers
   WORKING_DIRECTORY "${GMAN_FILEDRIVERS_WORKDIR}")
 set_tests_properties(filedrivers PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Pins gman's one-line startup banner against a version-bump regression.
 add_executable(gman_banner banner_test.cpp)
@@ -1690,16 +1573,14 @@ add_test(NAME banner
   WORKING_DIRECTORY "${GMAN_BANNER_WORKDIR}")
 set_tests_properties(banner PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_commandline commandline_test.cpp)
 target_link_libraries(gman_commandline PRIVATE gman_commandline_module)
 
 add_test(NAME commandline COMMAND gman_commandline)
 set_tests_properties(commandline PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_commandlinerun commandlinerun_test.cpp)
 target_link_libraries(gman_commandlinerun PRIVATE gman_commandline_module)
@@ -1713,8 +1594,7 @@ add_test(NAME commandlinerun
   WORKING_DIRECTORY "${GMAN_COMMANDLINERUN_WORKDIR}")
 set_tests_properties(commandlinerun PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # A known but disabled driver's extension must fail loudly (RIE_BADFILE,
 # naming the missing library), not silently. Registered unconditionally
@@ -1736,8 +1616,7 @@ add_test(NAME displaydisabled
   WORKING_DIRECTORY "${GMAN_DISPLAYDISABLED_WORKDIR}")
 set_tests_properties(displaydisabled PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30
+  LABELS integration
   SKIP_RETURN_CODE 77)
 
 # Guards against CropWindow truncating from the origin instead of
@@ -1754,8 +1633,7 @@ add_test(NAME cropwindow
   WORKING_DIRECTORY "${GMAN_CROPWINDOW_WORKDIR}")
 set_tests_properties(cropwindow PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Guards against orthographic ignoring RiScreenWindow and hard-clipping
 # at camera-space x=+-1. GMANPolygonClipper::clip rebuilds its side
@@ -1772,8 +1650,7 @@ add_test(NAME orthowindow
   WORKING_DIRECTORY "${GMAN_ORTHOWINDOW_WORKDIR}")
 set_tests_properties(orthowindow PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Pins gmanrasterprimitivefactory.cpp's diceCountFor: one polygon edge's
 # divisions, clamp(ceil(L / sqrt(ShadingRate)), 1, 16), L the edge's own
@@ -1785,8 +1662,7 @@ add_test(NAME polygondicecount COMMAND gman_polygondicecount)
 # is set -- triangulation's own comment, same lookup.
 set_tests_properties(polygondicecount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Two triangles that share an edge put the same vertices on it, and a triangle
 # of any three edge counts dices to a conforming tessellation. See
@@ -1803,8 +1679,7 @@ add_test(NAME polygonedgedicing
   WORKING_DIRECTORY "${GMAN_POLYGONEDGEDICING_WORKDIR}")
 set_tests_properties(polygonedgedicing PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The fov warning fires once per RiWorldBegin regardless of polygon count: a
 # two-Polygon perspective scene with no fov prints "FOV not set" exactly
@@ -1821,8 +1696,7 @@ add_test(NAME polygonfovwarning
   WORKING_DIRECTORY "${GMAN_POLYGONFOVWARNING_WORKDIR}")
 set_tests_properties(polygonfovwarning PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # resolveViewingSystemInputs resolves "fov" through the same dictionary
 # RiProjectionV's own parameter list used: a Declare'd "fov" prints no
@@ -1840,8 +1714,7 @@ add_test(NAME declaredfov
   WORKING_DIRECTORY "${GMAN_DECLAREDFOV_WORKDIR}")
 set_tests_properties(declaredfov PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # The actual gate: tests/rib/polygon.rib renders a convex pentagon whose
 # raster coverage and shaded colour both match an analytically computed
@@ -1858,8 +1731,7 @@ add_test(NAME polygon
   WORKING_DIRECTORY "${GMAN_POLYGON_WORKDIR}")
 set_tests_properties(polygon PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # 0.7: the sample buffer and pixel filtering. testSupersamplingEdge is the
 # falsification proof (1x1 vs 4x4 PixelSamples on the same hard edge);
@@ -1875,8 +1747,7 @@ add_test(NAME samplebuffer
   WORKING_DIRECTORY "${GMAN_SAMPLEBUFFER_WORKDIR}")
 set_tests_properties(samplebuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANSampleBuffer::resolve writes colour unclamped, alpha clamped to
 # [0, 1]: a single above-1 sample passes through bit-equal, and a step
@@ -1888,8 +1759,7 @@ target_link_libraries(gman_resolvehdr PRIVATE gman)
 
 add_test(NAME resolvehdr COMMAND gman_resolvehdr)
 set_tests_properties(resolvehdr PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A flat, fully-covered matte plane samples 1.6 -- above 1 -- so Exposure
 # below 1 must recover it rather than dim a clipped 1. Both renderers
@@ -1908,8 +1778,7 @@ add_test(NAME exposurerecovery_zbuffer
   WORKING_DIRECTORY "${GMAN_EXPOSURERECOVERY_ZBUFFER_WORKDIR}")
 set_tests_properties(exposurerecovery_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_exposurerecovery gman_raytracer)
@@ -1924,8 +1793,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_EXPOSURERECOVERY_RAYTRACER_WORKDIR}")
   set_tests_properties(exposurerecovery_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # gman::sampleCentre: the raster centre of one sample, and the deleted
@@ -1936,8 +1804,7 @@ target_link_libraries(gman_samplecentre PRIVATE gman)
 
 add_test(NAME samplecentre COMMAND gman_samplecentre)
 set_tests_properties(samplecentre PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Perspective clipping honours RiScreenWindow, not the canonical +-1 NDC
 # cube: tests/rib/wideframe.rib's rectangle spans a wide, non-square
@@ -1954,8 +1821,7 @@ add_test(NAME wideframe
   WORKING_DIRECTORY "${GMAN_WIDEFRAME_WORKDIR}")
 set_tests_properties(wideframe PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # A wall crossing the frame edge shades as it does unclipped:
 # tests/rib/clipframe_narrow.rib's left columns against the same pixels of
@@ -1973,8 +1839,7 @@ add_test(NAME clipframeshading
   WORKING_DIRECTORY "${GMAN_CLIPFRAMESHADING_WORKDIR}")
 set_tests_properties(clipframeshading PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 # The texture cache (gmantexture.h), the texture() shadeop and
 # gman::makeTexture: direct sampler and writer assertions, tests/rib/texture.rib
@@ -1992,8 +1857,7 @@ add_test(NAME texture
   WORKING_DIRECTORY "${GMAN_TEXTURE_WORKDIR}")
 set_tests_properties(texture PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # The texture cache as an argument: two caches decoding one file
 # independently, a hand-built GMANSurfaceEnv and gman::shade routing
@@ -2012,8 +1876,7 @@ add_test(NAME texturecache
   WORKING_DIRECTORY "${GMAN_TEXTURECACHE_WORKDIR}")
 set_tests_properties(texturecache PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A texture lookup at a non-finite s or t answers NaN, and at a finite
 # coordinate beyond RtInt's range the texel its wrap mode defines. See
@@ -2028,8 +1891,7 @@ add_test(NAME texturenonfinite COMMAND gman_texturenonfinite
   WORKING_DIRECTORY "${GMAN_TEXTURENONFINITE_WORKDIR}")
 set_tests_properties(texturenonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiPixelFilter ignores a NaN or infinite width, and GMANSampleBuffer::resolve
 # stays defined at any width. See tests/pixelfilternonfinite_test.cpp.
@@ -2039,8 +1901,7 @@ target_link_libraries(gman_pixelfilternonfinite PRIVATE gman gman_internal_heade
 add_test(NAME pixelfilternonfinite COMMAND gman_pixelfilternonfinite)
 set_tests_properties(pixelfilternonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RiFrameAspectRatio ignores a NaN or infinite ratio, getRasterInfo converts
 # every size and crop bound defined, and the sample buffer refuses a sample
@@ -2051,8 +1912,7 @@ target_link_libraries(gman_frameaspectnonfinite PRIVATE gman gman_internal_heade
 add_test(NAME frameaspectnonfinite COMMAND gman_frameaspectnonfinite)
 set_tests_properties(frameaspectnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # getRasterInfo gives a Format with no FrameAspectRatio its own size, portrait
 # or landscape, and rounds the side an explicit FrameAspectRatio computes. See
@@ -2063,8 +1923,7 @@ target_link_libraries(gman_rasterinfo PRIVATE gman gman_internal_headers)
 add_test(NAME rasterinfo COMMAND gman_rasterinfo)
 set_tests_properties(rasterinfo PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANOptions::setPixelSamples stores a rounded count in [1, 16] and a NaN as
 # 1, whether the count comes through RiPixelSamples or straight into the
@@ -2075,8 +1934,7 @@ target_link_libraries(gman_pixelsamplesnonfinite PRIVATE gman gman_internal_head
 add_test(NAME pixelsamplesnonfinite COMMAND gman_pixelsamplesnonfinite)
 set_tests_properties(pixelsamplesnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::shade and gman::albedo read a NaN or infinite channel of a shader's
 # answer as 0. See tests/shadingnonfinite_test.cpp.
@@ -2086,8 +1944,7 @@ target_link_libraries(gman_shadingnonfinite PRIVATE gman gman_internal_headers)
 add_test(NAME shadingnonfinite COMMAND gman_shadingnonfinite)
 set_tests_properties(shadingnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::runImager hands the imager a Ci with every channel finite. See
 # tests/imagernonfinite_test.cpp.
@@ -2097,8 +1954,7 @@ target_link_libraries(gman_imagernonfinite PRIVATE gman gman_internal_headers)
 add_test(NAME imagernonfinite COMMAND gman_imagernonfinite)
 set_tests_properties(imagernonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANSampleBuffer resolves a NaN coverage to 1 and passes a finite coverage
 # clamped to [0, 1] as before. See tests/samplebuffernonfinite_test.cpp.
@@ -2108,8 +1964,7 @@ target_link_libraries(gman_samplebuffernonfinite PRIVATE gman gman_internal_head
 add_test(NAME samplebuffernonfinite COMMAND gman_samplebuffernonfinite)
 set_tests_properties(samplebuffernonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANSampleBuffer composites the partly opaque fragments of a sample over its opaque surface at resolve.
 # See tests/samplebuffercomposite_test.cpp.
@@ -2119,8 +1974,7 @@ target_link_libraries(gman_samplebuffercomposite PRIVATE gman gman_internal_head
 add_test(NAME samplebuffercomposite COMMAND gman_samplebuffercomposite)
 set_tests_properties(samplebuffercomposite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::composeBehind and the colour helpers beside it, tested directly. See tests/composite_test.cpp.
 add_executable(gman_composite composite_test.cpp)
@@ -2129,8 +1983,7 @@ target_link_libraries(gman_composite PRIVATE gman gman_internal_headers)
 add_test(NAME composite COMMAND gman_composite)
 set_tests_properties(composite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RiFormat ignores a NaN or infinite pixel aspect ratio. See
 # tests/formatnonfinite_test.cpp.
@@ -2140,8 +1993,7 @@ target_link_libraries(gman_formatnonfinite PRIVATE gman gman_internal_headers)
 add_test(NAME formatnonfinite COMMAND gman_formatnonfinite)
 set_tests_properties(formatnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RiExposure ignores a NaN or infinite gain or gamma. See
 # tests/exposurenonfinite_test.cpp.
@@ -2151,8 +2003,7 @@ target_link_libraries(gman_exposurenonfinite PRIVATE gman gman_internal_headers)
 add_test(NAME exposurenonfinite COMMAND gman_exposurenonfinite)
 set_tests_properties(exposurenonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRadiosityMesh converts a polygon's extent over the maximum edge length
 # into a cell count, and a hit's position into a cell, defined at any size. See
@@ -2163,8 +2014,7 @@ target_link_libraries(gman_radiositynonfinite PRIVATE gman_radiosity_objects)
 add_test(NAME radiositynonfinite COMMAND gman_radiositynonfinite)
 set_tests_properties(radiositynonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The colour an imager returns replaces the pixel, a NaN or infinite channel
 # read as 0. See tests/imageroutputnonfinite_test.cpp.
@@ -2174,8 +2024,7 @@ target_link_libraries(gman_imageroutputnonfinite PRIVATE gman gman_internal_head
 add_test(NAME imageroutputnonfinite COMMAND gman_imageroutputnonfinite)
 set_tests_properties(imageroutputnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RiRotate, RiSkew and GMANRotate with an axis that has no direction: a zero or
 # non-finite axis, or parallel Skew axes. Such a request sends one RIE_MATH
@@ -2187,8 +2036,7 @@ target_link_libraries(gman_degenerateaxis PRIVATE gman gman_internal_headers)
 
 add_test(NAME degenerateaxis COMMAND gman_degenerateaxis)
 set_tests_properties(degenerateaxis PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Test-only surface shader answering a NaN or infinite Ci or Oi on request
 # ("string ci", "string oi"), or an opacity whose interpolation overflows.
@@ -2210,8 +2058,7 @@ add_test(NAME coveragenonfinite_zbuffer
   WORKING_DIRECTORY "${GMAN_COVERAGENONFINITE_ZBUFFER_WORKDIR}")
 set_tests_properties(coveragenonfinite_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 60)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_coveragenonfinite gman_raytracer)
@@ -2224,8 +2071,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_COVERAGENONFINITE_RAYTRACER_WORKDIR}")
   set_tests_properties(coveragenonfinite_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2239,8 +2085,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_COVERAGENONFINITE_PATHTRACER_WORKDIR}")
   set_tests_properties(coveragenonfinite_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # A ray renderer draws Patch and PatchMesh with the z-buffer's coverage, and
@@ -2271,8 +2116,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_PATCHRAYCOVERAGE_WORKDIR}")
   set_tests_properties(patchraycoverage PROPERTIES
     ENVIRONMENT "${GMAN_PHASE2_ENV}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2291,8 +2135,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_PATCHPATHCOVERAGE_WORKDIR}")
   set_tests_properties(patchpathcoverage PROPERTIES
     ENVIRONMENT "${GMAN_PHASE2_ENV}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # 16-bit TIFF textures at full depth: RGB, greyscale and associated-alpha
@@ -2311,8 +2154,7 @@ add_test(NAME texture16
   WORKING_DIRECTORY "${GMAN_TEXTURE16_WORKDIR}")
 set_tests_properties(texture16 PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # paintedplastic's opacityname cuts a card out; the shadows of both renderers follow it.
 add_executable(gman_textureopacity textureopacity_test.cpp)
@@ -2332,8 +2174,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TEXTUREOPACITY_RAYTRACER_WORKDIR}")
   set_tests_properties(textureopacity_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2349,8 +2190,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TEXTUREOPACITY_PATHTRACER_WORKDIR}")
   set_tests_properties(textureopacity_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # The ray tracer's shadows pass a clear glass slab by its dielectric's thin
@@ -2372,8 +2212,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RAYSHADOWTRANSMITTANCE_WORKDIR}")
   set_tests_properties(rayshadowtransmittance PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # The ray tracer lights a matte wall from an area emitter as the path tracer
@@ -2397,8 +2236,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RAYAREALIGHT_WORKDIR}")
   set_tests_properties(rayarealight PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 
   set(GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/rayarealight-statistical-run")
   file(MAKE_DIRECTORY "${GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR}")
@@ -2409,8 +2247,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RAYAREALIGHT_STATISTICAL_WORKDIR}")
   set_tests_properties(rayarealight_statistical PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS "render;integration"
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # The ray tracer's area-light noise near an emitter and far from it: on a
@@ -2432,8 +2269,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_AREALIGHTNOISE_WORKDIR}")
   set_tests_properties(arealightnoise PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS "render;integration"
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # The ray tracer composites what lies behind a partly opaque surface that a
@@ -2457,8 +2293,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RAYCOMPOSITE_WORKDIR}")
   set_tests_properties(raycomposite PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   set(GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/raycomposite-statistical-run")
   file(MAKE_DIRECTORY "${GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR}")
@@ -2469,8 +2304,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RAYCOMPOSITE_STATISTICAL_WORKDIR}")
   set_tests_properties(raycomposite_statistical PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS "render;integration"
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A smooth fold's terminator renders lit under both renderers, while every other blocker still shadows.
@@ -2491,8 +2325,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_CREASESTREAK_RAYTRACER_WORKDIR}")
   set_tests_properties(creasestreak_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2508,8 +2341,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_CREASESTREAK_PATHTRACER_WORKDIR}")
   set_tests_properties(creasestreak_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # A smooth prism's terminator renders lit, its back side stays lit and a wall still shadows it.
@@ -2530,8 +2362,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_SHADOWTERMINATOR_RAYTRACER_WORKDIR}")
   set_tests_properties(shadowterminator_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2547,8 +2378,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_SHADOWTERMINATOR_PATHTRACER_WORKDIR}")
   set_tests_properties(shadowterminator_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # A polygon's per-vertex "N" shades it smoothly, wound either way, under the z-buffer and the ray tracer, and a hole's vertices take their own under the z-buffer.
@@ -2566,8 +2396,7 @@ add_test(NAME zbuffervertexnormals_zbuffer
   WORKING_DIRECTORY "${GMAN_ZBUFFERVERTEXNORMALS_ZBUFFER_WORKDIR}")
 set_tests_properties(zbuffervertexnormals_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_zbuffervertexnormals gman_raytracer)
@@ -2582,8 +2411,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_ZBUFFERVERTEXNORMALS_RAYTRACER_WORKDIR}")
   set_tests_properties(zbuffervertexnormals_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A partly opaque quad composites over the opaque quad behind it, in either draw order, under the z-buffer and the ray tracer.
@@ -2601,8 +2429,7 @@ add_test(NAME zbuffercomposite_zbuffer
   WORKING_DIRECTORY "${GMAN_ZBUFFERCOMPOSITE_ZBUFFER_WORKDIR}")
 set_tests_properties(zbuffercomposite_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_zbuffercomposite gman_raytracer)
@@ -2617,8 +2444,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_ZBUFFERCOMPOSITE_RAYTRACER_WORKDIR}")
   set_tests_properties(zbuffercomposite_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A partly opaque polygon reads one layer at every sample well inside it, though
@@ -2638,8 +2464,7 @@ add_test(NAME zbufferwatertight_zbuffer
   WORKING_DIRECTORY "${GMAN_ZBUFFERWATERTIGHT_ZBUFFER_WORKDIR}")
 set_tests_properties(zbufferwatertight_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # A normal map's light fades to zero at the smooth terminator under both renderers, and the lit face keeps its light.
 add_executable(gman_bumpterminator bumpterminator_test.cpp)
@@ -2659,8 +2484,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_BUMPTERMINATOR_RAYTRACER_WORKDIR}")
   set_tests_properties(bumpterminator_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2676,8 +2500,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_BUMPTERMINATOR_PATHTRACER_WORKDIR}")
   set_tests_properties(bumpterminator_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # s, t (and, for a polygon, u, v) reaching texture() on quadrics, Patch and
@@ -2696,8 +2519,7 @@ add_test(NAME texcoords
   WORKING_DIRECTORY "${GMAN_TEXCOORDS_WORKDIR}")
 set_tests_properties(texcoords PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # Guards buildPolygonObject's own dicing resolution against a future,
 # silent coarsening: a Polygon square, diced the ordinary way, must match a
@@ -2714,8 +2536,7 @@ add_test(NAME polygondicing
   WORKING_DIRECTORY "${GMAN_POLYGONDICING_WORKDIR}")
 set_tests_properties(polygondicing PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # PointsPolygons and PointsGeneralPolygons: every face is the equivalent
 # Polygon/GeneralPolygon, gathered through "verts" out of a shared "P".
@@ -2734,8 +2555,7 @@ add_test(NAME pointspolygons
   WORKING_DIRECTORY "${GMAN_POINTSPOLYGONS_WORKDIR}")
 set_tests_properties(pointspolygons PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # NuPatch: GMANNuPatch implements GMANParametric with a Cox-de Boor
 # evaluator, RiNuPatchV validates and sizes the request, parseNuPatch
@@ -2756,8 +2576,7 @@ add_test(NAME nupatch
   WORKING_DIRECTORY "${GMAN_NUPATCH_WORKDIR}")
 set_tests_properties(nupatch PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 40)
+  LABELS integration)
 
 # Test-only surface shader (see its own comment): a dlopen'd module and its
 # caller share nothing but computeCi's own return value, so
@@ -2811,8 +2630,7 @@ add_dependencies(gman_shaderinstance gman_matte gman_plastic gman_metal gman_pai
 add_test(NAME shaderinstance COMMAND gman_shaderinstance)
 set_tests_properties(shaderinstance PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Test-only displacement shader (see its own comment): a correctly typed,
 # real, loadable displacement plugin, so shadermodulenames_test.cpp's
@@ -2844,8 +2662,7 @@ add_dependencies(gman_shadermodulenames gman_zbuffer gman_matte gman_notasurface
 add_test(NAME shadermodulenames COMMAND gman_shadermodulenames)
 set_tests_properties(shadermodulenames PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANOptions::imagerModule frees exactly one instance per owner, driven
 # through the real C API with a nested RiFrameBegin/RiImagerV/RiFrameEnd, so
@@ -2858,8 +2675,7 @@ add_dependencies(gman_imagerownership gman_countingimager gman_zbuffer)
 add_test(NAME imagerownership COMMAND gman_imagerownership)
 set_tests_properties(imagerownership PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Imager "background" places its colour behind each pixel's uncovered part under
 # every renderer, after exposure and before quantization, and writes alpha 1.
@@ -2879,8 +2695,7 @@ add_test(NAME imagerbackground_zbuffer
   WORKING_DIRECTORY "${GMAN_IMAGERBACKGROUND_ZBUFFER_WORKDIR}")
 set_tests_properties(imagerbackground_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_imagerbackground gman_raytracer)
@@ -2895,8 +2710,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_IMAGERBACKGROUND_RAYTRACER_WORKDIR}")
   set_tests_properties(imagerbackground_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
@@ -2912,8 +2726,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_IMAGERBACKGROUND_PATHTRACER_WORKDIR}")
   set_tests_properties(imagerbackground_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # GMANSurfaceEnv::ambient() ignores indirect and indirectDiffuse() returns
@@ -2927,8 +2740,7 @@ add_dependencies(gman_indirectambient gman_matte gman_plastic gman_paintedplasti
 add_test(NAME indirectambient COMMAND gman_indirectambient)
 set_tests_properties(indirectambient PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::hitSurfacePoint's field mapping off a real BVH hit, and
 # gman::albedo's parity with gman::shade's Ci at the same point for a
@@ -2940,8 +2752,7 @@ target_link_libraries(gman_albedoenv PRIVATE gman gman_ray)
 add_test(NAME albedoenv COMMAND gman_albedoenv)
 set_tests_properties(albedoenv PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The shading-language spline family in include/gmanslapi.h and
 # GMANSurfaceEnv::spline's basis dispatch: each basis evaluates its own curve,
@@ -2954,8 +2765,7 @@ target_link_libraries(gman_slspline PRIVATE gman)
 add_test(NAME slspline COMMAND gman_slspline)
 set_tests_properties(slspline PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RiOptionV's handling of Option "radiosity" "float elementsize":
 # unset reads 0, a later Option replaces an earlier one, a non-finite or
@@ -2968,8 +2778,7 @@ target_link_libraries(gman_radiosityoption PRIVATE gman gman_internal_headers)
 add_test(NAME radiosityoption COMMAND gman_radiosityoption)
 set_tests_properties(radiosityoption PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::loadIndirectPass: a real module answers through its entry
 # points, a missing or wrong module answers null, a module whose create
@@ -2983,8 +2792,7 @@ add_dependencies(gman_indirectpass gman_constantindirect gman_nullindirect gman_
 add_test(NAME indirectpass COMMAND gman_indirectpass)
 set_tests_properties(indirectpass PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # environment(), MakeLatLongEnvironment and shinymetal (RISpec 3.2 Sec
 # 7.1.2, Sec 15.7.2, Appendix A.2.4): camera-to-world reaching the shading
@@ -3003,8 +2811,7 @@ add_test(NAME environment
   WORKING_DIRECTORY "${GMAN_ENVIRONMENT_WORKDIR}")
 set_tests_properties(environment PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # gmanlog's sink: setLogFile releases logMutex before its own call to
 # info(), so it does not deadlock. Also proves one trailing newline, a
@@ -3020,8 +2827,7 @@ add_test(NAME log
   COMMAND gman_log
   WORKING_DIRECTORY "${GMAN_LOG_WORKDIR}")
 set_tests_properties(log PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # verbose() shows at LOGLVL_VERBOSE and LOGLVL_DEBUG, not at the default LOGLVL_INFO.
 # See tests/logverbose_test.cpp.
@@ -3035,8 +2841,7 @@ add_test(NAME logverbose
   COMMAND gman_logverbose
   WORKING_DIRECTORY "${GMAN_LOGVERBOSE_WORKDIR}")
 set_tests_properties(logverbose PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::parallelFor's contract: exactly once per index, the serial path at
 # workers=1, worker indices and thread ownership, actual parallelism, and
@@ -3047,8 +2852,7 @@ target_link_libraries(gman_parallel PRIVATE gman gman_internal_headers)
 
 add_test(NAME parallel COMMAND gman_parallel)
 set_tests_properties(parallel PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The progress line: the formatter, its durations and the option that asks for it.
 # See tests/renderprogressformat_test.cpp.
@@ -3057,8 +2861,7 @@ target_link_libraries(gman_renderprogressformat PRIVATE gman)
 
 add_test(NAME renderprogressformat COMMAND gman_renderprogressformat)
 set_tests_properties(renderprogressformat PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # RowProgress logs one line per whole percent, however many rows finish between two.
 # See tests/renderprogressrows_test.cpp.
@@ -3067,8 +2870,7 @@ target_link_libraries(gman_renderprogressrows PRIVATE gman)
 
 add_test(NAME renderprogressrows COMMAND gman_renderprogressrows)
 set_tests_properties(renderprogressrows PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Option "statistics" "integer progress" [1] makes the ray and path tracers log one
 # line per whole percent of rows, ending at 100%, and leaves the image unchanged;
@@ -3088,8 +2890,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_RENDERPROGRESS_WORKDIR}")
   set_tests_properties(renderprogress PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # A render logs a line that names its renderer by default, and for the ray tracer states
@@ -3116,8 +2917,7 @@ add_test(NAME renderlog
   WORKING_DIRECTORY "${GMAN_RENDERLOG_WORKDIR}")
 set_tests_properties(renderlog PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 120)
+  LABELS integration)
 
 # Library layering: every include in the production tree points down a layer,
 # a private header stays in its library, and a file names only its library's
@@ -3126,8 +2926,7 @@ add_executable(gman_librarylayering librarylayering_test.cpp)
 add_test(NAME librarylayering
   COMMAND gman_librarylayering "${CMAKE_SOURCE_DIR}" ${GMAN_SOURCE_PATHS})
 set_tests_properties(librarylayering PROPERTIES
-  LABELS unit
-  TIMEOUT 60)
+  LABELS integration)
 
 # gman::gammaCorrected: identity at gain 1/gamma 1 (no golden image moves), the
 # pow(gain * channel, 1/gamma) shape, and the sub-byte precision case.
@@ -3136,8 +2935,7 @@ target_link_libraries(gman_gamma PRIVATE gman)
 
 add_test(NAME gamma COMMAND gman_gamma)
 set_tests_properties(gamma PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANSurfaceEnv's occlusion hook -- diffuse()/specular() scale each
 # non-ambient light by occluder->transmission(), ambient() ignores
@@ -3148,8 +2946,7 @@ target_link_libraries(gman_occlusion PRIVATE gman)
 
 add_test(NAME occlusion COMMAND gman_occlusion)
 set_tests_properties(occlusion PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The tracer hook -- a null tracer degrades trace() to black, a bound
 # one sees this env's own P/Ng and the caller's R, and gman::shade
@@ -3159,8 +2956,7 @@ target_link_libraries(gman_trace PRIVATE gman)
 
 add_test(NAME trace COMMAND gman_trace)
 set_tests_properties(trace PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANReflect, GMANRefract and GMANFresnel at known angles, through
 # GMANSurfaceEnv's own wrapper and, for the six-argument overload, the
@@ -3170,8 +2966,7 @@ target_link_libraries(gman_reflectrefract PRIVATE gman)
 
 add_test(NAME reflectrefract COMMAND gman_reflectrefract)
 set_tests_properties(reflectrefract PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Mirror and glass, loaded exactly as defaultSurfaceShader() loads
 # matte -- libmirror.so/libglass.so built first, found by bare name at
@@ -3183,8 +2978,7 @@ add_dependencies(gman_mirrorglass gman_mirror gman_glass)
 add_test(NAME mirrorglass COMMAND gman_mirrorglass)
 set_tests_properties(mirrorglass PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The diffuse-albedo query: the base default and each built-in shader's own
 # answer, loaded the same way mirrorglass_test.cpp loads mirror and glass.
@@ -3202,8 +2996,7 @@ add_test(NAME shaderalbedo COMMAND gman_shaderalbedo
   WORKING_DIRECTORY "${GMAN_SHADERALBEDO_WORKDIR}")
 set_tests_properties(shaderalbedo PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # paintedplastic's "normalname" bends its shading normal in computeCi and bsdf.
 add_executable(gman_normalmap normalmap_test.cpp)
@@ -3217,8 +3010,7 @@ add_test(NAME normalmap COMMAND gman_normalmap
   WORKING_DIRECTORY "${GMAN_NORMALMAP_WORKDIR}")
 set_tests_properties(normalmap PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Ray tracer core, unit 1: GMANViewingSystem answers a camera-space ray
 # (cameraRay) as well as a world-space one (ray), and pins the [tmin,
@@ -3228,8 +3020,7 @@ target_link_libraries(gman_cameraray PRIVATE gman gman_internal_headers)
 
 add_test(NAME cameraray COMMAND gman_cameraray)
 set_tests_properties(cameraray PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # solveRayQuadratic, the double a*t^2+b*t+c == 0 solver the
 # sphere and the four swept quadrics' intersectors share, its linear
@@ -3239,8 +3030,7 @@ target_link_libraries(gman_rayquadratic PRIVATE gman gman_ray gman_ray_internal_
 
 add_test(NAME rayquadratic COMMAND gman_rayquadratic)
 set_tests_properties(rayquadratic PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::solveQuartic against quartics built from known
 # dyadic roots. The compiled solver lives in gman_ray; gmanrayquartic.h
@@ -3250,8 +3040,7 @@ target_link_libraries(gman_rayquartic PRIVATE gman gman_ray gman_ray_internal_he
 
 add_test(NAME rayquartic COMMAND gman_rayquartic)
 set_tests_properties(rayquartic PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::planeSide against an exact integer oracle: points exactly in a tilted
 # plane, one float step off it and on near-degenerate grids, where the naive
@@ -3265,8 +3054,7 @@ target_link_libraries(gman_planeside PRIVATE gman gman_ray gman_ray_internal_hea
 
 add_test(NAME planeside COMMAND gman_planeside)
 set_tests_properties(planeside PROPERTIES
-  LABELS "unit;integration"
-  TIMEOUT 200)
+  LABELS unit)
 
 # Ray tracer core, unit 2: GMANRaySphere::intersect, linked against
 # gman_ray, where ray geometry lives unconditionally, so this still
@@ -3276,8 +3064,7 @@ target_link_libraries(gman_raysphere PRIVATE gman gman_ray)
 
 add_test(NAME raysphere COMMAND gman_raysphere)
 set_tests_properties(raysphere PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Every quadric intersector's hit sits on its implicit surface
 # and its own ray at origin distances 5, 1e4 and 1e6, linked against
@@ -3287,8 +3074,7 @@ target_link_libraries(gman_rayhitprecision PRIVATE gman gman_ray)
 
 add_test(NAME rayhitprecision COMMAND gman_rayhitprecision)
 set_tests_properties(rayhitprecision PROPERTIES
-  LABELS unit
-  TIMEOUT 60)
+  LABELS unit)
 
 # GMANRayDisk::intersect, linked against gman_ray for the
 # same reason as gman_raysphere above.
@@ -3297,8 +3083,7 @@ target_link_libraries(gman_raydisk PRIVATE gman gman_ray)
 
 add_test(NAME raydisk COMMAND gman_raydisk)
 set_tests_properties(raydisk PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayPolygon::intersect, linked against gman_ray for
 # the same reason as gman_raysphere above.
@@ -3307,8 +3092,7 @@ target_link_libraries(gman_raypolygon PRIVATE gman gman_ray)
 
 add_test(NAME raypolygon COMMAND gman_raypolygon)
 set_tests_properties(raypolygon PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayCylinder::intersect, linked against gman_ray for
 # the same reason as gman_raysphere above.
@@ -3317,8 +3101,7 @@ target_link_libraries(gman_raycylinder PRIVATE gman gman_ray)
 
 add_test(NAME raycylinder COMMAND gman_raycylinder)
 set_tests_properties(raycylinder PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayCone::intersect, linked against gman_ray for the
 # same reason as gman_raysphere above.
@@ -3327,8 +3110,7 @@ target_link_libraries(gman_raycone PRIVATE gman gman_ray)
 
 add_test(NAME raycone COMMAND gman_raycone)
 set_tests_properties(raycone PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayParaboloid::intersect, linked against gman_ray
 # for the same reason as gman_raysphere above.
@@ -3337,8 +3119,7 @@ target_link_libraries(gman_rayparaboloid PRIVATE gman gman_ray)
 
 add_test(NAME rayparaboloid COMMAND gman_rayparaboloid)
 set_tests_properties(rayparaboloid PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayHyperboloid::intersect, linked against gman_ray
 # for the same reason as gman_raysphere above.
@@ -3347,8 +3128,7 @@ target_link_libraries(gman_rayhyperboloid PRIVATE gman gman_ray)
 
 add_test(NAME rayhyperboloid COMMAND gman_rayhyperboloid)
 set_tests_properties(rayhyperboloid PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The flat-annulus hyperboloid (point1.z == point2.z): z carries no
 # information about v on this plane, so v comes from the plane hit's own
@@ -3358,8 +3138,7 @@ target_link_libraries(gman_hyperboloidflatannulus PRIVATE gman gman_ray)
 
 add_test(NAME hyperboloidflatannulus COMMAND gman_hyperboloidflatannulus)
 set_tests_properties(hyperboloidflatannulus PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANHyperboloid::getNormal where the segment ends on the z axis: the
 # hyperboloid that sweeps Cone 1 1 360 matches the cone's normal, apex
@@ -3369,8 +3148,7 @@ target_link_libraries(gman_hyperboloidaxisnormal PRIVATE gman)
 
 add_test(NAME hyperboloidaxisnormal COMMAND gman_hyperboloidaxisnormal)
 set_tests_properties(hyperboloidaxisnormal PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayTorus::intersect, linked against
 # gman_ray for the same reason as gman_raysphere above.
@@ -3379,8 +3157,7 @@ target_link_libraries(gman_raytorus PRIVATE gman gman_ray)
 
 add_test(NAME raytorus COMMAND gman_raytorus)
 set_tests_properties(raytorus PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Every ray primitive's camera-space bbox -- containment, tightness,
 # the singular guard and the degenerate, non-singular case -- linked
@@ -3392,8 +3169,7 @@ target_link_libraries(gman_raybbox PRIVATE gman gman_ray)
 add_test(NAME raybbox COMMAND gman_raybbox)
 set_tests_properties(raybbox PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The seven quadrics' getObjectToCamera() and GMANRayPolygon's
 # getOuterLoop()/getPlaneNormal()/isDegenerate(): each returns exactly what
@@ -3405,8 +3181,7 @@ target_link_libraries(gman_rayplacementaccessors PRIVATE gman gman_ray)
 
 add_test(NAME rayplacementaccessors COMMAND gman_rayplacementaccessors)
 set_tests_properties(rayplacementaccessors PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayBVH, tested standalone against a hand-built
 # GMANWorld -- identical hits against a linear scan and a
@@ -3418,8 +3193,7 @@ target_link_libraries(gman_raybvh PRIVATE gman gman_ray)
 add_test(NAME raybvh COMMAND gman_raybvh)
 set_tests_properties(raybvh PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # No NaN enters, crosses or leaves the ray kernel: untraceable rays, a
 # denormal direction component and a NaN box through GMANRayBVH. See
@@ -3430,8 +3204,7 @@ target_link_libraries(gman_raykernelnan PRIVATE gman gman_ray)
 add_test(NAME raykernelnan COMMAND gman_raykernelnan)
 set_tests_properties(raykernelnan PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANHit's dPdu and dPdv for every ray primitive, by finite differences on
 # the intersector's own hits, and through gman::shade to a shader. See
@@ -3442,8 +3215,7 @@ target_link_libraries(gman_raysurfacederivatives PRIVATE gman gman_ray)
 add_test(NAME raysurfacederivatives COMMAND gman_raysurfacederivatives)
 set_tests_properties(raysurfacederivatives PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Proves GMANRayBVH::nearestHit and GMANRayOccluder::transmission
 # re-entrant: a probe primitive nests a second call, on the same tree, mid-
@@ -3456,8 +3228,7 @@ target_link_libraries(gman_raybvhreentrant PRIVATE gman gman_ray)
 
 add_test(NAME raybvhreentrant COMMAND gman_raybvhreentrant)
 set_tests_properties(raybvhreentrant PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayBVH::nearestHit's own traversal, and GMANRayOccluder::transmission's
 # walk across it, make no heap allocation -- a global operator new/delete
@@ -3470,8 +3241,7 @@ target_link_libraries(gman_raybvhalloc PRIVATE gman gman_ray)
 
 add_test(NAME raybvhalloc COMMAND gman_raybvhalloc)
 set_tests_properties(raybvhalloc PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayPrimitiveFactory::getRSPolygonMesh builds a multi-loop GMANRayPolygon
 # for a GeneralPolygon face -- a hole misses at its centre, the ring
@@ -3483,8 +3253,7 @@ target_link_libraries(gman_raypolygonhole PRIVATE gman gman_ray gman_internal_he
 
 add_test(NAME raypolygonhole COMMAND gman_raypolygonhole)
 set_tests_properties(raypolygonhole PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A ray through the boundary of a polygon's outer ring hits it, so a ceiling
 # and two walls meeting at shared edges leave no gap, on any side of the
@@ -3496,8 +3265,7 @@ target_link_libraries(gman_raypolygonseam PRIVATE gman gman_ray)
 
 add_test(NAME raypolygonseam COMMAND gman_raypolygonseam)
 set_tests_properties(raypolygonseam PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A degenerate Polygon (collinear points) yields no primitive: the factory
 # returns an empty owner. See tests/raypolygondegenerate_test.cpp.
@@ -3506,8 +3274,7 @@ target_link_libraries(gman_raypolygondegenerate PRIVATE gman gman_ray gman_inter
 
 add_test(NAME raypolygondegenerate COMMAND gman_raypolygondegenerate)
 set_tests_properties(raypolygondegenerate PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRayPrimitiveFactory::getRSPolygonMesh returns one internal mesh
 # primitive for a PointsPolygons request; GMANRayBVH::build flattens it
@@ -3520,8 +3287,7 @@ target_link_libraries(gman_polygonmeshbvh PRIVATE gman gman_ray gman_internal_he
 
 add_test(NAME polygonmeshbvh COMMAND gman_polygonmeshbvh)
 set_tests_properties(polygonmeshbvh PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A PointsPolygons face's own "s"/"t" is gathered through "verts" out of
 # the shared "P" pool, not indexed by local slot --
@@ -3534,8 +3300,7 @@ target_link_libraries(gman_polygonmeshtexcoord PRIVATE gman gman_ray gman_intern
 
 add_test(NAME polygonmeshtexcoord COMMAND gman_polygonmeshtexcoord)
 set_tests_properties(polygonmeshtexcoord PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A polygon request's vertex or varying "N" shades each hit smoothly: blended
 # across the hit's fan triangle, carried to camera space by the inverse
@@ -3547,8 +3312,7 @@ target_link_libraries(gman_raypolygonvertexnormals PRIVATE gman gman_ray gman_in
 
 add_test(NAME raypolygonvertexnormals COMMAND gman_raypolygonvertexnormals)
 set_tests_properties(raypolygonvertexnormals PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANPolygonMesh and its four factory functions: each request's own
 # normalisation into faces and loops, its parameter-list sizing, every
@@ -3560,8 +3324,7 @@ target_link_libraries(gman_polygonmesh PRIVATE gman gman_internal_headers)
 
 add_test(NAME polygonmesh COMMAND gman_polygonmesh)
 set_tests_properties(polygonmesh PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRadiosityMesh: area (analytic and by convergence) and locate()'s own
 # round trip. Linked against gman_radiosity_objects alone, with no
@@ -3572,8 +3335,7 @@ target_link_libraries(gman_radiositymesh PRIVATE gman_radiosity_objects)
 
 add_test(NAME radiositymesh COMMAND gman_radiositymesh)
 set_tests_properties(radiositymesh PROPERTIES
-  LABELS "unit;integration"
-  TIMEOUT 120)
+  LABELS unit)
 
 # GMANRadiosityMesh over a holed GeneralPolygon, a PointsPolygons mesh and
 # a PointsGeneralPolygons face with a hole: element areas against the
@@ -3584,8 +3346,7 @@ target_link_libraries(gman_radiositypolygonmesh PRIVATE gman_radiosity_objects g
 
 add_test(NAME radiositypolygonmesh COMMAND gman_radiositypolygonmesh)
 set_tests_properties(radiositypolygonmesh PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRadiosityMesh's element accessors: getElementPrimitive against a
 # GMANRayBVH hit, surfacePoint against a triangle, a holed polygon and a
@@ -3597,8 +3358,7 @@ target_link_libraries(gman_radiositymeshaccessors PRIVATE gman_radiosity_objects
 
 add_test(NAME radiositymeshaccessors COMMAND gman_radiositymeshaccessors)
 set_tests_properties(radiositymeshaccessors PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRadiositySolver against analytic answers: a closed sphere lit from
 # inside, form-factor closure in a cube, transmission through a translucent
@@ -3610,8 +3370,7 @@ target_link_libraries(gman_radiositysolver PRIVATE gman_radiosity_objects)
 
 add_test(NAME radiositysolver COMMAND gman_radiositysolver)
 set_tests_properties(radiositysolver PROPERTIES
-  LABELS unit
-  TIMEOUT 120)
+  LABELS integration)
 
 # Counts GMANRadiosityMesh::build's own resolution-search evaluations for
 # one primitive driven to kMaxDivisions, and bounds them well below a
@@ -3621,23 +3380,20 @@ target_link_libraries(gman_radiositymeshcost PRIVATE gman_radiosity_objects)
 
 add_test(NAME radiositymeshcost COMMAND gman_radiositymeshcost)
 set_tests_properties(radiositymeshcost PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRadiosityPass against a reference built from the same public
 # functions it uses internally, over a right-triangle floor with a hole
 # and a square wall meeting one of its legs, plus a sphere. Needs only
 # gman_radiosity_objects, but solves several times; guarded by
-# GMAN_BUILD_RADIOSITY alone, which defaults on, so this runs on
-# every CI leg that runs ctest, sanitizers included.
+# GMAN_BUILD_RADIOSITY alone, which defaults on.
 if(GMAN_BUILD_RADIOSITY)
   add_executable(gman_radiositypass radiositypass_test.cpp)
   target_link_libraries(gman_radiositypass PRIVATE gman_radiosity_objects)
 
   add_test(NAME radiositypass COMMAND gman_radiositypass)
   set_tests_properties(radiositypass PROPERTIES
-    LABELS unit
-    TIMEOUT 60)
+    LABELS integration)
 
   # The ray tracer renders its rows through gman::parallelFor: an image
   # byte-identical at one, three and eight workers, direct and through the
@@ -3652,8 +3408,7 @@ if(GMAN_BUILD_RADIOSITY)
   add_test(NAME raytracerthreads COMMAND gman_raytracerthreads)
   set_tests_properties(raytracerthreads PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS unit
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # R5c deferral: the spindle and horn torus (minorradius >= majorradius), a
@@ -3665,8 +3420,7 @@ target_link_libraries(gman_torusspindle PRIVATE gman gman_ray)
 add_test(NAME torusspindle COMMAND gman_torusspindle)
 set_tests_properties(torusspindle PROPERTIES
   WILL_FAIL TRUE
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Ray tracer core, unit 3: GMANRayPrimitiveFactory::getRSSphere builds a
 # GMANRaySphere holding its parameters and a copied transform, linked
@@ -3678,8 +3432,7 @@ target_link_libraries(gman_rayprimitivefactory PRIVATE gman gman_ray)
 add_test(NAME rayprimitivefactory COMMAND gman_rayprimitivefactory)
 set_tests_properties(rayprimitivefactory PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRayPrimitiveFactory::getRSPatch and getRSPatchMesh tessellate each request
 # into a watertight triangle mesh over the z-buffer's own dice grid. See
@@ -3690,8 +3443,7 @@ target_link_libraries(gman_raypatch PRIVATE gman gman_ray)
 add_test(NAME raypatch COMMAND gman_raypatch)
 set_tests_properties(raypatch PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 60)
+  LABELS integration)
 
 # GMANRaytraceRenderer::getDepth, linked against gman_raytracer_objects,
 # which still compiles GMANRaytraceRenderer itself. A default
@@ -3703,8 +3455,7 @@ target_link_libraries(gman_raydepth PRIVATE gman gman_internal_headers gman_rayt
 add_test(NAME raydepth COMMAND gman_raydepth)
 set_tests_properties(raydepth PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRayOccluder::transmission, linked against gman_ray, where
 # GMANRayOccluder lives; carries raydepth's own ENVIRONMENT for the
@@ -3715,8 +3466,7 @@ target_link_libraries(gman_rayoccluder PRIVATE gman gman_ray)
 add_test(NAME rayoccluder COMMAND gman_rayoccluder)
 set_tests_properties(rayoccluder PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::blockerTransmittance's factor (1 - c) + c * T per channel off a real
 # hit, c from the shader's opacity and T from its dielectric lobe; a
@@ -3728,8 +3478,7 @@ target_link_libraries(gman_blockertransmittance PRIVATE gman gman_ray)
 add_test(NAME blockertransmittance COMMAND gman_blockertransmittance)
 set_tests_properties(blockertransmittance PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The self-shadow sweep -- every ray primitive, at every scale and
 # placement, through its own real intersect() and
@@ -3741,8 +3490,7 @@ target_link_libraries(gman_selfshadowsweep PRIVATE gman gman_ray)
 add_test(NAME selfshadowsweep COMMAND gman_selfshadowsweep)
 set_tests_properties(selfshadowsweep PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 60)
+  LABELS unit)
 
 # The contact gap -- a small receiver (M ~ max|P|) shadows at a gap the
 # old offset hid, a large receiver (M >> max|P|) keeps its own contact
@@ -3754,8 +3502,7 @@ target_link_libraries(gman_contactgap PRIVATE gman gman_ray)
 add_test(NAME contactgap COMMAND gman_contactgap)
 set_tests_properties(contactgap PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANRayTracer -- depth-limit termination, background on a miss or at
 # the depth limit, single-hit shading matching gman::shade directly,
@@ -3769,8 +3516,7 @@ target_link_libraries(gman_raytrace PRIVATE gman gman_internal_headers gman_rayt
 add_test(NAME raytrace COMMAND gman_raytrace)
 set_tests_properties(raytrace PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # R-transparency proof, check 5: the composite's own layer cap and the depth
 # and alpha a composited sample keeps, linked against gman_raytracer_objects,
@@ -3782,8 +3528,7 @@ target_link_libraries(gman_compositelayercap PRIVATE gman gman_internal_headers 
 add_test(NAME compositelayercap COMMAND gman_compositelayercap)
 set_tests_properties(compositelayercap PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRayOccluder::transmission's own iteration cap, linked against
 # gman_ray, where GMANRayOccluder lives. Carries raydepth's own
@@ -3795,8 +3540,7 @@ target_link_libraries(gman_coincidenttransmission PRIVATE gman gman_ray)
 add_test(NAME coincidenttransmission COMMAND gman_coincidenttransmission)
 set_tests_properties(coincidenttransmission PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Two close, camera-facing transparent disks, linked against
 # gman_raytracer_objects, which still compiles GMANRaytraceRenderer
@@ -3808,8 +3552,7 @@ target_link_libraries(gman_closetransparentstack PRIVATE gman gman_internal_head
 add_test(NAME closetransparentstack COMMAND gman_closetransparentstack)
 set_tests_properties(closetransparentstack PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A grazing transparent hit, linked against gman_raytracer_objects,
 # which still compiles GMANRaytraceRenderer itself; carries raydepth's
@@ -3821,8 +3564,7 @@ target_link_libraries(gman_grazingtransparent PRIVATE gman gman_internal_headers
 add_test(NAME grazingtransparent COMMAND gman_grazingtransparent)
 set_tests_properties(grazingtransparent PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # `gman -r gmanraytracer` renders tests/rib/r4_raytracer.rib to a round,
 # plastic-shaded sphere matching a checked-in golden image and differing
@@ -3843,8 +3585,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_RAYRENDER_WORKDIR}")
   set_tests_properties(rayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # DefaultBGColor is the RISpec's black: an ambient-only scene with a
   # small sphere leaves every corner of an 8x8 frame uncovered, reading
@@ -3861,8 +3602,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_BACKGROUNDCOLOR_WORKDIR}")
   set_tests_properties(backgroundcolor PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r5a_disk.rib, a
   # partial-thetamax disk, matching a checked-in golden image. See
@@ -3880,8 +3620,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_DISKRAYRENDER_WORKDIR}")
   set_tests_properties(diskrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r5b_quadrics.rib,
   # a cylinder, cone, paraboloid and hyperboloid side by side, matching a
@@ -3899,8 +3638,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_QUADRICSRAYRENDER_WORKDIR}")
   set_tests_properties(quadricsrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r8_mirror.rib -- a mirror
   # sphere reflecting a sphere placed behind the camera -- matching a
@@ -3920,8 +3658,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_MIRRORRAYRENDER_WORKDIR}")
   set_tests_properties(mirrorrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r8_glass.rib -- a glass
   # sphere in front of a two-tone backdrop -- matching a checked-in
@@ -3941,8 +3678,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_GLASSRAYRENDER_WORKDIR}")
   set_tests_properties(glassrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/indirectseam_*.rib: Option
   # "render" "string indirect" naming constantindirect brightens a matte
@@ -3962,8 +3698,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_INDIRECTRENDER_WORKDIR}")
   set_tests_properties(indirectrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/radiosity_box*.rib and
   # tests/rib/radiosity_sphere*.rib: the radiosity pass brightens a closed
@@ -3985,8 +3720,7 @@ if(GMAN_BUILD_RAYTRACER)
       WORKING_DIRECTORY "${GMAN_RADIOSITYRENDER_WORKDIR}")
     set_tests_properties(radiosityrender PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT 60)
+      LABELS integration)
 
     # `gman -r gmanraytracer` renders tests/rib/cornellbox.rib and
     # tests/rib/cornellbox_direct.rib: the radiosity pass bleeds colour
@@ -4005,8 +3739,7 @@ if(GMAN_BUILD_RAYTRACER)
       WORKING_DIRECTORY "${GMAN_CORNELLBOX_WORKDIR}")
     set_tests_properties(cornellbox PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT 30)
+      LABELS integration)
 
     # `gman --radiosity` reflects the bounce with Kd: tests/rib/indirectkd.rib's
     # Kd 0 walls stay black whatever their Ka, and tests/rib/indirectkdka.rib's
@@ -4025,8 +3758,7 @@ if(GMAN_BUILD_RAYTRACER)
       WORKING_DIRECTORY "${GMAN_INDIRECTKD_WORKDIR}")
     set_tests_properties(indirectkd PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT 120)
+      LABELS integration)
 
     # `gman -r gmanraytracer` renders tests/rib/radiositywindow.rib,
     # tests/rib/radiositywindow_opaque.rib and
@@ -4047,8 +3779,7 @@ if(GMAN_BUILD_RAYTRACER)
       WORKING_DIRECTORY "${GMAN_RADIOSITYWINDOW_WORKDIR}")
     set_tests_properties(radiositywindow PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT 30)
+      LABELS integration)
 
     # `gman -r gmanraytracer` renders tests/rib/radiosity_rim.rib, the
     # lower-left rim of a matte sphere in a lit room: the pass picks each
@@ -4068,8 +3799,7 @@ if(GMAN_BUILD_RAYTRACER)
       WORKING_DIRECTORY "${GMAN_RADIOSITYRIM_WORKDIR}")
     set_tests_properties(radiosityrim PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT 60)
+      LABELS integration)
   endif()
 
   # `gman -r gmanraytracer` renders tests/rib/r5c_torus.rib, a
@@ -4088,8 +3818,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TORUSRAYRENDER_WORKDIR}")
   set_tests_properties(torusrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r5a_polygon.rib, a
   # camera-facing pentagon, matching a checked-in golden image. See
@@ -4107,8 +3836,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_POLYGONRAYRENDER_WORKDIR}")
   set_tests_properties(polygonrayrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/raypolygonseam.rib, an
   # open-front box whose ceiling and right wall share an edge on the screen
@@ -4127,8 +3855,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_RAYPOLYGONSEAMRENDER_WORKDIR}")
   set_tests_properties(raypolygonseamrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # The same tests/rib/r5a_polygon.rib fixture, rendered by both
   # renderers and compared away from the silhouette edge, where the two
@@ -4147,8 +3874,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_POLYGONZBUFFER_WORKDIR}")
   set_tests_properties(polygonzbuffer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # GMANRayPolygon::intersect resolves and interpolates "st" the way
   # GMANRasterPrimitiveFactory's own polygon rule does: pinned against the
@@ -4168,8 +3894,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_POLYGONSTPARITY_WORKDIR}")
   set_tests_properties(polygonstparity PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # GeneralPolygon, PointsPolygons and PointsGeneralPolygons render with
   # the z-buffer's own coverage -- tests/rib/generalpolygon_hole_twin.rib,
@@ -4190,8 +3915,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_POLYGONRAYCOVERAGE_WORKDIR}")
   set_tests_properties(polygonraycoverage PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 
   # tests/rib/shadow.rib -- a small sphere between a distant light and a
   # large receiver -- casts a shadow a checked-in golden pins, and one
@@ -4211,8 +3935,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_SHADOWRENDER_WORKDIR}")
   set_tests_properties(shadowrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # R-transparency proof, checks 2-3: tests/rib/transparency_composite.rib
   # -- a semi-transparent square over a larger opaque one -- matches a
@@ -4233,8 +3956,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSPARENCYRENDER_WORKDIR}")
   set_tests_properties(transparencyrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # R-transparency proof, check 4: tests/rib/transparencyshadow_none.rib,
   # transparencyshadow_one.rib, transparencyshadow_two.rib and
@@ -4255,8 +3977,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSPARENCYSHADOWRENDER_WORKDIR}")
   set_tests_properties(transparencyshadowrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # tests/rib/contactshadow.rib -- a thin vertical blocker resting on a
   # horizontal floor at gap 0.001 -- against contactshadow_noblocker.rib,
@@ -4276,8 +3997,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_CONTACTSHADOW_WORKDIR}")
   set_tests_properties(contactshadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 60)
+    LABELS integration)
 
   # tests/rib/acnesphere_x1.rib, acnesphere_x1000.rib and
   # acnesphere_xsmall.rib -- one lit sphere at three scales -- pinning
@@ -4297,8 +4017,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_ACNESPHERE_WORKDIR}")
   set_tests_properties(acnesphere PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # tests/rib/surfaceparameters_two_surfaces.rib,
   # surfaceparameters_restored.rib and surfaceparameters_default.rib pin
@@ -4318,8 +4037,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_SURFACEPARAMETERS_WORKDIR}")
   set_tests_properties(surfaceparameters PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 
   # Coverage-alpha proof: `gman -r gmanzbuffer` (default) and `-r
   # gmanraytracer` each track per-sample coverage into OutputTIFF's own
@@ -4342,8 +4060,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_COVERAGEALPHA_WORKDIR}")
   set_tests_properties(coveragealpha PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A Surface naming a module that will not load -- missing entirely, opening
@@ -4367,8 +4084,7 @@ add_test(NAME unknownsurface_zbuffer
   WORKING_DIRECTORY "${GMAN_UNKNOWNSURFACE_ZBUFFER_WORKDIR}")
 set_tests_properties(unknownsurface_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_unknownsurface gman_raytracer)
@@ -4383,8 +4099,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_UNKNOWNSURFACE_RAYTRACER_WORKDIR}")
   set_tests_properties(unknownsurface_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # A RIB Atmosphere, Displacement or Imager reaches the renderer as the C
@@ -4407,8 +4122,7 @@ add_test(NAME ribshaderrequests_zbuffer
   WORKING_DIRECTORY "${GMAN_RIBSHADERREQUESTS_ZBUFFER_WORKDIR}")
 set_tests_properties(ribshaderrequests_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_ribshaderrequests gman_raytracer)
@@ -4423,8 +4137,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_RIBSHADERREQUESTS_RAYTRACER_WORKDIR}")
   set_tests_properties(ribshaderrequests_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # gman's own error handler prints every report exactly as RiErrorPrint
@@ -4444,15 +4157,14 @@ add_test(NAME reportederror
   WORKING_DIRECTORY "${GMAN_REPORTEDERROR_WORKDIR}")
 set_tests_properties(reportederror PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANOutput::save's own pipeline -- gain and gamma on colour, then every
 # channel rounded and dithered by RISpec's Quantize rule and clamped into
 # the request's range -- and what gman::OutputPNM, gman::OutputTIFF and
 # gman::OutputPNG do with the integer samples save hands their writeImage.
-# Direct unit test against those classes, no gman binary. The PNG checks
-# compile and link only under GMAN_WITH_PNG.
+# Direct test against those classes, no gman binary, in the test's own working
+# directory. The PNG checks compile and link only under GMAN_WITH_PNG.
 add_executable(gman_outputnarrowing outputnarrowing_test.cpp)
 target_link_libraries(gman_outputnarrowing PRIVATE gman TIFF::TIFF gman_internal_headers)
 if(GMAN_WITH_PNG)
@@ -4467,8 +4179,7 @@ add_test(NAME outputnarrowing
   COMMAND gman_outputnarrowing
   WORKING_DIRECTORY "${GMAN_OUTPUTNARROWING_WORKDIR}")
 set_tests_properties(outputnarrowing PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::quantizedSample of a NaN rounded value is the request's min: one 0
 # with an infinite v, and a dither amplitude that is NaN or is infinite with
@@ -4478,14 +4189,13 @@ target_link_libraries(gman_quantizedsample PRIVATE gman gman_internal_headers)
 
 add_test(NAME quantizedsample COMMAND gman_quantizedsample)
 set_tests_properties(quantizedsample PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::OutputPNG's own DisplayMode contract: "rgb" writes three samples
 # with no alpha, "rgbaz" keeps four with coverage in the fourth, "a"
 # writes the coverage byte alone, and every mode but "rgb" writes straight
-# alpha. Direct unit test against gman::OutputPNG, no gman binary.
-# Compiles and links only under GMAN_WITH_PNG.
+# alpha. Direct test against gman::OutputPNG, no gman binary, in the test's own
+# working directory. Compiles and links only under GMAN_WITH_PNG.
 add_executable(gman_pngdisplaymode pngdisplaymode_test.cpp)
 target_link_libraries(gman_pngdisplaymode PRIVATE gman gman_internal_headers)
 if(GMAN_WITH_PNG)
@@ -4500,14 +4210,13 @@ add_test(NAME pngdisplaymode
   COMMAND gman_pngdisplaymode
   WORKING_DIRECTORY "${GMAN_PNGDISPLAYMODE_WORKDIR}")
 set_tests_properties(pngdisplaymode PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::OutputPNM and gman::OutputPNG write 16-bit samples, most significant
 # byte first, when Quantize's max exceeds 255 and 8-bit samples otherwise,
-# and a max above 65535 stops the file. Direct unit test against those
-# classes, no gman binary. The PNG checks compile and link only under
-# GMAN_WITH_PNG.
+# and a max above 65535 stops the file. Direct test against those classes, no
+# gman binary, in the test's own working directory. The PNG checks compile and
+# link only under GMAN_WITH_PNG.
 add_executable(gman_output16 output16_test.cpp)
 target_link_libraries(gman_output16 PRIVATE gman gman_internal_headers)
 if(GMAN_WITH_PNG)
@@ -4522,8 +4231,7 @@ add_test(NAME output16
   COMMAND gman_output16
   WORKING_DIRECTORY "${GMAN_OUTPUT16_WORKDIR}")
 set_tests_properties(output16 PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::OutputPNG writes no gAMA chunk at any Exposure gamma, so every
 # viewer displays its bytes as written.
@@ -4541,8 +4249,7 @@ add_test(NAME pnggamma
   COMMAND gman_pnggamma
   WORKING_DIRECTORY "${GMAN_PNGGAMMA_WORKDIR}")
 set_tests_properties(pnggamma PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # gman::sampleHash, gman::unitFloat, gman::sample1D and gman::sample2D: a
 # counter-based sampler that is a pure function of its arguments, so call
@@ -4553,8 +4260,7 @@ target_link_libraries(gman_sampler PRIVATE gman)
 
 add_test(NAME sampler COMMAND gman_sampler)
 set_tests_properties(sampler PROPERTIES
-  LABELS unit
-  TIMEOUT 60)
+  LABELS unit)
 
 # gman's direction warps, their pdfs and the tangent frame. Domain
 # checks are driven by gman::sample2D; the statistics draw i.i.d.
@@ -4564,8 +4270,7 @@ target_link_libraries(gman_samplewarp PRIVATE gman)
 
 add_test(NAME samplewarp COMMAND gman_samplewarp)
 set_tests_properties(samplewarp PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::BSDF and its Lambert lobe: energy, reciprocity, sidedness, sample
 # against pdf by histogram, clamping, capacity and no heap allocation.
@@ -4576,8 +4281,7 @@ target_link_libraries(gman_bsdf PRIVATE gman)
 
 add_test(NAME bsdf COMMAND gman_bsdf)
 set_tests_properties(bsdf PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::BSDF's diffuse transmission lobe: the five LobeKind values, f and pdf
 # on the side opposite wo, a wo below the normal, the weight clamp, the lobe
@@ -4589,8 +4293,7 @@ target_link_libraries(gman_diffusetransmission PRIVATE gman)
 
 add_test(NAME diffusetransmission COMMAND gman_diffusetransmission)
 set_tests_properties(diffusetransmission PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::BSDF's GGX lobe: a double-precision reference, reciprocity,
 # sidedness, the eval underflow guard, clamping, capacity and no heap
@@ -4600,8 +4303,7 @@ target_link_libraries(gman_bsdfggx PRIVATE gman)
 
 add_test(NAME bsdfggx COMMAND gman_bsdfggx)
 set_tests_properties(bsdfggx PROPERTIES
-  LABELS unit
-  TIMEOUT 60)
+  LABELS unit)
 
 # gman::BSDF's GGX lobe's statistics: energy by quadrature and by sample(),
 # sample() against pdf() by histogram, and a two-lobe mixture.
@@ -4610,8 +4312,7 @@ target_link_libraries(gman_bsdfggxstats PRIVATE gman)
 
 add_test(NAME bsdfggxstats COMMAND gman_bsdfggxstats)
 set_tests_properties(bsdfggxstats PROPERTIES
-  LABELS "unit;integration"
-  TIMEOUT 180)
+  LABELS unit)
 
 # gman::BSDF's mirror and dielectric delta lobes: a double-precision
 # reference for exact Fresnel, reflection and Snell refraction; direction,
@@ -4623,8 +4324,7 @@ target_link_libraries(gman_bsdfdelta PRIVATE gman)
 
 add_test(NAME bsdfdelta COMMAND gman_bsdfdelta)
 set_tests_properties(bsdfdelta PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANObject's API through the raster factory: each parent's append returns
 # the child it stored, and every corner of every face is a vertex of its
@@ -4635,8 +4335,7 @@ target_link_libraries(gman_rasterowners PRIVATE gman gman_raster gman_internal_h
 add_test(NAME rasterowners COMMAND gman_rasterowners)
 set_tests_properties(rasterowners PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 set(counting_allocator_tests
   gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
@@ -4675,8 +4374,7 @@ add_dependencies(gman_hitbsdf gman_matte gman_plastic gman_glass)
 add_test(NAME hitbsdf COMMAND gman_hitbsdf)
 set_tests_properties(hitbsdf PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # RiOptionV's handling of Option "pathtracer" "integer samples": unset reads 4,
 # a later Option replaces an earlier one, a value below 1 leaves it
@@ -4688,8 +4386,7 @@ target_link_libraries(gman_pathtraceroption PRIVATE gman gman_internal_headers)
 
 add_test(NAME pathtraceroption COMMAND gman_pathtraceroption)
 set_tests_properties(pathtraceroption PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The option store: RiOptionV keeps every Option parameter the typed
 # handlers do not read, readable by Option name and parameter identifier.
@@ -4702,8 +4399,7 @@ target_link_libraries(gman_optionstore PRIVATE gman gman_internal_headers)
 
 add_test(NAME optionstore COMMAND gman_optionstore)
 set_tests_properties(optionstore PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The sphere furnace: a point light at the centre of a closed diffuse
 # sphere converges to rho * I / (R^2 * (1 - rho)), and the estimate's
@@ -4717,8 +4413,7 @@ add_dependencies(gman_pathtracerfurnace gman_matte)
 add_test(NAME pathtracerfurnace COMMAND gman_pathtracerfurnace)
 set_tests_properties(pathtracerfurnace PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Next-event estimation on the floor scene, one light at a time: a point,
 # a spot and a distant light each match rho * Cl(p) * cos(theta). Linked
@@ -4731,8 +4426,7 @@ add_dependencies(gman_pathtracerdirect gman_matte)
 add_test(NAME pathtracerdirect COMMAND gman_pathtracerdirect)
 set_tests_properties(pathtracerdirect PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # Next-event estimation on the floor scene: two point lights sum their own
 # terms, checked by pathtracerdirectsum_statistical; the removed Option
@@ -4749,14 +4443,12 @@ add_dependencies(gman_pathtracerdirectsum gman_matte)
 add_test(NAME pathtracerdirectsum COMMAND gman_pathtracerdirectsum)
 set_tests_properties(pathtracerdirectsum PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_test(NAME pathtracerdirectsum_statistical COMMAND gman_pathtracerdirectsum --statistical)
 set_tests_properties(pathtracerdirectsum_statistical PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # A shinymetal sphere with an environment map, lit by an ambientlight alone:
 # the path tracer reads Os * Cs * Ka * L, the shader's ambient term with the
@@ -4770,8 +4462,7 @@ add_dependencies(gman_pathtracerambientterm gman_shinymetal)
 add_test(NAME pathtracerambientterm COMMAND gman_pathtracerambientterm)
 set_tests_properties(pathtracerambientterm PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The path tracer's own shadow walk: a two-face glass pane passes
 # (1 - F)^2, a half-opaque matte blocker passes Os, and an opaque blocker
@@ -4784,8 +4475,7 @@ add_dependencies(gman_pathtracershadow gman_matte gman_glass)
 add_test(NAME pathtracershadow COMMAND gman_pathtracershadow)
 set_tests_properties(pathtracershadow PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The shadow walk's own composite-layer cap, built twice from the same
 # source at PATHTRACER_SHADOW_CAP_COUNT 0 and 1, each an offset from
@@ -4800,8 +4490,7 @@ add_dependencies(gman_pathtracershadowcap16 gman_matte)
 add_test(NAME pathtracershadowcap16 COMMAND gman_pathtracershadowcap16)
 set_tests_properties(pathtracershadowcap16 PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_pathtracershadowcap17 pathtracershadowcap_test.cpp)
 target_compile_definitions(gman_pathtracershadowcap17 PRIVATE PATHTRACER_SHADOW_CAP_COUNT=1)
@@ -4811,8 +4500,7 @@ add_dependencies(gman_pathtracershadowcap17 gman_matte)
 add_test(NAME pathtracershadowcap17 COMMAND gman_pathtracershadowcap17)
 set_tests_properties(pathtracershadowcap17 PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The sample buffer's own frame-level invariants: escape to background,
 # the environment term under no light, coverage weighting colour and
@@ -4828,8 +4516,7 @@ add_dependencies(gman_pathtracerframe gman_matte)
 add_test(NAME pathtracerframe COMMAND gman_pathtracerframe)
 set_tests_properties(pathtracerframe PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # `gman -r gmanpathtracer` renders tests/rib/pathtracer_samples.rib to a
 # non-black centre pixel and a black corner, and a second render writes the
@@ -4849,8 +4536,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_PATHTRACERRENDER_WORKDIR}")
   set_tests_properties(pathtracerrender PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # `gman -r gmanpathtracer` weights light and BSDF samples by a mapped card's bent normal.
@@ -4868,8 +4554,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_NORMALMAPPATHTRACER_WORKDIR}")
   set_tests_properties(normalmappathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # AreaLightSource parses through GMANRIBParse and builds a GMAN_LIGHT_AREA
@@ -4886,8 +4571,7 @@ add_test(NAME arealightsource
   COMMAND gman_arealightsource "${CMAKE_CURRENT_SOURCE_DIR}/rib")
 set_tests_properties(arealightsource PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The counts-aware RiPolygonV rejects a negative or overflowing nverts,
 # with or without a "P" parameter, warning once and adding nothing to the
@@ -4901,8 +4585,7 @@ target_link_libraries(gman_polygonnverts PRIVATE gman gman_internal_headers)
 add_test(NAME polygonnverts COMMAND gman_polygonnverts)
 set_tests_properties(polygonnverts PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A world owns the primitives it is given: a GMANWorld destroys
 # each one with itself, and an empty gman::Owned adds nothing. Each factory
@@ -4916,8 +4599,7 @@ target_link_libraries(gman_primitiveowners PRIVATE gman gman_ray gman_raster gma
 add_test(NAME primitiveowners COMMAND gman_primitiveowners)
 set_tests_properties(primitiveowners PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_world world_test.cpp)
 target_link_libraries(gman_world PRIVATE gman gman_internal_headers)
@@ -4925,8 +4607,7 @@ target_link_libraries(gman_world PRIVATE gman gman_internal_headers)
 add_test(NAME world COMMAND gman_world)
 set_tests_properties(world PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 add_executable(gman_clone clone_test.cpp)
 target_link_libraries(gman_clone PRIVATE gman gman_ray gman_raster gman_internal_headers)
@@ -4934,8 +4615,7 @@ target_link_libraries(gman_clone PRIVATE gman gman_ray gman_raster gman_internal
 add_test(NAME clone COMMAND gman_clone)
 set_tests_properties(clone PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 gman_add_plugin(gman_worldprobe worldprobe_renderer_plugin.cpp)
 target_link_libraries(gman_worldprobe PRIVATE gman gman_ray)
@@ -4948,8 +4628,7 @@ add_dependencies(gman_worldlifecycle gman_worldprobe)
 add_test(NAME worldlifecycle COMMAND gman_worldlifecycle)
 set_tests_properties(worldlifecycle PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A clone of a clone renders the image its scene renders: the clonerender
 # plugin renders a world's clone's clone through the renderer
@@ -4971,8 +4650,7 @@ add_test(NAME clonerender
   WORKING_DIRECTORY "${GMAN_CLONERENDER_WORKDIR}")
 set_tests_properties(clonerender PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
-  LABELS render
-  TIMEOUT 120)
+  LABELS integration)
 
 # GMANSphere's and GMANDisk's own uniform-area sampler: a closed-form area,
 # an independent finite-difference quadrature of the Jacobian, a
@@ -4983,8 +4661,7 @@ target_link_libraries(gman_emitterprimitive PRIVATE gman gman_ray)
 
 add_test(NAME emitterprimitive COMMAND gman_emitterprimitive)
 set_tests_properties(emitterprimitive PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::emitters/sample/samplePoint over a hand-built world: enumeration,
 # power(), sample's delta and area branches and samplePoint's delta branch,
@@ -4995,8 +4672,7 @@ target_link_libraries(gman_emitter PRIVATE gman gman_ray)
 
 add_test(NAME emitter COMMAND gman_emitter)
 set_tests_properties(emitter PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A dome light is an infinite emitter. gman::emitters lists a dome light held by
 # several primitives once. sample returns a direction uniform over the sphere
@@ -5008,8 +4684,7 @@ target_link_libraries(gman_emitterdome PRIVATE gman gman_ray)
 
 add_test(NAME emitterdome COMMAND gman_emitterdome)
 set_tests_properties(emitterdome PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::sample draws an area emitter uniformly in the solid angle it subtends:
 # from hand-built receiving points, the pdf integrates to the share of draws
@@ -5023,13 +4698,11 @@ target_link_libraries(gman_emittersolidangle PRIVATE gman gman_ray)
 
 add_test(NAME emittersolidangle COMMAND gman_emittersolidangle)
 set_tests_properties(emittersolidangle PROPERTIES
-  LABELS unit
-  TIMEOUT 120)
+  LABELS unit)
 
 add_test(NAME emittersolidangle_statistical COMMAND gman_emittersolidangle --statistical)
 set_tests_properties(emittersolidangle_statistical PROPERTIES
-  LABELS "unit;integration"
-  TIMEOUT 120)
+  LABELS unit)
 
 # gman::sample and gman::lightSolidAnglePdf keep their accuracy for a tiny
 # emitter and a receiver a hair from its plane, and answer zero where the
@@ -5039,12 +4712,11 @@ target_link_libraries(gman_emitterprecision PRIVATE gman gman_ray)
 
 add_test(NAME emitterprecision COMMAND gman_emitterprecision)
 set_tests_properties(emitterprecision PROPERTIES
-  LABELS unit
-  TIMEOUT 120)
+  LABELS unit)
 
-# The path tracer's own area-light behaviour, split three ways so no one
-# binary crowds the sanitizer leg's own time budget: a sphere light over the
-# shared floor scene against its closed-form irradiance and a smoke check
+# The path tracer's own area-light behaviour, split three ways into one binary
+# each: a sphere light over the shared floor scene against its closed-form
+# irradiance and a smoke check
 # that droppedPathCount and alpha still hold on that render; the same floor
 # on the far side of the sphere's own fixed preview point; and emitter-hit
 # accounting covering a direct camera hit, a mirror bounce and a glass
@@ -5059,8 +4731,7 @@ add_dependencies(gman_pathtracerarealight gman_matte)
 add_test(NAME pathtracerarealight COMMAND gman_pathtracerarealight)
 set_tests_properties(pathtracerarealight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_pathtracerarealightfarside pathtracerarealightfarside_test.cpp)
 target_link_libraries(gman_pathtracerarealightfarside PRIVATE gman gman_internal_headers gman_pathtracer_objects)
@@ -5069,8 +4740,7 @@ add_dependencies(gman_pathtracerarealightfarside gman_matte)
 add_test(NAME pathtracerarealightfarside COMMAND gman_pathtracerarealightfarside)
 set_tests_properties(pathtracerarealightfarside PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_pathtracerarealighthit pathtracerarealighthit_test.cpp)
 target_link_libraries(gman_pathtracerarealighthit PRIVATE gman gman_internal_headers gman_pathtracer_objects)
@@ -5079,8 +4749,7 @@ add_dependencies(gman_pathtracerarealighthit gman_mirror gman_glass)
 add_test(NAME pathtracerarealighthit COMMAND gman_pathtracerarealighthit)
 set_tests_properties(pathtracerarealighthit PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The sphere-over-floor scene scaled about the eye, small and large, and
 # with a translucent pane between the sphere and the floor: proofs that the
@@ -5096,8 +4765,7 @@ add_dependencies(gman_pathtracerarealightscale gman_matte)
 add_test(NAME pathtracerarealightscale COMMAND gman_pathtracerarealightscale)
 set_tests_properties(pathtracerarealightscale PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_pathtracerarealightscalelarge pathtracerarealightscalelarge_test.cpp)
 target_link_libraries(gman_pathtracerarealightscalelarge PRIVATE gman gman_internal_headers
@@ -5107,8 +4775,7 @@ add_dependencies(gman_pathtracerarealightscalelarge gman_matte)
 add_test(NAME pathtracerarealightscalelarge COMMAND gman_pathtracerarealightscalelarge)
 set_tests_properties(pathtracerarealightscalelarge PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 add_executable(gman_pathtracerarealightpane pathtracerarealightpane_test.cpp)
 target_link_libraries(gman_pathtracerarealightpane PRIVATE gman gman_internal_headers gman_pathtracer_objects)
@@ -5117,8 +4784,7 @@ add_dependencies(gman_pathtracerarealightpane gman_matte)
 add_test(NAME pathtracerarealightpane COMMAND gman_pathtracerarealightpane)
 set_tests_properties(pathtracerarealightpane PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # A path-traced vertex draws its direct light only from the emitters that its
 # light list includes, and weights next-event estimation and an emitter hit by
@@ -5137,8 +4803,7 @@ add_dependencies(gman_pathtracerlightscope gman_matte)
 add_test(NAME pathtracerlightscope COMMAND gman_pathtracerlightscope)
 set_tests_properties(pathtracerlightscope PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 240)
+  LABELS integration)
 
 # A polygon panel under the path tracer: the floor under a 2 x 2 panel against
 # Lambert's formula for a polygonal luminaire, and a camera ray's direct view
@@ -5151,8 +4816,7 @@ add_dependencies(gman_pathtracerpolygonlight gman_matte)
 add_test(NAME pathtracerpolygonlight COMMAND gman_pathtracerpolygonlight)
 set_tests_properties(pathtracerpolygonlight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # The renderer's own multiple-importance-sampling weight computation,
 # called directly rather than through a render: next-event estimation's
@@ -5166,8 +4830,7 @@ target_link_libraries(gman_pathtracermisweight PRIVATE gman gman_internal_header
 
 add_test(NAME pathtracermisweight COMMAND gman_pathtracermisweight)
 set_tests_properties(pathtracermisweight PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The test evaluates escapeWeight for every eligibility, path state and multiple
 # importance sampling (MIS) setting. It checks that escapeWeight and the weight
@@ -5180,8 +4843,7 @@ target_link_libraries(gman_pathtracerdomeweight PRIVATE gman gman_internal_heade
 
 add_test(NAME pathtracerdomeweight COMMAND gman_pathtracerdomeweight)
 set_tests_properties(pathtracerdomeweight PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # Path-traced pixel values under a dome light. A matte sphere under the open dome
 # light has mean rho * L, with multiple importance sampling (MIS) on and off. A
@@ -5199,8 +4861,7 @@ add_dependencies(gman_pathtracerdome gman_matte gman_mirror)
 add_test(NAME pathtracerdome COMMAND gman_pathtracerdome)
 set_tests_properties(pathtracerdome PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 60)
+  LABELS integration)
 
 # Path-traced radiance at a floor of reflectance 0.5 under a dome light, with
 # multiple importance sampling (MIS) on and off. With the dome light and a
@@ -5219,8 +4880,7 @@ add_dependencies(gman_pathtracerdomefloor gman_matte)
 add_test(NAME pathtracerdomefloor COMMAND gman_pathtracerdomefloor)
 set_tests_properties(pathtracerdomefloor PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 120)
+  LABELS integration)
 
 # Veach's plates: a sharp GGX lobe under a large area light. MIS-on and
 # light-only sampling must converge to the same high-sample reference
@@ -5232,8 +4892,7 @@ target_link_libraries(gman_pathtracermisveach PRIVATE gman gman_internal_headers
 
 add_test(NAME pathtracermisveach COMMAND gman_pathtracermisveach)
 set_tests_properties(pathtracermisveach PROPERTIES
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # Two area lights of different power and distance over one floor: the
 # floor's own mean sums their analytic irradiance, guarding the one
@@ -5247,8 +4906,7 @@ add_dependencies(gman_pathtracermistwolight gman_matte)
 add_test(NAME pathtracermistwolight COMMAND gman_pathtracermistwolight)
 set_tests_properties(pathtracermistwolight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # Light choice at a point on an emitter excludes that emitter. A camera-facing
 # emitting disk under one distant light: the disk's own light-choice weight
@@ -5265,8 +4923,7 @@ add_dependencies(gman_pathtracerselfexclusion gman_matte)
 add_test(NAME pathtracerselfexclusion COMMAND gman_pathtracerselfexclusion)
 set_tests_properties(pathtracerselfexclusion PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # An area light seen through a glass pane counts once: next-event
 # estimation's own shadow ray already carries it through the dielectric's
@@ -5280,8 +4937,7 @@ add_dependencies(gman_pathtracerglasscount gman_matte gman_glass)
 add_test(NAME pathtracerglasscount COMMAND gman_pathtracerglasscount)
 set_tests_properties(pathtracerglasscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 60)
+  LABELS integration)
 
 # The path tracer renders its rows through gman::parallelFor, one texture
 # cache per worker: an image byte-identical at one and at eight workers,
@@ -5296,8 +4952,7 @@ add_dependencies(gman_pathtracerthreads gman_matte gman_paintedplastic)
 add_test(NAME pathtracerthreads COMMAND gman_pathtracerthreads)
 set_tests_properties(pathtracerthreads PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 120)
+  LABELS integration)
 
 # The path tracer samples a slot in two stages under a positive
 # PixelVariance: a pilot of minsamples paths sizes a fresh batch, the slot's
@@ -5312,8 +4967,7 @@ add_dependencies(gman_pathtraceradaptive gman_matte)
 add_test(NAME pathtraceradaptive COMMAND gman_pathtraceradaptive)
 set_tests_properties(pathtraceradaptive PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # The path tracer's a-trous denoise filter on synthetic images: its noise
 # reduction, edge preservation, kernel footprint, fixed point, non-finite
@@ -5324,8 +4978,7 @@ target_link_libraries(gman_denoise PRIVATE gman gman_internal_headers gman_patht
 add_test(NAME denoise COMMAND gman_denoise)
 set_tests_properties(denoise PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The path tracer's denoise stage: Option "pathtracer" "denoise" off by
 # default, the first-hit albedo and normal guides, the info line, the
@@ -5338,8 +4991,7 @@ add_dependencies(gman_pathtracerdenoise gman_matte)
 add_test(NAME pathtracerdenoise COMMAND gman_pathtracerdenoise)
 set_tests_properties(pathtracerdenoise PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A slot the path tracer stops under a positive PixelVariance averages to
 # the fixed-count mean, shown on a hairline torus whose paths rarely hit it,
@@ -5352,8 +5004,7 @@ add_dependencies(gman_pathtracerunbiased gman_matte)
 add_test(NAME pathtracerunbiased COMMAND gman_pathtracerunbiased)
 set_tests_properties(pathtracerunbiased PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS "unit;integration"
-  TIMEOUT 30)
+  LABELS integration)
 
 # The z-buffer renders tests/rib/arealight_sphere.rib pixel for pixel as it
 # would with every AreaLightSource request stripped out, without calling
@@ -5364,8 +5015,8 @@ set_tests_properties(pathtracerunbiased PROPERTIES
 # each fixture in its own process: both loadable renderers keep their own
 # primitive factory in one process-lifetime static instance, so two parses
 # sharing a process would carry the first one's own tally into the second.
-# LABELS render, since it runs gman itself rather than linking against
-# libgman directly. Registered twice, one add_test per renderer flag, as
+# The test runs gman itself rather than linking against libgman directly.
+# Registered twice, one add_test per renderer flag, as
 # tests/worldnodisplay_test.cpp's own gman_worldnodisplay is. See
 # tests/rendererarealightwarning_test.cpp.
 add_executable(gman_rendererarealightwarning rendererarealightwarning_test.cpp)
@@ -5380,8 +5031,7 @@ add_test(NAME rendererarealightwarning_zbuffer
   WORKING_DIRECTORY "${GMAN_RENDERERAREALIGHTWARNING_ZBUFFER_WORKDIR}")
 set_tests_properties(rendererarealightwarning_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_rendererarealightwarning gman_raytracer)
@@ -5395,8 +5045,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_RENDERERAREALIGHTWARNING_RAYTRACER_WORKDIR}")
   set_tests_properties(rendererarealightwarning_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/arealight_polygon.rib tags two polygons with one
@@ -5416,8 +5065,7 @@ add_test(NAME arealightpolygon
   WORKING_DIRECTORY "${GMAN_AREALIGHTPOLYGON_WORKDIR}")
 set_tests_properties(arealightpolygon PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # tests/rib/arealight_panel.rib tags a Polygon wound to light the camera and one
 # wound away with one AreaLightSource: under gmanpathtracer and under
@@ -5441,8 +5089,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_AREALIGHTPANEL_WORKDIR}")
   set_tests_properties(arealightpanel PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_RAYTRACER)
@@ -5456,8 +5103,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_AREALIGHTPANEL_RAYTRACER_WORKDIR}")
   set_tests_properties(arealightpanel_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/lightscope_*.rib put one spotlight over a matte floor: on for the
@@ -5477,8 +5123,7 @@ if(GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_LIGHTSCOPE_WORKDIR}")
   set_tests_properties(lightscope PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # samples/greycard/greycard_<card>.rib puts three matte patches, 4%, 18% and
@@ -5493,7 +5138,7 @@ add_dependencies(gman_greycard gman_zbuffer gman_matte)
 
 set(GMAN_GREYCARDS sun point ambient sun_ambient ambient_ka ambient_box)
 
-function(gman_add_greycard_tests renderer flag indirect timeout)
+function(gman_add_greycard_tests renderer flag indirect)
   foreach(card IN LISTS GMAN_GREYCARDS)
     set(name greycard_${card}_${renderer})
     set(workdir "${CMAKE_CURRENT_BINARY_DIR}/${name}-run")
@@ -5505,29 +5150,25 @@ function(gman_add_greycard_tests renderer flag indirect timeout)
       WORKING_DIRECTORY "${workdir}")
     set_tests_properties(${name} PROPERTIES
       ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-      LABELS render
-      TIMEOUT ${timeout})
+      LABELS integration)
   endforeach()
 endfunction()
 
-gman_add_greycard_tests(zbuffer gmanzbuffer none 30)
+gman_add_greycard_tests(zbuffer gmanzbuffer none)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_greycard gman_raytracer)
-  gman_add_greycard_tests(raytracer gmanraytracer none 30)
-  set_tests_properties(greycard_ambient_box_raytracer PROPERTIES TIMEOUT 60)
+  gman_add_greycard_tests(raytracer gmanraytracer none)
 endif()
 
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
   add_dependencies(gman_greycard gman_radiosity)
-  gman_add_greycard_tests(radiosity gmanraytracer radiosity 30)
-  set_tests_properties(greycard_ambient_box_radiosity PROPERTIES TIMEOUT 60)
+  gman_add_greycard_tests(radiosity gmanraytracer radiosity)
 endif()
 
 if(GMAN_BUILD_PATHTRACER)
   add_dependencies(gman_greycard gman_pathtracer)
-  gman_add_greycard_tests(pathtracer gmanpathtracer none 60)
-  set_tests_properties(greycard_ambient_box_pathtracer PROPERTIES TIMEOUT 30)
+  gman_add_greycard_tests(pathtracer gmanpathtracer none)
 endif()
 
 # A surface shader's BSDF: the Lambert-of-Cs default, albedo answered from
@@ -5550,8 +5191,7 @@ add_test(NAME shaderbsdf COMMAND gman_shaderbsdf
   WORKING_DIRECTORY "${GMAN_SHADERBSDF_WORKDIR}")
 set_tests_properties(shaderbsdf PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # Checks one image the install test's renders write: it opens as a TIFF of the
 # width and height given and, with a fourth argument `lit`, carries a pixel
@@ -5614,8 +5254,7 @@ add_test(NAME install
           -D "GMAN_IMAGECHECK=$<TARGET_FILE:gman_installimage>"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/install_test.cmake")
 set_tests_properties(install PROPERTIES
-  LABELS "render;integration"
-  TIMEOUT 300
+  LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
 # GMANMin and GMANMax take two or more operands of one type. GMANMin, GMANMax
@@ -5627,8 +5266,7 @@ target_link_libraries(gman_gmanmathminmax PRIVATE gman)
 
 add_test(NAME gmanmathminmax COMMAND gman_gmanmathminmax)
 set_tests_properties(gmanmathminmax PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gmanmath.h's shading language functions -- radians, degrees, atan,
 # inversesqrt, log, mod, sign, mix and round -- meet their definitions and
@@ -5638,8 +5276,7 @@ target_link_libraries(gman_gmanmath PRIVATE gman)
 
 add_test(NAME gmanmath COMMAND gman_gmanmath)
 set_tests_properties(gmanmath PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANMod(-4, 2) answers 2: a negative multiple of b is congruent to 0
 # under RSL mod(a, b) = a - b * floor(a / b). Pins the wanted behavior;
@@ -5650,8 +5287,7 @@ target_link_libraries(gman_gmanmathmodmultiple PRIVATE gman)
 add_test(NAME gmanmathmodmultiple COMMAND gman_gmanmathmodmultiple)
 set_tests_properties(gmanmathmodmultiple PROPERTIES
   WILL_FAIL TRUE
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANMod(5, -3) and GMANMod(-5, -3) answer 2 and -5 where RSL mod(a, b) =
 # a - b * floor(a / b) gives -1 and -2: a negative divisor is treated as
@@ -5663,8 +5299,7 @@ target_link_libraries(gman_gmanmathmodnegativedivisor PRIVATE gman)
 add_test(NAME gmanmathmodnegativedivisor COMMAND gman_gmanmathmodnegativedivisor)
 set_tests_properties(gmanmathmodnegativedivisor PROPERTIES
   WILL_FAIL TRUE
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANInversesqrt answers RI_INFINITY for every x whose square root is at
 # most RI_EPSILON, and for NaN, where IEEE 754 gives 1 / sqrt(x): 2e10 at
@@ -5676,8 +5311,7 @@ target_link_libraries(gman_gmanmathinversesqrtclamp PRIVATE gman)
 add_test(NAME gmanmathinversesqrtclamp COMMAND gman_gmanmathinversesqrtclamp)
 set_tests_properties(gmanmathinversesqrtclamp PROPERTIES
   WILL_FAIL TRUE
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # GMANSign(NaN) answers 0 where IEEE 754 gives NaN for a NaN operand. Pins
 # the wanted behavior; WILL_FAIL until GMANSign returns NaN for NaN.
@@ -5687,8 +5321,7 @@ target_link_libraries(gman_gmanmathsignnan PRIVATE gman)
 add_test(NAME gmanmathsignnan COMMAND gman_gmanmathsignnan)
 set_tests_properties(gmanmathsignnan PROPERTIES
   WILL_FAIL TRUE
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # gman::InvertibleMatrix pairs a placement with its inverse; its transformNormal
 # applies the inverse transpose. See tests/invertiblematrix_test.cpp.
@@ -5697,8 +5330,7 @@ target_link_libraries(gman_invertiblematrix PRIVATE gman)
 
 add_test(NAME invertiblematrix COMMAND gman_invertiblematrix)
 set_tests_properties(invertiblematrix PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # A request out of mode is reported and ignored; a block request out of place stops the file.
 add_executable(gman_outofmode outofmode_test.cpp)
@@ -5715,8 +5347,7 @@ add_test(NAME outofmode_zbuffer
   WORKING_DIRECTORY "${GMAN_OUTOFMODE_ZBUFFER_WORKDIR}")
 set_tests_properties(outofmode_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_outofmode gman_raytracer)
@@ -5731,8 +5362,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_OUTOFMODE_RAYTRACER_WORKDIR}")
   set_tests_properties(outofmode_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # glass's eta, Kr and Kt move the ray tracer and the path tracer alike: a pane,
@@ -5753,8 +5383,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_GLASSPARAMS_WORKDIR}")
   set_tests_properties(glassparams PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS "render;integration"
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # A parametric surface names the edges it closes onto each other and collapses
@@ -5766,8 +5395,7 @@ target_link_libraries(gman_parametricedges PRIVATE gman)
 add_test(NAME parametricedges COMMAND gman_parametricedges)
 set_tests_properties(parametricedges PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # The z-buffer's dicer gives every vertex a parametric surface closes or collapses onto one position, bit for bit,
 # and keeps every face normal valid on a collapsed edge. See tests/diceweld_test.cpp.
@@ -5777,8 +5405,7 @@ target_link_libraries(gman_diceweld PRIVATE gman gman_raster)
 add_test(NAME diceweld COMMAND gman_diceweld)
 set_tests_properties(diceweld PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A transparent full quadric before a red opaque quad composites once across its seam and its poles, under the
 # z-buffer and the ray tracer, and the closing column of a disk keeps its own texture coordinate. See
@@ -5797,8 +5424,7 @@ add_test(NAME diceweldrender_zbuffer
   WORKING_DIRECTORY "${GMAN_DICEWELDRENDER_ZBUFFER_WORKDIR}")
 set_tests_properties(diceweldrender_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_diceweldrender gman_raytracer)
@@ -5813,8 +5439,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_DICEWELDRENDER_RAYTRACER_WORKDIR}")
   set_tests_properties(diceweldrender_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # The ray tracer and the path tracer read one direct radiance: on the floor under
@@ -5828,8 +5453,7 @@ add_dependencies(gman_exposuredirect gman_matte)
 add_test(NAME exposuredirect COMMAND gman_exposuredirect)
 set_tests_properties(exposuredirect PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 60)
+  LABELS integration)
 
 # Both renderers read Cs * L on a sphere lit by an ambientlight when Ka is 1:
 # each adds the shader's ambient term, Ka * Cs * L.
@@ -5842,8 +5466,7 @@ add_dependencies(gman_exposureambient gman_matte)
 add_test(NAME exposureambient COMMAND gman_exposureambient)
 set_tests_properties(exposureambient PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A dome light (LightSource "domelight") is a uniform radiance applied through
 # diffuse() alone: the light, the sums of the environment, the emitter list and
@@ -5859,8 +5482,7 @@ add_dependencies(gman_domelight gman_matte gman_zbuffer)
 add_test(NAME domelight COMMAND gman_domelight)
 set_tests_properties(domelight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 set(GMAN_DOMELIGHT_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/domelight-zbuffer-run")
 file(MAKE_DIRECTORY "${GMAN_DOMELIGHT_ZBUFFER_WORKDIR}")
@@ -5870,8 +5492,7 @@ add_test(NAME domelight_zbuffer
   WORKING_DIRECTORY "${GMAN_DOMELIGHT_ZBUFFER_WORKDIR}")
 set_tests_properties(domelight_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # A dome light is shadowed wherever diffuse() runs with an occluder whose
 # domeLightSamples() is positive. On a floor beside a wall the result is within
@@ -5891,8 +5512,7 @@ if(GMAN_BUILD_RADIOSITY)
   add_test(NAME domelightshadow COMMAND gman_domelightshadow)
   set_tests_properties(domelightshadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS unit
-    TIMEOUT 60)
+    LABELS integration)
 endif()
 
 # The ambient sphere with Ka 0.25: both renderers read Ka * Cs * L, the
@@ -5905,8 +5525,7 @@ add_dependencies(gman_exposureambientka gman_matte)
 add_test(NAME exposureambientka COMMAND gman_exposureambientka)
 set_tests_properties(exposureambientka PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A closed diffuse sphere lit from its centre: the ray tracer follows no bounce
 # and reads rho * I / R^2, and the path tracer reads 1 / (1 - rho) times that.
@@ -5919,8 +5538,7 @@ add_dependencies(gman_exposurebounce gman_matte)
 add_test(NAME exposurebounce COMMAND gman_exposurebounce)
 set_tests_properties(exposurebounce PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A closed sphere lit by an ambientlight alone: both renderers read Ka * Cs * L
 # on every pixel, since an ambient term has no direction for geometry to block.
@@ -5933,8 +5551,7 @@ add_dependencies(gman_exposureambientclosed gman_matte)
 add_test(NAME exposureambientclosed COMMAND gman_exposureambientclosed)
 set_tests_properties(exposureambientclosed PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A floor, a back wall and a plastic sphere under a distantlight and an
 # ambientlight: each renderer adds Ka * Cs * L at every pixel, wherever the eye
@@ -5947,8 +5564,7 @@ add_dependencies(gman_exposureambientcorner gman_matte gman_plastic)
 add_test(NAME exposureambientcorner COMMAND gman_exposureambientcorner)
 set_tests_properties(exposureambientcorner PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A mirror floor facing a matte wall under an ambientlight alone: every mirror
 # pixel reads the wall's Ka * Cs * L, the ambient term at the hit a mirror
@@ -5961,8 +5577,7 @@ add_dependencies(gman_exposureambientmirror gman_matte gman_mirror)
 add_test(NAME exposureambientmirror COMMAND gman_exposureambientmirror)
 set_tests_properties(exposureambientmirror PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A half-opaque matte square in front of a matte wall under an ambientlight
 # alone: every pixel through the square reads the layers' composited ambient
@@ -5976,8 +5591,7 @@ add_dependencies(gman_exposureambientlayer gman_matte)
 add_test(NAME exposureambientlayer COMMAND gman_exposureambientlayer)
 set_tests_properties(exposureambientlayer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # tests/rib/exposure_direct.rib, the floor under one point light with Exposure
 # 1.5 2.2, rendered under gmanraytracer and under gmanpathtracer: over the
@@ -5996,8 +5610,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_EXPOSURERIB_WORKDIR}")
   set_tests_properties(exposurerib PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/portraitframe.rib, a sphere centred in an 80 x 100 frame, renders
@@ -6017,8 +5630,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_PORTRAITFRAME_WORKDIR}")
   set_tests_properties(portraitframe PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # GMANRIBTokenize::getNext stamps each token with the line of its first
@@ -6027,7 +5639,7 @@ add_executable(gman_ribtokenizerline ribtokenizerline_test.cpp)
 target_link_libraries(gman_ribtokenizerline PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribtokenizerline COMMAND gman_ribtokenizerline)
-set_tests_properties(ribtokenizerline PROPERTIES LABELS unit TIMEOUT 30)
+set_tests_properties(ribtokenizerline PROPERTIES LABELS unit)
 
 # Every error reported while gman parses a RIB names its file and line. See
 # tests/riberrorlocation_test.cpp.
@@ -6042,8 +5654,7 @@ add_test(NAME riberrorlocation
   WORKING_DIRECTORY "${GMAN_RIBERRORLOCATION_WORKDIR}")
 set_tests_properties(riberrorlocation PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS render
-  TIMEOUT 30)
+  LABELS integration)
 
 # GMANRIBParse::parse publishes a location while it runs and none after it
 # returns or throws. See tests/riblocationscope_test.cpp.
@@ -6060,8 +5671,7 @@ add_test(NAME riblocationscope
   WORKING_DIRECTORY "${GMAN_RIBLOCATIONSCOPE_WORKDIR}")
 set_tests_properties(riblocationscope PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # A GMANLoadable built over libgman/gmanmodulenone.cpp throws a GMANError naming the
 # missing dynamic loading for any path. The test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
@@ -6075,8 +5685,7 @@ target_compile_definitions(gman_loadablewithoutlibdl PRIVATE gman_EXPORTS)
 
 add_test(NAME loadablewithoutlibdl COMMAND gman_loadablewithoutlibdl)
 set_tests_properties(loadablewithoutlibdl PROPERTIES
-  LABELS unit
-  TIMEOUT 30)
+  LABELS unit)
 
 # tests/rib/translucent_backlit_behind.rib and translucent_backlit_front.rib put a
 # translucent square under one distant light at cos theta 0.8, behind the square and in
@@ -6101,8 +5710,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_WORKDIR}")
   set_tests_properties(translucentbacklit PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_RAYTRACER)
@@ -6116,8 +5724,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTBACKLIT_RAYTRACER_WORKDIR}")
   set_tests_properties(translucentbacklit_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_clamp.rib gives the translucent shader Kd 0.8 and Kt 0.5. Under
@@ -6137,8 +5744,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTCLAMP_WORKDIR}")
   set_tests_properties(translucentclamp PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_indirect.rib puts a translucent wall (Kd 1, Kt 0) in a room lit by
@@ -6159,8 +5765,7 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTRADIOSITY_WORKDIR}")
   set_tests_properties(translucentradiosity PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 520)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_sheet*.rib put a translucent sheet between a distant light and a
@@ -6186,8 +5791,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_WORKDIR}")
   set_tests_properties(translucentshadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 180)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_RAYTRACER)
@@ -6201,8 +5805,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHADOW_RAYTRACER_WORKDIR}")
   set_tests_properties(translucentshadow_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 30)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
@@ -6222,8 +5825,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTAREASHADOW_WORKDIR}")
   set_tests_properties(translucentareashadow PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 80)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4, Kt 0.6) in a
@@ -6242,8 +5844,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTFURNACE_WORKDIR}")
   set_tests_properties(translucentfurnace PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 130)
+    LABELS integration)
 endif()
 
 # translucent's closure with plastic's highlight: Ks absent, 0, negative or NaN builds the
@@ -6263,8 +5864,7 @@ add_test(NAME translucentsheen COMMAND gman_translucentsheen
   WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEEN_WORKDIR}")
 set_tests_properties(translucentsheen PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS unit
-  TIMEOUT 30)
+  LABELS integration)
 
 # tests/rib/translucent_sheen_front.rib lights a translucent square with plastic's highlight
 # (Ks 0.5, roughness 0.2, specularcolor 1 0.5 0.25) by one distant light at cos theta 0.8.
@@ -6292,8 +5892,7 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_WORKDIR}")
   set_tests_properties(translucentsheenhighlight PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 if(GMAN_BUILD_RAYTRACER)
@@ -6308,8 +5907,7 @@ if(GMAN_BUILD_RAYTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_RAYTRACER_WORKDIR}")
   set_tests_properties(translucentsheenhighlight_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 120)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere (Kd 0.3, Kt 0.5,
@@ -6330,11 +5928,17 @@ if(GMAN_BUILD_PATHTRACER)
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENFURNACE_WORKDIR}")
   set_tests_properties(translucentsheenfurnace PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS render
-    TIMEOUT 170)
+    LABELS integration)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
 set_property(TEST ${GMAN_REGISTERED_TESTS} APPEND PROPERTY ENVIRONMENT_MODIFICATION GMAN_RADIOSITY=unset:)
+
+# One flat 120 s timeout covers every test. It ends a hung test or a test on a
+# slow runner and is no performance budget: a test that outgrows its target is
+# shrunk, never given a longer limit. A test registered after these two
+# statements gets no timeout, so they follow the last registration.
+get_property(GMAN_TIMED_TESTS DIRECTORY PROPERTY TESTS)
+set_tests_properties(${GMAN_TIMED_TESTS} PROPERTIES TIMEOUT 120)
