@@ -5938,7 +5938,7 @@ endif()
 # scene makes. Each registration runs in its own working directory.
 add_executable(gman_scenegolden scenegolden_test.cpp)
 target_link_libraries(gman_scenegolden PRIVATE TIFF::TIFF)
-add_dependencies(gman_scenegolden gman_matte gman_paintedplastic gman_shinymetal)
+add_dependencies(gman_scenegolden gman_matte gman_paintedplastic gman_shinymetal gman_translucent)
 
 function(gman_add_scene_golden_test name scene renderer)
   cmake_parse_arguments(PARSE_ARGV 3 SCENE "" "" "IMAGES;TEXTURES;MADE")
@@ -5975,6 +5975,8 @@ if(GMAN_BUILD_RAYTRACER)
     IMAGES texture_frames_1.tif texture_frames_2.tif
     TEXTURES diffuse_checker.tif diffuse_stripes.tif
     MADE texture_frames.tex)
+  gman_add_scene_golden_test(translucent_demo translucent_demo.rib gmanraytracer
+    IMAGES translucent_demo.tif)
 endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,

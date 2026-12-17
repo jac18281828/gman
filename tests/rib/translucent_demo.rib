@@ -1,0 +1,47 @@
+## One translucent hemispherical shell, open at its back, between a checker-colored matte wall and the camera. A distant
+## light shines on the shell from the camera's side and a point light sits behind the shell, so the point light reaches
+## the front of the shell through the transmission term Kt. The shell also carries a specular highlight, Ks. Kd and Kt
+## sum to less than 1, so the shader clamps neither. Not third-party.
+Display "translucent_demo.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "intensity" [0.5] "from" [-3 3 -4] "to" [0 0 0]
+LightSource "pointlight" 2 "intensity" [9] "from" [0.5 0.3 1.6]
+LightSource "ambientlight" 3 "intensity" [0.15]
+Sides 2
+AttributeBegin
+	Surface "matte" "Ka" [0.4] "Kd" [0.6]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [-4 -3 3  -2 -3 3  -2 -1 3  -4 -1 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [-2 -3 3  0 -3 3  0 -1 3  -2 -1 3]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [0 -3 3  2 -3 3  2 -1 3  0 -1 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [2 -3 3  4 -3 3  4 -1 3  2 -1 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [-4 -1 3  -2 -1 3  -2 1 3  -4 1 3]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [-2 -1 3  0 -1 3  0 1 3  -2 1 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [0 -1 3  2 -1 3  2 1 3  0 1 3]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [2 -1 3  4 -1 3  4 1 3  2 1 3]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [-4 1 3  -2 1 3  -2 3 3  -4 3 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [-2 1 3  0 1 3  0 3 3  -2 3 3]
+	Color [0.75 0.35 0.2]
+	Polygon "P" [0 1 3  2 1 3  2 3 3  0 3 3]
+	Color [0.25 0.45 0.7]
+	Polygon "P" [2 1 3  4 1 3  4 3 3  2 3 3]
+AttributeEnd
+AttributeBegin
+	Color [1 0.85 0.6]
+	Surface "translucent" "Ka" [0.1] "Kd" [0.4] "float Kt" [0.5] "Ks" [0.3] "roughness" [0.15]
+	Sphere 1 -1 0 360
+AttributeEnd
+WorldEnd

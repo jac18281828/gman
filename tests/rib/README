@@ -1219,6 +1219,15 @@ outlives its frame shows the checker in `texture_frames_2.tif`. It writes `textu
 `texture_frames_2.tif` and `texture_frames.tex` into the working directory. Registered as `scenegolden_texture_frames`,
 against `texture_frames_1_golden.tif` and `texture_frames_2_golden.tif`. Not third-party.
 
+## translucent_demo.rib
+
+One `translucent` hemispherical shell (`Kd` 0.4, `"float Kt"` 0.5, `Ks` 0.3), open at its back, between a
+checker-colored matte wall and the camera. A distant light shines on the shell from the camera's side, and a point light
+behind the shell reaches the front of the shell through the transmission term `Kt`. The shell is open because a closed
+sphere blocks the point light under the ray tracer and `Kt` then adds no glow. `Kd` and `Kt` sum to less than 1,
+so the shader clamps neither. It is the demonstrative scene for `translucent`. Registered as
+`scenegolden_translucent_demo`, against `translucent_demo_golden.tif`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
