@@ -151,7 +151,7 @@ GMANRay clearMissRay() { return GMANRay(GMANPoint(0.0, 1000.0, 0.0), GMANVector(
 void testPeakStack(GMANRayBVH const& bvh) {
   const auto ray = peakStackRay();
   auto hit = GMANHit();
-  GMANRayPrimitive const* prim = nullptr;
+  auto prim = static_cast<GMANRayPrimitive const*>(nullptr);
   auto primitiveTests = std::size_t{0};
   auto boxTests = std::size_t{0};
   const auto found = bvh.nearestHit(ray, hit, prim, &primitiveTests, &boxTests);
@@ -178,15 +178,15 @@ void testHitAndMissBatch(GMANRayBVH const& bvh) {
   const auto before = raybvhAllocationCount();
   for (auto i = 0; i < kBatchCount; ++i) {
     auto hit = GMANHit();
-    GMANRayPrimitive const* prim = nullptr;
+    auto prim = static_cast<GMANRayPrimitive const*>(nullptr);
     hitFound[i] = bvh.nearestHit(hitRay, hit, prim);
 
     auto missHit = GMANHit();
-    GMANRayPrimitive const* missPrim = nullptr;
+    auto missPrim = static_cast<GMANRayPrimitive const*>(nullptr);
     missFound[i] = bvh.nearestHit(missRay, missHit, missPrim);
 
     auto peakHit = GMANHit();
-    GMANRayPrimitive const* peakPrim = nullptr;
+    auto peakPrim = static_cast<GMANRayPrimitive const*>(nullptr);
     peakFound[i] = bvh.nearestHit(peakRay, peakHit, peakPrim);
   }
   const auto after = raybvhAllocationCount();
