@@ -166,7 +166,7 @@ void checkOverride(std::string const& gman, std::string const& ribDir, std::stri
   const auto workdir = renderer + "-override";
   makeDirectory(workdir);
   auto text = slurp(ribDir + "/progress_off.rib");
-  const auto anchor = std::string{"Translate 0 0 5\n"};
+  const auto anchor = std::string{"Translate 0 0 5"};
   const auto at = text.find(anchor);
   check(at != std::string::npos, renderer + ": progress_off.rib has a Translate to follow");
   if (at == std::string::npos) {

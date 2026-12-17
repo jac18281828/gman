@@ -173,7 +173,7 @@ void checkSphere(std::string const& gman, std::string const& ribDir) {
 
 constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
 const std::string kBoxOffImage = "radiosity_box_off.tif";
-const std::string kProjectionLine = "Projection \"perspective\" \"fov\" [45]\n";
+const std::string kProjectionLine = "Projection \"perspective\" \"fov\" [45]";
 const std::string kCoarseElements = "Option \"radiosity\" \"float elementsize\" [4.0]\n";
 const std::string kRadiosityPass = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
 const std::string kClearedPass = "Option \"render\" \"string indirect\" [\"\"]\n";
@@ -187,10 +187,10 @@ std::string wholeText(std::string const& path) {
 // element size those scenes carry keeps each solve short.
 std::string writeBoxOffWith(std::string const& ribDir, std::string const& scratch, std::string const& extraLines) {
   auto text = wholeText(ribDir + "/radiosity_box_off.rib");
-  auto const at = text.find(kProjectionLine);
-  check(at != std::string::npos, "scratch: radiosity_box_off.rib has a Projection line to follow");
-  if (at != std::string::npos) {
-    text.insert(at + kProjectionLine.size(), extraLines);
+  const auto lineEnd = text.find('\n', text.find(kProjectionLine));
+  check(lineEnd != std::string::npos, "scratch: radiosity_box_off.rib has a Projection line to follow");
+  if (lineEnd != std::string::npos) {
+    text.insert(lineEnd + 1, extraLines);
   }
   std::ofstream(scratch) << text;
   return scratch;
