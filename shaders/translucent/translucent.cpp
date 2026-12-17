@@ -161,29 +161,23 @@ GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
   if (ks != RtFloat{0}) {
     highlight = se.specular(nf, vf, roughness) * ks;
   }
-  return GMANColor(se.Cs.getRed() * se.Os.getRed() * lit.getRed() +
-                       se.Os.getRed() * specularcolor.getRed() * highlight.getRed(),
-                   se.Cs.getGreen() * se.Os.getGreen() * lit.getGreen() +
-                       se.Os.getGreen() * specularcolor.getGreen() * highlight.getGreen(),
-                   se.Cs.getBlue() * se.Os.getBlue() * lit.getBlue() +
-                       se.Os.getBlue() * specularcolor.getBlue() * highlight.getBlue());
+  return se.Cs * se.Os * lit + se.Os * specularcolor * highlight;
 }
 
 GMANColor translucent::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 
 gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
   auto closure = gman::BSDF(se.N);
-  const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
-  const auto t = clampAlbedo(GMANColor(kt * se.Cs.getRed(), kt * se.Cs.getGreen(), kt * se.Cs.getBlue()));
+  const auto d = clampAlbedo(se.Cs * kd);
+  const auto t = clampAlbedo(se.Cs * kt);
   closure.addLambert(d);
   closure.addDiffuseTransmission(t);
   if (!(ks > RtFloat{0})) {
     return closure;
   }
-  const auto s =
-      clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
+  const auto s = clampAlbedo(specularcolor * ks);
   const auto k = ggxHeadroom(clampAlbedo(d + t), s);
-  closure.addGGX(GMANColor(k * s.getRed(), k * s.getGreen(), k * s.getBlue()), alphaFromRoughness(roughness));
+  closure.addGGX(s * k, alphaFromRoughness(roughness));
   return closure;
 }
 

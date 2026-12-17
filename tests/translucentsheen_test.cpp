@@ -29,6 +29,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -106,10 +107,10 @@ GMANParameterList parametersOf(Settings const& settings) {
   auto kd = settings.kd;
   auto kt = settings.kt;
   auto roughness = settings.roughness;
-  RtFloat specularcolor[3] = {settings.specularcolor.getRed(), settings.specularcolor.getGreen(),
-                              settings.specularcolor.getBlue()};
+  auto specularcolor =
+      std::array{settings.specularcolor.getRed(), settings.specularcolor.getGreen(), settings.specularcolor.getBlue()};
   auto tokens = std::vector<RtToken>{RI_KD, "float Kt", RI_SPECULARCOLOR, RI_ROUGHNESS};
-  auto values = std::vector<RtPointer>{&kd, &kt, specularcolor, &roughness};
+  auto values = std::vector<RtPointer>{&kd, &kt, specularcolor.data(), &roughness};
   auto ks = settings.ks.value_or(RtFloat{0});
   if (settings.ks) {
     tokens.push_back(RI_KS);
