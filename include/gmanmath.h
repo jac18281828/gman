@@ -70,7 +70,7 @@ constexpr RtFloat GMANSign(RtFloat x) { return (RtFloat)(x < 0.0 ? -1.0 : x > 0.
 
 // Comparison functions - asandro
 
-namespace gman {
+namespace gman::detail {
 
 // pick(a, b) with a NaN operand dropped: b when a is NaN, a when b is NaN and
 // NaN when both are. The test is x != x, a constant expression in C++20 on every
@@ -87,7 +87,7 @@ template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operan
   return pick(a, b);
 }
 
-} // namespace gman
+} // namespace gman::detail
 
 // GMANMin and GMANMax take two or more operands of one type and return the least
 // or greatest number among them. For a floating type a NaN operand is ignored,
@@ -99,9 +99,9 @@ template <class Operand, class Pick> constexpr Operand dropNaN(Operand a, Operan
 // GMANClamp(v, lo, hi) is GMANMin(GMANMax(v, lo), hi) for a floating type and
 // std::clamp otherwise. GMANClamp of a NaN v is lo, and a NaN bound is ignored.
 // All three are constexpr.
-template <class T> constexpr T GMANMin(T a, T b) { return gman::dropNaN(a, b, std::ranges::min); }
+template <class T> constexpr T GMANMin(T a, T b) { return gman::detail::dropNaN(a, b, std::ranges::min); }
 
-template <class T> constexpr T GMANMax(T a, T b) { return gman::dropNaN(a, b, std::ranges::max); }
+template <class T> constexpr T GMANMax(T a, T b) { return gman::detail::dropNaN(a, b, std::ranges::max); }
 
 template <class T, std::same_as<T>... Rest> constexpr T GMANMin(T a, T b, T c, Rest... rest) {
   const auto folded = GMANMin(a, b);
