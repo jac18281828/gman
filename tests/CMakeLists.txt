@@ -4629,11 +4629,13 @@ set_tests_properties(rasterowners PROPERTIES
   LABELS unit
   TIMEOUT 30)
 
+set(counting_allocator_tests
+  gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
+
 # Each executable that replaces the global operator new exports it, so the
 # libraries it links bind the replacement under link-time optimization on
 # Mach-O; ELF exports it already.
-foreach(counting_allocator_test
-    gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
+foreach(counting_allocator_test IN LISTS counting_allocator_tests)
   target_link_options(${counting_allocator_test} PRIVATE
     "$<$<PLATFORM_ID:Darwin>:LINKER:-export_dynamic>")
 endforeach()
@@ -4642,8 +4644,7 @@ endforeach()
 # operator new of these tests never sees the library's allocations there. The
 # tests skip their counting checks and run every other check.
 if(WIN32)
-  foreach(counting_allocator_test
-      gman_raybvhalloc gman_bsdf gman_bsdfggx gman_bsdfdelta)
+  foreach(counting_allocator_test IN LISTS counting_allocator_tests)
     target_compile_definitions(${counting_allocator_test} PRIVATE
       GMAN_ALLOCATOR_NOT_SHARED)
   endforeach()
