@@ -29,18 +29,12 @@
  * sample alone. A disk emitter whose radiance holds a NaN adds nothing to a
  * scene that a point light lights, not even on the pixels of the disk, and
  * every pixel stays finite.
- *
- * With the argument --scaling the program does none of that. It times the
- * direct scene at one and at eight workers and prints the two wall times and
- * their ratio, asserting nothing.
  */
 
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -59,7 +53,6 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
-#include "gmanparallel.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanraydisk.h"
@@ -83,11 +76,9 @@ struct FrameSize {
 };
 
 constexpr FrameSize kDirectSize{32, 24};
-constexpr FrameSize kScalingSize{384, 256};
 constexpr FrameSize kBoxSize{24, 24};
 
 constexpr RtFloat kDirectPixelSamples = 2.0f;
-constexpr RtFloat kScalingPixelSamples = 8.0f;
 constexpr RtFloat kSinglePixelSample = 1.0f;
 
 constexpr RtInt kSerialWorkers = 1;
@@ -539,30 +530,6 @@ int runChecks() {
                       "nothing");
 }
 
-double timedRenderSeconds(RtInt workers) {
-  auto const scene = directScene(kScalingSize, kScalingPixelSamples, {});
-  scene->render(workers);
-  auto const start = std::chrono::steady_clock::now();
-  scene->render(workers);
-  return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-}
-
-int runScaling() {
-  const auto serialSeconds = timedRenderSeconds(kSerialWorkers);
-  const auto parallelSeconds = timedRenderSeconds(kParallelWorkers);
-  std::printf("scaling: %d x %d at %d x %d samples, 1 worker %.3f s, %d workers %.3f s, ratio %.2f, "
-              "hardware default %d workers\n",
-              kScalingSize.width, kScalingSize.height, static_cast<int>(kScalingPixelSamples),
-              static_cast<int>(kScalingPixelSamples), serialSeconds, kParallelWorkers, parallelSeconds,
-              serialSeconds / parallelSeconds, gman::parallelWorkers(kScalingSize.height, 0));
-  return 0;
-}
-
 } // namespace
 
-int main(int argc, char** argv) {
-  if (argc > 1 && std::strcmp(argv[1], "--scaling") == 0) {
-    return runScaling();
-  }
-  return runChecks();
-}
+int main() { return runChecks(); }

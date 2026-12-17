@@ -3644,9 +3644,7 @@ if(GMAN_BUILD_RADIOSITY)
   # radiosity pass, the worker each row ran on, a wall lit by one disk emitter
   # in an image byte-identical at the same worker counts, and a disk emitter
   # whose radiance holds a NaN adding nothing. Loads libradiosity.so, so it
-  # sits in this block. The argument --scaling times the direct scene at one
-  # and at eight workers and asserts nothing. See
-  # tests/raytracerthreads_test.cpp.
+  # sits in this block. See tests/raytracerthreads_test.cpp.
   add_executable(gman_raytracerthreads raytracerthreads_test.cpp)
   target_link_libraries(gman_raytracerthreads PRIVATE gman gman_internal_headers gman_raytracer_objects)
   add_dependencies(gman_raytracerthreads gman_radiosity gman_matte gman_mirror)
