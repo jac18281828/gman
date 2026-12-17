@@ -6247,6 +6247,92 @@ if(GMAN_BUILD_PATHTRACER)
     TIMEOUT 130)
 endif()
 
+# translucent's closure with plastic's highlight: Ks absent, 0, negative or NaN builds the
+# Lambert and diffuse transmission lobes alone, and a positive Ks adds one GGX lobe last,
+# of the fraction of Ks * specularcolor that fits in 1 minus the diffuse weights, at the alpha
+# roughness maps to. The lobe weights sum to at most 1 per channel, and lobes 0 and 1, rhoD,
+# tauD, shadowTransmittance and albedo equal the Ks 0 closure's. The plugin loads through
+# GMANAttributes::setSurface. See tests/translucentsheen_test.cpp.
+add_executable(gman_translucentsheen translucentsheen_test.cpp)
+target_link_libraries(gman_translucentsheen PRIVATE gman)
+add_dependencies(gman_translucentsheen gman_translucent)
+
+set(GMAN_TRANSLUCENTSHEEN_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentsheen-run")
+file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHEEN_WORKDIR}")
+
+add_test(NAME translucentsheen COMMAND gman_translucentsheen
+  WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEEN_WORKDIR}")
+set_tests_properties(translucentsheen PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit
+  TIMEOUT 30)
+
+# tests/rib/translucent_sheen_front.rib lights a translucent square with plastic's highlight
+# (Ks 0.5, roughness 0.2, specularcolor 1 0.5 0.25) by one distant light at cos theta 0.8.
+# Under gmanraytracer the centre of the square is Kd * Cs * Cl * cos + Ks * specularcolor *
+# Cl * (N.H)^(1 / roughness), and half that at Opacity 0.5 in
+# tests/rib/translucent_sheen_half_opacity.rib. Under gmanpathtracer it is the Lambert term
+# plus the GGX lobe's eval, each within one 8-bit level. One add_test per renderer flag,
+# each in a separate working directory. See tests/translucentsheenhighlight_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentsheenhighlight translucentsheenhighlight_test.cpp)
+  target_link_libraries(gman_translucentsheenhighlight PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentsheenhighlight gman_translucent)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_translucentsheenhighlight gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTSHEENHIGHLIGHT_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentsheenhighlight-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_WORKDIR}")
+
+  add_test(NAME translucentsheenhighlight
+    COMMAND gman_translucentsheenhighlight $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_WORKDIR}")
+  set_tests_properties(translucentsheenhighlight PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 120)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_translucentsheenhighlight gman_raytracer)
+
+  set(GMAN_TRANSLUCENTSHEENHIGHLIGHT_RAYTRACER_WORKDIR
+    "${CMAKE_CURRENT_BINARY_DIR}/translucentsheenhighlight-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_RAYTRACER_WORKDIR}")
+
+  add_test(NAME translucentsheenhighlight_raytracer
+    COMMAND gman_translucentsheenhighlight $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENHIGHLIGHT_RAYTRACER_WORKDIR}")
+  set_tests_properties(translucentsheenhighlight_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 120)
+endif()
+
+# tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere (Kd 0.3, Kt 0.5,
+# Ks 0.5) in a dome light of intensity 0.5. Under gmanpathtracer the GGX lobe's weight is
+# limited to the 0.2 that remains after Kd + Kt, so the centre of the sphere is at most the dome
+# light plus one 8-bit level, and above tests/rib/translucent_sheen_furnace_ks0.rib's sphere,
+# the same at Ks 0, by more than one level. See tests/translucentsheenfurnace_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_translucentsheenfurnace translucentsheenfurnace_test.cpp)
+  target_link_libraries(gman_translucentsheenfurnace PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentsheenfurnace gman_translucent gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTSHEENFURNACE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentsheenfurnace-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTSHEENFURNACE_WORKDIR}")
+
+  add_test(NAME translucentsheenfurnace
+    COMMAND gman_translucentsheenfurnace $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTSHEENFURNACE_WORKDIR}")
+  set_tests_properties(translucentsheenfurnace PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS render
+    TIMEOUT 170)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

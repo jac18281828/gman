@@ -1,0 +1,22 @@
+## The translucent_sheen_front.rib square at Opacity 0.5. Os scales the diffuse term and the highlight alike, so under
+## gmanraytracer the centre of the square is 0.5 times the front fixture's: 73.47, 42.85 and 24.49 of 255 at Exposure
+## 1 1. The Surface request is the request under test. The Sphere follows the block, outside the frame, so a mis-counted
+## parameter list fails the next parse. Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
+Display "translucent_sheen_half_opacity.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 4 4
+Exposure 1 1
+Projection "orthographic"
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0.6 -0.8] "to" [0 0 0] "intensity" [1]
+AttributeBegin
+Color [0.8 0.6 0.4]
+Opacity [0.5 0.5 0.5]
+Surface "translucent" "Kd" [0.3] "float Kt" [0.6] "Ks" [0.5] "roughness" [0.2] "specularcolor" [1 0.5 0.25]
+Polygon "P" [-2 -2 0  -2 2 0  2 2 0  2 -2 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

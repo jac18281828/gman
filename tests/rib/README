@@ -1127,6 +1127,36 @@ A white translucent sphere (`Kd` 0.4, `"float Kt"` 0.6, `Ka` 0) in a dome light 
 paths per sample. `Kd + Kt` is 1, so under `gmanpathtracer` the centre of the sphere equals the dome light: 127.5 of 255
 at `Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
 
+## translucent_sheen_front.rib
+
+The `translucent_backlit_front.rib` square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) in front of one distant light of
+intensity 1 at cos theta 0.8, with `Ks` 0.5, `roughness` 0.2 and `specularcolor` 1 0.5 0.25. At the centre `N.H` is
+`3 / sqrt(10)`. Under `gmanraytracer` the centre of the square is
+`Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 / roughness)`: 146.94, 85.71 and 48.97 of 255 at `Exposure 1 1`.
+Under `gmanpathtracer` it is the Lambert term plus the GGX lobe's `eval`: 82.58, 53.53 and 32.88. Each is within one
+8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/translucentsheenhighlight_test.cpp`. Not third-party.
+
+## translucent_sheen_half_opacity.rib
+
+The `translucent_sheen_front.rib` square at `Opacity` 0.5. `Os` scales the diffuse term and the highlight alike, so under
+`gmanraytracer` the centre is half the front fixture's: 73.47, 42.85 and 24.49 of 255, each within one 8-bit level. The
+block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/translucentsheenhighlight_test.cpp`. Not third-party.
+
+## translucent_sheen_furnace.rib
+
+A white translucent sphere (`Kd` 0.3, `"float Kt"` 0.5, `Ka` 0) with `Ks` 0.5 in a dome light of intensity 0.5, rendered
+with 256 paths per sample. `Kd + Kt` is 0.8, so 0.2 of headroom limits the GGX lobe's weight. Under `gmanpathtracer`
+the centre of the sphere is at most the dome light, 127.5 of 255 at `Exposure 1 1`, plus one 8-bit level, and above
+`translucent_sheen_furnace_ks0.rib` by more than one level. Registered in `tests/translucentsheenfurnace_test.cpp`. Not
+third-party.
+
+## translucent_sheen_furnace_ks0.rib
+
+The `translucent_sheen_furnace.rib` sphere at `Ks` 0: a Lambert lobe and a diffuse transmission lobe, so the centre is
+below the dome light. Registered in `tests/translucentsheenfurnace_test.cpp`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

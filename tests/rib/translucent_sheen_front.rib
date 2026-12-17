@@ -1,0 +1,23 @@
+## The translucent_backlit_front.rib square (Kd 0.3, Kt 0.6, Cs 0.8 0.6 0.4) under one distant light of intensity 1 at cos
+## theta 0.8, in front of the square, with plastic's highlight at Ks 0.5, roughness 0.2 and specularcolor 1 0.5 0.25. At the
+## centre N.H = 3 / sqrt(10). Under gmanraytracer the centre of the square is
+## Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 / roughness): 146.94, 85.71 and 48.97 of 255 at Exposure 1 1.
+## The Surface request is the request under test. The Sphere follows the block, outside the frame, so a mis-counted
+## parameter list fails the next parse. Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
+Display "translucent_sheen_front.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 4 4
+Exposure 1 1
+Projection "orthographic"
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0.6 -0.8] "to" [0 0 0] "intensity" [1]
+AttributeBegin
+Color [0.8 0.6 0.4]
+Surface "translucent" "Kd" [0.3] "float Kt" [0.6] "Ks" [0.5] "roughness" [0.2] "specularcolor" [1 0.5 0.25]
+Polygon "P" [-2 -2 0  -2 2 0  2 2 0  2 -2 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd
