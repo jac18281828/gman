@@ -167,7 +167,7 @@ std::uint32_t requiredPaths(SlotStatistics const& pilot, RtFloat tolerance, std:
   }
   const auto squaredTolerance = static_cast<double>(tolerance) * static_cast<double>(tolerance);
   const auto required = std::floor(variance / squaredTolerance) + 1.0;
-  return static_cast<std::uint32_t>(std::clamp(required, static_cast<double>(minPaths), static_cast<double>(maxPaths)));
+  return static_cast<std::uint32_t>(GMANClamp(required, static_cast<double>(minPaths), static_cast<double>(maxPaths)));
 }
 
 } // namespace gman

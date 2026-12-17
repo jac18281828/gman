@@ -172,7 +172,7 @@ RtInt diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection cons
   // scale, or a screen window narrow enough to blow up the raster scale),
   // and converting an out-of-range double to int is undefined behaviour.
   const auto n = std::ceil((double)length / std::sqrt((double)dicing.shadingRate));
-  return (RtInt)std::clamp(n, 1.0, (double)kPolygonDiceN);
+  return (RtInt)GMANClamp(n, 1.0, (double)kPolygonDiceN);
 }
 
 // The bilinear interpolation RiTextureCoordinates' own corner rule spells
