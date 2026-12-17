@@ -1008,8 +1008,6 @@ void testReceiversOffPlane() {
   }
 }
 
-using Exact = __int128;
-
 std::optional<Lattice> latticeOf(GMANPoint const& p, int shift) {
   const auto scaled = [shift](RtFloat coordinate) {
     return static_cast<std::int64_t>(std::ldexp(static_cast<WideReal>(coordinate), shift));
@@ -1021,12 +1019,16 @@ std::optional<Lattice> latticeOf(GMANPoint const& p, int shift) {
   return k;
 }
 
+// The determinant is evaluated modulo 2^64, so its sign is exact while |det| < 2^63.
 int integerSide(std::array<Lattice, 4> const& k) {
-  const auto at = [&k](std::size_t point, std::size_t axis) { return static_cast<Exact>(k[point][axis] - k[0][axis]); };
+  const auto at = [&k](std::size_t point, std::size_t axis) {
+    return static_cast<std::uint64_t>(k[point][axis]) - static_cast<std::uint64_t>(k[0][axis]);
+  };
   const auto cx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1);
   const auto cy = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2);
   const auto cz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
-  return signOf(cx * at(3, 0) + cy * at(3, 1) + cz * at(3, 2));
+  const auto determinant = cx * at(3, 0) + cy * at(3, 1) + cz * at(3, 2);
+  return signOf(static_cast<std::int64_t>(determinant));
 }
 
 std::optional<int> integerSideOf(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, GMANPoint const& p) {
