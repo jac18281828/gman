@@ -5931,6 +5931,52 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# One scene of tests/rib, rendered through gman, against each image's golden. See
+# tests/scenegolden_test.cpp. A registration names the scene file, its renderer and the images the
+# scene writes. TEXTURES lists the committed pictures under rib/textures that the scene reads, copied
+# into the run directory at their repository-root-relative paths, and MADE lists the textures the
+# scene makes. Each registration runs in its own working directory.
+add_executable(gman_scenegolden scenegolden_test.cpp)
+target_link_libraries(gman_scenegolden PRIVATE TIFF::TIFF)
+add_dependencies(gman_scenegolden gman_matte gman_paintedplastic gman_shinymetal)
+
+function(gman_add_scene_golden_test name scene renderer)
+  cmake_parse_arguments(PARSE_ARGV 3 SCENE "" "" "IMAGES;TEXTURES;MADE")
+  set(test scenegolden_${name})
+  set(workdir "${CMAKE_CURRENT_BINARY_DIR}/${test}-run")
+  file(MAKE_DIRECTORY "${workdir}")
+  foreach(texture IN LISTS SCENE_TEXTURES)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/rib/textures/${texture}"
+                   "${workdir}/tests/rib/textures/${texture}" COPYONLY)
+  endforeach()
+
+  add_test(NAME ${test}
+    COMMAND gman_scenegolden $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib" ${scene} ${renderer}
+                             ${SCENE_IMAGES} -- ${SCENE_MADE}
+    WORKING_DIRECTORY "${workdir}")
+  set_tests_properties(${test} PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endfunction()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_scenegolden gman_raytracer)
+  gman_add_scene_golden_test(paintedplastic_maps paintedplastic_maps.rib gmanraytracer
+    IMAGES paintedplastic_maps.tif
+    TEXTURES diffuse_checker.tif normal_bumps.tif opacity_polka.tif)
+  gman_add_scene_golden_test(texture_shared texture_shared.rib gmanraytracer
+    IMAGES texture_shared.tif
+    TEXTURES diffuse_checker.tif diffuse_stripes.tif)
+  gman_add_scene_golden_test(shinymetal_env shinymetal_env.rib gmanraytracer
+    IMAGES shinymetal_env.tif
+    TEXTURES environment_latlong.tif
+    MADE shinymetal_env.env)
+  gman_add_scene_golden_test(texture_frames texture_frames.rib gmanraytracer
+    IMAGES texture_frames_1.tif texture_frames_2.tif
+    TEXTURES diffuse_checker.tif diffuse_stripes.tif
+    MADE texture_frames.tex)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

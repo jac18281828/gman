@@ -1185,6 +1185,40 @@ writes the result into its working directory, and the result is never committed.
 The two 8-bit RGB pictures reach `decodeEightBit`, the greyscale picture reaches its greyscale conversion and the 16-bit
 picture reaches `decodeFullDepth`, all in `libgman/gmantiff.cpp`.
 
+## paintedplastic_maps.rib
+
+One `paintedplastic` sphere carrying all three maps: `texturename` names `textures/diffuse_checker.tif`, `normalname` names
+`textures/normal_bumps.tif` and `opacityname` names `textures/opacity_polka.tif`. A distant light and a point light
+illuminate it in front of a matte wall, and the wall shows through the opacity map's holes. It is the demonstrative scene
+for `paintedplastic`: the three pictures reach the 8-bit RGB, 16-bit RGB and 8-bit greyscale decode paths. Registered
+as `scenegolden_paintedplastic_maps`, which renders it under `gmanraytracer` against `paintedplastic_maps_golden.tif`.
+Not third-party.
+
+## texture_shared.rib
+
+Three `paintedplastic` spheres. The left and right spheres, each in its own `AttributeBegin` block, name the same texture
+file, `textures/diffuse_checker.tif`, under different `Cs`. The middle sphere names a second file,
+`textures/diffuse_stripes.tif`. The scene puts one texture in two attributes and two textures in one scene. Registered
+as `scenegolden_texture_shared`, against `texture_shared_golden.tif`. Not third-party.
+
+## shinymetal_env.rib
+
+One `shinymetal` sphere reflecting a lat-long environment. `MakeLatLongEnvironment` writes `shinymetal_env.env` into the
+working directory from `textures/environment_latlong.tif`, and the shader names that file as `texturename`. The picture's
+poles lie on the world z axis, so `Rotate -90 1 0 0` turns that axis up in the image: sky above the horizon, ground
+below. It is the demonstrative scene for `shinymetal`. Registered as `scenegolden_shinymetal_env`, against
+`shinymetal_env_golden.tif`. Not third-party.
+
+## texture_frames.rib
+
+Two `FrameBegin` blocks in one file. Each frame states its own `Display`, `Format`, `Projection`, `Clipping` and
+`Translate 0 0 5`, runs `MakeTexture` to `texture_frames.tex` before `WorldBegin`, wraps `"periodic"` in s and `"black"`
+in t, and maps the result onto a polygon whose `st` runs from -0.5 to 1.5 on both axes. The first frame makes the
+texture from `textures/diffuse_checker.tif` and the second from `textures/diffuse_stripes.tif`, so a texture that
+outlives its frame shows the checker in `texture_frames_2.tif`. It writes `texture_frames_1.tif`,
+`texture_frames_2.tif` and `texture_frames.tex` into the working directory. Registered as `scenegolden_texture_frames`,
+against `texture_frames_1_golden.tif` and `texture_frames_2_golden.tif`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

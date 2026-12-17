@@ -1,0 +1,53 @@
+## Two frames in one file. Each frame makes the texture texture_frames.tex from a different picture, periodic in s and
+## black in t, and maps it onto a polygon whose texture coordinates run from -0.5 to 1.5 on both axes. The first frame
+## makes it from diffuse_checker.tif and the second from diffuse_stripes.tif, so each image shows its own picture
+## tiled twice across the polygon with black bands above and below. Each frame writes its own image,
+## texture_frames_1.tif and texture_frames_2.tif. Not third-party.
+FrameBegin 1
+Display "texture_frames_1.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+MakeTexture "tests/rib/textures/diffuse_checker.tif" "texture_frames.tex" "periodic" "black" "box" 1 1
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+Sides 2
+AttributeBegin
+	Color [0.25 0.28 0.35]
+	Surface "matte" "Ka" [1] "Kd" [0]
+	Polygon "P" [-8 -8 1  8 -8 1  8 8 1  -8 8 1]
+AttributeEnd
+AttributeBegin
+	Color [1 1 1]
+	Surface "paintedplastic" "Ka" [1] "Kd" [0] "Ks" [0]
+		"texturename" ["texture_frames.tex"]
+	Polygon "P" [-1.5 -1.5 0  1.5 -1.5 0  1.5 1.5 0  -1.5 1.5 0]
+		"st" [-0.5 -0.5  1.5 -0.5  1.5 1.5  -0.5 1.5]
+AttributeEnd
+WorldEnd
+FrameEnd
+FrameBegin 2
+Display "texture_frames_2.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+MakeTexture "tests/rib/textures/diffuse_stripes.tif" "texture_frames.tex" "periodic" "black" "box" 1 1
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+Sides 2
+AttributeBegin
+	Color [0.25 0.28 0.35]
+	Surface "matte" "Ka" [1] "Kd" [0]
+	Polygon "P" [-8 -8 1  8 -8 1  8 8 1  -8 8 1]
+AttributeEnd
+AttributeBegin
+	Color [1 1 1]
+	Surface "paintedplastic" "Ka" [1] "Kd" [0] "Ks" [0]
+		"texturename" ["texture_frames.tex"]
+	Polygon "P" [-1.5 -1.5 0  1.5 -1.5 0  1.5 1.5 0  -1.5 1.5 0]
+		"st" [-0.5 -0.5  1.5 -0.5  1.5 1.5  -0.5 1.5]
+AttributeEnd
+WorldEnd
+FrameEnd

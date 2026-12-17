@@ -1,0 +1,33 @@
+## Three paintedplastic spheres. The left and right spheres, each in its own attribute block, name the same texture
+## file, diffuse_checker.tif, under different colors. The middle sphere names a second texture file,
+## diffuse_stripes.tif. Not third-party.
+Display "texture_shared.tif" "file" "rgba"
+Format 128 64 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 7
+WorldBegin
+LightSource "distantlight" 1 "intensity" [1] "from" [-3 3 -4] "to" [0 0 0]
+LightSource "ambientlight" 2 "intensity" [0.3]
+Sides 2
+AttributeBegin
+	Translate -2.4 0 0
+	Color [1 1 1]
+	Surface "paintedplastic" "Ka" [0.5] "Kd" [0.7] "Ks" [0.3]
+		"texturename" ["tests/rib/textures/diffuse_checker.tif"]
+	Sphere 1 -1 1 360
+AttributeEnd
+AttributeBegin
+	Color [1 1 1]
+	Surface "paintedplastic" "Ka" [0.5] "Kd" [0.7] "Ks" [0.3]
+		"texturename" ["tests/rib/textures/diffuse_stripes.tif"]
+	Sphere 1 -1 1 360
+AttributeEnd
+AttributeBegin
+	Translate 2.4 0 0
+	Color [1 0.6 0.6]
+	Surface "paintedplastic" "Ka" [0.5] "Kd" [0.7] "Ks" [0.3]
+		"texturename" ["tests/rib/textures/diffuse_checker.tif"]
+	Sphere 1 -1 1 360
+AttributeEnd
+WorldEnd

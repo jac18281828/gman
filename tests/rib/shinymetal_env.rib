@@ -1,0 +1,21 @@
+## One shinymetal sphere reflecting a lat-long environment. MakeLatLongEnvironment writes shinymetal_env.env into the
+## working directory from tests/rib/textures/environment_latlong.tif, and the shader names that file as texturename.
+## The picture's poles lie on the world z axis, and Rotate -90 1 0 0 turns that axis up in the image. One distant light
+## adds a specular highlight. Not third-party.
+Display "shinymetal_env.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+Rotate -90 1 0 0
+MakeLatLongEnvironment "tests/rib/textures/environment_latlong.tif" "shinymetal_env.env" "box" 1 1
+WorldBegin
+LightSource "distantlight" 1 "intensity" [1] "from" [-3 4 -4] "to" [0 0 0]
+Sides 2
+AttributeBegin
+	Color [1 0.95 0.85]
+	Surface "shinymetal" "Ka" [0.05] "Ks" [0.5] "Kr" [1] "roughness" [0.1]
+		"texturename" ["shinymetal_env.env"]
+	Sphere 1 -1 1 360
+AttributeEnd
+WorldEnd

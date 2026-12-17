@@ -1,0 +1,28 @@
+## One paintedplastic sphere carrying a diffuse map, a normal map and an opacity map from tests/rib/textures, lit by a
+## distant light and a point light in front of a matte wall. The diffuse map is 8-bit RGB, the opacity map is 8-bit
+## greyscale and the normal map is 16-bit RGB. The opacity map cuts a polka-dot pattern through the sphere and the wall
+## shows through the holes. Not third-party.
+Display "paintedplastic_maps.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "intensity" [0.9] "from" [-4 4 -4] "to" [0 0 0]
+LightSource "pointlight" 2 "intensity" [6] "from" [2 1 -2]
+LightSource "ambientlight" 3 "intensity" [0.2]
+Sides 2
+AttributeBegin
+	Color [0.8 0.8 0.85]
+	Surface "matte" "Ka" [0.3] "Kd" [0.7]
+	Polygon "P" [-6 -6 3  6 -6 3  6 6 3  -6 6 3]
+AttributeEnd
+AttributeBegin
+	Color [1 1 1]
+	Surface "paintedplastic" "Ka" [0.4] "Kd" [0.7] "Ks" [0.4] "roughness" [0.1]
+		"texturename" ["tests/rib/textures/diffuse_checker.tif"]
+		"string normalname" ["tests/rib/textures/normal_bumps.tif"]
+		"string opacityname" ["tests/rib/textures/opacity_polka.tif"]
+	Sphere 1 -1 1 360
+AttributeEnd
+WorldEnd
