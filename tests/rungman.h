@@ -19,37 +19,42 @@
  */
 
 /*
- * Runs the gman binary out of process: fork and exec, no shell and no
- * PATH search, in workingDirectory when that is set. The child's stdin
- * is /dev/null; its stdout and stderr are captured per
+ * Runs the gman binary out of process: no shell and no PATH search, the
+ * executable at the path given, in workingDirectory when that is set. Each
+ * argument arrives in the child's argv unchanged. The child's stdin is the
+ * null device (/dev/null, NUL); its stdout and stderr are captured per
  * GMANRunOptions::capture through one pipe, the uncaptured stream going
- * to /dev/null so combined output keeps the order the child wrote.
+ * to the null device so combined output is in the order the child wrote.
  *
- * exitStatus is WEXITSTATUS after a normal exit, else -1. A failed chdir
- * or exec in the child exits 127; a failed pipe or fork returns the
- * default result. crashed is true when a signal the runner did not send
- * ended the child, or when reaping it failed outright.
+ * With timeoutSeconds > 0, one deadline measured from the start of the
+ * child bounds both reading the pipe and waiting for exit; past it the
+ * runner kills the child, waits for it and returns timedOut true, crashed
+ * false, exitStatus -1. timeoutSeconds 0 waits without a bound. Every path
+ * waits for the child and closes every descriptor or handle the runner
+ * opened.
  *
- * With timeoutSeconds > 0, one deadline measured from the fork bounds
- * both reading the pipe and waiting for exit; past it the runner sends
- * SIGKILL, reaps the child and returns timedOut true, crashed false,
- * exitStatus -1. timeoutSeconds 0 waits without a bound. Every path reaps
- * the child and closes every descriptor the runner opened.
+ * POSIX: fork and exec. exitStatus is WEXITSTATUS after a normal exit,
+ * else -1. A failed chdir or exec in the child exits 127; a failed pipe or
+ * fork returns the default result. crashed is true when a signal the
+ * runner did not send ended the child, or when reaping it failed outright.
+ * The runner kills with SIGKILL.
+ *
+ * Windows: CreateProcess. exitStatus is the child's exit code, else -1 when
+ * crashed. crashed is true when the exit code is an NTSTATUS error
+ * (0xC0000000 and above), which is how Windows reports an unhandled
+ * exception, or when waiting on the child fails. A failed CreateProcess
+ * returns exitStatus 127; a failed pipe or null device returns the default
+ * result. The child inherits only the pipe's write end and the null-device
+ * handles, so end of file arrives on the pipe when the child exits, and a
+ * crash in it ends it without a dialog. The runner kills with
+ * TerminateProcess.
  */
 
 #pragma once
 
-#include <cerrno>
 #include <chrono>
-#include <cstddef>
 #include <string>
 #include <vector>
-
-#include <fcntl.h>
-#include <poll.h>
-#include <signal.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 struct GMANRunOptions {
   enum class Capture { combined, stdoutOnly, stderrOnly };
@@ -64,6 +69,315 @@ struct GMANRunResult {
   bool timedOut = false;
   std::string output;
 };
+
+namespace gmanrungmandetail {
+
+using Clock = std::chrono::steady_clock;
+
+} // namespace gmanrungmandetail
+
+#ifdef _WIN32
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <type_traits>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef far
+#undef near
+
+namespace gmanrungmandetail {
+
+struct HandleCloser {
+  void operator()(void* handle) const { CloseHandle(handle); }
+};
+
+using Handle = std::unique_ptr<void, HandleCloser>;
+
+struct AttributeListDeleter {
+  void operator()(LPPROC_THREAD_ATTRIBUTE_LIST list) const { DeleteProcThreadAttributeList(list); }
+};
+
+using AttributeList = std::unique_ptr<std::remove_pointer_t<LPPROC_THREAD_ATTRIBUTE_LIST>, AttributeListDeleter>;
+
+// An inheritable handle to the null device; empty when the open fails.
+inline Handle openNullDevice(DWORD access) {
+  auto security = SECURITY_ATTRIBUTES{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+  auto* const device = CreateFileA("NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &security, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (device == INVALID_HANDLE_VALUE) {
+    return Handle();
+  }
+  return Handle(device);
+}
+
+struct Pipe {
+  Handle read;
+  Handle write;
+};
+
+// Opens a pipe whose write end the child can inherit and whose read end it
+// cannot. The buffer is large enough that a child rarely waits on the
+// reader's polling.
+inline bool openPipe(Pipe& pipe) {
+  constexpr auto kBufferBytes = DWORD{1} << 20;
+  auto security = SECURITY_ATTRIBUTES{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+  auto readEnd = HANDLE(nullptr);
+  auto writeEnd = HANDLE(nullptr);
+  if (!CreatePipe(&readEnd, &writeEnd, &security, kBufferBytes)) {
+    return false;
+  }
+  pipe.read.reset(readEnd);
+  pipe.write.reset(writeEnd);
+  return SetHandleInformation(pipe.read.get(), HANDLE_FLAG_INHERIT, 0) != 0;
+}
+
+// The child's standard handles and the whole set of handles it inherits.
+struct ChildStreams {
+  HANDLE input;
+  HANDLE output;
+  HANDLE error;
+  std::vector<HANDLE> inherited;
+};
+
+inline ChildStreams wireStreams(GMANRunOptions::Capture capture, HANDLE pipeWrite, HANDLE nullInput,
+                                HANDLE nullOutput) {
+  auto streams = ChildStreams{nullInput, pipeWrite, pipeWrite, {pipeWrite, nullInput}};
+  switch (capture) {
+  case GMANRunOptions::Capture::combined:
+    break;
+  case GMANRunOptions::Capture::stdoutOnly:
+    streams.error = nullOutput;
+    streams.inherited.push_back(nullOutput);
+    break;
+  case GMANRunOptions::Capture::stderrOnly:
+    streams.output = nullOutput;
+    streams.inherited.push_back(nullOutput);
+    break;
+  }
+  return streams;
+}
+
+// The argument quoted so the Microsoft C runtime splits it back out
+// unchanged, a space, a quote or a trailing backslash included.
+inline std::string quoteArgument(std::string const& argument) {
+  if (!argument.empty() && argument.find_first_of(" \t\n\v\"") == std::string::npos) {
+    return argument;
+  }
+  auto quoted = std::string("\"");
+  for (auto at = argument.begin();; ++at) {
+    auto backslashes = std::size_t{0};
+    while (at != argument.end() && *at == '\\') {
+      ++at;
+      ++backslashes;
+    }
+    if (at == argument.end()) {
+      quoted.append(backslashes * 2, '\\');
+      break;
+    }
+    if (*at == '"') {
+      quoted.append(backslashes * 2 + 1, '\\');
+    } else {
+      quoted.append(backslashes, '\\');
+    }
+    quoted.push_back(*at);
+  }
+  quoted.push_back('"');
+  return quoted;
+}
+
+inline char const* directoryArgument(std::string const& workingDirectory) {
+  if (workingDirectory.empty()) {
+    return nullptr;
+  }
+  return workingDirectory.c_str();
+}
+
+enum class Launch { started, setupFailed, startFailed };
+
+// Starts gman at the path given, with no shell and no PATH search. The child
+// inherits the handles in streams.inherited and no others, and an unhandled
+// exception in it ends it without a dialog.
+inline Launch launch(std::string const& gman, std::vector<std::string> const& args, std::string const& workingDirectory,
+                     ChildStreams const& streams, Handle& process) {
+  auto commandLine = quoteArgument(gman);
+  for (auto const& arg : args) {
+    commandLine += ' ';
+    commandLine += quoteArgument(arg);
+  }
+
+  auto attributeBytes = SIZE_T{0};
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeBytes);
+  auto attributeStorage = std::vector<std::byte>(attributeBytes);
+  auto* const attributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeStorage.data());
+  if (!InitializeProcThreadAttributeList(attributeList, 1, 0, &attributeBytes)) {
+    return Launch::setupFailed;
+  }
+  const auto attributes = AttributeList(attributeList);
+  auto inherited = streams.inherited;
+  if (!UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited.data(),
+                                 inherited.size() * sizeof(HANDLE), nullptr, nullptr)) {
+    return Launch::setupFailed;
+  }
+
+  auto startup = STARTUPINFOEXA();
+  startup.StartupInfo.cb = sizeof(startup);
+  startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  startup.StartupInfo.hStdInput = streams.input;
+  startup.StartupInfo.hStdOutput = streams.output;
+  startup.StartupInfo.hStdError = streams.error;
+  startup.lpAttributeList = attributeList;
+
+  constexpr auto kNoDialogs = UINT{SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX};
+  auto info = PROCESS_INFORMATION();
+  const auto previousErrorMode = SetErrorMode(kNoDialogs);
+  const auto created = CreateProcessA(gman.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                                      EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW, nullptr,
+                                      directoryArgument(workingDirectory), &startup.StartupInfo, &info);
+  SetErrorMode(previousErrorMode);
+  if (!created) {
+    return Launch::startFailed;
+  }
+  const auto threadHandle = Handle(info.hThread);
+  process.reset(info.hProcess);
+  return Launch::started;
+}
+
+// Reads the pipe until its write end closes or the deadline passes. Returns
+// false on timeout.
+inline bool readUntilEofOrDeadline(HANDLE pipeRead, Clock::time_point deadline, bool bounded, std::string& output) {
+  char buf[4096];
+  for (;;) {
+    if (bounded && Clock::now() >= deadline) {
+      return false;
+    }
+    auto available = DWORD{0};
+    if (!PeekNamedPipe(pipeRead, nullptr, 0, nullptr, &available, nullptr)) {
+      return true;
+    }
+    if (available == 0) {
+      Sleep(1);
+      continue;
+    }
+    auto count = DWORD{0};
+    if (!ReadFile(pipeRead, buf, std::min<DWORD>(available, sizeof(buf)), &count, nullptr) || count == 0) {
+      return true;
+    }
+    output.append(buf, count);
+  }
+}
+
+enum class WaitOutcome { exited, timedOut, failed };
+
+// Waits for the child to exit, bounding the wait by the deadline when
+// bounded. Returns timedOut with the child still running, for the caller to
+// terminate and wait for.
+inline WaitOutcome waitUntilExitOrDeadline(HANDLE process, Clock::time_point deadline, bool bounded, DWORD& exitCode) {
+  auto milliseconds = DWORD{INFINITE};
+  if (bounded) {
+    milliseconds = 0;
+    const auto remaining = deadline - Clock::now();
+    if (remaining > Clock::duration::zero()) {
+      milliseconds = static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(remaining).count()) + 1;
+    }
+  }
+  switch (WaitForSingleObject(process, milliseconds)) {
+  case WAIT_OBJECT_0:
+    if (!GetExitCodeProcess(process, &exitCode)) {
+      return WaitOutcome::failed;
+    }
+    return WaitOutcome::exited;
+  case WAIT_TIMEOUT:
+    return WaitOutcome::timedOut;
+  default:
+    return WaitOutcome::failed;
+  }
+}
+
+// Windows reports an unhandled exception as an NTSTATUS error code, which has
+// its top two bits set.
+inline bool endedInException(DWORD exitCode) {
+  constexpr auto kNtStatusError = DWORD{0xC0000000};
+  return exitCode >= kNtStatusError;
+}
+
+// Terminates and waits for the process, marking result timed out.
+inline GMANRunResult killAndReportTimeout(HANDLE process, GMANRunResult result) {
+  TerminateProcess(process, 1);
+  WaitForSingleObject(process, INFINITE);
+  result.timedOut = true;
+  return result;
+}
+
+} // namespace gmanrungmandetail
+
+inline GMANRunResult runGman(std::string const& gman, std::vector<std::string> const& args,
+                             GMANRunOptions const& options = {}) {
+  using namespace gmanrungmandetail;
+
+  auto result = GMANRunResult();
+
+  auto pipe = Pipe();
+  if (!openPipe(pipe)) {
+    return result;
+  }
+  const auto nullInput = openNullDevice(GENERIC_READ);
+  const auto nullOutput = openNullDevice(GENERIC_WRITE);
+  if (nullInput == nullptr || nullOutput == nullptr) {
+    return result;
+  }
+
+  auto process = Handle();
+  const auto streams = wireStreams(options.capture, pipe.write.get(), nullInput.get(), nullOutput.get());
+  const auto launched = launch(gman, args, options.workingDirectory, streams, process);
+  pipe.write.reset();
+  if (launched == Launch::setupFailed) {
+    return result;
+  }
+  if (launched == Launch::startFailed) {
+    result.exitStatus = 127;
+    return result;
+  }
+
+  const auto deadline = Clock::now() + std::chrono::seconds(options.timeoutSeconds);
+  const auto bounded = options.timeoutSeconds > 0;
+
+  const auto readComplete = readUntilEofOrDeadline(pipe.read.get(), deadline, bounded, result.output);
+  if (!readComplete) {
+    return killAndReportTimeout(process.get(), result);
+  }
+
+  auto exitCode = DWORD{0};
+  switch (waitUntilExitOrDeadline(process.get(), deadline, bounded, exitCode)) {
+  case WaitOutcome::exited:
+    if (endedInException(exitCode)) {
+      result.crashed = true;
+    } else {
+      result.exitStatus = static_cast<int>(exitCode);
+    }
+    return result;
+  case WaitOutcome::timedOut:
+    return killAndReportTimeout(process.get(), result);
+  case WaitOutcome::failed:
+    result.crashed = true;
+    return result;
+  }
+  return result;
+}
+
+#else
+
+#include <cerrno>
+#include <cstddef>
+
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 namespace gmanrungmandetail {
 
@@ -110,8 +424,6 @@ inline void redirectChildStreams(int pipeWriteFd, GMANRunOptions::Capture captur
   execv(argv[0], argv);
   _exit(127);
 }
-
-using Clock = std::chrono::steady_clock;
 
 // Reads the pipe until EOF or the deadline. Returns false on timeout.
 inline bool readUntilEofOrDeadline(int pipeReadFd, Clock::time_point deadline, bool bounded, std::string& output) {
@@ -249,3 +561,5 @@ inline GMANRunResult runGman(std::string const& gman, std::vector<std::string> c
   }
   return result;
 }
+
+#endif
