@@ -19,13 +19,13 @@
  */
 
 /*
- * translucent's closure with plastic's highlight: Ks absent, 0, negative or
- * NaN builds the two diffuse lobes alone; a positive Ks adds one GGX lobe
+ * translucent's closure with plastic's highlight. Ks absent, 0, negative or
+ * NaN builds the two diffuse lobes alone. A positive Ks adds one GGX lobe
  * last, of the fraction of Ks * specularcolor that fits in 1 minus the
  * diffuse weights, at the alpha roughness maps to. The lobe weights sum to at
- * most 1 per channel, the two diffuse lobes and the closure's rhoD, tauD
- * and shadowTransmittance do not depend on Ks, and the plugin loads through
- * GMANAttributes::setSurface, the path RiSurfaceV takes.
+ * most 1 per channel. The two diffuse lobes and the closure's rhoD, tauD and
+ * shadowTransmittance do not depend on Ks. The plugin loads through
+ * GMANAttributes::setSurface, the path of an RiSurfaceV request.
  */
 
 #include <algorithm>

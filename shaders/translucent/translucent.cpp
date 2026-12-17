@@ -60,25 +60,28 @@
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
  *           "roughness" [0.1] "specularcolor" [1 1 1]
  *
- * Kd clamps to [0, 1] and Kt to [0, 1 - Kd], so the diffuse lobes return no
- * more light than they receive; every non-finite value maps to 0. When a
- * coefficient the scene supplies differs from the one used, the shader logs
- * one warning naming the values given and the values used. A Kt the scene
- * omits clamps without a warning. Ks defaults to 0, which adds no highlight,
- * and is neither clamped nor warned about. specularcolor tints the highlight,
- * Cs does not, and Os scales it.
+ * Kd clamps to [0, 1] and Kt to [0, 1 - Kd], so the diffuse lobes reflect and
+ * transmit at most the light that arrives; every non-finite value maps to 0.
+ * When a supplied coefficient differs from the one used, the shader logs one
+ * warning with the values supplied and the values used. An omitted Kt clamps
+ * without a warning. Ks defaults to 0, which adds no highlight, and is neither
+ * clamped nor warned about. specularcolor tints the highlight and Os scales
+ * it; Cs does not tint it.
  *
  * The path tracer samples one Lambert lobe of Kd * Cs, one diffuse
  * transmission lobe of Kt * Cs and, when Ks is above 0, one GGX lobe of
- * k * Ks * specularcolor at the alpha roughness maps to. The scalar k is the
- * least (1 - (Kd + Kt) * Cs) / (Ks * specularcolor) over the channels where
- * Ks * specularcolor is above 0, at most 1, so the three weights sum to at
- * most 1 in every channel and the closure returns no more light than it
- * receives. Where (Kd + Kt) * Cs is 1 or more in a channel the highlight is
- * black. The ray tracer attenuates a shadow ray crossing the sheet by
- * Kt * Cs at Os 1 and by (1 - Os) + Os * Kt * Cs in general, so a lit sheet
- * lights what lies behind it; the highlight does not enter the shadow ray,
- * the radiosity pass or albedo.
+ * k * s at the alpha roughness maps to. Here s is Ks * specularcolor clamped
+ * to [0, 1] and c is (Kd + Kt) * Cs clamped to [0, 1]. The scalar k is the
+ * least of (1 - c) / s over the channels where s is above 0, at most 1, so
+ * the three weights sum to at most 1 in every channel and the closure
+ * reflects and transmits at most the light that arrives. The GGX weight is 0
+ * in each channel where s is 0 and in every channel when c is 1 in a channel
+ * where s is above 0, because k is 0 then.
+ *
+ * The ray tracer attenuates a shadow ray crossing the sheet by Kt * Cs at Os 1
+ * and by (1 - Os) + Os * Kt * Cs in general, so a lit sheet lights what lies
+ * behind it. The highlight does not enter the shadow ray, the radiosity pass
+ * or albedo.
  */
 namespace gmanshader {
 

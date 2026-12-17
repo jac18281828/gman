@@ -22,11 +22,11 @@
  * tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere
  * (Kd 0.3, Kt 0.5, Ks 0.5, Ka 0) in a dome light of intensity 0.5. Kd + Kt
  * is 0.8, so 0.2 of headroom bounds the GGX lobe's weight and the closure
- * returns at most the light it receives: under gmanpathtracer the centre of
- * the sphere is at most the dome light's intensity plus one 8-bit level. The
- * lobe adds light, so the centre exceeds that of
- * tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same sphere at
- * Ks 0, by more than one level.
+ * reflects and transmits at most the light that arrives: under
+ * gmanpathtracer the centre of the sphere is at most the dome light's
+ * intensity plus one 8-bit level. The lobe adds light, so the centre exceeds
+ * that of tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same
+ * sphere at Ks 0, by more than one level.
  */
 
 #include <cstdio>
@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
   const auto reference = translucenttest::centreMean(twin.image);
   const auto limit = level + translucenttest::kOneLevel;
   check(actual.red <= limit && actual.green <= limit && actual.blue <= limit,
-        "the sphere is " + translucenttest::describe(actual) + ", at most the dome's " +
+        "the sphere is " + translucenttest::describe(actual) + ", at most the dome light level of " +
             translucenttest::describe({level, level, level}) + " plus one level");
   const auto margin = translucenttest::kOneLevel;
   check(actual.red > reference.red + margin && actual.green > reference.green + margin &&
