@@ -31,17 +31,16 @@
 #include <windows.h>
 
 #include "gmanmodule.h"
-#include "ri.h"
 
 namespace gman {
 
-RtVoid* openModule(char const* path) { return LoadLibraryA(path); }
+void* openModule(char const* path) { return LoadLibraryA(path); }
 
-RtVoid* findSymbol(RtVoid* module, char const* name) {
-  return reinterpret_cast<RtVoid*>(GetProcAddress(static_cast<HMODULE>(module), name));
+void* findSymbol(void* module, char const* name) {
+  return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(module), name));
 }
 
-void closeModule(RtVoid* module) { FreeLibrary(static_cast<HMODULE>(module)); }
+void closeModule(void* module) { FreeLibrary(static_cast<HMODULE>(module)); }
 
 std::string moduleError() {
   const auto code = GetLastError();

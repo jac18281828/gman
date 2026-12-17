@@ -25,15 +25,14 @@
 #include <string>
 
 #include "gmanmodule.h"
-#include "ri.h"
 
 namespace gman {
 
-RtVoid* openModule(char const*) { return nullptr; }
+void* openModule(char const*) { return nullptr; }
 
-RtVoid* findSymbol(RtVoid*, char const*) { return nullptr; }
+void* findSymbol(void*, char const*) { return nullptr; }
 
-void closeModule(RtVoid*) {}
+void closeModule(void*) {}
 
 std::string moduleError() { return "gman was built without dynamic loading"; }
 

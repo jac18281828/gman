@@ -27,15 +27,14 @@
 #include <dlfcn.h>
 
 #include "gmanmodule.h"
-#include "ri.h"
 
 namespace gman {
 
-RtVoid* openModule(char const* path) { return dlopen(path, RTLD_LAZY); }
+void* openModule(char const* path) { return dlopen(path, RTLD_LAZY); }
 
-RtVoid* findSymbol(RtVoid* module, char const* name) { return dlsym(module, name); }
+void* findSymbol(void* module, char const* name) { return dlsym(module, name); }
 
-void closeModule(RtVoid* module) { dlclose(module); }
+void closeModule(void* module) { dlclose(module); }
 
 std::string moduleError() { return dlerror(); }
 

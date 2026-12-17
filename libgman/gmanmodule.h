@@ -26,23 +26,21 @@
 
 #include <string>
 
-#include "ri.h"
-
 namespace gman {
 
 // The platform calls GMANLoadable makes. CMake compiles exactly one of
 // gmanmoduleposix.cpp, gmanmodulewin32.cpp and gmanmodulenone.cpp into gman.
 
 // The handle of the module at path; null when the open fails.
-RtVoid* openModule(char const* path);
+void* openModule(char const* path);
 
 // The address of the named symbol in module; null when the module has none.
-RtVoid* findSymbol(RtVoid* module, char const* name);
+void* findSymbol(void* module, char const* name);
 
 // Closes module, a handle openModule returned: dlclose on POSIX, FreeLibrary on
 // Windows. The module's statics are destroyed as it unmaps. A build with no
 // loading has no module to close.
-void closeModule(RtVoid* module);
+void closeModule(void* module);
 
 // The reason for the last failed openModule or findSymbol.
 std::string moduleError();
