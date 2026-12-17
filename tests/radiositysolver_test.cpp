@@ -24,8 +24,7 @@
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, bitwise identity
  * across worker counts, a solve that stops at the shot cap and the fit
- * that predicts a solve's shots from its unshot power. With --scaling it
- * skips every check and times a solve at one and eight workers.
+ * that predicts a solve's shots from its unshot power.
  */
 
 #include <array>
@@ -51,7 +50,6 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
-#include "gmanparallel.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanradiositymesh.h"
@@ -169,10 +167,8 @@ constexpr double kEnclosureIntensity = 8.0;
 constexpr double kEnclosureBlockerOs = 0.5;
 constexpr double kEnclosureReflectance = 0.5;
 
-// The element edges of the identity check and the scaling run: at least 64
-// elements, and about 800 or more.
+// The element edge of the identity check: at least 64 elements.
 constexpr RtFloat kIdentityMaxEdge = 1.4f;
-constexpr RtFloat kScalingMaxEdge = 0.36f;
 constexpr std::size_t kIdentityMinElements = 64;
 
 // The element edge of the progress logging checks, coarse because only the
@@ -187,7 +183,6 @@ constexpr gman::WideReal kTraceTolerance = 1e-9;
 
 // The worker counts compared against one worker.
 constexpr RtInt kIdentityWorkers[] = {3};
-constexpr RtInt kScalingWorkers[] = {1, 8, 0};
 
 // ---- The shots-to-converge fit ----
 
@@ -1187,32 +1182,9 @@ void testWorkerCountIdentity() {
   }
 }
 
-// One solve per worker count after a discarded one, the hardware default
-// beside the fixed counts.
-void runScaling() {
-  const auto enclosure = Enclosure(kScalingMaxEdge);
-  std::printf("scaling: elements=%zu hardwareWorkers=%d\n", enclosure.elementCount(),
-              (int)gman::parallelWorkers((RtInt)enclosure.elementCount(), 0));
-  auto serialSeconds = double{0};
-  for (const auto workers : kScalingWorkers) {
-    timedSolve(enclosure, workers);
-    const auto timed = timedSolve(enclosure, workers);
-    if (workers == 1) {
-      serialSeconds = timed.seconds;
-    }
-    std::printf("scaling: workers=%d shots=%zu seconds=%.3f ratio=%.2f\n", (int)workers, timed.solution.getShotCount(),
-                timed.seconds, serialSeconds / timed.seconds);
-  }
-}
-
 } // namespace
 
-int main(int argc, char** argv) {
-  if (argc > 1 && std::strcmp(argv[1], "--scaling") == 0) {
-    runScaling();
-    return 0;
-  }
-
+int main() {
   testClosedSphere();
   testCubeClosure();
   testTransmission();
