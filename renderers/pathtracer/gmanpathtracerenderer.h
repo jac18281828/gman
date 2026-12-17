@@ -84,8 +84,9 @@
  * uses the BVH, the emitter set, the viewing system, the options and the
  * background as const. It writes only its slots of the sample buffer and its
  * dropped-path count. It samples textures through gman::textureCache(), which
- * locks its table, so the rows share it. Every random draw is a pure function of its slot, so the image, its alpha,
- * its depth and droppedPathCount() are the same at every worker count.
+ * locks its table, so the rows share it. Every random draw is a pure function
+ * of its slot, so the image, its alpha, its depth and droppedPathCount() are
+ * the same at every worker count.
  *
  * A dome light (LightSource "domelight") is a uniform radiance L over the
  * sphere at infinity. Under an open dome light, the radiance is rho * L from a

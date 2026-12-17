@@ -3401,7 +3401,7 @@ if(GMAN_BUILD_RADIOSITY)
   # byte-identical at one, three and eight workers, direct and through the
   # radiosity pass, the worker each row ran on, a wall lit by one disk emitter
   # in an image byte-identical at the same worker counts, and a disk emitter
-  # whose radiance holds a NaN adding nothing, and a textured quad whose image
+  # whose radiance holds a NaN adding nothing and a textured quad whose image
   # is byte-identical at one and at eight workers and whose renders sample
   # gman::textureCache(). Loads libradiosity.so, so it sits in this block. See
   # tests/raytracerthreads_test.cpp.
@@ -4951,7 +4951,7 @@ set_tests_properties(pathtracerglasscount PROPERTIES
 # gman::textureCache(): an image byte-identical at one and at eight workers,
 # the worker each row ran on, an equal dropped-path count at one, three and
 # eight workers, one missing-texture warning per render however many workers
-# ran, a render that samples the process texture cache, and a viewing
+# ran, a render that samples the process texture cache and a viewing
 # system's camera calls through a const reference. See
 # tests/pathtracerthreads_test.cpp.
 add_executable(gman_pathtracerthreads pathtracerthreads_test.cpp)

@@ -60,7 +60,6 @@
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
-#include "gmanpolygon.h"
 #include "gmanraydisk.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
@@ -73,6 +72,7 @@
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
 #include "maketransform.h"
+#include "quadtexturecoordinates.h"
 #include "ri.h"
 
 namespace {
@@ -190,22 +190,6 @@ GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<Rt
 
 GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_KA, RI_KD}, {ka, kd}); }
 
-// "P" and "st" for a quad whose texture coordinates span the unit square, the
-// parameter list RiPolygonV builds, so a hit samples the texture at its place on
-// the quad.
-GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
-  RtFloat p[12];
-  for (auto i = std::size_t{0}; i < corners.size(); ++i) {
-    p[3 * i + 0] = corners[i].getX();
-    p[3 * i + 1] = corners[i].getY();
-    p[3 * i + 2] = corners[i].getZ();
-  }
-  RtFloat st[8] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
-  RtToken tokens[2] = {RI_P, RI_ST};
-  RtPointer parms[2] = {p, st};
-  return GMANParameterList(gman::standardDictionary(), 2, tokens, parms, 4, 4, 1, 1);
-}
-
 GMANParameterList paintedPlasticParams(std::string const& textureName) {
   static auto dictionary = GMANDictionary();
   auto ka = kQuadKa;
@@ -318,8 +302,7 @@ std::unique_ptr<TracedScene> texturedQuadScene(std::string const& textureName) {
   auto const shader = loadShader("paintedplastic", paintedPlasticParams(textureName));
   auto look = scene->appearance(shader, kQuadColor, 1.0f);
   look.lights = {&kAmbientLight};
-  scene->addPolygon(kTexturedQuad, look,
-                    quadWithTextureCoordinates(std::vector<GMANPoint>(kTexturedQuad.begin(), kTexturedQuad.end())));
+  scene->addPolygon(kTexturedQuad, look, quadWithTextureCoordinates(kTexturedQuad));
   return scene;
 }
 

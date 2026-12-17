@@ -19,9 +19,9 @@
  */
 
 /*
- * The path tracer renders its rows through gman::parallelFor, sharing
- * gman::textureCache() and keeping one dropped-path count per row, and
- * the worker count leaves every pixel unchanged. A floor lit by a point light
+ * The path tracer renders its rows through gman::parallelFor with one shared
+ * gman::textureCache() and one dropped-path count per row, and the worker
+ * count leaves every pixel unchanged. A floor lit by a point light
  * and an emitting sphere renders byte-identically, colour, alpha and
  * depth, from one worker and from eight, with the same dropped-path count;
  * under a PixelVariance the same scene stops some slots early and runs
@@ -63,7 +63,6 @@
 #include "gmanparameterlist.h"
 #include "gmanpathtracerenderer.h"
 #include "gmanpoint.h"
-#include "gmanpolygon.h"
 #include "gmanray.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
@@ -75,6 +74,7 @@
 #include "gmanworld.h"
 #include "pathtracerarealightscene.h"
 #include "pathtracerscene.h"
+#include "quadtexturecoordinates.h"
 #include "ri.h"
 
 namespace {
@@ -450,22 +450,6 @@ GMANParameterList textureNameParam(std::string const& name) {
   return GMANParameterList(dictionary, 1, tokens, parms);
 }
 
-// "P" and "st" for a quad whose texture coordinates span the unit square, the
-// parameter list RiPolygonV builds, so a hit samples the texture at its place on
-// the quad.
-GMANParameterList quadWithTextureCoordinates(std::vector<GMANPoint> const& corners) {
-  RtFloat p[12];
-  for (auto i = std::size_t{0}; i < corners.size(); ++i) {
-    p[3 * i + 0] = corners[i].getX();
-    p[3 * i + 1] = corners[i].getY();
-    p[3 * i + 2] = corners[i].getZ();
-  }
-  RtFloat st[8] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
-  RtToken tokens[2] = {RI_P, RI_ST};
-  RtPointer parms[2] = {p, st};
-  return GMANParameterList(gman::standardDictionary(), 2, tokens, parms, 4, 4, 1, 1);
-}
-
 gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
   auto attributes = GMANAttributes();
   attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
@@ -489,11 +473,12 @@ struct MissingTextureQuad {
         frameBuffer(kTextureSize.width, kTextureSize.height, GMANColor(0.0f, 0.0f, 0.0f)) {
     options.setPixelSamples(1.0f, 1.0f);
 
-    const auto verts = std::vector<GMANPoint>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
-                                              GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                              GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
-                                              GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
-    auto quad = gman::make<GMANRayPolygon>(verts, quadWithTextureCoordinates(verts));
+    const auto corners = std::array<GMANPoint, 4>{GMANPoint(-kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth),
+                                                  GMANPoint(-kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                                  GMANPoint(kQuadHalfExtent, kQuadHalfExtent, kQuadDepth),
+                                                  GMANPoint(kQuadHalfExtent, -kQuadHalfExtent, kQuadDepth)};
+    auto quad = gman::make<GMANRayPolygon>(std::vector<GMANPoint>(corners.begin(), corners.end()),
+                                           quadWithTextureCoordinates(corners));
     auto appearance = paintedPlasticAppearance(textureName);
     if (light != nullptr) {
       appearance.lights = {light};
@@ -640,7 +625,7 @@ int runChecks() {
 
   return checkSummary("the path tracer's rows render through gman::parallelFor: the image, its worker ids, its dropped "
                       "paths and its missing-texture warning hold at every worker count, every render samples the "
-                      "process texture cache, and a viewing system answers its camera calls through a const "
+                      "process texture cache and a viewing system answers its camera calls through a const "
                       "reference");
 }
 

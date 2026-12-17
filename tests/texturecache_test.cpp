@@ -24,7 +24,7 @@
  * given (or gman::textureCache()'s single process cache when given none),
  * and the workers of one gman::parallelFor call sharing one cache: a name
  * decodes once however many workers look it up, forget() and clear() take
- * effect for every worker, and sampling while another worker forgets the
+ * effect for every worker and sampling while another worker forgets the
  * name returns the decoded checker.
  *
  * Every check turns on one contrast: a cache asked for a name before its
@@ -277,7 +277,7 @@ void testSharedCacheDecodesOnce() {
   setScreenOutput(false);
 
   check(gman::parallelWorkers(kSharedIndices, kSharedWorkers) == kSharedWorkers,
-        "gman::parallelWorkers reports the worker count the shared-cache checks name");
+        "gman::parallelWorkers reports the worker count the shared-cache checks use");
 
   gman::TextureCache cache;
   auto appearance = paintedPlasticAppearance(name);

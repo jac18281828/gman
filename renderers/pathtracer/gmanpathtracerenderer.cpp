@@ -1084,7 +1084,7 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
 // The unit of work of one row: traces every one of its slots and writes only
 // its slots of sampleBuffer and slotPaths and the dropped count. It uses the
 // BVH, the light set, its scopes, the viewing system and the raster data it is
-// given as const, and samples textures through the cache it is given, which
+// given as const. It samples textures through the cache it is given, which
 // locks its table. render() runs one row per gman::parallelFor body, giving
 // every row the process cache.
 void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
