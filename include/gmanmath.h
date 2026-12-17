@@ -30,7 +30,6 @@
 #include <cmath>
 #include <concepts>
 #include <numbers>
-#include <type_traits>
 
 #include <math.h>
 
@@ -72,35 +71,34 @@ constexpr RtFloat GMANSign(RtFloat x) { return (RtFloat)(x < 0.0 ? -1.0 : x > 0.
 // Comparison functions - asandro
 //
 // GMANMin, GMANMax and GMANClamp drop a NaN operand. For a floating type,
-// GMANMin and GMANMax answer the number when one operand is NaN and NaN only
-// when both are, as C's fmin and fmax (IEEE 754-2008 minNum and maxNum) do,
-// and GMANClamp(v, lo, hi) is GMANMin(GMANMax(v, lo), hi): a NaN v answers lo
-// and a NaN bound is ignored. Every other type follows std::min, std::max and
-// std::clamp. All three are constexpr.
+// GMANMin and GMANMax return the number when one operand is NaN and NaN only
+// when both are, as IEEE 754-2008 minNum and maxNum do. The test is x != x, a
+// constant expression in C++20 on every compiler. GMANClamp(v, lo, hi) is
+// GMANMin(GMANMax(v, lo), hi): a NaN v gives lo and a NaN bound is ignored.
+// Every other type follows std::min, std::max and std::clamp. All three are
+// constexpr.
 template <class T> constexpr T GMANMin(T a, T b) {
   if constexpr (std::floating_point<T>) {
-    if (std::is_constant_evaluated()) {
-      if (a != a)
-        return b;
-      return b < a ? b : a;
+    if (a != a) {
+      return b;
     }
-    return std::fmin(a, b);
-  } else {
-    return std::min(a, b);
+    if (b != b) {
+      return a;
+    }
   }
+  return std::min(a, b);
 }
 
 template <class T> constexpr T GMANMax(T a, T b) {
   if constexpr (std::floating_point<T>) {
-    if (std::is_constant_evaluated()) {
-      if (a != a)
-        return b;
-      return b > a ? b : a;
+    if (a != a) {
+      return b;
     }
-    return std::fmax(a, b);
-  } else {
-    return std::max(a, b);
+    if (b != b) {
+      return a;
+    }
   }
+  return std::max(a, b);
 }
 
 template <class T> constexpr T GMANClamp(T a, T min, T max) {
