@@ -42,7 +42,7 @@ constexpr RtInt kNoIndexLeft = -1;
 // claimed. The counter only advances while it is below count, so it is
 // at most count and cannot overflow RtInt.
 RtInt claimIndex(std::atomic<RtInt>& next, RtInt count) {
-  RtInt index = next.load(std::memory_order_relaxed);
+  auto index = next.load(std::memory_order_relaxed);
   while (index < count) {
     if (next.compare_exchange_weak(index, index + 1, std::memory_order_relaxed)) {
       return index;
@@ -58,9 +58,9 @@ RtInt parallelWorkers(RtInt count, RtInt workers) {
     return 0;
   }
 
-  RtInt result = workers;
+  auto result = workers;
   if (result <= 0) {
-    unsigned hardware = std::thread::hardware_concurrency();
+    auto hardware = std::thread::hardware_concurrency();
     result = hardware == 0 ? 1 : static_cast<RtInt>(hardware);
   }
   if (result > count) {
@@ -79,30 +79,30 @@ void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtI
     return;
   }
 
-  const RtInt numWorkers = parallelWorkers(count, workers);
+  const auto numWorkers = parallelWorkers(count, workers);
 
   // One shared stop_source: any worker's exception stops every worker, not
   // only the one that threw.
   std::stop_source stopSource;
-  std::atomic<RtInt> nextIndex{0};
+  auto nextIndex = std::atomic<RtInt>{0};
   std::mutex exceptionMutex;
   std::exception_ptr firstException;
   std::mutex doneMutex;
-  RtInt finished = 0;
+  auto finished = RtInt{0};
 
   const auto reportDone = [&] {
     if (!onIndexDone) {
       return;
     }
-    std::lock_guard<std::mutex> guard(doneMutex);
+    auto guard = std::lock_guard<std::mutex>(doneMutex);
     ++finished;
     onIndexDone(finished);
   };
 
   auto runWorker = [&](RtInt worker) {
-    std::stop_token token = stopSource.get_token();
+    auto token = stopSource.get_token();
     while (!token.stop_requested()) {
-      const RtInt i = claimIndex(nextIndex, count);
+      const auto i = claimIndex(nextIndex, count);
       if (i == kNoIndexLeft) {
         break;
       }
@@ -110,7 +110,7 @@ void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtI
         body(i, worker);
         reportDone();
       } catch (...) {
-        std::lock_guard<std::mutex> guard(exceptionMutex);
+        auto guard = std::lock_guard<std::mutex>(exceptionMutex);
         if (!firstException) {
           firstException = std::current_exception();
         }
@@ -125,7 +125,7 @@ void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtI
   } else {
     std::vector<std::jthread> threads;
     threads.reserve(numWorkers - 1);
-    for (RtInt w = 1; w < numWorkers; ++w) {
+    for (auto w = RtInt{1}; w < numWorkers; ++w) {
       threads.emplace_back([&runWorker, w] { runWorker(w); });
     }
     runWorker(0);

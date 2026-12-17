@@ -78,15 +78,15 @@ void checkColor(GMANColor const& got, GMANColor const& want, std::string const& 
 }
 
 std::string readFile(std::string const& path) {
-  std::ifstream in(path, std::ios::binary);
+  auto in = std::ifstream(path, std::ios::binary);
   std::ostringstream contents;
   contents << in.rdbuf();
   return contents.str();
 }
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
-  int count = 0;
-  std::string::size_type pos = 0;
+  auto count = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -132,7 +132,7 @@ const GMANLight kAmbient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPo
 // ---- independent caches ----
 
 void testIndependentCaches() {
-  const std::string name = "texturecache_independent.tif";
+  const auto name = std::string("texturecache_independent.tif");
   std::remove(name.c_str());
 
   gman::TextureCache cacheA;
@@ -150,12 +150,12 @@ void testIndependentCaches() {
 }
 
 void testMissingNameWarnsOnceAcrossCaches() {
-  const std::string logPath = "texturecache_independent_missing.log";
+  const auto logPath = std::string("texturecache_independent_missing.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  const std::string missingName = "texturecache_missing_1a2b3c.tif";
+  const auto missingName = std::string("texturecache_missing_1a2b3c.tif");
   std::remove(missingName.c_str());
   gman::TextureCache cacheA;
   gman::TextureCache cacheB;
@@ -177,7 +177,7 @@ void testMissingNameWarnsOnceAcrossCaches() {
 // ---- the env routes ----
 
 void testEnvRoutesTexture() {
-  const std::string name = "texturecache_envtexture.tif";
+  const auto name = std::string("texturecache_envtexture.tif");
   std::remove(name.c_str());
 
   gman::TextureCache cacheA;
@@ -195,7 +195,7 @@ void testEnvRoutesTexture() {
 }
 
 void testEnvRoutesEnvironment() {
-  const std::string name = "texturecache_envenvironment.tif";
+  const auto name = std::string("texturecache_envenvironment.tif");
   std::remove(name.c_str());
 
   gman::TextureCache cacheA;
@@ -205,7 +205,7 @@ void testEnvRoutesEnvironment() {
 
   // lat = 45 degrees, lon = 90 degrees: environment()'s own (s, t) =
   // (0.25, 0.25), the checker's top-left texel centre.
-  const GMANVector r(0.0f, 1.0f, 1.0f);
+  const auto r = GMANVector(0.0f, 1.0f, 1.0f);
 
   GMANSurfaceEnv envNamed;
   envNamed.textureCache = &cacheA;
@@ -219,7 +219,7 @@ void testEnvRoutesEnvironment() {
 // ---- gman::shade forwards its cache ----
 
 void testShadeForwardsCache() {
-  const std::string name = "texturecache_shade.tif";
+  const auto name = std::string("texturecache_shade.tif");
   std::remove(name.c_str());
 
   gman::TextureCache cache;
@@ -228,43 +228,43 @@ void testShadeForwardsCache() {
 
   check(writeCheckerTexture(name), name + " writes");
 
-  gman::Appearance appearance = paintedPlasticAppearance(name);
+  auto appearance = paintedPlasticAppearance(name);
   appearance.lights = {&kAmbient};
-  gman::SurfacePoint const point = texelCentrePoint();
+  auto const point = texelCentrePoint();
   GMANMatrix4 const cameraToWorld;
 
-  gman::Shading const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache);
+  auto const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache);
   checkColor(withCache.Ci, kBlack, "Ci follows the cache passed to gman::shade, still holding its own miss");
 
-  gman::Shading const withProcessCache = gman::shade(appearance, point, cameraToWorld);
+  auto const withProcessCache = gman::shade(appearance, point, cameraToWorld);
   checkColor(withProcessCache.Ci, kRed, "Ci follows gman::textureCache() when the call passes none, decoding fresh");
 }
 
 // ---- one cache per worker ----
 
 void testOneCachePerWorker() {
-  const std::string name = "texturecache_worker.tif";
+  const auto name = std::string("texturecache_worker.tif");
   std::remove(name.c_str());
-  const std::string logPath = "texturecache_worker.log";
+  const auto logPath = std::string("texturecache_worker.log");
   std::remove(logPath.c_str());
 
-  const RtInt count = 16;
-  const RtInt requestedWorkers = 4;
-  const RtInt numWorkers = gman::parallelWorkers(count, requestedWorkers);
+  const auto count = RtInt{16};
+  const auto requestedWorkers = RtInt{4};
+  const auto numWorkers = gman::parallelWorkers(count, requestedWorkers);
   check(numWorkers == 4, "gman::parallelWorkers(16, 4) reports 4 workers");
 
-  std::vector<gman::TextureCache> caches(static_cast<std::size_t>(numWorkers));
+  auto caches = std::vector<gman::TextureCache>(static_cast<std::size_t>(numWorkers));
 
-  gman::Appearance appearance = paintedPlasticAppearance(name);
+  auto appearance = paintedPlasticAppearance(name);
   appearance.lights = {&kAmbient};
-  gman::SurfacePoint const point = texelCentrePoint();
+  auto const point = texelCentrePoint();
   GMANMatrix4 const cameraToWorld;
 
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  std::vector<int> workerHits(static_cast<std::size_t>(numWorkers), 0);
-  std::atomic<bool> workerOutOfRange{false};
+  auto workerHits = std::vector<int>(static_cast<std::size_t>(numWorkers), 0);
+  auto workerOutOfRange = std::atomic<bool>{false};
   gman::parallelFor(
       count,
       [&](RtInt /*index*/, RtInt worker) {
@@ -279,8 +279,8 @@ void testOneCachePerWorker() {
 
   check(!workerOutOfRange.load(), "every worker id the body receives lies in [0, numWorkers)");
 
-  int workersThatRan = 0;
-  for (int hits : workerHits) {
+  auto workersThatRan = 0;
+  for (const auto hits : workerHits) {
     if (hits > 0) {
       ++workersThatRan;
     }
@@ -291,7 +291,7 @@ void testOneCachePerWorker() {
 
   check(writeCheckerTexture(name), name + " writes");
 
-  for (RtInt w = 0; w < numWorkers; ++w) {
+  for (auto w = RtInt{0}; w < numWorkers; ++w) {
     if (workerHits[static_cast<std::size_t>(w)] == 0) {
       continue;
     }
