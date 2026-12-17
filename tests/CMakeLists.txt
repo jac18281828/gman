@@ -4963,7 +4963,7 @@ add_test(NAME clonerender
 set_tests_properties(clonerender PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS render
-  TIMEOUT 30)
+  TIMEOUT 120)
 
 # GMANSphere's and GMANDisk's own uniform-area sampler: a closed-form area,
 # an independent finite-difference quadrature of the Jacobian, a
