@@ -55,12 +55,12 @@ inline double maxAbsCoordinate(GMANPoint const& p) {
 
 // The root of index's union-find set, compressing the path walked.
 inline std::size_t findGroupRoot(std::vector<std::size_t>& parent, std::size_t index) {
-  std::size_t root = index;
+  auto root = index;
   while (parent[root] != root) {
     root = parent[root];
   }
   while (parent[index] != root) {
-    std::size_t const next = parent[index];
+    const auto next = parent[index];
     parent[index] = root;
     index = next;
   }
@@ -70,8 +70,8 @@ inline std::size_t findGroupRoot(std::vector<std::size_t>& parent, std::size_t i
 // Joins two sets under the lower root, so every set's root is its lowest
 // index.
 inline void uniteGroups(std::vector<std::size_t>& parent, std::size_t a, std::size_t b) {
-  std::size_t const rootA = findGroupRoot(parent, a);
-  std::size_t const rootB = findGroupRoot(parent, b);
+  const auto rootA = findGroupRoot(parent, a);
+  const auto rootB = findGroupRoot(parent, b);
   if (rootA < rootB) {
     parent[rootB] = rootA;
   } else if (rootB < rootA) {

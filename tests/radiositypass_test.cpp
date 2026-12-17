@@ -459,7 +459,7 @@ std::size_t compareOverRays(std::vector<GMANRay> const& rays, MainFixture const&
   auto compared = std::size_t{0};
   for (auto const& ray : rays) {
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!fixture.bvh.nearestHit(ray, hit, hitPrimitive)) {
       continue;
     }
@@ -705,7 +705,7 @@ void testOutOfRangeAlbedoAnswersBlack(FloorAlbedoShader const& floorShader, Cons
   auto nonBlack = long{0};
   for (auto const& ray : rays) {
     auto hit = GMANHit();
-    GMANRayPrimitive const* hitPrimitive = nullptr;
+    auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!fixture->bvh.nearestHit(ray, hit, hitPrimitive)) {
       continue;
     }
@@ -752,7 +752,7 @@ void testLoneSphereAnswersExactlyBlack() {
       const auto origin = GMANPoint(-dir.getX() * 5.0f, -dir.getY() * 5.0f, -dir.getZ() * 5.0f);
       const auto ray = GMANRay(origin, dir);
       auto hit = GMANHit();
-      GMANRayPrimitive const* hitPrimitive = nullptr;
+      auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
       if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
         continue;
       }
@@ -831,7 +831,7 @@ void testSilhouetteSideFollowsHitNormal() {
                                         centre.getZ() + toOrigin.getZ());
           const auto ray = GMANRay(origin, dir);
           auto hit = GMANHit();
-          GMANRayPrimitive const* hitPrimitive = nullptr;
+          auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
           if (!fixture.bvh.nearestHit(ray, hit, hitPrimitive) || hit.primitive != fixture.sphere) {
             continue;
           }
@@ -899,7 +899,7 @@ void testCapWarnings(MainFixture& fixture) {
   {
     auto builder = gman::WorldBuilder();
     const auto shader = ConstantAlbedoShader(0.5f);
-    for (RtFloat zOffset : {0.0f, 1.0f}) {
+    for (auto zOffset : {RtFloat{0}, RtFloat{1}}) {
       const auto verts = std::vector<GMANPoint>{
           GMANPoint(0.0f, 0.0f, zOffset), GMANPoint(kThinPolygonLength, 0.0f, zOffset),
           GMANPoint(kThinPolygonLength, kThinPolygonWidth, zOffset), GMANPoint(0.0f, kThinPolygonWidth, zOffset)};

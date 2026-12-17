@@ -69,9 +69,9 @@ static_assert(ordersNumbers<float>());
 static_assert(ordersNumbers<double>());
 
 template <class T> void checkFloating(std::string const& type) {
-  T const nan = std::numeric_limits<T>::quiet_NaN();
-  T const low = static_cast<T>(1.5);
-  T const high = static_cast<T>(2.5);
+  const auto nan = std::numeric_limits<T>::quiet_NaN();
+  const auto low = static_cast<T>(1.5);
+  const auto high = static_cast<T>(2.5);
 
   check(GMANMax(nan, high) == high, type + ": GMANMax(NaN, t) == t");
   check(GMANMax(high, nan) == high, type + ": GMANMax(t, NaN) == t");
@@ -99,21 +99,21 @@ template <class T> void checkFloating(std::string const& type) {
 }
 
 template <class T> void checkStandard(std::string const& type, std::vector<T> const& values) {
-  bool minMax = true;
-  for (T const a : values) {
-    for (T const b : values) {
+  auto minMax = true;
+  for (auto const a : values) {
+    for (auto const b : values) {
       minMax = minMax && GMANMin(a, b) == std::min(a, b) && GMANMax(a, b) == std::max(a, b);
     }
   }
   check(minMax, type + ": GMANMin and GMANMax equal std::min and std::max");
 
-  bool clamp = true;
-  for (T const lo : values) {
-    for (T const hi : values) {
+  auto clamp = true;
+  for (auto const lo : values) {
+    for (auto const hi : values) {
       if (hi < lo) {
         continue;
       }
-      for (T const v : values) {
+      for (auto const v : values) {
         clamp = clamp && GMANClamp(v, lo, hi) == std::clamp(v, lo, hi);
       }
     }
@@ -122,7 +122,7 @@ template <class T> void checkStandard(std::string const& type, std::vector<T> co
 }
 
 void checkWideIntegers() {
-  constexpr std::int64_t base = std::int64_t{1} << 53;
+  constexpr auto base = std::int64_t{1} << 53;
   check(GMANMax(base + 2, base + 3) == base + 3, "int64_t: GMANMax(2^53 + 2, 2^53 + 3) is exact");
   check(GMANMax(base + 3, base + 2) == base + 3, "int64_t: GMANMax(2^53 + 3, 2^53 + 2) is exact");
   check(GMANMin(base + 1, base + 2) == base + 1, "int64_t: GMANMin(2^53 + 1, 2^53 + 2) is exact");
@@ -139,10 +139,10 @@ template <class T> void expectNaN(std::string const& call, T actual) {
 }
 
 template <class T> void checkInfinities(std::string const& type) {
-  T const inf = std::numeric_limits<T>::infinity();
-  T const nan = std::numeric_limits<T>::quiet_NaN();
-  T const zero = 0;
-  T const one = 1;
+  const auto inf = std::numeric_limits<T>::infinity();
+  const auto nan = std::numeric_limits<T>::quiet_NaN();
+  const auto zero = T{0};
+  const auto one = T{1};
 
   expectEqual(type + ": GMANMax(-inf, 1)", GMANMax(-inf, one), one);
   expectEqual(type + ": GMANMax(1, -inf)", GMANMax(one, -inf), one);
@@ -171,11 +171,11 @@ template <class T> void checkInfinities(std::string const& type) {
 }
 
 template <class T> void checkNaNBounds(std::string const& type) {
-  T const inf = std::numeric_limits<T>::infinity();
-  T const nan = std::numeric_limits<T>::quiet_NaN();
-  T const zero = 0;
-  T const one = 1;
-  T const half = static_cast<T>(0.5);
+  const auto inf = std::numeric_limits<T>::infinity();
+  const auto nan = std::numeric_limits<T>::quiet_NaN();
+  const auto zero = T{0};
+  const auto one = T{1};
+  const auto half = static_cast<T>(0.5);
 
   expectEqual(type + ": GMANClamp(0.5, NaN, NaN)", GMANClamp(half, nan, nan), half);
   expectEqual(type + ": GMANClamp(inf, NaN, NaN)", GMANClamp(inf, nan, nan), inf);
@@ -190,8 +190,8 @@ template <class T> void checkNaNBounds(std::string const& type) {
 }
 
 template <class T> void observeSignedZeros(std::string const& type) {
-  T const negative = -T{0};
-  T const positive = T{0};
+  const auto negative = -T{0};
+  const auto positive = T{0};
   std::printf("unspecified: %s GMANMin(-0, 0) -> %s\n", type.c_str(),
               std::format("{}", GMANMin(negative, positive)).c_str());
   std::printf("unspecified: %s GMANMin(0, -0) -> %s\n", type.c_str(),

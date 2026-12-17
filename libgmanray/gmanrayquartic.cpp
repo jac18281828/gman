@@ -44,21 +44,21 @@ constexpr double kTinyQuarticScale = 0x1p-64;
 // roots. Ferrari's resolvent cubic always has a root with the sign this
 // caller needs among its real roots, so the largest one is always it.
 double largestRealCubicRoot(double aa, double bb) {
-  double const disc = (bb * bb / 4.0) + (aa * aa * aa / 27.0);
+  const auto disc = (bb * bb / 4.0) + (aa * aa * aa / 27.0);
   if (disc > 0.0) {
-    double const sq = std::sqrt(disc);
+    const auto sq = std::sqrt(disc);
     return std::cbrt(-bb / 2.0 + sq) + std::cbrt(-bb / 2.0 - sq);
   }
   if (aa == 0.0) // disc <= 0 and aa == 0 forces bb == 0 too: a triple root at 0.
     return 0.0;
 
-  double const radius = 2.0 * std::sqrt(-aa / 3.0);
-  double const arg = GMANClamp((3.0 * bb) / (2.0 * aa) * std::sqrt(-3.0 / aa), -1.0, 1.0);
-  double const theta = std::acos(arg) / 3.0;
+  const auto radius = 2.0 * std::sqrt(-aa / 3.0);
+  const auto arg = GMANClamp((3.0 * bb) / (2.0 * aa) * std::sqrt(-3.0 / aa), -1.0, 1.0);
+  const auto theta = std::acos(arg) / 3.0;
 
-  double largest = -radius; // a lower bound: every root has magnitude <= radius.
-  for (int k = 0; k < 3; ++k) {
-    double const root = radius * std::cos(theta - 2.0 * std::numbers::pi * k / 3.0);
+  auto largest = -radius; // a lower bound: every root has magnitude <= radius.
+  for (auto k = 0; k < 3; ++k) {
+    const auto root = radius * std::cos(theta - 2.0 * std::numbers::pi * k / 3.0);
     largest = std::max(largest, root);
   }
   return largest;
@@ -69,14 +69,14 @@ double largestRealCubicRoot(double aa, double bb) {
 // w == y^2, with no resolvent cubic to solve. Writes up to 2 real roots
 // into yRoots and returns their count.
 int solveBiquadratic(double p, double r, double yRoots[2]) {
-  double w0 = 0.0, w1 = 0.0;
-  int const nW = gman::solveRayQuadratic(1.0, p, r, w0, w1);
+  auto w0 = 0.0, w1 = 0.0;
+  const auto nW = gman::solveRayQuadratic(1.0, p, r, w0, w1);
   double const w[2] = {w0, w1};
-  int nY = 0;
-  for (int i = 0; i < nW; ++i) {
+  auto nY = 0;
+  for (auto i = 0; i < nW; ++i) {
     if (w[i] < 0.0)
       continue;
-    double const s = std::sqrt(w[i]);
+    const auto s = std::sqrt(w[i]);
     yRoots[nY++] = -s;
     yRoots[nY++] = s;
   }
@@ -92,19 +92,19 @@ int solveBiquadratic(double p, double r, double yRoots[2]) {
 // accepted only if it shrinks the residual, so a seed already at or past
 // the nearby root simply stops.
 double refineResolventRoot(double p, double r, double q, double seed) {
-  double const linear = 2.0 * p * p - 8.0 * r;
-  double m = seed;
+  const auto linear = 2.0 * p * p - 8.0 * r;
+  auto m = seed;
   if (linear > 0.0 && (q * q) / linear < kResolventSeedFloor * std::abs(p))
     m = (q * q) / linear;
 
-  double f = 8.0 * m * m * m + 8.0 * p * m * m + linear * m - q * q;
-  for (int iter = 0; iter < 8; ++iter) {
-    double const fp = 24.0 * m * m + 16.0 * p * m + linear;
+  auto f = 8.0 * m * m * m + 8.0 * p * m * m + linear * m - q * q;
+  for (auto iter = 0; iter < 8; ++iter) {
+    const auto fp = 24.0 * m * m + 16.0 * p * m + linear;
     if (fp == 0.0)
       break;
-    double const delta = f / fp;
-    double const mNext = m - delta;
-    double const fNext = 8.0 * mNext * mNext * mNext + 8.0 * p * mNext * mNext + linear * mNext - q * q;
+    const auto delta = f / fp;
+    const auto mNext = m - delta;
+    const auto fNext = 8.0 * mNext * mNext * mNext + 8.0 * p * mNext * mNext + linear * mNext - q * q;
     if (std::abs(fNext) >= std::abs(f))
       break;
     m = mNext;
@@ -120,28 +120,28 @@ double refineResolventRoot(double p, double r, double q, double seed) {
 // factoring the quartic into two quadratics in y. Writes up to 4 real
 // roots (unsorted) into yRoots and returns their count.
 int solveFerrari(double p, double q, double r, double yRoots[4]) {
-  double const cubicQ = p * p / 4.0 - r;
-  double const cubicR = -q * q / 8.0;
-  double const aa = cubicQ - p * p / 3.0;
-  double const cubicBB = 2.0 * p * p * p / 27.0 - p * cubicQ / 3.0 + cubicR;
-  double const n = largestRealCubicRoot(aa, cubicBB);
-  double const m = std::max(refineResolventRoot(p, r, q, n - p / 3.0), 0.0);
+  const auto cubicQ = p * p / 4.0 - r;
+  const auto cubicR = -q * q / 8.0;
+  const auto aa = cubicQ - p * p / 3.0;
+  const auto cubicBB = 2.0 * p * p * p / 27.0 - p * cubicQ / 3.0 + cubicR;
+  const auto n = largestRealCubicRoot(aa, cubicBB);
+  const auto m = std::max(refineResolventRoot(p, r, q, n - p / 3.0), 0.0);
 
-  double const sqrt2m = std::sqrt(2.0 * m);
+  const auto sqrt2m = std::sqrt(2.0 * m);
   // m == 0 forces q == 0 by the resolvent cubic itself (ruled out above),
   // so the exact m is positive and the guard catches a root clamped to 0.
-  double const qTerm = sqrt2m > 0.0 ? q / (2.0 * sqrt2m) : 0.0;
+  const auto qTerm = sqrt2m > 0.0 ? q / (2.0 * sqrt2m) : 0.0;
 
-  int nY = 0;
-  double y0 = 0.0, y1 = 0.0;
-  int const n1 = gman::solveRayQuadratic(1.0, -sqrt2m, p / 2.0 + m + qTerm, y0, y1);
+  auto nY = 0;
+  auto y0 = 0.0, y1 = 0.0;
+  const auto n1 = gman::solveRayQuadratic(1.0, -sqrt2m, p / 2.0 + m + qTerm, y0, y1);
   if (n1 >= 1)
     yRoots[nY++] = y0;
   if (n1 >= 2)
     yRoots[nY++] = y1;
 
-  double y2 = 0.0, y3 = 0.0;
-  int const n2 = gman::solveRayQuadratic(1.0, sqrt2m, p / 2.0 + m - qTerm, y2, y3);
+  auto y2 = 0.0, y3 = 0.0;
+  const auto n2 = gman::solveRayQuadratic(1.0, sqrt2m, p / 2.0 + m - qTerm, y2, y3);
   if (n2 >= 1)
     yRoots[nY++] = y2;
   if (n2 >= 2)
@@ -152,16 +152,16 @@ int solveFerrari(double p, double q, double r, double yRoots[4]) {
 int solveMonicQuartic(double bb, double cc, double dd, double ee, double roots[4]) {
   // Depress: t == y - bb/4 removes the cubic term, leaving
   // y^4 + p*y^2 + q*y + r == 0.
-  double const p = cc - 3.0 * bb * bb / 8.0;
-  double const q = bb * bb * bb / 8.0 - bb * cc / 2.0 + dd;
-  double const r = -3.0 * bb * bb * bb * bb / 256.0 + bb * bb * cc / 16.0 - bb * dd / 4.0 + ee;
-  double const shift = -bb / 4.0;
+  const auto p = cc - 3.0 * bb * bb / 8.0;
+  const auto q = bb * bb * bb / 8.0 - bb * cc / 2.0 + dd;
+  const auto r = -3.0 * bb * bb * bb * bb / 256.0 + bb * bb * cc / 16.0 - bb * dd / 4.0 + ee;
+  const auto shift = -bb / 4.0;
 
   double yRoots[4];
-  int const nY = (q == 0.0) ? solveBiquadratic(p, r, yRoots) : solveFerrari(p, q, r, yRoots);
+  const auto nY = (q == 0.0) ? solveBiquadratic(p, r, yRoots) : solveFerrari(p, q, r, yRoots);
 
-  int nT = 0;
-  for (int i = 0; i < nY; ++i)
+  auto nT = 0;
+  for (auto i = 0; i < nY; ++i)
     roots[nT++] = yRoots[i] + shift;
 
   std::sort(roots, roots + nT);
@@ -173,25 +173,25 @@ int solveMonicQuartic(double bb, double cc, double dd, double ee, double roots[4
 namespace gman {
 
 int quarticScaleExponent(double bb, double cc, double dd, double ee) {
-  double const scale =
+  const auto scale =
       std::max({std::abs(bb), std::sqrt(std::abs(cc)), std::cbrt(std::abs(dd)), std::sqrt(std::sqrt(std::abs(ee)))});
   if (!(scale > 0.0 && scale < kTinyQuarticScale))
     return 0;
-  int exponent = 0;
+  auto exponent = 0;
   std::frexp(scale, &exponent);
   return exponent;
 }
 
 int solveQuartic(double a, double b, double c, double d, double e, double roots[4]) {
-  double const bb = b / a, cc = c / a, dd = d / a, ee = e / a;
+  const auto bb = b / a, cc = c / a, dd = d / a, ee = e / a;
 
-  int const exponent = quarticScaleExponent(bb, cc, dd, ee);
+  const auto exponent = quarticScaleExponent(bb, cc, dd, ee);
   if (exponent == 0)
     return solveMonicQuartic(bb, cc, dd, ee, roots);
 
-  int const nT = solveMonicQuartic(std::ldexp(bb, -exponent), std::ldexp(cc, -2 * exponent),
-                                   std::ldexp(dd, -3 * exponent), std::ldexp(ee, -4 * exponent), roots);
-  for (int i = 0; i < nT; ++i)
+  const auto nT = solveMonicQuartic(std::ldexp(bb, -exponent), std::ldexp(cc, -2 * exponent),
+                                    std::ldexp(dd, -3 * exponent), std::ldexp(ee, -4 * exponent), roots);
+  for (auto i = 0; i < nT; ++i)
     roots[i] = std::ldexp(roots[i], exponent);
   return nT;
 }

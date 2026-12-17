@@ -163,7 +163,7 @@ double dot(Vec3 const& a, Vec3 const& b) { return a[0] * b[0] + a[1] * b[1] + a[
 double length(Vec3 const& a) { return std::sqrt(dot(a, a)); }
 
 Vec3 surfaceCross(SurfaceDef const& s, double u, double v) {
-  constexpr double h = 1e-5;
+  constexpr auto h = 1e-5;
   const auto du = evaluate(s, u + h, v) - evaluate(s, u - h, v);
   const auto dv = evaluate(s, u, v + h) - evaluate(s, u, v - h);
   return cross(du, dv);
@@ -660,7 +660,7 @@ void testWatertight() {
     return;
   }
   auto misses = std::size_t{0};
-  constexpr int kEdgeSamples = 2000;
+  constexpr auto kEdgeSamples = 2000;
   for (auto k = 0; k < kEdgeSamples; ++k) {
     const auto u = (k + 0.5) / kEdgeSamples;
     const auto point = evaluate(lowerDef, u, 1.0);
