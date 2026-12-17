@@ -23,8 +23,13 @@ GMAN — a RenderMan-compatible renderer in C++20. POSIX only: macOS and Linux.
 - A class template over a real scalar is explicitly instantiated for `RtFloat`
   and `gman::PartnerReal` (`double`, or `float` when `RtFloat` is `double`),
   so a build with any `RtFloat` compiles.
-- A gman class template over a real scalar names no RenderMan type; `RtFloat`
-  appears only in its aliases and explicit instantiations.
+- RenderMan types (`Rt…`) belong to the RenderMan API: `ri.h`, the `Ri…`
+  calls and their implementation. gman's own code, internal or public, uses
+  C++ types (`void`, `void*`, `int`, `bool`, `char const*`); `RtFloat` stays
+  its real scalar. New code follows this; existing code converts only where a
+  change already rewrites it.
+- A class template over a real scalar uses its parameter, not `RtFloat`;
+  `RtFloat` appears only in its aliases and explicit instantiations.
 - Code that needs more precision than `RtFloat` computes in `gman::WideReal`,
   the wider of `RtFloat` and `double`, never a spelled `double`.
 - A value type declares no copy, move or destructor; any other special member
