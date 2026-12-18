@@ -332,8 +332,8 @@ add_test(NAME motionbeginerror COMMAND gman_motionbeginerror)
 set_tests_properties(motionbeginerror PROPERTIES
   LABELS unit)
 
-# A world block with no display output -- no Display, or one naming
-# "framebuffer" -- reports RIE_ILLSTATE at RiWorldEnd, since RiWorldBegin
+# A world block with no display output (no Display, or one naming
+# "framebuffer") reports RIE_ILLSTATE at RiWorldEnd, since RiWorldBegin
 # builds no output for it. See tests/worldnodisplay_test.cpp.
 add_executable(gman_worldnodisplay worldnodisplay_test.cpp)
 target_link_libraries(gman_worldnodisplay PRIVATE gman)
@@ -1419,7 +1419,7 @@ set_tests_properties(tiffdisplaymode PROPERTIES
 # The text a written image carries: gman::OutputTIFF stores the Software tag
 # "gman X.Y.Z" and no ImageDescription, and gman::OutputPNG stores one tEXt
 # chunk, keyword Software, with the same text. Direct test against those
-# classes, no gman binary, in the test's own working directory. The PNG check
+# classes, no gman binary, in the test's working directory. The PNG check
 # compiles and links only under GMAN_WITH_PNG.
 add_executable(gman_imagemetadata imagemetadata_test.cpp)
 target_link_libraries(gman_imagemetadata PRIVATE gman TIFF::TIFF gman_internal_headers)

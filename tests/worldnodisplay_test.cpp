@@ -22,8 +22,8 @@
  */
 
 /*
- * A world block with no display output -- no Display request, or one naming
- * "framebuffer" -- reports RIE_ILLSTATE, "No display output to render
+ * A world block with no display output (no Display request, or one naming
+ * "framebuffer") reports RIE_ILLSTATE, "No display output to render
  * into.", at RiWorldEnd, since RiWorldBegin builds no output for it. The
  * world closes on the error: a following RiFormat, legal only outside a
  * world, reports nothing.
