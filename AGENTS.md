@@ -176,8 +176,18 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
   each card whose light it renders, at its closed-form value. A change to any
   renderer keeps every `greycard_*` test passing; a failing card is a defect to
   fix, never a `WILL_FAIL` pin.
-- Until gman's memory-safety rig lands, `memory.yml` runs the unit tests under
-  ASan and UBSan, and its valgrind legs run `gman` over a fixed list of scenes.
+- Memory safety is a rig, not a ctest. `memory.yml` runs
+  `tests/memoryrig/memoryrig.py` per renderer under ASan with UBSan and under
+  valgrind. Every `tests/rib` scene exits 0 with no report unless
+  `tests/memoryrig/expected.txt` says otherwise: a new refusal fixture adds its
+  line there, and a scene over 60 s under valgrind in CI adds a valgrind skip
+  with its time. The C API and RIB writer tests run under the sanitizers by
+  name in the same workflow. Run the rig locally on a `debug` build:
+
+  ```sh
+  python3 tests/memoryrig/memoryrig.py --gman build-debug/gman --tool asan \
+    --renderer zbuffer --scratch build/rig
+  ```
 
 ## RIB authoring
 - **Handedness and matrix convention.** Camera looks down `+z`, left-handed.
