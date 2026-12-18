@@ -549,9 +549,9 @@ is meaningful RIB in isolation). `pixelfilter.rib` covers `PixelFilter`.
 `depthoffield.rib`, `shutter.rib` and `coordinatesystem.rib` each cover the
 request they are named for. `motion.rib` covers `MotionBegin` and `MotionEnd`
 around two `Translate` requests. `object.rib` covers `ObjectBegin`,
-`ObjectEnd` and `ObjectInstance` around a `Disk`. The option requests
-(`Version`, `DepthOfField` and `Shutter`) sit ahead of `Clipping`; the others
-sit ahead of the `Sphere`.
+`ObjectEnd` and `ObjectInstance` around a `Disk`. `Version` sits ahead of
+`Format`. `DepthOfField` and `Shutter` sit ahead of `Clipping`. The others sit
+ahead of the `Sphere`.
 `generalpolygon.rib` covers `GeneralPolygon`, a request with a
 variable-length `nverts` array ahead of its parameter list -- the same
 desync exposure a mis-counted parse anywhere else in the front end has.
@@ -1355,10 +1355,9 @@ toward the camera and shaded by `matte`. Only the z-buffer draws the scene. Regi
 A matte sphere on a matte floor under a distant light, 64 x 48 pixels, path traced at 8 samples with
 `Option "pathtracer" "string denoise" ["atrous"]` and all four parameters set away from their defaults:
 `"integer denoiseiterations"` 3, `"float denoisecolor"` 0.3, `"float denoisenormal"` 0.4 and `"float denoisealbedo"` 0.15.
-The sphere's edge and the floor give the normal and albedo guides an edge to hold. The scene has no golden:
-`tests/pathtracerdenoisescene_test.cpp` runs it under `-r gmanpathtracer` and holds the stage's log line to those four
-values. The z-buffer, the ray tracer and radiosity ignore the options. Registered as `pathtracerdenoisescene`. Not
-third-party.
+The sphere's edge and the floor put an edge in the normal and albedo guides. The scene has no golden:
+`tests/pathtracerdenoisescene_test.cpp` runs it under `-r gmanpathtracer` and compares the stage's log line with those
+four values. Only the path tracer runs the denoise stage. Registered as `pathtracerdenoisescene`. Not third-party.
 
 ## corpus/
 

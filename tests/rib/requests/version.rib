@@ -1,4 +1,4 @@
-## Version, then Format, so a mis-counted read desyncs the next parse.
+## Version, then Format, so a mis-counted number desyncs the next parse.
 ## Not third-party.
 Display "version.tif" "file" "rgba"
 Version 3.04

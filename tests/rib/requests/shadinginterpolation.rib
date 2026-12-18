@@ -1,4 +1,4 @@
-## ShadingInterpolation, then a Sphere, so an unread string desyncs the parse.
+## ShadingInterpolation, then a Sphere. A string left unread prints a String token: line under -d.
 ## Not third-party.
 Display "shadinginterpolation.tif" "file" "rgba"
 Format 16 16 1

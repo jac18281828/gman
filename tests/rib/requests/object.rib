@@ -1,5 +1,5 @@
-## An object block holding a Disk, an instance of it, then the Sphere the
-## table finds, so a mis-counted handle desyncs the parse. Not third-party.
+## An object block of a Disk, an instance of it, then a Sphere, so a
+## mis-counted handle desyncs the parse. Not third-party.
 Display "object.tif" "file" "rgba"
 Format 16 16 1
 PixelSamples 1 1

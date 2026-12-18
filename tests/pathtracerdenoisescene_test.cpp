@@ -20,9 +20,8 @@
 
 /*
  * tests/rib/pathtracer_denoise.rib under the path tracer: the render exits 0, writes its image and logs the
- * a-trous stage with the values the scene sets. Each Option value reaches the filter's parameters, so a stage
- * that is skipped or a value that is dropped changes the line. No golden image: path-traced noise differs
- * between platforms.
+ * a-trous stage with the values the scene sets. Each Option value sets one filter parameter, so a skipped stage
+ * or a dropped value changes the line. No golden image: path-traced noise differs between platforms.
  *
  * Arguments: the gman binary and the scene.
  */

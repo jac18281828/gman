@@ -1,7 +1,7 @@
 ## A matte sphere on a matte floor under a distant light, path traced at 8 samples with the a-trous denoise stage on
 ## and each of its four parameters set away from its default: 3 iterations, color sigma 0.3, normal sigma 0.4 and albedo
-## sigma 0.15. The sphere's edge and the floor give the normal and albedo guides an edge to hold. The z-buffer, the ray
-## tracer and radiosity ignore the options. Not third-party.
+## sigma 0.15. The sphere's edge and the floor put an edge in the normal and albedo guides. Only the path tracer runs
+## the denoise stage. Not third-party.
 Display "pathtracer_denoise.tif" "file" "rgba"
 Format 64 48 1
 PixelSamples 1 1
