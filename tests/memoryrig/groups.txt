@@ -4,5 +4,6 @@
 # Plugins, textures and lights across worlds.
 texture_frames.rib texture_shared.rib paintedplastic_maps.rib shinymetal_env.rib translucent_demo.rib imagerbackground.rib ribshaderrequests_displacement_loaded.rib ribshaderrequests_atmosphere_loaded.rib ribshaderrequests_imager_loaded.rib domelight.rib arealight_farcard.rib pathtracer_denoise.rib
 
-# Refusals and drivers between worlds.
-sphere.rib unknownsurface_nodestroy.rib malformed/generalpolygon_short_p.rib cornellbox.rib indirectseam_constant.rib bitdepth_exr.rib bitdepth_png.rib quantize15_jpg.rib archive/parent.rib gzip/plain_gz.rib.gz requests/motion.rib vase_small.rib
+# A refusal before any world opens, then renders across four output drivers, an archive and a gzip stream, and last
+# a refusal inside an open world.
+malformed/display_badtype.rib sphere.rib cornellbox.rib indirectseam_constant.rib bitdepth_exr.rib bitdepth_png.rib quantize15_jpg.rib archive/parent.rib gzip/plain_gz.rib.gz requests/motion.rib vase_small.rib unknownsurface_nodestroy.rib
