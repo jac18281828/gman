@@ -56,8 +56,9 @@ class TextureCache;
 // What a primitive looks like, fixed when it is declared: its surface
 // shader (the RISpec's matte default when the scene sets no surface,
 // already built from its own Surface call's parameters), the lights active
-// in its attribute scope (RiIlluminate) and its Cs/Os. Shared ownership,
-// not a raw pointer: the ray tracer stores an Appearance in every
+// in its attribute scope (RiIlluminate) and the attribute's Cs/Os, which a
+// primitive's own "Cs" and "Os" at a point override (SurfacePoint). Shared
+// ownership, not a raw pointer: the ray tracer stores an Appearance in every
 // primitive and shades after WorldEnd, when AttributeEnd may have released
 // the last GMANAttributes that loaded this shader.
 struct GMAN_EXPORT Appearance {
@@ -114,6 +115,12 @@ struct GMAN_EXPORT SurfacePoint {
   // that starts inside its mesh's facets names it to the occluder
   // (Occluder::transmissionFromTerminator).
   GMANPrimitive const* primitive = nullptr;
+
+  // The primitive's own "Cs" and "Os" at P: when set, each replaces the
+  // appearance's Cs or Os for shade, albedo, bsdf and opacity; empty where
+  // the primitive carries none.
+  std::optional<GMANColor> Cs;
+  std::optional<GMANColor> Os;
 };
 
 // The SurfacePoint a ray hit implies: P and N/Ng already camera space
@@ -125,7 +132,7 @@ struct GMAN_EXPORT SurfacePoint {
 // and v, albedo follows shading. A hit carrying a shadingNormal shades with it as N, and Ng is the
 // hit's normal negated where it faces away from N, so a shader's faceforward(N, I, Ng) agrees with
 // the supplied normal whatever the polygon's winding; a hit without one gives N and Ng the hit's
-// normal. The point carries the hit's shadowOrigin and primitive.
+// normal. The point carries the hit's shadowOrigin, primitive, Cs and Os.
 GMAN_EXPORT SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit);
 
 // What shading a point produces: colour and opacity together, so a
@@ -167,9 +174,9 @@ GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& poin
 // GMANSurfaceEnv from appearance and point exactly as shade does, through
 // the same fill so the two agree, with no occluder, tracer or
 // indirect bound, and returns appearance.shader->albedo(env), a NaN or
-// infinite channel read as 0. A null shader answers appearance.Cs clamped
-// to [0, 1] per channel, a NaN channel to 0 -- what the default surface,
-// matte with Kd = 1, answers.
+// infinite channel read as 0. A null shader answers point.Cs, else
+// appearance.Cs, clamped to [0, 1] per channel, a NaN channel to 0 -- what the
+// default surface, matte with Kd = 1, answers.
 // textureCache is shade's argument; a caller running serially, ahead of
 // the first pixel, omits it and samples through gman::textureCache()'s
 // process cache.
@@ -180,7 +187,7 @@ GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& p
 // from appearance and point exactly as shade and albedo do, through the
 // same fill, with no occluder, tracer or indirect bound, and returns
 // appearance.shader->bsdf(env). A null shader answers one Lambert lobe of
-// appearance.Cs at point.N, the base default's own answer.
+// point.Cs, else appearance.Cs, at point.N, the base default's own answer.
 // textureCache is shade's argument; a caller running serially, ahead of
 // the first pixel, omits it and samples through gman::textureCache()'s
 // process cache.
@@ -191,7 +198,8 @@ GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, G
 // GMANSurfaceEnv from appearance and point exactly as shade, albedo and
 // bsdf do, through the same fill, with no occluder, tracer or indirect
 // bound, and returns appearance.shader->computeOi(env). A null shader
-// answers appearance.Os, the opacity the default surface, matte, answers.
+// answers point.Os, else appearance.Os, the opacity the default surface,
+// matte, answers.
 // textureCache is shade's argument; a caller running serially, ahead of
 // the first pixel, omits it and samples through gman::textureCache()'s
 // process cache.

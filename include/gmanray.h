@@ -25,6 +25,7 @@
 
 #include <optional>
 
+#include "gmancolor.h"
 #include "gmanpoint.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -76,8 +77,10 @@ public:
  * (shadingNormal, empty when it equals normal), the camera-space point on
  * the smooth surface the hit's vertex normals imply that a shadow ray into
  * shadingNormal's hemisphere leaves from (shadowOrigin; any other shadow
- * ray, and every one when it is empty, leaves from point) and the primitive
- * hit. intersect returns bool and writes this record only on a hit, so a
+ * ray, and every one when it is empty, leaves from point), the primitive's
+ * own "Cs" and "Os" at the hit (empty where the primitive carries none, so
+ * the attribute's colour and opacity apply) and the primitive hit. intersect
+ * returns bool and writes this record only on a hit, so a
  * default-constructed GMANHit -- primitive null -- is a miss.
  */
 struct GMANHit {
@@ -90,6 +93,8 @@ struct GMANHit {
   GMANVector dPdv;
   std::optional<GMANVector> shadingNormal;
   std::optional<GMANPoint> shadowOrigin;
+  std::optional<GMANColor> Cs;
+  std::optional<GMANColor> Os;
   // Null means no primitive was hit. The primitive outlives any hit
   // against it, so this pointer is non-owning.
   GMANPrimitive const* primitive = nullptr;

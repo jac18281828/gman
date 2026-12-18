@@ -24,10 +24,13 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "gman/export.h"
+#include "gmancolor.h"
 #include "gmandictionary.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -86,5 +89,34 @@ GMAN_EXPORT std::vector<std::pair<RtFloat, RtFloat>> polygonTexCoords(GMANParame
 // t's transform has no inverse.
 GMAN_EXPORT std::vector<GMANVector> cameraSpacePointNormals(GMANParameterList const& parameters, std::size_t pointCount,
                                                             GMANTransform const& t);
+
+// A polygon request's own "Cs" or "Os", spread over the request's faces and
+// points by the storage class it was declared with. A request that carries
+// none, or whose is unusable, spreads nothing: at answers empty and the
+// attribute's colour or opacity applies.
+struct GMAN_EXPORT PolygonColors {
+  enum class Spread { none, constant, uniform, point };
+
+  Spread spread = Spread::none;
+  std::vector<GMANColor> values;
+
+  // The colour the request gives a face's point: face is the mesh's own
+  // face index (GMANPolygonMesh::face), point the index into the mesh's
+  // points(), never the point's slot within its face. A constant value
+  // answers every face and point, a uniform value its face and a per-point
+  // value its point.
+  std::optional<GMANColor> at(std::size_t face, std::size_t point) const;
+};
+
+// The one definition of which "Cs" or "Os" a polygon request's renderers
+// read: token is RI_CS or RI_OS, pointCount the mesh's points and faceCount
+// its faces. The first parameter named token decides, as
+// GMANParameterList::storageClass and floats answer. Constant takes one
+// colour, uniform faceCount, vertex and varying pointCount. A request with
+// no such parameter spreads nothing. A facevarying one, or one whose length
+// is not its class's count, spreads nothing and logs one warning per call:
+// each polygon request calls this once per token.
+GMAN_EXPORT PolygonColors polygonColors(GMANParameterList const& parameters, std::string_view token,
+                                        std::size_t pointCount, std::size_t faceCount);
 
 } // namespace gman

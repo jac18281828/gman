@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "gmancolor.h"
 #include "gmandictionary.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanlog.h"
@@ -181,6 +182,57 @@ std::vector<GMANVector> cameraSpacePointNormals(GMANParameterList const& paramet
     normals[i] = gman::normalized(normals[i]).value_or(normals[i]);
   }
   return normals;
+}
+
+std::optional<GMANColor> PolygonColors::at(std::size_t face, std::size_t point) const {
+  switch (spread) {
+  case Spread::none:
+    return std::nullopt;
+  case Spread::constant:
+    return values.front();
+  case Spread::uniform:
+    return values[face];
+  case Spread::point:
+    return values[point];
+  }
+  return std::nullopt;
+}
+
+PolygonColors polygonColors(GMANParameterList const& parameters, std::string_view token, std::size_t pointCount,
+                            std::size_t faceCount) {
+  const auto storage = parameters.storageClass(token);
+  if (!storage) {
+    return {};
+  }
+  if (*storage == GMANTokenEntry::FACEVARYING) {
+    warning("Polygon \"{}\" is facevarying, not constant, uniform, vertex or varying: shading with the attribute "
+            "colour.",
+            token);
+    return {};
+  }
+
+  auto colors = PolygonColors();
+  auto count = pointCount;
+  colors.spread = PolygonColors::Spread::point;
+  if (*storage == GMANTokenEntry::CONSTANT) {
+    colors.spread = PolygonColors::Spread::constant;
+    count = 1;
+  } else if (*storage == GMANTokenEntry::UNIFORM) {
+    colors.spread = PolygonColors::Spread::uniform;
+    count = faceCount;
+  }
+
+  const auto floats = parameters.floats(token);
+  if (floats.size() != 3 * count) {
+    warning("Polygon \"{}\" holds {} floats, {} expected: shading with the attribute colour.", token, floats.size(),
+            3 * count);
+    return {};
+  }
+  colors.values.reserve(count);
+  for (auto i = std::size_t{0}; i < count; i++) {
+    colors.values.emplace_back(floats[3 * i], floats[3 * i + 1], floats[3 * i + 2]);
+  }
+  return colors;
 }
 
 } // namespace gman

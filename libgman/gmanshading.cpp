@@ -128,6 +128,8 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   point.surfaceMagnitude = hit.primitive->getMagnitude();
   point.shadowOrigin = hit.shadowOrigin;
   point.primitive = hit.primitive;
+  point.Cs = hit.Cs;
+  point.Os = hit.Os;
   return point;
 }
 
@@ -138,8 +140,8 @@ namespace {
 GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                        TextureCache* textureCache) {
   auto env = GMANSurfaceEnv();
-  env.Cs = appearance.Cs;
-  env.Os = appearance.Os;
+  env.Cs = point.Cs.value_or(appearance.Cs);
+  env.Os = point.Os.value_or(appearance.Os);
   env.P = point.P;
   env.N = point.N;
   env.Ng = point.Ng;
@@ -207,9 +209,10 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                  TextureCache* textureCache) {
   if (!appearance.shader) {
-    return GMANColor(GMANClamp(appearance.Cs.getRed(), RtFloat(0.0), RtFloat(1.0)),
-                     GMANClamp(appearance.Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
-                     GMANClamp(appearance.Cs.getBlue(), RtFloat(0.0), RtFloat(1.0)));
+    const auto Cs = point.Cs.value_or(appearance.Cs);
+    return GMANColor(GMANClamp(Cs.getRed(), RtFloat(0.0), RtFloat(1.0)),
+                     GMANClamp(Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
+                     GMANClamp(Cs.getBlue(), RtFloat(0.0), RtFloat(1.0)));
   }
   const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   return finiteChannels(appearance.shader->albedo(env));
@@ -219,7 +222,7 @@ BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 c
           TextureCache* textureCache) {
   if (!appearance.shader) {
     auto closure = BSDF(point.N);
-    closure.addLambert(appearance.Cs);
+    closure.addLambert(point.Cs.value_or(appearance.Cs));
     return closure;
   }
   const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
@@ -229,7 +232,7 @@ BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 c
 GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                   TextureCache* textureCache) {
   if (!appearance.shader) {
-    return appearance.Os;
+    return point.Os.value_or(appearance.Os);
   }
   const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
   return appearance.shader->computeOi(env);

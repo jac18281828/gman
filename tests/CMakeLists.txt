@@ -6260,6 +6260,35 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# A primitive's own "Cs" and "Os" ride a GMANHit and its gman::SurfacePoint: hitSurfacePoint
+# copies both, empty where the hit's are, and shade, albedo, bsdf and opacity read the point's
+# colour when it is set and the appearance's otherwise. See tests/primitivecolorhit_test.cpp.
+add_executable(gman_primitivecolorhit primitivecolorhit_test.cpp)
+target_link_libraries(gman_primitivecolorhit PRIVATE gman gman_ray)
+
+add_test(NAME primitivecolorhit COMMAND gman_primitivecolorhit)
+set_tests_properties(primitivecolorhit PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
+# gman::polygonColors, the one definition of which "Cs" and "Os" a polygon request reads: a constant
+# value is one colour, a uniform value one per face, a vertex or varying value one per point. An
+# absent value spreads nothing; a facevarying value, or one whose length is not its class's count,
+# spreads nothing and logs one warning per call. The warnings are read from a log file the test
+# writes in its own working directory, which makes this an integration test. See
+# tests/primitivecolorresolve_test.cpp.
+add_executable(gman_primitivecolorresolve primitivecolorresolve_test.cpp)
+target_link_libraries(gman_primitivecolorresolve PRIVATE gman)
+
+set(GMAN_PRIMITIVECOLORRESOLVE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/primitivecolorresolve-run")
+file(MAKE_DIRECTORY "${GMAN_PRIMITIVECOLORRESOLVE_WORKDIR}")
+
+add_test(NAME primitivecolorresolve COMMAND gman_primitivecolorresolve
+  WORKING_DIRECTORY "${GMAN_PRIMITIVECOLORRESOLVE_WORKDIR}")
+set_tests_properties(primitivecolorresolve PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
