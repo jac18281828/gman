@@ -379,9 +379,7 @@ jobs:
             if (-not (Test-FileHasContent (Join-Path $root "licenses\$licence"))) { Fail "licenses\$licence is missing or empty" }
           }
           Say "verified $name"
-      # The third-party action this replaced intermittently failed to create
-      # its asset temp dir on the other runners; gh ships on the runner image
-      # itself, so it carries no such gap.
+      # gh ships on the runner image; the step uploads as the binaries job does.
       - name: Attach to the release
         shell: pwsh
         env:

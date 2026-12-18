@@ -24,7 +24,7 @@ jobs:
   # The Visual Studio generator builds each preset's configuration under
   # <build>/<config>/, so ctest and the build name RelWithDebInfo, the `dev`
   # preset's build type. Fail-fast is off so each compiler reports on its own:
-  # clang-cl finishes first and would otherwise cancel cl mid-build.
+  # a clang-cl failure, which comes first, would otherwise cancel cl mid-build.
   windows:
     name: windows-latest / ${{ matrix.toolchain }}
     runs-on: windows-latest
