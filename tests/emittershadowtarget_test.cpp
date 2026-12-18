@@ -21,20 +21,20 @@
 /*
  * gman::sample sets the shadowTarget of an area draw off the surface of its
  * emitter, so a gman::shadowWalk from the receiving point to it meets no part
- * of that emitter. Each case builds an emitter by hand in camera space,
- * puts its primitives and the case's blocker in a GMANRayBVH and draws 2^8
- * stratified (u1, u2) from each receiving point. A draw is accepted when its
- * pdf is positive and its Cl is not black. Each accepted draw is walked as
+ * of that emitter. An emitter is built by hand in camera space for each case.
+ * Its primitives and the case's blocker go in a GMANRayBVH, and 2^8 stratified
+ * (u1, u2) are drawn from each receiving point. A draw is accepted when its pdf
+ * is positive and its Cl is not black. Each accepted draw is walked as
  * AreaDrawOccluder walks one from a free point: from the receiving point, along
  * the unit direction to shadowTarget, over their distance, with no terminator
  * origin. The walk's v is white (1, 1, 1) or black (0, 0, 0).
  *
- * Each case begins with a check of the strategy it names. A draw by solid
- * angle has pdf 1 / S, S being the solid angle drawn over: a rectangle's
- * closed form or a sphere's cone. Every accepted draw has that one pdf within
- * 1e-5. A draw by area has pdf d^2 / (A cos) at its point, d being its
- * distance, A the area of the shape and cos the cosine between the normal and
- * wi. The area Jacobian is 1 for these placements.
+ * The first check of each case is its draw strategy. A draw by solid angle has
+ * pdf 1 / S, S being the solid angle drawn over: a rectangle's closed form or a
+ * sphere's cone. Every accepted draw has that one pdf within 1e-5. A draw by
+ * area has pdf d^2 / (A cos) at its point, d being its distance, A the area of
+ * the shape and cos the cosine between the normal and wi. The area Jacobian is
+ * 1 for these placements.
  *
  * 1: a disk by area, on its axis at 5 and 50 from a disk centred on the
  *    origin: every v is white.
@@ -53,12 +53,30 @@
  *    draw has a white v.
  * 8: case 1's disk behind an opaque square 1e-3 in front of it: every v is
  *    black.
+ * 9: a sweep of a disk, a full sphere, a hemisphere zone and a square polygon
+ *    mesh, each of radius or half-side about 0.1, with 2^7 draws from each
+ *    receiving point. The receiving points lie 2^k + 0.03 and 2^k - 0.03 from
+ *    the emitter for k from -1 through 13, and 1e4 from it, along four
+ *    directions: one on the axis and three with x and y non-zero. Three groups
+ *    place the emitter and the receiving point: the emitter near the origin,
+ *    the emitter thousands of units from it and the receiving point near it.
+ *    Every v is white, exactly. Every drawn point lies within the emitter's
+ *    extent of its centre, within 1000 of the origin for the emitter near it
+ *    and beyond 1000 for the emitter far from it. The length of each accepted draw's walk is
+ *    recorded. In each group at least 512 lengths fall within 0.1 below and
+ *    512 within 0.1 above every 2^k from 0.5 through 8192. The group with the
+ *    emitter near the origin has at least 512 draws whose receiving point has
+ *    a largest coordinate more than twice the drawn point's, and the group
+ *    with the receiving point near the origin has at least 512 of the
+ *    reverse.
  */
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <format>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -93,6 +111,16 @@ namespace {
 
 using namespace taggedmesh;
 
+struct Vec {
+  double x;
+  double y;
+  double z;
+};
+
+enum class SweepShape { disk, sphere, hemisphere, square };
+
+enum class SweepGroup { emitterNearOrigin, emitterFar, receiverNearOrigin };
+
 constexpr std::uint32_t kSeed = 0x6e17a3c1u;
 constexpr std::uint32_t kDraws = 1u << 8;
 constexpr double kRadius = 0.1;
@@ -107,12 +135,28 @@ constexpr double kSquareGap = 0.1;
 constexpr double kEdgeExclusion = 1.0e-4;
 constexpr double kBlockerGap = 1.0e-3;
 constexpr double kBlockerHalf = 0.2;
-
-struct Vec {
-  double x;
-  double y;
-  double z;
-};
+constexpr std::uint32_t kSweepDim = 9u;
+constexpr std::uint32_t kSweepDraws = 1u << 7;
+constexpr int kLowestBinade = -1;
+constexpr int kHighestBinade = 13;
+constexpr std::size_t kBinades = static_cast<std::size_t>(kHighestBinade - kLowestBinade + 1);
+constexpr double kBinadeStep = 0.03;
+constexpr double kStraddleBand = kRadius;
+constexpr double kFarthestReceiver = 1.0e4;
+constexpr double kSweepSquareHalf = 0.07;
+constexpr double kPlacementTolerance = 0.02;
+constexpr double kDominance = 2.0;
+constexpr double kFarExtent = 1000.0;
+constexpr std::uint32_t kStraddleFloor = 512;
+constexpr std::uint32_t kDominanceFloor = 512;
+constexpr Vec kEmitterNearOrigin = {0.25, -0.5, 0.125};
+constexpr Vec kEmitterFarFromOrigin = {3000.0, -2000.0, 4000.0};
+constexpr Vec kReceiverNearOrigin = {0.125, 0.0625, -0.25};
+constexpr std::array kSweepShapes = {SweepShape::disk, SweepShape::sphere, SweepShape::hemisphere, SweepShape::square};
+constexpr std::array kSweepGroups = {SweepGroup::emitterNearOrigin, SweepGroup::emitterFar,
+                                     SweepGroup::receiverNearOrigin};
+constexpr std::array<Vec, 4> kDirections = {Vec{0.0, 0.0, 1.0}, Vec{0.6, 0.0, 0.8}, Vec{0.36, -0.48, 0.8},
+                                            Vec{-0.6, 0.64, 0.48}};
 
 enum class Strategy { solidAngle, area };
 
@@ -203,9 +247,10 @@ gman::Owned<GMANRayDisk> disk(GMANMatrix4 const& placement, gman::Appearance con
   return shape;
 }
 
-gman::Owned<GMANRaySphere> sphere(RtFloat zMin, gman::Appearance const& appearance) {
+gman::Owned<GMANRaySphere> sphere(RtFloat zMin, gman::Appearance const& appearance,
+                                  GMANMatrix4 const& placement = GMANMatrix4()) {
   auto shape = gman::make<GMANRaySphere>(static_cast<RtFloat>(kRadius), zMin, static_cast<RtFloat>(kRadius), 360.0f,
-                                         GMANParameterList(), makeTransform(GMANMatrix4()));
+                                         GMANParameterList(), makeTransform(placement));
   shape->setAppearance(appearance);
   return shape;
 }
@@ -354,6 +399,21 @@ struct Tally {
   double highestPdf = 0.0;
 };
 
+struct WalkOutcome {
+  bool white;
+  bool black;
+  double length;
+};
+
+WalkOutcome walkOutcome(Scene const& scene, GMANPoint const& p, GMANPoint const& target) {
+  auto toTarget = GMANVector(p, target);
+  const auto walkDistance = gman::magnitude(toTarget);
+  toTarget = gman::normalized(toTarget).value_or(toTarget);
+  const auto walk =
+      gman::shadowWalk(scene.bvh, p, toTarget, walkDistance, false, target, GMANMatrix4(), nullptr, nullptr);
+  return {isWhite(walk.v), isBlack(walk.v), static_cast<double>(walkDistance)};
+}
+
 bool strategyHolds(Case const& c, Receiver const& receiver, gman::EmitterSample const& s, Vec const& drawn) {
   if (c.strategy == Strategy::solidAngle) {
     return std::fabs(static_cast<double>(s.pdf) * receiver.solidAngle - 1.0) <= kSolidAnglePdfTolerance;
@@ -389,13 +449,9 @@ Tally drawFrom(Case const& c, Receiver const& receiver, std::uint32_t dim) {
       ++tally.strategyWrong;
     }
 
-    auto toTarget = GMANVector(p, s.shadowTarget);
-    const auto walkDistance = gman::magnitude(toTarget);
-    toTarget = gman::normalized(toTarget).value_or(toTarget);
-    const auto walk = gman::shadowWalk(c.scene->bvh, p, toTarget, walkDistance, false, s.shadowTarget, GMANMatrix4(),
-                                       nullptr, nullptr);
-    const auto isWhiteWalk = isWhite(walk.v);
-    const auto isBlackWalk = isBlack(walk.v);
+    const auto walk = walkOutcome(*c.scene, p, s.shadowTarget);
+    const auto isWhiteWalk = walk.white;
+    const auto isBlackWalk = walk.black;
     tally.white += isWhiteWalk ? 1u : 0u;
     tally.black += isBlackWalk ? 1u : 0u;
 
@@ -438,6 +494,196 @@ void runCase(Case const& c, std::uint32_t dim) {
   }
 }
 
+char const* shapeName(SweepShape shape) {
+  switch (shape) {
+  case SweepShape::disk:
+    return "disk";
+  case SweepShape::sphere:
+    return "sphere";
+  case SweepShape::hemisphere:
+    return "hemisphere";
+  case SweepShape::square:
+    return "square mesh";
+  }
+  return "";
+}
+
+char const* groupName(SweepGroup group) {
+  switch (group) {
+  case SweepGroup::emitterNearOrigin:
+    return "emitter near the origin";
+  case SweepGroup::emitterFar:
+    return "emitter far from the origin";
+  case SweepGroup::receiverNearOrigin:
+    return "receiver near the origin";
+  }
+  return "";
+}
+
+Vec plus(Vec const& a, Vec const& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+
+Vec minus(Vec const& a, Vec const& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+
+Vec scaled(Vec const& a, double k) { return {a.x * k, a.y * k, a.z * k}; }
+
+double largest(Vec const& a) { return std::fmax(std::fabs(a.x), std::fmax(std::fabs(a.y), std::fabs(a.z))); }
+
+Vec emitterCenter(SweepGroup group, Vec const& offset) {
+  switch (group) {
+  case SweepGroup::emitterNearOrigin:
+    return kEmitterNearOrigin;
+  case SweepGroup::emitterFar:
+    return kEmitterFarFromOrigin;
+  case SweepGroup::receiverNearOrigin:
+    return minus(kReceiverNearOrigin, offset);
+  }
+  return kEmitterNearOrigin;
+}
+
+std::vector<GMANPoint> squareAround(double half, Vec const& center) {
+  return {toPoint({center.x - half, center.y - half, center.z}), toPoint({center.x + half, center.y - half, center.z}),
+          toPoint({center.x + half, center.y + half, center.z}), toPoint({center.x - half, center.y + half, center.z})};
+}
+
+std::unique_ptr<Scene> sweepScene(SweepShape shape, Vec const& center) {
+  auto scene = std::make_unique<Scene>();
+  auto builder = gman::WorldBuilder();
+  const auto translation = gman::trans<RtFloat>(static_cast<RtFloat>(center.x), static_cast<RtFloat>(center.y),
+                                                static_cast<RtFloat>(center.z));
+  switch (shape) {
+  case SweepShape::disk:
+    builder.add(disk(facingPositiveZ(0.0) * translation, scene->emitting()));
+    break;
+  case SweepShape::sphere:
+    builder.add(sphere(static_cast<RtFloat>(-kRadius), scene->emitting(), translation));
+    break;
+  case SweepShape::hemisphere:
+    builder.add(sphere(0.0f, scene->emitting(), translation));
+    break;
+  case SweepShape::square:
+    builder.add(buildTaggedMesh(solidFaces({squareAround(kSweepSquareHalf, center)}), scene->emitting()));
+    break;
+  }
+  scene->freeze(std::move(builder));
+  return scene;
+}
+
+std::vector<double> sweepDistances() {
+  auto distances = std::vector<double>();
+  for (auto k = kLowestBinade; k <= kHighestBinade; ++k) {
+    const auto binade = std::ldexp(1.0, k);
+    distances.push_back(binade - kBinadeStep);
+    distances.push_back(binade + kBinadeStep);
+  }
+  distances.push_back(kFarthestReceiver);
+  return distances;
+}
+
+struct SweepTally {
+  std::array<std::uint32_t, kBinades> below{};
+  std::array<std::uint32_t, kBinades> above{};
+  std::uint32_t accepted = 0;
+  std::uint32_t misplaced = 0;
+  std::uint32_t receiverDominates = 0;
+  std::uint32_t drawDominates = 0;
+  std::uint32_t farDraws = 0;
+  std::uint32_t wrong = 0;
+};
+
+void recordLength(SweepTally& tally, double length) {
+  for (auto i = std::size_t{0}; i < kBinades; ++i) {
+    const auto binade = std::ldexp(1.0, kLowestBinade + static_cast<int>(i));
+    tally.below[i] += (length < binade && length >= binade - kStraddleBand) ? 1u : 0u;
+    tally.above[i] += (length > binade && length <= binade + kStraddleBand) ? 1u : 0u;
+  }
+}
+
+void sweepReceiver(SweepShape shape, SweepGroup group, double distance, Vec const& direction, std::uint32_t dim,
+                   SweepTally& tally) {
+  const auto offset = scaled(direction, distance);
+  const auto center = emitterCenter(group, offset);
+  const auto point = plus(center, offset);
+  const auto scene = sweepScene(shape, center);
+  if (scene->emitter.shape == nullptr) {
+    return;
+  }
+  const auto p = toPoint(point);
+  auto accepted = 0u;
+  auto wrong = 0u;
+  for (auto i = std::uint32_t{0}; i < kSweepDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, dim, 0, i, kSweepDraws, 0u);
+    const auto s = gman::sample(scene->emitter, p, uv.u1, uv.u2);
+    if (!(s.pdf > 0.0f) || isBlack(s.Cl)) {
+      continue;
+    }
+    ++accepted;
+    const auto walk = walkOutcome(*scene, p, s.shadowTarget);
+    wrong += walk.white ? 0u : 1u;
+    recordLength(tally, walk.length);
+    const auto drawn = Vec{point.x + static_cast<double>(s.distance) * s.wi.getX(),
+                           point.y + static_cast<double>(s.distance) * s.wi.getY(),
+                           point.z + static_cast<double>(s.distance) * s.wi.getZ()};
+    const auto offCentre = minus(drawn, center);
+    const auto reach = std::sqrt(dot(offCentre, offCentre));
+    tally.misplaced += reach > kRadius + kPlacementTolerance ? 1u : 0u;
+    tally.receiverDominates += largest(point) > kDominance * largest(drawn) ? 1u : 0u;
+    tally.drawDominates += largest(drawn) > kDominance * largest(point) ? 1u : 0u;
+    tally.farDraws += largest(drawn) > kFarExtent ? 1u : 0u;
+  }
+  tally.accepted += accepted;
+  tally.wrong += wrong;
+  if (wrong > 0) {
+    std::printf("FAIL: %s, %s, distance %g, direction (%g, %g, %g): %u of %u walks are not white\n", groupName(group),
+                shapeName(shape), distance, direction.x, direction.y, direction.z, wrong, accepted);
+  }
+}
+
+void checkSweepGroup(SweepGroup group, SweepTally const& tally) {
+  const auto label = std::string(groupName(group));
+  std::printf("%s: accepted %u wrong %u misplaced %u receiver-dominated %u draw-dominated %u\n", label.c_str(),
+              tally.accepted, tally.wrong, tally.misplaced, tally.receiverDominates, tally.drawDominates);
+  check(tally.accepted > 0, label + ": a draw is accepted");
+  check(tally.wrong == 0, label + ": every walk's v is white");
+  check(tally.misplaced == 0, label + ": every drawn point lies within the emitter's extent of its centre");
+  for (auto i = std::size_t{0}; i < kBinades; ++i) {
+    const auto k = kLowestBinade + static_cast<int>(i);
+    std::printf("%s: 2^%d: %u below, %u above\n", label.c_str(), k, tally.below[i], tally.above[i]);
+    check(tally.below[i] >= kStraddleFloor && tally.above[i] >= kStraddleFloor,
+          std::format("{}: at least {} walks fall within {} below 2^{} and {} within {} above it", label,
+                      kStraddleFloor, kStraddleBand, k, kStraddleFloor, kStraddleBand));
+  }
+  if (group == SweepGroup::emitterNearOrigin) {
+    check(tally.farDraws == 0, label + ": every drawn point lies within 1000 of the origin");
+    check(tally.receiverDominates >= kDominanceFloor,
+          label + ": draws have a receiving point of the larger largest coordinate");
+  }
+  if (group == SweepGroup::emitterFar) {
+    check(tally.farDraws == tally.accepted, label + ": every drawn point lies beyond 1000 from the origin");
+  }
+  if (group == SweepGroup::receiverNearOrigin) {
+    check(tally.drawDominates >= kDominanceFloor,
+          label + ": draws have a drawn point of the larger largest coordinate");
+  }
+}
+
+void runSweep() {
+  auto tallies = std::array<SweepTally, kSweepGroups.size()>();
+  const auto distances = sweepDistances();
+  auto dim = kSweepDim;
+  for (auto i = std::size_t{0}; i < kSweepGroups.size(); ++i) {
+    for (auto const shape : kSweepShapes) {
+      for (auto const& direction : kDirections) {
+        for (auto const distance : distances) {
+          sweepReceiver(shape, kSweepGroups[i], distance, direction, dim++, tallies[i]);
+        }
+      }
+    }
+  }
+  for (auto i = std::size_t{0}; i < kSweepGroups.size(); ++i) {
+    checkSweepGroup(kSweepGroups[i], tallies[i]);
+  }
+}
+
 } // namespace
 
 int main() {
@@ -449,6 +695,7 @@ int main() {
   runCase(squareMeshCase(), 6u);
   runCase(nonConvexMeshCase(), 7u);
   runCase(axisDiskCase("disk by area behind a blocker", true), 8u);
+  runSweep();
 
   return checkSummary("an area draw's shadow walk meets no part of its emitter");
 }
