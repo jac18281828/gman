@@ -44,6 +44,6 @@ inline constexpr RtFloat kSelfShadowOffsetScale = (RtFloat)16.0 * kUnitRoundoff;
 // coordinate is magnitude: kSelfShadowOffsetScale times magnitude. The
 // distance gman::offsetOrigin displaces a ray origin, without that offset's
 // ceiling or floor.
-RtFloat offsetDistance(RtFloat magnitude);
+constexpr RtFloat offsetDistance(RtFloat magnitude) { return kSelfShadowOffsetScale * magnitude; }
 
 } // namespace gman
