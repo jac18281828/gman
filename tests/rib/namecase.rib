@@ -1,0 +1,26 @@
+## The names RIB matches without regard to case: the five standard bases, the five pixel
+## filters, and the filter MakeTexture and MakeLatLongEnvironment take. Each is spelled in upper
+## or mixed case and followed by a Sphere, so a mis-counted read desyncs the next parse.
+## Not third-party.
+Basis "BEZIER" 3 "Hermite" 2
+Sphere 1 -1 1 360
+Basis "B-Spline" 1 "BSPLINE" 1
+Sphere 1 -1 1 360
+Basis "Catmull-Rom" 1 "CATMULLROM" 1
+Sphere 1 -1 1 360
+Basis "POWER" 4 "Bezier" 3
+Sphere 1 -1 1 360
+PixelFilter "BOX" 1 1
+Sphere 1 -1 1 360
+PixelFilter "Triangle" 2 2
+Sphere 1 -1 1 360
+PixelFilter "CATMULL-ROM" 4 4
+Sphere 1 -1 1 360
+PixelFilter "Sinc" 4 4
+Sphere 1 -1 1 360
+PixelFilter "GAUSSIAN" 2 2
+Sphere 1 -1 1 360
+MakeTexture "in.tif" "out.tex" "periodic" "black" "SINC" 2 2
+Sphere 1 -1 1 360
+MakeLatLongEnvironment "in.tif" "out.tex" "Gaussian" 2 2
+Sphere 1 -1 1 360

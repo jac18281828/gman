@@ -23,7 +23,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +46,7 @@
 
 #include <zlib.h>
 
+#include "gmanasciicase.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanerrorlocation.h"
@@ -84,20 +84,16 @@ std::string canonicalOrSelf(const std::string& path) {
 
 // RiBasis's five standard bases, looked up by RISpec name.
 bool basisByName(const std::string& name, RtBasis& basis) {
-  auto lower = name;
-  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
-    lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
-  }
   const RtBasis* match = nullptr;
-  if (lower == "bezier") {
+  if (gman::equalsIgnoreCase(name, "bezier")) {
     match = &RiBezierBasis;
-  } else if (lower == "b-spline" || lower == "bspline") {
+  } else if (gman::equalsIgnoreCase(name, "b-spline") || gman::equalsIgnoreCase(name, "bspline")) {
     match = &RiBSplineBasis;
-  } else if (lower == "catmull-rom" || lower == "catmullrom") {
+  } else if (gman::equalsIgnoreCase(name, "catmull-rom") || gman::equalsIgnoreCase(name, "catmullrom")) {
     match = &RiCatmullRomBasis;
-  } else if (lower == "hermite") {
+  } else if (gman::equalsIgnoreCase(name, "hermite")) {
     match = &RiHermiteBasis;
-  } else if (lower == "power") {
+  } else if (gman::equalsIgnoreCase(name, "power")) {
     match = &RiPowerBasis;
   }
   if (match == nullptr) {
@@ -111,19 +107,15 @@ bool basisByName(const std::string& name, RtBasis& basis) {
 // names GMANASCII::RiPixelFilter (libgmanrib/gmanascii.cpp) already writes
 // for the reverse direction.
 bool filterByName(const std::string& name, RtFilterFunc& filterfunc) {
-  auto lower = name;
-  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
-    lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
-  }
-  if (lower == "box") {
+  if (gman::equalsIgnoreCase(name, "box")) {
     filterfunc = RiBoxFilter;
-  } else if (lower == "triangle") {
+  } else if (gman::equalsIgnoreCase(name, "triangle")) {
     filterfunc = RiTriangleFilter;
-  } else if (lower == "catmull-rom") {
+  } else if (gman::equalsIgnoreCase(name, "catmull-rom")) {
     filterfunc = RiCatmullRomFilter;
-  } else if (lower == "sinc") {
+  } else if (gman::equalsIgnoreCase(name, "sinc")) {
     filterfunc = RiSincFilter;
-  } else if (lower == "gaussian") {
+  } else if (gman::equalsIgnoreCase(name, "gaussian")) {
     filterfunc = RiGaussianFilter;
   } else {
     return false;

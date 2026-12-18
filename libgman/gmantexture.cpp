@@ -21,7 +21,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -31,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "gmanasciicase.h"
 #include "gmancolor.h"
 #include "gmanlog.h"
 #include "gmanoutputtiff.h"
@@ -110,19 +110,15 @@ TexelAxis texelAxis(RtFloat s, RtInt dim, TextureWrap wrap) {
 // Matches a wrap name case-insensitively, the way gmanribparse.cpp's
 // filterByName matches a pixel filter.
 bool wrapByName(std::string const& name, TextureWrap& wrap) {
-  auto lower = name;
-  for (auto i = std::string::size_type{0}; i < lower.size(); ++i) {
-    lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lower[i])));
-  }
-  if (lower == "periodic") {
+  if (equalsIgnoreCase(name, "periodic")) {
     wrap = TEXTURE_PERIODIC;
     return true;
   }
-  if (lower == "clamp") {
+  if (equalsIgnoreCase(name, "clamp")) {
     wrap = TEXTURE_CLAMP;
     return true;
   }
-  if (lower == "black") {
+  if (equalsIgnoreCase(name, "black")) {
     wrap = TEXTURE_BLACK;
     return true;
   }

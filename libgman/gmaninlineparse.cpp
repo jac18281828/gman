@@ -28,6 +28,7 @@
 #include <string>
 #include <system_error>
 
+#include "gmanasciicase.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmaninlineparse.h"
@@ -242,7 +243,7 @@ RtInt InlineParse::parseSize(std::string const& text) {
 
 RtVoid InlineParse::lc(std::string& str) {
   for (auto i = std::size_t{0}; i < str.length(); i++) {
-    str[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
+    str[i] = asciiLower(str[i]);
   }
 }
 

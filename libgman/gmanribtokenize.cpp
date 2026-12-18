@@ -23,7 +23,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <cstdlib>
@@ -36,6 +35,7 @@
 
 #include <math.h>
 
+#include "gmanasciicase.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
 #include "gmanribtokenize.h"
@@ -111,11 +111,7 @@ const GMANToken GMANRIBTokenize::readToken(std::istream& ribFile) {
 
 namespace {
 
-bool matchesRequest(std::string_view text, std::string_view name) {
-  return std::ranges::equal(text, name, [](char a, char b) {
-    return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-  });
-}
+bool matchesRequest(std::string_view text, std::string_view name) { return gman::equalsIgnoreCase(text, name); }
 
 } // namespace
 

@@ -555,6 +555,15 @@ add_test(NAME inlineparsewordbound COMMAND gman_inlineparsewordbound)
 set_tests_properties(inlineparsewordbound PROPERTIES
   LABELS unit)
 
+# An inline declaration's class and type words match without regard to ASCII
+# case. See tests/inlineparsecase_test.cpp.
+add_executable(gman_inlineparsecase inlineparsecase_test.cpp)
+target_link_libraries(gman_inlineparsecase PRIVATE gman gman_internal_headers)
+
+add_test(NAME inlineparsecase COMMAND gman_inlineparsecase)
+set_tests_properties(inlineparsecase PROPERTIES
+  LABELS unit)
+
 # The size of a declared array: a plain run of positive digits within RtInt.
 # See tests/inlineparsesize_test.cpp.
 add_executable(gman_inlineparsesize inlineparsesize_test.cpp)
@@ -1336,6 +1345,20 @@ target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribrequestcase COMMAND gman_ribrequestcase)
 set_tests_properties(ribrequestcase PROPERTIES LABELS unit)
+
+# A basis name and a pixel filter name match without regard to ASCII case in
+# Basis, PixelFilter, MakeTexture and MakeLatLongEnvironment. See
+# tests/ribnamecase_test.cpp.
+add_executable(gman_ribnamecase ribnamecase_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgmanrib/gmanascii.cpp")
+target_include_directories(gman_ribnamecase PRIVATE "${CMAKE_SOURCE_DIR}/libgmanrib")
+target_link_libraries(gman_ribnamecase PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribnamecase
+  COMMAND gman_ribnamecase "${CMAKE_CURRENT_SOURCE_DIR}/rib")
+set_tests_properties(ribnamecase PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
 
 # Compares gman::pluginFileName with the file name of each plugin target. See
 # tests/pluginfilename_test.cpp.
@@ -2184,6 +2207,21 @@ add_test(NAME texture16
   COMMAND gman_texture16
   WORKING_DIRECTORY "${GMAN_TEXTURE16_WORKDIR}")
 set_tests_properties(texture16 PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# A texture wrap name matches without regard to ASCII case in makeTexture and in
+# a texture file's recorded wrap tag. See tests/texturewrapcase_test.cpp.
+add_executable(gman_texturewrapcase texturewrapcase_test.cpp)
+target_link_libraries(gman_texturewrapcase PRIVATE gman TIFF::TIFF gman_internal_headers)
+
+set(GMAN_TEXTUREWRAPCASE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturewrapcase-run")
+file(MAKE_DIRECTORY "${GMAN_TEXTUREWRAPCASE_WORKDIR}")
+
+add_test(NAME texturewrapcase
+  COMMAND gman_texturewrapcase
+  WORKING_DIRECTORY "${GMAN_TEXTUREWRAPCASE_WORKDIR}")
+set_tests_properties(texturewrapcase PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

@@ -23,10 +23,10 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <cctype>
 #include <memory>
 #include <string>
 
+#include "gmanasciicase.h"
 #include "gmandisplacementshader.h"
 #include "gmanerror.h"
 #include "gmanimagershader.h"
@@ -138,7 +138,7 @@ std::unique_ptr<GMANLoadableShader> resolveLoadableShader(std::string const& req
     if (resolved->getType() != expected) {
       auto requestedKind = requestName;
       if (!requestedKind.empty()) {
-        requestedKind.front() = static_cast<char>(std::tolower(static_cast<unsigned char>(requestedKind.front())));
+        requestedKind.front() = asciiLower(requestedKind.front());
       }
       const auto message = "Specified " + requestedKind + " shader is not " + nounPhraseFor(expected) + " shader.";
       throw(GMANError(RIE_NOSHADER, RIE_SEVERE, message.c_str()));
