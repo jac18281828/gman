@@ -743,6 +743,20 @@ between the quad and the light that a shadow ray crosses from behind
 `creasestreak_backside.rib`'s quad alone, the reference for the card's shadow
 (`tests/creasestreak_test.cpp`). Not third-party.
 
+## shadowlift.rib
+
+A smooth-shaded 16 x 8 sphere of radius 1 and a cap of the same tessellation
+over its top three latitude bands at radius 1.012, lit by one spotlight from
+above and in front. The cap's rim shades a band of the sphere, which must read
+at most a tenth of the same band without the cap; the lit band below it must
+read within 5% of the same band without the cap (`tests/shadowlift_test.cpp`).
+Not third-party.
+
+## shadowlift_open.rib
+
+`shadowlift.rib` without the cap, the unshadowed reference for the rim band and
+the lit band (`tests/shadowlift_test.cpp`). Not third-party.
+
 ## normalmap_card.rib
 
 A `paintedplastic` card facing the camera under one distant light tilted along

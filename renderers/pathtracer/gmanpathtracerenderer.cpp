@@ -486,7 +486,10 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
 
   const auto cosTerm = std::fabs(closure.shadingNormal().dot(es.wi));
   const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
-  const auto shadowStart = shadowStartsAtOrigin ? *point.shadowOrigin : hit.point;
+  auto shadowStart = hit.point;
+  if (shadowStartsAtOrigin) {
+    shadowStart = gman::smoothShadowOrigin(hit.point, *point.shadowOrigin, point.Ng, es.wi);
+  }
   const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, surfaceMagnitude);
   const auto keepsDirection = es.isDelta || isDome(emitters[chosen]);
   const auto walkStart = shadowWalkStart(origin, es, keepsDirection);

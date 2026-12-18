@@ -24,6 +24,7 @@
 #pragma once
 
 #include "gman/export.h"
+#include "gmanpoint.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -44,6 +45,22 @@ namespace gman {
 // a baseNormal perpendicular to shadingNormal returns exactly 0. w may lie
 // on either side of the surface.
 GMAN_EXPORT RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w);
+
+// The point a shadow ray toward the light starts from on a polygon with vertex
+// normals. P is the hit, smoothOrigin the hit lifted onto the smooth surface
+// those normals describe (GMANHit::shadowOrigin), Ng the geometric normal on
+// the side the shading normal faces and w the direction toward the light; Ng
+// and w need not be unit length. With c the cosine between Ng and w, the start
+// is smoothOrigin for c <= 0, where the light lies at or behind the polygon's
+// plane and the smooth surface still faces it; P for c >= 0.1; and
+// P + (1 - c / 0.1) * (smoothOrigin - P) between, a fade that leaves no seam
+// where the lift ends. The lift serves the shadow terminator alone: above the
+// plane it only moves the ray off the polygon, and the polygon keeps the
+// shadow of every surface folded over it. The two ends are exact, c <= 0
+// returning smoothOrigin and c >= 0.1 returning P bit-identical. A zero-length
+// or non-finite Ng or w returns smoothOrigin.
+GMAN_EXPORT GMANPoint smoothShadowOrigin(GMANPoint const& P, GMANPoint const& smoothOrigin, GMANVector const& Ng,
+                                         GMANVector const& w);
 
 // The shading normal a bent normal becomes where it faces away from the
 // viewer: N unchanged when the reflection of wo about it lies above the

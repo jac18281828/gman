@@ -24,6 +24,8 @@
 #include <cmath>
 #include <limits>
 
+#include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanshadingnormal.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -34,6 +36,7 @@ namespace {
 
 constexpr double kParallelNormals = 1.0 - 1.0e-6;
 constexpr double kMinReflectionElevation = 0.01;
+constexpr RtFloat kLiftFadeCosine = static_cast<RtFloat>(0.1);
 
 struct UnitVector {
   double x;
@@ -58,6 +61,10 @@ double dotOf(UnitVector const& a, GMANVector const& b) {
 }
 
 double dotOf(UnitVector const& a, UnitVector const& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+RtFloat blended(RtFloat from, RtFloat to, WideReal weight) {
+  return static_cast<RtFloat>(from + weight * (static_cast<WideReal>(to) - from));
+}
 
 } // namespace
 
@@ -91,6 +98,27 @@ RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNor
     return 1.0f;
   }
   return static_cast<RtFloat>(-g * g * g + g * g + g);
+}
+
+GMANPoint smoothShadowOrigin(GMANPoint const& P, GMANPoint const& smoothOrigin, GMANVector const& Ng,
+                             GMANVector const& w) {
+  const auto geometric = unitOf(Ng);
+  const auto toward = unitOf(w);
+  if (!geometric.valid || !toward.valid) {
+    return smoothOrigin;
+  }
+
+  const auto cosine = dotOf(geometric, toward);
+  if (!(cosine > 0.0)) {
+    return smoothOrigin;
+  }
+  if (cosine >= kLiftFadeCosine) {
+    return P;
+  }
+
+  const auto weight = 1.0 - cosine / kLiftFadeCosine;
+  return GMANPoint(blended(P.getX(), smoothOrigin.getX(), weight), blended(P.getY(), smoothOrigin.getY(), weight),
+                   blended(P.getZ(), smoothOrigin.getZ(), weight));
 }
 
 GMANVector ensureValidReflection(GMANVector const& Ng, GMANVector const& wo, GMANVector const& N) {

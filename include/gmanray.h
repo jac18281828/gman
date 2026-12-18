@@ -76,12 +76,13 @@ public:
  * is singular), the unit camera-space normal a shader sees as N
  * (shadingNormal, empty when it equals normal), the camera-space point on
  * the smooth surface the hit's vertex normals imply that a shadow ray into
- * shadingNormal's hemisphere leaves from (shadowOrigin; any other shadow
- * ray, and every one when it is empty, leaves from point), the primitive's
- * own "Cs" and "Os" at the hit (empty where the primitive carries none, so
- * the attribute's colour and opacity apply) and the primitive hit. intersect
- * returns bool and writes this record only on a hit, so a default-constructed
- * GMANHit -- primitive null -- is a miss.
+ * shadingNormal's hemisphere leaves from where the light lies at or near the
+ * facet's plane, as gman::smoothShadowOrigin places it (shadowOrigin; any
+ * other shadow ray, and every one when it is empty, leaves from point), the
+ * primitive's own "Cs" and "Os" at the hit (empty where the primitive
+ * carries none, so the attribute's colour and opacity apply) and the
+ * primitive hit. intersect returns bool and writes this record only on a
+ * hit, so a default-constructed GMANHit -- primitive null -- is a miss.
  */
 struct GMANHit {
   RtFloat t = 0.0;

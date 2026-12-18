@@ -2426,6 +2426,51 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# A cap's rim shadows the smooth sphere under it, and its lit band reads as the uncovered sphere's, under both renderers.
+add_executable(gman_shadowlift shadowlift_test.cpp)
+target_link_libraries(gman_shadowlift PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_shadowlift gman_matte)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_shadowlift gman_raytracer)
+
+  set(GMAN_SHADOWLIFT_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadowlift-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_SHADOWLIFT_RAYTRACER_WORKDIR}")
+
+  add_test(NAME shadowlift_raytracer
+    COMMAND gman_shadowlift $<TARGET_FILE:gman_cli>
+                            "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                            gmanraytracer
+    WORKING_DIRECTORY "${GMAN_SHADOWLIFT_RAYTRACER_WORKDIR}")
+  set_tests_properties(shadowlift_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_shadowlift gman_pathtracer)
+
+  set(GMAN_SHADOWLIFT_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadowlift-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_SHADOWLIFT_PATHTRACER_WORKDIR}")
+
+  add_test(NAME shadowlift_pathtracer
+    COMMAND gman_shadowlift $<TARGET_FILE:gman_cli>
+                            "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                            gmanpathtracer
+    WORKING_DIRECTORY "${GMAN_SHADOWLIFT_PATHTRACER_WORKDIR}")
+  set_tests_properties(shadowlift_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+# A shadow ray starts from the smooth-surface origin at or behind a facet's plane, from the hit above it and blends between.
+add_executable(gman_smoothshadoworigin smoothshadoworigin_test.cpp)
+target_link_libraries(gman_smoothshadoworigin PRIVATE gman)
+
+add_test(NAME smoothshadoworigin COMMAND gman_smoothshadoworigin)
+set_tests_properties(smoothshadoworigin PROPERTIES
+  LABELS unit)
+
 # A smooth prism's terminator renders lit, its back side stays lit and a wall still shadows it.
 add_executable(gman_shadowterminator shadowterminator_test.cpp)
 target_link_libraries(gman_shadowterminator PRIVATE gman TIFF::TIFF)

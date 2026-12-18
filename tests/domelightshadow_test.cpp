@@ -105,6 +105,8 @@
 namespace {
 
 constexpr double kSigmas = 5.0;
+constexpr double kLiftFadeEnd = 0.1;
+constexpr double kLiftFadeTolerance = 1.0e-6;
 constexpr std::uint32_t kProbeRays = 1024;
 constexpr std::uint32_t kFrameRays = 256;
 constexpr std::uint32_t kOneRay = 1;
@@ -498,6 +500,38 @@ void checkPointPatterns() {
   }
 }
 
+double liftWeight(GMANVector const& towardLight) {
+  const auto length = std::sqrt(static_cast<double>(towardLight.getX()) * towardLight.getX() +
+                                static_cast<double>(towardLight.getY()) * towardLight.getY() +
+                                static_cast<double>(towardLight.getZ()) * towardLight.getZ());
+  const auto cosine = towardLight.getY() / length;
+  if (cosine <= 0.0) {
+    return 1.0;
+  }
+  if (cosine >= kLiftFadeEnd) {
+    return 0.0;
+  }
+  return 1.0 - cosine / kLiftFadeEnd;
+}
+
+bool startsAtItsFade(GMANPoint const& origin, GMANVector const& towardLight, GMANPoint const& hit,
+                     GMANPoint const& shadowOrigin) {
+  const auto weight = liftWeight(towardLight);
+  if (weight == 1.0) {
+    return origin == shadowOrigin;
+  }
+  if (weight == 0.0) {
+    return origin == hit;
+  }
+  for (auto axis = std::size_t{0}; axis < 3; ++axis) {
+    const auto expected = hit[axis] + weight * (shadowOrigin[axis] - hit[axis]);
+    if (std::fabs(origin[axis] - expected) > kLiftFadeTolerance) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void checkShade() {
   const auto dome = domeLight();
   const auto look = matteAppearance(0.0f, 1.0f, kReflectance, {&dome});
@@ -526,11 +560,15 @@ void checkShade() {
       check(colorNear(shading.Ci, GMANColor(0.0f, 0.0f, 0.0f), kFloatTolerance),
             "shade, " + label + ": a black transmission gives black");
       check(stub.calls == rays && stub.infinite, "shade, " + label + ": one transmission per direction, at infinity");
-      auto routed = true;
-      for (auto const& origin : stub.origins) {
-        routed = routed && (withOrigin ? origin.getY() == shadowOrigin.getY() : origin.getY() == 0.0f);
+      auto routed = stub.origins.size() == stub.directions.size();
+      for (auto i = std::size_t{0}; routed && i < stub.origins.size(); ++i) {
+        if (withOrigin) {
+          routed = startsAtItsFade(stub.origins[i], stub.directions[i], point.P, shadowOrigin);
+        } else {
+          routed = stub.origins[i].getY() == 0.0f;
+        }
       }
-      check(routed, "shade, " + label + ": every direction starts at the point that its terminator routing selects");
+      check(routed, "shade, " + label + ": every direction starts at the origin its fade selects");
     }
   }
 }

@@ -41,6 +41,7 @@
 #include "gmanray.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
+#include "gmanshadingnormal.h"
 #include "gmansurfaceshader.h"
 #include "gmantrace.h"
 #include "ri.h"
@@ -169,7 +170,10 @@ public:
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override {
     const auto facesLight = towardLight.dot(N) > (RtFloat)0.0;
-    auto const& origin = facesLight ? shadowOrigin : P;
+    auto origin = P;
+    if (facesLight) {
+      origin = smoothShadowOrigin(P, shadowOrigin, Ng, towardLight);
+    }
     if (facesLight && towardLight.dot(Ng) < (RtFloat)0.0 && primitive != nullptr) {
       return answering->transmissionFromTerminator(light, origin, towardLight, Ng, distance, surfaceMagnitude,
                                                    *primitive);

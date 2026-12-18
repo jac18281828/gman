@@ -105,9 +105,9 @@ struct GMAN_EXPORT SurfacePoint {
   RtFloat surfaceMagnitude = 0.0;
 
   // The camera-space point on the smooth surface the hit's vertex normals
-  // imply (GMANHit::shadowOrigin) that a shadow ray into N's hemisphere
-  // leaves from; any other shadow ray, and every one when it is empty,
-  // leaves from P.
+  // imply (GMANHit::shadowOrigin). A shadow ray into N's hemisphere leaves
+  // from the point gman::smoothShadowOrigin places between P and it; any
+  // other shadow ray, and every one when it is empty, leaves from P.
   std::optional<GMANPoint> shadowOrigin;
 
   // The primitive P lies on (GMANHit::primitive), non-owning and valid as
@@ -151,11 +151,11 @@ struct GMAN_EXPORT Shading {
 // the camera, not to what a primitive looks like. occluder answers the
 // illuminance loop's "does light reach P?" (gmanocclude.h); a caller that
 // omits it keeps every light visible. When the point carries a
-// shadowOrigin, the occluder receives it in place of P for every light
-// direction with a positive dot product with N, with the direction and
-// distance measured from P; where the point's facet faces away from that
-// light, the occluder's transmissionFromTerminator answers in place of
-// transmission. tracer
+// shadowOrigin, the occluder receives gman::smoothShadowOrigin's point in
+// place of P for every light direction with a positive dot product with N,
+// with the direction and distance measured from P; where the point's facet
+// faces away from that light, the occluder's transmissionFromTerminator
+// answers in place of transmission. tracer
 // answers a shader's own trace() calls (gmantrace.h); a caller that omits
 // it leaves trace() returning black.
 // textureCache is what texture() and environment() sample through; a
