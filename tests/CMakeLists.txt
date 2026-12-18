@@ -5783,8 +5783,9 @@ set_tests_properties(riblocationscope PROPERTIES
   LABELS integration)
 
 # A GMANLoadable built over libgman/gmanmodulenone.cpp throws a GMANError naming the
-# missing dynamic loading for any path. The test compiles libgman/gmanloadable.cpp and libgman/gmanmodulenone.cpp itself
-# and does not link gman. See tests/loadablewithoutlibdl_test.cpp.
+# missing dynamic loading for any path. The test compiles libgman/gmanloadable.cpp and
+# libgman/gmanmodulenone.cpp itself and does not link gman. See
+# tests/loadablewithoutlibdl_test.cpp.
 add_executable(gman_loadablewithoutlibdl loadablewithoutlibdl_test.cpp
   "${CMAKE_SOURCE_DIR}/libgman/gmanloadable.cpp"
   "${CMAKE_SOURCE_DIR}/libgman/gmanmodulenone.cpp")
