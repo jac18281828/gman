@@ -84,7 +84,7 @@ malformed/sphere_short_n.rib                        * * 1  # RIE_CONSISTENCY
 malformed/stringarray.rib                           * * 1  # RIE_SYNTAX
 malformed/torus_short_n.rib                         * * 1  # RIE_CONSISTENCY
 malformed/unbalanced_bracket.rib                    * * 1  # RIE_SYNTAX
-outofmode_block.rib                                 * * 1
+outofmode_block.rib                                 * * 1  # RIE_ILLSTATE
 quantizerefuse_jpeg_float.rib                       * * 1  # RIE_INCAPABLE
 quantizerefuse_jpeg_max.rib                         * * 1  # RIE_INCAPABLE
 quantizerefuse_png_float.rib                        * * 1  # RIE_INCAPABLE
