@@ -1,0 +1,22 @@
+## The varying fixture's triangle under a white Color, with a varying "Os" of
+## [0.75 0.5 0.25] at P0, [0.25 0.75 0.5] at P1 and [0.5 0.25 0.75] at P3. Each
+## triple averages 0.5, so every blend of them does too, and the alpha reads 0.5
+## at every renderer, the path tracer's four stratified paths included. The
+## triangle's premultiplied channels read the barycentric blend of the three
+## opacities. AGENTS.md's desync convention: the request under test is followed
+## by a Sphere outside the frame, so a mis-counted parameter list desyncs it. Not
+## third-party.
+Display "primitivecolor_opacity.tif" "file" "rgba"
+Format 64 64 1
+PixelSamples 1 1
+Clipping 0.5 50
+Projection "orthographic"
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0 -1] "to" [0 0 0] "intensity" [1]
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-1 -1 0  1 -1 0  -1 1 0] "Os" [0.75 0.5 0.25  0.25 0.75 0.5  0.5 0.25 0.75]
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

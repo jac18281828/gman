@@ -1462,6 +1462,47 @@ by 0.9, inside the tolerance. A coat with F fixed at 0.04 leaves the centre patc
 by 6.5 to 103 levels. A Lambert lobe that ignores `Kd` lifts every patch to 255. The `Surface` request is the request
 under test, and the `Sphere` follows it. Registered in `tests/coatcard_test.cpp`. Not third-party.
 
+## primitivecolor_varying.rib
+
+A `Polygon`, a triangle over P0, P1 and P3 of the square (-1, -1) to (1, 1), with a varying `"Cs"` of red, green and blue
+at its corners, over a grey `Color`. A distant light head-on over a matte surface of `Kd` 1 and `Ka` 0 reads the colour
+exactly, so every renderer shades the triangle with the barycentric blend of the three, never the grey. The request is
+the request under test, and the `Sphere` follows it, outside the frame. Registered in `tests/primitivecolor_test.cpp`.
+Not third-party.
+
+## primitivecolor_vertex.rib
+
+A `PointsPolygons` of two triangles, (P0, P1, P2) and (P0, P2, P3), over the square, with a `"vertex color Cs"` of red,
+green, blue and yellow at P0 to P3. Face 0 reads the blend of red, green and blue, and face 1 the blend of red, blue and
+yellow; the two agree along their shared edge. The request is the request under test, and the `Sphere` follows it.
+Registered in `tests/primitivecolor_test.cpp`. Not third-party.
+
+## primitivecolor_uniform.rib
+
+The vertex fixture's two triangles with a `"uniform color Cs"` of red for face 0 and blue for face 1. Each face reads its
+own colour, flat across it. The request is the request under test, and the `Sphere` follows it. Registered in
+`tests/primitivecolor_test.cpp`. Not third-party.
+
+## primitivecolor_constant.rib
+
+A `Polygon` over the whole square with a `"constant color Cs"` of green over a grey `Color`. The square reads green
+throughout. The request is the request under test, and the `Sphere` follows it. Registered in
+`tests/primitivecolor_test.cpp`. Not third-party.
+
+## primitivecolor_opacity.rib
+
+The varying fixture's triangle under a white `Color`, with a varying `"Os"` of (0.75, 0.5, 0.25) at P0, (0.25, 0.75, 0.5)
+at P1 and (0.5, 0.25, 0.75) at P3. Each triple averages 0.5, so every barycentric blend of them does too: the triangle's
+alpha reads 0.5 at every pixel, and the path tracer's four stratified paths per pixel split two and two. The triangle's
+premultiplied channels read the barycentric blend of the three opacities. The request is the request under test, and the
+`Sphere` follows it. Registered in `tests/primitivecolor_test.cpp`. Not third-party.
+
+## primitivecolor_facevarying.rib
+
+The vertex fixture's two triangles with a `"facevarying color Cs"`, one colour per face corner. The renderers read no
+facevarying colour: each logs one warning for the request, and the square reads the attribute's grey. The request is the
+request under test, and the `Sphere` follows it. Registered in `tests/primitivecolor_test.cpp`. Not third-party.
+
 
 
 ## corpus/

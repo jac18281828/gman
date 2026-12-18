@@ -1,0 +1,20 @@
+## One Polygon, a triangle over the lower left half of the frame, with a varying
+## "Cs" of red, green and blue at its corners over a grey Color. The triangle
+## reads the barycentric blend of the three, never the grey. A distant light
+## head-on over Kd 1 and Ka 0 reads the colour exactly. AGENTS.md's desync
+## convention: the request under test is followed by a Sphere outside the frame,
+## so a mis-counted parameter list desyncs it. Not third-party.
+Display "primitivecolor_varying.tif" "file" "rgba"
+Format 64 64 1
+PixelSamples 1 1
+Clipping 0.5 50
+Projection "orthographic"
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0 -1] "to" [0 0 0] "intensity" [1]
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [0.5 0.5 0.5]
+Polygon "P" [-1 -1 0  1 -1 0  -1 1 0] "Cs" [1 0 0  0 1 0  0 0 1]
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

@@ -6289,6 +6289,46 @@ set_tests_properties(primitivecolorresolve PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# tests/rib/primitivecolor_{varying,vertex,uniform,constant,opacity,facevarying}.rib put a polygon
+# request's own "Cs" or "Os" over a grey or white Color, lit head-on over a matte surface of Kd 1: each
+# renderer shades each region of the square with its closed-form colour, a varying or vertex value
+# blended across each face, a uniform value flat over each face and a constant value flat over the
+# request. The facevarying fixture logs one warning and shades with the attribute's grey. One add_test
+# per renderer, each in its own working directory; the radiosity run renders under gmanraytracer
+# with --radiosity. See tests/primitivecolor_test.cpp.
+add_executable(gman_primitivecolor primitivecolor_test.cpp)
+target_link_libraries(gman_primitivecolor PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_primitivecolor gman_matte)
+
+function(gman_add_primitivecolor_test renderer flag indirect)
+  set(name primitivecolor_${renderer})
+  set(workdir "${CMAKE_CURRENT_BINARY_DIR}/${name}-run")
+  file(MAKE_DIRECTORY "${workdir}")
+
+  add_test(NAME ${name}
+    COMMAND gman_primitivecolor $<TARGET_FILE:gman_cli> ${flag} ${indirect}
+                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${workdir}")
+  set_tests_properties(${name} PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endfunction()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_primitivecolor gman_raytracer)
+  gman_add_primitivecolor_test(raytracer gmanraytracer none)
+endif()
+
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  add_dependencies(gman_primitivecolor gman_radiosity)
+  gman_add_primitivecolor_test(radiosity gmanraytracer radiosity)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_primitivecolor gman_pathtracer)
+  gman_add_primitivecolor_test(pathtracer gmanpathtracer none)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

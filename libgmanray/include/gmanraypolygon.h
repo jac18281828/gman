@@ -29,6 +29,7 @@
 
 #include "gman/rayexport.h"
 #include "gmanbbox.h"
+#include "gmancolor.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -79,14 +80,19 @@ public:
   // above.
   GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holes, GMANParameterList pl);
 
-  // Every polygon request's face builds this way: outerTexCoords and
-  // outerNormals are already gathered per vertex, since no flat pl indexes
-  // this face's vertices by local slot. outerNormals are camera-space unit
-  // normals, one per outer-loop vertex, or empty for a face with none; a hit
-  // then reports their barycentric blend across its fan triangle as
-  // GMANHit::shadingNormal, and normal stays the face's own.
+  // Every polygon request's face builds this way: outerTexCoords,
+  // outerNormals, outerColors and outerOpacities are already gathered per
+  // vertex, since no flat pl indexes this face's vertices by local slot.
+  // outerNormals are camera-space unit normals, one per outer-loop vertex, or
+  // empty for a face with none; a hit then reports their barycentric blend
+  // across its fan triangle as GMANHit::shadingNormal, and normal stays the
+  // face's own. outerColors and outerOpacities are the primitive's own "Cs"
+  // and "Os" at each outer-loop vertex, one per vertex or empty for a face
+  // with none; a hit then reports their barycentric blend across its fan
+  // triangle as GMANHit::Cs and GMANHit::Os, and empty ones leave both empty.
   GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holes,
-                 std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords, std::vector<GMANVector> outerNormals = {});
+                 std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords, std::vector<GMANVector> outerNormals = {},
+                 std::vector<GMANColor> outerColors = {}, std::vector<GMANColor> outerOpacities = {});
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;
 
@@ -142,6 +148,8 @@ private:
   std::vector<std::pair<RtFloat, RtFloat>> texCoords;
 
   std::vector<GMANVector> vertexNormals;
+  std::vector<GMANColor> vertexColors;
+  std::vector<GMANColor> vertexOpacities;
 
   // Computes degeneracy and the unit Newell normal from vertices --
   // the outer loop alone, regardless of how many holes it carries. Shared

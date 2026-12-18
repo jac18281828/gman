@@ -37,6 +37,7 @@
 
 #include "gmanattributes.h"
 #include "gmanbasis.h"
+#include "gmancolor.h"
 #include "gmandictionary.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanlog.h"
@@ -68,13 +69,30 @@ namespace {
 
 constexpr RtInt kGridLines = gman::kParametricDiceCount + 1;
 
+std::vector<GMANColor> outerLoopColors(gman::PolygonColors const& colors, std::size_t face,
+                                       std::vector<RtInt> const& outerLoop) {
+  auto gathered = std::vector<GMANColor>();
+  gathered.reserve(outerLoop.size());
+  for (auto const pointIndex : outerLoop) {
+    const auto color = colors.at(face, (std::size_t)pointIndex);
+    if (!color) {
+      return {};
+    }
+    gathered.push_back(*color);
+  }
+  return gathered;
+}
+
 // One polygon request's face: loopVerts[0] the outer boundary, loopVerts[1..]
-// holes, each a run of indices into the mesh's shared point pool. Rejects a
-// degenerate outer loop exactly as the z-buffer's buildFace does; a hole
-// needs no texCoords or normals, so only the outer loop's are gathered.
-bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat const* p,
+// holes, each a run of indices into the mesh's shared point pool. face is the
+// mesh's own index of this face, which a uniform "Cs" or "Os" is read by.
+// Rejects a degenerate outer loop exactly as the z-buffer's buildFace does; a
+// hole needs no texCoords, normals or colours, so only the outer loop's are
+// gathered.
+bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, std::size_t face, RtFloat const* p,
                    std::vector<std::pair<RtFloat, RtFloat>> const& pointTexCoords,
-                   std::vector<GMANVector> const& pointNormals, GMANTransform const& t,
+                   std::vector<GMANVector> const& pointNormals, gman::PolygonColors const& pointCs,
+                   gman::PolygonColors const& pointOs, GMANTransform const& t,
                    std::unique_ptr<GMANRayPolygon>& outFace) {
   auto loops = std::vector<std::vector<GMANPoint>>(loopVerts.size());
   for (auto li = std::size_t{0}; li < loopVerts.size(); li++) {
@@ -105,7 +123,8 @@ bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat con
   auto holes = std::vector<std::vector<GMANPoint>>(std::make_move_iterator(loops.begin() + 1),
                                                    std::make_move_iterator(loops.end()));
   outFace = std::make_unique<GMANRayPolygon>(std::move(outer), std::move(holes), std::move(outerTexCoords),
-                                             std::move(outerNormals));
+                                             std::move(outerNormals), outerLoopColors(pointCs, face, loopVerts[0]),
+                                             outerLoopColors(pointOs, face, loopVerts[0]));
   return true;
 }
 
@@ -377,6 +396,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
 
   auto pointTexCoords = gman::resolvePointTexCoords(mesh.parameters(), pointCount);
   const auto normals = gman::cameraSpacePointNormals(mesh.parameters(), pointCount, t);
+  const auto pointCs = gman::polygonColors(mesh.parameters(), RI_CS, pointCount, mesh.faceCount());
+  const auto pointOs = gman::polygonColors(mesh.parameters(), RI_OS, pointCount, mesh.faceCount());
   const auto appearance = gman::appearanceOf(attr);
 
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
@@ -389,7 +410,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
     }
 
     auto face = std::unique_ptr<GMANRayPolygon>();
-    if (buildMeshFace(loopVerts, p.data(), pointTexCoords, normals, t, face)) {
+    if (buildMeshFace(loopVerts, i, p.data(), pointTexCoords, normals, pointCs, pointOs, t, face)) {
       face->setAppearance(appearance);
       faces.push_back(std::move(face));
     }

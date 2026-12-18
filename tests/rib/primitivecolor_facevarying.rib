@@ -1,0 +1,19 @@
+## The vertex fixture's two triangles with a facevarying "Cs", one colour per face
+## corner. The renderers read no facevarying colour: each logs one warning for
+## the request and the square reads the attribute's grey. AGENTS.md's desync
+## convention: the request under test is followed by a Sphere outside the frame,
+## so a mis-counted parameter list desyncs it. Not third-party.
+Display "primitivecolor_facevarying.tif" "file" "rgba"
+Format 64 64 1
+PixelSamples 1 1
+Clipping 0.5 50
+Projection "orthographic"
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0 -1] "to" [0 0 0] "intensity" [1]
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [0.5 0.5 0.5]
+PointsPolygons [3 3] [0 1 2  0 2 3] "P" [-1 -1 0  1 -1 0  1 1 0  -1 1 0] "facevarying color Cs" [1 0 0  0 1 0  0 0 1  1 0 0  0 0 1  1 1 0]
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

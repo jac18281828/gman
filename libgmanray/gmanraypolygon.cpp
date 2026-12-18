@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "gmanbbox.h"
+#include "gmancolor.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -185,6 +186,13 @@ std::optional<GMANVector> interpolateNormal(std::vector<GMANVector> const& norma
   if (!(magnitude > (RtFloat)0.0) || !std::isfinite(magnitude))
     return std::nullopt;
   return blend / magnitude;
+}
+
+std::optional<GMANColor> interpolateColor(std::vector<GMANColor> const& colors, FanTriangle const& fan) {
+  if (colors.empty() || !fan.valid)
+    return std::nullopt;
+
+  return colors[0] * fan.wa + colors[fan.b] * fan.wb + colors[fan.c] * fan.wc;
 }
 
 std::optional<GMANPoint> smoothSurfaceOrigin(std::vector<GMANPoint> const& ring, std::vector<GMANVector> const& normals,
@@ -350,10 +358,12 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
 
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords,
-                               std::vector<GMANVector> outerNormals)
+                               std::vector<GMANVector> outerNormals, std::vector<GMANColor> outerColors,
+                               std::vector<GMANColor> outerOpacities)
     : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
       vertices(std::move(outer)), holes(std::move(holeLoops)), outerExtent(outerLoopExtent(vertices)),
-      texCoords(std::move(outerTexCoords)), vertexNormals(std::move(outerNormals)) {
+      texCoords(std::move(outerTexCoords)), vertexNormals(std::move(outerNormals)),
+      vertexColors(std::move(outerColors)), vertexOpacities(std::move(outerOpacities)) {
   initGeometry();
 }
 
@@ -411,6 +421,8 @@ bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {
   candidate.v = uv.second;
   fanTangents(vertices, texCoords, fan, candidate.dPdu, candidate.dPdv);
   candidate.shadingNormal = interpolateNormal(vertexNormals, fan);
+  candidate.Cs = interpolateColor(vertexColors, fan);
+  candidate.Os = interpolateColor(vertexOpacities, fan);
   if (candidate.shadingNormal)
     candidate.shadowOrigin = smoothSurfaceOrigin(vertices, vertexNormals, fan, hitPoint);
   candidate.primitive = this;

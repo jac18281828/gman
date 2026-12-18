@@ -22,12 +22,17 @@
  * A primitive's own "Cs" and "Os" ride a GMANHit and the gman::SurfacePoint
  * built from it. gman::hitSurfacePoint copies both, empty where the hit's are
  * empty. gman::shade, gman::albedo, gman::bsdf and gman::opacity read the
- * point's colour when it is set and the appearance's otherwise.
+ * point's colour when it is set and the appearance's otherwise. A
+ * GMANRayPolygon built with a colour and an opacity at each corner reports
+ * their barycentric blend at a hit, and one built without reports neither.
  */
 
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -53,6 +58,17 @@ constexpr double kAppearanceOs[3] = {0.5, 0.5, 0.5};
 constexpr double kPointCs[3] = {0.75, 0.125, 0.375};
 constexpr double kPointOs[3] = {0.25, 0.625, 0.875};
 
+constexpr double kCornerCs[3][3] = {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}};
+constexpr double kCornerOs[3][3] = {{0.75, 0.5, 0.25}, {0.25, 0.75, 0.5}, {0.5, 0.25, 0.75}};
+constexpr double kBlendTolerance = 1e-5;
+
+struct Probe {
+  double x;
+  double y;
+};
+
+constexpr Probe kProbes[3] = {{-0.5, -0.5}, {0.25, -0.75}, {-0.75, 0.5}};
+
 GMANColor colorOf(double const (&channels)[3]) {
   return GMANColor((RtFloat)channels[0], (RtFloat)channels[1], (RtFloat)channels[2]);
 }
@@ -71,6 +87,21 @@ public:
 
 std::shared_ptr<GMANSurfaceShader const> asAppearanceShader(GMANSurfaceShader const& shader) {
   return std::shared_ptr<GMANSurfaceShader const>(&shader, [](GMANSurfaceShader const*) {});
+}
+
+gman::Owned<GMANRayPolygon> coloredTriangle(bool withColors) {
+  auto ring = std::vector<GMANPoint>{GMANPoint(-1, -1, 0), GMANPoint(1, -1, 0), GMANPoint(-1, 1, 0)};
+  auto texCoords = std::vector<std::pair<RtFloat, RtFloat>>(3, {RtFloat{0}, RtFloat{0}});
+  auto colors = std::vector<GMANColor>();
+  auto opacities = std::vector<GMANColor>();
+  if (withColors) {
+    for (auto corner = 0; corner < 3; ++corner) {
+      colors.push_back(colorOf(kCornerCs[corner]));
+      opacities.push_back(colorOf(kCornerOs[corner]));
+    }
+  }
+  return gman::make<GMANRayPolygon>(std::move(ring), std::vector<std::vector<GMANPoint>>(), std::move(texCoords),
+                                    std::vector<GMANVector>(), std::move(colors), std::move(opacities));
 }
 
 gman::Owned<GMANRayPolygon> unitTriangle() {
@@ -149,13 +180,72 @@ void testShadeFillsEnvironmentFromPoint() {
         "shade hands a shader the appearance's Cs and Os when the point's are empty");
 }
 
+std::array<double, 3> barycentricBlend(double const (&corners)[3][3], Probe const& probe) {
+  const auto toSecond = (probe.x + 1.0) / 2.0;
+  const auto toThird = (probe.y + 1.0) / 2.0;
+  const auto weights = std::array<double, 3>{1.0 - toSecond - toThird, toSecond, toThird};
+  auto blend = std::array<double, 3>{0.0, 0.0, 0.0};
+  for (auto corner = 0; corner < 3; ++corner) {
+    for (auto channel = 0; channel < 3; ++channel) {
+      blend[channel] += weights[corner] * corners[corner][channel];
+    }
+  }
+  return blend;
+}
+
+bool readsBlend(GMANColor const& actual, std::array<double, 3> const& expected) {
+  return std::fabs((double)actual.getRed() - expected[0]) <= kBlendTolerance &&
+         std::fabs((double)actual.getGreen() - expected[1]) <= kBlendTolerance &&
+         std::fabs((double)actual.getBlue() - expected[2]) <= kBlendTolerance;
+}
+
+std::optional<GMANHit> castAt(GMANRayPolygon const& triangle, Probe const& probe) {
+  auto hit = GMANHit();
+  const auto ray = GMANRay(GMANPoint((RtFloat)probe.x, (RtFloat)probe.y, -5), GMANVector(0, 0, 1));
+  if (!triangle.intersect(ray, hit)) {
+    return std::nullopt;
+  }
+  return hit;
+}
+
+void testIntersectBlendsCornerColors() {
+  const auto triangle = coloredTriangle(true);
+  for (auto const& probe : kProbes) {
+    const auto where = "(" + std::to_string(probe.x) + ", " + std::to_string(probe.y) + "): ";
+    const auto hit = castAt(*triangle, probe);
+    check(hit.has_value(), where + "the ray hits the colored triangle");
+    if (!hit) {
+      continue;
+    }
+    check(hit->Cs && readsBlend(*hit->Cs, barycentricBlend(kCornerCs, probe)),
+          where + "the hit's Cs is the barycentric blend of the corner colors");
+    check(hit->Os && readsBlend(*hit->Os, barycentricBlend(kCornerOs, probe)),
+          where + "the hit's Os is the barycentric blend of the corner opacities");
+  }
+}
+
+void testIntersectWithoutColorsLeavesThemEmpty() {
+  const auto triangle = coloredTriangle(false);
+  for (auto const& probe : kProbes) {
+    const auto hit = castAt(*triangle, probe);
+    check(hit.has_value(), "the ray hits the triangle built without colors");
+    if (!hit) {
+      continue;
+    }
+    check(!hit->Cs && !hit->Os, "a triangle built without colors reports an empty Cs and Os");
+  }
+}
+
 } // namespace
 
 int main() {
   testHitSurfacePointCopiesColors();
   testNullShaderReaders();
   testShadeFillsEnvironmentFromPoint();
+  testIntersectBlendsCornerColors();
+  testIntersectWithoutColorsLeavesThemEmpty();
 
-  return checkSummary("a hit's own Cs and Os reach the surface point and every shading reader, and an empty hit "
-                      "leaves the appearance's colour and opacity in force");
+  return checkSummary("a hit's own Cs and Os reach the surface point and every shading reader, an empty hit leaves "
+                      "the appearance's colour and opacity in force, and a polygon with corner colours reports "
+                      "their barycentric blend");
 }
