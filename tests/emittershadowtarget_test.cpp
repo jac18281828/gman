@@ -62,13 +62,13 @@
  *    the emitter thousands of units from it and the receiving point near it.
  *    Every v is white, exactly. Every drawn point lies within the emitter's
  *    extent of its centre, within 1000 of the origin for the emitter near it
- *    and beyond 1000 for the emitter far from it. The length of each accepted draw's walk is
- *    recorded. In each group at least 512 lengths fall within 0.1 below and
- *    512 within 0.1 above every 2^k from 0.5 through 8192. The group with the
- *    emitter near the origin has at least 512 draws whose receiving point has
- *    a largest coordinate more than twice the drawn point's, and the group
- *    with the receiving point near the origin has at least 512 of the
- *    reverse.
+ *    and beyond 1000 for the emitter far from it. The length of each accepted
+ *    draw's walk is recorded. In each group at least 512 lengths fall within
+ *    0.1 below and 512 within 0.1 above every 2^k from 0.5 through 8192. The
+ *    group with the emitter near the origin has at least 512 draws whose
+ *    receiving point has a largest coordinate more than twice the drawn
+ *    point's, and the group with the receiving point near the origin has at
+ *    least 512 of the reverse.
  */
 
 #include <array>
@@ -414,6 +414,12 @@ WalkOutcome walkOutcome(Scene const& scene, GMANPoint const& p, GMANPoint const&
   return {isWhite(walk.v), isBlack(walk.v), static_cast<double>(walkDistance)};
 }
 
+Vec drawnPoint(Vec const& receivingPoint, gman::EmitterSample const& s) {
+  const auto distance = static_cast<double>(s.distance);
+  return {receivingPoint.x + distance * s.wi.getX(), receivingPoint.y + distance * s.wi.getY(),
+          receivingPoint.z + distance * s.wi.getZ()};
+}
+
 bool strategyHolds(Case const& c, Receiver const& receiver, gman::EmitterSample const& s, Vec const& drawn) {
   if (c.strategy == Strategy::solidAngle) {
     return std::fabs(static_cast<double>(s.pdf) * receiver.solidAngle - 1.0) <= kSolidAnglePdfTolerance;
@@ -439,9 +445,7 @@ Tally drawFrom(Case const& c, Receiver const& receiver, std::uint32_t dim) {
       continue;
     }
     ++tally.accepted;
-    const auto drawn = Vec{receiver.point.x + static_cast<double>(s.distance) * s.wi.getX(),
-                           receiver.point.y + static_cast<double>(s.distance) * s.wi.getY(),
-                           receiver.point.z + static_cast<double>(s.distance) * s.wi.getZ()};
+    const auto drawn = drawnPoint(receiver.point, s);
     ++tally.strategyChecked;
     tally.lowestPdf = std::fmin(tally.lowestPdf, static_cast<double>(s.pdf));
     tally.highestPdf = std::fmax(tally.highestPdf, static_cast<double>(s.pdf));
@@ -620,9 +624,7 @@ void sweepReceiver(SweepShape shape, SweepGroup group, double distance, Vec cons
     const auto walk = walkOutcome(*scene, p, s.shadowTarget);
     wrong += walk.white ? 0u : 1u;
     recordLength(tally, walk.length);
-    const auto drawn = Vec{point.x + static_cast<double>(s.distance) * s.wi.getX(),
-                           point.y + static_cast<double>(s.distance) * s.wi.getY(),
-                           point.z + static_cast<double>(s.distance) * s.wi.getZ()};
+    const auto drawn = drawnPoint(point, s);
     const auto offCentre = minus(drawn, center);
     const auto reach = std::sqrt(dot(offCentre, offCentre));
     tally.misplaced += reach > kRadius + kPlacementTolerance ? 1u : 0u;
@@ -655,14 +657,18 @@ void checkSweepGroup(SweepGroup group, SweepTally const& tally) {
   if (group == SweepGroup::emitterNearOrigin) {
     check(tally.farDraws == 0, label + ": every drawn point lies within 1000 of the origin");
     check(tally.receiverDominates >= kDominanceFloor,
-          label + ": draws have a receiving point of the larger largest coordinate");
+          std::format("{}: at least {} draws have a receiving point whose largest coordinate exceeds {} times "
+                      "the drawn point's",
+                      label, kDominanceFloor, kDominance));
   }
   if (group == SweepGroup::emitterFar) {
     check(tally.farDraws == tally.accepted, label + ": every drawn point lies beyond 1000 from the origin");
   }
   if (group == SweepGroup::receiverNearOrigin) {
     check(tally.drawDominates >= kDominanceFloor,
-          label + ": draws have a drawn point of the larger largest coordinate");
+          std::format("{}: at least {} draws have a drawn point whose largest coordinate exceeds {} times "
+                      "the receiving point's",
+                      label, kDominanceFloor, kDominance));
   }
 }
 

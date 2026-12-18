@@ -4747,9 +4747,12 @@ set_tests_properties(emitterprecision PROPERTIES
 # The shadowTarget of a gman::sample area draw lies off the surface of its
 # emitter: a gman::shadowWalk from a receiving point 5 or 50 from a small disk,
 # sphere, hemisphere zone or polygon mesh, or beside a disk 50 away, meets no
-# part of the emitter, by area and by solid angle. A blocker still shadows: an
-# opaque square 1e-3 in front of the emitter, and one square of a two-square
-# mesh in front of the other. See tests/emittershadowtarget_test.cpp.
+# part of the emitter, by area and by solid angle. A sweep of the same shapes
+# walks from 0.5 to 1e4, with lengths on both sides of every power of two, in
+# three placements: the emitter near the origin, the emitter far from it and
+# the receiving point near it. A blocker still shadows: an opaque square 1e-3
+# in front of the emitter, and one square of a two-square mesh in front of the
+# other. See tests/emittershadowtarget_test.cpp.
 add_executable(gman_emittershadowtarget emittershadowtarget_test.cpp)
 target_link_libraries(gman_emittershadowtarget PRIVATE gman gman_ray)
 
