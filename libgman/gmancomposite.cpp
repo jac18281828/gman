@@ -61,7 +61,7 @@ bool transmissionNegligible(GMANColor const& transmission) {
 Composite composeBehind(Composite const& running, GMANColor const& Ci, GMANColor const& Oi) {
   auto result = running;
   result.colour = result.colour + running.transmission * Ci;
-  result.transmission = running.transmission * (GMANColor(1) - clampCoverage(Oi));
+  result.transmission = running.transmission * (kWhite - clampCoverage(Oi));
   return result;
 }
 

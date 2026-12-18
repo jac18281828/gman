@@ -107,7 +107,7 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
 }
 
 GMANColor GMANSurfaceEnv::trace(GMANVector const& R) const {
-  return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude) : GMANColor(0.0f, 0.0f, 0.0f);
+  return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude) : gman::kBlack;
 }
 
 GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
@@ -129,7 +129,7 @@ GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
 GMANColor GMANSurfaceEnv::environment(std::string const& name, GMANVector const& R) const {
   const auto unit = gman::normalized(R);
   if (!unit) {
-    return GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+    return gman::kBlack;
   }
 
   auto lat = (RtFloat)std::asin(unit->getZ());

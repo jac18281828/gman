@@ -58,8 +58,8 @@ GMANColor product(GMANColor const& a, GMANColor const& b) {
 class background : public GMANImagerShader {
 public:
   explicit background(GMANParameterList const& parameters)
-      : backdrop(product(getColorParam(parameters, RI_BACKGROUND, GMANColor(1.0)),
-                         getColorParam(parameters, "bgcolor", GMANColor(1.0)))) {}
+      : backdrop(product(getColorParam(parameters, RI_BACKGROUND, gman::kWhite),
+                         getColorParam(parameters, "bgcolor", gman::kWhite))) {}
 
   ShaderType getType() const override { return IMAGER; }
 
@@ -78,7 +78,7 @@ GMANColor const& background::computeCi(GMANImagerEnv& ie) const {
 }
 
 GMANColor const& background::computeOi(GMANImagerEnv& ie) const {
-  ie.Oi = GMANColor(1.0);
+  ie.Oi = gman::kWhite;
   ie.alpha = 1;
   return ie.Oi;
 }

@@ -48,8 +48,8 @@ GMAN_EXPORT bool partlyOpaque(GMANAlpha const& alpha);
 // transmission is what still reaches past the last layer, per channel. A
 // fresh Composite is black with full transmission.
 struct GMAN_EXPORT Composite {
-  GMANColor colour = GMANColor(0.0f, 0.0f, 0.0f);
-  GMANColor transmission = GMANColor(1.0f, 1.0f, 1.0f);
+  GMANColor colour = kBlack;
+  GMANColor transmission = kWhite;
 };
 
 // running after one more layer lies behind every layer it holds: colour gains

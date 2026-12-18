@@ -123,8 +123,8 @@ GMANRAY_EXPORT bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive co
 // gman::blockerTransmittance blocks a non-finite channel: the factor of v is
 // then 0 while that of p stays (1 - Os).
 struct GMANRAY_EXPORT ShadowWalkResult {
-  GMANColor v = GMANColor(1.0f, 1.0f, 1.0f);
-  GMANColor p = GMANColor(1.0f, 1.0f, 1.0f);
+  GMANColor v = kWhite;
+  GMANColor p = kWhite;
 };
 
 // A shadow walk with the structure of GMANRayOccluder::transmission, for a

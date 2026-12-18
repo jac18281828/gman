@@ -115,7 +115,7 @@ RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) 
     // that reaches this case by mistake dark, not lit as if the light had
     // no footprint.
     l = GMANVector(0.0, 0.0, 0.0);
-    lightCl = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+    lightCl = gman::kBlack;
     break;
   }
 }

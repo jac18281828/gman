@@ -353,7 +353,7 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
 
   const auto composited = tracer.compositeLayers(ray, hit.hit, *hit.primitive);
   auto accumulated = composited.colour;
-  const auto coverage = GMANColor(1) - composited.transmission;
+  const auto coverage = gman::kWhite - composited.transmission;
   const auto alpha = GMANAlpha(coverage.getRed(), coverage.getGreen(), coverage.getBlue());
   accumulated = accumulated + composited.transmission * background;
   sampleBuffer->zTestAndSet(sampleX, sampleY, sampleDepth, accumulated, alpha);

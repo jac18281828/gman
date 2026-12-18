@@ -156,7 +156,7 @@ template <GMANColorValue T> T operator+(T const& a, T const& b) {
   return T(a.getRed() + b.getRed(), a.getGreen() + b.getGreen(), a.getBlue() + b.getBlue());
 }
 
-/// Channel-wise difference. GMANColor(1) - c is what a surface of opacity c leaves for whatever lies behind it.
+/// Channel-wise difference. gman::kWhite - c is the transmittance of a surface of opacity c.
 template <GMANColorValue T> T operator-(T const& a, T const& b) {
   return T(a.getRed() - b.getRed(), a.getGreen() - b.getGreen(), a.getBlue() - b.getBlue());
 }

@@ -26,6 +26,7 @@
 
 #include "gman/export.h"
 #include "gmanbsdf.h"
+#include "gmancolor.h"
 #include "gmanloadable.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
@@ -80,8 +81,8 @@ public:
   explicit paintedplastic(GMANParameterList const& parameters)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
-        specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0))),
-        eta(getEtaParam(parameters)), texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())),
+        specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, gman::kWhite)), eta(getEtaParam(parameters)),
+        texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())),
         opacityname(getStringParam(parameters, "opacityname", std::string())),
         normalname(getStringParam(parameters, "normalname", std::string())),
         normalgreendown(getFloatParam(parameters, "normalgreendown", 0.0) != 0.0) {}
@@ -160,8 +161,7 @@ RtVoid paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl
 }
 
 GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
-  auto tex =
-      texturename.empty() ? GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0) : se.texture(texturename, se.s, se.t);
+  auto tex = texturename.empty() ? gman::kWhite : se.texture(texturename, se.s, se.t);
 
   auto nf = se.faceforward(shadingNormal(se), se.I, se.Ng);
   auto vf = GMANVector(-se.I.getX(), -se.I.getY(), -se.I.getZ());
@@ -202,8 +202,7 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
 // texture, white when texturename is empty. The coat scales that textured
 // Lambert lobe, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
-  const auto tex =
-      texturename.empty() ? GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0) : se.texture(texturename, se.s, se.t);
+  const auto tex = texturename.empty() ? gman::kWhite : se.texture(texturename, se.s, se.t);
 
   auto closure = gman::BSDF(shadingNormal(se));
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed() * tex.getRed(), kd * se.Cs.getGreen() * tex.getGreen(),

@@ -186,9 +186,6 @@ constexpr RtFloat kRouletteCap = (RtFloat)0.95;
 constexpr char const* kDenoiseAtrous = "atrous";
 constexpr char const* kDenoiseNone = "none";
 
-GMANColor const kWhite(1.0f, 1.0f, 1.0f);
-GMANColor const kBlack(0.0f, 0.0f, 0.0f);
-
 RtFloat meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.getBlue()) / (RtFloat)3.0; }
 
 RtFloat maxChannel(GMANColor const& c) { return GMANMax(c.getRed(), c.getGreen(), c.getBlue()); }
@@ -233,16 +230,16 @@ EmitterScopes buildEmitterScopes(GMANWorld const& world, std::vector<gman::Emitt
 // normal, the normal in the channels of a colour, each black where it was not
 // finite.
 struct PathResult {
-  GMANColor L = kBlack;
-  GMANColor alphaHat = kBlack;
-  GMANColor albedo = kBlack;
-  GMANColor normal = kBlack;
+  GMANColor L = gman::kBlack;
+  GMANColor alphaHat = gman::kBlack;
+  GMANColor albedo = gman::kBlack;
+  GMANColor normal = gman::kBlack;
   bool finite = true;
   bool hasFirstHit = false;
   RtFloat firstHitZ = 0.0f;
 };
 
-GMANColor finiteOrBlack(GMANColor const& c) { return colorFinite(c) ? c : kBlack; }
+GMANColor finiteOrBlack(GMANColor const& c) { return colorFinite(c) ? c : gman::kBlack; }
 
 // The guides of the first hit of the camera ray: its albedo, where shade
 // would shade point, and its normal, unit length and turned to face the ray.
@@ -260,7 +257,7 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
 // more than kMaxCompositeLayers such vertices ends the path.
 bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor const& os, RtFloat qPass,
                  RtFloat surfaceMagnitude, GMANColor& beta, int& passThroughRun, GMANRay& ray) {
-  beta = beta * ((GMANColor(1) - os) / qPass);
+  beta = beta * ((gman::kWhite - os) / qPass);
   ++passThroughRun;
   if (passThroughRun > gman::kMaxCompositeLayers) {
     return false;
@@ -281,7 +278,7 @@ bool isDome(gman::Emitter const& emitter) { return emitter.light->getType() == G
 GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint const& point,
                        GMANMatrix4 const& cameraToWorld, gman::TextureCache* textureCache) {
   if (!appearance.shader || !std::ranges::any_of(appearance.lights, isAmbient)) {
-    return kBlack;
+    return gman::kBlack;
   }
   auto probe = appearance;
   probe.lights.clear();
@@ -463,24 +460,24 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
                               gman::TextureCache* textureCache, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
                               std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, bool misEnabled) {
   if (emitters.empty()) {
-    return kBlack;
+    return gman::kBlack;
   }
 
   auto chosen = std::size_t{0};
   auto pj = RtFloat{0};
   if (!chooseLight(emitters, scope, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
-    return kBlack;
+    return gman::kBlack;
   }
 
   const auto uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
   const auto es = gman::sample(emitters[chosen], hit.point, uv.u1, uv.u2);
   if (!(es.pdf > 0.0f) || gman::isBlack(es.Cl)) {
-    return kBlack;
+    return gman::kBlack;
   }
 
   const auto f = closure.eval(wo, es.wi) * gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi);
   if (gman::isBlack(f)) {
-    return kBlack;
+    return gman::kBlack;
   }
 
   const auto pLight = pj * es.pdf;
@@ -597,17 +594,17 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
                        GMANRayPrimitive const* departurePrimitive, std::vector<bool> const* departureScope,
                        RtFloat departurePdf, std::vector<RtFloat>& lightWeight) {
   if (appearance.areaLight == nullptr || eligibility == gman::EmitterHitEligibility::suppressed) {
-    return kBlack;
+    return gman::kBlack;
   }
   const auto emitter = gman::emitterIndex(emitters, hitPrimitive);
   if (!emitter) {
-    return kBlack;
+    return gman::kBlack;
   }
   const auto j = *emitter;
   const auto geometricNormal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
   const auto cosTheta = geometricNormal.dot(-point.I);
   if (!(cosTheta > 0.0f)) {
-    return kBlack;
+    return gman::kBlack;
   }
   const auto rayEligible = eligibility == gman::EmitterHitEligibility::eligible;
   auto pLight = RtFloat{0};
@@ -644,7 +641,7 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // holds and no run is walked.
 struct PathState {
   PathResult result;
-  GMANColor beta = kWhite;
+  GMANColor beta = gman::kWhite;
   RtFloat etaScale = 1.0f;
   bool hasScattered = false;
   bool onEyeChain = true;
@@ -723,7 +720,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
                                                  state.departureScope, state.departurePdf, state.lightWeight);
 
   const auto os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld, textureCache));
-  const auto qPass = meanChannel(GMANColor(1) - os);
+  const auto qPass = meanChannel(gman::kWhite - os);
   const auto coverageU = gman::sample1D(seed, sx, sy, i, N, 1u + 5u * k);
   if (coverageU < qPass) {
     return passThrough(hit, point, os, qPass, surfaceMagnitude, state.beta, state.passThroughRun, state.ray);
@@ -778,11 +775,11 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 // never samples it.
 GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& state, bool misEnabled) {
   if (!state.hasScattered) {
-    return kBlack;
+    return gman::kBlack;
   }
   const auto weighted = state.eligibility == gman::EmitterHitEligibility::weighted;
   auto const* const scope = weighted ? state.departureScope : state.lastScope;
-  auto radiance = kBlack;
+  auto radiance = gman::kBlack;
   for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
     if (!isDome(emitters[j]) || !(*scope)[j]) {
       continue;
@@ -843,7 +840,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   }
   // 1 - beta only for a path escaping before its first scattering vertex;
   // any other ending, the pass-through cap included, is fully covered.
-  state.result.alphaHat = (escaped && !state.hasScattered) ? GMANColor(1) - state.beta : kWhite;
+  state.result.alphaHat = (escaped && !state.hasScattered) ? gman::kWhite - state.beta : gman::kWhite;
   // finite also fails here when L or alphaHat itself went non-finite, not
   // only when the BSDF step already cleared it.
   state.result.finite = state.result.finite && colorFinite(state.result.L) && colorFinite(state.result.alphaHat);
@@ -857,10 +854,10 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 // estimatePaths is the number of paths that the sums average, and paths the
 // number the slot traced in all, a pilot's included.
 struct SlotResult {
-  GMANColor sumL = kBlack;
-  GMANColor sumAlpha = kBlack;
-  GMANColor sumAlbedo = kBlack;
-  GMANColor sumNormal = kBlack;
+  GMANColor sumL = gman::kBlack;
+  GMANColor sumAlpha = gman::kBlack;
+  GMANColor sumAlbedo = gman::kBlack;
+  GMANColor sumNormal = gman::kBlack;
   RtFloat minZ = RI_INFINITY;
   bool anyHit = false;
   std::size_t dropped = 0;
@@ -948,7 +945,7 @@ gman::SlotStatistics tracePilot(SlotTrace const& slot, std::uint32_t pilotSize, 
     ++result.paths;
     if (!path.finite) {
       ++result.dropped;
-      gman::addPath(pilot, kBlack, kBlack);
+      gman::addPath(pilot, gman::kBlack, gman::kBlack);
       continue;
     }
     gman::addPath(pilot, path.L, path.alphaHat);
@@ -1217,8 +1214,8 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   auto albedoSamples = std::unique_ptr<GMANSampleBuffer>();
   auto normalSamples = std::unique_ptr<GMANSampleBuffer>();
   if (denoise) {
-    albedoSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, kBlack);
-    normalSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, kBlack);
+    albedoSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, gman::kBlack);
+    normalSamples = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, gman::kBlack);
   }
   const auto guides = GuideSamples{albedoSamples.get(), normalSamples.get()};
 

@@ -47,10 +47,7 @@ constexpr RtFloat kHalf = 0.5f;
 
 // A single opaque black texel: what a missing, unreadable or unsupported
 // file decodes to.
-std::vector<GMANColor> blackTexel() {
-  return std::vector<GMANColor>(
-      1, GMANColor(static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0)));
-}
+std::vector<GMANColor> blackTexel() { return std::vector<GMANColor>(1, kBlack); }
 
 // Resolves one axis index against wrap, reporting whether the resolved
 // texel is real (clamp, periodic) or stands in for the wrap's own "outside
@@ -313,11 +310,10 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
   auto iy0 = wrapIndex(y0, height, twrap, yValid0);
   auto iy1 = wrapIndex(y0 + 1, height, twrap, yValid1);
 
-  const auto black = GMANColor(static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0));
-  auto c00 = (xValid0 && yValid0) ? texel(ix0, iy0) : black;
-  auto c10 = (xValid1 && yValid0) ? texel(ix1, iy0) : black;
-  auto c01 = (xValid0 && yValid1) ? texel(ix0, iy1) : black;
-  auto c11 = (xValid1 && yValid1) ? texel(ix1, iy1) : black;
+  auto c00 = (xValid0 && yValid0) ? texel(ix0, iy0) : kBlack;
+  auto c10 = (xValid1 && yValid0) ? texel(ix1, iy0) : kBlack;
+  auto c01 = (xValid0 && yValid1) ? texel(ix0, iy1) : kBlack;
+  auto c11 = (xValid1 && yValid1) ? texel(ix1, iy1) : kBlack;
 
   auto w00 = (1 - fx) * (1 - fy);
   auto w10 = fx * (1 - fy);

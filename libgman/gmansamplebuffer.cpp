@@ -156,7 +156,7 @@ std::unordered_map<int, GMANSampleBuffer::Composited> GMANSampleBuffer::composit
     if (!gman::transmissionNegligible(running.transmission)) {
       running = gman::composeBehind(running, sampleColor[idx], asColour(sampleAlpha[idx]));
     }
-    composited[idx] = {running.colour, asAlpha(GMANColor(1) - running.transmission), ordered.front().depth};
+    composited[idx] = {running.colour, asAlpha(gman::kWhite - running.transmission), ordered.front().depth};
   }
   return composited;
 }

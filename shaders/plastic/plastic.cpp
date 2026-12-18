@@ -23,6 +23,7 @@
 
 #include "gman/export.h"
 #include "gmanbsdf.h"
+#include "gmancolor.h"
 #include "gmanloadable.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
@@ -71,8 +72,7 @@ public:
   explicit plastic(GMANParameterList const& parameters)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
-        specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0))),
-        eta(getEtaParam(parameters)) {}
+        specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, gman::kWhite)), eta(getEtaParam(parameters)) {}
 
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 

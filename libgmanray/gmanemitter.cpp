@@ -1089,7 +1089,7 @@ EmitterSample zeroSample() {
   result.wi = GMANVector(0.0f, 0.0f, 0.0f);
   result.distance = 0.0f;
   result.shadowTarget = GMANPoint(0.0f, 0.0f, 0.0f);
-  result.Cl = GMANColor(0.0f, 0.0f, 0.0f);
+  result.Cl = kBlack;
   result.pdf = 0.0f;
   result.isDelta = false;
   return result;
@@ -1141,7 +1141,6 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   result.distance = distance;
 
   const auto cosTheta = draw.normal.dot(-toEmitter);
-  const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
 
   // pdf uses abs(cosTheta) of the area-to-solid-angle Jacobian, and is 0 only
   // where that Jacobian is singular. Cl is black separately, on the far side of
@@ -1153,7 +1152,7 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
   if (cosTheta > 0.0f) {
     result.Cl = emitter.light->getCl();
   } else {
-    result.Cl = black;
+    result.Cl = kBlack;
   }
 
   result.shadowTarget = clearedShadowTarget(emitter, p, draw.point, draw.normal, -toEmitter);
@@ -1311,7 +1310,7 @@ EmitterPoint samplePointArea(Emitter const& emitter, RtFloat u1, RtFloat u2) {
   auto result = EmitterPoint();
   result.point = GMANPoint(0.0f, 0.0f, 0.0f);
   result.normal = GMANNormal(0.0f, 0.0f, 0.0f);
-  result.Le = GMANColor(0.0f, 0.0f, 0.0f);
+  result.Le = kBlack;
   result.pdf = 0.0f;
   result.isDelta = false;
 

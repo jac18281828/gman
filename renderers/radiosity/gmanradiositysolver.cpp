@@ -530,7 +530,7 @@ bool sampleFormFactorContribution(GMANRayOccluder const& occluder, gman::Radiosi
   const auto sampleScale = gman::maxAbsCoordinate(sample.P);
   const auto clearance =
       std::fmax(kShooterClearance * distance, kClearanceFloor * std::fmax(receiverScale, sampleScale));
-  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), sample.P, GMANVector());
+  const auto light = GMANLight(GMAN_LIGHT_POINT, gman::kWhite, sample.P, GMANVector());
   const auto direction = GMANVector((RtFloat)dx, (RtFloat)dy, (RtFloat)dz);
   const auto transmission =
       occluder.transmission(light, receiver.P, direction, receiver.N, (RtFloat)std::fmax(distance - clearance, 0.0),

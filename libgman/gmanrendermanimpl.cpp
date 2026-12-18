@@ -843,7 +843,7 @@ RtVoid readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, 
 // intensity, each defaulting to white and 1 where absent.
 GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
   auto intensity = RtFloat{1.0};
-  auto color = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+  auto color = gman::kWhite;
   readCommonLightParams(dictionary, pl, intensity, color);
   return GMANColor(color.getRed() * intensity, color.getGreen() * intensity, color.getBlue() * intensity);
 }
