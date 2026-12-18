@@ -172,11 +172,12 @@ Point readPoint(RtFloat patchX) {
 }
 
 gman::WideReal diskFormFactor(Emitter const& emitter, Point const& at) {
-  const auto offset = square(at.x - emitter.centreX) + square(at.y - emitter.centreY);
-  const auto height = square(emitter.distance);
-  const auto radius = square(emitter.radius);
-  const auto reach = std::sqrt(square(offset + height + radius) - 4 * offset * radius);
-  return (1 - (offset + height - radius) / reach) / 2;
+  const auto offsetSquared = square(at.x - emitter.centreX) + square(at.y - emitter.centreY);
+  const auto heightSquared = square(emitter.distance);
+  const auto radiusSquared = square(emitter.radius);
+  const auto reach =
+      std::sqrt(square(offsetSquared + heightSquared + radiusSquared) - 4 * offsetSquared * radiusSquared);
+  return (1 - (offsetSquared + heightSquared - radiusSquared) / reach) / 2;
 }
 
 gman::WideReal sphereFormFactor(Emitter const& emitter, Point const& at) {

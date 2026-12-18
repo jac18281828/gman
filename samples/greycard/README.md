@@ -51,10 +51,11 @@ printf 'Option "render" "string indirect" ["radiosity"]\nReadArchive "greycard_s
 gman -r gmanraytracer frame.rib
 ```
 
-`tests/greycard_test.cpp` renders every card under all four renderers, the area cards under the ray tracer, the radiosity
-frame and the path tracer, and holds the mean of a 5 × 5 pixel box at each patch's centre to its target within one 8-bit
-level. The box's centre pixel lies half a pixel right of and below the patch's centre, so each target is the closed form
-evaluated there: (−1.0737, −0.0182), (0.0182, −0.0182) and (1.1101, −0.0182) for the black, grey and white patches.
+`tests/greycard_test.cpp` renders the standard and range cards under all four renderers and the area cards under the ray
+tracer, the radiosity frame and the path tracer, and holds the mean of a 5 × 5 pixel box at each patch's centre to its
+target within one 8-bit level. The box's centre pixel lies half a pixel right of and below the patch's centre, so each
+target is the closed form evaluated there: (−1.0737, −0.0182), (0.0182, −0.0182) and (1.1101, −0.0182) for the black,
+grey and white patches.
 
 ## The area-light cards
 
