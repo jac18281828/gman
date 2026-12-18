@@ -28,7 +28,12 @@ namespace gman {
 // unchanged. The result never depends on the process's locale, unlike
 // std::tolower, and equals std::tolower's result under the "C" locale for
 // every byte.
-constexpr char asciiLower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c; }
+constexpr char asciiLower(char c) {
+  if (c < 'A' || c > 'Z') {
+    return c;
+  }
+  return static_cast<char>(c + ('a' - 'A'));
+}
 
 // Whether a and b have the same length and the same bytes once each is
 // folded by asciiLower. Only ASCII letters differ in case: bytes at or above
