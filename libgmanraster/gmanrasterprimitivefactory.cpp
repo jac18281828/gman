@@ -715,13 +715,14 @@ void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto cons
 
 // Dices one ear-clipped triangle (corners i0, i1, i2, indexing
 // vertexLocations/texCoords/vertexColors/vertexNormals/vertices) into facets,
-// counts the divisions of its edges i0-i1, i1-i2 and i2-i0, appending every newly shaded
-// vertex to vertices and every facet to faceList. The facets' corners borrow
-// from vertices, which owns each vertex. Each edge takes its vertices
-// from diceEdge, so two triangles that share an edge, an ear-clip diagonal or
-// an edge between two faces, put the same vertices on it whichever way each
-// walks it. The triangle's own three corners reuse their GMANVertex objects;
-// every other vertex is the triangle's own, even along a common diagonal.
+// counts the divisions of its edges i0-i1, i1-i2 and i2-i0, appending every
+// newly shaded vertex to vertices and every facet to faceList. The facets'
+// corners borrow from vertices, which owns each vertex. Each edge takes its
+// vertices from diceEdge, so two triangles that share an edge, an ear-clip
+// diagonal or an edge between two faces, put the same vertices on it whichever
+// way each walks it. The triangle's own three corners reuse their GMANVertex
+// objects; every other vertex is the triangle's own, even along a common
+// diagonal.
 //
 // Three equal counts n keep the barycentric grid (addEqualCountFacets): n*n
 // facets. Unequal counts, n the largest, emit at most n*n facets, every one

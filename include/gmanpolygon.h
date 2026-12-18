@@ -92,8 +92,8 @@ GMAN_EXPORT std::vector<GMANVector> cameraSpacePointNormals(GMANParameterList co
 
 // A polygon request's own "Cs" or "Os", spread over the request's faces and
 // points by the storage class it was declared with. A request that carries
-// none, or whose is unusable, spreads nothing: at answers empty and the
-// attribute's colour or opacity applies.
+// none, or one whose value is unusable, spreads nothing: at answers empty and
+// the attribute's colour or opacity applies.
 struct GMAN_EXPORT PolygonColors {
   enum class Spread { none, constant, uniform, point };
 

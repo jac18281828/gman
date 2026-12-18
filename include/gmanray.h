@@ -80,8 +80,8 @@ public:
  * ray, and every one when it is empty, leaves from point), the primitive's
  * own "Cs" and "Os" at the hit (empty where the primitive carries none, so
  * the attribute's colour and opacity apply) and the primitive hit. intersect
- * returns bool and writes this record only on a hit, so a
- * default-constructed GMANHit -- primitive null -- is a miss.
+ * returns bool and writes this record only on a hit, so a default-constructed
+ * GMANHit -- primitive null -- is a miss.
  */
 struct GMANHit {
   RtFloat t = 0.0;
