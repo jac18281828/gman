@@ -589,32 +589,61 @@ else()
   set(GMAN_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}")
 endif()
 
+# On Windows the executable, the three libraries and every plugin form one
+# runtime dependency set, whose rule below installs the DLLs they import. The
+# argument is empty elsewhere, so no other platform's install script changes.
+if(WIN32)
+  set(GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT
+    RUNTIME_DEPENDENCY_SET gman_runtime_dependencies)
+else()
+  set(GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT)
+endif()
+
 # gman, gman_ray and gman_raster join the export set: they are what a
 # programmer links. gman_rib is a plugin, dlopen'd like gman_zbuffer, and
 # installs beside the other plugins below.
 install(TARGETS gman gman_ray gman_raster
   EXPORT gmanTargets
+  ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
   LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(TARGETS gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
                 gman_translucent gman_mirror gman_glass gman_background gman_rib
+  ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
   LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 if(GMAN_BUILD_RAYTRACER)
   install(TARGETS gman_raytracer
+    ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
     LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
 if(GMAN_BUILD_RADIOSITY)
   install(TARGETS gman_radiosity
+    ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
     LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
 if(GMAN_BUILD_PATHTRACER)
   install(TARGETS gman_pathtracer
+    ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
     LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
+
+# The DLLs the set imports, vcpkg's among them, install into the bin directory.
+# The API sets and every DLL found under System32 stay out, since Windows
+# supplies them. The DLLs a built binary imports sit beside it in its build
+# folder, which the directory list names. dumpbin is found through CMake's own
+# search order, so the install needs no Developer shell.
+if(WIN32)
+  install(RUNTIME_DEPENDENCY_SET gman_runtime_dependencies
+    DIRECTORIES "$<TARGET_FILE_DIR:gman>"
+    PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
+    POST_EXCLUDE_REGEXES "[/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\]"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
 install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/gman"
   FILES_MATCHING PATTERN "*.h")
 install(DIRECTORY libgmanray/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/gman"
