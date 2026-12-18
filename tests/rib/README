@@ -1184,10 +1184,10 @@ The block ends on a `Sphere` outside the frame, which follows the desync convent
 
 ## textures/
 
-Small pictures that scenes in this directory read. A scene names a texture by its path from the repository root, as
+Small pictures for the scenes in this directory. A scene names a texture by its path from the repository root, as
 `samples/vase.rib` names `samples/floor16.tif`. gman opens a texture relative to its working directory, and a run
 starts at the repository root. Each picture is uncompressed baseline TIFF, at most 64 x 64 texels and 32 KB, the
-lat-long picture at most 128 x 64, and the directory holds under 128 KB. A scene that makes a texture from one of them
+lat-long picture at most 128 x 64, and the directory totals under 128 KB. A scene that makes a texture from one of them
 writes the result into its working directory, and the result is never committed. Not third-party.
 
 | File | Content | Size | Encoding |
@@ -1204,69 +1204,69 @@ Each texture path runs from a committed file in these scenes:
 |---|---|
 | 8-bit RGB decode, a diffuse map | `paintedplastic_maps.rib`, `texture_shared.rib` |
 | 8-bit greyscale decode, an opacity map | `paintedplastic_maps.rib` |
-| 16-bit RGB decode, a normal map | `paintedplastic_maps.rib`, `vase_small.rib` (which reads `samples/floor16.tif`) |
+| 16-bit RGB decode, a normal map | `paintedplastic_maps.rib`, `vase_small.rib` (floor texture `samples/floor16.tif`) |
 | `MakeTexture` write, wrap modes, periodic and black wrap | `texture_frames.rib` |
 | `MakeLatLongEnvironment` write, `environment()` lookup | `shinymetal_env.rib` |
 | one texture shared by two attributes | `texture_shared.rib` |
 | a texture remade between frames in one process | `texture_frames.rib` |
 
-The two 8-bit RGB pictures reach `decodeEightBit`, the greyscale picture reaches its greyscale conversion and the 16-bit
-picture reaches `decodeFullDepth`, all in `libgman/gmantiff.cpp`.
+`decodeEightBit` in `libgman/gmantiff.cpp` decodes the two 8-bit RGB pictures and converts the greyscale picture.
+`decodeFullDepth` in the same file decodes the 16-bit picture.
 
 ## paintedplastic_maps.rib
 
-One `paintedplastic` sphere carrying all three maps: `texturename` names `textures/diffuse_checker.tif`, `normalname` names
-`textures/normal_bumps.tif` and `opacityname` names `textures/opacity_polka.tif`. A distant light and a point light
-illuminate it in front of a matte wall, and the wall shows through the opacity map's holes. It is the demonstrative scene
-for `paintedplastic`: the three pictures reach the 8-bit RGB, 16-bit RGB and 8-bit greyscale decode paths. Registered
-as `scenegolden_paintedplastic_maps`, which renders it under `gmanraytracer` against `paintedplastic_maps_golden.tif`.
-Not third-party.
+One `paintedplastic` sphere carrying all three maps: `texturename` names `tests/rib/textures/diffuse_checker.tif`,
+`normalname` names `tests/rib/textures/normal_bumps.tif` and `opacityname` names `tests/rib/textures/opacity_polka.tif`.
+A distant light and a point light illuminate it in front of a matte wall, and the wall shows through the opacity map's
+holes. It is the demonstrative scene for `paintedplastic`: the three pictures exercise the 8-bit RGB, 16-bit RGB and
+8-bit greyscale decode paths. Registered as `scenegolden_paintedplastic_maps`, which renders it under `gmanraytracer`
+against `paintedplastic_maps_golden.tif`. Not third-party.
 
 ## texture_shared.rib
 
-Three `paintedplastic` spheres. The left and right spheres, each in its own `AttributeBegin` block, name the same texture
-file, `textures/diffuse_checker.tif`, under different `Cs`. The middle sphere names a second file,
-`textures/diffuse_stripes.tif`. The scene puts one texture in two attributes and two textures in one scene. Registered
-as `scenegolden_texture_shared`, against `texture_shared_golden.tif`. Not third-party.
+Three `paintedplastic` spheres. The left and right spheres, each in a separate `AttributeBegin` block, name the same
+texture file, `tests/rib/textures/diffuse_checker.tif`, under different `Cs`. The middle sphere names a second file,
+`tests/rib/textures/diffuse_stripes.tif`. The scene puts one texture in two attributes and two textures in one scene.
+Registered as `scenegolden_texture_shared`, against `texture_shared_golden.tif`. Not third-party.
 
 ## shinymetal_env.rib
 
 One `shinymetal` sphere reflecting a lat-long environment. `MakeLatLongEnvironment` writes `shinymetal_env.env` into the
-working directory from `textures/environment_latlong.tif`, and the shader names that file as `texturename`. The picture's
-poles lie on the world z axis, so `Rotate -90 1 0 0` turns that axis up in the image: sky above the horizon, ground
-below. It is the demonstrative scene for `shinymetal`. Registered as `scenegolden_shinymetal_env`, against
-`shinymetal_env_golden.tif`. Not third-party.
+working directory from `tests/rib/textures/environment_latlong.tif`, and the shader names that file as `texturename`.
+The picture's poles lie on the world z axis, so `Rotate -90 1 0 0` turns that axis up in the image: sky above the
+horizon, ground below. It is the demonstrative scene for `shinymetal`. Registered as `scenegolden_shinymetal_env`,
+against `shinymetal_env_golden.tif`. Not third-party.
 
 ## texture_frames.rib
 
-Two `FrameBegin` blocks in one file. Each frame states its own `Display`, `Format`, `Projection`, `Clipping` and
+Two `FrameBegin` blocks in one file. Each frame sets `Display`, `Format`, `Projection`, `Clipping` and
 `Translate 0 0 5`, runs `MakeTexture` to `texture_frames.tex` before `WorldBegin`, wraps `"periodic"` in s and `"black"`
 in t, and maps the result onto a polygon whose `st` runs from -0.5 to 1.5 on both axes. The first frame makes the
-texture from `textures/diffuse_checker.tif` and the second from `textures/diffuse_stripes.tif`, so a texture that
-outlives its frame shows the checker in `texture_frames_2.tif`. It writes `texture_frames_1.tif`,
+texture from `tests/rib/textures/diffuse_checker.tif` and the second from `tests/rib/textures/diffuse_stripes.tif`, so a
+texture that outlives its frame shows the checker in `texture_frames_2.tif`. It writes `texture_frames_1.tif`,
 `texture_frames_2.tif` and `texture_frames.tex` into the working directory. Registered as `scenegolden_texture_frames`,
 against `texture_frames_1_golden.tif` and `texture_frames_2_golden.tif`. Not third-party.
 
 ## translucent_demo.rib
 
 One `translucent` hemispherical shell (`Kd` 0.4, `"float Kt"` 0.5, `Ks` 0.3), open at its back, between a
-checker-colored matte wall and the camera. A distant light shines on the shell from the camera's side, and a point light
-behind the shell reaches the front of the shell through the transmission term `Kt`. The shell is open because a closed
-sphere blocks the point light under the ray tracer and `Kt` then adds no glow. `Kd` and `Kt` sum to less than 1,
-so the shader clamps neither. It is the demonstrative scene for `translucent`. Registered as
-`scenegolden_translucent_demo`, against `translucent_demo_golden.tif`. Not third-party.
+checker-colored matte wall and the camera. A distant light shines on the shell from the camera's side. A point light
+behind the shell lights the shell's inner face directly, because the shell is open at its back, and the transmission
+term `Kt` carries that light to the front. A closed sphere attenuates that light by `Kt * Cs` at its rear wall and
+halves the glow. `Kd` and `Kt` sum to less than 1, so the shader clamps neither. It is the demonstrative scene for
+`translucent`. Registered as `scenegolden_translucent_demo`, against `translucent_demo_golden.tif`. Not third-party.
 
 ## tessellated_mesh.rib.gz
 
 A closed torus of 6,912 triangles: one `PointsPolygons` of 6,912 faces of 3 vertices, with per-vertex `"N"` and `"st"`,
-shaded by `paintedplastic` with `textures/diffuse_checker.tif`. The scene is one complete gzip'd file, 60 KB; the same
-mesh as plain text runs to 323 KB. It is the largest explicit mesh in the directory: every other
-`PointsPolygons` fixture holds at most 8 faces. Registered as
-`scenegolden_tessellated_mesh`, against `tessellated_mesh_golden.tif`.
+shaded by `paintedplastic` with `tests/rib/textures/diffuse_checker.tif`. The scene is one complete gzip'd file, 60 KB;
+the same mesh as plain text runs to 323 KB. It is the largest explicit mesh in the directory: every other
+`PointsPolygons` fixture has at most 8 faces. Registered as `scenegolden_tessellated_mesh`, against
+`tessellated_mesh_golden.tif`.
 
 Under `-r gmanraytracer --radiosity` the scene is too slow for a run over every scene: it took 153.9 user and 1.9 system
 CPU seconds, 10.3 s of wall time on 16 cores, on a `RelWithDebInfo` build. A radiosity leg runs
-`tessellated_mesh_radiosity.rib` in its place. The other three configurations each cost under 0.3 CPU seconds. Not
+`tessellated_mesh_radiosity.rib` in its place. The other three configurations each cost under 0.4 CPU seconds. Not
 third-party.
 
 ## tessellated_mesh_radiosity.rib
@@ -1307,12 +1307,12 @@ a clay wall, lit by two area lights. Four lines differ from the source:
 
 Area lights glow only under the path tracer, so the image is noisy path-traced light and has no golden. A run costs
 under 0.7 CPU seconds under each of the four renderer configurations on a `RelWithDebInfo` build. The copy is gman's
-own, not third-party.
+work, not third-party.
 
 ## vase_small.rib
 
-A copy of `samples/vase.rib`: a room with a table, a vase of flowers and water, and a small robot on six wheels. The
-floor carries `samples/floor16.tif`, a 16-bit TIFF, and the water is read from `ReadArchive "samples/vasewater.rib"`.
+A copy of `samples/vase.rib`: a room with a table, a vase of flowers in water and a small robot on six wheels. The
+floor carries `samples/floor16.tif`, a 16-bit TIFF, and the water comes from `ReadArchive "samples/vasewater.rib"`.
 Three lines differ from the source:
 
 | Source line | This file |
@@ -1321,10 +1321,10 @@ Three lines differ from the source:
 | `Format 1280 800 1` | `Format 320 200 1` |
 | `PixelSamples 2 2` | `PixelSamples 1 1` |
 
-The texture and the archive keep their repository-root paths, so a run starts at the repository root, or in a
-directory that holds `samples/`. The scene writes PNG, which `tests/goldenimage.h` cannot read, so it has no golden. A
-run costs 0.04, 0.18 and 0.96 CPU seconds under the z-buffer, the ray tracer and the path tracer, and 4.8 under
-`-r gmanraytracer --radiosity`, on a `RelWithDebInfo` build. The copy is gman's own, not third-party.
+Repository-root paths name the texture and the archive, so a run starts at the repository root or in a directory
+containing `samples/`. The scene writes PNG and `tests/goldenimage.h` compares only TIFF, so it has no golden. On a
+`RelWithDebInfo` build a run costs 0.04, 0.18 and 0.96 CPU seconds under the z-buffer, the ray tracer and the path
+tracer. It costs 4.8 under `-r gmanraytracer --radiosity`. The copy is gman's work, not third-party.
 
 ## corpus/
 

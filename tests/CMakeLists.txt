@@ -5933,9 +5933,9 @@ endif()
 
 # One scene of tests/rib, rendered through gman, against each image's golden. See
 # tests/scenegolden_test.cpp. A registration names the scene file, its renderer and the images the
-# scene writes. TEXTURES lists the committed pictures under rib/textures that the scene reads, copied
+# scene writes. TEXTURES lists the committed pictures under rib/textures that the scene names, copied
 # into the run directory at their repository-root-relative paths, and MADE lists the textures the
-# scene makes. Each registration runs in its own working directory.
+# scene makes. Each registration runs in a separate working directory.
 add_executable(gman_scenegolden scenegolden_test.cpp)
 target_link_libraries(gman_scenegolden PRIVATE TIFF::TIFF)
 add_dependencies(gman_scenegolden gman_matte gman_paintedplastic gman_shinymetal gman_translucent)

@@ -1,5 +1,5 @@
 ## One translucent hemispherical shell, open at its back, between a checker-colored matte wall and the camera. A distant
-## light shines on the shell from the camera's side and a point light sits behind the shell, so the point light reaches
+## light shines on the shell from the camera's side and a point light sits behind the shell, so the point light lights
 ## the front of the shell through the transmission term Kt. The shell also carries a specular highlight, Ks. Kd and Kt
 ## sum to less than 1, so the shader clamps neither. Not third-party.
 Display "translucent_demo.tif" "file" "rgba"

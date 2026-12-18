@@ -1,11 +1,11 @@
-## Three paintedplastic spheres. The left and right spheres, each in its own attribute block, name the same texture
+## Three paintedplastic spheres. The left and right spheres, each in a separate attribute block, name the same texture
 ## file, diffuse_checker.tif, under different colors. The middle sphere names a second texture file,
 ## diffuse_stripes.tif. Not third-party.
 Display "texture_shared.tif" "file" "rgba"
 Format 128 64 1
-Projection "perspective" "fov" [40]
+Projection "perspective" "fov" [55]
 Clipping 0.5 50
-Translate 0 0 7
+Translate 0 0 5
 WorldBegin
 LightSource "distantlight" 1 "intensity" [1] "from" [-3 3 -4] "to" [0 0 0]
 LightSource "ambientlight" 2 "intensity" [0.3]

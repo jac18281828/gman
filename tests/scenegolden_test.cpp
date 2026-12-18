@@ -23,9 +23,9 @@
  * image the scene writes with its golden, tests/rib/<image>_golden.tif.
  *
  * Arguments: the gman binary, the tests/rib directory, the scene's file name
- * in it, the renderer, the images the scene writes and, after a "--", the
- * textures the scene makes. The working directory holds the scene's committed
- * textures at their repository-root-relative paths.
+ * in it, the renderer, one or more images the scene writes and, after a "--",
+ * the textures the scene makes. The scene's committed textures sit in the
+ * working directory at their repository-root-relative paths.
  *
  * Every image and made texture is deleted before the run, so a file left by
  * an earlier run cannot hide a failed write. The run must exit 0 and print
@@ -105,6 +105,7 @@ int main(int argc, char* argv[]) {
     return 2;
   }
   const auto request = parseRequest(argc, argv);
+  check(!request.images.empty(), request.scene + " names an image to compare with its golden");
   deleteWrittenFiles(request);
 
   const auto run = runGman(request.gman, {"-r", request.renderer, request.ribDirectory + "/" + request.scene});

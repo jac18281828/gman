@@ -1,12 +1,12 @@
 ## The tessellated_mesh.rib.gz torus at 504 triangles, 18 quads around its ring by 14 around its tube, over a floor
-## polygon, naming the radiosity pass as cornellbox.rib does. The reduced mesh keeps the radiosity pass to about a second;
-## tessellated_mesh.rib.gz under it takes minutes. Not third-party.
+## polygon, naming the radiosity pass as cornellbox.rib does. The radiosity pass over this mesh costs about a second;
+## over tessellated_mesh.rib.gz it costs minutes. Not third-party.
 Display "tessellated_mesh_radiosity.tif" "file" "rgba"
 Format 160 120 1
-Projection "perspective" "fov" [40]
+Projection "perspective" "fov" [48]
 Clipping 0.5 50
 Option "render" "string indirect" ["radiosity"]
-Translate 0 -0.3 6
+Translate 0 0 5
 Rotate -15 1 0 0
 WorldBegin
 LightSource "pointlight" 1 "intensity" [24] "from" [-2 3 -2]
