@@ -45,13 +45,13 @@
 #include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanraydisk.h"
+#include "gmanrayoffset.h"
 #include "gmanraypolygon.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
 #include "gmanraysphere.h"
 #include "gmanreal.h"
 #include "gmansampling.h"
-#include "gmanselfshadow.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
@@ -1076,7 +1076,7 @@ RtFloat largestCoordinate(GMANPoint const& a) {
 GMANPoint clearedShadowTarget(Emitter const& emitter, GMANPoint const& p, GMANPoint const& drawPoint,
                               GMANVector const& drawNormal, GMANVector const& toP) {
   const auto magnitude = GMANMax(largestCoordinate(p), largestCoordinate(drawPoint), emitter.shape->getMagnitude());
-  const auto clearance = gman::selfShadowClearance(magnitude);
+  const auto clearance = gman::offsetDistance(magnitude);
   const auto offset = (drawNormal.dot(toP) < (RtFloat)0.0) ? -clearance : clearance;
   return GMANPoint(drawPoint.getX() + drawNormal.getX() * offset, drawPoint.getY() + drawNormal.getY() * offset,
                    drawPoint.getZ() + drawNormal.getZ() * offset);

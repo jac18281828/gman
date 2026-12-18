@@ -22,7 +22,6 @@
  */
 
 #include <cmath>
-#include <limits>
 
 #include "gmanbbox.h"
 #include "gmanbsdf.h"
@@ -35,18 +34,14 @@
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
+#include "gmanrayoffset.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
-#include "gmanselfshadow.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "ri.h"
 
 namespace {
-
-// u: half an RtFloat ulp at 1.0. kSelfShadowOffsetScale below scales the
-// self-shadow offset in units of u.
-constexpr RtFloat kUnitRoundoff = std::numeric_limits<RtFloat>::epsilon() / (RtFloat)2.0;
 
 // The distance a ray continuing past a hit displaces its own origin,
 // along the surface's geometric normal, keyed on the larger of the hit
@@ -58,17 +53,11 @@ constexpr RtFloat kUnitRoundoff = std::numeric_limits<RtFloat>::epsilon() / (RtF
 // offset. kSelfShadowOffsetCeiling caps the result at
 // kSelfShadowOffsetCeiling * max|P|, so a large receiver near the camera,
 // whose own M would otherwise widen the offset, keeps its contact shadows.
-//
-// c (16) is 4x the self-shadow sweep's own measured minimum self-hit-free
-// c on the power-of-two grid {1, 2, 4, 8, ...}: the nofma build still
-// self-hits at c = 2 but clears every quadric and the torus, at x1 and
-// x1000, at c = 4. 16 clears that floor with a 4x margin.
-constexpr RtFloat kSelfShadowOffsetScale = (RtFloat)16.0 * kUnitRoundoff;
 constexpr RtFloat kSelfShadowOffsetCeiling = (RtFloat)3.0e-5;
 constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
 
 // The self-shadow offset's own magnitude at hitPoint (see
-// kSelfShadowOffsetScale/kSelfShadowOffsetFloor); gman::offsetOrigin below
+// gman::offsetDistance/kSelfShadowOffsetFloor); gman::offsetOrigin below
 // scales Ng by this and orients the result, and transmission's own loop
 // guard compares a ray's remaining interval against it directly.
 // surfaceMagnitude is the hit primitive's own M (0 for a free point, no
@@ -76,7 +65,7 @@ constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
 RtFloat selfShadowOffsetMagnitude(GMANPoint const& hitPoint, RtFloat surfaceMagnitude) {
   const auto maxP = GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ()));
   const auto keyMagnitude = GMANMax(maxP, surfaceMagnitude);
-  const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, kSelfShadowOffsetScale * keyMagnitude);
+  const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, gman::offsetDistance(keyMagnitude));
   return GMANMax(kSelfShadowOffsetFloor, scaled);
 }
 
@@ -97,8 +86,6 @@ GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVect
   return GMANPoint(hitPoint.getX() + Ng.getX() * offset, hitPoint.getY() + Ng.getY() * offset,
                    hitPoint.getZ() + Ng.getZ() * offset);
 }
-
-RtFloat selfShadowClearance(RtFloat magnitude) { return kSelfShadowOffsetScale * magnitude; }
 
 BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance,
                                           GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,

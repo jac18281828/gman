@@ -23,14 +23,27 @@
 
 #pragma once
 
+#include <limits>
+
 #include "ri.h"
 
 namespace gman {
 
-// The distance beyond the rounding error of a shadow walk whose largest
-// absolute coordinate is magnitude: 16 half-ulps at 1.0 times magnitude, the
-// scale of the self-shadow offset of gman::offsetOrigin, without that
-// offset's ceiling or floor.
-RtFloat selfShadowClearance(RtFloat magnitude);
+// Half an RtFloat ulp at 1.0, the unit of kSelfShadowOffsetScale.
+inline constexpr RtFloat kUnitRoundoff = std::numeric_limits<RtFloat>::epsilon() / (RtFloat)2.0;
+
+// The scale of every ray offset, in units of kUnitRoundoff: an offset is this
+// scale times the largest absolute coordinate magnitude at the point it
+// displaces. 16 is 4x the smallest scale at which a self-shadow sweep over the
+// power-of-two grid {1, 2, 4, 8, ...} finds no self-hit: a build without fused
+// multiply-add still self-hits at 2 but clears every quadric and the torus, at
+// x1 and x1000, at 4.
+inline constexpr RtFloat kSelfShadowOffsetScale = (RtFloat)16.0 * kUnitRoundoff;
+
+// The distance beyond the rounding error of a ray walk whose largest absolute
+// coordinate is magnitude: kSelfShadowOffsetScale times magnitude. The
+// distance gman::offsetOrigin displaces a ray origin, without that offset's
+// ceiling or floor.
+RtFloat offsetDistance(RtFloat magnitude);
 
 } // namespace gman

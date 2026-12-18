@@ -364,6 +364,7 @@ add_library(gman_ray SHARED
   libgmanray/gmanraydisk.cpp
   libgmanray/gmanrayhyperboloid.cpp
   libgmanray/gmanrayoccluder.cpp
+  libgmanray/gmanrayoffset.cpp
   libgmanray/gmanrayparaboloid.cpp
   libgmanray/gmanraypolygon.cpp
   libgmanray/gmanraypolygonmesh.cpp
