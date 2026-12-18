@@ -62,7 +62,7 @@ int main() {
   const auto none = twoValues(Spread::none);
   check(!none.at(0, 0) && !none.at(1, 1), "a spread of none answers empty");
 
-  const gman::PolygonColors emptyConstant{Spread::constant, {}};
+  const auto emptyConstant = gman::PolygonColors{Spread::constant, {}};
   check(!emptyConstant.at(0, 0) && !emptyConstant.at(5, 7), "a constant with no value answers empty");
 
   const auto constant = twoValues(Spread::constant);
@@ -75,7 +75,7 @@ int main() {
   check(!uniform.at(kValueCount, 0), "a uniform value answers empty for the face one past its last");
   check(!uniform.at(kValueCount + 100, 0), "a uniform value answers empty for a face far past its last");
 
-  const gman::PolygonColors emptyUniform{Spread::uniform, {}};
+  const auto emptyUniform = gman::PolygonColors{Spread::uniform, {}};
   check(!emptyUniform.at(0, 0), "a uniform spread with no values answers empty");
 
   const auto point = twoValues(Spread::point);
@@ -84,7 +84,7 @@ int main() {
   check(!point.at(0, kValueCount), "a per-point value answers empty for the point one past its last");
   check(!point.at(0, kValueCount + 100), "a per-point value answers empty for a point far past its last");
 
-  const gman::PolygonColors emptyPoint{Spread::point, {}};
+  const auto emptyPoint = gman::PolygonColors{Spread::point, {}};
   check(!emptyPoint.at(0, 0), "a per-point spread with no values answers empty");
 
   return checkSummary("gman::PolygonColors::at answers its value in range and empty outside it");
