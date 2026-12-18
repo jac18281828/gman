@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+name: platforms
+# Builds gman and runs the whole test suite on Windows (cl and clang-cl) and on
+# macOS. It runs on pushes to main alone: ci.yml covers every branch and pull
+# request on Linux, and a Windows build takes about a quarter of an hour, so a
+# break on Windows or macOS shows on main within one run and is fixed forward.
+# workflow_dispatch runs every leg on any branch, to check a branch before it
+# lands.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# A running build finishes and only the newest tip queues behind it, so every
+# burst of landings ends tested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+# Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
+env:
+  BUILD_JOBS: 4
+jobs:
+  # The Visual Studio generator builds each preset's configuration under
+  # <build>/<config>/, so ctest and the build name RelWithDebInfo, the `dev`
+  # preset's build type. Fail-fast is off so each compiler reports on its own:
+  # clang-cl finishes first and would otherwise cancel cl mid-build.
+  windows:
+    name: windows-latest / ${{ matrix.toolchain }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - toolchain: msvc
+            preset: windows
+          - toolchain: clang-cl
+            preset: windows-clang-cl
+    env:
+      # Git Bash would otherwise rewrite arguments that look like POSIX paths.
+      MSYS_NO_PATHCONV: 1
+      MSYS2_ARG_CONV_EXCL: "*"
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-binary-cache
+      VCPKG_PACKAGES: zlib libpng tiff libjpeg-turbo openexr cli11
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The key names the triplet, the package list and the runner image's vcpkg
+      # commit: a cache entry is saved once and never overwritten, so without
+      # the commit an image update would leave every later run rebuilding the
+      # packages. The prefix restores the nearest older entry meanwhile; a stale
+      # entry costs a rebuild, never a wrong build.
+      - name: Name the vcpkg binary cache
+        id: vcpkg-key
+        run: |
+          prefix="vcpkg-x64-windows-${VCPKG_PACKAGES// /-}-"
+          commit="$(git -c safe.directory='*' -C "$VCPKG_INSTALLATION_ROOT" rev-parse HEAD)"
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "key=$prefix$commit" >> "$GITHUB_OUTPUT"
+      - name: Restore the vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.vcpkg-key.outputs.prefix }}
+      - name: Install dependencies with vcpkg
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          read -ra packages <<< "$VCPKG_PACKAGES"
+          "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" install "${packages[@]}" --triplet x64-windows
+      # Both legs install the same packages, so one leg saves the cache.
+      - name: Save the vcpkg binary cache
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true' && matrix.toolchain == 'msvc'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+      - name: Configure
+        run: |
+          cmake --preset ${{ matrix.preset }} -DBUILD_TESTING=ON \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=x64-windows \
+            -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON -DGMAN_WITH_EXR=ON
+      - name: Build
+        run: cmake --build build-${{ matrix.preset }} --config RelWithDebInfo --parallel "$BUILD_JOBS"
+      - name: Test
+        run: ctest --test-dir build-${{ matrix.preset }} -C RelWithDebInfo --output-on-failure --parallel "$BUILD_JOBS"
+      # Golden-image regression failures write a *_diff.tif beside the
+      # scene's own output (see tests/goldenimage.h).
+      - name: Upload golden-image diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-diffs-windows-${{ matrix.toolchain }}
+          path: build-${{ matrix.preset }}/tests/*-run/*_diff.tif
+          if-no-files-found: ignore
+  # Homebrew supplies the dependencies and ccache; CC and CXX name Apple clang
+  # on this runner.
+  macos:
+    name: macos-latest / clang
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      CC: clang
+      CXX: clang++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install dependencies
+        run: brew install cmake libtiff libpng jpeg openexr ccache cli11
+      # Keyed on the source files that actually drive recompilation, not on
+      # a lockfile this tree doesn't have -- a stale hit just costs a few
+      # rebuilt objects, not a wrong build, and restore-keys falls back to
+      # the most recent cache otherwise.
+      - name: Cache ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-macos-latest-clang-${{ hashFiles('**/*.cpp', '**/*.h', '**/*.cc') }}
+          restore-keys: |
+            ccache-macos-latest-clang-
+      - name: Configure
+        run: |
+          cmake --preset dev \
+            -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON -DGMAN_WITH_EXR=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: cmake --build build --parallel "$BUILD_JOBS"
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel "$BUILD_JOBS"
+      # Golden-image regression failures write a *_diff.tif beside the
+      # scene's own output (see tests/goldenimage.h).
+      - name: Upload golden-image diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-diffs-macos-latest-clang
+          path: build/tests/*-run/*_diff.tif
+          if-no-files-found: ignore
