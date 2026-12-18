@@ -292,7 +292,7 @@ jobs:
             }
           }
           $builtHere = @{}
-          foreach ($dll in Get-ChildItem -LiteralPath 'build-windows\Release' -Filter '*.dll') {
+          foreach ($dll in Get-ChildItem -LiteralPath 'build-windows\Release' -Filter '*.dll' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installed "x64-windows\bin\$($_.Name)")) }) {
             $builtHere[$dll.Name.ToLowerInvariant()] = $true
           }
           foreach ($dll in Get-ChildItem -LiteralPath (Join-Path $stage 'bin') -Filter '*.dll') {
