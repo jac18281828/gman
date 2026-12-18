@@ -61,9 +61,9 @@ constexpr double kCollapseTolerance = 1.0e-6;
 constexpr auto kAxes = std::size_t{GMANVector::NCOORDS};
 
 // The axis the normal's own largest component names: projecting the ring
-// and the hit point onto the other two keeps the fan's barycentric weights
-// from collapsing a polygon nearly edge-on to one of the three coordinate
-// planes into a degenerate 2D shape.
+// and the hit point onto the other two keeps a polygon nearly edge-on to
+// one of the three coordinate planes from collapsing into a degenerate 2D
+// shape for the fan's barycentric weights.
 int dominantAxis(GMANVector const& n) {
   const auto ax = (RtFloat)fabs(n.getX());
   const auto ay = (RtFloat)fabs(n.getY());
