@@ -59,9 +59,7 @@ inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 // inside the surface. reference is towardLight for a shadow ray (the offset
 // lands toward the light), the direction of the incoming ray for a composite
 // loop (the offset lands on the far side of the surface that the ray
-// continues through) and the point sampled on an area emitter, offset back
-// toward the query point (the end target of the shadow walk, off the surface
-// of the emitter), each unit length by construction. surfaceMagnitude is the
+// continues through), each unit length by construction. surfaceMagnitude is the
 // camera-space magnitude of the surface of hitPoint (0 for a free point),
 // which scales the offset to the size of the surface, not to the camera
 // distance alone.

@@ -4744,6 +4744,19 @@ add_test(NAME emitterprecision COMMAND gman_emitterprecision)
 set_tests_properties(emitterprecision PROPERTIES
   LABELS unit)
 
+# The shadowTarget of a gman::sample area draw lies clear of its emitter's own
+# surface: a gman::shadowWalk from a receiving point 5 or 50 from a small disk,
+# sphere, hemisphere zone or polygon mesh, or beside a disk 50 away, meets no
+# part of the emitter, by area and by solid angle. A blocker still shadows: an
+# opaque square 1e-3 in front of the emitter, and one square of a two-square
+# mesh in front of the other. See tests/emittershadowtarget_test.cpp.
+add_executable(gman_emittershadowtarget emittershadowtarget_test.cpp)
+target_link_libraries(gman_emittershadowtarget PRIVATE gman gman_ray)
+
+add_test(NAME emittershadowtarget COMMAND gman_emittershadowtarget)
+set_tests_properties(emittershadowtarget PROPERTIES
+  LABELS unit)
+
 # The path tracer's own area-light behaviour, split three ways into one binary
 # each: a sphere light over the shared floor scene against its closed-form
 # irradiance and a smoke check that droppedPathCount and alpha still hold on
@@ -5132,6 +5145,47 @@ if(GMAN_BUILD_RAYTRACER)
     COMMAND gman_arealightpanel $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_AREALIGHTPANEL_RAYTRACER_WORKDIR}")
   set_tests_properties(arealightpanel_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+# tests/rib/arealight_farcard.rib lights a white card from 5.1 away with a disk
+# of radius 0.1 whose camera-space coordinates are far below the card's: under
+# gmanpathtracer and under gmanraytracer the card's centre reads the closed form
+# L r^2 / (d^2 + r^2) = 0.7686 within 2%. arealight_farcard_blocked.rib puts an
+# opaque disk 0.001 in front of the emitter and the centre reads black. One
+# add_test per renderer flag, each in its own working directory. See
+# tests/arealightfarcard_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_arealightfarcard arealightfarcard_test.cpp)
+  target_link_libraries(gman_arealightfarcard PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_arealightfarcard gman_matte)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_arealightfarcard gman_pathtracer)
+
+  set(GMAN_AREALIGHTFARCARD_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/arealightfarcard-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_AREALIGHTFARCARD_PATHTRACER_WORKDIR}")
+
+  add_test(NAME arealightfarcard_pathtracer
+    COMMAND gman_arealightfarcard $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_AREALIGHTFARCARD_PATHTRACER_WORKDIR}")
+  set_tests_properties(arealightfarcard_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_arealightfarcard gman_raytracer)
+
+  set(GMAN_AREALIGHTFARCARD_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/arealightfarcard-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_AREALIGHTFARCARD_RAYTRACER_WORKDIR}")
+
+  add_test(NAME arealightfarcard_raytracer
+    COMMAND gman_arealightfarcard $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_AREALIGHTFARCARD_RAYTRACER_WORKDIR}")
+  set_tests_properties(arealightfarcard_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()

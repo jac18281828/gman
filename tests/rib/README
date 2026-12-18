@@ -829,6 +829,24 @@ a polygon emits one-sided along its winding's normal. The block ends on a `Spher
 outside the frame, which follows the desync convention. Registered in
 `tests/arealightpanel_test.cpp`. Not third-party.
 
+## arealight_farcard.rib
+
+A white `matte` card at world z 0 lit head-on by a `Disk` emitter of radius 0.1, turned
+to face it and 0.1 behind the camera plane, so the emitter's camera-space coordinates
+sit far below the card's. On the axis the card reads 2000 * 0.1^2 / (5.1^2 + 0.1^2) =
+0.7686, 196.0 of 255, under `gman -r gmanraytracer` and under `gman -r gmanpathtracer`.
+The card fills the frame. The block ends on a `Sphere` outside the frame, which follows
+the desync convention. Registered in `tests/arealightfarcard_test.cpp`. Not
+third-party.
+
+## arealight_farcard_blocked.rib
+
+The scene of `arealight_farcard.rib` with an opaque black `Disk` of radius 0.2 parallel
+to the emitter and 0.001 in front of it toward the card, in an `AttributeBegin` and
+`AttributeEnd` of its own. The card reads black under both renderers: a blocker close to
+the emitter's surface still shadows. Registered in `tests/arealightfarcard_test.cpp`.
+Not third-party.
+
 ## rayarealight_sphere.rib
 
 A matte wall lit by a sphere emitter above and in front of it, out of frame, with a

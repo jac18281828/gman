@@ -45,13 +45,13 @@
 #include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanraydisk.h"
-#include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
 #include "gmanraysphere.h"
 #include "gmanreal.h"
 #include "gmansampling.h"
+#include "gmanselfshadow.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
@@ -1063,6 +1063,26 @@ std::optional<EmitterDraw> drawEmitterPoint(Emitter const& emitter, RtFloat u1, 
   return draw;
 }
 
+// The largest absolute coordinate of a.
+RtFloat largestCoordinate(GMANPoint const& a) {
+  return GMANMax(std::fabs(a.getX()), std::fabs(a.getY()), std::fabs(a.getZ()));
+}
+
+// The end point of an area draw's shadow walk: drawPoint displaced along
+// drawNormal to the side that faces p, by the clearance of the largest
+// absolute coordinate among p, drawPoint and emitter's shape. The rounding
+// error of a walk grows with the largest coordinate it touches, so a distance
+// keyed on the emitter alone leaves the end point inside that error from a
+// distant p. toP is the unit direction from drawPoint to p.
+GMANPoint clearedShadowTarget(Emitter const& emitter, GMANPoint const& p, GMANPoint const& drawPoint,
+                              GMANVector const& drawNormal, GMANVector const& toP) {
+  const auto magnitude = GMANMax(largestCoordinate(p), largestCoordinate(drawPoint), emitter.shape->getMagnitude());
+  const auto clearance = gman::selfShadowClearance(magnitude);
+  const auto offset = (drawNormal.dot(toP) < (RtFloat)0.0) ? -clearance : clearance;
+  return GMANPoint(drawPoint.getX() + drawNormal.getX() * offset, drawPoint.getY() + drawNormal.getY() * offset,
+                   drawPoint.getZ() + drawNormal.getZ() * offset);
+}
+
 // The draw that sample() returns when it places nothing: every field zero, Cl
 // black and pdf 0.
 EmitterSample zeroSample() {
@@ -1098,7 +1118,7 @@ EmitterSample solidAngleSample(Emitter const& emitter, GMANPoint const& p, Solid
   result.distance = floatDistance;
   result.Cl = emitter.light->getCl();
   result.pdf = pdf;
-  result.shadowTarget = gman::offsetOrigin(toPoint(draw.point), draw.normal, -wi, emitter.shape->getMagnitude());
+  result.shadowTarget = clearedShadowTarget(emitter, p, toPoint(draw.point), draw.normal, -wi);
   return result;
 }
 
@@ -1137,10 +1157,7 @@ EmitterSample sampleByArea(Emitter const& emitter, GMANPoint const& p, RtFloat u
     result.Cl = black;
   }
 
-  // The end point of the shadow walk: the sampled point, offset off the surface
-  // of the emitter back toward p, so the walk ends short of that surface rather
-  // than on it.
-  result.shadowTarget = gman::offsetOrigin(draw.point, draw.normal, -toEmitter, emitter.shape->getMagnitude());
+  result.shadowTarget = clearedShadowTarget(emitter, p, draw.point, draw.normal, -toEmitter);
   return result;
 }
 

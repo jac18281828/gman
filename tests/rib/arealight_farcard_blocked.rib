@@ -1,0 +1,35 @@
+## The scene of arealight_farcard.rib with an opaque black disk of radius 0.2 parallel to the emitter and 0.001
+## in front of it toward the card. The blocker lies outside the emitter's AttributeBegin and AttributeEnd, so it
+## is no second emitter. The card reads black. The block ends on a Sphere, here outside the frame, so a
+## mis-parsed parameter list desyncs it. Not third-party.
+Display "arealight_farcard_blocked.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Option "raytracer" "integer lightsamples" [16]
+Option "pathtracer" "integer samples" [64]
+Clipping 0.5 50
+Projection "perspective" "fov" [5]
+Translate 0 0 5
+WorldBegin
+AttributeBegin
+Surface "matte" "Kd" [1]
+AreaLightSource "arealight" 1 "intensity" [2000]
+Translate 0 0 -5.1
+Rotate 180 0 1 0
+Disk 0 0.1 360
+AttributeEnd
+AttributeBegin
+Color [0 0 0]
+Surface "matte"
+Translate 0 0 -5.099
+Rotate 180 0 1 0
+Disk 0 0.2 360
+AttributeEnd
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-1 -1 0  -1 1 0  1 1 0  1 -1 0]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

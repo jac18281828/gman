@@ -107,10 +107,15 @@ struct GMANRAY_EXPORT Emitter {
 //
 // wi is the direction toward the emitter. distance is the true distance to the
 // sampled point, RI_INFINITY for a distant light and a dome light. shadowTarget
-// is the end point of the shadow walk for an area draw, a point off the surface
-// of the emitter toward the query point. It is unset and unread for a delta or
-// dome light draw. Cl is the radiance arriving along wi, scaled by pi for a
-// delta emitter and unscaled for a dome light.
+// is the end point of the shadow walk for an area draw. It lies on the query
+// point's side of the emitter's surface at the sampled point, displaced along
+// the surface normal by 16 half-ulps at 1.0 times the largest absolute
+// coordinate among the query point, the sampled point and the emitter's
+// shape. The walk's rounding error is smaller than that distance, so a walk
+// from any query point ends short of the emitter's surface. The offset has
+// no ceiling. It is unset and unread for a delta or dome light draw. Cl is the
+// radiance arriving along wi, scaled by pi for a delta emitter and unscaled for
+// a dome light.
 //
 // pdf is the density of the drawn direction per unit solid angle at the query
 // point. It is 1 by convention for the discrete draw of a delta emitter and

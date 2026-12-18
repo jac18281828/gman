@@ -37,6 +37,7 @@
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
+#include "gmanselfshadow.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -96,6 +97,8 @@ GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVect
   return GMANPoint(hitPoint.getX() + Ng.getX() * offset, hitPoint.getY() + Ng.getY() * offset,
                    hitPoint.getZ() + Ng.getZ() * offset);
 }
+
+RtFloat selfShadowClearance(RtFloat magnitude) { return kSelfShadowOffsetScale * magnitude; }
 
 BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance,
                                           GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,
