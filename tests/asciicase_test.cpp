@@ -46,29 +46,43 @@ unsigned char expectedLower(unsigned char byte) {
   return byte;
 }
 
-bool foldsEveryByteAsTheTable() {
+template <typename Oracle> bool foldsEveryByteAs(Oracle const& oracle) {
   for (auto value = std::size_t{0}; value < ByteCount; ++value) {
     const auto byte = static_cast<unsigned char>(value);
     const auto folded = static_cast<unsigned char>(gman::asciiLower(static_cast<char>(byte)));
-    if (folded != expectedLower(byte)) {
+    if (folded != oracle(byte)) {
       return false;
     }
   }
   return true;
 }
 
-void checkEveryByte() { check(foldsEveryByteAsTheTable(), "every byte folds as the ASCII table says"); }
+bool foldsEveryByteAsTheTable() { return foldsEveryByteAs(expectedLower); }
+
+bool equalsEveryBytePairAsTheTable() {
+  for (auto left = std::size_t{0}; left < ByteCount; ++left) {
+    for (auto right = std::size_t{0}; right < ByteCount; ++right) {
+      const auto leftByte = static_cast<char>(left);
+      const auto rightByte = static_cast<char>(right);
+      const auto expected =
+          expectedLower(static_cast<unsigned char>(left)) == expectedLower(static_cast<unsigned char>(right));
+      if (gman::equalsIgnoreCase({&leftByte, 1}, {&rightByte, 1}) != expected) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void checkEveryByte() {
+  check(foldsEveryByteAsTheTable(), "every byte folds as the ASCII table says");
+  check(equalsEveryBytePairAsTheTable(), "every pair of single bytes compares as the ASCII table says");
+}
 
 void checkCLocale() {
   check(std::setlocale(LC_CTYPE, "C") != nullptr, "the C locale sets");
-  auto agree = true;
-  for (auto value = std::size_t{0}; value < ByteCount; ++value) {
-    const auto byte = static_cast<unsigned char>(value);
-    const auto folded = static_cast<unsigned char>(gman::asciiLower(static_cast<char>(byte)));
-    if (folded != static_cast<unsigned char>(std::tolower(byte))) {
-      agree = false;
-    }
-  }
+  const auto agree =
+      foldsEveryByteAs([](unsigned char byte) { return static_cast<unsigned char>(std::tolower(byte)); });
   check(agree, "under the C locale asciiLower equals std::tolower for all 256 bytes");
 }
 
@@ -84,6 +98,8 @@ void checkOtherLocales() {
     std::printf("locale %s: set\n", name);
     check(foldsEveryByteAsTheTable(),
           std::string("under locale ") + name + " every byte folds as the ASCII table says");
+    check(equalsEveryBytePairAsTheTable(),
+          std::string("under locale ") + name + " every pair of single bytes compares as the ASCII table says");
   }
   std::printf("%d of %zu locales set\n", setCount, names.size());
   check(std::setlocale(LC_CTYPE, "C") != nullptr, "the C locale is restored");
@@ -126,16 +142,21 @@ static_assert(gman::asciiLower('`') == '`');
 static_assert(gman::asciiLower('{') == '{');
 static_assert(gman::asciiLower('\xC9') == '\xC9');
 static_assert(gman::equalsIgnoreCase("", ""));
+static_assert(gman::equalsIgnoreCase("Sphere", "Sphere"));
 static_assert(gman::equalsIgnoreCase("WorldBegin", "worldbegin"));
 static_assert(gman::equalsIgnoreCase("WorldBegin", "WORLDBEGIN"));
 static_assert(gman::equalsIgnoreCase(std::string_view{"a\0B", 3}, std::string_view{"A\0b", 3}));
+static_assert(!gman::equalsIgnoreCase(std::string_view{"a\0B", 3}, std::string_view{"A\0c", 3}));
 static_assert(!gman::equalsIgnoreCase("", "x"));
+static_assert(!gman::equalsIgnoreCase("x", ""));
 static_assert(!gman::equalsIgnoreCase("World", "WorldBegin"));
 static_assert(!gman::equalsIgnoreCase("WorldBegin", "World"));
 static_assert(!gman::equalsIgnoreCase("Sphere", "Sphera"));
+static_assert(!gman::equalsIgnoreCase("Sphere", "Spheres"));
 static_assert(!gman::equalsIgnoreCase("@", "`"));
 static_assert(!gman::equalsIgnoreCase("[", "{"));
 static_assert(!gman::equalsIgnoreCase("\xC3\x89", "\xC3\xA9"));
+static_assert(gman::equalsIgnoreCase("\xC3\xA9", "\xC3\xA9"));
 
 } // namespace
 

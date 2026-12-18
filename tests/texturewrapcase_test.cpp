@@ -61,6 +61,13 @@ void checkRecordedTag() {
   checkPeriodicThenBlack(texture, "recorded tag \"PERIODIC,Black\"");
 }
 
+void checkUnreadableTag() {
+  const auto texture = std::string("wrapcase_unreadable.tif");
+  check(writeCheckerTexture(texture, "PERIODICS", "Black"), texture + " writes with the tag \"PERIODICS,Black\"");
+  check(isColor(gman::textureCache().sample(texture, BeyondRightEdge, TopRowT), 0.0f, 1.0f, 0.0f),
+        "unreadable tag \"PERIODICS,Black\": s past the right edge clamps to green");
+}
+
 void checkMakeTexture() {
   const auto picture = std::string("wrapcase_picture.tif");
   const auto texture = std::string("wrapcase_made.tex");
@@ -81,6 +88,7 @@ void checkMakeTexture() {
 
 int main() {
   checkRecordedTag();
+  checkUnreadableTag();
   checkMakeTexture();
 
   return checkSummary("a texture wrap name matches without regard to ASCII case");
