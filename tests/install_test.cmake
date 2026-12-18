@@ -17,7 +17,13 @@ foreach(var
     GMAN_CONSUMER_BUILD_DIR
     GMAN_BINDIR
     GMAN_LIBDIR
+    GMAN_PLUGIN_DIR
+    GMAN_PATH_LIBRARY_DIR
     GMAN_VERSION
+    GMAN_EXECUTABLE_SUFFIX
+    GMAN_SHARED_LIBRARY_PREFIX
+    GMAN_SHARED_LIBRARY_SUFFIX
+    GMAN_LINK_LIBRARY_PREFIX
     GMAN_PLUGIN_PREFIX
     GMAN_PLUGIN_SUFFIX
     GMAN_GENERATOR
@@ -96,7 +102,7 @@ endfunction()
 # Stops the script unless the consumer executable name was built in the
 # consumer's build directory, then runs it, with an optional WORKING_DIRECTORY.
 function(gman_run_consumer name)
-  set(consumer_exe "${GMAN_CONSUMER_BUILD_DIR}/${name}")
+  set(consumer_exe "${GMAN_CONSUMER_BUILD_DIR}/${name}${GMAN_EXECUTABLE_SUFFIX}")
   if(NOT EXISTS "${consumer_exe}")
     message(FATAL_ERROR "step 3 (consumer): ${consumer_exe} was not built")
   endif()
@@ -135,28 +141,42 @@ if(GMAN_HEADER_DIFFERENCES)
     "step 1 (install): include/gman differs from ${GMAN_INSTALLED_HEADERS_MANIFEST}:${GMAN_HEADER_DIFFERENCES}")
 endif()
 
-# The core library installs as the one file libgman.*: the "." that follows
-# libgman leaves libgman_ray, libgman_raster and the plugins out.
+# The core library installs as the one file the library folder holds under its
+# name, the file a program links: the shared library, or the import library
+# where one exists. The "." that follows gman leaves gman_ray, gman_raster and
+# the plugins out. Where shared libraries load through PATH, the shared library
+# itself installs in the folder GMAN_PATH_LIBRARY_DIR names.
 file(GLOB GMAN_INSTALLED_CORE_LIBRARIES LIST_DIRECTORIES false
-  "${GMAN_PREFIX}/${GMAN_LIBDIR}/libgman.*")
+  "${GMAN_PREFIX}/${GMAN_LIBDIR}/${GMAN_LINK_LIBRARY_PREFIX}gman.*")
 list(LENGTH GMAN_INSTALLED_CORE_LIBRARIES GMAN_INSTALLED_CORE_LIBRARY_COUNT)
 if(NOT GMAN_INSTALLED_CORE_LIBRARY_COUNT EQUAL 1)
   message(FATAL_ERROR
     "step 1 (install): ${GMAN_PREFIX}/${GMAN_LIBDIR} holds ${GMAN_INSTALLED_CORE_LIBRARY_COUNT} "
-    "files matching libgman.*, expected the core library alone: ${GMAN_INSTALLED_CORE_LIBRARIES}")
+    "files matching ${GMAN_LINK_LIBRARY_PREFIX}gman.*, expected the core library alone: "
+    "${GMAN_INSTALLED_CORE_LIBRARIES}")
+endif()
+if(GMAN_PATH_LIBRARY_DIR)
+  set(GMAN_INSTALLED_CORE_SHARED_LIBRARY
+    "${GMAN_PREFIX}/${GMAN_PATH_LIBRARY_DIR}/${GMAN_SHARED_LIBRARY_PREFIX}gman${GMAN_SHARED_LIBRARY_SUFFIX}")
+  if(NOT EXISTS "${GMAN_INSTALLED_CORE_SHARED_LIBRARY}")
+    message(FATAL_ERROR "step 1 (install): ${GMAN_INSTALLED_CORE_SHARED_LIBRARY} does not exist")
+  endif()
 endif()
 
-# --- Step 2: render from the installed bin/gman: shaders, then renderers ---
+# --- Step 2: render from the installed gman: shaders, then renderers -------
 #
 # No LD_LIBRARY_PATH/DYLD_LIBRARY_PATH is set here or on the "install" test
 # itself: the build-tree loader path the other tests set would hand the
 # installed gman the build tree's plugins on Linux, silently passing this
-# step for the wrong reason. Only the install rpath may resolve them.
+# step for the wrong reason. On Windows no folder joins PATH either: the
+# installed gman.exe finds its plugins and DLLs beside itself, and a PATH entry
+# could let the build tree stand in for the prefix. Only the install rpath, or
+# the folder of the installed executable, may resolve them.
 
 file(REMOVE_RECURSE "${GMAN_RENDER_DIR}")
 file(MAKE_DIRECTORY "${GMAN_RENDER_DIR}")
 
-set(GMAN_INSTALLED_EXE "${GMAN_PREFIX}/${GMAN_BINDIR}/gman")
+set(GMAN_INSTALLED_EXE "${GMAN_PREFIX}/${GMAN_BINDIR}/gman${GMAN_EXECUTABLE_SUFFIX}")
 if(NOT EXISTS "${GMAN_INSTALLED_EXE}")
   message(FATAL_ERROR "step 2 (render): ${GMAN_INSTALLED_EXE} does not exist")
 endif()
@@ -263,8 +283,8 @@ endforeach()
 # each name carrying its sign: "+" installed and no row renders it, "-" a row
 # names it and it is not installed.
 file(GLOB GMAN_INSTALLED_RENDERER_FILES LIST_DIRECTORIES false
-  RELATIVE "${GMAN_PREFIX}/${GMAN_LIBDIR}"
-  "${GMAN_PREFIX}/${GMAN_LIBDIR}/${GMAN_PLUGIN_PREFIX}gman[a-z]*${GMAN_PLUGIN_SUFFIX}")
+  RELATIVE "${GMAN_PREFIX}/${GMAN_PLUGIN_DIR}"
+  "${GMAN_PREFIX}/${GMAN_PLUGIN_DIR}/${GMAN_PLUGIN_PREFIX}gman[a-z]*${GMAN_PLUGIN_SUFFIX}")
 list(REMOVE_ITEM GMAN_INSTALLED_RENDERER_FILES "${GMAN_PLUGIN_PREFIX}gmanrib${GMAN_PLUGIN_SUFFIX}")
 
 set(GMAN_SMOKE_RENDERER_FILES "")

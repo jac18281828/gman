@@ -5363,8 +5363,10 @@ target_link_libraries(gman_installimage PRIVATE TIFF::TIFF)
 # Proves both halves of an installed gman. The headers the install writes
 # directly under include/gman are exactly the ones tests/installed_headers.txt
 # lists, so a header that appears or disappears fails the test by name. The
-# prefix holds exactly one libgman.* file, the core library, so that library
-# cannot install under another name. bin/gman renders every shipped shader
+# library folder holds exactly one file under the core library's name, the
+# shared library or, on Windows, its import library, so that library cannot
+# install under another name; on Windows the shared library installs in bin
+# beside gman. The installed gman renders every shipped shader
 # (matte, plastic, metal, paintedplastic, shinymetal) from a fresh cmake
 # --install prefix, then the ray tracer, the path tracer and the ray tracer's
 # radiosity pass, each from the plugin that loads it by bare name.
@@ -5384,10 +5386,22 @@ target_link_libraries(gman_installimage PRIVATE TIFF::TIFF)
 # tests/install_test.cmake for the steps and tests/install/ for the consumer
 # project it builds.
 #
-# cmake --install (step 1) reads libgmanrib.so from the build tree, so this
-# carries the same RESOURCE_LOCK as the ribwriter tests above.
+# The script takes the platform facts that name files as arguments: the
+# executable, shared library and plugin names and the folder the plugins install
+# in. On Windows the core library's link file is its import library and a
+# program finds the shared libraries in the bin folder; elsewhere both are the
+# shared library, which lives in the library folder.
+#
+# cmake --install (step 1) reads the gmanrib plugin file from the build tree,
+# so this carries the same RESOURCE_LOCK as the ribwriter tests above.
 #
 # No ENVIRONMENT property: see tests/install_test.cmake's step 2 for why.
+set(GMAN_INSTALL_LINK_LIBRARY_PREFIX "${CMAKE_SHARED_LIBRARY_PREFIX}")
+set(GMAN_INSTALL_PATH_LIBRARY_DIR "")
+if(WIN32)
+  set(GMAN_INSTALL_LINK_LIBRARY_PREFIX "${CMAKE_IMPORT_LIBRARY_PREFIX}")
+  set(GMAN_INSTALL_PATH_LIBRARY_DIR "${CMAKE_INSTALL_BINDIR}")
+endif()
 add_test(NAME install
   COMMAND "${CMAKE_COMMAND}"
           -D "GMAN_BUILD_DIR=${CMAKE_BINARY_DIR}"
@@ -5398,7 +5412,13 @@ add_test(NAME install
           -D "GMAN_CONSUMER_BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/install-run/consumer-build"
           -D "GMAN_BINDIR=${CMAKE_INSTALL_BINDIR}"
           -D "GMAN_LIBDIR=${CMAKE_INSTALL_LIBDIR}"
+          -D "GMAN_PLUGIN_DIR=${GMAN_PLUGIN_INSTALL_DIR}"
+          -D "GMAN_PATH_LIBRARY_DIR=${GMAN_INSTALL_PATH_LIBRARY_DIR}"
           -D "GMAN_VERSION=${PROJECT_VERSION}"
+          -D "GMAN_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
+          -D "GMAN_SHARED_LIBRARY_PREFIX=${CMAKE_SHARED_LIBRARY_PREFIX}"
+          -D "GMAN_SHARED_LIBRARY_SUFFIX=${CMAKE_SHARED_LIBRARY_SUFFIX}"
+          -D "GMAN_LINK_LIBRARY_PREFIX=${GMAN_INSTALL_LINK_LIBRARY_PREFIX}"
           -D "GMAN_PLUGIN_PREFIX=${CMAKE_SHARED_MODULE_PREFIX}"
           -D "GMAN_PLUGIN_SUFFIX=${CMAKE_SHARED_MODULE_SUFFIX}"
           -D "GMAN_GENERATOR=${CMAKE_GENERATOR}"
