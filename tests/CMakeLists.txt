@@ -6026,6 +6026,24 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
     TEXTURES diffuse_checker.tif)
 endif()
 
+# tests/rib/pathtracer_denoise.rib under the path tracer logs the a-trous stage with the values
+# the scene sets. See tests/pathtracerdenoisescene_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_pathtracerdenoisescene pathtracerdenoisescene_test.cpp)
+  add_dependencies(gman_pathtracerdenoisescene gman_pathtracer gman_matte)
+
+  set(GMAN_PATHTRACERDENOISESCENE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/pathtracerdenoisescene-run")
+  file(MAKE_DIRECTORY "${GMAN_PATHTRACERDENOISESCENE_WORKDIR}")
+
+  add_test(NAME pathtracerdenoisescene
+    COMMAND gman_pathtracerdenoisescene $<TARGET_FILE:gman_cli>
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/rib/pathtracer_denoise.rib"
+    WORKING_DIRECTORY "${GMAN_PATHTRACERDENOISESCENE_WORKDIR}")
+  set_tests_properties(pathtracerdenoisescene PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

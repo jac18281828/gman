@@ -1350,6 +1350,16 @@ and 0.6, and the middle row's weights double, so the quotient rule runs in both 
 toward the camera and shaded by `matte`. Only the z-buffer draws the scene. Registered as
 `scenegolden_nupatch_rational`, against `nupatch_rational_golden.tif`. Not third-party.
 
+## pathtracer_denoise.rib
+
+A matte sphere on a matte floor under a distant light, 64 x 48 pixels, path traced at 8 samples with
+`Option "pathtracer" "string denoise" ["atrous"]` and all four parameters set away from their defaults:
+`"integer denoiseiterations"` 3, `"float denoisecolor"` 0.3, `"float denoisenormal"` 0.4 and `"float denoisealbedo"` 0.15.
+The sphere's edge and the floor give the normal and albedo guides an edge to hold. The scene has no golden:
+`tests/pathtracerdenoisescene_test.cpp` runs it under `-r gmanpathtracer` and holds the stage's log line to those four
+values. The z-buffer, the ray tracer and radiosity ignore the options. Registered as `pathtracerdenoisescene`. Not
+third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are
