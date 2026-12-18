@@ -2,8 +2,8 @@
 name: release
 # Every branch push builds the tests-off release and guards its exports.
 # A tag push instead creates a release and attaches the platform
-# tarballs. Tags are bare versions -- 0.6.0, no v prefix -- and land on
-# main's release commit, per the checksmix workflow.
+# tarballs and the Windows zip. Tags are bare versions -- 0.6.0, no v
+# prefix -- and land on main's release commit, per the checksmix workflow.
 on:
   push:
     branches: ["**"]
@@ -209,3 +209,184 @@ jobs:
             "gman-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" \
             "gman-${{ github.ref_name }}-${{ matrix.target }}.tar.gz.sha256" \
             --clobber
+  # The Windows zip is a job of its own: vcpkg, a multi-config generator, a zip
+  # and no install.sh leave the binaries matrix almost no step to share. It
+  # keeps the same policy -- a release ships a tested build or it does not
+  # ship -- and builds with cl through the windows preset, the README's default.
+  windows-x86_64:
+    name: windows-x86_64
+    needs: release
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ github.ref_name }}
+      # Git Bash would otherwise rewrite arguments that look like POSIX paths.
+      MSYS_NO_PATHCONV: 1
+      MSYS2_ARG_CONV_EXCL: "*"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install dependencies
+        run: |
+          "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" install \
+            zlib libpng tiff libjpeg-turbo cli11 --triplet x64-windows
+      # A release ships a tested build or it does not ship. This build keeps
+      # tests on, so it exports every symbol and the suite reaches internals as
+      # CI's does; the package build below is the one that ships. The Visual
+      # Studio generator is multi-config, so the build and ctest name Release.
+      - name: Configure the test build
+        run: |
+          cmake --preset windows -B build-windows-test \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=x64-windows \
+            -DBUILD_TESTING=ON -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON \
+            -DGMAN_WITH_EXR=OFF
+      - name: Build the test build
+        run: cmake --build build-windows-test --config Release --parallel "$BUILD_JOBS"
+      - name: Test
+        run: ctest --test-dir build-windows-test -C Release --output-on-failure --parallel "$BUILD_JOBS"
+      - name: Configure the package build
+        run: |
+          cmake --preset windows \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=x64-windows \
+            -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON -DGMAN_WITH_EXR=OFF
+      - name: Build the package build
+        run: cmake --build build-windows --config Release --parallel "$BUILD_JOBS"
+      # A package built with tests on exports internals; refuse any tree not
+      # configured with tests off.
+      - name: Guard against a test build shipping
+        run: tr -d '\r' < build-windows/CMakeCache.txt | grep -x "BUILD_TESTING:BOOL=OFF"
+      # The zip root is the cmake install tree plus the sample scenes and the
+      # licences. The samples stay out of the cmake install, which a distro
+      # packages. Every DLL in bin\ that gman does not build is a vcpkg port's:
+      # vcpkg lists each port's files in installed\vcpkg\info\ and writes its
+      # licence to installed\x64-windows\share\<port>\copyright. A DLL with no
+      # port fails the step, so no shipped DLL goes without its licence.
+      - name: Stage the install tree
+        shell: pwsh
+        run: |
+          $name = "gman-$env:VERSION-windows-x86_64"
+          $stage = Join-Path $env:RUNNER_TEMP "stage\$name"
+          cmake --install build-windows --config Release --prefix $stage
+          if ($LASTEXITCODE -ne 0) { throw "cmake --install exited $LASTEXITCODE" }
+          $samples = Join-Path $stage 'samples'
+          New-Item -ItemType Directory -Path $samples | Out-Null
+          foreach ($sample in 'vase.rib', 'materials.rib', 'floor16.tif', 'vasewater.rib') {
+            Copy-Item -LiteralPath (Join-Path 'samples' $sample) -Destination $samples
+          }
+          $licenses = Join-Path $stage 'licenses'
+          New-Item -ItemType Directory -Path $licenses | Out-Null
+          Copy-Item -LiteralPath 'COPYING' -Destination $licenses
+          $installed = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed'
+          $portOf = @{}
+          foreach ($list in Get-ChildItem -LiteralPath (Join-Path $installed 'vcpkg\info') -Filter '*_x64-windows.list') {
+            $port = $list.Name.Split('_')[0]
+            foreach ($line in Get-Content -LiteralPath $list.FullName) {
+              if ($line -match '^x64-windows/bin/([^/]+\.dll)$') {
+                $portOf[$Matches[1].ToLowerInvariant()] = $port
+              }
+            }
+          }
+          $builtHere = @{}
+          foreach ($dll in Get-ChildItem -LiteralPath 'build-windows\Release' -Filter '*.dll') {
+            $builtHere[$dll.Name.ToLowerInvariant()] = $true
+          }
+          foreach ($dll in Get-ChildItem -LiteralPath (Join-Path $stage 'bin') -Filter '*.dll') {
+            $key = $dll.Name.ToLowerInvariant()
+            if ($portOf.ContainsKey($key)) {
+              $copyright = Join-Path $installed "x64-windows\share\$($portOf[$key])\copyright"
+              Copy-Item -LiteralPath $copyright -Destination (Join-Path $licenses "$($portOf[$key]).txt")
+            } elseif (-not $builtHere.ContainsKey($key)) {
+              throw "$($dll.Name) is neither built here nor installed by a vcpkg port"
+            }
+          }
+          Get-ChildItem -LiteralPath $licenses | Select-Object Name, Length
+      # The zip holds the stage folder whole, under its own name as the root.
+      # ZipFile writes entry names with / separators. The .sha256 file holds
+      # the line shasum -a 256 writes for the tarballs.
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "gman-$env:VERSION-windows-x86_64"
+          $stageRoot = Join-Path $env:RUNNER_TEMP 'stage'
+          $zip = Join-Path $stageRoot "${name}.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $stageRoot $name), $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$zip.sha256", "$hash  ${name}.zip`n", [System.Text.UTF8Encoding]::new($false))
+          Get-Item -LiteralPath $zip, "$zip.sha256" | Select-Object Name, Length
+      # The extracted zip must render from wherever it lands. PATH is cut to
+      # Windows' own folders and the shell's, so no runner DLL stands in for
+      # one the zip lacks. The step prints each failed command's exit code
+      # before it fails, and keeps those lines in a log beside the zip.
+      - name: Verify the zip renders
+        shell: pwsh
+        env:
+          ZIP_PATH: ${{ runner.temp }}\stage\gman-${{ env.VERSION }}-windows-x86_64.zip
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = $env:ZIP_PATH
+          $log = "$zip.verify.log"
+          if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
+          function Say([string]$text) {
+            Write-Host $text
+            Add-Content -LiteralPath $log -Value $text
+          }
+          function Fail([string]$text) {
+            Say $text
+            exit 1
+          }
+          function Test-FileHasContent([string]$path) {
+            (Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path).Length -gt 0)
+          }
+          $name = "gman-$env:VERSION-windows-x86_64"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+          } finally {
+            $archive.Dispose()
+          }
+          $stray = @($entries | Where-Object { -not $_.StartsWith("$name/") -or $_.Contains('\') })
+          if ($stray.Count -gt 0) { Fail ("entries outside $name/ or with a backslash: " + ($stray -join ', ')) }
+          $work = Join-Path $env:RUNNER_TEMP ('verify-' + [guid]::NewGuid().ToString('N'))
+          Expand-Archive -LiteralPath $zip -DestinationPath $work
+          $root = Join-Path $work $name
+          Set-Location -LiteralPath $root
+          $env:PATH = @("$env:SystemRoot\System32", $env:SystemRoot, "$env:SystemRoot\System32\Wbem", "$env:SystemRoot\System32\WindowsPowerShell\v1.0", $PSHOME) -join ';'
+          $gman = Join-Path $root 'bin\gman.exe'
+          foreach ($scene in 'sphere', 'shaders', 'texture', 'shinymetal_degrades') {
+            & $gman (Join-Path $env:GITHUB_WORKSPACE "tests\rib\$scene.rib")
+            if ($LASTEXITCODE -ne 0) { Fail ("render {0} exited with code {1} (0x{1:X8})" -f $scene, $LASTEXITCODE) }
+            if (-not (Test-FileHasContent "$scene.tif")) { Fail "render $scene wrote no $scene.tif" }
+            Remove-Item -LiteralPath "$scene.tif"
+          }
+          & $gman -r gmanraytracer samples/vase.rib
+          if ($LASTEXITCODE -ne 0) { Fail ("render vase exited with code {0} (0x{0:X8})" -f $LASTEXITCODE) }
+          if (-not (Test-FileHasContent 'vase.png')) { Fail 'render vase wrote no vase.png' }
+          Remove-Item -LiteralPath 'vase.png'
+          $version = @(& $gman --version)
+          if ($LASTEXITCODE -ne 0) { Fail ("gman --version exited with code {0}" -f $LASTEXITCODE) }
+          if ($version -cnotcontains 'drivers: tiff pnm png jpeg') { Fail ('gman --version prints: ' + ($version -join ' | ')) }
+          $system32 = Join-Path $env:SystemRoot 'System32'
+          $shadows = @(Get-ChildItem -LiteralPath (Join-Path $root 'bin') -File | Where-Object { Test-Path -LiteralPath (Join-Path $system32 $_.Name) } | ForEach-Object { $_.Name })
+          if ($shadows.Count -gt 0) { Fail ('bin holds files System32 also holds: ' + ($shadows -join ', ')) }
+          foreach ($licence in 'COPYING', 'tiff.txt', 'libjpeg-turbo.txt', 'libpng.txt', 'zlib.txt') {
+            if (-not (Test-FileHasContent (Join-Path $root "licenses\$licence"))) { Fail "licenses\$licence is missing or empty" }
+          }
+          Say "verified $name"
+      # The third-party action this replaced intermittently failed to create
+      # its asset temp dir on the other runners; gh ships on the runner image
+      # itself, so it carries no such gap.
+      - name: Attach to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "stage\gman-$env:VERSION-windows-x86_64.zip"
+          gh release upload $env:VERSION $zip "$zip.sha256" --clobber
