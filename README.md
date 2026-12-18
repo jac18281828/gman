@@ -13,9 +13,10 @@ Begun in [1999](https://gman-toolkit.sourceforge.net), revived in [2026](https:/
 
 ## Install
 
-GMAN ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64 on the
-[releases page](https://github.com/jac18281828/gman/releases). To build gman on Windows, see
-[Windows](#windows). On Linux and macOS, install dependencies as follows.
+GMAN ships as a tarball for Linux x86_64, Linux arm64 and macOS arm64, and as a zip for Windows
+x86_64, on the [releases page](https://github.com/jac18281828/gman/releases). To install the zip or
+build gman on Windows, see [Windows](#windows). On Linux and macOS, install dependencies as
+follows.
 
 On Linux:
 
@@ -456,8 +457,32 @@ Add a row for your machine with a pull request.
 
 ## Windows
 
-Build GMAN on Windows from source with Visual Studio and install it with CMake. Every command here
-is PowerShell.
+Install GMAN on Windows from the release zip, or build it from source with Visual Studio and install
+it with CMake. Every command here is PowerShell.
+
+### Download
+
+Download `gman-X.Y.Z-windows-x86_64.zip` from the
+[releases page](https://github.com/jac18281828/gman/releases). The zip needs the latest
+[Microsoft Visual C++ Redistributable for x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
+Extract it into Windows' per-user programs folder, which needs no administrator rights, put its
+`bin` folder on `PATH` for the session and render `samples/vase.rib` from the extracted folder:
+
+```powershell
+Expand-Archive "$env:USERPROFILE\Downloads\gman-X.Y.Z-windows-x86_64.zip" -DestinationPath "$env:LOCALAPPDATA\Programs"
+cd "$env:LOCALAPPDATA\Programs\gman-X.Y.Z-windows-x86_64"
+$env:PATH = "$PWD\bin;$env:PATH"
+gman -r gmanraytracer samples/vase.rib
+```
+
+That writes `vase.png` to the extracted folder, the ray-traced preview from [Try it](#try-it).
+
+The zip runs from wherever it is extracted, since `gman.exe` loads each plugin, `<name>.dll`, from
+its own folder. Its `bin\` holds `gman.exe`, `gman.dll`, `gman_ray.dll`, `gman_raster.dll`, every
+plugin and the vcpkg DLLs they import; `licenses\` holds gman's licence and the licence of each
+library whose DLL ships.
+
+To build from source instead, continue below.
 
 ### Install
 
