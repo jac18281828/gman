@@ -455,21 +455,21 @@ Add a row for your machine with a pull request.
 
 ## Windows
 
-Build GMAN on Windows from source with Visual Studio and run it from the build folder. Every command
-here is PowerShell.
+Build GMAN on Windows from source with Visual Studio and install it with CMake. Every command here
+is PowerShell.
 
 ### Install
 
 Install these first:
 
 - Visual Studio 2026 with its C++ tools.
-- A standalone CMake, 4.2 or newer, on `PATH`. CMake 4.2 is the first release with the Visual Studio
-  2026 generator.
+- A standalone CMake, 4.2.2 or newer, on `PATH`. CMake 4.2 is the first release with the Visual
+  Studio 2026 generator, and 4.2.2 is the first whose dependency scan searches Visual Studio 2026.
 - Git.
 - [vcpkg](https://github.com/microsoft/vcpkg), which supplies zlib, libpng, libtiff, libjpeg-turbo
   and CLI11. Install it as its README directs.
 
-Set `VCPKG_ROOT` to vcpkg's folder, install the libraries and build:
+Set `VCPKG_ROOT` to vcpkg's folder, install the libraries, build and install:
 
 ```powershell
 git clone https://github.com/jac18281828/gman
@@ -478,21 +478,26 @@ $env:VCPKG_ROOT = 'C:\vcpkg'
 & "$env:VCPKG_ROOT\vcpkg.exe" install zlib libpng tiff libjpeg-turbo cli11 --triplet x64-windows
 cmake --preset windows "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
 cmake --build --preset windows
+cmake --install build-windows --config Release --prefix "$env:LOCALAPPDATA\Programs\gman"
 ```
 
-The result is an x64 Release build with tests off, in `build-windows\Release\`. With vcpkg's libpng
-and libjpeg-turbo, the PNG and JPEG drivers build with no further option. For clang-cl, use the
-`windows-clang-cl` preset in both `cmake` commands; its build folder is
-`build-windows-clang-cl\Release\`.
+The result is an x64 Release build with tests off, in `build-windows\Release\`, and an install in
+`$env:LOCALAPPDATA\Programs\gman`, Windows' per-user programs folder, which needs no administrator
+rights (CMake's default prefix, `C:\Program Files\gman`, does). Its `bin\` holds `gman.exe`,
+`gman.dll`, `gman_ray.dll`, `gman_raster.dll`, every plugin as `<name>.dll` and the vcpkg DLLs they
+import. With vcpkg's libpng and libjpeg-turbo, the PNG and JPEG drivers build with no further
+option. For clang-cl, use the `windows-clang-cl` preset in both `cmake` commands that name a preset;
+its build folder is `build-windows-clang-cl\Release\`, and `cmake --install` takes
+`build-windows-clang-cl`.
 
 ### Run
 
-`gman.exe` runs as is from `build-windows\Release\`, beside `gman.dll`, `gman_ray.dll`,
-`gman_raster.dll`, every plugin as `<name>.dll` and vcpkg's runtime DLLs. Put the folder on `PATH`
-for the session and render `samples/vase.rib` from the repository root:
+The installed `gman.exe` runs as is from `$env:LOCALAPPDATA\Programs\gman\bin\`, beside `gman.dll`,
+`gman_ray.dll`, `gman_raster.dll`, every plugin as `<name>.dll` and vcpkg's runtime DLLs. Put that
+folder on `PATH` for the session and render `samples/vase.rib` from the repository root:
 
 ```powershell
-$env:PATH = "$PWD\build-windows\Release;$env:PATH"
+$env:PATH = "$env:LOCALAPPDATA\Programs\gman\bin;$env:PATH"
 gman -r gmanraytracer samples/vase.rib
 ```
 
@@ -504,5 +509,6 @@ option names match in any case, so `-r gmanraytracer`, `/r:gmanraytracer`, `/rad
 
 `gman` loads each plugin, `<name>.dll`, from the folder that holds `gman.exe`, whatever the working
 directory. `-r gmanraytracer` loads `gmanraytracer.dll` and `Surface "matte"` loads `matte.dll`. A
-shader built in-tree, as in [Write a shader](#write-a-shader), lands in the same folder, and
-`Surface "myshader"` loads `myshader.dll`.
+shader built in-tree, as in [Write a shader](#write-a-shader), lands in `build-windows\Release\`.
+The install rules install only the targets the root `CMakeLists.txt` names, so `Surface "myshader"`
+loads `myshader.dll` when the `gman.exe` beside it in that folder runs.
