@@ -98,7 +98,10 @@ REPORT_KINDS = (
         ),
         "valgrind {}",
     ),
-    (re.compile(r"==\d+== [\d,]+ (?:\([\d,]+ direct\) )?bytes in [\d,]+ blocks are (definitely|indirectly) lost"), "valgrind {} lost"),
+    (
+        re.compile(r"==\d+== [\d,]+ (?:\([\d,]+ direct\) )?bytes in [\d,]+ blocks are (definitely|indirectly) lost"),
+        "valgrind {} lost",
+    ),
 )
 MAXIMUM_KINDS = 3
 
@@ -391,7 +394,10 @@ def describe_status(status):
 
 def announce(setup, result):
     label = "FAIL" if result.problems else "PASS"
-    line = f"{label} {setup.tool} {setup.renderer} {result.run.name} {describe_status(result.status)} {result.seconds:.1f}s"
+    line = (
+        f"{label} {setup.tool} {setup.renderer} {result.run.name} "
+        f"{describe_status(result.status)} {result.seconds:.1f}s"
+    )
     if result.problems:
         line += "  " + "; ".join(result.problems)
     with PRINT_LOCK:
@@ -429,7 +435,8 @@ def run_rig(options):
     scratch = pathlib.Path(options.scratch).resolve()
     scratch.mkdir(parents=True, exist_ok=True)
     tree, runs_directory = prepare_scratch(scratch)
-    setup = Setup(gman, options.tool, options.renderer, prefix, tool_environment(options.tool, gman), tree, runs_directory)
+    environment = tool_environment(options.tool, gman)
+    setup = Setup(gman, options.tool, options.renderer, prefix, environment, tree, runs_directory)
 
     emit(
         f"memoryrig: tool={options.tool} renderer={options.renderer} gman={gman} jobs={options.jobs} "
@@ -463,10 +470,16 @@ def parse_arguments(argv):
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--gman", required=True, metavar="PATH", help="the gman binary; its directory holds the plugins")
+    parser.add_argument(
+        "--gman", required=True, metavar="PATH", help="the gman binary; its directory holds the plugins"
+    )
     parser.add_argument("--tool", required=True, choices=TOOLS, help="the memory tool each run goes under")
-    parser.add_argument("--renderer", required=True, choices=tuple(RENDERER_ARGUMENTS), help="the renderer each run uses")
-    parser.add_argument("--scratch", required=True, metavar="DIR", help="where the rig copies the scenes and runs gman")
+    parser.add_argument(
+        "--renderer", required=True, choices=tuple(RENDERER_ARGUMENTS), help="the renderer each run uses"
+    )
+    parser.add_argument(
+        "--scratch", required=True, metavar="DIR", help="where the rig copies the scenes and runs gman"
+    )
     parser.add_argument("--jobs", type=positive_integer, default=1, metavar="N", help="processes in flight (default 1)")
     parser.add_argument(
         "--only",
