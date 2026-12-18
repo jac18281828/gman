@@ -6146,6 +6146,26 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# tests/rib/coatcard.rib is a coat card: a Kd 0 plastic sphere of roughness 0 and eta 1.5 in a dome light of
+# radiance 1, cropped to a strip along a radius. Under gmanpathtracer every pixel returns the exact dielectric
+# Fresnel reflectance at its view angle times the dome light, and each patch of the strip has a mean within one
+# 8-bit level of its closed-form target. See tests/coatcard_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_coatcard coatcard_test.cpp)
+  target_link_libraries(gman_coatcard PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_coatcard gman_plastic gman_pathtracer)
+
+  set(GMAN_COATCARD_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coatcard-run")
+  file(MAKE_DIRECTORY "${GMAN_COATCARD_WORKDIR}")
+
+  add_test(NAME coatcard
+    COMMAND gman_coatcard $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_COATCARD_WORKDIR}")
+  set_tests_properties(coatcard PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

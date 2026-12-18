@@ -1406,6 +1406,64 @@ The `plasticcoat_default.rib` sphere with `Option "pathtracer" "integer fresnel"
 One warning names the option and the value, and the image equals `plasticcoat_default.rib`'s byte for byte. Registered
 in `tests/plasticcoat_test.cpp`. Not third-party.
 
+## coatcard.rib
+
+A coat card: the exposure standards of `samples/greycard/` applied to the Fresnel coat. A plastic sphere of `Kd` 0, `Ks`
+1, `Ka` 0, `roughness` 0 and `"float eta"` 1.5 sits in a dome light of intensity 1, path traced with 2 x 2 samples per
+pixel at 256 paths per sample, through a box pixel filter. A `Kd` of 0 makes the Lambert weight 0, and a `Ks` of 1 with
+the default `specularcolor` sets the coat tint to 1. A `roughness` of 0 maps to GGX alpha 0, which `gman::BSDF::addCoat`
+raises to its smallest, 0.01. With no base lobe, a pixel returns F(θ) times the dome light L, θ being the angle between
+the sphere's normal and the direction to the camera at that pixel, and F the exact unpolarized dielectric Fresnel
+reflectance from index 1 into eta (Snell's law and the full s and p equations, not Schlick's approximation):
+
+```
+cos θt = sqrt(1 - sin²θ / eta²)
+rs = (cos θ - eta cos θt) / (cos θ + eta cos θt)
+rp = (eta cos θ - cos θt) / (eta cos θ + cos θt)
+F  = (rs² + rp²) / 2
+```
+
+Head-on, F = ((eta - 1) / (eta + 1))² = 0.04.
+
+**View angle from the camera.** The image is 512 x 512 with `Projection "perspective" "fov" [30]`, so raster position
+(x, y) has screen coordinates sx = tan 15° (2x / 512 - 1) and sy = tan 15° (2y / 512 - 1), and the camera ray is (sx,
+sy, 1). The camera sits at the origin looking down +z, and `Translate 0 0 5` puts the sphere's centre at (0, 0, 5), its
+radius being 1. With tan α = hypot(sx, sy), α is the angle between the ray and the optical axis, and the ray passes the
+sphere's centre at distance 5 sin α. A ray at impact distance b from the centre of a sphere of radius R meets it where
+sin θ = b / R, so sin θ = 5 sin α. The silhouette is at sin α = 0.2, 195.0 pixels from the image centre along a row. A
+point at θ on that row has sin α = sin θ / 5 and lies tan α / tan 15° x 256 pixels from the centre.
+
+**Exposure.** The dome light has intensity 1, the radiance a white Lambert surface returns, so L = 1 and a pixel's
+linear value is F. `Exposure 1 2.2` makes its 8-bit level 255 F^(1/2.2). The gamma spreads the low end: one level at the
+centre is 3.7% of F = 0.04, against 9.8% of it at gamma 1. The brightest read, F = 0.39 at 80°, is 166 of 255, so no
+read clips. The pixels nearest the silhouette, F above 0.9, reach 243 at 89°.
+
+**The strip.** `CropWindow 0.5 1 0.4921875 0.5078125` is columns 256 to 511 and rows 252 to 259 of the image: a strip of
+256 x 8 pixels along a radius from the centre at raster (256, 256), and the renderer traces only those pixels. Strip
+column 0 is image column 256.
+
+**The reads.** Each read is a patch of 3 strip columns by all 8 rows: 24 pixels and 24,576 paths. A patch's first column
+is `floor(p) - 1`, at least 0, p being the distance in pixels of the read's θ from the centre. Its target is the mean of
+its 24 pixels' targets. A pixel's target is 255 (L F̄)^(1/2.2), F̄ being F averaged over an 8 x 8 grid of points in the
+pixel's box, each point at its own view angle. The patch spans a few degrees at the grazing end, so each pixel has its
+own θ. In every channel the patch mean is within one 8-bit level of its target, the tolerance of the grey cards. The
+measured patch means are within 0.1 level of the targets.
+
+| Read | Strip columns | View angle at the first and last column (centre row) | F at the read angle | 255 F^(1/2.2) at the read angle | Patch target |
+|---|---|---|---|---|---|
+| 0° | 0 to 2 | 0.15° to 0.75° | 0.040000 | 59.04 | 59.04 |
+| 45° | 135 to 137 | 44.60° to 45.42° | 0.050240 | 65.48 | 65.49 |
+| 60° | 167 to 169 | 59.70° to 60.86° | 0.089187 | 85.00 | 85.63 |
+| 75° | 187 to 189 | 74.34° to 76.60° | 0.253061 | 136.55 | 139.15 |
+| 80° | 190 to 192 | 77.88° to 80.96° | 0.387704 | 165.77 | 162.28 |
+
+A coat that uses Schlick's approximation moves the 45°, 60° and 80° patches by 5.0, 8.8 and 3.7 levels and the 75° patch
+by 0.9, inside the tolerance. A coat with F fixed at 0.04 leaves the centre patch where it is and moves the other four
+by 6.5 to 103 levels. A Lambert lobe that ignores `Kd` lifts every patch to 255. The `Surface` request is the request
+under test, and the `Sphere` follows it. Registered in `tests/coatcard_test.cpp`. Not third-party.
+
+
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

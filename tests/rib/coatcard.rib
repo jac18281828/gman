@@ -1,0 +1,21 @@
+## A coat card: a plastic sphere of Kd 0 and Ks 1 (Ka 0) at roughness 0 and eta 1.5 in a dome light of intensity 1,
+## cropped to a strip along a radius of the 512 x 512 image. With no base lobe, the sphere returns the dome light times F,
+## the exact dielectric Fresnel reflectance at each pixel's view angle. Exposure 1 2.2 turns that into
+## round(255 * F^(1/2.2)). The Surface request is the request under test, and the Sphere follows it. Registered in
+## `tests/coatcard_test.cpp`. Not third-party.
+Display "coatcard.tif" "file" "rgb"
+Format 512 512 1
+PixelSamples 2 2
+PixelFilter "box" 1 1
+Option "pathtracer" "integer samples" [256]
+Exposure 1 2.2
+CropWindow 0.5 1 0.4921875 0.5078125
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "domelight" 1 "intensity" [1] "lightcolor" [1 1 1]
+Color [1 1 1]
+Surface "plastic" "Ka" [0] "Kd" [0] "Ks" [1] "roughness" [0] "float eta" [1.5]
+Sphere 1 -1 1 360
+WorldEnd
