@@ -1256,13 +1256,10 @@ std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& lo
   bridgeHoles(loops, loopSlots, normalVec, outerBboxSide, vertexLocations, vertexSlots, ring);
 
   auto texCoords = std::vector<PolygonVertexTexCoord>(vertexLocations.size());
-  for (auto i = std::size_t{0}; i < vertexSlots.size(); i++) {
-    texCoords[i] = pointTexCoords[vertexSlots[i]];
-  }
-
   auto vertexColors = std::vector<PolygonVertexColor>(vertexLocations.size());
   for (auto i = std::size_t{0}; i < vertexSlots.size(); i++) {
     const auto point = (std::size_t)vertexSlots[i];
+    texCoords[i] = pointTexCoords[point];
     vertexColors[i] = {pointCs.at(face, point), pointOs.at(face, point)};
   }
 
