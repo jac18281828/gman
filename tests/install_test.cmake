@@ -27,6 +27,9 @@ foreach(var
     GMAN_PLUGIN_PREFIX
     GMAN_PLUGIN_SUFFIX
     GMAN_GENERATOR
+    GMAN_GENERATOR_PLATFORM
+    GMAN_GENERATOR_TOOLSET
+    GMAN_TOOLCHAIN_FILE
     GMAN_MULTI_CONFIG
     GMAN_CONFIG
     GMAN_C_COMPILER
@@ -320,11 +323,26 @@ endif()
 
 file(REMOVE_RECURSE "${GMAN_CONSUMER_BUILD_DIR}")
 
+# The consumer takes the parent's generator and, when the parent has one, its
+# platform, toolset and toolchain file, so a package the toolchain supplies,
+# which gmanConfig.cmake's find_dependency needs, resolves as it did for the
+# parent.
+set(GMAN_CONSUMER_GENERATOR_ARGUMENTS -G "${GMAN_GENERATOR}")
+if(GMAN_GENERATOR_PLATFORM)
+  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -A "${GMAN_GENERATOR_PLATFORM}")
+endif()
+if(GMAN_GENERATOR_TOOLSET)
+  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -T "${GMAN_GENERATOR_TOOLSET}")
+endif()
+if(GMAN_TOOLCHAIN_FILE)
+  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -D "CMAKE_TOOLCHAIN_FILE=${GMAN_TOOLCHAIN_FILE}")
+endif()
+
 gman_run_or_fail("step 3 (consumer): configure"
   COMMAND "${CMAKE_COMMAND}"
           -S "${GMAN_CONSUMER_SOURCE_DIR}"
           -B "${GMAN_CONSUMER_BUILD_DIR}"
-          -G "${GMAN_GENERATOR}"
+          ${GMAN_CONSUMER_GENERATOR_ARGUMENTS}
           -D "CMAKE_PREFIX_PATH=${GMAN_PREFIX}"
           -D "CMAKE_C_COMPILER=${GMAN_C_COMPILER}"
           -D "CMAKE_CXX_COMPILER=${GMAN_CXX_COMPILER}"

@@ -5388,7 +5388,8 @@ target_link_libraries(gman_installimage PRIVATE TIFF::TIFF)
 #
 # The script takes the platform facts that name files as arguments: the
 # executable, shared library and plugin names, the folder the plugins install
-# in, whether the generator is multi-config and the configuration ctest runs.
+# in, whether the generator is multi-config and the configuration ctest runs,
+# and the platform, toolset and toolchain file the consumer's configure repeats.
 # On Windows the core library's link file is its import library and a
 # program finds the shared libraries in the bin folder; elsewhere both are the
 # shared library, which lives in the library folder.
@@ -5424,6 +5425,9 @@ add_test(NAME install
           -D "GMAN_PLUGIN_PREFIX=${CMAKE_SHARED_MODULE_PREFIX}"
           -D "GMAN_PLUGIN_SUFFIX=${CMAKE_SHARED_MODULE_SUFFIX}"
           -D "GMAN_GENERATOR=${CMAKE_GENERATOR}"
+          -D "GMAN_GENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+          -D "GMAN_GENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
+          -D "GMAN_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
           -D "GMAN_MULTI_CONFIG=${GMAN_INSTALL_MULTI_CONFIG}"
           -D "GMAN_CONFIG=$<CONFIG>"
           -D "GMAN_C_COMPILER=${CMAKE_C_COMPILER}"
