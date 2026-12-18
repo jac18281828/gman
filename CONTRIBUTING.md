@@ -29,7 +29,9 @@ both kinds on every pull request.
 
 Green on every command above, and green in CI. CI also runs a sanitizer
 build, valgrind and gcc alongside clang, so it catches what one local build
-cannot. The devcontainer in `.devcontainer/` carries the same toolchain.
+cannot. Each push to `main` also builds and tests on Windows under cl and
+clang-cl and on macOS, so a pull request's checks leave those out. The
+devcontainer in `.devcontainer/` carries the same toolchain.
 
 ## Tests
 
