@@ -129,18 +129,25 @@ struct FanTriangle {
 };
 
 FanTriangle fanTriangleAt(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& hitPoint) {
-  RtFloat px, py;
+  auto px = RtFloat{};
+  auto py = RtFloat{};
   project(hitPoint, axis, px, py);
-  RtFloat ax, ay;
+  auto ax = RtFloat{};
+  auto ay = RtFloat{};
   project(ring[0], axis, ax, ay);
 
   auto fan = FanTriangle();
   const auto n = ring.size();
   for (auto i = std::size_t{1}; i + 1 < n; i++) {
-    RtFloat bx, by, cx, cy;
+    auto bx = RtFloat{};
+    auto by = RtFloat{};
+    auto cx = RtFloat{};
+    auto cy = RtFloat{};
     project(ring[i], axis, bx, by);
     project(ring[i + 1], axis, cx, cy);
-    RtFloat triWa, triWb, triWc;
+    auto triWa = RtFloat{};
+    auto triWb = RtFloat{};
+    auto triWc = RtFloat{};
     // A degenerate fan triangle (vertex 0 collinear with this pair, e.g. a
     // pentagon whose first three vertices lie on one edge) contains no
     // hit -- skip it rather than let insideTriangle read its own
@@ -230,13 +237,17 @@ void fanTangents(std::vector<GMANPoint> const& ring, std::vector<std::pair<RtFlo
 // self-inconsistent one too. Half-open: a point on the ring's max side is
 // outside and one on its min side inside; onBoundary closes the outer ring.
 bool insidePolygon(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p) {
-  RtFloat px, py;
+  auto px = RtFloat{};
+  auto py = RtFloat{};
   project(p, axis, px, py);
 
   auto inside = false;
   const auto n = ring.size();
   for (auto i = std::size_t{0}, j = n - 1; i < n; j = i++) {
-    RtFloat xi, yi, xj, yj;
+    auto xi = RtFloat{};
+    auto yi = RtFloat{};
+    auto xj = RtFloat{};
+    auto yj = RtFloat{};
     project(ring[i], axis, xi, yi);
     project(ring[j], axis, xj, yj);
     if ((yi > py) != (yj > py)) {
@@ -267,14 +278,18 @@ RtFloat squaredDistanceToSegment(RtFloat px, RtFloat py, RtFloat ax, RtFloat ay,
 // polygons that share an edge each admit a point on it, so no ray between
 // them escapes.
 bool onBoundary(std::vector<GMANPoint> const& ring, RtFloat extent, int axis, GMANPoint const& p) {
-  RtFloat px, py;
+  auto px = RtFloat{};
+  auto py = RtFloat{};
   project(p, axis, px, py);
 
   const auto tolerance = kBoundaryTolerance * extent;
   const auto toleranceSquared = tolerance * tolerance;
   const auto n = ring.size();
   for (auto i = std::size_t{0}, j = n - 1; i < n; j = i++) {
-    RtFloat xi, yi, xj, yj;
+    auto xi = RtFloat{};
+    auto yi = RtFloat{};
+    auto xj = RtFloat{};
+    auto yj = RtFloat{};
     project(ring[i], axis, xi, yi);
     project(ring[j], axis, xj, yj);
     if (squaredDistanceToSegment(px, py, xi, yi, xj, yj) <= toleranceSquared)

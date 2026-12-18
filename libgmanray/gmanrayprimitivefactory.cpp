@@ -96,7 +96,7 @@ bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, RtFloat con
   auto outerNormals = std::vector<GMANVector>();
   if (!pointNormals.empty()) {
     outerNormals.reserve(loopVerts[0].size());
-    for (RtInt const pointIndex : loopVerts[0]) {
+    for (auto const pointIndex : loopVerts[0]) {
       outerNormals.push_back(pointNormals[pointIndex]);
     }
   }

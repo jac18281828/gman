@@ -552,8 +552,8 @@ struct FacetSink {
   RtToken orientation;
 
   void add(GMANVertex* a, GMANVertex* b, GMANVertex* c) const {
-    GMANVertex* corners[GMAN_NFACE_VERTS] = {a, b, c, c};
-    addFace(faces, corners, surface, sides, orientation);
+    auto corners = std::array<GMANVertex*, GMAN_NFACE_VERTS>{a, b, c, c};
+    addFace(faces, corners.data(), surface, sides, orientation);
   }
 };
 

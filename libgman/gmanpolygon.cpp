@@ -125,7 +125,7 @@ bool isDegeneratePolygon(std::vector<GMANPoint> const& ring) {
 }
 
 GMANDictionary& standardDictionary() {
-  static GMANDictionary d;
+  static auto d = GMANDictionary();
   return d;
 }
 
