@@ -1319,6 +1319,16 @@ target_link_libraries(gman_ribintegerparse PRIVATE gman gman_internal_headers)
 add_test(NAME ribintegerparse COMMAND gman_ribintegerparse)
 set_tests_properties(ribintegerparse PROPERTIES LABELS unit)
 
+# gman::asciiLower and gman::equalsIgnoreCase fold only the ASCII letters,
+# whatever the locale: every byte, the C locale, each locale the host has, the
+# bytes beside each letter range and constant evaluation. See
+# tests/asciicase_test.cpp.
+add_executable(gman_asciicase asciicase_test.cpp)
+target_link_libraries(gman_asciicase PRIVATE gman_internal_headers)
+
+add_test(NAME asciicase COMMAND gman_asciicase)
+set_tests_properties(asciicase PROPERTIES LABELS unit)
+
 # GMANRIBTokenize::getNext matches a request name without regard to ASCII
 # case. See tests/ribrequestcase_test.cpp.
 add_executable(gman_ribrequestcase ribrequestcase_test.cpp)
