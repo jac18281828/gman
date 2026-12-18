@@ -579,6 +579,16 @@ add_dependencies(gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_p
 # Install
 # ---------------------------------------------------------------------------
 
+# A plugin loads by the bare file name gman::pluginFileName composes. On
+# Windows the loader's search order begins in the executable's folder, so the
+# plugins install into the bin directory beside gman.exe. Elsewhere they
+# install with the shared libraries.
+if(WIN32)
+  set(GMAN_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_BINDIR}")
+else()
+  set(GMAN_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}")
+endif()
+
 # gman, gman_ray and gman_raster join the export set: they are what a
 # programmer links. gman_rib is a plugin, dlopen'd like gman_zbuffer, and
 # installs beside the other plugins below.
@@ -589,21 +599,21 @@ install(TARGETS gman gman_ray gman_raster
 install(TARGETS gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
                 gman_translucent gman_mirror gman_glass gman_background gman_rib
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-  LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 if(GMAN_BUILD_RAYTRACER)
   install(TARGETS gman_raytracer
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
 if(GMAN_BUILD_RADIOSITY)
   install(TARGETS gman_radiosity
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
 if(GMAN_BUILD_PATHTRACER)
   install(TARGETS gman_pathtracer
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    LIBRARY DESTINATION "${GMAN_PLUGIN_INSTALL_DIR}")
 endif()
 install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/gman"
   FILES_MATCHING PATTERN "*.h")
