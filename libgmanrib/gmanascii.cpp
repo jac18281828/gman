@@ -35,21 +35,13 @@
 // ******* ******* ******* PRINTING TOOLS ******* ******* *******
 // **************************************************************
 RtVoid GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vertex, RtInt varying, RtInt uniform) {
-  RtFloat* flt;
-  RtInt* nt;
-  char** cp;
-
-  GMANTokenId id;
-  GMANTokenEntry::TokenType tt;
-
-  RtInt i, j;
-  for (i = 0; i < n; i++) {
+  for (auto i = RtInt{0}; i < n; i++) {
     out << " \"" << std::string(tokens[i]) << "\"";
     out << " [";
-    id = dictionary.getTokenId(std::string(tokens[i]));
-    tt = dictionary.getType(id);
+    auto id = dictionary.getTokenId(std::string(tokens[i]));
+    auto tt = dictionary.getType(id);
 
-    for (j = 0; j < (dictionary.allocSize(id, vertex, varying, uniform)); j++) {
+    for (auto j = RtInt{0}; j < (dictionary.allocSize(id, vertex, varying, uniform)); j++) {
       switch (tt) {
       case GMANTokenEntry::FLOAT:
       case GMANTokenEntry::POINT:
@@ -57,18 +49,21 @@ RtVoid GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt ve
       case GMANTokenEntry::NORMAL:
       case GMANTokenEntry::COLOR:
       case GMANTokenEntry::MATRIX:
-      case GMANTokenEntry::HPOINT:
-        flt = static_cast<RtFloat*>(parms[i]);
+      case GMANTokenEntry::HPOINT: {
+        auto* flt = static_cast<RtFloat*>(parms[i]);
         out << " " << flt[j];
         break;
-      case GMANTokenEntry::STRING:
-        cp = static_cast<char**>(parms[i]);
+      }
+      case GMANTokenEntry::STRING: {
+        auto** cp = static_cast<char**>(parms[i]);
         out << " \"" << std::string(cp[j]) << "\"";
         break;
-      case GMANTokenEntry::INTEGER:
-        nt = static_cast<RtInt*>(parms[i]);
+      }
+      case GMANTokenEntry::INTEGER: {
+        auto* nt = static_cast<RtInt*>(parms[i]);
         out << " " << nt[j];
         break;
+      }
       }
     }
     out << " ]";
@@ -81,7 +76,7 @@ RtVoid GMANASCII::printCharP(const char* c) { out << " \"" << std::string(c) << 
 
 RtVoid GMANASCII::printArray(RtInt n, RtInt* p) {
   out << " [";
-  for (RtInt i = 0; i < n; i++) {
+  for (auto i = RtInt{0}; i < n; i++) {
     out << " " << p[i];
   }
   out << " ]";
@@ -89,7 +84,7 @@ RtVoid GMANASCII::printArray(RtInt n, RtInt* p) {
 
 RtVoid GMANASCII::printArray(RtInt n, RtFloat* p) {
   out << " [";
-  for (RtInt i = 0; i < n; i++) {
+  for (auto i = RtInt{0}; i < n; i++) {
     out << " " << p[i];
   }
   out << " ]";
@@ -109,7 +104,7 @@ RtToken GMANASCII::RiDeclare(const char* name, const char* declaration) {
 RtVoid GMANASCII::RiBegin(RtToken name) {
   out.open(name, std::ios::out | std::ios::binary);
   if (!out) {
-    GMANError error(RIE_BADFILE, RIE_SEVERE, "Unable to open file");
+    auto error = GMANError(RIE_BADFILE, RIE_SEVERE, "Unable to open file");
     throw error;
   }
 }
@@ -338,15 +333,14 @@ RtVoid GMANASCII::RiGeometricApproximation(RtToken type, RtFloat value) {
   out << " " << value << std::endl;
 }
 RtVoid GMANASCII::RiBasis(RtBasis ubasis, RtInt ustep, RtBasis vbasis, RtInt vstep) {
-  RtInt i;
   out << "Basis [";
-  for (i = 0; i < 16; i++) {
+  for (auto i = RtInt{0}; i < 16; i++) {
     out << ubasis[i / 4][i % 4] << " ";
   }
   out << "] ";
   out << ustep << " ";
   out << "[ ";
-  for (i = 0; i < 16; i++) {
+  for (auto i = RtInt{0}; i < 16; i++) {
     out << vbasis[i / 4][i % 4] << " ";
   }
   out << "] ";
@@ -354,14 +348,13 @@ RtVoid GMANASCII::RiBasis(RtBasis ubasis, RtInt ustep, RtBasis vbasis, RtInt vst
 }
 RtVoid GMANASCII::RiTrimCurve(RtInt nloops, RtInt ncurves[], RtInt order[], RtFloat knot[], RtFloat min[],
                               RtFloat max[], RtInt n[], RtFloat u[], RtFloat v[], RtFloat w[]) {
-  RtInt i;
-  RtInt ttlc = 0;
-  for (i = 0; i < nloops; i++)
+  auto ttlc = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; i++)
     ttlc += ncurves[i];
 
-  RtInt nbcoords = 0;
-  RtInt knotsize = 0;
-  for (i = 0; i < ttlc; i++) {
+  auto nbcoords = RtInt{0};
+  auto knotsize = RtInt{0};
+  for (auto i = RtInt{0}; i < ttlc; i++) {
     nbcoords += n[i];
     knotsize += order[i] + n[i];
   }
@@ -396,14 +389,14 @@ RtVoid GMANASCII::RiDisplacementV(RtToken name, RtInt n, RtToken tokens[], RtPoi
 RtVoid GMANASCII::RiIdentity(RtVoid) { out << "Identity" << std::endl; }
 RtVoid GMANASCII::RiTransform(RtMatrix transform) {
   out << "Transform [";
-  for (RtInt i = 0; i < 16; i++) {
+  for (auto i = RtInt{0}; i < 16; i++) {
     out << transform[i / 4][i % 4] << " ";
   }
   out << "]" << std::endl;
 }
 RtVoid GMANASCII::RiConcatTransform(RtMatrix transform) {
   out << "ConcatTransform [";
-  for (RtInt i = 0; i < 16; i++) {
+  for (auto i = RtInt{0}; i < 16; i++) {
     out << transform[i / 4][i % 4] << " ";
   }
   out << "]" << std::endl;
@@ -439,7 +432,7 @@ RtVoid GMANASCII::RiCoordSysTransform(RtToken space) {
   out << std::endl;
 }
 RtPoint* GMANASCII::RiTransformPoints(RtToken /*fromspace*/, RtToken /*tospace*/, RtInt /*n*/, RtPoint /*points*/[]) {
-  GMANError error(RIE_CONSISTENCY, RIE_WARNING, "RiTransformPoints is a C api only call");
+  auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "RiTransformPoints is a C api only call");
   throw error;
   return (RtPoint*)0;
 }
@@ -460,8 +453,8 @@ RtVoid GMANASCII::RiGeneralPolygonV(RtInt nloops, RtInt nverts[], RtInt n, RtTok
   out << "GeneralPolygon";
   printArray(nloops, nverts);
 
-  RtInt nbpts = 0;
-  for (RtInt i = 0; i < nloops; i++) {
+  auto nbpts = RtInt{0};
+  for (auto i = RtInt{0}; i < nloops; i++) {
     nbpts += nverts[i];
   }
   printPL(n, tokens, parms, nbpts, nbpts);
@@ -471,15 +464,14 @@ RtVoid GMANASCII::RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[],
   out << "PointsPolygons";
   printArray(npolys, nverts);
 
-  RtInt i;
-  RtInt nbpts = 0;
-  for (i = 0; i < npolys; i++) {
+  auto nbpts = RtInt{0};
+  for (auto i = RtInt{0}; i < npolys; i++) {
     nbpts += nverts[i];
   }
   printArray(nbpts, verts);
 
-  RtInt psize = 0;
-  for (i = 0; i < nbpts; i++) {
+  auto psize = RtInt{0};
+  for (auto i = RtInt{0}; i < nbpts; i++) {
     if (psize < verts[i])
       psize = verts[i];
   }
@@ -490,21 +482,20 @@ RtVoid GMANASCII::RiPointsGeneralPolygonsV(RtInt npolys, RtInt nloops[], RtInt n
   out << "PointsGeneralpolygons";
   printArray(npolys, nloops);
 
-  RtInt i;
-  RtInt nbvert = 0;
-  for (i = 0; i < npolys; i++) {
+  auto nbvert = RtInt{0};
+  for (auto i = RtInt{0}; i < npolys; i++) {
     nbvert += nloops[i];
   }
   printArray(nbvert, nverts);
 
-  RtInt nv = 0;
-  for (i = 0; i < nbvert; i++) {
+  auto nv = RtInt{0};
+  for (auto i = RtInt{0}; i < nbvert; i++) {
     nv += nverts[i];
   }
   printArray(nv, verts);
 
-  RtInt psize = 0;
-  for (i = 0; i < nv; i++) {
+  auto psize = RtInt{0};
+  for (auto i = RtInt{0}; i < nv; i++) {
     if (psize < verts[i])
       psize = verts[i];
   }
@@ -517,7 +508,7 @@ RtVoid GMANASCII::RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer pa
   else if (type == RI_BICUBIC)
     nb = 16;
   else {
-    GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatch type specified");
+    auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatch type specified");
     throw error;
   }
 
@@ -535,7 +526,7 @@ RtVoid GMANASCII::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
   printToken(vwrap);
 
   RtInt nuptch, nvptch;
-  RtInt ii = 0;
+  auto ii = RtInt{0};
   if (type == RI_BILINEAR) {
     if (uwrap == RI_PERIODIC) {
       nuptch = nu;
@@ -543,7 +534,7 @@ RtVoid GMANASCII::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
       nuptch = nu - 1;
       ii += 1;
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh uwrap token specified");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh uwrap token specified");
       throw error;
     }
     if (vwrap == RI_PERIODIC) {
@@ -552,14 +543,14 @@ RtVoid GMANASCII::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
       nvptch = nv - 1;
       ii += 1;
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh vwrap token specified");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh vwrap token specified");
       throw error;
     }
     ii += nuptch + nvptch;
 
   } else if (type == RI_BICUBIC) {
-    RtInt nustep = steps.top().uStep;
-    RtInt nvstep = steps.top().vStep;
+    auto nustep = steps.top().uStep;
+    auto nvstep = steps.top().vStep;
 
     if (uwrap == RI_PERIODIC) {
       nuptch = nu / nustep;
@@ -567,7 +558,7 @@ RtVoid GMANASCII::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
       nuptch = (nu - 4) / nustep + 1;
       ii += 1;
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh uwrap token specified");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh uwrap token specified");
       throw error;
     }
     if (vwrap == RI_PERIODIC) {
@@ -576,13 +567,13 @@ RtVoid GMANASCII::RiPatchMeshV(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, 
       nvptch = (nv - 4) / nvstep + 1;
       ii += 1;
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh vwrap token specified");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh vwrap token specified");
       throw error;
     }
     ii += nuptch + nvptch;
 
   } else {
-    GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh type specified");
+    auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiPatchMesh type specified");
     throw error;
   }
   printPL(n, tokens, parms, nu * nv, ii, nuptch * nvptch);
@@ -640,7 +631,7 @@ RtVoid GMANASCII::RiBlobbyV(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, 
   out << "Blobby " << nleaf;
   printArray(ncode, code);
   printArray(nflt, flt);
-  for (RtInt i = 0; i < nstr; i++)
+  for (auto i = RtInt{0}; i < nstr; i++)
     printToken(str[i]);
   printPL(n, tokens, parms, nleaf, nleaf);
 }
@@ -650,36 +641,35 @@ RtVoid GMANASCII::RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer 
 }
 RtVoid GMANASCII::RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap, RtInt n, RtToken tokens[],
                             RtPointer parms[]) {
-  RtInt i;
-  RtInt vval = 0;
+  auto vval = RtInt{0};
   if (type == RI_LINEAR) {
     if (wrap == RI_PERIODIC) {
-      for (i = 0; i < ncurves; i++) {
+      for (auto i = RtInt{0}; i < ncurves; i++) {
         vval += nvertices[i];
       }
     } else if (wrap == RI_NONPERIODIC) {
-      for (i = 0; i < ncurves; i++) {
+      for (auto i = RtInt{0}; i < ncurves; i++) {
         vval += nvertices[i];
       }
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves wrap mode");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves wrap mode");
       throw error;
     }
   } else if (type == RI_CUBIC) {
     if (wrap == RI_PERIODIC) {
-      for (i = 0; i < ncurves; i++) {
+      for (auto i = RtInt{0}; i < ncurves; i++) {
         vval += (nvertices[i] - 4) / steps.top().vStep;
       }
     } else if (wrap == RI_NONPERIODIC) {
-      for (i = 0; i < ncurves; i++) {
+      for (auto i = RtInt{0}; i < ncurves; i++) {
         vval += 2 + (nvertices[i] - 4) / steps.top().vStep;
       }
     } else {
-      GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves wrap mode");
+      auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves wrap mode");
       throw error;
     }
   } else {
-    GMANError error(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves type");
+    auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, "Unknown RiCurves type");
     throw error;
   }
 
@@ -688,8 +678,8 @@ RtVoid GMANASCII::RiCurvesV(RtToken type, RtInt ncurves, RtInt nvertices[], RtTo
   printArray(ncurves, nvertices);
   printToken(wrap);
 
-  RtInt nbpts = 0;
-  for (i = 0; i < ncurves; i++) {
+  auto nbpts = RtInt{0};
+  for (auto i = RtInt{0}; i < ncurves; i++) {
     nbpts += nvertices[i];
   }
   printPL(n, tokens, parms, nbpts, vval, ncurves);
@@ -701,20 +691,20 @@ RtVoid GMANASCII::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
   printToken(mask);
   printArray(nf, nverts);
 
-  RtInt i;
-  RtInt vsize = 0;
-  for (i = 0; i < nf; i++) {
+  auto vsize = RtInt{0};
+  for (auto i = RtInt{0}; i < nf; i++) {
     vsize += nverts[i];
   }
   printArray(vsize, verts);
 
-  for (i = 0; i < ntags; i++) {
+  for (auto i = RtInt{0}; i < ntags; i++) {
     printToken(tags[i]);
   }
   printArray(ntags * 2, numargs);
 
-  RtInt isize = 0, fsize = 0;
-  for (i = 0; i < ntags * 2; i++) {
+  auto isize = RtInt{0};
+  auto fsize = RtInt{0};
+  for (auto i = RtInt{0}; i < ntags * 2; i++) {
     if (i % 2 == 0)
       isize += numargs[i];
     else
@@ -723,8 +713,8 @@ RtVoid GMANASCII::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
   printArray(isize, intargs);
   printArray(fsize, floatargs);
 
-  RtInt psize = 0;
-  for (i = 0; i < vsize; i++) {
+  auto psize = RtInt{0};
+  for (auto i = RtInt{0}; i < vsize; i++) {
     if (psize < verts[i])
       psize = verts[i];
   }
@@ -732,7 +722,7 @@ RtVoid GMANASCII::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
 }
 RtVoid GMANASCII::RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfunc)(RtPointer, RtFloat),
                                RtVoid (* /*freefunc*/)(RtPointer)) {
-  std::string sf;
+  auto sf = std::string();
   RtInt a;
   if (subdivfunc == RiProcDelayedReadArchive) {
     sf = "DelayedReadArchive";
@@ -744,7 +734,7 @@ RtVoid GMANASCII::RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
     sf = "DynamicLoad";
     a = 3;
   } else {
-    GMANError error(RIE_CONSISTENCY, RIE_WARNING, "Unknow procedural function");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "Unknow procedural function");
     throw error;
   }
 
@@ -752,7 +742,7 @@ RtVoid GMANASCII::RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
   switch (a) {
   case 1:
     out << sf << " [ " << std::string(&((char*)data)[0]) << " ] [ ";
-    for (RtInt i = 0; i < 6; i++)
+    for (auto i = RtInt{0}; i < 6; i++)
       out << bound[i] << " ";
     out << "]" << std::endl;
     break;
@@ -760,7 +750,7 @@ RtVoid GMANASCII::RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
     out << sf << " [ ";
     out << std::string(&((char*)data)[0]) << " ";
     out << std::string(&((char*)data)[1]) << " ] [ ";
-    for (RtInt i = 0; i < 6; i++)
+    for (auto i = RtInt{0}; i < 6; i++)
       out << bound[i] << " ";
     out << "]" << std::endl;
     break;
@@ -768,7 +758,7 @@ RtVoid GMANASCII::RiProcedural(RtPointer data, RtBound bound, RtVoid (*subdivfun
     out << sf << " [ ";
     out << std::string(&((char*)data)[0]) << " ";
     out << std::string(&((char*)data)[1]) << " ] [ ";
-    for (RtInt i = 0; i < 6; i++)
+    for (auto i = RtInt{0}; i < 6; i++)
       out << bound[i] << " ";
     out << "]" << std::endl;
     break;
@@ -785,7 +775,7 @@ RtVoid GMANASCII::RiGeometryV(RtToken type, RtInt n, RtToken tokens[], RtPointer
 // *******************************************************
 RtVoid GMANASCII::RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
                                  RtFloat swidth, RtFloat twidth, RtInt n, RtToken tokens[], RtPointer parms[]) {
-  std::string ff;
+  auto ff = std::string();
   if (filterfunc == RiGaussianFilter)
     ff = "gaussian";
   else if (filterfunc == RiBoxFilter)
@@ -797,7 +787,7 @@ RtVoid GMANASCII::RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken tw
   else if (filterfunc == RiSincFilter)
     ff = "sinc";
   else {
-    GMANError error(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
     throw error;
   }
 
@@ -813,7 +803,7 @@ RtVoid GMANASCII::RiMakeTextureV(char* pic, char* tex, RtToken swrap, RtToken tw
 // Mirrors RiMakeTextureV.
 RtVoid GMANASCII::RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap, RtFilterFunc filterfunc,
                               RtFloat swidth, RtFloat twidth, RtInt n, RtToken tokens[], RtPointer parms[]) {
-  std::string ff;
+  auto ff = std::string();
   if (filterfunc == RiGaussianFilter)
     ff = "gaussian";
   else if (filterfunc == RiBoxFilter)
@@ -825,7 +815,7 @@ RtVoid GMANASCII::RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap
   else if (filterfunc == RiSincFilter)
     ff = "sinc";
   else {
-    GMANError error(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
     throw error;
   }
 
@@ -839,7 +829,7 @@ RtVoid GMANASCII::RiMakeBumpV(char* pic, char* tex, RtToken swrap, RtToken twrap
 }
 RtVoid GMANASCII::RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc filterfunc, RtFloat swidth,
                                             RtFloat twidth, RtInt n, RtToken tokens[], RtPointer parms[]) {
-  std::string ff;
+  auto ff = std::string();
   if (filterfunc == RiGaussianFilter)
     ff = "gaussian";
   else if (filterfunc == RiBoxFilter)
@@ -851,7 +841,7 @@ RtVoid GMANASCII::RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc f
   else if (filterfunc == RiSincFilter)
     ff = "sinc";
   else {
-    GMANError error(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
     throw error;
   }
 
@@ -864,7 +854,7 @@ RtVoid GMANASCII::RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilterFunc f
 RtVoid GMANASCII::RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char* ny, char* pz, char* nz, char* tex,
                                              RtFloat fov, RtFilterFunc filterfunc, RtFloat swidth, RtFloat twidth,
                                              RtInt n, RtToken tokens[], RtPointer parms[]) {
-  std::string ff;
+  auto ff = std::string();
   if (filterfunc == RiGaussianFilter)
     ff = "gaussian";
   else if (filterfunc == RiBoxFilter)
@@ -876,7 +866,7 @@ RtVoid GMANASCII::RiMakeCubeFaceEnvironmentV(char* px, char* nx, char* py, char*
   else if (filterfunc == RiSincFilter)
     ff = "sinc";
   else {
-    GMANError error(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
+    auto error = GMANError(RIE_CONSISTENCY, RIE_WARNING, "Unknown filter function");
     throw error;
   }
   out << "MakeCubeFaceEnvironment";
@@ -901,7 +891,7 @@ RtVoid GMANASCII::RiMakeShadowV(char* pic, char* tex, RtInt n, RtToken tokens[],
 // ******* ******* ******* ERROR HANDLER ******* ******* *******
 // *************************************************************
 RtVoid GMANASCII::RiErrorHandler(RtErrorHandler handler) {
-  std::string ch;
+  auto ch = std::string();
   if (handler == RiErrorIgnore)
     ch = "\"ignore\"";
   else if (handler == RiErrorPrint)

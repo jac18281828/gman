@@ -97,8 +97,8 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
 }
 
 std::vector<char const*> cStringsOf(std::vector<std::string> const& strings) {
-  std::vector<char const*> pointers;
-  for (std::string const& string : strings) {
+  auto pointers = std::vector<char const*>();
+  for (auto const& string : strings) {
     pointers.push_back(string.c_str());
   }
   return pointers;
@@ -131,7 +131,7 @@ void resolveRadiosity(CLI::App const& app, CommandLine& commandLine) {
 
 std::variant<CommandLine, CommandLineExit> parseCommandLine(std::vector<std::string> const& argv,
                                                             std::function<std::string()> const& versionText) {
-  std::vector<std::string> arguments = argv;
+  auto arguments = argv;
   if (arguments.empty()) {
     arguments.push_back(defaultProgramName);
   }
@@ -139,18 +139,18 @@ std::variant<CommandLine, CommandLineExit> parseCommandLine(std::vector<std::str
     arguments.push_back("--help");
   }
 
-  CLI::App app{"Parse RIB input files."};
-  CommandLine commandLine;
+  auto app = CLI::App("Parse RIB input files.");
+  auto commandLine = CommandLine();
   declareCommandLine(app, commandLine, versionText);
 
-  std::vector<char const*> const pointers = cStringsOf(arguments);
+  const auto pointers = cStringsOf(arguments);
   try {
     app.parse(static_cast<int>(pointers.size()), pointers.data());
     resolveRadiosity(app, commandLine);
   } catch (CLI::ParseError const& error) {
-    std::ostringstream out;
-    std::ostringstream err;
-    int const status = app.exit(error, out, err);
+    auto out = std::ostringstream();
+    auto err = std::ostringstream();
+    const auto status = app.exit(error, out, err);
     return CommandLineExit{status, out.str(), err.str()};
   }
   return commandLine;

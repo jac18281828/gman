@@ -55,8 +55,8 @@ std::string logFileNameFor(std::string_view ribPath) {
 }
 
 std::string versionText() {
-  std::string text = std::format("gman {}\ndrivers:", GMAN_PROJECT_VERSION);
-  for (std::string const& name : gman::fileDrivers()) {
+  auto text = std::format("gman {}\ndrivers:", GMAN_PROJECT_VERSION);
+  for (auto const& name : gman::fileDrivers()) {
     text += std::format(" {}", name);
   }
   return text;
@@ -104,7 +104,7 @@ void printThrown(GMANError const& error) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-  std::vector<std::string> const arguments(argv, argv + argc);
+  const auto arguments = std::vector<std::string>(argv, argv + argc);
   auto const parsed = gman::parseCommandLine(arguments, versionText);
   if (auto const* const leave = std::get_if<gman::CommandLineExit>(&parsed)) {
     std::cout << leave->out;
@@ -113,10 +113,10 @@ int main(int argc, char* argv[]) {
   }
   auto const& commandLine = std::get<gman::CommandLine>(parsed);
 
-  int rc = EXIT_SUCCESS;
+  auto rc = EXIT_SUCCESS;
   try {
     // artificial log object for log settings
-    static GMANRenderManImpl renderMan;
+    static auto renderMan = GMANRenderManImpl();
 
     renderMan.RiErrorHandler(handleReport);
     if (commandLine.bitDepth) {
@@ -127,7 +127,7 @@ int main(int argc, char* argv[]) {
     }
     renderMan.setDefaultProgress(commandLine.progress);
 
-    GMANLog logObj;
+    auto logObj = GMANLog();
 
     // info on by default
     logObj.setLogLevel(LOGLVL_INFO);
@@ -136,16 +136,16 @@ int main(int argc, char* argv[]) {
 
     logObj.setLogLevel(commandLine.level);
 
-    for (std::string const& ribFile : commandLine.files) {
+    for (auto const& ribFile : commandLine.files) {
       try {
         info("Parsing {}", ribFile);
 
         if (commandLine.writeLog) {
-          const std::string fileName = logFileNameFor(ribFile);
+          const auto fileName = logFileNameFor(ribFile);
           logObj.setLogFile(fileName.c_str());
         }
 
-        std::unique_ptr<GMANRIBParse> const parser = makeParser(renderMan, ribFile, commandLine.renderer);
+        const auto parser = makeParser(renderMan, ribFile, commandLine.renderer);
 
         // just parse it...
         parser->parse();

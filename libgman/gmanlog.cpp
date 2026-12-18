@@ -40,12 +40,12 @@ static std::mutex logMutex;
 static std::set<std::string, std::less<>> warnedOnce;
 
 bool logEnabled(GMANLogLevel lvl) {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   return lvl >= logLevel;
 }
 
 static void writeLocked(GMANLogLevel lvl, std::string_view message) {
-  const char* dispMsg = "";
+  auto const* dispMsg = "";
   switch (lvl) {
   case LOGLVL_DEBUG:
     dispMsg = "GMAN DEBUG: ";
@@ -66,7 +66,7 @@ static void writeLocked(GMANLogLevel lvl, std::string_view message) {
     dispMsg = "GMAN DISASTER: ";
     break;
   }
-  bool hasEol = !message.empty() && message.back() == '\n';
+  auto hasEol = !message.empty() && message.back() == '\n';
   if (logFile) {
     std::fprintf(logFile, "%s", dispMsg);
     std::fwrite(message.data(), 1, message.size(), logFile);
@@ -83,12 +83,12 @@ static void writeLocked(GMANLogLevel lvl, std::string_view message) {
 }
 
 void logWrite(GMANLogLevel lvl, std::string_view message) {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   writeLocked(lvl, message);
 }
 
 void logWarningOnce(std::string_view message) {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   if (LOGLVL_WARNING < logLevel || warnedOnce.find(message) != warnedOnce.end()) {
     return;
   }
@@ -97,14 +97,14 @@ void logWarningOnce(std::string_view message) {
 }
 
 void forgetWarningsOnce() {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   warnedOnce.clear();
 }
 
 // set an output file for logging
 void setLogFile(const char* path) {
   {
-    std::lock_guard<std::mutex> guard(logMutex);
+    const auto guard = std::lock_guard(logMutex);
     if (logFile != NULL) {
       std::fclose(logFile);
     }
@@ -114,12 +114,12 @@ void setLogFile(const char* path) {
 }
 
 void setScreenOutput(bool output) {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   screenOutput = output;
 }
 
 void setLogLevel(GMANLogLevel lvl) {
-  std::lock_guard<std::mutex> guard(logMutex);
+  const auto guard = std::lock_guard(logMutex);
   logLevel = lvl;
 }
 
