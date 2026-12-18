@@ -84,7 +84,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rig-asan-${{ matrix.renderer }}
-          path: ${{ runner.temp }}/rig/runs
+          path: |
+            ${{ runner.temp }}/rig/runs
+            !${{ runner.temp }}/rig/runs/*/tests
+            !${{ runner.temp }}/rig/runs/*/samples
           if-no-files-found: ignore
   valgrind:
     # AddressSanitizer does not detect uninitialized reads; memcheck does.
@@ -139,7 +142,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rig-valgrind-${{ matrix.renderer }}
-          path: ${{ runner.temp }}/rig/runs
+          path: |
+            ${{ runner.temp }}/rig/runs
+            !${{ runner.temp }}/rig/runs/*/tests
+            !${{ runner.temp }}/rig/runs/*/samples
           if-no-files-found: ignore
   capi:
     name: ubuntu / clang / asan+ubsan / c api
