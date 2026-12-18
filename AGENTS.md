@@ -173,9 +173,9 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
 - Regenerate a golden image only for a reviewed behavior change, and say so
   in the commit.
 - `samples/greycard/` holds the exposure standards: every renderer must read
-  each card at its closed-form value. A change to any renderer keeps every
-  `greycard_*` test passing; a failing card is a defect to fix, never a
-  `WILL_FAIL` pin.
+  each card whose light it renders, at its closed-form value. A change to any
+  renderer keeps every `greycard_*` test passing; a failing card is a defect to
+  fix, never a `WILL_FAIL` pin.
 - Until gman's memory-safety rig lands, `memory.yml` runs the unit tests under
   ASan and UBSan, and its valgrind legs run `gman` over a fixed list of scenes.
 

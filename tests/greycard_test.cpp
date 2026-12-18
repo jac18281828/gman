@@ -19,55 +19,104 @@
  */
 
 /*
- * samples/greycard/greycard_<card>.rib puts three matte patches, 4%, 18% and
- * 90% grey, in an empty scene facing the camera. Each patch's linear value is
- * Cs * (Ka * ambient + Kd * (sun + point * cos(theta) / d^2)), and Exposure 1
- * 2.2 turns it into round(255 * v^(1/2.2)). The named renderer, through the
- * gman binary, must read the mean of a 5 x 5 pixel box at each
- * patch's centre within one 8-bit level of that value in every channel. With
- * a third argument of "radiosity" the card renders through a frame file that
- * names the radiosity pass, which must print no warning.
+ * samples/greycard/greycard_<card>.rib puts three matte patches in an empty
+ * scene facing the camera, 4%, 18% and 90% grey. Each patch's linear value is
+ * Cs * (Ka * ambient + Kd * (sun + point * cos(theta) / d^2 + L * F)), L the
+ * intensity of an area emitter and F its form factor to the patch, a closed
+ * form for a disk, a sphere or a rectangle parallel to the card. Exposure 1 2.2
+ * turns the value into round(255 * v^(1/2.2)). The named renderer, through the
+ * gman binary, must read the mean of a 5 x 5 pixel box at each patch's centre
+ * within one 8-bit level of that value in every channel. The value is taken
+ * where the box's centre pixel lies, half a pixel right of and below the
+ * patch's centre. The z-buffer renders no area light, so it reads no area
+ * card. With a third argument of "radiosity" the card renders through a frame
+ * file that names the radiosity pass, which must print no warning.
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <iterator>
+#include <numbers>
 #include <string>
 
 #include "check.h"
 #include "gmanmath.h"
+#include "gmanreal.h"
 #include "goldenimage.h"
 #include "ri.h"
 #include "rungman.h"
 
 namespace {
 
+enum class Shape { none, disk, sphere, rectangle };
+
+struct Emitter {
+  Shape shape;
+  double intensity;
+  double centreX;
+  double centreY;
+  double distance;
+  double radius;
+  double halfWidth;
+  double halfHeight;
+};
+
+using Reflectances = std::array<double, 3>;
+
 struct Card {
   char const* name;
-  RtFloat ambient;
-  RtFloat sun;
-  RtFloat point;
-  RtFloat ka;
-  RtFloat kd;
+  double ambient;
+  double sun;
+  double point;
+  double ka;
+  double kd;
+  Reflectances reflectance;
+  Emitter area;
 };
 
 struct Patch {
   char const* name;
   RtFloat x;
-  RtFloat reflectance;
 };
+
+constexpr Reflectances kStandard = {0.04, 0.18, 0.9};
+constexpr Emitter kNoEmitter = {};
+
+constexpr Emitter disk(double intensity, double centreY, double distance, double radius) {
+  return {Shape::disk, intensity, 0, centreY, distance, radius, 0, 0};
+}
+
+constexpr Emitter sphere(double intensity, double centreY, double distance, double radius) {
+  return {Shape::sphere, intensity, 0, centreY, distance, radius, 0, 0};
+}
+
+constexpr Emitter rectangle(double intensity, double centreY, double distance, double halfWidth, double halfHeight) {
+  return {Shape::rectangle, intensity, 0, centreY, distance, 0, halfWidth, halfHeight};
+}
 
 constexpr Card kCards[] = {
-    {"sun", 0, 1, 0, 1, 1},          {"point", 0, 0, 9, 1, 1},
-    {"ambient", 1, 0, 0, 1, 1},      {"sun_ambient", 0.5, 0.5, 0, 1, 1},
-    {"ambient_ka", 1, 0, 0, 0.5, 1}, {"ambient_box", 1, 0, 0, 1, 1},
+    {"sun", 0, 1, 0, 1, 1, kStandard, kNoEmitter},
+    {"point", 0, 0, 9, 1, 1, kStandard, kNoEmitter},
+    {"ambient", 1, 0, 0, 1, 1, kStandard, kNoEmitter},
+    {"sun_ambient", 0.5, 0.5, 0, 1, 1, kStandard, kNoEmitter},
+    {"ambient_ka", 1, 0, 0, 0.5, 1, kStandard, kNoEmitter},
+    {"ambient_box", 1, 0, 0, 1, 1, kStandard, kNoEmitter},
+    {"disk_near", 0, 0, 0, 1, 1, kStandard, disk(64, 2, 2, 0.5)},
+    {"disk_far", 0, 0, 0, 1, 1, kStandard, disk(2602, 0, 5.1, 0.1)},
+    {"sphere_near", 0, 0, 0, 1, 1, kStandard, sphere(46, 2, 2, 0.5)},
+    {"sphere_far", 0, 0, 0, 1, 1, kStandard, sphere(2704, 0, 5.2, 0.1)},
+    {"polygon_near", 0, 0, 0, 1, 1, kStandard, rectangle(50, 2, 2, 0.5, 0.5)},
+    {"polygon_far", 0, 0, 0, 1, 1, kStandard, rectangle(2044, 0, 5.1, 0.1, 0.1)},
 };
 
-constexpr Patch kPatches[] = {{"black", -1.1, 0.04}, {"grey", 0, 0.18}, {"white", 1.1, 0.9}};
+constexpr Patch kPatches[] = {{"black", -1.1}, {"grey", 0}, {"white", 1.1}};
 
 constexpr std::uint32_t kWidth = 200;
 constexpr std::uint32_t kHeight = 100;
@@ -78,6 +127,8 @@ constexpr RtFloat kSunCosine = 1;
 constexpr RtFloat kGamma = 2.2;
 constexpr RtFloat kLevels = 255;
 constexpr RtFloat kTolerance = 1;
+constexpr RtFloat kHalfPixel = 0.5;
+constexpr std::uint32_t kReadRow = kHeight / 2;
 constexpr std::uint32_t kBoxHalfWidth = 2;
 constexpr char const* kChannels[] = {"r", "g", "b"};
 constexpr char const* kFrame = "greycard_frame.rib";
@@ -94,21 +145,83 @@ bool writeRadiosityFrame(std::string const& card) {
   return static_cast<bool>(out);
 }
 
-RtFloat linearValue(Card const& card, Patch const& patch) {
-  const auto distance = std::hypot(patch.x, kPointDepth);
-  const auto pointCosine = kPointDepth / distance;
-  const auto point = card.point * pointCosine / (distance * distance);
-  const auto sun = card.sun * kSunCosine;
-  return patch.reflectance * (card.ka * card.ambient + card.kd * (sun + point));
-}
+struct Point {
+  gman::WideReal x;
+  gman::WideReal y;
+};
 
-RtFloat expectedLevel(RtFloat linear) { return std::round(kLevels * std::pow(linear, 1 / kGamma)); }
+gman::WideReal square(gman::WideReal value) { return value * value; }
+
+gman::WideReal pixelsPerUnit() {
+  const auto halfFov = GMANRadians(kFovDegrees / 2);
+  return (kHeight / 2) / (kCameraDistance * std::tan(halfFov));
+}
 
 std::uint32_t patchColumn(RtFloat x) {
-  const auto halfFov = GMANRadians(kFovDegrees / 2);
-  const auto pixelsPerUnit = (kHeight / 2) / (kCameraDistance * std::tan(halfFov));
-  return static_cast<std::uint32_t>(std::lround(kWidth / 2 + x * pixelsPerUnit));
+  return static_cast<std::uint32_t>(std::lround(kWidth / 2 + x * pixelsPerUnit()));
 }
+
+Point readPoint(RtFloat patchX) {
+  const auto scale = pixelsPerUnit();
+  const auto column = static_cast<gman::WideReal>(patchColumn(patchX));
+  const auto row = static_cast<gman::WideReal>(kReadRow);
+  return {(column + kHalfPixel - kWidth / 2) / scale, (kHeight / 2 - (row + kHalfPixel)) / scale};
+}
+
+gman::WideReal diskFormFactor(Emitter const& emitter, Point const& at) {
+  const auto offset = square(at.x - emitter.centreX) + square(at.y - emitter.centreY);
+  const auto height = square(emitter.distance);
+  const auto radius = square(emitter.radius);
+  const auto reach = std::sqrt(square(offset + height + radius) - 4 * offset * radius);
+  return (1 - (offset + height - radius) / reach) / 2;
+}
+
+gman::WideReal sphereFormFactor(Emitter const& emitter, Point const& at) {
+  const auto distance =
+      std::sqrt(square(at.x - emitter.centreX) + square(at.y - emitter.centreY) + square(emitter.distance));
+  return square(emitter.radius / distance) * emitter.distance / distance;
+}
+
+gman::WideReal rectangleCorner(gman::WideReal x, gman::WideReal y) {
+  const auto xRoot = std::sqrt(1 + square(x));
+  const auto yRoot = std::sqrt(1 + square(y));
+  return x / xRoot * std::atan(y / xRoot) + y / yRoot * std::atan(x / yRoot);
+}
+
+gman::WideReal rectangleFormFactor(Emitter const& emitter, Point const& at) {
+  const auto x0 = (emitter.centreX - emitter.halfWidth - at.x) / emitter.distance;
+  const auto x1 = (emitter.centreX + emitter.halfWidth - at.x) / emitter.distance;
+  const auto y0 = (emitter.centreY - emitter.halfHeight - at.y) / emitter.distance;
+  const auto y1 = (emitter.centreY + emitter.halfHeight - at.y) / emitter.distance;
+  const auto corners =
+      rectangleCorner(x1, y1) - rectangleCorner(x0, y1) - rectangleCorner(x1, y0) + rectangleCorner(x0, y0);
+  return corners / (2 * std::numbers::pi);
+}
+
+gman::WideReal formFactor(Emitter const& emitter, Point const& at) {
+  switch (emitter.shape) {
+  case Shape::disk:
+    return diskFormFactor(emitter, at);
+  case Shape::sphere:
+    return sphereFormFactor(emitter, at);
+  case Shape::rectangle:
+    return rectangleFormFactor(emitter, at);
+  case Shape::none:
+    break;
+  }
+  return 0;
+}
+
+gman::WideReal linearValue(Card const& card, std::size_t patch, Point const& at) {
+  const auto distance = std::sqrt(square(at.x) + square(at.y) + square(kPointDepth));
+  const auto pointCosine = kPointDepth / distance;
+  const auto point = card.point * pointCosine / square(distance);
+  const auto sun = card.sun * kSunCosine;
+  const auto area = card.area.intensity * formFactor(card.area, at);
+  return card.reflectance[patch] * (card.ka * card.ambient + card.kd * (sun + point + area));
+}
+
+gman::WideReal expectedLevel(gman::WideReal linear) { return std::round(kLevels * std::pow(linear, 1 / kGamma)); }
 
 struct Reading {
   RtFloat channel[3];
@@ -140,9 +253,10 @@ Card const* findCard(std::string const& name) {
 
 void checkPatches(Card const& card, GmanImage const& picture, std::string const& cardName,
                   std::string const& renderer) {
-  for (auto const& patch : kPatches) {
-    const auto target = expectedLevel(linearValue(card, patch));
-    const auto reading = meanAround(picture, patchColumn(patch.x), kHeight / 2);
+  for (auto index = std::size_t{0}; index < std::size(kPatches); ++index) {
+    auto const& patch = kPatches[index];
+    const auto target = expectedLevel(linearValue(card, index, readPoint(patch.x)));
+    const auto reading = meanAround(picture, patchColumn(patch.x), kReadRow);
     for (auto c = 0; c < 3; ++c) {
       const auto difference = reading.channel[c] - target;
       std::printf("%s %s %s: target %.0f, reading %.2f, difference %+.2f\n", cardName.c_str(), patch.name, kChannels[c],
