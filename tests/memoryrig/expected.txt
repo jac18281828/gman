@@ -1,0 +1,213 @@
+# Exceptions to the rule that a scene exits 0 under every renderer and tool.
+# <scene> <renderer|*> <asan|valgrind|*> <1|skip>
+# 1: gman refuses the scene and exits 1. skip: the rig does not run it. A skip ends with its reason and time.
+
+# Refused under every renderer; the comment names the first RenderMan error.
+archive/selfinclude.rib                             * * 1  # RIE_LIMIT
+bitdepth_refuse_pnm_negative.rib                    * * 1  # RIE_RANGE
+colorcount_1.rib                                    * * 1  # RIE_UNIMPLEMENT
+colorcount_5.rib                                    * * 1  # RIE_UNIMPLEMENT
+colorsamples_1.rib                                  * * 1  # RIE_BADFILE
+colorsamples_2.rib                                  * * 1  # RIE_BADFILE
+colorsamples_5.rib                                  * * 1  # RIE_SYNTAX
+colorsamples_refused.rib                            * * 1  # RIE_UNIMPLEMENT
+colorsamples_request.rib                            * * 1  # RIE_UNIMPLEMENT
+exrquantized.rib                                    * * 1  # RIE_INCAPABLE
+golden/capivalist_scene.rib                         * * 1  # RIE_ILLSTATE
+golden/ribwriter_scene.rib                          * * 1  # RIE_ILLSTATE
+malformed/clipping_float_slot_rtint_overflow.rib    * * 1  # RIE_RANGE
+malformed/clipping_literal_overflow.rib             * * 1  # RIE_RANGE
+malformed/color_bracket_samplecount.rib             * * 1  # RIE_CONSISTENCY
+malformed/color_bracket_short.rib                   * * 1  # RIE_CONSISTENCY
+malformed/colorsamples_empty.rib                    * * 1  # RIE_RANGE
+malformed/colorsamples_infinite.rib                 * * 1  # RIE_RANGE
+malformed/colorsamples_nan.rib                      * * 1  # RIE_RANGE
+malformed/colorsamples_notriple.rib                 * * 1  # RIE_CONSISTENCY
+malformed/colorsamples_oneempty.rib                 * * 1  # RIE_CONSISTENCY
+malformed/colorsamples_unequal.rib                  * * 1  # RIE_CONSISTENCY
+malformed/cone_short_n.rib                          * * 1  # RIE_CONSISTENCY
+malformed/cylinder_short_n.rib                      * * 1  # RIE_CONSISTENCY
+malformed/declare_array_overflow.rib                * * 1  # RIE_RANGE
+malformed/declare_array_size_overflow.rib           * * 1  # RIE_RANGE
+malformed/disk_short_n.rib                          * * 1  # RIE_CONSISTENCY
+malformed/display_badtype.rib                       * * 1  # RIE_BADFILE
+malformed/generalpolygon_declared_nverts.rib        * * 1  # RIE_CONSISTENCY
+malformed/generalpolygon_nverts_overflow.rib        * * 1  # RIE_RANGE
+malformed/generalpolygon_short_p.rib                * * 1  # RIE_CONSISTENCY
+malformed/hyperboloid_short_n.rib                   * * 1  # RIE_CONSISTENCY
+malformed/matrixlength_basis_u_short.rib            * * 1  # RIE_CONSISTENCY
+malformed/matrixlength_basis_v_long.rib             * * 1  # RIE_CONSISTENCY
+malformed/matrixlength_concattransform_long.rib     * * 1  # RIE_CONSISTENCY
+malformed/matrixlength_transform_nonnumber.rib      * * 1  # RIE_SYNTAX
+malformed/matrixlength_transform_short.rib          * * 1  # RIE_CONSISTENCY
+malformed/nupatch_long_vknot.rib                    * * 1  # RIE_CONSISTENCY
+malformed/nupatch_short_pw.rib                      * * 1  # RIE_CONSISTENCY
+malformed/nupatch_short_uknot.rib                   * * 1  # RIE_CONSISTENCY
+malformed/opacity_bracket_long.rib                  * * 1  # RIE_CONSISTENCY
+malformed/opacity_bracket_short.rib                 * * 1  # RIE_CONSISTENCY
+malformed/paraboloid_short_n.rib                    * * 1  # RIE_CONSISTENCY
+malformed/paramhuge_display.rib                     * * 1  # RIE_CONSISTENCY
+malformed/paramhuge_hider.rib                       * * 1  # RIE_CONSISTENCY
+malformed/paramhuge_option.rib                      * * 1  # RIE_CONSISTENCY
+malformed/paramhuge_surface.rib                     * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_display_string_number.rib    * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_hider_string_number.rib      * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_option_declared_string.rib   * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_option_float_string.rib      * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_option_string_number.rib     * * 1  # RIE_CONSISTENCY
+malformed/paramliteral_surface_string_number.rib    * * 1  # RIE_CONSISTENCY
+malformed/paramshort_display_float4.rib             * * 1  # RIE_CONSISTENCY
+malformed/paramshort_hider_float4.rib               * * 1  # RIE_CONSISTENCY
+malformed/paramshort_option_float4.rib              * * 1  # RIE_CONSISTENCY
+malformed/paramshort_surface_color2.rib             * * 1  # RIE_CONSISTENCY
+malformed/paramtype_declared_int_float_literal.rib  * * 1  # RIE_SYNTAX
+malformed/paramtype_undeclared_fallback.rib         * * 1  # RIE_BADTOKEN
+malformed/patch_param_reorder.rib                   * * 1  # RIE_CONSISTENCY
+malformed/patch_short_p_bicubic.rib                 * * 1  # RIE_CONSISTENCY
+malformed/patch_short_p_bilinear.rib                * * 1  # RIE_CONSISTENCY
+malformed/patchmesh_declared_dimensions.rib         * * 1  # RIE_CONSISTENCY
+malformed/patchmesh_dimensions_overflow.rib         * * 1  # RIE_RANGE
+malformed/patchmesh_short_p.rib                     * * 1  # RIE_CONSISTENCY
+malformed/pointsgeneralpolygons_long_verts.rib      * * 1  # RIE_CONSISTENCY
+malformed/pointsgeneralpolygons_nonint_nverts.rib   * * 1  # RIE_SYNTAX
+malformed/pointsgeneralpolygons_short_nverts.rib    * * 1  # RIE_CONSISTENCY
+malformed/pointsgeneralpolygons_short_p.rib         * * 1  # RIE_CONSISTENCY
+malformed/pointspolygons_declared_vertices.rib      * * 1  # RIE_CONSISTENCY
+malformed/pointspolygons_nonint_nverts.rib          * * 1  # RIE_SYNTAX
+malformed/pointspolygons_nonint_verts.rib           * * 1  # RIE_SYNTAX
+malformed/pointspolygons_short_p.rib                * * 1  # RIE_CONSISTENCY
+malformed/pointspolygons_short_p_by_one.rib         * * 1  # RIE_CONSISTENCY
+malformed/pointspolygons_short_verts.rib            * * 1  # RIE_CONSISTENCY
+malformed/polygon_short_n.rib                       * * 1  # RIE_CONSISTENCY
+malformed/sides_overflow.rib                        * * 1  # RIE_RANGE
+malformed/sphere_short_n.rib                        * * 1  # RIE_CONSISTENCY
+malformed/stringarray.rib                           * * 1  # RIE_SYNTAX
+malformed/torus_short_n.rib                         * * 1  # RIE_CONSISTENCY
+malformed/unbalanced_bracket.rib                    * * 1  # RIE_SYNTAX
+outofmode_block.rib                                 * * 1
+quantizerefuse_jpeg_float.rib                       * * 1  # RIE_INCAPABLE
+quantizerefuse_jpeg_max.rib                         * * 1  # RIE_INCAPABLE
+quantizerefuse_png_float.rib                        * * 1  # RIE_INCAPABLE
+quantizerefuse_png_max.rib                          * * 1  # RIE_INCAPABLE
+quantizerefuse_pnm_float.rib                        * * 1  # RIE_INCAPABLE
+quantizerefuse_pnm_max.rib                          * * 1  # RIE_INCAPABLE
+quantizerefuse_pnm_negmin.rib                       * * 1  # RIE_RANGE
+quantizerefuse_tiff_max.rib                         * * 1  # RIE_INCAPABLE
+quantizerefuse_tiff_minmax.rib                      * * 1  # RIE_RANGE
+quantizerefuse_tiff_negdither.rib                   * * 1  # RIE_RANGE
+quantizerefuse_tiff_negone.rib                      * * 1  # RIE_RANGE
+reportederror.rib                                   * * 1  # RIE_BADTOKEN
+reportederror_thrown.rib                            * * 1  # RIE_SYNTAX
+ribparsefallback.rib                                * * 1  # RIE_BADTOKEN
+ribshaderrequests_atmosphere_missing.rib            * * 1  # RIE_NOSHADER
+ribshaderrequests_displacement_missing.rib          * * 1  # RIE_NOSHADER
+ribshaderrequests_imager_missing.rib                * * 1  # RIE_NOSHADER
+straynumber.rib                                     * * 1  # RIE_SYNTAX
+straystring.rib                                     * * 1  # RIE_SYNTAX
+unknownsurface.rib                                  * * 1  # RIE_NOSHADER
+unknownsurface_nodestroy.rib                        * * 1  # RIE_NOSHADER
+unknownsurface_noshader.rib                         * * 1  # RIE_NOSHADER
+unknownsurface_volume.rib                           * * 1  # RIE_NOSHADER
+
+# Refused under the z-buffer, rendered under the ray tracers.
+malformed/nupatch_singular_ctm.rib                  zbuffer * 1
+matrixlength_controls.rib                           zbuffer * 1
+
+# Too slow under radiosity, under either tool.
+corpus/bike.rib                                     radiosity * skip  # over 200 s and 5.4 GB natively; 5,216 bicubic patches
+tessellated_mesh.rib.gz                             radiosity * skip  # 152 CPU-s native; tessellated_mesh_radiosity.rib covers radiosity
+
+# Over 60 s under valgrind, predicted as 2 s plus 150 times the native CPU seconds (user + sys) of the dev build.
+corpus/bike.rib                                     zbuffer valgrind skip  # over 60 s: 0.99 CPU-s native, about 151 s
+corpus/bike.rib                                     raytracer valgrind skip  # over 60 s: 10.35 CPU-s native, about 1555 s
+radiosity_rim.rib                                   raytracer valgrind skip  # over 60 s: 1.08 CPU-s native, about 165 s
+rayarealight_disk.rib                               raytracer valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
+rayarealight_glass.rib                              raytracer valgrind skip  # over 60 s: 1.18 CPU-s native, about 179 s
+rayarealight_panel.rib                              raytracer valgrind skip  # over 60 s: 0.78 CPU-s native, about 120 s
+tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # over 60 s: 1.24 CPU-s native, about 188 s
+translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 3.85 CPU-s native, about 580 s
+translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 3.88 CPU-s native, about 583 s
+arealight_farcard_blocked.rib                       pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
+clipframe_narrow.rib                                pathtracer valgrind skip  # over 60 s: 2.10 CPU-s native, about 318 s
+clipframe_wide.rib                                  pathtracer valgrind skip  # over 60 s: 4.22 CPU-s native, about 635 s
+clipping.rib                                        pathtracer valgrind skip  # over 60 s: 1.55 CPU-s native, about 234 s
+coatcard.rib                                        pathtracer valgrind skip  # over 60 s: 1.49 CPU-s native, about 225 s
+contactshadow.rib                                   pathtracer valgrind skip  # over 60 s: 2.80 CPU-s native, about 423 s
+contactshadow_noblocker.rib                         pathtracer valgrind skip  # over 60 s: 2.45 CPU-s native, about 369 s
+corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 18.84 CPU-s native, about 2828 s
+glassparams_pane.rib                                pathtracer valgrind skip  # over 60 s: 15.46 CPU-s native, about 2322 s
+glassparams_shadow.rib                              pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 61 s
+glassparams_sphere.rib                              pathtracer valgrind skip  # over 60 s: 2.37 CPU-s native, about 358 s
+indirectkd.rib                                      pathtracer valgrind skip  # over 60 s: 0.43 CPU-s native, about 66 s
+indirectkdka.rib                                    pathtracer valgrind skip  # over 60 s: 0.51 CPU-s native, about 78 s
+lights.rib                                          pathtracer valgrind skip  # over 60 s: 1.98 CPU-s native, about 299 s
+materials_small.rib                                 pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 99 s
+paintedplastic_maps.rib                             pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 69 s
+partial_sphere.rib                                  pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
+patch_bicubic_curved.rib                            pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
+plasticcoat_default.rib                             pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
+plasticcoat_flat.rib                                pathtracer valgrind skip  # over 60 s: 0.57 CPU-s native, about 87 s
+plasticcoat_option_two.rib                          pathtracer valgrind skip  # over 60 s: 0.58 CPU-s native, about 89 s
+plasticcoat_white.rib                               pathtracer valgrind skip  # over 60 s: 0.57 CPU-s native, about 87 s
+pointspolygons_cube.rib                             pathtracer valgrind skip  # over 60 s: 0.69 CPU-s native, about 105 s
+polygons_cube.rib                                   pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 100 s
+quadrics.rib                                        pathtracer valgrind skip  # over 60 s: 1.19 CPU-s native, about 180 s
+r4_raytracer.rib                                    pathtracer valgrind skip  # over 60 s: 1.99 CPU-s native, about 300 s
+r5a_disk.rib                                        pathtracer valgrind skip  # over 60 s: 0.73 CPU-s native, about 112 s
+r5a_polygon.rib                                     pathtracer valgrind skip  # over 60 s: 0.44 CPU-s native, about 67 s
+r5b_quadrics.rib                                    pathtracer valgrind skip  # over 60 s: 1.80 CPU-s native, about 271 s
+r8_glass.rib                                        pathtracer valgrind skip  # over 60 s: 1.19 CPU-s native, about 181 s
+rayarealight_disk.rib                               pathtracer valgrind skip  # over 60 s: 1.06 CPU-s native, about 160 s
+rayarealight_glass.rib                              pathtracer valgrind skip  # over 60 s: 1.78 CPU-s native, about 269 s
+rayarealight_panel.rib                              pathtracer valgrind skip  # over 60 s: 1.35 CPU-s native, about 204 s
+rayarealight_sphere.rib                             pathtracer valgrind skip  # over 60 s: 0.78 CPU-s native, about 118 s
+raycomposite_glass.rib                              pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
+raycomposite_glass_bare.rib                         pathtracer valgrind skip  # over 60 s: 1.09 CPU-s native, about 165 s
+raycomposite_mirror.rib                             pathtracer valgrind skip  # over 60 s: 0.62 CPU-s native, about 94 s
+raycomposite_mirror_bare.rib                        pathtracer valgrind skip  # over 60 s: 0.66 CPU-s native, about 100 s
+raypolygonseam.rib                                  pathtracer valgrind skip  # over 60 s: 1.91 CPU-s native, about 289 s
+rayshadow_cutout.rib                                pathtracer valgrind skip  # over 60 s: 0.54 CPU-s native, about 83 s
+rayshadow_cutout_bare.rib                           pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 76 s
+rayshadow_glass.rib                                 pathtracer valgrind skip  # over 60 s: 2.13 CPU-s native, about 322 s
+rayshadow_glass_bare.rib                            pathtracer valgrind skip  # over 60 s: 1.44 CPU-s native, about 218 s
+shaders.rib                                         pathtracer valgrind skip  # over 60 s: 0.50 CPU-s native, about 77 s
+shadow.rib                                          pathtracer valgrind skip  # over 60 s: 0.72 CPU-s native, about 110 s
+shadow_noblocker.rib                                pathtracer valgrind skip  # over 60 s: 0.70 CPU-s native, about 107 s
+shadow_nolight.rib                                  pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 99 s
+sphere.rib                                          pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
+sphere_ambient.rib                                  pathtracer valgrind skip  # over 60 s: 2.02 CPU-s native, about 306 s
+tessellated_mesh_radiosity.rib                      pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
+texture_frames.rib                                  pathtracer valgrind skip  # over 60 s: 0.60 CPU-s native, about 91 s
+textureopacity_cutout.rib                           pathtracer valgrind skip  # over 60 s: 0.61 CPU-s native, about 94 s
+textureopacity_nomap.rib                            pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
+textureopacity_shadow.rib                           pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
+textureopacity_shadow_nocard.rib                    pathtracer valgrind skip  # over 60 s: 0.48 CPU-s native, about 75 s
+textureopacity_shadow_nomap.rib                     pathtracer valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
+translucent_furnace.rib                             pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 154 s
+translucent_sheen_furnace.rib                       pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
+translucent_sheen_furnace_ks0.rib                   pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
+translucent_sheet.rib                               pathtracer valgrind skip  # over 60 s: 0.41 CPU-s native, about 63 s
+translucent_sheet_lit_panel.rib                     pathtracer valgrind skip  # over 60 s: 0.47 CPU-s native, about 72 s
+translucent_sheet_os05.rib                          pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
+transparency_back_alone.rib                         pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
+transparency_composite.rib                          pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 100 s
+transparencyshadow_none.rib                         pathtracer valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s
+transparencyshadow_one.rib                          pathtracer valgrind skip  # over 60 s: 0.72 CPU-s native, about 109 s
+transparencyshadow_opaque.rib                       pathtracer valgrind skip  # over 60 s: 0.81 CPU-s native, about 123 s
+transparencyshadow_two.rib                          pathtracer valgrind skip  # over 60 s: 1.19 CPU-s native, about 180 s
+vase_small.rib                                      pathtracer valgrind skip  # over 60 s: 0.98 CPU-s native, about 150 s
+wideframe.rib                                       pathtracer valgrind skip  # over 60 s: 1.61 CPU-s native, about 244 s
+arealight_sphere.rib                                radiosity valgrind skip  # over 60 s: 0.67 CPU-s native, about 103 s
+patch_bicubic.rib                                   radiosity valgrind skip  # over 60 s: 0.53 CPU-s native, about 82 s
+patch_bicubic_curved.rib                            radiosity valgrind skip  # over 60 s: 0.51 CPU-s native, about 79 s
+patch_bilinear_twin.rib                             radiosity valgrind skip  # over 60 s: 1.58 CPU-s native, about 239 s
+radiosity_box_off.rib                               radiosity valgrind skip  # over 60 s: 5.02 CPU-s native, about 754 s
+radiosity_rim.rib                                   radiosity valgrind skip  # over 60 s: 1.06 CPU-s native, about 161 s
+rayarealight_disk.rib                               radiosity valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
+rayarealight_glass.rib                              radiosity valgrind skip  # over 60 s: 1.19 CPU-s native, about 181 s
+rayarealight_panel.rib                              radiosity valgrind skip  # over 60 s: 0.80 CPU-s native, about 122 s
+tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 1.13 CPU-s native, about 172 s
+translucent_indirect.rib                            radiosity valgrind skip  # over 60 s: 3.42 CPU-s native, about 515 s
+translucent_indirect_matte.rib                      radiosity valgrind skip  # over 60 s: 3.38 CPU-s native, about 510 s
+transparencyshadow_two.rib                          radiosity valgrind skip  # over 60 s: 0.52 CPU-s native, about 80 s
+vase_small.rib                                      radiosity valgrind skip  # over 60 s: 4.99 CPU-s native, about 750 s
