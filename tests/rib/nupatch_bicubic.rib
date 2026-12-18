@@ -1,0 +1,23 @@
+## A NuPatch of order 4 in u and order 3 in v on a 6 x 5 net of control points, "P" only. Knots [0 0 0 0 1 2 3 3 3 3]
+## in u and [0 0 0 1 2 3 3 3] in v give three spans on each axis. The net is a rippled sheet, so the evaluator
+## indexes it as i + nu * j on unequal, multi-span axes. Only the z-buffer draws a NuPatch. Not third-party.
+Display "nupatch_bicubic.tif" "file" "rgba"
+Format 128 96 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [0.2]
+LightSource "distantlight" 2 "intensity" [0.8] "from" [2 2 -3] "to" [0 0 0]
+Sides 2
+Surface "matte" "Ka" [0.3] "Kd" [0.7]
+Color [0.8 0.55 0.3]
+NuPatch 6 4 [0 0 0 0 1 2 3 3 3 3] 0 3 5 3 [0 0 0 1 2 3 3 3] 0 3
+	"P" [
+		-1.25  -1  0.171745  -0.75  -1  0.537354  -0.25  -1  0.262238  0.25  -1  -0.104057  0.75  -1  0.121592  1.25  -1  0.755109
+		-1.25  -0.5  0.079487  -0.75  -0.5  0.302417  -0.25  -0.5  0.228805  0.25  -0.5  0.112994  0.75  -0.5  0.271147  1.25  -0.5  0.61807
+		-1.25  0  -0.072925  -0.75  0  -0.085705  -0.25  0  0.173573  0.25  0  0.471567  0.75  0  0.518215  1.25  0  0.391678
+		-1.25  0.5  -0.170149  -0.75  0.5  -0.333289  -0.25  0.5  0.13834  0.25  0.5  0.700301  0.75  0.5  0.67582  1.25  0.5  0.247262
+		-1.25  1  -0.138608  -0.75  1  -0.252969  -0.25  1  0.14977  0.25  1  0.626096  0.75  1  0.62469  1.25  1  0.294113
+	]
+WorldEnd

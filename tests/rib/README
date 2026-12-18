@@ -1333,6 +1333,23 @@ containing `samples/`. The scene writes PNG and `tests/goldenimage.h` compares o
 `RelWithDebInfo` build a run costs 0.04, 0.18 and 0.96 CPU seconds under the z-buffer, the ray tracer and the path
 tracer. It costs 4.8 under `-r gmanraytracer --radiosity`. The copy is gman's work, not third-party.
 
+## nupatch_bicubic.rib
+
+One `NuPatch` of order 4 in u and order 3 in v on a 6 x 5 net of control points, `"P"` only. The u knots
+`[0 0 0 0 1 2 3 3 3 3]` and the v knots `[0 0 0 1 2 3 3 3]` give three spans on each axis. The net is a rippled sheet 2.5
+units wide and 2 high, so the evaluator indexes it as `i + nu * j` on axes of unequal count and order. Shaded by
+`matte`. Only the z-buffer draws the scene: the ray and path tracers drop a `NuPatch` with one warning. Registered as
+`scenegolden_nupatch_bicubic`, against `nupatch_bicubic_golden.tif`. Not third-party.
+
+## nupatch_rational.rib
+
+One rational `NuPatch`, `"Pw"` with four values per control point: a quadratic circle of nine points swept by a
+quadratic of three rows. The u knots `[0 0 0 1 1 2 2 3 3 4 4 4]` give four spans and the v knots `[0 0 0 1 1 1]` give one.
+Each ring carries the weights 1 and 0.707107, the square root of one half, alternately. The rows sit at radius 0.9, 1.5
+and 0.6, and the middle row's weights double, so the quotient rule runs in both directions. The surface is tilted
+toward the camera and shaded by `matte`. Only the z-buffer draws the scene. Registered as
+`scenegolden_nupatch_rational`, against `nupatch_rational_golden.tif`. Not third-party.
+
 ## corpus/
 
 Real RIB from third-party software, fetched once and checked in so tests are

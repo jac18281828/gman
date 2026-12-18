@@ -5989,6 +5989,13 @@ function(gman_add_scene_golden_test name scene renderer)
     LABELS integration)
 endfunction()
 
+# Only the z-buffer draws a NuPatch.
+add_dependencies(gman_scenegolden gman_zbuffer)
+gman_add_scene_golden_test(nupatch_bicubic nupatch_bicubic.rib gmanzbuffer
+  IMAGES nupatch_bicubic.tif)
+gman_add_scene_golden_test(nupatch_rational nupatch_rational.rib gmanzbuffer
+  IMAGES nupatch_rational.tif)
+
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_scenegolden gman_raytracer)
   gman_add_scene_golden_test(paintedplastic_maps paintedplastic_maps.rib gmanraytracer
