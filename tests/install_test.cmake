@@ -27,6 +27,8 @@ foreach(var
     GMAN_PLUGIN_PREFIX
     GMAN_PLUGIN_SUFFIX
     GMAN_GENERATOR
+    GMAN_MULTI_CONFIG
+    GMAN_CONFIG
     GMAN_C_COMPILER
     GMAN_CXX_COMPILER
     GMAN_BUILD_TYPE
@@ -47,6 +49,17 @@ endforeach()
 # writes.
 set(GMAN_SMOKE_WIDTH 40)
 set(GMAN_SMOKE_HEIGHT 30)
+
+# A multi-config generator installs and builds the configuration it is told
+# to, and writes the consumer's programs and plugins to a folder named for it;
+# a single-config generator takes no configuration and writes them to the
+# build folder itself.
+set(GMAN_CONFIG_ARGUMENTS "")
+set(GMAN_CONSUMER_OUTPUT_DIR "${GMAN_CONSUMER_BUILD_DIR}")
+if(GMAN_MULTI_CONFIG)
+  set(GMAN_CONFIG_ARGUMENTS --config "${GMAN_CONFIG}")
+  set(GMAN_CONSUMER_OUTPUT_DIR "${GMAN_CONSUMER_BUILD_DIR}/${GMAN_CONFIG}")
+endif()
 
 # Runs one COMMAND, with an optional WORKING_DIRECTORY, and stops the whole
 # script with a labelled FATAL_ERROR naming the exit code on nonzero.
@@ -100,9 +113,9 @@ function(gman_append_signed_differences result_variable actual_items expected_it
 endfunction()
 
 # Stops the script unless the consumer executable name was built in the
-# consumer's build directory, then runs it, with an optional WORKING_DIRECTORY.
+# consumer's output directory, then runs it, with an optional WORKING_DIRECTORY.
 function(gman_run_consumer name)
-  set(consumer_exe "${GMAN_CONSUMER_BUILD_DIR}/${name}${GMAN_EXECUTABLE_SUFFIX}")
+  set(consumer_exe "${GMAN_CONSUMER_OUTPUT_DIR}/${name}${GMAN_EXECUTABLE_SUFFIX}")
   if(NOT EXISTS "${consumer_exe}")
     message(FATAL_ERROR "step 3 (consumer): ${consumer_exe} was not built")
   endif()
@@ -121,7 +134,7 @@ endfunction()
 
 file(REMOVE_RECURSE "${GMAN_PREFIX}")
 gman_run_or_fail("step 1 (install): cmake --install"
-  COMMAND "${CMAKE_COMMAND}" --install "${GMAN_BUILD_DIR}" --prefix "${GMAN_PREFIX}")
+  COMMAND "${CMAKE_COMMAND}" --install "${GMAN_BUILD_DIR}" ${GMAN_CONFIG_ARGUMENTS} --prefix "${GMAN_PREFIX}")
 
 # The headers directly under include/gman are exactly the ones the manifest
 # lists. A header that appears or disappears is a change to the installed
@@ -336,7 +349,7 @@ if(NOT GMAN_STEP3_ACTUAL_DIR STREQUAL GMAN_STEP3_EXPECTED_DIR)
 endif()
 
 gman_run_or_fail("step 3 (consumer): build"
-  COMMAND "${CMAKE_COMMAND}" --build "${GMAN_CONSUMER_BUILD_DIR}")
+  COMMAND "${CMAKE_COMMAND}" --build "${GMAN_CONSUMER_BUILD_DIR}" ${GMAN_CONFIG_ARGUMENTS})
 
 gman_run_consumer(consumer)
 gman_run_consumer(consumer_ray)
@@ -349,7 +362,7 @@ gman_check_image("step 3 (consumer): consumer_all"
   "${GMAN_CONSUMER_ALL_DIR}/consumer_all.tif" ${GMAN_SMOKE_WIDTH} ${GMAN_SMOKE_HEIGHT} LIT)
 
 foreach(plugin shader_plugin renderer_plugin)
-  set(GMAN_PLUGIN_FILE "${GMAN_CONSUMER_BUILD_DIR}/${GMAN_PLUGIN_PREFIX}${plugin}${GMAN_PLUGIN_SUFFIX}")
+  set(GMAN_PLUGIN_FILE "${GMAN_CONSUMER_OUTPUT_DIR}/${GMAN_PLUGIN_PREFIX}${plugin}${GMAN_PLUGIN_SUFFIX}")
   if(NOT EXISTS "${GMAN_PLUGIN_FILE}")
     message(FATAL_ERROR "step 3 (consumer): ${GMAN_PLUGIN_FILE} was not built")
   endif()
