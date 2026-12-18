@@ -56,11 +56,15 @@ set(GMAN_SMOKE_HEIGHT 30)
 # A multi-config generator installs and builds the configuration it is told
 # to, and writes the consumer's programs and plugins to a folder named for it;
 # a single-config generator takes no configuration and writes them to the
-# build folder itself.
+# build folder itself. The prefix holds the one installed configuration, and an
+# imported target names no file for another, so the consumer's multi-config
+# project has that configuration alone.
 set(GMAN_CONFIG_ARGUMENTS "")
+set(GMAN_CONSUMER_CONFIGURATION_ARGUMENTS "")
 set(GMAN_CONSUMER_OUTPUT_DIR "${GMAN_CONSUMER_BUILD_DIR}")
 if(GMAN_MULTI_CONFIG)
   set(GMAN_CONFIG_ARGUMENTS --config "${GMAN_CONFIG}")
+  set(GMAN_CONSUMER_CONFIGURATION_ARGUMENTS -D "CMAKE_CONFIGURATION_TYPES=${GMAN_CONFIG}")
   set(GMAN_CONSUMER_OUTPUT_DIR "${GMAN_CONSUMER_BUILD_DIR}/${GMAN_CONFIG}")
 endif()
 
@@ -355,6 +359,7 @@ gman_run_or_fail("step 3 (consumer): configure"
           -S "${GMAN_CONSUMER_SOURCE_DIR}"
           -B "${GMAN_CONSUMER_BUILD_DIR}"
           ${GMAN_CONSUMER_GENERATOR_ARGUMENTS}
+          ${GMAN_CONSUMER_CONFIGURATION_ARGUMENTS}
           -D "CMAKE_PREFIX_PATH=${GMAN_PREFIX}"
           -D "CMAKE_C_COMPILER=${GMAN_C_COMPILER}"
           -D "CMAKE_CXX_COMPILER=${GMAN_CXX_COMPILER}"
