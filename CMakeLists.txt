@@ -608,13 +608,17 @@ else()
 endif()
 
 # gman, gman_ray and gman_raster join the export set: they are what a
-# programmer links. gman_rib is a plugin, dlopen'd like gman_zbuffer, and
-# installs beside the other plugins below.
+# programmer links. On Windows each DLL's import library is the file a program
+# links, an ARCHIVE artifact that installs into the library directory, where
+# the exported targets name it; a platform with no import library installs no
+# file for the destination. gman_rib is a plugin, dlopen'd like gman_zbuffer,
+# and installs beside the other plugins below.
 install(TARGETS gman gman_ray gman_raster
   EXPORT gmanTargets
   ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
   RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-  LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+  ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(TARGETS gman_cli gman_zbuffer gman_matte gman_plastic gman_metal gman_paintedplastic gman_shinymetal
                 gman_translucent gman_mirror gman_glass gman_background gman_rib
   ${GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT}
