@@ -233,14 +233,13 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
 }
 
 GMANColor GMANRadiosityPass::irradiance(GMANHit const& hit, GMANVector const& I) const {
-  const auto black = GMANColor();
   if (!ready) {
-    return black;
+    return gman::kBlack;
   }
 
   auto location = GMANRadiosityLocation();
   if (!mesh.locate(hit, location)) {
-    return black;
+    return gman::kBlack;
   }
 
   // The side is judged against the surface's normal at the hit: a diced
