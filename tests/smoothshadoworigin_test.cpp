@@ -76,15 +76,16 @@ GMANVector towardAt(Frame const& frame, double cosine) {
 
 double blended(double from, double to, double weight) { return from + weight * (to - from); }
 
-bool nearBlend(GMANPoint const& got, double weight) {
-  return std::fabs(got.getX() - blended(kHit.getX(), kSmoothOrigin.getX(), weight)) <= kTolerance &&
-         std::fabs(got.getY() - blended(kHit.getY(), kSmoothOrigin.getY(), weight)) <= kTolerance &&
-         std::fabs(got.getZ() - blended(kHit.getZ(), kSmoothOrigin.getZ(), weight)) <= kTolerance;
-}
-
 bool nearPoint(GMANPoint const& a, GMANPoint const& b) {
   return std::fabs(a.getX() - b.getX()) <= kTolerance && std::fabs(a.getY() - b.getY()) <= kTolerance &&
          std::fabs(a.getZ() - b.getZ()) <= kTolerance;
+}
+
+bool nearBlend(GMANPoint const& got, double weight) {
+  const auto expected = GMANPoint(static_cast<RtFloat>(blended(kHit.getX(), kSmoothOrigin.getX(), weight)),
+                                  static_cast<RtFloat>(blended(kHit.getY(), kSmoothOrigin.getY(), weight)),
+                                  static_cast<RtFloat>(blended(kHit.getZ(), kSmoothOrigin.getZ(), weight)));
+  return nearPoint(got, expected);
 }
 
 void checkFrame(Frame const& frame) {
