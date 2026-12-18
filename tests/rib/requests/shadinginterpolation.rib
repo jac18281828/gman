@@ -1,4 +1,4 @@
-## ShadingInterpolation, then a Sphere. A string left unread prints a String token: line under -d.
+## ShadingInterpolation, then a Sphere. A string left unread raises RIE_SYNTAX and gman exits 1.
 ## Not third-party.
 Display "shadinginterpolation.tif" "file" "rgba"
 Format 16 16 1
