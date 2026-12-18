@@ -635,8 +635,14 @@ endif()
 # The API sets and every DLL found under System32 stay out, since Windows
 # supplies them. The DLLs a built binary imports sit beside it in its build
 # folder, which the directory list names. dumpbin is found through CMake's own
-# search order, so the install needs no Developer shell.
+# search order, so the install needs no Developer shell. Policy CMP0207 sets the
+# scan to normalize paths to forward slashes before matching; left unset, the
+# install script prints a policy warning for every path. The System32 expression
+# matches both separators.
 if(WIN32)
+  if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+  endif()
   install(RUNTIME_DEPENDENCY_SET gman_runtime_dependencies
     DIRECTORIES "$<TARGET_FILE_DIR:gman>"
     PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
