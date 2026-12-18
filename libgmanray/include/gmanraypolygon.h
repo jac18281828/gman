@@ -73,11 +73,12 @@ public:
   GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList pl);
 
   // outer is the boundary loop, each entry of holes a loop cut out of it.
-  // Each loop is tested even-odd on its own; a hit point is inside when it
-  // lands inside the outer loop and in no hole. texCoords resolve from
-  // pl's own leading entries, the outer loop's flat "P" slots -- the same
-  // rule the one-loop constructor uses. Direct construction only, as
-  // above.
+  // Each loop is tested even-odd on its own, exactly, along the ray; a ray
+  // hits when it passes through the outer loop, its boundary included, and
+  // through no hole's interior, so a ray on a hole's rim hits. texCoords
+  // resolve from pl's own leading entries, the outer loop's flat "P" slots
+  // -- the same rule the one-loop constructor uses. Direct construction
+  // only, as above.
   GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holes, GMANParameterList pl);
 
   // Every polygon request's face builds this way: outerTexCoords,
@@ -124,15 +125,11 @@ private:
   GMANRayPolygonMesh const* mesh = nullptr;
 
   // The plane, the Newell normal and the degeneracy test all come from
-  // this loop alone. A hit lands inside it and outside every loop in
-  // holes, each loop tested on its own -- no bridging, no combined
-  // crossing count.
+  // this loop alone. A ray hits when it passes through this loop, its
+  // boundary included, and through the interior of no loop in holes, each
+  // loop tested on its own -- no bridging, no combined crossing count.
   std::vector<GMANPoint> vertices;
   std::vector<std::vector<GMANPoint>> holes;
-
-  // The extent of vertices (gman::boundingBoxExtent), computed once: the
-  // scale of the edge test's tolerance, 0 when vertices is empty.
-  const RtFloat outerExtent;
 
   // The Newell normal, unit length, and whether vertices even describes a
   // real face -- both computed once here rather than per ray.

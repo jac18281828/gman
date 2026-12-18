@@ -391,8 +391,7 @@ std::size_t cellOf(double position, std::size_t cells) {
 }
 
 // Even-odd containment of (s, t) in loopST's own ring, in the polygon's
-// in-plane basis -- gmanraypolygon.cpp's insidePolygon, projected through
-// that basis instead of a dominant coordinate plane.
+// in-plane basis.
 bool insidePolygonST(std::vector<Point2> const& loopST, double s, double t) {
   auto inside = false;
   const auto n = loopST.size();

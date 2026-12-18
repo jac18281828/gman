@@ -757,6 +757,17 @@ Not third-party.
 `shadowlift.rib` without the cap, the unshadowed reference for the rim band and
 the lit band (`tests/shadowlift_test.cpp`). Not third-party.
 
+## watertightsheet.rib
+
+A `matte` sheet of 512 triangles, 0.64 wide and gently curved, 1000 units from
+the camera and tilted 70 degrees from the view, framed to fill the image.
+Every pixel must be opaque under both the ray tracer and the path tracer
+(`tests/watertightsheet_test.cpp`): a ray that slips between two triangles
+sharing an edge leaves a transparent pixel. The mesh is a 17 x 17 grid of
+points at x = (i - 8) * 0.04, y = (j - 8) * 0.04 and z = 0.0075 * (x^2 + y^2),
+each cell split into two triangles, each coordinate written to six significant
+digits. Not third-party.
+
 ## normalmap_card.rib
 
 A `paintedplastic` card facing the camera under one distant light tilted along

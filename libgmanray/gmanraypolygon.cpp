@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -33,6 +34,7 @@
 #include "gmancolor.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
+#include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
 #include "gmanprimitive.h"
@@ -41,6 +43,7 @@
 #include "gmanraybbox.h"
 #include "gmanrayfinitehit.h"
 #include "gmanraypolygon.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -53,17 +56,13 @@ namespace {
 // same reason.
 constexpr RtFloat kParallelTolerance = (RtFloat)1.0e-6;
 
-// A hit within this fraction of the outer ring's extent of its boundary
-// counts as on it. A ratio, so it reads the same at any scale: about 25
-// times the float error a hit point carries a few extents from the camera,
-// and far under the gap of a real miss.
-constexpr RtFloat kBoundaryTolerance = (RtFloat)1.0e-5;
-
 constexpr double kCollapseTolerance = 1.0e-6;
 
+constexpr auto kAxes = std::size_t{GMANVector::NCOORDS};
+
 // The axis the normal's own largest component names: projecting the ring
-// and the hit point onto the other two keeps the even-odd test below from
-// collapsing a polygon nearly edge-on to one of the three coordinate
+// and the hit point onto the other two keeps the fan's barycentric weights
+// from collapsing a polygon nearly edge-on to one of the three coordinate
 // planes into a degenerate 2D shape.
 int dominantAxis(GMANVector const& n) {
   const auto ax = (RtFloat)fabs(n.getX());
@@ -117,9 +116,9 @@ bool insideTriangle(RtFloat wa, RtFloat wb, RtFloat wc) {
 }
 
 // The fan triangle (v0, vb, vc) of ring that holds hitPoint, fan-triangulated
-// from vertex 0 ((v0, vi, vi+1) for i = 1..n-2) and projected the same way
-// insidePolygon is, with hitPoint's barycentric weights in it. valid is
-// false when every fan triangle is degenerate.
+// from vertex 0 ((v0, vi, vi+1) for i = 1..n-2) and projected onto the plane
+// axis names, with hitPoint's barycentric weights in it. valid is false when
+// every fan triangle is degenerate.
 struct FanTriangle {
   std::size_t b = 1;
   std::size_t c = 2;
@@ -239,78 +238,89 @@ void fanTangents(std::vector<GMANPoint> const& ring, std::vector<std::pair<RtFlo
   dPdt = GMANVector(tTangent.data());
 }
 
-// Even-odd (crossing number) test on the ring's projection to the plane
-// dominantAxis names: correct for the convex polygon RiPolygon promises
-// and, matching the z-buffer's own ear-clipped fill rule, for a concave or
-// self-inconsistent one too. Half-open: a point on the ring's max side is
-// outside and one on its min side inside; onBoundary closes the outer ring.
-bool insidePolygon(std::vector<GMANPoint> const& ring, int axis, GMANPoint const& p) {
-  auto px = RtFloat{};
-  auto py = RtFloat{};
-  project(p, axis, px, py);
+struct RaySpace {
+  GMANPoint origin;
+  std::size_t kx;
+  std::size_t ky;
+  std::size_t kz;
+  RtFloat sx;
+  RtFloat sy;
+};
 
+RaySpace raySpaceOf(GMANRay const& ray) {
+  auto const& direction = ray.getDirection();
+  auto kz = std::size_t{0};
+  for (auto axis = std::size_t{1}; axis < kAxes; ++axis) {
+    if (std::fabs(direction[axis]) > std::fabs(direction[kz]))
+      kz = axis;
+  }
+  const auto kx = (kz + 1) % kAxes;
+  const auto ky = (kx + 1) % kAxes;
+  return {ray.getOrigin(), kx, ky, kz, direction[kx] / direction[kz], direction[ky] / direction[kz]};
+}
+
+struct RaySpacePoint {
+  RtFloat x;
+  RtFloat y;
+};
+
+RaySpacePoint placeInRaySpace(RaySpace const& space, GMANPoint const& vertex) {
+  const auto depth = vertex[space.kz] - space.origin[space.kz];
+  return {vertex[space.kx] - space.origin[space.kx] - space.sx * depth,
+          vertex[space.ky] - space.origin[space.ky] - space.sy * depth};
+}
+
+using WideVector = gman::Vector<gman::WideReal>;
+
+int edgeSide(RaySpacePoint const& from, RaySpacePoint const& to) {
+  if constexpr (std::is_same_v<gman::WideReal, RtFloat>) {
+    return gman::planeSide(WideVector(), WideVector(from.x, from.y, 0), WideVector(to.x, to.y, 0), WideVector(0, 0, 1));
+  } else {
+    const auto side = gman::WideReal{from.x} * to.y - gman::WideReal{from.y} * to.x;
+    return (side > 0) - (side < 0);
+  }
+}
+
+enum class EdgeCrossing { none, toggles, onRay };
+
+EdgeCrossing crossing(RaySpacePoint const& from, RaySpacePoint const& to) {
+  if (to.x == 0 && to.y == 0)
+    return EdgeCrossing::onRay;
+
+  const auto fromAbove = from.y > 0;
+  const auto toAbove = to.y > 0;
+  if (fromAbove == toAbove) {
+    if (from.y == 0 && to.y == 0 && std::min(from.x, to.x) <= 0 && std::max(from.x, to.x) >= 0)
+      return EdgeCrossing::onRay;
+    return EdgeCrossing::none;
+  }
+
+  const auto side = edgeSide(from, to);
+  if (side == 0)
+    return EdgeCrossing::onRay;
+  if ((side > 0) == toAbove)
+    return EdgeCrossing::toggles;
+  return EdgeCrossing::none;
+}
+
+enum class Containment { outside, onLoop, inside };
+
+Containment containment(RaySpace const& space, std::vector<GMANPoint> const& loop) {
+  if (loop.empty())
+    return Containment::outside;
+
+  auto from = placeInRaySpace(space, loop.back());
   auto inside = false;
-  const auto n = ring.size();
-  for (auto i = std::size_t{0}, j = n - 1; i < n; j = i++) {
-    auto xi = RtFloat{};
-    auto yi = RtFloat{};
-    auto xj = RtFloat{};
-    auto yj = RtFloat{};
-    project(ring[i], axis, xi, yi);
-    project(ring[j], axis, xj, yj);
-    if ((yi > py) != (yj > py)) {
-      const auto xCross = xi + (xj - xi) * (py - yi) / (yj - yi);
-      if (px < xCross)
-        inside = !inside;
-    }
+  for (auto const& vertex : loop) {
+    const auto to = placeInRaySpace(space, vertex);
+    const auto edge = crossing(from, to);
+    if (edge == EdgeCrossing::onRay)
+      return Containment::onLoop;
+    if (edge == EdgeCrossing::toggles)
+      inside = !inside;
+    from = to;
   }
-  return inside;
-}
-
-// The squared distance from (px, py) to the segment (ax, ay)-(bx, by); a
-// zero-length segment is the point (ax, ay).
-RtFloat squaredDistanceToSegment(RtFloat px, RtFloat py, RtFloat ax, RtFloat ay, RtFloat bx, RtFloat by) {
-  const auto dx = bx - ax;
-  const auto dy = by - ay;
-  const auto lengthSquared = dx * dx + dy * dy;
-  auto along = (RtFloat)0.0;
-  if (lengthSquared > (RtFloat)0.0)
-    along = std::clamp(((px - ax) * dx + (py - ay) * dy) / lengthSquared, (RtFloat)0.0, (RtFloat)1.0);
-  const auto ex = px - (ax + along * dx);
-  const auto ey = py - (ay + along * dy);
-  return ex * ex + ey * ey;
-}
-
-// Whether p's projection lies within kBoundaryTolerance times extent, the
-// ring's own extent, of any segment of the ring's own projection. Two
-// polygons that share an edge each admit a point on it, so no ray between
-// them escapes.
-bool onBoundary(std::vector<GMANPoint> const& ring, RtFloat extent, int axis, GMANPoint const& p) {
-  auto px = RtFloat{};
-  auto py = RtFloat{};
-  project(p, axis, px, py);
-
-  const auto tolerance = kBoundaryTolerance * extent;
-  const auto toleranceSquared = tolerance * tolerance;
-  const auto n = ring.size();
-  for (auto i = std::size_t{0}, j = n - 1; i < n; j = i++) {
-    auto xi = RtFloat{};
-    auto yi = RtFloat{};
-    auto xj = RtFloat{};
-    auto yj = RtFloat{};
-    project(ring[i], axis, xi, yi);
-    project(ring[j], axis, xj, yj);
-    if (squaredDistanceToSegment(px, py, xi, yi, xj, yj) <= toleranceSquared)
-      return true;
-  }
-  return false;
-}
-
-// The extent of the outer ring, 0 for a ring with no vertex.
-RtFloat outerLoopExtent(std::vector<GMANPoint> const& ring) {
-  if (ring.empty())
-    return 0;
-  return gman::boundingBoxExtent(ring);
+  return inside ? Containment::inside : Containment::outside;
 }
 
 } // namespace
@@ -351,7 +361,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList p
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                GMANParameterList pl)
     : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
-      holes(std::move(holeLoops)), outerExtent(outerLoopExtent(vertices)) {
+      holes(std::move(holeLoops)) {
   texCoords = gman::resolvePointTexCoords(pl, vertices.size());
   initGeometry();
 }
@@ -361,9 +371,9 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
                                std::vector<GMANVector> outerNormals, std::vector<GMANColor> outerColors,
                                std::vector<GMANColor> outerOpacities)
     : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
-      vertices(std::move(outer)), holes(std::move(holeLoops)), outerExtent(outerLoopExtent(vertices)),
-      texCoords(std::move(outerTexCoords)), vertexNormals(std::move(outerNormals)),
-      vertexColors(std::move(outerColors)), vertexOpacities(std::move(outerOpacities)) {
+      vertices(std::move(outer)), holes(std::move(holeLoops)), texCoords(std::move(outerTexCoords)),
+      vertexNormals(std::move(outerNormals)), vertexColors(std::move(outerColors)),
+      vertexOpacities(std::move(outerOpacities)) {
   initGeometry();
 }
 
@@ -395,20 +405,24 @@ bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!(ray.getTMin() <= t && t <= ray.getTMax()))
     return false;
 
-  const auto hitPoint = ray.pointAt(t);
-  const auto axis = dominantAxis(normal);
-  // On or inside the outer loop, whose boundary closes (insidePolygon alone
-  // is half-open), and outside every hole, each tested on its own:
-  // overlapping holes stay empty rather than refilled by a combined
-  // crossing count, and a hole reaching outside the outer loop adds
-  // nothing. A hole's rim stays strict.
-  if (!insidePolygon(vertices, axis, hitPoint) && !onBoundary(vertices, outerExtent, axis, hitPoint))
+  // The ray, translated to the origin and sheared until its direction is the
+  // third axis, is the point (0, 0) of each loop's projection along it. It
+  // hits when that point lies on or inside the outer loop and not inside
+  // any hole, each loop tested even-odd on its own and exactly: overlapping
+  // holes stay empty rather than refilled by a combined crossing count, a
+  // hole reaching outside the outer loop adds nothing, and a hole's rim
+  // belongs to the face. Two faces that share an edge place its ends by the
+  // same arithmetic, so no ray passes between them.
+  const auto space = raySpaceOf(ray);
+  if (containment(space, vertices) == Containment::outside)
     return false;
   for (auto const& hole : holes) {
-    if (insidePolygon(hole, axis, hitPoint))
+    if (containment(space, hole) == Containment::inside)
       return false;
   }
 
+  const auto hitPoint = ray.pointAt(t);
+  const auto axis = dominantAxis(normal);
   auto candidate = GMANHit();
   candidate.t = t;
   candidate.point = hitPoint;

@@ -23,12 +23,9 @@
  * polygons that share an edge leave no gap: a ceiling and two walls meet
  * along edges on each side of every projected axis, and a ray landing
  * exactly on such an edge hits one of its neighbours, whichever side of the
- * ring the edge is. A ray 1e-3 past the edge misses, and the closure's
- * tolerance of 1e-5 of the ring's extent sits between a ray 1e-5 past the
- * edge (a hit) and one 5e-5 past (a miss). Opening the boundary again
- * (comparing the point's distance to the ring against a zero tolerance, or
- * dropping the closure) fails the rows on the ring's max sides and the 1e-5
- * row.
+ * ring the edge is. The closure is exact, with no tolerance: a ray 1e-5, 5e-5
+ * or 1e-3 past the edge misses every neighbour. Dropping the closure fails
+ * the rows on the rings' max sides.
  */
 
 #include <string>
@@ -86,11 +83,10 @@ int main() {
       {"f", GMANPoint(-5.0, 0.0, 1.0), alongX, true, "on the walls' z == 1 edge, second coordinate's min side"},
       {"g", GMANPoint(0.0, -5.0, 3.0), alongY, true, "on the ceiling's z == 3 edge, second coordinate's max side"},
       {"h", GMANPoint(0.0, -5.0, 1.0), alongY, true, "on the ceiling's z == 1 edge, second coordinate's min side"},
-      // The walls' extent is 2, so the tolerance is 2e-5. In float, 1.00001
-      // lies 1.0e-5 past the edge, half the tolerance; 1.00005 lies 5.0e-5
-      // past, 2.5 times the tolerance.
+      // In float, 1.00001 lies 1.0e-5 past the edge and 1.00005 lies 5.0e-5
+      // past.
       {"j", GMANPoint(-5.0, 1.001, 2.0), alongX, false, "1e-3 past the walls' y == 1 edge"},
-      {"k", GMANPoint(-5.0, 1.00001, 2.0), alongX, true, "1e-5 past the walls' y == 1 edge"},
+      {"k", GMANPoint(-5.0, 1.00001, 2.0), alongX, false, "1e-5 past the walls' y == 1 edge"},
       {"m", GMANPoint(-5.0, 1.00005, 2.0), alongX, false, "5e-5 past the walls' y == 1 edge"},
   };
 
@@ -101,5 +97,5 @@ int main() {
                                     (row.expectHit ? " hits a neighbour" : " misses every neighbour"));
   }
 
-  return checkSummary("GMANRayPolygon::intersect closes the outer ring's boundary within 1e-5 of its extent");
+  return checkSummary("GMANRayPolygon::intersect closes the outer ring's boundary exactly");
 }

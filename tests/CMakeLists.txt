@@ -3394,14 +3394,21 @@ set_tests_properties(raypolygonhole PROPERTIES
 
 # A ray through the boundary of a polygon's outer ring hits it, so a ceiling
 # and two walls meeting at shared edges leave no gap, on any side of the
-# ring's projected axes; a ray 1e-3 past an edge still misses, and the
-# closure's tolerance sits between 1e-5 and 5e-5 past. See
+# ring's projected axes; a ray 1e-5 or 1e-3 past an edge misses. See
 # tests/raypolygonseam_test.cpp.
 add_executable(gman_raypolygonseam raypolygonseam_test.cpp)
 target_link_libraries(gman_raypolygonseam PRIVATE gman gman_ray)
 
 add_test(NAME raypolygonseam COMMAND gman_raypolygonseam)
 set_tests_properties(raypolygonseam PROPERTIES
+  LABELS unit)
+
+# A shared edge is one exact computation: a ray near it hits exactly one of its two faces. See tests/raypolygonwatertight_test.cpp.
+add_executable(gman_raypolygonwatertight raypolygonwatertight_test.cpp)
+target_link_libraries(gman_raypolygonwatertight PRIVATE gman gman_ray)
+
+add_test(NAME raypolygonwatertight COMMAND gman_raypolygonwatertight)
+set_tests_properties(raypolygonwatertight PROPERTIES
   LABELS unit)
 
 # A degenerate Polygon (collinear points) yields no primitive: the factory
@@ -4196,6 +4203,43 @@ if(GMAN_BUILD_RAYTRACER)
                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_COVERAGEALPHA_WORKDIR}")
   set_tests_properties(coveragealpha PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+# A curved sheet of triangles renders with no transparent pixel under each tracer. See tests/watertightsheet_test.cpp.
+add_executable(gman_watertightsheet watertightsheet_test.cpp)
+target_link_libraries(gman_watertightsheet PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_watertightsheet gman_matte)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_watertightsheet gman_raytracer)
+
+  set(GMAN_WATERTIGHTSHEET_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/watertightsheet-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_WATERTIGHTSHEET_RAYTRACER_WORKDIR}")
+
+  add_test(NAME watertightsheet_raytracer
+    COMMAND gman_watertightsheet $<TARGET_FILE:gman_cli>
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                 gmanraytracer
+    WORKING_DIRECTORY "${GMAN_WATERTIGHTSHEET_RAYTRACER_WORKDIR}")
+  set_tests_properties(watertightsheet_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_watertightsheet gman_pathtracer)
+
+  set(GMAN_WATERTIGHTSHEET_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/watertightsheet-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_WATERTIGHTSHEET_PATHTRACER_WORKDIR}")
+
+  add_test(NAME watertightsheet_pathtracer
+    COMMAND gman_watertightsheet $<TARGET_FILE:gman_cli>
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                 gmanpathtracer
+    WORKING_DIRECTORY "${GMAN_WATERTIGHTSHEET_PATHTRACER_WORKDIR}")
+  set_tests_properties(watertightsheet_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
