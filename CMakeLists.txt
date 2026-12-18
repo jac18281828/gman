@@ -29,6 +29,12 @@ else()
   set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 endif()
 
+# MSVC warns C4251 for standard-library members of exported classes. One
+# toolset builds every DLL, plugin and test, so the warning carries no signal.
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  add_compile_options(/wd4251)
+endif()
+
 # Every installed library and plugin carries the same run path, relative to
 # itself: a release tarball is extracted wherever the user puts it, and a path
 # naming the prefix it was configured with would send the loader somewhere
