@@ -41,20 +41,20 @@ namespace {
 
 // The ceiling in the plane y == 1, spanning x in [-1, 1] and z in [1, 3].
 GMANRayPolygon ceiling() {
-  std::vector<GMANPoint> verts = {GMANPoint(-1.0, 1.0, 1.0), GMANPoint(1.0, 1.0, 1.0), GMANPoint(1.0, 1.0, 3.0),
-                                  GMANPoint(-1.0, 1.0, 3.0)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(-1.0, 1.0, 1.0), GMANPoint(1.0, 1.0, 1.0),
+                                            GMANPoint(1.0, 1.0, 3.0), GMANPoint(-1.0, 1.0, 3.0)};
   return GMANRayPolygon(verts, GMANParameterList());
 }
 
 // A wall in the plane x == wallX, spanning y in [-1, 1] and z in [1, 3].
 GMANRayPolygon wall(RtFloat wallX) {
-  std::vector<GMANPoint> verts = {GMANPoint(wallX, -1.0, 1.0), GMANPoint(wallX, 1.0, 1.0), GMANPoint(wallX, 1.0, 3.0),
-                                  GMANPoint(wallX, -1.0, 3.0)};
+  const auto verts = std::vector<GMANPoint>{GMANPoint(wallX, -1.0, 1.0), GMANPoint(wallX, 1.0, 1.0),
+                                            GMANPoint(wallX, 1.0, 3.0), GMANPoint(wallX, -1.0, 3.0)};
   return GMANRayPolygon(verts, GMANParameterList());
 }
 
 bool anyHit(GMANRayPolygon const& c, GMANRayPolygon const& w, GMANRayPolygon const& wLeft, GMANRay const& ray) {
-  GMANHit hit;
+  auto hit = GMANHit();
   return c.intersect(ray, hit) || w.intersect(ray, hit) || wLeft.intersect(ray, hit);
 }
 
@@ -69,12 +69,12 @@ struct Row {
 } // namespace
 
 int main() {
-  GMANRayPolygon const c = ceiling();
-  GMANRayPolygon const w = wall(1.0);
-  GMANRayPolygon const wLeft = wall(-1.0);
+  const auto c = ceiling();
+  const auto w = wall(1.0);
+  const auto wLeft = wall(-1.0);
 
-  GMANVector const alongX(1.0, 0.0, 0.0);
-  GMANVector const alongY(0.0, 1.0, 0.0);
+  const auto alongX = GMANVector(1.0, 0.0, 0.0);
+  const auto alongY = GMANVector(0.0, 1.0, 0.0);
 
   // Integer origins along an axis land each hit exactly on a ring boundary.
   Row const rows[] = {
@@ -94,9 +94,9 @@ int main() {
       {"m", GMANPoint(-5.0, 1.00005, 2.0), alongX, false, "5e-5 past the walls' y == 1 edge"},
   };
 
-  for (Row const& row : rows) {
-    GMANRay const ray(row.origin, row.direction);
-    bool const hit = anyHit(c, w, wLeft, ray);
+  for (auto const& row : rows) {
+    const auto ray = GMANRay(row.origin, row.direction);
+    const auto hit = anyHit(c, w, wLeft, ray);
     check(hit == row.expectHit, std::string("row ") + row.name + ": a ray " + row.what +
                                     (row.expectHit ? " hits a neighbour" : " misses every neighbour"));
   }
