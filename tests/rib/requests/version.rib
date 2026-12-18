@@ -1,0 +1,12 @@
+## Version, then Format, so a mis-counted read desyncs the next parse.
+## Not third-party.
+Display "version.tif" "file" "rgba"
+Version 3.04
+Format 16 16 1
+PixelSamples 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+Sphere 1 -1 1 360
+WorldEnd

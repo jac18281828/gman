@@ -63,14 +63,16 @@ int main(int argc, char* argv[]) {
   const auto gman = std::string(argv[1]);
   const auto ribDir = std::string(argv[2]);
 
-  // Every RISpec 3.2 request parsed and ignored gets its own fixture
-  // here, plus pixelfilter.rib (PixelFilter) and
-  // geometricapproximation.rib. ifelse.rib and solid.rib each cover a
-  // pair of requests that only mean anything together
-  // (IfBegin/ElseIf/Else/IfEnd, SolidBegin/SolidEnd).
-  // generalpolygon.rib is the desync fixture: GeneralPolygon has a
-  // variable-length nverts array ahead of its parameter list, the same
-  // shape a mis-counted parse could desync.
+  // One fixture per request that no larger scene exercises: requests the
+  // front end parses and ignores, and requests a renderer reads only in part.
+  // ifelse.rib and solid.rib each cover a pair of requests that only mean
+  // anything together (IfBegin/ElseIf/Else/IfEnd, SolidBegin/SolidEnd).
+  // motion.rib covers MotionBegin/MotionEnd and object.rib covers
+  // ObjectBegin/ObjectEnd/ObjectInstance. generalpolygon.rib is the desync
+  // fixture: GeneralPolygon has a variable-length nverts array ahead of its
+  // parameter list, the same shape a mis-counted parse could desync. Each
+  // fixture's request sits ahead of a request of fixed arity, so a misread
+  // fails the next parse.
   const auto requestFixtures = std::vector<std::string>{
       "curves.rib",
       "blobby.rib",
@@ -96,6 +98,14 @@ int main(int argc, char* argv[]) {
       "generalpolygon.rib",
       "pointspolygons.rib",
       "pointsgeneralpolygons.rib",
+      "version.rib",
+      "shadinginterpolation.rib",
+      "orientation.rib",
+      "depthoffield.rib",
+      "shutter.rib",
+      "coordinatesystem.rib",
+      "motion.rib",
+      "object.rib",
   };
 
   for (auto const& fixture : requestFixtures) {
@@ -110,6 +120,9 @@ int main(int argc, char* argv[]) {
     // table green.
     check(r.output.find("Unrecognized keyword") == std::string::npos,
           fixture + ": the tokenizer recognizes the request");
+    // The parser skips a string at statement level with one debug line and
+    // no error. A handler that stops reading its string leaves that line.
+    check(r.output.find("String token:") == std::string::npos, fixture + ": the request reads its string");
   }
 
   // A token that runs to end of input with no trailing delimiter must

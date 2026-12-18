@@ -1,0 +1,15 @@
+## An object block holding a Disk, an instance of it, then the Sphere the
+## table finds, so a mis-counted handle desyncs the parse. Not third-party.
+Display "object.tif" "file" "rgba"
+Format 16 16 1
+PixelSamples 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+ObjectBegin 1
+Disk 0 1 360
+ObjectEnd
+ObjectInstance 1
+Sphere 1 -1 1 360
+WorldEnd
