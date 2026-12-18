@@ -27,7 +27,7 @@
 
 namespace gman {
 
-// The distance that clears the rounding error of a shadow walk whose largest
+// The distance beyond the rounding error of a shadow walk whose largest
 // absolute coordinate is magnitude: 16 half-ulps at 1.0 times magnitude, the
 // scale of the self-shadow offset of gman::offsetOrigin, without that
 // offset's ceiling or floor.

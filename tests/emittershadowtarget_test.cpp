@@ -19,32 +19,38 @@
  */
 
 /*
- * gman::sample sets the shadowTarget of an area draw clear of the surface of
- * its emitter, so a gman::shadowWalk from the receiving point to it meets no
- * part of that emitter. Each case builds an emitter by hand in camera space,
+ * gman::sample sets the shadowTarget of an area draw off the surface of its
+ * emitter, so a gman::shadowWalk from the receiving point to it meets no part
+ * of that emitter. Each case builds an emitter by hand in camera space,
  * puts its primitives and the case's blocker in a GMANRayBVH and draws 2^8
  * stratified (u1, u2) from each receiving point. A draw is accepted when its
  * pdf is positive and its Cl is not black. Each accepted draw is walked as
  * AreaDrawOccluder walks one from a free point: from the receiving point, along
  * the unit direction to shadowTarget, over their distance, with no terminator
- * origin. The walk's v is read: white is (1, 1, 1) and black is (0, 0, 0).
+ * origin. The walk's v is white (1, 1, 1) or black (0, 0, 0).
  *
  * Each case begins with a check of the strategy it names. A draw by solid
- * angle has pdf 1 / the solid angle drawn over, which a rectangle's closed form
- * or a sphere's cone supplies. A draw by area has pdf d^2 / (A J cos) at its
- * point.
+ * angle has pdf 1 / S, S being the solid angle drawn over: a rectangle's
+ * closed form or a sphere's cone. Every accepted draw has that one pdf within
+ * 1e-5. A draw by area has pdf d^2 / (A cos) at its point, d being its
+ * distance, A the area of the shape and cos the cosine between the normal and
+ * wi. The area Jacobian is 1 for these placements.
  *
  * 1: a disk by area, on its axis at 5 and 50 from a disk centred on the
  *    origin: every v is white.
- * 2: a disk by area centred at z 50, seen from z 0.5: every v is white.
- * 3: a disk by solid angle, radius 1, seen from 0.5: every v is white.
- * 4: a full sphere by cone, seen from 5 and 50: every v is white.
- * 5: a hemisphere zone by area, seen from 5 and 50: every v is white.
- * 6: a square polygon mesh by solid angle, seen from 5 and 50: every v is
+ * 2: a disk by area centred at z 50, from a receiving point at z 0.5: every v
+ *    is white.
+ * 3: a disk by solid angle, radius 1, from a receiving point at z 0.5: every v
+ *    is white.
+ * 4: a full sphere by cone, from receiving points at z 5 and 50: every v is
  *    white.
+ * 5: a hemisphere zone by area, from receiving points at z 5 and 50: every v
+ *    is white.
+ * 6: a square polygon mesh by solid angle, from receiving points at z 5 and
+ *    50: every v is white.
  * 7: a mesh of two parallel squares: a draw on the far square whose segment to
- *    the receiving point crosses the near square reads black and every other
- *    draw reads white.
+ *    the receiving point crosses the near square has a black v and every other
+ *    draw has a white v.
  * 8: case 1's disk behind an opaque square 1e-3 in front of it: every v is
  *    black.
  */
@@ -54,6 +60,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -91,7 +98,8 @@ constexpr std::uint32_t kDraws = 1u << 8;
 constexpr double kRadius = 0.1;
 constexpr double kNearReceiver = 5.0;
 constexpr double kFarReceiver = 50.0;
-constexpr double kStrategyTolerance = 1.0e-2;
+constexpr double kAreaDensityTolerance = 1.0e-2;
+constexpr double kSolidAnglePdfTolerance = 1.0e-5;
 constexpr double kSphereGrazing = 0.2;
 constexpr double kNearSquareHalf = 0.05;
 constexpr double kFarSquareHalf = 0.2;
@@ -128,16 +136,15 @@ struct Scene {
     return appearance;
   }
 
-  bool freeze(gman::WorldBuilder&& builder) {
+  void freeze(gman::WorldBuilder&& builder) {
     world = std::move(builder).freeze();
     bvh.build(world);
     const auto list = gman::emitters(world);
     check(list.size() == 1, "the scene has one area emitter");
     if (list.size() != 1) {
-      return false;
+      return;
     }
     emitter = list[0];
-    return true;
   }
 };
 
@@ -228,7 +235,7 @@ Case axisDiskCase(std::string label, bool withBlocker) {
 
 Case dominatingDiskCase() {
   auto c = Case();
-  c.label = "disk by area at z 50 seen from z 0.5";
+  c.label = "disk by area at z 50";
   c.scene = std::make_unique<Scene>();
   auto placement = GMANMatrix4();
   placement = placement * gman::trans<RtFloat>(0.0f, 0.0f, static_cast<RtFloat>(kFarReceiver));
@@ -246,7 +253,7 @@ Case wideDiskCase() {
   constexpr double radius = 1.0;
   constexpr double distance = 0.5;
   auto c = Case();
-  c.label = "disk by solid angle, radius 1, seen from 0.5";
+  c.label = "disk by solid angle, radius 1";
   c.scene = std::make_unique<Scene>();
   auto shape = gman::make<GMANRayDisk>(0.0f, static_cast<RtFloat>(radius), 360.0f, GMANParameterList(),
                                        makeTransform(facingPositiveZ(0.0)));
@@ -266,7 +273,7 @@ Case sphereCase() {
   auto builder = gman::WorldBuilder();
   builder.add(sphere(static_cast<RtFloat>(-kRadius), c.scene->emitting()));
   c.scene->freeze(std::move(builder));
-  for (double const z : {kNearReceiver, kFarReceiver}) {
+  for (auto const z : {kNearReceiver, kFarReceiver}) {
     c.receivers.push_back({{0.0, 0.0, z}, coneSolidAngle(kRadius, z)});
   }
   c.strategy = Strategy::solidAngle;
@@ -295,7 +302,7 @@ Case squareMeshCase() {
   auto builder = gman::WorldBuilder();
   builder.add(buildTaggedMesh(solidFaces({square(side / 2.0, 0.0)}), c.scene->emitting()));
   c.scene->freeze(std::move(builder));
-  for (double const z : {kNearReceiver, kFarReceiver}) {
+  for (auto const z : {kNearReceiver, kFarReceiver}) {
     c.receivers.push_back({{0.0, 0.0, z}, rectangleSolidAngle(side, side, z)});
   }
   c.strategy = Strategy::solidAngle;
@@ -343,11 +350,13 @@ struct Tally {
   std::uint32_t wrong = 0;
   std::uint32_t strategyWrong = 0;
   std::uint32_t strategyChecked = 0;
+  double lowestPdf = std::numeric_limits<double>::infinity();
+  double highestPdf = 0.0;
 };
 
 bool strategyHolds(Case const& c, Receiver const& receiver, gman::EmitterSample const& s, Vec const& drawn) {
   if (c.strategy == Strategy::solidAngle) {
-    return std::fabs(static_cast<double>(s.pdf) * receiver.solidAngle - 1.0) <= kStrategyTolerance;
+    return std::fabs(static_cast<double>(s.pdf) * receiver.solidAngle - 1.0) <= kSolidAnglePdfTolerance;
   }
   const auto normal = c.normalAt(drawn);
   const auto wi = Vec{s.wi.getX(), s.wi.getY(), s.wi.getZ()};
@@ -357,7 +366,7 @@ bool strategyHolds(Case const& c, Receiver const& receiver, gman::EmitterSample 
   }
   const auto distance = static_cast<double>(s.distance);
   const auto density = distance * distance / (c.area * cosine);
-  return std::fabs(static_cast<double>(s.pdf) - density) <= kStrategyTolerance * density;
+  return std::fabs(static_cast<double>(s.pdf) - density) <= kAreaDensityTolerance * density;
 }
 
 Tally drawFrom(Case const& c, Receiver const& receiver, std::uint32_t dim) {
@@ -374,6 +383,8 @@ Tally drawFrom(Case const& c, Receiver const& receiver, std::uint32_t dim) {
                            receiver.point.y + static_cast<double>(s.distance) * s.wi.getY(),
                            receiver.point.z + static_cast<double>(s.distance) * s.wi.getZ()};
     ++tally.strategyChecked;
+    tally.lowestPdf = std::fmin(tally.lowestPdf, static_cast<double>(s.pdf));
+    tally.highestPdf = std::fmax(tally.highestPdf, static_cast<double>(s.pdf));
     if (!strategyHolds(c, receiver, s, drawn)) {
       ++tally.strategyWrong;
     }
@@ -395,8 +406,8 @@ Tally drawFrom(Case const& c, Receiver const& receiver, std::uint32_t dim) {
     }
     tally.expectedWhite += expected == Expected::white ? 1u : 0u;
     tally.expectedBlack += expected == Expected::black ? 1u : 0u;
-    const auto read = (expected == Expected::white) ? isWhiteWalk : isBlackWalk;
-    if (!read) {
+    const auto matches = (expected == Expected::white) ? isWhiteWalk : isBlackWalk;
+    if (!matches) {
       ++tally.wrong;
     }
   }
@@ -414,10 +425,15 @@ void runCase(Case const& c, std::uint32_t dim) {
                 tally.black, tally.excluded);
     check(tally.accepted > 0, label + ": a draw is accepted");
     check(tally.strategyWrong == 0, label + ": every draw's pdf matches its strategy");
+    if (c.strategy == Strategy::solidAngle) {
+      const auto spread = (tally.highestPdf - tally.lowestPdf) / tally.lowestPdf;
+      check(spread <= kSolidAnglePdfTolerance, label + ": every accepted draw has one pdf within 1e-5");
+    }
     check(tally.wrong == 0, label + ": every walk's v is its expected colour");
     if (c.bothClasses) {
       check(tally.expectedBlack > 0, label + ": a draw on the far square crosses the near square");
-      check(tally.expectedWhite > 0, label + ": a draw has a segment to the receiving point clear of the near square");
+      check(tally.expectedWhite > 0,
+            label + ": a draw has a segment to the receiving point that misses the near square");
     }
   }
 }

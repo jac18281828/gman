@@ -1,6 +1,6 @@
 ## The scene of arealight_farcard.rib with an opaque black disk of radius 0.2 parallel to the emitter and 0.001
 ## in front of it toward the card. The blocker lies outside the emitter's AttributeBegin and AttributeEnd, so it
-## is no second emitter. The card reads black. The block ends on a Sphere, here outside the frame, so a
+## is no second emitter. The card is black. The block ends on a Sphere, here outside the frame, so a
 ## mis-parsed parameter list desyncs it. Not third-party.
 Display "arealight_farcard_blocked.tif" "file" "rgb"
 Format 32 32 1

@@ -1,7 +1,7 @@
 ## A white matte card at world z 0 lit head-on by a small disk emitter 0.1 behind the camera plane, a
 ## receiver far from an emitter whose coordinates are small. The disk is turned to face the card. On the
-## axis the card reads 2000 * 0.1^2 / (5.1^2 + 0.1^2) = 0.7686. The card fills the frame. The block ends on a
-## Sphere, here outside the frame, so a mis-parsed parameter list desyncs it. Not third-party.
+## axis the card's value is 2000 * 0.1^2 / (5.1^2 + 0.1^2) = 0.7686. The card fills the frame. The block ends
+## on a Sphere, here outside the frame, so a mis-parsed parameter list desyncs it. Not third-party.
 Display "arealight_farcard.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 2 2

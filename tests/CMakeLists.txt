@@ -4744,8 +4744,8 @@ add_test(NAME emitterprecision COMMAND gman_emitterprecision)
 set_tests_properties(emitterprecision PROPERTIES
   LABELS unit)
 
-# The shadowTarget of a gman::sample area draw lies clear of its emitter's own
-# surface: a gman::shadowWalk from a receiving point 5 or 50 from a small disk,
+# The shadowTarget of a gman::sample area draw lies off the surface of its
+# emitter: a gman::shadowWalk from a receiving point 5 or 50 from a small disk,
 # sphere, hemisphere zone or polygon mesh, or beside a disk 50 away, meets no
 # part of the emitter, by area and by solid angle. A blocker still shadows: an
 # opaque square 1e-3 in front of the emitter, and one square of a two-square
@@ -5151,11 +5151,11 @@ endif()
 
 # tests/rib/arealight_farcard.rib lights a white card from 5.1 away with a disk
 # of radius 0.1 whose camera-space coordinates are far below the card's: under
-# gmanpathtracer and under gmanraytracer the card's centre reads the closed form
-# L r^2 / (d^2 + r^2) = 0.7686 within 2%. arealight_farcard_blocked.rib puts an
-# opaque disk 0.001 in front of the emitter and the centre reads black. One
-# add_test per renderer flag, each in its own working directory. See
-# tests/arealightfarcard_test.cpp.
+# gmanpathtracer and under gmanraytracer the mean at the card's centre is the
+# closed form L r^2 / (d^2 + r^2) = 0.7686 within 2%.
+# arealight_farcard_blocked.rib puts an opaque disk 0.001 in front of the
+# emitter. The mean at the centre is black. One add_test per renderer flag, each
+# in its working directory. See tests/arealightfarcard_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_arealightfarcard arealightfarcard_test.cpp)
   target_link_libraries(gman_arealightfarcard PRIVATE gman TIFF::TIFF)

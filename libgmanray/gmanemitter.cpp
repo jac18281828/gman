@@ -1071,9 +1071,8 @@ RtFloat largestCoordinate(GMANPoint const& a) {
 // The end point of an area draw's shadow walk: drawPoint displaced along
 // drawNormal to the side that faces p, by the clearance of the largest
 // absolute coordinate among p, drawPoint and emitter's shape. The rounding
-// error of a walk grows with the largest coordinate it touches, so a distance
-// keyed on the emitter alone leaves the end point inside that error from a
-// distant p. toP is the unit direction from drawPoint to p.
+// error of a walk grows with the largest coordinate it touches, and the
+// clearance exceeds it. toP is the unit direction from drawPoint to p.
 GMANPoint clearedShadowTarget(Emitter const& emitter, GMANPoint const& p, GMANPoint const& drawPoint,
                               GMANVector const& drawNormal, GMANVector const& toP) {
   const auto magnitude = GMANMax(largestCoordinate(p), largestCoordinate(drawPoint), emitter.shape->getMagnitude());

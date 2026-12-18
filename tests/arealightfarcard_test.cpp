@@ -21,16 +21,17 @@
 /*
  * tests/rib/arealight_farcard.rib lights a white matte card head-on with a
  * small disk emitter whose coordinates sit far below the card's. Under
- * gmanraytracer and under gmanpathtracer alike the centre of the card reads
- * the closed form L r^2 / (d^2 + r^2) of an on-axis disk, within 2%.
+ * gmanraytracer and under gmanpathtracer alike the mean over the centre of the
+ * card is the closed form L r^2 / (d^2 + r^2) of an on-axis disk, within 2%.
  * tests/rib/arealight_farcard_blocked.rib puts an opaque disk 0.001 in front
- * of the emitter, and the centre reads black.
+ * of the emitter. The mean over the centre is black.
  */
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 
 #include "check.h"
@@ -72,8 +73,8 @@ ChannelMeans centreMeans(GmanImage const& image) {
   return {red / count, green / count, blue / count};
 }
 
-bool readCentre(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
-                std::string const& stem, ChannelMeans& means) {
+std::optional<ChannelMeans> readCentre(std::string const& gman, std::string const& rendererFlag,
+                                       std::string const& ribDir, std::string const& stem) {
   const auto tifPath = stem + ".tif";
   std::remove(tifPath.c_str());
 
@@ -85,12 +86,12 @@ bool readCentre(std::string const& gman, std::string const& rendererFlag, std::s
   const auto sized = image.ok && image.width == kResolution && image.height == kResolution;
   check(sized, stem + ".tif is written at 32 x 32");
   if (!sized) {
-    return false;
+    return std::nullopt;
   }
-  means = centreMeans(image);
+  const auto means = centreMeans(image);
   std::printf("%s %s centre 16 x 16 mean (8-bit): red %.3f green %.3f blue %.3f\n", rendererFlag.c_str(), stem.c_str(),
               means.red, means.green, means.blue);
-  return true;
+  return means;
 }
 
 } // namespace
@@ -100,28 +101,31 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer-flag> <tests/rib dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const rendererFlag = argv[2];
-  std::string const ribDir = argv[3];
+  const auto gman = std::string(argv[1]);
+  const auto rendererFlag = std::string(argv[2]);
+  const auto ribDir = std::string(argv[3]);
 
   constexpr double closedForm = kIntensity * kRadius * kRadius / (kDistance * kDistance + kRadius * kRadius);
   constexpr double expected = closedForm * kEightBitSteps;
 
-  auto card = ChannelMeans();
-  if (readCentre(gman, rendererFlag, ribDir, "arealight_farcard", card)) {
-    check(std::fabs(card.red - expected) <= kCardTolerance * expected,
-          rendererFlag + ": the card's red reads the closed form within 2%");
-    check(std::fabs(card.green - expected) <= kCardTolerance * expected,
-          rendererFlag + ": the card's green reads the closed form within 2%");
-    check(std::fabs(card.blue - expected) <= kCardTolerance * expected,
-          rendererFlag + ": the card's blue reads the closed form within 2%");
+  const auto card = readCentre(gman, rendererFlag, ribDir, "arealight_farcard");
+  if (card) {
+    check(std::fabs(card->red - expected) <= kCardTolerance * expected,
+          rendererFlag + ": the card's red is within 2% of the closed form");
+    check(std::fabs(card->green - expected) <= kCardTolerance * expected,
+          rendererFlag + ": the card's green is within 2% of the closed form");
+    check(std::fabs(card->blue - expected) <= kCardTolerance * expected,
+          rendererFlag + ": the card's blue is within 2% of the closed form");
   }
 
-  auto blocked = ChannelMeans();
-  if (readCentre(gman, rendererFlag, ribDir, "arealight_farcard_blocked", blocked)) {
-    check(blocked.red < kBlockedFraction * expected, rendererFlag + ": a blocker before the emitter darkens red");
-    check(blocked.green < kBlockedFraction * expected, rendererFlag + ": a blocker before the emitter darkens green");
-    check(blocked.blue < kBlockedFraction * expected, rendererFlag + ": a blocker before the emitter darkens blue");
+  const auto blocked = readCentre(gman, rendererFlag, ribDir, "arealight_farcard_blocked");
+  if (blocked) {
+    check(blocked->red < kBlockedFraction * expected,
+          rendererFlag + ": with a blocker before the emitter, red is below 1% of the card's");
+    check(blocked->green < kBlockedFraction * expected,
+          rendererFlag + ": with a blocker before the emitter, green is below 1% of the card's");
+    check(blocked->blue < kBlockedFraction * expected,
+          rendererFlag + ": with a blocker before the emitter, blue is below 1% of the card's");
   }
 
   return checkSummary(
