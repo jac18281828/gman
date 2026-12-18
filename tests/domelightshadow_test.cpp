@@ -169,6 +169,8 @@ constexpr RtFloat kPassReflectance = 0.5f;
 constexpr double kPassLeastDifference = 1e-4;
 
 const auto kUp = GMANVector(0.0f, 1.0f, 0.0f);
+const auto kUpNormal = GMANNormal(0.0f, 1.0f, 0.0f);
+const auto kTiltedNormal = GMANNormal(0.9805807f, 0.1961161f, 0.0f);
 
 constexpr char const* kRenderLog = "domelightshadow_render.log";
 constexpr char const* kUnsupportedWarning =
@@ -532,45 +534,48 @@ bool startsAtItsFade(GMANPoint const& origin, GMANVector const& towardLight, GMA
   return true;
 }
 
-void checkShade() {
+void checkShadeLeg(std::uint32_t rays, bool withOrigin, GMANNormal const& shading, char const* normalName) {
   const auto dome = domeLight();
   const auto look = matteAppearance(0.0f, 1.0f, kReflectance, {&dome});
   const auto lit = GMANColor(kReflectance * kRadianceRed, kReflectance * kRadianceGreen, kReflectance * kRadianceBlue);
   const auto shadowOrigin = GMANPoint(0.0f, 0.1f, 0.0f);
-  const auto cameraToWorld = GMANMatrix4();
-
-  for (auto const rays : {kStubRays, std::uint32_t{0}}) {
-    for (auto const withOrigin : {false, true}) {
-      const auto stub = StubOccluder(rays);
-      auto point = gman::SurfacePoint();
-      point.N = GMANNormal(0.0f, 1.0f, 0.0f);
-      point.Ng = point.N;
-      point.I = GMANVector(0.0f, -1.0f, 0.0f);
-      if (withOrigin) {
-        point.shadowOrigin = shadowOrigin;
-      }
-      const auto shading = gman::shade(look, point, cameraToWorld, &stub, nullptr, nullptr, nullptr);
-      const auto label =
-          std::to_string(rays) + " dome light samples " + (withOrigin ? "with" : "without") + " a shadow origin";
-      if (rays == 0) {
-        check(colorNear(shading.Ci, lit, kFloatTolerance), "shade, " + label + ": the matte colour is Kd Cs L");
-        check(stub.calls == 0, "shade, " + label + ": the occluder is not called");
-        continue;
-      }
-      check(colorNear(shading.Ci, GMANColor(0.0f, 0.0f, 0.0f), kFloatTolerance),
-            "shade, " + label + ": a black transmission gives black");
-      check(stub.calls == rays && stub.infinite, "shade, " + label + ": one transmission per direction, at infinity");
-      auto routed = stub.origins.size() == stub.directions.size();
-      for (auto i = std::size_t{0}; routed && i < stub.origins.size(); ++i) {
-        if (withOrigin) {
-          routed = startsAtItsFade(stub.origins[i], stub.directions[i], point.P, shadowOrigin);
-        } else {
-          routed = stub.origins[i].getY() == 0.0f;
-        }
-      }
-      check(routed, "shade, " + label + ": every direction starts at the origin its fade selects");
+  const auto stub = StubOccluder(rays);
+  auto point = gman::SurfacePoint();
+  point.N = shading;
+  point.Ng = kUpNormal;
+  point.I = GMANVector(0.0f, -1.0f, 0.0f);
+  if (withOrigin) {
+    point.shadowOrigin = shadowOrigin;
+  }
+  const auto result = gman::shade(look, point, GMANMatrix4(), &stub, nullptr, nullptr, nullptr);
+  const auto label = std::to_string(rays) + " dome light samples " + (withOrigin ? "with" : "without") +
+                     " a shadow origin, " + normalName;
+  if (rays == 0) {
+    check(colorNear(result.Ci, lit, kFloatTolerance), "shade, " + label + ": the matte colour is Kd Cs L");
+    check(stub.calls == 0, "shade, " + label + ": the occluder is not called");
+    return;
+  }
+  check(colorNear(result.Ci, GMANColor(0.0f, 0.0f, 0.0f), kFloatTolerance),
+        "shade, " + label + ": a black transmission gives black");
+  check(stub.calls == rays && stub.infinite, "shade, " + label + ": one transmission per direction, at infinity");
+  auto routed = stub.origins.size() == stub.directions.size();
+  for (auto i = std::size_t{0}; routed && i < stub.origins.size(); ++i) {
+    if (withOrigin) {
+      routed = startsAtItsFade(stub.origins[i], stub.directions[i], point.P, shadowOrigin);
+    } else {
+      routed = stub.origins[i].getY() == 0.0f;
     }
   }
+  check(routed, "shade, " + label + ": every direction starts at the origin its fade selects");
+}
+
+void checkShade() {
+  for (auto const rays : {kStubRays, std::uint32_t{0}}) {
+    for (auto const withOrigin : {false, true}) {
+      checkShadeLeg(rays, withOrigin, kUpNormal, "an upright shading normal");
+    }
+  }
+  checkShadeLeg(kStubRays, true, kTiltedNormal, "a tilted shading normal");
 }
 
 void checkRadiositySolver() {
