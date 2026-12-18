@@ -34,7 +34,8 @@ groups.txt holds one group per line, its scenes in order.
 Exit status: 0 when every run passes, 1 when a run fails, 2 on a usage or
 configuration error.
 
-Example, from the repository root, after building gman with the debug preset:
+Example, from the repository root, after building gman with the debug preset and
+-DGMAN_WITH_EXR=ON, which the EXR scenes need:
 
     python3 tests/memoryrig/memoryrig.py --gman build-debug/gman --tool asan \\
         --renderer zbuffer --scratch build/rig

@@ -180,9 +180,11 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
   `tests/memoryrig/memoryrig.py` per renderer under ASan with UBSan and under
   valgrind. Every `tests/rib` scene exits 0 with no report unless
   `tests/memoryrig/expected.txt` says otherwise: a new refusal fixture adds its
-  line there, and a scene over 60 s under valgrind in CI adds a valgrind skip
-  with its time. The C API and RIB writer tests run under the sanitizers by
-  name in the same workflow. Run the rig locally on a `debug` build:
+  line there, and a scene that runs over 60 s under valgrind gets a valgrind
+  skip, with its time, when its manifest line is written; the rig itself ends
+  a run only at 600 s. The C API and RIB writer tests run under the
+  sanitizers by name in the same workflow. Run the rig locally on a `debug`
+  build configured with `-DGMAN_WITH_EXR=ON`:
 
   ```sh
   python3 tests/memoryrig/memoryrig.py --gman build-debug/gman --tool asan \
