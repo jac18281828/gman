@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  *
- * Copyright (c) 2026 Beehtrix <walkin_danger@hotmail.com>
+ * Copyright (c) 2026 John Cairns <john@2ad.com>
  */
 /*
  * This library is free software; you can redistribute it and/or
@@ -78,10 +78,10 @@ int main(int argc, char* argv[]) {
   const auto prior = GMANErrorHandler;
   GMANErrorHandler = recordingErrorHandler;
 
-  RecordingRenderMan renderMan;
+  auto renderMan = RecordingRenderMan();
   auto threw = false;
   try {
-    GMANRIBParse parser(renderMan, rib.c_str());
+    auto parser = GMANRIBParse(renderMan, rib.c_str());
     parser.parse();
   } catch (GMANError const&) {
     threw = true;
@@ -91,7 +91,7 @@ int main(int argc, char* argv[]) {
 
   check(!threw, "straystring.rib: the parse does not throw");
   const auto reports = recorded.size();
-  check(reports == 2, "straystring.rib: RiErrorHandler sees exactly two reports, one per stray string");
+  check(reports == 2, "straystring.rib: RiErrorHandler receives exactly two reports, one per stray string");
   if (reports == 2) {
     for (auto const& report : recorded) {
       check(report.code == RIE_SYNTAX, "straystring.rib: each report is RIE_SYNTAX");
