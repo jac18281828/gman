@@ -375,7 +375,7 @@ jobs:
           $system32 = Join-Path $env:SystemRoot 'System32'
           $shadows = @(Get-ChildItem -LiteralPath (Join-Path $root 'bin') -File | Where-Object { Test-Path -LiteralPath (Join-Path $system32 $_.Name) } | ForEach-Object { $_.Name })
           if ($shadows.Count -gt 0) { Fail ('bin holds files System32 also holds: ' + ($shadows -join ', ')) }
-          foreach ($licence in 'COPYING', 'tiff.txt', 'libjpeg-turbo.txt', 'libpng.txt', 'zlib.txt') {
+          foreach ($licence in 'COPYING', 'tiff.txt', 'liblzma.txt', 'libjpeg-turbo.txt', 'libpng.txt', 'zlib.txt') {
             if (-not (Test-FileHasContent (Join-Path $root "licenses\$licence"))) { Fail "licenses\$licence is missing or empty" }
           }
           Say "verified $name"
