@@ -143,7 +143,7 @@ bool printsNoRadiosityWarning(std::string const& output) {
 }
 
 bool writeRadiosityFrame(std::string const& card) {
-  std::ofstream out(kFrame);
+  auto out = std::ofstream(kFrame);
   out << kRadiosityOption << "ReadArchive \"" << card << "\"\n";
   return static_cast<bool>(out);
 }
