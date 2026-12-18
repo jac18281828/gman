@@ -6260,6 +6260,17 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# gman::PolygonColors::at answers empty, never reads past its values, when the spread is none, a
+# constant has no value, or a face or point lies past the last value; an in-range lookup answers its
+# value. See tests/polygoncolorsat_test.cpp.
+add_executable(gman_polygoncolorsat polygoncolorsat_test.cpp)
+target_link_libraries(gman_polygoncolorsat PRIVATE gman)
+
+add_test(NAME polygoncolorsat COMMAND gman_polygoncolorsat)
+set_tests_properties(polygoncolorsat PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # A primitive's own "Cs" and "Os" ride a GMANHit and its gman::SurfacePoint: hitSurfacePoint
 # copies both, empty where the hit's are, and shade, albedo, bsdf and opacity read the point's
 # colour when it is set and the appearance's otherwise. See tests/primitivecolorhit_test.cpp.

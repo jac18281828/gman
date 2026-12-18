@@ -189,10 +189,19 @@ std::optional<GMANColor> PolygonColors::at(std::size_t face, std::size_t point) 
   case Spread::none:
     return std::nullopt;
   case Spread::constant:
+    if (values.empty()) {
+      return std::nullopt;
+    }
     return values.front();
   case Spread::uniform:
+    if (face >= values.size()) {
+      return std::nullopt;
+    }
     return values[face];
   case Spread::point:
+    if (point >= values.size()) {
+      return std::nullopt;
+    }
     return values[point];
   }
   return std::nullopt;

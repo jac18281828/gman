@@ -104,7 +104,9 @@ struct GMAN_EXPORT PolygonColors {
   // face index (GMANPolygonMesh::face), point the index into the mesh's
   // points(), never the point's slot within its face. A constant value
   // answers every face and point, a uniform value its face and a per-point
-  // value its point.
+  // value its point. Empty when the spread is none and when the value the
+  // spread would read lies outside values: a constant with no value, a face
+  // or point past the last value.
   std::optional<GMANColor> at(std::size_t face, std::size_t point) const;
 };
 
