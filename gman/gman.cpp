@@ -42,7 +42,30 @@
 #include "gmanribparse.h"
 #include "ri.h"
 
+#ifdef _WIN32
+#include <cstdio>
+
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 namespace {
+
+// On Windows the C runtime opens stdout and stderr in text mode, which writes
+// every LF as CR LF. This puts both in binary mode, so every platform writes
+// the same bytes. A stream with no file descriptor is left as it is.
+void writeLineFeedsOnly() {
+#ifdef _WIN32
+  auto const useBinaryMode = [](std::FILE* stream) {
+    const auto descriptor = _fileno(stream);
+    if (descriptor >= 0) {
+      _setmode(descriptor, _O_BINARY);
+    }
+  };
+  useBinaryMode(stdout);
+  useBinaryMode(stderr);
+#endif
+}
 
 // A path of four or more characters whose fourth-from-last character is
 // '.' has those four characters replaced with ".log"; every other path
@@ -104,6 +127,7 @@ void printThrown(GMANError const& error) {
 } // namespace
 
 int main(int argc, char* argv[]) {
+  writeLineFeedsOnly();
   const auto arguments = std::vector<std::string>(argv, argv + argc);
   auto const parsed = gman::parseCommandLine(arguments, versionText);
   if (auto const* const leave = std::get_if<gman::CommandLineExit>(&parsed)) {
