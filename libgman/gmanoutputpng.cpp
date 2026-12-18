@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <climits>
 #include <csetjmp>
 #include <cstddef>
 #include <cstdint>
@@ -182,7 +183,7 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
                                        : PNG_COLOR_TYPE_RGB_ALPHA;
 
   // One row of rowStride per scanline -- yres of them, not xres.
-  const auto rowStride = static_cast<std::size_t>(xres) * channelsOf(colorType) * (bitsPerSample / 8);
+  const auto rowStride = static_cast<std::size_t>(xres) * channelsOf(colorType) * (bitsPerSample / CHAR_BIT);
   auto image_data = std::vector<png_byte>(rowStride * yres);
   auto row_pointers = std::vector<png_bytep>(yres);
 

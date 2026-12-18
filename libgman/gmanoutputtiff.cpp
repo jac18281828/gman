@@ -22,6 +22,7 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -86,7 +87,7 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
   writer.setSoftware(softwareTag());
 
   // length in memory of one row of pixels in the image
-  const auto bytesPerSample = (std::size_t)bits / 8;
+  const auto bytesPerSample = static_cast<std::size_t>(bits) / CHAR_BIT;
   const auto linebytes = (std::size_t)samplesperpixel * (std::size_t)xres * bytesPerSample;
   auto buf = std::vector<unsigned char>();
   if (writer.scanlineSize() == linebytes) {
