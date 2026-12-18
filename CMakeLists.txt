@@ -591,7 +591,7 @@ endif()
 
 # On Windows the executable, the three libraries and every plugin form one
 # runtime dependency set, whose rule below installs the DLLs they import. The
-# argument is empty elsewhere, so no other platform's install script changes.
+# argument is empty elsewhere, so only Windows forms the set.
 if(WIN32)
   set(GMAN_RUNTIME_DEPENDENCY_SET_ARGUMENT
     RUNTIME_DEPENDENCY_SET gman_runtime_dependencies)
@@ -632,13 +632,14 @@ if(GMAN_BUILD_PATHTRACER)
 endif()
 
 # The DLLs the set imports, vcpkg's among them, install into the bin directory.
-# The API sets and every DLL found under System32 stay out, since Windows
+# The API sets and every DLL found under System32 are excluded, since Windows
 # supplies them. The DLLs a built binary imports sit beside it in its build
-# folder, which the directory list names. dumpbin is found through CMake's own
-# search order, so the install needs no Developer shell. Policy CMP0207 sets the
-# scan to normalize paths to forward slashes before matching; left unset, the
-# install script prints a policy warning for every path. The System32 expression
-# matches both separators.
+# folder, which the directory list names. dumpbin is found through CMake's
+# search order, so the install needs no Developer shell. CMake 4.3 and later
+# have policy CMP0207, which sets the scan to normalize paths to forward
+# slashes before matching; left unset, the install script prints a policy
+# warning for every path. Earlier releases have no such policy, so the System32
+# expression matches both separators.
 if(WIN32)
   if(POLICY CMP0207)
     cmake_policy(SET CMP0207 NEW)

@@ -487,8 +487,8 @@ rights (CMake's default prefix, `C:\Program Files\gman`, does). Its `bin\` holds
 `gman.dll`, `gman_ray.dll`, `gman_raster.dll`, every plugin as `<name>.dll` and the vcpkg DLLs they
 import. With vcpkg's libpng and libjpeg-turbo, the PNG and JPEG drivers build with no further
 option. For clang-cl, use the `windows-clang-cl` preset in both `cmake` commands that name a preset;
-its build folder is `build-windows-clang-cl\Release\`, and `cmake --install` takes
-`build-windows-clang-cl`.
+its build folder is `build-windows-clang-cl\Release\`, and `build-windows-clang-cl` is the folder
+`cmake --install` is given.
 
 ### Run
 
@@ -510,5 +510,6 @@ option names match in any case, so `-r gmanraytracer`, `/r:gmanraytracer`, `/rad
 `gman` loads each plugin, `<name>.dll`, from the folder that holds `gman.exe`, whatever the working
 directory. `-r gmanraytracer` loads `gmanraytracer.dll` and `Surface "matte"` loads `matte.dll`. A
 shader built in-tree, as in [Write a shader](#write-a-shader), lands in `build-windows\Release\`.
-The install rules install only the targets the root `CMakeLists.txt` names, so `Surface "myshader"`
-loads `myshader.dll` when the `gman.exe` beside it in that folder runs.
+The install rules install only the targets the root `CMakeLists.txt`'s `install(TARGETS …)` calls
+name, so `Surface "myshader"` loads `myshader.dll` when the `gman.exe` beside it in that folder
+runs.
