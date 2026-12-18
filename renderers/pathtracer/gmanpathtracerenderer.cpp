@@ -197,8 +197,6 @@ bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
 }
 
-bool colorBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() == 0.0f && c.getBlue() == 0.0f; }
-
 bool colorsBitwiseEqual(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
@@ -476,12 +474,12 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
 
   const auto uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
   const auto es = gman::sample(emitters[chosen], hit.point, uv.u1, uv.u2);
-  if (!(es.pdf > 0.0f) || colorBlack(es.Cl)) {
+  if (!(es.pdf > 0.0f) || gman::isBlack(es.Cl)) {
     return kBlack;
   }
 
   const auto f = closure.eval(wo, es.wi) * gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi);
-  if (colorBlack(f)) {
+  if (gman::isBlack(f)) {
     return kBlack;
   }
 

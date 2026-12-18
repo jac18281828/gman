@@ -54,14 +54,14 @@ public:
   GMANColorBase() = default; // default constructor
 
   // set each of the color values on construction
-  GMANColorBase(SampleType rval, SampleType gval, SampleType bval) {
+  constexpr GMANColorBase(SampleType rval, SampleType gval, SampleType bval) {
 
     r = rval;
     g = gval;
     b = bval;
   };
 
-  GMANColorBase(SampleType sval) { r = g = b = sval; };
+  constexpr GMANColorBase(SampleType sval) { r = g = b = sval; };
 
   // Copy, move and destruction are the implicit ones. Spelling them out cost
   // the class its triviality, and a class non-trivial for the purposes of
@@ -70,9 +70,9 @@ public:
   // less comparison for use by MSVC templates
   bool operator<(const GMANColorBase& c) const { return ((r < c.r) && (g < c.g) && (b < c.b)); }
 
-  inline SampleType getRed() const { return r; };
-  inline SampleType getGreen() const { return g; };
-  inline SampleType getBlue() const { return b; };
+  constexpr SampleType getRed() const { return r; };
+  constexpr SampleType getGreen() const { return g; };
+  constexpr SampleType getBlue() const { return b; };
 
   RtVoid setRed(SampleType) = delete;
   RtVoid setGreen(SampleType) = delete;
@@ -97,18 +97,18 @@ template <class ColorObj, class AlphaObj> struct GMANCombineBase {
 // default color type
 class GMANColor : public GMANColorBase<GMANColorSample> {
 public:
-  GMANColor() : GMANColorBase<GMANColorSample>() {}; // default constructor
+  constexpr GMANColor() : GMANColorBase<GMANColorSample>() {}; // default constructor
 
   // set each of the color values on construction
-  GMANColor(GMANColorSample rval, GMANColorSample gval, GMANColorSample bval)
+  constexpr GMANColor(GMANColorSample rval, GMANColorSample gval, GMANColorSample bval)
       : GMANColorBase<GMANColorSample>(rval, gval, bval) {
 
         };
 
   // set each color value with one value
-  GMANColor(GMANColorSample sval) : GMANColorBase<GMANColorSample>(sval) {};
+  constexpr GMANColor(GMANColorSample sval) : GMANColorBase<GMANColorSample>(sval) {};
 
-  GMANColor(GMANByte rval, GMANByte gval, GMANByte bval)
+  constexpr GMANColor(GMANByte rval, GMANByte gval, GMANByte bval)
       : GMANColorBase<GMANColorSample>((GMANColorSample)rval / GMAN_BYTEMAX, (GMANColorSample)gval / GMAN_BYTEMAX,
                                        (GMANColorSample)bval / GMAN_BYTEMAX) {}
 };
@@ -131,6 +131,22 @@ public:
       : GMANColorBase<GMANColorSample>((GMANColorSample)rval / GMAN_BYTEMAX, (GMANColorSample)gval / GMAN_BYTEMAX,
                                        (GMANColorSample)bval / GMAN_BYTEMAX) {}
 };
+
+namespace gman {
+
+/// Every channel 0.
+constexpr GMANColor kBlack(GMANColorSample{0});
+
+/// Every channel 1.
+constexpr GMANColor kWhite(GMANColorSample{1});
+
+/// True when every channel is exactly 0.
+constexpr bool isBlack(GMANColor const& color) {
+  return color.getRed() == GMANColorSample{0} && color.getGreen() == GMANColorSample{0} &&
+         color.getBlue() == GMANColorSample{0};
+}
+
+} // namespace gman
 
 template <class T>
 concept GMANColorValue = std::is_same_v<T, GMANColor> || std::is_same_v<T, GMANAlpha>;

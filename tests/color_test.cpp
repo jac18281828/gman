@@ -23,6 +23,9 @@
  * and product, the scalar product on either side and the scalar quotient, each
  * against hand-computed values on three distinct channels, the operands left
  * unchanged, and the sum of a colour with an alpha rejected at compile time.
+ * gman::kBlack and gman::kWhite are usable in constant expressions with
+ * channels 0 and 1, and gman::isBlack is true for the first and false for the
+ * second.
  */
 
 #include <string>
@@ -41,6 +44,15 @@ static_assert(Addable<GMANColor, GMANColor>);
 static_assert(Addable<GMANAlpha, GMANAlpha>);
 static_assert(!Addable<GMANColor, GMANAlpha>);
 static_assert(!Addable<GMANAlpha, GMANColor>);
+
+static_assert(gman::kBlack.getRed() == 0 && gman::kBlack.getGreen() == 0 && gman::kBlack.getBlue() == 0);
+static_assert(gman::kWhite.getRed() == 1 && gman::kWhite.getGreen() == 1 && gman::kWhite.getBlue() == 1);
+static_assert(gman::isBlack(gman::kBlack));
+static_assert(gman::isBlack(GMANColor()));
+static_assert(!gman::isBlack(gman::kWhite));
+static_assert(!gman::isBlack(GMANColor(RtFloat{0}, RtFloat{0}, RtFloat{1})));
+static_assert(!gman::isBlack(GMANColor(RtFloat{0}, RtFloat{1}, RtFloat{0})));
+static_assert(!gman::isBlack(GMANColor(RtFloat{1}, RtFloat{0}, RtFloat{0})));
 
 template <class T> bool channelsAre(T const& c, RtFloat r, RtFloat g, RtFloat b) {
   return c.getRed() == r && c.getGreen() == g && c.getBlue() == b;

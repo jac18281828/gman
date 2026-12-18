@@ -62,10 +62,6 @@ GMANColor clampColor(GMANColor const& color) {
 
 RtFloat channelMean(GMANColor const& color) { return (color.getRed() + color.getGreen() + color.getBlue()) / 3.0f; }
 
-bool isBlack(GMANColor const& color) {
-  return color.getRed() == 0.0f && color.getGreen() == 0.0f && color.getBlue() == 0.0f;
-}
-
 // A NaN, and anything at or below it, fails the comparison and maps to
 // BSDF::kMinGGXAlpha; anything above 1 maps to 1.
 RtFloat clampAlpha(RtFloat alpha) {

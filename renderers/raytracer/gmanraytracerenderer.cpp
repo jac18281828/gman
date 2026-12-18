@@ -98,8 +98,6 @@ struct PassIrradiance {
   }
 };
 
-bool colorBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() == 0.0f && c.getBlue() == 0.0f; }
-
 bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
 }
@@ -113,7 +111,7 @@ bool colorFinite(GMANColor const& c) {
 // Empty when the density is not positive and finite, the radiance is black or
 // the colour is not finite.
 std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint const& P, std::uint32_t drawCount) {
-  if (!(es.pdf > 0.0f && std::isfinite(es.pdf)) || colorBlack(es.Cl)) {
+  if (!(es.pdf > 0.0f && std::isfinite(es.pdf)) || gman::isBlack(es.Cl)) {
     return std::nullopt;
   }
   const auto toTarget = GMANVector(P, es.shadowTarget);

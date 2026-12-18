@@ -73,8 +73,6 @@ GMANColor::ColorSampleType blockedIfNotFinite(GMANColor::ColorSampleType v) {
   return std::isfinite(v) ? v : (GMANColor::ColorSampleType)0.0;
 }
 
-bool colorBlack(GMANColor const& c) { return c.getRed() == 0.0f && c.getGreen() == 0.0f && c.getBlue() == 0.0f; }
-
 } // namespace
 
 namespace gman {
@@ -144,7 +142,7 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
           blockerTransmittance(shadowRay, hit, hitPrimitive->getAppearance(), cameraToWorld, textureCache, mode);
       result.v = result.v * blocker.transmittance;
       result.p = result.p * (GMANColor(1) - blocker.coverage);
-      if (colorBlack(result.v)) {
+      if (isBlack(result.v)) {
         return result;
       }
     }
