@@ -245,6 +245,9 @@ void testExactEdge() {
   check(hitsAt(upperLeft, onDiagonal, kSquareDistance),
         "a ray on the shared diagonal hits the upper triangle at t == 5");
 
+  const auto throughApex = GMANRay(GMANPoint(1.0, 1.0, 0.0), alongZ);
+  check(hitsAt(lowerRight, throughApex, kSquareDistance), "a ray through the lower triangle's apex vertex hits it");
+
   const auto onLoneEdge = GMANRay(GMANPoint(1.0, 0.0, 0.0), alongZ);
   check(hitsAt(lowerRight, onLoneEdge, kSquareDistance), "a ray on the x == 1 edge hits the triangle that owns it");
   auto hit = GMANHit();

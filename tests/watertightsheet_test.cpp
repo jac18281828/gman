@@ -39,13 +39,13 @@
 
 namespace {
 
-constexpr uint32_t kImageSize = 64;
-constexpr uint32_t kOpaque = 255;
+constexpr std::uint32_t kImageSize = 64;
+constexpr std::uint32_t kOpaque = 255;
 
-uint32_t countBelowOpaque(GmanImage const& image) {
-  auto count = uint32_t{0};
-  for (auto y = uint32_t{0}; y < image.height; ++y) {
-    for (auto x = uint32_t{0}; x < image.width; ++x) {
+std::uint32_t countBelowOpaque(GmanImage const& image) {
+  auto count = std::uint32_t{0};
+  for (auto y = std::uint32_t{0}; y < image.height; ++y) {
+    for (auto x = std::uint32_t{0}; x < image.width; ++x) {
       if (TIFFGetA(image.at(x, y)) < kOpaque)
         ++count;
     }
