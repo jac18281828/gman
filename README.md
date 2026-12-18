@@ -1,6 +1,7 @@
 # GMAN — Realistic RenderMan Renderer
 
 [![ci](https://github.com/jac18281828/gman/actions/workflows/ci.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/ci.yml)
+[![platforms](https://github.com/jac18281828/gman/actions/workflows/platforms.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/platforms.yml)
 [![memory](https://github.com/jac18281828/gman/actions/workflows/memory.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/memory.yml)
 [![clang-tidy](https://github.com/jac18281828/gman/actions/workflows/clang-tidy.yml/badge.svg)](https://github.com/jac18281828/gman/actions/workflows/clang-tidy.yml)
 
