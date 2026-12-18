@@ -43,11 +43,13 @@ namespace gman {
 namespace {
 
 constexpr RtFloat kIndexLimit = 0x1p30f;
+constexpr RtFloat kHalf = 0.5f;
 
 // A single opaque black texel: what a missing, unreadable or unsupported
 // file decodes to.
 std::vector<GMANColor> blackTexel() {
-  return std::vector<GMANColor>(1, GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0));
+  return std::vector<GMANColor>(
+      1, GMANColor(static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0)));
 }
 
 // Resolves one axis index against wrap, reporting whether the resolved
@@ -100,12 +102,12 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
 // half-integer means "exactly between two centres" -- what the direct cache
 // assertions in tests/texture_test.cpp pin.
 TexelAxis texelAxis(RtFloat s, RtInt dim, TextureWrap wrap) {
-  auto x = s * (RtFloat)dim - (RtFloat)0.5;
+  auto x = s * static_cast<RtFloat>(dim) - kHalf;
   if (std::fabs(x) >= kIndexLimit) {
     x = texelPastIndexRange(s, x, dim, wrap);
   }
-  auto const index = (RtInt)std::floor(x);
-  return {index, x - (RtFloat)index};
+  const auto whole = std::floor(x);
+  return {static_cast<RtInt>(whole), x - whole};
 }
 
 // Matches a wrap name case-insensitively, the way gmanribparse.cpp's
@@ -173,8 +175,8 @@ bool readNarrowed(TIFFReader const& reader, std::uint16_t bitsPerSample) {
 // host-order uint16 per sample at 16.
 std::vector<unsigned char> scanlineBytes(std::vector<std::uint16_t> const& rgb, std::uint32_t w, std::uint32_t y,
                                          std::uint16_t bitsPerSample) {
-  const auto samples = (std::size_t)w * 3;
-  const auto first = rgb.begin() + (std::size_t)y * samples;
+  const auto samples = static_cast<std::size_t>(w) * 3;
+  const auto first = rgb.begin() + static_cast<std::size_t>(y) * samples;
   if (bitsPerSample == 16) {
     auto row = std::vector<unsigned char>(samples * sizeof(std::uint16_t));
     std::memcpy(row.data(), &*first, row.size());
@@ -277,13 +279,14 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
     warningOnce("texture \"{}\": 16-bit file read at 8 bits", name.c_str());
   }
 
-  width = (RtInt)w;
-  height = (RtInt)h;
-  const auto maxSample = (RtFloat)((1u << bitsPerSample) - 1u);
-  texels.reserve((std::size_t)width * (std::size_t)height);
+  width = static_cast<RtInt>(w);
+  height = static_cast<RtInt>(h);
+  const auto maxSample = static_cast<RtFloat>((1u << bitsPerSample) - 1u);
+  texels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
   for (auto i = std::size_t{0}; i < rgb.size(); i += 3) {
-    texels.push_back(
-        GMANColor((RtFloat)rgb[i + 0] / maxSample, (RtFloat)rgb[i + 1] / maxSample, (RtFloat)rgb[i + 2] / maxSample));
+    texels.push_back(GMANColor(static_cast<RtFloat>(rgb[i + 0]) / maxSample,
+                               static_cast<RtFloat>(rgb[i + 1]) / maxSample,
+                               static_cast<RtFloat>(rgb[i + 2]) / maxSample));
   }
 }
 
@@ -310,7 +313,7 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
   auto iy0 = wrapIndex(y0, height, twrap, yValid0);
   auto iy1 = wrapIndex(y0 + 1, height, twrap, yValid1);
 
-  const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+  const auto black = GMANColor(static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0), static_cast<RtFloat>(0.0));
   auto c00 = (xValid0 && yValid0) ? texel(ix0, iy0) : black;
   auto c10 = (xValid1 && yValid0) ? texel(ix1, iy0) : black;
   auto c01 = (xValid0 && yValid1) ? texel(ix0, iy1) : black;
