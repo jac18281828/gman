@@ -556,7 +556,15 @@ add_library(gman_commandline_module STATIC gman/gmancommandline.cpp)
 target_include_directories(gman_commandline_module PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/gman")
 target_link_libraries(gman_commandline_module PUBLIC gman PRIVATE CLI11::CLI11)
 
+# The gman executable's stdout and stderr setup comes from one source file:
+# gmanstdiowin32.cpp on Windows (_setmode to binary mode) and gmanstdioposix.cpp
+# elsewhere, which does nothing.
 add_executable(gman_cli gman/gman.cpp)
+if(WIN32)
+  target_sources(gman_cli PRIVATE gman/gmanstdiowin32.cpp)
+else()
+  target_sources(gman_cli PRIVATE gman/gmanstdioposix.cpp)
+endif()
 set_target_properties(gman_cli PROPERTIES OUTPUT_NAME gman)
 target_link_libraries(gman_cli PRIVATE gman gman_commandline_module)
 
