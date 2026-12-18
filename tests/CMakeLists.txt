@@ -5236,18 +5236,19 @@ if(GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RAYTRACER)
 endif()
 
 # samples/greycard/greycard_<card>.rib puts three matte patches, 4%, 18% and
-# 90% grey, in an empty scene: each renderer reads each card whose light it
-# renders at the closed-form 8-bit value. The z-buffer renders no area light,
-# so it reads the other cards and none of the area cards; the ray tracer, the
-# radiosity frame and the path tracer read them all. One add_test per card and
-# renderer, each in its own working directory. Every renderer, the path tracer
-# included, reads an ambientlight as the shader's ambient term, Ka and a closed
-# box included. See tests/greycard_test.cpp.
+# 90% grey, or 0%, 18% and 100% on the range card, in an empty scene: each
+# renderer reads each card whose light it renders at the closed-form 8-bit
+# value. The z-buffer renders no area light, so it reads the other cards and
+# none of the area cards; the ray tracer, the radiosity frame and the path
+# tracer read them all. One add_test per card and renderer, each in its own
+# working directory. Every renderer, the path tracer included, reads an
+# ambientlight as the shader's ambient term, Ka and a closed box included. See
+# tests/greycard_test.cpp.
 add_executable(gman_greycard greycard_test.cpp)
 target_link_libraries(gman_greycard PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_greycard gman_zbuffer gman_matte)
 
-set(GMAN_GREYCARDS sun point ambient sun_ambient ambient_ka ambient_box)
+set(GMAN_GREYCARDS sun point ambient sun_ambient ambient_ka ambient_box range)
 set(GMAN_AREA_GREYCARDS disk_near disk_far sphere_near sphere_far polygon_near polygon_far)
 
 function(gman_add_greycard_tests renderer flag indirect)

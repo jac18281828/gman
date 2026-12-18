@@ -21,9 +21,18 @@ patches sit at z = 0, centred at x = −1.1, 0 and 1.1, each 1 unit square, and 
 | `greycard_sun_ambient.rib` | distant 0.5 and ambient 0.5 | 59 / 117 / 243 |
 | `greycard_ambient_ka.rib` | ambient 1, `Ka` 0.5 | 43 / 85 / 177 |
 | `greycard_ambient_box.rib` | ambient 1, camera and card inside a closed black box | 59 / 117 / 243 |
+| `greycard_range.rib` | distant, intensity 1, normal incidence; patches 0%, 18% and 100% | 0 / 117 / 255 |
 
 The point card's outer patches sit 1.1 off axis, so they receive `cos θ / d²` = 0.828 of the centre's irradiance: 54 and
 223 for the black and white patches against 59 and 243 under a flat light.
+
+The range card is the sun card with patches of 0%, 18% and 100% reflectance, so every renderer reads it, the z-buffer
+included. It shows the scale's two ends and its middle: the 0% patch reads 0, the black level; the 18% patch reads 117,
+middle grey; the 100% patch reads 255, full scale. It cannot show a renderer that reads too bright, because the 100%
+patch clips: under a sun of intensity 1.1 the white patch still reads 255.00 under all four renderers while the grey
+reads 122.12. Nor can its 0% patch show one that reads too dark, since it reads 0 under any light. The standard cards'
+4% and 90% patches leave headroom on both sides: the 90% patch reads 243 and clips only past 1 / 0.9 = 1.11 times its
+light, 0.15 stop, and the 4% patch reads 59, far above black. The standard cards keep 4% and 90% for that reason.
 
 ## Render a card
 
@@ -91,3 +100,34 @@ The path tracer reads an `ambientlight` as the shader's ambient term, `Ka * Cs *
 `greycard_ambient_ka.rib` reads 43 / 85 / 177, `Ka` applied, and `greycard_ambient_box.rib` reads 59 / 117 / 243, the
 closed box no hindrance, each within a level of its target. `greycard_ambient_ka_pathtracer` and
 `greycard_ambient_box_pathtracer` hold the path tracer to both targets like any other card.
+
+## The calculated exposure
+
+`Exposure 1 2.2` maps a linear value v to `255 * v^(1/2.2)`. Each cell below gives v at the read point, its offset from
+full scale in stops, `log2(v)`, and the 8-bit target.
+
+| Card | Black | Grey | White |
+|---|---|---|---|
+| `sun` | 0.0400, −4.64, 59 | 0.1800, −2.47, 117 | 0.9000, −0.15, 243 |
+| `point` | 0.0334, −4.90, 54 | 0.1800, −2.47, 117 | 0.7424, −0.43, 223 |
+| `ambient` | 0.0400, −4.64, 59 | 0.1800, −2.47, 117 | 0.9000, −0.15, 243 |
+| `sun_ambient` | 0.0400, −4.64, 59 | 0.1800, −2.47, 117 | 0.9000, −0.15, 243 |
+| `ambient_ka` | 0.0200, −5.64, 43 | 0.0900, −3.47, 85 | 0.4500, −1.15, 177 |
+| `ambient_box` | 0.0400, −4.64, 59 | 0.1800, −2.47, 117 | 0.9000, −0.15, 243 |
+| `range` | 0, −∞, 0 | 0.1800, −2.47, 117 | 1.0000, 0.00, 255 |
+| `disk_near` | 0.0306, −5.03, 52 | 0.1795, −2.48, 117 | 0.6777, −0.56, 214 |
+| `disk_far` | 0.0367, −4.77, 57 | 0.1800, −2.47, 117 | 0.8205, −0.29, 233 |
+| `sphere_near` | 0.0328, −4.93, 54 | 0.1805, −2.47, 117 | 0.7292, −0.46, 221 |
+| `sphere_far` | 0.0376, −4.73, 57 | 0.1800, −2.47, 117 | 0.8418, −0.25, 236 |
+| `polygon_near` | 0.0307, −5.03, 52 | 0.1793, −2.48, 117 | 0.6784, −0.56, 214 |
+| `polygon_far` | 0.0367, −4.77, 57 | 0.1800, −2.47, 117 | 0.8205, −0.29, 233 |
+
+The offsets follow from the cards:
+
+- Middle grey, 0.18, sits 2.47 stops under full scale and reads 117.
+- The white patch is 90%, the white side of a photographic grey card: 2.32 stops over middle grey and 0.15 stop under
+  full scale, so it reads 243 and leaves headroom. The 4% patch sits 2.17 stops under middle grey.
+- The point card's outer patches receive `cos θ / d²` = 0.828 of the centre's irradiance at their centres, −0.27 stop,
+  and 0.835 and 0.825 at the read points.
+- `Ka` 0.5 halves the ambient term, one stop under.
+- Each area card's offsets follow from its form factors, with intensities that hold its 18% patch at 117.

@@ -20,7 +20,8 @@
 
 /*
  * samples/greycard/greycard_<card>.rib puts three matte patches in an empty
- * scene facing the camera, 4%, 18% and 90% grey. Each patch's linear value is
+ * scene facing the camera, 4%, 18% and 90% grey, or 0%, 18% and 100% on the
+ * range card. Each patch's linear value is
  * Cs * (Ka * ambient + Kd * (sun + point * cos(theta) / d^2 + L * F)), L the
  * intensity of an area emitter and F its form factor to the patch, a closed
  * form for a disk, a sphere or a rectangle parallel to the card. Exposure 1 2.2
@@ -87,6 +88,7 @@ struct Patch {
 };
 
 constexpr Reflectances kStandard = {0.04, 0.18, 0.9};
+constexpr Reflectances kFullRange = {0, 0.18, 1};
 constexpr Emitter kNoEmitter = {};
 
 constexpr Emitter disk(double intensity, double centreY, double distance, double radius) {
@@ -108,6 +110,7 @@ constexpr Card kCards[] = {
     {"sun_ambient", 0.5, 0.5, 0, 1, 1, kStandard, kNoEmitter},
     {"ambient_ka", 1, 0, 0, 0.5, 1, kStandard, kNoEmitter},
     {"ambient_box", 1, 0, 0, 1, 1, kStandard, kNoEmitter},
+    {"range", 0, 1, 0, 1, 1, kFullRange, kNoEmitter},
     {"disk_near", 0, 0, 0, 1, 1, kStandard, disk(64, 2, 2, 0.5)},
     {"disk_far", 0, 0, 0, 1, 1, kStandard, disk(2602, 0, 5.1, 0.1)},
     {"sphere_near", 0, 0, 0, 1, 1, kStandard, sphere(46, 2, 2, 0.5)},
