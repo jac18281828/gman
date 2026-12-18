@@ -6314,6 +6314,9 @@ function(gman_add_primitivecolor_test renderer flag indirect)
     LABELS integration)
 endfunction()
 
+add_dependencies(gman_primitivecolor gman_zbuffer)
+gman_add_primitivecolor_test(zbuffer gmanzbuffer none)
+
 if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_primitivecolor gman_raytracer)
   gman_add_primitivecolor_test(raytracer gmanraytracer none)

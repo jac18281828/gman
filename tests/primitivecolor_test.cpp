@@ -29,7 +29,10 @@
  * channels. A facevarying "Cs" warns once and shades with the attribute's
  * grey. The image splits into 4 x 4 blocks; each block that lies a pixel
  * inside a region has a mean within 3 eight-bit steps of the closed form at
- * the block's centre.
+ * the block's centre. The z-buffer's scan converter interpolates colour from
+ * the integer raster coordinate, the pixel's top-left corner at one sample per
+ * pixel, so under it the closed form is read half a pixel left of and above
+ * the block's centre; coverage still follows the pixel centres.
  */
 
 #include <array>
@@ -70,6 +73,8 @@ constexpr double kFullCoverage = 1.0;
 constexpr std::size_t kChannelCount = 4;
 constexpr char const* kChannelNames[kChannelCount] = {"red", "green", "blue", "alpha"};
 constexpr char const* kRadiosity = "radiosity";
+constexpr char const* kZBuffer = "gmanzbuffer";
+constexpr double kZBufferShadingShift = 0.5 * kPixelSide;
 constexpr char const* kFacevaryingWarning = "\"Cs\" is facevarying";
 
 constexpr Point kP0 = {-1.0, -1.0};
@@ -217,7 +222,7 @@ struct BlockResult {
   double worstExpected = 0.0;
 };
 
-BlockResult measureRegion(GmanImage const& image, Region const& region) {
+BlockResult measureRegion(GmanImage const& image, Region const& region, Point const& shadingShift) {
   auto result = BlockResult();
   for (auto by = std::uint32_t{0}; by < kBlocksPerSide; ++by) {
     for (auto bx = std::uint32_t{0}; bx < kBlocksPerSide; ++bx) {
@@ -225,7 +230,8 @@ BlockResult measureRegion(GmanImage const& image, Region const& region) {
         continue;
       }
       ++result.blocks;
-      const auto color = region.colorAt(blockCentre(bx, by));
+      const auto centre = blockCentre(bx, by);
+      const auto color = region.colorAt({centre.x + shadingShift.x, centre.y + shadingShift.y});
       const auto mean = blockMean(image, bx, by);
       for (auto channel = std::size_t{0}; channel < kChannelCount; ++channel) {
         const auto expected = kEightBitSteps * (channel < color.size() ? color[channel] : region.alpha);
@@ -239,8 +245,8 @@ BlockResult measureRegion(GmanImage const& image, Region const& region) {
   return result;
 }
 
-void checkRegion(GmanImage const& image, Region const& region, std::string const& label) {
-  const auto result = measureRegion(image, region);
+void checkRegion(GmanImage const& image, Region const& region, Point const& shadingShift, std::string const& label) {
+  const auto result = measureRegion(image, region, shadingShift);
   std::printf("%s: worst block (%u, %u) %s: mean %.2f, closed form %.2f, off by %.2f steps over %zu blocks\n",
               label.c_str(), (unsigned)result.worstX, (unsigned)result.worstY, kChannelNames[result.worstChannel],
               result.worstMean, result.worstExpected, result.worstDelta, result.blocks);
@@ -271,7 +277,7 @@ void checkWarnings(std::string const& output, Fixture const& fixture, std::strin
 }
 
 void checkFixture(std::string const& gman, std::vector<std::string> const& renderer, std::string const& ribDir,
-                  Fixture const& fixture, std::string const& rendererName) {
+                  Fixture const& fixture, std::string const& rendererName, Point const& shadingShift) {
   const auto label = fixture.stem + " under " + rendererName;
   const auto image = "primitivecolor_" + fixture.stem + ".tif";
   std::remove(image.c_str());
@@ -289,7 +295,7 @@ void checkFixture(std::string const& gman, std::vector<std::string> const& rende
     return;
   }
   for (auto const& region : fixture.regions) {
-    checkRegion(picture, region, label + ", " + region.name);
+    checkRegion(picture, region, shadingShift, label + ", " + region.name);
   }
 }
 
@@ -311,8 +317,12 @@ int main(int argc, char* argv[]) {
   }
   const auto label = radiosity ? rendererName + " with the radiosity pass" : rendererName;
 
+  auto shadingShift = Point{0.0, 0.0};
+  if (rendererName == kZBuffer) {
+    shadingShift = Point{-kZBufferShadingShift, kZBufferShadingShift};
+  }
   for (auto const& fixture : fixtures()) {
-    checkFixture(gman, renderer, ribDir, fixture, label);
+    checkFixture(gman, renderer, ribDir, fixture, label, shadingShift);
   }
   return checkSummary(
       ("a polygon request's own \"Cs\" and \"Os\" shade each region at its closed form under " + label).c_str());

@@ -182,6 +182,13 @@ RtFloat bilerpCorner(double u, double v, RtFloat c00, RtFloat c10, RtFloat c01, 
   return (RtFloat)((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11);
 }
 
+// A Polygon/GeneralPolygon vertex's own "Cs" and "Os", empty where the request
+// carries none and the attribute's colour or opacity applies.
+struct PolygonVertexColor {
+  std::optional<GMANColor> Cs;
+  std::optional<GMANColor> Os;
+};
+
 // The gman::SurfacePoint at one vertex, in camera space -- this is what
 // "shade per vertex and let [Gouraud interpolation] interpolate" means in
 // practice: a clip-introduced vertex has no u,v of its own to shade with,
@@ -191,8 +198,10 @@ RtFloat bilerpCorner(double u, double v, RtFloat c00, RtFloat c10, RtFloat c01, 
 // camera-space origin (gman::VSPerspective::ray), so the incident
 // direction is just the normalized surface point. N is shadingNormal; Ng is
 // faceNormal turned to N's side, as gman::hitSurfacePoint turns a ray hit's.
+// The point carries own, the vertex's own "Cs" and "Os".
 gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal const& shadingNormal,
-                                      GMANNormal const& faceNormal, RtFloat u, RtFloat v, RtFloat s, RtFloat t) {
+                                      GMANNormal const& faceNormal, RtFloat u, RtFloat v, RtFloat s, RtFloat t,
+                                      PolygonVertexColor const& own) {
   auto const& face = static_cast<GMANVector const&>(faceNormal);
   const auto geometric = face.dot(shadingNormal) < (RtFloat)0.0 ? -face : face;
   auto point = gman::SurfacePoint();
@@ -206,6 +215,8 @@ gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal cons
   point.v = v;
   point.s = s;
   point.t = t;
+  point.Cs = own.Cs;
+  point.Os = own.Os;
   return point;
 }
 
@@ -400,12 +411,13 @@ std::vector<PolygonVertexTexCoord> resolvePolygonTextureCoordinates(GMANParamete
 RtInt dicedGridIndex(RtInt a, RtInt b, RtInt n) { return a * (n + 1) - a * (a - 1) / 2 + b; }
 
 // Shades vertex at its own stored location (the caller sets that first)
-// with shadingNormal, faceNormal and (u, v, s, t), through vertexSurfacePoint
-// and gman::shade. Stores only the result's Ci and Oi (as a GMANAlpha).
+// with shadingNormal, faceNormal, (u, v, s, t) and own, its own "Cs" and "Os",
+// through vertexSurfacePoint and gman::shade. Stores only the result's Ci and
+// Oi (as a GMANAlpha).
 void shadeVertex(GMANVertex& vertex, GMANNormal const& shadingNormal, GMANNormal const& faceNormal, RtFloat u,
-                 RtFloat v, RtFloat s, RtFloat t, gman::Appearance const& appearance,
+                 RtFloat v, RtFloat s, RtFloat t, PolygonVertexColor const& own, gman::Appearance const& appearance,
                  GMANMatrix4 const& cameraToWorld) {
-  const auto point = vertexSurfacePoint(vertex.getLocation(), shadingNormal, faceNormal, u, v, s, t);
+  const auto point = vertexSurfacePoint(vertex.getLocation(), shadingNormal, faceNormal, u, v, s, t, own);
   const auto shading = gman::shade(appearance, point, cameraToWorld);
   vertex.setColor(shading.Ci);
   vertex.setAlpha(vertexAlpha(shading.Oi));
@@ -451,26 +463,40 @@ void adoptVertices(GMANObject& object, std::vector<gman::Owned<GMANVertex>>& ver
 
 gman::Owned<GMANVertex> newShadedVertex(GMANPoint const& location, GMANNormal const& shadingNormal,
                                         GMANNormal const& normal, GMANVector const& normalVec, RtFloat u, RtFloat v,
-                                        RtFloat s, RtFloat t, gman::Appearance const& appearance,
-                                        GMANMatrix4 const& cameraToWorld) {
+                                        RtFloat s, RtFloat t, PolygonVertexColor const& own,
+                                        gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   auto vertex = gman::make<GMANVertex>();
   vertex->setLocation(location);
   vertex->setNormal(normalVec);
-  shadeVertex(*vertex, shadingNormal, normal, u, v, s, t, appearance, cameraToWorld);
+  shadeVertex(*vertex, shadingNormal, normal, u, v, s, t, own, appearance, cameraToWorld);
   return vertex;
 }
 
+std::optional<GMANColor> blendedColor(std::optional<GMANColor> const& c0, std::optional<GMANColor> const& c1,
+                                      std::optional<GMANColor> const& c2, RtFloat w0, RtFloat w1, RtFloat w2) {
+  if (!c0 || !c1 || !c2) {
+    return std::nullopt;
+  }
+  return *c0 * w0 + *c1 * w1 + *c2 * w2;
+}
+
+PolygonVertexColor blendedVertexColor(PolygonVertexColor const& c0, PolygonVertexColor const& c1,
+                                      PolygonVertexColor const& c2, RtFloat w0, RtFloat w1, RtFloat w2) {
+  return {blendedColor(c0.Cs, c1.Cs, c2.Cs, w0, w1, w2), blendedColor(c0.Os, c1.Os, c2.Os, w0, w1, w2)};
+}
+
 // One new, freshly shaded interior vertex at barycentric weights (w0, w1, w2)
-// against a diced triangle's own three corners -- P, u, v, s and t each the
-// same affine combination of those three corners' own values. The shading
-// normal is the normalised blend of cornerNormals by the same weights, or the
-// face's own normal when cornerNormals is empty or the blend fails.
-gman::Owned<GMANVertex> dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2,
-                                        PolygonVertexTexCoord const& tc0, PolygonVertexTexCoord const& tc1,
-                                        PolygonVertexTexCoord const& tc2, RtFloat w0, RtFloat w1, RtFloat w2,
-                                        std::optional<std::array<GMANVector, 3>> const& cornerNormals,
-                                        GMANNormal const& normal, GMANVector const& normalVec,
-                                        gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
+// against a diced triangle's own three corners -- P, u, v, s, t and the vertex's
+// own "Cs" and "Os" each the same affine combination of those three corners'
+// own values. The shading normal is the normalised blend of cornerNormals by
+// the same weights, or the face's own normal when cornerNormals is empty or the
+// blend fails.
+gman::Owned<GMANVertex>
+dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2, PolygonVertexTexCoord const& tc0,
+                PolygonVertexTexCoord const& tc1, PolygonVertexTexCoord const& tc2, PolygonVertexColor const& vc0,
+                PolygonVertexColor const& vc1, PolygonVertexColor const& vc2, RtFloat w0, RtFloat w1, RtFloat w2,
+                std::optional<std::array<GMANVector, 3>> const& cornerNormals, GMANNormal const& normal,
+                GMANVector const& normalVec, gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   const auto u = tc0.u * w0 + tc1.u * w1 + tc2.u * w2;
   const auto v = tc0.v * w0 + tc1.v * w1 + tc2.v * w2;
   const auto s = tc0.s * w0 + tc1.s * w1 + tc2.s * w2;
@@ -479,24 +505,36 @@ gman::Owned<GMANVertex> dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1
       cornerNormals
           ? shadingNormalOf((*cornerNormals)[0] * w0 + (*cornerNormals)[1] * w1 + (*cornerNormals)[2] * w2, normal)
           : normal;
-  return newShadedVertex(p0 * w0 + p1 * w1 + p2 * w2, shadingNormal, normal, normalVec, u, v, s, t, appearance,
-                         cameraToWorld);
+  return newShadedVertex(p0 * w0 + p1 * w1 + p2 * w2, shadingNormal, normal, normalVec, u, v, s, t,
+                         blendedVertexColor(vc0, vc1, vc2, w0, w1, w2), appearance, cameraToWorld);
 }
 
 RtFloat edgeBlend(RtFloat lo, RtFloat hi, RtFloat loWeight, RtFloat hiWeight) {
   return std::fma(hi, hiWeight, lo * loWeight);
 }
 
+std::optional<GMANColor> edgeBlendedColor(std::optional<GMANColor> const& lo, std::optional<GMANColor> const& hi,
+                                          RtFloat loWeight, RtFloat hiWeight) {
+  if (!lo || !hi) {
+    return std::nullopt;
+  }
+  return GMANColor(edgeBlend(lo->getRed(), hi->getRed(), loWeight, hiWeight),
+                   edgeBlend(lo->getGreen(), hi->getGreen(), loWeight, hiWeight),
+                   edgeBlend(lo->getBlue(), hi->getBlue(), loWeight, hiWeight));
+}
+
 // One new, freshly shaded vertex: the k-th of m division points of the edge
 // between the vertices lo and hi, which the caller orders by camera-space
 // (x, y, z), lo first. P, u, v, s, t and the shading-normal blend are each the
 // affine combination of those two vertices' own values at weights (m - k) / m
-// and k / m. This one function computes every edge vertex, with std::fma
-// fixing each sum's rounding, so two triangles that share an edge get
-// bit-identical vertices on it whatever the compiler's contraction setting.
+// and k / m, as are the vertex's own "Cs" and "Os". This one function computes
+// every edge vertex, with std::fma fixing each sum's rounding, so two triangles
+// that share an edge get bit-identical vertices on it whatever the compiler's
+// contraction setting.
 gman::Owned<GMANVertex> dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m,
                                         std::vector<GMANPoint> const& vertexLocations,
                                         std::vector<PolygonVertexTexCoord> const& texCoords,
+                                        std::vector<PolygonVertexColor> const& vertexColors,
                                         std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
                                         GMANVector const& normalVec, gman::Appearance const& appearance,
                                         GMANMatrix4 const& cameraToWorld) {
@@ -519,14 +557,17 @@ gman::Owned<GMANVertex> dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m,
         GMANVector(blend(n0.getX(), n1.getX()), blend(n0.getY(), n1.getY()), blend(n0.getZ(), n1.getZ()));
     shadingNormal = shadingNormalOf(blended, normal);
   }
+  const auto color = PolygonVertexColor{edgeBlendedColor(vertexColors[lo].Cs, vertexColors[hi].Cs, loWeight, hiWeight),
+                                        edgeBlendedColor(vertexColors[lo].Os, vertexColors[hi].Os, loWeight, hiWeight)};
   return newShadedVertex(location, shadingNormal, normal, normalVec, blend(tc0.u, tc1.u), blend(tc0.v, tc1.v),
-                         blend(tc0.s, tc1.s), blend(tc0.t, tc1.t), appearance, cameraToWorld);
+                         blend(tc0.s, tc1.s), blend(tc0.t, tc1.t), color, appearance, cameraToWorld);
 }
 
 using VertexRow = std::vector<GMANVertex*>;
 
 VertexRow diceEdge(RtInt from, RtInt to, RtInt count, std::vector<GMANPoint> const& vertexLocations,
-                   std::vector<PolygonVertexTexCoord> const& texCoords, std::vector<GMANVector> const& vertexNormals,
+                   std::vector<PolygonVertexTexCoord> const& texCoords,
+                   std::vector<PolygonVertexColor> const& vertexColors, std::vector<GMANVector> const& vertexNormals,
                    GMANNormal const& normal, GMANVector const& normalVec, gman::Appearance const& appearance,
                    GMANMatrix4 const& cameraToWorld, std::vector<gman::Owned<GMANVertex>>& vertices) {
   auto row = VertexRow(count + 1);
@@ -538,8 +579,8 @@ VertexRow diceEdge(RtInt from, RtInt to, RtInt count, std::vector<GMANPoint> con
   const auto hi = fromIsLesser ? to : from;
   for (auto k = 1; k < count; k++) {
     const auto fromLo = fromIsLesser ? k : count - k;
-    vertices.push_back(dicedEdgeVertex(lo, hi, fromLo, count, vertexLocations, texCoords, vertexNormals, normal,
-                                       normalVec, appearance, cameraToWorld));
+    vertices.push_back(dicedEdgeVertex(lo, hi, fromLo, count, vertexLocations, texCoords, vertexColors, vertexNormals,
+                                       normal, normalVec, appearance, cameraToWorld));
     row[k] = vertices.back().get();
   }
   return row;
@@ -673,8 +714,8 @@ void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto cons
 }
 
 // Dices one ear-clipped triangle (corners i0, i1, i2, indexing
-// vertexLocations/texCoords/vertexNormals/vertices) into facets, counts the
-// divisions of its edges i0-i1, i1-i2 and i2-i0, appending every newly shaded
+// vertexLocations/texCoords/vertexColors/vertexNormals/vertices) into facets,
+// counts the divisions of its edges i0-i1, i1-i2 and i2-i0, appending every newly shaded
 // vertex to vertices and every facet to faceList. The facets' corners borrow
 // from vertices, which owns each vertex. Each edge takes its vertices
 // from diceEdge, so two triangles that share an edge, an ear-clip diagonal or
@@ -689,6 +730,7 @@ void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto cons
 // or more (addStitchedFacets), a fan for n of 2 (addFannedFacets).
 void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> const& vertexLocations,
                          std::vector<PolygonVertexTexCoord> const& texCoords,
+                         std::vector<PolygonVertexColor> const& vertexColors,
                          std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
                          GMANVector const& normalVec, gman::Appearance const& appearance,
                          GMANMatrix4 const& cameraToWorld, RtInt sides, RtToken orientation, GMANSurface* surface,
@@ -700,6 +742,9 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
   auto const& tc0 = texCoords[i0];
   auto const& tc1 = texCoords[i1];
   auto const& tc2 = texCoords[i2];
+  auto const& vc0 = vertexColors[i0];
+  auto const& vc1 = vertexColors[i1];
+  auto const& vc2 = vertexColors[i2];
   auto cornerNormals = std::optional<std::array<GMANVector, 3>>();
   if (!vertexNormals.empty()) {
     cornerNormals = std::array<GMANVector, 3>{vertexNormals[i0], vertexNormals[i1], vertexNormals[i2]};
@@ -709,16 +754,16 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
     const auto w1 = (RtFloat)a / (RtFloat)n;
     const auto w2 = (RtFloat)b / (RtFloat)n;
     const auto w0 = (RtFloat)1.0 - w1 - w2;
-    vertices.push_back(dicedGridVertex(p0, p1, p2, tc0, tc1, tc2, w0, w1, w2, cornerNormals, normal, normalVec,
-                                       appearance, cameraToWorld));
+    vertices.push_back(dicedGridVertex(p0, p1, p2, tc0, tc1, tc2, vc0, vc1, vc2, w0, w1, w2, cornerNormals, normal,
+                                       normalVec, appearance, cameraToWorld));
     return vertices.back().get();
   };
 
   const auto ends = std::array<std::array<RtInt, 2>, 3>{{{i0, i1}, {i1, i2}, {i2, i0}}};
   auto edges = std::array<VertexRow, 3>();
   for (auto e = 0; e < 3; e++) {
-    edges[e] = diceEdge(ends[e][0], ends[e][1], counts[e], vertexLocations, texCoords, vertexNormals, normal, normalVec,
-                        appearance, cameraToWorld, vertices);
+    edges[e] = diceEdge(ends[e][0], ends[e][1], counts[e], vertexLocations, texCoords, vertexColors, vertexNormals,
+                        normal, normalVec, appearance, cameraToWorld, vertices);
   }
 
   const auto sink = FacetSink{faceList, surface, sides, orientation};
@@ -755,13 +800,15 @@ struct FaceNodes {
 // ring indexes vertexLocations rather than a face's own vertex array, so the
 // two ring slots a bridge duplicates share one GMANVertex and one shaded
 // colour instead of splitting the surface. texCoords is index-aligned with
-// vertexLocations, not with ring. vertexNormals, index-aligned the same way,
-// holds each vertex's own "N" and shades it; empty, every vertex shades with
-// normalVec. Returns the face's body and its vertices, as FaceNodes.
+// vertexLocations, not with ring. vertexColors, index-aligned the same way,
+// holds each vertex's own "Cs" and "Os". vertexNormals, index-aligned the same
+// way, holds each vertex's own "N" and shades it; empty, every vertex shades
+// with normalVec. Returns the face's body and its vertices, as FaceNodes.
 FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std::vector<RtInt> const& ring,
                              GMANVector const& normalVec, RtInt sides, RtToken orientation,
                              gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
                              std::vector<PolygonVertexTexCoord> const& texCoords,
+                             std::vector<PolygonVertexColor> const& vertexColors,
                              std::vector<GMANVector> const& vertexNormals, RasterProjection const& dicing) {
   auto normal = GMANNormal(normalVec.getX(), normalVec.getY(), normalVec.getZ());
 
@@ -777,7 +824,8 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
 
     auto const& tc = texCoords[i];
     const auto shadingNormal = vertexNormals.empty() ? normal : shadingNormalOf(vertexNormals[i], normal);
-    shadeVertex(*vertices[i], shadingNormal, normal, tc.u, tc.v, tc.s, tc.t, appearance, cameraToWorld);
+    shadeVertex(*vertices[i], shadingNormal, normal, tc.u, tc.v, tc.s, tc.t, vertexColors[i], appearance,
+                cameraToWorld);
   }
 
   auto ringPoints = std::vector<GMANPoint>(ring.size());
@@ -803,9 +851,9 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
   faceList.reserve(totalFaces);
   for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
-    dicePolygonTriangle(ring[tri[0]], ring[tri[1]], ring[tri[2]], vertexLocations, texCoords, vertexNormals, normal,
-                        normalVec, appearance, cameraToWorld, sides, orientation, surface, vertices, faceList,
-                        diceCounts[i]);
+    dicePolygonTriangle(ring[tri[0]], ring[tri[1]], ring[tri[2]], vertexLocations, texCoords, vertexColors,
+                        vertexNormals, normal, normalVec, appearance, cameraToWorld, sides, orientation, surface,
+                        vertices, faceList, diceCounts[i]);
   }
   adoptFaces(*surface, faceList);
 
@@ -1171,10 +1219,12 @@ std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNorm
 // getRSPolygonMesh's own tail, one face at a time: loops[0] is the outer
 // boundary, loops[1..] holes bridged into it, then triangulated and
 // shaded through buildPolygonObject. loopSlots (index-aligned with loops)
-// names each vertex's own entry in pointTexCoords and pointNormals, the
-// mesh's own point index into the shared "P"; every kept vertex, a hole's
-// included, shades with its own point's pointNormals entry. pointNormals
-// empty, the face shades flat.
+// names each vertex's own entry in pointTexCoords, pointNormals, pointCs and
+// pointOs, the mesh's own point index into the shared "P"; every kept vertex,
+// a hole's included, shades with its own point's pointNormals entry.
+// pointNormals empty, the face shades flat. face is the mesh's own index of
+// this face, which a uniform pointCs or pointOs is read by; a vertex shades
+// with the attribute's colour or opacity where its point's is empty.
 //
 // Degeneracy (gman::isDegeneratePolygon) is judged by a ratio, not an
 // absolute area: twice the outer loop's area (its Newell normal's
@@ -1187,9 +1237,10 @@ std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNorm
 std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& loops,
                                    std::vector<std::vector<RtInt>> const& loopSlots,
                                    std::vector<PolygonVertexTexCoord> const& pointTexCoords,
-                                   std::vector<GMANVector> const& pointNormals, RtInt sides, RtToken orientation,
-                                   gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
-                                   RasterProjection const& dicing) {
+                                   std::vector<GMANVector> const& pointNormals, std::size_t face,
+                                   gman::PolygonColors const& pointCs, gman::PolygonColors const& pointOs, RtInt sides,
+                                   RtToken orientation, gman::Appearance const& appearance,
+                                   GMANMatrix4 const& cameraToWorld, RasterProjection const& dicing) {
   auto const& outer = loops[0];
   if (gman::isDegeneratePolygon(outer)) {
     return std::nullopt; // fully degenerate: no plane worth shading or filling
@@ -1208,8 +1259,14 @@ std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& lo
     texCoords[i] = pointTexCoords[vertexSlots[i]];
   }
 
+  auto vertexColors = std::vector<PolygonVertexColor>(vertexLocations.size());
+  for (auto i = std::size_t{0}; i < vertexSlots.size(); i++) {
+    const auto point = (std::size_t)vertexSlots[i];
+    vertexColors[i] = {pointCs.at(face, point), pointOs.at(face, point)};
+  }
+
   return buildPolygonObject(vertexLocations, ring, normalVec, sides, orientation, appearance, cameraToWorld, texCoords,
-                            vertexNormalsAt(pointNormals, vertexSlots), dicing);
+                            vertexColors, vertexNormalsAt(pointNormals, vertexSlots), dicing);
 }
 
 // Appends one surviving face's body and vertices onto a mesh's object, which
@@ -1310,6 +1367,8 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
 
   auto pointTexCoords = resolvePolygonTextureCoordinates(mesh.parameters(), pointCount, p.data());
   const auto pointNormals = gman::cameraSpacePointNormals(mesh.parameters(), (std::size_t)pointCount, t);
+  const auto pointCs = gman::polygonColors(mesh.parameters(), RI_CS, (std::size_t)pointCount, mesh.faceCount());
+  const auto pointOs = gman::polygonColors(mesh.parameters(), RI_OS, (std::size_t)pointCount, mesh.faceCount());
 
   auto sides = attr.getSides();
   auto orientation = attr.getOrientation();
@@ -1334,8 +1393,8 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
       }
     }
 
-    auto face = buildFace(loops, loopSlots, pointTexCoords, pointNormals, sides, orientation, appearance, cameraToWorld,
-                          dicing);
+    auto face = buildFace(loops, loopSlots, pointTexCoords, pointNormals, i, pointCs, pointOs, sides, orientation,
+                          appearance, cameraToWorld, dicing);
     if (face) {
       appendFace(*object, std::move(*face));
     }
@@ -1581,7 +1640,8 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
       auto shadingNormal = GMANNormal(normal.getX(), normal.getY(), normal.getZ());
       auto s = bilerpCorner(u, v, corners.s1, corners.s2, corners.s3, corners.s4);
       auto texT = bilerpCorner(u, v, corners.t1, corners.t2, corners.t3, corners.t4);
-      shadeVertex(*vertex, shadingNormal, shadingNormal, (RtFloat)u, (RtFloat)v, s, texT, appearance, cameraToWorld);
+      shadeVertex(*vertex, shadingNormal, shadingNormal, (RtFloat)u, (RtFloat)v, s, texT, PolygonVertexColor(),
+                  appearance, cameraToWorld);
     }
   }
 
