@@ -1,0 +1,15 @@
+## Two requests each followed by one stray string, each followed by a Sphere.
+## Orientation takes one string, so the trailing "extra" is a stray STRING token;
+## Color takes three numbers, so its trailing "extra" is one too.
+Display "straystring.tif" "file" "rgba"
+Format 16 16 1
+PixelSamples 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+Orientation "inside" "extra"
+Sphere 1 -1 1 360
+Color 1 0 0 "extra"
+Sphere 1 -1 1 360
+WorldEnd

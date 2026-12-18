@@ -341,9 +341,11 @@ RtVoid GMANRIBParse::parseStatements() {
     gman::publishLine(tok.getLine());
 
     switch (tok.getType()) {
-    case GMANToken::STRING:
-      debug("String token: \"{}\"", tok.getString().c_str());
+    case GMANToken::STRING: {
+      auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "Unexpected string.");
+      GMANHandleError(error);
       break;
+    }
     case GMANToken::REAL:
     case GMANToken::LONGINT: {
       auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "Unexpected number.");

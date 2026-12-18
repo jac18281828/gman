@@ -156,6 +156,13 @@ int main(int argc, char* argv[]) {
   }
 
   {
+    writeFile("locationstraystring.rib", fixture({"Orientation \"inside\"", "\"extra\"", "Sphere 1 -1 1 360"}));
+    const auto r = run(gman, {"locationstraystring.rib"});
+    check(contains(r.output, "locationstraystring.rib:4: ERROR: RIE_SYNTAX -- Unexpected string."),
+          "stray: a string between requests names its own line");
+  }
+
+  {
     writeFile("locationarray.rib",
               fixture({"Sphere 1 -1 1 360", "Polygon \"P\" [0 0 0", "1 0 0", "0 1 0", "Sphere 1 -1 1 360"}));
     const auto r = run(gman, {"locationarray.rib"});

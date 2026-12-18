@@ -1311,6 +1311,19 @@ set_tests_properties(ribstraynumber PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# A string after a complete RIB request is RIE_SYNTAX through RiErrorHandler,
+# and the next request still parses. See tests/ribstraystring_test.cpp.
+add_executable(gman_ribstraystring ribstraystring_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgmanrib/gmanascii.cpp")
+target_include_directories(gman_ribstraystring PRIVATE "${CMAKE_SOURCE_DIR}/libgmanrib")
+target_link_libraries(gman_ribstraystring PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribstraystring
+  COMMAND gman_ribstraystring "${CMAKE_CURRENT_SOURCE_DIR}/rib")
+set_tests_properties(ribstraystring PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # GMANRIBTokenize::consumeWhitespace, isKeyToken and isNumToken classify a
 # stream byte. See tests/ribctypeunsigned_test.cpp; it drives getNext
 # directly on an istringstream, so it dlopens nothing.
