@@ -117,12 +117,21 @@ endfunction()
 
 # Stops the script unless the consumer executable name was built in the
 # consumer's output directory, then runs it, with an optional WORKING_DIRECTORY.
+# Where programs find shared libraries through PATH, GMAN_PATH_LIBRARY_DIR names
+# the prefix's folder that holds them: it leads PATH for the run, as the install
+# rpath leads a POSIX consumer to them. PATH is one string that holds
+# semicolons, so it passes through quoted arguments and never through a list.
 function(gman_run_consumer name)
   set(consumer_exe "${GMAN_CONSUMER_OUTPUT_DIR}/${name}${GMAN_EXECUTABLE_SUFFIX}")
   if(NOT EXISTS "${consumer_exe}")
     message(FATAL_ERROR "step 3 (consumer): ${consumer_exe} was not built")
   endif()
   cmake_parse_arguments(GMAN_CONSUMER "" "WORKING_DIRECTORY" "" ${ARGN})
+  if(GMAN_PATH_LIBRARY_DIR)
+    set(saved_path "$ENV{PATH}")
+    file(TO_NATIVE_PATH "${GMAN_PREFIX}/${GMAN_PATH_LIBRARY_DIR}" prefix_library_dir)
+    set(ENV{PATH} "${prefix_library_dir};${saved_path}")
+  endif()
   if(GMAN_CONSUMER_WORKING_DIRECTORY)
     gman_run_or_fail("step 3 (consumer): running ${name}"
       COMMAND "${consumer_exe}"
@@ -130,6 +139,9 @@ function(gman_run_consumer name)
   else()
     gman_run_or_fail("step 3 (consumer): running ${name}"
       COMMAND "${consumer_exe}")
+  endif()
+  if(GMAN_PATH_LIBRARY_DIR)
+    set(ENV{PATH} "${saved_path}")
   endif()
 endfunction()
 
