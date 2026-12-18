@@ -5362,12 +5362,12 @@ target_link_libraries(gman_installimage PRIVATE TIFF::TIFF)
 
 # Proves both halves of an installed gman, in the configuration ctest runs. The
 # headers the install writes directly under include/gman are exactly the ones
-# tests/installed_headers.txt lists, so a header that appears or disappears fails the test by name. The
-# library folder holds exactly one file under the core library's name, the
-# shared library or, on Windows, its import library, so that library cannot
-# install under another name; on Windows the shared library installs in bin
-# beside gman. The installed gman renders every shipped shader
-# (matte, plastic, metal, paintedplastic, shinymetal) from a fresh cmake
+# tests/installed_headers.txt lists, so a header that appears or disappears
+# fails the test by name. The library folder holds exactly one file under the
+# core library's name, the shared library or, on Windows, its import library,
+# so that library cannot install under another name; on Windows the shared
+# library installs in bin beside gman. The installed gman renders every shipped
+# shader (matte, plastic, metal, paintedplastic, shinymetal) from a fresh cmake
 # --install prefix, then the ray tracer, the path tracer and the ray tracer's
 # radiosity pass, each from the plugin that loads it by bare name.
 # gman_installimage checks every one of those images at the size its fixture

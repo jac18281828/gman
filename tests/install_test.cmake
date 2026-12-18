@@ -53,9 +53,9 @@ endforeach()
 set(GMAN_SMOKE_WIDTH 40)
 set(GMAN_SMOKE_HEIGHT 30)
 
-# A multi-config generator installs and builds the configuration it is told
-# to, and writes the consumer's programs and plugins to a folder named for it;
-# a single-config generator takes no configuration and writes them to the
+# A multi-config generator installs and builds the configuration `--config`
+# names, and writes the consumer's programs and plugins to a folder named for
+# it; a single-config generator takes no configuration and writes them to the
 # build folder itself. The prefix holds the one installed configuration, and an
 # imported target names no file for another, so the consumer's multi-config
 # project has that configuration alone.
@@ -122,9 +122,10 @@ endfunction()
 # Stops the script unless the consumer executable name was built in the
 # consumer's output directory, then runs it, with an optional WORKING_DIRECTORY.
 # Where programs find shared libraries through PATH, GMAN_PATH_LIBRARY_DIR names
-# the prefix's folder that holds them: it leads PATH for the run, as the install
-# rpath leads a POSIX consumer to them. PATH is one string that holds
-# semicolons, so it passes through quoted arguments and never through a list.
+# the prefix's folder that holds them: it heads PATH for the run, the
+# counterpart of the install rpath a POSIX consumer carries. PATH is one string
+# that holds semicolons, so it passes through quoted arguments and never through
+# a list.
 function(gman_run_consumer name)
   set(consumer_exe "${GMAN_CONSUMER_OUTPUT_DIR}/${name}${GMAN_EXECUTABLE_SUFFIX}")
   if(NOT EXISTS "${consumer_exe}")
@@ -343,22 +344,22 @@ file(REMOVE_RECURSE "${GMAN_CONSUMER_BUILD_DIR}")
 # platform, toolset and toolchain file, so a package the toolchain supplies,
 # which gmanConfig.cmake's find_dependency needs, resolves as it did for the
 # parent.
-set(GMAN_CONSUMER_GENERATOR_ARGUMENTS -G "${GMAN_GENERATOR}")
+set(GMAN_CONSUMER_PARENT_ARGUMENTS -G "${GMAN_GENERATOR}")
 if(GMAN_GENERATOR_PLATFORM)
-  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -A "${GMAN_GENERATOR_PLATFORM}")
+  list(APPEND GMAN_CONSUMER_PARENT_ARGUMENTS -A "${GMAN_GENERATOR_PLATFORM}")
 endif()
 if(GMAN_GENERATOR_TOOLSET)
-  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -T "${GMAN_GENERATOR_TOOLSET}")
+  list(APPEND GMAN_CONSUMER_PARENT_ARGUMENTS -T "${GMAN_GENERATOR_TOOLSET}")
 endif()
 if(GMAN_TOOLCHAIN_FILE)
-  list(APPEND GMAN_CONSUMER_GENERATOR_ARGUMENTS -D "CMAKE_TOOLCHAIN_FILE=${GMAN_TOOLCHAIN_FILE}")
+  list(APPEND GMAN_CONSUMER_PARENT_ARGUMENTS -D "CMAKE_TOOLCHAIN_FILE=${GMAN_TOOLCHAIN_FILE}")
 endif()
 
 gman_run_or_fail("step 3 (consumer): configure"
   COMMAND "${CMAKE_COMMAND}"
           -S "${GMAN_CONSUMER_SOURCE_DIR}"
           -B "${GMAN_CONSUMER_BUILD_DIR}"
-          ${GMAN_CONSUMER_GENERATOR_ARGUMENTS}
+          ${GMAN_CONSUMER_PARENT_ARGUMENTS}
           ${GMAN_CONSUMER_CONFIGURATION_ARGUMENTS}
           -D "CMAKE_PREFIX_PATH=${GMAN_PREFIX}"
           -D "CMAKE_C_COMPILER=${GMAN_C_COMPILER}"
