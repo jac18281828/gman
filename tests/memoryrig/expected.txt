@@ -119,14 +119,17 @@ tessellated_mesh.rib.gz                             radiosity * skip  # 152 CPU-
 
 # Over 60 s under valgrind, predicted as 2 s plus 150 times the native CPU seconds (user + sys) of the dev build.
 corpus/bike.rib                                     zbuffer valgrind skip  # over 60 s: 0.99 CPU-s native, about 151 s
+clipframe_wide.rib                                  raytracer valgrind skip  # over 60 s: 0.34 CPU-s native, 65 s in CI
 corpus/bike.rib                                     raytracer valgrind skip  # over 60 s: 10.35 CPU-s native, about 1555 s
 radiosity_rim.rib                                   raytracer valgrind skip  # over 60 s: 1.08 CPU-s native, about 165 s
 rayarealight_disk.rib                               raytracer valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
 rayarealight_glass.rib                              raytracer valgrind skip  # over 60 s: 1.18 CPU-s native, about 179 s
 rayarealight_panel.rib                              raytracer valgrind skip  # over 60 s: 0.78 CPU-s native, about 120 s
 tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # over 60 s: 1.24 CPU-s native, about 188 s
+translucent_area_sheet.rib                          raytracer valgrind skip  # over 60 s: 0.35 CPU-s native, 73 s in CI
 translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 3.85 CPU-s native, about 580 s
 translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 3.88 CPU-s native, about 583 s
+arealight_farcard.rib                               pathtracer valgrind skip  # over 60 s: 0.37 CPU-s native, 63 s in CI
 arealight_farcard_blocked.rib                       pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
 clipframe_narrow.rib                                pathtracer valgrind skip  # over 60 s: 2.10 CPU-s native, about 318 s
 clipframe_wide.rib                                  pathtracer valgrind skip  # over 60 s: 4.22 CPU-s native, about 635 s
@@ -187,6 +190,7 @@ translucent_furnace.rib                             pathtracer valgrind skip  # 
 translucent_sheen_furnace.rib                       pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
 translucent_sheen_furnace_ks0.rib                   pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
 translucent_sheet.rib                               pathtracer valgrind skip  # over 60 s: 0.41 CPU-s native, about 63 s
+translucent_sheet_kt0.rib                           pathtracer valgrind skip  # over 60 s: 0.38 CPU-s native, 65 s in CI
 translucent_sheet_lit_panel.rib                     pathtracer valgrind skip  # over 60 s: 0.47 CPU-s native, about 72 s
 translucent_sheet_os05.rib                          pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
 transparency_back_alone.rib                         pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
