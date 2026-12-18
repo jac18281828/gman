@@ -3063,6 +3063,16 @@ add_test(NAME rayquartic COMMAND gman_rayquartic)
 set_tests_properties(rayquartic PROPERTIES
   LABELS unit)
 
+# gman::offsetDistance, the ray-origin displacement gmanrayoffset.h defines:
+# zero at zero, linear in the magnitude and at least 8 ulps of it at every
+# normal magnitude, on both sides of zero.
+add_executable(gman_rayoffset rayoffset_test.cpp)
+target_link_libraries(gman_rayoffset PRIVATE gman gman_ray gman_ray_internal_headers)
+
+add_test(NAME rayoffset COMMAND gman_rayoffset)
+set_tests_properties(rayoffset PROPERTIES
+  LABELS unit)
+
 # gman::planeSide against an exact integer oracle: points exactly in a tilted
 # plane, one float step off it and on near-degenerate grids, where the naive
 # double determinant errs. gmanplaneside.h is a libgmanray/ header, reached
