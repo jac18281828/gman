@@ -264,7 +264,7 @@ RtVoid GMANOptions::setExposure(RtFloat gn, RtFloat gmm) {
   exposure.gamma = gmm;
 }
 
-RtVoid GMANOptions::setImager(std::string name, GMANParameterList const& pl, gman::TextureRegistry& textures) {
+void GMANOptions::setImager(std::string name, GMANParameterList const& pl, gman::TextureRegistry& textures) {
   bindLoadableShader(imagerModule, imager, "Imager", name, pl, textures, GMANShader::IMAGER,
                      &GMANLoadableShader::getImager);
 }

@@ -141,19 +141,19 @@ public:
   RtLightHandle getAreaLight() const { return pendingAreaLight; }
 
   /* SHADERS */
-  RtVoid setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  void setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   std::shared_ptr<GMANSurfaceShader const> getSurface(RtFloat /*time*/) const { return surface; };
 
-  RtVoid setAtmosphere(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  void setAtmosphere(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANVolumeShader* getAtmosphere(RtFloat /*time*/) const { return atmosphere; };
 
-  RtVoid setInterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  void setInterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANVolumeShader* getInterior(RtFloat /*time*/) const { return interior; };
 
-  RtVoid setExterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  void setExterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANVolumeShader* getExterior(RtFloat /*time*/) const { return exterior; };
 
-  RtVoid setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  void setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANDisplacementShader* getDisplacement(RtFloat /*time*/) const { return displacement; };
 
   RtVoid setShadingRate(RtFloat sz);

@@ -114,8 +114,7 @@ RtVoid GMANAttributes::setIlluminate(RtLightHandle lh, RtBoolean onoff) {
     lightList.off(lh);
 }
 
-RtVoid GMANAttributes::setSurface(std::string const& name, GMANParameterList const& pl,
-                                  gman::TextureRegistry& textures) {
+void GMANAttributes::setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures) {
   auto resolved = gman::resolveLoadableShader("Surface", name, pl, textures, GMANShader::SURFACE);
   if (!resolved) {
     surfaceModule.reset();
@@ -126,26 +125,26 @@ RtVoid GMANAttributes::setSurface(std::string const& name, GMANParameterList con
   surface = std::shared_ptr<GMANSurfaceShader const>(surfaceModule, surfaceModule->getSurface());
 }
 
-RtVoid GMANAttributes::setDisplacement(std::string const& name, GMANParameterList const& pl,
-                                       gman::TextureRegistry& textures) {
+void GMANAttributes::setDisplacement(std::string const& name, GMANParameterList const& pl,
+                                     gman::TextureRegistry& textures) {
   bindLoadableShader(displacementModule, displacement, "Displacement", name, pl, textures, GMANShader::DISPLACEMENT,
                      &GMANLoadableShader::getDisplacement);
 }
 
-RtVoid GMANAttributes::setAtmosphere(std::string const& name, GMANParameterList const& pl,
-                                     gman::TextureRegistry& textures) {
+void GMANAttributes::setAtmosphere(std::string const& name, GMANParameterList const& pl,
+                                   gman::TextureRegistry& textures) {
   bindLoadableShader(atmosphereModule, atmosphere, "Atmosphere", name, pl, textures, GMANShader::VOLUME,
                      &GMANLoadableShader::getVolume);
 }
 
-RtVoid GMANAttributes::setInterior(std::string const& name, GMANParameterList const& pl,
-                                   gman::TextureRegistry& textures) {
+void GMANAttributes::setInterior(std::string const& name, GMANParameterList const& pl,
+                                 gman::TextureRegistry& textures) {
   bindLoadableShader(interiorModule, interior, "Interior", name, pl, textures, GMANShader::VOLUME,
                      &GMANLoadableShader::getVolume);
 }
 
-RtVoid GMANAttributes::setExterior(std::string const& name, GMANParameterList const& pl,
-                                   gman::TextureRegistry& textures) {
+void GMANAttributes::setExterior(std::string const& name, GMANParameterList const& pl,
+                                 gman::TextureRegistry& textures) {
   bindLoadableShader(exteriorModule, exterior, "Exterior", name, pl, textures, GMANShader::VOLUME,
                      &GMANLoadableShader::getVolume);
 }
