@@ -1,0 +1,22 @@
+## The backlit_specular_behind.rib plane (two-sided white plastic, Ka 0, Kd 0, Ks 1, roughness 0.4) lit by its point
+## light mirrored to the near side, at N.L = 0.17. The centre of the plane reads above 0 in every channel under
+## gmanraytracer and gmanzbuffer, so an empty render cannot pass the behind fixture. The Surface request is the request
+## under test. The Sphere follows the block, outside the frame, so a mis-counted parameter list fails the next parse.
+## Registered in `tests/backlitspecular_test.cpp`. Not third-party.
+Display "backlit_specular_front.tif" "file" "rgb"
+Format 32 32 1
+PixelSamples 2 2
+Projection "perspective" "fov" [40]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [7.88 0 -1.39] "intensity" [64]
+AttributeBegin
+Sides 2
+Color [1 1 1]
+Surface "plastic" "Ka" [0] "Kd" [0] "Ks" [1] "roughness" [0.4]
+Polygon "P" [-30 -30 0  30 -30 0  30 30 0  -30 30 0]
+AttributeEnd
+Translate 60 0 0
+Sphere 1 -1 1 360
+WorldEnd

@@ -103,9 +103,9 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // reaches P. It is null by default so existing field offsets hold. Null
   // means every light is visible: the z-buffer passes none, and a shader
   // built against an older header ignores it until rebuilt. diffuse() and
-  // specular() call it for every light with a direction, and diffuse() calls
-  // it domeLightSamples() times for each dome light. ambient() does not call
-  // it.
+  // specular() call it for every light with a direction on n's side, and
+  // diffuse() calls it domeLightSamples() times for each dome light.
+  // ambient() does not call it.
   gman::Occluder const* occluder = nullptr;
 
   // The renderer's tracer, which supplies trace(). It is null by default and
@@ -215,12 +215,14 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // specular() sum the contributions of the currently active lights at P, so
   // the body of a shader stays the couple of lines that matte, plastic and
   // metal are in the RISpec. specular() is Blinn-Phong, the common
-  // approximation to the more expensive integral of the RISpec. Each light
-  // with a direction, and each direction that the dome light estimate draws,
-  // is scaled by gman::bumpShadowing against N, so a light beyond the horizon
-  // of N contributes nothing to a normal bent toward it. ambient() sums the
-  // ambient lights, diffuse() sums every light but an ambient light and
-  // specular() sums every light but an ambient light or a dome light. ----
+  // approximation to the more expensive integral of the RISpec. diffuse() and
+  // specular() sum only the lights on n's side, N.L > 0, the hemisphere of the
+  // RISpec's illuminance(P, N, PI/2). Each such light, and each direction that
+  // the dome light estimate draws, is scaled by gman::bumpShadowing against N,
+  // so a light beyond the horizon of N contributes nothing to a normal bent
+  // toward it. ambient() sums the ambient lights, diffuse() sums every light
+  // but an ambient light and specular() sums every light but an ambient light
+  // or a dome light. ----
   // Sums the ambient lights, RenderMan's flat ambient term. A shader
   // weights it by Ka. Indirect light is not in it: see indirectDiffuse().
   GMANColor ambient() const {
@@ -305,6 +307,9 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       lights[i]->sample(P, l, cl);
       const auto distance = lightDistance(*lights[i], l);
       l = gman::normalized(l).value_or(l);
+      if (!(nn.dot(l) > 0.0)) {
+        continue;
+      }
       auto h = GMANVector(l.getX() + vv.getX(), l.getY() + vv.getY(), l.getZ() + vv.getZ());
       h = gman::normalized(h).value_or(h);
       auto nDotH = nn.dot(h);
