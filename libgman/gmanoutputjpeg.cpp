@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <csetjmp>
 #include <cstddef>
 #include <cstdint>
@@ -78,11 +79,13 @@ OutputJPEG::~OutputJPEG() = default;
 
 RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
                               int /*bitsPerSample*/, RtFloat /*gamma*/) {
-  // JPEG has no alpha or depth channel in the format this driver targets:
-  // every mode but RGB loses something, so name it and write RGB anyway
-  // rather than fail a render over a lossy visual proxy.
-  if (mode != RGB) {
-    warning("JPEG cannot carry alpha or depth samples for this display mode; writing RGB only.");
+  // Coverage alone is one grey component and colour is three. JPEG has no
+  // alpha channel, so colour with coverage writes the colour and names the
+  // loss rather than fail a render over a lossy visual proxy.
+  const auto channels = displayChannels(mode);
+  const auto components = std::min<std::size_t>(channels.count, 3);
+  if (channels.count == 4) {
+    warning("JPEG cannot carry alpha samples for this display mode; writing RGB only.");
   }
 
   auto* jpegFile = fopen(outputName.c_str(), "wb");
@@ -90,8 +93,7 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     auto cinfo = jpeg_compress_struct{}; // jpeg compression params
     auto jerr = JPEGErrorManager{};      // error handler
 
-    /* 3 color samples per pixel */
-    auto row = std::vector<JSAMPLE>(xres * 3);
+    auto row = std::vector<JSAMPLE>(static_cast<std::size_t>(xres) * components);
     /* pointer to JSAMPLE row */
     JSAMPROW row_pointer[1] = {row.data()};
 
@@ -116,8 +118,8 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
     cinfo.image_width = xres;
     cinfo.image_height = yres;
 
-    cinfo.input_components = 3;     // number of color components per pixel
-    cinfo.in_color_space = JCS_RGB; // color space of image
+    cinfo.input_components = static_cast<int>(components);            // number of color components per pixel
+    cinfo.in_color_space = components == 1 ? JCS_GRAYSCALE : JCS_RGB; // color space of image
 
     // set defaults
     jpeg_set_defaults(&cinfo);
@@ -134,14 +136,9 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
       for (auto x = 0; x < xres; x++) {
         const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
 
-        // default, (no reduction) is 24bit
-
-        // write r, g, and b
-
-        // use x*3 + [0,1,2] .. aRtVoid a multiply by summing.
-        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 0]);
-        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 1]);
-        row[colOff++] = static_cast<JSAMPLE>(samples[idx + 2]);
+        for (auto component = std::size_t{0}; component < components; ++component) {
+          row[colOff++] = static_cast<JSAMPLE>(samples[idx + channels.first + component]);
+        }
       }
       // write jpeg scanline
       jpeg_write_scanlines(&cinfo, row_pointer, 1);

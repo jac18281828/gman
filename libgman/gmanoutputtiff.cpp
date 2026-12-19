@@ -60,13 +60,16 @@ std::size_t storeSample(unsigned char* out, float sample, int /*bitsPerSample*/)
   return sizeof(sample);
 }
 
-// Writes samples, 4 per pixel, as a TIFF of xres by yres pixels with 3 or 4
-// of them kept by mode. A float Sample writes 32-bit IEEE float samples;
-// otherwise bitsPerSample is the integer sample's width.
+// Writes the channels displayChannels names for mode out of samples, 4 per
+// pixel, as a TIFF of xres by yres pixels: three samples as RGB, four as RGB
+// with one associated-alpha extra sample and one as greyscale. A float Sample
+// writes 32-bit IEEE float samples; otherwise bitsPerSample is the integer
+// sample's width.
 template <typename Sample>
 void writeTIFF(std::string const& outputName, OutputTIFF::Compression compression, int xres, int yres,
                GMANOutput::DisplayMode mode, int bitsPerSample, std::vector<Sample> const& samples) {
-  const auto samplesperpixel = RtInt{(mode == GMANOutput::RGB) ? 3 : 4};
+  const auto channels = displayChannels(mode);
+  const auto samplesperpixel = static_cast<RtInt>(channels.count);
   auto const bits = std::is_same_v<Sample, float> ? kFloatBitsPerSample : bitsPerSample;
 
   auto writer =
@@ -77,7 +80,7 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
-  if (samplesperpixel == 4) {
+  if (channels.count == 4) {
     writer.tagAlphaAssociated();
   }
   if (bits == kFloatBitsPerSample) {
@@ -106,8 +109,8 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
     auto rowOff = y;
     for (auto x = 0; x < xres; x++) {
       const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
-      for (auto channel = 0; channel < samplesperpixel; ++channel) {
-        byteOff += storeSample(&buf[byteOff], samples[idx + (std::size_t)channel], bitsPerSample);
+      for (auto channel = std::size_t{0}; channel < channels.count; ++channel) {
+        byteOff += storeSample(&buf[byteOff], samples[idx + channels.first + channel], bitsPerSample);
       }
     }
     // now write a scanline into the image

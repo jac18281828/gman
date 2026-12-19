@@ -337,6 +337,8 @@ void checkQuantize15PNM(std::string const& gman, std::string const& ribDir) {
     return;
   }
   check(img.maxval == 15, "quantize15_pnm: P6 maxval is 15 (got " + std::to_string(img.maxval) + ")");
+  check(r.output.find("PNM cannot carry alpha samples") != std::string::npos,
+        "quantize15_pnm: the rgba request warns that PNM holds no alpha");
   for (auto x = 0; x < 8; ++x) {
     check(img.at(x, 8, 0) == 15 && img.at(x, 8, 1) == 15 && img.at(x, 8, 2) == 15,
           "quantize15_pnm: covered column " + std::to_string(x) + " reads R, G, B 15");

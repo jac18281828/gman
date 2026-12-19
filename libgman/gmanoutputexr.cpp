@@ -47,23 +47,7 @@ namespace {
 
 constexpr std::array<char const*, 4> kChannelNames = {"R", "G", "B", "A"};
 
-struct ChannelRange {
-  std::size_t first;
-  std::size_t count;
-};
-
-ChannelRange channelRange(GMANOutput::DisplayMode mode) {
-  switch (mode) {
-  case GMANOutput::RGB:
-    return {0, 3};
-  case GMANOutput::A:
-    return {3, 1};
-  default:
-    return {0, 4};
-  }
-}
-
-std::vector<float> interleaved(std::vector<float> const& samples, ChannelRange range, std::size_t pixels) {
+std::vector<float> interleaved(std::vector<float> const& samples, DisplayChannels range, std::size_t pixels) {
   auto kept = std::vector<float>(range.count * pixels);
   for (auto pixel = std::size_t{0}; pixel < pixels; ++pixel) {
     for (auto channel = std::size_t{0}; channel < range.count; ++channel) {
@@ -75,7 +59,7 @@ std::vector<float> interleaved(std::vector<float> const& samples, ChannelRange r
 
 void writeEXR(std::string const& outputName, int xres, int yres, GMANOutput::DisplayMode mode,
               std::vector<float> const& samples) {
-  auto const range = channelRange(mode);
+  auto const range = displayChannels(mode);
   auto const width = static_cast<std::size_t>(xres);
   auto kept = interleaved(samples, range, width * static_cast<std::size_t>(yres));
 

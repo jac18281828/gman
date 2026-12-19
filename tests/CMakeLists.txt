@@ -1474,10 +1474,12 @@ add_test(NAME filters COMMAND gman_filters)
 set_tests_properties(filters PROPERTIES
   LABELS unit)
 
-# OutputTIFF::save ignored its DisplayMode and always wrote 4 samples with
-# no ExtraSamples tag. Direct test against gman::OutputTIFF, no gman binary,
-# in the test's own working directory: "rgb" writes 3 samples and no tag,
-# "rgba" keeps 4 and tags the fourth EXTRASAMPLE_ASSOCALPHA.
+# gman::OutputTIFF::save writes the samples its DisplayMode names. Direct test
+# against gman::OutputTIFF, no gman binary, in the test's own working
+# directory: "rgb" writes 3 samples and no tag, "rgba" keeps 4 and tags the
+# fourth EXTRASAMPLE_ASSOCALPHA, "a" writes the coverage as 1 MinIsBlack
+# sample with no tag at 8 bits, 16 bits and as float, and "z" stops with
+# RIE_UNIMPLEMENT and no file.
 add_executable(gman_tiffdisplaymode tiffdisplaymode_test.cpp)
 target_link_libraries(gman_tiffdisplaymode PRIVATE gman TIFF::TIFF gman_internal_headers)
 

@@ -129,6 +129,50 @@ Image readJPEG(const std::string& path) {
   return img;
 }
 
+struct GreyImage {
+  bool ok = false;
+  int components = 0;
+  int width = 0, height = 0;
+  std::vector<unsigned char> samples;
+};
+
+GreyImage readGreyJPEG(const std::string& path) {
+  auto img = GreyImage();
+  auto* fp = std::fopen(path.c_str(), "rb");
+  if (fp == nullptr) {
+    return img;
+  }
+
+  auto cinfo = jpeg_decompress_struct();
+  auto jerr = jpeg_error_mgr();
+  cinfo.err = jpeg_std_error(&jerr);
+  jpeg_create_decompress(&cinfo);
+  jpeg_stdio_src(&cinfo, fp);
+  if (jpeg_read_header(&cinfo, TRUE) != JPEG_HEADER_OK) {
+    jpeg_destroy_decompress(&cinfo);
+    std::fclose(fp);
+    return img;
+  }
+  img.components = cinfo.num_components;
+  cinfo.out_color_space = cinfo.jpeg_color_space == JCS_GRAYSCALE ? JCS_GRAYSCALE : JCS_RGB;
+  jpeg_start_decompress(&cinfo);
+
+  img.width = int(cinfo.output_width);
+  img.height = int(cinfo.output_height);
+  const auto rowStride = size_t(img.width) * cinfo.output_components;
+  img.samples.resize(rowStride * img.height);
+  while (cinfo.output_scanline < cinfo.output_height) {
+    unsigned char* rowPtr[1] = {img.samples.data() + size_t(cinfo.output_scanline) * rowStride};
+    jpeg_read_scanlines(&cinfo, rowPtr, 1);
+  }
+
+  jpeg_finish_decompress(&cinfo);
+  jpeg_destroy_decompress(&cinfo);
+  std::fclose(fp);
+  img.ok = true;
+  return img;
+}
+
 Image readTIFF(const std::string& path) {
   auto img = Image();
   auto* tif = TIFFOpen(path.c_str(), "r");
@@ -178,6 +222,17 @@ int main(int argc, char* argv[]) {
                               "  Sphere 1 -1 1 360\n"
                               "AttributeEnd\n"
                               "WorldEnd\n";
+
+  auto const* alphaSceneTemplate = "Display \"%s\" \"file\" \"a\"\n"
+                                   "Format 64 64 1\n"
+                                   "Projection \"perspective\" \"fov\" [45]\n"
+                                   "WorldBegin\n"
+                                   "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
+                                   "AttributeBegin\n"
+                                   "  Translate 0 0 5\n"
+                                   "  Sphere 1 -1 1 360\n"
+                                   "AttributeEnd\n"
+                                   "WorldEnd\n";
 
   auto const* rgbaSceneTemplate = "Display \"%s\" \"file\" \"rgba\"\n"
                                   "Format 64 64 1\n"
@@ -244,12 +299,46 @@ int main(int argc, char* argv[]) {
   // gmanlog.cpp's screen sink writes a warning's raw text with no "GMAN
   // WARNING: " prefix (only its optional log file gets one), so this
   // checks for the warning's own wording rather than that prefix.
-  check(rgbaRun.output.find("JPEG cannot carry alpha or depth samples") != std::string::npos,
-        "stdout names the mode JPEG cannot fully carry");
+  check(rgbaRun.output.find("JPEG cannot carry alpha samples") != std::string::npos,
+        "stdout names the alpha JPEG cannot carry");
 
   auto rgbaJpg = readJPEG("jpegdriver_rgba.jpg");
   check(rgbaJpg.ok, "the \"rgba\"-requested file still decodes as well-formed JPEG");
   check(rgbaJpg.width == 64 && rgbaJpg.height == 64, "the \"rgba\"-requested file has the requested dimensions");
+
+  // ---- "a" writes the coverage as one grey component, with no warning ----
+  std::snprintf(scene, sizeof scene, alphaSceneTemplate, "jpegdriver_a.jpg");
+  writeFile("jpegdriver_a.rib", scene);
+  std::remove("jpegdriver_a.jpg");
+  std::snprintf(scene, sizeof scene, alphaSceneTemplate, "jpegdriver_a.tif");
+  writeFile("jpegdriver_a_tif.rib", scene);
+  std::remove("jpegdriver_a.tif");
+  const auto alphaRun = runGman(gman, "jpegdriver_a.rib");
+  check(alphaRun.exitStatus == 0, "a Display asking for \"a\" exits 0");
+  check(alphaRun.output.find("cannot carry alpha") == std::string::npos, "an \"a\" Display warns of nothing");
+  check(runGman(gman, "jpegdriver_a_tif.rib").exitStatus == 0, "equivalent \"a\" TIFF scene renders");
+
+  const auto alphaJpg = readGreyJPEG("jpegdriver_a.jpg");
+  check(alphaJpg.ok, "the \"a\" file decodes as well-formed JPEG");
+  check(alphaJpg.components == 1, "the \"a\" file holds one component");
+  check(alphaJpg.width == 64 && alphaJpg.height == 64, "the \"a\" file has the requested dimensions");
+  const auto alphaTif = readTIFF("jpegdriver_a.tif");
+  check(alphaTif.ok, "the \"a\" TIFF decodes as well-formed");
+  if (alphaJpg.ok && alphaJpg.components == 1 && alphaTif.ok && alphaJpg.width == alphaTif.width &&
+      alphaJpg.height == alphaTif.height) {
+    const auto tol = 24;
+    auto mismatches = std::size_t{0};
+    for (auto i = std::size_t{0}; i < alphaJpg.samples.size(); ++i) {
+      if (std::abs(int(alphaJpg.samples[i]) - int(alphaTif.rgb[3 * i])) > tol) {
+        ++mismatches;
+      }
+    }
+    check(
+        double(mismatches) / double(alphaJpg.samples.size()) < 0.10,
+        "the \"a\" JPEG's coverage is within tolerance of the \"a\" TIFF's (fewer than 10% of samples exceed +-24/255)");
+    check(alphaJpg.samples[32 * 64 + 32] > 200, "the \"a\" JPEG reads the sphere's centre as covered");
+    check(alphaJpg.samples[0] < 55, "the \"a\" JPEG reads the background corner as uncovered");
+  }
 
   // ---- a genuinely unknown extension must diagnose, not crash ----
   std::snprintf(scene, sizeof scene, sceneTemplate, "jpegdriver.bogus");

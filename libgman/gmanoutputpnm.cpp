@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "gmanerror.h"
+#include "gmanlog.h"
 #include "gmanoutput.h"
 #include "gmanoutputnarrow.h"
 #include "gmanoutputpnm.h"
@@ -68,11 +69,17 @@ void OutputPNM::setMaxval(int value) { maxval = std::max(value, 1); }
 
 int OutputPNM::maxBitsPerSample() const { return 16; }
 
-// Writes a binary P6 portable pixmap directly, with no netpbm dependency.
-// P6 carries a 16-bit sample when maxval exceeds 255: two bytes, most
-// significant first. At 255 or below a sample takes one byte.
-RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& samples,
+// Writes a binary portable pixmap directly, with no netpbm dependency: P5
+// greymap for coverage alone and P6 for colour. PNM holds no alpha, so colour
+// with coverage writes the colour and names the loss. A sample takes two bytes,
+// most significant first, when maxval exceeds 255 and one byte otherwise.
+RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
                              int /*bitsPerSample*/, RtFloat /*gamma*/) {
+  const auto channels = displayChannels(mode);
+  const auto components = std::min<std::size_t>(channels.count, 3);
+  if (channels.count == 4) {
+    warning("PNM cannot carry alpha samples for this display mode; writing colour only.");
+  }
 
   auto* ppmFile = std::fopen(outputName.c_str(), "wb");
   if (!ppmFile) {
@@ -90,7 +97,7 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::
     return GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str());
   };
 
-  if (std::fprintf(ppmFile, "P6\n%d %d\n%d\n", xres, yres, maxval) < 0) {
+  if (std::fprintf(ppmFile, "P%d\n%d %d\n%d\n", components == 1 ? 5 : 6, xres, yres, maxval) < 0) {
     std::fclose(ppmFile);
     throw(writeFailure());
   }
@@ -103,8 +110,8 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::
 
       unsigned char rgb[6];
       auto pixelBytes = std::size_t{0};
-      for (auto channel = std::size_t{0}; channel < 3; channel++) {
-        pixelBytes += putSample(rgb + pixelBytes, samples[idx + channel], wide);
+      for (auto channel = std::size_t{0}; channel < components; channel++) {
+        pixelBytes += putSample(rgb + pixelBytes, samples[idx + channels.first + channel], wide);
       }
       if (std::fwrite(rgb, 1, pixelBytes, ppmFile) != pixelBytes) {
         std::fclose(ppmFile);

@@ -58,15 +58,15 @@ std::size_t putSample(png_byte* dst, std::uint16_t sample, int bitsPerSample) {
   return 1;
 }
 
-// Samples per pixel for a PNG colour type this driver writes.
-std::size_t channelsOf(int colorType) {
-  if (colorType == PNG_COLOR_TYPE_GRAY) {
-    return 1;
+// The PNG colour type that holds count samples per pixel.
+int colorTypeOf(std::size_t count) {
+  if (count == 1) {
+    return PNG_COLOR_TYPE_GRAY;
   }
-  if (colorType == PNG_COLOR_TYPE_RGB) {
-    return 3;
+  if (count == 3) {
+    return PNG_COLOR_TYPE_RGB;
   }
-  return 4;
+  return PNG_COLOR_TYPE_RGB_ALPHA;
 }
 
 // Makes every libpng call, so the frame libpng may longjmp into holds C state
@@ -173,17 +173,15 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
 
-  // "A" writes coverage alone, one sample, no colour. "RGB" writes colour
-  // alone, no alpha. Every other mode -- RGBA and everything this driver
-  // has no channel for -- writes RGB plus one coverage sample, the same
-  // not-RGB bucket OutputTIFF uses; that colour is straight, divided by
-  // coverage where coverage lies strictly between 0 and 1.
-  const auto colorType = (mode == RGB) ? PNG_COLOR_TYPE_RGB
-                         : (mode == A) ? PNG_COLOR_TYPE_GRAY
-                                       : PNG_COLOR_TYPE_RGB_ALPHA;
+  // The channels displayChannels names set the colour type: coverage alone is
+  // grey, colour alone is RGB and colour with coverage is RGB plus alpha,
+  // whose colour is straight, divided by coverage where coverage lies
+  // strictly between 0 and 1.
+  const auto channels = displayChannels(mode);
+  const auto colorType = colorTypeOf(channels.count);
 
   // One row of rowStride per scanline -- yres of them, not xres.
-  const auto rowStride = static_cast<std::size_t>(xres) * channelsOf(colorType) * (bitsPerSample / CHAR_BIT);
+  const auto rowStride = static_cast<std::size_t>(xres) * channels.count * (bitsPerSample / CHAR_BIT);
   auto image_data = std::vector<png_byte>(rowStride * yres);
   auto row_pointers = std::vector<png_bytep>(yres);
 
@@ -211,16 +209,8 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     for (auto x = 0; x < xres; x++) {
       const auto idx = 4 * ((std::size_t)y * (std::size_t)xres + (std::size_t)x);
 
-      if (mode != A) {
-        colOff += putSample(src + colOff, samples[idx + 0], bitsPerSample);
-        colOff += putSample(src + colOff, samples[idx + 1], bitsPerSample);
-        colOff += putSample(src + colOff, samples[idx + 2], bitsPerSample);
-      }
-
-      if (mode != RGB) {
-        // Coverage, already quantized in save alongside colour with no
-        // gain or gamma, at index 3.
-        colOff += putSample(src + colOff, samples[idx + 3], bitsPerSample);
+      for (auto channel = std::size_t{0}; channel < channels.count; ++channel) {
+        colOff += putSample(src + colOff, samples[idx + channels.first + channel], bitsPerSample);
       }
     }
   }

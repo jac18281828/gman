@@ -169,10 +169,36 @@ void checkPNMSamples(std::string const& label, PNMFile const& pnm, int max, std:
   }
 }
 
-void savePNM(std::string const& path, GMANQuantize const& request) {
+void savePNM(std::string const& path, GMANQuantize const& request, GMANOutput::DisplayMode mode = GMANOutput::RGB) {
+  std::remove(path.c_str());
   auto output = gman::OutputPNM(path.c_str(), kWidth, kHeight);
   fill(output);
-  output.save(GMANOutput::RGB, 1.0f, 1.0f, request);
+  output.save(mode, 1.0f, 1.0f, request);
+}
+
+void checkPNMCoverage(std::string const& label, int max, std::size_t bytesPerSample) {
+  const auto path = "output16_a_" + std::to_string(max) + ".pnm";
+  savePNM(path, GMANQuantize{max, 0, max, 0}, GMANOutput::A);
+  const auto pnm = readPNM(path);
+  check(pnm.ok, label + ": file reads back");
+  if (!pnm.ok) {
+    return;
+  }
+  check(pnm.magic == "P5", label + ": magic reads P5 (got " + pnm.magic + ")");
+  check(pnm.size == "3 2", label + ": size reads 3 2 (got " + pnm.size + ")");
+  check(pnm.maxval == std::to_string(max),
+        label + ": maxval reads " + std::to_string(max) + " (got " + pnm.maxval + ")");
+  check(pnm.samples.size() == kPixels * bytesPerSample,
+        label + ": one sample a pixel (got " + std::to_string(pnm.samples.size()) + " bytes)");
+  if (pnm.samples.size() != kPixels * bytesPerSample) {
+    return;
+  }
+  for (auto i = 0; i < kPixels; ++i) {
+    const auto expected = expectedSample(kPixelTable[static_cast<std::size_t>(i)].coverage, max);
+    const auto actual = sampleAt(pnm.samples, static_cast<std::size_t>(i), bytesPerSample);
+    check(actual == expected, label + ": pixel " + std::to_string(i) + " reads " + std::to_string(actual) +
+                                  " (expected " + std::to_string(expected) + ")");
+  }
 }
 
 void checkPNM16() {
@@ -231,6 +257,11 @@ void checkPNM8() {
   }
   check(pnm.maxval == "255", "pnm 255: maxval reads 255 (got " + pnm.maxval + ")");
   checkPNMSamples("pnm 255", pnm, 255, 1);
+}
+
+void checkPNMCoverageSamples() {
+  checkPNMCoverage("pnm a 255", 255, 1);
+  checkPNMCoverage("pnm a 65535", 65535, 2);
 }
 
 void checkRefusal(std::string const& label, std::string const& expectedMessage, auto const& save) {
@@ -408,6 +439,7 @@ int main() {
   checkPNMOddMax();
   checkPNM256();
   checkPNM8();
+  checkPNMCoverageSamples();
   checkPNMRefusal();
 #ifdef GMAN_WITH_PNG
   checkPNGMode("rgb", GMANOutput::RGB, PNG_COLOR_TYPE_RGB, 3);

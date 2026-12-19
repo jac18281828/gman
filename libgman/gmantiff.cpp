@@ -213,7 +213,7 @@ TIFFWriter::TIFFWriter(std::string const& path, std::uint32_t width, std::uint32
   TIFFSetField(handle, TIFFTAG_BITSPERSAMPLE, bitsPerSample);
   TIFFSetField(handle, TIFFTAG_SAMPLESPERPIXEL, samplesPerPixel);
   TIFFSetField(handle, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT);
-  TIFFSetField(handle, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
+  TIFFSetField(handle, TIFFTAG_PHOTOMETRIC, samplesPerPixel == 1 ? PHOTOMETRIC_MINISBLACK : PHOTOMETRIC_RGB);
   TIFFSetField(handle, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
   TIFFSetField(handle, TIFFTAG_COMPRESSION, libtiffCompression(compression));
 }

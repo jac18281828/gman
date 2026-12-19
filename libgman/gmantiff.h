@@ -91,10 +91,11 @@ private:
   struct tiff* handle;
 };
 
-// Writes an 8-, 16- or 32-bit RGB or RGBA TIFF one scanline at a time.
-// Construction opens the file and sets the fields every gman TIFF shares:
-// width, height, bitsPerSample, samplesPerPixel, top-left orientation, RGB
-// photometric, contiguous planar config and compression -- gman's own
+// Writes an 8-, 16- or 32-bit greyscale, RGB or RGBA TIFF one scanline at a
+// time. Construction opens the file and sets the fields every gman TIFF
+// shares: width, height, bitsPerSample, samplesPerPixel, top-left
+// orientation, photometric -- MinIsBlack for one sample per pixel and RGB for
+// any other count -- contiguous planar config and compression -- gman's own
 // six-way Compression, mapped to libtiff's constants by the seam's one
 // switch over it.
 class TIFFWriter {

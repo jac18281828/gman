@@ -75,6 +75,10 @@ public:
   // unless a subclass does.
   virtual bool writesFloat() const;
 
+  // A mode displayChannels refuses -- Z, AZ and RGBAZ -- stops the file with
+  // GMANError at RIE_UNIMPLEMENT, before the checks below and before anything
+  // is written.
+  //
   // A quantize.one of 0 asks for unquantized output. A driver whose
   // writesFloat() is true then receives, once, through writeFloatImage,
   // colour after gain and gamma and alpha, the coverage, all before any
@@ -87,8 +91,7 @@ public:
   // for one it cannot: a negative one or min, a min above max, a dither
   // amplitude that is negative or not finite, a max above what
   // maxBitsPerSample() holds, a one of 0 from a driver that writes no float,
-  // or a one above 0 from a driver that does not quantize. A mode whose
-  // channels displayChannels refuses stops the file the same way. Colour runs
+  // or a one above 0 from a driver that does not quantize. Colour runs
   // through gain and gamma first; alpha, coverage, skips both. Every channel
   // then rounds and dithers by RISpec's rule, one draw per pixel, and clamps
   // into [min, max], before writeImage receives it once, at 16 bits when max
@@ -98,18 +101,19 @@ public:
   RtVoid save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize);
 
 protected:
-  // Writes image, 4 samples per pixel -- R, G, B, alpha -- in row-major
-  // order, index 4 * (y * xres + x) + channel, as floats: colour after gain
-  // and gamma, alpha the coverage, none of them rounded, dithered or
-  // clamped. gamma is the exponent save already applied. Called only when
-  // writesFloat() is true; the default writes nothing.
+  // Writes the channels displayChannels(mode) names out of image, 4 samples
+  // per pixel -- R, G, B, alpha -- in row-major order, index
+  // 4 * (y * xres + x) + channel, as floats: colour after gain and gamma,
+  // alpha the coverage, none of them rounded, dithered or clamped. gamma is
+  // the exponent save already applied. Called only when writesFloat() is
+  // true; the default writes nothing.
   virtual RtVoid writeFloatImage(DisplayMode mode, std::vector<float> const& samples, RtFloat gamma);
 
-  // Writes image, 4 samples per pixel -- R, G, B, alpha -- in row-major
-  // order, index 4 * (y * xres + x) + channel, each already resolved into
-  // the request's [min, max] and packed into bitsPerSample bits (8 or 16).
-  // gamma is the exponent save already applied; no shipped driver records
-  // it.
+  // Writes the channels displayChannels(mode) names out of image, 4 samples
+  // per pixel -- R, G, B, alpha -- in row-major order, index
+  // 4 * (y * xres + x) + channel, each already resolved into the request's
+  // [min, max] and packed into bitsPerSample bits (8 or 16). gamma is the
+  // exponent save already applied; no shipped driver records it.
   virtual RtVoid writeImage(DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
                             RtFloat gamma) = 0;
 };
