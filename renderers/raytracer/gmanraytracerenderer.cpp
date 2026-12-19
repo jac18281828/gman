@@ -475,8 +475,8 @@ std::string indirectPassLabel(GMANOptions const& options) {
 }
 
 // One shading occluder per worker, each built on the cache of that worker and
-// in the same order as textureCaches, so a blocker's shader samples its
-// textures through the cache of the worker whose shadow ray crossed it.
+// in the same order as textureCaches. No shadeop samples through a cache: a
+// blocker's shader holds the textures it samples.
 std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
                                                  std::vector<gman::TextureCache>& textureCaches,
                                                  std::uint32_t domeLightSamples) {

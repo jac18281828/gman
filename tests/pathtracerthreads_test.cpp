@@ -450,7 +450,8 @@ gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
 }
 
 // A quad filling the frame, painted plastic naming a texture no file
-// carries: every camera ray shades through the worker's texture cache.
+// carries: its shader resolves the name to one opaque black texel when it is
+// built, and every camera ray shades with it.
 struct MissingTextureQuad {
   GMANOptions options;
   GMANMatrix4 const identity;
