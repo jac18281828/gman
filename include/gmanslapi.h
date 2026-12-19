@@ -28,9 +28,7 @@
 #include <algorithm>
 
 #include "gman/export.h"
-#include "gmancolor.h"
 #include "gmanmath.h"
-#include "gmanpoint.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -39,40 +37,10 @@
  *
  */
 
-// min takes a list of two or more arguments and return the argument with
-// minimum value, on a component-by-components basis
-GMANColor GMAN_EXPORT GMANMin(GMANColor a, GMANColor b...);
-GMANPoint GMAN_EXPORT GMANMin(GMANPoint a, GMANPoint b...);
-GMANVector GMAN_EXPORT GMANMin(GMANVector a, GMANVector b...);
-
-// max takes a list of two or more arguments and return the argument with
-// maximum value, on a component-by-components basis
-GMANColor GMAN_EXPORT GMANMax(GMANColor a, GMANColor b...);
-GMANPoint GMAN_EXPORT GMANMax(GMANPoint a, GMANPoint b...);
-GMANVector GMAN_EXPORT GMANMax(GMANVector a, GMANVector b...);
-
-// clamp returns min if a is less than min, max if a is greater than max;
-// otherwise it returns a, on a component-by-components basis
-GMAN_EXPORT GMANColor GMANClamp(GMANColor a, GMANColor min, GMANColor max);
-GMAN_EXPORT GMANPoint GMANClamp(GMANPoint a, GMANPoint min, GMANPoint max);
-GMAN_EXPORT GMANVector GAMNClamp(GMANVector a, GMANVector min, GMANVector max);
-
-// mix returns a*(1-alpha) + b*alpha, that is, it performs a linear
-// blend between values a and b, on a component-by-components basis
-GMAN_EXPORT GMANColor GMANMix(GMANColor a, GMANColor b, RtFloat alpha);
-GMAN_EXPORT GMANPoint GMANMix(GMANPoint a, GMANPoint b, RtFloat alpha);
-GMAN_EXPORT GMANVector GMANMix(GMANVector a, GMANVector b, RtFloat alpha);
-
-// step returns 0 if value is less than min, otherwise if returns 1
-inline GMAN_EXPORT RtFloat GMANStep(RtFloat min, RtFloat value) { return value < min ? 0.0 : 1.0; }
-
 // smoothstep returns 0 if value is less than min, 1 if value is greater than
 // or equal to max, and performs a smooth Hermite interpolation between 0 and 1
 // in the interval min to max
 GMAN_EXPORT RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value);
-
-// filterstep provides an analytically antialiased step function
-GMAN_EXPORT RtFloat GMANFilterStep(RtFloat edge, RtFloat s1...);
 
 inline RtFloat GMANSplineSegment(RtFloat value, RtInt nbSeg, RtInt& ptr) {
   const RtFloat position = GMANClamp(value, RtFloat(0.0), RtFloat(1.0)) * nbSeg;

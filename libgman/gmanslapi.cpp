@@ -26,7 +26,6 @@
 #include <cmath>
 
 #include "gmanmath.h"
-#include "gmanmatrix4.h"
 #include "gmanslapi.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -56,42 +55,7 @@ RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value) {
 }
 
 // LJL - March 2001
-// distance, ptlined, rotate, faceforward, reflect, refract, fresnel
-RtFloat GMANDistance(GMANPoint const& p1, GMANPoint const& p2) {
-  auto res = GMANVector(p1, p2);
-  return gman::magnitude(res);
-}
-
-RtFloat GMANPTLined(const GMANPoint& p0, const GMANPoint& p1, const GMANPoint& q) {
-  auto p0q = GMANVector(p0, q);
-  if (p0 == p1)
-    return gman::magnitude(p0q);
-
-  auto p0p1 = GMANVector(p0, p1);
-
-  const auto u = p0p1.dot(p0q) / p0p1.dot(p0p1);
-  if (u < 0) {
-    auto res = GMANVector(p0, q);
-    return gman::magnitude(res);
-  } else if (u > 1) {
-    auto res = GMANVector(p1, q);
-    return gman::magnitude(res);
-  } else {
-    auto res = GMANVector(p1 + p0p1 * u, q);
-    return gman::magnitude(res);
-  }
-}
-
-GMANPoint GMANRotate(const GMANPoint& q, RtFloat angle, const GMANPoint& p1, const GMANPoint& p2) {
-  const auto axis = gman::normalized(GMANVector(p1, p2));
-  if (!axis) {
-    return q;
-  }
-  const auto m = gman::rot(angle, axis->getX(), axis->getY(), axis->getZ());
-  auto b = GMANVector(p1, q);
-  return p1 + gman::transformDirection(m, b);
-}
-
+// faceforward, reflect, refract, fresnel
 GMANVector GMANFaceForward(const GMANVector& n, const GMANVector& i, const GMANVector& nr) {
   if (nr.dot(i) < 0)
     return n;

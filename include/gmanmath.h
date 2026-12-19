@@ -41,22 +41,7 @@ inline constexpr double DEGTORAD = std::numbers::pi / 180.0;
 // Trigonometric functions - asandro
 constexpr RtFloat GMANRadians(RtFloat degrees) { return (RtFloat)(degrees * DEGTORAD); }
 
-constexpr RtFloat GMANDegrees(RtFloat radians) { return (RtFloat)(radians / DEGTORAD); }
-
 inline RtFloat GMANAtan(RtFloat y, RtFloat x) { return (RtFloat)atan2(y, x); }
-
-// Square root & logarithmic - asandro
-inline RtFloat GMANInversesqrt(RtFloat x) {
-  const auto y = (RtFloat)sqrt(x);
-  // avoid division by zero
-  if (y - RI_EPSILON > 0.0) {
-    return (RtFloat)(1.0 / y);
-  } else {
-    return (RtFloat)RI_INFINITY;
-  }
-}
-
-inline RtFloat GMANLogFn(RtFloat x, RtFloat base) { return (RtFloat)(log(x) / log(base)); }
 
 // Module functions - asandro
 inline RtFloat GMANMod(RtFloat a, RtFloat b) {
@@ -65,8 +50,6 @@ inline RtFloat GMANMod(RtFloat a, RtFloat b) {
   else
     return (RtFloat)fmod(a, b);
 }
-
-constexpr RtFloat GMANSign(RtFloat x) { return (RtFloat)(x < 0.0 ? -1.0 : x > 0.0 ? 1.0 : 0.0); }
 
 // Comparison functions - asandro
 
@@ -120,9 +103,6 @@ template <class T> constexpr T GMANClamp(T a, T min, T max) {
     return std::clamp(a, min, max);
   }
 }
-
-// Mixing values - asandro
-template <class T> constexpr T GMANMix(T a, T b, RtFloat alpha) { return a * (1 - alpha) + b * alpha; }
 
 // Rounding - asandro
 inline RtFloat GMANRound(RtFloat x) { return (RtFloat)floor(x + .5); }
