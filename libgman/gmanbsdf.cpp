@@ -313,8 +313,10 @@ GMANColor passesAll(Lobe const& /*lobe*/, RtFloat /*cosThetaO*/) { return kWhite
 // A lobe kind's answers to the closure's questions, one function each. A
 // kind with nothing to contribute has black or 0 for each answer. onSide is
 // the side wi must lie on relative to wo for a non-delta draw to stand.
-// beneathFactor is the factor, per channel, on the f of every lobe added
-// before this one, given wo's cosine against the normal; white by default.
+// selectionWeight is the lobe's unnormalized probability of being picked,
+// given wo's cosine against the normal. beneathFactor is the factor, per
+// channel, on the f of every lobe added before this one, given the same
+// cosine; white by default.
 struct LobeAnswers {
   GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions);
   RtFloat (*pdf)(Lobe const& lobe, DirectionPair const& directions);
@@ -323,7 +325,7 @@ struct LobeAnswers {
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
   GMANColor (*thinTransmittance)(Lobe const& lobe, RtFloat cosTheta);
   GMANColor (*diffuseTransmittance)(Lobe const& lobe);
-  RtFloat (*selectionWeight)(Lobe const& lobe);
+  RtFloat (*selectionWeight)(Lobe const& lobe, RtFloat cosThetaO);
   bool (*onSide)(RtFloat cosThetaO, RtFloat cosThetaI);
   GMANColor (*beneathFactor)(Lobe const& lobe, RtFloat cosThetaO) = passesAll;
 };
@@ -350,7 +352,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
+RtFloat selectionWeight(Lobe const& lobe, RtFloat /*cosThetaO*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
@@ -378,7 +380,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 GMANColor diffuseTransmittance(Lobe const& lobe) { return lobe.weight; }
 
-RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
+RtFloat selectionWeight(Lobe const& lobe, RtFloat /*cosThetaO*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, oppositeSide};
@@ -421,7 +423,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
+RtFloat selectionWeight(Lobe const& lobe, RtFloat /*cosThetaO*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
@@ -444,6 +446,12 @@ GMANColor beneathFactor(Lobe const& lobe, RtFloat cosThetaO) {
                    1.0f - lobe.weight.getBlue() * reflectance);
 }
 
+// A coat is picked in proportion to the mean of its tint times F at wo, the
+// share of the light it reflects.
+RtFloat selectionWeight(Lobe const& lobe, RtFloat cosThetaO) {
+  return ggxLobe::selectionWeight(lobe, cosThetaO) * fresnelReflectance(lobe, cosThetaO);
+}
+
 // A coat draws as a GGX lobe of its alpha does, with that lobe's density.
 constexpr auto answers = LobeAnswers{eval,
                                      ggxLobe::pdf,
@@ -451,7 +459,7 @@ constexpr auto answers = LobeAnswers{eval,
                                      ggxLobe::diffuseReflectance,
                                      ggxLobe::thinTransmittance,
                                      ggxLobe::diffuseTransmittance,
-                                     ggxLobe::selectionWeight,
+                                     selectionWeight,
                                      sameSide,
                                      beneathFactor};
 
@@ -475,7 +483,7 @@ GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe) { return channelMean(lobe.weight); }
+RtFloat selectionWeight(Lobe const& lobe, RtFloat /*cosThetaO*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
@@ -529,7 +537,7 @@ GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe) {
+RtFloat selectionWeight(Lobe const& lobe, RtFloat /*cosThetaO*/) {
   const auto reflect = channelMean(lobe.weight);
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
 }
@@ -649,28 +657,29 @@ GMANColor BSDF::eval(GMANVector const& wo, GMANVector const& wi) const {
 }
 
 RtFloat BSDF::pdf(GMANVector const& wo, GMANVector const& wi) const {
-  const auto total = totalSelectionWeight();
+  const auto cosThetaO = normal.dot(wo);
+  const auto total = totalSelectionWeight(cosThetaO);
   if (!(total > 0.0f)) {
     return 0.0f;
   }
   const auto directions = directionPair(normal, wo, wi);
   auto mixture = RtFloat{0};
   for (auto i = std::size_t{0}; i < count; ++i) {
-    const auto probability = selectionWeight(i) / total;
+    const auto probability = selectionWeight(i, cosThetaO) / total;
     mixture += probability * answersFor(lobes[i]).pdf(lobes[i], directions);
   }
   return mixture;
 }
 
 BSDFSample BSDF::sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const {
-  const auto total = totalSelectionWeight();
   const auto cosThetaO = normal.dot(wo);
+  const auto total = totalSelectionWeight(cosThetaO);
   if (!(total > 0.0f) || !(std::fabs(cosThetaO) > 0.0f)) {
     return failedSample();
   }
-  auto const [chosen, lobeU1] = pickLobe(u1, total);
+  auto const [chosen, lobeU1] = pickLobe(u1, total, cosThetaO);
   auto const& lobe = lobes[chosen];
-  const auto pChosen = selectionWeight(chosen) / total;
+  const auto pChosen = selectionWeight(chosen, cosThetaO) / total;
   const auto draw = answersFor(lobe).sample(lobe, normal, wo, cosThetaO, pChosen, chosen, lobeU1, u2);
   if (!draw.closureReports) {
     auto report = draw.report;
@@ -709,13 +718,13 @@ GMANColor BSDF::tauD() const {
   return sum;
 }
 
-std::pair<std::size_t, RtFloat> BSDF::pickLobe(RtFloat u1, RtFloat total) const {
+std::pair<std::size_t, RtFloat> BSDF::pickLobe(RtFloat u1, RtFloat total, RtFloat cosThetaO) const {
   const auto target = u1 * total;
   auto chosen = std::size_t{0};
   auto shareStart = RtFloat{0};
   auto shareEnd = RtFloat{0};
   for (auto i = std::size_t{0}; i < count; ++i) {
-    const auto share = selectionWeight(i);
+    const auto share = selectionWeight(i, cosThetaO);
     if (!(share > 0.0f)) {
       continue;
     }
@@ -726,18 +735,18 @@ std::pair<std::size_t, RtFloat> BSDF::pickLobe(RtFloat u1, RtFloat total) const 
       break;
     }
   }
-  const auto remapped = (target - shareStart) / selectionWeight(chosen);
+  const auto remapped = (target - shareStart) / selectionWeight(chosen, cosThetaO);
   return {chosen, std::fmin(std::fmax(remapped, 0.0f), std::nextafter(1.0f, 0.0f))};
 }
 
-RtFloat BSDF::selectionWeight(std::size_t index) const {
-  return answersFor(lobes[index]).selectionWeight(lobes[index]);
+RtFloat BSDF::selectionWeight(std::size_t index, RtFloat cosThetaO) const {
+  return answersFor(lobes[index]).selectionWeight(lobes[index], cosThetaO);
 }
 
-RtFloat BSDF::totalSelectionWeight() const {
+RtFloat BSDF::totalSelectionWeight(RtFloat cosThetaO) const {
   auto total = RtFloat{0};
   for (auto i = std::size_t{0}; i < count; ++i) {
-    total += selectionWeight(i);
+    total += selectionWeight(i, cosThetaO);
   }
   return total;
 }

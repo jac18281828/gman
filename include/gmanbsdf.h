@@ -193,22 +193,22 @@ public:
   // picks lobe i.
   RtFloat pdf(GMANVector const& wo, GMANVector const& wi) const;
 
-  // Picks lobe i with probability p_i, proportional to the mean of its
-  // weight's channels, by u1; a dielectric lobe's share is the mean of its
-  // reflection weight's and its transmission weight's channel means, so it is
-  // pickable while either weight is nonzero. Remaps u1 into [0, 1) within
-  // lobe i's share and draws wi from lobe i with (u1, u2). A non-delta lobe
-  // reports f = eval(wo, wi) and pdf = pdf(wo, wi) at that wi. A delta lobe
-  // (mirror or dielectric) reports pdf equal to p_i times its branch's own
-  // probability, and its coefficient over |cos(theta_i)| as f, with
-  // isDelta true; see this header's own comment for what that asks of an
-  // integrator. A draw fails for an empty or all-black closure, a wo in
+  // Picks lobe i with probability p_i, proportional to the mean of its weight's
+  // channels, by u1; a coat's mean is scaled by its F at wo, and a dielectric
+  // lobe's share is the mean of its reflection weight's and its transmission
+  // weight's channel means, so it is pickable while either weight is nonzero.
+  // Remaps u1 into [0, 1) within lobe i's share and draws wi from lobe i with
+  // (u1, u2). A non-delta lobe reports f = eval(wo, wi) and pdf = pdf(wo, wi)
+  // at that wi. A delta lobe (mirror or dielectric) reports pdf equal to p_i
+  // times its branch's own probability, and its coefficient over |cos(theta_i)|
+  // as f, with isDelta true; see this header's own comment for what that asks
+  // of an integrator. A draw fails for an empty or all-black closure, a wo in
   // the tangent plane, a reflection landing off wo's side, a transmission
-  // landing off the far side, a dielectric draw into a branch whose weight
-  // is black, or a wi whose cos(theta_i) is 0. A coat draws as a GGX lobe of
-  // its alpha does, with a selection fraction equal to the mean of its tint's
-  // channels. A coat added after a delta lobe scales that draw's f by
-  // 1 - tint * F.
+  // landing off the far side, a dielectric draw into a branch whose weight is
+  // black, or a wi whose cos(theta_i) is 0. A coat draws as a GGX lobe of its
+  // alpha does, with a selection weight equal to the mean of its tint's
+  // channels times its F at wo. A coat added after a delta lobe scales that
+  // draw's f by 1 - tint * F.
   BSDFSample sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const;
 
   // The normal every lobe measures its angles against, the constructor's
@@ -256,16 +256,17 @@ public:
 
 private:
   // The mean of lobe index's weight channels, a dielectric's averaged with
-  // the mean of its transmission weight's: sample()'s unnormalized
+  // the mean of its transmission weight's and a coat's scaled by its F at
+  // cosThetaO, wo's cosine against the normal: sample()'s unnormalized
   // probability of picking it.
-  RtFloat selectionWeight(std::size_t index) const;
-  RtFloat totalSelectionWeight() const;
+  RtFloat selectionWeight(std::size_t index, RtFloat cosThetaO) const;
+  RtFloat totalSelectionWeight(RtFloat cosThetaO) const;
 
   // Picks a lobe by u1 * total against the lobes' selection-weight shares of
-  // [0, total), and remaps u1 into [0, 1) within the chosen lobe's share.
-  // Rounding that carries the target past the last share lands on the last
-  // lobe with a nonzero share. Precondition: total > 0.
-  std::pair<std::size_t, RtFloat> pickLobe(RtFloat u1, RtFloat total) const;
+  // [0, total) at cosThetaO, and remaps u1 into [0, 1) within the chosen
+  // lobe's share. Rounding that carries the target past the last share lands
+  // on the last lobe with a nonzero share. Precondition: total > 0.
+  std::pair<std::size_t, RtFloat> pickLobe(RtFloat u1, RtFloat total, RtFloat cosThetaO) const;
 
   GMANVector normal;
   std::array<Lobe, kMaxLobes> lobes{};

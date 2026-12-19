@@ -25,6 +25,8 @@
  * 1 - tint * F per channel and no lobe added after it, so a closure that
  * reflects and transmits at most 1 beneath a coat returns at most 1. A coat
  * does not enter the summaries, and withFlatCoats restores the flat GGX lobe.
+ * sample() picks a coat with probability proportional to mean(tint) * F at wo,
+ * and pdf mixes the lobes with that same probability.
  *
  * Each oracle is a closed form computed here: F by Snell's law and the exact
  * Fresnel equations, ((eta - 1) / (eta + 1))^2 head-on. Every statistical
@@ -59,6 +61,8 @@ constexpr std::uint32_t kSeed = 20261217u;
 constexpr std::uint32_t kAlbedoDraws = 1u << 14;
 constexpr std::uint32_t kReportDraws = 512u;
 constexpr std::uint32_t kPairedDraws = 64u;
+constexpr std::uint32_t kSelectionDraws = 1u << 15;
+constexpr std::size_t kLambertLobe = 0;
 
 constexpr double kEvalTolerance = 1e-5;
 constexpr double kDrawTolerance = 1e-6;
@@ -80,6 +84,7 @@ constexpr std::uint32_t kDimLayeredAlbedo = 200u;
 constexpr std::uint32_t kDimReports = 300u;
 constexpr std::uint32_t kDimDeltaReports = 400u;
 constexpr std::uint32_t kDimPaired = 500u;
+constexpr std::uint32_t kDimSelection = 600u;
 
 GMANColor const kBlack(0.0f, 0.0f, 0.0f);
 GMANColor const kWhite(1.0f, 1.0f, 1.0f);
@@ -88,6 +93,13 @@ GMANColor const kRho(0.6f, 0.3f, 0.8f);
 GMANColor const kTransmittance(0.2f, 0.5f, 0.1f);
 GMANColor const kMirrorWeight(0.8f, 0.6f, 0.4f);
 GMANColor const kHalf(0.5f, 0.5f, 0.5f);
+
+struct SelectionCase {
+  GMANColor rho;
+  GMANColor tint;
+};
+
+SelectionCase const kSelectionCases[] = {{kHalf, kHalf}, {kRho, kTint}};
 
 GMANVector unit(GMANVector const& v) { return gman::normalized(v).value_or(v); }
 
@@ -562,24 +574,119 @@ void checkBlackCoatDrawsAsBlackGgx() {
   }
 }
 
-void checkCoatDensityIsGgxDensity() {
-  auto withCoat = gman::BSDF(kNormal);
-  withCoat.addLambert(kHalf);
-  withCoat.addCoat(kHalf, kCoatAlpha, kCoatEta);
-  auto withGgx = gman::BSDF(kNormal);
-  withGgx.addLambert(kHalf);
-  withGgx.addGGX(kHalf, kCoatAlpha);
-  auto equal = true;
+double channelMean(GMANColor const& color) {
+  return (static_cast<double>(color.getRed()) + static_cast<double>(color.getGreen()) +
+          static_cast<double>(color.getBlue())) /
+         3.0;
+}
+
+gman::BSDF lambertAlone(GMANColor const& rho) {
+  auto closure = gman::BSDF(kNormal);
+  closure.addLambert(rho);
+  return closure;
+}
+
+gman::BSDF lambertUnderCoat(GMANColor const& rho, GMANColor const& tint) {
+  auto closure = lambertAlone(rho);
+  closure.addCoat(tint, kCoatAlpha, kCoatEta);
+  return closure;
+}
+
+// The probability sample() picks the coat of a closure with one other lobe of weight beneath: the mean of tint times
+// F over that mean plus the other lobe's mean.
+double coatShare(GMANColor const& beneath, GMANColor const& tint, double fresnel) {
+  const auto coat = channelMean(tint) * fresnel;
+  return coat / (channelMean(beneath) + coat);
+}
+
+void checkCoatAloneHasGgxDensity() {
+  const auto alone = coatOnly(kTint, kCoatAlpha, kCoatEta);
+  const auto ggx = unitGgx(kCoatAlpha);
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
+    auto equal = true;
     for (auto const& polar : samplePolars(angle)) {
       const auto wi = direction(polar);
-      equal = equal && withCoat.pdf(wo, wi) == withGgx.pdf(wo, wi);
+      equal = equal && ggx.pdf(wo, wi) > 0.0f && nearRel(alone.pdf(wo, wi), ggx.pdf(wo, wi), kEvalTolerance);
+    }
+    check(equal, "a coat alone has the pdf of a unit GGX lobe of its alpha, since a sole lobe is picked with "
+                 "probability 1 " +
+                     where(angle));
+  }
+}
+
+void checkPdfMixesAtFresnelWeight() {
+  for (auto const& each : kSelectionCases) {
+    const auto closure = lambertUnderCoat(each.rho, each.tint);
+    const auto lambert = lambertAlone(each.rho);
+    const auto ggx = unitGgx(kCoatAlpha);
+    for (const auto angle : kAnglesDegrees) {
+      const auto wo = direction(angle, 0.0);
+      const auto coat = coatShare(each.rho, each.tint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
+      auto mixes = true;
+      for (auto const& polar : samplePolars(angle)) {
+        const auto wi = direction(polar);
+        const auto expected =
+            (1.0 - coat) * static_cast<double>(lambert.pdf(wo, wi)) + coat * static_cast<double>(ggx.pdf(wo, wi));
+        mixes = mixes && expected > 0.0 && nearRel(closure.pdf(wo, wi), expected, kEvalTolerance);
+      }
+      check(mixes, std::format("Lambert({:.3f}) under coat({:.3f}) has pdf (1 - p_C) * pdf_Lambert + p_C * pdf_GGX at "
+                               "p_C = {:.6f}, mean(tint) * F over the sum of the lobes' selection weights {}",
+                               channelMean(each.rho), channelMean(each.tint), coat, where(angle)));
     }
   }
-  check(equal,
-        "a coat has the pdf of a GGX lobe of its alpha, so Lambert(0.5) and coat(0.5) have the pdf of Lambert(0.5) "
-        "and GGX(0.5)");
+}
+
+void checkSampleDrawsLambertAtFresnelWeight() {
+  auto caseIndex = std::uint32_t{0};
+  for (auto const& each : kSelectionCases) {
+    const auto closure = lambertUnderCoat(each.rho, each.tint);
+    for (const auto angle : kAnglesDegrees) {
+      const auto wo = direction(angle, 0.0);
+      const auto lambertShare = 1.0 - coatShare(each.rho, each.tint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
+      const auto dimension = kDimSelection + 2u * caseIndex;
+      auto lambertDraws = std::uint32_t{0};
+      for (auto i = std::uint32_t{0}; i < kSelectionDraws; ++i) {
+        const auto draw = closure.sample(wo, uniform(i, dimension), uniform(i, dimension + 1u));
+        if (draw.pdf > 0.0f && draw.lobeIndex == kLambertLobe) {
+          ++lambertDraws;
+        }
+      }
+      const auto draws = static_cast<double>(kSelectionDraws);
+      const auto fraction = static_cast<double>(lambertDraws) / draws;
+      const auto sigma = std::sqrt(lambertShare * (1.0 - lambertShare) / draws);
+      checkNear(fraction, lambertShare, sigma, 0.0,
+                std::format("sample() draws the Lambert lobe of Lambert({:.3f}) under coat({:.3f}) at {:.4f} of {} "
+                            "draws, p_L = {:.4f} within 5 standard errors {}",
+                            channelMean(each.rho), channelMean(each.tint), fraction, kSelectionDraws, lambertShare,
+                            where(angle)));
+    }
+    ++caseIndex;
+  }
+}
+
+void checkDeltaDrawReportsFresnelWeightedProbability() {
+  auto closure = gman::BSDF(kNormal);
+  closure.addMirror(kMirrorWeight);
+  closure.addCoat(kTint, kCoatAlpha, kCoatEta);
+  for (const auto angle : kAnglesDegrees) {
+    const auto wo = direction(angle, 0.0);
+    const auto coat = coatShare(kMirrorWeight, kTint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
+    auto reported = true;
+    auto delta = std::uint32_t{0};
+    for (auto i = std::uint32_t{0}; i < kReportDraws; ++i) {
+      const auto draw = closure.sample(wo, uniform(i, kDimDeltaReports), uniform(i, kDimDeltaReports + 1u));
+      if (!draw.isDelta || !(draw.pdf > 0.0f)) {
+        continue;
+      }
+      ++delta;
+      reported = reported && nearRel(draw.pdf, 1.0 - coat, kEvalTolerance);
+    }
+    check(reported && delta > 0,
+          std::format("each of {} mirror draws beneath a coat reports pdf {:.6f}, the mirror's selection "
+                      "probability m_M / (m_M + m_C * F) {}",
+                      delta, 1.0 - coat, where(angle)));
+  }
 }
 
 } // namespace
@@ -596,7 +703,10 @@ int main() {
   checkSummariesIgnoreCoat();
   checkFlatCoats();
   checkBlackCoatDrawsAsBlackGgx();
-  checkCoatDensityIsGgxDensity();
+  checkCoatAloneHasGgxDensity();
+  checkPdfMixesAtFresnelWeight();
+  checkSampleDrawsLambertAtFresnelWeight();
+  checkDeltaDrawReportsFresnelWeightedProbability();
   return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it, conserves energy and flattens on "
                       "request");
 }
