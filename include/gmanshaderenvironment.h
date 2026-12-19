@@ -53,8 +53,9 @@
  * shading-language VM would target the same interface, since a C++ shader and
  * an SL-compiled shader need the same inputs and the same builtins. Every
  * field is in camera space, and every shadeop below forwards to the SL
- * runtime in gmannoise.cpp and gmanslapi.cpp. New members append at the end,
- * so existing field offsets hold.
+ * runtime in gmannoise.cpp and gmanslapi.cpp. The field order is the binary
+ * interface within a release; a plugin rebuilds against each release that
+ * changes it.
  */
 struct GMAN_EXPORT GMANSurfaceEnv {
   GMANColor Cs;    // surface color
