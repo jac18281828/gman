@@ -177,6 +177,8 @@ shaders.rib                                         pathtracer valgrind skip  # 
 shadow.rib                                          pathtracer valgrind skip  # over 60 s: 0.72 CPU-s native, about 110 s
 shadow_noblocker.rib                                pathtracer valgrind skip  # over 60 s: 0.70 CPU-s native, about 107 s
 shadow_nolight.rib                                  pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 99 s
+shadowlift.rib                                      pathtracer valgrind skip  # over 60 s: 4.40 CPU-s native, no exit in 600 s in CI
+shadowlift_open.rib                                 pathtracer valgrind skip  # over 60 s: 4.30 CPU-s native, no exit in 600 s in CI
 sphere.rib                                          pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
 sphere_ambient.rib                                  pathtracer valgrind skip  # over 60 s: 2.02 CPU-s native, about 306 s
 tessellated_mesh_radiosity.rib                      pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
