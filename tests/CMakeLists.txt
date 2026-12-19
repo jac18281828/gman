@@ -3105,6 +3105,15 @@ add_test(NAME occlusion COMMAND gman_occlusion)
 set_tests_properties(occlusion PROPERTIES
   LABELS unit)
 
+# GMANSurfaceEnv::specular() sums only the lights on n's side, n.L > 0: a light behind n
+# adds no highlight and a light in front adds the highlight it always did.
+add_executable(gman_specularhemisphere specularhemisphere_test.cpp)
+target_link_libraries(gman_specularhemisphere PRIVATE gman)
+
+add_test(NAME specularhemisphere COMMAND gman_specularhemisphere)
+set_tests_properties(specularhemisphere PROPERTIES
+  LABELS unit)
+
 # The tracer hook -- a null tracer degrades trace() to black, a bound
 # one sees this env's own P/Ng and the caller's R, and gman::shade
 # forwards its own tracer argument to the shader it runs.
@@ -6043,6 +6052,41 @@ if(GMAN_BUILD_RAYTRACER)
     COMMAND gman_translucentclamp $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTCLAMP_WORKDIR}")
   set_tests_properties(translucentclamp PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+# tests/rib/backlit_specular_behind.rib and backlit_specular_front.rib light a two-sided
+# plastic plane (Ks 1) by one point light behind it and one in front of it. The centre of the
+# plane reads black lit from behind and above black lit from in front, under gmanzbuffer and
+# under gmanraytracer. tests/rib/backlit_specular_area.rib puts an area light behind the plane;
+# gmanraytracer reads black there, and gmanzbuffer drops area lights from shading, so it has
+# no such case. One add_test per renderer flag, each in a separate working directory. See
+# tests/backlitspecular_test.cpp.
+add_executable(gman_backlitspecular backlitspecular_test.cpp)
+target_link_libraries(gman_backlitspecular PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_backlitspecular gman_plastic gman_zbuffer)
+
+set(GMAN_BACKLITSPECULAR_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/backlitspecular-zbuffer-run")
+file(MAKE_DIRECTORY "${GMAN_BACKLITSPECULAR_ZBUFFER_WORKDIR}")
+
+add_test(NAME backlitspecular_zbuffer
+  COMMAND gman_backlitspecular $<TARGET_FILE:gman_cli> gmanzbuffer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+  WORKING_DIRECTORY "${GMAN_BACKLITSPECULAR_ZBUFFER_WORKDIR}")
+set_tests_properties(backlitspecular_zbuffer PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_backlitspecular gman_raytracer)
+
+  set(GMAN_BACKLITSPECULAR_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/backlitspecular-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_BACKLITSPECULAR_RAYTRACER_WORKDIR}")
+
+  add_test(NAME backlitspecular_raytracer
+    COMMAND gman_backlitspecular $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_BACKLITSPECULAR_RAYTRACER_WORKDIR}")
+  set_tests_properties(backlitspecular_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
