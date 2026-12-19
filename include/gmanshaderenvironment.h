@@ -98,20 +98,17 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   GMANMatrix4 cameraToWorld;
 
   // The renderer's occluder (gmanocclude.h), which reports whether light
-  // reaches P. It is null by default so existing field offsets hold. Null
-  // means every light is visible: the z-buffer passes none, and a shader
-  // built against an older header ignores it until rebuilt. diffuse() and
-  // specular() call it for every light with a direction on n's side, and
-  // diffuse() calls it domeLightSamples() times for each dome light.
-  // ambient() does not call it.
+  // reaches P. It is null by default. Null means every light is visible: the
+  // z-buffer passes none. diffuse() and specular() call it for every light
+  // with a direction on n's side, and diffuse() calls it domeLightSamples()
+  // times for each dome light. ambient() does not call it.
   gman::Occluder const* occluder = nullptr;
 
-  // The renderer's tracer, which supplies trace(). It is null by default and
-  // last, after occluder, so existing field offsets hold. Null means trace()
-  // returns black, so a shader's Kr * trace(...) term is zero, the same
-  // degradation as shinymetal with an empty texturename. For a bound Tracer, a
-  // cast ray that escapes the scene, or whose recursion depth is exhausted,
-  // returns the renderer's background colour instead.
+  // The renderer's tracer, which supplies trace(). It is null by default. Null
+  // means trace() returns black, so a shader's Kr * trace(...) term is zero,
+  // the same degradation as shinymetal with an empty texturename. For a bound
+  // Tracer, a cast ray that escapes the scene, or whose recursion depth is
+  // exhausted, returns the renderer's background colour instead.
   gman::Tracer const* tracer = nullptr;
 
   // The camera-space magnitude of this surface (the field of
@@ -121,9 +118,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   RtFloat surfaceMagnitude = 0.0;
 
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
-  // is null by default and last, so existing field offsets hold. The pointer
-  // is never freed through this member and is valid for one gman::shade
-  // call. Only indirectDiffuse() uses it.
+  // is null by default. The pointer is never freed through this member and is
+  // valid for one gman::shade call. Only indirectDiffuse() uses it.
   GMANColor const* indirect = nullptr;
 
   // RSL's trace(P, R): the colour along R from the point P of this surface.
