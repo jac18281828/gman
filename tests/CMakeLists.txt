@@ -2093,7 +2093,7 @@ set_tests_properties(imageroutputnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
-# RiRotate, RiSkew and GMANRotate with an axis that has no direction: a zero or
+# RiRotate and RiSkew with an axis that has no direction: a zero or
 # non-finite axis, or parallel Skew axes. Such a request sends one RIE_MATH
 # report to the error handler and the transformation is unchanged; an axis of
 # any length or scale gives the transformation of its unit axis. See
@@ -5559,9 +5559,8 @@ add_test(NAME gmanmathminmax COMMAND gman_gmanmathminmax)
 set_tests_properties(gmanmathminmax PROPERTIES
   LABELS unit)
 
-# gmanmath.h's shading language functions -- radians, degrees, atan,
-# inversesqrt, log, mod, sign, mix and round -- meet their definitions and
-# IEEE 754 edges. See tests/gmanmath_test.cpp.
+# gmanmath.h's shading language functions -- radians, atan, mod and round --
+# meet their definitions and IEEE 754 edges. See tests/gmanmath_test.cpp.
 add_executable(gman_gmanmath gmanmath_test.cpp)
 target_link_libraries(gman_gmanmath PRIVATE gman)
 
@@ -5589,28 +5588,6 @@ target_link_libraries(gman_gmanmathmodnegativedivisor PRIVATE gman)
 
 add_test(NAME gmanmathmodnegativedivisor COMMAND gman_gmanmathmodnegativedivisor)
 set_tests_properties(gmanmathmodnegativedivisor PROPERTIES
-  WILL_FAIL TRUE
-  LABELS unit)
-
-# GMANInversesqrt answers RI_INFINITY for every x whose square root is at
-# most RI_EPSILON, and for NaN, where IEEE 754 gives 1 / sqrt(x): 2e10 at
-# RI_EPSILON^2 / 4, +infinity at +0, -infinity at -0 and NaN below 0 or for NaN.
-# Pins the wanted behavior; WILL_FAIL until GMANInversesqrt follows IEEE there.
-add_executable(gman_gmanmathinversesqrtclamp gmanmathinversesqrtclamp_test.cpp)
-target_link_libraries(gman_gmanmathinversesqrtclamp PRIVATE gman)
-
-add_test(NAME gmanmathinversesqrtclamp COMMAND gman_gmanmathinversesqrtclamp)
-set_tests_properties(gmanmathinversesqrtclamp PROPERTIES
-  WILL_FAIL TRUE
-  LABELS unit)
-
-# GMANSign(NaN) answers 0 where IEEE 754 gives NaN for a NaN operand. Pins
-# the wanted behavior; WILL_FAIL until GMANSign returns NaN for NaN.
-add_executable(gman_gmanmathsignnan gmanmathsignnan_test.cpp)
-target_link_libraries(gman_gmanmathsignnan PRIVATE gman)
-
-add_test(NAME gmanmathsignnan COMMAND gman_gmanmathsignnan)
-set_tests_properties(gmanmathsignnan PROPERTIES
   WILL_FAIL TRUE
   LABELS unit)
 

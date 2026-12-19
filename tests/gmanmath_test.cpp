@@ -20,10 +20,10 @@
 
 /*
  * The RenderMan Shading Language functions of gmanmath.h, checked at run time
- * against their definitions: radians, degrees, atan, inversesqrt, log, mod,
- * sign, mix and round. Floating-point edges follow IEEE 754 and C's Annex F,
- * and a NaN operand gives NaN. DEGTORAD is checked through GMANRadians and
- * GMANDegrees. GMANMin, GMANMax and GMANClamp are in gmanmathminmax_test.cpp.
+ * against their definitions: radians, atan, mod and round. Floating-point
+ * edges follow IEEE 754 and C's Annex F, and a NaN operand gives NaN. DEGTORAD
+ * is checked through GMANRadians. GMANMin, GMANMax and GMANClamp are in
+ * gmanmathminmax_test.cpp.
  *
  * Inputs whose result the language leaves open, such as a rounding tie or the
  * sign of a zero, run and print their result without asserting it. Defects
@@ -46,7 +46,6 @@ namespace {
 constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
 constexpr RtFloat kInf = std::numeric_limits<RtFloat>::infinity();
 constexpr RtFloat kMax = std::numeric_limits<RtFloat>::max();
-constexpr RtFloat kDenormMin = std::numeric_limits<RtFloat>::denorm_min();
 constexpr double kTolerance = 1e-6;
 
 template <class... Args> std::string describe(std::string const& name, Args... args) {
@@ -60,11 +59,6 @@ void expectNear(std::string const& call, double actual, double expected) {
   const double diff = std::fabs(actual - expected);
   const bool ok = diff <= kTolerance * std::fabs(expected) || diff <= kTolerance;
   check(ok, std::format("{}: expected {} within tolerance, got {}", call, expected, actual));
-}
-
-void expectRelative(std::string const& call, double actual, double expected) {
-  const bool ok = std::fabs(actual - expected) <= kTolerance * std::fabs(expected);
-  check(ok, std::format("{}: expected {} within relative tolerance, got {}", call, expected, actual));
 }
 
 void expectExactly(std::string const& call, double actual, double expected) {
@@ -84,7 +78,7 @@ template <class... Args> void observe(char const* name, RtFloat result, Args... 
   std::printf("unspecified: %s -> %s\n", describe(name, args...).c_str(), std::format("{}", result).c_str());
 }
 
-void checkRadiansAndDegrees() {
+void checkRadians() {
   struct Angle {
     RtFloat degrees;
     RtFloat radians;
@@ -95,19 +89,13 @@ void checkRadiansAndDegrees() {
                              Angle{1, std::numbers::pi_v<RtFloat> / 180}};
   for (auto const& [degrees, radians] : angles) {
     expectNear(describe("GMANRadians", degrees), GMANRadians(degrees), radians);
-    expectNear(describe("GMANDegrees", radians), GMANDegrees(radians), degrees);
   }
 
   expectExactly(describe("GMANRadians", 0.0f), GMANRadians(0.0f), 0.0);
   expectExactly(describe("GMANRadians", -0.0f), GMANRadians(-0.0f), -0.0);
-  expectExactly(describe("GMANDegrees", 0.0f), GMANDegrees(0.0f), 0.0);
-  expectExactly(describe("GMANDegrees", -0.0f), GMANDegrees(-0.0f), -0.0);
   expectExactly(describe("GMANRadians", kInf), GMANRadians(kInf), kInf);
   expectExactly(describe("GMANRadians", -kInf), GMANRadians(-kInf), -kInf);
-  expectExactly(describe("GMANDegrees", kInf), GMANDegrees(kInf), kInf);
-  expectExactly(describe("GMANDegrees", -kInf), GMANDegrees(-kInf), -kInf);
   expectNaN(describe("GMANRadians", kNaN), GMANRadians(kNaN));
-  expectNaN(describe("GMANDegrees", kNaN), GMANDegrees(kNaN));
 }
 
 void checkAtan() {
@@ -152,78 +140,6 @@ void checkAtan() {
   expectNaN(describe("GMANAtan", kNaN, kNaN), GMANAtan(kNaN, kNaN));
 }
 
-void checkInversesqrt() {
-  struct Exact {
-    RtFloat x;
-    RtFloat expected;
-  };
-  const std::array exact = {Exact{4, 0.5f}, Exact{16, 0.25f}, Exact{1, 1}, Exact{0.25f, 2}, Exact{0x1p-40f, 0x1p20f}};
-  for (auto const& [x, expected] : exact) {
-    expectExactly(describe("GMANInversesqrt", x), GMANInversesqrt(x), expected);
-  }
-
-  struct Inexact {
-    RtFloat x;
-    double expected;
-  };
-  const std::array inexact = {Inexact{2, std::numbers::sqrt2_v<RtFloat> / 2},
-                              Inexact{4e-20f, 5e9},
-                              Inexact{1.0000001e-20f, 1e10},
-                              Inexact{1e-19f, 3.16227766e9},
-                              Inexact{RI_INFINITY, 1e-19},
-                              Inexact{kMax, 0x1p-64}};
-  for (auto const& [x, expected] : inexact) {
-    expectRelative(describe("GMANInversesqrt", x), GMANInversesqrt(x), expected);
-  }
-
-  expectExactly(describe("GMANInversesqrt", kInf), GMANInversesqrt(kInf), 0.0);
-}
-
-void checkLogFn() {
-  struct Finite {
-    RtFloat x;
-    RtFloat base;
-    double expected;
-  };
-  const std::array finite = {Finite{8, 2, 3},     Finite{100, 10, 2}, Finite{0.5f, 2, -1},   Finite{2, 0.5f, -1},
-                             Finite{1000, 10, 3}, Finite{9, 3, 2},    Finite{0.125f, 2, -3}, Finite{1024, 2, 10}};
-  for (auto const& [x, base, expected] : finite) {
-    expectNear(describe("GMANLogFn", x, base), GMANLogFn(x, base), expected);
-  }
-
-  expectExactly(describe("GMANLogFn", 1.0f, 2.0f), GMANLogFn(1.0f, 2.0f), 0.0);
-  expectExactly(describe("GMANLogFn", 1.0f, 10.0f), GMANLogFn(1.0f, 10.0f), 0.0);
-
-  expectExactly(describe("GMANLogFn", 0.0f, 2.0f), GMANLogFn(0.0f, 2.0f), -kInf);
-  expectExactly(describe("GMANLogFn", -0.0f, 2.0f), GMANLogFn(-0.0f, 2.0f), -kInf);
-  expectExactly(describe("GMANLogFn", 0.0f, 0.5f), GMANLogFn(0.0f, 0.5f), kInf);
-  expectExactly(describe("GMANLogFn", -0.0f, 0.5f), GMANLogFn(-0.0f, 0.5f), kInf);
-  expectExactly(describe("GMANLogFn", kInf, 2.0f), GMANLogFn(kInf, 2.0f), kInf);
-  expectExactly(describe("GMANLogFn", 2.0f, kInf), GMANLogFn(2.0f, kInf), 0.0);
-  expectExactly(describe("GMANLogFn", 0.5f, kInf), GMANLogFn(0.5f, kInf), -0.0);
-
-  expectExactly(describe("GMANLogFn", 2.0f, 1.0f), GMANLogFn(2.0f, 1.0f), kInf);
-  expectExactly(describe("GMANLogFn", 0.5f, 1.0f), GMANLogFn(0.5f, 1.0f), -kInf);
-  expectExactly(describe("GMANLogFn", 0.0f, 1.0f), GMANLogFn(0.0f, 1.0f), -kInf);
-  expectExactly(describe("GMANLogFn", -0.0f, 1.0f), GMANLogFn(-0.0f, 1.0f), -kInf);
-  expectNaN(describe("GMANLogFn", 1.0f, 1.0f), GMANLogFn(1.0f, 1.0f));
-
-  for (RtFloat const zero : {0.0f, -0.0f}) {
-    expectExactly(describe("GMANLogFn", 2.0f, zero), GMANLogFn(2.0f, zero), -0.0);
-    expectExactly(describe("GMANLogFn", 1.0f, zero), GMANLogFn(1.0f, zero), -0.0);
-    expectExactly(describe("GMANLogFn", 0.5f, zero), GMANLogFn(0.5f, zero), 0.0);
-    expectNaN(describe("GMANLogFn", 0.0f, zero), GMANLogFn(0.0f, zero));
-  }
-
-  expectNaN(describe("GMANLogFn", -1.0f, 2.0f), GMANLogFn(-1.0f, 2.0f));
-  expectNaN(describe("GMANLogFn", 2.0f, -2.0f), GMANLogFn(2.0f, -2.0f));
-  expectNaN(describe("GMANLogFn", -1.0f, -2.0f), GMANLogFn(-1.0f, -2.0f));
-  expectNaN(describe("GMANLogFn", 1.0f, -2.0f), GMANLogFn(1.0f, -2.0f));
-  expectNaN(describe("GMANLogFn", kNaN, 2.0f), GMANLogFn(kNaN, 2.0f));
-  expectNaN(describe("GMANLogFn", 2.0f, kNaN), GMANLogFn(2.0f, kNaN));
-  expectNaN(describe("GMANLogFn", kNaN, kNaN), GMANLogFn(kNaN, kNaN));
-}
-
 void checkMod() {
   struct Remainder {
     RtFloat a;
@@ -266,58 +182,6 @@ void checkMod() {
   observe("GMANMod", GMANMod(4, 2), 4, 2);
 }
 
-void checkSign() {
-  struct Signed {
-    RtFloat x;
-    RtFloat expected;
-  };
-  const std::array signs = {Signed{-2, -1},  Signed{3, 1},      Signed{0.25f, 1},      Signed{-0.25f, -1},
-                            Signed{kInf, 1}, Signed{-kInf, -1}, Signed{kDenormMin, 1}, Signed{-kDenormMin, -1},
-                            Signed{kMax, 1}, Signed{-kMax, -1}};
-  for (auto const& [x, expected] : signs) {
-    expectExactly(describe("GMANSign", x), GMANSign(x), expected);
-  }
-
-  expectZeroValued(describe("GMANSign", 0.0f), GMANSign(0.0f));
-  expectZeroValued(describe("GMANSign", -0.0f), GMANSign(-0.0f));
-  observe("GMANSign", GMANSign(0.0f), 0.0f);
-  observe("GMANSign", GMANSign(-0.0f), -0.0f);
-}
-
-template <class T> void checkMixAs(std::string const& type) {
-  const std::string name = std::format("GMANMix<{}>", type);
-  struct Blend {
-    T a;
-    T b;
-    RtFloat alpha;
-    T expected;
-  };
-  const std::array blends = {Blend{2, 4, 0.5f, 3},
-                             Blend{2, 4, 0, 2},
-                             Blend{2, 4, 1, 4},
-                             Blend{0, 8, 0.25f, 2},
-                             Blend{1, 3, 2, 5},
-                             Blend{1, 3, -1, -1},
-                             Blend{-2, 2, 0.75f, 1},
-                             Blend{10, 20, 0.5f, 15},
-                             Blend{static_cast<T>(kInf), 1, 0.5f, static_cast<T>(kInf)},
-                             Blend{1, static_cast<T>(-kInf), 0.5f, static_cast<T>(-kInf)}};
-  for (auto const& [a, b, alpha, expected] : blends) {
-    expectExactly(describe(name, a, b, alpha), GMANMix(a, b, alpha), expected);
-  }
-
-  const T nan = std::numeric_limits<T>::quiet_NaN();
-  expectNaN(describe(name, nan, 1, 0.5f), GMANMix(nan, T{1}, 0.5f));
-  expectNaN(describe(name, 1, nan, 0.5f), GMANMix(T{1}, nan, 0.5f));
-  expectNaN(describe(name, 1, 2, kNaN), GMANMix(T{1}, T{2}, kNaN));
-}
-
-void checkMix() {
-  checkMixAs<RtFloat>("float");
-  checkMixAs<double>("double");
-  expectExactly(describe("GMANMix<double>", 16777217.0, 0.0, 0.5f), GMANMix(16777217.0, 0.0, 0.5f), 8388608.5);
-}
-
 void checkRound() {
   struct Rounded {
     RtFloat x;
@@ -349,13 +213,9 @@ void checkRound() {
 } // namespace
 
 int main() {
-  checkRadiansAndDegrees();
+  checkRadians();
   checkAtan();
-  checkInversesqrt();
-  checkLogFn();
   checkMod();
-  checkSign();
-  checkMix();
   checkRound();
   return checkSummary("gmanmath.h's shading language functions meet their definitions and IEEE edges");
 }

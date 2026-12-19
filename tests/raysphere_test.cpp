@@ -115,8 +115,8 @@ void testTangentInsideAndBehind() {
   check(!sphere.intersect(awayRay, awayHit), "behind: a ray pointing away from the sphere misses");
 
   // Fired from the centre, not merely from somewhere inside: b is zero
-  // only at closest approach, and the centre is the one origin that
-  // exercises sign(0) and the c/q division GMANSign would poison.
+  // only at closest approach, and the centre is the one origin where a
+  // sign of 0 would make q zero and poison the c/q division.
   auto centreRay = GMANRay(GMANPoint(0.0, 0.0, 0.0), GMANVector(0.0, 0.0, 1.0));
   auto centreHit = GMANHit();
   check(sphere.intersect(centreRay, centreHit) && centreHit.t > 0.0 && near(centreHit.t, 1.0),

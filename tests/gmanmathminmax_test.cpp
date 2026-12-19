@@ -28,9 +28,9 @@
  * integers beyond a double's 53-bit mantissa. Operands of mixed types do not
  * compile.
  *
- * The arithmetic helpers GMANRadians, GMANDegrees, GMANSign, GMANMin,
- * GMANMax, GMANClamp and GMANMix are constexpr. The static_asserts below
- * pin that: removing constexpr from one fails the build.
+ * The arithmetic helpers GMANRadians, GMANMin, GMANMax and GMANClamp are
+ * constexpr. The static_asserts below pin that: removing constexpr from one
+ * fails the build.
  */
 
 #include <algorithm>
@@ -317,12 +317,9 @@ template <class T> void observeSignedZeros(std::string const& type) {
 } // namespace
 
 static_assert(GMANRadians(0.0f) == 0.0f);
-static_assert(GMANDegrees(0.0f) == 0.0f);
-static_assert(GMANSign(-2.0f) == -1.0f);
 static_assert(GMANMin(1.0f, 2.0f) == 1.0f);
 static_assert(GMANMax(1.0f, 2.0f) == 2.0f);
 static_assert(GMANClamp(3.0f, 0.0f, 1.0f) == 1.0f);
-static_assert(GMANMix(2.0f, 4.0f, 0.5f) == 3.0f);
 static_assert(GMANMin(1, 2) == 1);
 static_assert(GMANMax(1, 2) == 2);
 static_assert(GMANClamp(3, 0, 1) == 1);

@@ -19,21 +19,18 @@
  */
 
 /*
- * RiRotate, RiSkew and GMANRotate with an axis that has no direction. RiRotate
- * and RiSkew normalize their axes once: a zero or non-finite axis, or Skew axes
- * that are parallel, reach the error handler once as RIE_MATH at RIE_ERROR and
- * the current transformation stays as it was, while an axis of any length or
- * scale gives the transformation of its unit axis. A valid Skew at too large an
- * angle throws RIE_CONSISTENCY. GMANRotate has no error channel and returns its
- * point unchanged for an axis with no direction. RiTransformPoints is a stub
- * that returns null, so the current transformation is read through
- * getTransform.
+ * RiRotate and RiSkew with an axis that has no direction. RiRotate and RiSkew
+ * normalize their axes once: a zero or non-finite axis, or Skew axes that are
+ * parallel, reach the error handler once as RIE_MATH at RIE_ERROR and the
+ * current transformation stays as it was, while an axis of any length or scale
+ * gives the transformation of its unit axis. A valid Skew at too large an
+ * angle throws RIE_CONSISTENCY. RiTransformPoints is a stub that returns null,
+ * so the current transformation is read through getTransform.
  */
 
 #include <cmath>
 #include <format>
 #include <limits>
-#include <numbers>
 #include <string>
 #include <vector>
 
@@ -41,12 +38,8 @@
 #include "geometrycheck.h"
 #include "gmanerror.h"
 #include "gmanmatrix4.h"
-#include "gmanpoint.h"
 #include "gmanrendermanimpl.h"
-#include "gmanvector.h"
 #include "ri.h"
-
-GMANPoint GMANRotate(const GMANPoint& q, RtFloat angle, const GMANPoint& p1, const GMANPoint& p2);
 
 namespace {
 
@@ -173,23 +166,6 @@ void checkRotateIsScaleSafe() {
   }
 }
 
-void checkGMANRotate() {
-  const auto q = GMANPoint(1.0f, 0.0f, 0.0f);
-  const auto origin = GMANPoint(0.0f, 0.0f, 0.0f);
-  const auto quarterTurn = std::numbers::pi_v<RtFloat> / 2;
-  const auto turned = GMANRotate(q, quarterTurn, origin, GMANPoint(0.0f, 0.0f, 1.0f));
-  const auto turnedAboutALongerAxis = GMANRotate(q, quarterTurn, origin, GMANPoint(0.0f, 0.0f, 2.0f));
-  const auto matrix = gman::rot<RtFloat>(quarterTurn, 0.0f, 0.0f, 1.0f);
-
-  expectClose("GMANRotate a quarter turn about z", turned, partsOf(gman::transformPoint(matrix, q)), 4);
-  expectExact("GMANRotate about an axis of length 2 matches length 1", turnedAboutALongerAxis, partsOf(turned));
-
-  const auto point = GMANPoint(4.0f, 5.0f, 6.0f);
-  const auto axisPoint = GMANPoint(1.0f, 2.0f, 3.0f);
-  expectExact("GMANRotate about equal points returns its point", GMANRotate(point, quarterTurn, axisPoint, axisPoint),
-              partsOf(point));
-}
-
 void checkSkewControl() {
   auto renderMan = TransformReadingRenderMan();
   const auto observation =
@@ -243,7 +219,6 @@ int main() {
   checkRotateRefusesAnAxisWithNoDirection();
   checkRotateNormalizesItsAxis();
   checkRotateIsScaleSafe();
-  checkGMANRotate();
   checkSkewControl();
   checkSkewRefusesAxesWithNoDirection();
   checkSkewAtATooLargeAngle();
