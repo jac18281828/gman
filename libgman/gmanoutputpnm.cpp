@@ -108,12 +108,12 @@ RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     for (auto col = 0; col < xres; col++) {
       const auto idx = 4 * ((std::size_t)row * (std::size_t)xres + (std::size_t)col);
 
-      unsigned char rgb[6];
+      unsigned char pixel[6];
       auto pixelBytes = std::size_t{0};
       for (auto channel = std::size_t{0}; channel < components; channel++) {
-        pixelBytes += putSample(rgb + pixelBytes, samples[idx + channels.first + channel], wide);
+        pixelBytes += putSample(pixel + pixelBytes, samples[idx + channels.first + channel], wide);
       }
-      if (std::fwrite(rgb, 1, pixelBytes, ppmFile) != pixelBytes) {
+      if (std::fwrite(pixel, 1, pixelBytes, ppmFile) != pixelBytes) {
         std::fclose(ppmFile);
         throw(writeFailure());
       }
