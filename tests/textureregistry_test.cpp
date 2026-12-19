@@ -20,29 +20,31 @@
 
 /*
  * gman::TextureRegistry: one decode per name, forget and clear, independent
- * registries, and GMANSurfaceEnv and gman::shade routing through whichever
- * cache they are given (or gman::textureCache()'s single process cache when
- * given none), with gman::parallelFor workers each decoding into their own
- * cache and no cross-worker hit.
+ * registries, one warning per missing name, and shaders that resolve each
+ * texture they name through the registry once, when they are built.
  *
- * Every check turns on one contrast: a registry or cache asked for a name
- * before its file exists holds opaque black for that name until it forgets
- * the name, while a decode taken once the file exists reads the checker -- red
- * at its (0.25, 0.25) texel centre, tests/checkertexture.h's own layout. A
+ * Every check turns on one contrast: a registry asked for a name before its
+ * file exists holds opaque black for that name until it forgets the name,
+ * while a decode taken once the file exists reads the checker -- red at its
+ * (0.25, 0.25) texel centre, tests/checkertexture.h's own layout. A shader
+ * built on a registry that already holds the name answers as a shader naming
+ * a file that never exists; one built after forget() answers differently. A
  * missing name's warning is counted through setLogFile the way
- * tests/log_test.cpp reads its sink back, one name per check so each
- * check counts its own warnings.
+ * tests/log_test.cpp reads its sink back, one name per check so each check
+ * counts its own warnings.
  */
 
-#include <atomic>
 #include <cmath>
-#include <cstddef>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <tiffio.h>
 
 #include "check.h"
 #include "checkertexture.h"
@@ -50,21 +52,36 @@
 #include "gmancolor.h"
 #include "gmandictionary.h"
 #include "gmanlog.h"
-#include "gmanparallel.h"
+#include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
-#include "gmanshaderenvironment.h"
 #include "gmanshading.h"
 #include "gmantexture.h"
 #include "ri.h"
 
 namespace {
 
-const RtFloat kSampleTol = (RtFloat)1.0e-4;
+constexpr double kSampleTol = 1.0e-4;
+constexpr int kShaderCount = 100;
+constexpr double kFirstKd = 0.2;
+constexpr double kKdStep = 0.005;
+constexpr double kFirstOpacity = 0.5;
+constexpr double kOpacityStep = 0.005;
+constexpr double kTexelCentre = 0.25;
+constexpr unsigned char kTiltRed = 191;
+constexpr unsigned char kTiltGreen = 128;
+constexpr unsigned char kTiltBlue = 238;
+constexpr unsigned char kEnvironmentRed = 200;
+constexpr unsigned char kEnvironmentGreen = 100;
+constexpr unsigned char kEnvironmentBlue = 50;
 
-const GMANColor kRed((RtFloat)1.0, (RtFloat)0.0, (RtFloat)0.0);
-const GMANColor kBlack((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+GMANColor color(double r, double g, double b) {
+  return GMANColor(static_cast<RtFloat>(r), static_cast<RtFloat>(g), static_cast<RtFloat>(b));
+}
 
-bool colorNear(GMANColor const& got, GMANColor const& want, RtFloat tol) {
+auto const kRed = color(1.0, 0.0, 0.0);
+auto const kBlack = color(0.0, 0.0, 0.0);
+
+bool colorNear(GMANColor const& got, GMANColor const& want, double tol) {
   return std::fabs(got.getRed() - want.getRed()) <= tol && std::fabs(got.getGreen() - want.getGreen()) <= tol &&
          std::fabs(got.getBlue() - want.getBlue()) <= tol;
 }
@@ -80,7 +97,7 @@ void checkColor(GMANColor const& got, GMANColor const& want, std::string const& 
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
-  std::ostringstream contents;
+  auto contents = std::ostringstream();
   contents << in.rdbuf();
   return contents.str();
 }
@@ -95,47 +112,78 @@ int countOccurrences(std::string const& haystack, std::string const& needle) {
   return count;
 }
 
-// A one-entry parameter list carrying "texturename", the way RiSurfaceV
-// builds one for a single string parameter -- GMANParameterList's STRING
-// case reads dt[i] as a char**, one element long here.
-GMANParameterList textureNameParam(std::string const& name) {
-  static GMANDictionary dictionary;
-  RtToken tokens[1] = {RI_TEXTURENAME};
-  char* strs[1] = {const_cast<char*>(name.c_str())};
-  RtPointer parms[1] = {strs};
-  return GMANParameterList(dictionary, 1, tokens, parms);
+GMANColor texelCentre(std::shared_ptr<gman::Texture const> const& texture) {
+  return texture->sample(kTexelCentre, kTexelCentre, gman::TEXTURE_CLAMP);
 }
 
-// A paintedplastic instance naming textureName, lit by one white ambient
-// light: Ci = Cs * texture(s, t) * Ka * ambientColor, with Cs, Ka and
-// ambientColor all white by default, so Ci equals the texture sample
-// exactly -- black exactly when the sample is.
-gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
-  GMANAttributes attr;
-  auto textures = gman::TextureRegistry();
-  attr.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName), textures);
-  return gman::appearanceOf(attr);
+// A 2 x 2 RGB TIFF every texel of which is (r, g, b).
+bool writeUniformTexture(std::string const& path, unsigned char r, unsigned char g, unsigned char b) {
+  auto* tif = TIFFOpen(path.c_str(), "w");
+  if (tif == nullptr) {
+    return false;
+  }
+  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, uint32_t{2});
+  TIFFSetField(tif, TIFFTAG_IMAGELENGTH, uint32_t{2});
+  TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
+  TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, 3);
+  TIFFSetField(tif, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT);
+  TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
+  TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+  TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, 1);
+  auto row = std::vector<unsigned char>{r, g, b, r, g, b};
+  auto ok = true;
+  for (auto y = uint32_t{0}; y < 2; ++y) {
+    ok = TIFFWriteScanline(tif, row.data(), y, 0) >= 0 && ok;
+  }
+  TIFFClose(tif);
+  return ok;
+}
+
+// The parameter list RiSurfaceV builds from float and string parameters.
+GMANParameterList parameterList(std::vector<std::pair<RtToken, RtFloat>> const& floats,
+                                std::vector<std::pair<RtToken, std::string>> const& strings) {
+  static GMANDictionary dictionary;
+  auto tokens = std::vector<RtToken>();
+  auto values = std::vector<RtPointer>();
+  auto floatValues = std::vector<RtFloat>();
+  auto stringValues = std::vector<char*>();
+  floatValues.reserve(floats.size());
+  stringValues.reserve(strings.size());
+  for (auto const& [token, value] : floats) {
+    floatValues.push_back(value);
+    tokens.push_back(token);
+    values.push_back(&floatValues.back());
+  }
+  for (auto const& [token, value] : strings) {
+    stringValues.push_back(const_cast<char*>(value.c_str()));
+    tokens.push_back(token);
+    values.push_back(&stringValues.back());
+  }
+  return GMANParameterList(dictionary, static_cast<RtInt>(tokens.size()), tokens.data(), values.data());
+}
+
+gman::Appearance builtOn(std::string const& shader, GMANParameterList const& parameters,
+                         gman::TextureRegistry& textures) {
+  auto attributes = GMANAttributes();
+  attributes.setSurface(shader, parameters, textures);
+  return gman::appearanceOf(attributes);
 }
 
 gman::SurfacePoint texelCentrePoint() {
-  gman::SurfacePoint point;
-  point.P = GMANPoint(0.0f, 0.0f, 0.0f);
-  point.N = GMANNormal(0.0f, 0.0f, 1.0f);
-  point.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
-  point.I = GMANVector(0.0f, 0.0f, -1.0f);
-  point.E = GMANPoint(0.0f, 0.0f, 5.0f);
-  point.s = 0.25f;
-  point.t = 0.25f;
+  auto point = gman::SurfacePoint();
+  point.P = GMANPoint(0.0, 0.0, 0.0);
+  point.N = GMANNormal(0.0, 0.0, 1.0);
+  point.Ng = GMANNormal(0.0, 0.0, 1.0);
+  point.I = GMANVector(0.0, 0.0, -1.0);
+  point.E = GMANPoint(0.0, 0.0, 5.0);
+  point.dPdu = GMANVector(1.0, 0.0, 0.0);
+  point.dPdv = GMANVector(0.0, 1.0, 0.0);
+  point.s = kTexelCentre;
+  point.t = kTexelCentre;
   return point;
 }
 
-const GMANLight kAmbient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
-
 // ---- the registry ----
-
-GMANColor texelCentre(std::shared_ptr<gman::Texture const> const& texture) {
-  return texture->sample(0.25, 0.25, gman::TEXTURE_CLAMP);
-}
 
 void testOneDecodePerName() {
   auto const name = std::string("textureregistry_one_decode.tif");
@@ -231,134 +279,116 @@ void testMissingNameWarnsOnceAcrossRegistries() {
         "a name no file carried when two registries asked, one of them twice, logs exactly one warning");
 }
 
-// ---- the env routes ----
+// ---- shaders resolve through the registry ----
 
-void testEnvRoutesTexture() {
-  auto const name = std::string("texturecache_envtexture.tif");
-  std::remove(name.c_str());
-
-  gman::TextureCache cacheA;
-  checkColor(cacheA.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack, "cache A's own miss before the file exists");
-
-  check(writeCheckerTexture(name), name + " writes");
-
-  GMANSurfaceEnv envNamed;
-  envNamed.textureCache = &cacheA;
-  checkColor(envNamed.texture(name, 0.25, 0.25), kBlack, "texture() through a named cache holds that cache's own miss");
-
-  GMANSurfaceEnv envDefault;
-  checkColor(envDefault.texture(name, 0.25, 0.25), kRed,
-             "texture() through a null cache reaches the process cache's fresh decode");
+GMANColor albedoAt(gman::Appearance const& appearance) {
+  return gman::albedo(appearance, texelCentrePoint(), GMANMatrix4());
 }
 
-void testEnvRoutesEnvironment() {
-  auto const name = std::string("texturecache_envenvironment.tif");
-  std::remove(name.c_str());
-
-  gman::TextureCache cacheA;
-  checkColor(cacheA.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack, "cache A's own miss before the file exists");
-
-  check(writeCheckerTexture(name), name + " writes");
-
-  // lat = 45 degrees, lon = 90 degrees: environment()'s own (s, t) =
-  // (0.25, 0.25), the checker's top-left texel centre.
-  auto const r = GMANVector(0.0f, 1.0f, 1.0f);
-
-  GMANSurfaceEnv envNamed;
-  envNamed.textureCache = &cacheA;
-  checkColor(envNamed.environment(name, r), kBlack, "environment() through a named cache holds that cache's own miss");
-
-  GMANSurfaceEnv envDefault;
-  checkColor(envDefault.environment(name, r), kRed,
-             "environment() through a null cache reaches the process cache's fresh decode");
+GMANColor opacityAt(gman::Appearance const& appearance) {
+  return gman::opacity(appearance, texelCentrePoint(), GMANMatrix4());
 }
 
-// ---- gman::shade forwards its cache ----
-
-void testShadeForwardsCache() {
-  auto const name = std::string("texturecache_shade.tif");
-  std::remove(name.c_str());
-
-  gman::TextureCache cache;
-  checkColor(cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack,
-             "the shading cache's own miss before the file exists");
-
-  check(writeCheckerTexture(name), name + " writes");
-
-  auto appearance = paintedPlasticAppearance(name);
-  appearance.lights = {&kAmbient};
-  auto const point = texelCentrePoint();
-  GMANMatrix4 const cameraToWorld;
-
-  auto const withCache = gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &cache);
-  checkColor(withCache.Ci, kBlack, "Ci follows the cache passed to gman::shade, still holding its own miss");
-
-  auto const withProcessCache = gman::shade(appearance, point, cameraToWorld);
-  checkColor(withProcessCache.Ci, kRed, "Ci follows gman::textureCache() when the call passes none, decoding fresh");
+GMANColor shadedAt(gman::Appearance appearance) {
+  auto const light = GMANLight(GMAN_LIGHT_DISTANT, color(1.0, 1.0, 1.0), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
+  appearance.lights = {&light};
+  return gman::shade(appearance, texelCentrePoint(), GMANMatrix4()).Ci;
 }
 
-// ---- one cache per worker ----
+gman::Appearance paintedBuiltOn(int index, std::string const& name, gman::TextureRegistry& textures) {
+  auto attributes = GMANAttributes();
+  auto const opacity = kFirstOpacity + kOpacityStep * index;
+  auto const coverage = static_cast<RtFloat>(opacity);
+  RtColor os = {coverage, coverage, coverage};
+  attributes.setOpacity(os);
+  auto const kd = kFirstKd + kKdStep * index;
+  attributes.setSurface(RI_PAINTEDPLASTIC, parameterList({{RI_KD, kd}}, {{RI_TEXTURENAME, name}}), textures);
+  return gman::appearanceOf(attributes);
+}
 
-void testOneCachePerWorker() {
-  auto const name = std::string("texturecache_worker.tif");
+void testHundredShadersOneDecode() {
+  auto const name = std::string("textureregistry_hundred.tif");
   std::remove(name.c_str());
-  auto const logPath = std::string("texturecache_worker.log");
-  std::remove(logPath.c_str());
 
-  auto const count = 16;
-  auto const requestedWorkers = 4;
-  auto const numWorkers = gman::parallelWorkers(count, requestedWorkers);
-  check(numWorkers == 4, "gman::parallelWorkers(16, 4) reports 4 workers");
-
-  auto caches = std::vector<gman::TextureCache>(static_cast<std::size_t>(numWorkers));
-
-  auto appearance = paintedPlasticAppearance(name);
-  appearance.lights = {&kAmbient};
-  auto const point = texelCentrePoint();
-  GMANMatrix4 const cameraToWorld;
-
-  setLogFile(logPath.c_str());
-  setScreenOutput(false);
-
-  auto workerHits = std::vector<int>(static_cast<std::size_t>(numWorkers), 0);
-  auto workerOutOfRange = std::atomic<bool>{false};
-  gman::parallelFor(
-      count,
-      [&](RtInt /*index*/, RtInt worker) {
-        if (worker < 0 || worker >= numWorkers) {
-          workerOutOfRange = true;
-          return;
-        }
-        workerHits[static_cast<std::size_t>(worker)]++;
-        gman::shade(appearance, point, cameraToWorld, nullptr, nullptr, &caches[static_cast<std::size_t>(worker)]);
-      },
-      requestedWorkers);
-
-  check(!workerOutOfRange.load(), "every worker id the body receives lies in [0, numWorkers)");
-
-  auto workersThatRan = 0;
-  for (auto hits : workerHits) {
-    if (hits > 0) {
-      ++workersThatRan;
-    }
-  }
-  check(workersThatRan >= 1, "at least one worker ran a body");
-  check(countOccurrences(readFile(logPath), name) == 1,
-        "the log holds one warning naming the missing texture, however many workers ran a body");
-
+  auto textures = gman::TextureRegistry();
+  auto appearances = std::vector<gman::Appearance>();
+  appearances.push_back(paintedBuiltOn(1, name, textures));
   check(writeCheckerTexture(name), name + " writes");
-
-  for (auto w = 0; w < numWorkers; ++w) {
-    if (workerHits[static_cast<std::size_t>(w)] == 0) {
-      continue;
-    }
-    checkColor(caches[static_cast<std::size_t>(w)].sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack,
-               "worker " + std::to_string(w) + "'s cache still answers black once the file exists");
+  for (auto i = 2; i <= kShaderCount; ++i) {
+    appearances.push_back(paintedBuiltOn(i, name, textures));
   }
 
-  gman::TextureCache freshCache;
-  checkColor(freshCache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
-             "a fresh cache decodes the checker once the file exists");
+  textures.forget(name);
+  auto const fresh = paintedBuiltOn(kShaderCount + 1, name, textures);
+
+  for (auto i = 0; i < kShaderCount; ++i) {
+    checkColor(albedoAt(appearances[static_cast<std::size_t>(i)]), kBlack,
+               "instance " + std::to_string(i + 1) + " shares the decode taken before the file existed");
+  }
+  auto const kd = kFirstKd + kKdStep * (kShaderCount + 1);
+  checkColor(albedoAt(fresh), color(kd, 0.0, 0.0), "the instance built after forget decodes the checker");
+}
+
+struct ParameterCase {
+  std::string label;
+  std::string shader;
+  std::function<GMANParameterList(std::string const&)> parameters;
+  std::function<bool(std::string const&)> writeFile;
+  std::function<GMANColor(gman::Appearance const&)> answer;
+};
+
+void checkParameterResolvesThroughRegistry(ParameterCase const& parameterCase) {
+  auto const name = "textureregistry_" + parameterCase.label + ".tif";
+  auto const never = "textureregistry_never_" + parameterCase.label + ".tif";
+  std::remove(name.c_str());
+  std::remove(never.c_str());
+
+  auto textures = gman::TextureRegistry();
+  auto const missing = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(never), textures));
+
+  textures.resolve(name);
+  check(parameterCase.writeFile(name), name + " writes");
+
+  auto const stale = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
+  checkColor(stale, missing,
+             parameterCase.label +
+                 ": a shader built on a registry holding the name answers as one naming a missing file");
+
+  textures.forget(name);
+  auto const fresh = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
+  check(!colorNear(fresh, missing, kSampleTol), parameterCase.label +
+                                                    ": a shader built after forget decodes the file and answers " +
+                                                    describe(fresh) + ", unlike " + describe(missing));
+}
+
+bool writeEnvironment(std::string const& name) {
+  auto const picture = name + ".picture.tif";
+  auto writer = gman::TextureRegistry();
+  return writeUniformTexture(picture, kEnvironmentRed, kEnvironmentGreen, kEnvironmentBlue) &&
+         gman::makeLatLongEnvironment(picture.c_str(), name.c_str(), writer);
+}
+
+void testEveryParameterResolvesThroughRegistry() {
+  checkParameterResolvesThroughRegistry(
+      {"texturename", RI_PAINTEDPLASTIC,
+       [](std::string const& name) { return parameterList({{RI_KD, 1.0}}, {{RI_TEXTURENAME, name}}); },
+       [](std::string const& name) { return writeCheckerTexture(name); }, albedoAt});
+  checkParameterResolvesThroughRegistry(
+      {"opacityname", RI_PAINTEDPLASTIC,
+       [](std::string const& name) { return parameterList({}, {{"string opacityname", name}}); },
+       [](std::string const& name) { return writeCheckerTexture(name); }, opacityAt});
+  checkParameterResolvesThroughRegistry(
+      {"normalname", RI_PAINTEDPLASTIC,
+       [](std::string const& name) {
+         return parameterList({{RI_KA, 0.0}, {RI_KD, 1.0}, {RI_KS, 0.0}}, {{"string normalname", name}});
+       },
+       [](std::string const& name) { return writeUniformTexture(name, kTiltRed, kTiltGreen, kTiltBlue); }, shadedAt});
+  checkParameterResolvesThroughRegistry({"environment", RI_SHINYMETAL,
+                                         [](std::string const& name) {
+                                           return parameterList({{RI_KA, 0.0}, {RI_KS, 0.0}, {RI_KR, 1.0}},
+                                                                {{RI_TEXTURENAME, name}});
+                                         },
+                                         writeEnvironment, shadedAt});
 }
 
 } // namespace
@@ -369,12 +399,9 @@ int main() {
   testClearDecodesEveryNameAgain();
   testIndependentRegistries();
   testMissingNameWarnsOnceAcrossRegistries();
-  testEnvRoutesTexture();
-  testEnvRoutesEnvironment();
-  testShadeForwardsCache();
-  testOneCachePerWorker();
+  testHundredShadersOneDecode();
+  testEveryParameterResolvesThroughRegistry();
 
-  return checkSummary("gman::TextureRegistry decodes each name once and forgets on request, and gman::TextureCache "
-                      "holds as an argument: GMANSurfaceEnv and gman::shade routing and one cache per parallelFor "
-                      "worker");
+  return checkSummary("gman::TextureRegistry decodes each name once and forgets on request, and every texture a "
+                      "shader names resolves through it");
 }

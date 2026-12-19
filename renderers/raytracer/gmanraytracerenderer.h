@@ -171,11 +171,10 @@ private:
   // gets indirect light too.
   gman::IndirectPass const* indirectPass;
 
-  // The cache through which a hit of this tracer samples textures; null means
-  // the process cache of gman::textureCache(). Passed to every child
-  // GMANRayTracer that trace() builds, so a reflected or refracted hit samples
-  // through the cache of the tracer that cast it, which no other thread uses.
-  // The tracer does not free it, and the caller keeps it alive.
+  // The cache of the worker that runs this tracer, passed to gman::shade and
+  // to every child GMANRayTracer that trace() builds. No shadeop samples
+  // through it: a shader holds the textures it samples. The tracer does not
+  // free it, and the caller keeps it alive.
   gman::TextureCache* textureCache;
 
   // The camera sample whose area emitters light this tracer's hits; null

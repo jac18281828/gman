@@ -106,7 +106,9 @@ void checkChannels(std::vector<double> const (&values)[3], double expected, std:
 
 int main() {
   check(writeUniformPicture(kPicture), std::string(kPicture) + " writes for gman::makeLatLongEnvironment");
-  check(gman::makeLatLongEnvironment(kPicture, kMap), std::string(kMap) + " writes via gman::makeLatLongEnvironment");
+  auto textures = gman::TextureRegistry();
+  check(gman::makeLatLongEnvironment(kPicture, kMap, textures),
+        std::string(kMap) + " writes via gman::makeLatLongEnvironment");
 
   const auto light = ambientLight(kAmbientRadiance);
   auto sphere = sphereOnAxis(kAmbientSphereRadius, kAmbientSphereDepth);

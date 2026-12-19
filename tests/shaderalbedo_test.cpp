@@ -258,7 +258,8 @@ void checkPaintedPlastic() {
     se.s = s;
     se.t = t;
 
-    auto const tex = se.texture(textureName, s, t);
+    auto textures = gman::TextureRegistry();
+    auto const tex = se.texture(*textures.resolve(textureName), s, t);
     check(!colorExactly(tex, whiteTexel), "C: the sampled texel differs from white in at least one channel");
     check(colorExactly(tex, greenTexel), "C: the sampled texel equals the checker's own top-right texel");
 

@@ -1938,7 +1938,7 @@ set_tests_properties(clipframeshading PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
-# The texture cache (gmantexture.h), the texture() shadeop and
+# The texture registry (gmantexture.h), the texture() shadeop and
 # gman::makeTexture: direct sampler and writer assertions, tests/rib/texture.rib
 # (a paintedplastic Patch read back for its four quadrants' colours) and
 # tests/rib/maketexture_wrap.rib (the same, through a MakeTexture request).
@@ -1957,14 +1957,13 @@ set_tests_properties(texture PROPERTIES
   LABELS integration)
 
 # The texture registry: one decode per name, forget and clear, independent
-# registries and one warning per missing name, plus the texture cache as an
-# argument: a hand-built GMANSurfaceEnv and gman::shade routing through the
-# cache each names (gman::textureCache() when they name none), and one cache
-# per gman::parallelFor worker with no cross-worker hit. See
+# registries, one warning per missing name, a hundred paintedplastic shaders
+# sharing one decode and each texture parameter of paintedplastic and
+# shinymetal resolving through the registry its shader is built on. See
 # tests/textureregistry_test.cpp.
 add_executable(gman_textureregistry textureregistry_test.cpp)
 target_link_libraries(gman_textureregistry PRIVATE gman TIFF::TIFF gman_internal_headers)
-add_dependencies(gman_textureregistry gman_paintedplastic)
+add_dependencies(gman_textureregistry gman_paintedplastic gman_shinymetal)
 
 set(GMAN_TEXTUREREGISTRY_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/textureregistry-run")
 file(MAKE_DIRECTORY "${GMAN_TEXTUREREGISTRY_WORKDIR}")

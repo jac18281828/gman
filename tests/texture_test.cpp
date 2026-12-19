@@ -19,9 +19,10 @@
  */
 
 /*
- * The texture cache (gmantexture.h), the texture() shadeop it feeds, and
- * gman::makeTexture (RiMakeTexture's implementation), proved three ways:
- * directly, against the cache's own sampling contract and the writer's;
+ * The texture registry (gmantexture.h), the texture() shadeop that samples
+ * what it resolves, and gman::makeTexture (RiMakeTexture's implementation),
+ * proved three ways: directly, against the sampler's contract and the
+ * writer's;
  * by rendering tests/rib/texture.rib -- a screen-facing Patch "bilinear"
  * with a paintedplastic surface -- and reading back the four distinct
  * colours its four quadrants should show; and through
@@ -113,101 +114,114 @@ void checkColor(const GMANColor& got, const GMANColor& want, const std::string& 
   check(colorNear(got, want, kSampleTol), what + ": got " + describe(got) + ", want " + describe(want));
 }
 
-// ---- direct cache assertions: tests/rib/texture.rib's own fixture is
+// ---- direct sampler assertions: tests/rib/texture.rib's own fixture is
 // the same checker, so these pin the sampler's contract independent of
 // the shading and rasterization the render assertion also exercises. ----
 
+GMANColor recorded(gman::Texture const& map, RtFloat s, RtFloat t) { return GMANSurfaceEnv().texture(map, s, t); }
+
 void testBilinearAtTexelCentres(const std::string& name) {
-  auto& cache = gman::textureCache();
-  checkColor(cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
+  auto textures = gman::TextureRegistry();
+  checkColor(textures.resolve(name)->sample(0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
              "texel centre (0.25, 0.25) is the top-left texel exactly");
-  checkColor(cache.sample(name, 0.75, 0.25, gman::TEXTURE_CLAMP), kGreen,
+  checkColor(textures.resolve(name)->sample(0.75, 0.25, gman::TEXTURE_CLAMP), kGreen,
              "texel centre (0.75, 0.25) is the top-right texel exactly");
-  checkColor(cache.sample(name, 0.25, 0.75, gman::TEXTURE_CLAMP), kBlue,
+  checkColor(textures.resolve(name)->sample(0.25, 0.75, gman::TEXTURE_CLAMP), kBlue,
              "texel centre (0.25, 0.75) is the bottom-left texel exactly");
-  checkColor(cache.sample(name, 0.75, 0.75, gman::TEXTURE_CLAMP), kWhite,
+  checkColor(textures.resolve(name)->sample(0.75, 0.75, gman::TEXTURE_CLAMP), kWhite,
              "texel centre (0.75, 0.75) is the bottom-right texel exactly");
 }
 
 void testBilinearHalfway(const std::string& name) {
-  auto& cache = gman::textureCache();
+  auto textures = gman::TextureRegistry();
   auto const redGreenMean = GMANColor((RtFloat)0.5, (RtFloat)0.5, (RtFloat)0.0);
   auto const redBlueMean = GMANColor((RtFloat)0.5, (RtFloat)0.0, (RtFloat)0.5);
-  checkColor(cache.sample(name, 0.5, 0.25, gman::TEXTURE_CLAMP), redGreenMean,
+  checkColor(textures.resolve(name)->sample(0.5, 0.25, gman::TEXTURE_CLAMP), redGreenMean,
              "halfway between the top two texel centres is their mean");
-  checkColor(cache.sample(name, 0.25, 0.5, gman::TEXTURE_CLAMP), redBlueMean,
+  checkColor(textures.resolve(name)->sample(0.25, 0.5, gman::TEXTURE_CLAMP), redBlueMean,
              "halfway between the left two texel centres is their mean");
 }
 
 void testTopRowConvention(const std::string& name) {
-  auto& cache = gman::textureCache();
-  checkColor(cache.sample(name, 0.25, 0.0, gman::TEXTURE_CLAMP), kRed,
+  auto textures = gman::TextureRegistry();
+  checkColor(textures.resolve(name)->sample(0.25, 0.0, gman::TEXTURE_CLAMP), kRed,
              "t=0 samples the image's top row (red), not the bottom");
-  checkColor(cache.sample(name, 0.25, 1.0, gman::TEXTURE_CLAMP), kBlue,
+  checkColor(textures.resolve(name)->sample(0.25, 1.0, gman::TEXTURE_CLAMP), kBlue,
              "t=1 samples the image's bottom row (blue), not the top");
 }
 
 void testWrapModes(const std::string& name) {
-  auto& cache = gman::textureCache();
+  auto textures = gman::TextureRegistry();
 
-  checkColor(cache.sample(name, -0.5, 0.25, gman::TEXTURE_CLAMP), kRed, "clamp: s<0 holds the left edge texel");
-  checkColor(cache.sample(name, 1.5, 0.25, gman::TEXTURE_CLAMP), kGreen, "clamp: s>1 holds the right edge texel");
+  checkColor(textures.resolve(name)->sample(-0.5, 0.25, gman::TEXTURE_CLAMP), kRed,
+             "clamp: s<0 holds the left edge texel");
+  checkColor(textures.resolve(name)->sample(1.5, 0.25, gman::TEXTURE_CLAMP), kGreen,
+             "clamp: s>1 holds the right edge texel");
 
-  checkColor(cache.sample(name, -0.75, 0.25, gman::TEXTURE_PERIODIC), kRed,
+  checkColor(textures.resolve(name)->sample(-0.75, 0.25, gman::TEXTURE_PERIODIC), kRed,
              "periodic: s=-0.75 wraps to the same texel as s=0.25");
-  checkColor(cache.sample(name, 1.25, 0.25, gman::TEXTURE_PERIODIC), kRed,
+  checkColor(textures.resolve(name)->sample(1.25, 0.25, gman::TEXTURE_PERIODIC), kRed,
              "periodic: s=1.25 wraps to the same texel as s=0.25");
 
-  checkColor(cache.sample(name, -0.5, 0.25, gman::TEXTURE_BLACK), kBlack, "black: s<0 returns black");
-  checkColor(cache.sample(name, 1.5, 0.25, gman::TEXTURE_BLACK), kBlack, "black: s>1 returns black");
+  checkColor(textures.resolve(name)->sample(-0.5, 0.25, gman::TEXTURE_BLACK), kBlack, "black: s<0 returns black");
+  checkColor(textures.resolve(name)->sample(1.5, 0.25, gman::TEXTURE_BLACK), kBlack, "black: s>1 returns black");
 }
 
-// The three-argument cache sample() reads a file's own recorded wrap
-// modes instead of taking one from the caller -- proved against a tag of
-// "periodic,black", asymmetric on purpose so an axis swap is visible.
+// The texture() shadeop reads a file's own recorded wrap modes instead of
+// taking one from the caller -- proved against a tag of "periodic,black",
+// asymmetric on purpose so an axis swap is visible.
 void testRecordedWrapModes(const std::string& pbName, const std::string& plainName,
                            const std::string& mirrorClampName) {
   check(writeCheckerTexture(pbName, "periodic", "black"), pbName + " writes with wrap tag \"periodic,black\"");
-  auto& cache = gman::textureCache();
+  auto textures = gman::TextureRegistry();
 
-  checkColor(cache.sample(pbName, 1.25, 0.25), kRed, "periodic,black: s=1.25 wraps periodically to red");
-  checkColor(cache.sample(pbName, 0.25, 1.5), kBlack, "periodic,black: t=1.5 is black outside the image");
-  checkColor(cache.sample(pbName, 0.25, 0.25), kRed, "periodic,black: texel centre (0.25, 0.25) is red");
-  checkColor(cache.sample(pbName, 0.75, 0.25), kGreen, "periodic,black: texel centre (0.75, 0.25) is green");
-  checkColor(cache.sample(pbName, 0.25, 0.75), kBlue, "periodic,black: texel centre (0.25, 0.75) is blue");
-  checkColor(cache.sample(pbName, 0.75, 0.75), kWhite, "periodic,black: texel centre (0.75, 0.75) is white");
+  checkColor(recorded(*textures.resolve(pbName), 1.25, 0.25), kRed, "periodic,black: s=1.25 wraps periodically to red");
+  checkColor(recorded(*textures.resolve(pbName), 0.25, 1.5), kBlack,
+             "periodic,black: t=1.5 is black outside the image");
+  checkColor(recorded(*textures.resolve(pbName), 0.25, 0.25), kRed, "periodic,black: texel centre (0.25, 0.25) is red");
+  checkColor(recorded(*textures.resolve(pbName), 0.75, 0.25), kGreen,
+             "periodic,black: texel centre (0.75, 0.25) is green");
+  checkColor(recorded(*textures.resolve(pbName), 0.25, 0.75), kBlue,
+             "periodic,black: texel centre (0.25, 0.75) is blue");
+  checkColor(recorded(*textures.resolve(pbName), 0.75, 0.75), kWhite,
+             "periodic,black: texel centre (0.75, 0.75) is white");
 
   check(writeCheckerTexture(plainName), plainName + " writes with no tag");
-  checkColor(cache.sample(plainName, 1.5, 0.25), kGreen, "no tag: s=1.5 clamps to the right edge texel");
+  checkColor(recorded(*textures.resolve(plainName), 1.5, 0.25), kGreen, "no tag: s=1.5 clamps to the right edge texel");
 
   check(writeCheckerTexture(mirrorClampName, "mirror", "clamp"),
         mirrorClampName + " writes with wrap tag \"mirror,clamp\"");
-  checkColor(cache.sample(mirrorClampName, 1.5, 0.25), kGreen, "unparseable tag: falls back to clamp on both axes");
+  checkColor(recorded(*textures.resolve(mirrorClampName), 1.5, 0.25), kGreen,
+             "unparseable tag: falls back to clamp on both axes");
 }
 
-// The shadeop: a default-constructed GMANSurfaceEnv's texture() reaches
-// the same three-argument cache sample(), so it also honors the file's
-// own recorded modes.
+// The shadeop on a texture a registry resolved, from a default-constructed
+// GMANSurfaceEnv, honors the file's own recorded modes.
 void testShadeopUsesRecordedWrapModes(const std::string& pbName) {
+  auto textures = gman::TextureRegistry();
   GMANSurfaceEnv env;
-  checkColor(env.texture(pbName, 1.25, 0.25), kRed, "texture() shadeop: s=1.25 wraps periodically to red");
+  checkColor(env.texture(*textures.resolve(pbName), 1.25, 0.25), kRed,
+             "texture() shadeop: s=1.25 wraps periodically to red");
 }
 
 void testMissingFile() {
-  auto c = gman::textureCache().sample("texture_test_missing_9f3ab2.tif", 0.5, 0.5, gman::TEXTURE_CLAMP);
+  auto textures = gman::TextureRegistry();
+  auto c = textures.resolve("texture_test_missing_9f3ab2.tif")->sample(0.5, 0.5, gman::TEXTURE_CLAMP);
   checkColor(c, kBlack, "a name that cannot be decoded returns opaque black");
 }
 
 void testSecondLookupReadsNoFile(const std::string& name) {
   check(writeCheckerTexture(name), name + " writes");
-  auto before = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
-  checkColor(before, kRed, "first lookup decodes the file");
+  auto textures = gman::TextureRegistry();
+  auto const first = textures.resolve(name);
+  checkColor(first->sample(0.25, 0.25, gman::TEXTURE_CLAMP), kRed, "first lookup decodes the file");
 
   check(std::remove(name.c_str()) == 0, name + " deletes");
-  auto after = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
-  checkColor(after, kRed,
+  auto const second = textures.resolve(name);
+  check(second == first, "second lookup after deleting the file answers the same texture");
+  checkColor(second->sample(0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
              "second lookup after deleting the file still reads red: the "
-             "cache, not a second decode");
+             "registry, not a second decode");
 }
 
 // ---- the render assertion ----
@@ -308,7 +322,8 @@ bool fileExists(const std::string& path) { return std::filesystem::exists(path);
 
 void testMakeTextureWriter(const std::string& picture, const std::string& texture) {
   std::remove(texture.c_str());
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "periodic", "black"),
+  auto textures = gman::TextureRegistry();
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "periodic", "black", textures),
         "gman::makeTexture(\"periodic\", \"black\") returns true");
 
   check(readAsciiTag(texture, TIFFTAG_PIXAR_WRAPMODES) == "periodic,black",
@@ -316,44 +331,52 @@ void testMakeTextureWriter(const std::string& picture, const std::string& textur
   check(readAsciiTag(texture, TIFFTAG_PIXAR_TEXTUREFORMAT) == "Plain Texture",
         texture + "'s TIFFTAG_PIXAR_TEXTUREFORMAT is \"Plain Texture\"");
 
-  auto& cache = gman::textureCache();
-  checkColor(cache.sample(texture, 0.25, 0.25), kRed, "made texture: texel centre (0.25, 0.25) is red");
-  checkColor(cache.sample(texture, 0.75, 0.25), kGreen, "made texture: texel centre (0.75, 0.25) is green");
-  checkColor(cache.sample(texture, 0.25, 0.75), kBlue, "made texture: texel centre (0.25, 0.75) is blue");
-  checkColor(cache.sample(texture, 0.75, 0.75), kWhite, "made texture: texel centre (0.75, 0.75) is white");
-  checkColor(cache.sample(texture, 1.25, 0.25), kRed, "made texture: s=1.25 wraps periodically to red");
-  checkColor(cache.sample(texture, 0.25, 1.5), kBlack, "made texture: t=1.5 is black outside the image");
+  checkColor(recorded(*textures.resolve(texture), 0.25, 0.25), kRed, "made texture: texel centre (0.25, 0.25) is red");
+  checkColor(recorded(*textures.resolve(texture), 0.75, 0.25), kGreen,
+             "made texture: texel centre (0.75, 0.25) is green");
+  checkColor(recorded(*textures.resolve(texture), 0.25, 0.75), kBlue,
+             "made texture: texel centre (0.25, 0.75) is blue");
+  checkColor(recorded(*textures.resolve(texture), 0.75, 0.75), kWhite,
+             "made texture: texel centre (0.75, 0.75) is white");
+  checkColor(recorded(*textures.resolve(texture), 1.25, 0.25), kRed, "made texture: s=1.25 wraps periodically to red");
+  checkColor(recorded(*textures.resolve(texture), 0.25, 1.5), kBlack, "made texture: t=1.5 is black outside the image");
 }
 
 void testMakeTextureEviction(const std::string& picture, const std::string& texture) {
   std::remove(texture.c_str());
-  auto& cache = gman::textureCache();
+  auto textures = gman::TextureRegistry();
 
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"),
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp", textures),
         "gman::makeTexture(\"clamp\", \"clamp\") returns true");
-  checkColor(cache.sample(texture, 1.25, 0.25), kGreen, "eviction: clamp holds the right edge texel (green)");
+  auto const clamped = textures.resolve(texture);
+  checkColor(recorded(*clamped, 1.25, 0.25), kGreen, "eviction: clamp holds the right edge texel (green)");
 
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "periodic", "periodic"),
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "periodic", "periodic", textures),
         "gman::makeTexture(\"periodic\", \"periodic\") returns true");
-  checkColor(cache.sample(texture, 1.25, 0.25), kRed,
-             "eviction: a second MakeTexture forgets the cached name, so "
+  auto const periodic = textures.resolve(texture);
+  checkColor(recorded(*periodic, 1.25, 0.25), kRed,
+             "eviction: a second MakeTexture forgets the registered name, so "
              "this reads periodic (red)");
+  check(periodic != clamped, "eviction: the resolve after the second MakeTexture answers a different texture");
+  checkColor(recorded(*clamped, 1.25, 0.25), kGreen,
+             "eviction: the handle resolved before the second MakeTexture still reads clamp");
 }
 
 void testMakeTextureFailures(const std::string& picture) {
+  auto textures = gman::TextureRegistry();
   auto const badWrap = std::string("made_bad_wrap.tex");
   std::remove(badWrap.c_str());
-  check(!gman::makeTexture(picture.c_str(), badWrap.c_str(), "mirror", "black"),
+  check(!gman::makeTexture(picture.c_str(), badWrap.c_str(), "mirror", "black", textures),
         "gman::makeTexture with an unknown wrap name returns false");
   check(!fileExists(badWrap), badWrap + " is not written");
 
   auto const missingPictureTarget = std::string("made_missing_picture.tex");
   std::remove(missingPictureTarget.c_str());
-  check(!gman::makeTexture("texture_test_missing_9f3ab2.tif", missingPictureTarget.c_str(), "clamp", "clamp"),
+  check(!gman::makeTexture("texture_test_missing_9f3ab2.tif", missingPictureTarget.c_str(), "clamp", "clamp", textures),
         "gman::makeTexture with a picture that does not exist returns false");
   check(!fileExists(missingPictureTarget), missingPictureTarget + " is not written");
 
-  check(!gman::makeTexture(picture.c_str(), "", "clamp", "clamp"),
+  check(!gman::makeTexture(picture.c_str(), "", "clamp", "clamp", textures),
         "gman::makeTexture with an empty texture name returns false");
 }
 
@@ -388,7 +411,7 @@ int main(int argc, char* argv[]) {
   auto const gman = std::string(argv[1]);
   auto const ribDir = std::string(argv[2]);
 
-  check(writeCheckerTexture("checker_direct.tif"), "checker_direct.tif writes for the direct cache assertions");
+  check(writeCheckerTexture("checker_direct.tif"), "checker_direct.tif writes for the direct sampler assertions");
   testBilinearAtTexelCentres("checker_direct.tif");
   testBilinearHalfway("checker_direct.tif");
   testTopRowConvention("checker_direct.tif");

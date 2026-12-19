@@ -355,12 +355,8 @@ void TextureCache::forget(std::string const& name) { textures.erase(name); }
 
 void TextureCache::clear() { textures.clear(); }
 
-TextureCache& textureCache() {
-  static auto cache = TextureCache();
-  return cache;
-}
-
-bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap) {
+bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
+                 TextureRegistry& textures) {
   const auto textureName = std::string(texture != nullptr ? texture : "");
   if (textureName.empty()) {
     warning("MakeTexture: empty texture name; request skipped.");
@@ -392,11 +388,11 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
     return false;
   }
 
-  textureCache().forget(textureName);
+  textures.forget(textureName);
   return true;
 }
 
-bool makeLatLongEnvironment(char const* picture, char const* texture) {
+bool makeLatLongEnvironment(char const* picture, char const* texture, TextureRegistry& textures) {
   const auto textureName = std::string(texture != nullptr ? texture : "");
   if (textureName.empty()) {
     warning("MakeLatLongEnvironment: empty texture name; request skipped.");
@@ -419,7 +415,7 @@ bool makeLatLongEnvironment(char const* picture, char const* texture) {
     return false;
   }
 
-  textureCache().forget(textureName);
+  textures.forget(textureName);
   return true;
 }
 

@@ -247,9 +247,11 @@ void testBottomLeft16() {
   check(countOccurrences(log, "8 bits") == 1, "e (16-bit RGB, bottom-left): the warning says 8 bits");
 
   auto const texture = std::string("texture16_botleft_out.tif");
+  auto textures = gman::TextureRegistry();
   auto made = false;
-  auto const makeLog = captureLog("texture16_botleft_make.log",
-                                  [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp"); });
+  auto const makeLog = captureLog("texture16_botleft_make.log", [&] {
+    made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp", textures);
+  });
   check(made, "e (16-bit RGB, bottom-left): makeTexture succeeds");
   check(countOccurrences(makeLog, kWarningPrefix) == 1, "e (16-bit RGB, bottom-left): makeTexture warns once");
   check(countOccurrences(makeLog, "MakeTexture") == 1, "e (16-bit RGB, bottom-left): the warning names MakeTexture");
@@ -270,8 +272,9 @@ void testExtraSampleRgb16() {
         "i (16-bit RGB, extra sample): one cannot-decode warning, log holds \"" + log + "\"");
 
   auto made = true;
+  auto textures = gman::TextureRegistry();
   captureLog("texture16_extra_make.log",
-             [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp"); });
+             [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp", textures); });
   check(!made, "i (16-bit RGB, extra sample): makeTexture fails");
   check(!std::ifstream(texture).good(), "i (16-bit RGB, extra sample): makeTexture leaves no file");
 }
@@ -280,7 +283,8 @@ void testMakeTexture16() {
   auto const picture = std::string("texture16_make_in.tif");
   auto const texture = std::string("texture16_make_out.tif");
   check(writeTiff16(picture, kRgb, kRgbRow), "f: " + picture + " writes");
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"), "f: makeTexture succeeds");
+  auto textures = gman::TextureRegistry();
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp", textures), "f: makeTexture succeeds");
   checkReadback(texture, 16, kRgbRow, "f (makeTexture, 16-bit)");
 }
 
@@ -288,7 +292,8 @@ void testMakeTexture8() {
   auto const picture = std::string("texture16_make8_in.tif");
   auto const texture = std::string("texture16_make8_out.tif");
   check(writeCheckerTexture(picture), "g: " + picture + " writes");
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"), "g: makeTexture succeeds");
+  auto textures = gman::TextureRegistry();
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp", textures), "g: makeTexture succeeds");
   checkReadback(texture, 8, kChecker, "g (makeTexture, 8-bit)");
 }
 
@@ -296,7 +301,8 @@ void testMakeLatLongEnvironment16() {
   auto const picture = std::string("texture16_latlong_in.tif");
   auto const texture = std::string("texture16_latlong_out.tif");
   check(writeTiff16(picture, kRgb, kRgbRow), "h: " + picture + " writes");
-  check(gman::makeLatLongEnvironment(picture.c_str(), texture.c_str()), "h: makeLatLongEnvironment succeeds");
+  auto textures = gman::TextureRegistry();
+  check(gman::makeLatLongEnvironment(picture.c_str(), texture.c_str(), textures), "h: makeLatLongEnvironment succeeds");
   checkReadback(texture, 16, kRgbRow, "h (makeLatLongEnvironment, 16-bit)");
 }
 

@@ -238,7 +238,7 @@ bool fileExists(std::string const& path) { return std::filesystem::exists(path);
 // Direct lookups: environment(map, R) at every texel centre returns that
 // texel's colour, independent of R's own length (RISpec: "the length of
 // this vector is unimportant").
-void testDirectLookups(std::string const& map) {
+void testDirectLookups(gman::Texture const& map) {
   auto env = GMANSurfaceEnv();
   for (auto i = 0; i < kLatLongWidth; ++i) {
     for (auto j = 0; j < kLatLongHeight; ++j) {
@@ -268,7 +268,7 @@ void testDirectLookups(std::string const& map) {
 // texel short of the wrap (texel 7's own centre is at s=7.5/8=0.9375), so
 // gman::Texture::sample's bilinear weights are exactly 0.75 on texel 7 and
 // 0.25 on texel 0 (wrapped from column 8).
-void testLongitudeWraps(std::string const& map) {
+void testLongitudeWraps(gman::Texture const& map) {
   auto env = GMANSurfaceEnv();
   const auto j = 1;
   auto lat = (RtFloat)(std::numbers::pi / 2.0 - std::numbers::pi * (j + 0.5) / kLatLongHeight);
@@ -288,7 +288,9 @@ void testLongitudeWraps(std::string const& map) {
 // The written file's tags, and the writer's failure shape.
 void testWriterTagsAndFailures(std::string const& picture, std::string const& map) {
   std::remove(map.c_str());
-  check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str()), "gman::makeLatLongEnvironment returns true");
+  auto textures = gman::TextureRegistry();
+  check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str(), textures),
+        "gman::makeLatLongEnvironment returns true");
   check(readAsciiTag(map, TIFFTAG_PIXAR_WRAPMODES) == "periodic,clamp",
         map + "'s TIFFTAG_PIXAR_WRAPMODES is \"periodic,clamp\"");
   check(readAsciiTag(map, TIFFTAG_PIXAR_TEXTUREFORMAT) == "LatLong Environment",
@@ -296,14 +298,14 @@ void testWriterTagsAndFailures(std::string const& picture, std::string const& ma
 
   const auto emptyTarget = std::string("made_empty_name.env");
   std::remove(emptyTarget.c_str());
-  check(!gman::makeLatLongEnvironment(picture.c_str(), ""),
+  check(!gman::makeLatLongEnvironment(picture.c_str(), "", textures),
         "gman::makeLatLongEnvironment with an empty texture name returns "
         "false");
   check(!fileExists(emptyTarget), emptyTarget + " is not written");
 
   const auto missingPictureTarget = std::string("made_missing_picture.env");
   std::remove(missingPictureTarget.c_str());
-  check(!gman::makeLatLongEnvironment("environment_test_missing_9f3ab2.tif", missingPictureTarget.c_str()),
+  check(!gman::makeLatLongEnvironment("environment_test_missing_9f3ab2.tif", missingPictureTarget.c_str(), textures),
         "gman::makeLatLongEnvironment with a missing picture returns false");
   check(!fileExists(missingPictureTarget), missingPictureTarget + " is not written");
 }
@@ -429,9 +431,12 @@ int main(int argc, char* argv[]) {
   const auto picture = std::string("latlong_picture.tif");
   const auto map = std::string("latlong.env");
   check(writeLatLongPicture(picture), picture + " writes for gman::makeLatLongEnvironment");
-  check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str()), map + " writes via gman::makeLatLongEnvironment");
-  testDirectLookups(map);
-  testLongitudeWraps(map);
+  auto textures = gman::TextureRegistry();
+  check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str(), textures),
+        map + " writes via gman::makeLatLongEnvironment");
+  auto const lookup = textures.resolve(map);
+  testDirectLookups(*lookup);
+  testLongitudeWraps(*lookup);
   testWriterTagsAndFailures(picture, map);
 
   if (argc < 3) {
@@ -443,7 +448,7 @@ int main(int argc, char* argv[]) {
 
   check(writeSixRegionPicture("sixregion_picture.tif"),
         "sixregion_picture.tif writes for gman::makeLatLongEnvironment");
-  check(gman::makeLatLongEnvironment("sixregion_picture.tif", "sixregion.env"),
+  check(gman::makeLatLongEnvironment("sixregion_picture.tif", "sixregion.env", textures),
         "sixregion.env writes via gman::makeLatLongEnvironment");
 
   testMirrorView(gman, ribDir, "shinymetal_view_z.rib", REGION_MINUS_Z);

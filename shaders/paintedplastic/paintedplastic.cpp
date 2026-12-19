@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -34,6 +35,7 @@
 #include "gmanshaderparams.h"
 #include "gmanshadingnormal.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -57,6 +59,11 @@
  * channel scales Os, and Ci scales with it. An empty opacityname, the
  * default, leaves Oi = Os.
  *
+ * Each named map is resolved once, when the shader is built, through the
+ * gman::TextureRegistry that GMANLoadShader receives, and held for every
+ * sample: a file that several instances name decodes once. An empty name
+ * resolves nothing.
+ *
  * A named normalname bends the shading normal by a tangent-space normal
  * map: the texel's channels, each c in [0, 1], decode to 2c - 1 along the
  * tangent, the bitangent and N. The tangent is dPdu and the bitangent dPdv,
@@ -75,15 +82,26 @@
  */
 namespace gmanshader {
 
+namespace {
+
+std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& textures, std::string const& name) {
+  if (name.empty()) {
+    return nullptr;
+  }
+  return textures.resolve(name);
+}
+
+} // namespace
+
 class paintedplastic : public GMANSurfaceShader {
 public:
-  explicit paintedplastic(GMANParameterList const& parameters)
+  paintedplastic(GMANParameterList const& parameters, gman::TextureRegistry& textures)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, gman::kWhite)), eta(getEtaParam(parameters)),
-        texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())),
-        opacityname(getStringParam(parameters, "opacityname", std::string())),
-        normalname(getStringParam(parameters, "normalname", std::string())),
+        baseMap(resolveNamed(textures, getStringParam(parameters, RI_TEXTURENAME, std::string()))),
+        opacityMap(resolveNamed(textures, getStringParam(parameters, "opacityname", std::string()))),
+        normalMap(resolveNamed(textures, getStringParam(parameters, "normalname", std::string()))),
         normalgreendown(getFloatParam(parameters, "normalgreendown", 0.0) != 0.0) {}
 
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
@@ -94,6 +112,7 @@ public:
 
 private:
   GMANVector shadingNormal(GMANSurfaceEnv const& se) const;
+  GMANColor baseColor(GMANSurfaceEnv const& se) const;
 
   RtFloat const ka;
   RtFloat const kd;
@@ -101,9 +120,9 @@ private:
   RtFloat const roughness;
   GMANColor const specularcolor;
   RtFloat const eta;
-  std::string const texturename;
-  std::string const opacityname;
-  std::string const normalname;
+  std::shared_ptr<gman::Texture const> const baseMap;
+  std::shared_ptr<gman::Texture const> const opacityMap;
+  std::shared_ptr<gman::Texture const> const normalMap;
   bool const normalgreendown;
 };
 
@@ -124,7 +143,7 @@ std::optional<GMANVector> unitVector(GMANVector v, RtFloat originalLength) {
 } // namespace
 
 GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
-  if (normalname.empty()) {
+  if (!normalMap) {
     return se.N;
   }
 
@@ -141,7 +160,7 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
     return se.N;
   }
 
-  const auto texel = se.texture(normalname, se.s, se.t);
+  const auto texel = se.texture(*normalMap, se.s, se.t);
   const auto alongTangent = (RtFloat)2.0 * texel.getRed() - (RtFloat)1.0;
   const auto alongGreen = (RtFloat)2.0 * texel.getGreen() - (RtFloat)1.0;
   const auto alongNormal = (RtFloat)2.0 * texel.getBlue() - (RtFloat)1.0;
@@ -154,13 +173,20 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
   return gman::ensureValidReflection(se.Ng, -se.I, *bent);
 }
 
+GMANColor paintedplastic::baseColor(GMANSurfaceEnv const& se) const {
+  if (!baseMap) {
+    return gman::kWhite;
+  }
+  return se.texture(*baseMap, se.s, se.t);
+}
+
 RtVoid paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
   // Unused: computeCi sums lights itself via env.ambient()/diffuse()/
   // specular(), the C++-shader equivalent of an SL illuminance() loop.
 }
 
 GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
-  auto tex = texturename.empty() ? gman::kWhite : se.texture(texturename, se.s, se.t);
+  auto tex = baseColor(se);
 
   auto nf = se.faceforward(shadingNormal(se), se.I, se.Ng);
   auto vf = GMANVector(-se.I.getX(), -se.I.getY(), -se.I.getZ());
@@ -190,10 +216,10 @@ GMANColor paintedplastic::computeCi(GMANSurfaceEnv const& se) const {
 }
 
 GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
-  if (opacityname.empty()) {
+  if (!opacityMap) {
     return se.Os;
   }
-  const auto coverage = se.texture(opacityname, se.s, se.t).getRed();
+  const auto coverage = se.texture(*opacityMap, se.s, se.t).getRed();
   return GMANColor(se.Os.getRed() * coverage, se.Os.getGreen() * coverage, se.Os.getBlue() * coverage);
 }
 
@@ -201,7 +227,7 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
 // texture, white when texturename is empty. The coat scales that textured
 // Lambert lobe, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
-  const auto tex = texturename.empty() ? gman::kWhite : se.texture(texturename, se.s, se.t);
+  const auto tex = baseColor(se);
 
   auto closure = gman::BSDF(shadingNormal(se));
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed() * tex.getRed(), kd * se.Cs.getGreen() * tex.getGreen(),
@@ -223,8 +249,9 @@ static GMANLoadableObjectInfo loadableInfo = {
 
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters, gman::TextureRegistry&) {
-  return new gmanshader::paintedplastic(parameters);
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
+                                                         gman::TextureRegistry& textures) {
+  return new gmanshader::paintedplastic(parameters, textures);
 }
 
 extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }

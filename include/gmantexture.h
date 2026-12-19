@@ -36,8 +36,8 @@ namespace gman {
 
 // How a sample outside [0, 1] is resolved, per axis, independently for s
 // and t. RiMakeTexture records this per file in libtiff's Pixar
-// wrap-modes tag; Texture reads it back at construction, and
-// TextureCache::sample applies it per axis.
+// wrap-modes tag; Texture reads it back at construction, and the texture()
+// and environment() shadeops apply it per axis.
 enum TextureWrap { TEXTURE_CLAMP, TEXTURE_PERIODIC, TEXTURE_BLACK };
 
 /*
@@ -64,8 +64,8 @@ public:
   GMANColor sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap twrap) const;
 
   // Read from libtiff's Pixar wrap-modes tag at construction; an absent
-  // or unparseable tag leaves both clamp. TextureCache reads these
-  // for its own sample().
+  // or unparseable tag leaves both clamp. The texture() and environment()
+  // shadeops sample with these.
   TextureWrap swrap = TEXTURE_CLAMP;
   TextureWrap twrap = TEXTURE_CLAMP;
 
@@ -110,19 +110,15 @@ private:
 };
 
 /*
- * Every texture a shading call names, keyed by filename and decoded once
- * per cache -- the gmanLightSourceMgr() idiom, scoped to whichever cache
- * samples it rather than to the process. Keyed on the name rather than the
- * shader instance or its parameter list: the same file decodes to the
- * same texels regardless of which surface samples it, so every
- * "paintedplastic" surface naming that file shares one decode per cache
- * even though each now shades with its own parameters.
+ * Textures sampled by name, keyed by filename and decoded once per cache. A
+ * caller that holds a cache reads textures through sample(); no shadeop and
+ * no shader samples through one, since a shader resolves its textures through
+ * a TextureRegistry when it is built.
  *
  * One cache serves one thread: sample() and forget() take no lock, so two
- * threads sharing a cache race on its map. A cache its caller owns holds
- * whatever it decoded, stale entries included, until the caller destroys
- * it -- makeTexture and makeLatLongEnvironment below forget from the
- * process cache alone.
+ * threads sharing a cache race on its map. A cache holds whatever it decoded,
+ * stale entries included, until its owner destroys it or calls forget() or
+ * clear().
  */
 class GMAN_EXPORT TextureCache {
 public:
@@ -148,14 +144,6 @@ private:
   std::map<std::string, Texture> textures;
 };
 
-// One cache per process, like gmanLightSourceMgr(), emptied at every
-// RiWorldBegin so each world block reads its textures anew. Serves
-// single-threaded shading: the z-buffer, and any GMANSurfaceEnv whose
-// textureCache member is null, sample through this one cache. The ray
-// tracer samples through one cache per worker instead. A threaded caller
-// that forgets its own cache races here.
-TextureCache& textureCache();
-
 // RiMakeTexture's implementation: decodes picture the way Texture does
 // and writes texture as a single-level RGB TIFF carrying swrap and twrap in
 // libtiff's Pixar wrap-modes tag. The texture keeps the picture's depth, 8
@@ -163,8 +151,10 @@ TextureCache& textureCache();
 // the cause, and leaves no file at texture on a null or empty name, an
 // unknown wrap name, a picture that cannot be opened or decoded, or an output
 // that cannot be opened or fully written. A successful write forgets texture
-// from textureCache(), so the next lookup reads what was just written.
-bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap);
+// from textures, so the next resolve() of it reads what was just written; a
+// handle already issued keeps the texture it resolved.
+bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
+                 TextureRegistry& textures);
 
 // RiMakeLatLongEnvironment's implementation: decodes picture and writes
 // texture as a latitude-longitude environment map, RISpec 3.2 Sec 7.1.2 --
@@ -176,7 +166,7 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
 // once naming texture and the cause, and leaves no file at texture on a null
 // or empty name, a picture that cannot be opened or decoded, or an output
 // that cannot be opened or fully written. A successful write forgets texture
-// from textureCache(), so the next lookup reads what was just written.
-bool makeLatLongEnvironment(char const* picture, char const* texture);
+// from textures, as makeTexture does.
+bool makeLatLongEnvironment(char const* picture, char const* texture, TextureRegistry& textures);
 
 } // namespace gman

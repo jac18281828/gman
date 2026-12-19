@@ -411,7 +411,7 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   enterMode(W);
   currentWorld = gman::WorldBuilder();
   forgetWarningsOnce();
-  gman::textureCache().clear();
+  textures.clear();
 
   // RiProjection is legal only before RiWorldBegin, so the CTM at this point
   // *is* the world-to-camera transform, and nothing after this point is camera
@@ -1762,7 +1762,7 @@ RtVoid GMANRenderManImpl::RiMakeTextureV(char* pic, char* tex, RtToken swrap, Rt
   if (!allowed(cmdMakeTexture)) {
     return;
   }
-  gman::makeTexture(pic, tex, swrap, twrap);
+  gman::makeTexture(pic, tex, swrap, twrap, textures);
 }
 RtVoid GMANRenderManImpl::RiMakeBumpV(char* /*pic*/, char* /*tex*/, RtToken /*swrap*/, RtToken /*twrap*/,
                                       RtFilterFunc /*filterfunc*/, RtFloat /*swidth*/, RtFloat /*twidth*/, RtInt /*n*/,
@@ -1777,7 +1777,7 @@ RtVoid GMANRenderManImpl::RiMakeLatLongEnvironmentV(char* pic, char* tex, RtFilt
   if (!allowed(cmdMakeLatLongEnvironment)) {
     return;
   }
-  gman::makeLatLongEnvironment(pic, tex);
+  gman::makeLatLongEnvironment(pic, tex, textures);
 }
 RtVoid GMANRenderManImpl::RiMakeCubeFaceEnvironmentV(char* /*px*/, char* /*nx*/, char* /*py*/, char* /*ny*/,
                                                      char* /*pz*/, char* /*nz*/, char* /*tex*/, RtFloat /*fov*/,

@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <memory>
 #include <string>
 
 #include "gman/export.h"
@@ -32,6 +33,7 @@
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -51,16 +53,30 @@
  * reflection stays put when the camera moves -- see toWorld's own
  * comment. An empty texturename skips the lookup and adds black, so
  * shinymetal degrades to metal (metal.cpp), as the RISpec says an
- * implementation without environment mapping behaves.
+ * implementation without environment mapping behaves. A named texturename
+ * resolves once, when the shader is built, through the gman::TextureRegistry
+ * that GMANLoadShader receives, and the shader holds the map for every
+ * sample.
  */
 namespace gmanshader {
 
+namespace {
+
+std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& textures, std::string const& name) {
+  if (name.empty()) {
+    return nullptr;
+  }
+  return textures.resolve(name);
+}
+
+} // namespace
+
 class shinymetal : public GMANSurfaceShader {
 public:
-  explicit shinymetal(GMANParameterList const& parameters)
+  shinymetal(GMANParameterList const& parameters, gman::TextureRegistry& textures)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), ks(getFloatParam(parameters, RI_KS, 1.0)),
         kr(getFloatParam(parameters, RI_KR, 1.0)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
-        texturename(getStringParam(parameters, RI_TEXTURENAME, std::string())) {}
+        environmentMap(resolveNamed(textures, getStringParam(parameters, RI_TEXTURENAME, std::string()))) {}
 
   RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
@@ -73,7 +89,7 @@ private:
   RtFloat const ks;
   RtFloat const kr;
   RtFloat const roughness;
-  std::string const texturename;
+  std::shared_ptr<gman::Texture const> const environmentMap;
 };
 
 RtVoid shinymetal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
@@ -93,9 +109,9 @@ GMANColor shinymetal::computeCi(GMANSurfaceEnv const& se) const {
   specularTerm = specularTerm * ks;
   lit = lit + specularTerm;
 
-  if (!texturename.empty()) {
+  if (environmentMap) {
     auto reflected = se.reflect(se.I, nf);
-    auto env = se.environment(texturename, se.toWorld(reflected));
+    auto env = se.environment(*environmentMap, se.toWorld(reflected));
     env = env * kr;
     lit = lit + env;
   }
@@ -128,8 +144,9 @@ static GMANLoadableObjectInfo loadableInfo = {
 
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters, gman::TextureRegistry&) {
-  return new gmanshader::shinymetal(parameters);
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
+                                                         gman::TextureRegistry& textures) {
+  return new gmanshader::shinymetal(parameters, textures);
 }
 
 extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader) { delete shader; }

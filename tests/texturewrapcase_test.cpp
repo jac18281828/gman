@@ -31,6 +31,7 @@
 #include "check.h"
 #include "checkertexture.h"
 #include "gmancolor.h"
+#include "gmanshaderenvironment.h"
 #include "gmantexture.h"
 #include "ri.h"
 
@@ -47,24 +48,27 @@ bool isColor(GMANColor const& got, RtFloat red, RtFloat green, RtFloat blue) {
          std::fabs(got.getBlue() - blue) <= Tolerance;
 }
 
-void checkPeriodicThenBlack(std::string const& texture, std::string const& label) {
-  auto& cache = gman::textureCache();
-  check(isColor(cache.sample(texture, BeyondRightEdge, TopRowT), 1.0f, 0.0f, 0.0f),
+GMANColor recorded(gman::Texture const& map, RtFloat s, RtFloat t) { return GMANSurfaceEnv().texture(map, s, t); }
+
+void checkPeriodicThenBlack(gman::Texture const& map, std::string const& label) {
+  check(isColor(recorded(map, BeyondRightEdge, TopRowT), 1.0f, 0.0f, 0.0f),
         label + ": s past the right edge wraps periodically to red");
-  check(isColor(cache.sample(texture, LeftColumnS, BeyondBottomEdge), 0.0f, 0.0f, 0.0f),
+  check(isColor(recorded(map, LeftColumnS, BeyondBottomEdge), 0.0f, 0.0f, 0.0f),
         label + ": t past the bottom edge is black");
 }
 
 void checkRecordedTag() {
   const auto texture = std::string("wrapcase_tag.tif");
   check(writeCheckerTexture(texture, "PERIODIC", "Black"), texture + " writes with the tag \"PERIODIC,Black\"");
-  checkPeriodicThenBlack(texture, "recorded tag \"PERIODIC,Black\"");
+  auto textures = gman::TextureRegistry();
+  checkPeriodicThenBlack(*textures.resolve(texture), "recorded tag \"PERIODIC,Black\"");
 }
 
 void checkUnreadableTag() {
   const auto texture = std::string("wrapcase_unreadable.tif");
   check(writeCheckerTexture(texture, "PERIODICS", "Black"), texture + " writes with the tag \"PERIODICS,Black\"");
-  check(isColor(gman::textureCache().sample(texture, BeyondRightEdge, TopRowT), 0.0f, 1.0f, 0.0f),
+  auto textures = gman::TextureRegistry();
+  check(isColor(recorded(*textures.resolve(texture), BeyondRightEdge, TopRowT), 0.0f, 1.0f, 0.0f),
         "unreadable tag \"PERIODICS,Black\": s past the right edge clamps to green");
 }
 
@@ -72,15 +76,16 @@ void checkMakeTexture() {
   const auto picture = std::string("wrapcase_picture.tif");
   const auto texture = std::string("wrapcase_made.tex");
   check(writeCheckerTexture(picture), picture + " writes");
-  check(gman::makeTexture(picture.c_str(), texture.c_str(), "Periodic", "BLACK"),
+  auto textures = gman::TextureRegistry();
+  check(gman::makeTexture(picture.c_str(), texture.c_str(), "Periodic", "BLACK", textures),
         "makeTexture(\"Periodic\", \"BLACK\") succeeds");
-  checkPeriodicThenBlack(texture, "made with \"Periodic\", \"BLACK\"");
+  checkPeriodicThenBlack(*textures.resolve(texture), "made with \"Periodic\", \"BLACK\"");
 
   const auto longer = std::string("wrapcase_longer.tex");
-  check(!gman::makeTexture(picture.c_str(), longer.c_str(), "PERIODICS", "black"),
+  check(!gman::makeTexture(picture.c_str(), longer.c_str(), "PERIODICS", "black", textures),
         "makeTexture(\"PERIODICS\", \"black\"): a longer name is no wrap mode");
   const auto shorter = std::string("wrapcase_shorter.tex");
-  check(!gman::makeTexture(picture.c_str(), shorter.c_str(), "periodic", "BLAC"),
+  check(!gman::makeTexture(picture.c_str(), shorter.c_str(), "periodic", "BLAC", textures),
         "makeTexture(\"periodic\", \"BLAC\"): a shorter name is no wrap mode");
 }
 
