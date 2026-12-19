@@ -2,6 +2,22 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.8.1 (2026-12-19)
+
+**Incremental.** The ray tracer and z-buffer drop highlights from lights behind a surface, and each display mode writes its own channels.
+
+**New**
+
+* `gman::displayChannels` in `gmanoutput.h` names the samples a display mode writes, for a driver built outside the tree
+
+**Fixed**
+
+* `plastic`, `metal`, `shinymetal`, `paintedplastic` and the highlight of `translucent` add no highlight from a light behind the surface under the ray tracer, area lights included, and the z-buffer; `specular()` is inline in an installed header, so a shader built outside the tree takes the fix when rebuilt (#114)
+* A `Display` mode of `z`, `az` or `rgbaz` stops the frame at `WorldBegin` with `RIE_UNIMPLEMENT`, before it renders or opens a file, instead of writing an RGBA file in place of depth
+* A `Display` mode of `a` writes one coverage sample to TIFF, JPEG and PNM, as it does to PNG and OpenEXR, instead of colour
+* An `rgba` frame written to PNM, which stores no alpha, warns once that the alpha is dropped, as JPEG does
+* `gmanslapi.h` no longer declares `GMANMin`, `GMANMax`, `GMANClamp` and `GMANMix` overloads for colours, points and vectors that had no definition, and drops the uncalled `GMANStep` and `GMANFilterStep`; `gmanmath.h` drops the uncalled `GMANDegrees`, `GMANInversesqrt`, `GMANLogFn`, `GMANSign` and `GMANMix`
+
 1.8.0 (2026-12-18)
 
 **Breaking.** Rebuild every plugin and program that links gman, replace `arealightsamples` with `lightsamples`, and expect path-traced scenes that switch lights off, radiosity scenes whose `Ka` differs from `Kd`, and coated `plastic`, `paintedplastic` and `translucent` surfaces to render differently; gman now builds and ships for Windows.
