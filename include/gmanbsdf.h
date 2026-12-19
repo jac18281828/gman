@@ -98,6 +98,24 @@ struct GMAN_EXPORT BSDFSample {
   std::size_t lobeIndex;
 };
 
+// The result of dielectricFresnel: the reflectance F and the transmitted
+// ray's cosine against the normal.
+struct GMAN_EXPORT FresnelResult {
+  RtFloat reflectance;
+  RtFloat cosThetaT;
+};
+
+// The unpolarized Fresnel reflectance of a smooth dielectric interface, and
+// the cosine of the transmitted ray's angle, for light on the side of index
+// etaO meeting a side of index etaI at an angle whose cosine against the
+// normal is |cosThetaO|; the sign of cosThetaO does not matter. Snell's law
+// gives the transmitted angle, and the s and p amplitudes average to F.
+// F is exactly 1 at grazing incidence, ((etaO - etaI) / (etaO + etaI))^2 with
+// cosThetaT 1 at normal incidence, and, past the critical angle, exactly 1
+// with cosThetaT 0, total internal reflection. A cosThetaO a rounding error
+// past 1 reads as normal incidence. A NaN cosThetaO yields a NaN reflectance.
+GMAN_EXPORT FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO);
+
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = 8;

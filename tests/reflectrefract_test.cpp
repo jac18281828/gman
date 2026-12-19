@@ -51,9 +51,8 @@ bool vectorNear(GMANVector const& a, GMANVector const& b, RtFloat tol) {
 
 // An independent reference for GMANFresnel's reflectance: the standard
 // unpolarized Fresnel equations in terms of the two media's index ratio
-// eta = n1/n2, not the tan/sin angle-sum-difference identities
-// GMANFresnel itself uses. cosI is the incidence angle's own cosine,
-// non-negative.
+// eta = n1/n2, written apart from the library's own evaluation. cosI is the
+// incidence angle's own cosine, non-negative.
 RtFloat closedFormKr(RtFloat cosI, RtFloat eta) {
   const auto sinI = std::sqrt(std::max((RtFloat)0.0, 1 - cosI * cosI));
   const auto sinT = sinI * eta;
@@ -203,7 +202,8 @@ void checkRefractTotalInternalReflection() {
 }
 
 // Check 4: GMANSurfaceEnv::fresnel at the seven pins above, kt == 1 - kr
-// throughout and kr/kt exactly 1/0 at the three guarded cases.
+// throughout and kr/kt exactly 1/0 at the grazing and total-internal-reflection
+// pins.
 void checkFresnelPins() {
   auto env = GMANSurfaceEnv();
   for (FresnelPin const& pin : fresnelPins()) {
@@ -223,10 +223,7 @@ void checkFresnelPins() {
 
 // Check 5: no NaN or Inf at any angle from 0 to 90 degrees, in 0.5-degree
 // steps, both entering (eta < 1) and exiting (eta > 1), and kr matches
-// the independent closed-form reference within 1e-4 throughout -- tight
-// enough that raising kFresnelGuardTol far past its own 1e-5 (0.02, well
-// short of the guard's own grazing regime) fails somewhere in the sweep
-// rather than passing unnoticed.
+// the independent closed-form reference within 1e-4 throughout.
 void checkFresnelNoNaNAcrossSweep() {
   auto env = GMANSurfaceEnv();
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
@@ -280,10 +277,7 @@ void checkFresnelSixArgParity() {
       check(near(kr6, pin.wantKr, kTol), pin.label + ": six-arg kr matches its own pinned value");
     }
 
-    // Exact, not within tolerance: the guarded branches call
-    // GMANReflect(i, n) directly, and the general path's inline
-    // r = i - n*cosphi*2 is the identical expression on the identical
-    // operands GMANReflect itself computes, in the same order.
+    // Exact, not within tolerance: r is GMANReflect(i, n).
     const auto wantR = GMANReflect(pin.i, pin.n);
     check(r.getX() == wantR.getX() && r.getY() == wantR.getY() && r.getZ() == wantR.getZ(),
           pin.label + ": six-arg r matches GMANReflect(i, n) exactly");
@@ -298,18 +292,15 @@ void checkFresnelSixArgParity() {
   }
 }
 
-// Check 7: GMANFresnel's incidence-cosine clamp holds at two pairs its
-// unclamped formula could not. The first is an anti-parallel,
-// normal-incidence pair (v normalized, n = -v) picked at run time by
-// findClampPinPastOne() from kClampPinCandidates: whichever candidate's
-// incidence cosine rounds a single ulp past 1 in float32 on this
-// platform, which drives 1 - incidenceCosine^2 negative before the
-// clamp, producing kr = kt = NaN past every guard; clamped, it lands at
-// the same normal-incidence value every other normal-incidence pin
-// reaches. A second pair with i.dot(n) > 0 -- outside GMANRefract's own
-// calling convention, but not undefined behaviour -- exercised the
-// unclamped formula's sign-dependent near-cancellation in
-// sinapb/tanapb; clamped, it lands at its own closed-form value.
+// Check 7: GMANFresnel reads the incidence cosine as a magnitude no greater
+// than 1, at two pairs whose raw cosine is not one. The first is an
+// anti-parallel, normal-incidence pair (v normalized, n = -v) picked at run
+// time by findClampPinPastOne() from kClampPinCandidates: whichever
+// candidate's incidence cosine rounds a single ulp past 1 in float32 on this
+// platform. It lands at the same normal-incidence value every other
+// normal-incidence pin reaches. A second pair with i.dot(n) > 0 -- outside
+// GMANRefract's own calling convention, but not undefined behaviour --
+// lands at its own closed-form value.
 void checkFresnelClampGuards() {
   auto env = GMANSurfaceEnv();
 
@@ -336,9 +327,9 @@ void checkFresnelClampGuards() {
   auto kr3 = RtFloat{0};
   auto kt3 = RtFloat{0};
   env.fresnel(i3, n3, 1.5f, kr3, kt3);
-  // A range check ([0, 1]) passes for the wrong reason too: without the
-  // fabs, a positive i.dot(n) clamps to a negative cosine, the grazing
-  // guard fires, and kr = 1 -- in range, but not this pair's own value.
+  // A range check ([0, 1]) passes for the wrong reason too: a positive
+  // i.dot(n) read as a negative cosine reflects 1 -- in range, but not this
+  // pair's own value.
   check(near(kr3, closedFormKr(i3.dot(n3), 1.5f), kTol),
         "clamp: an i.dot(n) > 0 input lands at its own closed-form kr");
 }

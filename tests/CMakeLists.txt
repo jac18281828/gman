@@ -3134,6 +3134,16 @@ add_test(NAME reflectrefract COMMAND gman_reflectrefract)
 set_tests_properties(reflectrefract PROPERTIES
   LABELS unit)
 
+# gman::dielectricFresnel at normal and grazing incidence, past the critical angle, across a sweep against
+# Fresnel's sine and tangent form, under reciprocity and for the sign and NaN of its cosine, and
+# GMANFresnel's agreement with it. See dielectricfresnel_test.cpp.
+add_executable(gman_dielectricfresnel dielectricfresnel_test.cpp)
+target_link_libraries(gman_dielectricfresnel PRIVATE gman)
+
+add_test(NAME dielectricfresnel COMMAND gman_dielectricfresnel)
+set_tests_properties(dielectricfresnel PROPERTIES
+  LABELS unit)
+
 # Mirror and glass, loaded exactly as defaultSurfaceShader() loads
 # matte -- libmirror.so/libglass.so built first, found by bare name at
 # runtime through LD_LIBRARY_PATH/DYLD_LIBRARY_PATH.

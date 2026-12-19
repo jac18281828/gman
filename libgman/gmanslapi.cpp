@@ -25,7 +25,7 @@
 
 #include <cmath>
 
-#include "gmanmath.h"
+#include "gmanbsdf.h"
 #include "gmanslapi.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -34,14 +34,6 @@
  * RenderMan SL API
  *
  */
-
-namespace {
-// sin(phi) or |cos(phi)| below this is close enough to exactly zero that
-// GMANFresnel's general reflectance formula divides by zero or reduces to
-// 0/0; well under any angle step a fixture ray is meant to hit obliquely
-// by, so a genuinely oblique hit stays clear of it.
-constexpr RtFloat kFresnelGuardTol = (RtFloat)1.0e-5;
-} // namespace
 
 // LJL - February 2001
 RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value) {
@@ -74,94 +66,25 @@ GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, RtFloat eta) {
     return (i * eta - n * (eta * cphi + sqrt(k)));
 }
 
-namespace {
-
-// Which of GMANFresnel's three cases produced kr/kt: general, the
-// normal- or grazing-incidence guard (guarded -- their r/t agree), or
-// total internal reflection (tir -- the one case needing its own t, the
-// zero vector, rather than GMANRefract's).
-enum class FresnelCase { general, guarded, tir };
-
-// GMANFresnel's reflectance core, shared between its two overloads: the
-// incidence-cosine clamp, the three numerical guards (normal incidence,
-// grazing incidence, total internal reflection) and the general trig
-// formula. cost is meaningful only when fresnelCase is general: that
-// path's own r/t formulas need it, while guarded and tir compute r/t
-// through GMANReflect/GMANRefract instead and ignore it.
-struct FresnelReflectance {
-  RtFloat kr;
-  RtFloat kt;
-  RtFloat cost;
-  FresnelCase fresnelCase;
-};
-
-FresnelReflectance fresnelReflectance(RtFloat cosphi, RtFloat eta) {
-  // The reflectance math below needs the incidence angle's own cosine:
-  // non-negative, and clamped to 1 against the fp slop that can carry
-  // fabs(i.dot(n)) a ulp past it for an anti-parallel, normal-incidence
-  // pair, which would otherwise leave 1 - incidenceCosine^2 negative
-  // and every guard below false against a NaN sinphi.
-  const auto incidenceCosine = GMANMin(std::fabs(cosphi), (RtFloat)1.0);
-  const auto sinphi = std::sqrt(1 - incidenceCosine * incidenceCosine);
-
-  if (sinphi <= kFresnelGuardTol) {
-    // Normal incidence: sinamb/sinapb and tanamb/tanapb below are all 0/0.
-    const auto kr0 = (eta - 1) / (eta + 1);
-    const auto kr = kr0 * kr0;
-    return {kr, 1 - kr, 0.0f, FresnelCase::guarded};
-  }
-  if (incidenceCosine <= kFresnelGuardTol) {
-    // Grazing incidence: tanphi below divides by zero.
-    return {1.0f, 0.0f, 0.0f, FresnelCase::guarded};
-  }
-
-  const auto sint = sinphi * eta;
-  if (sint >= 1) {
-    // Total internal reflection: cost below is NaN.
-    return {1.0f, 0.0f, 0.0f, FresnelCase::tir};
-  }
-
-  const auto cost = std::sqrt(1 - sint * sint);
-  const auto sinapb = sinphi * cost + sint * incidenceCosine;
-  const auto sinamb = sinphi * cost - sint * incidenceCosine;
-  const auto tanphi = sinphi / incidenceCosine;
-  const auto tant = sint / cost;
-  const auto tanapb = (tanphi + tant) / (1 - tanphi * tant);
-  const auto tanamb = (tanphi - tant) / (1 + tanphi * tant);
-  const auto kr =
-      static_cast<RtFloat>(0.5 * ((sinamb * sinamb) / (sinapb * sinapb) + (tanamb * tanamb) / (tanapb * tanapb)));
-  return {kr, 1 - kr, cost, FresnelCase::general};
-}
-
-} // namespace
-
+// GMANFresnel's eta is RSL's n1/n2, the incident index over the transmitted,
+// the ratio dielectricFresnel's Snell step takes from its two indices.
 RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) {
-  const auto refl = fresnelReflectance(i.dot(n), eta);
-  kr = refl.kr;
-  kt = refl.kt;
+  const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
+  kr = fresnel.reflectance;
+  kt = 1 - kr;
 }
 
+// As the four-argument overload, with r the reflected direction and t the
+// transmitted one: the zero vector under total internal reflection.
 RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt, GMANVector& r,
                    GMANVector& t) {
-  const auto cosphi = i.dot(n);
-  const auto refl = fresnelReflectance(cosphi, eta);
-  kr = refl.kr;
-  kt = refl.kt;
-
-  if (refl.fresnelCase == FresnelCase::tir) {
-    r = GMANReflect(i, n);
+  const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
+  kr = fresnel.reflectance;
+  kt = 1 - kr;
+  r = GMANReflect(i, n);
+  if (fresnel.cosThetaT == 0) {
     t = GMANVector(0, 0, 0);
     return;
   }
-  if (refl.fresnelCase == FresnelCase::guarded) {
-    r = GMANReflect(i, n);
-    t = GMANRefract(i, n, eta);
-    return;
-  }
-
-  // The unchanged r/t formulas, kept inline rather than calling
-  // GMANReflect/GMANRefract: a different floating-point path than the
-  // guarded cases take, reaching the same value.
-  r = (i - n * cosphi * 2);
-  t = (i * eta - n * (eta * cosphi + refl.cost));
+  t = GMANRefract(i, n, eta);
 }

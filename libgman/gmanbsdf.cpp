@@ -40,6 +40,20 @@
 
 namespace gman {
 
+FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO) {
+  const auto cosine = std::fabs(cosThetaO);
+  const auto sinThetaO2 = std::fmax(0.0f, 1.0f - cosine * cosine);
+  const auto ratio = etaO / etaI;
+  const auto sinThetaT2 = ratio * ratio * sinThetaO2;
+  if (sinThetaT2 >= 1.0f) {
+    return {1.0f, 0.0f};
+  }
+  const auto cosThetaT = std::sqrt(1.0f - sinThetaT2);
+  const auto rs = (etaO * cosine - etaI * cosThetaT) / (etaO * cosine + etaI * cosThetaT);
+  const auto rp = (etaI * cosine - etaO * cosThetaT) / (etaI * cosine + etaO * cosThetaT);
+  return {0.5f * (rs * rs + rp * rp), cosThetaT};
+}
+
 namespace {
 
 constexpr RtFloat kTwoPi = 2.0f * std::numbers::pi_v<RtFloat>;
@@ -232,28 +246,6 @@ DielectricGeometry dielectricGeometry(GMANVector const& normal, GMANVector const
   const auto cosWoN = normal.dot(wo);
   const auto entering = cosWoN > 0.0f;
   return {entering ? 1.0f : eta, entering ? eta : 1.0f, entering ? normal : -normal, std::fabs(cosWoN)};
-}
-
-// Fresnel's reflectance F and, unless total internal reflection, the
-// transmitted cosine, from Snell's law and the exact unpolarized formula.
-// Total internal reflection leaves cosThetaT at 0, unused since reflectance
-// is 1.
-struct FresnelResult {
-  RtFloat reflectance;
-  RtFloat cosThetaT;
-};
-
-FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO) {
-  const auto sinThetaO2 = std::fmax(0.0f, 1.0f - cosThetaO * cosThetaO);
-  const auto ratio = etaO / etaI;
-  const auto sinThetaT2 = ratio * ratio * sinThetaO2;
-  if (sinThetaT2 >= 1.0f) {
-    return {1.0f, 0.0f};
-  }
-  const auto cosThetaT = std::sqrt(1.0f - sinThetaT2);
-  const auto rs = (etaO * cosThetaO - etaI * cosThetaT) / (etaO * cosThetaO + etaI * cosThetaT);
-  const auto rp = (etaI * cosThetaO - etaO * cosThetaT) / (etaI * cosThetaO + etaO * cosThetaT);
-  return {0.5f * (rs * rs + rp * rp), cosThetaT};
 }
 
 // The transmitted direction for wo entering nOriented's side at ratio =
