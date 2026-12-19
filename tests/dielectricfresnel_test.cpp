@@ -93,7 +93,7 @@ Reference sineTangentForm(double etaO, double etaI, double cosine) {
 // Check 1: at normal incidence the reflectance is ((etaO - etaI) / (etaO +
 // etaI))^2 and the transmitted ray is undeviated.
 void checkNormalIncidence() {
-  for (IndexPair const& pair : kPairs) {
+  for (auto const& pair : kPairs) {
     const auto etaO = asRtFloat(pair.etaO);
     const auto etaI = asRtFloat(pair.etaI);
     const auto root = (etaO - etaI) / (etaO + etaI);
@@ -128,7 +128,7 @@ void checkTotalInternalReflection() {
 // Check 4: from 1 to 89 degrees, entering and exiting, cosThetaT and the
 // reflectance match Fresnel's sine and tangent form in double.
 void checkSnellAndClosedForm() {
-  for (IndexPair const& pair : kPairs) {
+  for (auto const& pair : kPairs) {
     auto badReflectance = 0;
     auto badCosThetaT = 0;
     auto count = 0;
@@ -156,7 +156,7 @@ void checkSnellAndClosedForm() {
 // Check 5: F(n1, n2, cos t1) is F(n2, n1, cos t2), t2 the first call's
 // transmitted angle.
 void checkReciprocity() {
-  for (IndexPair const& pair : kPairs) {
+  for (auto const& pair : kPairs) {
     auto bad = 0;
     auto count = 0;
     for (auto step = 1; step <= 20; ++step) {
@@ -185,7 +185,7 @@ void checkReciprocity() {
 void checkIndexMatched() {
   constexpr std::array<IndexPair, 2> kMatched = {{{1.0, 1.0}, {1.5, 1.5}}};
   constexpr std::array<double, 7> kCosines = {0.0, 1.0e-5, 1.0e-4, 1.5e-4, 2.0e-4, 0.5, 1.0};
-  for (IndexPair const& pair : kMatched) {
+  for (auto const& pair : kMatched) {
     for (const auto cosine : kCosines) {
       const auto got = fresnelOf(pair, cosine);
       const auto at = pairName(pair) + " at cosine " + std::to_string(cosine) + ": ";
@@ -201,7 +201,7 @@ void checkIndexMatched() {
 // Check 7: a negated cosine returns the positive cosine's result exactly.
 void checkSign() {
   constexpr std::array<double, 4> kCosines = {0.0, 0.3, 0.8, 1.0};
-  for (IndexPair const& pair : kPairs) {
+  for (auto const& pair : kPairs) {
     auto bad = 0;
     for (const auto cosine : kCosines) {
       const auto positive = fresnelOf(pair, cosine);
@@ -238,7 +238,7 @@ void checkConventionsAgree() {
                                           {"exiting at 20 degrees", 1.5, 20.0},
                                           {"exiting at 35 degrees", 1.5, 35.0}}};
   const auto n = GMANVector(0.0f, 0.0f, 1.0f);
-  for (Case const& c : cases) {
+  for (auto const& c : cases) {
     const auto radians = c.degrees * kDegToRad;
     const auto i = GMANVector(static_cast<RtFloat>(std::sin(radians)), 0.0f, static_cast<RtFloat>(-std::cos(radians)));
     const auto eta = static_cast<RtFloat>(c.eta);

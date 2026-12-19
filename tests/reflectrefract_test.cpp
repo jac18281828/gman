@@ -90,7 +90,7 @@ constexpr ClampPinCandidate kClampPinCandidates[] = {
 // identically on every run. Returns false, leaving v/n unset, only if
 // every candidate rounds to exactly 1 on this platform.
 bool findClampPinPastOne(GMANVector& v, GMANVector& n) {
-  for (ClampPinCandidate const& c : kClampPinCandidates) {
+  for (auto const& c : kClampPinCandidates) {
     auto candidate = GMANVector(c.x, c.y, c.z);
     candidate = gman::normalized(candidate).value_or(candidate);
     const auto negated = GMANVector(-candidate.getX(), -candidate.getY(), -candidate.getZ());
@@ -206,7 +206,7 @@ void checkRefractTotalInternalReflection() {
 // pins.
 void checkFresnelPins() {
   auto env = GMANSurfaceEnv();
-  for (FresnelPin const& pin : fresnelPins()) {
+  for (auto const& pin : fresnelPins()) {
     auto kr = RtFloat{0};
     auto kt = RtFloat{0};
     env.fresnel(pin.i, pin.n, pin.eta, kr, kt);
@@ -232,7 +232,7 @@ void checkFresnelNoNaNAcrossSweep() {
   auto badCount = 0;
   auto sampleCount = 0;
   auto mismatchCount = 0;
-  for (RtFloat eta : etas) {
+  for (auto const eta : etas) {
     for (auto degrees = RtFloat{0}; degrees <= 90.0f; degrees += 0.5f) {
       auto kr = RtFloat{0};
       auto kt = RtFloat{0};
@@ -258,7 +258,7 @@ void checkFresnelNoNaNAcrossSweep() {
 // Check 6: the six-argument GMANFresnel overload, called directly (no
 // GMANSurfaceEnv wrapper exists for it), at each of check 4's seven pins.
 void checkFresnelSixArgParity() {
-  for (FresnelPin const& pin : fresnelPins()) {
+  for (auto const& pin : fresnelPins()) {
     auto kr4 = RtFloat{0};
     auto kt4 = RtFloat{0};
     GMANFresnel(pin.i, pin.n, pin.eta, kr4, kt4);
