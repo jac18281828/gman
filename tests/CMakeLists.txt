@@ -4414,8 +4414,9 @@ set_tests_properties(quantizedbits PROPERTIES
 # gman::OutputPNG's own DisplayMode contract: "rgb" writes three samples
 # with no alpha, "rgba" keeps four with coverage in the fourth, "a" writes
 # the coverage byte alone, "z", "az" and "rgbaz" stop with RIE_UNIMPLEMENT
-# and no file, and every mode but "rgb" writes straight alpha. Direct test against gman::OutputPNG, no gman binary, in the test's own
-# working directory. Compiles and links only under GMAN_WITH_PNG.
+# and no file, and every mode but "rgb" writes straight alpha. Direct test
+# against gman::OutputPNG, no gman binary, in the test's own working
+# directory. Compiles and links only under GMAN_WITH_PNG.
 add_executable(gman_pngdisplaymode pngdisplaymode_test.cpp)
 target_link_libraries(gman_pngdisplaymode PRIVATE gman gman_internal_headers)
 if(GMAN_WITH_PNG)

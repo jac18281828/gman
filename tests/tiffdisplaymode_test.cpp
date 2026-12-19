@@ -23,10 +23,9 @@
  * three samples and no ExtraSamples tag; "rgba" keeps four and tags the
  * fourth EXTRASAMPLE_ASSOCALPHA; "a" writes one MinIsBlack sample, the
  * coverage, with no ExtraSamples tag, at 8 bits, at 16 bits and as float;
- * "z", "az" and "rgbaz" need depth, which no
- * driver writes, so save throws RIE_UNIMPLEMENT and leaves no file. Reads
- * the produced files back with libtiff directly (tests/ is exempt from AGENTS.md's one-includer rule
- * for tiffio.h).
+ * "z" needs depth, which no driver writes, so save throws RIE_UNIMPLEMENT
+ * and leaves no file. Reads the produced files back with libtiff directly
+ * (tests/ is exempt from AGENTS.md's one-includer rule for tiffio.h).
  */
 
 #include <cmath>

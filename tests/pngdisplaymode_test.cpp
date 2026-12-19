@@ -24,12 +24,12 @@
  * coverage; "a" writes one sample, the same coverage byte, with no RGB
  * channel at all; "z", "az" and "rgbaz" need depth, which no driver
  * writes, so save throws RIE_UNIMPLEMENT and leaves no file, ahead of any
- * Quantize refusal. Every mode but "rgb" writes straight alpha: colour divided by
- * coverage, in linear light before gamma and quantizing, wherever coverage
- * lies strictly between 0 and 1; "rgb" and every pixel at or outside the
- * bounds keep their colour as it was. Reads the produced files back with
- * libpng directly (tests/ is exempt from AGENTS.md's one-includer rule for
- * png.h).
+ * Quantize refusal. Every mode but "rgb" writes straight alpha: colour
+ * divided by coverage, in linear light before gamma and quantizing, wherever
+ * coverage lies strictly between 0 and 1; "rgb" and every pixel at or
+ * outside the bounds keep their colour as it was. Reads the produced files
+ * back with libpng directly (tests/ is exempt from AGENTS.md's one-includer
+ * rule for png.h).
  */
 
 #include "check.h"
