@@ -51,9 +51,14 @@ void checkCentre(std::string const& gman, std::string const& rendererFlag, std::
     return;
   }
   const auto actual = translucenttest::centreMean(render.image);
-  check(expectLit ? lit(actual) : black(actual), rendererFlag + ": " + what + " reads " +
-                                                     translucenttest::describe(actual) + ", expected " +
-                                                     (expectLit ? "above 0 in every channel" : "0 in every channel"));
+  auto passed = false;
+  if (expectLit) {
+    passed = lit(actual);
+  } else {
+    passed = black(actual);
+  }
+  check(passed, rendererFlag + ": " + what + " reads " + translucenttest::describe(actual) + ", expected " +
+                    (expectLit ? "above 0 in every channel" : "0 in every channel"));
 }
 
 } // namespace
