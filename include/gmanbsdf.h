@@ -25,7 +25,6 @@
 
 #include <array>
 #include <cstddef>
-#include <utility>
 
 #include "gman/export.h"
 #include "gmancolor.h"
@@ -264,19 +263,6 @@ public:
   Lobe const& lobe(std::size_t index) const;
 
 private:
-  // The mean of lobe index's weight channels, a dielectric's averaged with
-  // the mean of its transmission weight's and a coat's scaled by its F at
-  // cosThetaO, wo's cosine against the normal: sample()'s unnormalized
-  // probability of picking it.
-  RtFloat selectionWeight(std::size_t index, RtFloat cosThetaO) const;
-  RtFloat totalSelectionWeight(RtFloat cosThetaO) const;
-
-  // Picks a lobe by u1 * total against the lobes' selection-weight shares of
-  // [0, total) at cosThetaO, and remaps u1 into [0, 1) within the chosen
-  // lobe's share. Rounding that carries the target past the last share lands
-  // on the last lobe with a nonzero share. Precondition: total > 0.
-  std::pair<std::size_t, RtFloat> pickLobe(RtFloat u1, RtFloat total, RtFloat cosThetaO) const;
-
   GMANVector normal;
   std::array<Lobe, kMaxLobes> lobes{};
   std::size_t count = 0;
