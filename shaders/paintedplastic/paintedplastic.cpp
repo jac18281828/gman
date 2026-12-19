@@ -60,7 +60,7 @@
  * default, leaves Oi = Os.
  *
  * Each named map is resolved once, when the shader is built, through the
- * gman::TextureRegistry that GMANLoadShader receives, and held for every
+ * gman::TextureResolver that GMANLoadShader receives, and held for every
  * sample: a file that several instances name decodes once. An empty name
  * resolves nothing.
  *
@@ -84,7 +84,7 @@ namespace gmanshader {
 
 namespace {
 
-std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& textures, std::string const& name) {
+std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureResolver const& textures, std::string const& name) {
   if (name.empty()) {
     return nullptr;
   }
@@ -95,7 +95,7 @@ std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& texture
 
 class paintedplastic : public GMANSurfaceShader {
 public:
-  paintedplastic(GMANParameterList const& parameters, gman::TextureRegistry& textures)
+  paintedplastic(GMANParameterList const& parameters, gman::TextureResolver const& textures)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 0.5)),
         ks(getFloatParam(parameters, RI_KS, 0.5)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, gman::kWhite)), eta(getEtaParam(parameters)),
@@ -250,7 +250,7 @@ static GMANLoadableObjectInfo loadableInfo = {
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
 extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
-                                                         gman::TextureRegistry& textures) {
+                                                         gman::TextureResolver const& textures) {
   return new gmanshader::paintedplastic(parameters, textures);
 }
 

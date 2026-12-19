@@ -82,7 +82,8 @@ private:
  * The textures a scene names, keyed by filename and decoded once: every
  * shader that names a file shares the one decode, however many shaders name
  * it and whatever their other parameters. A shader asks for its textures
- * through GMANLoadShader when it is built and holds the handles.
+ * through the TextureResolver that GMANLoadShader hands it when it is built,
+ * and holds the handles.
  *
  * resolve() decodes name on the first request; every later request for that
  * name, hit or miss, answers the same pointer and reads no file, until

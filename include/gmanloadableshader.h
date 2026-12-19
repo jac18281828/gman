@@ -50,7 +50,7 @@ class GMANLoadableShader : public GMANShader, GMANLoadable {
 
 public:
   // public types
-  typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&, gman::TextureRegistry&);
+  typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&, gman::TextureResolver const&);
   typedef RtVoid (*DestroyShaderFnc)(GMANShader*);
 
   static const char* LoadShaderFncName;
@@ -64,7 +64,8 @@ private:
 
 public:
   // Builds one instance from parameters through the plugin's own
-  // GMANLoadShader, which resolves the textures it names through textures.
+  // GMANLoadShader, which resolves the textures it names through a
+  // resolve-only view of textures.
   GMANLoadableShader(char const* path, GMANParameterList const& parameters, gman::TextureRegistry& textures);
 
   GMANLoadableShader(GMANLoadableShader const&) = delete;

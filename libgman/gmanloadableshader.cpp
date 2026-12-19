@@ -70,7 +70,8 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing GMANDestroyShader."));
   }
 
-  auto* const built = loadShader(parameters, textures);
+  const auto resolver = gman::TextureResolver(textures);
+  auto* const built = loadShader(parameters, resolver);
 
   if (built == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));

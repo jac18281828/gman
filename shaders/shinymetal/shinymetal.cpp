@@ -54,7 +54,7 @@
  * comment. An empty texturename skips the lookup and adds black, so
  * shinymetal degrades to metal (metal.cpp), as the RISpec says an
  * implementation without environment mapping behaves. A named texturename
- * resolves once, when the shader is built, through the gman::TextureRegistry
+ * resolves once, when the shader is built, through the gman::TextureResolver
  * that GMANLoadShader receives, and the shader holds the map for every
  * sample.
  */
@@ -62,7 +62,7 @@ namespace gmanshader {
 
 namespace {
 
-std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& textures, std::string const& name) {
+std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureResolver const& textures, std::string const& name) {
   if (name.empty()) {
     return nullptr;
   }
@@ -73,7 +73,7 @@ std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureRegistry& texture
 
 class shinymetal : public GMANSurfaceShader {
 public:
-  shinymetal(GMANParameterList const& parameters, gman::TextureRegistry& textures)
+  shinymetal(GMANParameterList const& parameters, gman::TextureResolver const& textures)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), ks(getFloatParam(parameters, RI_KS, 1.0)),
         kr(getFloatParam(parameters, RI_KR, 1.0)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         environmentMap(resolveNamed(textures, getStringParam(parameters, RI_TEXTURENAME, std::string()))) {}
@@ -145,7 +145,7 @@ static GMANLoadableObjectInfo loadableInfo = {
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
 extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
-                                                         gman::TextureRegistry& textures) {
+                                                         gman::TextureResolver const& textures) {
   return new gmanshader::shinymetal(parameters, textures);
 }
 

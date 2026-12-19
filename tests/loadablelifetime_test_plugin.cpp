@@ -34,6 +34,7 @@
 
 #include "gmanloadable.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 
 namespace {
 
@@ -75,7 +76,7 @@ static GMANLoadableObjectInfo loadableInfo = {
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
 extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& /*parameters*/,
-                                                         gman::TextureRegistry&) {
+                                                         gman::TextureResolver const&) {
   record("created");
   return new gmanshader::lifetimeprobe();
 }

@@ -69,14 +69,15 @@ public:
 // A plugin's own pair of entry points, defined with extern "C" linkage so a
 // mismatched definition fails to compile rather than silently overloading.
 // GMANLoadShader builds one instance from parameters, bound at
-// construction, or returns null on failure. textures is the registry of the
-// scene being built: a shader that samples a texture calls
+// construction, or returns null on failure. textures is a resolve-only view of
+// the registry of the scene being built: a shader that samples a texture calls
 // textures.resolve(name) once, here in its constructor, for each name it
 // holds, and keeps the shared handle it receives, so a file that a hundred
-// shaders name decodes once. A shader whose parameter names no file resolves
-// nothing. The instance outlives the Surface call that built it, shared for
-// as long as any Appearance holds it; GMANDestroyShader frees it when its
-// last owner releases it.
+// shaders name decodes once. The view is valid for the call; a shader keeps
+// the handles it resolves, never the view. A shader whose parameter names no
+// file resolves nothing. The instance outlives the Surface call that built it,
+// shared for as long as any Appearance holds it; GMANDestroyShader frees it
+// when its last owner releases it.
 extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
-                                                         gman::TextureRegistry& textures);
+                                                         gman::TextureResolver const& textures);
 extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader);

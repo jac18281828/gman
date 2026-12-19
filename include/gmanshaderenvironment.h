@@ -150,7 +150,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // gmanshaderenvironment.cpp ----
   // Samples map at (s, t) with the wrap modes that RiMakeTexture recorded in
   // its file, or clamp when the file records none. A shader holds map from
-  // gman::TextureRegistry::resolve, called once when the shader is built.
+  // gman::TextureResolver::resolve, called once when the shader is built.
   GMANColor texture(gman::Texture const& map, RtFloat s, RtFloat t) const;
 
   // ---- environment() (gmantexture.cpp) and its world-space transform,
