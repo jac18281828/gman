@@ -256,6 +256,24 @@ void checkConventionsAgree() {
   }
 }
 
+// Check 10: at an index-matched interface under grazing incidence, the
+// six-argument GMANFresnel reports no total internal reflection, so t is
+// GMANRefract's direction, not the zero vector.
+void checkMatchedGrazingTransmission() {
+  const auto i = GMANVector(1.0f, 0.0f, 0.0f);
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  auto kr = RtFloat{0};
+  auto kt = RtFloat{0};
+  auto r = GMANVector();
+  auto t = GMANVector();
+  GMANFresnel(i, n, 1.0f, kr, kt, r, t);
+  const auto want = GMANRefract(i, n, 1.0f);
+  check(kr == 0.0f && kt == 1.0f, "eta 1 at grazing incidence: kr is 0 and kt is 1");
+  check(t.getX() == want.getX() && t.getY() == want.getY() && t.getZ() == want.getZ(),
+        "eta 1 at grazing incidence: the six-argument t is GMANRefract(i, n, 1) (got " + std::to_string(t.getX()) +
+            ", " + std::to_string(t.getY()) + ", " + std::to_string(t.getZ()) + ")");
+}
+
 } // namespace
 
 int main() {
@@ -268,8 +286,10 @@ int main() {
   checkSign();
   checkNaN();
   checkConventionsAgree();
+  checkMatchedGrazingTransmission();
 
   return checkSummary("dielectricFresnel reads the normal-incidence, grazing and total-internal-reflection values, "
                       "Snell's law and Fresnel's equations across a sweep, reciprocity, the index-matched "
-                      "interface, the sign and NaN of the cosine, and agrees with GMANFresnel's convention");
+                      "interface, the sign and NaN of the cosine, and agrees with GMANFresnel's convention and "
+                      "transmitted direction");
 }

@@ -82,7 +82,7 @@ RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloa
   kr = fresnel.reflectance;
   kt = 1 - kr;
   r = GMANReflect(i, n);
-  if (fresnel.cosThetaT == 0) {
+  if (fresnel.reflectance == 1 && fresnel.cosThetaT == 0) {
     t = GMANVector(0, 0, 0);
     return;
   }
