@@ -24,7 +24,7 @@
  * g the f of a unit GGX lobe. It scales every lobe added before it by
  * 1 - tint * F per channel and no lobe added after it, so a closure that
  * reflects and transmits at most 1 beneath a coat returns at most 1. A coat
- * does not enter the summaries, and withFlatCoats restores the flat GGX lobe.
+ * does not enter the summaries.
  * sample() picks a coat with probability proportional to mean(tint) * F at wo,
  * and pdf mixes the lobes with that same probability.
  *
@@ -50,7 +50,6 @@
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmansampling.h"
-#include "gmanshaderparams.h"
 #include "gmanvector.h"
 #include "ri.h"
 #include "samplingstats.h"
@@ -454,95 +453,6 @@ void checkSummariesIgnoreCoat() {
         "C6: rhoD of a coat followed by a Lambert lobe equals the Lambert lobe's alone");
 }
 
-bool sameLobe(gman::Lobe const& a, gman::Lobe const& b) {
-  return a.kind == b.kind && colorExactly(a.weight, b.weight) && a.alpha == b.alpha && a.eta == b.eta &&
-         colorExactly(a.transmitWeight, b.transmitWeight);
-}
-
-bool sameClosure(gman::BSDF const& a, gman::BSDF const& b) {
-  if (a.lobeCount() != b.lobeCount() || !vectorExactly(a.shadingNormal(), b.shadingNormal())) {
-    return false;
-  }
-  for (auto i = std::size_t{0}; i < a.lobeCount(); ++i) {
-    if (!sameLobe(a.lobe(i), b.lobe(i))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-struct FlatCase {
-  GMANColor beneath;
-  GMANColor tint;
-};
-
-void checkFlatCoats() {
-  FlatCase const cases[] = {
-      {GMANColor(0.25f, 0.2f, 0.15f), kHalf},
-      {GMANColor(0.8f, 0.0f, 0.0f), kHalf},
-      {GMANColor(0.9f, 0.4f, 0.1f), GMANColor(0.5f, 0.9f, 1.0f)},
-      {kWhite, kHalf},
-      {kHalf, kBlack},
-      {GMANColor(0.5f, 0.5f, 0.5f), GMANColor(1.0f, 0.5f, 0.0f)},
-  };
-  auto plasticOk = true;
-  auto translucentOk = true;
-  for (auto const& each : cases) {
-    auto coatedPlastic = gman::BSDF(kNormal);
-    coatedPlastic.addLambert(each.beneath);
-    coatedPlastic.addCoat(each.tint, kCoatAlpha, kCoatEta);
-    const auto k = gmanshader::ggxHeadroom(each.beneath, each.tint);
-    auto flatPlastic = gman::BSDF(kNormal);
-    flatPlastic.addLambert(each.beneath);
-    flatPlastic.addGGX(GMANColor(k * each.tint.getRed(), k * each.tint.getGreen(), k * each.tint.getBlue()),
-                       kCoatAlpha);
-    plasticOk = plasticOk && sameClosure(coatedPlastic.withFlatCoats(), flatPlastic);
-
-    auto coatedTranslucent = gman::BSDF(kNormal);
-    coatedTranslucent.addLambert(each.beneath);
-    coatedTranslucent.addDiffuseTransmission(kTransmittance);
-    coatedTranslucent.addCoat(each.tint, kCoatAlpha, kCoatEta);
-    const auto sum = gmanshader::clampAlbedo(each.beneath + kTransmittance);
-    const auto translucentK = gmanshader::ggxHeadroom(sum, each.tint);
-    auto flatTranslucent = gman::BSDF(kNormal);
-    flatTranslucent.addLambert(each.beneath);
-    flatTranslucent.addDiffuseTransmission(kTransmittance);
-    flatTranslucent.addGGX(each.tint * translucentK, kCoatAlpha);
-    translucentOk = translucentOk && sameClosure(coatedTranslucent.withFlatCoats(), flatTranslucent);
-  }
-  check(plasticOk,
-        "C7: Lambert(d) under coat(s) flattens to Lambert(d) then GGX(ggxHeadroom(d, s) * s), lobe for lobe");
-  check(translucentOk,
-        "C7: Lambert(d) and diffuse transmission(t) under coat(s) flatten to translucent's closure, lobe for lobe");
-
-  auto uncoated = gman::BSDF(kNormal);
-  uncoated.addLambert(kRho);
-  uncoated.addDiffuseTransmission(kTransmittance);
-  uncoated.addMirror(kHalf);
-  uncoated.addGGX(kHalf, kCoatAlpha);
-  uncoated.addDielectric(kHalf, kTransmittance, kCoatEta);
-  check(sameClosure(uncoated.withFlatCoats(), uncoated), "C7: a closure without a coat comes back unchanged");
-
-  auto tilted = gman::BSDF(GMANVector(0.3f, -0.5f, 0.8f));
-  tilted.addCoat(kTint, kCoatAlpha, kCoatEta);
-  check(vectorExactly(tilted.withFlatCoats().shadingNormal(), tilted.shadingNormal()),
-        "C7: the flattened closure's shadingNormal is bit-equal to the input's");
-
-  auto twoCoats = gman::BSDF(kNormal);
-  twoCoats.addLambert(kRho);
-  twoCoats.addCoat(kHalf, kCoatAlpha, kCoatEta);
-  twoCoats.addCoat(kHalf, kCoatAlpha, kCoatEta);
-  const auto flatTwo = twoCoats.withFlatCoats();
-  auto sums = GMANColor(0.0f, 0.0f, 0.0f);
-  for (auto i = std::size_t{0}; i < flatTwo.lobeCount(); ++i) {
-    sums = sums + flatTwo.lobe(i).weight;
-  }
-  check(flatTwo.lobeCount() == 3 && flatTwo.lobe(1).kind == gman::LobeKind::ggx &&
-            flatTwo.lobe(2).kind == gman::LobeKind::ggx && sums.getRed() <= 1.0f && sums.getGreen() <= 1.0f &&
-            sums.getBlue() <= 1.0f,
-        "C7: two coats flatten to two GGX lobes whose weights and the Lambert weight sum to at most 1");
-}
-
 bool sameDraw(gman::BSDFSample const& a, gman::BSDFSample const& b) {
   if (!(a.pdf > 0.0f) || !(b.pdf > 0.0f)) {
     return !(a.pdf > 0.0f) && !(b.pdf > 0.0f);
@@ -701,12 +611,10 @@ int main() {
   checkClamps();
   checkEtaOne();
   checkSummariesIgnoreCoat();
-  checkFlatCoats();
   checkBlackCoatDrawsAsBlackGgx();
   checkCoatAloneHasGgxDensity();
   checkPdfMixesAtFresnelWeight();
   checkSampleDrawsLambertAtFresnelWeight();
   checkDeltaDrawReportsFresnelWeightedProbability();
-  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it, conserves energy and flattens on "
-                      "request");
+  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it, conserves energy");
 }

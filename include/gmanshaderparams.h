@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <array>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -87,24 +86,6 @@ inline RtFloat alphaFromRoughness(RtFloat roughness) {
   }
   const auto cosSquaredHalfMax = std::pow(4.0, -(double)roughness);
   return (RtFloat)std::sqrt((1.0 - cosSquaredHalfMax) / (std::numbers::sqrt2 - cosSquaredHalfMax));
-}
-
-// The scalar a flat GGX lobe of weight k * specular shares across channels so
-// that it and the lobes of weight diffuse sum to at most 1: the least headroom
-// (1 - diffuse_c) / specular_c over channels with specular_c > 0, or 1 when
-// every specular_c is 0. diffuse and specular are each already clamped to
-// [0, 1]. gman::BSDF::withFlatCoats applies this rule to each coat, the flat
-// closure that Option "pathtracer" "integer fresnel" [0] selects.
-inline RtFloat ggxHeadroom(GMANColor const& diffuse, GMANColor const& specular) {
-  auto k = RtFloat{1.0};
-  const auto d = std::array{diffuse.getRed(), diffuse.getGreen(), diffuse.getBlue()};
-  const auto s = std::array{specular.getRed(), specular.getGreen(), specular.getBlue()};
-  for (auto c = 0; c < 3; ++c) {
-    if (s[c] > (RtFloat)0.0) {
-      k = GMANMin(k, (1.0f - d[c]) / s[c]);
-    }
-  }
-  return k;
 }
 
 // plastic's and paintedplastic's closure: a Lambert lobe of d under a coat of

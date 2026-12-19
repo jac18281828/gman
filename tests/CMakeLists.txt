@@ -4547,8 +4547,8 @@ set_tests_properties(bsdfggxstats PROPERTIES
 # gman::BSDF's coat lobe: f as the dielectric Fresnel reflectance times a unit GGX lobe, the
 # 1 - tint * F scaling of the lobes beneath it and no lobe above it, the directional albedo at
 # most 1, sample() against eval() and pdf(), the clamps and the lobe limit, the summaries
-# without the coat, withFlatCoats against plastic's and translucent's flat closures and the
-# draws of a black coat against a black GGX lobe. See tests/bsdfcoat_test.cpp.
+# without the coat and the draws of a black coat against a black GGX lobe. See
+# tests/bsdfcoat_test.cpp.
 add_executable(gman_bsdfcoat bsdfcoat_test.cpp)
 target_link_libraries(gman_bsdfcoat PRIVATE gman)
 

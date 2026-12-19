@@ -22,12 +22,9 @@
  * translucent's closure with plastic's highlight. Ks absent, 0, negative or
  * NaN builds the two diffuse lobes alone. A positive Ks adds one coat last, of
  * tint Ks * specularcolor clamped to [0, 1], at the alpha roughness maps to
- * and the index eta. Through withFlatCoats the coat is a GGX lobe of the
- * fraction of that tint that fits in 1 minus the diffuse weights, so the lobe
- * weights sum to at most 1 per channel. The two diffuse lobes and the
- * closure's rhoD, tauD and shadowTransmittance do not depend on Ks. The plugin
- * loads through GMANAttributes::setSurface, the path of an RiSurfaceV
- * request.
+ * and the index eta. The two diffuse lobes and the closure's rhoD, tauD and
+ * shadowTransmittance do not depend on Ks. The plugin loads through
+ * GMANAttributes::setSurface, the path of an RiSurfaceV request.
  */
 
 #include <algorithm>
@@ -55,7 +52,6 @@
 namespace {
 
 constexpr double kTolerance = 1e-6;
-constexpr double kSumTolerance = 1e-6;
 constexpr std::size_t kDiffuseLobeCount = 2;
 constexpr std::size_t kHighlightLobeIndex = 2;
 
@@ -72,7 +68,6 @@ GMANColor const kFrontCs(0.8f, 0.6f, 0.4f);
 GMANColor const kFrontSpecularColor(1.0f, 0.5f, 0.25f);
 GMANColor const kFrontLambertWeight(0.24f, 0.18f, 0.12f);
 GMANColor const kFrontTransmissionWeight(0.48f, 0.36f, 0.24f);
-GMANColor const kFrontGgxWeight(0.28f, 0.14f, 0.07f);
 GMANColor const kFrontCoatTint(0.5f, 0.25f, 0.125f);
 
 GMANColor const kWhite(1.0f, 1.0f, 1.0f);
@@ -172,15 +167,6 @@ bool sharesDiffuseLobes(gman::BSDF const& closure, gman::BSDF const& twin) {
          closure.lobe(1).kind == twin.lobe(1).kind && colorExactly(closure.lobe(1).weight, twin.lobe(1).weight);
 }
 
-bool weightsSumToAtMostOne(gman::BSDF const& closure) {
-  auto sum = GMANColor(0.0f, 0.0f, 0.0f);
-  for (auto i = std::size_t{0}; i < closure.lobeCount(); ++i) {
-    sum = sum + closure.lobe(i).weight;
-  }
-  return sum.getRed() <= 1.0 + kSumTolerance && sum.getGreen() <= 1.0 + kSumTolerance &&
-         sum.getBlue() <= 1.0 + kSumTolerance;
-}
-
 void checkDiffuseLobesAlone(std::string const& what, Settings const& settings) {
   auto const shader = loadTranslucent(settings);
   check(shader != nullptr, what + ": loads through setSurface");
@@ -223,12 +209,6 @@ void checkFrontClosure() {
   check(highlight.kind == gman::LobeKind::coat && colorNear(highlight.weight, kFrontCoatTint, kTolerance) &&
             std::fabs(highlight.alpha - kFrontGgxAlpha) <= kTolerance && highlight.eta == kDefaultEta,
         "front parameters: lobe 2 is a coat of tint (0.5, 0.25, 0.125) at alpha 0.607387 and eta 1.5 within 1e-6");
-  const auto flat = closure.withFlatCoats();
-  const auto& flatHighlight = flat.lobe(kHighlightLobeIndex);
-  check(flat.lobeCount() == kHighlightLobeIndex + 1 && flatHighlight.kind == gman::LobeKind::ggx &&
-            colorNear(flatHighlight.weight, kFrontGgxWeight, kTolerance) &&
-            std::fabs(flatHighlight.alpha - kFrontGgxAlpha) <= kTolerance,
-        "front parameters: through withFlatCoats, lobe 2 is GGX of (0.28, 0.14, 0.07) at alpha 0.607387 within 1e-6");
 }
 
 void checkCoatEta() {
@@ -257,7 +237,6 @@ void checkCoatEta() {
 }
 
 void checkEnergySweep() {
-  auto weightsOk = true;
   auto diffuseLobesOk = true;
   auto lobeCountOk = true;
   for (const auto kd : kSweepCoefficients) {
@@ -281,7 +260,6 @@ void checkEnergySweep() {
             if (closure.lobeCount() < kDiffuseLobeCount) {
               continue;
             }
-            weightsOk = weightsOk && weightsSumToAtMostOne(closure.withFlatCoats());
             diffuseLobesOk = diffuseLobesOk && sharesDiffuseLobes(closure, twin->bsdf(envWith(cs)));
           }
         }
@@ -289,8 +267,6 @@ void checkEnergySweep() {
     }
   }
   check(lobeCountOk, "sweep: a closure has three lobes at Ks above 0 and two at Ks 0");
-  check(weightsOk, "sweep: over Kd, Kt, Ks, Cs and specularcolor, the flattened lobe weights sum to at most 1 per "
-                   "channel");
   check(diffuseLobesOk, "sweep: lobes 0 and 1 equal the Ks 0 closure's exactly at every Ks");
 }
 
@@ -321,5 +297,5 @@ int main() {
   checkCoatEta();
   checkEnergySweep();
   checkSummaries();
-  return checkSummary("translucent adds a coat last at Ks above 0, flat within the diffuse lobes' headroom");
+  return checkSummary("translucent adds a coat last at Ks above 0");
 }

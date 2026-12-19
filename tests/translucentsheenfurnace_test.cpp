@@ -30,9 +30,7 @@
  * coat scales the light that the back wall transmits by 1 - 0.5 F at each
  * interior angle, F about 0.09 on average. The centre therefore lies below
  * that of tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same
- * sphere at Ks 0, by 0.66 level in closed form, within one level. A flat GGX
- * lobe of weight 0.2, the headroom below Kd + Kt, lifts the centre more than
- * one level above that sphere's.
+ * sphere at Ks 0, by 0.66 level in closed form, within one level.
  */
 
 #include <cstdio>

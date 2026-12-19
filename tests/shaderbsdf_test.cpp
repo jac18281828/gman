@@ -22,9 +22,8 @@
  * A surface shader's BSDF: the base default (one Lambert lobe of Cs, at
  * se.N), albedo answered from the BSDF's rhoD, matte's Lambert lobe of
  * Kd * Cs, the closures of plastic and paintedplastic (a Lambert lobe under a
- * coat of Ks * specularcolor, its index eta, its flat GGX lobe through
- * withFlatCoats fitted to the headroom, its roughness-to-alpha mapping and
- * the inputs each uses), the GGX closures of metal and shinymetal, and
+ * coat of Ks * specularcolor, its index eta, its roughness-to-alpha mapping
+ * and the inputs each uses), the GGX closures of metal and shinymetal, and
  * mirror's and glass's delta closures, glass's orientation by Ng included.
  * Plugins load through GMANAttributes::setSurface, the path RiSurfaceV takes;
  * countingshader stands in for a plugin without a bsdf override, and Plain and
@@ -140,13 +139,6 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 bool colorNear(GMANColor const& a, GMANColor const& b, double tol) {
   return std::fabs(a.getRed() - b.getRed()) <= tol && std::fabs(a.getGreen() - b.getGreen()) <= tol &&
          std::fabs(a.getBlue() - b.getBlue()) <= tol;
-}
-
-double channel(GMANColor const& c, int i) {
-  if (i == 0) {
-    return c.getRed();
-  }
-  return i == 1 ? c.getGreen() : c.getBlue();
 }
 
 bool nearRel(double value, double expected, double rel) {
@@ -423,21 +415,22 @@ void checkPlasticDefaults() {
         "plastic: at roughness 0.01, lobe 1's alpha is 0.1793545 within 1e-6");
 }
 
-// plastic's headroom: named cases, the Kd = 2 saturation, and a sweep
-// proving lobe 0 stays Kd*Cs and the two lobes sum to at most 1.
-void checkPlasticHeadroom() {
-  struct HeadroomCase {
+// plastic's Lambert weight and coat tint: named cases, the Kd = 2 saturation,
+// and a sweep proving lobe 0 stays Kd*Cs clamped and lobe 1 is a coat of tint
+// Ks * specularcolor clamped.
+void checkPlasticLobeWeights() {
+  struct WeightCase {
     RtFloat kd;
     GMANColor cs;
     RtFloat ks;
     GMANColor specularcolor;
     GMANColor lambert;
-    GMANColor ggx;
+    GMANColor tint;
   };
-  HeadroomCase const cases[] = {
+  WeightCase const cases[] = {
       {0.8f, GMANColor(1.0f, 0.0f, 0.0f), 0.5f, kDefaultSpecularColor, GMANColor(0.8f, 0.0f, 0.0f),
-       GMANColor(0.2f, 0.2f, 0.2f)},
-      {0.5f, kWhite, 1.0f, GMANColor(1.0f, 0.5f, 0.0f), GMANColor(0.5f, 0.5f, 0.5f), GMANColor(0.5f, 0.25f, 0.0f)},
+       GMANColor(0.5f, 0.5f, 0.5f)},
+      {0.5f, kWhite, 1.0f, GMANColor(1.0f, 0.5f, 0.0f), GMANColor(0.5f, 0.5f, 0.5f), GMANColor(1.0f, 0.5f, 0.0f)},
   };
   auto namedOk = true;
   for (auto const& c : cases) {
@@ -446,25 +439,24 @@ void checkPlasticHeadroom() {
       namedOk = false;
       continue;
     }
-    const auto closure = plastic->bsdf(envWith(c.cs, kOpaqueOs)).withFlatCoats();
-    namedOk =
-        namedOk && colorNear(closure.lobe(0).weight, c.lambert, kTol) && colorNear(closure.lobe(1).weight, c.ggx, kTol);
+    const auto closure = plastic->bsdf(envWith(c.cs, kOpaqueOs));
+    namedOk = namedOk && colorNear(closure.lobe(0).weight, c.lambert, kTol) &&
+              colorNear(closure.lobe(1).weight, c.tint, kTol);
   }
-  check(namedOk, "plastic headroom: through withFlatCoats, the two named cases' lambert and ggx weights match within "
-                 "1e-6");
+  check(namedOk, "plastic weights: the two named cases' lambert weights and coat tints match within 1e-6");
 
   auto const saturated = loadSurface("plastic", plasticParams(2.0f, 0.5f, kDefaultSpecularColor, kDefaultRoughness));
-  check(saturated != nullptr, "plastic headroom: the Kd = 2 saturation case loads through setSurface");
+  check(saturated != nullptr, "plastic weights: the Kd = 2 saturation case loads through setSurface");
   if (saturated == nullptr) {
     return;
   }
-  const auto saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs)).withFlatCoats();
-  check(
-      colorExactly(saturatedClosure.lobe(0).weight, kWhite) && colorExactly(saturatedClosure.lobe(1).weight, kBlack),
-      "plastic headroom: through withFlatCoats, Kd = 2 at Cs = 0.9 clamps lambert to exactly (1, 1, 1) and zeroes ggx "
-      "exactly");
+  const auto saturatedClosure = saturated->bsdf(envWith(kHighCs, kOpaqueOs));
+  check(colorExactly(saturatedClosure.lobe(0).weight, kWhite) &&
+            colorExactly(saturatedClosure.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f)),
+        "plastic weights: Kd = 2 at Cs = 0.9 clamps lambert to exactly (1, 1, 1) and leaves the coat tint at exactly "
+        "(0.5, 0.5, 0.5)");
   check(colorExactly(saturated->albedo(envWith(kHighCs, kOpaqueOs)), kWhite),
-        "plastic headroom: Kd = 2 at Cs = 0.9 answers albedo exactly (1, 1, 1)");
+        "plastic weights: Kd = 2 at Cs = 0.9 answers albedo exactly (1, 1, 1)");
 
   RtFloat const sweepValues[] = {0.0f, 0.5f, 1.0f, 2.0f};
   GMANColor const csValues[] = {kCs, GMANColor(1.0f, 0.0f, 0.0f), kWhite};
@@ -479,22 +471,22 @@ void checkPlasticHeadroom() {
             sweepOk = false;
             continue;
           }
-          const auto closure = shader->bsdf(envWith(cs, kOpaqueOs)).withFlatCoats();
+          const auto closure = shader->bsdf(envWith(cs, kOpaqueOs));
           const auto expectedLambert = clampToUnit(kdCs(kd, cs));
-          sweepOk = sweepOk && colorNear(closure.lobe(0).weight, expectedLambert, kTol);
-          for (auto c = 0; c < 3; ++c) {
-            sweepOk = sweepOk && channel(closure.lobe(0).weight, c) + channel(closure.lobe(1).weight, c) <= 1.0 + kTol;
-          }
+          const auto expectedTint = clampToUnit(sc * ks);
+          sweepOk = sweepOk && colorNear(closure.lobe(0).weight, expectedLambert, kTol) &&
+                    closure.lobe(1).kind == gman::LobeKind::coat &&
+                    colorNear(closure.lobe(1).weight, expectedTint, kTol);
         }
       }
     }
   }
-  check(sweepOk, "plastic headroom: through withFlatCoats, over Kd, Ks, Cs and specularcolor, lobe 0 is Kd*Cs clamped "
-                 "and the two weights sum to at most 1 + 1e-6 per channel");
+  check(sweepOk, "plastic weights: over Kd, Ks, Cs and specularcolor, lobe 0 is Kd*Cs clamped and lobe 1 is a coat of "
+                 "tint Ks * specularcolor clamped, each within 1e-6");
 }
 
 // paintedplastic: an empty texturename degrades to plastic, and a real
-// texture sets the headroom texel by texel.
+// texture sets the lambert weight texel by texel.
 void checkPaintedPlasticGGX() {
   auto const paintedAtDefaults = loadSurface(
       "paintedplastic", paintedplasticParams(0.5f, 0.5f, kDefaultSpecularColor, kDefaultRoughness, std::string()));
@@ -536,12 +528,6 @@ void checkPaintedPlasticGGX() {
               colorNear(closure.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
           "paintedplastic: at the checker's green texel, lambert (0, 0.4, 0) and a coat of tint (0.5, 0.5, 0.5) within "
           "1e-6");
-    const auto flat = closure.withFlatCoats();
-    check(colorNear(flat.lobe(0).weight, GMANColor(0.0f, 0.4f, 0.0f), kTol) &&
-              flat.lobe(1).kind == gman::LobeKind::ggx &&
-              colorNear(flat.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
-          "paintedplastic: through withFlatCoats, at the checker's green texel, lambert (0, 0.4, 0) and ggx (0.5, 0.5, "
-          "0.5) within 1e-6");
     check(colorExactly(textured->albedo(texturedSe), closure.lobe(0).weight),
           "paintedplastic: albedo equals lobe 0's weight exactly");
   }
@@ -551,11 +537,11 @@ void checkPaintedPlasticGGX() {
                                                          kDefaultRoughness, std::string()));
   check(untextured != nullptr, "paintedplastic: untextured shader loads through setSurface");
   if (untextured != nullptr) {
-    const auto closure = untextured->bsdf(texturedSe).withFlatCoats();
+    const auto closure = untextured->bsdf(texturedSe);
     check(colorNear(closure.lobe(0).weight, GMANColor(0.8f, 0.4f, 0.8f), kTol) &&
-              colorNear(closure.lobe(1).weight, GMANColor(0.2f, 0.2f, 0.2f), kTol),
-          "paintedplastic: through withFlatCoats, with the same parameters and an empty texturename, lambert "
-          "(0.8, 0.4, 0.8) and ggx (0.2, 0.2, 0.2) within 1e-6, so the texel sets the headroom");
+              colorNear(closure.lobe(1).weight, GMANColor(0.5f, 0.5f, 0.5f), kTol),
+          "paintedplastic: with the same parameters and an empty texturename, lambert (0.8, 0.4, 0.8) and a coat of "
+          "tint (0.5, 0.5, 0.5) within 1e-6, so the texel sets the lambert weight");
   }
 }
 
@@ -795,7 +781,7 @@ int main() {
   checkMatte();
   checkMatteNormal();
   checkPlasticDefaults();
-  checkPlasticHeadroom();
+  checkPlasticLobeWeights();
   checkPaintedPlasticGGX();
   checkCoatEta();
   checkMetalGGX();

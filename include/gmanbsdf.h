@@ -170,17 +170,6 @@ public:
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, RtFloat eta);
 
-  // A closure of this one's normal and lobes, in the same order, with each
-  // coat replaced by a GGX lobe of the coat's alpha and weight k * tint: the
-  // flat lobe of an interface that reflects the same fraction at every
-  // angle. k is the least of (1 - b_c) / tint_c over the channels c where
-  // tint_c is above 0, and 1 where none is. b is the sum of the weights of
-  // the lobes before the coat in the returned closure, each channel clamped
-  // to [0, 1], so those lobes and the flat lobe sum to at most 1 per channel
-  // where the lobes before the coat do. A closure without a coat is returned
-  // as it is.
-  BSDF withFlatCoats() const;
-
   // Scatter with a closure, for a renderer that samples: eval and pdf answer
   // for a given wi, sample draws one, and shadingNormal is the normal whose
   // |wi . n| weights a sample.

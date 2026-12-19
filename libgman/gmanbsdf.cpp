@@ -80,18 +80,6 @@ RtFloat clampEta(RtFloat eta) {
   return std::fmax(kMinEta, std::fmin(eta, kMaxEta));
 }
 
-RtFloat flatCoatScale(GMANColor const& diffuse, GMANColor const& specular) {
-  auto k = RtFloat{1};
-  const auto d = std::array{diffuse.getRed(), diffuse.getGreen(), diffuse.getBlue()};
-  const auto s = std::array{specular.getRed(), specular.getGreen(), specular.getBlue()};
-  for (auto c = std::size_t{0}; c < d.size(); ++c) {
-    if (s[c] > 0.0f) {
-      k = std::fmin(k, (1.0f - d[c]) / s[c]);
-    }
-  }
-  return k;
-}
-
 // wo and wi lie strictly on one side of the surface.
 bool sameSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cosThetaI > 0.0f; }
 
@@ -616,20 +604,6 @@ void BSDF::addDielectric(GMANColor const& reflectWeight, GMANColor const& transm
 }
 
 void BSDF::addDielectric(GMANColor const& weight, RtFloat eta) { addDielectric(weight, weight, eta); }
-
-BSDF BSDF::withFlatCoats() const {
-  auto flat = *this;
-  auto beneath = kBlack;
-  for (auto i = std::size_t{0}; i < flat.count; ++i) {
-    auto& lobe = flat.lobes[i];
-    if (lobe.kind == LobeKind::coat) {
-      const auto scale = flatCoatScale(clampColor(beneath), lobe.weight);
-      lobe = {LobeKind::ggx, clampColor(lobe.weight * scale), lobe.alpha, 0.0f, GMANColor()};
-    }
-    beneath = beneath + lobe.weight;
-  }
-  return flat;
-}
 
 std::size_t BSDF::lobeCount() const { return count; }
 
