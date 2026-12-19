@@ -180,6 +180,24 @@ void checkReciprocity() {
   }
 }
 
+// Check 6: an index-matched interface reflects nothing and transmits
+// undeviated at every angle, the cosines near 1.7e-4 and below included.
+void checkIndexMatched() {
+  constexpr std::array<IndexPair, 2> kMatched = {{{1.0, 1.0}, {1.5, 1.5}}};
+  constexpr std::array<double, 7> kCosines = {0.0, 1.0e-5, 1.0e-4, 1.5e-4, 2.0e-4, 0.5, 1.0};
+  for (IndexPair const& pair : kMatched) {
+    for (const auto cosine : kCosines) {
+      const auto got = fresnelOf(pair, cosine);
+      const auto at = pairName(pair) + " at cosine " + std::to_string(cosine) + ": ";
+      check(got.reflectance == 0.0f,
+            at + "an index-matched interface reflects exactly 0 (got " + std::to_string(got.reflectance) + ")");
+      check(got.cosThetaT == static_cast<RtFloat>(cosine),
+            at + "an index-matched interface transmits at the incident cosine (got " + std::to_string(got.cosThetaT) +
+                ")");
+    }
+  }
+}
+
 // Check 7: a negated cosine returns the positive cosine's result exactly.
 void checkSign() {
   constexpr std::array<double, 4> kCosines = {0.0, 0.3, 0.8, 1.0};
@@ -196,10 +214,12 @@ void checkSign() {
   }
 }
 
-// Check 8: a NaN cosine yields a NaN reflectance at unequal indices.
+// Check 8: a NaN cosine yields a NaN reflectance at unequal indices and
+// reflectance 0 at matched ones.
 void checkNaN() {
   const auto nan = std::numeric_limits<double>::quiet_NaN();
   check(std::isnan(fresnelOf({1.0, 1.5}, nan).reflectance), "(1, 1.5): a NaN cosine yields a NaN reflectance");
+  check(fresnelOf({1.5, 1.5}, nan).reflectance == 0.0f, "(1.5, 1.5): a NaN cosine at matched indices reflects 0");
 }
 
 // Check 9: GMANFresnel's eta is RSL's n1/n2, so its kr is
@@ -244,11 +264,12 @@ int main() {
   checkTotalInternalReflection();
   checkSnellAndClosedForm();
   checkReciprocity();
+  checkIndexMatched();
   checkSign();
   checkNaN();
   checkConventionsAgree();
 
   return checkSummary("dielectricFresnel reads the normal-incidence, grazing and total-internal-reflection values, "
-                      "Snell's law and Fresnel's equations across a sweep, reciprocity, the sign and NaN of the "
-                      "cosine, and agrees with GMANFresnel's convention");
+                      "Snell's law and Fresnel's equations across a sweep, reciprocity, the index-matched "
+                      "interface, the sign and NaN of the cosine, and agrees with GMANFresnel's convention");
 }

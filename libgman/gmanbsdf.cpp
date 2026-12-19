@@ -42,6 +42,9 @@ namespace gman {
 
 FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO) {
   const auto cosine = std::fabs(cosThetaO);
+  if (etaO == etaI) {
+    return {0.0f, cosine};
+  }
   const auto sinThetaO2 = std::fmax(0.0f, 1.0f - cosine * cosine);
   const auto ratio = etaO / etaI;
   const auto sinThetaT2 = ratio * ratio * sinThetaO2;
