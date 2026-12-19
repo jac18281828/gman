@@ -99,7 +99,7 @@ struct SelectionCase {
   GMANColor tint;
 };
 
-SelectionCase const kSelectionCases[] = {{kHalf, kHalf}, {kRho, kTint}};
+const SelectionCase kSelectionCases[] = {{kHalf, kHalf}, {kRho, kTint}};
 
 GMANVector unit(GMANVector const& v) { return gman::normalized(v).value_or(v); }
 
