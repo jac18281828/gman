@@ -165,6 +165,13 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
                              RtFloat /*gamma*/) {
   // write a PNG file to 'fileName'
 
+  // The channels displayChannels names set the colour type: coverage alone is
+  // grey, colour alone is RGB and colour with coverage is RGB plus alpha,
+  // whose colour is straight, divided by coverage where coverage lies
+  // strictly between 0 and 1.
+  const auto channels = displayChannels(mode);
+  const auto colorType = colorTypeOf(channels.count);
+
   // open jpeg output file for writing
   auto* pngFile = fopen(outputName.c_str(), "wb");
   if (pngFile == NULL) {
@@ -172,13 +179,6 @@ RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint
     errorMsg.append(outputName);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, errorMsg.c_str()));
   }
-
-  // The channels displayChannels names set the colour type: coverage alone is
-  // grey, colour alone is RGB and colour with coverage is RGB plus alpha,
-  // whose colour is straight, divided by coverage where coverage lies
-  // strictly between 0 and 1.
-  const auto channels = displayChannels(mode);
-  const auto colorType = colorTypeOf(channels.count);
 
   // One row of rowStride per scanline -- yres of them, not xres.
   const auto rowStride = static_cast<std::size_t>(xres) * channels.count * (bitsPerSample / CHAR_BIT);
