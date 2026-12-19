@@ -384,6 +384,34 @@ set_tests_properties(invaliddisplaymode PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# RiWorldBegin refuses a Display whose mode needs depth ("z", "az", "rgbaz")
+# with RIE_UNIMPLEMENT, leaves the world without an output and writes no file;
+# an "rgba" frame on the same scene writes its file. See
+# tests/depthdisplaymode_test.cpp. Runs in a directory of its own, so its
+# no-file checks read a clean one.
+add_executable(gman_depthdisplaymode depthdisplaymode_test.cpp)
+target_link_libraries(gman_depthdisplaymode PRIVATE gman gman_internal_headers)
+add_dependencies(gman_depthdisplaymode gman_zbuffer)
+
+set(GMAN_DEPTHDISPLAYMODE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/depthdisplaymode-run")
+file(MAKE_DIRECTORY "${GMAN_DEPTHDISPLAYMODE_WORKDIR}")
+
+add_test(NAME depthdisplaymode
+  COMMAND gman_depthdisplaymode
+  WORKING_DIRECTORY "${GMAN_DEPTHDISPLAYMODE_WORKDIR}")
+set_tests_properties(depthdisplaymode PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# gman::displayChannels names the samples of a pixel's four that each display
+# mode writes and refuses "z", "az" and "rgbaz" with RIE_UNIMPLEMENT. Pure
+# unit test, no I/O. See tests/displaychannels_test.cpp.
+add_executable(gman_displaychannels displaychannels_test.cpp)
+target_link_libraries(gman_displaychannels PRIVATE gman)
+add_test(NAME displaychannels COMMAND gman_displaychannels)
+set_tests_properties(displaychannels PROPERTIES
+  LABELS unit)
+
 # After a RiBegin whose renderer fails to load, the first request that needs
 # one raises RIE_NOTSTARTED once and later requests return quietly. See
 # tests/failedbegin_test.cpp.
@@ -4382,9 +4410,9 @@ set_tests_properties(quantizedbits PROPERTIES
   LABELS unit)
 
 # gman::OutputPNG's own DisplayMode contract: "rgb" writes three samples
-# with no alpha, "rgbaz" keeps four with coverage in the fourth, "a"
-# writes the coverage byte alone, and every mode but "rgb" writes straight
-# alpha. Direct test against gman::OutputPNG, no gman binary, in the test's own
+# with no alpha, "rgba" keeps four with coverage in the fourth, "a" writes
+# the coverage byte alone, "z", "az" and "rgbaz" stop with RIE_UNIMPLEMENT
+# and no file, and every mode but "rgb" writes straight alpha. Direct test against gman::OutputPNG, no gman binary, in the test's own
 # working directory. Compiles and links only under GMAN_WITH_PNG.
 add_executable(gman_pngdisplaymode pngdisplaymode_test.cpp)
 target_link_libraries(gman_pngdisplaymode PRIVATE gman gman_internal_headers)

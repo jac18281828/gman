@@ -21,12 +21,16 @@
 /*
  * gman::OutputTIFF::save against its DisplayMode contract: "rgb" writes
  * three samples and no ExtraSamples tag; "rgba" keeps four and tags the
- * fourth EXTRASAMPLE_ASSOCALPHA. Reads the produced files back with
- * libtiff directly (tests/ is exempt from AGENTS.md's one-includer rule
+ * fourth EXTRASAMPLE_ASSOCALPHA; "z", "az" and "rgbaz" need depth, which no
+ * driver writes, so save throws RIE_UNIMPLEMENT and leaves no file. Reads
+ * the produced files back with libtiff directly (tests/ is exempt from AGENTS.md's one-includer rule
  * for tiffio.h).
  */
 
+#include <cstdio>
+
 #include "check.h"
+#include "gmanerror.h"
 #include "gmanoutputtiff.h"
 #include "ri.h"
 
@@ -91,11 +95,31 @@ void checkRGBAFile(char const* path) {
   TIFFClose(tif);
 }
 
+void checkDepthRefused(char const* path) {
+  std::remove(path);
+  auto output = gman::OutputTIFF(path, 2, 2);
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
+  try {
+    output.save(GMANOutput::Z, 1.0, 1.0, GMANQuantize{255, 0, 255, 0.5});
+  } catch (GMANError const& error) {
+    code = error.getCode();
+    severity = error.getSeverity();
+  }
+  check(code == RIE_UNIMPLEMENT && severity == RIE_ERROR, "z: save throws RIE_UNIMPLEMENT at RIE_ERROR");
+  auto* const file = std::fopen(path, "rb");
+  check(file == nullptr, "z: save leaves no file");
+  if (file != nullptr) {
+    std::fclose(file);
+  }
+}
+
 } // namespace
 
 int main() {
   checkRGBFile("rgb.tif");
   checkRGBAFile("rgba.tif");
+  checkDepthRefused("z.tif");
 
   return checkSummary("tiffdisplaymode holds");
 }

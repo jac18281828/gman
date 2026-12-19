@@ -268,6 +268,28 @@ void requireRgbColorSamples(GMANOptions const& options, char const* request) {
                       .c_str());
 }
 
+std::optional<GMANOutput::DisplayMode> displayModeNamed(std::string const& token) {
+  if (token == RI_RGB) {
+    return GMANOutput::RGB;
+  }
+  if (token == RI_RGBA) {
+    return GMANOutput::RGBA;
+  }
+  if (token == RI_RGBAZ) {
+    return GMANOutput::RGBAZ;
+  }
+  if (token == RI_A) {
+    return GMANOutput::A;
+  }
+  if (token == RI_AZ) {
+    return GMANOutput::AZ;
+  }
+  if (token == RI_Z) {
+    return GMANOutput::Z;
+  }
+  return std::nullopt;
+}
+
 // count clamped into [0, INT_MAX]: a count too large for RtInt reaches the
 // parameter list as INT_MAX, which its sizing rejects when a parameter
 // depends on it.
@@ -401,6 +423,10 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   // this order is messed up!!!
   auto ri = getOptions().getRasterInfo();
 
+  if (auto const mode = displayModeNamed(getOptions().getDisplay().mode)) {
+    gman::displayChannels(*mode);
+  }
+
   // Built locally and only handed to the `output` member once every
   // fallible step below (including viewing-system construction, which can
   // throw on a singular worldToCamera) has succeeded, so a GMANError
@@ -460,13 +486,6 @@ RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::Disp
   logWorldAndSettings(world, getOptions());
   renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
 
-  // renderer must be copied to support depth
-  if (dMode != GMANOutput::RGBA) {
-    warning("This display mode, {}, may "
-            "not be fully supported at this time.",
-            getOptions().getDisplay().mode.c_str());
-  }
-
   // The Quantize request for colour serves every mode: no driver writes
   // depth, so no driver uses a "z" request stored by RiQuantize.
   if (auto const* const imager = getOptions().getImager()) {
@@ -494,27 +513,14 @@ RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {
     throw GMANError(RIE_ILLSTATE, RIE_ERROR, "No display output to render into.");
   }
 
-  auto dMode = GMANOutput::DisplayMode();
-
-  if (getOptions().getDisplay().mode == RI_RGB) {
-    dMode = GMANOutput::RGB;
-  } else if (getOptions().getDisplay().mode == RI_RGBA) {
-    dMode = GMANOutput::RGBA;
-  } else if (getOptions().getDisplay().mode == RI_RGBAZ) {
-    dMode = GMANOutput::RGBAZ;
-  } else if (getOptions().getDisplay().mode == RI_A) {
-    dMode = GMANOutput::A;
-  } else if (getOptions().getDisplay().mode == RI_AZ) {
-    dMode = GMANOutput::AZ;
-  } else if (getOptions().getDisplay().mode == RI_Z) {
-    dMode = GMANOutput::Z;
-  } else {
+  auto const dMode = displayModeNamed(getOptions().getDisplay().mode);
+  if (!dMode) {
     abandonWorld();
     throw GMANError(RIE_ILLSTATE, RIE_ERROR, "Invalid token passed for display mode.");
   }
 
   try {
-    renderAndSave(world, dMode);
+    renderAndSave(world, *dMode);
   } catch (...) {
     abandonWorld();
     throw;

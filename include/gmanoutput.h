@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -86,7 +87,8 @@ public:
   // for one it cannot: a negative one or min, a min above max, a dither
   // amplitude that is negative or not finite, a max above what
   // maxBitsPerSample() holds, a one of 0 from a driver that writes no float,
-  // or a one above 0 from a driver that does not quantize. Colour runs
+  // or a one above 0 from a driver that does not quantize. A mode whose
+  // channels displayChannels refuses stops the file the same way. Colour runs
   // through gain and gamma first; alpha, coverage, skips both. Every channel
   // then rounds and dithers by RISpec's rule, one draw per pixel, and clamps
   // into [min, max], before writeImage receives it once, at 16 bits when max
@@ -111,3 +113,19 @@ protected:
   virtual RtVoid writeImage(DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
                             RtFloat gamma) = 0;
 };
+
+namespace gman {
+
+// The samples of a pixel's four -- R, G, B, coverage, in that order -- that a
+// display mode writes: count of them from index first.
+struct DisplayChannels {
+  std::size_t first;
+  std::size_t count;
+};
+
+// The channels mode writes: RGB the first three, RGBA all four and A the
+// coverage alone. Throws GMANError at RIE_ERROR with RIE_UNIMPLEMENT for Z,
+// AZ and RGBAZ, which no driver writes.
+DisplayChannels displayChannels(GMANOutput::DisplayMode mode);
+
+} // namespace gman

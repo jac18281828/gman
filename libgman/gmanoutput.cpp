@@ -113,6 +113,11 @@ auto const kQuantizeRefusals = std::to_array<QuantizeRefusal>({
      }},
 });
 
+GMANError unwritableDepthMode(char const* token) {
+  return GMANError(RIE_UNIMPLEMENT, RIE_ERROR,
+                   std::format("Display mode \"{}\" needs depth, which no driver writes", token).c_str());
+}
+
 float floatSample(GMANColor::ColorSampleType v) { return std::isnan(v) ? 0.0f : static_cast<float>(v); }
 
 std::vector<float> floatSamples(GMANBitmap const& image, RtFloat gain, RtFloat gamma) {
@@ -159,6 +164,24 @@ RtVoid GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> cons
 
 namespace gman {
 
+DisplayChannels displayChannels(GMANOutput::DisplayMode mode) {
+  switch (mode) {
+  case GMANOutput::RGB:
+    return {0, 3};
+  case GMANOutput::RGBA:
+    return {0, 4};
+  case GMANOutput::A:
+    return {3, 1};
+  case GMANOutput::Z:
+    throw unwritableDepthMode("z");
+  case GMANOutput::AZ:
+    throw unwritableDepthMode("az");
+  case GMANOutput::RGBAZ:
+    throw unwritableDepthMode("rgbaz");
+  }
+  throw GMANError(RIE_BUG, RIE_SEVERE, "Display mode has no channels");
+}
+
 void checkQuantize(GMANOutput const& output, GMANQuantize const& quantize) {
   auto const* const entry = fileDriverEntry(output);
   auto const traits =
@@ -174,6 +197,7 @@ void checkQuantize(GMANOutput const& output, GMANQuantize const& quantize) {
 } // namespace gman
 
 RtVoid GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize) {
+  gman::displayChannels(mode);
   gman::checkQuantize(*this, quantize);
 
   if (quantize.one == 0 && writesFloat()) {

@@ -20,10 +20,11 @@
 
 /*
  * gman::OutputPNG's DisplayMode contract: "rgb" writes three samples with
- * no alpha; "rgbaz" (bucketed with "rgba" and every other non-rgb,
- * non-a mode) keeps four, its fourth sample carrying alpha as coverage;
- * "a" writes one sample, the same coverage byte, with no RGB channel at
- * all. Every mode but "rgb" writes straight alpha: colour divided by
+ * no alpha; "rgba" keeps four, its fourth sample carrying alpha as
+ * coverage; "a" writes one sample, the same coverage byte, with no RGB
+ * channel at all; "z", "az" and "rgbaz" need depth, which no driver
+ * writes, so save throws RIE_UNIMPLEMENT and leaves no file, ahead of any
+ * Quantize refusal. Every mode but "rgb" writes straight alpha: colour divided by
  * coverage, in linear light before gamma and quantizing, wherever coverage
  * lies strictly between 0 and 1; "rgb" and every pixel at or outside the
  * bounds keep their colour as it was. Reads the produced files back with
@@ -47,6 +48,7 @@ extern "C" {
 #include <png.h>
 }
 
+#include "gmanerror.h"
 #include "gmanoutputpng.h"
 #include "ri.h"
 
@@ -119,24 +121,32 @@ void checkRGB() {
   check(img.rowbytes == img.width * 3, "rgb: exactly 3 samples per pixel");
 }
 
-void checkRGBAZ() {
-  auto const* path = "rgbaz.png";
-  auto output = gman::OutputPNG(path, 2, 2);
-  output.setAlpha(0, 0, kPartialAlpha);
-  output.save(GMANOutput::RGBAZ, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
-
-  auto const img = readPNG(path);
-  check(img.ok, "rgbaz: file opens and decodes");
-  if (!img.ok) {
-    return;
+void checkDepthRefused(char const* label, GMANOutput::DisplayMode mode, GMANQuantize const& request) {
+  auto const path = std::string("depth_") + label + ".png";
+  std::remove(path.c_str());
+  auto output = gman::OutputPNG(path.c_str(), 2, 2);
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
+  try {
+    output.save(mode, 1.0f, 1.0f, request);
+  } catch (GMANError const& error) {
+    code = error.getCode();
+    severity = error.getSeverity();
   }
-  check(img.colorType == PNG_COLOR_TYPE_RGB_ALPHA, "rgbaz: color type carries RGB plus alpha");
-  check(img.rowbytes == img.width * 4, "rgbaz: exactly 4 samples per pixel");
+  check(code == RIE_UNIMPLEMENT && severity == RIE_ERROR,
+        std::string(label) + ": save throws RIE_UNIMPLEMENT at RIE_ERROR");
+  auto* const file = std::fopen(path.c_str(), "rb");
+  check(file == nullptr, std::string(label) + ": save leaves no file");
+  if (file != nullptr) {
+    std::fclose(file);
+  }
+}
 
-  auto const actual = img.pixels[3];
-  check(actual == kExpectedCoverageByte, "rgbaz: alpha byte matches the hand-computed coverage (expected " +
-                                             std::to_string((int)kExpectedCoverageByte) + ", got " +
-                                             std::to_string((int)actual) + ")");
+void checkDepthModesRefused() {
+  checkDepthRefused("z", GMANOutput::Z, GMANQuantize{255, 0, 255, 0});
+  checkDepthRefused("az", GMANOutput::AZ, GMANQuantize{255, 0, 255, 0});
+  checkDepthRefused("rgbaz", GMANOutput::RGBAZ, GMANQuantize{255, 0, 255, 0});
+  checkDepthRefused("z_negative_one", GMANOutput::Z, GMANQuantize{-1, 0, 255, 0});
 }
 
 void checkA() {
@@ -266,7 +276,7 @@ void checkNaNKeepsColor() {
 int main() {
 #ifdef GMAN_WITH_PNG
   checkRGB();
-  checkRGBAZ();
+  checkDepthModesRefused();
   checkA();
   checkStraightPartial();
   checkStraightGamma();

@@ -171,6 +171,33 @@ void checkChannelSet(char const* label, GMANOutput::DisplayMode mode, std::set<s
   check(image.nonFloatChannels.empty(), std::string(label) + ": every channel is 32-bit float");
 }
 
+bool fileExists(std::string const& path) {
+  auto* f = std::fopen(path.c_str(), "rb");
+  if (f == nullptr) {
+    return false;
+  }
+  std::fclose(f);
+  return true;
+}
+
+void checkDepthRefused(char const* label, GMANOutput::DisplayMode mode) {
+  auto const path = std::string("depth_") + label + ".exr";
+  std::remove(path.c_str());
+  auto output = gman::OutputEXR(path.c_str(), kWidth, kHeight);
+  fill(output);
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
+  try {
+    output.save(mode, 1.0f, 1.0f, kFloatRequest);
+  } catch (GMANError const& error) {
+    code = error.getCode();
+    severity = error.getSeverity();
+  }
+  check(code == RIE_UNIMPLEMENT && severity == RIE_ERROR,
+        std::string(label) + ": save throws RIE_UNIMPLEMENT at RIE_ERROR");
+  check(!fileExists(path), std::string(label) + ": save leaves no file");
+}
+
 void checkValues() {
   auto const* const path = "values.exr";
   auto output = gman::OutputEXR(path, kWidth, kHeight);
@@ -202,9 +229,9 @@ void checkChannelSets() {
   checkChannelSet("rgb", GMANOutput::RGB, {"R", "G", "B"});
   checkChannelSet("rgba", GMANOutput::RGBA, {"R", "G", "B", "A"});
   checkChannelSet("a", GMANOutput::A, {"A"});
-  checkChannelSet("rgbaz", GMANOutput::RGBAZ, {"R", "G", "B", "A"});
-  checkChannelSet("az", GMANOutput::AZ, {"R", "G", "B", "A"});
-  checkChannelSet("z", GMANOutput::Z, {"R", "G", "B", "A"});
+  checkDepthRefused("rgbaz", GMANOutput::RGBAZ);
+  checkDepthRefused("az", GMANOutput::AZ);
+  checkDepthRefused("z", GMANOutput::Z);
 }
 
 void checkAlphaOnlyValues() {
@@ -317,15 +344,6 @@ void checkUnwritablePath() {
   }
   check(threwGMANError && !threwOther, "unwritable: save throws GMANError and nothing else");
   check(code == RIE_SYSTEM && severity == RIE_SEVERE, "unwritable: RIE_SYSTEM at RIE_SEVERE");
-}
-
-bool fileExists(std::string const& path) {
-  auto* f = std::fopen(path.c_str(), "rb");
-  if (f == nullptr) {
-    return false;
-  }
-  std::fclose(f);
-  return true;
 }
 
 void checkQuantizedRequestRefused() {
