@@ -121,7 +121,7 @@ struct Blocker {
   }
 
   gman::BlockerTransmittance transmittance() const {
-    return gman::blockerTransmittance(ray, hit, primitive->getAppearance(), GMANMatrix4(), nullptr);
+    return gman::blockerTransmittance(ray, hit, primitive->getAppearance(), GMANMatrix4());
   }
 };
 

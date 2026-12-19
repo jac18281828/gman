@@ -45,7 +45,7 @@ enum TextureWrap { TEXTURE_CLAMP, TEXTURE_PERIODIC, TEXTURE_BLACK };
  * bilinear sampler over them. A missing, unreadable or unsupported file
  * decodes to a single opaque black texel and warns at construction, through
  * warningOnce, so the same warning reaches the log once per world block no
- * matter how many registries or caches, or how many lookups in each, build it.
+ * matter how many registries or how many lookups in each build it.
  *
  * Owns its texels in a std::vector, so the compiler's implicit copy/move
  * members are correct as written.
@@ -107,41 +107,6 @@ public:
 
 private:
   std::map<std::string, std::shared_ptr<Texture const>> textures;
-};
-
-/*
- * Textures sampled by name, keyed by filename and decoded once per cache. A
- * caller that holds a cache reads textures through sample(); no shadeop and
- * no shader samples through one, since a shader resolves its textures through
- * a TextureRegistry when it is built.
- *
- * One cache serves one thread: sample() and forget() take no lock, so two
- * threads sharing a cache race on its map. A cache holds whatever it decoded,
- * stale entries included, until its owner destroys it or calls forget() or
- * clear().
- */
-class GMAN_EXPORT TextureCache {
-public:
-  // Loads and decodes name on first request; every later request for the
-  // same name, hit or miss, reads no file.
-  GMANColor sample(std::string const& name, RtFloat s, RtFloat t, TextureWrap wrap);
-
-  // Samples with the texture's own recorded wrap modes.
-  GMANColor sample(const std::string& name, RtFloat s, RtFloat t);
-
-  // Drops name from the cache, so the next lookup reads the file again.
-  void forget(const std::string& name);
-
-  // Drops every entry, so the next lookup of any name reads its file again.
-  void clear();
-
-private:
-  // Loads and decodes name on first request; every later request for the
-  // same name, hit or miss, reads no file. Both sample overloads route
-  // through this.
-  Texture& entry(std::string const& name);
-
-  std::map<std::string, Texture> textures;
 };
 
 // RiMakeTexture's implementation: decodes picture the way Texture does

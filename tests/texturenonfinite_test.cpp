@@ -79,47 +79,47 @@ char const* wrapName(gman::TextureWrap wrap) {
   }
 }
 
-void testNonFiniteCoordinate(gman::TextureCache& cache, std::string const& name) {
+void testNonFiniteCoordinate(gman::Texture const& texture) {
   for (const auto wrap : {gman::TEXTURE_CLAMP, gman::TEXTURE_PERIODIC, gman::TEXTURE_BLACK}) {
     for (const auto bad : {kNaN, kInfinity, -kInfinity}) {
       const auto what = std::string(wrapName(wrap)) + " wrap at " + std::to_string(bad);
-      check(allNaN(cache.sample(name, bad, kTopRowT, wrap)), what + " in s answers NaN");
-      check(allNaN(cache.sample(name, kLeftColumnS, bad, wrap)), what + " in t answers NaN");
+      check(allNaN(texture.sample(bad, kTopRowT, wrap)), what + " in s answers NaN");
+      check(allNaN(texture.sample(kLeftColumnS, bad, wrap)), what + " in t answers NaN");
     }
-    checkColor(cache.sample(name, kLeftColumnS, kTopRowT, wrap), kRed, std::string(wrapName(wrap)) + " wrap in range");
+    checkColor(texture.sample(kLeftColumnS, kTopRowT, wrap), kRed, std::string(wrapName(wrap)) + " wrap in range");
   }
 }
 
-void testBeyondRange(gman::TextureCache& cache, std::string const& name) {
+void testBeyondRange(gman::Texture const& texture) {
   using gman::TEXTURE_BLACK;
   using gman::TEXTURE_CLAMP;
   using gman::TEXTURE_PERIODIC;
-  checkColor(cache.sample(name, kBeyondRange, kTopRowT, TEXTURE_CLAMP), kGreen, "clamp past the right edge by 1.75e9");
-  checkColor(cache.sample(name, -kBeyondRange, kTopRowT, TEXTURE_CLAMP), kRed, "clamp past the left edge by 1.75e9");
-  checkColor(cache.sample(name, kLeftColumnS, kBeyondRange, TEXTURE_CLAMP), kBlue, "clamp past the bottom by 1.75e9");
-  checkColor(cache.sample(name, kLeftColumnS, -kBeyondRange, TEXTURE_CLAMP), kRed, "clamp past the top by 1.75e9");
-  checkColor(cache.sample(name, kBeyondRange, kTopRowT, TEXTURE_PERIODIC), kRed, "periodic at s of 1.75e9");
-  checkColor(cache.sample(name, -kBeyondRange, kTopRowT, TEXTURE_PERIODIC), kRed, "periodic at s of -1.75e9");
-  checkColor(cache.sample(name, kLeftColumnS, kBeyondRange, TEXTURE_PERIODIC), kRed, "periodic at t of 1.75e9");
-  checkColor(cache.sample(name, kBeyondRange, kTopRowT, TEXTURE_BLACK), kBlack, "black beyond the right edge");
-  checkColor(cache.sample(name, kLeftColumnS, -kBeyondRange, TEXTURE_BLACK), kBlack, "black beyond the top");
+  checkColor(texture.sample(kBeyondRange, kTopRowT, TEXTURE_CLAMP), kGreen, "clamp past the right edge by 1.75e9");
+  checkColor(texture.sample(-kBeyondRange, kTopRowT, TEXTURE_CLAMP), kRed, "clamp past the left edge by 1.75e9");
+  checkColor(texture.sample(kLeftColumnS, kBeyondRange, TEXTURE_CLAMP), kBlue, "clamp past the bottom by 1.75e9");
+  checkColor(texture.sample(kLeftColumnS, -kBeyondRange, TEXTURE_CLAMP), kRed, "clamp past the top by 1.75e9");
+  checkColor(texture.sample(kBeyondRange, kTopRowT, TEXTURE_PERIODIC), kRed, "periodic at s of 1.75e9");
+  checkColor(texture.sample(-kBeyondRange, kTopRowT, TEXTURE_PERIODIC), kRed, "periodic at s of -1.75e9");
+  checkColor(texture.sample(kLeftColumnS, kBeyondRange, TEXTURE_PERIODIC), kRed, "periodic at t of 1.75e9");
+  checkColor(texture.sample(kBeyondRange, kTopRowT, TEXTURE_BLACK), kBlack, "black beyond the right edge");
+  checkColor(texture.sample(kLeftColumnS, -kBeyondRange, TEXTURE_BLACK), kBlack, "black beyond the top");
 }
 
-void testProductOverflowsFloat(gman::TextureCache& cache, std::string const& name) {
+void testProductOverflowsFloat(gman::Texture const& texture) {
   using gman::TEXTURE_BLACK;
   using gman::TEXTURE_CLAMP;
   using gman::TEXTURE_PERIODIC;
-  checkColor(cache.sample(name, kOverflowsProduct, kTopRowT, TEXTURE_CLAMP), kGreen,
+  checkColor(texture.sample(kOverflowsProduct, kTopRowT, TEXTURE_CLAMP), kGreen,
              "clamp where s * width overflows a float");
-  checkColor(cache.sample(name, -kOverflowsProduct, kTopRowT, TEXTURE_CLAMP), kRed,
+  checkColor(texture.sample(-kOverflowsProduct, kTopRowT, TEXTURE_CLAMP), kRed,
              "clamp where s * width overflows a float, negative");
-  checkColor(cache.sample(name, kOverflowsProduct, kTopRowT, TEXTURE_PERIODIC), kRed,
+  checkColor(texture.sample(kOverflowsProduct, kTopRowT, TEXTURE_PERIODIC), kRed,
              "periodic where s * width overflows a float");
-  checkColor(cache.sample(name, kOverflowsProduct, kTopRowT, TEXTURE_BLACK), kBlack,
+  checkColor(texture.sample(kOverflowsProduct, kTopRowT, TEXTURE_BLACK), kBlack,
              "black where s * width overflows a float");
   const auto widest = std::numeric_limits<RtFloat>::max();
-  checkColor(cache.sample(name, widest, kTopRowT, TEXTURE_CLAMP), kGreen, "clamp at the largest finite s");
-  checkColor(cache.sample(name, kLeftColumnS, -widest, TEXTURE_CLAMP), kRed, "clamp at the most negative finite t");
+  checkColor(texture.sample(widest, kTopRowT, TEXTURE_CLAMP), kGreen, "clamp at the largest finite s");
+  checkColor(texture.sample(kLeftColumnS, -widest, TEXTURE_CLAMP), kRed, "clamp at the most negative finite t");
 }
 
 } // namespace
@@ -130,9 +130,10 @@ int main() {
     check(false, "the checker texture is written");
     return checkSummary("texturenonfinite: all checks passed");
   }
-  gman::TextureCache cache;
-  testNonFiniteCoordinate(cache, name);
-  testBeyondRange(cache, name);
-  testProductOverflowsFloat(cache, name);
+  gman::TextureRegistry registry;
+  const auto texture = registry.resolve(name);
+  testNonFiniteCoordinate(*texture);
+  testBeyondRange(*texture);
+  testProductOverflowsFloat(*texture);
   return checkSummary("texturenonfinite: all checks passed");
 }

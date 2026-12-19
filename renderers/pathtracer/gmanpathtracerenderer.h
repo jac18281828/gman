@@ -82,8 +82,8 @@
  *
  * render() runs its rows through gman::parallelFor. A row is a unit of work. It
  * uses the BVH, the emitter set, the viewing system, the options and the
- * background as const. It writes only its slots of the sample buffer, its
- * dropped-path count and the gman::TextureCache of the worker that runs it.
+ * background as const. It writes only its slots of the sample buffer and its
+ * dropped-path count.
  * Every random draw is a pure function of its slot, so the image, its alpha,
  * its depth and droppedPathCount() are the same at every worker count.
  *

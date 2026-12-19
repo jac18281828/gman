@@ -51,8 +51,6 @@ class GMANSurfaceShader;
  */
 namespace gman {
 
-class TextureCache;
-
 // What a primitive looks like, fixed when it is declared: its surface
 // shader (the RISpec's matte default when the scene sets no surface,
 // already built from its own Surface call's parameters), the lights active
@@ -158,16 +156,12 @@ struct GMAN_EXPORT Shading {
 // answers in place of transmission. tracer
 // answers a shader's own trace() calls (gmantrace.h); a caller that omits
 // it leaves trace() returning black.
-// textureCache is stored in GMANSurfaceEnv::textureCache, and no shadeop
-// samples through it: a shader holds the textures it samples. A shade
-// re-entered through a Tracer forwards its caller's own textureCache.
-// indirect is the host's answer
-// for indirect light at this point (GMANSurfaceEnv::indirectDiffuse()
-// returns it, for a shader to reflect with Kd); a caller that omits it
-// leaves indirectDiffuse() black.
+// indirect is the host's answer for indirect light at this point
+// (GMANSurfaceEnv::indirectDiffuse() returns it, for a shader to reflect with
+// Kd); a caller that omits it leaves indirectDiffuse() black.
 GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
                           Occluder const* occluder = nullptr, Tracer const* tracer = nullptr,
-                          TextureCache* textureCache = nullptr, GMANColor const* indirect = nullptr);
+                          GMANColor const* indirect = nullptr);
 
 // A surface's diffuse reflectance where shade would shade point: fills a
 // GMANSurfaceEnv from appearance and point exactly as shade does, through
@@ -176,18 +170,14 @@ GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& poin
 // infinite channel read as 0. A null shader answers point.Cs, else
 // appearance.Cs, clamped to [0, 1] per channel, a NaN channel to 0 -- what the
 // default surface, matte with Kd = 1, answers.
-// textureCache is shade's argument; no shadeop samples through it.
-GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                             TextureCache* textureCache = nullptr);
+GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's BSDF where shade would shade point: fills a GMANSurfaceEnv
 // from appearance and point exactly as shade and albedo do, through the
 // same fill, with no occluder, tracer or indirect bound, and returns
 // appearance.shader->bsdf(env). A null shader answers one Lambert lobe of
 // point.Cs, else appearance.Cs, at point.N, the base default's own answer.
-// textureCache is shade's argument; no shadeop samples through it.
-GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                      TextureCache* textureCache = nullptr);
+GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's opacity where shade would shade point: fills a
 // GMANSurfaceEnv from appearance and point exactly as shade, albedo and
@@ -195,8 +185,7 @@ GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, G
 // bound, and returns appearance.shader->computeOi(env). A null shader
 // answers point.Os, else appearance.Os, the opacity the default surface,
 // matte, answers.
-// textureCache is shade's argument; no shadeop samples through it.
-GMAN_EXPORT GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                              TextureCache* textureCache = nullptr);
+GMAN_EXPORT GMANColor opacity(Appearance const& appearance, SurfacePoint const& point,
+                              GMANMatrix4 const& cameraToWorld);
 
 } // namespace gman

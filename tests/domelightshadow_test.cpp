@@ -392,16 +392,15 @@ void checkWholeMultiples() {
 
 void checkConstructorCounts() {
   const auto scene = wallScene(1.0f);
-  auto cache = gman::TextureCache();
   const auto matrix = GMANMatrix4();
   check(GMANRayOccluder(scene.bvh).domeLightSamples() == gman::kDefaultDomeLightSamples,
         "a bvh-only occluder has the default dome light count");
   check(GMANRayOccluder(scene.bvh, kThreeRays).domeLightSamples() == kThreeRays,
         "a bvh-only occluder has the dome light count it was built with");
-  check(GMANRayOccluder(scene.bvh, matrix, cache).domeLightSamples() == gman::kDefaultDomeLightSamples,
-        "a cached occluder has the default dome light count");
-  check(GMANRayOccluder(scene.bvh, matrix, cache, kThreeRays).domeLightSamples() == kThreeRays,
-        "a cached occluder has the dome light count it was built with");
+  check(GMANRayOccluder(scene.bvh, matrix).domeLightSamples() == gman::kDefaultDomeLightSamples,
+        "a shading occluder has the default dome light count");
+  check(GMANRayOccluder(scene.bvh, matrix, kThreeRays).domeLightSamples() == kThreeRays,
+        "a shading occluder has the dome light count it was built with");
 }
 
 void checkDeterminism() {
@@ -547,7 +546,7 @@ void checkShadeLeg(std::uint32_t rays, bool withOrigin, GMANNormal const& shadin
   if (withOrigin) {
     point.shadowOrigin = shadowOrigin;
   }
-  const auto result = gman::shade(look, point, GMANMatrix4(), &stub, nullptr, nullptr, nullptr);
+  const auto result = gman::shade(look, point, GMANMatrix4(), &stub, nullptr, nullptr);
   const auto label = std::to_string(rays) + " dome light samples " + (withOrigin ? "with" : "without") +
                      " a shadow origin, " + normalName;
   if (rays == 0) {

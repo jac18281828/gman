@@ -334,27 +334,6 @@ void TextureRegistry::forget(std::string const& name) { textures.erase(name); }
 
 void TextureRegistry::clear() { textures.clear(); }
 
-Texture& TextureCache::entry(std::string const& name) {
-  auto it = textures.find(name);
-  if (it == textures.end()) {
-    it = textures.emplace(name, Texture(name)).first;
-  }
-  return it->second;
-}
-
-GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t, TextureWrap wrap) {
-  return entry(name).sample(s, t, wrap);
-}
-
-GMANColor TextureCache::sample(std::string const& name, RtFloat s, RtFloat t) {
-  auto& tex = entry(name);
-  return tex.sample(s, t, tex.swrap, tex.twrap);
-}
-
-void TextureCache::forget(std::string const& name) { textures.erase(name); }
-
-void TextureCache::clear() { textures.clear(); }
-
 bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
                  TextureRegistry& textures) {
   const auto textureName = std::string(texture != nullptr ? texture : "");

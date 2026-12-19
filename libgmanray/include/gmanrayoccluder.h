@@ -90,11 +90,10 @@ struct GMANRAY_EXPORT BlockerTransmittance {
 // and a Lambert lobe, so T and D are black and the factor 1 - Os. A
 // non-finite channel of the factor is taken as 0, so a NaN transmittance
 // blocks the light. hit is the hit of shadowRay on the blocker whose
-// appearance is appearance. textureCache is the argument of gman::opacity and
-// of gman::bsdf; no shadeop samples through it.
+// appearance is appearance.
 GMANRAY_EXPORT BlockerTransmittance blockerTransmittance(
     GMANRay const& shadowRay, GMANHit const& hit, Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
-    TextureCache* textureCache, ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough);
+    ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough);
 
 // Whether a shadow ray that starts inside its mesh's facets passes hit, the
 // first surface it crosses. origin is the primitive the shadow ray starts
@@ -136,12 +135,11 @@ struct GMANRAY_EXPORT ShadowWalkResult {
 // unblocked once shadowTarget lies at or behind its new origin. A non-null
 // terminatorOrigin is the primitive whose facets a shadow ray starts inside:
 // the first hit of the walk then passes without compositing when
-// gman::passesTerminatorExit accepts it. cameraToWorld, textureCache and mode
-// are arguments of gman::blockerTransmittance.
+// gman::passesTerminatorExit accepts it. cameraToWorld and mode are
+// arguments of gman::blockerTransmittance.
 GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance,
                                            bool isDelta, GMANPoint const& shadowTarget,
-                                           GMANMatrix4 const& cameraToWorld, TextureCache* textureCache,
-                                           GMANPrimitive const* terminatorOrigin,
+                                           GMANMatrix4 const& cameraToWorld, GMANPrimitive const* terminatorOrigin,
                                            ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough);
 
 } // namespace gman
@@ -162,16 +160,14 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * so a clear glass blocker stops the light, an opacity map has no effect and a
  * diffuse sheet passes no light. The occluder is const and re-entrant, the
  * contract stated in the class comment of GMANRayBVH, and the radiosity solver
- * and its indirect pass shoot through it from threads that have no cache. Built
- * with a camera transform and a gman::TextureCache, each blocker contributes
- * the factor of gman::blockerTransmittance in mode straightAndDiffuse,
- * (1 - c) + c * (T + D) per channel, from its shader's opacity, thin
- * transmittance and diffuse transmittance. Light then passes glass by the
+ * and its indirect pass shoot through it from threads. Built with a camera
+ * transform, each blocker contributes the factor of
+ * gman::blockerTransmittance in mode straightAndDiffuse, (1 - c) + c * (T + D)
+ * per channel, from its shader's opacity, thin transmittance and diffuse
+ * transmittance. Light then passes glass by the
  * transmittance of the dielectric and a diffuse sheet by its diffuse
  * transmittance, which lights what lies close behind a lit sheet. A
  * cut-out card shadows by its opacity map, which its shader holds.
- * That occluder borrows the cache it was built on and samples no texture
- * through it.
  *
  * Either constructor also sets domeLightSamples(), the number of shadow rays
  * cast for a dome light at a shading point. It is
@@ -185,13 +181,10 @@ public:
       : bvh(bvh), shadesBlockers(false), domeSamples(domeLightSamples) {}
 
   // Blockers contribute gman::blockerTransmittance's factor in mode
-  // straightAndDiffuse. cameraToWorld is copied; textureCache is borrowed and
-  // must outlive the occluder and be used by no other thread while the
-  // occluder is. No shadeop samples through it.
-  GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
+  // straightAndDiffuse. cameraToWorld is copied.
+  GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
-      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), shadesBlockers(true),
-        domeSamples(domeLightSamples) {}
+      : bvh(bvh), cameraToWorld(cameraToWorld), shadesBlockers(true), domeSamples(domeLightSamples) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override;
@@ -214,7 +207,6 @@ private:
 
   GMANRayBVH const& bvh;
   GMANMatrix4 cameraToWorld;
-  gman::TextureCache* textureCache = nullptr;
   // Whether a blocker contributes gman::blockerTransmittance's factor, as the
   // shading constructor sets, or 1 - Appearance::Os, as the bvh-only one sets.
   bool shadesBlockers;

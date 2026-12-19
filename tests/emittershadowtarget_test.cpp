@@ -409,8 +409,7 @@ WalkOutcome walkOutcome(Scene const& scene, GMANPoint const& p, GMANPoint const&
   auto toTarget = GMANVector(p, target);
   const auto walkDistance = gman::magnitude(toTarget);
   toTarget = gman::normalized(toTarget).value_or(toTarget);
-  const auto walk =
-      gman::shadowWalk(scene.bvh, p, toTarget, walkDistance, false, target, GMANMatrix4(), nullptr, nullptr);
+  const auto walk = gman::shadowWalk(scene.bvh, p, toTarget, walkDistance, false, target, GMANMatrix4(), nullptr);
   return {isWhite(walk.v), isBlack(walk.v), static_cast<double>(walkDistance)};
 }
 

@@ -129,9 +129,9 @@ class GMANRayTracer : public gman::Tracer {
 public:
   GMANRayTracer(GMANRayBVH const& bvh, GMANRayOccluder const& occluder, GMANMatrix4 const& cameraToWorld,
                 GMANColor const& background, int depth, gman::IndirectPass const* indirectPass = nullptr,
-                gman::TextureCache* textureCache = nullptr, GMANAreaLightSample* areaSample = nullptr)
+                GMANAreaLightSample* areaSample = nullptr)
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
-        indirectPass(indirectPass), textureCache(textureCache), areaSample(areaSample) {}
+        indirectPass(indirectPass), areaSample(areaSample) {}
 
   GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
                   RtFloat surfaceMagnitude) const override;
@@ -170,12 +170,6 @@ private:
   // child GMANRayTracer trace() builds, so a reflected or refracted hit
   // gets indirect light too.
   gman::IndirectPass const* indirectPass;
-
-  // The cache of the worker that runs this tracer, passed to gman::shade and
-  // to every child GMANRayTracer that trace() builds. No shadeop samples
-  // through it: a shader holds the textures it samples. The tracer does not
-  // free it, and the caller keeps it alive.
-  gman::TextureCache* textureCache;
 
   // The camera sample whose area emitters light this tracer's hits; null
   // means none do. Passed to every child GMANRayTracer that trace() builds,
@@ -230,25 +224,23 @@ private:
   // background is the seed colour of the sample buffer (the corner pixel of
   // frameBuffer), the colour that remains after the transmission of every
   // layer composites over. indirectPass is null when no Option names one.
-  // textureCache is the cache of the calling worker and shadingOccluder the
-  // occluder built on it, which every shadow ray of the sample goes through.
-  // The sample writes only its slot of sampleBuffer, so rows shaded on
-  // different workers have no state in common. areaSample holds the draws of
+  // shadingOccluder is the occluder every shadow ray of the sample goes
+  // through. The sample writes only its slot of sampleBuffer, so rows shaded
+  // on different workers have no state in common. areaSample holds the draws of
   // this sample on the area emitters of the render, which every shading point
   // the sample reaches draws from.
   void shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                    RtFloat rasterX, RtFloat rasterY, int sampleX, int sampleY, gman::IndirectPass const* indirectPass,
-                   GMANRayOccluder const& shadingOccluder, gman::TextureCache* textureCache,
-                   GMANAreaLightSample& areaSample) const;
+                   GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample) const;
 
   // Shades every sample of pixel row py, in raster order, through
-  // shadingOccluder and the textureCache of the calling worker: one
-  // gman::parallelFor body. Writes only the sample rows of py. Each sample
-  // draws on areaLights, keyed by its absolute sample-grid coordinate.
+  // shadingOccluder: one gman::parallelFor body. Writes only the sample rows
+  // of py. Each sample draws on areaLights, keyed by its absolute sample-grid
+  // coordinate.
   void shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                 GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, int py,
                 gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
-                gman::TextureCache* textureCache, GMANAreaLights const& areaLights) const;
+                GMANAreaLights const& areaLights) const;
 
 public:
   GMANRaytraceRenderer(); // default constructor
@@ -262,10 +254,9 @@ public:
   /*
    * Apply a ray-tracing environment to the objects in world
    * to generate a frameBuffer output. Pixel rows render through
-   * gman::parallelFor, one gman::TextureCache and one shading
-   * GMANRayOccluder per worker; every sample's
-   * value depends on the scene alone, so the image is byte-identical at
-   * any worker count.
+   * gman::parallelFor, every worker shading through one GMANRayOccluder;
+   * every sample's value depends on the scene alone, so the image is
+   * byte-identical at any worker count.
    *
    * An area light lights every shading point through the illuminance loop of
    * its shader: each emitter that gman::emitters lists gets Option "raytracer"

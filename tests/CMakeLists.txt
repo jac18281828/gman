@@ -5207,8 +5207,8 @@ set_tests_properties(pathtracerglasscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
-# The path tracer renders its rows through gman::parallelFor, one texture
-# cache per worker: an image byte-identical at one and at eight workers,
+# The path tracer renders its rows through gman::parallelFor: an image
+# byte-identical at one and at eight workers,
 # the worker each row ran on, an equal dropped-path count at one, three and
 # eight workers, one missing-texture warning however many workers ran, and a
 # viewing system's camera calls through a const reference. See

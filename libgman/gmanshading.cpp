@@ -143,8 +143,7 @@ namespace {
 
 // shade's and albedo's shared fill, so the two agree: every field but
 // occluder, tracer and indirect, which each caller binds for itself.
-GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                       TextureCache* textureCache) {
+GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   auto env = GMANSurfaceEnv();
   env.Cs = point.Cs.value_or(appearance.Cs);
   env.Os = point.Os.value_or(appearance.Os);
@@ -162,7 +161,6 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   env.surfaceMagnitude = point.surfaceMagnitude;
   env.lights = appearance.lights;
   env.cameraToWorld = cameraToWorld;
-  env.textureCache = textureCache;
   return env;
 }
 
@@ -198,8 +196,8 @@ private:
 } // namespace
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-              Occluder const* occluder, Tracer const* tracer, TextureCache* textureCache, GMANColor const* indirect) {
-  auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
+              Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
+  auto env = fillEnv(appearance, point, cameraToWorld);
   auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
   env.occluder = occluder;
   if (occluder != nullptr && point.shadowOrigin) {
@@ -215,35 +213,32 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
   return shading;
 }
 
-GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                 TextureCache* textureCache) {
+GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   if (!appearance.shader) {
     const auto Cs = point.Cs.value_or(appearance.Cs);
     return GMANColor(GMANClamp(Cs.getRed(), RtFloat(0.0), RtFloat(1.0)),
                      GMANClamp(Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
                      GMANClamp(Cs.getBlue(), RtFloat(0.0), RtFloat(1.0)));
   }
-  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld);
   return finiteChannels(appearance.shader->albedo(env));
 }
 
-BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-          TextureCache* textureCache) {
+BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   if (!appearance.shader) {
     auto closure = BSDF(point.N);
     closure.addLambert(point.Cs.value_or(appearance.Cs));
     return closure;
   }
-  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld);
   return appearance.shader->bsdf(env);
 }
 
-GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
-                  TextureCache* textureCache) {
+GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   if (!appearance.shader) {
     return point.Os.value_or(appearance.Os);
   }
-  const auto env = fillEnv(appearance, point, cameraToWorld, textureCache);
+  const auto env = fillEnv(appearance, point, cameraToWorld);
   return appearance.shader->computeOi(env);
 }
 

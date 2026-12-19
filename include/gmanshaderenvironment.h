@@ -49,7 +49,6 @@
 
 namespace gman {
 class Texture;
-class TextureCache;
 } // namespace gman
 
 /*
@@ -123,18 +122,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // unchanged to occluder and tracer.
   RtFloat surfaceMagnitude = 0.0;
 
-  // The texture cache of the calling gman::parallelFor worker
-  // (gmanparallel.h), which gman::shade copies from its argument. No shadeop
-  // samples through it: texture() and environment() sample the texture they
-  // are given, which a shader resolves once when it is built. The pointer is
-  // never freed through this member and is valid for one shading call. A
-  // shade re-entered through a Tracer forwards the cache of its caller.
-  gman::TextureCache* textureCache = nullptr;
-
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
-  // is null by default and last, after textureCache, so existing field
-  // offsets hold. The pointer is never freed through this member and is valid
-  // for one gman::shade call. Only indirectDiffuse() uses it.
+  // is null by default and last, so existing field offsets hold. The pointer
+  // is never freed through this member and is valid for one gman::shade
+  // call. Only indirectDiffuse() uses it.
   GMANColor const* indirect = nullptr;
 
   // RSL's trace(P, R): the colour along R from the point P of this surface.

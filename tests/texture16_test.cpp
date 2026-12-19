@@ -23,7 +23,7 @@
  * directly -- a 2x1 image whose samples {128, 32767, 65407} and
  * {1000, 40000, 65535} libtiff's own 8-bit reader rounds to
  * {0, 127, 255} and {4, 156, 255} -- and each case reads them back through
- * a caller-owned gman::TextureCache at texel centres, where bilinear
+ * a gman::TextureRegistry at texel centres, where bilinear
  * sampling returns the texel itself:
  *
  *   a  16-bit RGB                 texel = v / 65535 to 1e-6
@@ -151,17 +151,18 @@ Readback readBack(std::string const& path) {
   return result;
 }
 
-// Samples name at every texel centre through a fresh cache and compares
+// Samples name at every texel centre through a fresh registry and compares
 // each channel with the matching entry of values (three per pixel,
 // row-major) divided by denominator.
 void checkTexels(std::string const& name, int width, int height, std::vector<std::uint16_t> const& values,
                  double denominator, double tol, std::string const& row) {
-  gman::TextureCache cache;
+  gman::TextureRegistry registry;
+  const auto texture = registry.resolve(name);
   static char const* const channelName[3] = {"R", "G", "B"};
   for (auto y = 0; y < height; ++y) {
     for (auto x = 0; x < width; ++x) {
-      const auto got = cache.sample(name, (RtFloat)(x + 0.5) / (RtFloat)width, (RtFloat)(y + 0.5) / (RtFloat)height,
-                                    gman::TEXTURE_CLAMP);
+      const auto got = texture->sample((RtFloat)(x + 0.5) / (RtFloat)width, (RtFloat)(y + 0.5) / (RtFloat)height,
+                                       gman::TEXTURE_CLAMP);
       const RtFloat channel[3] = {got.getRed(), got.getGreen(), got.getBlue()};
       for (auto c = 0; c < 3; ++c) {
         const auto want = values[(std::size_t)(y * width + x) * 3 + (std::size_t)c] / denominator;

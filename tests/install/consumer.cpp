@@ -25,7 +25,7 @@
  * project setting its own C++ standard -- gman::gman's cxx_std_20
  * usage requirement is what supplies it -- RiTransformEnd and
  * RiIlluminate are declared and callable, and <gman/gmantexture.h>
- * resolves and links gman::TextureCache from the installed tree.
+ * resolves and links gman::TextureRegistry from the installed tree.
  */
 
 #include <gman/gmanlog.h>
@@ -61,8 +61,9 @@ int main() {
 
   RiEnd();
 
-  gman::TextureCache cache;
-  const auto black = cache.sample("consumer_test_missing_e8b2f1.tif", 0.5f, 0.5f, gman::TEXTURE_CLAMP);
+  gman::TextureRegistry registry;
+  const auto texture = registry.resolve("consumer_test_missing_e8b2f1.tif");
+  const auto black = texture->sample(0.5f, 0.5f, gman::TEXTURE_CLAMP);
   if (black.getRed() != 0.0f || black.getGreen() != 0.0f || black.getBlue() != 0.0f) {
     return 1;
   }

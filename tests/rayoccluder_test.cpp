@@ -30,7 +30,7 @@
  * at x1, x1000 and x0.001, and a scaled blocker/receiver pair at x1 and
  * x0.001.
  *
- * An occluder built with a camera transform and a texture cache shades each
+ * An occluder built with a camera transform shades each
  * blocker: a ray through a sphere's centre crosses two surfaces at normal
  * incidence and answers the product of their factors, and a null-shader
  * opaque sphere still answers black. An occluder built on a bvh alone keeps
@@ -136,8 +136,7 @@ void testShadingOccluderMultipliesTwoCrossings() {
   auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  auto textureCache = gman::TextureCache();
-  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
+  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4());
 
   const auto result = walkThroughCentre(occluder);
   const auto red = crossingFactor(kShaderOpacity.getRed(), kShaderWeight.getRed());
@@ -187,8 +186,7 @@ void testShadingOccluderBlocksOpaqueNullShader() {
   auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
-  auto textureCache = gman::TextureCache();
-  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4(), textureCache);
+  const auto occluder = GMANRayOccluder(bvh, GMANMatrix4());
 
   const auto result = walkThroughCentre(occluder);
   check(result.getRed() == 0.0f && result.getGreen() == 0.0f && result.getBlue() == 0.0f,

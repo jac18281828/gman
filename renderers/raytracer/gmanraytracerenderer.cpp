@@ -61,7 +61,6 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
-#include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -132,9 +131,8 @@ std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint con
 class AreaDrawOccluder : public gman::Occluder {
 public:
   AreaDrawOccluder(GMANRayOccluder const& deltaOccluder, GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
-                   gman::TextureCache* textureCache, std::vector<GMANLight> const& draws)
-      : deltaOccluder(deltaOccluder), bvh(bvh), cameraToWorld(cameraToWorld), textureCache(textureCache), draws(draws) {
-  }
+                   std::vector<GMANLight> const& draws)
+      : deltaOccluder(deltaOccluder), bvh(bvh), cameraToWorld(cameraToWorld), draws(draws) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override {
@@ -169,15 +167,14 @@ private:
     auto toTarget = GMANVector(origin, target);
     const auto distance = gman::magnitude(toTarget);
     toTarget = gman::normalized(toTarget).value_or(toTarget);
-    return gman::shadowWalk(bvh, origin, toTarget, distance, false, target, cameraToWorld, textureCache,
-                            terminatorOrigin, gman::ShadowTransmissionMode::straightAndDiffuse)
+    return gman::shadowWalk(bvh, origin, toTarget, distance, false, target, cameraToWorld, terminatorOrigin,
+                            gman::ShadowTransmissionMode::straightAndDiffuse)
         .v;
   }
 
   GMANRayOccluder const& deltaOccluder;
   GMANRayBVH const& bvh;
   GMANMatrix4 const& cameraToWorld;
-  gman::TextureCache* textureCache;
   std::vector<GMANLight> const& draws;
 };
 
@@ -219,8 +216,7 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
     return background;
   }
 
-  const auto child =
-      GMANRayTracer(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, textureCache, areaSample);
+  const auto child = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, areaSample);
   const auto composited = child.compositeLayers(ray, hit, *hitPrimitive);
   auto result = composited.colour;
   result = result + composited.transmission * background;
@@ -235,15 +231,15 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
     draws = areaSample->draw(point.P, hitPrimitive);
   }
   if (draws.empty()) {
-    return gman::shade(appearance, point, cameraToWorld, &occluder, this, textureCache, indirect);
+    return gman::shade(appearance, point, cameraToWorld, &occluder, this, indirect);
   }
 
   auto lit = appearance;
   for (auto const& draw : draws) {
     lit.lights.push_back(&draw);
   }
-  const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, textureCache, draws);
-  return gman::shade(lit, point, cameraToWorld, &drawOccluder, this, textureCache, indirect);
+  const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, draws);
+  return gman::shade(lit, point, cameraToWorld, &drawOccluder, this, indirect);
 }
 
 std::optional<GMANColor> GMANRayTracer::emitterRadiance(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray,
@@ -329,8 +325,7 @@ GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray
 void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                        GMANColor const& background, RtFloat rasterX, RtFloat rasterY, int sampleX,
                                        int sampleY, gman::IndirectPass const* indirectPass,
-                                       GMANRayOccluder const& shadingOccluder, gman::TextureCache* textureCache,
-                                       GMANAreaLightSample& areaSample) const {
+                                       GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample) const {
   const auto ray = viewingSys->cameraRay(rasterX, rasterY);
   const auto hit = nearestHit(ray);
   if (hit.primitive == nullptr) {
@@ -345,11 +340,9 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
 
   // Depth 0: the hit of a primary ray. A trace() call of a shader recurses into
   // a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()), passing
-  // indirectPass, textureCache and areaSample on so a reflected or refracted
-  // hit has indirect light too, samples through the cache of this worker and
-  // draws on the area emitters of the same sample.
-  const auto tracer =
-      GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, textureCache, &areaSample);
+  // indirectPass and areaSample on so a reflected or refracted hit has
+  // indirect light too and draws on the area emitters of the same sample.
+  const auto tracer = GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, &areaSample);
 
   const auto composited = tracer.compositeLayers(ray, hit.hit, *hit.primitive);
   auto accumulated = composited.colour;
@@ -362,8 +355,7 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
 void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                     GMANColor const& background, GMANOptions::RasterInfo const& raster, int width,
                                     int xsamples, int ysamples, int py, gman::IndirectPass const* indirectPass,
-                                    GMANRayOccluder const& shadingOccluder, gman::TextureCache* textureCache,
-                                    GMANAreaLights const& areaLights) const {
+                                    GMANRayOccluder const& shadingOccluder, GMANAreaLights const& areaLights) const {
   for (auto px = 0; px < width; px++) {
     for (auto subY = 0; subY < ysamples; subY++) {
       for (auto subX = 0; subX < xsamples; subX++) {
@@ -379,7 +371,7 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
         auto areaSample =
             GMANAreaLightSample(areaLights, raster.rxmin * xsamples + sampleX, raster.rymin * ysamples + sampleY);
         shadeSample(viewingSys, cameraToWorld, background, rasterX, rasterY, sampleX, sampleY, indirectPass,
-                    shadingOccluder, textureCache, areaSample);
+                    shadingOccluder, areaSample);
       }
     }
   }
@@ -474,20 +466,6 @@ std::string indirectPassLabel(GMANOptions const& options) {
   return std::format("indirect pass \"{}\"", name);
 }
 
-// One shading occluder per worker, each built on the cache of that worker and
-// in the same order as textureCaches. No shadeop samples through a cache: a
-// blocker's shader holds the textures it samples.
-std::vector<GMANRayOccluder> shadingOccludersFor(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
-                                                 std::vector<gman::TextureCache>& textureCaches,
-                                                 std::uint32_t domeLightSamples) {
-  auto shadingOccluders = std::vector<GMANRayOccluder>();
-  shadingOccluders.reserve(textureCaches.size());
-  for (auto& textureCache : textureCaches) {
-    shadingOccluders.emplace_back(bvh, cameraToWorld, textureCache, domeLightSamples);
-  }
-  return shadingOccluders;
-}
-
 } // namespace
 
 void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
@@ -535,19 +513,13 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   auto const& cameraToWorld = options.getCameraToWorld();
 
-  // One cache per worker, cold at the start of every render: a worker's
-  // rows are the only code that touches its cache. Each worker shades
-  // through an occluder built on the cache of that worker.
-  auto textureCaches =
-      std::vector<gman::TextureCache>(static_cast<std::size_t>(gman::parallelWorkers(height, requestedWorkers)));
-  const auto shadingOccluders = shadingOccludersFor(bvh, cameraToWorld, textureCaches, samples.dome);
+  const auto shadingOccluder = GMANRayOccluder(bvh, cameraToWorld, samples.dome);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
 
   auto const shadeRowAt = [&](RtInt row, RtInt worker) {
     rowWorker[static_cast<std::size_t>(row)] = worker;
     shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, indirectPass,
-             shadingOccluders[static_cast<std::size_t>(worker)], &textureCaches[static_cast<std::size_t>(worker)],
-             areaLights);
+             shadingOccluder, areaLights);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanraytracer", "rows", height);
