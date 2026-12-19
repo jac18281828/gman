@@ -42,7 +42,7 @@ public:
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    gman::BSDF closure(se.N);
+    auto closure = gman::BSDF(se.N);
     closure.addLambert(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
     return closure;
   }
