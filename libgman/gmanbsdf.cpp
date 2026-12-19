@@ -35,6 +35,7 @@
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmansampling.h"
+#include "gmanslapi.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -230,12 +231,6 @@ GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1
 // c / |cosTheta|, the delta draw's f from its branch coefficient c.
 GMANColor overAbsCos(GMANColor const& c, RtFloat cosTheta) { return c * (1.0f / std::fabs(cosTheta)); }
 
-// wo reflected about n: invariant to n's sign, so it serves both the
-// two-sided mirror lobe and the dielectric's reflection branch.
-GMANVector reflectAbout(GMANVector const& n, GMANVector const& wo, RtFloat cosThetaO) {
-  return n * (2.0f * cosThetaO) - wo;
-}
-
 // The dielectric's per-wo geometry: which side is index 1 and which is
 // eta, the normal oriented onto wo's side, and wo's cosine against it.
 struct DielectricGeometry {
@@ -251,19 +246,12 @@ DielectricGeometry dielectricGeometry(GMANVector const& normal, GMANVector const
   return {entering ? 1.0f : eta, entering ? eta : 1.0f, entering ? normal : -normal, std::fabs(cosWoN)};
 }
 
-// The transmitted direction for wo entering nOriented's side at ratio =
-// etaO / etaI, given Snell's own transmitted cosine.
-GMANVector refractAbout(GMANVector const& nOriented, GMANVector const& wo, RtFloat ratio, RtFloat cosThetaO,
-                        RtFloat cosThetaT) {
-  return wo * (-ratio) + nOriented * (ratio * cosThetaO - cosThetaT);
-}
-
 // A delta reflection about the normal: the mirror lobe's whole draw, and the
 // dielectric's reflection branch, share this fail check and this f = c /
 // |cosThetaI| report.
 BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, RtFloat cosThetaO, GMANColor const& c,
                         RtFloat pdf, std::size_t lobeIndex) {
-  const auto wi = reflectAbout(normal, wo, cosThetaO);
+  const auto wi = GMANReflect(-wo, normal);
   const auto cosThetaI = normal.dot(wi);
   if (!sameSide(cosThetaO, cosThetaI) || !(std::fabs(cosThetaI) > 0.0f)) {
     return failedSample();
@@ -499,7 +487,7 @@ LobeDraw sample(Lobe const& lobe, GMANVector const& normal, GMANVector const& wo
     return deltaDraw(failedSample());
   }
   const auto ratio = geo.etaO / geo.etaI;
-  const auto wi = refractAbout(geo.nOriented, wo, ratio, geo.cosThetaO, fresnel.cosThetaT);
+  const auto wi = GMANRefract(-wo, geo.nOriented, ratio);
   const auto cosThetaI = normal.dot(wi);
   if (!oppositeSide(cosThetaO, cosThetaI) || !(std::fabs(cosThetaI) > 0.0f)) {
     return deltaDraw(failedSample());
