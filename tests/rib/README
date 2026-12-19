@@ -1528,6 +1528,29 @@ The vertex fixture's two triangles with a `"facevarying color Cs"`, one colour p
 facevarying colour: each logs one warning for the request, and the square reads the attribute's grey. The request is the
 request under test, and the `Sphere` follows it. Registered in `tests/primitivecolor_test.cpp`. Not third-party.
 
+## backlit_specular_behind.rib
+
+A two-sided white plastic plane (`Ka` 0, `Kd` 0, `Ks` 1, `roughness` 0.4) lit by one point light behind it, at N.L =
+-0.17, where the half vector with a view along the axis still faces the normal. The centre of the plane reads 0 in every
+channel under `gmanraytracer` and `gmanzbuffer`. The `Surface` request is the request under test, and the `Sphere`
+follows the block, outside the frame, so a mis-counted parameter list fails the next parse. Registered in
+`tests/backlitspecular_test.cpp`. Not third-party.
+
+## backlit_specular_front.rib
+
+The `backlit_specular_behind.rib` plane lit by its point light mirrored to the near side, at N.L = 0.17. The centre of
+the plane reads above 0 in every channel under `gmanraytracer` and `gmanzbuffer`, so an empty render cannot pass the
+behind fixture. The `Surface` request is the request under test, and the `Sphere` follows the block. Registered in
+`tests/backlitspecular_test.cpp`. Not third-party.
+
+## backlit_specular_area.rib
+
+The `backlit_specular_behind.rib` plane lit by a sphere area light of intensity 20000 behind it, centred where the point
+light stood. `gmanraytracer` shades each draw of the area light as a point light, and the centre of the plane reads 0 in
+every channel. `gmanzbuffer` drops area lights from shading, so the fixture is registered under `gmanraytracer` alone.
+The `AreaLightSource` request is the request under test, and the trailing `Sphere` follows the block. Registered in
+`tests/backlitspecular_test.cpp`. Not third-party.
+
 
 
 ## corpus/
