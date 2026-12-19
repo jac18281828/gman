@@ -130,7 +130,7 @@ int main() {
     check(false, "the checker texture is written");
     return checkSummary("texturenonfinite: all checks passed");
   }
-  gman::TextureRegistry registry;
+  auto registry = gman::TextureRegistry();
   const auto texture = registry.resolve(name);
   testNonFiniteCoordinate(*texture);
   testBeyondRange(*texture);

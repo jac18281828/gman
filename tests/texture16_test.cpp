@@ -156,7 +156,7 @@ Readback readBack(std::string const& path) {
 // row-major) divided by denominator.
 void checkTexels(std::string const& name, int width, int height, std::vector<std::uint16_t> const& values,
                  double denominator, double tol, std::string const& row) {
-  gman::TextureRegistry registry;
+  auto registry = gman::TextureRegistry();
   const auto texture = registry.resolve(name);
   static char const* const channelName[3] = {"R", "G", "B"};
   for (auto y = 0; y < height; ++y) {

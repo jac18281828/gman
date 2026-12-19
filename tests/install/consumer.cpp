@@ -61,7 +61,7 @@ int main() {
 
   RiEnd();
 
-  gman::TextureRegistry registry;
+  auto registry = gman::TextureRegistry();
   const auto texture = registry.resolve("consumer_test_missing_e8b2f1.tif");
   const auto black = texture->sample(0.5f, 0.5f, gman::TEXTURE_CLAMP);
   if (black.getRed() != 0.0f || black.getGreen() != 0.0f || black.getBlue() != 0.0f) {

@@ -97,7 +97,7 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
 
 // Texel centres sit at (i + 0.5) / dim; solving that for i turns s into a
 // coordinate where an integer means "exactly this texel's centre" and a
-// half-integer means "exactly between two centres" -- what the direct cache
+// half-integer means "exactly between two centres" -- what the direct sampler
 // assertions in tests/texture_test.cpp pin.
 TexelAxis texelAxis(RtFloat s, RtInt dim, TextureWrap wrap) {
   auto x = s * static_cast<RtFloat>(dim) - kHalf;
