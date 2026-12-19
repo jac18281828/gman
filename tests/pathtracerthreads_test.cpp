@@ -63,6 +63,7 @@
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
 #include "gmanshading.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanvsperspective.h"
@@ -443,7 +444,8 @@ GMANParameterList textureNameParam(std::string const& name) {
 
 gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
   auto attributes = GMANAttributes();
-  attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName), textures);
   return gman::appearanceOf(attributes);
 }
 

@@ -70,6 +70,7 @@
 #include "gmanpolygonmesh.h"
 #include "gmanprimitives.h"
 #include "gmanrasterprimitivefactory.h"
+#include "gmantexture.h"
 #include "gmantransform.h"
 
 namespace {
@@ -563,7 +564,8 @@ void checkAttributes() {
   RtToken tokens[1] = {RI_TEXTURENAME};
   char* names[1] = {const_cast<char*>(texture.c_str())};
   RtPointer parms[1] = {names};
-  attr.setSurface(RI_PAINTEDPLASTIC, GMANParameterList(dictionary, 1, tokens, parms));
+  auto textures = gman::TextureRegistry();
+  attr.setSurface(RI_PAINTEDPLASTIC, GMANParameterList(dictionary, 1, tokens, parms), textures);
   auto light = gman::make<GMANLight>(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   attr.setIlluminate(gmanLightSourceMgr().add(std::move(light)), RI_TRUE);
 

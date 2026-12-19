@@ -43,6 +43,7 @@
 #include "gmanshading.h"
 #include "gmanshadingnormal.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantrace.h"
 #include "ri.h"
 
@@ -69,11 +70,15 @@ namespace {
 
 // The default of the RISpec: a scene with no RiSurface call still
 // shades, as matte. One instance for the process, built from an empty
-// parameter list and shared by every Appearance that needs it. The
+// parameter list and a registry of its own, since matte names no texture,
+// and shared by every Appearance that needs it. The
 // function-local statics hold the module and the aliasing shared_ptr for
 // the life of the process.
 std::shared_ptr<GMANSurfaceShader const> defaultSurfaceShader() {
-  static auto const module = std::make_shared<GMANLoadableShader>(pluginFileName("matte").c_str(), GMANParameterList());
+  static auto const module = [] {
+    auto textures = TextureRegistry();
+    return std::make_shared<GMANLoadableShader>(pluginFileName("matte").c_str(), GMANParameterList(), textures);
+  }();
   static auto const shader = std::shared_ptr<GMANSurfaceShader const>(module, module->getSurface());
   return shader;
 }

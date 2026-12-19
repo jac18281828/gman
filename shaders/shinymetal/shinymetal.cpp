@@ -128,7 +128,7 @@ static GMANLoadableObjectInfo loadableInfo = {
 
 extern "C" GMAN_PLUGIN_EXPORT GMANLoadableObjectInfo* GMANGetLoadableInfo(void) { return &loadableInfo; }
 
-extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters) {
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters, gman::TextureRegistry&) {
   return new gmanshader::shinymetal(parameters);
 }
 

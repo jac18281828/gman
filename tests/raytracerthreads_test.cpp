@@ -61,6 +61,7 @@
 #include "gmanraytracerenderer.h"
 #include "gmanshading.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
@@ -174,7 +175,8 @@ GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_K
 
 std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
   auto attributes = GMANAttributes();
-  attributes.setSurface(name, params);
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface(name, params, textures);
   return attributes.getSurface(0.0);
 }
 

@@ -38,6 +38,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {
@@ -77,7 +78,8 @@ GMANParameterList kdAndKsParam(RtFloat kd, RtFloat ks) {
 
 // Loads path with params, and answers its albedo for env se.
 GMANColor loadAlbedo(std::string const& path, GMANParameterList const& params, GMANSurfaceEnv const& se) {
-  auto loader = GMANLoadableShader(path.c_str(), params);
+  auto textures = gman::TextureRegistry();
+  auto loader = GMANLoadableShader(path.c_str(), params, textures);
   auto const* shader = loader.getSurface();
   return shader->albedo(se);
 }

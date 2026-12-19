@@ -37,6 +37,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {
@@ -107,7 +108,8 @@ GMANColor indirectDelta(std::string const& shader, RtFloat ka, RtFloat kd, GMANC
   RtColor white = {1.0, 1.0, 1.0};
   attributes.setColor(colour);
   attributes.setOpacity(white);
-  attributes.setSurface(shader, kaKdParams(ka, kd));
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface(shader, kaKdParams(ka, kd), textures);
 
   auto appearance = gman::appearanceOf(attributes);
   const auto ambientLight = GMANLight(GMAN_LIGHT_AMBIENT, color(0.3, 0.3, 0.3), GMANPoint(), GMANVector());

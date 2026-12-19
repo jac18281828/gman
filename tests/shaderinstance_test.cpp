@@ -39,6 +39,7 @@
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantrace.h"
 #include "ri.h"
 
@@ -92,11 +93,12 @@ void checkDistinctInstances() {
   const auto plugins =
       std::vector<std::string>{RI_MATTE, RI_PLASTIC, RI_METAL, RI_PAINTEDPLASTIC, RI_SHINYMETAL, "mirror", "glass"};
   const auto emptyPl = GMANParameterList();
+  auto textures = gman::TextureRegistry();
   for (auto const& name : plugins) {
     auto attrA = GMANAttributes();
     auto attrB = GMANAttributes();
-    attrA.setSurface(name, emptyPl);
-    attrB.setSurface(name, emptyPl);
+    attrA.setSurface(name, emptyPl, textures);
+    attrB.setSurface(name, emptyPl, textures);
     auto const shaderA = attrA.getSurface(0.0);
     auto const shaderB = attrB.getSurface(0.0);
     check(shaderA != nullptr && shaderB != nullptr, name + ": two setSurface calls each yield a non-null shader");
@@ -129,8 +131,9 @@ void checkInterleavedShading() {
   RtColor mirrorColorB = {mirrorCsB.getRed(), mirrorCsB.getGreen(), mirrorCsB.getBlue()};
   mirrorAttrA.setColor(mirrorColorA);
   mirrorAttrB.setColor(mirrorColorB);
-  mirrorAttrA.setSurface("mirror", floatParam(RI_KR, krA));
-  mirrorAttrB.setSurface("mirror", floatParam(RI_KR, krB));
+  auto textures = gman::TextureRegistry();
+  mirrorAttrA.setSurface("mirror", floatParam(RI_KR, krA), textures);
+  mirrorAttrB.setSurface("mirror", floatParam(RI_KR, krB), textures);
 
   const auto mirrorAppA = gman::appearanceOf(mirrorAttrA);
   const auto mirrorAppB = gman::appearanceOf(mirrorAttrB);
@@ -147,8 +150,8 @@ void checkInterleavedShading() {
   RtColor matteColorB = {matteCsB.getRed(), matteCsB.getGreen(), matteCsB.getBlue()};
   matteAttrA.setColor(matteColorA);
   matteAttrB.setColor(matteColorB);
-  matteAttrA.setSurface(RI_MATTE, floatParam(RI_KA, kaA));
-  matteAttrB.setSurface(RI_MATTE, floatParam(RI_KA, kaB));
+  matteAttrA.setSurface(RI_MATTE, floatParam(RI_KA, kaA), textures);
+  matteAttrB.setSurface(RI_MATTE, floatParam(RI_KA, kaB), textures);
 
   auto matteAppA = gman::appearanceOf(matteAttrA);
   auto matteAppB = gman::appearanceOf(matteAttrB);
@@ -208,8 +211,9 @@ void checkLifetimeAndDestruction() {
     attrB.setColor(colorB);
 
     const auto emptyPl = GMANParameterList();
-    attrA.setSurface("countingshader", emptyPl);
-    attrB.setSurface("countingshader", emptyPl);
+    auto textures = gman::TextureRegistry();
+    attrA.setSurface("countingshader", emptyPl, textures);
+    attrB.setSurface("countingshader", emptyPl, textures);
     check(countingShaderLiveCount() == 2, "the count is 2 after setSurface on two GMANAttributes");
 
     const auto copyOfAttrA = GMANAttributes(attrA); // AttributeBegin's own copy
@@ -244,8 +248,10 @@ void checkRefusalInProcess() {
   auto threw = false;
   auto code = RtInt{0};
   auto message = std::string();
+  auto textures = gman::TextureRegistry();
   try {
-    const auto loader = GMANLoadableShader(gman::pluginFileName("nodestroyshader").c_str(), GMANParameterList());
+    const auto loader =
+        GMANLoadableShader(gman::pluginFileName("nodestroyshader").c_str(), GMANParameterList(), textures);
   } catch (GMANError const& error) {
     threw = true;
     code = error.getCode();
@@ -257,7 +263,7 @@ void checkRefusalInProcess() {
 
   auto attr = GMANAttributes();
   const auto emptyPl = GMANParameterList();
-  attr.setSurface("nodestroyshader", emptyPl); // must throw nothing
+  attr.setSurface("nodestroyshader", emptyPl, textures); // must throw nothing
   check(attr.getSurface(0.0) == nullptr, "setSurface leaves getSurface() null");
 
   const auto appearance = gman::appearanceOf(attr);

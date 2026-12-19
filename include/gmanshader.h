@@ -30,6 +30,10 @@
 #include "gmanparameterlist.h"
 #include "ri.h"
 
+namespace gman {
+class TextureRegistry;
+} // namespace gman
+
 struct GMANShaderParamInfo {
   char* name;
   GMANTokenEntry::TokenClass cls;
@@ -68,8 +72,14 @@ public:
 // A plugin's own pair of entry points, defined with extern "C" linkage so a
 // mismatched definition fails to compile rather than silently overloading.
 // GMANLoadShader builds one instance from parameters, bound at
-// construction, or returns null on failure. The instance outlives the
-// Surface call that built it, shared for as long as any Appearance holds
-// it; GMANDestroyShader frees it when its last owner releases it.
-extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters);
+// construction, or returns null on failure. textures is the registry of the
+// scene being built: a shader that samples a texture calls
+// textures.resolve(name) once, here in its constructor, for each name it
+// holds, and keeps the shared handle it receives, so a file that a hundred
+// shaders name decodes once. A shader whose parameter names no file resolves
+// nothing. The instance outlives the Surface call that built it, shared for
+// as long as any Appearance holds it; GMANDestroyShader frees it when its
+// last owner releases it.
+extern "C" GMAN_PLUGIN_EXPORT GMANShader* GMANLoadShader(GMANParameterList const& parameters,
+                                                         gman::TextureRegistry& textures);
 extern "C" GMAN_PLUGIN_EXPORT void GMANDestroyShader(GMANShader* shader);

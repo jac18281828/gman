@@ -47,6 +47,7 @@
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantrace.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -274,7 +275,8 @@ void checkMirrorCi(std::string const& mirrorPath) {
   auto const nf = handFaceforward(n, se.I, ng);
   auto const expectedR = handReflect(se.I, nf);
 
-  auto defaultLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList());
+  auto textures = gman::TextureRegistry();
+  auto defaultLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList(), textures);
   auto const ciDefault = defaultLoader.getSurface()->computeCi(se);
   auto const wantDefault =
       GMANColor(se.Os.getRed() * se.Cs.getRed() * 1.0f * 0.2f, se.Os.getGreen() * se.Cs.getGreen() * 1.0f * 0.3f,
@@ -284,7 +286,7 @@ void checkMirrorCi(std::string const& mirrorPath) {
   check(vectorNear(tracer.lastR(), expectedR, kTol), "D.1: mirror traces the hand-computed reflected direction");
 
   auto const nonDefaultKr = RtFloat{0.4f};
-  auto nonDefaultLoader = GMANLoadableShader(mirrorPath.c_str(), krParams(nonDefaultKr));
+  auto nonDefaultLoader = GMANLoadableShader(mirrorPath.c_str(), krParams(nonDefaultKr), textures);
   auto const ciNonDefault = nonDefaultLoader.getSurface()->computeCi(se);
   auto const wantNonDefault = GMANColor(se.Os.getRed() * se.Cs.getRed() * nonDefaultKr * 0.2f,
                                         se.Os.getGreen() * se.Cs.getGreen() * nonDefaultKr * 0.3f,
@@ -295,7 +297,8 @@ void checkMirrorCi(std::string const& mirrorPath) {
 // Check D.2: glass's Ci, entering and exiting, both with hand-computed
 // expected directions, both scaled by Os alone (no Cs factor).
 void checkGlassCi(std::string const& glassPath) {
-  auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList());
+  auto textures = gman::TextureRegistry();
+  auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   auto const* glassShader = loader.getSurface();
 
   auto const N = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -385,7 +388,8 @@ GMANSurfaceEnv glassEnv(RtFloat degrees, bool entering) {
 // Kt feed both renderers.
 void checkGlassSettings(std::string const& glassPath, GlassSettings const& given, GlassSettings const& wanted,
                         bool entering, std::string const& name) {
-  auto loader = GMANLoadableShader(glassPath.c_str(), glassParams(given));
+  auto textures = gman::TextureRegistry();
+  auto loader = GMANLoadableShader(glassPath.c_str(), glassParams(given), textures);
   auto const* glassShader = loader.getSurface();
 
   auto se = glassEnv(20.0f, entering);
@@ -425,8 +429,9 @@ void checkGlassParameters(std::string const& glassPath) {
   checkGlassSettings(glassPath, tinted, tinted, false, "D.2c exiting, Kr 0.3 Kt 0.6 eta 1.33");
   checkGlassSettings(glassPath, kDefaultSettings, kDefaultSettings, true, "D.2c entering, defaults named");
 
-  auto unnamed = GMANLoadableShader(glassPath.c_str(), GMANParameterList());
-  auto named = GMANLoadableShader(glassPath.c_str(), glassParams(kDefaultSettings));
+  auto textures = gman::TextureRegistry();
+  auto unnamed = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
+  auto named = GMANLoadableShader(glassPath.c_str(), glassParams(kDefaultSettings), textures);
   auto se = glassEnv(20.0f, true);
   auto unnamedTracer = TwoAnswerTracer(GMANColor(0.3f, 0.4f, 0.5f), GMANColor(0.6f, 0.1f, 0.2f));
   se.tracer = &unnamedTracer;
@@ -458,7 +463,8 @@ void checkGlassParameters(std::string const& glassPath) {
 void checkGlassTIRParameters(std::string const& glassPath) {
   const auto traced = GMANColor(0.3f, 0.4f, 0.5f);
   const auto ciAt = [&](GlassSettings const& settings) {
-    auto loader = GMANLoadableShader(glassPath.c_str(), glassParams(settings));
+    auto textures = gman::TextureRegistry();
+    auto loader = GMANLoadableShader(glassPath.c_str(), glassParams(settings), textures);
     auto se = glassEnv(60.0f, false);
     auto tracer = TwoAnswerTracer(traced, GMANColor(0.6f, 0.1f, 0.2f));
     se.tracer = &tracer;
@@ -476,7 +482,8 @@ void checkGlassTIRParameters(std::string const& glassPath) {
 // Check D.3: glass at a TIR angle matches the reflection-only prediction
 // (kr == 1), with no NaN or Inf anywhere in Ci.
 void checkGlassTIR(std::string const& glassPath) {
-  auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList());
+  auto textures = gman::TextureRegistry();
+  auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   auto const* glassShader = loader.getSurface();
 
   GMANSurfaceEnv se;
@@ -502,11 +509,12 @@ void checkComputeOiUnchanged(std::string const& mirrorPath, std::string const& g
   GMANSurfaceEnv se;
   se.Os = GMANColor(0.3f, 0.6f, 0.9f);
 
-  auto mirrorLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList());
+  auto textures = gman::TextureRegistry();
+  auto mirrorLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList(), textures);
   auto const mirrorOi = mirrorLoader.getSurface()->computeOi(se);
   check(colorExactly(mirrorOi, se.Os), "D.4: mirror's computeOi returns Os unchanged");
 
-  auto glassLoader = GMANLoadableShader(glassPath.c_str(), GMANParameterList());
+  auto glassLoader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   auto const glassOi = glassLoader.getSurface()->computeOi(se);
   check(colorExactly(glassOi, se.Os), "D.4: glass's computeOi returns Os unchanged");
 }
@@ -527,8 +535,9 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   point.I = GMANVector(0.0f, 0.0f, -1.0f);
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
 
-  auto const outerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(1.0f));
-  auto const innerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(0.25f));
+  auto textures = gman::TextureRegistry();
+  auto const outerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(1.0f), textures);
+  auto const innerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(0.25f), textures);
 
   gman::Appearance outerAppearance;
   outerAppearance.shader = std::shared_ptr<GMANSurfaceShader const>(outerLoader, outerLoader->getSurface());
@@ -588,7 +597,8 @@ void checkGlassReentrant(std::string const& glassPath) {
 
   auto innerPointB = innerPointA;
 
-  auto const loader = std::make_shared<GMANLoadableShader>(glassPath.c_str(), GMANParameterList());
+  auto textures = gman::TextureRegistry();
+  auto const loader = std::make_shared<GMANLoadableShader>(glassPath.c_str(), GMANParameterList(), textures);
   auto const glassShader = std::shared_ptr<GMANSurfaceShader const>(loader, loader->getSurface());
 
   gman::Appearance innerAppearance;

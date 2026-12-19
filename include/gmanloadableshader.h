@@ -49,7 +49,7 @@ class GMANLoadableShader : public GMANShader, GMANLoadable {
 
 public:
   // public types
-  typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&);
+  typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&, gman::TextureRegistry&);
   typedef RtVoid (*DestroyShaderFnc)(GMANShader*);
 
   static const char* LoadShaderFncName;
@@ -63,8 +63,8 @@ private:
 
 public:
   // Builds one instance from parameters through the plugin's own
-  // GMANLoadShader.
-  GMANLoadableShader(char const* path, GMANParameterList const& parameters);
+  // GMANLoadShader, which resolves the textures it names through textures.
+  GMANLoadableShader(char const* path, GMANParameterList const& parameters, gman::TextureRegistry& textures);
 
   GMANLoadableShader(GMANLoadableShader const&) = delete;
   GMANLoadableShader& operator=(GMANLoadableShader const&) = delete;
@@ -104,10 +104,10 @@ namespace gman {
 // GMANHandleError at RIE_ERROR as `<requestName> "<name>" failed to load:
 // <reason>`, quoting name exactly as given, and returns null. requestName
 // names the request in the report (for example "Surface"); the caller
-// decides what binds on a null return.
-GMAN_EXPORT std::unique_ptr<GMANLoadableShader> resolveLoadableShader(std::string const& requestName,
-                                                                      std::string const& name,
-                                                                      GMANParameterList const& parameters,
-                                                                      GMANShader::ShaderType expected);
+// decides what binds on a null return. The shader resolves its textures
+// through textures.
+GMAN_EXPORT std::unique_ptr<GMANLoadableShader>
+resolveLoadableShader(std::string const& requestName, std::string const& name, GMANParameterList const& parameters,
+                      gman::TextureRegistry& textures, GMANShader::ShaderType expected);
 
 } // namespace gman

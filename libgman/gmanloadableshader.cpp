@@ -53,7 +53,8 @@ char const* GMANLoadableShader::DestroyShaderFncName = "GMANDestroyShader";
 // GMANLoadShader ever runs, since calling a single-instance GMANLoadShader
 // through this signature and then destroying its static would be
 // undefined behaviour.
-GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const& parameters)
+GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const& parameters,
+                                       gman::TextureRegistry& textures)
     : GMANShader(), GMANLoadable(path) {
 
   auto loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
@@ -68,7 +69,7 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing GMANDestroyShader."));
   }
 
-  auto* const built = loadShader(parameters);
+  auto* const built = loadShader(parameters, textures);
 
   if (built == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
@@ -131,10 +132,10 @@ std::string const& nounPhraseFor(GMANShader::ShaderType type) {
 
 std::unique_ptr<GMANLoadableShader> resolveLoadableShader(std::string const& requestName, std::string const& name,
                                                           GMANParameterList const& parameters,
-                                                          GMANShader::ShaderType expected) {
+                                                          TextureRegistry& textures, GMANShader::ShaderType expected) {
   const auto objectName = pluginFileName(name);
   try {
-    auto resolved = std::make_unique<GMANLoadableShader>(objectName.c_str(), parameters);
+    auto resolved = std::make_unique<GMANLoadableShader>(objectName.c_str(), parameters, textures);
     if (resolved->getType() != expected) {
       auto requestedKind = requestName;
       if (!requestedKind.empty()) {

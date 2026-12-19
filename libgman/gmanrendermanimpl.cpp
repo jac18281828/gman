@@ -698,7 +698,7 @@ RtVoid GMANRenderManImpl::RiImagerV(RtToken name, RtInt n, RtToken tokens[], RtP
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getOptions().setImager(name, p);
+  getOptions().setImager(name, p, textures);
 }
 RtVoid GMANRenderManImpl::RiQuantize(RtToken type, RtInt one, RtInt min, RtInt max, RtFloat ampl) {
   if (!allowed(cmdQuantize)) {
@@ -1008,28 +1008,28 @@ RtVoid GMANRenderManImpl::RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], Rt
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setSurface(name, p);
+  getAttributes().setSurface(name, p, textures);
 }
 RtVoid GMANRenderManImpl::RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   if (!allowed(cmdAtmosphere)) {
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setAtmosphere(name, p);
+  getAttributes().setAtmosphere(name, p, textures);
 }
 RtVoid GMANRenderManImpl::RiInteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   if (!allowed(cmdInterior)) {
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setInterior(name, p);
+  getAttributes().setInterior(name, p, textures);
 }
 RtVoid GMANRenderManImpl::RiExteriorV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   if (!allowed(cmdExterior)) {
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setExterior(name, p);
+  getAttributes().setExterior(name, p, textures);
 }
 RtVoid GMANRenderManImpl::RiShadingRate(RtFloat size) {
   if (!allowed(cmdShadingRate)) {
@@ -1132,7 +1132,7 @@ RtVoid GMANRenderManImpl::RiDisplacementV(RtToken name, RtInt n, RtToken tokens[
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setDisplacement(name, p);
+  getAttributes().setDisplacement(name, p, textures);
 }
 
 // ***************************************************************

@@ -44,6 +44,7 @@
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
+#include "gmantexture.h"
 
 namespace {
 
@@ -80,7 +81,8 @@ void checkCounts(std::string const& step, Counts const& expected) {
 }
 
 std::unique_ptr<GMANLoadableShader> loadProbe() {
-  return gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), GMANShader::SURFACE);
+  auto textures = gman::TextureRegistry();
+  return gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), textures, GMANShader::SURFACE);
 }
 
 } // namespace

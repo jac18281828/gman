@@ -46,6 +46,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -127,7 +128,8 @@ GMANParameterList parametersOf(Settings const& settings) {
 
 std::shared_ptr<GMANSurfaceShader const> loadTranslucent(Settings const& settings) {
   auto attributes = GMANAttributes();
-  attributes.setSurface("translucent", parametersOf(settings));
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface("translucent", parametersOf(settings), textures);
   return attributes.getSurface(0.0);
 }
 

@@ -51,6 +51,7 @@
 #include "gmanray.h"
 #include "gmanraypolygon.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
@@ -143,7 +144,8 @@ inline double channel(GMANAlpha const& a, int i) {
 // getSurface's shared_ptr aliases the plugin module itself.
 inline std::shared_ptr<GMANSurfaceShader const> loadShader(std::string const& name, GMANParameterList const& params) {
   auto attributes = GMANAttributes();
-  attributes.setSurface(name, params);
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface(name, params, textures);
   return attributes.getSurface(0.0);
 }
 

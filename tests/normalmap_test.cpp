@@ -37,6 +37,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshaderenvironment.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -161,7 +162,7 @@ GMANParameterList paintedParams(Setup const& setup) {
 class Card {
 public:
   explicit Card(Setup const& setup)
-      : params(paintedParams(setup)), loader(gman::pluginFileName("paintedplastic").c_str(), params),
+      : params(paintedParams(setup)), loader(gman::pluginFileName("paintedplastic").c_str(), params, textures),
         light(GMAN_LIGHT_DISTANT, GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0), GMANPoint(), -setup.toLight) {
     env.P = GMANPoint((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     env.N = GMANNormal((RtFloat)0.0, (RtFloat)0.0, (RtFloat)1.0);
@@ -181,6 +182,7 @@ public:
 
 private:
   GMANParameterList params;
+  gman::TextureRegistry textures;
   GMANLoadableShader loader;
   GMANLight light;
   GMANSurfaceEnv env;

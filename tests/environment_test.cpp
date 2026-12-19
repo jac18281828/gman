@@ -118,7 +118,8 @@ void testMatrixReachesShader() {
 
   auto attr = GMANAttributes();
   auto emptyPl = GMANParameterList();
-  attr.setSurface("camerashader", emptyPl);
+  auto textures = gman::TextureRegistry();
+  attr.setSurface("camerashader", emptyPl, textures);
 
   auto factory = GMANRasterPrimitiveFactory();
   auto spherePl = GMANParameterList();

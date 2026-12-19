@@ -48,6 +48,7 @@
 #include "gmansampling.h"
 #include "gmanshaderenvironment.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -287,7 +288,8 @@ GMANParameterList shinymetalParams(RtFloat ks = 1.0f, RtFloat kr = 1.0f, RtFloat
 // A shader loaded through setSurface; null when the plugin failed to load.
 std::shared_ptr<GMANSurfaceShader const> loadSurface(std::string const& name, GMANParameterList const& params) {
   auto attributes = GMANAttributes();
-  attributes.setSurface(name, params);
+  auto textures = gman::TextureRegistry();
+  attributes.setSurface(name, params, textures);
   return attributes.getSurface(0.0);
 }
 

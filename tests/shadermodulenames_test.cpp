@@ -35,6 +35,7 @@
 #include "gmanmodule.h"
 #include "gmanoptions.h"
 #include "gmanparameterlist.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {
@@ -92,11 +93,12 @@ int countingVolumeLiveCount() {
 
 void checkSurfaceUnchanged() {
   const auto emptyPl = GMANParameterList();
+  auto textures = gman::TextureRegistry();
 
   {
     auto attr = GMANAttributes();
     resetRecorded();
-    attr.setSurface("nosuchshader", emptyPl);
+    attr.setSurface("nosuchshader", emptyPl, textures);
     check(lastMessage.rfind("Surface \"nosuchshader\" failed to load: ", 0) == 0,
           "Surface \"nosuchshader\": the message starts with the expected prefix");
     check(attr.getSurface(0.0) == nullptr, "Surface \"nosuchshader\": getSurface is null");
@@ -104,7 +106,7 @@ void checkSurfaceUnchanged() {
   {
     auto attr = GMANAttributes();
     resetRecorded();
-    attr.setSurface("gmanzbuffer", emptyPl);
+    attr.setSurface("gmanzbuffer", emptyPl, textures);
     check(lastMessage == "Surface \"gmanzbuffer\" failed to load: Loadable module missing shader.",
           "Surface \"gmanzbuffer\": the message matches exactly");
     check(attr.getSurface(0.0) == nullptr, "Surface \"gmanzbuffer\": getSurface is null");
@@ -112,7 +114,7 @@ void checkSurfaceUnchanged() {
   {
     auto attr = GMANAttributes();
     resetRecorded();
-    attr.setSurface("notasurface", emptyPl);
+    attr.setSurface("notasurface", emptyPl, textures);
     check(lastMessage == "Surface \"notasurface\" failed to load: Specified surface shader is not a surface shader.",
           "Surface \"notasurface\": the message matches exactly");
     check(attr.getSurface(0.0) == nullptr, "Surface \"notasurface\": getSurface is null");
@@ -120,7 +122,7 @@ void checkSurfaceUnchanged() {
   {
     auto attr = GMANAttributes();
     resetRecorded();
-    attr.setSurface("plastic.so", emptyPl);
+    attr.setSurface("plastic.so", emptyPl, textures);
     check(lastMessage.rfind("Surface \"plastic.so\" failed to load: ", 0) == 0,
           "Surface \"plastic.so\": the message starts with the expected prefix");
     check(lastMessage.find("\"plastic\"") == std::string::npos,
@@ -147,7 +149,10 @@ KindFixture displacementFixture() {
   auto kind = KindFixture();
   kind.requestName = "Displacement";
   kind.successName = "identitydisplacement";
-  kind.setter = [attr](std::string const& name) { attr->setDisplacement(name, GMANParameterList()); };
+  kind.setter = [attr](std::string const& name) {
+    auto textures = gman::TextureRegistry();
+    attr->setDisplacement(name, GMANParameterList(), textures);
+  };
   kind.hasValue = [attr]() { return attr->getDisplacement(0.0) != nullptr; };
   return kind;
 }
@@ -157,7 +162,10 @@ KindFixture atmosphereFixture() {
   auto kind = KindFixture();
   kind.requestName = "Atmosphere";
   kind.successName = "countingvolume";
-  kind.setter = [attr](std::string const& name) { attr->setAtmosphere(name, GMANParameterList()); };
+  kind.setter = [attr](std::string const& name) {
+    auto textures = gman::TextureRegistry();
+    attr->setAtmosphere(name, GMANParameterList(), textures);
+  };
   kind.hasValue = [attr]() { return attr->getAtmosphere(0.0) != nullptr; };
   kind.liveCount = countingVolumeLiveCount;
   return kind;
@@ -168,7 +176,10 @@ KindFixture interiorFixture() {
   auto kind = KindFixture();
   kind.requestName = "Interior";
   kind.successName = "notasurface";
-  kind.setter = [attr](std::string const& name) { attr->setInterior(name, GMANParameterList()); };
+  kind.setter = [attr](std::string const& name) {
+    auto textures = gman::TextureRegistry();
+    attr->setInterior(name, GMANParameterList(), textures);
+  };
   kind.hasValue = [attr]() { return attr->getInterior(0.0) != nullptr; };
   return kind;
 }
@@ -178,7 +189,10 @@ KindFixture exteriorFixture() {
   auto kind = KindFixture();
   kind.requestName = "Exterior";
   kind.successName = "notasurface";
-  kind.setter = [attr](std::string const& name) { attr->setExterior(name, GMANParameterList()); };
+  kind.setter = [attr](std::string const& name) {
+    auto textures = gman::TextureRegistry();
+    attr->setExterior(name, GMANParameterList(), textures);
+  };
   kind.hasValue = [attr]() { return attr->getExterior(0.0) != nullptr; };
   return kind;
 }
@@ -188,7 +202,10 @@ KindFixture imagerFixture() {
   auto kind = KindFixture();
   kind.requestName = "Imager";
   kind.successName = "countingimager";
-  kind.setter = [opt](std::string const& name) { opt->setImager(name, GMANParameterList()); };
+  kind.setter = [opt](std::string const& name) {
+    auto textures = gman::TextureRegistry();
+    opt->setImager(name, GMANParameterList(), textures);
+  };
   kind.hasValue = [opt]() { return opt->getImager() != nullptr; };
   kind.liveCount = countingImagerLiveCount;
   return kind;
@@ -281,8 +298,9 @@ void checkKind(std::function<KindFixture()> const& makeFixture, std::string cons
 // light-source kind in its report.
 void checkLightSourceWrongType() {
   resetRecorded();
+  auto textures = gman::TextureRegistry();
   auto const resolved =
-      gman::resolveLoadableShader("LightSource", "matte", GMANParameterList(), GMANShader::LIGHTSOURCE);
+      gman::resolveLoadableShader("LightSource", "matte", GMANParameterList(), textures, GMANShader::LIGHTSOURCE);
   check(resolved == nullptr, "LightSource wrong type: nothing resolves");
   check(lastCode == RIE_NOSHADER && lastSeverity == RIE_ERROR, "LightSource wrong type: RIE_NOSHADER at RIE_ERROR");
   const auto ending = std::string("is not a light source shader.");

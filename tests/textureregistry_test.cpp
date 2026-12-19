@@ -112,7 +112,8 @@ GMANParameterList textureNameParam(std::string const& name) {
 // exactly -- black exactly when the sample is.
 gman::Appearance paintedPlasticAppearance(std::string const& textureName) {
   GMANAttributes attr;
-  attr.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName));
+  auto textures = gman::TextureRegistry();
+  attr.setSurface(RI_PAINTEDPLASTIC, textureNameParam(textureName), textures);
   return gman::appearanceOf(attr);
 }
 

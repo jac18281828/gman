@@ -263,7 +263,7 @@ public:
   RtVoid setExposure(RtFloat gn, RtFloat gmm);
   const ExposureStruct& getExposure() const { return exposure; };
 
-  RtVoid setImager(std::string nm, GMANParameterList const& p);
+  RtVoid setImager(std::string nm, GMANParameterList const& p, gman::TextureRegistry& textures);
   const GMANImagerShader* getImager() const { return imager; };
 
   RtVoid setColorQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);

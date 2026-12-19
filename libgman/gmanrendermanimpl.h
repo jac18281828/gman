@@ -36,6 +36,7 @@
 #include "gmanprimitivefactory.h"
 #include "gmanrenderer.h"
 #include "gmanrenderman.h"
+#include "gmantexture.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
 #include "ri.h"
@@ -63,6 +64,10 @@ private:
   // adds to; RiWorldEnd freezes it into the world a renderer borrows through
   // render()
   gman::WorldBuilder currentWorld;
+
+  // the textures the shaders of this context name, each decoded once and
+  // shared by every shader that resolves it while the scene is built
+  gman::TextureRegistry textures;
 
   // Viewing system
   std::unique_ptr<GMANViewingSystem> viewingSystem;

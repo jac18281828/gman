@@ -42,6 +42,7 @@
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {
@@ -52,7 +53,9 @@ gman::Owned<gman::IndirectPass, gman::Unload<gman::IndirectPass>> heldPass;
 } // namespace
 
 int main() {
-  heldShader = gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), GMANShader::SURFACE);
+  auto textures = gman::TextureRegistry();
+  heldShader =
+      gman::resolveLoadableShader("Surface", "lifetimeprobe", GMANParameterList(), textures, GMANShader::SURFACE);
   check(heldShader != nullptr, "a lifetimeprobe shader is held at exit");
 
   heldPass = gman::loadIndirectPass("constantindirect");
