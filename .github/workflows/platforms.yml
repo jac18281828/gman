@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# A running build finishes and only the newest tip queues behind it, so every
-# burst of landings ends tested.
+# A push cancels the run in progress, so only the newest tip is tested: the
+# workflow is a canary for main, and a break bisects to the commit that caused it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 # Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4
