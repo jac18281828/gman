@@ -37,6 +37,7 @@
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvolumeshader.h"
 #include "ri.h"
 

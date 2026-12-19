@@ -39,6 +39,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpixelsamples.h"
 #include "gmanshader.h"
+#include "gmantexture.h"
 #include "ri.h"
 
 namespace {

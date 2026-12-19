@@ -43,11 +43,8 @@
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
 #include "gmanquantize.h"
+#include "gmantexture.h"
 #include "ri.h"
-
-namespace gman {
-class TextureRegistry;
-} // namespace gman
 
 /*
  * RenderMan API camera, display and additional options.

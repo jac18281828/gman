@@ -43,13 +43,10 @@
 #include "gmanpoint.h"
 #include "gmanshadingnormal.h"
 #include "gmanslapi.h"
+#include "gmantexture.h"
 #include "gmantrace.h"
 #include "gmanvector.h"
 #include "ri.h"
-
-namespace gman {
-class Texture;
-} // namespace gman
 
 /*
  * The interface a surface shader is written against. A future
@@ -151,17 +148,13 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
   // ---- texture() (gmantexture.cpp), defined in
   // gmanshaderenvironment.cpp ----
-  // Declared here and defined there because this header is included by
-  // every translation unit that shades, and the decoder in gmantexture.h
-  // must not follow it in.
   // Samples map at (s, t) with the wrap modes that RiMakeTexture recorded in
   // its file, or clamp when the file records none. A shader holds map from
   // gman::TextureRegistry::resolve, called once when the shader is built.
   GMANColor texture(gman::Texture const& map, RtFloat s, RtFloat t) const;
 
   // ---- environment() (gmantexture.cpp) and its world-space transform,
-  // defined in gmanshaderenvironment.cpp for the same reason as texture()
-  // above ----
+  // defined in gmanshaderenvironment.cpp ----
   // RSL's vtransform("current", "world", v): v is a direction, so translation
   // is ignored. Only the upper-left 3x3 of cameraToWorld applies, in
   // AGENTS.md's row-vector convention (p*M, translation in row 3).

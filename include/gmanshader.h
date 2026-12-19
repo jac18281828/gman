@@ -28,11 +28,8 @@
 #include "gman/export.h"
 #include "gmandictionary.h"
 #include "gmanparameterlist.h"
+#include "gmantexture.h"
 #include "ri.h"
-
-namespace gman {
-class TextureRegistry;
-} // namespace gman
 
 struct GMANShaderParamInfo {
   char* name;

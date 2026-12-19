@@ -36,6 +36,7 @@
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmanvector.h"
 #include "ri.h"
 

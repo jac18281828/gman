@@ -36,13 +36,10 @@
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
 #include "gmansurfaceshader.h"
+#include "gmantexture.h"
 #include "gmantrimcurve.h"
 #include "gmanvolumeshader.h"
 #include "ri.h"
-
-namespace gman {
-class TextureRegistry;
-} // namespace gman
 
 struct GMANTextureCoordinates {
   RtFloat s1, t1, s2, t2;
