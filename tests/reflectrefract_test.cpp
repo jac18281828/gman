@@ -292,15 +292,15 @@ void checkFresnelSixArgParity() {
   }
 }
 
-// Check 7: GMANFresnel reads the incidence cosine as a magnitude no greater
-// than 1, at two pairs whose raw cosine is not one. The first is an
-// anti-parallel, normal-incidence pair (v normalized, n = -v) picked at run
-// time by findClampPinPastOne() from kClampPinCandidates: whichever
-// candidate's incidence cosine rounds a single ulp past 1 in float32 on this
-// platform. It lands at the same normal-incidence value every other
-// normal-incidence pin reaches. A second pair with i.dot(n) > 0 -- outside
-// GMANRefract's own calling convention, but not undefined behaviour --
-// lands at its own closed-form value.
+// Check 7: GMANFresnel reads the incidence cosine's magnitude, and a cosine a
+// rounding error past 1 as normal incidence, at two pairs whose raw cosine
+// is not one. The first is an anti-parallel, normal-incidence pair (v
+// normalized, n = -v) picked at run time by findClampPinPastOne() from
+// kClampPinCandidates: whichever candidate's incidence cosine rounds a single
+// ulp past 1 in float32 on this platform. It lands at the same
+// normal-incidence value every other normal-incidence pin reaches. A second
+// pair with i.dot(n) > 0 -- outside GMANRefract's own calling convention, but
+// not undefined behaviour -- lands at its own closed-form value.
 void checkFresnelClampGuards() {
   auto env = GMANSurfaceEnv();
 

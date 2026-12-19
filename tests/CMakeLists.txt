@@ -3135,8 +3135,8 @@ set_tests_properties(reflectrefract PROPERTIES
   LABELS unit)
 
 # gman::dielectricFresnel at normal and grazing incidence, past the critical angle, across a sweep against
-# Fresnel's sine and tangent form, under reciprocity and for the sign and NaN of its cosine, and
-# GMANFresnel's agreement with it. See dielectricfresnel_test.cpp.
+# Fresnel's sine and tangent form, under reciprocity, at an index-matched interface and for the sign
+# and NaN of its cosine, and GMANFresnel's agreement with it. See dielectricfresnel_test.cpp.
 add_executable(gman_dielectricfresnel dielectricfresnel_test.cpp)
 target_link_libraries(gman_dielectricfresnel PRIVATE gman)
 
