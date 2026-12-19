@@ -109,6 +109,30 @@ private:
   std::map<std::string, std::shared_ptr<Texture const>> textures;
 };
 
+/*
+ * A resolve-only view of a TextureRegistry: the one operation a shader needs
+ * of the textures a scene names. GMANLoadShader receives it, so a shader
+ * resolves the files it names and cannot forget() or clear() the registry
+ * behind it.
+ *
+ * resolve() answers what the registry's resolve() answers for the same name,
+ * through the registry the view was built on: the same pointer, the same
+ * decode-once and forget semantics, with no copy and no snapshot.
+ *
+ * The view is valid while the registry it views lives, which covers every
+ * GMANLoadShader call. A shader keeps the handles it resolves, never the
+ * view.
+ */
+class GMAN_EXPORT TextureResolver {
+public:
+  explicit TextureResolver(TextureRegistry& registry);
+
+  std::shared_ptr<Texture const> resolve(std::string const& name) const;
+
+private:
+  TextureRegistry& registry;
+};
+
 // RiMakeTexture's implementation: decodes picture the way Texture does
 // and writes texture as a single-level RGB TIFF carrying swrap and twrap in
 // libtiff's Pixar wrap-modes tag. The texture keeps the picture's depth, 8

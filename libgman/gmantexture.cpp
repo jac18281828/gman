@@ -334,6 +334,12 @@ void TextureRegistry::forget(std::string const& name) { textures.erase(name); }
 
 void TextureRegistry::clear() { textures.clear(); }
 
+TextureResolver::TextureResolver(TextureRegistry& registry) : registry(registry) {}
+
+std::shared_ptr<Texture const> TextureResolver::resolve(std::string const& name) const {
+  return registry.resolve(name);
+}
+
 bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
                  TextureRegistry& textures) {
   const auto textureName = std::string(texture != nullptr ? texture : "");

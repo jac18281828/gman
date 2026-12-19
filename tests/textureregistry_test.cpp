@@ -279,6 +279,38 @@ void testMissingNameWarnsOnceAcrossRegistries() {
         "a name no file carried when two registries asked, one of them twice, logs exactly one warning");
 }
 
+// ---- the resolver ----
+
+void testResolverAnswersItsRegistry() {
+  const auto name = std::string("textureregistry_resolver_same.tif");
+  std::remove(name.c_str());
+
+  auto registry = gman::TextureRegistry();
+  const auto resolver = gman::TextureResolver(registry);
+  const auto direct = registry.resolve(name);
+
+  check(resolver.resolve(name) == direct, "a resolver answers the texture its registry answers for a name");
+  check(registry.resolve(name) == resolver.resolve(name), "a registry answers the texture its resolver answers");
+}
+
+void testResolverFollowsForget() {
+  const auto name = std::string("textureregistry_resolver_forget.tif");
+  std::remove(name.c_str());
+
+  auto registry = gman::TextureRegistry();
+  const auto resolver = gman::TextureResolver(registry);
+  const auto before = resolver.resolve(name);
+  checkColor(texelCentre(before), kBlack, "a name resolved before its file exists holds opaque black");
+
+  check(writeCheckerTexture(name), name + " writes");
+
+  registry.forget(name);
+  const auto after = resolver.resolve(name);
+  check(after != before, "a resolver request after the registry forgets answers a different texture");
+  checkColor(texelCentre(after), kRed, "the resolver request after forget decodes the checker");
+  checkColor(texelCentre(before), kBlack, "a handle issued before forget keeps its texture");
+}
+
 // ---- shaders resolve through the registry ----
 
 GMANColor albedoAt(gman::Appearance const& appearance) {
@@ -399,6 +431,8 @@ int main() {
   testClearDecodesEveryNameAgain();
   testIndependentRegistries();
   testMissingNameWarnsOnceAcrossRegistries();
+  testResolverAnswersItsRegistry();
+  testResolverFollowsForget();
   testHundredShadersOneDecode();
   testEveryParameterResolvesThroughRegistry();
 
