@@ -434,7 +434,7 @@ int main(int argc, char* argv[]) {
   auto textures = gman::TextureRegistry();
   check(gman::makeLatLongEnvironment(picture.c_str(), map.c_str(), textures),
         map + " writes via gman::makeLatLongEnvironment");
-  auto const lookup = textures.resolve(map);
+  const auto lookup = textures.resolve(map);
   testDirectLookups(*lookup);
   testLongitudeWraps(*lookup);
   testWriterTagsAndFailures(picture, map);

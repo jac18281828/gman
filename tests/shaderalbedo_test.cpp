@@ -107,20 +107,20 @@ public:
 void checkBaseDefault() {
   BaseDefaultShader const shader;
 
-  auto const csInRange = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
+  const auto csInRange = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
   GMANSurfaceEnv seInRange;
   seInRange.Cs = csInRange;
   check(colorExactly(shader.albedo(seInRange), csInRange), "A: base default albedo equals Cs exactly inside [0, 1]");
 
-  auto const csOutOfRange = GMANColor((RtFloat)1.4, (RtFloat)0.2, (RtFloat)-0.3);
-  auto const wantClamped = GMANColor((RtFloat)1.0, (RtFloat)0.2, (RtFloat)0.0);
+  const auto csOutOfRange = GMANColor((RtFloat)1.4, (RtFloat)0.2, (RtFloat)-0.3);
+  const auto wantClamped = GMANColor((RtFloat)1.0, (RtFloat)0.2, (RtFloat)0.0);
   GMANSurfaceEnv seOutOfRange;
   seOutOfRange.Cs = csOutOfRange;
   check(colorExactly(shader.albedo(seOutOfRange), wantClamped), "A: base default albedo clamps Cs to [0, 1]");
 
-  auto const nan = std::nanf("");
-  auto const csWithNaN = GMANColor(nan, (RtFloat)0.4, (RtFloat)0.3);
-  auto const wantNaNMapped = GMANColor((RtFloat)0.0, (RtFloat)0.4, (RtFloat)0.3);
+  const auto nan = std::nanf("");
+  const auto csWithNaN = GMANColor(nan, (RtFloat)0.4, (RtFloat)0.3);
+  const auto wantNaNMapped = GMANColor((RtFloat)0.0, (RtFloat)0.4, (RtFloat)0.3);
   GMANSurfaceEnv seWithNaN;
   seWithNaN.Cs = csWithNaN;
   check(colorExactly(shader.albedo(seWithNaN), wantNaNMapped),
@@ -130,9 +130,9 @@ void checkBaseDefault() {
 // matte, whose albedo comes from its bsdf override: a NaN Cs channel maps
 // to exactly 0, matching the base default.
 void checkMatteNaN() {
-  auto const nan = std::nanf("");
-  auto const cs = GMANColor(nan, (RtFloat)0.5, (RtFloat)0.4);
-  auto const want = GMANColor((RtFloat)0.0, (RtFloat)0.5, (RtFloat)0.4);
+  const auto nan = std::nanf("");
+  const auto cs = GMANColor(nan, (RtFloat)0.5, (RtFloat)0.4);
+  const auto want = GMANColor((RtFloat)0.0, (RtFloat)0.5, (RtFloat)0.4);
   GMANSurfaceEnv se;
   se.Cs = cs;
   check(colorExactly(loadAlbedo(gman::pluginFileName("matte"), GMANParameterList(), se), want),
@@ -143,8 +143,8 @@ void checkMatteNaN() {
 // spec default, Cs common to every case here, the two clamp bounds, and
 // Os-invariance.
 void checkMatteOrPlastic(std::string const& path, std::string const& name, RtFloat testKd) {
-  auto const cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
-  auto const opaqueOs = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+  const auto cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
+  const auto opaqueOs = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
 
   {
     GMANSurfaceEnv se;
@@ -155,9 +155,9 @@ void checkMatteOrPlastic(std::string const& path, std::string const& name, RtFlo
   }
 
   {
-    auto const highKd = (RtFloat)2.0;
-    auto const highCs = GMANColor((RtFloat)0.9, (RtFloat)0.9, (RtFloat)0.9);
-    auto const want = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+    const auto highKd = (RtFloat)2.0;
+    const auto highCs = GMANColor((RtFloat)0.9, (RtFloat)0.9, (RtFloat)0.9);
+    const auto want = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
     GMANSurfaceEnv se;
     se.Cs = highCs;
     se.Os = opaqueOs;
@@ -166,8 +166,8 @@ void checkMatteOrPlastic(std::string const& path, std::string const& name, RtFlo
   }
 
   {
-    auto const negativeKd = (RtFloat)-0.3;
-    auto const want = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+    const auto negativeKd = (RtFloat)-0.3;
+    const auto want = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     GMANSurfaceEnv se;
     se.Cs = cs;
     se.Os = opaqueOs;
@@ -176,8 +176,8 @@ void checkMatteOrPlastic(std::string const& path, std::string const& name, RtFlo
   }
 
   {
-    auto const transparentOs = GMANColor((RtFloat)0.2, (RtFloat)0.2, (RtFloat)0.2);
-    auto const want = kdCs(testKd, cs);
+    const auto transparentOs = GMANColor((RtFloat)0.2, (RtFloat)0.2, (RtFloat)0.2);
+    const auto want = kdCs(testKd, cs);
 
     GMANSurfaceEnv seOpaque;
     seOpaque.Cs = cs;
@@ -198,12 +198,12 @@ void checkMatteOrPlastic(std::string const& path, std::string const& name, RtFlo
 // specular(...) is independently confirmed nonzero, and a named nonzero
 // Ks, still answers Kd*Cs exactly: no Ks/specularcolor leakage.
 void checkPlasticKsExcluded() {
-  auto const kd = (RtFloat)0.7;
-  auto const ks = (RtFloat)0.8;
-  auto const cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
-  auto const plasticDefaultRoughness = (RtFloat)0.1;
-  auto const lightPosition = GMANPoint((RtFloat)0.0, (RtFloat)0.0, (RtFloat)5.0);
-  auto const lightColor = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+  const auto kd = (RtFloat)0.7;
+  const auto ks = (RtFloat)0.8;
+  const auto cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
+  const auto plasticDefaultRoughness = (RtFloat)0.1;
+  const auto lightPosition = GMANPoint((RtFloat)0.0, (RtFloat)0.0, (RtFloat)5.0);
+  const auto lightColor = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
 
   GMANSurfaceEnv se;
   se.Cs = cs;
@@ -213,15 +213,15 @@ void checkPlasticKsExcluded() {
   se.Ng = GMANNormal((RtFloat)0.0, (RtFloat)0.0, (RtFloat)1.0);
   se.I = GMANVector((RtFloat)0.0, (RtFloat)0.0, (RtFloat)-1.0);
 
-  auto const light = GMANLight(GMAN_LIGHT_POINT, lightColor, lightPosition, GMANVector());
+  const auto light = GMANLight(GMAN_LIGHT_POINT, lightColor, lightPosition, GMANVector());
   se.lights = {&light};
 
   // N.L and N.H both positive: the light sits straight above the surface,
   // on the same side as the eye.
-  auto const nf = se.faceforward(se.N, se.I, se.Ng);
-  auto const vf = GMANVector((RtFloat)-se.I.getX(), (RtFloat)-se.I.getY(), (RtFloat)-se.I.getZ());
-  auto const specularTerm = se.specular(nf, vf, plasticDefaultRoughness);
-  auto const specularMagnitude = specularTerm.getRed() + specularTerm.getGreen() + specularTerm.getBlue();
+  const auto nf = se.faceforward(se.N, se.I, se.Ng);
+  const auto vf = GMANVector((RtFloat)-se.I.getX(), (RtFloat)-se.I.getY(), (RtFloat)-se.I.getZ());
+  const auto specularTerm = se.specular(nf, vf, plasticDefaultRoughness);
+  const auto specularMagnitude = specularTerm.getRed() + specularTerm.getGreen() + specularTerm.getBlue();
   check(specularMagnitude > (RtFloat)0.0, "B Ks-excluded: se.specular(...) at this env is nonzero");
 
   check(colorExactly(loadAlbedo(gman::pluginFileName("plastic"), kdAndKsParam(kd, ks), se), kdCs(kd, cs)),
@@ -233,8 +233,8 @@ void checkPlasticKsExcluded() {
 // whose swap would read a different texel; and its own clamp bounds, as
 // matte and plastic have.
 void checkPaintedPlastic() {
-  auto const kd = (RtFloat)0.6;
-  auto const cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
+  const auto kd = (RtFloat)0.6;
+  const auto cs = GMANColor((RtFloat)0.5, (RtFloat)0.4, (RtFloat)0.3);
 
   {
     GMANSurfaceEnv se;
@@ -245,11 +245,11 @@ void checkPaintedPlastic() {
   }
 
   {
-    auto const textureName = std::string("shaderalbedo_checker.tif");
-    auto const s = (RtFloat)0.75; // the checker's top-right texel centre
-    auto const t = (RtFloat)0.25;
-    auto const whiteTexel = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
-    auto const greenTexel = GMANColor((RtFloat)0.0, (RtFloat)1.0, (RtFloat)0.0); // checkertexture.h's top-right
+    const auto textureName = std::string("shaderalbedo_checker.tif");
+    const auto s = (RtFloat)0.75; // the checker's top-right texel centre
+    const auto t = (RtFloat)0.25;
+    const auto whiteTexel = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+    const auto greenTexel = GMANColor((RtFloat)0.0, (RtFloat)1.0, (RtFloat)0.0); // checkertexture.h's top-right
 
     check(writeCheckerTexture(textureName), textureName + " writes into the test's own working directory");
 
@@ -259,11 +259,11 @@ void checkPaintedPlastic() {
     se.t = t;
 
     auto textures = gman::TextureRegistry();
-    auto const tex = se.texture(*textures.resolve(textureName), s, t);
+    const auto tex = se.texture(*textures.resolve(textureName), s, t);
     check(!colorExactly(tex, whiteTexel), "C: the sampled texel differs from white in at least one channel");
     check(colorExactly(tex, greenTexel), "C: the sampled texel equals the checker's own top-right texel");
 
-    auto const want = GMANColor(kd * cs.getRed() * tex.getRed(), kd * cs.getGreen() * tex.getGreen(),
+    const auto want = GMANColor(kd * cs.getRed() * tex.getRed(), kd * cs.getGreen() * tex.getGreen(),
                                 kd * cs.getBlue() * tex.getBlue());
     check(colorNear(loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(kd, textureName), se), want,
                     kTol),
@@ -272,9 +272,9 @@ void checkPaintedPlastic() {
   }
 
   {
-    auto const highKd = (RtFloat)2.0;
-    auto const highCs = GMANColor((RtFloat)0.9, (RtFloat)0.9, (RtFloat)0.9);
-    auto const want = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+    const auto highKd = (RtFloat)2.0;
+    const auto highCs = GMANColor((RtFloat)0.9, (RtFloat)0.9, (RtFloat)0.9);
+    const auto want = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
     GMANSurfaceEnv se;
     se.Cs = highCs;
     check(colorExactly(loadAlbedo(gman::pluginFileName("paintedplastic"), kdAndTextureParam(highKd, std::string()), se),
@@ -283,8 +283,8 @@ void checkPaintedPlastic() {
   }
 
   {
-    auto const negativeKd = (RtFloat)-0.3;
-    auto const want = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+    const auto negativeKd = (RtFloat)-0.3;
+    const auto want = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
     GMANSurfaceEnv se;
     se.Cs = cs;
     check(
@@ -300,8 +300,8 @@ void checkPaintedPlastic() {
 // black. None has a diffuse term, at Cs = (1, 1, 1) with every other
 // parameter left at default, no light and no tracer bound.
 void checkBlackShader(std::string const& path, std::string const& name) {
-  auto const cs = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
-  auto const black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
+  const auto cs = GMANColor((RtFloat)1.0, (RtFloat)1.0, (RtFloat)1.0);
+  const auto black = GMANColor((RtFloat)0.0, (RtFloat)0.0, (RtFloat)0.0);
 
   GMANSurfaceEnv se;
   se.Cs = cs;

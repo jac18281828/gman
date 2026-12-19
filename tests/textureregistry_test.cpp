@@ -78,8 +78,8 @@ GMANColor color(double r, double g, double b) {
   return GMANColor(static_cast<RtFloat>(r), static_cast<RtFloat>(g), static_cast<RtFloat>(b));
 }
 
-auto const kRed = color(1.0, 0.0, 0.0);
-auto const kBlack = color(0.0, 0.0, 0.0);
+const auto kRed = color(1.0, 0.0, 0.0);
+const auto kBlack = color(0.0, 0.0, 0.0);
 
 bool colorNear(GMANColor const& got, GMANColor const& want, double tol) {
   return std::fabs(got.getRed() - want.getRed()) <= tol && std::fabs(got.getGreen() - want.getGreen()) <= tol &&
@@ -186,45 +186,45 @@ gman::SurfacePoint texelCentrePoint() {
 // ---- the registry ----
 
 void testOneDecodePerName() {
-  auto const name = std::string("textureregistry_one_decode.tif");
+  const auto name = std::string("textureregistry_one_decode.tif");
   std::remove(name.c_str());
 
   auto registry = gman::TextureRegistry();
-  auto const first = registry.resolve(name);
+  const auto first = registry.resolve(name);
   checkColor(texelCentre(first), kBlack, "a name resolved before its file exists holds opaque black");
 
   check(writeCheckerTexture(name), name + " writes");
 
-  auto const second = registry.resolve(name);
+  const auto second = registry.resolve(name);
   check(second == first, "a second request for a name answers the same texture");
   checkColor(texelCentre(second), kBlack, "the second request reads no file, so it still holds opaque black");
 }
 
 void testForgetDecodesAgain() {
-  auto const name = std::string("textureregistry_forget.tif");
+  const auto name = std::string("textureregistry_forget.tif");
   std::remove(name.c_str());
 
   auto registry = gman::TextureRegistry();
-  auto const before = registry.resolve(name);
+  const auto before = registry.resolve(name);
 
   check(writeCheckerTexture(name), name + " writes");
 
   registry.forget(name);
-  auto const after = registry.resolve(name);
+  const auto after = registry.resolve(name);
   check(after != before, "a request after forget answers a different texture");
   checkColor(texelCentre(after), kRed, "the request after forget decodes the checker");
   checkColor(texelCentre(before), kBlack, "a handle issued before forget keeps its texture");
 }
 
 void testClearDecodesEveryNameAgain() {
-  auto const nameA = std::string("textureregistry_clear_a.tif");
-  auto const nameB = std::string("textureregistry_clear_b.tif");
+  const auto nameA = std::string("textureregistry_clear_a.tif");
+  const auto nameB = std::string("textureregistry_clear_b.tif");
   std::remove(nameA.c_str());
   std::remove(nameB.c_str());
 
   auto registry = gman::TextureRegistry();
-  auto const beforeA = registry.resolve(nameA);
-  auto const beforeB = registry.resolve(nameB);
+  const auto beforeA = registry.resolve(nameA);
+  const auto beforeB = registry.resolve(nameB);
 
   check(writeCheckerTexture(nameA), nameA + " writes");
   check(writeCheckerTexture(nameB), nameB + " writes");
@@ -237,7 +237,7 @@ void testClearDecodesEveryNameAgain() {
 }
 
 void testIndependentRegistries() {
-  auto const name = std::string("textureregistry_independent.tif");
+  const auto name = std::string("textureregistry_independent.tif");
   std::remove(name.c_str());
 
   auto registryA = gman::TextureRegistry();
@@ -255,12 +255,12 @@ void testIndependentRegistries() {
 }
 
 void testMissingNameWarnsOnceAcrossRegistries() {
-  auto const logPath = std::string("textureregistry_independent_missing.log");
+  const auto logPath = std::string("textureregistry_independent_missing.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  auto const missingName = std::string("textureregistry_missing_1a2b3c.tif");
+  const auto missingName = std::string("textureregistry_missing_1a2b3c.tif");
   std::remove(missingName.c_str());
   auto registryA = gman::TextureRegistry();
   auto registryB = gman::TextureRegistry();
@@ -290,24 +290,24 @@ GMANColor opacityAt(gman::Appearance const& appearance) {
 }
 
 GMANColor shadedAt(gman::Appearance appearance) {
-  auto const light = GMANLight(GMAN_LIGHT_DISTANT, color(1.0, 1.0, 1.0), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, color(1.0, 1.0, 1.0), GMANPoint(), GMANVector(0.0, 0.0, -1.0));
   appearance.lights = {&light};
   return gman::shade(appearance, texelCentrePoint(), GMANMatrix4()).Ci;
 }
 
 gman::Appearance paintedBuiltOn(int index, std::string const& name, gman::TextureRegistry& textures) {
   auto attributes = GMANAttributes();
-  auto const opacity = kFirstOpacity + kOpacityStep * index;
-  auto const coverage = static_cast<RtFloat>(opacity);
+  const auto opacity = kFirstOpacity + kOpacityStep * index;
+  const auto coverage = static_cast<RtFloat>(opacity);
   RtColor os = {coverage, coverage, coverage};
   attributes.setOpacity(os);
-  auto const kd = kFirstKd + kKdStep * index;
+  const auto kd = kFirstKd + kKdStep * index;
   attributes.setSurface(RI_PAINTEDPLASTIC, parameterList({{RI_KD, kd}}, {{RI_TEXTURENAME, name}}), textures);
   return gman::appearanceOf(attributes);
 }
 
 void testHundredShadersOneDecode() {
-  auto const name = std::string("textureregistry_hundred.tif");
+  const auto name = std::string("textureregistry_hundred.tif");
   std::remove(name.c_str());
 
   auto textures = gman::TextureRegistry();
@@ -319,13 +319,13 @@ void testHundredShadersOneDecode() {
   }
 
   textures.forget(name);
-  auto const fresh = paintedBuiltOn(kShaderCount + 1, name, textures);
+  const auto fresh = paintedBuiltOn(kShaderCount + 1, name, textures);
 
   for (auto i = 0; i < kShaderCount; ++i) {
     checkColor(albedoAt(appearances[static_cast<std::size_t>(i)]), kBlack,
                "instance " + std::to_string(i + 1) + " shares the decode taken before the file existed");
   }
-  auto const kd = kFirstKd + kKdStep * (kShaderCount + 1);
+  const auto kd = kFirstKd + kKdStep * (kShaderCount + 1);
   checkColor(albedoAt(fresh), color(kd, 0.0, 0.0), "the instance built after forget decodes the checker");
 }
 
@@ -338,31 +338,31 @@ struct ParameterCase {
 };
 
 void checkParameterResolvesThroughRegistry(ParameterCase const& parameterCase) {
-  auto const name = "textureregistry_" + parameterCase.label + ".tif";
-  auto const never = "textureregistry_never_" + parameterCase.label + ".tif";
+  const auto name = "textureregistry_" + parameterCase.label + ".tif";
+  const auto never = "textureregistry_never_" + parameterCase.label + ".tif";
   std::remove(name.c_str());
   std::remove(never.c_str());
 
   auto textures = gman::TextureRegistry();
-  auto const missing = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(never), textures));
+  const auto missing = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(never), textures));
 
   textures.resolve(name);
   check(parameterCase.writeFile(name), name + " writes");
 
-  auto const stale = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
+  const auto stale = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
   checkColor(stale, missing,
              parameterCase.label +
                  ": a shader built on a registry holding the name answers as one naming a missing file");
 
   textures.forget(name);
-  auto const fresh = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
+  const auto fresh = parameterCase.answer(builtOn(parameterCase.shader, parameterCase.parameters(name), textures));
   check(!colorNear(fresh, missing, kSampleTol), parameterCase.label +
                                                     ": a shader built after forget decodes the file and answers " +
                                                     describe(fresh) + ", unlike " + describe(missing));
 }
 
 bool writeEnvironment(std::string const& name) {
-  auto const picture = name + ".picture.tif";
+  const auto picture = name + ".picture.tif";
   auto writer = gman::TextureRegistry();
   return writeUniformTexture(picture, kEnvironmentRed, kEnvironmentGreen, kEnvironmentBlue) &&
          gman::makeLatLongEnvironment(picture.c_str(), name.c_str(), writer);

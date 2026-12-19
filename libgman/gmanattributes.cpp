@@ -202,7 +202,7 @@ namespace gman {
 GMANTextureCoordinates resolveParametricCorners(GMANParameterList const& pl, GMANAttributes const& attr) {
   auto corners = attr.getTextureCoordinates();
 
-  auto const st = pl.floats(RI_ST);
+  const auto st = pl.floats(RI_ST);
   if (st.size() >= 8) {
     corners.s1 = st[0];
     corners.t1 = st[1];
@@ -213,14 +213,14 @@ GMANTextureCoordinates resolveParametricCorners(GMANParameterList const& pl, GMA
     corners.s4 = st[6];
     corners.t4 = st[7];
   }
-  auto const s = pl.floats(RI_S);
+  const auto s = pl.floats(RI_S);
   if (s.size() >= 4) {
     corners.s1 = s[0];
     corners.s2 = s[1];
     corners.s3 = s[2];
     corners.s4 = s[3];
   }
-  auto const t = pl.floats(RI_T);
+  const auto t = pl.floats(RI_T);
   if (t.size() >= 4) {
     corners.t1 = t[0];
     corners.t2 = t[1];

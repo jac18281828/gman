@@ -75,7 +75,7 @@ namespace {
 // function-local statics hold the module and the aliasing shared_ptr for
 // the life of the process.
 std::shared_ptr<GMANSurfaceShader const> defaultSurfaceShader() {
-  static auto const module = [] {
+  static const auto module = [] {
     auto textures = TextureRegistry();
     return std::make_shared<GMANLoadableShader>(pluginFileName("matte").c_str(), GMANParameterList(), textures);
   }();

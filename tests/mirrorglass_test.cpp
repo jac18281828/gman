@@ -94,24 +94,24 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 GMANVector obliqueDirection(RtFloat degrees) {
-  auto const radians = degrees * kDegToRad;
+  const auto radians = degrees * kDegToRad;
   return GMANVector(std::sin(radians), (RtFloat)0.0, -std::cos(radians));
 }
 
 // The reflect/refract formulas, re-derived here rather than reached
 // through GMANReflect/GMANRefract -- see this file's own header comment.
 GMANVector handReflect(GMANVector const& i, GMANVector const& n) {
-  auto const c = i.dot(n);
+  const auto c = i.dot(n);
   return GMANVector(i.getX() - n.getX() * 2.0f * c, i.getY() - n.getY() * 2.0f * c, i.getZ() - n.getZ() * 2.0f * c);
 }
 
 GMANVector handRefract(GMANVector const& i, GMANVector const& n, RtFloat eta) {
-  auto const c = i.dot(n);
-  auto const k = 1.0f - eta * eta * (1.0f - c * c);
+  const auto c = i.dot(n);
+  const auto k = 1.0f - eta * eta * (1.0f - c * c);
   if (k < 0.0f) {
     return GMANVector(0.0f, 0.0f, 0.0f);
   }
-  auto const factor = eta * c + std::sqrt(k);
+  const auto factor = eta * c + std::sqrt(k);
   return GMANVector(i.getX() * eta - n.getX() * factor, i.getY() * eta - n.getY() * factor,
                     i.getZ() * eta - n.getZ() * factor);
 }
@@ -180,7 +180,7 @@ public:
     record.P = P;
     record.R = R;
     record.Ng = Ng;
-    auto const answer = (callCount_ == 0) ? first_ : second_;
+    const auto answer = (callCount_ == 0) ? first_ : second_;
     ++callCount_;
     return answer;
   }
@@ -210,7 +210,7 @@ public:
 
   GMANColor trace(GMANPoint const& /*P*/, GMANVector const& /*R*/, GMANVector const& /*Ng*/,
                   RtFloat /*surfaceMagnitude*/) const override {
-    auto const inner = gman::shade(innerAppearance_, innerPoint_, cameraToWorld_, nullptr, &terminatingTracer_);
+    const auto inner = gman::shade(innerAppearance_, innerPoint_, cameraToWorld_, nullptr, &terminatingTracer_);
     return inner.Ci;
   }
 
@@ -270,25 +270,25 @@ void checkMirrorCi(std::string const& mirrorPath) {
   auto tracer = FixedAnswerTracer(GMANColor(0.2f, 0.3f, 0.4f));
   se.tracer = &tracer;
 
-  auto const n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
-  auto const ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  auto const nf = handFaceforward(n, se.I, ng);
-  auto const expectedR = handReflect(se.I, nf);
+  const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
+  const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
+  const auto nf = handFaceforward(n, se.I, ng);
+  const auto expectedR = handReflect(se.I, nf);
 
   auto textures = gman::TextureRegistry();
   auto defaultLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList(), textures);
-  auto const ciDefault = defaultLoader.getSurface()->computeCi(se);
-  auto const wantDefault =
+  const auto ciDefault = defaultLoader.getSurface()->computeCi(se);
+  const auto wantDefault =
       GMANColor(se.Os.getRed() * se.Cs.getRed() * 1.0f * 0.2f, se.Os.getGreen() * se.Cs.getGreen() * 1.0f * 0.3f,
                 se.Os.getBlue() * se.Cs.getBlue() * 1.0f * 0.4f);
   check(colorNear(ciDefault, wantDefault, kTol), "D.1: mirror's Ci at default Kr equals Os*Cs*Kr*trace()");
   check(tracer.callCount() == 1, "D.1: mirror calls trace() exactly once");
   check(vectorNear(tracer.lastR(), expectedR, kTol), "D.1: mirror traces the hand-computed reflected direction");
 
-  auto const nonDefaultKr = RtFloat{0.4f};
+  const auto nonDefaultKr = RtFloat{0.4f};
   auto nonDefaultLoader = GMANLoadableShader(mirrorPath.c_str(), krParams(nonDefaultKr), textures);
-  auto const ciNonDefault = nonDefaultLoader.getSurface()->computeCi(se);
-  auto const wantNonDefault = GMANColor(se.Os.getRed() * se.Cs.getRed() * nonDefaultKr * 0.2f,
+  const auto ciNonDefault = nonDefaultLoader.getSurface()->computeCi(se);
+  const auto wantNonDefault = GMANColor(se.Os.getRed() * se.Cs.getRed() * nonDefaultKr * 0.2f,
                                         se.Os.getGreen() * se.Cs.getGreen() * nonDefaultKr * 0.3f,
                                         se.Os.getBlue() * se.Cs.getBlue() * nonDefaultKr * 0.4f);
   check(colorNear(ciNonDefault, wantNonDefault, kTol), "D.1: mirror's Ci at a non-default Kr equals Os*Cs*Kr*trace()");
@@ -301,11 +301,11 @@ void checkGlassCi(std::string const& glassPath) {
   auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   auto const* glassShader = loader.getSurface();
 
-  auto const N = GMANNormal(0.0f, 0.0f, 1.0f);
-  auto const Ng = GMANNormal(0.0f, 0.0f, 1.0f);
-  auto const n = GMANVector(0.0f, 0.0f, 1.0f);
-  auto const ng = GMANVector(0.0f, 0.0f, 1.0f);
-  auto const ior = RtFloat{1.5f};
+  const auto N = GMANNormal(0.0f, 0.0f, 1.0f);
+  const auto Ng = GMANNormal(0.0f, 0.0f, 1.0f);
+  const auto n = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto ng = GMANVector(0.0f, 0.0f, 1.0f);
+  const auto ior = RtFloat{1.5f};
 
   // ---- entering: Ng . I < 0, eta = 1/ior, Nf == N ----
   {
@@ -319,15 +319,15 @@ void checkGlassCi(std::string const& glassPath) {
     auto tracer = TwoAnswerTracer(GMANColor(0.3f, 0.4f, 0.5f), GMANColor(0.6f, 0.1f, 0.2f));
     se.tracer = &tracer;
 
-    auto const eta = 1.0f / ior;
-    auto const nf = handFaceforward(n, se.I, ng);
-    auto const rr = handReflect(se.I, nf);
-    auto const rt = handRefract(se.I, nf, eta);
+    const auto eta = 1.0f / ior;
+    const auto nf = handFaceforward(n, se.I, ng);
+    const auto rr = handReflect(se.I, nf);
+    const auto rt = handRefract(se.I, nf, eta);
     RtFloat kr = 0.0f, kt = 0.0f;
     se.fresnel(se.I, nf, eta, kr, kt);
 
-    auto const ci = glassShader->computeCi(se);
-    auto const want = GMANColor(se.Os.getRed() * (kr * 0.3f + kt * 0.6f), se.Os.getGreen() * (kr * 0.4f + kt * 0.1f),
+    const auto ci = glassShader->computeCi(se);
+    const auto want = GMANColor(se.Os.getRed() * (kr * 0.3f + kt * 0.6f), se.Os.getGreen() * (kr * 0.4f + kt * 0.1f),
                                 se.Os.getBlue() * (kr * 0.5f + kt * 0.2f));
     check(colorNear(ci, want, kTol), "D.2 entering: glass's Ci equals Os*(kr*trace(Rr) + kt*trace(Rt))");
     check(vectorNear(tracer.recordFirst().R, rr, kTol), "D.2 entering: glass traces the hand-computed Rr first");
@@ -342,21 +342,21 @@ void checkGlassCi(std::string const& glassPath) {
     se.P = GMANPoint(0.0f, 0.0f, 0.0f);
     se.N = N;
     se.Ng = Ng;
-    auto const radians = 20.0f * kDegToRad;
+    const auto radians = 20.0f * kDegToRad;
     se.I = GMANVector(std::sin(radians), 0.0f, std::cos(radians)); // Ng.I >= 0
 
     auto tracer = TwoAnswerTracer(GMANColor(0.3f, 0.4f, 0.5f), GMANColor(0.6f, 0.1f, 0.2f));
     se.tracer = &tracer;
 
-    auto const eta = ior;
-    auto const nf = handFaceforward(n, se.I, ng); // == -n here
-    auto const rr = handReflect(se.I, nf);
-    auto const rt = handRefract(se.I, nf, eta);
+    const auto eta = ior;
+    const auto nf = handFaceforward(n, se.I, ng); // == -n here
+    const auto rr = handReflect(se.I, nf);
+    const auto rt = handRefract(se.I, nf, eta);
     RtFloat kr = 0.0f, kt = 0.0f;
     se.fresnel(se.I, nf, eta, kr, kt);
 
-    auto const ci = glassShader->computeCi(se);
-    auto const want = GMANColor(se.Os.getRed() * (kr * 0.3f + kt * 0.6f), se.Os.getGreen() * (kr * 0.4f + kt * 0.1f),
+    const auto ci = glassShader->computeCi(se);
+    const auto want = GMANColor(se.Os.getRed() * (kr * 0.3f + kt * 0.6f), se.Os.getGreen() * (kr * 0.4f + kt * 0.1f),
                                 se.Os.getBlue() * (kr * 0.5f + kt * 0.2f));
     check(colorNear(ci, want, kTol), "D.2 exiting: glass's Ci equals Os*(kr*trace(Rr) + kt*trace(Rt))");
     check(vectorNear(tracer.recordFirst().R, rr, kTol), "D.2 exiting: glass traces the hand-computed Rr first");
@@ -491,14 +491,14 @@ void checkGlassTIR(std::string const& glassPath) {
   se.P = GMANPoint(0.0f, 0.0f, 0.0f);
   se.N = GMANNormal(0.0f, 0.0f, 1.0f);
   se.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
-  auto const radians = 60.0f * kDegToRad;                        // past asin(1/1.5) =~ 41.81 degrees
+  const auto radians = 60.0f * kDegToRad;                        // past asin(1/1.5) =~ 41.81 degrees
   se.I = GMANVector(std::sin(radians), 0.0f, std::cos(radians)); // exiting
 
   auto tracer = TwoAnswerTracer(GMANColor(0.3f, 0.4f, 0.5f), GMANColor(0.6f, 0.1f, 0.2f));
   se.tracer = &tracer;
 
-  auto const ci = glassShader->computeCi(se);
-  auto const want = GMANColor(0.3f, 0.4f, 0.5f); // Os * (1 * traced(Rr) + 0 * traced(Rt))
+  const auto ci = glassShader->computeCi(se);
+  const auto want = GMANColor(0.3f, 0.4f, 0.5f); // Os * (1 * traced(Rr) + 0 * traced(Rt))
   check(colorNear(ci, want, kTol), "D.3: glass at TIR matches the reflection-only prediction");
   check(std::isfinite(ci.getRed()) && std::isfinite(ci.getGreen()) && std::isfinite(ci.getBlue()),
         "D.3: glass at TIR produces no NaN or Inf in Ci");
@@ -511,11 +511,11 @@ void checkComputeOiUnchanged(std::string const& mirrorPath, std::string const& g
 
   auto textures = gman::TextureRegistry();
   auto mirrorLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList(), textures);
-  auto const mirrorOi = mirrorLoader.getSurface()->computeOi(se);
+  const auto mirrorOi = mirrorLoader.getSurface()->computeOi(se);
   check(colorExactly(mirrorOi, se.Os), "D.4: mirror's computeOi returns Os unchanged");
 
   auto glassLoader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
-  auto const glassOi = glassLoader.getSurface()->computeOi(se);
+  const auto glassOi = glassLoader.getSurface()->computeOi(se);
   check(colorExactly(glassOi, se.Os), "D.4: glass's computeOi returns Os unchanged");
 }
 
@@ -524,9 +524,9 @@ void checkComputeOiUnchanged(std::string const& mirrorPath, std::string const& g
 // inner's (0.25): each instance's own Kr comes from its own construction,
 // so nothing left to rebind can leak between them.
 void checkMirrorReentrant(std::string const& mirrorPath) {
-  auto const outerCs = GMANColor(0.5f, 0.25f, 0.125f);
-  auto const innerCs = GMANColor(0.25f, 0.5f, 0.125f);
-  auto const terminatingAnswer = GMANColor(0.5f, 0.25f, 0.5f);
+  const auto outerCs = GMANColor(0.5f, 0.25f, 0.125f);
+  const auto innerCs = GMANColor(0.25f, 0.5f, 0.125f);
+  const auto terminatingAnswer = GMANColor(0.5f, 0.25f, 0.5f);
 
   gman::SurfacePoint point;
   point.P = GMANPoint(0.0f, 0.0f, 0.0f);
@@ -536,8 +536,8 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
 
   auto textures = gman::TextureRegistry();
-  auto const outerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(1.0f), textures);
-  auto const innerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(0.25f), textures);
+  const auto outerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(1.0f), textures);
+  const auto innerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(0.25f), textures);
 
   gman::Appearance outerAppearance;
   outerAppearance.shader = std::shared_ptr<GMANSurfaceShader const>(outerLoader, outerLoader->getSurface());
@@ -553,14 +553,14 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   GMANMatrix4 const cameraToWorld;
   auto reenteringTracer = ReenteringMirrorTracer(innerAppearance, point, cameraToWorld, terminatingTracer);
 
-  auto const outer = gman::shade(outerAppearance, point, cameraToWorld, nullptr, &reenteringTracer);
+  const auto outer = gman::shade(outerAppearance, point, cameraToWorld, nullptr, &reenteringTracer);
 
   // inner Ci = innerOs * innerCs * innerKr(0.25) * terminatingAnswer
-  auto const innerCi = GMANColor(innerCs.getRed() * 0.25f * terminatingAnswer.getRed(),
+  const auto innerCi = GMANColor(innerCs.getRed() * 0.25f * terminatingAnswer.getRed(),
                                  innerCs.getGreen() * 0.25f * terminatingAnswer.getGreen(),
                                  innerCs.getBlue() * 0.25f * terminatingAnswer.getBlue());
   // outer Ci = outerOs * outerCs * outerKr(1) * innerCi
-  auto const wantOuterCi =
+  const auto wantOuterCi =
       GMANColor(outerCs.getRed() * 1.0f * innerCi.getRed(), outerCs.getGreen() * 1.0f * innerCi.getGreen(),
                 outerCs.getBlue() * 1.0f * innerCi.getBlue());
 
@@ -585,8 +585,8 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
 // outer angle, with both kr and kt nonzero and a tolerance instead of
 // an exact match, would pin it directly.
 void checkGlassReentrant(std::string const& glassPath) {
-  auto const answerA = GMANColor(0.5f, 0.25f, 0.75f);     // branch A: Rr
-  auto const answerB = GMANColor(0.125f, 0.625f, 0.375f); // branch B: Rt
+  const auto answerA = GMANColor(0.5f, 0.25f, 0.75f);     // branch A: Rr
+  const auto answerB = GMANColor(0.125f, 0.625f, 0.375f); // branch B: Rt
 
   gman::SurfacePoint innerPointA;
   innerPointA.P = GMANPoint(0.0f, 0.0f, 0.0f);
@@ -598,8 +598,8 @@ void checkGlassReentrant(std::string const& glassPath) {
   auto innerPointB = innerPointA;
 
   auto textures = gman::TextureRegistry();
-  auto const loader = std::make_shared<GMANLoadableShader>(glassPath.c_str(), GMANParameterList(), textures);
-  auto const glassShader = std::shared_ptr<GMANSurfaceShader const>(loader, loader->getSurface());
+  const auto loader = std::make_shared<GMANLoadableShader>(glassPath.c_str(), GMANParameterList(), textures);
+  const auto glassShader = std::shared_ptr<GMANSurfaceShader const>(loader, loader->getSurface());
 
   gman::Appearance innerAppearance;
   innerAppearance.shader = glassShader;
@@ -622,14 +622,14 @@ void checkGlassReentrant(std::string const& glassPath) {
   outerPoint.I = GMANVector(1.0f, 0.0f, 0.0f); // grazing: Ng.I == 0
   outerPoint.E = GMANPoint(0.0f, 0.0f, 5.0f);
 
-  auto const outer = gman::shade(outerAppearance, outerPoint, cameraToWorld, nullptr, &reenteringTracer);
+  const auto outer = gman::shade(outerAppearance, outerPoint, cameraToWorld, nullptr, &reenteringTracer);
 
   // Each inner glass call's own kr_inner + kt_inner == 1 exactly, and both
   // of its own trace() calls answer the same fixed colour regardless of
   // direction, so inner Ci == Os_inner * answer exactly, independent of
   // the inner call's own fresnel split. The outer call's own kr == 1,
   // kt == 0 (grazing), so only branch A's answer survives.
-  auto const wantOuterCi = answerA;
+  const auto wantOuterCi = answerA;
   check(colorExactly(outer.Ci, wantOuterCi),
         "D.5 glass: the outer call's Ci combines its own kr/kt with both recursive results correctly");
   check(reenteringTracer.callCount() == 2, "D.5 glass: both of the outer call's trace() calls recursed");
@@ -638,8 +638,8 @@ void checkGlassReentrant(std::string const& glassPath) {
 } // namespace
 
 int main() {
-  auto const mirrorPath = gman::pluginFileName("mirror");
-  auto const glassPath = gman::pluginFileName("glass");
+  const auto mirrorPath = gman::pluginFileName("mirror");
+  const auto glassPath = gman::pluginFileName("glass");
 
   checkMirrorCi(mirrorPath);
   checkGlassCi(glassPath);
