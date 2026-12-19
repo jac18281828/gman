@@ -49,20 +49,20 @@ constexpr RtFloat kMax = std::numeric_limits<RtFloat>::max();
 constexpr double kTolerance = 1e-6;
 
 template <class... Args> std::string describe(std::string const& name, Args... args) {
-  std::string text = std::format("{}(", name);
+  auto text = std::format("{}(", name);
   char const* separator = "";
   ((text += std::format("{}{}", separator, args), separator = ", "), ...);
   return text + ")";
 }
 
 void expectNear(std::string const& call, double actual, double expected) {
-  const double diff = std::fabs(actual - expected);
-  const bool ok = diff <= kTolerance * std::fabs(expected) || diff <= kTolerance;
+  const auto diff = std::fabs(actual - expected);
+  const auto ok = diff <= kTolerance * std::fabs(expected) || diff <= kTolerance;
   check(ok, std::format("{}: expected {} within tolerance, got {}", call, expected, actual));
 }
 
 void expectExactly(std::string const& call, double actual, double expected) {
-  const bool ok = actual == expected && std::signbit(actual) == std::signbit(expected);
+  const auto ok = actual == expected && std::signbit(actual) == std::signbit(expected);
   check(ok, std::format("{}: expected {}, got {}", call, expected, actual));
 }
 
