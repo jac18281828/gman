@@ -19,16 +19,16 @@
  */
 
 /*
- * gman::TextureCache as an argument: independent caches proved directly,
- * GMANSurfaceEnv and gman::shade routing through whichever cache they are
- * given (or gman::textureCache()'s single process cache when given none),
- * and gman::parallelFor workers each decoding into their own cache with no
- * cross-worker hit.
+ * gman::TextureRegistry: one decode per name, forget and clear, independent
+ * registries, and GMANSurfaceEnv and gman::shade routing through whichever
+ * cache they are given (or gman::textureCache()'s single process cache when
+ * given none), with gman::parallelFor workers each decoding into their own
+ * cache and no cross-worker hit.
  *
- * Every check turns on one contrast: a cache asked for a name before its
- * file exists holds opaque black for that name forever after, while a
- * cache asked only once the file exists decodes the checker -- red at its
- * (0.25, 0.25) texel centre, tests/checkertexture.h's own layout. A
+ * Every check turns on one contrast: a registry or cache asked for a name
+ * before its file exists holds opaque black for that name until it forgets
+ * the name, while a decode taken once the file exists reads the checker -- red
+ * at its (0.25, 0.25) texel centre, tests/checkertexture.h's own layout. A
  * missing name's warning is counted through setLogFile the way
  * tests/log_test.cpp reads its sink back, one name per check so each
  * check counts its own warnings.
@@ -39,6 +39,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -129,49 +130,104 @@ gman::SurfacePoint texelCentrePoint() {
 
 const GMANLight kAmbient(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
 
-// ---- independent caches ----
+// ---- the registry ----
 
-void testIndependentCaches() {
-  auto const name = std::string("texturecache_independent.tif");
+GMANColor texelCentre(std::shared_ptr<gman::Texture const> const& texture) {
+  return texture->sample(0.25, 0.25, gman::TEXTURE_CLAMP);
+}
+
+void testOneDecodePerName() {
+  auto const name = std::string("textureregistry_one_decode.tif");
   std::remove(name.c_str());
 
-  gman::TextureCache cacheA;
-  gman::TextureCache cacheB;
-
-  checkColor(cacheA.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack,
-             "cache A's lookup before the file exists holds opaque black");
+  auto registry = gman::TextureRegistry();
+  auto const first = registry.resolve(name);
+  checkColor(texelCentre(first), kBlack, "a name resolved before its file exists holds opaque black");
 
   check(writeCheckerTexture(name), name + " writes");
 
-  checkColor(cacheB.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
-             "cache B's first lookup after the file exists decodes the checker");
-  checkColor(cacheA.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack,
-             "cache A still holds its own miss, taken before the file existed");
+  auto const second = registry.resolve(name);
+  check(second == first, "a second request for a name answers the same texture");
+  checkColor(texelCentre(second), kBlack, "the second request reads no file, so it still holds opaque black");
 }
 
-void testMissingNameWarnsOnceAcrossCaches() {
-  auto const logPath = std::string("texturecache_independent_missing.log");
+void testForgetDecodesAgain() {
+  auto const name = std::string("textureregistry_forget.tif");
+  std::remove(name.c_str());
+
+  auto registry = gman::TextureRegistry();
+  auto const before = registry.resolve(name);
+
+  check(writeCheckerTexture(name), name + " writes");
+
+  registry.forget(name);
+  auto const after = registry.resolve(name);
+  check(after != before, "a request after forget answers a different texture");
+  checkColor(texelCentre(after), kRed, "the request after forget decodes the checker");
+  checkColor(texelCentre(before), kBlack, "a handle issued before forget keeps its texture");
+}
+
+void testClearDecodesEveryNameAgain() {
+  auto const nameA = std::string("textureregistry_clear_a.tif");
+  auto const nameB = std::string("textureregistry_clear_b.tif");
+  std::remove(nameA.c_str());
+  std::remove(nameB.c_str());
+
+  auto registry = gman::TextureRegistry();
+  auto const beforeA = registry.resolve(nameA);
+  auto const beforeB = registry.resolve(nameB);
+
+  check(writeCheckerTexture(nameA), nameA + " writes");
+  check(writeCheckerTexture(nameB), nameB + " writes");
+
+  registry.clear();
+  checkColor(texelCentre(registry.resolve(nameA)), kRed, "the first name decodes the checker after clear");
+  checkColor(texelCentre(registry.resolve(nameB)), kRed, "the second name decodes the checker after clear");
+  checkColor(texelCentre(beforeA), kBlack, "a handle issued before clear keeps its texture");
+  checkColor(texelCentre(beforeB), kBlack, "another handle issued before clear keeps its texture");
+}
+
+void testIndependentRegistries() {
+  auto const name = std::string("textureregistry_independent.tif");
+  std::remove(name.c_str());
+
+  auto registryA = gman::TextureRegistry();
+  auto registryB = gman::TextureRegistry();
+
+  checkColor(texelCentre(registryA.resolve(name)), kBlack,
+             "registry A's request before the file exists holds opaque black");
+
+  check(writeCheckerTexture(name), name + " writes");
+
+  checkColor(texelCentre(registryB.resolve(name)), kRed,
+             "registry B's first request after the file exists decodes the checker");
+  checkColor(texelCentre(registryA.resolve(name)), kBlack,
+             "registry A still holds its own miss, taken before the file existed");
+}
+
+void testMissingNameWarnsOnceAcrossRegistries() {
+  auto const logPath = std::string("textureregistry_independent_missing.log");
   std::remove(logPath.c_str());
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  auto const missingName = std::string("texturecache_missing_1a2b3c.tif");
+  auto const missingName = std::string("textureregistry_missing_1a2b3c.tif");
   std::remove(missingName.c_str());
-  gman::TextureCache cacheA;
-  gman::TextureCache cacheB;
-  gman::TextureCache cacheC;
-  cacheA.sample(missingName, 0.5, 0.5, gman::TEXTURE_CLAMP);
-  cacheA.sample(missingName, 0.1, 0.1, gman::TEXTURE_CLAMP);
-  cacheC.sample(missingName, 0.5, 0.5, gman::TEXTURE_CLAMP);
+  auto registryA = gman::TextureRegistry();
+  auto registryB = gman::TextureRegistry();
+  auto registryC = gman::TextureRegistry();
+  registryA.resolve(missingName);
+  registryA.resolve(missingName);
+  registryC.resolve(missingName);
 
   check(writeCheckerTexture(missingName), missingName + " writes");
 
-  checkColor(cacheB.sample(missingName, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
-             "cache B reads the file cache A found missing, so it decodes on its own");
-  checkColor(cacheA.sample(missingName, 0.25, 0.25, gman::TEXTURE_CLAMP), kBlack, "cache A still holds its own miss");
+  checkColor(texelCentre(registryB.resolve(missingName)), kRed,
+             "registry B reads the file registry A found missing, so it decodes on its own");
+  checkColor(texelCentre(registryA.resolve(missingName)), kBlack, "registry A still holds its own miss");
 
   check(countOccurrences(readFile(logPath), missingName) == 1,
-        "a name no file carried when two caches looked, one of them several times, logs exactly one warning");
+        "a name no file carried when two registries asked, one of them twice, logs exactly one warning");
 }
 
 // ---- the env routes ----
@@ -307,13 +363,17 @@ void testOneCachePerWorker() {
 } // namespace
 
 int main() {
-  testIndependentCaches();
-  testMissingNameWarnsOnceAcrossCaches();
+  testOneDecodePerName();
+  testForgetDecodesAgain();
+  testClearDecodesEveryNameAgain();
+  testIndependentRegistries();
+  testMissingNameWarnsOnceAcrossRegistries();
   testEnvRoutesTexture();
   testEnvRoutesEnvironment();
   testShadeForwardsCache();
   testOneCachePerWorker();
 
-  return checkSummary("gman::TextureCache holds as an argument: independent caches, GMANSurfaceEnv and gman::shade "
-                      "routing, and one cache per parallelFor worker");
+  return checkSummary("gman::TextureRegistry decodes each name once and forgets on request, and gman::TextureCache "
+                      "holds as an argument: GMANSurfaceEnv and gman::shade routing and one cache per parallelFor "
+                      "worker");
 }

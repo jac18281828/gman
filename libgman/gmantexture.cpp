@@ -27,6 +27,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -320,6 +321,18 @@ GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap t
                    w00 * c00.getGreen() + w10 * c10.getGreen() + w01 * c01.getGreen() + w11 * c11.getGreen(),
                    w00 * c00.getBlue() + w10 * c10.getBlue() + w01 * c01.getBlue() + w11 * c11.getBlue());
 }
+
+std::shared_ptr<Texture const> TextureRegistry::resolve(std::string const& name) {
+  auto it = textures.find(name);
+  if (it == textures.end()) {
+    it = textures.emplace(name, std::make_shared<Texture const>(name)).first;
+  }
+  return it->second;
+}
+
+void TextureRegistry::forget(std::string const& name) { textures.erase(name); }
+
+void TextureRegistry::clear() { textures.clear(); }
 
 Texture& TextureCache::entry(std::string const& name) {
   auto it = textures.find(name);

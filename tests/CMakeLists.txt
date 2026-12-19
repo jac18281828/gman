@@ -1956,22 +1956,23 @@ set_tests_properties(texture PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
-# The texture cache as an argument: two caches decoding one file
-# independently, a hand-built GMANSurfaceEnv and gman::shade routing
-# through the cache each names (gman::textureCache() when they name none),
-# and one cache per gman::parallelFor worker with no cross-worker hit. See
-# tests/texturecache_test.cpp.
-add_executable(gman_texturecache texturecache_test.cpp)
-target_link_libraries(gman_texturecache PRIVATE gman TIFF::TIFF gman_internal_headers)
-add_dependencies(gman_texturecache gman_paintedplastic)
+# The texture registry: one decode per name, forget and clear, independent
+# registries and one warning per missing name, plus the texture cache as an
+# argument: a hand-built GMANSurfaceEnv and gman::shade routing through the
+# cache each names (gman::textureCache() when they name none), and one cache
+# per gman::parallelFor worker with no cross-worker hit. See
+# tests/textureregistry_test.cpp.
+add_executable(gman_textureregistry textureregistry_test.cpp)
+target_link_libraries(gman_textureregistry PRIVATE gman TIFF::TIFF gman_internal_headers)
+add_dependencies(gman_textureregistry gman_paintedplastic)
 
-set(GMAN_TEXTURECACHE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturecache-run")
-file(MAKE_DIRECTORY "${GMAN_TEXTURECACHE_WORKDIR}")
+set(GMAN_TEXTUREREGISTRY_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/textureregistry-run")
+file(MAKE_DIRECTORY "${GMAN_TEXTUREREGISTRY_WORKDIR}")
 
-add_test(NAME texturecache
-  COMMAND gman_texturecache
-  WORKING_DIRECTORY "${GMAN_TEXTURECACHE_WORKDIR}")
-set_tests_properties(texturecache PROPERTIES
+add_test(NAME textureregistry
+  COMMAND gman_textureregistry
+  WORKING_DIRECTORY "${GMAN_TEXTUREREGISTRY_WORKDIR}")
+set_tests_properties(textureregistry PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

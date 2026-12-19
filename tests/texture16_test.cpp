@@ -46,7 +46,7 @@
  * that narrows to 8 bits fails a, b, c, f and h. Verified by making the
  * full-depth branch of TIFFReader::decode unreachable, which turns exactly
  * those rows red and leaves tests/texture_test.cpp and
- * tests/texturecache_test.cpp green.
+ * tests/textureregistry_test.cpp green.
  */
 
 #include <cmath>

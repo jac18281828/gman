@@ -24,6 +24,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,12 +45,12 @@ enum TextureWrap { TEXTURE_CLAMP, TEXTURE_PERIODIC, TEXTURE_BLACK };
  * bilinear sampler over them. A missing, unreadable or unsupported file
  * decodes to a single opaque black texel and warns at construction, through
  * warningOnce, so the same warning reaches the log once per world block no
- * matter how many caches, or how many lookups in each, build it.
+ * matter how many registries or caches, or how many lookups in each, build it.
  *
  * Owns its texels in a std::vector, so the compiler's implicit copy/move
  * members are correct as written.
  */
-class Texture {
+class GMAN_EXPORT Texture {
 public:
   explicit Texture(std::string const& name);
 
@@ -75,6 +76,37 @@ private:
   std::vector<GMANColor> texels; // row-major, texels[0] is the top-left
 
   GMANColor texel(RtInt x, RtInt y) const { return texels[y * width + x]; }
+};
+
+/*
+ * The textures a scene names, keyed by filename and decoded once: every
+ * shader that names a file shares the one decode, however many shaders name
+ * it and whatever their other parameters. A shader asks for its textures
+ * through GMANLoadShader when it is built and holds the handles.
+ *
+ * resolve() decodes name on the first request; every later request for that
+ * name, hit or miss, answers the same pointer and reads no file, until
+ * forget(name) or clear() drops it. A missing or undecodable file decodes to
+ * one opaque black texel and warns, as Texture does; resolve() never answers
+ * null. A handle already issued keeps its texture alive and unchanged across
+ * forget() and clear(), so a shader built earlier keeps what it resolved and a
+ * shader built afterward decodes the name anew.
+ *
+ * One registry serves the thread that builds the scene: its members take no
+ * lock, so two threads sharing a registry race on its map.
+ */
+class GMAN_EXPORT TextureRegistry {
+public:
+  std::shared_ptr<Texture const> resolve(std::string const& name);
+
+  // Drops name, so the next resolve() of it reads the file again.
+  void forget(std::string const& name);
+
+  // Drops every name, so the next resolve() of any name reads its file again.
+  void clear();
+
+private:
+  std::map<std::string, std::shared_ptr<Texture const>> textures;
 };
 
 /*
