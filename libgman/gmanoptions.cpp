@@ -141,8 +141,8 @@ const GMANOptions::FormatStruct GMANOptions::getFormat() const {
   if (format.xres > 0 && format.pixelAspectRatio > 0)
     return format;
 
-  FormatStruct f = format;
-  const OutputDefaults& d = getOutputDefaults();
+  auto f = format;
+  auto const& d = getOutputDefaults();
 
   if (format.xres <= 0) {
     f.xres = d.xres;
@@ -158,7 +158,7 @@ RtVoid GMANOptions::setFrameAspectRatio(RtFloat ar) { frameAspectRatio = ar; }
 
 RtFloat GMANOptions::getFrameAspectRatio() const {
   if (frameAspectRatio == -1) {
-    FormatStruct f = getFormat();
+    auto f = getFormat();
     return f.xres * f.pixelAspectRatio / f.yres;
   } else {
     return frameAspectRatio;
@@ -177,7 +177,7 @@ const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow() const {
     return screenWindow;
   }
   ScreenWindowStruct sw;
-  RtFloat farDist = getFrameAspectRatio();
+  auto farDist = getFrameAspectRatio();
   if (farDist >= 1.0) {
     sw.left = -farDist;
     sw.right = farDist;
@@ -297,7 +297,7 @@ RtVoid GMANOptions::setHider(std::string nm, GMANParameterList& p) {
 }
 
 RtVoid GMANOptions::setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn) {
-  GMANColorSamples cs(nb, nr, rn);
+  auto cs = GMANColorSamples(nb, nr, rn);
   colorSamples = cs;
 }
 

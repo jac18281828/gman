@@ -378,7 +378,7 @@ constexpr std::size_t kDepthChannel = 6;
 
 std::size_t differingPixels(Snapshot const& a, Snapshot const& b) {
   auto differing = std::size_t{0};
-  for (std::size_t i = 0; i < a.pixels.size(); ++i) {
+  for (auto i = std::size_t{0}; i < a.pixels.size(); ++i) {
     if (a.pixels[i] != b.pixels[i]) {
       ++differing;
     }
@@ -390,7 +390,7 @@ std::size_t differingPixels(Snapshot const& a, Snapshot const& b) {
 // colour differs: what a change to the light reaching that surface did.
 std::size_t relitPixels(Snapshot const& a, Snapshot const& b) {
   auto relit = std::size_t{0};
-  for (std::size_t i = 0; i < a.pixels.size(); ++i) {
+  for (auto i = std::size_t{0}; i < a.pixels.size(); ++i) {
     if (a.pixels[i][kDepthChannel] == b.pixels[i][kDepthChannel] && a.pixels[i] != b.pixels[i]) {
       ++relit;
     }
@@ -459,7 +459,7 @@ void checkDirectScene() {
   check(differingPixels(serial, matteMirror) > 0, "A setup: the direct scene holds reflected pixels");
 
   checkWorkerIds(serial, kDirectSize, kSerialWorkers, "direct");
-  for (RtInt workers : {kThreeWorkers, kParallelWorkers}) {
+  for (auto workers : {kThreeWorkers, kParallelWorkers}) {
     const auto other = renderAt(*directScene(kDirectSize, kDirectPixelSamples, {}), kDirectSize, workers);
     checkMatchesSerial(serial, other, workers, "direct");
     checkWorkerIds(other, kDirectSize, workers, "direct");
@@ -472,7 +472,7 @@ void checkIndirectScene() {
   check(differingPixels(serial, direct) > 0, "A setup: the radiosity pass loaded and changed the box's image");
 
   checkWorkerIds(serial, kBoxSize, kSerialWorkers, "indirect");
-  for (RtInt workers : {kThreeWorkers, kParallelWorkers}) {
+  for (auto workers : {kThreeWorkers, kParallelWorkers}) {
     const auto other = renderAt(*boxScene(true), kBoxSize, workers);
     checkMatchesSerial(serial, other, workers, "indirect");
     checkWorkerIds(other, kBoxSize, workers, "indirect");
@@ -486,7 +486,7 @@ void checkAreaLightWorkers() {
   check(differingPixels(serial, dark) > 0, "F setup: the disk's area light lights the wall");
   check(relitPixels(serial, unshadowed) > 0, "F setup: the sphere shadows the wall from the disk");
 
-  for (RtInt workers : {kThreeWorkers, kParallelWorkers}) {
+  for (auto workers : {kThreeWorkers, kParallelWorkers}) {
     const auto other = renderAt(*shadowedWallScene(true, true), kEmitterSize, workers);
     const auto differing = differingPixels(serial, other);
     check(differing == 0, "F: colour, alpha and depth of the area-lit wall match between 1 and " +
@@ -497,7 +497,7 @@ void checkAreaLightWorkers() {
 
 bool everyChannelFinite(Snapshot const& snapshot) {
   for (auto const& pixel : snapshot.pixels) {
-    for (std::size_t channel = 0; channel < kDepthChannel; ++channel) {
+    for (auto channel = std::size_t{0}; channel < kDepthChannel; ++channel) {
       if (!std::isfinite(pixel[channel])) {
         return false;
       }

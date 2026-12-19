@@ -93,7 +93,7 @@ const Layout16 kRgbExtraSample = {3, PHOTOMETRIC_RGB, ORIENTATION_TOPLEFT, true}
 
 // Writes a 16-bit, one-row image of row.size() / samplesPerPixel pixels.
 bool writeTiff16(std::string const& path, Layout16 const& layout, std::vector<std::uint16_t> const& row) {
-  TIFF* tif = TIFFOpen(path.c_str(), "w");
+  auto* tif = TIFFOpen(path.c_str(), "w");
   if (tif == nullptr) {
     return false;
   }
@@ -106,10 +106,10 @@ bool writeTiff16(std::string const& path, Layout16 const& layout, std::vector<st
   TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
   TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, 1);
   if (layout.associatedAlpha) {
-    const std::uint16_t extraSample = EXTRASAMPLE_ASSOCALPHA;
+    auto const extraSample = std::uint16_t{EXTRASAMPLE_ASSOCALPHA};
     TIFFSetField(tif, TIFFTAG_EXTRASAMPLES, 1, &extraSample);
   }
-  const bool ok = TIFFWriteScanline(tif, (void*)row.data(), 0, 0) >= 0;
+  auto const ok = TIFFWriteScanline(tif, (void*)row.data(), 0, 0) >= 0;
   TIFFClose(tif);
   return ok;
 }
@@ -124,7 +124,7 @@ struct Readback {
 // samples so both depths compare against the same integers.
 Readback readBack(std::string const& path) {
   Readback result;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return result;
   }
@@ -133,13 +133,13 @@ Readback readBack(std::string const& path) {
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
   TIFFGetField(tif, TIFFTAG_BITSPERSAMPLE, &result.bitsPerSample);
 
-  std::vector<unsigned char> scanline((std::size_t)TIFFScanlineSize(tif));
+  auto scanline = std::vector<unsigned char>((std::size_t)TIFFScanlineSize(tif));
   result.ok = true;
-  for (std::uint32_t y = 0; y < height && result.ok; ++y) {
+  for (auto y = std::uint32_t{0}; y < height && result.ok; ++y) {
     result.ok = TIFFReadScanline(tif, scanline.data(), y, 0) >= 0;
-    for (std::size_t i = 0; i < (std::size_t)width * 3 && result.ok; ++i) {
+    for (auto i = std::size_t{0}; i < (std::size_t)width * 3 && result.ok; ++i) {
       if (result.bitsPerSample == 16) {
-        std::uint16_t sample = 0;
+        auto sample = std::uint16_t{0};
         std::memcpy(&sample, scanline.data() + i * 2, sizeof sample);
         result.samples.push_back(sample);
       } else {
@@ -158,13 +158,13 @@ void checkTexels(std::string const& name, int width, int height, std::vector<std
                  double denominator, double tol, std::string const& row) {
   gman::TextureCache cache;
   static char const* const channelName[3] = {"R", "G", "B"};
-  for (int y = 0; y < height; ++y) {
-    for (int x = 0; x < width; ++x) {
-      const GMANColor got = cache.sample(name, (RtFloat)(x + 0.5) / (RtFloat)width,
-                                         (RtFloat)(y + 0.5) / (RtFloat)height, gman::TEXTURE_CLAMP);
+  for (auto y = 0; y < height; ++y) {
+    for (auto x = 0; x < width; ++x) {
+      auto const got = cache.sample(name, (RtFloat)(x + 0.5) / (RtFloat)width, (RtFloat)(y + 0.5) / (RtFloat)height,
+                                    gman::TEXTURE_CLAMP);
       const RtFloat channel[3] = {got.getRed(), got.getGreen(), got.getBlue()};
-      for (int c = 0; c < 3; ++c) {
-        const double want = values[(std::size_t)(y * width + x) * 3 + (std::size_t)c] / denominator;
+      for (auto c = 0; c < 3; ++c) {
+        auto const want = values[(std::size_t)(y * width + x) * 3 + (std::size_t)c] / denominator;
         check(std::fabs(channel[c] - want) <= tol, row + ": texel (" + std::to_string(x) + ", " + std::to_string(y) +
                                                        ") " + channelName[c] + " got " + std::to_string(channel[c]) +
                                                        ", want " + std::to_string(want));
@@ -175,7 +175,7 @@ void checkTexels(std::string const& name, int width, int height, std::vector<std
 
 void checkReadback(std::string const& path, std::uint16_t bitsPerSample, std::vector<std::uint16_t> const& want,
                    std::string const& row) {
-  const Readback got = readBack(path);
+  auto const got = readBack(path);
   check(got.ok, row + ": " + path + " reads back");
   check(got.bitsPerSample == bitsPerSample,
         row + ": BITSPERSAMPLE is " + std::to_string(got.bitsPerSample) + ", want " + std::to_string(bitsPerSample));
@@ -194,15 +194,15 @@ template <typename Fn> std::string captureLog(std::string const& path, Fn&& fn) 
   setLogFile("/dev/null");
   setScreenOutput(true);
 
-  std::ifstream in(path, std::ios::binary);
+  auto in = std::ifstream(path, std::ios::binary);
   std::ostringstream contents;
   contents << in.rdbuf();
   return contents.str();
 }
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
-  int count = 0;
-  std::string::size_type pos = 0;
+  auto count = 0;
+  auto pos = std::string::size_type{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -211,45 +211,45 @@ int countOccurrences(std::string const& haystack, std::string const& needle) {
 }
 
 void testRgb16() {
-  const std::string name = "texture16_rgb.tif";
+  auto const name = std::string("texture16_rgb.tif");
   check(writeTiff16(name, kRgb, kRgbRow), "a: " + name + " writes");
   checkTexels(name, 2, 1, kRgbRow, 65535.0, kExactTol, "a (16-bit RGB)");
 }
 
 void testGrey16() {
-  const std::string name = "texture16_grey.tif";
+  auto const name = std::string("texture16_grey.tif");
   check(writeTiff16(name, kGrey, kGreyRow), "b: " + name + " writes");
   checkTexels(name, 2, 1, kGreyAsRgb, 65535.0, kExactTol, "b (16-bit greyscale)");
 }
 
 void testRgba16() {
-  const std::string name = "texture16_rgba.tif";
+  auto const name = std::string("texture16_rgba.tif");
   check(writeTiff16(name, kRgba, kRgbaRow), "c: " + name + " writes");
   checkTexels(name, 2, 1, kRgbRow, 65535.0, kExactTol, "c (16-bit RGB, associated alpha)");
 }
 
 void testRgb8() {
-  const std::string name = "texture16_checker.tif";
+  auto const name = std::string("texture16_checker.tif");
   check(writeCheckerTexture(name), "d: " + name + " writes");
-  const std::string log = captureLog("texture16_checker.log",
-                                     [&] { checkTexels(name, 2, 2, kChecker, 255.0, kExactTol, "d (8-bit RGB)"); });
+  auto const log = captureLog("texture16_checker.log",
+                              [&] { checkTexels(name, 2, 2, kChecker, 255.0, kExactTol, "d (8-bit RGB)"); });
   check(countOccurrences(log, kWarningPrefix) == 0, "d (8-bit RGB): no warning, log holds \"" + log + "\"");
 }
 
 void testBottomLeft16() {
-  const std::string name = "texture16_botleft.tif";
+  auto const name = std::string("texture16_botleft.tif");
   check(writeTiff16(name, kRgbBottomLeft, kRgbRow), "e: " + name + " writes");
-  const std::string log = captureLog("texture16_botleft.log", [&] {
+  auto const log = captureLog("texture16_botleft.log", [&] {
     checkTexels(name, 2, 1, kRgbRow, 65535.0, kEightBitTol, "e (16-bit RGB, bottom-left)");
   });
   check(countOccurrences(log, kWarningPrefix) == 1, "e (16-bit RGB, bottom-left): exactly one warning");
   check(countOccurrences(log, name) == 1, "e (16-bit RGB, bottom-left): the warning names " + name);
   check(countOccurrences(log, "8 bits") == 1, "e (16-bit RGB, bottom-left): the warning says 8 bits");
 
-  const std::string texture = "texture16_botleft_out.tif";
-  bool made = false;
-  const std::string makeLog = captureLog(
-      "texture16_botleft_make.log", [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp"); });
+  auto const texture = std::string("texture16_botleft_out.tif");
+  auto made = false;
+  auto const makeLog = captureLog("texture16_botleft_make.log",
+                                  [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp"); });
   check(made, "e (16-bit RGB, bottom-left): makeTexture succeeds");
   check(countOccurrences(makeLog, kWarningPrefix) == 1, "e (16-bit RGB, bottom-left): makeTexture warns once");
   check(countOccurrences(makeLog, "MakeTexture") == 1, "e (16-bit RGB, bottom-left): the warning names MakeTexture");
@@ -258,18 +258,18 @@ void testBottomLeft16() {
 }
 
 void testExtraSampleRgb16() {
-  const std::string name = "texture16_extra.tif";
-  const std::string texture = "texture16_extra_out.tif";
+  auto const name = std::string("texture16_extra.tif");
+  auto const texture = std::string("texture16_extra_out.tif");
   std::remove(texture.c_str());
   check(writeTiff16(name, kRgbExtraSample, kRgbRow), "i: " + name + " writes");
 
-  const std::string log = captureLog("texture16_extra.log", [&] {
+  auto const log = captureLog("texture16_extra.log", [&] {
     checkTexels(name, 2, 1, std::vector<std::uint16_t>(6, 0), 1.0, kExactTol, "i (16-bit RGB, extra sample)");
   });
   check(countOccurrences(log, kWarningPrefix) == 1 && countOccurrences(log, "cannot decode") == 1,
         "i (16-bit RGB, extra sample): one cannot-decode warning, log holds \"" + log + "\"");
 
-  bool made = true;
+  auto made = true;
   captureLog("texture16_extra_make.log",
              [&] { made = gman::makeTexture(name.c_str(), texture.c_str(), "clamp", "clamp"); });
   check(!made, "i (16-bit RGB, extra sample): makeTexture fails");
@@ -277,24 +277,24 @@ void testExtraSampleRgb16() {
 }
 
 void testMakeTexture16() {
-  const std::string picture = "texture16_make_in.tif";
-  const std::string texture = "texture16_make_out.tif";
+  auto const picture = std::string("texture16_make_in.tif");
+  auto const texture = std::string("texture16_make_out.tif");
   check(writeTiff16(picture, kRgb, kRgbRow), "f: " + picture + " writes");
   check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"), "f: makeTexture succeeds");
   checkReadback(texture, 16, kRgbRow, "f (makeTexture, 16-bit)");
 }
 
 void testMakeTexture8() {
-  const std::string picture = "texture16_make8_in.tif";
-  const std::string texture = "texture16_make8_out.tif";
+  auto const picture = std::string("texture16_make8_in.tif");
+  auto const texture = std::string("texture16_make8_out.tif");
   check(writeCheckerTexture(picture), "g: " + picture + " writes");
   check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"), "g: makeTexture succeeds");
   checkReadback(texture, 8, kChecker, "g (makeTexture, 8-bit)");
 }
 
 void testMakeLatLongEnvironment16() {
-  const std::string picture = "texture16_latlong_in.tif";
-  const std::string texture = "texture16_latlong_out.tif";
+  auto const picture = std::string("texture16_latlong_in.tif");
+  auto const texture = std::string("texture16_latlong_out.tif");
   check(writeTiff16(picture, kRgb, kRgbRow), "h: " + picture + " writes");
   check(gman::makeLatLongEnvironment(picture.c_str(), texture.c_str()), "h: makeLatLongEnvironment succeeds");
   checkReadback(texture, 16, kRgbRow, "h (makeLatLongEnvironment, 16-bit)");

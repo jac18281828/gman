@@ -118,7 +118,7 @@ void checkColor(const GMANColor& got, const GMANColor& want, const std::string& 
 // the shading and rasterization the render assertion also exercises. ----
 
 void testBilinearAtTexelCentres(const std::string& name) {
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
   checkColor(cache.sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP), kRed,
              "texel centre (0.25, 0.25) is the top-left texel exactly");
   checkColor(cache.sample(name, 0.75, 0.25, gman::TEXTURE_CLAMP), kGreen,
@@ -130,9 +130,9 @@ void testBilinearAtTexelCentres(const std::string& name) {
 }
 
 void testBilinearHalfway(const std::string& name) {
-  gman::TextureCache& cache = gman::textureCache();
-  const GMANColor redGreenMean((RtFloat)0.5, (RtFloat)0.5, (RtFloat)0.0);
-  const GMANColor redBlueMean((RtFloat)0.5, (RtFloat)0.0, (RtFloat)0.5);
+  auto& cache = gman::textureCache();
+  auto const redGreenMean = GMANColor((RtFloat)0.5, (RtFloat)0.5, (RtFloat)0.0);
+  auto const redBlueMean = GMANColor((RtFloat)0.5, (RtFloat)0.0, (RtFloat)0.5);
   checkColor(cache.sample(name, 0.5, 0.25, gman::TEXTURE_CLAMP), redGreenMean,
              "halfway between the top two texel centres is their mean");
   checkColor(cache.sample(name, 0.25, 0.5, gman::TEXTURE_CLAMP), redBlueMean,
@@ -140,7 +140,7 @@ void testBilinearHalfway(const std::string& name) {
 }
 
 void testTopRowConvention(const std::string& name) {
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
   checkColor(cache.sample(name, 0.25, 0.0, gman::TEXTURE_CLAMP), kRed,
              "t=0 samples the image's top row (red), not the bottom");
   checkColor(cache.sample(name, 0.25, 1.0, gman::TEXTURE_CLAMP), kBlue,
@@ -148,7 +148,7 @@ void testTopRowConvention(const std::string& name) {
 }
 
 void testWrapModes(const std::string& name) {
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
 
   checkColor(cache.sample(name, -0.5, 0.25, gman::TEXTURE_CLAMP), kRed, "clamp: s<0 holds the left edge texel");
   checkColor(cache.sample(name, 1.5, 0.25, gman::TEXTURE_CLAMP), kGreen, "clamp: s>1 holds the right edge texel");
@@ -168,7 +168,7 @@ void testWrapModes(const std::string& name) {
 void testRecordedWrapModes(const std::string& pbName, const std::string& plainName,
                            const std::string& mirrorClampName) {
   check(writeCheckerTexture(pbName, "periodic", "black"), pbName + " writes with wrap tag \"periodic,black\"");
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
 
   checkColor(cache.sample(pbName, 1.25, 0.25), kRed, "periodic,black: s=1.25 wraps periodically to red");
   checkColor(cache.sample(pbName, 0.25, 1.5), kBlack, "periodic,black: t=1.5 is black outside the image");
@@ -194,17 +194,17 @@ void testShadeopUsesRecordedWrapModes(const std::string& pbName) {
 }
 
 void testMissingFile() {
-  GMANColor c = gman::textureCache().sample("texture_test_missing_9f3ab2.tif", 0.5, 0.5, gman::TEXTURE_CLAMP);
+  auto c = gman::textureCache().sample("texture_test_missing_9f3ab2.tif", 0.5, 0.5, gman::TEXTURE_CLAMP);
   checkColor(c, kBlack, "a name that cannot be decoded returns opaque black");
 }
 
 void testSecondLookupReadsNoFile(const std::string& name) {
   check(writeCheckerTexture(name), name + " writes");
-  GMANColor before = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
+  auto before = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
   checkColor(before, kRed, "first lookup decodes the file");
 
   check(std::remove(name.c_str()) == 0, name + " deletes");
-  GMANColor after = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
+  auto after = gman::textureCache().sample(name, 0.25, 0.25, gman::TEXTURE_CLAMP);
   checkColor(after, kRed,
              "second lookup after deleting the file still reads red: the "
              "cache, not a second decode");
@@ -224,7 +224,7 @@ struct Image {
 
 Image readTIFF(const std::string& path) {
   Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
@@ -245,7 +245,7 @@ struct Quadrant {
 // texture.rib and maketexture_wrap.rib share this checker, this camera and
 // this ambientlight, so both read back the same four quadrant colours.
 void checkQuadrants(const Image& img) {
-  const RtFloat kAmbient = (RtFloat)0.3;
+  auto const kAmbient = (RtFloat)0.3;
   const Quadrant quadrants[4] = {
       {90, 110, "top-left (red)",
        GMANColor(kRed.getRed() * kAmbient, kRed.getGreen() * kAmbient, kRed.getBlue() * kAmbient)},
@@ -257,11 +257,11 @@ void checkQuadrants(const Image& img) {
        GMANColor(kWhite.getRed() * kAmbient, kWhite.getGreen() * kAmbient, kWhite.getBlue() * kAmbient)},
   };
 
-  for (const Quadrant& q : quadrants) {
-    uint32_t p = img.at(q.x, q.y);
-    double expectedR = (double)q.expected.getRed() * 255.0;
-    double expectedG = (double)q.expected.getGreen() * 255.0;
-    double expectedB = (double)q.expected.getBlue() * 255.0;
+  for (auto const& q : quadrants) {
+    auto p = img.at(q.x, q.y);
+    auto expectedR = (double)q.expected.getRed() * 255.0;
+    auto expectedG = (double)q.expected.getGreen() * 255.0;
+    auto expectedB = (double)q.expected.getBlue() * 255.0;
     check(std::fabs((double)TIFFGetR(p) - expectedR) <= kColorTol,
           std::string("quadrant ") + q.label + " red matches (got " + std::to_string(TIFFGetR(p)) + ", expected " +
               std::to_string(expectedR) + ")");
@@ -277,10 +277,10 @@ void checkQuadrants(const Image& img) {
 void testRenderedQuadrants(const std::string& gman, const std::string& ribDir) {
   check(writeCheckerTexture("checker_texture.tif"), "checker_texture.tif writes into the render's working directory");
 
-  const std::string rib = ribDir + "/texture.rib";
+  auto const rib = ribDir + "/texture.rib";
   check(runGman(gman, rib) == 0, "texture.rib renders");
 
-  Image img = readTIFF("texture.tif");
+  auto img = readTIFF("texture.tif");
   check(img.ok, "texture.tif reads back");
   if (!img.ok) {
     return;
@@ -291,7 +291,7 @@ void testRenderedQuadrants(const std::string& gman, const std::string& ribDir) {
 // ---- the writer: gman::makeTexture (commit 2) ----
 
 std::string readAsciiTag(const std::string& path, ttag_t tag) {
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return std::string();
   }
@@ -316,7 +316,7 @@ void testMakeTextureWriter(const std::string& picture, const std::string& textur
   check(readAsciiTag(texture, TIFFTAG_PIXAR_TEXTUREFORMAT) == "Plain Texture",
         texture + "'s TIFFTAG_PIXAR_TEXTUREFORMAT is \"Plain Texture\"");
 
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
   checkColor(cache.sample(texture, 0.25, 0.25), kRed, "made texture: texel centre (0.25, 0.25) is red");
   checkColor(cache.sample(texture, 0.75, 0.25), kGreen, "made texture: texel centre (0.75, 0.25) is green");
   checkColor(cache.sample(texture, 0.25, 0.75), kBlue, "made texture: texel centre (0.25, 0.75) is blue");
@@ -327,7 +327,7 @@ void testMakeTextureWriter(const std::string& picture, const std::string& textur
 
 void testMakeTextureEviction(const std::string& picture, const std::string& texture) {
   std::remove(texture.c_str());
-  gman::TextureCache& cache = gman::textureCache();
+  auto& cache = gman::textureCache();
 
   check(gman::makeTexture(picture.c_str(), texture.c_str(), "clamp", "clamp"),
         "gman::makeTexture(\"clamp\", \"clamp\") returns true");
@@ -341,13 +341,13 @@ void testMakeTextureEviction(const std::string& picture, const std::string& text
 }
 
 void testMakeTextureFailures(const std::string& picture) {
-  const std::string badWrap = "made_bad_wrap.tex";
+  auto const badWrap = std::string("made_bad_wrap.tex");
   std::remove(badWrap.c_str());
   check(!gman::makeTexture(picture.c_str(), badWrap.c_str(), "mirror", "black"),
         "gman::makeTexture with an unknown wrap name returns false");
   check(!fileExists(badWrap), badWrap + " is not written");
 
-  const std::string missingPictureTarget = "made_missing_picture.tex";
+  auto const missingPictureTarget = std::string("made_missing_picture.tex");
   std::remove(missingPictureTarget.c_str());
   check(!gman::makeTexture("texture_test_missing_9f3ab2.tif", missingPictureTarget.c_str(), "clamp", "clamp"),
         "gman::makeTexture with a picture that does not exist returns false");
@@ -364,13 +364,13 @@ void testMadeTextureRenders(const std::string& gman, const std::string& ribDir) 
         "checker_texture.tif writes for maketexture_wrap.rib's MakeTexture");
   std::remove("checker_made.tex");
 
-  const std::string rib = ribDir + "/maketexture_wrap.rib";
+  auto const rib = ribDir + "/maketexture_wrap.rib";
   check(runGman(gman, rib) == 0, "maketexture_wrap.rib renders");
 
   check(readAsciiTag("checker_made.tex", TIFFTAG_PIXAR_WRAPMODES) == "periodic,black",
         "checker_made.tex's TIFFTAG_PIXAR_WRAPMODES is \"periodic,black\"");
 
-  Image img = readTIFF("maketexture_wrap.tif");
+  auto img = readTIFF("maketexture_wrap.tif");
   check(img.ok, "maketexture_wrap.tif reads back");
   if (!img.ok) {
     return;
@@ -385,8 +385,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  auto const gman = std::string(argv[1]);
+  auto const ribDir = std::string(argv[2]);
 
   check(writeCheckerTexture("checker_direct.tif"), "checker_direct.tif writes for the direct cache assertions");
   testBilinearAtTexelCentres("checker_direct.tif");

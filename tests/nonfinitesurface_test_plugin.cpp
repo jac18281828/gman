@@ -54,7 +54,7 @@ public:
 private:
   static GMANColor extremeOpacity(RtFloat u, RtFloat v) {
     constexpr RtFloat kMagnitude = 3e38f;
-    RtFloat value = kMagnitude;
+    auto value = kMagnitude;
     if ((std::lround(u * 16) + std::lround(v * 16)) % 2 != 0) {
       value = -kMagnitude;
     }

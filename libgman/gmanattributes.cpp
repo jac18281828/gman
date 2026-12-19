@@ -63,7 +63,7 @@ GMANAttributes::GMANAttributes()
     : atmosphere(NULL), interior(NULL), exterior(NULL), displacement(NULL)
 
 { // Shading attributes
-  for (int i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < NCOMPS; i++) {
     color[i] = 1.0;
     opacity[i] = 1.0;
   }
@@ -85,12 +85,12 @@ GMANAttributes::GMANAttributes()
 GMANAttributes::~GMANAttributes() = default;
 
 RtVoid GMANAttributes::setColor(RtColor c) {
-  for (int i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < NCOMPS; i++) {
     color[i] = c[i];
   }
 }
 RtVoid GMANAttributes::setOpacity(RtColor o) {
-  for (int i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < NCOMPS; i++) {
     opacity[i] = o[i];
   }
 }
@@ -181,9 +181,9 @@ RtVoid GMANAttributes::toggleOrientation() {
 RtVoid GMANAttributes::setSides(RtInt n) { sides = n; }
 RtVoid GMANAttributes::setTrimCurves(GMANTrimCurve const& tc) { trimCurves = tc; }
 RtVoid GMANAttributes::setUVBasis(RtBasis uu, RtInt uustep, RtBasis vv, RtInt vvstep) {
-  GMANMatrix4 uuBas(uu);
+  auto uuBas = GMANMatrix4(uu);
 
-  GMANMatrix4 vvBas(vv);
+  auto vvBas = GMANMatrix4(vv);
 
   uvBasis = GMANBasis(uuBas, uustep, vvBas, vvstep);
 }
@@ -196,9 +196,9 @@ RtVoid GMANAttributes::clearObjectFlag() { objectFlag = false; }
 namespace gman {
 
 GMANTextureCoordinates resolveParametricCorners(GMANParameterList const& pl, GMANAttributes const& attr) {
-  GMANTextureCoordinates corners = attr.getTextureCoordinates();
+  auto corners = attr.getTextureCoordinates();
 
-  std::span<RtFloat const> const st = pl.floats(RI_ST);
+  auto const st = pl.floats(RI_ST);
   if (st.size() >= 8) {
     corners.s1 = st[0];
     corners.t1 = st[1];
@@ -209,14 +209,14 @@ GMANTextureCoordinates resolveParametricCorners(GMANParameterList const& pl, GMA
     corners.s4 = st[6];
     corners.t4 = st[7];
   }
-  std::span<RtFloat const> const s = pl.floats(RI_S);
+  auto const s = pl.floats(RI_S);
   if (s.size() >= 4) {
     corners.s1 = s[0];
     corners.s2 = s[1];
     corners.s3 = s[2];
     corners.s4 = s[3];
   }
-  std::span<RtFloat const> const t = pl.floats(RI_T);
+  auto const t = pl.floats(RI_T);
   if (t.size() >= 4) {
     corners.t1 = t[0];
     corners.t2 = t[1];
