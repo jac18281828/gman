@@ -616,5 +616,5 @@ int main() {
   checkPdfMixesAtFresnelWeight();
   checkSampleDrawsLambertAtFresnelWeight();
   checkDeltaDrawReportsFresnelWeightedProbability();
-  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it, conserves energy");
+  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it and conserves energy");
 }
