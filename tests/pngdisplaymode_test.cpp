@@ -69,14 +69,14 @@ struct DecodedPNG {
 };
 
 DecodedPNG readPNG(char const* path) {
-  DecodedPNG img;
-  std::FILE* fp = std::fopen(path, "rb");
+  auto img = DecodedPNG{};
+  auto* fp = std::fopen(path, "rb");
   if (fp == nullptr) {
     return img;
   }
 
-  png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
-  png_infop info_ptr = png_create_info_struct(png_ptr);
+  auto png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+  auto info_ptr = png_create_info_struct(png_ptr);
   if (setjmp(png_jmpbuf(png_ptr))) {
     png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
     std::fclose(fp);
@@ -86,14 +86,14 @@ DecodedPNG readPNG(char const* path) {
   png_init_io(png_ptr, fp);
   png_read_info(png_ptr, info_ptr);
 
-  int bitDepth = 0;
+  auto bitDepth = 0;
   png_get_IHDR(png_ptr, info_ptr, &img.width, &img.height, &bitDepth, &img.colorType, nullptr, nullptr, nullptr);
   png_read_update_info(png_ptr, info_ptr);
   img.rowbytes = png_get_rowbytes(png_ptr, info_ptr);
 
-  std::vector<png_byte> buffer((std::size_t)img.rowbytes * img.height);
-  std::vector<png_bytep> rows(img.height);
-  for (png_uint_32 y = 0; y < img.height; ++y) {
+  auto buffer = std::vector<png_byte>((std::size_t)img.rowbytes * img.height);
+  auto rows = std::vector<png_bytep>(img.height);
+  for (auto y = png_uint_32{0}; y < img.height; ++y) {
     rows[y] = buffer.data() + y * img.rowbytes;
   }
   png_read_image(png_ptr, rows.data());
@@ -106,11 +106,11 @@ DecodedPNG readPNG(char const* path) {
 }
 
 void checkRGB() {
-  char const* path = "rgb.png";
-  gman::OutputPNG output(path, 2, 2);
+  auto const* path = "rgb.png";
+  auto output = gman::OutputPNG(path, 2, 2);
   output.save(GMANOutput::RGB, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
 
-  DecodedPNG const img = readPNG(path);
+  auto const img = readPNG(path);
   check(img.ok, "rgb: file opens and decodes");
   if (!img.ok) {
     return;
@@ -120,12 +120,12 @@ void checkRGB() {
 }
 
 void checkRGBAZ() {
-  char const* path = "rgbaz.png";
-  gman::OutputPNG output(path, 2, 2);
+  auto const* path = "rgbaz.png";
+  auto output = gman::OutputPNG(path, 2, 2);
   output.setAlpha(0, 0, kPartialAlpha);
   output.save(GMANOutput::RGBAZ, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
 
-  DecodedPNG const img = readPNG(path);
+  auto const img = readPNG(path);
   check(img.ok, "rgbaz: file opens and decodes");
   if (!img.ok) {
     return;
@@ -133,19 +133,19 @@ void checkRGBAZ() {
   check(img.colorType == PNG_COLOR_TYPE_RGB_ALPHA, "rgbaz: color type carries RGB plus alpha");
   check(img.rowbytes == img.width * 4, "rgbaz: exactly 4 samples per pixel");
 
-  unsigned char const actual = img.pixels[3];
+  auto const actual = img.pixels[3];
   check(actual == kExpectedCoverageByte, "rgbaz: alpha byte matches the hand-computed coverage (expected " +
                                              std::to_string((int)kExpectedCoverageByte) + ", got " +
                                              std::to_string((int)actual) + ")");
 }
 
 void checkA() {
-  char const* path = "a.png";
-  gman::OutputPNG output(path, 2, 2);
+  auto const* path = "a.png";
+  auto output = gman::OutputPNG(path, 2, 2);
   output.setAlpha(0, 0, kPartialAlpha);
   output.save(GMANOutput::A, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
 
-  DecodedPNG const img = readPNG(path);
+  auto const img = readPNG(path);
   check(img.ok, "a: file opens and decodes");
   if (!img.ok) {
     return;
@@ -153,7 +153,7 @@ void checkA() {
   check(img.colorType == PNG_COLOR_TYPE_GRAY, "a: no RGB channel present in the decoded file");
   check(img.rowbytes == img.width * 1, "a: exactly 1 sample per pixel");
 
-  unsigned char const actual = img.pixels[0];
+  auto const actual = img.pixels[0];
   check(actual == kExpectedCoverageByte, "a: sole sample matches the hand-computed coverage (expected " +
                                              std::to_string((int)kExpectedCoverageByte) + ", got " +
                                              std::to_string((int)actual) + ")");
@@ -176,45 +176,45 @@ GMANColor const kPixelColor(0.2f, 0.3f, 0.4f);
 double const kPixelRed = kPixelColor.getRed(), kPixelGreen = kPixelColor.getGreen(), kPixelBlue = kPixelColor.getBlue();
 
 void checkPixel(PixelCase const& c, double red, double green, double blue) {
-  std::string const path = "straight_" + c.name + ".png";
-  gman::OutputPNG output(path.c_str(), 2, 2);
+  auto const path = "straight_" + c.name + ".png";
+  auto output = gman::OutputPNG(path.c_str(), 2, 2);
   output.setPixel(0, 0, c.color);
   output.setAlpha(0, 0, c.alpha);
   output.save(c.mode, 1.0f, c.gamma, GMANQuantize{255, 0, 255, 0});
 
-  DecodedPNG const img = readPNG(path.c_str());
+  auto const img = readPNG(path.c_str());
   check(img.ok, c.name + ": file opens and decodes");
   if (!img.ok) {
     return;
   }
-  bool const hasAlpha = c.mode != GMANOutput::RGB;
+  auto const hasAlpha = c.mode != GMANOutput::RGB;
   check(img.rowbytes == img.width * (hasAlpha ? 4u : 3u),
         c.name + ": " + (hasAlpha ? "4" : "3") + " samples per pixel");
 
   double const linear[3] = {red, green, blue};
   char const* const channelNames[3] = {"red", "green", "blue"};
-  for (int channel = 0; channel < 3; ++channel) {
-    int const expected = predictedByte(std::pow(linear[channel], 1.0 / c.gamma));
-    int const actual = img.pixels[static_cast<std::size_t>(channel)];
+  for (auto channel = 0; channel < 3; ++channel) {
+    auto const expected = int{predictedByte(std::pow(linear[channel], 1.0 / c.gamma))};
+    auto const actual = int{img.pixels[static_cast<std::size_t>(channel)]};
     check(std::abs(actual - expected) <= 1, c.name + ": " + channelNames[channel] + " byte (expected " +
                                                 std::to_string(expected) + ", got " + std::to_string(actual) + ")");
   }
   if (hasAlpha) {
-    int const expected = predictedByte(c.coverage);
-    int const actual = img.pixels[3];
+    auto const expected = int{predictedByte(c.coverage)};
+    auto const actual = int{img.pixels[3]};
     check(std::abs(actual - expected) <= 1,
           c.name + ": alpha byte (expected " + std::to_string(expected) + ", got " + std::to_string(actual) + ")");
   }
 }
 
 void checkStraightPartial() {
-  double const coverage = 0.5;
+  constexpr double coverage = 0.5;
   checkPixel({"straight-partial", GMANOutput::RGBA, 1.0f, kPixelColor, kPartialAlpha, coverage}, kPixelRed / coverage,
              kPixelGreen / coverage, kPixelBlue / coverage);
 }
 
 void checkStraightGamma() {
-  double const coverage = 0.5;
+  constexpr double coverage = 0.5;
   checkPixel({"straight-gamma", GMANOutput::RGBA, 2.2f, kPixelColor, kPartialAlpha, coverage}, kPixelRed / coverage,
              kPixelGreen / coverage, kPixelBlue / coverage);
 }
@@ -225,37 +225,37 @@ void checkRGBStaysPremultiplied() {
 }
 
 void checkOpaqueKeepsColor() {
-  GMANAlpha const opaque(1.0f, 1.0f, 1.0f);
+  auto const opaque = GMANAlpha(1.0f, 1.0f, 1.0f);
   checkPixel({"opaque", GMANOutput::RGBA, 1.0f, kPixelColor, opaque, 1.0}, kPixelRed, kPixelGreen, kPixelBlue);
 }
 
 void checkZeroKeepsColor() {
-  GMANAlpha const none(0.0f, 0.0f, 0.0f);
+  auto const none = GMANAlpha(0.0f, 0.0f, 0.0f);
   checkPixel({"zero", GMANOutput::RGBA, 1.0f, kPixelColor, none, 0.0}, kPixelRed, kPixelGreen, kPixelBlue);
 }
 
 void checkOvershootKeepsColor() {
-  GMANColor const color(0.6f, 0.6f, 0.6f);
-  GMANAlpha const over(1.2f, 1.2f, 1.2f);
+  auto const color = GMANColor(0.6f, 0.6f, 0.6f);
+  auto const over = GMANAlpha(1.2f, 1.2f, 1.2f);
   checkPixel({"overshoot", GMANOutput::RGBA, 1.0f, color, over, 1.0}, 0.6, 0.6, 0.6);
 }
 
 void checkStraightClamps() {
-  GMANColor const color(0.4f, 0.4f, 0.4f);
-  GMANAlpha const quarter(0.25f, 0.25f, 0.25f);
-  double const coverage = 0.25;
+  auto const color = GMANColor(0.4f, 0.4f, 0.4f);
+  auto const quarter = GMANAlpha(0.25f, 0.25f, 0.25f);
+  constexpr double coverage = 0.25;
   checkPixel({"clamp", GMANOutput::RGBA, 1.0f, color, quarter, coverage}, 0.4 / coverage, 0.4 / coverage,
              0.4 / coverage);
 }
 
 void checkNegativeKeepsColor() {
-  GMANAlpha const negative(-0.5f, -0.5f, -0.5f);
+  auto const negative = GMANAlpha(-0.5f, -0.5f, -0.5f);
   checkPixel({"negative", GMANOutput::RGBA, 1.0f, kPixelColor, negative, 0.0}, kPixelRed, kPixelGreen, kPixelBlue);
 }
 
 void checkNaNKeepsColor() {
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  GMANAlpha const notANumber(nan, nan, nan);
+  auto const nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  auto const notANumber = GMANAlpha(nan, nan, nan);
   checkPixel({"nan", GMANOutput::RGBA, 1.0f, kPixelColor, notANumber, 0.0}, kPixelRed, kPixelGreen, kPixelBlue);
 }
 

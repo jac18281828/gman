@@ -37,52 +37,52 @@ extern "C" {
 namespace {
 
 void checkRGBFile(char const* path) {
-  gman::OutputTIFF output(path, 2, 2);
+  auto output = gman::OutputTIFF(path, 2, 2);
   output.save(GMANOutput::RGB, 1.0, 1.0, GMANQuantize{255, 0, 255, 0.5});
 
-  TIFF* tif = TIFFOpen(path, "r");
+  auto* tif = TIFFOpen(path, "r");
   check(tif != nullptr, "rgb: file opens");
   if (tif == nullptr) {
     return;
   }
 
-  uint16_t samplesPerPixel = 0;
+  auto samplesPerPixel = uint16_t{0};
   TIFFGetField(tif, TIFFTAG_SAMPLESPERPIXEL, &samplesPerPixel);
   check(samplesPerPixel == 3, "rgb: SamplesPerPixel is 3");
 
-  uint16_t photometric = 0;
+  auto photometric = uint16_t{0};
   TIFFGetField(tif, TIFFTAG_PHOTOMETRIC, &photometric);
   check(photometric == PHOTOMETRIC_RGB, "rgb: Photometric is RGB");
 
-  uint16_t extraCount = 0;
-  uint16_t* extraTypes = nullptr;
-  const int hasExtra = TIFFGetField(tif, TIFFTAG_EXTRASAMPLES, &extraCount, &extraTypes);
+  auto extraCount = uint16_t{0};
+  auto* extraTypes = static_cast<uint16_t*>(nullptr);
+  const auto hasExtra = TIFFGetField(tif, TIFFTAG_EXTRASAMPLES, &extraCount, &extraTypes);
   check(!hasExtra, "rgb: no ExtraSamples tag");
 
   TIFFClose(tif);
 }
 
 void checkRGBAFile(char const* path) {
-  gman::OutputTIFF output(path, 2, 2);
+  auto output = gman::OutputTIFF(path, 2, 2);
   output.save(GMANOutput::RGBA, 1.0, 1.0, GMANQuantize{255, 0, 255, 0.5});
 
-  TIFF* tif = TIFFOpen(path, "r");
+  auto* tif = TIFFOpen(path, "r");
   check(tif != nullptr, "rgba: file opens");
   if (tif == nullptr) {
     return;
   }
 
-  uint16_t samplesPerPixel = 0;
+  auto samplesPerPixel = uint16_t{0};
   TIFFGetField(tif, TIFFTAG_SAMPLESPERPIXEL, &samplesPerPixel);
   check(samplesPerPixel == 4, "rgba: SamplesPerPixel is 4");
 
-  uint16_t photometric = 0;
+  auto photometric = uint16_t{0};
   TIFFGetField(tif, TIFFTAG_PHOTOMETRIC, &photometric);
   check(photometric == PHOTOMETRIC_RGB, "rgba: Photometric is RGB");
 
-  uint16_t extraCount = 0;
-  uint16_t* extraTypes = nullptr;
-  const int hasExtra = TIFFGetField(tif, TIFFTAG_EXTRASAMPLES, &extraCount, &extraTypes);
+  auto extraCount = uint16_t{0};
+  auto* extraTypes = static_cast<uint16_t*>(nullptr);
+  const auto hasExtra = TIFFGetField(tif, TIFFTAG_EXTRASAMPLES, &extraCount, &extraTypes);
   check(hasExtra != 0, "rgba: ExtraSamples tag is present");
   check(extraCount == 1, "rgba: ExtraSamples names exactly one sample");
   check(hasExtra != 0 && extraCount == 1 && extraTypes[0] == EXTRASAMPLE_ASSOCALPHA,

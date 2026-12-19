@@ -87,8 +87,8 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
 
   auto* jpegFile = fopen(outputName.c_str(), "wb");
   if (jpegFile) {
-    struct jpeg_compress_struct cinfo; // jpeg compression params
-    JPEGErrorManager jerr;             // error handler
+    auto cinfo = jpeg_compress_struct{}; // jpeg compression params
+    auto jerr = JPEGErrorManager{};      // error handler
 
     /* 3 color samples per pixel */
     auto row = std::vector<JSAMPLE>(xres * 3);

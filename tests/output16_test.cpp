@@ -82,7 +82,7 @@ const std::array<Pixel, kPixels> kPixelTable = {{
 constexpr int kPartialPixel = 4;
 
 template <typename Output> void fill(Output& output) {
-  for (int i = 0; i < kPixels; ++i) {
+  for (auto i = 0; i < kPixels; ++i) {
     const auto x = i % kWidth;
     const auto y = i / kWidth;
     output.setPixel(x, y, kPixelTable[static_cast<std::size_t>(i)].colour);
@@ -103,9 +103,9 @@ std::vector<unsigned char> readFile(std::string const& path) {
   if (file == nullptr) {
     return {};
   }
-  std::vector<unsigned char> bytes;
-  std::array<unsigned char, 4096> chunk{};
-  std::size_t got = 0;
+  auto bytes = std::vector<unsigned char>();
+  auto chunk = std::array<unsigned char, 4096>{};
+  auto got = std::size_t{0};
   while ((got = std::fread(chunk.data(), 1, chunk.size(), file)) > 0) {
     bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(got));
   }
@@ -122,9 +122,9 @@ struct PNMFile {
 };
 
 PNMFile readPNM(std::string const& path) {
-  PNMFile pnm;
+  auto pnm = PNMFile{};
   const auto bytes = readFile(path);
-  std::vector<std::string> lines;
+  auto lines = std::vector<std::string>();
   auto at = bytes.begin();
   while (lines.size() < 3) {
     const auto eol = std::find(at, bytes.end(), static_cast<unsigned char>('\n'));
@@ -156,9 +156,9 @@ void checkPNMSamples(std::string const& label, PNMFile const& pnm, int max, std:
   if (pnm.samples.size() != 3 * kPixels * bytesPerSample) {
     return;
   }
-  for (int i = 0; i < kPixels; ++i) {
+  for (auto i = 0; i < kPixels; ++i) {
     const auto colour = colourOf(kPixelTable[static_cast<std::size_t>(i)]);
-    for (std::size_t channel = 0; channel < 3; ++channel) {
+    for (auto channel = std::size_t{0}; channel < 3; ++channel) {
       const auto index = 3 * static_cast<std::size_t>(i) + channel;
       const auto expected = expectedSample(colour[channel], max);
       const auto actual = sampleAt(pnm.samples, index, bytesPerSample);
@@ -170,13 +170,13 @@ void checkPNMSamples(std::string const& label, PNMFile const& pnm, int max, std:
 }
 
 void savePNM(std::string const& path, GMANQuantize const& request) {
-  gman::OutputPNM output(path.c_str(), kWidth, kHeight);
+  auto output = gman::OutputPNM(path.c_str(), kWidth, kHeight);
   fill(output);
   output.save(GMANOutput::RGB, 1.0f, 1.0f, request);
 }
 
 void checkPNM16() {
-  const std::string path = "output16.pnm";
+  const auto path = std::string("output16.pnm");
   savePNM(path, GMANQuantize{65535, 0, 65535, 0});
   const auto pnm = readPNM(path);
   check(pnm.ok, "pnm 65535: file reads back");
@@ -193,7 +193,7 @@ void checkPNM16() {
 }
 
 void checkPNMOddMax() {
-  const std::string path = "output16_1000.pnm";
+  const auto path = std::string("output16_1000.pnm");
   savePNM(path, GMANQuantize{1000, 0, 1000, 0});
   const auto pnm = readPNM(path);
   check(pnm.ok, "pnm 1000: file reads back");
@@ -205,7 +205,7 @@ void checkPNMOddMax() {
 }
 
 void checkPNM256() {
-  const std::string path = "output16_256.pnm";
+  const auto path = std::string("output16_256.pnm");
   savePNM(path, GMANQuantize{256, 0, 256, 0});
   const auto pnm = readPNM(path);
   check(pnm.ok, "pnm 256: file reads back");
@@ -222,7 +222,7 @@ void checkPNM256() {
 }
 
 void checkPNM8() {
-  const std::string path = "output8.pnm";
+  const auto path = std::string("output8.pnm");
   savePNM(path, GMANQuantize{255, 0, 255, 0});
   const auto pnm = readPNM(path);
   check(pnm.ok, "pnm 255: file reads back");
@@ -234,7 +234,7 @@ void checkPNM8() {
 }
 
 void checkRefusal(std::string const& label, std::string const& expectedMessage, auto const& save) {
-  bool threw = false;
+  auto threw = false;
   try {
     save();
   } catch (GMANError const& error) {
@@ -265,13 +265,13 @@ struct PNGFile {
 };
 
 PNGFile readPNG(std::string const& path) {
-  PNGFile png;
+  auto png = PNGFile{};
   const auto file = std::fopen(path.c_str(), "rb");
   if (file == nullptr) {
     return png;
   }
-  png_structp reader = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
-  png_infop info = png_create_info_struct(reader);
+  auto reader = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+  auto info = png_create_info_struct(reader);
   if (setjmp(png_jmpbuf(reader))) {
     png_destroy_read_struct(&reader, &info, nullptr);
     std::fclose(file);
@@ -284,8 +284,8 @@ PNGFile readPNG(std::string const& path) {
   png.rowBytes = static_cast<png_uint_32>(png_get_rowbytes(reader, info));
 
   png.bytes.resize(static_cast<std::size_t>(png.rowBytes) * png.height);
-  std::vector<png_bytep> rows(png.height);
-  for (png_uint_32 y = 0; y < png.height; ++y) {
+  auto rows = std::vector<png_bytep>(png.height);
+  for (auto y = png_uint_32{0}; y < png.height; ++y) {
     rows[y] = png.bytes.data() + static_cast<std::size_t>(y) * png.rowBytes;
   }
   png_read_image(reader, rows.data());
@@ -297,10 +297,10 @@ PNGFile readPNG(std::string const& path) {
 
 std::vector<double> expectedValues(GMANOutput::DisplayMode mode, Pixel const& pixel) {
   const auto straight = mode != GMANOutput::RGB;
-  std::vector<double> values;
+  auto values = std::vector<double>();
   if (mode != GMANOutput::A) {
-    std::array<double, 3> colour = colourOf(pixel);
-    for (double const channel : colour) {
+    auto colour = colourOf(pixel);
+    for (auto const channel : colour) {
       const auto divides = straight && pixel.coverage > 0 && pixel.coverage < 1;
       values.push_back(divides ? channel / pixel.coverage : channel);
     }
@@ -314,7 +314,7 @@ std::vector<double> expectedValues(GMANOutput::DisplayMode mode, Pixel const& pi
 void checkPNGMode(std::string const& name, GMANOutput::DisplayMode mode, int colourType, int channels) {
   const auto label = "png 65535 " + name;
   const auto path = "output16_" + name + ".png";
-  gman::OutputPNG output(path.c_str(), kWidth, kHeight);
+  auto output = gman::OutputPNG(path.c_str(), kWidth, kHeight);
   fill(output);
   output.save(mode, 1.0f, 1.0f, GMANQuantize{65535, 0, 65535, 0});
 
@@ -333,11 +333,11 @@ void checkPNGMode(std::string const& name, GMANOutput::DisplayMode mode, int col
   if (png.bitDepth != 16 || png.channels != channels) {
     return;
   }
-  for (int i = 0; i < kPixels; ++i) {
+  for (auto i = 0; i < kPixels; ++i) {
     const auto values = expectedValues(mode, kPixelTable[static_cast<std::size_t>(i)]);
     const auto row = static_cast<std::size_t>(i / kWidth);
     const auto column = static_cast<std::size_t>(i % kWidth);
-    for (std::size_t channel = 0; channel < values.size(); ++channel) {
+    for (auto channel = std::size_t{0}; channel < values.size(); ++channel) {
       const auto offset = row * png.rowBytes + (column * values.size() + channel) * 2;
       const auto actual = static_cast<std::uint32_t>(png.bytes[offset]) << 8 | png.bytes[offset + 1];
       const auto expected = expectedSample(values[channel], 65535);
@@ -349,8 +349,8 @@ void checkPNGMode(std::string const& name, GMANOutput::DisplayMode mode, int col
 }
 
 void checkPNGPartialCoverage() {
-  const std::string path = "output16_partial.png";
-  gman::OutputPNG output(path.c_str(), kWidth, kHeight);
+  const auto path = std::string("output16_partial.png");
+  auto output = gman::OutputPNG(path.c_str(), kWidth, kHeight);
   fill(output);
   output.save(GMANOutput::RGBA, 1.0f, 1.0f, GMANQuantize{65535, 0, 65535, 0});
 
@@ -360,15 +360,15 @@ void checkPNGPartialCoverage() {
     return;
   }
   auto const& pixel = kPixelTable[kPartialPixel];
-  const std::size_t row = kPartialPixel / kWidth;
-  const std::size_t column = kPartialPixel % kWidth;
+  const auto row = std::size_t{kPartialPixel / kWidth};
+  const auto column = std::size_t{kPartialPixel % kWidth};
   const auto offset = row * png.rowBytes + column * 4 * 2;
   const auto word = [&png, offset](std::size_t channel) {
     return static_cast<std::uint32_t>(png.bytes[offset + 2 * channel]) << 8 | png.bytes[offset + 2 * channel + 1];
   };
   check(word(3) == 32768, "png partial: alpha at coverage 0.5 reads 32768 (got " + std::to_string(word(3)) + ")");
   const auto colour = colourOf(pixel);
-  for (std::size_t channel = 0; channel < 3; ++channel) {
+  for (auto channel = std::size_t{0}; channel < 3; ++channel) {
     const auto expected = expectedSample(colour[channel] / pixel.coverage, 65535);
     check(word(channel) == expected, "png partial: colour " + std::to_string(channel) + " divided by coverage reads " +
                                          std::to_string(word(channel)) + " (expected " + std::to_string(expected) +
@@ -377,8 +377,8 @@ void checkPNGPartialCoverage() {
 }
 
 void checkPNG8() {
-  const std::string path = "output8.png";
-  gman::OutputPNG output(path.c_str(), kWidth, kHeight);
+  const auto path = std::string("output8.png");
+  auto output = gman::OutputPNG(path.c_str(), kWidth, kHeight);
   fill(output);
   output.save(GMANOutput::RGB, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0});
 
@@ -393,7 +393,7 @@ void checkPNG8() {
 
 void checkPNGRefusal() {
   checkRefusal("png 65536", "PNG writes 16-bit samples; Quantize max 65536 cannot be honoured", [] {
-    gman::OutputPNG output("output16_refused.png", kWidth, kHeight);
+    auto output = gman::OutputPNG("output16_refused.png", kWidth, kHeight);
     fill(output);
     output.save(GMANOutput::RGB, 1.0f, 1.0f, GMANQuantize{65536, 0, 65536, 0});
   });

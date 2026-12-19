@@ -64,9 +64,9 @@ ChannelRange channelRange(GMANOutput::DisplayMode mode) {
 }
 
 std::vector<float> interleaved(std::vector<float> const& samples, ChannelRange range, std::size_t pixels) {
-  std::vector<float> kept(range.count * pixels);
-  for (std::size_t pixel = 0; pixel < pixels; ++pixel) {
-    for (std::size_t channel = 0; channel < range.count; ++channel) {
+  auto kept = std::vector<float>(range.count * pixels);
+  for (auto pixel = std::size_t{0}; pixel < pixels; ++pixel) {
+    for (auto channel = std::size_t{0}; channel < range.count; ++channel) {
       kept[range.count * pixel + channel] = samples[4 * pixel + range.first + channel];
     }
   }
@@ -75,29 +75,29 @@ std::vector<float> interleaved(std::vector<float> const& samples, ChannelRange r
 
 void writeEXR(std::string const& outputName, int xres, int yres, GMANOutput::DisplayMode mode,
               std::vector<float> const& samples) {
-  ChannelRange const range = channelRange(mode);
-  std::size_t const width = static_cast<std::size_t>(xres);
-  std::vector<float> kept = interleaved(samples, range, width * static_cast<std::size_t>(yres));
+  auto const range = channelRange(mode);
+  auto const width = static_cast<std::size_t>(xres);
+  auto kept = interleaved(samples, range, width * static_cast<std::size_t>(yres));
 
   try {
     Imf::setGlobalThreadCount(0);
 
-    Imf::Header header(xres, yres);
-    Imf::FrameBuffer frameBuffer;
-    std::size_t const xStride = range.count * sizeof(float);
-    std::size_t const yStride = xStride * width;
-    for (std::size_t channel = 0; channel < range.count; ++channel) {
-      char const* const name = kChannelNames[range.first + channel];
+    auto header = Imf::Header(xres, yres);
+    auto frameBuffer = Imf::FrameBuffer();
+    auto const xStride = range.count * sizeof(float);
+    auto const yStride = xStride * width;
+    for (auto channel = std::size_t{0}; channel < range.count; ++channel) {
+      auto const* const name = kChannelNames[range.first + channel];
       header.channels().insert(name, Imf::Channel(Imf::FLOAT));
       frameBuffer.insert(name,
                          Imf::Slice(Imf::FLOAT, reinterpret_cast<char*>(kept.data() + channel), xStride, yStride));
     }
 
-    Imf::OutputFile file(outputName.c_str(), header);
+    auto file = Imf::OutputFile(outputName.c_str(), header);
     file.setFrameBuffer(frameBuffer);
     file.writePixels(yres);
   } catch (std::exception const& error) {
-    std::string errorMsg("Unable to write output file: ");
+    auto errorMsg = std::string("Unable to write output file: ");
     errorMsg.append(outputName);
     errorMsg.append(": ");
     errorMsg.append(error.what());

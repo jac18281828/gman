@@ -75,10 +75,10 @@ struct DecodedEXR {
 };
 
 DecodedEXR readEXR(std::string const& path) {
-  DecodedEXR image;
+  auto image = DecodedEXR{};
   try {
-    Imf::InputFile file(path.c_str());
-    Imath::Box2i const window = file.header().dataWindow();
+    auto file = Imf::InputFile(path.c_str());
+    auto const window = file.header().dataWindow();
     image.minX = window.min.x;
     image.minY = window.min.y;
     image.maxX = window.max.x;
@@ -87,16 +87,16 @@ DecodedEXR readEXR(std::string const& path) {
     image.height = window.max.y - window.min.y + 1;
     image.compression = file.header().compression();
 
-    Imf::FrameBuffer frameBuffer;
-    Imf::ChannelList const& list = file.header().channels();
+    auto frameBuffer = Imf::FrameBuffer();
+    auto const& list = file.header().channels();
     for (auto it = list.begin(); it != list.end(); ++it) {
-      std::string const name = it.name();
+      auto const name = std::string(it.name());
       image.channels.insert(name);
       if (it.channel().type != Imf::FLOAT) {
         image.nonFloatChannels.insert(name);
       }
       image.data[name].assign(static_cast<std::size_t>(image.width * image.height), -1.0f);
-      char* const base =
+      auto* const base =
           reinterpret_cast<char*>(image.data[name].data()) -
           sizeof(float) * (static_cast<std::size_t>(window.min.x) +
                            static_cast<std::size_t>(window.min.y) * static_cast<std::size_t>(image.width));
@@ -134,10 +134,10 @@ float expectedRed(int x, int y) { return x == 1 && y == 1 ? kBigSample : redAt(x
 float expectedGreen(int x, int y) { return x == 2 && y == 0 ? kPiSample : greenAt(x, y); }
 
 void fill(gman::OutputEXR& output) {
-  for (int y = 0; y < kHeight; ++y) {
-    for (int x = 0; x < kWidth; ++x) {
+  for (auto y = 0; y < kHeight; ++y) {
+    for (auto x = 0; x < kWidth; ++x) {
       output.setPixel(x, y, GMANColor(expectedRed(x, y), expectedGreen(x, y), blueAt(x, y)));
-      float const a = alphaAt(x, y);
+      auto const a = alphaAt(x, y);
       output.setAlpha(x, y, x == 0 && y == 0 ? kPartialAlpha : GMANAlpha(a, a, a));
     }
   }
@@ -157,12 +157,12 @@ void saveFloat(std::string const& label, GMANOutput& output, GMANOutput::Display
 }
 
 void checkChannelSet(char const* label, GMANOutput::DisplayMode mode, std::set<std::string> const& expected) {
-  std::string const path = std::string("channels_") + label + ".exr";
-  gman::OutputEXR output(path.c_str(), kWidth, kHeight);
+  auto const path = std::string("channels_") + label + ".exr";
+  auto output = gman::OutputEXR(path.c_str(), kWidth, kHeight);
   fill(output);
   saveFloat(label, output, mode);
 
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, std::string(label) + ": file reads back");
   if (!image.ok) {
     return;
@@ -172,12 +172,12 @@ void checkChannelSet(char const* label, GMANOutput::DisplayMode mode, std::set<s
 }
 
 void checkValues() {
-  char const* const path = "values.exr";
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto const* const path = "values.exr";
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   saveFloat("values", output, GMANOutput::RGBA);
 
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, "values: file reads back");
   if (!image.ok) {
     return;
@@ -185,8 +185,8 @@ void checkValues() {
   check(image.minX == 0 && image.minY == 0 && image.maxX == kWidth - 1 && image.maxY == kHeight - 1,
         "values: the data window spans (0, 0) to (2, 1)");
   check(image.compression == Imf::ZIP_COMPRESSION, "values: ZIP compression");
-  for (int y = 0; y < kHeight; ++y) {
-    for (int x = 0; x < kWidth; ++x) {
+  for (auto y = 0; y < kHeight; ++y) {
+    for (auto x = 0; x < kWidth; ++x) {
       check(sameBits(image.at("R", x, y), expectedRed(x, y)), pointName("values", "R", x, y) + " is bit-exact");
       check(sameBits(image.at("G", x, y), expectedGreen(x, y)), pointName("values", "G", x, y) + " is bit-exact");
       check(sameBits(image.at("B", x, y), blueAt(x, y)), pointName("values", "B", x, y) + " is bit-exact");
@@ -208,29 +208,29 @@ void checkChannelSets() {
 }
 
 void checkAlphaOnlyValues() {
-  char const* const path = "alphaonly.exr";
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto const* const path = "alphaonly.exr";
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   saveFloat("alphaonly", output, GMANOutput::A);
 
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, "alphaonly: file reads back");
   if (!image.ok) {
     return;
   }
-  for (int y = 0; y < kHeight; ++y) {
-    for (int x = 0; x < kWidth; ++x) {
+  for (auto y = 0; y < kHeight; ++y) {
+    for (auto x = 0; x < kWidth; ++x) {
       check(sameBits(image.at("A", x, y), alphaAt(x, y)), pointName("alphaonly", "A", x, y) + " is bit-exact");
     }
   }
 }
 
 void checkGainAndGamma() {
-  char const* const gainPath = "gain.exr";
-  gman::OutputEXR gained(gainPath, kWidth, kHeight);
+  auto const* const gainPath = "gain.exr";
+  auto gained = gman::OutputEXR(gainPath, kWidth, kHeight);
   fill(gained);
   saveFloat("gain", gained, GMANOutput::RGBA, 2.0f, 1.0f);
-  DecodedEXR const gainImage = readEXR(gainPath);
+  auto const gainImage = readEXR(gainPath);
   check(gainImage.ok, "gain: file reads back");
   if (gainImage.ok) {
     check(sameBits(gainImage.at("R", 1, 0), 2.0f * redAt(1, 0)), "gain: gain 2 at gamma 1 doubles R");
@@ -238,17 +238,17 @@ void checkGainAndGamma() {
     check(sameBits(gainImage.at("A", 1, 0), alphaAt(1, 0)), "gain: alpha skips gain");
   }
 
-  char const* const gammaPath = "gamma.exr";
-  gman::OutputEXR corrected(gammaPath, kWidth, kHeight);
+  auto const* const gammaPath = "gamma.exr";
+  auto corrected = gman::OutputEXR(gammaPath, kWidth, kHeight);
   fill(corrected);
-  float const gain = 1.5f;
-  float const gamma = 2.0f;
+  auto const gain = RtFloat{1.5};
+  auto const gamma = RtFloat{2.0};
   saveFloat("gamma", corrected, GMANOutput::RGBA, gain, gamma);
-  DecodedEXR const gammaImage = readEXR(gammaPath);
+  auto const gammaImage = readEXR(gammaPath);
   check(gammaImage.ok, "gamma: file reads back");
   if (gammaImage.ok) {
-    for (int x = 0; x < kWidth; ++x) {
-      float const expected = std::pow(gain * blueAt(x, 1), 1.0f / gamma);
+    for (auto x = 0; x < kWidth; ++x) {
+      auto const expected = std::pow(gain * blueAt(x, 1), 1.0f / gamma);
       check(near(gammaImage.at("B", x, 1), expected),
             pointName("gamma", "B", x, 1) + " reads pow(gain * v, 1 / gamma)");
     }
@@ -256,15 +256,15 @@ void checkGainAndGamma() {
 }
 
 void checkNaNReadsZero() {
-  float const nan = std::numeric_limits<float>::quiet_NaN();
-  char const* const path = "nan.exr";
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto const nan = std::numeric_limits<float>::quiet_NaN();
+  auto const* const path = "nan.exr";
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   output.setPixel(1, 0, GMANColor(nan, greenAt(1, 0), blueAt(1, 0)));
   output.setAlpha(2, 1, GMANAlpha(nan, nan, nan));
   saveFloat("nan", output, GMANOutput::RGBA);
 
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, "nan: file reads back");
   if (!image.ok) {
     return;
@@ -275,14 +275,14 @@ void checkNaNReadsZero() {
 }
 
 void checkInfinityPassesThrough() {
-  float const infinity = std::numeric_limits<float>::infinity();
-  char const* const path = "inf.exr";
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto const infinity = std::numeric_limits<float>::infinity();
+  auto const* const path = "inf.exr";
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   output.setPixel(1, 0, GMANColor(infinity, -infinity, blueAt(1, 0)));
   saveFloat("inf", output, GMANOutput::RGBA);
 
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, "inf: file reads back");
   if (!image.ok) {
     return;
@@ -293,19 +293,19 @@ void checkInfinityPassesThrough() {
 
 void checkNoThreads() {
   Imf::setGlobalThreadCount(2);
-  gman::OutputEXR output("threads.exr", kWidth, kHeight);
+  auto output = gman::OutputEXR("threads.exr", kWidth, kHeight);
   fill(output);
   saveFloat("threads", output, GMANOutput::RGBA);
   check(Imf::globalThreadCount() == 0, "threads: a save leaves OpenEXR's pool at zero threads");
 }
 
 void checkUnwritablePath() {
-  gman::OutputEXR output("no-such-directory/unwritable.exr", kWidth, kHeight);
+  auto output = gman::OutputEXR("no-such-directory/unwritable.exr", kWidth, kHeight);
   fill(output);
-  bool threwGMANError = false;
-  bool threwOther = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  auto threwGMANError = false;
+  auto threwOther = false;
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, kFloatRequest);
   } catch (GMANError const& error) {
@@ -320,7 +320,7 @@ void checkUnwritablePath() {
 }
 
 bool fileExists(std::string const& path) {
-  std::FILE* f = std::fopen(path.c_str(), "rb");
+  auto* f = std::fopen(path.c_str(), "rb");
   if (f == nullptr) {
     return false;
   }
@@ -329,14 +329,14 @@ bool fileExists(std::string const& path) {
 }
 
 void checkQuantizedRequestRefused() {
-  char const* const path = "refused.exr";
+  auto const* const path = "refused.exr";
   std::remove(path);
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
-  bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
-  std::string message;
+  auto threw = false;
+  auto code = RtInt{0};
+  auto severity = RtInt{0};
+  auto message = std::string();
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0.5f});
   } catch (GMANError const& error) {
@@ -352,13 +352,13 @@ void checkQuantizedRequestRefused() {
 }
 
 void checkWideRequestRefusedAsNotQuantizing() {
-  char const* const path = "refusedwide.exr";
+  auto const* const path = "refusedwide.exr";
   std::remove(path);
-  gman::OutputEXR output(path, kWidth, kHeight);
+  auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
-  bool threw = false;
-  RtInt code = 0;
-  std::string message;
+  auto threw = false;
+  auto code = RtInt{0};
+  auto message = std::string();
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, GMANQuantize{65535, 0, 65535, 0.5f});
   } catch (GMANError const& error) {
@@ -366,8 +366,8 @@ void checkWideRequestRefusedAsNotQuantizing() {
     code = error.getCode();
     message = error.getMessage();
   }
-  std::string const expected =
-      "OpenEXR does not quantize; Quantize one 65535 cannot be honoured; use Quantize \"rgba\" 0 0 0 0 or omit it";
+  auto const expected = std::string(
+      "OpenEXR does not quantize; Quantize one 65535 cannot be honoured; use Quantize \"rgba\" 0 0 0 0 or omit it");
   check(threw && code == RIE_INCAPABLE, "refusedwide: a wide request throws RIE_INCAPABLE");
   check(message == expected,
         "refusedwide: the message says OpenEXR does not quantize, not a sample width (got \"" + message + "\")");
@@ -375,8 +375,8 @@ void checkWideRequestRefusedAsNotQuantizing() {
 }
 
 int countOccurrences(std::string const& haystack, std::string const& needle) {
-  int count = 0;
-  std::size_t pos = 0;
+  auto count = 0;
+  auto pos = std::size_t{0};
   while ((pos = haystack.find(needle, pos)) != std::string::npos) {
     ++count;
     pos += needle.size();
@@ -385,14 +385,14 @@ int countOccurrences(std::string const& haystack, std::string const& needle) {
 }
 
 void checkCoveredHalfPlane(std::string const& label, std::string const& path) {
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   check(image.ok, label + ": file reads back");
   if (!image.ok) {
     return;
   }
   check(image.channels == std::set<std::string>({"R", "G", "B", "A"}), label + ": holds R, G, B and A");
   check(image.nonFloatChannels.empty(), label + ": every channel is 32-bit float");
-  for (int x = 0; x < 8; ++x) {
+  for (auto x = 0; x < 8; ++x) {
     check(image.at("R", x, 8) == 3.0f && image.at("G", x, 8) == 3.0f && image.at("B", x, 8) == 3.0f,
           label + ": covered column " + std::to_string(x) + " reads R, G, B 3.0");
     check(image.at("A", x, 8) == 1.0f, label + ": covered column " + std::to_string(x) + " reads alpha 1.0");
@@ -400,11 +400,11 @@ void checkCoveredHalfPlane(std::string const& label, std::string const& path) {
 }
 
 void checkUncoveredHalfPlane(std::string const& label, std::string const& path) {
-  DecodedEXR const image = readEXR(path);
+  auto const image = readEXR(path);
   if (!image.ok) {
     return;
   }
-  for (int x = 8; x < 16; ++x) {
+  for (auto x = 8; x < 16; ++x) {
     check(image.at("R", x, 8) == 0.0f && image.at("G", x, 8) == 0.0f && image.at("B", x, 8) == 0.0f &&
               image.at("A", x, 8) == 0.0f,
           label + ": uncovered column " + std::to_string(x) + " reads 0 on all four");
@@ -413,9 +413,9 @@ void checkUncoveredHalfPlane(std::string const& label, std::string const& path) 
 
 void checkRenders(std::string const& gman, std::string const& ribDir, std::string const& name,
                   bool uncoveredReadsZero) {
-  std::string const file = name + ".exr";
+  auto const file = name + ".exr";
   std::remove(file.c_str());
-  GMANRunResult const r = runGman(gman, {"-w", ribDir + "/" + name + ".rib"});
+  auto const r = runGman(gman, {"-w", ribDir + "/" + name + ".rib"});
   check(r.exitStatus == 0, name + ": renders");
   checkCoveredHalfPlane(name, file);
   if (uncoveredReadsZero) {
@@ -424,16 +424,16 @@ void checkRenders(std::string const& gman, std::string const& ribDir, std::strin
 }
 
 void checkRefusedRender(std::string const& gman, std::string const& ribDir) {
-  std::string const label = "exrquantized";
-  std::string const file = label + ".exr";
+  auto const label = std::string("exrquantized");
+  auto const file = label + ".exr";
   std::remove(file.c_str());
 
-  GMANRunOptions options;
+  auto options = GMANRunOptions{};
   options.timeoutSeconds = 20;
-  GMANRunResult const r = runGman(gman, {"-d", ribDir + "/" + label + ".rib"}, options);
+  auto const r = runGman(gman, {"-d", ribDir + "/" + label + ".rib"}, options);
   check(!r.crashed && !r.timedOut, label + ": does not crash or hang");
   check(r.exitStatus == EXIT_FAILURE, label + ": exits 1");
-  std::string const report = std::string("ERROR: RIE_INCAPABLE -- ") + kRefusalMessage;
+  auto const report = std::string("ERROR: RIE_INCAPABLE -- ") + kRefusalMessage;
   check(countOccurrences(r.output, report) == 1, label + ": prints \"" + report + "\" exactly once");
   check(!fileExists(file), label + ": writes no " + file);
   check(r.output.find("Keyword token: Quantize") != std::string::npos, label + ": parses Quantize");
@@ -447,8 +447,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
+  auto const gman = std::string(argv[1]);
+  auto const ribDir = std::string(argv[2]);
 
   checkValues();
   checkChannelSets();
