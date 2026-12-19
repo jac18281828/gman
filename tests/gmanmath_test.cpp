@@ -50,7 +50,7 @@ constexpr double kTolerance = 1e-6;
 
 template <class... Args> std::string describe(std::string const& name, Args... args) {
   auto text = std::format("{}(", name);
-  char const* separator = "";
+  auto separator = "";
   ((text += std::format("{}{}", separator, args), separator = ", "), ...);
   return text + ")";
 }
@@ -83,10 +83,11 @@ void checkRadians() {
     RtFloat degrees;
     RtFloat radians;
   };
-  const std::array angles = {Angle{45, std::numbers::pi_v<RtFloat> / 4},   Angle{90, std::numbers::pi_v<RtFloat> / 2},
-                             Angle{180, std::numbers::pi_v<RtFloat>},      Angle{360, 2 * std::numbers::pi_v<RtFloat>},
-                             Angle{-90, -std::numbers::pi_v<RtFloat> / 2}, Angle{-180, -std::numbers::pi_v<RtFloat>},
-                             Angle{1, std::numbers::pi_v<RtFloat> / 180}};
+  const auto angles =
+      std::array{Angle{45, std::numbers::pi_v<RtFloat> / 4},   Angle{90, std::numbers::pi_v<RtFloat> / 2},
+                 Angle{180, std::numbers::pi_v<RtFloat>},      Angle{360, 2 * std::numbers::pi_v<RtFloat>},
+                 Angle{-90, -std::numbers::pi_v<RtFloat> / 2}, Angle{-180, -std::numbers::pi_v<RtFloat>},
+                 Angle{1, std::numbers::pi_v<RtFloat> / 180}};
   for (auto const& [degrees, radians] : angles) {
     expectNear(describe("GMANRadians", degrees), GMANRadians(degrees), radians);
   }
@@ -105,26 +106,26 @@ void checkAtan() {
     RtFloat x;
     RtFloat expected;
   };
-  const std::array quadrants = {Quadrant{1, 1, std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{1, -1, 3 * std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{-1, -1, -3 * std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{-1, 1, -std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{1, 0, std::numbers::pi_v<RtFloat> / 2},
-                                Quadrant{-1, 0, -std::numbers::pi_v<RtFloat> / 2},
-                                Quadrant{0, -1, std::numbers::pi_v<RtFloat>},
-                                Quadrant{-0.0f, -1, -std::numbers::pi_v<RtFloat>},
-                                Quadrant{3, 4, angle345},
-                                Quadrant{3, -4, std::numbers::pi_v<RtFloat> - angle345},
-                                Quadrant{-3, -4, angle345 - std::numbers::pi_v<RtFloat>},
-                                Quadrant{-3, 4, -angle345},
-                                Quadrant{kInf, 1, std::numbers::pi_v<RtFloat> / 2},
-                                Quadrant{-kInf, 1, -std::numbers::pi_v<RtFloat> / 2},
-                                Quadrant{1, -kInf, std::numbers::pi_v<RtFloat>},
-                                Quadrant{-1, -kInf, -std::numbers::pi_v<RtFloat>},
-                                Quadrant{kInf, kInf, std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{kInf, -kInf, 3 * std::numbers::pi_v<RtFloat> / 4},
-                                Quadrant{0, -0.0f, std::numbers::pi_v<RtFloat>},
-                                Quadrant{-0.0f, -0.0f, -std::numbers::pi_v<RtFloat>}};
+  const auto quadrants = std::array{Quadrant{1, 1, std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{1, -1, 3 * std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{-1, -1, -3 * std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{-1, 1, -std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{1, 0, std::numbers::pi_v<RtFloat> / 2},
+                                    Quadrant{-1, 0, -std::numbers::pi_v<RtFloat> / 2},
+                                    Quadrant{0, -1, std::numbers::pi_v<RtFloat>},
+                                    Quadrant{-0.0f, -1, -std::numbers::pi_v<RtFloat>},
+                                    Quadrant{3, 4, angle345},
+                                    Quadrant{3, -4, std::numbers::pi_v<RtFloat> - angle345},
+                                    Quadrant{-3, -4, angle345 - std::numbers::pi_v<RtFloat>},
+                                    Quadrant{-3, 4, -angle345},
+                                    Quadrant{kInf, 1, std::numbers::pi_v<RtFloat> / 2},
+                                    Quadrant{-kInf, 1, -std::numbers::pi_v<RtFloat> / 2},
+                                    Quadrant{1, -kInf, std::numbers::pi_v<RtFloat>},
+                                    Quadrant{-1, -kInf, -std::numbers::pi_v<RtFloat>},
+                                    Quadrant{kInf, kInf, std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{kInf, -kInf, 3 * std::numbers::pi_v<RtFloat> / 4},
+                                    Quadrant{0, -0.0f, std::numbers::pi_v<RtFloat>},
+                                    Quadrant{-0.0f, -0.0f, -std::numbers::pi_v<RtFloat>}};
   for (auto const& [y, x, expected] : quadrants) {
     expectNear(describe("GMANAtan", y, x), GMANAtan(y, x), expected);
   }
@@ -146,10 +147,10 @@ void checkMod() {
     RtFloat b;
     RtFloat expected;
   };
-  const std::array remainders = {Remainder{5, 3, 2},          Remainder{7.5f, 2, 1.5f},  Remainder{0.5f, 1, 0.5f},
-                                 Remainder{2, 5, 2},          Remainder{-1, 3, 2},       Remainder{-5, 3, 1},
-                                 Remainder{-7, 3, 2},         Remainder{-0.5f, 2, 1.5f}, Remainder{-7.5f, 2, 0.5f},
-                                 Remainder{-0.25f, 1, 0.75f}, Remainder{-2, 5, 3}};
+  const auto remainders = std::array{Remainder{5, 3, 2},          Remainder{7.5f, 2, 1.5f},  Remainder{0.5f, 1, 0.5f},
+                                     Remainder{2, 5, 2},          Remainder{-1, 3, 2},       Remainder{-5, 3, 1},
+                                     Remainder{-7, 3, 2},         Remainder{-0.5f, 2, 1.5f}, Remainder{-7.5f, 2, 0.5f},
+                                     Remainder{-0.25f, 1, 0.75f}, Remainder{-2, 5, 3}};
   for (auto const& [a, b, expected] : remainders) {
     expectExactly(describe("GMANMod", a, b), GMANMod(a, b), expected);
   }
@@ -187,7 +188,7 @@ void checkRound() {
     RtFloat x;
     RtFloat expected;
   };
-  const std::array rounded = {
+  const auto rounded = std::array{
       Rounded{1.2f, 1},      Rounded{1.7f, 2},           Rounded{-1.2f, -1},           Rounded{-1.7f, -2},
       Rounded{2.4f, 2},      Rounded{2.6f, 3},           Rounded{-2.6f, -3},           Rounded{0.7f, 1},
       Rounded{-0.7f, -1},    Rounded{0x1.000002p-1f, 1}, Rounded{-0x1.000002p-1f, -1}, Rounded{8388609, 8388609},
