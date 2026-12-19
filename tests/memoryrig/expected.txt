@@ -138,6 +138,8 @@ coatcard.rib                                        pathtracer valgrind skip  # 
 contactshadow.rib                                   pathtracer valgrind skip  # over 60 s: 2.80 CPU-s native, about 423 s
 contactshadow_noblocker.rib                         pathtracer valgrind skip  # over 60 s: 2.45 CPU-s native, about 369 s
 corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 18.84 CPU-s native, about 2828 s
+curved_diffuse_mesh.rib                             pathtracer valgrind skip  # over 60 s: 0.58 CPU-s native, about 89 s
+curved_diffuse_sphere.rib                           pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 70 s
 glassparams_pane.rib                                pathtracer valgrind skip  # over 60 s: 15.46 CPU-s native, about 2322 s
 glassparams_shadow.rib                              pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 61 s
 glassparams_sphere.rib                              pathtracer valgrind skip  # over 60 s: 2.37 CPU-s native, about 358 s

@@ -1,0 +1,15 @@
+## The curved_highlight_sphere scene with Kd 1 and Ks 0, framed on the terminator band. It shows the diffuse terminator
+## of the analytic sphere, the control for the highlight's edge
+## (tests/terminatorfalloff_test.cpp and tests/facetsteps_test.cpp). Not third-party.
+Display "curved_diffuse_sphere.tif" "file" "rgb"
+Format 96 288 1
+PixelSamples 2 2
+Projection "perspective" "fov" [30]
+ScreenWindow 0 0.3 -0.45 0.45
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [6 0 0] "intensity" [36]
+Surface "plastic" "Ka" [0] "Kd" [1] "Ks" [0] "roughness" [0.4]
+Sphere 1 -1 1 360
+WorldEnd

@@ -1544,7 +1544,36 @@ every channel. `gmanzbuffer` drops area lights from shading, so the fixture is r
 The `AreaLightSource` request is the request under test, and the trailing `Sphere` follows the block. Registered in
 `tests/backlitspecular_test.cpp`. Not third-party.
 
+## curved_highlight_sphere.rib
 
+A unit sphere of plastic (`Ka` 0, `Kd` 0, `Ks` 1, `roughness` 0.4) under one point light at (6, 0, 0) of intensity 36,
+framed on its terminator band: `ScreenWindow 0 0.3 -0.45 0.45` at 96 by 288 pixels, so every pixel lies on the sphere,
+dark on the left and lit on the right. Under `gmanraytracer` the highlight keeps most of its strength up to the
+terminator and drops to 0 within one pixel (#120); under `gmanpathtracer` it falls off smoothly. The fixture sets one
+path-tracer sample per pixel, within one 8-bit level of the render at four. Registered in
+`tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
+
+## curved_highlight_mesh.rib
+
+The `curved_highlight_sphere.rib` scene on one `PointsPolygons` of unit radius: 13 rings of 24 vertices at polar angles
+pi * j / 12, j = 0 to 12, from the +y pole, so rings 0 and 12 are 24 coincident vertices at the poles; vertex i of each
+ring sits at longitude 2 * pi * (i + 1/2) / 24, measured from +x toward +z. Its 12 bands hold 24 faces each, quads
+between rings and triangles in the two pole bands, and the per-vertex `N` is the unit position. A trailing `Sphere`
+translated 100 units up follows the mesh, outside the frame, so a mis-counted parameter list fails the next parse. Under
+`gmanraytracer` the highlight's cut steps from triangle to triangle (#120). Registered in `tests/facetsteps_test.cpp`.
+Not third-party.
+
+## curved_diffuse_sphere.rib
+
+The `curved_highlight_sphere.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of the
+analytic sphere is smooth, which shows the frame and the ray tracer's own terminator are sound where a pin on the
+highlight fails. Registered in `tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
+
+## curved_diffuse_mesh.rib
+
+The `curved_highlight_mesh.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of the
+mesh matches the sphere's within a few levels, which shows the mesh and its normals are sound where a pin on the
+highlight fails. Registered in `tests/facetsteps_test.cpp`. Not third-party.
 
 ## corpus/
 

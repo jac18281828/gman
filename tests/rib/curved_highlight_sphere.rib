@@ -1,0 +1,16 @@
+## A unit sphere under one point light, plastic with Kd 0, Ks 1 and roughness 0.4, framed on the terminator band:
+## dark on the left, lit on the right, every pixel on the sphere. It shows the highlight's edge on a smooth curve
+## (tests/terminatorfalloff_test.cpp and tests/facetsteps_test.cpp). Not third-party.
+Display "curved_highlight_sphere.tif" "file" "rgb"
+Format 96 288 1
+PixelSamples 2 2
+Projection "perspective" "fov" [30]
+ScreenWindow 0 0.3 -0.45 0.45
+Clipping 0.5 50
+Option "pathtracer" "integer samples" [1]
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [6 0 0] "intensity" [36]
+Surface "plastic" "Ka" [0] "Kd" [0] "Ks" [1] "roughness" [0.4]
+Sphere 1 -1 1 360
+WorldEnd

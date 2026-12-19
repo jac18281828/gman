@@ -6494,6 +6494,69 @@ if(GMAN_BUILD_PATHTRACER)
   gman_add_primitivecolor_test(pathtracer gmanpathtracer none)
 endif()
 
+# #120: under gmanraytracer plastic's highlight keeps most of its strength up to the terminator, then
+# drops to 0 within one pixel, where the path tracer's coat falls off smoothly. On a sphere framed on the
+# terminator band (tests/rib/curved_highlight_sphere.rib), the 90th percentile over rows of the largest
+# step between neighbouring pixels stays within a few levels when the highlight falls off, and on a
+# smooth-normal mesh of that sphere (curved_highlight_mesh.rib) the 90th percentile over rows of the
+# largest per-pixel departure from the sphere does too. The ray tracer's two tests pin the wanted
+# behavior; WILL_FAIL until the highlight falls off toward the terminator. The path tracer's two are
+# targets and the diffuse pair under the ray tracer are controls: both pass. One add_test each, in its
+# own working directory. See tests/terminatorfalloff_test.cpp and tests/facetsteps_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_terminatorfalloff terminatorfalloff_test.cpp)
+  target_link_libraries(gman_terminatorfalloff PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_terminatorfalloff gman_plastic)
+
+  add_executable(gman_facetsteps facetsteps_test.cpp)
+  target_link_libraries(gman_facetsteps PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_facetsteps gman_plastic)
+endif()
+
+function(gman_add_curved_test name executable flag)
+  set(workdir "${CMAKE_CURRENT_BINARY_DIR}/${name}-run")
+  file(MAKE_DIRECTORY "${workdir}")
+
+  add_test(NAME ${name}
+    COMMAND ${executable} $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib" ${flag} ${ARGN}
+    WORKING_DIRECTORY "${workdir}")
+  set_tests_properties(${name} PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endfunction()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_terminatorfalloff gman_raytracer)
+  add_dependencies(gman_facetsteps gman_raytracer)
+
+  # The 90th percentile over rows of the largest neighbour step on curved_highlight_sphere is at most 16
+  # levels (#120). Pins the wanted behavior; WILL_FAIL until the highlight falls off toward the terminator.
+  gman_add_curved_test(terminatorfalloff_raytracer gman_terminatorfalloff gmanraytracer curved_highlight_sphere)
+  set_tests_properties(terminatorfalloff_raytracer PROPERTIES WILL_FAIL TRUE)
+
+  gman_add_curved_test(terminatorfalloff_diffuse gman_terminatorfalloff gmanraytracer curved_diffuse_sphere)
+
+  # The 90th percentile over rows of the largest per-pixel departure of curved_highlight_mesh from
+  # curved_highlight_sphere is at most 16 levels (#120). Pins the wanted behavior; WILL_FAIL until the
+  # highlight falls off toward the terminator.
+  gman_add_curved_test(facetsteps_raytracer gman_facetsteps gmanraytracer
+                       curved_highlight_sphere curved_highlight_mesh)
+  set_tests_properties(facetsteps_raytracer PROPERTIES WILL_FAIL TRUE)
+
+  gman_add_curved_test(facetsteps_diffuse gman_facetsteps gmanraytracer
+                       curved_diffuse_sphere curved_diffuse_mesh)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_terminatorfalloff gman_pathtracer)
+  add_dependencies(gman_facetsteps gman_pathtracer)
+
+  gman_add_curved_test(terminatorfalloff_pathtracer gman_terminatorfalloff gmanpathtracer curved_highlight_sphere)
+
+  gman_add_curved_test(facetsteps_pathtracer gman_facetsteps gmanpathtracer
+                       curved_highlight_sphere curved_highlight_mesh)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
