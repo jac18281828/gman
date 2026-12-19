@@ -40,6 +40,10 @@
 #include "gmanvolumeshader.h"
 #include "ri.h"
 
+namespace gman {
+class TextureRegistry;
+} // namespace gman
+
 struct GMANTextureCoordinates {
   RtFloat s1, t1, s2, t2;
   RtFloat s3, t3, s4, t4;

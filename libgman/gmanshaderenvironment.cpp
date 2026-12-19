@@ -25,7 +25,6 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
-#include <string>
 
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"

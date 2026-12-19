@@ -45,6 +45,10 @@
 #include "gmanquantize.h"
 #include "ri.h"
 
+namespace gman {
+class TextureRegistry;
+} // namespace gman
+
 /*
  * RenderMan API camera, display and additional options.
  *
