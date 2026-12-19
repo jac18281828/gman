@@ -34,7 +34,6 @@
  */
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -44,32 +43,20 @@
 
 #include "centremean.h"
 #include "check.h"
+#include "terminatorband.h"
+
+using namespace terminatorband;
 
 namespace {
 
 constexpr double kNeighbourStep = 16.0;
-constexpr std::uint32_t kFrameWidth = 96;
-constexpr std::uint32_t kFrameHeight = 288;
-constexpr std::size_t kPercentOfRows = 90;
-constexpr std::size_t kMedianPercent = 50;
-constexpr std::size_t kPercentDivisor = 100;
-
-int level(std::uint32_t pixel) {
-  return std::max(
-      {static_cast<int>(TIFFGetR(pixel)), static_cast<int>(TIFFGetG(pixel)), static_cast<int>(TIFFGetB(pixel))});
-}
-
-int nearestRank(std::vector<int> const& sorted, std::size_t percent) {
-  const auto rank = (percent * sorted.size() + kPercentDivisor - 1) / kPercentDivisor;
-  return sorted[rank - 1];
-}
 
 std::vector<int> rowSteps(GmanImage const& image) {
   auto steps = std::vector<int>();
   steps.reserve(image.height);
-  for (std::uint32_t y = 0; y < image.height; ++y) {
+  for (auto y = std::uint32_t{0}; y < image.height; ++y) {
     auto largest = 0;
-    for (std::uint32_t x = 1; x < image.width; ++x) {
+    for (auto x = std::uint32_t{1}; x < image.width; ++x) {
       largest = std::max(largest, std::abs(level(image.at(x, y)) - level(image.at(x - 1, y))));
     }
     steps.push_back(largest);
@@ -94,10 +81,7 @@ int main(int argc, char* argv[]) {
   if (!render.image.ok) {
     return checkSummary("");
   }
-  const auto framed = render.image.width == kFrameWidth && render.image.height == kFrameHeight;
-  check(framed, std::format("{}.tif reads back at {} x {} (got {} x {})", fixture, kFrameWidth, kFrameHeight,
-                            render.image.width, render.image.height));
-  if (!framed) {
+  if (!framed(render.image, fixture)) {
     return checkSummary("");
   }
 

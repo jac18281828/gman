@@ -35,7 +35,6 @@
  */
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -45,45 +44,26 @@
 
 #include "centremean.h"
 #include "check.h"
+#include "terminatorband.h"
+
+using namespace terminatorband;
 
 namespace {
 
 constexpr double kMeshDeparture = 16.0;
-constexpr std::uint32_t kFrameWidth = 96;
-constexpr std::uint32_t kFrameHeight = 288;
-constexpr std::size_t kPercentOfRows = 90;
-constexpr std::size_t kMedianPercent = 50;
-constexpr std::size_t kPercentDivisor = 100;
-
-int level(std::uint32_t pixel) {
-  return std::max(
-      {static_cast<int>(TIFFGetR(pixel)), static_cast<int>(TIFFGetG(pixel)), static_cast<int>(TIFFGetB(pixel))});
-}
-
-int nearestRank(std::vector<int> const& sorted, std::size_t percent) {
-  const auto rank = (percent * sorted.size() + kPercentDivisor - 1) / kPercentDivisor;
-  return sorted[rank - 1];
-}
 
 std::vector<int> rowDepartures(GmanImage const& sphere, GmanImage const& mesh) {
   auto departures = std::vector<int>();
   departures.reserve(sphere.height);
-  for (std::uint32_t y = 0; y < sphere.height; ++y) {
+  for (auto y = std::uint32_t{0}; y < sphere.height; ++y) {
     auto largest = 0;
-    for (std::uint32_t x = 0; x < sphere.width; ++x) {
+    for (auto x = std::uint32_t{0}; x < sphere.width; ++x) {
       largest = std::max(largest, std::abs(level(sphere.at(x, y)) - level(mesh.at(x, y))));
     }
     departures.push_back(largest);
   }
   std::sort(departures.begin(), departures.end());
   return departures;
-}
-
-bool framed(GmanImage const& image, std::string const& fixture) {
-  const auto ok = image.width == kFrameWidth && image.height == kFrameHeight;
-  check(ok, std::format("{}.tif reads back at {} x {} (got {} x {})", fixture, kFrameWidth, kFrameHeight, image.width,
-                        image.height));
-  return ok;
 }
 
 } // namespace

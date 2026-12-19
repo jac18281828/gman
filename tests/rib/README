@@ -1565,14 +1565,14 @@ Not third-party.
 
 ## curved_diffuse_sphere.rib
 
-The `curved_highlight_sphere.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of the
-analytic sphere is smooth, which shows the frame and the ray tracer's own terminator are sound where a pin on the
+The `curved_highlight_sphere.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator
+of the analytic sphere is smooth, which shows the frame and the ray tracer's own terminator are sound where a pin on the
 highlight fails. Registered in `tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
 
 ## curved_diffuse_mesh.rib
 
-The `curved_highlight_mesh.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of the
-mesh matches the sphere's within a few levels, which shows the mesh and its normals are sound where a pin on the
+The `curved_highlight_mesh.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of
+the mesh matches the sphere's within a few levels, which shows the mesh and its normals are sound where a pin on the
 highlight fails. Registered in `tests/facetsteps_test.cpp`. Not third-party.
 
 ## corpus/
