@@ -193,7 +193,7 @@ GMANColor GMANRayOccluder::transmissionFromTerminator(GMANLight const& /*light*/
 
 GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const& hit,
                                          GMANRayPrimitive const& blocker) const {
-  if (textureCache == nullptr) {
+  if (!shadesBlockers) {
     return gman::kWhite - blocker.getAppearance().Os;
   }
   return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld, textureCache,

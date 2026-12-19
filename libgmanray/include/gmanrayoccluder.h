@@ -182,7 +182,7 @@ class GMANRAY_EXPORT GMANRayOccluder : public gman::Occluder {
 public:
   // Blockers contribute 1 - Appearance::Os; no shader is evaluated.
   explicit GMANRayOccluder(GMANRayBVH const& bvh, std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
-      : bvh(bvh), domeSamples(domeLightSamples) {}
+      : bvh(bvh), shadesBlockers(false), domeSamples(domeLightSamples) {}
 
   // Blockers contribute gman::blockerTransmittance's factor in mode
   // straightAndDiffuse. cameraToWorld is copied; textureCache is borrowed and
@@ -190,7 +190,8 @@ public:
   // occluder is. No shadeop samples through it.
   GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld, gman::TextureCache& textureCache,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
-      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), domeSamples(domeLightSamples) {}
+      : bvh(bvh), cameraToWorld(cameraToWorld), textureCache(&textureCache), shadesBlockers(true),
+        domeSamples(domeLightSamples) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override;
@@ -214,5 +215,8 @@ private:
   GMANRayBVH const& bvh;
   GMANMatrix4 cameraToWorld;
   gman::TextureCache* textureCache = nullptr;
+  // Whether a blocker contributes gman::blockerTransmittance's factor, as the
+  // shading constructor sets, or 1 - Appearance::Os, as the bvh-only one sets.
+  bool shadesBlockers;
   std::uint32_t domeSamples;
 };
