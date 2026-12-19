@@ -76,6 +76,10 @@ constexpr RtFloat kCoatEta = 1.5f;
 constexpr RtFloat kCoatAlpha = 0.3f;
 constexpr RtFloat kAlbedoAlphas[] = {gman::BSDF::kMinGGXAlpha, 0.25f, 1.0f};
 constexpr RtFloat kNotANumber = std::numeric_limits<RtFloat>::quiet_NaN();
+constexpr RtFloat kReuseU1[] = {0.1f, 0.99f};
+constexpr RtFloat kReuseU2[] = {0.3f, 0.7f};
+constexpr double kGrazingDegrees = 89.0;
+constexpr double kHeadOnDegrees = 0.0;
 
 constexpr std::uint32_t kDimCoatedAlbedo = 0u;
 constexpr std::uint32_t kDimUnitGgxAlbedo = 100u;
@@ -599,6 +603,82 @@ void checkDeltaDrawReportsFresnelWeightedProbability() {
   }
 }
 
+struct AnswersAtWo {
+  GMANColor eval;
+  RtFloat pdf;
+  std::vector<gman::BSDFSample> draws;
+};
+
+AnswersAtWo answersAt(gman::BSDF const& closure, GMANVector const& wo, GMANVector const& wi) {
+  auto answers = AnswersAtWo{closure.eval(wo, wi), closure.pdf(wo, wi), {}};
+  for (const auto u1 : kReuseU1) {
+    for (const auto u2 : kReuseU2) {
+      answers.draws.push_back(closure.sample(wo, u1, u2));
+    }
+  }
+  return answers;
+}
+
+bool sameAnswers(AnswersAtWo const& a, AnswersAtWo const& b) {
+  auto same = colorExactly(a.eval, b.eval) && a.pdf == b.pdf && a.draws.size() == b.draws.size();
+  for (auto i = std::size_t{0}; same && i < a.draws.size(); ++i) {
+    same = sameDraw(a.draws[i], b.draws[i]);
+  }
+  return same;
+}
+
+void checkAnswersFollowEachCallsWo() {
+  const auto closure = lambertUnderCoat(kHalf, kHalf);
+  const auto lambert = lambertAlone(kHalf);
+  const auto ggx = unitGgx(kCoatAlpha);
+  const auto wi = direction(60.0, 90.0);
+
+  auto const grazing = direction(kGrazingDegrees, 0.0);
+  auto const headOn = direction(kHeadOnDegrees, 0.0);
+  const auto first = answersAt(closure, grazing, wi);
+  const auto middle = answersAt(closure, headOn, wi);
+  const auto last = answersAt(closure, grazing, wi);
+
+  struct Visit {
+    GMANVector const& wo;
+    AnswersAtWo const& answers;
+    double degrees;
+  };
+  for (auto const& visit : {Visit{grazing, first, kGrazingDegrees}, Visit{headOn, middle, kHeadOnDegrees},
+                            Visit{grazing, last, kGrazingDegrees}}) {
+    const auto wo = visit.wo;
+    const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
+    const auto beneath = 1.0 - channelMean(kHalf) * fresnel;
+    const auto expectedEval = beneath * static_cast<double>(lambert.eval(wo, wi).getRed()) +
+                              channelMean(kHalf) * fresnel * static_cast<double>(ggx.eval(wo, wi).getRed());
+    check(nearRel(visit.answers.eval.getRed(), expectedEval, kEvalTolerance),
+          "a coated closure evaluates F and the beneath factor of the call's own wo " + where(visit.degrees));
+
+    const auto coat = coatShare(kHalf, kHalf, fresnel);
+    const auto expectedPdf =
+        (1.0 - coat) * static_cast<double>(lambert.pdf(wo, wi)) + coat * static_cast<double>(ggx.pdf(wo, wi));
+    check(nearRel(visit.answers.pdf, expectedPdf, kEvalTolerance),
+          "a coated closure mixes its lobes at the selection weights of the call's own wo " + where(visit.degrees));
+
+    auto reported = true;
+    auto drawn = std::uint32_t{0};
+    for (auto const& draw : visit.answers.draws) {
+      if (!(draw.pdf > 0.0f)) {
+        continue;
+      }
+      ++drawn;
+      reported = reported && colorNearRel(draw.f, closure.eval(wo, draw.wi), kDrawTolerance) &&
+                 nearRel(draw.pdf, closure.pdf(wo, draw.wi), kDrawTolerance);
+    }
+    check(reported && drawn > 0,
+          std::format("each of {} draws reports f and pdf equal to eval and pdf at its wi, after calls at another wo "
+                      "{}",
+                      drawn, where(visit.degrees)));
+  }
+  check(sameAnswers(first, last),
+        "a coated closure answers a wo bit for bit the same after calls at another wo as before them");
+}
+
 } // namespace
 
 int main() {
@@ -616,5 +696,6 @@ int main() {
   checkPdfMixesAtFresnelWeight();
   checkSampleDrawsLambertAtFresnelWeight();
   checkDeltaDrawReportsFresnelWeightedProbability();
+  checkAnswersFollowEachCallsWo();
   return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it and conserves energy");
 }
