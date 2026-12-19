@@ -181,13 +181,9 @@
  * (gman::BSDF::addCoat): a GGX reflection weighted by the dielectric Fresnel
  * reflectance F of the surface's "float eta", which scales the lobes beneath
  * it by 1 - tint * F. At eta 1.5, F is 0.04 facing the viewer and 1 at
- * grazing incidence. Option "pathtracer" "integer fresnel" [0] replaces each
- * coat with a flat GGX lobe of weight k * tint, k at most 1 so that the lobes
- * of the closure sum to at most 1 per channel (gman::BSDF::withFlatCoats), for
- * every surface in the scene. With an absent value or [1], every surface is
- * coated. Any other value or type is reported in one warning that names the
- * option and the value, and the surfaces are coated as for [1]. render()
- * evaluates the option once.
+ * grazing incidence. Option "pathtracer" "integer fresnel" is removed. One
+ * warning that names the option is logged when a scene sets it, and the scene
+ * renders as if the option were absent.
  */
 class GMAN_PLUGIN_EXPORT GMANPathtraceRenderer : public GMANRenderer {
 private:

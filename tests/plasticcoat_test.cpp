@@ -28,12 +28,9 @@
  *     light, since the coat returns no more light than arrives;
  *   plasticcoat_default (Kd 0.5, Ks 0.5): from (1 - Ks * F) * Kd of the dome
  *     light to Ks * F + (1 - Ks * F) * Kd of it;
- *   plasticcoat_flat (the default sphere at Option "pathtracer" "integer
- *     fresnel" [0]): more than ten levels above that upper bound, since the
- *     flat GGX lobe of weight 0.5 replaces the coat;
- *   plasticcoat_option_two (the same option at 2): one warning that names the
- *     option and the value, and the image of plasticcoat_default byte for
- *     byte.
+ *   plasticcoat_fresnel_option (the default sphere at Option "pathtracer"
+ *     "integer fresnel" [0], an option that is removed): one warning that names
+ *     the option, and the image of plasticcoat_default byte for byte.
  */
 
 #include <cstddef>
@@ -49,11 +46,9 @@ constexpr double kDomeIntensity = 0.5;
 constexpr double kBaseWeight = 0.5;
 constexpr double kCoatEta = 1.5;
 constexpr double kFacingFresnel = ((kCoatEta - 1.0) / (kCoatEta + 1.0)) * ((kCoatEta - 1.0) / (kCoatEta + 1.0));
-constexpr double kFlatMargin = 10.0;
 const std::string kRenderer = "gmanpathtracer";
 const std::string kOptionWarning =
-    "gmanpathtracer: Option \"pathtracer\" \"fresnel\" must be the integer 0 or 1, not [2]; rendering with Fresnel "
-    "coats.";
+    "gmanpathtracer: Option \"pathtracer\" \"fresnel\" is removed; every coat is weighted by Fresnel.";
 constexpr char const* kSummary =
     "a plastic sphere's coat weights its highlight by Fresnel and scales the lobe beneath it";
 
@@ -61,10 +56,6 @@ bool within(translucenttest::ChannelMean const& mean, double low, double high) {
   const auto tolerance = translucenttest::kOneLevel;
   return mean.red >= low - tolerance && mean.red <= high + tolerance && mean.green >= low - tolerance &&
          mean.green <= high + tolerance && mean.blue >= low - tolerance && mean.blue <= high + tolerance;
-}
-
-bool above(translucenttest::ChannelMean const& mean, double limit) {
-  return mean.red > limit && mean.green > limit && mean.blue > limit;
 }
 
 std::size_t occurrences(std::string const& text, std::string const& needle) {
@@ -91,9 +82,8 @@ int main(int argc, char* argv[]) {
 
   const auto white = translucenttest::renderFixture(gman, kRenderer, ribDir, "plasticcoat_white");
   const auto standard = translucenttest::renderFixture(gman, kRenderer, ribDir, "plasticcoat_default");
-  const auto flat = translucenttest::renderFixture(gman, kRenderer, ribDir, "plasticcoat_flat");
-  const auto invalid = translucenttest::renderFixture(gman, kRenderer, ribDir, "plasticcoat_option_two");
-  if (!white.image.ok || !standard.image.ok || !flat.image.ok || !invalid.image.ok) {
+  const auto removed = translucenttest::renderFixture(gman, kRenderer, ribDir, "plasticcoat_fresnel_option");
+  if (!white.image.ok || !standard.image.ok || !removed.image.ok) {
     return checkSummary(kSummary);
   }
 
@@ -112,14 +102,10 @@ int main(int argc, char* argv[]) {
   check(within(standardMean, lower, upper), "R2: the default sphere is " + translucenttest::describe(standardMean) +
                                                 ", from " + std::to_string(lower) + " to " + std::to_string(upper));
 
-  const auto flatMean = translucenttest::centreMean(flat.image);
-  check(above(flatMean, upper + kFlatMargin), "R3: the flat sphere is " + translucenttest::describe(flatMean) +
-                                                  ", more than ten levels above " + std::to_string(upper));
-  check(occurrences(flat.run.output, "\"fresnel\"") == 0, "R3: the option at 0 logs no warning");
-
-  check(sameImage(invalid.image, standard.image), "R4: the sphere at option 2 equals the default sphere byte for byte");
-  check(occurrences(invalid.run.output, kOptionWarning) == 1,
-        "R4: the output of the option at 2 contains one warning that names the option and the value");
+  check(sameImage(removed.image, standard.image),
+        "R3: the sphere at the removed option equals the default sphere byte for byte");
+  check(occurrences(removed.run.output, kOptionWarning) == 1,
+        "R3: the output of the removed option contains one warning that names the option");
   check(occurrences(standard.run.output, "\"fresnel\"") == 0, "R2: an absent option logs no warning");
 
   return checkSummary(kSummary);

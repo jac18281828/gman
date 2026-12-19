@@ -71,8 +71,7 @@
  * The path tracer samples plastic's closure over the textured base: one
  * Lambert lobe of Kd * Cs * texture under a coat of tint Ks * specularcolor,
  * with plastic's alpha, its "float eta" parameter and its Fresnel weighting
- * (plastic.cpp). Option "pathtracer" "integer fresnel" [0] replaces the coat
- * with a flat GGX lobe, as it does for plastic. albedo is Kd * Cs * texture.
+ * (plastic.cpp). albedo is Kd * Cs * texture.
  */
 namespace gmanshader {
 

@@ -149,8 +149,7 @@ paintedplastic_maps.rib                             pathtracer valgrind skip  # 
 partial_sphere.rib                                  pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
 patch_bicubic_curved.rib                            pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
 plasticcoat_default.rib                             pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
-plasticcoat_flat.rib                                pathtracer valgrind skip  # over 60 s: 0.57 CPU-s native, about 87 s
-plasticcoat_option_two.rib                          pathtracer valgrind skip  # over 60 s: 0.58 CPU-s native, about 89 s
+plasticcoat_fresnel_option.rib                      pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
 plasticcoat_white.rib                               pathtracer valgrind skip  # over 60 s: 0.57 CPU-s native, about 87 s
 pointspolygons_cube.rib                             pathtracer valgrind skip  # over 60 s: 0.69 CPU-s native, about 105 s
 polygons_cube.rib                                   pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 100 s

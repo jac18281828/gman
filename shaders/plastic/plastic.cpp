@@ -59,11 +59,8 @@
  *   Surface "plastic" "float eta" [1.33]
  *
  * At eta 1.5, F is 0.04 facing the viewer and 1 at grazing incidence. A Ks of 0
- * reflects nothing through the coat. Option "pathtracer" "integer fresnel" [0]
- * replaces the coat with a flat GGX lobe of weight k * tint, k at most 1 so
- * that the two lobes sum to at most 1 per channel
- * (gman::BSDF::withFlatCoats). computeCi, the ray tracer's shadow rays, the
- * radiosity pass and albedo do not use eta or the coat: albedo is Kd * Cs.
+ * reflects nothing through the coat. computeCi, the ray tracer's shadow rays,
+ * the radiosity pass and albedo do not use eta or the coat: albedo is Kd * Cs.
  */
 namespace gmanshader {
 

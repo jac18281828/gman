@@ -81,13 +81,6 @@
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
  *           "float eta" [1.33]
  *
- * Option "pathtracer" "integer fresnel" [0] replaces the coat with a flat GGX
- * lobe of weight k * s (gman::BSDF::withFlatCoats). Here c is (Kd + Kt) * Cs
- * clamped to [0, 1], and k is the least of (1 - c) / s over the channels where
- * s is above 0, at most 1, so the three weights sum to at most 1 in every
- * channel. That weight is 0 in each channel where s is 0 and in every channel
- * when c is 1 in a channel where s is above 0, because k is 0 then.
- *
  * The ray tracer attenuates a shadow ray crossing the sheet by Kt * Cs at Os 1
  * and by (1 - Os) + Os * Kt * Cs in general, so a lit sheet lights what lies
  * behind it. The highlight does not enter the shadow ray, the radiosity pass

@@ -6363,8 +6363,8 @@ endif()
 # tests/rib/plasticcoat_*.rib put a white plastic sphere in a dome light of intensity 0.5. Under
 # gmanpathtracer the coat of tint Ks reflects Ks * F of the light and scales the Lambert lobe beneath
 # it by 1 - Ks * F, so the centre of the sphere lies within the bounds that those weights set. Option
-# "pathtracer" "integer fresnel" [0] restores the flat GGX lobe, more than ten levels brighter. A
-# value of 2 logs one warning and renders as the default sphere does. See tests/plasticcoat_test.cpp.
+# "pathtracer" "integer fresnel" is removed: a scene that sets it logs one warning and renders as the
+# default sphere does. See tests/plasticcoat_test.cpp.
 if(GMAN_BUILD_PATHTRACER)
   add_executable(gman_plasticcoat plasticcoat_test.cpp)
   target_link_libraries(gman_plasticcoat PRIVATE gman TIFF::TIFF)
