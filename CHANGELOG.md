@@ -2,6 +2,40 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.8.0 (2026-12-18)
+
+**Breaking.** Rebuild every plugin and program that links gman, replace `arealightsamples` with `lightsamples`, and expect path-traced scenes that switch lights off, radiosity scenes whose `Ka` differs from `Kd`, and coated `plastic`, `paintedplastic` and `translucent` surfaces to render differently; gman now builds and ships for Windows.
+
+**Breaking changes**
+
+* The binary interface changes: `GMANHit` and `gman::SurfacePoint` carry a primitive's own `Cs` and `Os`, and `GMANSurfaceEnv` gains `indirectDiffuse()`; rebuild every shader and renderer plugin
+* `Option "raytracer" "integer arealightsamples"` sets nothing and warns once, naming its replacement; `Option "raytracer" "integer lightsamples"` sets the shadow rays for every area and dome light, 4 and 16 by default
+* The path tracer lights a surface only with the lights its light list leaves on, so `Illuminate` and attribute-scoped lights render as they do under the ray tracer
+* Radiosity's bounce light reflects through `Kd`, not `Ka`: a `Kd 0` surface no longer glows, `Ka` no longer scales the bounce, and `metal` and `shinymetal` show none
+* `plastic`, `paintedplastic` and `translucent` carry a clear coat weighted by dielectric Fresnel under the path tracer, scaled by `Ks`; `Option "pathtracer" "integer fresnel" [0]` flattens every coat as before
+
+**New**
+
+* gman builds, tests and installs natively on Windows with MSVC or clang-cl through the `windows` and `windows-clang-cl` presets, and each release attaches a Windows x86-64 zip; plugins load as `<name>.dll` beside `gman.exe`
+* `LightSource "domelight"` lights the scene with a uniform sky of `intensity` and `lightcolor`, shadowed under the ray tracer, radiosity and the path tracer
+* The `translucent` surface shader transmits diffuse light through a thin surface, with `plastic`'s highlight; the ray tracer's shadow rays and radiosity pass light through it, and a clamped coefficient warns
+* `Display "integer compressionlevel" [n]` sets a PNG's zlib level, 0 to 9; a value out of range warns and the frame is written at the default, 6
+* A `Polygon`, `GeneralPolygon`, `PointsPolygons` or `PointsGeneralPolygons` shades with its own constant, uniform, varying or vertex `"Cs"` and `"Os"` under every renderer; quadrics and patches still take the attribute's (#37)
+* Command-line options match case-insensitively on Windows
+
+**Fixed**
+
+* A polygon mesh shows no dark specks or bright streaks along its seams: a ray crossing an edge two faces share hits exactly one of them at any distance, and a polygon's edge is exact, so a ray 1e-5 past it misses (#106)
+* A shadow ray leaves a smooth-shaded surface from its true point except near the shadow terminator, so dense meshes no longer self-shadow in streaks under the path tracer or specks under the ray tracer (#106)
+* An area light under the ray tracer renders without contour rings or grain, and the path tracer no longer renders it too dark (#96)
+* PNG files are written at zlib level 6, not 9: a large frame writes about 15× faster and its file is about 10% larger, with identical pixels
+* A stray string between RIB requests raises `RIE_SYNTAX` instead of being dropped (#102)
+* RIB names fold to lower case the same way whatever the host's locale
+* A TIFF write that fails when the file closes is reported; rendered images no longer claim a copyright; a NaN quantized sample clamps to the request's minimum
+* A degenerate `Skew` axis is refused instead of yielding the identity, and a `Rotate` axis is normalized once
+* `translucent` adds no highlight when `Ks` is 0
+* Output files open in binary mode and stdout and stderr write LF line ends on Windows
+
 1.7.3 (2026-12-07)
 
 **Breaking.** Rebuild every plugin and program that links gman, and port code that changes a colour or an `HPoint` in place or projects through a `Vector4`; the Linux x86-64 tarball runs on Ubuntu 24.04.
