@@ -80,9 +80,9 @@ char const* wrapName(gman::TextureWrap wrap) {
 }
 
 void testNonFiniteCoordinate(gman::TextureCache& cache, std::string const& name) {
-  for (gman::TextureWrap const wrap : {gman::TEXTURE_CLAMP, gman::TEXTURE_PERIODIC, gman::TEXTURE_BLACK}) {
-    for (RtFloat const bad : {kNaN, kInfinity, -kInfinity}) {
-      std::string const what = std::string(wrapName(wrap)) + " wrap at " + std::to_string(bad);
+  for (const auto wrap : {gman::TEXTURE_CLAMP, gman::TEXTURE_PERIODIC, gman::TEXTURE_BLACK}) {
+    for (const auto bad : {kNaN, kInfinity, -kInfinity}) {
+      const auto what = std::string(wrapName(wrap)) + " wrap at " + std::to_string(bad);
       check(allNaN(cache.sample(name, bad, kTopRowT, wrap)), what + " in s answers NaN");
       check(allNaN(cache.sample(name, kLeftColumnS, bad, wrap)), what + " in t answers NaN");
     }
@@ -117,7 +117,7 @@ void testProductOverflowsFloat(gman::TextureCache& cache, std::string const& nam
              "periodic where s * width overflows a float");
   checkColor(cache.sample(name, kOverflowsProduct, kTopRowT, TEXTURE_BLACK), kBlack,
              "black where s * width overflows a float");
-  RtFloat const widest = std::numeric_limits<RtFloat>::max();
+  const auto widest = std::numeric_limits<RtFloat>::max();
   checkColor(cache.sample(name, widest, kTopRowT, TEXTURE_CLAMP), kGreen, "clamp at the largest finite s");
   checkColor(cache.sample(name, kLeftColumnS, -widest, TEXTURE_CLAMP), kRed, "clamp at the most negative finite t");
 }
@@ -125,7 +125,7 @@ void testProductOverflowsFloat(gman::TextureCache& cache, std::string const& nam
 } // namespace
 
 int main() {
-  std::string const name = "texturenonfinite_checker.tif";
+  const auto name = std::string("texturenonfinite_checker.tif");
   if (!writeCheckerTexture(name)) {
     check(false, "the checker texture is written");
     return checkSummary("texturenonfinite: all checks passed");

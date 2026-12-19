@@ -50,7 +50,7 @@ int main() {
     return 1;
   }
 
-  RtLightHandle const light = RiLightSource("ambientlight", RI_NULL);
+  const auto light = RiLightSource("ambientlight", RI_NULL);
   if (errored()) {
     return 1;
   }
@@ -62,7 +62,7 @@ int main() {
   RiEnd();
 
   gman::TextureCache cache;
-  GMANColor const black = cache.sample("consumer_test_missing_e8b2f1.tif", 0.5f, 0.5f, gman::TEXTURE_CLAMP);
+  const auto black = cache.sample("consumer_test_missing_e8b2f1.tif", 0.5f, 0.5f, gman::TEXTURE_CLAMP);
   if (black.getRed() != 0.0f || black.getGreen() != 0.0f || black.getBlue() != 0.0f) {
     return 1;
   }
