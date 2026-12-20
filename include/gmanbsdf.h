@@ -225,7 +225,8 @@ public:
   // |wi . n| weights a sample.
 
   // The sum of every lobe's f, each lobe's scaled by 1 - tint * F of every
-  // coat added after it.
+  // coat added after it: f alone, without the cosine or the terminator
+  // factor.
   GMANColor eval(GMANVector const& wo, GMANVector const& wi) const;
 
   // The mixture sum of p_i * pdf_i, p_i being the probability sample()
