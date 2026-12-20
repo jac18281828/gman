@@ -6162,6 +6162,50 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 endif()
 
+# tests/rib/translucentglow_*.rib put a translucent sheet where a credit taken at the single
+# point a shadow ray crosses it reads its glow wrongly: a disc that covers half the receiver's
+# view, an opaque bar between a lit sheet and the receiver and a near point light behind a large
+# sheet. Under gmanpathtracer the receiver reads each closed form; gmanraytracer does not yet.
+# One add_test per renderer flag, each in a separate working directory. See
+# tests/translucentglow_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_translucentglow translucentglow_test.cpp)
+  target_link_libraries(gman_translucentglow PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_translucentglow gman_translucent gman_matte)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_translucentglow gman_pathtracer)
+
+  set(GMAN_TRANSLUCENTGLOW_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentglow-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTGLOW_WORKDIR}")
+
+  add_test(NAME translucentglow
+    COMMAND gman_translucentglow $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTGLOW_WORKDIR}")
+  set_tests_properties(translucentglow PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_translucentglow gman_raytracer)
+
+  set(GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentglow-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")
+
+  # A receiver behind a translucent sheet reads the sheet's glow integrated over the sheet, within one
+  # level of 51.00 behind the disc, 29.88 behind the bar and 61.99 behind the point light's sheet (#121).
+  # Pins the wanted behavior; WILL_FAIL until the ray tracer gathers a translucent sheet's glow.
+  add_test(NAME translucentglow_raytracer
+    COMMAND gman_translucentglow $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")
+  set_tests_properties(translucentglow_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration
+    WILL_FAIL TRUE)
+endif()
+
 # tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
 # receiver and a square area light. Under gmanraytracer the receiver is Kt times the
 # receiver of translucent_area_bare.rib, which has the sheet removed. See

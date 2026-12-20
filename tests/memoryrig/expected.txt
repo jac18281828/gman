@@ -196,6 +196,9 @@ translucent_sheet.rib                               pathtracer valgrind skip  # 
 translucent_sheet_kt0.rib                           pathtracer valgrind skip  # over 60 s: 0.38 CPU-s native, 65 s in CI
 translucent_sheet_lit_panel.rib                     pathtracer valgrind skip  # over 60 s: 0.47 CPU-s native, about 72 s
 translucent_sheet_os05.rib                          pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
+translucentglow_bar.rib                             pathtracer valgrind skip  # over 60 s: 7.26 CPU-s native, about 1091 s
+translucentglow_disc.rib                            pathtracer valgrind skip  # over 60 s: 6.47 CPU-s native, about 972 s
+translucentglow_point.rib                           pathtracer valgrind skip  # over 60 s: 29.30 CPU-s native, about 4397 s
 transparency_back_alone.rib                         pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
 transparency_composite.rib                          pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 100 s
 transparencyshadow_none.rib                         pathtracer valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s

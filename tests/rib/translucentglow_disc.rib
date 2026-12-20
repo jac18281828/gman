@@ -1,0 +1,33 @@
+## A translucent sheet (Kd 0, Kt 0.5, Cs 1, Os 1) that covers half the receiver's view: a Disk of radius 5.5 at
+## distance 5.5 behind a white matte receiver at world z = 0. A distant light of intensity 0.8 shines along +z, onto
+## the sheet's far face. With Kd 0 the sheet reflects no light back to the receiver.
+## The receiver is Kt * E * F = 0.5 * 0.8 * 0.5 = 51.00 of 255 at Exposure 1 1, F = r^2 / (r^2 + d^2) being the
+## fraction of its hemisphere the disc covers. A ray tracer that credits the light at the point where each shadow ray
+## crosses the sheet reads the sheet's full glow, 102.00.
+## The Disk is the request under test. The Sphere follows the block, outside the frame, so a mis-counted parameter
+## list fails the next parse. Registered in `tests/translucentglow_test.cpp`. Not third-party.
+Display "translucentglow_disc.tif" "file" "rgb"
+Format 64 64 1
+PixelSamples 4 4
+Exposure 1 1
+Option "pathtracer" "integer samples" [64]
+Option "raytracer" "integer lightsamples" [64]
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0 -1] "to" [0 0 0] "intensity" [0.8]
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-3 -3 0  -3 3 0  3 3 0  3 -3 0]
+AttributeEnd
+AttributeBegin
+Opacity [1 1 1]
+Color [1 1 1]
+Surface "translucent" "Ka" [0] "Kd" [0] "float Kt" [0.5]
+Disk -5.5 5.5 360
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

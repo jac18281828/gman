@@ -1,0 +1,33 @@
+## A translucent sheet (Kd 0, Kt 0.5, Cs 1, Os 1), 400 units square at z = -5.5, behind a white matte receiver at
+## world z = 0, lit by a point light of intensity 80 at z = -15.5: a = 10 behind the sheet, b = 5.5 from the receiver,
+## on the receiver's axis. With Kd 0 the sheet reflects no light back to the receiver.
+## The receiver is Kt * I * a * b^2 * the integral of du / ((a^2 + u)^(3/2) * (b^2 + u)^2) over u from 0 to infinity,
+## u the squared radius on the sheet: 61.99 of 255 at Exposure 1 1. A ray tracer that credits the light at the point
+## where each shadow ray crosses the sheet reads Kt * I / (a + b)^2 = 42.46.
+## The sheet's Polygon is the request under test. The Sphere follows the block, outside the frame, so a mis-counted
+## parameter list fails the next parse. Registered in `tests/translucentglow_test.cpp`. Not third-party.
+Display "translucentglow_point.tif" "file" "rgb"
+Format 64 64 1
+PixelSamples 4 4
+Exposure 1 1
+Option "pathtracer" "integer samples" [256]
+Option "raytracer" "integer lightsamples" [64]
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [0 0 -15.5] "intensity" [80]
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-3 -3 0  -3 3 0  3 3 0  3 -3 0]
+AttributeEnd
+AttributeBegin
+Opacity [1 1 1]
+Color [1 1 1]
+Surface "translucent" "Ka" [0] "Kd" [0] "float Kt" [0.5]
+Polygon "P" [-200 -200 -5.5  -200 200 -5.5  200 200 -5.5  200 -200 -5.5]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

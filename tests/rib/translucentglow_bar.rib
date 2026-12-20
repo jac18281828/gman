@@ -1,0 +1,41 @@
+## A translucent sheet (Kd 0, Kt 0.5, Cs 1, Os 1), 400 units square at z = -5.5, behind a white matte receiver at
+## world z = 0, with an opaque black bar between them: 10.5 wide in x and 400 long in y, at z = -5.25. A distant
+## light of intensity 0.8 shines along +z, onto the sheet's far face. With Kd 0 the sheet reflects no light back to
+## the receiver.
+## The receiver is Kt * E * (1 - sin(theta)) = 29.88 of 255 at Exposure 1 1, theta = atan(w / h) = 45 degrees, w the
+## bar's half width and h its height above the receiver, for a sheet and a bar of infinite extent. The sheet's glow
+## reaches the receiver from the directions the bar does not cover. A ray tracer that credits the light at the point
+## where each shadow ray crosses the sheet reads 0.00: every shadow ray crosses the bar first.
+## The Polygon of the sheet is the request under test. The Sphere follows the block, outside the frame, so a
+## mis-counted parameter list fails the next parse. Registered in `tests/translucentglow_test.cpp`. Not third-party.
+Display "translucentglow_bar.tif" "file" "rgb"
+Format 64 64 1
+PixelSamples 4 4
+Exposure 1 1
+Option "pathtracer" "integer samples" [64]
+Option "raytracer" "integer lightsamples" [64]
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [0 0 -1] "to" [0 0 0] "intensity" [0.8]
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-3 -3 0  -3 3 0  3 3 0  3 -3 0]
+AttributeEnd
+AttributeBegin
+Opacity [1 1 1]
+Color [0 0 0]
+Surface "matte" "Ka" [0] "Kd" [0]
+Polygon "P" [-5.25 -200 -5.25  -5.25 200 -5.25  5.25 200 -5.25  5.25 -200 -5.25]
+AttributeEnd
+AttributeBegin
+Opacity [1 1 1]
+Color [1 1 1]
+Surface "translucent" "Ka" [0] "Kd" [0] "float Kt" [0.5]
+Polygon "P" [-200 -200 -5.5  -200 200 -5.5  200 200 -5.5  200 -200 -5.5]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd
