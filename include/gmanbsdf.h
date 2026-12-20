@@ -35,7 +35,8 @@
  * How a surface scatters light at one hit: a closure of lobes a shader
  * returns from bsdf(env) and an integrator evaluates and samples. Every
  * lobe kind lives here; a shader plugin combines lobes and defines none.
- * BSDF's public members, past its two constants, fall under four uses:
+ * A shader builds a closure through BSDFBuilder, whose build() returns the
+ * BSDF. BSDF's public members, past its two constants, fall under four uses:
  * build a closure, scatter with it, summarize it and inspect it. Lobe lists
  * the fields each lobe kind reads.
  *
@@ -117,6 +118,11 @@ struct GMAN_EXPORT FresnelResult {
 // incidence. A NaN cosThetaO yields a NaN reflectance at unequal indices.
 GMAN_EXPORT FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO);
 
+class BSDFBuilder;
+
+// A built closure. BSDF summarizes it and lets a caller inspect it; the
+// constructor and adders below build one in place, as BSDFBuilder does, and
+// eval, pdf and sample scatter for a pair of directions.
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = 8;
@@ -263,8 +269,42 @@ public:
   Lobe const& lobe(std::size_t index) const;
 
 private:
+  friend class BSDFBuilder;
+
+  BSDF(GMANVector const& unitNormal, std::array<Lobe, kMaxLobes> const& built, std::size_t builtCount);
+
   GMANVector normal;
   std::array<Lobe, kMaxLobes> lobes{};
+  std::size_t count = 0;
+};
+
+// Builds a closure: the constructor takes the shading normal, each adder
+// stores one lobe and build() returns the BSDF. The adders clamp their
+// arguments, and refuse a lobe past BSDF::kMaxLobes, exactly as BSDF's own
+// adders do. build() is const, so a builder can be reused: a closure already
+// built never changes, whatever the builder adds afterward.
+class GMAN_EXPORT BSDFBuilder {
+public:
+  // Normalizes shadingNormal; every lobe measures its angles against it.
+  explicit BSDFBuilder(GMANVector const& shadingNormal);
+
+  // Each adder answers as the BSDF adder of its name: the same lobe, the same
+  // clamps and, past BSDF::kMaxLobes, GMANError(RIE_LIMIT) with the builder
+  // unchanged.
+  void addLambert(GMANColor const& reflectance);
+  void addDiffuseTransmission(GMANColor const& transmittance);
+  void addGGX(GMANColor const& reflectance, RtFloat alpha);
+  void addMirror(GMANColor const& reflectance);
+  void addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta);
+  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta);
+  void addDielectric(GMANColor const& weight, RtFloat eta);
+
+  // The closure of the lobes added so far, in the order added.
+  BSDF build() const;
+
+private:
+  GMANVector normal;
+  std::array<Lobe, BSDF::kMaxLobes> lobes{};
   std::size_t count = 0;
 };
 

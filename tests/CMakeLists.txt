@@ -4566,6 +4566,17 @@ add_test(NAME bsdfcoat COMMAND gman_bsdfcoat)
 set_tests_properties(bsdfcoat PROPERTIES
   LABELS unit)
 
+# gman::BSDFBuilder against BSDF's adders: build() returns the adder-built closure, lobe for lobe
+# and shading normal for shading normal, over in-range arguments and every clamped one; an adder
+# past kMaxLobes throws RIE_LIMIT and leaves the builder as it was; and a reused builder leaves the
+# closure it built unchanged. See tests/bsdfbuilder_test.cpp.
+add_executable(gman_bsdfbuilder bsdfbuilder_test.cpp)
+target_link_libraries(gman_bsdfbuilder PRIVATE gman)
+
+add_test(NAME bsdfbuilder COMMAND gman_bsdfbuilder)
+set_tests_properties(bsdfbuilder PROPERTIES
+  LABELS unit)
+
 # gman::BSDF's mirror and dielectric delta lobes: a double-precision
 # reference for exact Fresnel, reflection and Snell refraction; direction,
 # Fresnel, energy and reciprocity; a three-lobe mixture; clamping, eta
