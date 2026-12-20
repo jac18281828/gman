@@ -58,7 +58,8 @@ constexpr double kBarHalfWidth = 5.25;
 constexpr double kBarHeight = 5.25;
 constexpr double kPointIntensity = 80.0;
 constexpr double kPointDistanceBehindSheet = 10.0;
-constexpr double kPointSheetDistance = 5.5;
+
+static_assert(kPointDistanceBehindSheet > translucenttest::kSheetDistance);
 
 double discLevel() {
   const auto radiusSquared = kDiscRadius * kDiscRadius;
@@ -72,11 +73,9 @@ double barLevel() {
          translucenttest::kEightBitSteps;
 }
 
-// The integral over u from 0 to infinity of du / ((a^2 + u)^(3/2) * (b^2 + u)^2), for a > b, with s = sqrt(a^2 + u)
-// and k^2 = a^2 - b^2: (2 / a + a / b^2 - 3 * ln((a + k) / (a - k)) / (2 * k)) / k^4.
-double pointIntegral() {
-  const auto a = kPointDistanceBehindSheet;
-  const auto b = kPointSheetDistance;
+// The integral over u from 0 to infinity of du / ((a^2 + u)^(3/2) * (b^2 + u)^2), for a > b, with k^2 = a^2 - b^2:
+// (2 / a + a / b^2 - 3 * ln((a + k) / (a - k)) / (2 * k)) / k^4.
+double pointIntegral(double a, double b) {
   const auto kSquared = a * a - b * b;
   const auto k = std::sqrt(kSquared);
   const auto logTerm = std::log((a + k) / (a - k)) / (2.0 * k);
@@ -85,8 +84,9 @@ double pointIntegral() {
 
 double pointLevel() {
   const auto a = kPointDistanceBehindSheet;
-  const auto b = kPointSheetDistance;
-  return translucenttest::kSheetKt * kPointIntensity * a * b * b * pointIntegral() * translucenttest::kEightBitSteps;
+  const auto b = translucenttest::kSheetDistance;
+  return translucenttest::kSheetKt * kPointIntensity * a * b * b * pointIntegral(a, b) *
+         translucenttest::kEightBitSteps;
 }
 
 void checkReading(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
@@ -118,7 +118,7 @@ int main(int argc, char* argv[]) {
   checkReading(gman, rendererFlag, ribDir, "translucentglow_bar", barLevel(),
                "a receiver behind a sheet and an opaque bar (Kt * E * (1 - sin(theta)))");
   checkReading(gman, rendererFlag, ribDir, "translucentglow_point", pointLevel(),
-               "a receiver behind a sheet lit by a near point light");
+               "a receiver behind a sheet lit by a near point light (Kt * I * a * b^2 * integral)");
 
   return checkSummary(
       ("a translucent sheet's glow reaches a receiver behind it as its closed form under " + rendererFlag).c_str());
