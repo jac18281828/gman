@@ -63,5 +63,5 @@ public:
   RtVoid clip(const GMANVertex4& v, GMANOutputPolygon& p);
   RtVoid close(GMANOutputPolygon& p);
   RtVoid setNormal(const GMANVector4& n) { normal = n; };
-  bool isInside(const GMANVertex4& v) const { return normal.dot(v.getCoord()) >= 0.0; };
+  bool isInside(GMANVertex4 const& v) const { return normal.dot(v.getCoord()) >= 0.0; };
 };

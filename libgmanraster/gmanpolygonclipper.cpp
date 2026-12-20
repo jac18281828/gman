@@ -37,6 +37,13 @@
 #include "gmanvertex4.h"
 #include "gmanviewingsystem.h"
 
+namespace {
+
+constexpr unsigned planeCount = GMANBOTTOM + 1U;
+constexpr unsigned allPlanes = (1U << planeCount) - 1U;
+
+} // namespace
+
 /*
  * RenderMan API GMANPolygonClipper
  *
@@ -90,13 +97,6 @@ GMANPolygonClipper::GMANPolygonClipper() {
 // default destructor
 GMANPolygonClipper::~GMANPolygonClipper() = default;
 
-namespace {
-
-constexpr unsigned planeCount = GMANBOTTOM + 1U;
-constexpr unsigned allPlanes = (1U << planeCount) - 1U;
-
-} // namespace
-
 unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
   auto passed = 0U;
   for (auto plane = 0U; plane < planeCount; plane++) {
@@ -139,7 +139,7 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
     failsAll &= ~passed;
   }
 
-  // A face wholly inside skips the chain; one wholly beyond a plane leaves it empty.
+  // A face wholly inside skips the chain; one wholly beyond a plane appends nothing.
   if (failsAll != 0) {
     return out.getNumVert();
   }

@@ -42,6 +42,18 @@
  * Revert check: change a GMANVertex member's default initializer, such as
  * alpha to GMANAlpha(0.0), colour to GMANColor(1.0) or location to (1, 0, 0),
  * and the vertex-defaults assertions go red.
+ *
+ * A quad wholly inside the frustum keeps its four corners, in input order,
+ * each with its own colour, alpha and projection. A quad wholly beyond any
+ * one of the six planes keeps no vertex. A quad larger than the window has
+ * each corner outside two planes and no plane holding all four outside, so
+ * it clips to the window's four corners.
+ *
+ * Revert check: emit an inside quad's corners in another order and the
+ * inside assertions go red; drop a quad when each corner fails some plane,
+ * not necessarily the same one, and the covering assertions go red; accept a
+ * quad whose corners pass the hither plane alone and the clip-vertex
+ * assertions go red.
  */
 
 #include <array>
@@ -187,7 +199,7 @@ void testFaceWhollyInside() {
   }
 
   for (auto i = 0; i < n; ++i) {
-    const auto& corner = corners[i];
+    auto const& corner = corners[i];
     check(identical(out.getVertexColor(i), GMANColor(corner.colour)),
           "clip: an inside vertex keeps its corner's colour");
     check(identical(out.getVertexAlpha(i), GMANAlpha(corner.alpha)), "clip: an inside vertex keeps its corner's alpha");
@@ -199,7 +211,7 @@ void testFaceWhollyInside() {
 
 void testFaceBeyondOnePlane() {
   struct Case {
-    const char* plane;
+    char const* plane;
     Quad corners;
   };
   const auto cases = std::array<Case, 6>{
@@ -224,7 +236,7 @@ void testFaceCoveringTheWindow() {
   auto onCorner = 0;
   auto quadrants = 0U;
   for (auto i = 0; i < n; ++i) {
-    const auto& posn = out.getVertexPosn(i);
+    auto const& posn = out.getVertexPosn(i);
     if (near(std::fabs(posn.getX()), 1.0) && near(std::fabs(posn.getY()), 1.0)) {
       ++onCorner;
       quadrants |= 1U << ((posn.getX() > 0.0 ? 1U : 0U) + (posn.getY() > 0.0 ? 2U : 0U));
