@@ -32,9 +32,14 @@
  * a filter that is not one of the five built-in kernels on the calling thread
  * alone.
  *
+ * addFragment accepts calls on distinct sample rows from distinct threads: a
+ * buffer whose rows are fed through gman::parallelFor resolves as a buffer fed
+ * the same calls in row order on one thread.
+ *
  * Revert check: resolve one row fewer and the every-row assertions go red;
  * resolve a custom filter's rows in parallel and the thread assertion goes
- * red.
+ * red; keep every row's fragments in one shared store and the concurrent-rows
+ * assertion goes red or the test crashes.
  */
 
 #include <algorithm>
@@ -51,6 +56,7 @@
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanframebuffer.h"
+#include "gmanparallel.h"
 #include "gmansamplebuffer.h"
 #include "ri.h"
 
@@ -449,6 +455,56 @@ void testCustomFilterResolvesSerially() {
   check(!gFilterRanOffCaller, "a custom filter runs on the thread that called resolve");
 }
 
+constexpr int kConcurrentWidth = 32;
+constexpr int kConcurrentRows = 512;
+
+void feedConcurrentSample(GMANSampleBuffer& buffer, int x, int y) {
+  const auto colour = uniqueColour(x % 5, y % 7);
+  const auto layer = GMANAlpha(0.5f, 0.25f + static_cast<RtFloat>(y % 4) / 8.0f, 0.4f);
+  buffer.addFragment(x, y, 6.0f, colour, layer);
+  buffer.addFragment(x, y, 6.0f, kNearLayer.colour, kNearLayer.alpha);
+  buffer.addFragment(x, y, 2.0f, kFarLayer.colour, kFarLayer.alpha);
+  if ((x + y) % 2 == 0) {
+    buffer.addFragment(x, y, 4.0f, colour, kOpaque);
+  }
+  buffer.addFragment(x, y, 5.0f, kFarLayer.colour, layer);
+  if ((x + y) % 3 == 0) {
+    buffer.addFragment(x, y, 1.0f, kRed, kOpaque);
+  }
+}
+
+void feedConcurrentRow(GMANSampleBuffer& buffer, int y) {
+  for (auto x = 0; x < kConcurrentWidth; ++x) {
+    feedConcurrentSample(buffer, x, y);
+  }
+}
+
+void testRowsFedFromSeveralThreads() {
+  auto inOrder = GMANSampleBuffer(kConcurrentWidth, kConcurrentRows, 1, 1, kBlack);
+  auto fromThreads = GMANSampleBuffer(kConcurrentWidth, kConcurrentRows, 1, 1, kBlack);
+  for (auto y = 0; y < kConcurrentRows; ++y) {
+    feedConcurrentRow(inOrder, y);
+  }
+  gman::parallelFor(kConcurrentRows, [&](RtInt y, RtInt) { feedConcurrentRow(fromThreads, y); });
+
+  auto inOrderFrame = GMANFrameBuffer(kConcurrentWidth, kConcurrentRows, kBlack);
+  auto fromThreadsFrame = GMANFrameBuffer(kConcurrentWidth, kConcurrentRows, kBlack);
+  inOrder.resolve(&inOrderFrame, RiBoxFilter, 1.0f, 1.0f);
+  fromThreads.resolve(&fromThreadsFrame, RiBoxFilter, 1.0f, 1.0f);
+
+  auto mismatches = 0;
+  for (auto y = 0; y < kConcurrentRows; ++y) {
+    for (auto x = 0; x < kConcurrentWidth; ++x) {
+      const auto same = identical(fromThreadsFrame.getPixel(x, y), inOrderFrame.getPixel(x, y)) &&
+                        identical(fromThreadsFrame.getAlpha(x, y), inOrderFrame.getAlpha(x, y)) &&
+                        fromThreads.getResolvedDepth(x, y) == inOrder.getResolvedDepth(x, y);
+      mismatches += same ? 0 : 1;
+    }
+  }
+  check(mismatches == 0,
+        "rows fed from several threads resolve as rows fed in order, " + std::to_string(mismatches) + " pixels differ");
+}
+
 } // namespace
 
 int main() {
@@ -468,5 +524,6 @@ int main() {
   testComposeBehind();
   testEveryRowResolves();
   testCustomFilterResolvesSerially();
+  testRowsFedFromSeveralThreads();
   return checkSummary("a partly opaque fragment composites over the surface behind it");
 }

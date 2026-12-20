@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <ranges>
 #include <unordered_map>
 #include <vector>
 
@@ -100,6 +101,7 @@ GMANSampleBuffer::GMANSampleBuffer(int w, int h, int xs, int ys, const GMANColor
   sampleColor.assign(nSamples, background);
   sampleAlpha.assign(nSamples, GMANAlpha(0.0));
   sampleDepth.assign(nSamples, RI_INFINITY);
+  fragments.resize(static_cast<std::size_t>(sampleHeight));
 
   const auto nPixels = (std::size_t)width * (std::size_t)height;
   resolvedDepth.assign(nPixels, RI_INFINITY);
@@ -126,28 +128,29 @@ bool GMANSampleBuffer::addFragment(int sx, int sy, RtFloat depth, GMANColor cons
 
   const auto coverage = asAlpha(gman::clampCoverage(asColour(alpha)));
   const auto colour = gman::finiteChannels(color);
+  auto& rowFragments = fragments[sy];
   if (gman::partlyOpaque(coverage)) {
-    fragments[idx].push_back({depth, colour, coverage});
+    rowFragments[idx].push_back({depth, colour, coverage});
     return true;
   }
 
   sampleDepth[idx] = depth;
   sampleColor[idx] = colour;
   sampleAlpha[idx] = coverage;
-  const auto kept = fragments.find(idx);
-  if (kept == fragments.end()) {
+  const auto kept = rowFragments.find(idx);
+  if (kept == rowFragments.end()) {
     return true;
   }
   std::erase_if(kept->second, [depth](Fragment const& fragment) { return fragment.depth >= depth; });
   if (kept->second.empty()) {
-    fragments.erase(kept);
+    rowFragments.erase(kept);
   }
   return true;
 }
 
 std::unordered_map<int, GMANSampleBuffer::Composited> GMANSampleBuffer::compositeFragments() const {
   auto composited = std::unordered_map<int, Composited>{};
-  for (auto const& [idx, kept] : fragments) {
+  for (auto const& [idx, kept] : fragments | std::views::join) {
     auto ordered = kept;
     std::stable_sort(ordered.begin(), ordered.end(),
                      [](Fragment const& a, Fragment const& b) { return a.depth < b.depth; });

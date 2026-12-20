@@ -100,9 +100,11 @@ public:
   // and alpha. A NaN or infinite channel of color is stored as 0. Returns
   // true when the fragment changed the sample. resolve composites each
   // sample's kept fragments front to back, equal depths in arrival order,
-  // then the sample's opaque surface as the last layer. Call it from one
-  // thread, and feed a buffer through addFragment or zTestAndSet, never
-  // both: resolve composites exactly the fragments addFragment kept.
+  // then the sample's opaque surface as the last layer. Calls on distinct
+  // sample rows may run from distinct threads at once; calls on one row run
+  // one at a time, and a sample's fragments keep the order its calls arrive
+  // in. Feed a buffer through addFragment or zTestAndSet, never both: resolve
+  // composites exactly the fragments addFragment kept.
   bool addFragment(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha);
 
   // Filters every pixel's covering samples through filterfunc and writes
@@ -151,7 +153,11 @@ private:
     RtFloat nearest;
   };
 
-  std::unordered_map<int, std::vector<Fragment>> fragments;
+  // The partly opaque fragments each sample kept, in a map per sample row
+  // keyed by sample index: addFragment touches only its own row's map, so
+  // distinct rows add fragments at once. Sized to sampleHeight at
+  // construction; an opaque frame leaves every map empty.
+  std::vector<std::unordered_map<int, std::vector<Fragment>>> fragments;
 
   std::unordered_map<int, Composited> compositeFragments() const;
   void foldFragmentDepths(std::unordered_map<int, Composited> const& composited);
