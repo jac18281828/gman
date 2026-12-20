@@ -228,10 +228,10 @@ BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 c
   if (!appearance.shader) {
     auto closure = BSDF(point.N);
     closure.addLambert(point.Cs.value_or(appearance.Cs));
-    return closure;
+    return closure.withBaseNormal(point.N);
   }
   const auto env = fillEnv(appearance, point, cameraToWorld);
-  return appearance.shader->bsdf(env);
+  return appearance.shader->bsdf(env).withBaseNormal(point.N);
 }
 
 GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {

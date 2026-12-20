@@ -4577,6 +4577,17 @@ add_test(NAME bsdfbuilder COMMAND gman_bsdfbuilder)
 set_tests_properties(bsdfbuilder PROPERTIES
   LABELS unit)
 
+# gman::BSDF's base normal: the constructor and BSDFBuilder::build() set it to the shading
+# normal, withBaseNormal stores its argument bit for bit and leaves its source unchanged, and
+# gman::bsdf stamps the hit's N on a null shader's closure and on a shader's. See
+# tests/bsdfview_test.cpp.
+add_executable(gman_bsdfview bsdfview_test.cpp)
+target_link_libraries(gman_bsdfview PRIVATE gman)
+
+add_test(NAME bsdfview COMMAND gman_bsdfview)
+set_tests_properties(bsdfview PROPERTIES
+  LABELS unit)
+
 # gman::BSDF's mirror and dielectric delta lobes: a double-precision
 # reference for exact Fresnel, reflection and Snell refraction; direction,
 # Fresnel, energy and reciprocity; a three-lobe mixture; clamping, eta

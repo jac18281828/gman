@@ -177,6 +177,8 @@ GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& p
 // same fill, with no occluder, tracer or indirect bound, and returns
 // appearance.shader->bsdf(env). A null shader answers one Lambert lobe of
 // point.Cs, else appearance.Cs, at point.N, the base default's own answer.
+// The closure returned carries point.N as its base normal (BSDF::baseNormal),
+// as given, whatever normal the shader built it at.
 GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's opacity where shade would shade point: fills a

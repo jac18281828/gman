@@ -677,10 +677,10 @@ RtFloat pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t cou
 
 } // namespace
 
-BSDF::BSDF(GMANVector const& shadingNormal) : normal(unitOrSelf(shadingNormal)) {}
+BSDF::BSDF(GMANVector const& shadingNormal) : normal(unitOrSelf(shadingNormal)), base(normal) {}
 
 BSDF::BSDF(GMANVector const& unitNormal, std::array<Lobe, kMaxLobes> const& built, std::size_t builtCount)
-    : normal(unitNormal), lobes(built), count(builtCount) {}
+    : normal(unitNormal), base(unitNormal), lobes(built), count(builtCount) {}
 
 void BSDF::addLambert(GMANColor const& reflectance) {
   appendLobe(lobes, count, clampedLambert(reflectance), "BSDF::addLambert");
@@ -737,6 +737,12 @@ void BSDFBuilder::addDielectric(GMANColor const& reflectWeight, GMANColor const&
 void BSDFBuilder::addDielectric(GMANColor const& weight, RtFloat eta) { addDielectric(weight, weight, eta); }
 
 BSDF BSDFBuilder::build() const { return BSDF(normal, lobes, count); }
+
+BSDF BSDF::withBaseNormal(GMANVector const& baseNormal) const {
+  auto stamped = *this;
+  stamped.base = baseNormal;
+  return stamped;
+}
 
 std::size_t BSDF::lobeCount() const { return count; }
 

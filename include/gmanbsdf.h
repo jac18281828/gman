@@ -230,6 +230,14 @@ public:
   // normal, not of the geometry's.
   GMANVector const& shadingNormal() const { return normal; }
 
+  // The surface's own normal at the hit, which a bent shadingNormal() is
+  // judged against: gman::bumpShadowing's terminator factor and the side a
+  // transmission leaves on measure it. The constructor and
+  // BSDFBuilder::build() set it to shadingNormal(), so a closure built by
+  // hand has a terminator factor of exactly 1; gman::bsdf sets it to the hit's
+  // normal, as given.
+  GMANVector const& baseNormal() const { return base; }
+
   // Summarize a closure with answers that need no sampling: the diffuse
   // reflectance a radiosity pass or a guide recording reads, and the
   // transmittances a shadow ray and a radiosity pass use. A coat does not
@@ -268,12 +276,18 @@ public:
   // index < lobeCount() is a precondition, checked by assert.
   Lobe const& lobe(std::size_t index) const;
 
+  // A copy of this closure whose baseNormal() is baseNormal, stored as given,
+  // unnormalized, since gman::bumpShadowing normalizes its arguments itself.
+  // This closure is unchanged.
+  BSDF withBaseNormal(GMANVector const& baseNormal) const;
+
 private:
   friend class BSDFBuilder;
 
   BSDF(GMANVector const& unitNormal, std::array<Lobe, kMaxLobes> const& built, std::size_t builtCount);
 
   GMANVector normal;
+  GMANVector base;
   std::array<Lobe, kMaxLobes> lobes{};
   std::size_t count = 0;
 };
