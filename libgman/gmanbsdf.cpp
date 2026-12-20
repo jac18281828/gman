@@ -557,8 +557,9 @@ LobeAnswers const& answersFor(Lobe const& lobe) {
   std::abort();
 }
 
-// One lobe's terms at wo: its Fresnel reflectance there, and the factor,
-// per channel, on the f of every lobe added before it.
+// One lobe's terms at wo, read by eval and by the scaling of a delta draw's
+// f: its Fresnel reflectance there, and the factor, per channel, on its own
+// f, the product of the beneathFactor of every lobe added after it.
 struct LobeTerms {
   RtFloat fresnel;
   GMANColor beneath;
@@ -580,8 +581,9 @@ std::array<LobeTerms, BSDF::kMaxLobes> lobeTermsOf(std::array<Lobe, BSDF::kMaxLo
   return terms;
 }
 
-// The closure's mixture of lobes: each lobe's unnormalized selection share and
-// their total, built together so the total is the sum of the shares.
+// The closure's mixture of lobes, read by pdf and sample: each lobe's
+// unnormalized selection share and their total, built together so the total
+// is the sum of the shares.
 class LobeSelection {
 public:
   LobeSelection(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count,
