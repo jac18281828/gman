@@ -6651,6 +6651,18 @@ if(GMAN_BUILD_PATHTRACER)
                        curved_highlight_sphere curved_highlight_mesh)
 endif()
 
+# GMANSurfaceEnv::transform, vtransform and ntransform against closed forms: the
+# spaces "current", "camera", "world", "object" and "shader", the one-space and
+# two-space forms, a converted normal's perpendicularity to its converted
+# tangents, an unknown name and a space with no inverse. A hand-built
+# environment, with no plugin and no file. See tests/shadingspaces_test.cpp.
+add_executable(gman_shadingspaces shadingspaces_test.cpp)
+target_link_libraries(gman_shadingspaces PRIVATE gman)
+
+add_test(NAME shadingspaces COMMAND gman_shadingspaces)
+set_tests_properties(shadingspaces PROPERTIES
+  LABELS unit)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

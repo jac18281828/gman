@@ -30,7 +30,9 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gman/export.h"
@@ -52,10 +54,13 @@
  * The interface a surface shader is written against. A future
  * shading-language VM would target the same interface, since a C++ shader and
  * an SL-compiled shader need the same inputs and the same builtins. Every
- * field is in camera space, and every shadeop below forwards to the SL
- * runtime in gmannoise.cpp and gmanslapi.cpp. The field order is the binary
- * interface within a release; a plugin rebuilds against each release that
- * changes it.
+ * point, vector and normal field is in camera space. The matrices
+ * cameraToWorld, objectToCamera, cameraToObject, shaderToCamera and
+ * cameraToShader relate camera space to the other spaces, and transform,
+ * vtransform and ntransform convert through them. Every shadeop below
+ * forwards to the SL runtime in gmannoise.cpp and gmanslapi.cpp. The field
+ * order is the binary interface within a release; a plugin rebuilds against
+ * each release that changes it.
  */
 struct GMAN_EXPORT GMANSurfaceEnv {
   GMANColor Cs;    // surface color
@@ -122,6 +127,17 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // valid for one gman::shade call. Only indirectDiffuse() uses it.
   GMANColor const* indirect = nullptr;
 
+  // Object space, the coordinate system current at the primitive, and shader
+  // space, the one current at RiSurface (RISpec 3.2 Sec 15.7). Each is
+  // the matrix that takes a point to camera space and the matrix that takes a
+  // camera-space point back, both at shutter time 0. Every matrix is the
+  // identity by default, so before a primitive fills them each space coincides
+  // with camera space. An inverse is empty where its space's matrix has none.
+  GMANMatrix4 objectToCamera;
+  std::optional<GMANMatrix4> cameraToObject = GMANMatrix4();
+  GMANMatrix4 shaderToCamera;
+  std::optional<GMANMatrix4> cameraToShader = GMANMatrix4();
+
   // RSL's trace(P, R): the colour along R from the point P of this surface.
   // Ng is passed for the renderer's self-shadow offset (see gmantrace.h).
   // Black when no tracer is bound.
@@ -162,6 +178,32 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // space conversion: the shader selects the space, as in RSL. It samples map
   // as texture() above does, at the lat-long coordinates of R.
   GMANColor environment(gman::Texture const& map, GMANVector const& R) const;
+
+  // ---- RSL's transform, vtransform and ntransform (RISpec 3.2 Sec 15.7),
+  // defined in gmanshaderenvironment.cpp ----
+  // The point p moved between the spaces "current", "camera", "world",
+  // "object" and "shader", matched exactly and case-sensitively. "current" is
+  // camera space, the space of every field above. The one-space form converts
+  // from "current" to toSpace. The two-space form converts from fromSpace to
+  // "current", then to toSpace. A name outside the five, "screen", "raster"
+  // and "NDC" included, throws GMANError with code RIE_BADTOKEN. A conversion
+  // that must use an empty inverse, or invert a cameraToWorld that has none,
+  // throws GMANError with code RIE_MATH.
+  GMANPoint transform(std::string_view toSpace, GMANPoint const& p) const;
+  GMANPoint transform(std::string_view fromSpace, std::string_view toSpace, GMANPoint const& p) const;
+
+  // The direction v moved between the same spaces and under the same errors as
+  // transform. Translation is ignored, and the result is not normalized.
+  // vtransform("world", v) is toWorld(v).
+  GMANVector vtransform(std::string_view toSpace, GMANVector const& v) const;
+  GMANVector vtransform(std::string_view fromSpace, std::string_view toSpace, GMANVector const& v) const;
+
+  // The normal n moved between the same spaces and under the same errors as
+  // transform, by the inverse transpose of the matrix that moves a point. The
+  // result is not normalized. A space with an empty inverse throws RIE_MATH in
+  // either direction, since its inverse transpose does not exist.
+  GMANNormal ntransform(std::string_view toSpace, GMANNormal const& n) const;
+  GMANNormal ntransform(std::string_view fromSpace, std::string_view toSpace, GMANNormal const& n) const;
 
   // ---- gmanslapi.cpp: already free functions, forwarded here so a
   // shader reaches every builtin the same way, through env. Named

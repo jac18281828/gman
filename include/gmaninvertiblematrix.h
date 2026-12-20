@@ -96,14 +96,20 @@ inline GMANVector transformDirection(InvertibleMatrix const& m, GMANVector const
   return transformDirection(m.forward(), v);
 }
 
+// A normal transforms by the inverse transpose of the point transform. This is
+// n by the transpose of inverse, the inverse of the matrix that moves a point.
+inline GMANVector transformNormalByInverse(GMANMatrix4 const& inverse, GMANVector const& n) {
+  RtFloat const x = n.getX(), y = n.getY(), z = n.getZ();
+  return GMANVector(inverse[0][0] * x + inverse[0][1] * y + inverse[0][2] * z,
+                    inverse[1][0] * x + inverse[1][1] * y + inverse[1][2] * z,
+                    inverse[2][0] * x + inverse[2][1] * y + inverse[2][2] * z);
+}
+
 // A normal transforms by the inverse transpose of the point transform:
 // n by m.forward()'s inverse transpose, which is m.backward()'s transpose.
 // A normal moving the other way passes m.inverse().
 inline GMANVector transformNormal(InvertibleMatrix const& m, GMANVector const& n) {
-  auto const& b = m.backward();
-  RtFloat const x = n.getX(), y = n.getY(), z = n.getZ();
-  return GMANVector(b[0][0] * x + b[0][1] * y + b[0][2] * z, b[1][0] * x + b[1][1] * y + b[1][2] * z,
-                    b[2][0] * x + b[2][1] * y + b[2][2] * z);
+  return transformNormalByInverse(m.backward(), n);
 }
 
 } // namespace gman
