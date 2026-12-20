@@ -542,6 +542,13 @@ private:
   // One worker's own state: a clipper links its planes to its own members, so a worker's clipper is built in place and
   // never copied or moved.
   struct WorkerScratch {
+    WorkerScratch() = default;
+    WorkerScratch(WorkerScratch const&) = delete;
+    WorkerScratch(WorkerScratch&&) = delete;
+    WorkerScratch& operator=(WorkerScratch const&) = delete;
+    WorkerScratch& operator=(WorkerScratch&&) = delete;
+    ~WorkerScratch() = default;
+
     GMANPolygonClipper clipper;
     GMANOutputPolygon clipped;
     std::array<EdgeInfo, kBandRows> edges{};
@@ -622,7 +629,7 @@ void BandedRasterizer::binPolygons(int count) {
 void BandedRasterizer::drawBands() {
   gman::parallelFor(bandCount, [&](int band, int worker) {
     auto& edges = workers[worker].edges;
-    for (auto const k : bins[band]) {
+    for (const auto k : bins[band]) {
       drawBand(polygons[k], band * kBandRows, edges, grid.width, samples);
     }
   });
@@ -640,7 +647,7 @@ int takeFaces(std::vector<GMANSurface const*> const& surfaces, FaceCursor& curso
               std::vector<GMANFace const*>& faces) {
   auto finished = 0;
   while (cursor.surface < surfaces.size()) {
-    auto const surfaceFaces = surfaces[cursor.surface]->faces();
+    const auto surfaceFaces = surfaces[cursor.surface]->faces();
     const auto count = static_cast<std::size_t>(std::ranges::distance(surfaceFaces));
     while (cursor.face < count && faces.size() < kBatchFaces) {
       faces.push_back(&surfaceFaces[static_cast<std::ptrdiff_t>(cursor.face)]);
