@@ -25,9 +25,11 @@
 
 #include <array>
 #include <cstddef>
+#include <utility>
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmansampling.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -36,15 +38,19 @@
  * returns from bsdf(env) and an integrator evaluates and samples. Every
  * lobe kind lives here; a shader plugin combines lobes and defines none.
  * A shader builds a closure through BSDFBuilder, whose build() returns the
- * BSDF. BSDF's public members, past its two constants, fall under four uses:
- * build a closure, scatter with it, summarize it and inspect it. Lobe lists
- * the fields each lobe kind reads.
+ * BSDF, and an integrator scatters with it through BSDF::toward(wo), which
+ * freezes the closure toward one wo as a BSDFView. BSDF's public members,
+ * past its two constants, fall under four uses: build a closure, scatter with
+ * it, summarize it and inspect it. Lobe lists the fields each lobe kind
+ * reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
  * the space of the normal the closure was built with (camera space for a
  * shader); wo points toward the viewer. f is per unit solid angle and
  * excludes the cosine, and every pdf is per unit solid angle, so
- * f * |cos(theta_i)| / pdf weights a sample.
+ * f * |cos(theta_i)| / pdf weights a sample. BSDF::eval and BSDF::sample
+ * answer f; a BSDFView answers finished: its eval includes the cosine and
+ * the terminator factor, and its sample reports the weight.
  *
  * A closure is a fixed-capacity value owning no heap memory: a shader
  * builds one per hit, and no plugin code runs after bsdf() returns.
@@ -98,6 +104,23 @@ struct GMAN_EXPORT BSDFSample {
   std::size_t lobeIndex;
 };
 
+// One draw from BSDFView::sample: the direction wi, the weight a path's
+// throughput is multiplied by, the pdf of the draw, whether the draw is a
+// delta, the index of the lobe that drew it and the factor a path multiplies
+// its eta scale by. The weight is f * |n_s . wi| *
+// gman::bumpShadowing(n_b, n_s, wi) / pdf for every draw, a delta draw's
+// included, n_s the closure's shadingNormal() and n_b its baseNormal(). A
+// failed draw reports pdf 0 and black weight; its other fields carry no
+// meaning.
+struct GMAN_EXPORT BSDFDraw {
+  GMANVector wi;
+  GMANColor weight;
+  RtFloat pdf;
+  bool isDelta;
+  std::size_t lobeIndex;
+  RtFloat etaScale;
+};
+
 // The result of dielectricFresnel: the reflectance F and the transmitted
 // ray's cosine against the normal.
 struct GMAN_EXPORT FresnelResult {
@@ -119,10 +142,12 @@ struct GMAN_EXPORT FresnelResult {
 GMAN_EXPORT FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO);
 
 class BSDFBuilder;
+class BSDFView;
 
-// A built closure. BSDF summarizes it and lets a caller inspect it; the
-// constructor and adders below build one in place, as BSDFBuilder does, and
-// eval, pdf and sample scatter for a pair of directions.
+// A built closure. BSDF summarizes it and lets a caller inspect it, and
+// toward() freezes it toward one wo as a BSDFView. The constructor and adders
+// below build one in place, as BSDFBuilder does, and eval, pdf and sample
+// scatter for a pair of directions, answering f alone.
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = 8;
@@ -281,6 +306,11 @@ public:
   // This closure is unchanged.
   BSDF withBaseNormal(GMANVector const& baseNormal) const;
 
+  // The closure frozen toward wo, a unit vector pointing away from the
+  // surface: everything that depends on wo alone is computed here, once, and
+  // the view scatters with it.
+  BSDFView toward(GMANVector const& wo) const;
+
 private:
   friend class BSDFBuilder;
 
@@ -290,6 +320,99 @@ private:
   GMANVector base;
   std::array<Lobe, kMaxLobes> lobes{};
   std::size_t count = 0;
+};
+
+// The direction every lobe kind reads, built once per wo: the normal as
+// built, wo, wo's cosine against that normal, the tangent frame flipped to
+// wo's side and wo in that frame.
+struct GMAN_EXPORT Outgoing {
+  GMANVector normal;
+  GMANVector wo;
+  RtFloat cosThetaO;
+  TangentFrame frame;
+  GMANVector woLocal;
+};
+
+// One lobe's terms at wo, read by eval and by the scaling of a delta draw's
+// f: its Fresnel reflectance there, and the factor, per channel, on its own
+// f, the product of the beneathFactor of every lobe added after it.
+struct GMAN_EXPORT LobeTerms {
+  RtFloat fresnel;
+  GMANColor beneath;
+};
+
+// The closure's mixture of lobes, read by pdf and sample: each lobe's
+// unnormalized selection share and their total, built together so the total
+// is the sum of the shares.
+class GMAN_EXPORT LobeSelection {
+public:
+  LobeSelection(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count,
+                std::array<LobeTerms, BSDF::kMaxLobes> const& terms);
+
+  RtFloat total() const;
+
+  // The probability of picking lobe index. Precondition: total() > 0.
+  RtFloat probability(std::size_t index) const;
+
+  // Picks a lobe by u1 * total against the lobes' shares of [0, total), and
+  // remaps u1 into [0, 1) within the chosen lobe's share. Rounding that
+  // carries the target past the last share lands on the last lobe with a
+  // nonzero share. Precondition: total() > 0.
+  std::pair<std::size_t, RtFloat> pick(RtFloat u1) const;
+
+private:
+  std::array<RtFloat, BSDF::kMaxLobes> shares{};
+  RtFloat sum{0};
+  std::size_t size;
+};
+
+// A closure frozen toward one wo, made by BSDF::toward: the view scatters. It
+// owns a copy of the closure's lobes and what depends on wo alone, so it
+// holds no reference back to its closure and outlives it. Its answers are
+// finished, in the units of an integrator: they include the cosine against
+// the closure's shadingNormal() and the terminator factor of its
+// baseNormal().
+class GMAN_EXPORT BSDFView {
+public:
+  // f(wo, wi) * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), f being
+  // BSDF::eval(wo, wi), n_s the closure's shadingNormal() and n_b its
+  // baseNormal(): the cosine and the terminator factor included, where
+  // BSDF::eval returns f alone. Exactly 0 where that product is 0.
+  GMANColor eval(GMANVector const& wi) const;
+
+  // BSDF::pdf(wo, wi), bit for bit.
+  RtFloat pdf(GMANVector const& wi) const;
+
+  // The draw BSDF::sample(wo, u1, u2) makes: the same wi, pdf, isDelta and
+  // lobeIndex, failing exactly where that call fails. The weight is
+  // f * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi) / pdf for every draw,
+  // f and pdf being that call's, so a path's throughput multiplies by weight
+  // whatever lobe drew. A delta draw's f is its branch coefficient over
+  // |n_s . wi| and its pdf the branch's probability: a lone dielectric's
+  // reflection branch weighs its reflection weight, not that times F, and its
+  // transmission branch weighs transmitWeight * (eta_o / eta_i)^2.
+  //
+  // etaScale is the factor a path multiplies its eta scale by, the radiance
+  // scale Russian roulette weighs the throughput with: for a delta draw from a
+  // dielectric lobe whose wo . n_b and wi . n_b differ in sign, eta^2 when
+  // wo . n_b is positive and 1 / eta^2 when it is not, eta being the lobe's;
+  // 1 for every other draw.
+  BSDFDraw sample(RtFloat u1, RtFloat u2) const;
+
+private:
+  friend class BSDF;
+
+  BSDFView(std::array<Lobe, BSDF::kMaxLobes> const& frozenLobes, std::size_t frozenCount,
+           GMANVector const& frozenBaseNormal, Outgoing const& frozenOutgoing, TangentFrame const& frozenNormalFrame,
+           std::array<LobeTerms, BSDF::kMaxLobes> const& frozenTerms);
+
+  std::array<Lobe, BSDF::kMaxLobes> lobes;
+  std::size_t count;
+  GMANVector base;
+  Outgoing outgoing;
+  TangentFrame normalFrame;
+  std::array<LobeTerms, BSDF::kMaxLobes> terms;
+  LobeSelection selection;
 };
 
 // Builds a closure: the constructor takes the shading normal, each adder

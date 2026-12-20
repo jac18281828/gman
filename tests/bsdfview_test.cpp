@@ -19,22 +19,40 @@
  */
 
 /*
- * A closure's base normal: the constructor and BSDFBuilder::build() set it to
- * the shading normal, withBaseNormal stores its argument bit for bit and
- * leaves its source unchanged, and gman::bsdf stamps the hit's N on the
- * closure of a null shader and of a shader that builds at another normal.
+ * A closure's base normal and the BSDFView toward one wo. The constructor and
+ * BSDFBuilder::build() set the base normal to the shading normal,
+ * withBaseNormal stores its argument bit for bit and leaves its source
+ * unchanged, and gman::bsdf stamps the hit's N on the closure of a null
+ * shader and of a shader that builds at another normal.
+ *
+ * A view's eval is f * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi) and its
+ * pdf is the closure's, bit for bit. Its sample draws what the closure's
+ * draws, and reports a weight of f * |n_s . wi| * bumpShadowing / pdf for
+ * every draw, a delta draw's included, grouped as a path tracer's throughput
+ * update groups it. A lone dielectric's reflection branch weighs its
+ * reflection weight, its transmission branch weighs its transmission weight
+ * times (eta_o / eta_i)^2, and etaScale is eta^2 entering, 1 / eta^2 leaving
+ * and 1 otherwise, the side judged against the base normal. A view holds no
+ * reference to its closure.
  */
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <format>
 #include <memory>
+#include <numbers>
+#include <random>
 
 #include "check.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
+#include "gmansampling.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
+#include "gmanshadingnormal.h"
 #include "gmansurfaceshader.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -56,6 +74,26 @@ GMANColor const kReflectance(0.6f, 0.3f, 0.8f);
 GMANColor const kTint(0.9f, 0.5f, 0.2f);
 constexpr RtFloat kAlpha = 0.3f;
 constexpr RtFloat kEta = 1.5f;
+
+constexpr std::uint32_t kSeed = 20261220u;
+constexpr std::uint32_t kTrials = 12000u;
+constexpr std::size_t kMinimumInteresting = 100;
+constexpr double kRelativeTolerance = 1e-5;
+constexpr double kEtaScaleTolerance = 1e-6;
+constexpr double kTiltDegrees = 40.0;
+constexpr double kMinimumTiltDegrees = 30.0;
+constexpr double kDegreesPerHalfTurn = 180.0;
+constexpr double kBaseNormalLength = 1.7;
+constexpr double kUnitFloatScale = 1.0 / 16777216.0;
+
+constexpr RtFloat kReflectWeight = 0.3f;
+constexpr RtFloat kTransmitWeight = 0.6f;
+constexpr double kGlassEtaSquared = 2.25;
+
+GMANVector const kShadingNormal(0.2f, 0.3f, 0.9f);
+GMANColor const kRho(0.6f, 0.3f, 0.8f);
+GMANColor const kTau(0.2f, 0.5f, 0.1f);
+GMANColor const kGray(0.5f, 0.5f, 0.5f);
 
 bool colorExactly(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
@@ -155,11 +193,340 @@ void checkBsdfStampsTheHitNormal() {
         "gman::bsdf leaves the shading normal the shader built at");
 }
 
+GMANVector unit(GMANVector const& v) { return gman::normalized(v).value_or(v); }
+
+RtFloat unitFloat(std::mt19937& rng) { return static_cast<RtFloat>((rng() >> 8) * kUnitFloatScale); }
+
+GMANVector randomDirection(std::mt19937& rng) {
+  const auto z = 1.0f - 2.0f * unitFloat(rng);
+  const auto phi = static_cast<RtFloat>(2.0 * std::numbers::pi) * unitFloat(rng);
+  const auto r = std::sqrt(std::fmax(0.0f, 1.0f - z * z));
+  return GMANVector(r * std::cos(phi), r * std::sin(phi), z);
+}
+
+GMANVector tiltedNormal(GMANVector const& normal) {
+  const auto angle = kTiltDegrees * std::numbers::pi / kDegreesPerHalfTurn;
+  const auto frame = gman::tangentFrame(unit(normal));
+  const auto tilted =
+      unit(normal) * static_cast<RtFloat>(std::cos(angle)) + frame.t * static_cast<RtFloat>(std::sin(angle));
+  return tilted * static_cast<RtFloat>(kBaseNormalLength);
+}
+
+double degreesBetween(GMANVector const& a, GMANVector const& b) {
+  const auto cosine = static_cast<double>(unit(a).dot(unit(b)));
+  return std::acos(cosine) * kDegreesPerHalfTurn / std::numbers::pi;
+}
+
+double channelOf(GMANColor const& color, int index) {
+  if (index == 0) {
+    return color.getRed();
+  }
+  return index == 1 ? color.getGreen() : color.getBlue();
+}
+
+bool nearRelative(double value, double expected, double tolerance) {
+  if (expected == 0.0) {
+    return value == 0.0;
+  }
+  return std::fabs(value - expected) <= tolerance * std::fabs(expected);
+}
+
+bool colorNearRelative(GMANColor const& value, GMANColor const& expected, double tolerance) {
+  for (auto i = 0; i < 3; ++i) {
+    if (!nearRelative(channelOf(value, i), channelOf(expected, i), tolerance)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool colorNearProduct(GMANColor const& value, GMANColor const& f, double scale, double tolerance) {
+  for (auto i = 0; i < 3; ++i) {
+    if (!nearRelative(channelOf(value, i), channelOf(f, i) * scale, tolerance)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+gman::BSDF lambertUnderCoat() {
+  auto builder = gman::BSDFBuilder(kShadingNormal);
+  builder.addLambert(kRho);
+  builder.addCoat(kTint, kAlpha, kEta);
+  return builder.build();
+}
+
+gman::BSDF ggxPlusDiffuseTransmission() {
+  auto builder = gman::BSDFBuilder(kShadingNormal);
+  builder.addGGX(kRho, kAlpha);
+  builder.addDiffuseTransmission(kTau);
+  return builder.build();
+}
+
+gman::BSDF mirrorUnderCoat() {
+  auto builder = gman::BSDFBuilder(kShadingNormal);
+  builder.addMirror(kRho);
+  builder.addCoat(kTint, kAlpha, kEta);
+  return builder.build();
+}
+
+gman::BSDF dielectricUnderCoat() {
+  auto builder = gman::BSDFBuilder(kShadingNormal);
+  builder.addDielectric(kGray, kRho, kEta);
+  builder.addCoat(kTint, kAlpha, kEta);
+  return builder.build();
+}
+
+gman::BSDF loneDielectric(GMANVector const& normal) {
+  auto builder = gman::BSDFBuilder(normal);
+  const auto reflect = GMANColor(kReflectWeight, kReflectWeight, kReflectWeight);
+  const auto transmit = GMANColor(kTransmitWeight, kTransmitWeight, kTransmitWeight);
+  builder.addDielectric(reflect, transmit, kEta);
+  return builder.build();
+}
+
+gman::BSDF diffuseTransmissionWithLambert() {
+  auto builder = gman::BSDFBuilder(kShadingNormal);
+  builder.addLambert(kRho);
+  builder.addDiffuseTransmission(kTau);
+  return builder.build();
+}
+
+void checkTiltIsLargeEnough() {
+  check(degreesBetween(tiltedNormal(kShadingNormal), kShadingNormal) >= kMinimumTiltDegrees,
+        "the base normal the view checks use is tilted at least 30 degrees from the shading normal");
+}
+
+struct EvalCounts {
+  std::size_t attenuated = 0;
+  std::size_t cutOff = 0;
+};
+
+EvalCounts checkViewEval(char const* label, gman::BSDF const& closure) {
+  auto rng = std::mt19937(kSeed);
+  auto counts = EvalCounts{};
+  auto matches = true;
+  auto exactZero = true;
+  auto pdfBitForBit = true;
+  for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+    const auto wo = randomDirection(rng);
+    const auto wi = randomDirection(rng);
+    const auto view = closure.toward(wo);
+    const auto f = closure.eval(wo, wi);
+    const auto cosine = std::fabs(static_cast<double>(closure.shadingNormal().dot(wi)));
+    const auto factor = gman::bumpShadowing(closure.baseNormal(), closure.shadingNormal(), wi);
+    const auto answer = view.eval(wi);
+    matches = matches && colorNearProduct(answer, f, cosine * static_cast<double>(factor), kRelativeTolerance);
+    if (!gman::isBlack(f) && factor > 0.0f && factor < 1.0f) {
+      ++counts.attenuated;
+    }
+    if (!gman::isBlack(f) && factor == 0.0f) {
+      ++counts.cutOff;
+      exactZero = exactZero && gman::isBlack(answer);
+    }
+    pdfBitForBit = pdfBitForBit && view.pdf(wi) == closure.pdf(wo, wi);
+  }
+  check(matches, std::format("{}: view.eval equals f * |n_s . wi| * bumpShadowing within 1e-5 relative per channel "
+                             "over {} random (wo, wi) pairs",
+                             label, kTrials));
+  check(exactZero, std::format("{}: view.eval is exactly black where the terminator factor is 0", label));
+  check(counts.attenuated >= kMinimumInteresting && counts.cutOff >= kMinimumInteresting,
+        std::format("{}: the pairs include {} where the factor lies strictly between 0 and 1 and {} where it is 0, "
+                    "each at least 100",
+                    label, counts.attenuated, counts.cutOff));
+  check(pdfBitForBit, std::format("{}: view.pdf equals closure.pdf bit for bit at every pair", label));
+  return counts;
+}
+
+void checkViewEvalWithoutABaseNormal() {
+  auto rng = std::mt19937(kSeed);
+  const auto closure = lambertUnderCoat();
+  auto exact = true;
+  for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+    const auto wo = randomDirection(rng);
+    const auto wi = randomDirection(rng);
+    const auto expected = closure.eval(wo, wi) * std::fabs(closure.shadingNormal().dot(wi));
+    const auto answer = closure.toward(wo).eval(wi);
+    exact = exact && colorExactly(answer, expected);
+  }
+  check(exact, "on a closure with no base normal stamped, view.eval equals f * |n_s . wi| exactly");
+}
+
+struct DrawCounts {
+  std::size_t checked = 0;
+  std::size_t delta = 0;
+};
+
+DrawCounts checkViewDraws(char const* label, gman::BSDF const& closure) {
+  auto rng = std::mt19937(kSeed);
+  auto counts = DrawCounts{};
+  auto failsTogether = true;
+  auto reportsTheSameDraw = true;
+  auto weightNearOracle = true;
+  auto weightBitForBit = true;
+  auto const& shading = closure.shadingNormal();
+  auto const& base = closure.baseNormal();
+  for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+    const auto wo = randomDirection(rng);
+    const auto u1 = unitFloat(rng);
+    const auto u2 = unitFloat(rng);
+    const auto sample = closure.sample(wo, u1, u2);
+    const auto draw = closure.toward(wo).sample(u1, u2);
+    const auto failed = !(sample.pdf > 0.0f);
+    failsTogether = failsTogether && failed == !(draw.pdf > 0.0f);
+    if (failed) {
+      failsTogether = failsTogether && draw.pdf == 0.0f && gman::isBlack(draw.weight);
+      continue;
+    }
+    ++counts.checked;
+    counts.delta += sample.isDelta ? 1 : 0;
+    reportsTheSameDraw = reportsTheSameDraw && vectorExactly(draw.wi, sample.wi) && draw.pdf == sample.pdf &&
+                         draw.isDelta == sample.isDelta && draw.lobeIndex == sample.lobeIndex;
+    const auto factor = gman::bumpShadowing(base, shading, sample.wi);
+    const auto cosine = std::fabs(static_cast<double>(shading.dot(sample.wi)));
+    const auto scale = cosine * static_cast<double>(factor) / static_cast<double>(sample.pdf);
+    weightNearOracle = weightNearOracle && colorNearProduct(draw.weight, sample.f, scale, kRelativeTolerance);
+    const auto grouped = (sample.f * factor) * (std::fabs(shading.dot(sample.wi)) / sample.pdf);
+    weightBitForBit = weightBitForBit && colorExactly(draw.weight, grouped);
+  }
+  check(failsTogether, std::format("{}: view.sample fails exactly where closure.sample fails", label));
+  check(reportsTheSameDraw,
+        std::format("{}: view.sample reports closure.sample's wi, pdf, isDelta and lobeIndex bit for bit over {} "
+                    "draws",
+                    label, counts.checked));
+  check(weightNearOracle, std::format("{}: draw.weight equals f * |n_s . wi| * bumpShadowing / pdf within 1e-5 "
+                                      "relative per channel",
+                                      label));
+  check(weightBitForBit, std::format("{}: draw.weight equals (f * bumpShadowing) * (|n_s . wi| / pdf) in RtFloat, "
+                                     "bit for bit at every draw",
+                                     label));
+  return counts;
+}
+
+void checkViewsAgainstTheClosure() {
+  const auto tilt = tiltedNormal(kShadingNormal);
+  const auto lambertCoat = lambertUnderCoat().withBaseNormal(tilt);
+  const auto ggxTransmission = ggxPlusDiffuseTransmission().withBaseNormal(tilt);
+  const auto mirrorCoat = mirrorUnderCoat().withBaseNormal(tilt);
+  const auto dielectricCoat = dielectricUnderCoat().withBaseNormal(tilt);
+  const auto dielectric = loneDielectric(kShadingNormal).withBaseNormal(tilt);
+  const auto transmissionLambert = diffuseTransmissionWithLambert().withBaseNormal(tilt);
+
+  checkViewEval("Lambert under a coat", lambertCoat);
+  checkViewEval("GGX with diffuse transmission", ggxTransmission);
+  checkViewEvalWithoutABaseNormal();
+
+  checkViewDraws("Lambert under a coat", lambertCoat);
+  auto delta = std::size_t{0};
+  delta += checkViewDraws("mirror under a coat", mirrorCoat).delta;
+  delta += checkViewDraws("dielectric under a coat", dielectricCoat).delta;
+  delta += checkViewDraws("a lone dielectric", dielectric).delta;
+  checkViewDraws("diffuse transmission with Lambert", transmissionLambert);
+  check(delta >= kMinimumInteresting, std::format("the delta lobes' draws number {}, at least 100", delta));
+}
+
+GMANVector directionAt(GMANVector const& normal, double cosine) {
+  const auto frame = gman::tangentFrame(unit(normal));
+  const auto sine = std::sqrt(1.0 - cosine * cosine);
+  return unit(unit(normal) * static_cast<RtFloat>(cosine) + frame.t * static_cast<RtFloat>(sine));
+}
+
+struct Branches {
+  gman::BSDFDraw reflection;
+  gman::BSDFDraw transmission;
+};
+
+Branches branchesFrom(gman::BSDF const& closure, GMANVector const& wo) {
+  const auto view = closure.toward(wo);
+  return {view.sample(0.001f, 0.5f), view.sample(0.95f, 0.5f)};
+}
+
+void checkLoneDielectricClosedForm() {
+  const auto closure = loneDielectric(kShadingNormal);
+  const auto above = branchesFrom(closure, directionAt(kShadingNormal, 0.8));
+  const auto below = branchesFrom(closure, directionAt(-kShadingNormal, 0.8));
+  const auto reflectWeight = GMANColor(kReflectWeight, kReflectWeight, kReflectWeight);
+  constexpr double enteringTransmit = kTransmitWeight / kGlassEtaSquared;
+  constexpr double leavingTransmit = kTransmitWeight * kGlassEtaSquared;
+
+  check(above.reflection.isDelta && colorNearRelative(above.reflection.weight, reflectWeight, kRelativeTolerance),
+        "a lone dielectric's reflection draw from above weighs its reflection weight, 0.3 per channel, not 0.3 * F");
+  check(below.reflection.isDelta && colorNearRelative(below.reflection.weight, reflectWeight, kRelativeTolerance),
+        "a lone dielectric's reflection draw from below weighs its reflection weight, 0.3 per channel");
+  check(above.transmission.isDelta && colorNearProduct(above.transmission.weight, GMANColor(1.0f, 1.0f, 1.0f),
+                                                       enteringTransmit, kRelativeTolerance),
+        "a lone dielectric's transmission draw entering weighs 0.6 / 2.25 per channel");
+  check(below.transmission.isDelta && colorNearProduct(below.transmission.weight, GMANColor(1.0f, 1.0f, 1.0f),
+                                                       leavingTransmit, kRelativeTolerance),
+        "a lone dielectric's transmission draw leaving weighs 0.6 * 2.25 per channel");
+}
+
+void checkEtaScale() {
+  const auto closure = loneDielectric(kShadingNormal);
+  const auto above = branchesFrom(closure, directionAt(kShadingNormal, 0.8));
+  const auto below = branchesFrom(closure, directionAt(-kShadingNormal, 0.8));
+  check(nearRelative(above.transmission.etaScale, kGlassEtaSquared, kEtaScaleTolerance),
+        "a transmission entering a dielectric reports eta^2, 2.25");
+  check(nearRelative(below.transmission.etaScale, 1.0 / kGlassEtaSquared, kEtaScaleTolerance),
+        "a transmission leaving a dielectric reports 1 / eta^2");
+  check(above.reflection.etaScale == 1.0f && below.reflection.etaScale == 1.0f,
+        "a dielectric's reflection draws report etaScale 1");
+
+  const auto opposed = closure.withBaseNormal(-kShadingNormal);
+  const auto fromAbove = branchesFrom(opposed, directionAt(kShadingNormal, 0.8));
+  check(fromAbove.transmission.isDelta &&
+            nearRelative(fromAbove.transmission.etaScale, 1.0 / kGlassEtaSquared, kEtaScaleTolerance),
+        "with the base normal opposite the shading normal, the side test reads the base normal: a wo above the "
+        "shading normal leaves, and reports 1 / eta^2");
+  const auto tilt = tiltedNormal(kShadingNormal);
+  const auto others = {lambertUnderCoat().withBaseNormal(tilt), mirrorUnderCoat().withBaseNormal(tilt),
+                       ggxPlusDiffuseTransmission().withBaseNormal(-kShadingNormal),
+                       diffuseTransmissionWithLambert().withBaseNormal(-kShadingNormal),
+                       mirrorUnderCoat().withBaseNormal(-kShadingNormal)};
+  auto rng = std::mt19937(kSeed);
+  auto everyOtherDrawIsOne = true;
+  auto drawn = std::size_t{0};
+  for (auto const& other : others) {
+    for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+      const auto draw = other.toward(randomDirection(rng)).sample(unitFloat(rng), unitFloat(rng));
+      if (!(draw.pdf > 0.0f)) {
+        continue;
+      }
+      ++drawn;
+      everyOtherDrawIsOne = everyOtherDrawIsOne && draw.etaScale == 1.0f;
+    }
+  }
+  check(everyOtherDrawIsOne && drawn > 0,
+        std::format("every draw from a closure with no dielectric lobe reports etaScale 1, over {} draws", drawn));
+}
+
+void checkViewOwnsItsLobes() {
+  auto closure = lambertUnderCoat().withBaseNormal(tiltedNormal(kShadingNormal));
+  auto rng = std::mt19937(kSeed);
+  const auto wo = randomDirection(rng);
+  const auto wi = randomDirection(rng);
+  const auto view = closure.toward(wo);
+  const auto before = view.eval(wi);
+  const auto drawBefore = view.sample(0.3f, 0.6f);
+  closure.addMirror(kGray);
+  closure.addGGX(kRho, kAlpha);
+  const auto copy = view;
+  check(colorExactly(view.eval(wi), before) && colorExactly(copy.eval(wi), before) &&
+            vectorExactly(view.sample(0.3f, 0.6f).wi, drawBefore.wi) && view.pdf(wi) == copy.pdf(wi),
+        "a view answers as it did after its closure gains lobes, and a copy of it answers the same");
+}
+
 } // namespace
 
 int main() {
   checkBaseNormalOfABuiltClosure();
   checkWithBaseNormal();
   checkBsdfStampsTheHitNormal();
-  return checkSummary("a closure carries a base normal, and gman::bsdf stamps the hit's N on it");
+  checkTiltIsLargeEnough();
+  checkViewsAgainstTheClosure();
+  checkLoneDielectricClosedForm();
+  checkEtaScale();
+  checkViewOwnsItsLobes();
+  return checkSummary("a view answers the closure's f with the cosine and the terminator factor, and draws with a "
+                      "finished weight");
 }
