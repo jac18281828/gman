@@ -31,13 +31,10 @@
 
 #include "gman/export.h"
 #include "gmanattributes.h"
-#include "gmancolor.h"
 #include "gmanoptions.h"
-#include "gmanoutputpolygon.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
-#include "gmanpolygonclipper.h"
 #include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"
@@ -58,56 +55,15 @@
 
 class GMAN_PLUGIN_EXPORT GMANZBufferRenderer : public GMANRenderer {
 private:
-  // private types
-
-  struct Point // integer screen position
-  {
-    int x, y;
-  };
-
-  struct VertexInfo // vertex information
-  {
-
-    Point screen;    // screen coord
-    GMANPoint posn;  // scaled position
-    GMANColor color; // vertex color
-    GMANAlpha alpha; // vertex alpha
-  };
-
-  struct ScanInfo // a scan line intersection
-  {
-    RtFloat x;       //  x coord
-    RtFloat z;       //  pseudo-depth
-    GMANColor color; //  color
-    GMANAlpha alpha; //  alpha
-  };
-
-  struct EdgeInfo {
-    // How many of isect[] this scanline actually received, not merely
-    // whether it received any. Edges are scan-converted over a half-open
-    // y range, so the bottom scanline of every polygon -- y == ymax --
-    // gets none at all; drawEdgeList needs both entries to have a span,
-    // and read them unconditionally before this was a count.
-    int nisect;
-
-    ScanInfo isect[2]; // scan line intersection array
-  };
-
   // private data
   std::vector<RtFloat> zbuffer; // the depth buffer.
-
-  // private methods
-
-  int ymin; // minimum y-axis coordinate, in samples
-  int ymax; // maximum y-axis coordinate, in samples
 
   int width;  // display width, in pixels
   int height; // display height, in pixels
 
   // PixelSamples, and the sample-resolution grid they imply
-  // (width*xsamples, height*ysamples) -- getVertexInfo, scanEdges and
-  // drawEdgeList all rasterize at this resolution; zbuffer/getDepth below
-  // stay at pixel resolution regardless.
+  // (width*xsamples, height*ysamples) -- every face is rasterized at this
+  // resolution; zbuffer/getDepth below stay at pixel resolution regardless.
   int xsamples;
   int ysamples;
   int sampleWidth;
@@ -121,39 +77,19 @@ private:
   // The frame buffer holds only the CropWindow rectangle, but
   // GMANViewingSystem::screenToRaster (built from the full, uncropped
   // Format) always returns a position in the *full* raster grid.
-  // getVertexInfo subtracts these -- the crop rectangle's own origin, from
-  // GMANOptions::RasterInfo -- to land in this buffer's local space; every
-  // downstream user of vert->screen/posn (scanEdges, drawEdgeList) already
-  // assumes that offset has been applied.
+  // setUpPolygon subtracts these -- the crop rectangle's own origin, from
+  // GMANOptions::RasterInfo -- to land in this buffer's local space; the scan
+  // conversion that follows reads positions with that offset applied.
   int rasterOriginX;
   int rasterOriginY;
 
-  // The full (uncropped) Format's resolution, for getVertexInfo's
-  // numerical-stability margin below -- that margin has to stay a
+  // The full (uncropped) Format's resolution, for setUpPolygon's
+  // numerical-stability margin -- that margin has to stay a
   // property of the frame's geometry, not of how large a CropWindow the
   // caller happened to ask for, or the same scene's near-singular
   // vertices pass in one crop and fail in another.
   int fullResX;
   int fullResY;
-
-  int num_vert; // number of vertices
-
-  std::vector<EdgeInfo> edge_list;
-
-  // Sutherland-Hodgman clipping a convex n-gon (faces are always
-  // GMAN_NFACE_VERTS==4) against a convex region of k half-planes (the
-  // clipper's 6) produces at most n+k vertices -- 10 here. Sized well
-  // past that; getVertexInfo() still clamps defensively.
-  static constexpr int kMaxClippedVerts = 16;
-  VertexInfo v_info[kMaxClippedVerts];
-
-  // a polygon clipper
-  GMANPolygonClipper clipper;
-
-  // the viewing system for the frame currently being rendered, needed by
-  // getVertexInfo() to map already-projected NDC coordinates to raster
-  // space via GMANViewingSystem::screenToRaster.
-  GMANViewingSystem* viewingSys;
 
   // GMANObject, this primitive factory's own tessellated primitive, carries
   // no Appearance -- unlike a ray primitive, it has nowhere to hold one
@@ -219,23 +155,6 @@ private:
   RtVoid setZBuffer(RtInt x, RtInt y, RtFloat val);
 
   RtFloat getZBuffer(RtInt x, RtInt y) const;
-
-  // populate vertex info array. Returns false (and leaves num_vert/edge
-  // state untouched) if any vertex's raster position is non-finite or
-  // wildly out of frame -- near-zero-distance geometry (e.g. an
-  // unclipped point arbitrarily close to the near plane) can still
-  // produce a finite but enormous NDC coordinate after perspective
-  // divide, and scanEdges/drawEdgeList index into fixed-size arrays with
-  // it unchecked.
-  bool getVertexInfo(GMANOutputPolygon& out);
-  // edge scanning alg
-  void scanEdges(void);
-  // draw each of the scanned edges, sample-testing and storing into
-  // sampleBuffer
-  void drawEdgeList(void);
-
-  // render each outpolygon
-  void render(GMANOutputPolygon& out);
 
 public:
   GMANZBufferRenderer(int w, int h);
