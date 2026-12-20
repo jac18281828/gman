@@ -33,6 +33,7 @@
 #include "gmanfinitecolor.h"
 #include "gmanframebuffer.h"
 #include "gmanmath.h"
+#include "gmanparallel.h"
 #include "gmansamplebuffer.h"
 #include "gmantypes.h"
 #include "ri.h"
@@ -61,6 +62,11 @@ int indexBound(RtFloat position) { return static_cast<int>(GMANClamp<RtFloat>(po
 GMANColor asColour(GMANAlpha const& alpha) { return GMANColor(alpha.getRed(), alpha.getGreen(), alpha.getBlue()); }
 
 GMANAlpha asAlpha(GMANColor const& colour) { return GMANAlpha(colour.getRed(), colour.getGreen(), colour.getBlue()); }
+
+bool isBuiltInFilter(RtFilterFunc filterfunc) {
+  return filterfunc == RiGaussianFilter || filterfunc == RiBoxFilter || filterfunc == RiTriangleFilter ||
+         filterfunc == RiCatmullRomFilter || filterfunc == RiSincFilter;
+}
 
 [[noreturn]] void refuseSampleCount() {
   throw GMANError(RIE_LIMIT, RIE_SEVERE,
@@ -174,7 +180,7 @@ RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filt
   const auto yhalf = static_cast<RtFloat>(ywidth / 2.0);
   const auto composited = compositeFragments();
 
-  for (auto py = 0; py < height; py++) {
+  const auto resolveRow = [&](int py) {
     for (auto px = 0; px < width; px++) {
 
       // Pixel centre, in continuous pixel-space units (pixel px spans
@@ -266,6 +272,14 @@ RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filt
         }
       }
       resolvedDepth[pixelIndex(px, py)] = pixelMinDepth;
+    }
+  };
+
+  if (isBuiltInFilter(filterfunc)) {
+    gman::parallelFor(height, [&](RtInt py, RtInt) { resolveRow(py); });
+  } else {
+    for (auto py = 0; py < height; py++) {
+      resolveRow(py);
     }
   }
 

@@ -27,14 +27,24 @@
  * to back, then the stored sample as the last layer: the colour is
  * Ci + (1 - Os) * what lies behind and the alpha is 1 - transmission, in any
  * arrival order. A sample with no kept fragment resolves as stored.
+ *
+ * resolve writes every row of the frame, whichever thread takes it, and calls
+ * a filter that is not one of the five built-in kernels on the calling thread
+ * alone.
+ *
+ * Revert check: resolve one row fewer and the every-row assertions go red;
+ * resolve a custom filter's rows in parallel and the thread assertion goes
+ * red.
  */
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <limits>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.h"
@@ -328,6 +338,117 @@ void testComposeBehind() {
   check(near(once.colour, 0.2f, 0.1f, 0.0f), "composeBehind leaves the running composite unchanged");
 }
 
+constexpr int kRowsWidth = 3;
+constexpr int kRowsHeight = 16;
+constexpr int kCompositedColumn = 1;
+constexpr RtFloat kCompositedDepth = 0.5f;
+constexpr RtFloat kCompositedAlpha = 0.5f;
+
+GMANColor uniqueColour(int x, int y) {
+  return GMANColor(static_cast<RtFloat>(x + 1) / 4.0f, static_cast<RtFloat>(y + 1) / 32.0f, 0.5f);
+}
+
+RtFloat uniqueDepth(int x, int y) { return 1.0f + static_cast<RtFloat>(y * kRowsWidth + x); }
+
+bool isCompositedPixel(int x, int y) { return x == kCompositedColumn && (y == 0 || y == kRowsHeight - 1); }
+
+void testEveryRowResolves() {
+  auto buffer = GMANSampleBuffer(kRowsWidth, kRowsHeight, 1, 1, kBlack);
+  const auto partlyOpaque = GMANAlpha(kCompositedAlpha, kCompositedAlpha, kCompositedAlpha);
+  const auto partlyOpaqueColour = GMANColor(0.0f, 0.25f, 0.0f);
+  for (auto y = 0; y < kRowsHeight; ++y) {
+    for (auto x = 0; x < kRowsWidth; ++x) {
+      buffer.addFragment(x, y, uniqueDepth(x, y), uniqueColour(x, y), kOpaque);
+      if (isCompositedPixel(x, y)) {
+        buffer.addFragment(x, y, kCompositedDepth, partlyOpaqueColour, partlyOpaque);
+      }
+    }
+  }
+
+  auto frame = GMANFrameBuffer(kRowsWidth, kRowsHeight, kBlack);
+  buffer.resolve(&frame, RiBoxFilter, 1.0f, 1.0f);
+
+  for (auto y = 0; y < kRowsHeight; ++y) {
+    for (auto x = 0; x < kRowsWidth; ++x) {
+      const auto where = "(" + std::to_string(x) + ", " + std::to_string(y) + ")";
+      if (isCompositedPixel(x, y)) {
+        const auto behind = uniqueColour(x, y);
+        const auto expected = GMANColor(partlyOpaqueColour.getRed() + (1.0f - kCompositedAlpha) * behind.getRed(),
+                                        partlyOpaqueColour.getGreen() + (1.0f - kCompositedAlpha) * behind.getGreen(),
+                                        partlyOpaqueColour.getBlue() + (1.0f - kCompositedAlpha) * behind.getBlue());
+        check(near(frame.getPixel(x, y), expected.getRed(), expected.getGreen(), expected.getBlue()) &&
+                  near(frame.getAlpha(x, y), 1.0f, 1.0f, 1.0f) && buffer.getResolvedDepth(x, y) == kCompositedDepth,
+              "a composited pixel resolves at its closed form at " + where);
+        continue;
+      }
+      check(identical(frame.getPixel(x, y), uniqueColour(x, y)) && identical(frame.getAlpha(x, y), kOpaque) &&
+                buffer.getResolvedDepth(x, y) == uniqueDepth(x, y),
+            "a pixel resolves to its own colour, alpha and depth at " + where);
+    }
+  }
+}
+
+constexpr int kFilterFrameWidth = 24;
+constexpr int kFilterFrameHeight = 48;
+constexpr RtFloat kFilterSupport = 49.0f;
+
+std::thread::id gResolveCaller;
+std::atomic<bool> gFilterRanOffCaller{false};
+
+RtFloat boxOnCallerThread(RtFloat x, RtFloat y, RtFloat xwidth, RtFloat ywidth) {
+  if (std::this_thread::get_id() != gResolveCaller) {
+    gFilterRanOffCaller = true;
+  }
+  return RiBoxFilter(x, y, xwidth, ywidth);
+}
+
+void feedFilterFrame(GMANSampleBuffer& buffer) {
+  for (auto y = 0; y < kFilterFrameHeight; ++y) {
+    for (auto x = 0; x < kFilterFrameWidth; ++x) {
+      buffer.addFragment(x, y, 1.0f + static_cast<RtFloat>((x * 7 + y * 3) % 11), uniqueColour(x % 5, y % 7), kOpaque);
+      if ((x + y) % 4 == 0) {
+        buffer.addFragment(x, y, 0.25f, kNearLayer.colour, kNearLayer.alpha);
+      }
+    }
+  }
+}
+
+void testCustomFilterResolvesSerially() {
+  auto buffer = GMANSampleBuffer(kFilterFrameWidth, kFilterFrameHeight, 1, 1, kBlack);
+  feedFilterFrame(buffer);
+
+  auto builtIn = GMANFrameBuffer(kFilterFrameWidth, kFilterFrameHeight, kBlack);
+  buffer.resolve(&builtIn, RiBoxFilter, kFilterSupport, kFilterSupport);
+  const auto builtInDepths = [&] {
+    auto depths = std::vector<RtFloat>();
+    for (auto y = 0; y < kFilterFrameHeight; ++y) {
+      for (auto x = 0; x < kFilterFrameWidth; ++x) {
+        depths.push_back(buffer.getResolvedDepth(x, y));
+      }
+    }
+    return depths;
+  }();
+
+  gResolveCaller = std::this_thread::get_id();
+  gFilterRanOffCaller = false;
+  auto custom = GMANFrameBuffer(kFilterFrameWidth, kFilterFrameHeight, kBlack);
+  buffer.resolve(&custom, boxOnCallerThread, kFilterSupport, kFilterSupport);
+
+  auto mismatches = 0;
+  for (auto y = 0; y < kFilterFrameHeight; ++y) {
+    for (auto x = 0; x < kFilterFrameWidth; ++x) {
+      const auto same =
+          identical(custom.getPixel(x, y), builtIn.getPixel(x, y)) &&
+          identical(custom.getAlpha(x, y), builtIn.getAlpha(x, y)) &&
+          buffer.getResolvedDepth(x, y) == builtInDepths[static_cast<std::size_t>(y * kFilterFrameWidth + x)];
+      mismatches += same ? 0 : 1;
+    }
+  }
+  check(mismatches == 0, "a custom filter resolves every pixel as the box filter does, " + std::to_string(mismatches) +
+                             " pixels differ");
+  check(!gFilterRanOffCaller, "a custom filter runs on the thread that called resolve");
+}
+
 } // namespace
 
 int main() {
@@ -345,5 +466,7 @@ int main() {
   testUntouchedSamples();
   testResolveRepeats();
   testComposeBehind();
+  testEveryRowResolves();
+  testCustomFilterResolvesSerially();
   return checkSummary("a partly opaque fragment composites over the surface behind it");
 }

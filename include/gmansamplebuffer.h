@@ -121,7 +121,10 @@ public:
   // records, per pixel, the minimum depth among that pixel's own samples,
   // opaque surfaces and kept fragments alike -- retrieve with
   // getResolvedDepth after this returns. Calling it again writes the same
-  // frame.
+  // frame. A filterfunc that is RiGaussianFilter, RiBoxFilter,
+  // RiTriangleFilter, RiCatmullRomFilter or RiSincFilter resolves its rows
+  // through gman::parallelFor; any other filter resolves them in order on the
+  // calling thread, so a filter that holds state needs no lock.
   RtVoid resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth);
 
   RtFloat getResolvedDepth(int x, int y) const;

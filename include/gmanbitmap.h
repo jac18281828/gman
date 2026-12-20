@@ -72,7 +72,9 @@ public:
   // what is the value of a specific pixel
   virtual const GMANColor& getPixel(int x, int y) const { return pixels[y * xres + x]; };
 
-  // set the color value of a specific pixel
+  // set the color value of a specific pixel; GMANSampleBuffer::resolve calls
+  // setPixel and setAlpha from several threads at once, each pixel from one
+  // thread
   virtual RtVoid setPixel(int x, int y, const GMANColor& color) { pixels[y * xres + x] = color; };
 
   // what is the alpha value of a specific pixel
