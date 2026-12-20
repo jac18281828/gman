@@ -46,6 +46,7 @@
 
 #include <array>
 #include <cmath>
+#include <string>
 
 #include "check.h"
 #include "gmancolor.h"
@@ -71,6 +72,10 @@ template <class Channel> bool channelIs(Channel const& c, RtFloat v) {
 
 template <class Channel> bool channelsMatch(Channel const& a, Channel const& b) {
   return near(a.getRed(), b.getRed()) && near(a.getGreen(), b.getGreen()) && near(a.getBlue(), b.getBlue());
+}
+
+template <class Channel> bool identical(Channel const& a, Channel const& b) {
+  return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
 
 GMANOptions::ScreenWindowStruct squareWindow() {
@@ -141,11 +146,101 @@ void testClipVertexInterpolation() {
   check(onPlane == 2 && inside == 2, "clip: two vertices land on the LEFT plane and two stay inside");
 }
 
+struct Corner {
+  RtFloat x;
+  RtFloat y;
+  RtFloat z;
+  RtFloat colour;
+  RtFloat alpha;
+};
+
+using Quad = std::array<Corner, 4>;
+
+Quad quadAt(RtFloat z, RtFloat xLow, RtFloat xHigh, RtFloat yLow, RtFloat yHigh) {
+  return {Corner{xLow, yLow, z, 0.1, 0.2}, Corner{xHigh, yLow, z, 0.3, 0.4}, Corner{xHigh, yHigh, z, 0.5, 0.6},
+          Corner{xLow, yHigh, z, 0.7, 0.8}};
+}
+
+int clipQuad(Quad const& corners, GMANOutputPolygon& out) {
+  auto identity = GMANMatrix4();
+  auto vs = gman::VSPerspective(100, 100, squareWindow(), identity, 90.0, 1.0, 100.0);
+
+  auto vertices = std::array<GMANVertex, 4>();
+  auto pointers = std::array<GMANVertex*, 4>();
+  for (auto i = 0U; i < corners.size(); ++i) {
+    setVertex(vertices[i], GMANPoint(corners[i].x, corners[i].y, corners[i].z), corners[i].colour, corners[i].alpha);
+    pointers[i] = &vertices[i];
+  }
+  auto face = GMANFace(pointers.data(), nullptr);
+
+  auto clipper = GMANPolygonClipper();
+  return clipper.clip(&face, out, &vs);
+}
+
+void testFaceWhollyInside() {
+  const auto corners = quadAt(5.0, -1.0, 1.0, -1.0, 1.0);
+  auto out = GMANOutputPolygon();
+  const auto n = clipQuad(corners, out);
+  check(n == 4, "clip: a quad wholly inside the frustum keeps 4 vertices");
+  if (n != 4) {
+    return;
+  }
+
+  for (auto i = 0; i < n; ++i) {
+    const auto& corner = corners[i];
+    check(identical(out.getVertexColor(i), GMANColor(corner.colour)),
+          "clip: an inside vertex keeps its corner's colour");
+    check(identical(out.getVertexAlpha(i), GMANAlpha(corner.alpha)), "clip: an inside vertex keeps its corner's alpha");
+    check(near(out.getVertexPosn(i).getX(), corner.x / corner.z) &&
+              near(out.getVertexPosn(i).getY(), corner.y / corner.z),
+          "clip: an inside vertex lands on its corner's projection, in input order");
+  }
+}
+
+void testFaceBeyondOnePlane() {
+  struct Case {
+    const char* plane;
+    Quad corners;
+  };
+  const auto cases = std::array<Case, 6>{
+      Case{"left", quadAt(5.0, -7.0, -6.0, -0.1, 0.1)},  Case{"right", quadAt(5.0, 6.0, 7.0, -0.1, 0.1)},
+      Case{"top", quadAt(5.0, -0.1, 0.1, 6.0, 7.0)},     Case{"bottom", quadAt(5.0, -0.1, 0.1, -7.0, -6.0)},
+      Case{"hither", quadAt(0.5, -0.1, 0.1, -0.1, 0.1)}, Case{"yon", quadAt(150.0, -0.1, 0.1, -0.1, 0.1)}};
+  for (auto const& c : cases) {
+    auto out = GMANOutputPolygon();
+    check(clipQuad(c.corners, out) == 0,
+          std::string("clip: a quad wholly beyond the ") + c.plane + " plane keeps no vertex");
+  }
+}
+
+void testFaceCoveringTheWindow() {
+  auto out = GMANOutputPolygon();
+  const auto n = clipQuad(quadAt(5.0, -20.0, 20.0, -20.0, 20.0), out);
+  check(n == 4, "clip: a quad larger than the window keeps 4 vertices");
+  if (n != 4) {
+    return;
+  }
+
+  auto onCorner = 0;
+  auto quadrants = 0U;
+  for (auto i = 0; i < n; ++i) {
+    const auto& posn = out.getVertexPosn(i);
+    if (near(std::fabs(posn.getX()), 1.0) && near(std::fabs(posn.getY()), 1.0)) {
+      ++onCorner;
+      quadrants |= 1U << ((posn.getX() > 0.0 ? 1U : 0U) + (posn.getY() > 0.0 ? 2U : 0U));
+    }
+  }
+  check(onCorner == 4 && quadrants == 0xFU, "clip: a quad larger than the window clips to the window's four corners");
+}
+
 } // namespace
 
 int main() {
   testVertexDefaults();
   testClipVertexInterpolation();
+  testFaceWhollyInside();
+  testFaceBeyondOnePlane();
+  testFaceCoveringTheWindow();
 
   return checkSummary("clip colour holds");
 }

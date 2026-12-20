@@ -50,8 +50,6 @@ private:
   bool first_flag;   // first vertex seen flag
 
   // private methods
-  bool isInside(const GMANVertex4& v) { return (normal.dot(v.getCoord()) >= 0.0) ? true : false; };
-
   GMANVertex4 intersect(const GMANVertex4& s, const GMANVertex4& e);
 
   RtVoid output(const GMANVertex4& v, GMANOutputPolygon& out);
@@ -65,4 +63,5 @@ public:
   RtVoid clip(const GMANVertex4& v, GMANOutputPolygon& p);
   RtVoid close(GMANOutputPolygon& p);
   RtVoid setNormal(const GMANVector4& n) { normal = n; };
+  bool isInside(const GMANVertex4& v) const { return normal.dot(v.getCoord()) >= 0.0; };
 };

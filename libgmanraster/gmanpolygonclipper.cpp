@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <array>
 #include <cstddef>
 
 #include "gmanclipedge.h"
@@ -89,9 +90,24 @@ GMANPolygonClipper::GMANPolygonClipper() {
 // default destructor
 GMANPolygonClipper::~GMANPolygonClipper() = default;
 
-int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
-  auto hv = GMANVertex4(); // 4-D homogeneous coord vertex
+namespace {
 
+constexpr unsigned planeCount = GMANBOTTOM + 1U;
+constexpr unsigned allPlanes = (1U << planeCount) - 1U;
+
+} // namespace
+
+unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
+  auto passed = 0U;
+  for (auto plane = 0U; plane < planeCount; plane++) {
+    if (clipper[plane].isInside(corner)) {
+      passed |= 1U << plane;
+    }
+  }
+  return passed;
+}
+
+int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
   // Both projections clip against RiScreenWindow: the same window
   // GMANViewingSystem::screenToRaster maps to the raster, so the bound
   // that discards geometry here and the bound that lays out pixels there
@@ -107,15 +123,35 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -sw.bottom);
   clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
 
-  auto nVerts = face->getNumVerts();
+  const auto nVerts = face->getNumVerts();
+  auto corners = std::array<GMANVertex4, GMAN_NFACE_VERTS>();
+  auto passesAll = allPlanes;
+  auto failsAll = allPlanes;
   for (auto i = 0; i < nVerts; i++) {
     // get world space vertex position pointer
     auto const* vert = face->getVertex(i);
 
     // set homogeneous coord
-    hv.set(vert->getLocation(), vert->getColor(), vert->getAlpha(), vs->getProjMatrix());
+    corners[i].set(vert->getLocation(), vert->getColor(), vert->getAlpha(), vs->getProjMatrix());
 
-    pclip->clip(hv, out);
+    const auto passed = planesPassed(corners[i]);
+    passesAll &= passed;
+    failsAll &= ~passed;
+  }
+
+  // A face wholly inside skips the chain; one wholly beyond a plane leaves it empty.
+  if (failsAll != 0) {
+    return out.getNumVert();
+  }
+  if (passesAll == allPlanes) {
+    for (auto i = 0; i < nVerts; i++) {
+      out.addVertex(corners[i]);
+    }
+    return out.getNumVert();
+  }
+
+  for (auto i = 0; i < nVerts; i++) {
+    pclip->clip(corners[i], out);
   }
   pclip->close(out);
 

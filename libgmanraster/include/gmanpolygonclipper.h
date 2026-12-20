@@ -29,6 +29,7 @@
 #include "gmanclipedge.h"
 #include "gmanface.h"
 #include "gmanoutputpolygon.h"
+#include "gmanvertex4.h"
 
 /*
  * RenderMan API GMANPolygonClipper
@@ -40,6 +41,8 @@ private:
   [[maybe_unused]] int nOutputVertices;
   GMANClipEdge clipper[6]; // clipper array
   GMANClipEdge* pclip;     // clipper list head pointer
+
+  unsigned planesPassed(GMANVertex4 const& corner) const;
 
 public:
   GMANPolygonClipper(); // default constructor

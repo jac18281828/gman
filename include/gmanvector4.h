@@ -52,7 +52,7 @@ private:
   T w; // the w-axis coord
 
 public:
-  Vector4(); // default constructor
+  Vector4() : Vector<T>(), w(0) {} // default constructor
 
   Vector4(T xval, T yval, T zval, T wval) : Vector<T>(xval, yval, zval), w(wval) {};
 
