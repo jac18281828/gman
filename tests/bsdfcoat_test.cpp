@@ -633,8 +633,8 @@ void checkAnswersFollowEachCallsWo() {
   const auto ggx = unitGgx(kCoatAlpha);
   const auto wi = direction(60.0, 90.0);
 
-  auto const grazing = direction(kGrazingDegrees, 0.0);
-  auto const headOn = direction(kHeadOnDegrees, 0.0);
+  const auto grazing = direction(kGrazingDegrees, 0.0);
+  const auto headOn = direction(kHeadOnDegrees, 0.0);
   const auto first = answersAt(closure, grazing, wi);
   const auto middle = answersAt(closure, headOn, wi);
   const auto last = answersAt(closure, grazing, wi);

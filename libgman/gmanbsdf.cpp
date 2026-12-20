@@ -123,9 +123,7 @@ struct DirectionPair {
   GMANVector wiLocal;
 };
 
-// What eval, pdf and sample read of wo alone: its cosine against the normal, the tangent frame flipped to
-// its side with wo in it, each lobe's Fresnel reflectance, selection weight and beneath factor, and the
-// selection weights' total.
+// What eval, pdf and sample read of wo alone, built once per call.
 struct OutgoingTerms {
   RtFloat cosThetaO;
   TangentFrame frame;
@@ -521,6 +519,7 @@ GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
+// A dielectric is picked in proportion to the mean of its reflection and transmission weights.
 RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) {
   const auto reflect = channelMean(lobe.weight);
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
