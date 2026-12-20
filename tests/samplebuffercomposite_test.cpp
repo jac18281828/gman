@@ -89,14 +89,14 @@ void checkNear(Resolved const& pixel, GMANColor const& colour, RtFloat alpha, st
 }
 
 Resolved resolveOnePixel(GMANSampleBuffer& buffer, GMANColor const& background) {
-  GMANFrameBuffer frame(1, 1, background);
+  auto frame = GMANFrameBuffer(1, 1, background);
   buffer.resolve(&frame, RiBoxFilter, 1.0f, 1.0f);
   return {frame.getPixel(0, 0), frame.getAlpha(0, 0), buffer.getResolvedDepth(0, 0)};
 }
 
 Resolved resolveFragments(std::vector<Fragment> const& fragments, GMANColor const& background = kBlack) {
-  GMANSampleBuffer buffer(1, 1, 1, 1, background);
-  for (Fragment const& fragment : fragments) {
+  auto buffer = GMANSampleBuffer(1, 1, 1, 1, background);
+  for (auto const& fragment : fragments) {
     buffer.addFragment(0, 0, fragment.depth, fragment.colour, fragment.alpha);
   }
   return resolveOnePixel(buffer, background);
@@ -122,7 +122,7 @@ void testReproInEveryOrder() {
                                        {"Os 1", GMANAlpha(1.0f, 1.0f, 1.0f)},
                                        {"Os (0.2, 0.5, 0.8)", GMANAlpha(0.2f, 0.5f, 0.8f)},
                                        {"Os (1, 1, 0.5)", GMANAlpha(1.0f, 1.0f, 0.5f)}};
-  for (Case const& c : cases) {
+  for (auto const& c : cases) {
     const auto green = surface(5.0f, kGreen, c.os);
     const auto expected =
         GMANColor(green.colour.getRed() + (1.0f - c.os.getRed()), green.colour.getGreen(), green.colour.getBlue());
@@ -133,11 +133,11 @@ void testReproInEveryOrder() {
 
 void testThreeLayersInEveryOrder() {
   const auto layers = std::array<Fragment, 3>{kNearLayer, kFarLayer, kRedBehind};
-  std::array<std::size_t, 3> order = {0, 1, 2};
-  int arrival = 0;
+  auto order = std::array<std::size_t, 3>{0, 1, 2};
+  auto arrival = 0;
   do {
-    std::vector<Fragment> sequence;
-    for (std::size_t index : order) {
+    auto sequence = std::vector<Fragment>();
+    for (auto const index : order) {
       sequence.push_back(layers[index]);
     }
     checkNear(resolveFragments(sequence), GMANColor(0.575f, 0.25f, 0.05f), 1.0f,
@@ -156,7 +156,7 @@ void testNoOpaqueFragment() {
 }
 
 void testBehindTheOpaqueDepth() {
-  GMANSampleBuffer buffer(1, 1, 1, 1, kBlack);
+  auto buffer = GMANSampleBuffer(1, 1, 1, 1, kBlack);
   buffer.addFragment(0, 0, 3.0f, kRed, kOpaque);
   const auto kept = buffer.addFragment(0, 0, 5.0f, GMANColor(0.0f, 0.5f, 0.0f), GMANAlpha(0.5f, 0.5f, 0.5f));
   const auto pixel = resolveOnePixel(buffer, kBlack);
@@ -238,8 +238,8 @@ void testNonFiniteColour() {
 void testParityWithZTestAndSet() {
   const auto withNaN = GMANColor(kNaN, 0.25f, 0.5f);
   const auto finite = GMANColor(0.3f, 0.6f, 0.9f);
-  GMANSampleBuffer viaFragment(2, 2, 1, 1, kBlack);
-  GMANSampleBuffer viaZTest(2, 2, 1, 1, kBlack);
+  auto viaFragment = GMANSampleBuffer(2, 2, 1, 1, kBlack);
+  auto viaZTest = GMANSampleBuffer(2, 2, 1, 1, kBlack);
   viaFragment.addFragment(0, 0, 4.0f, withNaN, kOpaque);
   viaZTest.zTestAndSet(0, 0, 4.0f, withNaN, kOpaque);
   viaFragment.addFragment(1, 0, kNaN, finite, kOpaque);
@@ -251,12 +251,12 @@ void testParityWithZTestAndSet() {
   viaFragment.addFragment(1, 1, 5.0f, finite, kOpaque);
   viaZTest.zTestAndSet(1, 1, 5.0f, finite, kOpaque);
 
-  GMANFrameBuffer fragmentFrame(2, 2, kBlack);
-  GMANFrameBuffer zTestFrame(2, 2, kBlack);
+  auto fragmentFrame = GMANFrameBuffer(2, 2, kBlack);
+  auto zTestFrame = GMANFrameBuffer(2, 2, kBlack);
   viaFragment.resolve(&fragmentFrame, RiBoxFilter, 1.0f, 1.0f);
   viaZTest.resolve(&zTestFrame, RiBoxFilter, 1.0f, 1.0f);
-  for (int y = 0; y < 2; ++y) {
-    for (int x = 0; x < 2; ++x) {
+  for (auto y = 0; y < 2; ++y) {
+    for (auto x = 0; x < 2; ++x) {
       const auto where = "(" + std::to_string(x) + ", " + std::to_string(y) + ")";
       check(identical(fragmentFrame.getPixel(x, y), zTestFrame.getPixel(x, y)) &&
                 identical(fragmentFrame.getAlpha(x, y), zTestFrame.getAlpha(x, y)) &&
@@ -269,8 +269,8 @@ void testParityWithZTestAndSet() {
 void testUntouchedSamples() {
   const auto finite = GMANColor(0.3f, 0.6f, 0.9f);
   const auto withNaN = GMANColor(kNaN, 0.25f, 0.5f);
-  GMANSampleBuffer mixed(2, 2, 1, 1, kBlack);
-  GMANSampleBuffer twin(2, 2, 1, 1, kBlack);
+  auto mixed = GMANSampleBuffer(2, 2, 1, 1, kBlack);
+  auto twin = GMANSampleBuffer(2, 2, 1, 1, kBlack);
   mixed.addFragment(0, 0, 2.0f, GMANColor(0.0f, 0.4f, 0.0f), GMANAlpha(0.4f, 0.4f, 0.4f));
   mixed.addFragment(0, 0, 6.0f, kRed, kOpaque);
   mixed.addFragment(1, 0, 4.0f, finite, kOpaque);
@@ -278,12 +278,12 @@ void testUntouchedSamples() {
   mixed.addFragment(0, 1, 4.0f, withNaN, kOpaque);
   twin.zTestAndSet(0, 1, 4.0f, withNaN, kOpaque);
 
-  GMANFrameBuffer mixedFrame(2, 2, kBlack);
-  GMANFrameBuffer twinFrame(2, 2, kBlack);
+  auto mixedFrame = GMANFrameBuffer(2, 2, kBlack);
+  auto twinFrame = GMANFrameBuffer(2, 2, kBlack);
   mixed.resolve(&mixedFrame, RiBoxFilter, 1.0f, 1.0f);
   twin.resolve(&twinFrame, RiBoxFilter, 1.0f, 1.0f);
   check(!identical(mixedFrame.getPixel(0, 0), twinFrame.getPixel(0, 0)), "the sample with fragments composites");
-  int const untouched[3][2] = {{1, 0}, {0, 1}, {1, 1}};
+  auto const untouched = std::array<std::array<int, 2>, 3>{{{1, 0}, {0, 1}, {1, 1}}};
   for (auto const& at : untouched) {
     const auto where = "(" + std::to_string(at[0]) + ", " + std::to_string(at[1]) + ")";
     check(identical(mixedFrame.getPixel(at[0], at[1]), twinFrame.getPixel(at[0], at[1])) &&
@@ -292,7 +292,7 @@ void testUntouchedSamples() {
   }
 
   constexpr RtFloat k = 0.1;
-  GMANSampleBuffer stored(1, 1, 1, 1, kBlack);
+  auto stored = GMANSampleBuffer(1, 1, 1, 1, kBlack);
   stored.zTestAndSet(0, 0, 1.0f, kGreen, GMANAlpha(k, k, k));
   const auto pixel = resolveOnePixel(stored, kBlack);
   check(pixel.alpha.getRed() == k && pixel.alpha.getGreen() == k && pixel.alpha.getBlue() == k,
@@ -300,7 +300,7 @@ void testUntouchedSamples() {
 }
 
 void testResolveRepeats() {
-  GMANSampleBuffer buffer(1, 1, 1, 1, kBlack);
+  auto buffer = GMANSampleBuffer(1, 1, 1, 1, kBlack);
   buffer.addFragment(0, 0, 2.0f, kNearLayer.colour, kNearLayer.alpha);
   buffer.addFragment(0, 0, 4.0f, kFarLayer.colour, kFarLayer.alpha);
   buffer.addFragment(0, 0, 10.0f, kRed, kOpaque);

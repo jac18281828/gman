@@ -44,6 +44,7 @@
  * and the vertex-defaults assertions go red.
  */
 
+#include <array>
 #include <cmath>
 
 #include "check.h"
@@ -111,8 +112,8 @@ void testClipVertexInterpolation() {
   setVertex(v1, GMANPoint(-4.0, -0.1, 5.0), 1.0, 0.8);
   setVertex(v2, GMANPoint(-4.0, 0.1, 5.0), 1.0, 0.8);
   setVertex(v3, GMANPoint(-7.0, 0.1, 5.0), 0.0, 0.2);
-  GMANVertex* verts[4] = {&v0, &v1, &v2, &v3};
-  auto quad = GMANFace(verts, nullptr);
+  auto verts = std::array<GMANVertex*, 4>{&v0, &v1, &v2, &v3};
+  auto quad = GMANFace(verts.data(), nullptr);
 
   auto clipper = GMANPolygonClipper();
   auto out = GMANOutputPolygon();

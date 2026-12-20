@@ -90,7 +90,6 @@ GMANPolygonClipper::GMANPolygonClipper() {
 GMANPolygonClipper::~GMANPolygonClipper() = default;
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
-  const GMANVertex* vert;  // 3-D world space vertex
   auto hv = GMANVertex4(); // 4-D homogeneous coord vertex
 
   // Both projections clip against RiScreenWindow: the same window
@@ -111,7 +110,7 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   auto nVerts = face->getNumVerts();
   for (auto i = 0; i < nVerts; i++) {
     // get world space vertex position pointer
-    vert = face->getVertex(i);
+    auto const* vert = face->getVertex(i);
 
     // set homogeneous coord
     hv.set(vert->getLocation(), vert->getColor(), vert->getAlpha(), vs->getProjMatrix());

@@ -83,7 +83,7 @@ public:
 
   // set a specific row in the frame buffer
   virtual RtVoid setRow(int y, const GMANColor* row) {
-    for (int i = 0; i < xres; i++) {
+    for (auto i = 0; i < xres; i++) {
       setPixel(i, y, row[i]);
     }
   }
@@ -94,8 +94,8 @@ public:
   // overwrite color value with the specified color
   // keeping track of alpha layers
   RtVoid overlayPixel(int x, int y, const GMANColor& color, const GMANAlpha& alpha) {
-    GMANCombine combine;
-    GMANColor result = combine(getPixel(x, y), color, alpha);
+    auto combine = GMANCombine();
+    const auto result = combine(getPixel(x, y), color, alpha);
     setPixel(x, y, result);
   };
 
