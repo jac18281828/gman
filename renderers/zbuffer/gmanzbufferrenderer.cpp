@@ -199,7 +199,6 @@ void GMANZBufferRenderer::render(GMANOutputPolygon& out) {
 // Get vertex info
 bool GMANZBufferRenderer::getVertexInfo(GMANOutputPolygon& out) {
 
-  VertexInfo* vert;
   auto posn = GMANPoint();
 
   // y axis, in samples
@@ -235,7 +234,7 @@ bool GMANZBufferRenderer::getVertexInfo(GMANOutputPolygon& out) {
 
   for (auto i = 0; i < num_vert; i++) {
 
-    vert = &(v_info[i]); // get vertex info element
+    auto* vert = &(v_info[i]); // get vertex info element
 
     // Vertex position, already projected and perspective-divided by the
     // polygon clipper (GMANPolygonClipper::clip): NDC x,y in the screen
@@ -311,8 +310,6 @@ template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start
 
 // scan polygon edges
 void GMANZBufferRenderer::scanEdges(void) {
-  int i, j;
-
   auto dx = RtFloat(); // x axis delta
   auto dz = RtFloat(); // pseudodepth delta
   auto ix = RtFloat(); // x intercept
@@ -326,23 +323,15 @@ void GMANZBufferRenderer::scanEdges(void) {
   auto da = GMANAlpha(); // intersection alpha delta
   auto ia = GMANAlpha(); // intersection alpha
 
-  EdgeInfo* edge; // edge
-  ScanInfo* scan; // scan line
-
-  VertexInfo* sv; // start vertex
-  VertexInfo* ev; // end vertex
-
-  VertexInfo* sw; // swap vertex info
-
   // initialize edge list
-  for (i = ymin; i <= ymax; i++)
+  for (auto i = ymin; i <= ymax; i++)
     edge_list[i].nisect = 0;
 
-  for (i = 0; i < num_vert; i++) {
+  for (auto i = 0; i < num_vert; i++) {
 
     // get edge pointers
-    sv = &(v_info[i]);
-    ev = &(v_info[(i + 1) % num_vert]);
+    auto* sv = &(v_info[i]);                  // start vertex
+    auto* ev = &(v_info[(i + 1) % num_vert]); // end vertex
 
     // FIXME: Not needed if polygon clipped
     if (sv->screen.y < 0 && ev->screen.y < 0)
@@ -355,7 +344,7 @@ void GMANZBufferRenderer::scanEdges(void) {
       continue;
 
     if (sv->screen.y > ev->screen.y) {
-      sw = sv;
+      auto* sw = sv; // swap vertex info
       sv = ev;
       ev = sw;
     }
@@ -379,20 +368,17 @@ void GMANZBufferRenderer::scanEdges(void) {
     da = colorDelta(ev->alpha, sv->alpha, y_dist);
 
     // scan convert edge
-    for (j = sv->screen.y; j < ev->screen.y; j++) {
+    for (auto j = sv->screen.y; j < ev->screen.y; j++) {
 
       if (j >= 0 && j < sampleHeight) { // FIXME: Not necessary if polygon is clipped
-        edge = &edge_list[j];
+        auto* edge = &edge_list[j];
 
-        // determine intersection info
+        // determine intersection info. A third crossing cannot occur for the
+        // convex polygons the clipper emits; overwrite isect[1] as this
+        // always did rather than run off the end of the array.
+        auto* scan = &(edge->isect[1]);
         if (edge->nisect < 2) {
           scan = &(edge->isect[edge->nisect++]);
-
-        } else {
-          // A third crossing cannot occur for the convex polygons the
-          // clipper emits; overwrite isect[1] as this always did rather
-          // than run off the end of the array.
-          scan = &(edge->isect[1]);
         }
 
         // insert edge intersection info
@@ -413,8 +399,6 @@ void GMANZBufferRenderer::scanEdges(void) {
 
 // draw edge list into the sample buffer, sample-testing each column
 void GMANZBufferRenderer::drawEdgeList(void) {
-  int x, y;
-  int sx, ex;
   auto dz = RtFloat();     // depth delta
   auto iz = RtFloat();     // pixel depth
   auto x_dist = RtFloat(); // x distance
@@ -425,13 +409,8 @@ void GMANZBufferRenderer::drawEdgeList(void) {
   auto da = GMANAlpha(); // alpha delta
   auto ia = GMANAlpha(); // pixel alpha
 
-  EdgeInfo* edge; // edge info
-  ScanInfo* ss;   // scan line start info
-  ScanInfo* se;   // scan line end info
-  ScanInfo* sw;   // scan line swap
-
-  edge = edge_list.data() + ymin;
-  for (y = ymin; y <= ymax; y++) {
+  auto* edge = edge_list.data() + ymin; // edge info
+  for (auto y = ymin; y <= ymax; y++) {
 
     // Fewer than two intersections is no span. y == ymax always lands
     // here, and reading its isect[] before this guard was the
@@ -442,18 +421,18 @@ void GMANZBufferRenderer::drawEdgeList(void) {
       continue;
     }
 
-    ss = &(edge->isect[0]);
-    se = &(edge->isect[1]);
+    auto* ss = &(edge->isect[0]); // scan line start info
+    auto* se = &(edge->isect[1]); // scan line end info
 
     if (ss->x > se->x) {
-      sw = ss;
+      auto* sw = ss; // scan line swap
       ss = se;
       se = sw;
     }
 
     // get scan line x coord
-    sx = (int)ss->x;
-    ex = (int)se->x;
+    const auto sx = (int)ss->x;
+    const auto ex = (int)se->x;
 
     if (sx < ex) {
 
@@ -481,7 +460,7 @@ void GMANZBufferRenderer::drawEdgeList(void) {
       da = colorDelta(se->alpha, ss->alpha, x_dist);
 
       // Gouraud shade scan line, one sample at a time
-      for (x = sx; x <= ex; x++) {
+      for (auto x = sx; x <= ex; x++) {
 
         if (x >= 0 && x < sampleWidth) { // FIXME: poly should already be clipped?
 
