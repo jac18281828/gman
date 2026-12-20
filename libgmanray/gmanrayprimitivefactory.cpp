@@ -335,7 +335,7 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
     return (*grid)[(std::size_t)i * (std::size_t)kGridLines + (std::size_t)j];
   };
 
-  const auto appearance = gman::appearanceOf(attr);
+  const auto appearance = gman::appearanceOf(attr, t);
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   auto const addFace = [&](std::unique_ptr<GMANRayPolygon> face) {
     if (face) {
@@ -398,7 +398,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
   const auto normals = gman::cameraSpacePointNormals(mesh.parameters(), pointCount, t);
   const auto pointCs = gman::polygonColors(mesh.parameters(), RI_CS, pointCount, mesh.faceCount());
   const auto pointOs = gman::polygonColors(mesh.parameters(), RI_OS, pointCount, mesh.faceCount());
-  const auto appearance = gman::appearanceOf(attr);
+  const auto appearance = gman::appearanceOf(attr, t);
 
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
@@ -511,7 +511,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSphere(RtFloat radius, 
                                                                 GMANOptions const& /*opt*/, GMANAttributes const& attr,
                                                                 GMANTransform const& t) {
   auto sphere = gman::make<GMANRaySphere>(radius, zmin, zmax, tmax, pl, t);
-  sphere->setAppearance(gman::appearanceOf(attr));
+  sphere->setAppearance(gman::appearanceOf(attr, t));
   return sphere;
 };
 
@@ -519,7 +519,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCone(RtFloat height, Rt
                                                               GMANParameterList pl, GMANOptions const& /*opt*/,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto cone = gman::make<GMANRayCone>(height, radius, tmax, pl, t);
-  cone->setAppearance(gman::appearanceOf(attr));
+  cone->setAppearance(gman::appearanceOf(attr, t));
   return cone;
 };
 
@@ -528,7 +528,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCylinder(RtFloat radius
                                                                   GMANOptions const& /*opt*/,
                                                                   GMANAttributes const& attr, GMANTransform const& t) {
   auto cylinder = gman::make<GMANRayCylinder>(radius, zmin, zmax, tmax, pl, t);
-  cylinder->setAppearance(gman::appearanceOf(attr));
+  cylinder->setAppearance(gman::appearanceOf(attr, t));
   return cylinder;
 };
 
@@ -537,7 +537,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSHyperboloid(RtPoint poi
                                                                      GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
   auto hyperboloid = gman::make<GMANRayHyperboloid>(point1, point2, tmax, pl, t);
-  hyperboloid->setAppearance(gman::appearanceOf(attr));
+  hyperboloid->setAppearance(gman::appearanceOf(attr, t));
   return hyperboloid;
 };
 
@@ -547,7 +547,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSParaboloid(RtFloat rmax
                                                                     GMANAttributes const& attr,
                                                                     GMANTransform const& t) {
   auto paraboloid = gman::make<GMANRayParaboloid>(rmax, zmin, zmax, tmax, pl, t);
-  paraboloid->setAppearance(gman::appearanceOf(attr));
+  paraboloid->setAppearance(gman::appearanceOf(attr, t));
   return paraboloid;
 };
 
@@ -555,7 +555,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSDisk(RtFloat height, Rt
                                                               GMANParameterList pl, GMANOptions const& /*opt*/,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto disk = gman::make<GMANRayDisk>(height, radius, tmax, pl, t);
-  disk->setAppearance(gman::appearanceOf(attr));
+  disk->setAppearance(gman::appearanceOf(attr, t));
   return disk;
 };
 
@@ -564,7 +564,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(RtFloat majrad, R
                                                                GMANOptions const& /*opt*/, GMANAttributes const& attr,
                                                                GMANTransform const& t) {
   auto torus = gman::make<GMANRayTorus>(majrad, minrad, phimin, phimax, tmax, pl, t);
-  torus->setAppearance(gman::appearanceOf(attr));
+  torus->setAppearance(gman::appearanceOf(attr, t));
   return torus;
 };
 

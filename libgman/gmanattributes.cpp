@@ -24,17 +24,20 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 
 #include "gmanattributes.h"
+#include "gmaninvertiblematrix.h"
 #include "gmanloadableshader.h"
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
 #include "gmanshader.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
+#include "gmantransform.h"
 #include "gmantrimcurve.h"
 #include "ri.h"
 
@@ -116,6 +119,16 @@ RtVoid GMANAttributes::setIlluminate(RtLightHandle lh, RtBoolean onoff) {
 }
 
 void GMANAttributes::setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures) {
+  setSurface(name, pl, textures, GMANTransform());
+}
+
+void GMANAttributes::setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures,
+                                GMANTransform const& surfaceTransform) {
+  shaderToCamera = surfaceTransform.interpolate(0.0);
+  cameraToShader = std::nullopt;
+  if (const auto pair = gman::InvertibleMatrix::of(shaderToCamera)) {
+    cameraToShader = pair->backward();
+  }
   auto resolved = gman::resolveLoadableShader("Surface", name, pl, textures, GMANShader::SURFACE);
   if (!resolved) {
     surfaceModule.reset();

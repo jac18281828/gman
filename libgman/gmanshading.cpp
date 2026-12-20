@@ -26,11 +26,13 @@
 #include <list>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "gmanattributes.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanfinitecolor.h"
+#include "gmaninvertiblematrix.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanloadable.h"
 #include "gmanloadableshader.h"
@@ -45,6 +47,7 @@
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
 #include "gmantrace.h"
+#include "gmantransform.h"
 #include "ri.h"
 
 namespace gman {
@@ -116,6 +119,20 @@ Appearance appearanceOf(GMANAttributes const& attributes) {
   return appearance;
 }
 
+Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera) {
+  auto appearance = appearanceOf(attributes);
+  auto spaces = std::make_shared<ShadingSpaces>();
+  spaces->objectToCamera = objectToCamera.interpolate(0.0);
+  spaces->cameraToObject = std::nullopt;
+  if (const auto pair = InvertibleMatrix::of(spaces->objectToCamera)) {
+    spaces->cameraToObject = pair->backward();
+  }
+  spaces->shaderToCamera = attributes.getShaderToCamera();
+  spaces->cameraToShader = attributes.getCameraToShader();
+  appearance.spaces = std::move(spaces);
+  return appearance;
+}
+
 SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   auto point = SurfacePoint();
   point.P = hit.point;
@@ -161,6 +178,12 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   env.surfaceMagnitude = point.surfaceMagnitude;
   env.lights = appearance.lights;
   env.cameraToWorld = cameraToWorld;
+  if (appearance.spaces) {
+    env.objectToCamera = appearance.spaces->objectToCamera;
+    env.cameraToObject = appearance.spaces->cameraToObject;
+    env.shaderToCamera = appearance.spaces->shaderToCamera;
+    env.cameraToShader = appearance.spaces->cameraToShader;
+  }
   return env;
 }
 

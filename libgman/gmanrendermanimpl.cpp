@@ -1008,7 +1008,7 @@ RtVoid GMANRenderManImpl::RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], Rt
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setSurface(name, p, textures);
+  getAttributes().setSurface(name, p, textures, getTransform());
 }
 RtVoid GMANRenderManImpl::RiAtmosphereV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   if (!allowed(cmdAtmosphere)) {

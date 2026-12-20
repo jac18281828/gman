@@ -25,6 +25,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gman/export.h"
@@ -34,12 +35,15 @@
 #include "gmandisplacementshader.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanloadableshader.h"
+#include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
 #include "gmantrimcurve.h"
 #include "gmanvolumeshader.h"
 #include "ri.h"
+
+class GMANTransform;
 
 struct GMANTextureCoordinates {
   RtFloat s1, t1, s2, t2;
@@ -86,6 +90,12 @@ private:
   // discards it along with the rest of the popped GMANAttributes.
   std::shared_ptr<GMANLoadableShader> surfaceModule;
   std::shared_ptr<GMANSurfaceShader const> surface;
+
+  // The CTM at the RiSurface call, at shutter time 0, and its inverse, which
+  // is empty when the CTM has none. Both are the identity until a RiSurface
+  // call records them.
+  GMANMatrix4 shaderToCamera;
+  std::optional<GMANMatrix4> cameraToShader = GMANMatrix4();
 
   std::shared_ptr<GMANLoadableShader> atmosphereModule;
   GMANVolumeShader* atmosphere;
@@ -138,8 +148,17 @@ public:
   RtLightHandle getAreaLight() const { return pendingAreaLight; }
 
   /* SHADERS */
+  // Records the identity as the surface's shader space.
   void setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  // Records surfaceTransform, the CTM at the RiSurface call, as the surface's
+  // shader space (RISpec 3.2 Sec 15.7).
+  void setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures,
+                  GMANTransform const& surfaceTransform);
   std::shared_ptr<GMANSurfaceShader const> getSurface(RtFloat /*time*/) const { return surface; };
+
+  // The surface's shader space: the matrix to camera space and its inverse.
+  GMANMatrix4 const& getShaderToCamera() const { return shaderToCamera; }
+  std::optional<GMANMatrix4> const& getCameraToShader() const { return cameraToShader; }
 
   void setAtmosphere(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANVolumeShader* getAtmosphere(RtFloat /*time*/) const { return atmosphere; };

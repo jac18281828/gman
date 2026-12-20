@@ -6663,6 +6663,73 @@ add_test(NAME shadingspaces COMMAND gman_shadingspaces)
 set_tests_properties(shadingspaces PROPERTIES
   LABELS unit)
 
+# Test-only surface shader that paints P, converted to the space its
+# "string space" parameter names, as 0.5 + 0.5 * each coordinate under ambient light.
+gman_add_plugin(gman_spacecolor spacecolor_test_plugin.cpp)
+set_target_properties(gman_spacecolor PROPERTIES OUTPUT_NAME "spacecolor")
+
+# Every primitive factory fills a primitive's object and shader spaces: the ray
+# factory's ten requests, each face of a mesh sharing one object, and the
+# z-buffer factory's polygon mesh and sphere, whose vertex colours are a function
+# of their object-space location. A transform with no inverse leaves cameraToObject
+# empty, and the one-argument appearanceOf leaves the spaces null. See
+# tests/shadingspacesfactory_test.cpp.
+add_executable(gman_shadingspacesfactory shadingspacesfactory_test.cpp)
+target_link_libraries(gman_shadingspacesfactory PRIVATE gman gman_ray gman_raster gman_internal_headers)
+add_dependencies(gman_shadingspacesfactory gman_spacecolor)
+
+add_test(NAME shadingspacesfactory COMMAND gman_shadingspacesfactory)
+set_tests_properties(shadingspacesfactory PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# A pattern in object space is fixed to the object under every renderer: a sphere
+# at Rotate 0 and at Rotate 90 under an orbited camera renders as one image
+# under "object" and as two under "world", and the centre pixel of one scene
+# under "object", "shader", "world" and "current" matches its closed form. See
+# tests/shadingspacesrender_test.cpp.
+add_executable(gman_shadingspacesrender shadingspacesrender_test.cpp)
+target_link_libraries(gman_shadingspacesrender PRIVATE TIFF::TIFF)
+add_dependencies(gman_shadingspacesrender gman_spacecolor gman_zbuffer)
+
+set(GMAN_SHADINGSPACESRENDER_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadingspacesrender-zbuffer-run")
+file(MAKE_DIRECTORY "${GMAN_SHADINGSPACESRENDER_ZBUFFER_WORKDIR}")
+
+add_test(NAME shadingspacesrender_zbuffer
+  COMMAND gman_shadingspacesrender $<TARGET_FILE:gman_cli> gmanzbuffer
+  WORKING_DIRECTORY "${GMAN_SHADINGSPACESRENDER_ZBUFFER_WORKDIR}")
+set_tests_properties(shadingspacesrender_zbuffer PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_shadingspacesrender gman_raytracer)
+
+  set(GMAN_SHADINGSPACESRENDER_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadingspacesrender-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_SHADINGSPACESRENDER_RAYTRACER_WORKDIR}")
+
+  add_test(NAME shadingspacesrender_raytracer
+    COMMAND gman_shadingspacesrender $<TARGET_FILE:gman_cli> gmanraytracer
+    WORKING_DIRECTORY "${GMAN_SHADINGSPACESRENDER_RAYTRACER_WORKDIR}")
+  set_tests_properties(shadingspacesrender_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_shadingspacesrender gman_pathtracer)
+
+  set(GMAN_SHADINGSPACESRENDER_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadingspacesrender-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_SHADINGSPACESRENDER_PATHTRACER_WORKDIR}")
+
+  add_test(NAME shadingspacesrender_pathtracer
+    COMMAND gman_shadingspacesrender $<TARGET_FILE:gman_cli> gmanpathtracer
+    WORKING_DIRECTORY "${GMAN_SHADINGSPACESRENDER_PATHTRACER_WORKDIR}")
+  set_tests_properties(shadingspacesrender_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

@@ -24,7 +24,10 @@
  * spaces "current", "camera", "world", "object" and "shader", the one-space
  * and two-space forms, the perpendicularity of a converted normal to its
  * converted tangents, the error for an unknown name and for a space with no
- * inverse. The test builds each GMANSurfaceEnv by hand.
+ * inverse. The test builds each GMANSurfaceEnv by hand. The fill that
+ * gman::shade and gman::albedo make copies the four matrices of
+ * Appearance::spaces into the env exactly, and sets all four to the identity
+ * for an Appearance with none.
  */
 
 #include <algorithm>
@@ -32,16 +35,20 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "check.h"
+#include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
 #include "gmanshaderenvironment.h"
+#include "gmanshading.h"
+#include "gmansurfaceshader.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -484,6 +491,103 @@ void testSpaceWithoutInverse() {
         "vtransform into world answers through cameraToWorld alone");
 }
 
+class EnvRecorder : public GMANSurfaceShader {
+public:
+  explicit EnvRecorder(GMANSurfaceEnv* destination) : destination(destination) {}
+
+  GMANColor computeCi(GMANSurfaceEnv const& se) const override {
+    *destination = se;
+    return GMANColor();
+  }
+  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
+  GMANColor albedo(GMANSurfaceEnv const& se) const override {
+    *destination = se;
+    return GMANColor();
+  }
+
+private:
+  GMANSurfaceEnv* destination;
+};
+
+std::shared_ptr<GMANSurfaceShader const> asAppearanceShader(GMANSurfaceShader const& shader) {
+  return std::shared_ptr<GMANSurfaceShader const>(&shader, [](GMANSurfaceShader const*) {});
+}
+
+bool sameMatrix(GMANMatrix4 const& a, GMANMatrix4 const& b) {
+  for (auto i = std::size_t{0}; i < 4; ++i) {
+    for (auto j = std::size_t{0}; j < 4; ++j) {
+      if (a[i][j] != b[i][j]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+bool sameMatrix(std::optional<GMANMatrix4> const& a, std::optional<GMANMatrix4> const& b) {
+  if (a.has_value() != b.has_value()) {
+    return false;
+  }
+  return !a || sameMatrix(*a, *b);
+}
+
+std::shared_ptr<gman::ShadingSpaces const> spacesOf(Fixture const& fixture) {
+  auto spaces = std::make_shared<gman::ShadingSpaces>();
+  spaces->objectToCamera = asMatrix(fixture.object.forward);
+  spaces->cameraToObject = asMatrix(fixture.object.backward);
+  spaces->shaderToCamera = asMatrix(fixture.shader.forward);
+  spaces->cameraToShader = asMatrix(fixture.shader.backward);
+  return spaces;
+}
+
+void checkFilledSpaces(std::string const& label, GMANSurfaceEnv const& env, gman::ShadingSpaces const& expected) {
+  check(sameMatrix(env.objectToCamera, expected.objectToCamera), label + ": objectToCamera is copied exactly");
+  check(sameMatrix(env.cameraToObject, expected.cameraToObject), label + ": cameraToObject is copied exactly");
+  check(sameMatrix(env.shaderToCamera, expected.shaderToCamera), label + ": shaderToCamera is copied exactly");
+  check(sameMatrix(env.cameraToShader, expected.cameraToShader), label + ": cameraToShader is copied exactly");
+}
+
+void testFillCopiesTheSpaces() {
+  const auto fixture = makeFixture();
+  auto recorded = GMANSurfaceEnv();
+  const auto recorder = EnvRecorder(&recorded);
+  auto appearance = gman::Appearance();
+  appearance.shader = asAppearanceShader(recorder);
+  appearance.spaces = spacesOf(fixture);
+
+  gman::albedo(appearance, gman::SurfacePoint(), GMANMatrix4());
+  checkFilledSpaces("albedo", recorded, *appearance.spaces);
+  recorded = GMANSurfaceEnv();
+  gman::shade(appearance, gman::SurfacePoint(), GMANMatrix4());
+  checkFilledSpaces("shade", recorded, *appearance.spaces);
+  check(!sameMatrix(recorded.objectToCamera, recorded.shaderToCamera), "plumbing: the two spaces differ");
+
+  auto spaces = std::make_shared<gman::ShadingSpaces>(*appearance.spaces);
+  spaces->cameraToObject = std::nullopt;
+  appearance.spaces = spaces;
+  gman::albedo(appearance, gman::SurfacePoint(), GMANMatrix4());
+  check(!recorded.cameraToObject.has_value(), "an empty cameraToObject reaches the env empty");
+}
+
+void testFillWithoutSpacesIsTheIdentity() {
+  const auto fixture = makeFixture();
+  auto recorded = envOf(fixture);
+  const auto recorder = EnvRecorder(&recorded);
+  auto appearance = gman::Appearance();
+  appearance.shader = asAppearanceShader(recorder);
+  check(appearance.spaces == nullptr, "plumbing: a hand-built Appearance has no spaces");
+
+  gman::albedo(appearance, gman::SurfacePoint(), GMANMatrix4());
+  const auto identity = gman::ShadingSpaces();
+  checkFilledSpaces("albedo without spaces", recorded, identity);
+  check(sameMatrix(recorded.objectToCamera, GMANMatrix4()), "albedo without spaces: objectToCamera is the identity");
+  check(sameMatrix(recorded.cameraToShader, GMANMatrix4()), "albedo without spaces: cameraToShader is the identity");
+
+  recorded = envOf(fixture);
+  gman::shade(appearance, gman::SurfacePoint(), GMANMatrix4());
+  checkFilledSpaces("shade without spaces", recorded, identity);
+}
+
 } // namespace
 
 int main() {
@@ -495,5 +599,7 @@ int main() {
   testTwoSpaceFormsMatchClosedFormsAndComposition();
   testUnknownNamesThrow();
   testSpaceWithoutInverse();
+  testFillCopiesTheSpaces();
+  testFillWithoutSpacesIsTheIdentity();
   return checkSummary("shading spaces convert points, vectors and normals");
 }

@@ -42,6 +42,7 @@
 
 class GMANAttributes;
 class GMANSurfaceShader;
+class GMANTransform;
 
 /*
  * The renderer-facing shading API: whatever more than one renderer needs
@@ -50,6 +51,17 @@ class GMANSurfaceShader;
  * algorithm.
  */
 namespace gman {
+
+// The object and shader spaces of a primitive (RISpec 3.2 Sec 15.7): each
+// space's matrix to camera space and its inverse, taken at shutter time 0. The
+// inverse is empty where the matrix has none. GMANSurfaceEnv's transform,
+// vtransform and ntransform convert through them.
+struct GMAN_EXPORT ShadingSpaces {
+  GMANMatrix4 objectToCamera;
+  std::optional<GMANMatrix4> cameraToObject = GMANMatrix4();
+  GMANMatrix4 shaderToCamera;
+  std::optional<GMANMatrix4> cameraToShader = GMANMatrix4();
+};
 
 // What a primitive looks like, fixed when it is declared: its surface
 // shader (the RISpec's matte default when the scene sets no surface,
@@ -71,11 +83,22 @@ struct GMAN_EXPORT Appearance {
   // ambient()/diffuse()/specular() loops, which see lights alone, must not
   // sample it as a positioned light.
   GMANLight const* areaLight = nullptr;
+
+  // The primitive's object and shader spaces, shared by every Appearance
+  // copied from one appearanceOf call with a transform, so one set of matrices
+  // serves every face of a mesh. Null for an Appearance built without one: the
+  // fill then sets each space to the identity, which is camera space.
+  std::shared_ptr<ShadingSpaces const> spaces;
 };
 
 // Resolves attributes' current surface shader, active lights and Cs/Os
-// into an Appearance.
+// into an Appearance. It leaves spaces null, for a caller with no primitive.
 GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes);
+
+// The same Appearance with spaces set: objectToCamera is the transform at
+// shutter time 0, the coordinate system current at the primitive, and the
+// shader space is the one attributes recorded with its surface.
+GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera);
 
 // Where on a surface a point sits, and how it is seen -- every field
 // camera space. I is the caller's own incident direction, and E its own
