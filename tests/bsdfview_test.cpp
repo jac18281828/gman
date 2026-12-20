@@ -108,8 +108,8 @@ bool lobesExactly(gman::BSDF const& a, gman::BSDF const& b) {
     return false;
   }
   for (auto i = std::size_t{0}; i < a.lobeCount(); ++i) {
-    gman::Lobe const& la = a.lobe(i);
-    gman::Lobe const& lb = b.lobe(i);
+    auto const& la = a.lobe(i);
+    auto const& lb = b.lobe(i);
     if (la.kind != lb.kind || !colorExactly(la.weight, lb.weight) || la.alpha != lb.alpha || la.eta != lb.eta ||
         !colorExactly(la.transmitWeight, lb.transmitWeight)) {
       return false;
@@ -179,7 +179,7 @@ void checkBsdfStampsTheHitNormal() {
   const auto fromNullShader = gman::bsdf(nullShader, point, kIdentity);
   check(fromNullShader.lobeCount() == 1 && vectorExactly(fromNullShader.baseNormal(), kHitNormal),
         "gman::bsdf with a null shader returns its Lambert lobe with the hit's N as the base normal, bit for bit");
-  check(vectorExactly(fromNullShader.shadingNormal(), gman::BSDF(kHitNormal).shadingNormal()),
+  check(vectorExactly(fromNullShader.shadingNormal(), gman::BSDFBuilder(kHitNormal).build().shadingNormal()),
         "gman::bsdf with a null shader keeps the normalized N as the shading normal");
 
   const auto shader = BentNormalShader();
@@ -189,7 +189,7 @@ void checkBsdfStampsTheHitNormal() {
   const auto fromShader = gman::bsdf(shaded, point, kIdentity);
   check(fromShader.lobeCount() == 2 && vectorExactly(fromShader.baseNormal(), kHitNormal),
         "gman::bsdf returns a shader's closure with the hit's N as the base normal, bit for bit");
-  check(vectorExactly(fromShader.shadingNormal(), gman::BSDF(kShaderNormal).shadingNormal()),
+  check(vectorExactly(fromShader.shadingNormal(), gman::BSDFBuilder(kShaderNormal).build().shadingNormal()),
         "gman::bsdf leaves the shading normal the shader built at");
 }
 
@@ -501,19 +501,18 @@ void checkEtaScale() {
 }
 
 void checkViewOwnsItsLobes() {
-  auto closure = lambertUnderCoat().withBaseNormal(tiltedNormal(kShadingNormal));
+  const auto tilt = tiltedNormal(kShadingNormal);
   auto rng = std::mt19937(kSeed);
   const auto wo = randomDirection(rng);
   const auto wi = randomDirection(rng);
-  const auto view = closure.toward(wo);
-  const auto before = view.eval(wi);
-  const auto drawBefore = view.sample(0.3f, 0.6f);
-  closure.addMirror(kGray);
-  closure.addGGX(kRho, kAlpha);
+  const auto view = lambertUnderCoat().withBaseNormal(tilt).toward(wo);
   const auto copy = view;
-  check(colorExactly(view.eval(wi), before) && colorExactly(copy.eval(wi), before) &&
-            vectorExactly(view.sample(0.3f, 0.6f).wi, drawBefore.wi) && view.pdf(wi) == copy.pdf(wi),
-        "a view answers as it did after its closure gains lobes, and a copy of it answers the same");
+  const auto equal = lambertUnderCoat().withBaseNormal(tilt);
+  const auto reference = equal.toward(wo);
+  check(colorExactly(view.eval(wi), reference.eval(wi)) && colorExactly(copy.eval(wi), reference.eval(wi)) &&
+            vectorExactly(view.sample(0.3f, 0.6f).wi, reference.sample(0.3f, 0.6f).wi) &&
+            view.pdf(wi) == reference.pdf(wi) && copy.pdf(wi) == reference.pdf(wi),
+        "a view of a closure that no longer exists, and a copy of it, answer as a view of an equal closure");
 }
 
 } // namespace
