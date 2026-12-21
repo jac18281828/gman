@@ -114,7 +114,7 @@ struct Card {
   double opacity;
 };
 
-std::vector<Card> const kCards = {
+const std::vector<Card> kCards = {
     {2, {150, 10, 190, 90}, {0, 255, 0, 255}, 0.5},       {2, {-20, -20, 220, 220}, {255, 0, 0, 255}, 1.0},
     {2, {-20, -20, 220, 220}, {0, 0, 255, 255}, 1.0},     {1, {20, 20, 120, 110}, {0, 255, 0, 255}, 0.5},
     {1, {70, 50, 170, 150}, {0, 0, 255, 255}, 0.5},       {1, {40, 90, 110, 185}, {255, 255, 0, 255}, 0.5},
@@ -122,8 +122,8 @@ std::vector<Card> const kCards = {
     {0, {100, 100, 190, 190}, {255, 255, 255, 255}, 0.5},
 };
 
-std::vector<Point> const kSliver = {{106.9, 3.3}, {61.2, 196.7}, {111.5, 196.7}};
-std::vector<Point> const kClippedSliver = {{106.875, -816.732}, {31.245, 1016.732}, {111.459, 1016.732}};
+const std::vector<Point> kSliver = {{106.9, 3.3}, {61.2, 196.7}, {111.5, 196.7}};
+const std::vector<Point> kClippedSliver = {{106.875, -816.732}, {31.245, 1016.732}, {111.459, 1016.732}};
 
 std::vector<Point> corners(Rect const& rect) {
   return {{rect.left, rect.top}, {rect.right, rect.top}, {rect.right, rect.bottom}, {rect.left, rect.bottom}};
@@ -160,6 +160,10 @@ double signedDistance(std::vector<Point> const& polygon, Point const& point) {
 }
 
 Point centreOf(int column, int row) { return {column + 0.5, row + 0.5}; }
+
+std::uint32_t pixelAt(GmanImage const& image, int column, int row) {
+  return image.at(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row));
+}
 
 bool reads(std::uint32_t pixel, Colour const& expected) {
   return std::abs(static_cast<double>(TIFFGetR(pixel)) - expected.red) <= kTolerance &&
@@ -222,24 +226,32 @@ std::string badDiskText(std::vector<Tally> const& onDisk, int badDisks, int firs
          pixelText(bad.firstColumn, bad.firstRow);
 }
 
+// The disk whose centre lies nearest a point: its index in the grid, row by row, and the distance to its centre.
+struct NearestDisk {
+  std::size_t index;
+  double distance;
+};
+
+NearestDisk nearestDisk(Point const& point) {
+  const auto column =
+      std::clamp(std::lround((point.x - kDiskFirstCentre) / kDiskSpacing), 0L, static_cast<long>(kBatchesGridSide - 1));
+  const auto row =
+      std::clamp(std::lround((point.y - kDiskFirstCentre) / kDiskSpacing), 0L, static_cast<long>(kBatchesGridSide - 1));
+  const auto distance = std::hypot(point.x - (kDiskFirstCentre + kDiskSpacing * static_cast<double>(column)),
+                                   point.y - (kDiskFirstCentre + kDiskSpacing * static_cast<double>(row)));
+  return {static_cast<std::size_t>(kBatchesGridSide * row + column), distance};
+}
+
 void checkBatches(GmanImage const& image) {
   auto clear = Tally();
   auto onDisk = std::vector<Tally>(kBatchesGridSide * kBatchesGridSide);
   for (auto row = 0; row < kBatchesImageSize; ++row) {
     for (auto column = 0; column < kBatchesImageSize; ++column) {
-      const auto centre = centreOf(column, row);
-      const auto pixel = image.at(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row));
-      const auto nearestColumn = std::clamp(std::lround((centre.x - kDiskFirstCentre) / kDiskSpacing), 0L,
-                                            static_cast<long>(kBatchesGridSide - 1));
-      const auto nearestRow = std::clamp(std::lround((centre.y - kDiskFirstCentre) / kDiskSpacing), 0L,
-                                         static_cast<long>(kBatchesGridSide - 1));
-      const auto distance =
-          std::hypot(centre.x - (kDiskFirstCentre + kDiskSpacing * static_cast<double>(nearestColumn)),
-                     centre.y - (kDiskFirstCentre + kDiskSpacing * static_cast<double>(nearestRow)));
-      if (distance <= kDiskReach) {
-        onDisk[static_cast<std::size_t>(kBatchesGridSide * nearestRow + nearestColumn)].record(
-            reads(pixel, kOneGreenLayerOverRed), column, row);
-      } else if (distance >= kClearOfDisks) {
+      const auto pixel = pixelAt(image, column, row);
+      const auto disk = nearestDisk(centreOf(column, row));
+      if (disk.distance <= kDiskReach) {
+        onDisk[disk.index].record(reads(pixel, kOneGreenLayerOverRed), column, row);
+      } else if (disk.distance >= kClearOfDisks) {
         clear.record(reads(pixel, kRed), column, row);
       }
     }
@@ -316,8 +328,7 @@ void checkCards(GmanImage const& image) {
       if (!expected) {
         continue;
       }
-      found.record(reads(image.at(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row)), *expected),
-                   column, row);
+      found.record(reads(pixelAt(image, column, row), *expected), column, row);
     }
   }
   check(found.inspected >= kMinCardPixels,
@@ -353,8 +364,7 @@ SliverTally sliverTally(GmanImage const& image, std::vector<Point> const& silhou
       if (std::abs(distance) < kInset) {
         continue;
       }
-      const auto alpha =
-          static_cast<double>(TIFFGetA(image.at(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row))));
+      const auto alpha = static_cast<double>(TIFFGetA(pixelAt(image, column, row)));
       const auto before = found.misses();
       if (distance < 0.0) {
         ++found.inside;
@@ -406,7 +416,7 @@ struct Fixture {
   void (*check)(GmanImage const&);
 };
 
-std::vector<Fixture> const kFixtures = {
+const std::vector<Fixture> kFixtures = {
     {"batches", kBatchesImageSize, kBatchesImageSize, checkBatches},
     {"cards", kCardsImageSize, kCardsImageSize, checkCards},
     {"magnified", kSliverImageSize, kSliverImageSize, checkMagnified},
@@ -425,7 +435,7 @@ int main(int argc, char* argv[]) {
   const auto ribDir = std::string(argv[2]);
   const auto name = std::string(argv[3]);
 
-  auto const found = std::ranges::find(kFixtures, name, &Fixture::name);
+  const auto found = std::ranges::find(kFixtures, name, &Fixture::name);
   if (found == kFixtures.end()) {
     std::fprintf(stderr, "%s: no fixture named %s\n", argv[0], name.c_str());
     return 2;
