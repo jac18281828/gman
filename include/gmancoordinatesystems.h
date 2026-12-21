@@ -34,6 +34,15 @@
 
 namespace gman {
 
+// The spaces RenderMan defines before a scene declares any. A scene cannot
+// bind a coordinate system to their names.
+enum class BuiltInSpace { current, camera, world, object, shader, screen, raster, ndc };
+
+// The built-in space that name spells: "current", "camera", "world", "object",
+// "shader", "screen", "raster" or "NDC", matched exactly and case-sensitively.
+// Empty for any other name.
+GMAN_EXPORT std::optional<BuiltInSpace> builtInSpace(std::string_view name);
+
 // A coordinate system the scene named with RiCoordinateSystem: its matrix to
 // camera space and that matrix's inverse, taken at shutter time 0. The inverse
 // is empty where the matrix has none.

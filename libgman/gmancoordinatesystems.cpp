@@ -21,6 +21,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,6 +32,28 @@
 #include "gmanmatrix4.h"
 
 namespace gman {
+
+std::optional<BuiltInSpace> builtInSpace(std::string_view name) {
+  struct Entry {
+    std::string_view name;
+    BuiltInSpace space;
+  };
+  constexpr auto table = std::array<Entry, 8>{{
+      {"current", BuiltInSpace::current},
+      {"camera", BuiltInSpace::camera},
+      {"world", BuiltInSpace::world},
+      {"object", BuiltInSpace::object},
+      {"shader", BuiltInSpace::shader},
+      {"screen", BuiltInSpace::screen},
+      {"raster", BuiltInSpace::raster},
+      {"NDC", BuiltInSpace::ndc},
+  }};
+  const auto entry = std::ranges::find(table, name, &Entry::name);
+  if (entry == table.end()) {
+    return std::nullopt;
+  }
+  return entry->space;
+}
 
 CoordinateSystems CoordinateSystems::with(std::string_view name, GMANMatrix4 const& toCamera) const {
   auto extended = *this;

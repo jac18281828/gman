@@ -21,8 +21,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <algorithm>
-#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -57,19 +55,6 @@ constexpr std::uint32_t kDomeLightSeed = 0x6e41c7d5u;
 
 enum class Space { camera, world, object, shader };
 
-struct NamedSpace {
-  std::string_view name;
-  Space space;
-};
-
-constexpr auto kSpaceNames = std::array<NamedSpace, 5>{{
-    {"current", Space::camera},
-    {"camera", Space::camera},
-    {"world", Space::world},
-    {"object", Space::object},
-    {"shader", Space::shader},
-}};
-
 // The bits of v as a single-precision value: the exact coordinate that keys
 // the sample pattern of a dome light estimate.
 std::uint32_t coordinateBits(RtFloat v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
@@ -93,10 +78,32 @@ bool isBuiltIn(ResolvedSpace const& resolved, Space space) {
   return builtIn != nullptr && *builtIn == space;
 }
 
+// The space a shader converts to or from for a built-in space, empty for a
+// built-in space with no shader conversion.
+std::optional<Space> shaderSpace(gman::BuiltInSpace space) {
+  switch (space) {
+  case gman::BuiltInSpace::current:
+  case gman::BuiltInSpace::camera:
+    return Space::camera;
+  case gman::BuiltInSpace::world:
+    return Space::world;
+  case gman::BuiltInSpace::object:
+    return Space::object;
+  case gman::BuiltInSpace::shader:
+    return Space::shader;
+  case gman::BuiltInSpace::screen:
+  case gman::BuiltInSpace::raster:
+  case gman::BuiltInSpace::ndc:
+    break;
+  }
+  return std::nullopt;
+}
+
 ResolvedSpace spaceNamed(GMANSurfaceEnv const& env, std::string_view function, std::string_view name) {
-  const auto builtIn = std::ranges::find(kSpaceNames, name, &NamedSpace::name);
-  if (builtIn != kSpaceNames.end()) {
-    return builtIn->space;
+  if (const auto builtIn = gman::builtInSpace(name)) {
+    if (const auto space = shaderSpace(*builtIn)) {
+      return *space;
+    }
   }
   if (env.coordinateSystems != nullptr) {
     if (auto system = env.coordinateSystems->find(name)) {

@@ -32,7 +32,6 @@
  */
 
 #include <algorithm>
-#include <array>
 #include <climits>
 #include <cmath>
 #include <cstdint>
@@ -106,11 +105,6 @@ void reportIgnoredDegenerateAxis(std::string_view request, std::string_view reas
   auto error = GMANError(RIE_MATH, kDegenerateAxisSeverity, message.c_str());
   GMANHandleError(error);
 }
-
-constexpr auto kBuiltInSpaces =
-    std::array<std::string_view, 8>{"current", "camera", "world", "object", "shader", "screen", "raster", "NDC"};
-
-bool isBuiltInSpace(std::string_view name) { return std::ranges::find(kBuiltInSpaces, name) != kBuiltInSpaces.end(); }
 
 void reportUnnamableCoordinateSystem(std::string_view reason) {
   const auto message = std::format("CoordinateSystem: {}; the request is ignored.", reason);
@@ -1251,7 +1245,7 @@ RtVoid GMANRenderManImpl::RiCoordinateSystem(RtToken space) {
     reportUnnamableCoordinateSystem("a null or empty name");
     return;
   }
-  if (isBuiltInSpace(space)) {
+  if (gman::builtInSpace(space)) {
     reportUnnamableCoordinateSystem(std::format("\"{}\" already names a built-in space", space));
     return;
   }

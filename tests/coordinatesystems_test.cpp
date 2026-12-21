@@ -29,7 +29,9 @@
  * computed in double, in the one-space and two-space forms. The five built-in
  * spaces win over a table entry of the same name; a name no table holds throws
  * RIE_BADTOKEN, and a space with no inverse throws RIE_MATH. gman::shade and
- * gman::albedo fill the env's table from Appearance::spaces.
+ * gman::albedo fill the env's table from Appearance::spaces. builtInSpace maps
+ * each of the eight built-in names to its space, matching exactly and
+ * case-sensitively.
  */
 
 #include <algorithm>
@@ -351,6 +353,31 @@ void testFindMatchesExactly() {
   check(!gman::CoordinateSystems().find("alpha").has_value(), "find: the empty table holds no name");
 }
 
+void testBuiltInSpaceNames() {
+  struct Entry {
+    std::string_view name;
+    gman::BuiltInSpace space;
+  };
+  constexpr auto entries = std::array<Entry, 8>{{
+      {"current", gman::BuiltInSpace::current},
+      {"camera", gman::BuiltInSpace::camera},
+      {"world", gman::BuiltInSpace::world},
+      {"object", gman::BuiltInSpace::object},
+      {"shader", gman::BuiltInSpace::shader},
+      {"screen", gman::BuiltInSpace::screen},
+      {"raster", gman::BuiltInSpace::raster},
+      {"NDC", gman::BuiltInSpace::ndc},
+  }};
+  for (auto const& entry : entries) {
+    const auto found = gman::builtInSpace(entry.name);
+    check(found.has_value() && *found == entry.space, std::format("builtInSpace: \"{}\" names its space", entry.name));
+  }
+  constexpr auto unknown = std::array<std::string_view, 5>{"ndc", "Camera", "", "camera ", "gamma"};
+  for (auto const name : unknown) {
+    check(!gman::builtInSpace(name).has_value(), std::format("builtInSpace: \"{}\" names no space", name));
+  }
+}
+
 void testSingularMatrixHasNoInverse() {
   const auto flat = asMatrix(scaling(1.0, 1.0, 0.0).forward);
   const auto table = gman::CoordinateSystems().with("flat", flat);
@@ -610,6 +637,7 @@ void testFillSetsTheTable() {
 int main() {
   testWithBindsAName();
   testFindMatchesExactly();
+  testBuiltInSpaceNames();
   testSingularMatrixHasNoInverse();
   testNamedPointsAndVectors();
   testVectorIgnoresTranslation();
