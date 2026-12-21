@@ -55,7 +55,7 @@ GMANColor GMANSurfaceShader::albedo(GMANSurfaceEnv const& se) const {
 }
 
 gman::BSDF GMANSurfaceShader::bsdf(GMANSurfaceEnv const& se) const {
-  gman::BSDF closure(se.N);
-  closure.addLambert(se.Cs);
-  return closure;
+  auto builder = gman::BSDFBuilder(se.N);
+  builder.addLambert(se.Cs);
+  return builder.build();
 }
