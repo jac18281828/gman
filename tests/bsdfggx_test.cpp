@@ -378,30 +378,30 @@ void checkClampsAndCapacity() {
   const auto lambertOnly = lambertOnlyBuilder.build();
   check(lambertOnly.lobe(0).alpha == 0.0f, "a lambert lobe's alpha reads 0");
 
-  auto full = gman::BSDFBuilder(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   auto addsOk = true;
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
       if (i % 2 == 0) {
-        full.addLambert(kR);
+        fullBuilder.addLambert(kR);
       } else {
-        full.addGGX(kR, kReferenceAlpha);
+        fullBuilder.addGGX(kR, kReferenceAlpha);
       }
     } catch (GMANError const&) {
       addsOk = false;
     }
   }
-  check(addsOk && full.build().lobeCount() == gman::BSDF::kMaxLobes,
+  check(addsOk && fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes,
         "kMaxLobes calls mixing addLambert and addGGX succeed");
 
   auto threwLimit = false;
   try {
-    full.addGGX(kR, kReferenceAlpha);
+    fullBuilder.addGGX(kR, kReferenceAlpha);
   } catch (GMANError const& e) {
     threwLimit = e.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "addGGX past kMaxLobes throws GMANError with code RIE_LIMIT");
-  check(full.build().lobeCount() == gman::BSDF::kMaxLobes, "a refused addGGX leaves lobeCount at kMaxLobes");
+  check(fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes, "a refused addGGX leaves lobeCount at kMaxLobes");
 }
 
 // No heap allocation.

@@ -502,13 +502,13 @@ void checkClampFailuresCapacity() {
 // allocation. The counter is first shown to see libgman's own: a refused
 // addLambert builds its GMANError's message there.
 void checkNoAllocation() {
-  auto full = gman::BSDFBuilder(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-    full.addLambert(kR);
+    fullBuilder.addLambert(kR);
   }
   const auto beforeThrow = raybvhAllocationCount();
   try {
-    full.addLambert(kR);
+    fullBuilder.addLambert(kR);
   } catch (GMANError const&) {
   }
   const auto afterThrow = raybvhAllocationCount();

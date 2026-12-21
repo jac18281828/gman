@@ -990,43 +990,44 @@ void checkClampsEtaCapacityFailedDraws() {
   const auto ggxOnly = ggxOnlyBuilder.build();
   check(lambertOnly.lobe(0).eta == 0.0f && ggxOnly.lobe(0).eta == 0.0f, "a lambert and a ggx lobe each read eta 0");
 
-  auto full = gman::BSDFBuilder(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   auto addsOk = true;
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
       switch (i % 4) {
       case 0:
-        full.addLambert(kR);
+        fullBuilder.addLambert(kR);
         break;
       case 1:
-        full.addGGX(kR, 0.3f);
+        fullBuilder.addGGX(kR, 0.3f);
         break;
       case 2:
-        full.addMirror(kR);
+        fullBuilder.addMirror(kR);
         break;
       default:
-        full.addDielectric(kWhite, kEta);
+        fullBuilder.addDielectric(kWhite, kEta);
         break;
       }
     } catch (GMANError const&) {
       addsOk = false;
     }
   }
-  check(addsOk && full.build().lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing all four adders succeed");
+  check(addsOk && fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes,
+        "kMaxLobes calls mixing all four adders succeed");
 
   auto mirrorThrew = false;
   auto dielectricThrew = false;
   try {
-    full.addMirror(kR);
+    fullBuilder.addMirror(kR);
   } catch (GMANError const& e) {
     mirrorThrew = e.getCode() == RIE_LIMIT;
   }
   try {
-    full.addDielectric(kWhite, kEta);
+    fullBuilder.addDielectric(kWhite, kEta);
   } catch (GMANError const& e) {
     dielectricThrew = e.getCode() == RIE_LIMIT;
   }
-  check(mirrorThrew && dielectricThrew && full.build().lobeCount() == gman::BSDF::kMaxLobes,
+  check(mirrorThrew && dielectricThrew && fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes,
         "one more addMirror and one more addDielectric each throw GMANError RIE_LIMIT, and lobeCount stays "
         "kMaxLobes");
 
