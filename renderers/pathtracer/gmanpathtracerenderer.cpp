@@ -423,9 +423,9 @@ GMANColor weightedShadowedTerm(GMANColor const& betaResponse, RtFloat pLight, Rt
   return term * combined;
 }
 
-// The draw of one light at a shading point: the emitter that chooseLight
-// selected, its sample toward the point and pdf, the density of the draw, the
-// probability of the chosen emitter times the pdf of the sample.
+// One light drawn for a shading point: the emitter that chooseLight selected,
+// a sample of it as seen from the point, and pdf, the probability of choosing
+// that emitter times the pdf of the sample.
 struct LightDraw {
   gman::Emitter const* emitter;
   gman::EmitterSample sample;
@@ -440,7 +440,7 @@ struct LightDraw {
 // path. That dimension is reserved for this draw and distinct from the fixed
 // preview draw of chooseLight.
 //
-// The result is empty when no emitter has positive weight, when the pdf of the
+// The result is empty when chooseLight selects no emitter, when the pdf of the
 // draw is not positive or when the Cl of the sample is black.
 //
 // lightWeight is the per-path buffer of the caller, sized to emitters.size() and
@@ -463,19 +463,19 @@ std::optional<LightDraw> drawLight(std::vector<gman::Emitter> const& emitters, s
   return LightDraw{&emitters[chosen], sample, pdf};
 }
 
-// Where a shadow ray leaves the shading point: origin, and terminator, the
-// primitive whose own facets the walk may pass, null when there is none.
+// Where a shadow ray leaves the shading point. terminatorOrigin is the
+// primitive whose facets the ray starts inside, for which gman::shadowWalk may
+// pass the first hit; it is null when the ray starts outside them.
 struct ShadowStart {
   GMANPoint origin;
-  GMANPrimitive const* terminator = nullptr;
+  GMANPrimitive const* terminatorOrigin = nullptr;
 };
 
 // The start of the shadow ray from point toward the direction wi. The ray leaves
 // from P, unless the point carries a shadowOrigin and wi lies in the hemisphere
 // of N; then it leaves from the smooth origin gman::smoothShadowOrigin places.
-// The terminator is point.primitive for such a ray when wi lies below Ng, the
-// geometric normal, since the ray then starts inside the facets of that
-// primitive.
+// When wi also lies below Ng, the geometric normal, that ray starts inside the
+// facets of the mesh and terminatorOrigin is point.primitive.
 ShadowStart shadowStart(gman::SurfacePoint const& point, GMANVector const& wi) {
   if (!point.shadowOrigin || !(wi.dot(point.N) > RtFloat{0})) {
     return {point.P};
@@ -496,9 +496,9 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
   const auto start = shadowStart(point, es.wi);
   const auto origin = gman::offsetOrigin(start.origin, point.Ng, es.wi, point.surfaceMagnitude);
   const auto keepsDirection = es.isDelta || isDome(*light.emitter);
-  const auto walkStart = shadowWalkStart(origin, es, keepsDirection);
-  return gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget, cameraToWorld,
-                          start.terminator, gman::ShadowTransmissionMode::straightThrough);
+  const auto aim = shadowWalkStart(origin, es, keepsDirection);
+  return gman::shadowWalk(bvh, origin, aim.wi, aim.distance, keepsDirection, es.shadowTarget, cameraToWorld,
+                          start.terminatorOrigin, gman::ShadowTransmissionMode::straightThrough);
 }
 
 // Next-event estimation at a scattering vertex. Returns the shadowed
