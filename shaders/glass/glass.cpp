@@ -151,10 +151,10 @@ GMANColor glass::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 gman::BSDF glass::bsdf(GMANSurfaceEnv const& se) const {
   const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  auto closure = gman::BSDF(n.dot(ng) < 0.0f ? -n : n);
-  closure.addDielectric(GMANColor(reflectScale, reflectScale, reflectScale),
+  auto builder = gman::BSDFBuilder(n.dot(ng) < 0.0f ? -n : n);
+  builder.addDielectric(GMANColor(reflectScale, reflectScale, reflectScale),
                         GMANColor(transmitScale, transmitScale, transmitScale), indexOfRefraction);
-  return closure;
+  return builder.build();
 }
 
 } // namespace gmanshader

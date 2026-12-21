@@ -127,10 +127,10 @@ GMANColor shinymetal::computeOi(GMANSurfaceEnv const& se) const { return se.Os; 
 // of. No diffuse term, so albedo (the base default's bsdf(se).rhoD()) is
 // exactly black.
 gman::BSDF shinymetal::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
+  auto builder = gman::BSDFBuilder(se.N);
   const auto weight = clampAlbedo(GMANColor(ks * se.Cs.getRed(), ks * se.Cs.getGreen(), ks * se.Cs.getBlue()));
-  closure.addGGX(weight, alphaFromRoughness(roughness));
-  return closure;
+  builder.addGGX(weight, alphaFromRoughness(roughness));
+  return builder.build();
 }
 
 } // namespace gmanshader

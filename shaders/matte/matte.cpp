@@ -93,9 +93,9 @@ GMANColor matte::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // One Lambert lobe of Kd * Cs. Ka and Os stay out: ambient light has no
 // place in a closure, and Os attenuates visibility, not scattering.
 gman::BSDF matte::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
-  closure.addLambert(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
-  return closure;
+  auto builder = gman::BSDFBuilder(se.N);
+  builder.addLambert(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
+  return builder.build();
 }
 
 } // namespace gmanshader

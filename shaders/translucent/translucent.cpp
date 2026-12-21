@@ -176,17 +176,17 @@ GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
 GMANColor translucent::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 
 gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
+  auto builder = gman::BSDFBuilder(se.N);
   const auto d = clampAlbedo(se.Cs * kd);
   const auto t = clampAlbedo(se.Cs * kt);
-  closure.addLambert(d);
-  closure.addDiffuseTransmission(t);
+  builder.addLambert(d);
+  builder.addDiffuseTransmission(t);
   if (!(ks > RtFloat{0})) {
-    return closure;
+    return builder.build();
   }
   const auto s = clampAlbedo(specularcolor * ks);
-  closure.addCoat(s, alphaFromRoughness(roughness), eta);
-  return closure;
+  builder.addCoat(s, alphaFromRoughness(roughness), eta);
+  return builder.build();
 }
 
 } // namespace gmanshader

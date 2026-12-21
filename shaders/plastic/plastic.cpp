@@ -123,12 +123,12 @@ GMANColor plastic::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // arrives. albedo (the base default's bsdf(se).rhoD()) is Kd*Cs exactly, as
 // the coat does not enter rhoD.
 gman::BSDF plastic::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
+  auto builder = gman::BSDFBuilder(se.N);
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));
   const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
-  addPlasticLobes(closure, d, s, roughness, eta);
-  return closure;
+  addPlasticLobes(builder, d, s, roughness, eta);
+  return builder.build();
 }
 
 } // namespace gmanshader

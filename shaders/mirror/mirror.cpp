@@ -80,9 +80,9 @@ GMANColor mirror::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // not reach the path tracer's closure. albedo (the base default's
 // bsdf(se).rhoD()) is exactly black, since rhoD counts only Lambert lobes.
 gman::BSDF mirror::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
-  closure.addMirror(GMANColor(kr * se.Cs.getRed(), kr * se.Cs.getGreen(), kr * se.Cs.getBlue()));
-  return closure;
+  auto builder = gman::BSDFBuilder(se.N);
+  builder.addMirror(GMANColor(kr * se.Cs.getRed(), kr * se.Cs.getGreen(), kr * se.Cs.getBlue()));
+  return builder.build();
 }
 
 } // namespace gmanshader

@@ -97,12 +97,12 @@ GMANColor metal::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 // One GGX lobe of Ks*specularcolor*Cs, clamped: no diffuse term, so
 // albedo (the base default's bsdf(se).rhoD()) is exactly black.
 gman::BSDF metal::bsdf(GMANSurfaceEnv const& se) const {
-  auto closure = gman::BSDF(se.N);
+  auto builder = gman::BSDFBuilder(se.N);
   const auto weight = clampAlbedo(GMANColor(ks * specularcolor.getRed() * se.Cs.getRed(),
                                             ks * specularcolor.getGreen() * se.Cs.getGreen(),
                                             ks * specularcolor.getBlue() * se.Cs.getBlue()));
-  closure.addGGX(weight, alphaFromRoughness(roughness));
-  return closure;
+  builder.addGGX(weight, alphaFromRoughness(roughness));
+  return builder.build();
 }
 
 } // namespace gmanshader

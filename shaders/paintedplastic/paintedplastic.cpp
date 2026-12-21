@@ -229,13 +229,13 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {
   const auto tex = baseColor(se);
 
-  auto closure = gman::BSDF(shadingNormal(se));
+  auto builder = gman::BSDFBuilder(shadingNormal(se));
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed() * tex.getRed(), kd * se.Cs.getGreen() * tex.getGreen(),
                                        kd * se.Cs.getBlue() * tex.getBlue()));
   const auto s =
       clampAlbedo(GMANColor(ks * specularcolor.getRed(), ks * specularcolor.getGreen(), ks * specularcolor.getBlue()));
-  addPlasticLobes(closure, d, s, roughness, eta);
-  return closure;
+  addPlasticLobes(builder, d, s, roughness, eta);
+  return builder.build();
 }
 
 } // namespace gmanshader
