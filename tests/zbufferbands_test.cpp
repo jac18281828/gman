@@ -33,6 +33,9 @@
  *              one layer inside and nothing outside across every band.
  *   cover      a partly opaque surface over an opaque one, both overrunning a frame of 2 by 2 samples per pixel, reads
  *              one layer over the opaque colour at every pixel.
+ *   clipped    the magnified triangle overrunning the top and bottom of the frame should read one layer at every
+ *              pixel well inside it. Samples on edges that diced facets share and the frame clips read two layers, so
+ *              this fixture is registered WILL_FAIL.
  */
 
 #include <algorithm>
@@ -120,6 +123,7 @@ std::vector<Card> const kCards = {
 };
 
 std::vector<Point> const kSliver = {{106.9, 3.3}, {61.2, 196.7}, {111.5, 196.7}};
+std::vector<Point> const kClippedSliver = {{106.875, -816.732}, {31.245, 1016.732}, {111.459, 1016.732}};
 
 std::vector<Point> corners(Rect const& rect) {
   return {{rect.left, rect.top}, {rect.right, rect.top}, {rect.right, rect.bottom}, {rect.left, rect.bottom}};
@@ -380,6 +384,8 @@ void checkSliver(GmanImage const& image, std::vector<Point> const& silhouette, s
 
 void checkMagnified(GmanImage const& image) { checkSliver(image, kSliver, "magnified"); }
 
+void checkClipped(GmanImage const& image) { checkSliver(image, kClippedSliver, "clipped"); }
+
 void checkCover(GmanImage const& image) {
   auto found = Tally();
   for (auto row = std::uint32_t{0}; row < kCoverHeight; ++row) {
@@ -405,13 +411,14 @@ std::vector<Fixture> const kFixtures = {
     {"cards", kCardsImageSize, kCardsImageSize, checkCards},
     {"magnified", kSliverImageSize, kSliverImageSize, checkMagnified},
     {"cover", kCoverWidth, kCoverHeight, checkCover},
+    {"clipped", kSliverImageSize, kSliverImageSize, checkClipped},
 };
 
 } // namespace
 
 int main(int argc, char* argv[]) {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir> <batches|cards|magnified|cover>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir> <batches|cards|magnified|cover|clipped>\n", argv[0]);
     return 2;
   }
   const auto gman = std::string(argv[1]);
