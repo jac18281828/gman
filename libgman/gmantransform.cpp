@@ -151,7 +151,6 @@ void GMANTransform::concat(GMANTransform& t) {
   b = t.storage->getSamplesQuantity();
 
   if (a == 1 && b == 1) { // =======
-    // FIXME: Change transform in place instead of replacing
     m = interpolate(0);
     m = m * t.storage->interpolate(0);
     storage = gman::make<GMANOneMatrix>(m);

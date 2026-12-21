@@ -355,7 +355,6 @@ void GMANRIBParse::parseStatements() {
     case GMANToken::RI_VERSION:
       debug("Keyword token: Version");
       nextFloat();
-      // FIXME: Maybe do something
       break;
     case GMANToken::RI_OPTION:
       debug("Keyword token: Option");
@@ -1034,7 +1033,6 @@ void GMANRIBParse::parseSurface() {
 
   auto [n, tokens, parms, counts] = parseParameterList("Surface");
 
-  // FIXME: Implement some surface shaders
   renderMan.RiSurfaceV(shadername.c_str(), n, tokens, parms);
 }
 

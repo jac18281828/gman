@@ -484,7 +484,10 @@ void drawEdgeList(int firstRow, int lastRow, EdgeInfo const* edges, int sampleWi
     // Gouraud shade scan line, one sample at a time
     for (auto x = sx; x <= ex; x++) {
 
-      if (x >= 0 && x < sampleWidth) { // FIXME: poly should already be clipped?
+      // Polygons are clipped to the full frame, so a crop window leaves span
+      // columns on either side of the grid, and an edge on the right side of
+      // the frame falls in column sampleWidth, one past the last.
+      if (x >= 0 && x < sampleWidth) {
 
         // Alpha is a coverage fraction, clamped to [0, 1]. Colour
         // passes unclamped in either direction: above 1 from a bright
