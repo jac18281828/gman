@@ -31,6 +31,7 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "gmancolor.h"
 #include "gmancoordinatesystems.h"
@@ -54,7 +55,7 @@ namespace {
 // changes every image in which a dome light and an occluder both shade.
 constexpr std::uint32_t kDomeLightSeed = 0x6e41c7d5u;
 
-enum class Space { camera, world, object, shader, named };
+enum class Space { camera, world, object, shader };
 
 struct NamedSpace {
   std::string_view name;
@@ -83,34 +84,39 @@ gman::Noise& noiseGenerator() {
   return generator;
 }
 
-struct ResolvedSpace {
-  Space space = Space::camera;
-  std::optional<gman::CoordinateSystem> system;
-};
+// A space a shader converts to or from: a built-in space, or a coordinate
+// system the scene declared with its matrices.
+using ResolvedSpace = std::variant<Space, gman::CoordinateSystem>;
+
+bool isBuiltIn(ResolvedSpace const& resolved, Space space) {
+  auto const* builtIn = std::get_if<Space>(&resolved);
+  return builtIn != nullptr && *builtIn == space;
+}
 
 ResolvedSpace spaceNamed(GMANSurfaceEnv const& env, std::string_view function, std::string_view name) {
   const auto builtIn = std::ranges::find(kSpaceNames, name, &NamedSpace::name);
   if (builtIn != kSpaceNames.end()) {
-    return {builtIn->space, std::nullopt};
+    return builtIn->space;
   }
   if (env.coordinateSystems != nullptr) {
     if (auto system = env.coordinateSystems->find(name)) {
-      return {Space::named, std::move(system)};
+      return std::move(*system);
     }
   }
   throw GMANError(RIE_BADTOKEN, RIE_ERROR, std::format("{}: unknown space \"{}\"", function, name).c_str());
 }
 
 std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
-  switch (resolved.space) {
+  if (auto const* system = std::get_if<gman::CoordinateSystem>(&resolved)) {
+    return system->toCamera;
+  }
+  switch (std::get<Space>(resolved)) {
   case Space::world:
     return gman::InvertibleMatrix::inverseOf(env.cameraToWorld);
   case Space::object:
     return env.objectToCamera;
   case Space::shader:
     return env.shaderToCamera;
-  case Space::named:
-    return resolved.system->toCamera;
   case Space::camera:
     break;
   }
@@ -118,15 +124,16 @@ std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, ResolvedSpa
 }
 
 std::optional<GMANMatrix4> matrixFromCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
-  switch (resolved.space) {
+  if (auto const* system = std::get_if<gman::CoordinateSystem>(&resolved)) {
+    return system->fromCamera;
+  }
+  switch (std::get<Space>(resolved)) {
   case Space::world:
     return env.cameraToWorld;
   case Space::object:
     return env.cameraToObject;
   case Space::shader:
     return env.cameraToShader;
-  case Space::named:
-    return resolved.system->fromCamera;
   case Space::camera:
     break;
   }
@@ -174,7 +181,7 @@ struct Directions {
 
   static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
                            std::string_view name, Value const& value) {
-    if (space.space == Space::world) {
+    if (isBuiltIn(space, Space::world)) {
       return env.toWorld(value);
     }
     return gman::transformDirection(required(matrixFromCamera(env, space), function, name), value);
@@ -203,10 +210,10 @@ typename Kind::Value convert(GMANSurfaceEnv const& env, std::string_view functio
   const auto from = spaceNamed(env, function, fromName);
   const auto to = spaceNamed(env, function, toName);
   auto converted = value;
-  if (from.space != Space::camera) {
+  if (!isBuiltIn(from, Space::camera)) {
     converted = Kind::intoCamera(env, from, function, fromName, converted);
   }
-  if (to.space != Space::camera) {
+  if (!isBuiltIn(to, Space::camera)) {
     converted = Kind::outOfCamera(env, to, function, toName, converted);
   }
   return converted;
