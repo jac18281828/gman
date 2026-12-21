@@ -30,6 +30,7 @@
 #include <string>
 
 #include "gman/export.h"
+#include "gmancoordinatesystems.h"
 #include "gmanfiledrivers.h"
 #include "gmangraphicstate.h"
 #include "gmanoutput.h"
@@ -74,6 +75,8 @@ private:
 
   std::unique_ptr<GMANOutput> output;
 
+  std::shared_ptr<gman::CoordinateSystems const> coordinateSystemsBeforeWorld;
+
   // the sample depth the command line asked of file output, kept for every RIB
   // of the run
   std::optional<gman::BitDepth> bitDepth;
@@ -97,8 +100,8 @@ private:
   // loaded, and returns quietly thereafter
   RtVoid reportNoRendererOnce();
 
-  // drops the frame's output and leaves the world, as every way out of
-  // RiWorldEnd does
+  // drops the frame's output, leaves the world and restores the coordinate
+  // systems that were named before it, as every way out of RiWorldEnd does
   RtVoid abandonWorld();
 
   // renders world into the frame's output and saves it in the display mode

@@ -6730,6 +6730,36 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# gman::CoordinateSystems binds a name to a matrix and its inverse in a new
+# table: with leaves the table it was called on unchanged, find matches a name
+# exactly and case-sensitively, and a singular matrix has no inverse. A pure
+# value test, with no plugin and no file. See tests/coordinatesystems_test.cpp.
+add_executable(gman_coordinatesystems coordinatesystems_test.cpp)
+target_link_libraries(gman_coordinatesystems PRIVATE gman)
+
+add_test(NAME coordinatesystems COMMAND gman_coordinatesystems)
+set_tests_properties(coordinatesystems PROPERTIES
+  LABELS unit)
+
+# RiCoordinateSystem records the current transformation under a name in the
+# options' table, which a block end leaves but FrameEnd and RiWorldEnd drop, and
+# refuses a null, empty or built-in name with a warning. Driven through a
+# GMANRenderManImpl, once with no renderer and once with the z-buffer rendering a
+# frame. Runs in a directory of its own. See tests/coordinatesystemrequests_test.cpp.
+add_executable(gman_coordinatesystemrequests coordinatesystemrequests_test.cpp)
+target_link_libraries(gman_coordinatesystemrequests PRIVATE gman gman_internal_headers)
+add_dependencies(gman_coordinatesystemrequests gman_zbuffer)
+
+set(GMAN_COORDINATESYSTEMREQUESTS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coordinatesystemrequests-run")
+file(MAKE_DIRECTORY "${GMAN_COORDINATESYSTEMREQUESTS_WORKDIR}")
+
+add_test(NAME coordinatesystemrequests
+  COMMAND gman_coordinatesystemrequests
+  WORKING_DIRECTORY "${GMAN_COORDINATESYSTEMREQUESTS_WORKDIR}")
+set_tests_properties(coordinatesystemrequests PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

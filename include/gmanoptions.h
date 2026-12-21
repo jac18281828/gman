@@ -38,6 +38,7 @@
 #include "gman/export.h"
 #include "gmancolor.h"
 #include "gmancolorsamples.h"
+#include "gmancoordinatesystems.h"
 #include "gmanimagershader.h"
 #include "gmanloadableshader.h"
 #include "gmanmatrix4.h"
@@ -201,6 +202,8 @@ private:
   // member above keeps its offset. False until setColorQuantize runs.
   bool colorQuantizeSet = false;
 
+  std::shared_ptr<gman::CoordinateSystems const> coordinateSystems;
+
   /* default static data */
   static OutputDefaults outputDefaults;
 
@@ -246,6 +249,14 @@ public:
 
   RtVoid setCameraToWorld(GMANMatrix4 const& m);
   GMANMatrix4 const& getCameraToWorld() const;
+
+  // The coordinate systems RiCoordinateSystem has named, null when none has.
+  // The table is shared and immutable: a declaration replaces this pointer with
+  // a new table, so a primitive that kept the pointer keeps the names declared
+  // when its request was made. Options are copied at RiFrameBegin and dropped at
+  // RiFrameEnd, which drops with them the names declared in the frame.
+  void setCoordinateSystems(std::shared_ptr<gman::CoordinateSystems const> systems);
+  std::shared_ptr<gman::CoordinateSystems const> const& getCoordinateSystems() const;
 
   /******* DISPLAY OPTIONS *******/
   RtVoid setPixelVariance(RtFloat var);

@@ -206,6 +206,7 @@ add_library(gman SHARED
   libgman/gmancolorsamples.cpp
   libgman/gmancomposite.cpp
   libgman/gmancontext.cpp
+  libgman/gmancoordinatesystems.cpp
   libgman/gmandefaults.cpp
   libgman/gmandictionary.cpp
   libgman/gmandisplacementshader.cpp

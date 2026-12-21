@@ -31,6 +31,7 @@
 #include <utility>
 
 #include "gmancolorsamples.h"
+#include "gmancoordinatesystems.h"
 #include "gmandefaults.h"
 #include "gmanloadableshader.h"
 #include "gmanmath.h"
@@ -245,6 +246,14 @@ RtVoid GMANOptions::setShutter(RtFloat mn, RtFloat mx) {
 RtVoid GMANOptions::setCameraToWorld(GMANMatrix4 const& m) { cameraToWorld = m; }
 
 GMANMatrix4 const& GMANOptions::getCameraToWorld() const { return cameraToWorld; }
+
+void GMANOptions::setCoordinateSystems(std::shared_ptr<gman::CoordinateSystems const> systems) {
+  coordinateSystems = std::move(systems);
+}
+
+std::shared_ptr<gman::CoordinateSystems const> const& GMANOptions::getCoordinateSystems() const {
+  return coordinateSystems;
+}
 
 // ******* ******* DISPLAY OPTIONS ******* *******
 RtVoid GMANOptions::setPixelVariance(RtFloat var) { pixelVariance = var; }

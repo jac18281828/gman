@@ -32,6 +32,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstdint>
@@ -47,6 +48,7 @@
 
 #include "gmanbasis.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmandefaults.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
@@ -102,6 +104,17 @@ constexpr char const* kSamplesToken = "integer samples";
 void reportIgnoredDegenerateAxis(std::string_view request, std::string_view reason) {
   const auto message = std::format("{}: {}; the request is ignored.", request, reason);
   auto error = GMANError(RIE_MATH, kDegenerateAxisSeverity, message.c_str());
+  GMANHandleError(error);
+}
+
+constexpr auto kBuiltInSpaces =
+    std::array<std::string_view, 8>{"current", "camera", "world", "object", "shader", "screen", "raster", "NDC"};
+
+bool isBuiltInSpace(std::string_view name) { return std::ranges::find(kBuiltInSpaces, name) != kBuiltInSpaces.end(); }
+
+void reportUnnamableCoordinateSystem(std::string_view reason) {
+  const auto message = std::format("CoordinateSystem: {}; the request is ignored.", reason);
+  auto error = GMANError(RIE_BADTOKEN, RIE_WARNING, message.c_str());
   GMANHandleError(error);
 }
 
@@ -409,6 +422,7 @@ RtVoid GMANRenderManImpl::RiFrameEnd(RtVoid) { leaveMode(F); }
 
 RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   enterMode(W);
+  coordinateSystemsBeforeWorld = getOptions().getCoordinateSystems();
   currentWorld = gman::WorldBuilder();
   forgetWarningsOnce();
   textures.clear();
@@ -479,6 +493,7 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
 RtVoid GMANRenderManImpl::abandonWorld() {
   output.reset();
   leaveMode(W);
+  getOptions().setCoordinateSystems(std::move(coordinateSystemsBeforeWorld));
 }
 
 RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
@@ -1207,10 +1222,24 @@ RtVoid GMANRenderManImpl::RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloa
   buildTransform(*matrix);
 }
 RtVoid GMANRenderManImpl::RiDeformationV(RtToken /*name*/, RtInt /*n*/, RtToken /*tokens*/[], RtPointer /*parms*/[]) {}
-RtVoid GMANRenderManImpl::RiCoordinateSystem(RtToken /*space*/) {
+RtVoid GMANRenderManImpl::RiCoordinateSystem(RtToken space) {
   if (!allowed(cmdCoordinateSystem)) {
     return;
   }
+  if (space == nullptr || *space == '\0') {
+    reportUnnamableCoordinateSystem("a null or empty name");
+    return;
+  }
+  if (isBuiltInSpace(space)) {
+    reportUnnamableCoordinateSystem(std::format("\"{}\" already names a built-in space", space));
+    return;
+  }
+  auto systems = getOptions().getCoordinateSystems();
+  if (!systems) {
+    systems = std::make_shared<gman::CoordinateSystems const>();
+  }
+  const auto toCamera = getTransform().interpolate(0.0);
+  getOptions().setCoordinateSystems(std::make_shared<gman::CoordinateSystems const>(systems->with(space, toCamera)));
 }
 RtVoid GMANRenderManImpl::RiCoordSysTransform(RtToken /*space*/) {
   if (!allowed(cmdCoordSysTransform)) {
