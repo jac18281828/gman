@@ -581,10 +581,13 @@ void testFillSetsTheTable() {
   spaces->coordinateSystems = table;
   appearance.spaces = spaces;
   gman::albedo(appearance, gman::SurfacePoint(), GMANMatrix4());
-  check(recorded.coordinateSystems == table.get(), "albedo: the env's table is the appearance's table");
-  const auto converted = tripleOf(recorded.transform("alpha", pointOf(kPoint)));
-  check(closeTo(converted, pointThrough(fixture.alpha.backward, kPoint)),
-        "albedo: the shader converts into a named space through the filled table");
+  const auto filled = recorded.coordinateSystems == table.get();
+  check(filled, "albedo: the env's table is the appearance's table");
+  if (filled) {
+    const auto converted = tripleOf(recorded.transform("alpha", pointOf(kPoint)));
+    check(closeTo(converted, pointThrough(fixture.alpha.backward, kPoint)),
+          "albedo: the shader converts into a named space through the filled table");
+  }
 
   recorded = GMANSurfaceEnv();
   gman::shade(appearance, gman::SurfacePoint(), GMANMatrix4());

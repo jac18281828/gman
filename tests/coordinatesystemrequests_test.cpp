@@ -206,7 +206,7 @@ void testFrameEndDropsItsNames() {
   const auto before = renderMan.table();
 
   renderMan.RiFrameBegin(1);
-  check(holds(renderMan, "outside", outside), "a frame sees a name declared before it");
+  check(holds(renderMan, "outside", outside), "a name declared before FrameBegin holds inside the frame");
   renderMan.RiTranslate(0.0f, 1.0f, 0.0f);
   renderMan.RiCoordinateSystem("inside");
   check(!lacks(renderMan, "inside"), "plumbing: the frame holds its own name");
@@ -417,6 +417,46 @@ void testNameDeclaredInAWorldIsGoneAfterIt() {
   check(sameMatrix(renderMan.current(), before), "the transformation is exact after that refusal");
 }
 
+void testRefusedNestedWorldKeepsTheOuterTable() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiCoordinateSystem("outer");
+  const auto held = renderMan.table();
+
+  renderMan.RiWorldBegin();
+  renderMan.RiCoordinateSystem("inner");
+  const auto nested = observe(renderMan, [](auto& impl) { impl.RiWorldBegin(); });
+  check(nested.threw, "plumbing: a nested RiWorldBegin throws");
+  check(!lacks(renderMan, "inner"), "plumbing: the refused nested RiWorldBegin leaves the world's names");
+  leaveWorld(renderMan);
+  check(lacks(renderMan, "inner"), "a name declared in the outer world is gone after a refused nested RiWorldBegin");
+  check(renderMan.table() == held, "RiWorldEnd restores the table pointer the outer RiWorldBegin found");
+}
+
+void testWorldBeginThatFailsLateKeepsTheTable() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiCoordinateSystem("outer");
+  const auto held = renderMan.table();
+
+  auto name = std::string("probe.bogus");
+  auto data = std::vector<char>(name.c_str(), name.c_str() + name.size() + 1);
+  renderMan.RiDisplayV(data.data(), "file", "rgba", 0, nullptr, nullptr);
+  const auto begin = observe(renderMan, [](auto& impl) { impl.RiWorldBegin(); });
+  check(begin.threw, "plumbing: RiWorldBegin with an unknown driver extension throws");
+  leaveWorld(renderMan);
+  check(renderMan.table() == held, "RiWorldEnd after a RiWorldBegin that threw restores the table pointer it found");
+  check(holds(renderMan, "outer", GMANMatrix4()), "a name declared before the failed RiWorldBegin remains");
+}
+
+void testWorldEndOutsideAWorldKeepsTheTable() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiCoordinateSystem("outer");
+  const auto held = renderMan.table();
+
+  const auto end = observe(renderMan, [](auto& impl) { impl.RiWorldEnd(); });
+  check(end.threw && end.thrownCode == RIE_NESTING, "plumbing: RiWorldEnd outside a world throws RIE_NESTING");
+  check(renderMan.table() == held, "RiWorldEnd outside a world leaves the table pointer unchanged");
+}
+
 } // namespace
 
 int main() {
@@ -430,5 +470,8 @@ int main() {
   testCameraAndWorldPlacements();
   testUnresolvableNamesThrow();
   testNameDeclaredInAWorldIsGoneAfterIt();
+  testRefusedNestedWorldKeepsTheOuterTable();
+  testWorldBeginThatFailsLateKeepsTheTable();
+  testWorldEndOutsideAWorldKeepsTheTable();
   return checkSummary("coordinate system requests hold");
 }

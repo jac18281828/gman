@@ -328,6 +328,15 @@ template <typename Call> bool badToken(Call const& call) {
   return false;
 }
 
+template <typename Call> auto nullOnThrow(std::string const& label, Call const& call) -> decltype(call()) {
+  try {
+    return call();
+  } catch (GMANError const& error) {
+    check(false, std::format("{}: throws error {}", label, error.getCode()));
+  }
+  return {};
+}
+
 void testRayFactoriesShareTheTable() {
   const auto object = objectPlacement();
   const auto shader = shaderPlacement();
@@ -401,13 +410,16 @@ void testRasterFactoryShadesNamedSpace() {
   const auto systems = markerSystems();
   const auto options = makeOptions(systems);
   if (mesh) {
-    auto polygon = factory.getRSPolygonMesh(*mesh, options, attr, t);
+    const auto polygon =
+        nullOnThrow("raster polygon mesh in marker", [&] { return factory.getRSPolygonMesh(*mesh, options, attr, t); });
     checkVertexColours("raster polygon mesh in marker", polygon.get(), marker);
     check(badToken([&] { factory.getRSPolygonMesh(*mesh, makeOptions(), attr, t); }),
           "a raster polygon mesh in a name the options lack throws RIE_BADTOKEN");
   }
 
-  auto sphere = factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), options, attr, t);
+  const auto sphere = nullOnThrow("raster sphere in marker", [&] {
+    return factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), options, attr, t);
+  });
   checkVertexColours("raster sphere in marker", sphere.get(), marker);
   check(badToken([&] { factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeOptions(), attr, t); }),
         "a raster sphere in a name the options lack throws RIE_BADTOKEN");
@@ -507,7 +519,7 @@ void testOneArgumentAppearanceHasNoSpaces() {
   const auto attr = makeAttributes(makeTransform(shaderPlacement().forward));
   check(gman::appearanceOf(attr).spaces == nullptr, "the one-argument appearanceOf leaves spaces null");
   check(gman::appearanceOf(attr, GMANTransform(), nullptr).spaces != nullptr,
-        "the two-argument appearanceOf sets spaces");
+        "the three-argument appearanceOf sets spaces");
 }
 
 } // namespace
