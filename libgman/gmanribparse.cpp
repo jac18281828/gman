@@ -1047,7 +1047,7 @@ RtVoid GMANRIBParse::parseCoordinateSystem() {
   renderMan.RiCoordinateSystem(name.c_str());
 }
 
-RtVoid GMANRIBParse::parseCoordSysTransform() {
+void GMANRIBParse::parseCoordSysTransform() {
 
   const auto name = copyStringToken();
 

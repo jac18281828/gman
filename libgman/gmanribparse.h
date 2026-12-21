@@ -261,7 +261,7 @@ private:
   RtVoid parseAreaLightSource();
   RtVoid parseSurface();
   RtVoid parseCoordinateSystem();
-  RtVoid parseCoordSysTransform();
+  void parseCoordSysTransform();
   RtVoid parseIdentity();
   RtVoid parseTransform();
   RtVoid parseConcatTransform();

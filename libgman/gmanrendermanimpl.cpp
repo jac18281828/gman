@@ -118,7 +118,7 @@ void reportUnnamableCoordinateSystem(std::string_view reason) {
   GMANHandleError(error);
 }
 
-GMANMatrix4 namedCoordinateSystem(RtToken name, std::optional<GMANMatrix4> const& world,
+GMANMatrix4 namedCoordinateSystem(char const* name, std::optional<GMANMatrix4> const& world,
                                   gman::CoordinateSystems const* systems) {
   if (name == nullptr) {
     throw GMANError(RIE_BADTOKEN, RIE_ERROR, "CoordSysTransform: no coordinate system name");
@@ -443,16 +443,15 @@ RtVoid GMANRenderManImpl::RiFrameEnd(RtVoid) { leaveMode(F); }
 RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   enterMode(W);
   coordinateSystemsBeforeWorld = getOptions().getCoordinateSystems();
-  worldToCameraAtBegin = getTransform().interpolate(0.0);
-  currentWorld = gman::WorldBuilder();
-  forgetWarningsOnce();
-  textures.clear();
-
   // RiProjection is legal only before RiWorldBegin, so the CTM at this point
   // *is* the world-to-camera transform, and nothing after this point is camera
   // setup. RenderMan's camera looks down +z (left-handed), and gman::prjPersp
   // relies on that to give w=z its sign.
-  auto worldToCamera = getTransform().interpolate(0.0);
+  const auto worldToCamera = getTransform().interpolate(0.0);
+  worldToCameraAtBegin = worldToCamera;
+  currentWorld = gman::WorldBuilder();
+  forgetWarningsOnce();
+  textures.clear();
 
   // FIXME FIXME FIXME
   // this order is messed up!!!
