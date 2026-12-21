@@ -462,6 +462,44 @@ std::optional<LightDraw> drawLight(std::vector<gman::Emitter> const& emitters, s
   return LightDraw{&emitters[chosen], sample, pdf};
 }
 
+// Where a shadow ray leaves the shading point: origin, and terminator, the
+// primitive whose own facets the walk may pass, null when there is none.
+struct ShadowStart {
+  GMANPoint origin;
+  GMANPrimitive const* terminator = nullptr;
+};
+
+// The start of the shadow ray from point toward the direction wi. The ray leaves
+// from P, unless the point carries a shadowOrigin and wi lies in the hemisphere
+// of N; then it leaves from the smooth origin gman::smoothShadowOrigin places.
+// The terminator is point.primitive for such a ray when wi lies below Ng, the
+// geometric normal, since the ray then starts inside the facets of that
+// primitive.
+ShadowStart shadowStart(gman::SurfacePoint const& point, GMANVector const& wi) {
+  if (!point.shadowOrigin || !(wi.dot(point.N) > RtFloat{0})) {
+    return {point.P};
+  }
+  const auto origin = gman::smoothShadowOrigin(point.P, *point.shadowOrigin, point.Ng, wi);
+  if (wi.dot(point.Ng) < RtFloat{0}) {
+    return {origin, point.primitive};
+  }
+  return {origin};
+}
+
+// The shadow walk from point toward the light of the draw, offset from the
+// start by shadowStart: its transmittance, the walk of a delta or dome light
+// keeping the direction of the draw to infinity (see shadowWalkStart).
+gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint const& point, LightDraw const& light,
+                                   GMANMatrix4 const& cameraToWorld) {
+  auto const& es = light.sample;
+  const auto start = shadowStart(point, es.wi);
+  const auto origin = gman::offsetOrigin(start.origin, point.Ng, es.wi, point.surfaceMagnitude);
+  const auto keepsDirection = es.isDelta || isDome(*light.emitter);
+  const auto walkStart = shadowWalkStart(origin, es, keepsDirection);
+  return gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget, cameraToWorld,
+                          start.terminator, gman::ShadowTransmissionMode::straightThrough);
+}
+
 // Next-event estimation at a scattering vertex. Returns the shadowed
 // contribution of one light sample to the radiance L of the path, scaled by the
 // throughput beta of the path.
@@ -503,21 +541,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
 
   const auto pBsdf = view.pdf(es.wi);
   const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, light->pdf, pBsdf);
-
-  const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > RtFloat{0};
-  auto shadowStart = point.P;
-  if (shadowStartsAtOrigin) {
-    shadowStart = gman::smoothShadowOrigin(point.P, *point.shadowOrigin, point.Ng, es.wi);
-  }
-  const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, point.surfaceMagnitude);
-  const auto keepsDirection = es.isDelta || isDome(*light->emitter);
-  const auto walkStart = shadowWalkStart(origin, es, keepsDirection);
-  const auto startsInsideFacets =
-      shadowStartsAtOrigin && es.wi.dot(point.Ng) < RtFloat{0} && point.primitive != nullptr;
-  const auto walk =
-      gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget, cameraToWorld,
-                       startsInsideFacets ? point.primitive : nullptr, gman::ShadowTransmissionMode::straightThrough);
-
+  const auto walk = walkToLight(bvh, point, *light, cameraToWorld);
   return weightedShadowedTerm(beta * response, light->pdf, weight, es.Cl, walk);
 }
 
