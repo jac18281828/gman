@@ -400,23 +400,23 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 }
 
 // One light sample's shadowed contribution: betaF (throughput times the
-// response of the closure) scaled by cosTerm / pLight, the Cl of the light and
-// the transmittance of the walk, weighted. The pass-through part p of the walk,
-// which the passThrough of coverage can also reach, is multiplied by weight.
-// The remainder v - p, every crossing of the shadowTransmittance of a
-// dielectric, is multiplied by 1, since an emitter hit through a
-// delta-transmission chain adds nothing. When weight is 1, or the walk has no
-// dielectric crossing (v equal to p bitwise), weight multiplies the whole
-// transmittance v at once.
-GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat pLight, RtFloat weight,
-                               GMANColor const& cl, gman::ShadowWalkResult const& walk) {
+// response of the view, which includes the cosine and the terminator factor)
+// scaled by 1 / pLight, the Cl of the light and the transmittance of the walk,
+// weighted. The pass-through part p of the walk, which the passThrough of
+// coverage can also reach, is multiplied by weight. The remainder v - p, every
+// crossing of the shadowTransmittance of a dielectric, is multiplied by 1,
+// since an emitter hit through a delta-transmission chain adds nothing. When
+// weight is 1, or the walk has no dielectric crossing (v equal to p bitwise),
+// weight multiplies the whole transmittance v at once.
+GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat pLight, RtFloat weight, GMANColor const& cl,
+                               gman::ShadowWalkResult const& walk) {
   if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
-    auto term = betaF * (weight * cosTerm / pLight);
+    auto term = betaF * (weight / pLight);
     term = term * cl;
     return term * walk.v;
   }
 
-  const auto term = betaF * (cosTerm / pLight) * cl;
+  const auto term = betaF / pLight * cl;
   auto combined = walk.v - walk.p;
   combined = combined + walk.p * weight;
   return term * combined;
@@ -426,25 +426,27 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
 // contribution of one light sample to the radiance L of the path, scaled by the
 // throughput beta of the path.
 //
-// closure is the BSDF at the shading point, and wo is the direction back along
-// the incoming ray. k is the index of the vertex in the path. misEnabled is
-// true when multiple importance sampling is enabled. scope holds one on/off flag
-// per emitter for the light list of the shading point (see emitterScope).
-// hitPrimitive is the primitive of the shading point. It is excluded from the
-// choice, because no light from a primitive reaches a point on that primitive.
+// view is the closure at the shading point frozen toward the direction back
+// along the incoming ray; its response includes the cosine against the shading
+// normal and the terminator factor. k is the index of the vertex in the path.
+// misEnabled is true when multiple importance sampling is enabled. scope holds
+// one on/off flag per emitter for the light list of the shading point (see
+// emitterScope). hitPrimitive is the primitive of the shading point. It is
+// excluded from the choice, because no light from a primitive reaches a point
+// on that primitive.
 //
 // chooseLight selects one emitter from scope. The direction toward it is drawn
 // from the random pair (u1, u2) at dimension 3 + 5k, which is reserved for this
 // draw and distinct from the fixed preview draw of chooseLight.
 //
 // The result is black when no emitter has positive weight, when the pdf of the
-// draw is 0 or when the closure is black toward the draw.
+// draw is 0 or when the view is black toward the draw.
 //
 // The weight of the contribution is 1 for a delta light, since a BSDF-sampled
 // ray cannot reach it. It is also 1 when misEnabled is false. Otherwise the
 // emitter is an area emitter or a dome light, and the weight is
 // nextEventWeight: the power heuristic between the density of the draw and the
-// density of the closure toward the same direction. The density of the draw is
+// density of the view toward the same direction. The density of the draw is
 // pj times the pdf of the sample, with pj the probability of the chosen
 // emitter. A dome light draw is uniform over the sphere. Its shadow walk keeps
 // that direction to infinity, like the walk of a distant light.
@@ -453,9 +455,9 @@ GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat cosTerm, RtFloat 
 // overwritten in place.
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                               std::vector<bool> const& scope, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
-                              gman::SurfacePoint const& point, gman::BSDF const& closure, GMANVector const& wo,
-                              GMANColor const& beta, RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld,
-                              std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
+                              gman::SurfacePoint const& point, gman::BSDFView const& view, GMANColor const& beta,
+                              RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld, std::uint32_t seed, RtInt sx,
+                              RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
                               std::vector<RtFloat>& lightWeight, bool misEnabled) {
   if (emitters.empty()) {
     return gman::kBlack;
@@ -473,16 +475,18 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
     return gman::kBlack;
   }
 
-  const auto f = closure.eval(wo, es.wi) * gman::bumpShadowing(point.N, closure.shadingNormal(), es.wi);
-  if (gman::isBlack(f)) {
+  const auto response = view.eval(es.wi);
+  if (gman::isBlack(response)) {
     return gman::kBlack;
   }
 
   const auto pLight = pj * es.pdf;
-  const auto pBsdf = closure.pdf(wo, es.wi);
+  if (!(pLight > RtFloat{0})) {
+    return gman::kBlack;
+  }
+  const auto pBsdf = view.pdf(es.wi);
   const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, pLight, pBsdf);
 
-  const auto cosTerm = std::fabs(closure.shadingNormal().dot(es.wi));
   const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
   auto shadowStart = hit.point;
   if (shadowStartsAtOrigin) {
@@ -497,7 +501,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
       gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget, cameraToWorld,
                        startsInsideFacets ? point.primitive : nullptr, gman::ShadowTransmissionMode::straightThrough);
 
-  return weightedShadowedTerm(beta * f, cosTerm, pLight, weight, es.Cl, walk);
+  return weightedShadowedTerm(beta * response, pLight, weight, es.Cl, walk);
 }
 
 // The BSDF draw that carries a path onward: its direction, its solid-angle
@@ -713,7 +717,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto view = closure.toward(wo);
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
-  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, closure, wo,
+  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, view,
                                                         state.beta, surfaceMagnitude, cameraToWorld, seed, sx, sy, i, N,
                                                         k, state.lightWeight, misEnabled);
   const auto draw =
