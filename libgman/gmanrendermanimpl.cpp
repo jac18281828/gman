@@ -806,9 +806,8 @@ RtVoid GMANRenderManImpl::RiRelativeDetail(RtFloat relativedetail) {
 // other pair under any name, those three names included, is copied into the
 // options' named store, keyed by Option name and parameter identifier.
 // GMANOptions::getNamedOption returns the stored value. A token the
-// dictionary cannot resolve is dropped silently. No allowed(cmdOption) call:
-// that mask is all zero, so it would reject every Option the corpus already
-// relies on.
+// dictionary cannot resolve is dropped silently. The request is accepted in
+// every mode.
 RtVoid GMANRenderManImpl::RiOptionV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) {
   const auto optionName = std::string(name);
   if (optionName == "render") {

@@ -72,8 +72,6 @@ GMANGraphicState::CommandIdentity GMANGraphicState::cmdColorSamples = {B | F, 0,
 
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdRelativeDetail = {B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdOption = {0, 0, 0, 0}; // TODO ****
-
 // ATTRIBUTES
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdColor = {B | F | W | A | T | S | M, 1, 0, 0};
 
@@ -141,8 +139,6 @@ GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordinateSystem = {B | F
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordSysTransform = {B | F | W | A | T | S, 0, 0, 0};
 
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdTransformPoints = {B | F | W | A | T | S, 0, 0, 0};
-
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdAttribute = {0, 0, 0, 0}; // TODO ****
 
 // PRIMITIVES
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdPolygon = {W | A | T | S | O | M, 0, 0, 1};

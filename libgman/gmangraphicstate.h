@@ -88,7 +88,6 @@ protected:
   static CommandIdentity cmdHider;
   static CommandIdentity cmdColorSamples;
   static CommandIdentity cmdRelativeDetail;
-  static CommandIdentity cmdOption;
   static CommandIdentity cmdColor;
   static CommandIdentity cmdOpacity;
   static CommandIdentity cmdTextureCoordinates;
@@ -121,7 +120,6 @@ protected:
   static CommandIdentity cmdCoordinateSystem;
   static CommandIdentity cmdCoordSysTransform;
   static CommandIdentity cmdTransformPoints;
-  static CommandIdentity cmdAttribute;
   static CommandIdentity cmdPolygon;
   static CommandIdentity cmdGeneralPolygon;
   static CommandIdentity cmdPointsPolygon;
