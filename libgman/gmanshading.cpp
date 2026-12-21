@@ -31,6 +31,7 @@
 #include "gmanattributes.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmanfinitecolor.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanlightsourcemgr.h"
@@ -119,13 +120,15 @@ Appearance appearanceOf(GMANAttributes const& attributes) {
   return appearance;
 }
 
-Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera) {
+Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera,
+                        std::shared_ptr<CoordinateSystems const> coordinateSystems) {
   auto appearance = appearanceOf(attributes);
   auto spaces = std::make_shared<ShadingSpaces>();
   spaces->objectToCamera = objectToCamera.interpolate(0.0);
   spaces->cameraToObject = InvertibleMatrix::inverseOf(spaces->objectToCamera);
   spaces->shaderToCamera = attributes.getShaderToCamera();
   spaces->cameraToShader = attributes.getCameraToShader();
+  spaces->coordinateSystems = std::move(coordinateSystems);
   appearance.spaces = std::move(spaces);
   return appearance;
 }
@@ -160,6 +163,7 @@ void fillSpaces(GMANSurfaceEnv& env, ShadingSpaces const& spaces) {
   env.cameraToObject = spaces.cameraToObject;
   env.shaderToCamera = spaces.shaderToCamera;
   env.cameraToShader = spaces.cameraToShader;
+  env.coordinateSystems = spaces.coordinateSystems.get();
 }
 
 // shade's and albedo's shared fill, so the two agree: every field but

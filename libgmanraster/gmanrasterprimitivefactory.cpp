@@ -1370,7 +1370,7 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
 
   auto sides = attr.getSides();
   auto orientation = attr.getOrientation();
-  const auto appearance = gman::appearanceOf(attr, t);
+  const auto appearance = gman::appearanceOf(attr, t, opt.getCoordinateSystems());
   const auto cameraToWorld = opt.getCameraToWorld();
   const auto dicing = rasterProjectionFor(opt, attr);
 
@@ -1598,7 +1598,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
   auto const& ctmInv = *ctmInverse;
 
   // Shading setup, resolved once per primitive rather than once per vertex.
-  const auto appearance = gman::appearanceOf(attr, t);
+  const auto appearance = gman::appearanceOf(attr, t, opt.getCoordinateSystems());
   const auto cameraToWorld = opt.getCameraToWorld();
 
   const auto edges = p->edges();

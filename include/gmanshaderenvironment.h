@@ -37,6 +37,7 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
@@ -57,7 +58,8 @@
  * point, vector and normal field is in camera space. The matrices
  * cameraToWorld, objectToCamera, cameraToObject, shaderToCamera and
  * cameraToShader relate camera space to the other spaces, and transform,
- * vtransform and ntransform convert through them. Every shadeop below
+ * vtransform and ntransform convert through them, and through the named
+ * coordinate systems of coordinateSystems. Every shadeop below
  * forwards to the SL runtime in gmannoise.cpp and gmanslapi.cpp. The field
  * order is the binary interface within a release; a plugin rebuilds against
  * each release that changes it.
@@ -138,6 +140,13 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   GMANMatrix4 shaderToCamera;
   std::optional<GMANMatrix4> cameraToShader = GMANMatrix4();
 
+  // The coordinate systems the scene named with RiCoordinateSystem before this
+  // primitive was requested, which transform, vtransform and ntransform
+  // resolve a name against after the five spaces above. It is null by default,
+  // and null names none. The pointer is never freed through this member and is
+  // valid for one gman::shade, gman::albedo, gman::bsdf or gman::opacity call.
+  gman::CoordinateSystems const* coordinateSystems = nullptr;
+
   // RSL's trace(P, R): the colour along R from the point P of this surface.
   // Ng is passed for the renderer's self-shadow offset (see gmantrace.h).
   // Black when no tracer is bound.
@@ -182,10 +191,11 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // ---- RSL's transform, vtransform and ntransform (RISpec 3.2 Sec 15.7),
   // defined in gmanshaderenvironment.cpp ----
   // The point p moved between the spaces "current", "camera", "world",
-  // "object" and "shader", matched exactly and case-sensitively. "current" is
-  // camera space, the space of every field above. The one-space form converts
-  // from "current" to toSpace. The two-space form converts from fromSpace to
-  // "current", then to toSpace. A name outside the five, "screen", "raster"
+  // "object" and "shader", and the names in coordinateSystems, matched exactly
+  // and case-sensitively, the five first. "current" is camera space, the space
+  // of every field above. The one-space form converts from "current" to
+  // toSpace. The two-space form converts from fromSpace to "current", then to
+  // toSpace. A name outside the five and coordinateSystems, "screen", "raster"
   // and "NDC" included, throws GMANError with code RIE_BADTOKEN. A conversion
   // that must use an empty inverse, or invert a cameraToWorld that has none,
   // throws GMANError with code RIE_MATH.

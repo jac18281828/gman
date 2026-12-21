@@ -31,6 +31,7 @@
 #include "gmanattributes.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
@@ -54,13 +55,16 @@ namespace gman {
 
 // The object and shader spaces of a primitive (RISpec 3.2 Sec 15.7): each
 // space's matrix to camera space and its inverse, taken at shutter time 0. The
-// inverse is empty where the matrix has none. GMANSurfaceEnv's transform,
-// vtransform and ntransform convert through them.
+// inverse is empty where the matrix has none. coordinateSystems is the table of
+// names the scene had declared when the primitive was requested, null when it
+// had declared none. GMANSurfaceEnv's transform, vtransform and ntransform
+// convert through them.
 struct GMAN_EXPORT ShadingSpaces {
   GMANMatrix4 objectToCamera;
   std::optional<GMANMatrix4> cameraToObject = GMANMatrix4();
   GMANMatrix4 shaderToCamera;
   std::optional<GMANMatrix4> cameraToShader = GMANMatrix4();
+  std::shared_ptr<CoordinateSystems const> coordinateSystems;
 };
 
 // What a primitive looks like, fixed when it is declared: its surface
@@ -96,9 +100,12 @@ struct GMAN_EXPORT Appearance {
 GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes);
 
 // The same Appearance with spaces set: objectToCamera is the transform at
-// shutter time 0, the coordinate system current at the primitive, and the
-// shader space is the one attributes recorded with its surface.
-GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera);
+// shutter time 0, the coordinate system current at the primitive, the shader
+// space is the one attributes recorded with its surface, and the named
+// coordinate systems are coordinateSystems, the pointer itself, so every request
+// declared under one table shares it. A null coordinateSystems names none.
+GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& objectToCamera,
+                                    std::shared_ptr<CoordinateSystems const> coordinateSystems);
 
 // Where on a surface a point sits, and how it is seen -- every field
 // camera space. I is the caller's own incident direction, and E its own

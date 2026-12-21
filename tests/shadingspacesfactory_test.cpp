@@ -28,6 +28,11 @@
  * plugin, whose colour is 0.5 + 0.5 * the vertex's location in object space.
  * A transform with no inverse leaves cameraToObject empty, and a conversion
  * into object space throws. The one-argument appearanceOf leaves spaces null.
+ * Every factory also carries the options' table of named coordinate systems:
+ * each ray primitive's Appearance::spaces, and each face's, holds the options'
+ * table pointer itself, null for options with none, and the z-buffer factory's
+ * polygon mesh and sphere shade each vertex in a named space of that table, or
+ * throw RIE_BADTOKEN for options without one.
  */
 
 #include <algorithm>
@@ -44,6 +49,7 @@
 #include "check.h"
 #include "gmanattributes.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
@@ -73,6 +79,7 @@ constexpr double kTolerance = 1e-5;
 constexpr double kColourTolerance = 1e-4;
 constexpr double kObjectAngle = 0.6;
 constexpr double kShaderAngle = -0.9;
+constexpr double kMarkerAngle = 0.5;
 constexpr RtFloat kFov = 60.0f;
 constexpr RtInt kXres = 200;
 constexpr RtInt kYres = 200;
@@ -120,18 +127,47 @@ bool matrixNear(std::optional<GMANMatrix4> const& actual, GMANMatrix4 const& exp
 
 bool isIdentity(GMANMatrix4 const& matrix) { return matrixNear(matrix, GMANMatrix4()); }
 
-GMANAttributes makeAttributes(GMANTransform const& surfaceTransform) {
+GMANAttributes makeAttributes(GMANTransform const& surfaceTransform, GMANParameterList const& surfaceParameters) {
   auto attr = GMANAttributes();
   auto textures = gman::TextureRegistry();
-  attr.setSurface("spacecolor", GMANParameterList(), textures, surfaceTransform);
+  attr.setSurface("spacecolor", surfaceParameters, textures, surfaceTransform);
   auto light = gman::make<GMANLight>(GMAN_LIGHT_AMBIENT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector());
   attr.setIlluminate(gmanLightSourceMgr().add(std::move(light)), RI_TRUE);
   return attr;
 }
 
-GMANOptions makeOptions() {
+GMANAttributes makeAttributes(GMANTransform const& surfaceTransform) {
+  return makeAttributes(surfaceTransform, GMANParameterList());
+}
+
+GMANAttributes makeMarkerAttributes(GMANTransform const& surfaceTransform) {
+  auto dictionary = GMANDictionary();
+  RtToken tokens[1] = {const_cast<RtToken>("string space")};
+  auto space = const_cast<RtString>("marker");
+  RtPointer parms[1] = {&space};
+  return makeAttributes(surfaceTransform, GMANParameterList(dictionary, 1, tokens, parms));
+}
+
+Placement markerPlacement() {
+  const auto object = objectPlacement();
+  const auto forward =
+      GMANMatrix4(gman::scale<RtFloat>(2.0f, 2.0f, 2.0f) *
+                  gman::rot<RtFloat>(static_cast<RtFloat>(kMarkerAngle), 0.0f, 0.0f, 1.0f) * object.forward);
+  const auto backward =
+      GMANMatrix4(object.backward * gman::rot<RtFloat>(static_cast<RtFloat>(-kMarkerAngle), 0.0f, 0.0f, 1.0f) *
+                  gman::scale<RtFloat>(0.5f, 0.5f, 0.5f));
+  return {forward, backward};
+}
+
+std::shared_ptr<gman::CoordinateSystems const> markerSystems() {
+  return std::make_shared<gman::CoordinateSystems const>(
+      gman::CoordinateSystems().with("marker", markerPlacement().forward));
+}
+
+GMANOptions makeOptions(std::shared_ptr<gman::CoordinateSystems const> systems = nullptr) {
   auto options = GMANOptions();
   options.setFormat(kXres, kYres, 1);
+  options.setCoordinateSystems(std::move(systems));
 
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_FOV};
@@ -283,6 +319,49 @@ void checkVertexColours(std::string const& label, GMANPrimitive* primitive, Plac
                                                label, worst, count));
 }
 
+template <typename Call> bool badToken(Call const& call) {
+  try {
+    call();
+  } catch (GMANError const& error) {
+    return error.getCode() == RIE_BADTOKEN;
+  }
+  return false;
+}
+
+void testRayFactoriesShareTheTable() {
+  const auto object = objectPlacement();
+  const auto shader = shaderPlacement();
+  const auto t = makeTransform(object.forward);
+  const auto attr = makeAttributes(makeTransform(shader.forward));
+  const auto systems = markerSystems();
+  for (auto const& table : {systems, std::shared_ptr<gman::CoordinateSystems const>()}) {
+    const auto setting = table ? std::string("a table") : std::string("no table");
+    const auto requests = rayRequests(makeOptions(table), attr, t);
+    check(requests.size() == 10, "plumbing: ten ray requests build with " + setting);
+    for (auto const& request : requests) {
+      auto const* primitive = dynamic_cast<GMANRayPrimitive const*>(request.primitive.get());
+      check(primitive != nullptr, request.name + ": the ray factory returns a ray primitive");
+      if (primitive == nullptr) {
+        continue;
+      }
+      const auto label = std::format("{} with {}", request.name, setting);
+      auto const& spaces = primitive->getAppearance().spaces;
+      check(spaces != nullptr && spaces->coordinateSystems == table,
+            label + ": the appearance holds the options' table pointer");
+      auto const* mesh = dynamic_cast<GMANRayPolygonMesh const*>(primitive);
+      if (mesh == nullptr || spaces == nullptr) {
+        continue;
+      }
+      auto shared = mesh->getFaceCount() > 0;
+      for (auto face = std::size_t{0}; face < mesh->getFaceCount(); ++face) {
+        auto const& faceSpaces = mesh->getFace(face).getAppearance().spaces;
+        shared = shared && faceSpaces != nullptr && faceSpaces->coordinateSystems == table;
+      }
+      check(shared, label + ": every face holds the options' table pointer");
+    }
+  }
+}
+
 void testRasterFactoryShadesObjectSpace() {
   const auto object = objectPlacement();
   const auto shader = shaderPlacement();
@@ -304,6 +383,34 @@ void testRasterFactoryShadesObjectSpace() {
 
   auto sphere = factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), options, attr, t);
   checkVertexColours("raster sphere", sphere.get(), object);
+}
+
+void testRasterFactoryShadesNamedSpace() {
+  const auto object = objectPlacement();
+  const auto marker = markerPlacement();
+  const auto t = makeTransform(object.forward);
+  const auto attr = makeMarkerAttributes(makeTransform(shaderPlacement().forward));
+  auto factory = GMANRasterPrimitiveFactory();
+
+  auto pointsPolygonsP = std::vector<RtFloat>{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
+  auto dictionary = GMANDictionary();
+  RtToken tokens[1] = {RI_P};
+  RtPointer parms[1] = {pointsPolygonsP.data()};
+  const auto mesh = gman::polygonMesh(4, dictionary, 1, tokens, parms, nullptr);
+  check(mesh.has_value(), "plumbing: the polygon builds");
+  const auto systems = markerSystems();
+  const auto options = makeOptions(systems);
+  if (mesh) {
+    auto polygon = factory.getRSPolygonMesh(*mesh, options, attr, t);
+    checkVertexColours("raster polygon mesh in marker", polygon.get(), marker);
+    check(badToken([&] { factory.getRSPolygonMesh(*mesh, makeOptions(), attr, t); }),
+          "a raster polygon mesh in a name the options lack throws RIE_BADTOKEN");
+  }
+
+  auto sphere = factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), options, attr, t);
+  checkVertexColours("raster sphere in marker", sphere.get(), marker);
+  check(badToken([&] { factory.getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeOptions(), attr, t); }),
+        "a raster sphere in a name the options lack throws RIE_BADTOKEN");
 }
 
 class EnvRecorder : public GMANSurfaceShader {
@@ -399,14 +506,17 @@ void testAttributesRecordShaderSpace() {
 void testOneArgumentAppearanceHasNoSpaces() {
   const auto attr = makeAttributes(makeTransform(shaderPlacement().forward));
   check(gman::appearanceOf(attr).spaces == nullptr, "the one-argument appearanceOf leaves spaces null");
-  check(gman::appearanceOf(attr, GMANTransform()).spaces != nullptr, "the two-argument appearanceOf sets spaces");
+  check(gman::appearanceOf(attr, GMANTransform(), nullptr).spaces != nullptr,
+        "the two-argument appearanceOf sets spaces");
 }
 
 } // namespace
 
 int main() {
   testRayFactoriesFillSpaces();
+  testRayFactoriesShareTheTable();
   testRasterFactoryShadesObjectSpace();
+  testRasterFactoryShadesNamedSpace();
   testTransformWithNoInverse();
   testAttributesRecordShaderSpace();
   testOneArgumentAppearanceHasNoSpaces();

@@ -6672,7 +6672,8 @@ set_target_properties(gman_spacecolor PROPERTIES OUTPUT_NAME "spacecolor")
 # factory's ten requests, each face of a mesh sharing one object, and the
 # z-buffer factory's polygon mesh and sphere, whose vertex colours are a function
 # of their object-space location. A transform with no inverse leaves cameraToObject
-# empty, and the one-argument appearanceOf leaves the spaces null. See
+# empty, and the one-argument appearanceOf leaves the spaces null. Each factory
+# also carries the options' table of named coordinate systems. See
 # tests/shadingspacesfactory_test.cpp.
 add_executable(gman_shadingspacesfactory shadingspacesfactory_test.cpp)
 target_link_libraries(gman_shadingspacesfactory PRIVATE gman gman_ray gman_raster gman_internal_headers)
@@ -6731,9 +6732,12 @@ if(GMAN_BUILD_PATHTRACER)
 endif()
 
 # gman::CoordinateSystems binds a name to a matrix and its inverse in a new
-# table: with leaves the table it was called on unchanged, find matches a name
-# exactly and case-sensitively, and a singular matrix has no inverse. A pure
-# value test, with no plugin and no file. See tests/coordinatesystems_test.cpp.
+# table, and GMANSurfaceEnv's transform, vtransform and ntransform convert points,
+# vectors and normals to and from each named space against closed forms: the
+# built-in spaces win over a table entry, an undeclared name throws RIE_BADTOKEN
+# and a space with no inverse throws RIE_MATH. gman::shade and gman::albedo fill
+# the env's table from Appearance::spaces. A hand-built environment, with no
+# plugin and no file. See tests/coordinatesystems_test.cpp.
 add_executable(gman_coordinatesystems coordinatesystems_test.cpp)
 target_link_libraries(gman_coordinatesystems PRIVATE gman)
 
@@ -6761,6 +6765,54 @@ add_test(NAME coordinatesystemrequests
 set_tests_properties(coordinatesystemrequests PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
+
+# A scene names a coordinate system and a shader reads it, under every renderer:
+# a sphere shaded in "marker" matches the closed form of its centre pixel, two
+# spheres with "marker" redefined between them each take the definition current
+# at their request, and a sphere placed with CoordSysTransform renders as the
+# same sphere declared under the recorded transformation. See
+# tests/coordinatesystemrender_test.cpp.
+add_executable(gman_coordinatesystemrender coordinatesystemrender_test.cpp)
+target_link_libraries(gman_coordinatesystemrender PRIVATE TIFF::TIFF)
+add_dependencies(gman_coordinatesystemrender gman_spacecolor gman_zbuffer)
+
+set(GMAN_COORDINATESYSTEMRENDER_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coordinatesystemrender-zbuffer-run")
+file(MAKE_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_ZBUFFER_WORKDIR}")
+
+add_test(NAME coordinatesystemrender_zbuffer
+  COMMAND gman_coordinatesystemrender $<TARGET_FILE:gman_cli> gmanzbuffer
+  WORKING_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_ZBUFFER_WORKDIR}")
+set_tests_properties(coordinatesystemrender_zbuffer PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_coordinatesystemrender gman_raytracer)
+
+  set(GMAN_COORDINATESYSTEMRENDER_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coordinatesystemrender-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_RAYTRACER_WORKDIR}")
+
+  add_test(NAME coordinatesystemrender_raytracer
+    COMMAND gman_coordinatesystemrender $<TARGET_FILE:gman_cli> gmanraytracer
+    WORKING_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_RAYTRACER_WORKDIR}")
+  set_tests_properties(coordinatesystemrender_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_coordinatesystemrender gman_pathtracer)
+
+  set(GMAN_COORDINATESYSTEMRENDER_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coordinatesystemrender-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_PATHTRACER_WORKDIR}")
+
+  add_test(NAME coordinatesystemrender_pathtracer
+    COMMAND gman_coordinatesystemrender $<TARGET_FILE:gman_cli> gmanpathtracer
+    WORKING_DIRECTORY "${GMAN_COORDINATESYSTEMRENDER_PATHTRACER_WORKDIR}")
+  set_tests_properties(coordinatesystemrender_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.

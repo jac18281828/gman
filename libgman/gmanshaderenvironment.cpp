@@ -30,8 +30,10 @@
 #include <numbers>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmanerror.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanlightsourcemgr.h"
@@ -52,7 +54,7 @@ namespace {
 // changes every image in which a dome light and an occluder both shade.
 constexpr std::uint32_t kDomeLightSeed = 0x6e41c7d5u;
 
-enum class Space { camera, world, object, shader };
+enum class Space { camera, world, object, shader, named };
 
 struct NamedSpace {
   std::string_view name;
@@ -81,36 +83,50 @@ gman::Noise& noiseGenerator() {
   return generator;
 }
 
-Space spaceNamed(std::string_view function, std::string_view name) {
-  const auto named = std::ranges::find(kSpaceNames, name, &NamedSpace::name);
-  if (named == kSpaceNames.end()) {
-    throw GMANError(RIE_BADTOKEN, RIE_ERROR, std::format("{}: unknown space \"{}\"", function, name).c_str());
+struct ResolvedSpace {
+  Space space = Space::camera;
+  std::optional<gman::CoordinateSystem> system;
+};
+
+ResolvedSpace spaceNamed(GMANSurfaceEnv const& env, std::string_view function, std::string_view name) {
+  const auto builtIn = std::ranges::find(kSpaceNames, name, &NamedSpace::name);
+  if (builtIn != kSpaceNames.end()) {
+    return {builtIn->space, std::nullopt};
   }
-  return named->space;
+  if (env.coordinateSystems != nullptr) {
+    if (auto system = env.coordinateSystems->find(name)) {
+      return {Space::named, std::move(system)};
+    }
+  }
+  throw GMANError(RIE_BADTOKEN, RIE_ERROR, std::format("{}: unknown space \"{}\"", function, name).c_str());
 }
 
-std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, Space space) {
-  switch (space) {
+std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
+  switch (resolved.space) {
   case Space::world:
     return gman::InvertibleMatrix::inverseOf(env.cameraToWorld);
   case Space::object:
     return env.objectToCamera;
   case Space::shader:
     return env.shaderToCamera;
+  case Space::named:
+    return resolved.system->toCamera;
   case Space::camera:
     break;
   }
   return GMANMatrix4();
 }
 
-std::optional<GMANMatrix4> matrixFromCamera(GMANSurfaceEnv const& env, Space space) {
-  switch (space) {
+std::optional<GMANMatrix4> matrixFromCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
+  switch (resolved.space) {
   case Space::world:
     return env.cameraToWorld;
   case Space::object:
     return env.cameraToObject;
   case Space::shader:
     return env.cameraToShader;
+  case Space::named:
+    return resolved.system->fromCamera;
   case Space::camera:
     break;
   }
@@ -129,20 +145,21 @@ struct MatrixPair {
   GMANMatrix4 fromCamera;
 };
 
-MatrixPair pairOf(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name) {
+MatrixPair pairOf(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                  std::string_view name) {
   return {required(matrixToCamera(env, space), function, name), required(matrixFromCamera(env, space), function, name)};
 }
 
 struct Points {
   using Value = GMANPoint;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                          Value const& value) {
+  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                          std::string_view name, Value const& value) {
     return gman::transformPoint(required(matrixToCamera(env, space), function, name), value);
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                           Value const& value) {
+  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                           std::string_view name, Value const& value) {
     return gman::transformPoint(required(matrixFromCamera(env, space), function, name), value);
   }
 };
@@ -150,14 +167,14 @@ struct Points {
 struct Directions {
   using Value = GMANVector;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                          Value const& value) {
+  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                          std::string_view name, Value const& value) {
     return gman::transformDirection(required(matrixToCamera(env, space), function, name), value);
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                           Value const& value) {
-    if (space == Space::world) {
+  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                           std::string_view name, Value const& value) {
+    if (space.space == Space::world) {
       return env.toWorld(value);
     }
     return gman::transformDirection(required(matrixFromCamera(env, space), function, name), value);
@@ -167,14 +184,14 @@ struct Directions {
 struct Normals {
   using Value = GMANNormal;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                          Value const& value) {
+  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                          std::string_view name, Value const& value) {
     const auto moved = gman::transformNormalByInverse(pairOf(env, space, function, name).fromCamera, value);
     return GMANNormal(moved.getX(), moved.getY(), moved.getZ());
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, Space space, std::string_view function, std::string_view name,
-                           Value const& value) {
+  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+                           std::string_view name, Value const& value) {
     const auto moved = gman::transformNormalByInverse(pairOf(env, space, function, name).toCamera, value);
     return GMANNormal(moved.getX(), moved.getY(), moved.getZ());
   }
@@ -183,13 +200,13 @@ struct Normals {
 template <typename Kind>
 typename Kind::Value convert(GMANSurfaceEnv const& env, std::string_view function, std::string_view fromName,
                              std::string_view toName, typename Kind::Value const& value) {
-  const auto from = spaceNamed(function, fromName);
-  const auto to = spaceNamed(function, toName);
+  const auto from = spaceNamed(env, function, fromName);
+  const auto to = spaceNamed(env, function, toName);
   auto converted = value;
-  if (from != Space::camera) {
+  if (from.space != Space::camera) {
     converted = Kind::intoCamera(env, from, function, fromName, converted);
   }
-  if (to != Space::camera) {
+  if (to.space != Space::camera) {
     converted = Kind::outOfCamera(env, to, function, toName, converted);
   }
   return converted;

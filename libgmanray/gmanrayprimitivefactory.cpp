@@ -38,6 +38,7 @@
 #include "gmanattributes.h"
 #include "gmanbasis.h"
 #include "gmancolor.h"
+#include "gmancoordinatesystems.h"
 #include "gmandictionary.h"
 #include "gmaninvertiblematrix.h"
 #include "gmanlog.h"
@@ -326,7 +327,8 @@ std::optional<std::vector<GridVertex>> gridVertices(std::string_view request, GM
 template <typename TexCoordAt>
 std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANParametric& surface, Wrap wrap,
                                                TexCoordAt const& texCoordAt, GMANAttributes const& attr,
-                                               GMANTransform const& t) {
+                                               GMANTransform const& t,
+                                               std::shared_ptr<gman::CoordinateSystems const> coordinateSystems) {
   const auto grid = gridVertices(request, surface, wrap, texCoordAt, t);
   if (!grid) {
     return nullptr;
@@ -335,7 +337,7 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
     return (*grid)[(std::size_t)i * (std::size_t)kGridLines + (std::size_t)j];
   };
 
-  const auto appearance = gman::appearanceOf(attr, t);
+  const auto appearance = gman::appearanceOf(attr, t, std::move(coordinateSystems));
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   auto const addFace = [&](std::unique_ptr<GMANRayPolygon> face) {
     if (face) {
@@ -361,12 +363,14 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
   return mesh;
 }
 
-std::unique_ptr<GMANRayPolygonMesh> tessellatePatchMesh(GMANParametric& surface, MeshAxis const& uAxis,
-                                                        MeshAxis const& vAxis, GMANParameterList const& pl,
-                                                        GMANAttributes const& attr, GMANTransform const& t) {
+std::unique_ptr<GMANRayPolygonMesh>
+tessellatePatchMesh(GMANParametric& surface, MeshAxis const& uAxis, MeshAxis const& vAxis, GMANParameterList const& pl,
+                    GMANAttributes const& attr, GMANTransform const& t,
+                    std::shared_ptr<gman::CoordinateSystems const> coordinateSystems) {
   const auto texture = patchMeshTexture(pl, attr, uAxis, vAxis);
   auto const texCoordAt = [&texture](double u, double v) { return patchMeshTexCoord(texture, u, v); };
-  return tessellate("PatchMesh", surface, {uAxis.periodic, vAxis.periodic}, texCoordAt, attr, t);
+  return tessellate("PatchMesh", surface, {uAxis.periodic, vAxis.periodic}, texCoordAt, attr, t,
+                    std::move(coordinateSystems));
 }
 
 } // namespace
@@ -388,8 +392,7 @@ GMANRayPrimitiveFactory::~GMANRayPrimitiveFactory() = default;
 // gives, so a one-face mesh's box and appearance already equal its own
 // face's.
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygonMesh const& mesh,
-                                                                     GMANOptions const& /*opt*/,
-                                                                     GMANAttributes const& attr,
+                                                                     GMANOptions const& opt, GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
   const auto p = mesh.points();
   const auto pointCount = p.size() / 3;
@@ -398,7 +401,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
   const auto normals = gman::cameraSpacePointNormals(mesh.parameters(), pointCount, t);
   const auto pointCs = gman::polygonColors(mesh.parameters(), RI_CS, pointCount, mesh.faceCount());
   const auto pointOs = gman::polygonColors(mesh.parameters(), RI_OS, pointCount, mesh.faceCount());
-  const auto appearance = gman::appearanceOf(attr, t);
+  const auto appearance = gman::appearanceOf(attr, t, opt.getCoordinateSystems());
 
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
@@ -425,7 +428,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
 }
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatch(RtToken type, GMANParameterList pl,
-                                                               GMANOptions const& /*opt*/, GMANAttributes const& attr,
+                                                               GMANOptions const& opt, GMANAttributes const& attr,
                                                                GMANTransform const& t) {
   if (pl.floats("P").empty()) {
     return nullptr;
@@ -440,7 +443,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatch(RtToken type, GMA
       return nullptr;
     }
     auto patch = GMANPatch(type, points->data(), pl);
-    mesh = tessellate("Patch \"bilinear\"", patch, {false, false}, texCoordAt, attr, t);
+    mesh = tessellate("Patch \"bilinear\"", patch, {false, false}, texCoordAt, attr, t, opt.getCoordinateSystems());
   } else if (std::string_view(type) == RI_BICUBIC) {
     auto points = controlPoints("Patch \"bicubic\"", pl, 48);
     if (!points) {
@@ -448,15 +451,15 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatch(RtToken type, GMA
     }
     const auto basis = attr.getUVBasis();
     auto patch = GMANPatch(type, points->data(), basis, pl);
-    mesh = tessellate("Patch \"bicubic\"", patch, {false, false}, texCoordAt, attr, t);
+    mesh = tessellate("Patch \"bicubic\"", patch, {false, false}, texCoordAt, attr, t, opt.getCoordinateSystems());
   }
   return mesh;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv,
                                                                    RtToken vwrap, GMANParameterList pl,
-                                                                   GMANOptions const& /*opt*/,
-                                                                   GMANAttributes const& attr, GMANTransform const& t) {
+                                                                   GMANOptions const& opt, GMANAttributes const& attr,
+                                                                   GMANTransform const& t) {
   if (pl.floats("P").empty()) {
     return nullptr;
   }
@@ -477,7 +480,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
     }
     auto patchMesh = GMANPatchMesh(type, points->data(), nu, uwrap, nv, vwrap, pl);
     mesh = tessellatePatchMesh(patchMesh, {bilinearPatchCount(nu, uPeriodic), uPeriodic},
-                               {bilinearPatchCount(nv, vPeriodic), vPeriodic}, pl, attr, t);
+                               {bilinearPatchCount(nv, vPeriodic), vPeriodic}, pl, attr, t, opt.getCoordinateSystems());
   } else if (std::string_view(type) == RI_BICUBIC) {
     const auto basis = attr.getUVBasis();
     if (!gman::validBicubicMeshDim(nu, uPeriodic, basis.getUStep()) ||
@@ -493,7 +496,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
     }
     auto patchMesh = GMANPatchMesh(type, points->data(), nu, uwrap, nv, vwrap, basis, pl);
     mesh = tessellatePatchMesh(patchMesh, {bicubicPatchCount(nu, uPeriodic, basis.getUStep()), uPeriodic},
-                               {bicubicPatchCount(nv, vPeriodic, basis.getVStep()), vPeriodic}, pl, attr, t);
+                               {bicubicPatchCount(nv, vPeriodic, basis.getVStep()), vPeriodic}, pl, attr, t,
+                               opt.getCoordinateSystems());
   }
   return mesh;
 };
@@ -508,63 +512,62 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSNuPatch(
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax,
                                                                 RtFloat tmax, GMANParameterList pl,
-                                                                GMANOptions const& /*opt*/, GMANAttributes const& attr,
+                                                                GMANOptions const& opt, GMANAttributes const& attr,
                                                                 GMANTransform const& t) {
   auto sphere = gman::make<GMANRaySphere>(radius, zmin, zmax, tmax, pl, t);
-  sphere->setAppearance(gman::appearanceOf(attr, t));
+  sphere->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return sphere;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCone(RtFloat height, RtFloat radius, RtFloat tmax,
-                                                              GMANParameterList pl, GMANOptions const& /*opt*/,
+                                                              GMANParameterList pl, GMANOptions const& opt,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto cone = gman::make<GMANRayCone>(height, radius, tmax, pl, t);
-  cone->setAppearance(gman::appearanceOf(attr, t));
+  cone->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return cone;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax,
                                                                   RtFloat tmax, GMANParameterList pl,
-                                                                  GMANOptions const& /*opt*/,
-                                                                  GMANAttributes const& attr, GMANTransform const& t) {
+                                                                  GMANOptions const& opt, GMANAttributes const& attr,
+                                                                  GMANTransform const& t) {
   auto cylinder = gman::make<GMANRayCylinder>(radius, zmin, zmax, tmax, pl, t);
-  cylinder->setAppearance(gman::appearanceOf(attr, t));
+  cylinder->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return cylinder;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax,
-                                                                     GMANParameterList pl, GMANOptions const& /*opt*/,
+                                                                     GMANParameterList pl, GMANOptions const& opt,
                                                                      GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
   auto hyperboloid = gman::make<GMANRayHyperboloid>(point1, point2, tmax, pl, t);
-  hyperboloid->setAppearance(gman::appearanceOf(attr, t));
+  hyperboloid->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return hyperboloid;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax,
                                                                     RtFloat tmax, GMANParameterList pl,
-                                                                    GMANOptions const& /*opt*/,
-                                                                    GMANAttributes const& attr,
+                                                                    GMANOptions const& opt, GMANAttributes const& attr,
                                                                     GMANTransform const& t) {
   auto paraboloid = gman::make<GMANRayParaboloid>(rmax, zmin, zmax, tmax, pl, t);
-  paraboloid->setAppearance(gman::appearanceOf(attr, t));
+  paraboloid->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return paraboloid;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax,
-                                                              GMANParameterList pl, GMANOptions const& /*opt*/,
+                                                              GMANParameterList pl, GMANOptions const& opt,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto disk = gman::make<GMANRayDisk>(height, radius, tmax, pl, t);
-  disk->setAppearance(gman::appearanceOf(attr, t));
+  disk->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return disk;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin,
                                                                RtFloat phimax, RtFloat tmax, GMANParameterList pl,
-                                                               GMANOptions const& /*opt*/, GMANAttributes const& attr,
+                                                               GMANOptions const& opt, GMANAttributes const& attr,
                                                                GMANTransform const& t) {
   auto torus = gman::make<GMANRayTorus>(majrad, minrad, phimin, phimax, tmax, pl, t);
-  torus->setAppearance(gman::appearanceOf(attr, t));
+  torus->setAppearance(gman::appearanceOf(attr, t, opt.getCoordinateSystems()));
   return torus;
 };
 
