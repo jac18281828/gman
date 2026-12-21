@@ -447,8 +447,6 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   forgetWarningsOnce();
   textures.clear();
 
-  // FIXME FIXME FIXME
-  // this order is messed up!!!
   auto ri = getOptions().getRasterInfo();
 
   if (auto const mode = displayModeNamed(getOptions().getDisplay().mode)) {
