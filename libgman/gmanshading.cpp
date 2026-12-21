@@ -155,8 +155,6 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
 
 namespace {
 
-// shade's and albedo's shared fill, so the two agree: every field but
-// occluder, tracer and indirect, which each caller binds for itself.
 void fillSpaces(GMANSurfaceEnv& env, ShadingSpaces const& spaces) {
   env.objectToCamera = spaces.objectToCamera;
   env.cameraToObject = spaces.cameraToObject;
@@ -164,6 +162,8 @@ void fillSpaces(GMANSurfaceEnv& env, ShadingSpaces const& spaces) {
   env.cameraToShader = spaces.cameraToShader;
 }
 
+// shade's and albedo's shared fill, so the two agree: every field but
+// occluder, tracer and indirect, which each caller binds for itself.
 GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   auto env = GMANSurfaceEnv();
   env.Cs = point.Cs.value_or(appearance.Cs);
