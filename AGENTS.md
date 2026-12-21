@@ -130,6 +130,9 @@ scans the tree.
   `.clang-format` encodes it.
 - Each production source and header includes the header that declares every
   name it uses and no header it does not use; `tidy-check` enforces it.
+- Forward declarations are forbidden, except to break an include cycle. Two stand by name:
+  `libgman/gmantiff.h`'s `struct tiff`, which keeps libtiff behind its seam, and
+  `renderers/radiosity/gmanradiositymesh.h`'s private nested types, which its source file defines.
 
 ## Tests
 gman has two kinds of test, unit and integration. Each test carries exactly
