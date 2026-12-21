@@ -2624,12 +2624,13 @@ set_tests_properties(zbufferwatertight_zbuffer PROPERTIES
   LABELS integration)
 
 # The z-buffer rasterizes its faces in batches and bands of sample rows: every batch of a 160,002-face frame is drawn,
-# and equal-depth faces composite in the order they are drawn. See tests/zbufferbands_test.cpp.
+# equal-depth faces composite in the order they are drawn, and a magnified sliver and a full-view surface read one
+# layer at every sample across every band. See tests/zbufferbands_test.cpp.
 add_executable(gman_zbufferbands zbufferbands_test.cpp)
 target_link_libraries(gman_zbufferbands PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_zbufferbands gman_matte gman_zbuffer)
 
-foreach(GMAN_ZBUFFERBANDS_FIXTURE batches cards)
+foreach(GMAN_ZBUFFERBANDS_FIXTURE batches cards magnified cover)
   set(GMAN_ZBUFFERBANDS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/zbufferbands-${GMAN_ZBUFFERBANDS_FIXTURE}-run")
   file(MAKE_DIRECTORY "${GMAN_ZBUFFERBANDS_WORKDIR}")
 

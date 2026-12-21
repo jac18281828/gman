@@ -1,0 +1,22 @@
+## A partly opaque triangle about 2e-5 world units across, magnified by "fov" 0.001 over a 200 by 200 frame at one
+## sample per pixel: raster vertices (106.9, 3.3), (61.2, 196.7) and (111.5, 196.7). Its edges are steep and cross
+## every 16-row band; it dices into 256 sliver facets, and every vertex lies inside the frame, so the frame clips no
+## facet. Every pixel at least 3 pixels inside the silhouette reads one layer, alpha 127, and every pixel at least 3
+## pixels outside reads the black background, alpha 0.
+## Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+Display "zbufferbands_magnified.tif" "file" "rgba"
+Format 200 200 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [0.001]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+AttributeBegin
+Color [0 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [3.01069296e-06 4.21933347e-05 0  -1.69296937e-05 -4.21933347e-05 0  5.0178216e-06 -4.21933347e-05 0]
+AttributeEnd
+WorldEnd

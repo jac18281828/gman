@@ -1080,6 +1080,24 @@ pixels from every card edge reads the front-to-back composite of the cards over 
 second table's blue replaces the first's red and each overlap in one plane swaps its front layer. Registered in
 `tests/zbufferbands_test.cpp`. Not third-party.
 
+## zbufferbands_magnified.rib
+
+A partly opaque triangle about 2e-5 world units across under `"fov" 0.001`, magnified over a 200 by 200 frame at one
+sample per pixel: raster vertices (106.9, 3.3), (61.2, 196.7) and (111.5, 196.7). Its edges are steep and cross every
+16-row band, it dices into 256 sliver facets and every vertex lies inside the frame, so the frame clips no facet. Every
+pixel at least 3 pixels inside the silhouette reads one layer, alpha 127, and every pixel at least 3 pixels outside
+reads the black background, alpha 0. A band that draws no facet, or draws a row twice, moves the pixels of that row.
+Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+
+## zbufferbands_cover.rib
+
+An opaque red quad at world z 5 and a partly opaque green quad at world z 0, both overrunning a 200 by 190 frame at 2
+by 2 samples per pixel under `"fov" 90`, so the frame's facets are clipped on their sides near its edge. The 380 sample
+rows make 24 bands, the last of 12 rows. Every one of the 38,000 pixels, the outermost included, reads one layer of
+green over red, (127.5, 127.5, 0, 255). Under the 1 by 1 box filter a pixel averages its own 4 samples, so one sample
+composited twice moves its pixel 16 counts and one missed moves it 32. Registered in `tests/zbufferbands_test.cpp`. Not
+third-party.
+
 ## exposure_direct.rib
 
 The floor scene of `tests/pathtracerscene.h` under one point light, with `Exposure 1.5 2.2`: the request under

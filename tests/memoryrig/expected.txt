@@ -209,6 +209,7 @@ vase_small.rib                                      pathtracer valgrind skip  # 
 wideframe.rib                                       pathtracer valgrind skip  # over 60 s: 1.61 CPU-s native, about 244 s
 zbufferbands_batches.rib                             pathtracer valgrind skip  # over 60 s: 1.57 CPU-s native, about 238 s
 zbufferbands_cards.rib                               pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 70 s
+zbufferbands_cover.rib                               pathtracer valgrind skip  # over 60 s: 1.96 CPU-s native, about 296 s
 arealight_sphere.rib                                radiosity valgrind skip  # over 60 s: 0.67 CPU-s native, about 103 s
 patch_bicubic.rib                                   radiosity valgrind skip  # over 60 s: 0.53 CPU-s native, about 82 s
 patch_bicubic_curved.rib                            radiosity valgrind skip  # over 60 s: 0.51 CPU-s native, about 79 s

@@ -1,0 +1,28 @@
+## A partly opaque quad over an opaque quad, both overrunning a 200 by 190 frame at 2 by 2 samples per pixel under
+## "fov" 90: a red opaque quad at world z 5 from -13 to 13 and a green quad, Opacity 0.5, at world z 0 with vertices
+## (-6.3, -6.1), (6.2, -6.4), (6.6, 6.3) and (-6.1, 6.7). The frame's 380 sample rows make 24 bands, the last of 12
+## rows, and a facet near the frame is clipped on its sides. Every one of the 38,000 pixels, the outermost included,
+## reads one layer of green over red, (127.5, 127.5, 0, 255): under the 1 by 1 box filter a pixel averages its own 4
+## samples, so one sample composited twice moves it 16 counts and one missed moves it 32.
+## Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+Display "zbufferbands_cover.tif" "file" "rgba"
+Format 200 190 1
+PixelSamples 2 2
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [90]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+AttributeBegin
+Color [1 0 0]
+Surface "matte"
+Polygon "P" [-13 -13 5  13 -13 5  13 13 5  -13 13 5]
+AttributeEnd
+AttributeBegin
+Color [0 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-6.3 -6.1 0  6.2 -6.4 0  6.6 6.3 0  -6.1 6.7 0]
+AttributeEnd
+WorldEnd

@@ -29,6 +29,10 @@
  *   cards      equal-depth cards composite in the order they are drawn: the first of two opaque faces at one depth
  *              wins, the first of two partly opaque faces lies in front, and a partly opaque face at an opaque
  *              face's depth never shows.
+ *   magnified  a triangle about 2e-5 world units across, magnified over 200 pixels and diced into steep slivers, reads
+ *              one layer inside and nothing outside across every band.
+ *   cover      a partly opaque surface over an opaque one, both overrunning a frame of 2 by 2 samples per pixel, reads
+ *              one layer over the opaque colour at every pixel.
  */
 
 #include <algorithm>
@@ -53,7 +57,7 @@ constexpr double kInset = 3.0;
 constexpr double kTolerance = 3.0;
 constexpr double kChannelMax = 255.0;
 constexpr double kCameraDistance = 5.0;
-constexpr char const* kSummary = "the z-buffer draws every batch and keeps the order of equal-depth faces";
+constexpr char const* kSummary = "the z-buffer composites every sample once across batches and bands";
 
 constexpr int kBatchesImageSize = 400;
 constexpr int kBatchesGridSide = 25;
@@ -69,6 +73,14 @@ constexpr int kMinPixelsClearOfDisks = 20000;
 
 constexpr int kCardsImageSize = 200;
 constexpr int kMinCardPixels = 20000;
+
+constexpr int kSliverImageSize = 200;
+constexpr int kMinSliverInside = 1000;
+constexpr int kMinSliverOutside = 10000;
+constexpr double kOneLayerAlpha = 127.5;
+
+constexpr std::uint32_t kCoverWidth = 200;
+constexpr std::uint32_t kCoverHeight = 190;
 
 struct Point {
   double x;
@@ -106,6 +118,8 @@ std::vector<Card> const kCards = {
     {0, {55, 35, 145, 125}, {255, 0, 255, 255}, 0.5},     {0, {55, 35, 145, 125}, {0, 255, 255, 255}, 0.5},
     {0, {100, 100, 190, 190}, {255, 255, 255, 255}, 0.5},
 };
+
+std::vector<Point> const kSliver = {{106.9, 3.3}, {61.2, 196.7}, {111.5, 196.7}};
 
 std::vector<Point> corners(Rect const& rect) {
   return {{rect.left, rect.top}, {rect.right, rect.top}, {rect.right, rect.bottom}, {rect.left, rect.bottom}};
@@ -307,6 +321,78 @@ void checkCards(GmanImage const& image) {
   check(found.misses == 0, "cards: equal-depth cards composite in the order they are drawn" + found.missesText());
 }
 
+struct SliverTally {
+  int inside = 0;
+  int outside = 0;
+  int doubled = 0;
+  int holes = 0;
+  int strays = 0;
+  int firstColumn = 0;
+  int firstRow = 0;
+
+  int misses() const { return doubled + holes + strays; }
+
+  std::string missesText() const {
+    if (misses() == 0) {
+      return "";
+    }
+    return ", but " + std::to_string(doubled) + " read two layers, " + std::to_string(holes) + " read none and " +
+           std::to_string(strays) + " outside read some, the first at " + pixelText(firstColumn, firstRow);
+  }
+};
+
+SliverTally sliverTally(GmanImage const& image, std::vector<Point> const& silhouette) {
+  auto found = SliverTally();
+  for (auto row = 0; row < kSliverImageSize; ++row) {
+    for (auto column = 0; column < kSliverImageSize; ++column) {
+      const auto distance = signedDistance(silhouette, centreOf(column, row));
+      if (std::abs(distance) < kInset) {
+        continue;
+      }
+      const auto alpha =
+          static_cast<double>(TIFFGetA(image.at(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row))));
+      const auto before = found.misses();
+      if (distance < 0.0) {
+        ++found.inside;
+        found.doubled += alpha > kOneLayerAlpha + kTolerance ? 1 : 0;
+        found.holes += alpha < kOneLayerAlpha - kTolerance ? 1 : 0;
+      } else {
+        ++found.outside;
+        found.strays += alpha > kTolerance ? 1 : 0;
+      }
+      if (before == 0 && found.misses() == 1) {
+        found.firstColumn = column;
+        found.firstRow = row;
+      }
+    }
+  }
+  return found;
+}
+
+void checkSliver(GmanImage const& image, std::vector<Point> const& silhouette, std::string const& label) {
+  const auto found = sliverTally(image, silhouette);
+  check(found.inside >= kMinSliverInside && found.outside >= kMinSliverOutside,
+        label + ": " + std::to_string(found.inside) + " pixels lie 3 pixels inside and " +
+            std::to_string(found.outside) + " lie 3 pixels outside");
+  check(found.misses() == 0,
+        label + ": every pixel well inside reads one layer and every pixel well outside none" + found.missesText());
+}
+
+void checkMagnified(GmanImage const& image) { checkSliver(image, kSliver, "magnified"); }
+
+void checkCover(GmanImage const& image) {
+  auto found = Tally();
+  for (auto row = std::uint32_t{0}; row < kCoverHeight; ++row) {
+    for (auto column = std::uint32_t{0}; column < kCoverWidth; ++column) {
+      found.record(reads(image.at(column, row), kOneGreenLayerOverRed), static_cast<int>(column),
+                   static_cast<int>(row));
+    }
+  }
+  check(found.inspected == static_cast<int>(kCoverWidth * kCoverHeight),
+        "cover: " + std::to_string(found.inspected) + " pixels inspected");
+  check(found.misses == 0, "cover: every pixel reads one layer over the opaque surface" + found.missesText());
+}
+
 struct Fixture {
   std::string name;
   std::uint32_t width;
@@ -317,13 +403,15 @@ struct Fixture {
 std::vector<Fixture> const kFixtures = {
     {"batches", kBatchesImageSize, kBatchesImageSize, checkBatches},
     {"cards", kCardsImageSize, kCardsImageSize, checkCards},
+    {"magnified", kSliverImageSize, kSliverImageSize, checkMagnified},
+    {"cover", kCoverWidth, kCoverHeight, checkCover},
 };
 
 } // namespace
 
 int main(int argc, char* argv[]) {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir> <batches|cards>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <gman-binary> <tests/rib-dir> <batches|cards|magnified|cover>\n", argv[0]);
     return 2;
   }
   const auto gman = std::string(argv[1]);
