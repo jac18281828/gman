@@ -69,9 +69,9 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return GMANColor(0.0f, 0.0f, 0.0f); }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto closure = gman::BSDF(se.N);
-    closure.addGGX(GMANColor(0.9f, 0.9f, 0.9f), 0.02f);
-    return closure;
+    auto builder = gman::BSDFBuilder(se.N);
+    builder.addGGX(GMANColor(0.9f, 0.9f, 0.9f), 0.02f);
+    return builder.build();
   }
 };
 

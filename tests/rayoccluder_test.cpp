@@ -91,9 +91,9 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const&) const override { return GMANColor(0.0f, 0.0f, 0.0f); }
   GMANColor computeOi(GMANSurfaceEnv const&) const override { return kShaderOpacity; }
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto closure = gman::BSDF(GMANVector(se.N.getX(), se.N.getY(), se.N.getZ()));
-    closure.addDielectric(kShaderWeight, kIndex);
-    return closure;
+    auto builder = gman::BSDFBuilder(GMANVector(se.N.getX(), se.N.getY(), se.N.getZ()));
+    builder.addDielectric(kShaderWeight, kIndex);
+    return builder.build();
   }
 };
 

@@ -166,16 +166,16 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF singleGgx(GMANVector const& normal, GMANColor const& weight, RtFloat alpha) {
-  auto bsdf = gman::BSDF(normal);
-  bsdf.addGGX(weight, alpha);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(normal);
+  builder.addGGX(weight, alpha);
+  return builder.build();
 }
 
 gman::BSDF twoLobe() {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addLambert(kR1);
-  bsdf.addGGX(kR2, kTwoLobeAlpha);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addLambert(kR1);
+  builder.addGGX(kR2, kTwoLobeAlpha);
+  return builder.build();
 }
 
 std::string woName(std::size_t woIndex) {

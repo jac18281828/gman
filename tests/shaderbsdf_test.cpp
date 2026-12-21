@@ -117,10 +117,10 @@ public:
   GMANColor computeOi(GMANSurfaceEnv const&) const override { return kBlack; }
 
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto closure = gman::BSDF(se.N);
-    closure.addLambert(first);
-    closure.addLambert(second);
-    return closure;
+    auto builder = gman::BSDFBuilder(se.N);
+    builder.addLambert(first);
+    builder.addLambert(second);
+    return builder.build();
   }
 
 private:
@@ -213,7 +213,7 @@ bool vectorNear(GMANVector const& a, GMANVector const& b, double tol) {
 
 // The roughness-to-alpha mapping, the test's own copy of the one
 // include/gmanshaderparams.h defines: 0 for r <= 0 or NaN, which
-// BSDF::addGGX raises to kMinGGXAlpha.
+// BSDFBuilder::addGGX raises to kMinGGXAlpha.
 RtFloat alphaFromRoughness(RtFloat roughness) {
   if (!(roughness > 0.0f)) {
     return 0.0f;

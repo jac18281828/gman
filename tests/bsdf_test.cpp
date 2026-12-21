@@ -173,16 +173,16 @@ bool enoughSuccesses(std::uint32_t successes, std::uint32_t draws) {
 }
 
 gman::BSDF singleLobe(GMANVector const& normal, GMANColor const& weight) {
-  auto bsdf = gman::BSDF(normal);
-  bsdf.addLambert(weight);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(normal);
+  builder.addLambert(weight);
+  return builder.build();
 }
 
 gman::BSDF twoLobe() {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addLambert(kR1);
-  bsdf.addLambert(kR2);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addLambert(kR1);
+  builder.addLambert(kR2);
+  return builder.build();
 }
 
 std::string woName(std::size_t woIndex) {
@@ -463,7 +463,7 @@ void checkClampFailuresCapacity() {
             colorExactly(clamped.lobe(0).weight, kOutOfRangeClamped),
         "addLambert((1.4, 0.2, -0.3)) yields one lambert lobe of weight exactly (1, 0.2, 0)");
 
-  const auto empty = gman::BSDF(n0());
+  const auto empty = gman::BSDFBuilder(n0()).build();
   check(colorExactly(empty.rhoD(), kBlack), "an empty closure's rhoD is black");
   check(colorExactly(empty.eval(wo, wo), kBlack), "an empty closure's eval is black");
   check(empty.pdf(wo, wo) == 0.0f, "an empty closure's pdf is 0");
@@ -477,32 +477,32 @@ void checkClampFailuresCapacity() {
   check(everyDrawFails(grazing, kTangentWo, kDimFailedDraws + 4u),
         "wo in the tangent plane answers pdf 0 from 256 draws");
 
-  auto full = gman::BSDF(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   auto addsOk = true;
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
-      full.addLambert(kR);
+      fullBuilder.addLambert(kR);
     } catch (GMANError const&) {
       addsOk = false;
     }
   }
-  check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls to addLambert succeed");
+  check(addsOk && fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls to addLambert succeed");
 
   auto threwLimit = false;
   try {
-    full.addLambert(kR);
+    fullBuilder.addLambert(kR);
   } catch (GMANError const& e) {
     threwLimit = e.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "addLambert past kMaxLobes throws GMANError with code RIE_LIMIT");
-  check(full.lobeCount() == gman::BSDF::kMaxLobes, "a refused addLambert leaves lobeCount at kMaxLobes");
+  check(fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes, "a refused addLambert leaves lobeCount at kMaxLobes");
 }
 
 // Building a full closure and calling eval, pdf and sample make no heap
 // allocation. The counter is first shown to see libgman's own: a refused
 // addLambert builds its GMANError's message there.
 void checkNoAllocation() {
-  auto full = gman::BSDF(n0());
+  auto full = gman::BSDFBuilder(n0());
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     full.addLambert(kR);
   }
@@ -526,10 +526,11 @@ void checkNoAllocation() {
   auto sink = 0.0;
   const auto before = raybvhAllocationCount();
   {
-    auto bsdf = gman::BSDF(normal);
+    auto builder = gman::BSDFBuilder(normal);
     for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-      bsdf.addLambert(kR);
+      builder.addLambert(kR);
     }
+    const auto bsdf = builder.build();
     for (auto i = 0; i < kNoAllocCalls; ++i) {
       sink += bsdf.eval(wo, wi).getRed();
     }

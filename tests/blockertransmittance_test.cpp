@@ -86,9 +86,9 @@ public:
     if (nanNormal) {
       normal = GMANVector(kNaN, kNaN, kNaN);
     }
-    auto closure = gman::BSDF(normal);
-    closure.addDielectric(weight, kIndex);
-    return closure;
+    auto builder = gman::BSDFBuilder(normal);
+    builder.addDielectric(weight, kIndex);
+    return builder.build();
   }
 
 private:
@@ -189,8 +189,9 @@ void testClampCoverageMapsInfinities() {
 
 void testNonFiniteTransmittanceBlocks() {
   const auto weight = GMANColor(1.0f, 1.0f, 1.0f);
-  auto setup = gman::BSDF(GMANVector(kNaN, kNaN, kNaN));
-  setup.addDielectric(weight, kIndex);
+  auto setupBuilder = gman::BSDFBuilder(GMANVector(kNaN, kNaN, kNaN));
+  setupBuilder.addDielectric(weight, kIndex);
+  const auto setup = setupBuilder.build();
   const auto unguarded = setup.shadowTransmittance(GMANVector(1.0f, 0.0f, 0.0f));
   check(!std::isfinite(unguarded.getRed()) && !std::isfinite(unguarded.getGreen()) &&
             !std::isfinite(unguarded.getBlue()),

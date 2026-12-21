@@ -93,8 +93,9 @@ translucenttest::ChannelMean scaled(translucenttest::ChannelMean const& mean, do
 }
 
 translucenttest::ChannelMean pathTracerFront() {
-  auto unitGgx = gman::BSDF(GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ)));
-  unitGgx.addGGX(GMANColor(1.0f, 1.0f, 1.0f), kGgxAlpha);
+  auto unitGgxBuilder = gman::BSDFBuilder(GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ)));
+  unitGgxBuilder.addGGX(GMANColor(1.0f, 1.0f, 1.0f), kGgxAlpha);
+  const auto unitGgx = unitGgxBuilder.build();
   const auto wo = GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ));
   const auto wi = GMANVector(0.0f, static_cast<RtFloat>(kLightY), static_cast<RtFloat>(kLightZ));
   const auto g = static_cast<double>(unitGgx.eval(wo, wi).getRed());

@@ -153,10 +153,10 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override { return se.Cs; }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto closure = gman::BSDF(kShaderNormal);
-    closure.addLambert(se.Cs);
-    closure.addCoat(kTint, kAlpha, kEta);
-    return closure;
+    auto builder = gman::BSDFBuilder(kShaderNormal);
+    builder.addLambert(se.Cs);
+    builder.addCoat(kTint, kAlpha, kEta);
+    return builder.build();
   }
 };
 

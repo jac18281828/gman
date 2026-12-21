@@ -241,29 +241,29 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF buildMirror(GMANColor const& weight) {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addMirror(weight);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addMirror(weight);
+  return builder.build();
 }
 
 gman::BSDF buildDielectric(GMANColor const& weight, RtFloat eta) {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addDielectric(weight, eta);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addDielectric(weight, eta);
+  return builder.build();
 }
 
 gman::BSDF buildDielectricPair(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addDielectric(reflectWeight, transmitWeight, eta);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addDielectric(reflectWeight, transmitWeight, eta);
+  return builder.build();
 }
 
 gman::BSDF buildMixture() {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addLambert(kMixtureLambert);
-  bsdf.addMirror(kMixtureMirror);
-  bsdf.addDielectric(kMixtureDielectric, kEta);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addLambert(kMixtureLambert);
+  builder.addMirror(kMixtureMirror);
+  builder.addDielectric(kMixtureDielectric, kEta);
+  return builder.build();
 }
 
 // ---- A double-precision vector and Fresnel/Snell reference, the test's
@@ -923,25 +923,29 @@ void checkMixture() {
 // ---- Clamps, eta, capacity and failed draws. ----
 
 void checkClampsEtaCapacityFailedDraws() {
-  auto mirrorClosure = gman::BSDF(n0());
-  mirrorClosure.addMirror(kOutOfRangeWeight);
+  auto mirrorClosureBuilder = gman::BSDFBuilder(n0());
+  mirrorClosureBuilder.addMirror(kOutOfRangeWeight);
+  const auto mirrorClosure = mirrorClosureBuilder.build();
   check(mirrorClosure.lobeCount() == 1 && mirrorClosure.lobe(0).kind == gman::LobeKind::mirror &&
             colorExactly(mirrorClosure.lobe(0).weight, kOutOfRangeClamped) && mirrorClosure.lobe(0).alpha == 0.0f &&
             mirrorClosure.lobe(0).eta == 0.0f,
         "addMirror((1.4, 0.2, -0.3)) yields weight exactly (1, 0.2, 0), alpha 0 and eta 0");
 
-  auto dielectricClosure = gman::BSDF(n0());
-  dielectricClosure.addDielectric(kOutOfRangeWeight, kEta);
+  auto dielectricClosureBuilder = gman::BSDFBuilder(n0());
+  dielectricClosureBuilder.addDielectric(kOutOfRangeWeight, kEta);
+  const auto dielectricClosure = dielectricClosureBuilder.build();
   check(dielectricClosure.lobeCount() == 1 && dielectricClosure.lobe(0).kind == gman::LobeKind::dielectric &&
             colorExactly(dielectricClosure.lobe(0).weight, kOutOfRangeClamped) &&
             dielectricClosure.lobe(0).alpha == 0.0f && dielectricClosure.lobe(0).eta == kEta,
         "addDielectric((1.4, 0.2, -0.3), 1.5) yields weight exactly (1, 0.2, 0), alpha 0 and eta exactly 1.5");
 
   const auto nan = std::nanf("");
-  auto mirrorNaN = gman::BSDF(n0());
-  mirrorNaN.addMirror(GMANColor(nan, 0.2f, -0.3f));
-  auto dielectricNaN = gman::BSDF(n0());
-  dielectricNaN.addDielectric(GMANColor(nan, 0.2f, -0.3f), kEta);
+  auto mirrorNaNBuilder = gman::BSDFBuilder(n0());
+  mirrorNaNBuilder.addMirror(GMANColor(nan, 0.2f, -0.3f));
+  const auto mirrorNaN = mirrorNaNBuilder.build();
+  auto dielectricNaNBuilder = gman::BSDFBuilder(n0());
+  dielectricNaNBuilder.addDielectric(GMANColor(nan, 0.2f, -0.3f), kEta);
+  const auto dielectricNaN = dielectricNaNBuilder.build();
   check(mirrorNaN.lobe(0).weight.getRed() == 0.0f && dielectricNaN.lobe(0).weight.getRed() == 0.0f,
         "a NaN weight channel stores 0 in both addMirror and addDielectric");
 
@@ -955,8 +959,9 @@ void checkClampsEtaCapacityFailedDraws() {
   };
   auto etaOk = true;
   for (auto const& c : etaCases) {
-    auto closure = gman::BSDF(n0());
-    closure.addDielectric(kWhite, c.input);
+    auto closureBuilder = gman::BSDFBuilder(n0());
+    closureBuilder.addDielectric(kWhite, c.input);
+    const auto closure = closureBuilder.build();
     etaOk = etaOk && closure.lobe(0).eta == c.expected;
   }
   check(etaOk, "eta of NaN, 0 and -1 store exactly 1; 1e-3 stores exactly 0.01; 1e3 and infinity store exactly 100");
@@ -977,13 +982,15 @@ void checkClampsEtaCapacityFailedDraws() {
   check(pdfOneOk, "at eta 1 and the 60-degree wo, every draw's pdf is 1 within 1e-6");
   check(cOk, "at eta 1 and the 60-degree wo, every draw's c is the weight within 1e-5 relative");
 
-  auto lambertOnly = gman::BSDF(n0());
-  lambertOnly.addLambert(kR);
-  auto ggxOnly = gman::BSDF(n0());
-  ggxOnly.addGGX(kR, 0.3f);
+  auto lambertOnlyBuilder = gman::BSDFBuilder(n0());
+  lambertOnlyBuilder.addLambert(kR);
+  const auto lambertOnly = lambertOnlyBuilder.build();
+  auto ggxOnlyBuilder = gman::BSDFBuilder(n0());
+  ggxOnlyBuilder.addGGX(kR, 0.3f);
+  const auto ggxOnly = ggxOnlyBuilder.build();
   check(lambertOnly.lobe(0).eta == 0.0f && ggxOnly.lobe(0).eta == 0.0f, "a lambert and a ggx lobe each read eta 0");
 
-  auto full = gman::BSDF(n0());
+  auto full = gman::BSDFBuilder(n0());
   auto addsOk = true;
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
@@ -1005,7 +1012,7 @@ void checkClampsEtaCapacityFailedDraws() {
       addsOk = false;
     }
   }
-  check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing all four adders succeed");
+  check(addsOk && full.build().lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing all four adders succeed");
 
   auto mirrorThrew = false;
   auto dielectricThrew = false;
@@ -1019,14 +1026,16 @@ void checkClampsEtaCapacityFailedDraws() {
   } catch (GMANError const& e) {
     dielectricThrew = e.getCode() == RIE_LIMIT;
   }
-  check(mirrorThrew && dielectricThrew && full.lobeCount() == gman::BSDF::kMaxLobes,
+  check(mirrorThrew && dielectricThrew && full.build().lobeCount() == gman::BSDF::kMaxLobes,
         "one more addMirror and one more addDielectric each throw GMANError RIE_LIMIT, and lobeCount stays "
         "kMaxLobes");
 
-  auto tangentMirror = gman::BSDF(kAxisNormal);
-  tangentMirror.addMirror(kR);
-  auto tangentDielectric = gman::BSDF(kAxisNormal);
-  tangentDielectric.addDielectric(kWhite, kEta);
+  auto tangentMirrorBuilder = gman::BSDFBuilder(kAxisNormal);
+  tangentMirrorBuilder.addMirror(kR);
+  const auto tangentMirror = tangentMirrorBuilder.build();
+  auto tangentDielectricBuilder = gman::BSDFBuilder(kAxisNormal);
+  tangentDielectricBuilder.addDielectric(kWhite, kEta);
+  const auto tangentDielectric = tangentDielectricBuilder.build();
   auto mirrorZero = true;
   auto dielectricZero = true;
   for (auto i = std::uint32_t{0}; i < kTangentDraws; ++i) {
@@ -1072,15 +1081,17 @@ void checkShadowTransmittance() {
   check(colorNearAbs(indexMatched.shadowTransmittance(woAt(60.0)), kWhite, kShadowTightTol),
         "shadow: a dielectric of eta 1 answers white within 1e-6");
 
-  auto axisWhite = gman::BSDF(kAxisNormal);
-  axisWhite.addDielectric(kWhite, kEta);
+  auto axisWhiteBuilder = gman::BSDFBuilder(kAxisNormal);
+  axisWhiteBuilder.addDielectric(kWhite, kEta);
+  const auto axisWhite = axisWhiteBuilder.build();
   check(colorExactly(axisWhite.shadowTransmittance(kTangentWo), kBlack),
         "shadow: at normal (0, 0, 1) with w = (1, 0, 0), a white dielectric answers black exactly");
 
-  auto noDielectric = gman::BSDF(n0());
-  noDielectric.addLambert(kR);
-  noDielectric.addGGX(kR, 0.3f);
-  noDielectric.addMirror(kR);
+  auto noDielectricBuilder = gman::BSDFBuilder(n0());
+  noDielectricBuilder.addLambert(kR);
+  noDielectricBuilder.addGGX(kR, 0.3f);
+  noDielectricBuilder.addMirror(kR);
+  const auto noDielectric = noDielectricBuilder.build();
   check(colorExactly(noDielectric.shadowTransmittance(woAt(0.0)), kBlack),
         "shadow: a closure of lambert, ggx and mirror lobes answers black exactly");
 
@@ -1096,9 +1107,10 @@ void checkShadowTransmittance() {
           "shadow: the mixture answers 0.6 * (1 - F_air) within 1e-5 at " + angleName(angle));
   }
 
-  auto twoDielectric = gman::BSDF(n0());
-  twoDielectric.addDielectric(GMANColor(0.5f, 0.5f, 0.5f), kEta);
-  twoDielectric.addDielectric(GMANColor(0.3f, 0.3f, 0.3f), kEta);
+  auto twoDielectricBuilder = gman::BSDFBuilder(n0());
+  twoDielectricBuilder.addDielectric(GMANColor(0.5f, 0.5f, 0.5f), kEta);
+  twoDielectricBuilder.addDielectric(GMANColor(0.3f, 0.3f, 0.3f), kEta);
+  const auto twoDielectric = twoDielectricBuilder.build();
   const auto w60 = woAt(60.0);
   const auto expectedTwo = 0.8 * (1.0 - fAir(w60));
   check(colorNearAbs(twoDielectric.shadowTransmittance(w60),
@@ -1129,21 +1141,23 @@ RtFloat gridU1(std::uint32_t index, std::uint32_t steps) {
   return (static_cast<RtFloat>(index) + 0.5f) / static_cast<RtFloat>(steps);
 }
 
-gman::BSDF buildForwardClosure() {
-  auto closure = gman::BSDF(n0());
-  closure.addLambert(kMixtureLambert);
-  closure.addGGX(kR, 0.3f);
-  return closure;
+gman::BSDFBuilder buildForwardBuilder() {
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addLambert(kMixtureLambert);
+  builder.addGGX(kR, 0.3f);
+  return builder;
 }
 
 // addDielectric(weight, eta) is addDielectric(weight, weight, eta): the two
 // closures answer eval, pdf, sample and shadowTransmittance bit for bit over
 // a grid of wo, u1 and u2.
 void checkOneWeightForwards() {
-  auto oneWeight = buildForwardClosure();
-  oneWeight.addDielectric(kR, kEta);
-  auto twoWeights = buildForwardClosure();
-  twoWeights.addDielectric(kR, kR, kEta);
+  auto oneWeightBuilder = buildForwardBuilder();
+  oneWeightBuilder.addDielectric(kR, kEta);
+  const auto oneWeight = oneWeightBuilder.build();
+  auto twoWeightsBuilder = buildForwardBuilder();
+  twoWeightsBuilder.addDielectric(kR, kR, kEta);
+  const auto twoWeights = twoWeightsBuilder.build();
 
   auto samplesOk = true;
   auto evalOk = true;
@@ -1286,9 +1300,10 @@ void checkUnequalWeightsUnbiased() {
   check(aloneOk, "unequal weights alone: each branch's mean of f * |cos(theta_i)| / pdf over a regular u1 grid "
                  "equals its coefficient at 8 wo");
 
-  auto mixture = gman::BSDF(n0());
-  mixture.addLambert(kMixtureLambert);
-  mixture.addDielectric(kReflectWeight, kTransmitWeight, kEta);
+  auto mixtureBuilder = gman::BSDFBuilder(n0());
+  mixtureBuilder.addLambert(kMixtureLambert);
+  mixtureBuilder.addDielectric(kReflectWeight, kTransmitWeight, kEta);
+  const auto mixture = mixtureBuilder.build();
   const auto dielectricShare = 0.5 * (kReflectWeightMean + kTransmitWeightMean);
   const auto pick = dielectricShare / (kMixtureLambertMean + dielectricShare);
   auto mixtureOk = true;
@@ -1319,9 +1334,10 @@ void checkBothBranchesBlack() {
   check(aloneFails, "both dielectric weights black: every draw of the lone lobe fails at 8 wo");
   check(shadowBlack, "both dielectric weights black: shadowTransmittance is black exactly");
 
-  auto mixture = gman::BSDF(n0());
-  mixture.addLambert(kMixtureLambert);
-  mixture.addDielectric(kBlack, kBlack, kEta);
+  auto mixtureBuilder = gman::BSDFBuilder(n0());
+  mixtureBuilder.addLambert(kMixtureLambert);
+  mixtureBuilder.addDielectric(kBlack, kBlack, kEta);
+  const auto mixture = mixtureBuilder.build();
   auto lambertOnly = true;
   for (auto i = std::uint32_t{0}; i < kBranchDraws; ++i) {
     const auto s = mixture.sample(woAt(60.0), gridU1(i, kBranchDraws), kFixedU2);
@@ -1334,40 +1350,45 @@ void checkBothBranchesBlack() {
 // addLambert's reflectance does, the one-weight overload copies weight, and
 // the capacity throw is addDielectric's own.
 void checkLobeTransmitWeight() {
-  auto lambert = gman::BSDF(n0());
-  lambert.addLambert(kR);
-  auto ggx = gman::BSDF(n0());
-  ggx.addGGX(kR, 0.3f);
-  auto mirror = gman::BSDF(n0());
-  mirror.addMirror(kR);
+  auto lambertBuilder = gman::BSDFBuilder(n0());
+  lambertBuilder.addLambert(kR);
+  const auto lambert = lambertBuilder.build();
+  auto ggxBuilder = gman::BSDFBuilder(n0());
+  ggxBuilder.addGGX(kR, 0.3f);
+  const auto ggx = ggxBuilder.build();
+  auto mirrorBuilder = gman::BSDFBuilder(n0());
+  mirrorBuilder.addMirror(kR);
+  const auto mirror = mirrorBuilder.build();
   check(colorExactly(lambert.lobe(0).transmitWeight, kBlack) && colorExactly(ggx.lobe(0).transmitWeight, kBlack) &&
             colorExactly(mirror.lobe(0).transmitWeight, kBlack),
         "a lambert, a ggx and a mirror lobe each store transmitWeight black");
 
   const auto nan = std::nanf("");
-  auto pair = gman::BSDF(n0());
-  pair.addDielectric(kOutOfRangeWeight, GMANColor(0.3f, nan, 2.0f), 1e3f);
+  auto pairBuilder = gman::BSDFBuilder(n0());
+  pairBuilder.addDielectric(kOutOfRangeWeight, GMANColor(0.3f, nan, 2.0f), 1e3f);
+  const auto pair = pairBuilder.build();
   check(colorExactly(pair.lobe(0).weight, kOutOfRangeClamped) &&
             colorExactly(pair.lobe(0).transmitWeight, GMANColor(0.3f, 0.0f, 1.0f)) && pair.lobe(0).eta == 100.0f,
         "addDielectric clamps each weight as addLambert does and eta to 100: (1.4, 0.2, -0.3) stores (1, 0.2, 0) and "
         "(0.3, NaN, 2) stores (0.3, 0, 1)");
 
-  auto single = gman::BSDF(n0());
-  single.addDielectric(kOutOfRangeWeight, kEta);
+  auto singleBuilder = gman::BSDFBuilder(n0());
+  singleBuilder.addDielectric(kOutOfRangeWeight, kEta);
+  const auto single = singleBuilder.build();
   check(colorExactly(single.lobe(0).weight, single.lobe(0).transmitWeight),
         "addDielectric(weight, eta) stores transmitWeight equal to weight");
 
-  auto full = gman::BSDF(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-    full.addDielectric(kReflectWeight, kTransmitWeight, kEta);
+    fullBuilder.addDielectric(kReflectWeight, kTransmitWeight, kEta);
   }
   auto threw = false;
   try {
-    full.addDielectric(kReflectWeight, kTransmitWeight, kEta);
+    fullBuilder.addDielectric(kReflectWeight, kTransmitWeight, kEta);
   } catch (GMANError const& e) {
     threw = e.getCode() == RIE_LIMIT;
   }
-  check(threw && full.lobeCount() == gman::BSDF::kMaxLobes,
+  check(threw && fullBuilder.build().lobeCount() == gman::BSDF::kMaxLobes,
         "one more addDielectric(reflectWeight, transmitWeight, eta) throws GMANError RIE_LIMIT, and lobeCount stays "
         "kMaxLobes");
 }
@@ -1384,23 +1405,24 @@ void checkDielectricWeights() {
 // ---- No allocation. ----
 
 void checkNoAllocation() {
-  auto full = gman::BSDF(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     switch (i % 4) {
     case 0:
-      full.addLambert(kR);
+      fullBuilder.addLambert(kR);
       break;
     case 1:
-      full.addGGX(kR, 0.3f);
+      fullBuilder.addGGX(kR, 0.3f);
       break;
     case 2:
-      full.addMirror(kR);
+      fullBuilder.addMirror(kR);
       break;
     default:
-      full.addDielectric(kWhite, kEta);
+      fullBuilder.addDielectric(kWhite, kEta);
       break;
     }
   }
+  const auto full = fullBuilder.build();
 
   const auto wo = woAt(60.0);
   const auto wi = woAt(0.0);

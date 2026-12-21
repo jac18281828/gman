@@ -150,16 +150,16 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
 }
 
 gman::BSDF singleGgx(GMANVector const& normal, GMANColor const& weight, RtFloat alpha) {
-  auto bsdf = gman::BSDF(normal);
-  bsdf.addGGX(weight, alpha);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(normal);
+  builder.addGGX(weight, alpha);
+  return builder.build();
 }
 
 gman::BSDF twoLobe() {
-  auto bsdf = gman::BSDF(n0());
-  bsdf.addLambert(kR1);
-  bsdf.addGGX(kR2, kTwoLobeAlpha);
-  return bsdf;
+  auto builder = gman::BSDFBuilder(n0());
+  builder.addLambert(kR1);
+  builder.addGGX(kR2, kTwoLobeAlpha);
+  return builder.build();
 }
 
 std::string woName(std::size_t woIndex) {
@@ -373,11 +373,12 @@ void checkClampsAndCapacity() {
   }
   check(finiteOk, "at kMinGGXAlpha, sample, eval and pdf are all finite over 2^12 draws and directions per wo");
 
-  auto lambertOnly = gman::BSDF(n0());
-  lambertOnly.addLambert(kR);
+  auto lambertOnlyBuilder = gman::BSDFBuilder(n0());
+  lambertOnlyBuilder.addLambert(kR);
+  const auto lambertOnly = lambertOnlyBuilder.build();
   check(lambertOnly.lobe(0).alpha == 0.0f, "a lambert lobe's alpha reads 0");
 
-  auto full = gman::BSDF(n0());
+  auto full = gman::BSDFBuilder(n0());
   auto addsOk = true;
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     try {
@@ -390,7 +391,8 @@ void checkClampsAndCapacity() {
       addsOk = false;
     }
   }
-  check(addsOk && full.lobeCount() == gman::BSDF::kMaxLobes, "kMaxLobes calls mixing addLambert and addGGX succeed");
+  check(addsOk && full.build().lobeCount() == gman::BSDF::kMaxLobes,
+        "kMaxLobes calls mixing addLambert and addGGX succeed");
 
   auto threwLimit = false;
   try {
@@ -399,19 +401,20 @@ void checkClampsAndCapacity() {
     threwLimit = e.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "addGGX past kMaxLobes throws GMANError with code RIE_LIMIT");
-  check(full.lobeCount() == gman::BSDF::kMaxLobes, "a refused addGGX leaves lobeCount at kMaxLobes");
+  check(full.build().lobeCount() == gman::BSDF::kMaxLobes, "a refused addGGX leaves lobeCount at kMaxLobes");
 }
 
 // No heap allocation.
 void checkNoAllocation() {
-  auto full = gman::BSDF(n0());
+  auto fullBuilder = gman::BSDFBuilder(n0());
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     if (i % 2 == 0) {
-      full.addLambert(kR);
+      fullBuilder.addLambert(kR);
     } else {
-      full.addGGX(kR, kReferenceAlpha);
+      fullBuilder.addGGX(kR, kReferenceAlpha);
     }
   }
+  const auto full = fullBuilder.build();
 
   const auto wo = woAt(kWoAnglesDegrees[1]);
   const auto wi = woAt(kWoAnglesDegrees[0]);

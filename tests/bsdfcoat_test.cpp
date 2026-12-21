@@ -170,15 +170,15 @@ double fresnelFacing(double eta) {
 }
 
 gman::BSDF unitGgx(RtFloat alpha) {
-  auto closure = gman::BSDF(kNormal);
-  closure.addGGX(kWhite, alpha);
-  return closure;
+  auto builder = gman::BSDFBuilder(kNormal);
+  builder.addGGX(kWhite, alpha);
+  return builder.build();
 }
 
 gman::BSDF coatOnly(GMANColor const& tint, RtFloat alpha, RtFloat eta) {
-  auto closure = gman::BSDF(kNormal);
-  closure.addCoat(tint, alpha, eta);
-  return closure;
+  auto builder = gman::BSDFBuilder(kNormal);
+  builder.addCoat(tint, alpha, eta);
+  return builder.build();
 }
 
 // The test directions for a wo at woDegrees: its mirror direction and three away from it.
@@ -238,10 +238,11 @@ void checkLayering() {
                                    static_cast<RtFloat>(1.0 - kTint.getBlue() * fresnel));
     const auto reference = coatOnly(kTint, kCoatAlpha, kCoatEta);
 
-    auto layered = gman::BSDF(kNormal);
-    layered.addLambert(kRho);
-    layered.addDiffuseTransmission(kTransmittance);
-    layered.addCoat(kTint, kCoatAlpha, kCoatEta);
+    auto layeredBuilder = gman::BSDFBuilder(kNormal);
+    layeredBuilder.addLambert(kRho);
+    layeredBuilder.addDiffuseTransmission(kTransmittance);
+    layeredBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+    const auto layered = layeredBuilder.build();
     const auto lambertPart = layered.eval(wo, wiSame) - reference.eval(wo, wiSame);
     const auto expectedLambert = beneath * kRho * std::numbers::inv_pi_v<RtFloat>;
     check(colorNearRel(lambertPart, expectedLambert, kEvalTolerance),
@@ -253,9 +254,10 @@ void checkLayering() {
           "C2: a diffuse transmission lobe beneath a coat evaluates (1 - tint * F) * t / pi on the far side " +
               where(angle));
 
-    auto above = gman::BSDF(kNormal);
-    above.addCoat(kTint, kCoatAlpha, kCoatEta);
-    above.addLambert(kRho);
+    auto aboveBuilder = gman::BSDFBuilder(kNormal);
+    aboveBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+    aboveBuilder.addLambert(kRho);
+    const auto above = aboveBuilder.build();
     const auto afterPart = above.eval(wo, wiSame) - reference.eval(wo, wiSame);
     check(colorNearRel(afterPart, kRho * std::numbers::inv_pi_v<RtFloat>, kEvalTolerance),
           "C2: a Lambert lobe added after a coat evaluates rho / pi " + where(angle));
@@ -295,9 +297,10 @@ void checkAlbedo() {
       const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
       const auto label = std::format("alpha {} {}", alpha, where(angle));
 
-      auto coated = gman::BSDF(kNormal);
-      coated.addLambert(kWhite);
-      coated.addCoat(kWhite, alpha, kCoatEta);
+      auto coatedBuilder = gman::BSDFBuilder(kNormal);
+      coatedBuilder.addLambert(kWhite);
+      coatedBuilder.addCoat(kWhite, alpha, kCoatEta);
+      const auto coated = coatedBuilder.build();
       const auto coatedAlbedo = albedoBySampling(coated, wo, kDimCoatedAlbedo + slot);
       const auto ggxAlbedo = albedoBySampling(unitGgx(alpha), wo, kDimUnitGgxAlbedo + slot);
       check(atMostOne(coatedAlbedo),
@@ -308,10 +311,11 @@ void checkAlbedo() {
       checkNear(coatedAlbedo.mean, expected, sigma, kAlbedoFloor,
                 std::format("C3: Lambert(1) under coat(1) returns F * E + (1 - F) = {:.4f}, {}", expected, label));
 
-      auto layered = gman::BSDF(kNormal);
-      layered.addLambert(kHalf);
-      layered.addDiffuseTransmission(kHalf);
-      layered.addCoat(kWhite, alpha, kCoatEta);
+      auto layeredBuilder = gman::BSDFBuilder(kNormal);
+      layeredBuilder.addLambert(kHalf);
+      layeredBuilder.addDiffuseTransmission(kHalf);
+      layeredBuilder.addCoat(kWhite, alpha, kCoatEta);
+      const auto layered = layeredBuilder.build();
       const auto layeredAlbedo = albedoBySampling(layered, wo, kDimLayeredAlbedo + slot);
       check(atMostOne(layeredAlbedo),
             std::format("C3: Lambert(0.5) and diffuse transmission(0.5) under coat(1) return {:.4f}, at most 1 within "
@@ -324,10 +328,11 @@ void checkAlbedo() {
 }
 
 void checkDrawsReportEval() {
-  auto closure = gman::BSDF(kNormal);
-  closure.addLambert(kRho);
-  closure.addDiffuseTransmission(kTransmittance);
-  closure.addCoat(kTint, kCoatAlpha, kCoatEta);
+  auto closureBuilder = gman::BSDFBuilder(kNormal);
+  closureBuilder.addLambert(kRho);
+  closureBuilder.addDiffuseTransmission(kTransmittance);
+  closureBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+  const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
     auto reported = true;
@@ -348,9 +353,10 @@ void checkDrawsReportEval() {
 }
 
 void checkDeltaDrawsAreScaled() {
-  auto closure = gman::BSDF(kNormal);
-  closure.addMirror(kMirrorWeight);
-  closure.addCoat(kTint, kCoatAlpha, kCoatEta);
+  auto closureBuilder = gman::BSDFBuilder(kNormal);
+  closureBuilder.addMirror(kMirrorWeight);
+  closureBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+  const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
     const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
@@ -376,19 +382,21 @@ void checkDeltaDrawsAreScaled() {
 }
 
 void checkClamps() {
-  auto wide = gman::BSDF(kNormal);
-  wide.addCoat(GMANColor(1.5f, -0.2f, kNotANumber), 5.0f, 1000.0f);
+  auto wideBuilder = gman::BSDFBuilder(kNormal);
+  wideBuilder.addCoat(GMANColor(1.5f, -0.2f, kNotANumber), 5.0f, 1000.0f);
+  const auto wide = wideBuilder.build();
   auto const& clamped = wide.lobe(0);
   check(clamped.kind == gman::LobeKind::coat && colorExactly(clamped.weight, GMANColor(1.0f, 0.0f, 0.0f)) &&
             clamped.alpha == 1.0f && clamped.eta == 100.0f && colorExactly(clamped.transmitWeight, kBlack),
         "C5: addCoat clamps tint (1.5, -0.2, NaN) to (1, 0, 0), alpha 5 to 1 and eta 1000 to 100, with transmitWeight "
         "black");
 
-  auto narrow = gman::BSDF(kNormal);
-  narrow.addCoat(kTint, kNotANumber, kNotANumber);
-  narrow.addCoat(kTint, 0.0f, 0.0f);
-  narrow.addCoat(kTint, -1.0f, -2.0f);
-  narrow.addCoat(kTint, 0.001f, 0.001f);
+  auto narrowBuilder = gman::BSDFBuilder(kNormal);
+  narrowBuilder.addCoat(kTint, kNotANumber, kNotANumber);
+  narrowBuilder.addCoat(kTint, 0.0f, 0.0f);
+  narrowBuilder.addCoat(kTint, -1.0f, -2.0f);
+  narrowBuilder.addCoat(kTint, 0.001f, 0.001f);
+  const auto narrow = narrowBuilder.build();
   auto narrowOk = colorExactly(narrow.lobe(0).weight, kTint);
   narrowOk = narrowOk && narrow.lobe(0).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(0).eta == 1.0f;
   narrowOk = narrowOk && narrow.lobe(1).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(1).eta == 1.0f;
@@ -398,20 +406,21 @@ void checkClamps() {
         "C5: addCoat maps a NaN, zero or negative alpha to kMinGGXAlpha, a NaN, zero or negative eta to 1 and "
         "eta 0.001 to 0.01");
 
-  auto full = gman::BSDF(kNormal);
+  auto fullBuilder = gman::BSDFBuilder(kNormal);
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-    full.addCoat(kHalf, kCoatAlpha, kCoatEta);
+    fullBuilder.addCoat(kHalf, kCoatAlpha, kCoatEta);
   }
   const auto wo = direction(45.0, 0.0);
   const auto wi = direction(45.0, kDegreesPerHalfTurn);
-  const auto before = full.eval(wo, wi);
+  const auto before = fullBuilder.build().eval(wo, wi);
   auto threwLimit = false;
   try {
-    full.addCoat(kHalf, kCoatAlpha, kCoatEta);
+    fullBuilder.addCoat(kHalf, kCoatAlpha, kCoatEta);
   } catch (GMANError const& error) {
     threwLimit = error.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "C5: addCoat past kMaxLobes throws GMANError with code RIE_LIMIT");
+  const auto full = fullBuilder.build();
   check(full.lobeCount() == gman::BSDF::kMaxLobes && colorExactly(full.eval(wo, wi), before),
         "C5: the closure is unchanged after addCoat is refused");
 }
@@ -426,33 +435,39 @@ void checkEtaOne() {
     check(ggx > 0.0f && flat <= kEtaOneTolerance * ggx,
           "C5: a coat at eta 1 evaluates below 1e-6 of a unit GGX lobe's f " + where(angle));
 
-    auto beneath = gman::BSDF(kNormal);
-    beneath.addLambert(kRho);
-    auto coated = beneath;
-    coated.addCoat(kWhite, kCoatAlpha, 1.0f);
+    auto beneathBuilder = gman::BSDFBuilder(kNormal);
+    beneathBuilder.addLambert(kRho);
+    const auto beneath = beneathBuilder.build();
+    auto coatedBuilder = beneathBuilder;
+    coatedBuilder.addCoat(kWhite, kCoatAlpha, 1.0f);
+    const auto coated = coatedBuilder.build();
     check(colorNearRel(coated.eval(wo, offPeak), beneath.eval(wo, offPeak), kEtaOneTolerance),
           "C5: the lobes beneath a coat at eta 1 evaluate as without it within 1e-6 relative " + where(angle));
   }
 }
 
 void checkSummariesIgnoreCoat() {
-  auto bare = gman::BSDF(kNormal);
-  bare.addLambert(kRho);
-  bare.addDiffuseTransmission(kTransmittance);
-  bare.addDielectric(kHalf, kTransmittance, kCoatEta);
-  auto coated = bare;
-  coated.addCoat(kTint, kCoatAlpha, kCoatEta);
+  auto bareBuilder = gman::BSDFBuilder(kNormal);
+  bareBuilder.addLambert(kRho);
+  bareBuilder.addDiffuseTransmission(kTransmittance);
+  bareBuilder.addDielectric(kHalf, kTransmittance, kCoatEta);
+  const auto bare = bareBuilder.build();
+  auto coatedBuilder = bareBuilder;
+  coatedBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+  const auto coated = coatedBuilder.build();
   const auto w = direction(45.0, 0.0);
   check(colorExactly(coated.rhoD(), bare.rhoD()), "C6: rhoD of a coated closure equals the uncoated closure's");
   check(colorExactly(coated.tauD(), bare.tauD()), "C6: tauD of a coated closure equals the uncoated closure's");
   check(colorExactly(coated.shadowTransmittance(w), bare.shadowTransmittance(w)),
         "C6: shadowTransmittance of a coated closure equals the uncoated closure's");
 
-  auto coatFirst = gman::BSDF(kNormal);
-  coatFirst.addCoat(kTint, kCoatAlpha, kCoatEta);
-  coatFirst.addLambert(kRho);
-  auto lambertOnly = gman::BSDF(kNormal);
-  lambertOnly.addLambert(kRho);
+  auto coatFirstBuilder = gman::BSDFBuilder(kNormal);
+  coatFirstBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+  coatFirstBuilder.addLambert(kRho);
+  const auto coatFirst = coatFirstBuilder.build();
+  auto lambertOnlyBuilder = gman::BSDFBuilder(kNormal);
+  lambertOnlyBuilder.addLambert(kRho);
+  const auto lambertOnly = lambertOnlyBuilder.build();
   check(colorExactly(coatFirst.rhoD(), lambertOnly.rhoD()),
         "C6: rhoD of a coat followed by a Lambert lobe equals the Lambert lobe's alone");
 }
@@ -466,14 +481,16 @@ bool sameDraw(gman::BSDFSample const& a, gman::BSDFSample const& b) {
 }
 
 void checkBlackCoatDrawsAsBlackGgx() {
-  auto withCoat = gman::BSDF(kNormal);
-  withCoat.addLambert(kRho);
-  withCoat.addDiffuseTransmission(kTransmittance);
-  withCoat.addCoat(kBlack, kCoatAlpha, kCoatEta);
-  auto withGgx = gman::BSDF(kNormal);
-  withGgx.addLambert(kRho);
-  withGgx.addDiffuseTransmission(kTransmittance);
-  withGgx.addGGX(kBlack, kCoatAlpha);
+  auto withCoatBuilder = gman::BSDFBuilder(kNormal);
+  withCoatBuilder.addLambert(kRho);
+  withCoatBuilder.addDiffuseTransmission(kTransmittance);
+  withCoatBuilder.addCoat(kBlack, kCoatAlpha, kCoatEta);
+  const auto withCoat = withCoatBuilder.build();
+  auto withGgxBuilder = gman::BSDFBuilder(kNormal);
+  withGgxBuilder.addLambert(kRho);
+  withGgxBuilder.addDiffuseTransmission(kTransmittance);
+  withGgxBuilder.addGGX(kBlack, kCoatAlpha);
+  const auto withGgx = withGgxBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
     auto identical = true;
@@ -495,15 +512,16 @@ double channelMean(GMANColor const& color) {
 }
 
 gman::BSDF lambertAlone(GMANColor const& rho) {
-  auto closure = gman::BSDF(kNormal);
-  closure.addLambert(rho);
-  return closure;
+  auto builder = gman::BSDFBuilder(kNormal);
+  builder.addLambert(rho);
+  return builder.build();
 }
 
 gman::BSDF lambertUnderCoat(GMANColor const& rho, GMANColor const& tint) {
-  auto closure = lambertAlone(rho);
-  closure.addCoat(tint, kCoatAlpha, kCoatEta);
-  return closure;
+  auto builder = gman::BSDFBuilder(kNormal);
+  builder.addLambert(rho);
+  builder.addCoat(tint, kCoatAlpha, kCoatEta);
+  return builder.build();
 }
 
 // The probability sample() picks the coat of a closure with one other lobe of weight beneath: the mean of tint times
@@ -580,9 +598,10 @@ void checkSampleDrawsLambertAtFresnelWeight() {
 }
 
 void checkDeltaDrawReportsFresnelWeightedProbability() {
-  auto closure = gman::BSDF(kNormal);
-  closure.addMirror(kMirrorWeight);
-  closure.addCoat(kTint, kCoatAlpha, kCoatEta);
+  auto closureBuilder = gman::BSDFBuilder(kNormal);
+  closureBuilder.addMirror(kMirrorWeight);
+  closureBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
+  const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
     const auto coat = coatShare(kMirrorWeight, kTint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));

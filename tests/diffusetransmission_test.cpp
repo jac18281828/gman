@@ -96,8 +96,9 @@ void checkLobeKindValues() {
 void checkOppositeHemisphere() {
   const auto wo = kAxisNormal;
   const auto wi = kOppositeAxis;
-  auto closure = gman::BSDF(kAxisNormal);
-  closure.addDiffuseTransmission(kTransmittance);
+  auto closureBuilder = gman::BSDFBuilder(kAxisNormal);
+  closureBuilder.addDiffuseTransmission(kTransmittance);
+  const auto closure = closureBuilder.build();
 
   const auto value = closure.eval(wo, wi);
   check(std::fabs(value.getRed() - kTransmittance.getRed() * std::numbers::inv_pi_v<RtFloat>) < kTolerance,
@@ -115,9 +116,10 @@ void checkOppositeHemisphere() {
 }
 
 void checkFurnaceEnergy() {
-  auto closure = gman::BSDF(kAxisNormal);
-  closure.addLambert(kLambertWeight);
-  closure.addDiffuseTransmission(kComplementWeight);
+  auto closureBuilder = gman::BSDFBuilder(kAxisNormal);
+  closureBuilder.addLambert(kLambertWeight);
+  closureBuilder.addDiffuseTransmission(kComplementWeight);
+  const auto closure = closureBuilder.build();
 
   auto mean = GMANColor();
   for (auto i = std::size_t{0}; i < kFurnaceDraws; ++i) {
@@ -133,8 +135,9 @@ void checkFurnaceEnergy() {
 }
 
 void checkWoBelowNormal() {
-  auto closure = gman::BSDF(kAxisNormal);
-  closure.addDiffuseTransmission(kTransmittance);
+  auto closureBuilder = gman::BSDFBuilder(kAxisNormal);
+  closureBuilder.addDiffuseTransmission(kTransmittance);
+  const auto closure = closureBuilder.build();
   const auto wo = unit(kWoBelowNormal);
 
   auto allSucceed = true;
@@ -152,43 +155,48 @@ void checkWoBelowNormal() {
 }
 
 void checkWeightClamp() {
-  auto closure = gman::BSDF(kAxisNormal);
-  closure.addDiffuseTransmission(kOutOfRange);
+  auto closureBuilder = gman::BSDFBuilder(kAxisNormal);
+  closureBuilder.addDiffuseTransmission(kOutOfRange);
+  const auto closure = closureBuilder.build();
   check(equalColors(closure.lobe(0).weight, kOutOfRangeClamped),
         "addDiffuseTransmission clamps a channel above 1 to 1 and a negative or NaN channel to 0");
 }
 
 void checkLobeLimit() {
-  auto closure = gman::BSDF(kAxisNormal);
+  auto closureBuilder = gman::BSDFBuilder(kAxisNormal);
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-    closure.addDiffuseTransmission(kTransmittance);
+    closureBuilder.addDiffuseTransmission(kTransmittance);
   }
-  const auto before = closure.eval(kAxisNormal, kOppositeAxis);
+  const auto before = closureBuilder.build().eval(kAxisNormal, kOppositeAxis);
 
   auto threwLimit = false;
   try {
-    closure.addDiffuseTransmission(kSecondTransmittance);
+    closureBuilder.addDiffuseTransmission(kSecondTransmittance);
   } catch (GMANError const& error) {
     threwLimit = error.getCode() == RIE_LIMIT;
   }
   check(threwLimit, "addDiffuseTransmission past kMaxLobes throws GMANError with code RIE_LIMIT");
+  const auto closure = closureBuilder.build();
   check(closure.lobeCount() == gman::BSDF::kMaxLobes && equalColors(closure.eval(kAxisNormal, kOppositeAxis), before),
         "the closure is unchanged after addDiffuseTransmission is refused");
 }
 
 void checkTauD() {
-  auto lambertOnly = gman::BSDF(kAxisNormal);
-  lambertOnly.addLambert(kLambertWeight);
-  auto dielectricOnly = gman::BSDF(kAxisNormal);
-  dielectricOnly.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
+  auto lambertOnlyBuilder = gman::BSDFBuilder(kAxisNormal);
+  lambertOnlyBuilder.addLambert(kLambertWeight);
+  const auto lambertOnly = lambertOnlyBuilder.build();
+  auto dielectricOnlyBuilder = gman::BSDFBuilder(kAxisNormal);
+  dielectricOnlyBuilder.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
+  const auto dielectricOnly = dielectricOnlyBuilder.build();
   check(equalColors(lambertOnly.tauD(), kBlack) && equalColors(dielectricOnly.tauD(), kBlack),
         "tauD is black for a Lambert lobe and for a dielectric lobe");
 
-  auto mixed = gman::BSDF(kAxisNormal);
-  mixed.addLambert(kLambertWeight);
-  mixed.addDiffuseTransmission(kTransmittance);
-  mixed.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
-  mixed.addDiffuseTransmission(kSecondTransmittance);
+  auto mixedBuilder = gman::BSDFBuilder(kAxisNormal);
+  mixedBuilder.addLambert(kLambertWeight);
+  mixedBuilder.addDiffuseTransmission(kTransmittance);
+  mixedBuilder.addDielectric(kComplementWeight, kLambertWeight, kGlassEta);
+  mixedBuilder.addDiffuseTransmission(kSecondTransmittance);
+  const auto mixed = mixedBuilder.build();
   check(equalColors(mixed.tauD(), kTransmittance + kSecondTransmittance),
         "tauD sums the diffuse transmission lobes' weights and no others");
 }
@@ -246,9 +254,10 @@ RtFloat uniform(std::uint32_t index, std::uint32_t dimension) {
 }
 
 void checkSampleMatchesPdf(GMANVector const& wo, std::string const& name) {
-  auto closure = gman::BSDF(kObliqueNormal);
-  closure.addLambert(kLambertWeight);
-  closure.addDiffuseTransmission(kComplementWeight);
+  auto closureBuilder = gman::BSDFBuilder(kObliqueNormal);
+  closureBuilder.addLambert(kLambertWeight);
+  closureBuilder.addDiffuseTransmission(kComplementWeight);
+  const auto closure = closureBuilder.build();
 
   auto wis = std::vector<GMANVector>();
   auto transmitted = std::size_t{0};
