@@ -1,0 +1,76 @@
+## Nine cards, each an axis-aligned Polygon, that composite in the order they are drawn when they share a depth.
+## Frame 200 by 200, one sample per pixel, "fov" 2, so a card at world z sits at camera depth 5 + z. In raster
+## terms, in the order drawn: a partly opaque green ghost, then two opaque tables, red and then blue, over the
+## whole frame at world z 2, the same plane as the ghost; three partly opaque leaves at world z 1, green over
+## blue over yellow, which overlap; two partly opaque cards at world z 0 with one outline, magenta and then
+## cyan; and a partly opaque white card at world z 0 that overlaps both. Every card edge is at least 40 pixels
+## long, so it dices in 16 and every diced vertex is a sum of corners weighted in sixteenths; the tables share
+## their vertices as text, as do the two cards.
+## The first opaque face at a depth wins, so the red table shows; the first of two partly opaque faces at a depth
+## lies in front; a partly opaque face at the opaque faces' depth never shows, so the ghost is absent. A pixel at
+## least 3 pixels from every card edge reads the front-to-back composite of the cards over it.
+## Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+Display "zbufferbands_cards.tif" "file" "rgba"
+Format 200 200 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [2]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+AttributeBegin
+Color [0 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [0.0610927272 0.0122185454 2  0.109966909 0.0122185454 2  0.109966909 0.109966909 2  0.0610927272 0.109966909 2]
+AttributeEnd
+AttributeBegin
+Color [1 0 0]
+Opacity [1 1 1]
+Surface "matte"
+Polygon "P" [-0.146622545 -0.146622545 2  0.146622545 -0.146622545 2  0.146622545 0.146622545 2  -0.146622545 0.146622545 2]
+AttributeEnd
+AttributeBegin
+Color [0 0 1]
+Opacity [1 1 1]
+Surface "matte"
+Polygon "P" [-0.146622545 -0.146622545 2  0.146622545 -0.146622545 2  0.146622545 0.146622545 2  -0.146622545 0.146622545 2]
+AttributeEnd
+AttributeBegin
+Color [0 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-0.0837843117 -0.010473039 1  0.0209460779 -0.010473039 1  0.0209460779 0.0837843117 1  -0.0837843117 0.0837843117 1]
+AttributeEnd
+AttributeBegin
+Color [0 0 1]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-0.0314191169 -0.0523651948 1  0.0733112727 -0.0523651948 1  0.0733112727 0.0523651948 1  -0.0314191169 0.0523651948 1]
+AttributeEnd
+AttributeBegin
+Color [1 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-0.0628382337 -0.0890208311 1  0.010473039 -0.0890208311 1  0.010473039 0.010473039 1  -0.0628382337 0.010473039 1]
+AttributeEnd
+AttributeBegin
+Color [1 0 1]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-0.0392738961 -0.0218188312 0  0.0392738961 -0.0218188312 0  0.0392738961 0.056728961 0  -0.0392738961 0.056728961 0]
+AttributeEnd
+AttributeBegin
+Color [0 1 1]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [-0.0392738961 -0.0218188312 0  0.0392738961 -0.0218188312 0  0.0392738961 0.056728961 0  -0.0392738961 0.056728961 0]
+AttributeEnd
+AttributeBegin
+Color [1 1 1]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+Polygon "P" [0 -0.0785477922 0  0.0785477922 -0.0785477922 0  0.0785477922 0 0  0 0 0]
+AttributeEnd
+WorldEnd

@@ -1058,6 +1058,28 @@ shared edge takes 13 divisions. Under a per-triangle rule the first triangle, wh
 at 15 and the second at 13, and 24 pixels inside the union's silhouette by 3 pixels read 191. Every one of them reads
 127 under the per-edge rule. Registered in `tests/zbufferwatertight_test.cpp`. Not third-party.
 
+## zbufferbands_batches.rib
+
+625 partly opaque disks over one opaque quad under `gmanzbuffer`, at one sample per pixel in a 400 by 400 frame. Every
+disk dices to 256 faces and the quad, under `ShadingRate 1e9`, to 2, so the frame holds 160,002 faces and the renderer
+takes them as batches of 65,536, 65,536 and 28,930; disk 255 holds faces 65,282 to 65,537 and disk 511 faces 130,818 to
+131,073, so each batch boundary falls inside a disk. Disk d = 25j + i has raster centre (8 + 16i, 8 + 16j) and radius 6.
+Every pixel whose centre lies within 4.8 pixels of a disk centre reads one layer of green over red, (127.5, 127.5, 0,
+255); every pixel whose centre lies at least 8 pixels from every disk centre reads red, (255, 0, 0, 255). A batch the
+renderer never draws leaves its disks reading red. Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+
+## zbufferbands_cards.rib
+
+Nine axis-aligned `Polygon` cards in a 200 by 200 frame at one sample per pixel under `"fov" 2`, drawn in this order:
+a partly opaque ghost, two opaque tables over the whole frame in the ghost's plane at world z 2, three overlapping
+partly opaque leaves at world z 1, two partly opaque cards at world z 0 with one outline and a third that overlaps
+both. Every edge is at least 40 pixels long, so it dices in 16, and every card sits at world z 0, 1 or 2, so cards in
+one plane share their depth exactly at every sample. At one depth the first of two opaque faces wins, the first of two
+partly opaque faces lies in front, and a partly opaque face at an opaque face's depth never shows. A pixel at least 3
+pixels from every card edge reads the front-to-back composite of the cards over it; drawn in the reverse order, the
+second table's blue replaces the first's red and each overlap in one plane swaps its front layer. Registered in
+`tests/zbufferbands_test.cpp`. Not third-party.
+
 ## exposure_direct.rib
 
 The floor scene of `tests/pathtracerscene.h` under one point light, with `Exposure 1.5 2.2`: the request under

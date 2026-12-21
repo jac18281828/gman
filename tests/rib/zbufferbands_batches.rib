@@ -1,0 +1,2530 @@
+## 625 partly opaque disks over one opaque quad: 160,002 faces, taken as batches of 65,536, 65,536 and 28,930. Every
+## disk dices to 256 faces and the quad, under ShadingRate 1e9, to 2, so disk 255 holds faces 65,282 to 65,537 and
+## disk 511 faces 130,818 to 131,073, and each batch boundary falls inside a disk.
+## Frame 400 by 400, one sample per pixel, "fov" 90: world (x, y) at world z 0 lands at raster (200 + 40x, 200 - 40y).
+## The red quad at world z 5 spans x and y from -12 to 12, past the frame on every side. Disk d = 25j + i, centred at
+## world (-4.8 + 0.4i, 4.8 - 0.4j), has raster centre (8 + 16i, 8 + 16j) and radius 6. Every pixel whose centre lies
+## within 4.8 pixels of a disk centre reads one layer of green over red, (127.5, 127.5, 0, 255); every pixel whose
+## centre lies at least 8 pixels from every disk centre reads red, (255, 0, 0, 255).
+## Registered in `tests/zbufferbands_test.cpp`. Not third-party.
+Display "zbufferbands_batches.tif" "file" "rgba"
+Format 400 400 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Projection "perspective" "fov" [90]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+AttributeBegin
+ShadingRate 1e9
+Color [1 0 0]
+Surface "matte"
+Polygon "P" [-12 -12 5  12 -12 5  12 12 5  -12 12 5]
+AttributeEnd
+AttributeBegin
+Color [0 1 0]
+Opacity [0.5 0.5 0.5]
+Surface "matte"
+TransformBegin
+Translate -4.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 0.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -0.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -0.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -1.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -1.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -2.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -2.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -2.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -3.2 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -3.6 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -4.0 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -4.4 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -4.0 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.6 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -3.2 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -2.0 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.6 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -1.2 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate -0.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.0 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 0.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.2 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 1.6 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.0 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 2.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.2 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 3.6 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.0 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.4 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+TransformBegin
+Translate 4.8 -4.8 0
+Disk 0 0.15 360
+TransformEnd
+AttributeEnd
+WorldEnd

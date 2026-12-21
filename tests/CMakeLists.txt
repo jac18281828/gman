@@ -2623,6 +2623,26 @@ set_tests_properties(zbufferwatertight_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# The z-buffer rasterizes its faces in batches and bands of sample rows: every batch of a 160,002-face frame is drawn,
+# and equal-depth faces composite in the order they are drawn. See tests/zbufferbands_test.cpp.
+add_executable(gman_zbufferbands zbufferbands_test.cpp)
+target_link_libraries(gman_zbufferbands PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_zbufferbands gman_matte gman_zbuffer)
+
+foreach(GMAN_ZBUFFERBANDS_FIXTURE batches cards)
+  set(GMAN_ZBUFFERBANDS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/zbufferbands-${GMAN_ZBUFFERBANDS_FIXTURE}-run")
+  file(MAKE_DIRECTORY "${GMAN_ZBUFFERBANDS_WORKDIR}")
+
+  add_test(NAME zbufferbands_${GMAN_ZBUFFERBANDS_FIXTURE}
+    COMMAND gman_zbufferbands $<TARGET_FILE:gman_cli>
+                              "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                              ${GMAN_ZBUFFERBANDS_FIXTURE}
+    WORKING_DIRECTORY "${GMAN_ZBUFFERBANDS_WORKDIR}")
+  set_tests_properties(zbufferbands_${GMAN_ZBUFFERBANDS_FIXTURE} PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endforeach()
+
 # A normal map's light fades to zero at the smooth terminator under both renderers, and the lit face keeps its light.
 add_executable(gman_bumpterminator bumpterminator_test.cpp)
 target_link_libraries(gman_bumpterminator PRIVATE gman TIFF::TIFF)
