@@ -487,9 +487,9 @@ ShadowStart shadowStart(gman::SurfacePoint const& point, GMANVector const& wi) {
   return {origin};
 }
 
-// The shadow walk from point toward the light of the draw, offset from the
-// start by shadowStart: its transmittance, the walk of a delta or dome light
-// keeping the direction of the draw to infinity (see shadowWalkStart).
+// The transmittance of the shadow walk from point to the light of the draw. The
+// walk starts at the origin of shadowStart, offset off the surface, and takes
+// its direction and distance from shadowWalkStart.
 gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint const& point, LightDraw const& light,
                                    GMANMatrix4 const& cameraToWorld) {
   auto const& es = light.sample;
@@ -520,10 +520,7 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
 // ray cannot reach it. It is also 1 when misEnabled is false. Otherwise the
 // emitter is an area emitter or a dome light, and the weight is
 // nextEventWeight: the power heuristic between the density of the draw and the
-// density of the view toward the same direction. The density of the draw is
-// pj times the pdf of the sample, with pj the probability of the chosen
-// emitter. A dome light draw is uniform over the sphere. Its shadow walk keeps
-// that direction to infinity, like the walk of a distant light.
+// density of the view toward the same direction.
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                               std::vector<bool> const& scope, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDFView const& view, GMANColor const& beta,
