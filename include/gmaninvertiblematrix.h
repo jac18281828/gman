@@ -59,6 +59,15 @@ public:
     return InvertibleMatrix(forward, *backward, forwardWide, backwardWide);
   }
 
+  // forward's inverse exactly as of() computes it; empty wherever of() is empty.
+  static std::optional<GMANMatrix4> inverseOf(GMANMatrix4 const& forward) {
+    const auto pair = of(forward);
+    if (!pair) {
+      return std::nullopt;
+    }
+    return pair->backward();
+  }
+
   GMANMatrix4 const& forward() const { return forwardMatrix; }
   GMANMatrix4 const& backward() const { return backwardMatrix; }
 

@@ -37,12 +37,12 @@
 #include "gmanpoint.h"
 #include "gmanray.h"
 #include "gmantrace.h"
+#include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
 
 class GMANAttributes;
 class GMANSurfaceShader;
-class GMANTransform;
 
 /*
  * The renderer-facing shading API: whatever more than one renderer needs

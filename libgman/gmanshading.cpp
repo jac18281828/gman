@@ -123,10 +123,7 @@ Appearance appearanceOf(GMANAttributes const& attributes, GMANTransform const& o
   auto appearance = appearanceOf(attributes);
   auto spaces = std::make_shared<ShadingSpaces>();
   spaces->objectToCamera = objectToCamera.interpolate(0.0);
-  spaces->cameraToObject = std::nullopt;
-  if (const auto pair = InvertibleMatrix::of(spaces->objectToCamera)) {
-    spaces->cameraToObject = pair->backward();
-  }
+  spaces->cameraToObject = InvertibleMatrix::inverseOf(spaces->objectToCamera);
   spaces->shaderToCamera = attributes.getShaderToCamera();
   spaces->cameraToShader = attributes.getCameraToShader();
   appearance.spaces = std::move(spaces);
@@ -160,6 +157,13 @@ namespace {
 
 // shade's and albedo's shared fill, so the two agree: every field but
 // occluder, tracer and indirect, which each caller binds for itself.
+void fillSpaces(GMANSurfaceEnv& env, ShadingSpaces const& spaces) {
+  env.objectToCamera = spaces.objectToCamera;
+  env.cameraToObject = spaces.cameraToObject;
+  env.shaderToCamera = spaces.shaderToCamera;
+  env.cameraToShader = spaces.cameraToShader;
+}
+
 GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   auto env = GMANSurfaceEnv();
   env.Cs = point.Cs.value_or(appearance.Cs);
@@ -179,10 +183,7 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   env.lights = appearance.lights;
   env.cameraToWorld = cameraToWorld;
   if (appearance.spaces) {
-    env.objectToCamera = appearance.spaces->objectToCamera;
-    env.cameraToObject = appearance.spaces->cameraToObject;
-    env.shaderToCamera = appearance.spaces->shaderToCamera;
-    env.cameraToShader = appearance.spaces->cameraToShader;
+    fillSpaces(env, *appearance.spaces);
   }
   return env;
 }

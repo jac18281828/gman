@@ -320,8 +320,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string renderer = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto renderer = std::string(argv[2]);
 
   testObjectSpaceFollowsTheObject(gman, renderer);
   testWorldSpaceStaysPut(gman, renderer);

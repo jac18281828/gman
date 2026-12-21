@@ -39,11 +39,10 @@
 #include "gmanparameterlist.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
+#include "gmantransform.h"
 #include "gmantrimcurve.h"
 #include "gmanvolumeshader.h"
 #include "ri.h"
-
-class GMANTransform;
 
 struct GMANTextureCoordinates {
   RtFloat s1, t1, s2, t2;

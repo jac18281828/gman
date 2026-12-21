@@ -125,10 +125,7 @@ void GMANAttributes::setSurface(std::string const& name, GMANParameterList const
 void GMANAttributes::setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures,
                                 GMANTransform const& surfaceTransform) {
   shaderToCamera = surfaceTransform.interpolate(0.0);
-  cameraToShader = std::nullopt;
-  if (const auto pair = gman::InvertibleMatrix::of(shaderToCamera)) {
-    cameraToShader = pair->backward();
-  }
+  cameraToShader = gman::InvertibleMatrix::inverseOf(shaderToCamera);
   auto resolved = gman::resolveLoadableShader("Surface", name, pl, textures, GMANShader::SURFACE);
   if (!resolved) {
     surfaceModule.reset();

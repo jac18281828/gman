@@ -89,18 +89,10 @@ Space spaceNamed(std::string_view function, std::string_view name) {
   return named->space;
 }
 
-std::optional<GMANMatrix4> invertedOrEmpty(GMANMatrix4 const& matrix) {
-  const auto pair = gman::InvertibleMatrix::of(matrix);
-  if (!pair) {
-    return std::nullopt;
-  }
-  return pair->backward();
-}
-
 std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, Space space) {
   switch (space) {
   case Space::world:
-    return invertedOrEmpty(env.cameraToWorld);
+    return gman::InvertibleMatrix::inverseOf(env.cameraToWorld);
   case Space::object:
     return env.objectToCamera;
   case Space::shader:
