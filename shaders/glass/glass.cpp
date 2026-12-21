@@ -151,7 +151,7 @@ GMANColor glass::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 gman::BSDF glass::bsdf(GMANSurfaceEnv const& se) const {
   const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  auto builder = gman::BSDFBuilder(n.dot(ng) < 0.0f ? -n : n);
+  auto builder = gman::BSDFBuilder(n.dot(ng) < RtFloat{0} ? -n : n);
   builder.addDielectric(GMANColor(reflectScale, reflectScale, reflectScale),
                         GMANColor(transmitScale, transmitScale, transmitScale), indexOfRefraction);
   return builder.build();
