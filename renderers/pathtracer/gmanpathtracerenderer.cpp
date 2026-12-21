@@ -422,25 +422,60 @@ GMANColor weightedShadowedTerm(GMANColor const& betaResponse, RtFloat pLight, Rt
   return term * combined;
 }
 
+// The draw of one light at a shading point: the emitter that chooseLight
+// selected, its sample toward the point and pdf, the density of the draw, the
+// probability of the chosen emitter times the pdf of the sample.
+struct LightDraw {
+  gman::Emitter const* emitter;
+  gman::EmitterSample sample;
+  RtFloat pdf;
+};
+
+// Draws one light for the shading point p of a path vertex. chooseLight selects
+// one emitter from scope, which holds one on/off flag per emitter for the light
+// list of the shading point (see emitterScope). primitive is the primitive of
+// the shading point. The direction toward the emitter is drawn from the random
+// pair (u1, u2) at dimension 3 + 5k, where k is the index of the vertex in the
+// path. That dimension is reserved for this draw and distinct from the fixed
+// preview draw of chooseLight.
+//
+// The result is empty when no emitter has positive weight, when the pdf of the
+// draw is not positive or when the Cl of the sample is black.
+//
+// lightWeight is the per-path buffer of the caller, sized to emitters.size() and
+// overwritten in place.
+std::optional<LightDraw> drawLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                                   GMANPoint const& p, GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx,
+                                   RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
+                                   std::vector<RtFloat>& lightWeight) {
+  auto chosen = std::size_t{0};
+  auto pj = RtFloat{0};
+  if (!chooseLight(emitters, scope, p, primitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
+    return std::nullopt;
+  }
+  const auto uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
+  const auto sample = gman::sample(emitters[chosen], p, uv.u1, uv.u2);
+  const auto pdf = pj * sample.pdf;
+  if (!(pdf > RtFloat{0}) || gman::isBlack(sample.Cl)) {
+    return std::nullopt;
+  }
+  return LightDraw{&emitters[chosen], sample, pdf};
+}
+
 // Next-event estimation at a scattering vertex. Returns the shadowed
 // contribution of one light sample to the radiance L of the path, scaled by the
 // throughput beta of the path.
 //
 // view is the closure at the shading point frozen toward the direction back
 // along the incoming ray; its response includes the cosine against the shading
-// normal and the terminator factor. k is the index of the vertex in the path.
-// misEnabled is true when multiple importance sampling is enabled. scope holds
-// one on/off flag per emitter for the light list of the shading point (see
-// emitterScope). hitPrimitive is the primitive of the shading point. It is
+// normal and the terminator factor. misEnabled is true when multiple importance
+// sampling is enabled. hitPrimitive is the primitive of the shading point. It is
 // excluded from the choice, because no light from a primitive reaches a point
-// on that primitive.
+// on that primitive. scope, k and lightWeight go to drawLight.
 //
-// chooseLight selects one emitter from scope. The direction toward it is drawn
-// from the random pair (u1, u2) at dimension 3 + 5k, which is reserved for this
-// draw and distinct from the fixed preview draw of chooseLight.
-//
-// The result is black when no emitter has positive weight, when the pdf of the
-// draw is 0 or when the view is black toward the draw.
+// The result is black when drawLight is empty or when the view is black toward
+// the draw. The view is tested before the shadow walk, which costs many times
+// what eval does and which a black response makes pointless.
 //
 // The weight of the contribution is 1 for a delta light, since a BSDF-sampled
 // ray cannot reach it. It is also 1 when misEnabled is false. Otherwise the
@@ -450,58 +485,40 @@ GMANColor weightedShadowedTerm(GMANColor const& betaResponse, RtFloat pLight, Rt
 // pj times the pdf of the sample, with pj the probability of the chosen
 // emitter. A dome light draw is uniform over the sphere. Its shadow walk keeps
 // that direction to infinity, like the walk of a distant light.
-//
-// lightWeight is the per-path buffer of the caller, sized to emitters.size() and
-// overwritten in place.
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
-                              std::vector<bool> const& scope, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
+                              std::vector<bool> const& scope, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDFView const& view, GMANColor const& beta,
-                              RtFloat surfaceMagnitude, GMANMatrix4 const& cameraToWorld, std::uint32_t seed, RtInt sx,
-                              RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
-                              std::vector<RtFloat>& lightWeight, bool misEnabled) {
-  if (emitters.empty()) {
+                              GMANMatrix4 const& cameraToWorld, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
+                              std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, bool misEnabled) {
+  const auto light = drawLight(emitters, scope, point.P, hitPrimitive, seed, sx, sy, i, N, k, lightWeight);
+  if (!light) {
     return gman::kBlack;
   }
 
-  auto chosen = std::size_t{0};
-  auto pj = RtFloat{0};
-  if (!chooseLight(emitters, scope, hit.point, hitPrimitive, seed, sx, sy, i, N, k, lightWeight, chosen, pj)) {
-    return gman::kBlack;
-  }
-
-  const auto uv = gman::sample2D(seed, sx, sy, i, N, 3u + 5u * k);
-  const auto es = gman::sample(emitters[chosen], hit.point, uv.u1, uv.u2);
-  if (!(es.pdf > 0.0f) || gman::isBlack(es.Cl)) {
-    return gman::kBlack;
-  }
-
+  auto const& es = light->sample;
   const auto response = view.eval(es.wi);
   if (gman::isBlack(response)) {
     return gman::kBlack;
   }
 
-  const auto pLight = pj * es.pdf;
-  if (!(pLight > RtFloat{0})) {
-    return gman::kBlack;
-  }
   const auto pBsdf = view.pdf(es.wi);
-  const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, pLight, pBsdf);
+  const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, light->pdf, pBsdf);
 
-  const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > (RtFloat)0.0;
-  auto shadowStart = hit.point;
+  const auto shadowStartsAtOrigin = point.shadowOrigin && es.wi.dot(point.N) > RtFloat{0};
+  auto shadowStart = point.P;
   if (shadowStartsAtOrigin) {
-    shadowStart = gman::smoothShadowOrigin(hit.point, *point.shadowOrigin, point.Ng, es.wi);
+    shadowStart = gman::smoothShadowOrigin(point.P, *point.shadowOrigin, point.Ng, es.wi);
   }
-  const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, surfaceMagnitude);
-  const auto keepsDirection = es.isDelta || isDome(emitters[chosen]);
+  const auto origin = gman::offsetOrigin(shadowStart, point.Ng, es.wi, point.surfaceMagnitude);
+  const auto keepsDirection = es.isDelta || isDome(*light->emitter);
   const auto walkStart = shadowWalkStart(origin, es, keepsDirection);
   const auto startsInsideFacets =
-      shadowStartsAtOrigin && es.wi.dot(point.Ng) < (RtFloat)0.0 && point.primitive != nullptr;
+      shadowStartsAtOrigin && es.wi.dot(point.Ng) < RtFloat{0} && point.primitive != nullptr;
   const auto walk =
       gman::shadowWalk(bvh, origin, walkStart.wi, walkStart.distance, keepsDirection, es.shadowTarget, cameraToWorld,
                        startsInsideFacets ? point.primitive : nullptr, gman::ShadowTransmissionMode::straightThrough);
 
-  return weightedShadowedTerm(beta * response, pLight, weight, es.Cl, walk);
+  return weightedShadowedTerm(beta * response, light->pdf, weight, es.Cl, walk);
 }
 
 // The BSDF draw that carries a path onward: its direction, its solid-angle
@@ -717,9 +734,9 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto view = closure.toward(wo);
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
-  state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, view,
-                                                        state.beta, surfaceMagnitude, cameraToWorld, seed, sx, sy, i, N,
-                                                        k, state.lightWeight, misEnabled);
+  state.result.L =
+      state.result.L + nextEventEstimation(bvh, emitters, scope, hitPrimitive, point, view, state.beta, cameraToWorld,
+                                           seed, sx, sy, i, N, k, state.lightWeight, misEnabled);
   const auto draw =
       bsdfStepAndRoulette(view, wo, point, seed, sx, sy, i, N, k, state.beta, state.etaScale, state.result.finite);
   if (!draw) {
