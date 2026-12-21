@@ -118,6 +118,26 @@ void reportUnnamableCoordinateSystem(std::string_view reason) {
   GMANHandleError(error);
 }
 
+GMANMatrix4 namedCoordinateSystem(RtToken name, std::optional<GMANMatrix4> const& world,
+                                  gman::CoordinateSystems const* systems) {
+  if (name == nullptr) {
+    throw GMANError(RIE_BADTOKEN, RIE_ERROR, "CoordSysTransform: no coordinate system name");
+  }
+  if (std::string_view(name) == "camera") {
+    return GMANMatrix4();
+  }
+  if (std::string_view(name) == "world" && world) {
+    return *world;
+  }
+  if (systems != nullptr) {
+    if (const auto system = systems->find(name)) {
+      return system->toCamera;
+    }
+  }
+  throw GMANError(RIE_BADTOKEN, RIE_ERROR,
+                  std::format("CoordSysTransform: unknown coordinate system \"{}\"", name).c_str());
+}
+
 // The matrix of Skew's unit axes, or empty when gman::skew throws RIE_MATH for them. Any other error propagates.
 std::optional<GMANMatrix4> skewOrNone(RtFloat angle, GMANVector const& a, GMANVector const& b) {
   try {
@@ -423,6 +443,7 @@ RtVoid GMANRenderManImpl::RiFrameEnd(RtVoid) { leaveMode(F); }
 RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   enterMode(W);
   coordinateSystemsBeforeWorld = getOptions().getCoordinateSystems();
+  worldToCameraAtBegin = getTransform().interpolate(0.0);
   currentWorld = gman::WorldBuilder();
   forgetWarningsOnce();
   textures.clear();
@@ -494,6 +515,7 @@ RtVoid GMANRenderManImpl::abandonWorld() {
   output.reset();
   leaveMode(W);
   getOptions().setCoordinateSystems(std::move(coordinateSystemsBeforeWorld));
+  worldToCameraAtBegin.reset();
 }
 
 RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
@@ -1241,10 +1263,12 @@ RtVoid GMANRenderManImpl::RiCoordinateSystem(RtToken space) {
   const auto toCamera = getTransform().interpolate(0.0);
   getOptions().setCoordinateSystems(std::make_shared<gman::CoordinateSystems const>(systems->with(space, toCamera)));
 }
-RtVoid GMANRenderManImpl::RiCoordSysTransform(RtToken /*space*/) {
+RtVoid GMANRenderManImpl::RiCoordSysTransform(RtToken space) {
   if (!allowed(cmdCoordSysTransform)) {
     return;
   }
+  auto matrix = namedCoordinateSystem(space, worldToCameraAtBegin, getOptions().getCoordinateSystems().get());
+  setTransform(matrix);
 }
 
 RtPoint* GMANRenderManImpl::RiTransformPoints(RtToken /*fromspace*/, RtToken /*tospace*/, RtInt /*n*/,

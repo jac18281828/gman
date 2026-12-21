@@ -19,7 +19,7 @@
  */
 
 /*
- * RiCoordinateSystem, driven through a
+ * RiCoordinateSystem and RiCoordSysTransform, driven through a
  * GMANRenderManImpl. RiCoordinateSystem records the current transformation at
  * shutter time 0 under its name in the options' table and replaces the table
  * with a new one, so a pointer read earlier keeps the earlier matrix. A name
@@ -28,6 +28,11 @@
  * RiWorldBegin found whether the frame rendered or not. A null or empty name,
  * and each name a shader already reads as a built-in space, reaches the error
  * handler once as RIE_BADTOKEN at RIE_WARNING and changes nothing.
+ * RiCoordSysTransform replaces the current transformation with the named
+ * matrix, whatever the transformation was, and TransformEnd restores it;
+ * "camera" is the identity and "world" inside a world is the transformation
+ * RiWorldBegin found. A name nothing holds, "world" outside a world and a null
+ * name throw RIE_BADTOKEN at RIE_ERROR and leave the transformation as it was.
  */
 
 #include <array>
@@ -298,6 +303,120 @@ void testUnnamableNamesAreWarnedAndIgnored() {
         "no reserved name reached the table");
 }
 
+void testPlacementReplacesTheTransformation() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiTranslate(1.0f, 2.0f, 3.0f);
+  renderMan.RiRotate(40.0f, 0.0f, 1.0f, 0.0f);
+  renderMan.RiScale(2.0f, 1.0f, 0.5f);
+  const auto marked = renderMan.current();
+  renderMan.RiCoordinateSystem("mark");
+
+  renderMan.RiIdentity();
+  renderMan.RiTranslate(-4.0f, 5.0f, 6.0f);
+  renderMan.RiRotate(70.0f, 1.0f, 0.0f, 0.0f);
+  const auto unrelated = renderMan.current();
+  check(!sameMatrix(unrelated, marked), "plumbing: the transformation differs from the recorded one");
+
+  renderMan.RiTransformBegin();
+  renderMan.RiCoordSysTransform("mark");
+  check(sameMatrix(renderMan.current(), marked), "RiCoordSysTransform sets the transformation to the named matrix");
+  renderMan.RiTransformEnd();
+  check(sameMatrix(renderMan.current(), unrelated), "TransformEnd restores the transformation before it");
+
+  renderMan.RiAttributeBegin();
+  renderMan.RiCoordSysTransform("mark");
+  check(sameMatrix(renderMan.current(), marked), "RiCoordSysTransform inside AttributeBegin sets the named matrix");
+  renderMan.RiAttributeEnd();
+  check(sameMatrix(renderMan.current(), unrelated), "AttributeEnd restores the transformation before it");
+
+  renderMan.RiCoordSysTransform("mark");
+  renderMan.RiCoordSysTransform("mark");
+  check(sameMatrix(renderMan.current(), marked), "repeating RiCoordSysTransform does not compound the matrix");
+}
+
+void testCameraAndWorldPlacements() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiTranslate(0.0f, 0.0f, 5.0f);
+  renderMan.RiRotate(20.0f, 0.0f, 1.0f, 0.0f);
+  const auto atWorldBegin = renderMan.current();
+  renderMan.RiCoordSysTransform("camera");
+  check(sameMatrix(renderMan.current(), GMANMatrix4()), "\"camera\" sets the identity");
+
+  renderMan.RiIdentity();
+  renderMan.RiTransformBegin();
+  renderMan.RiTranslate(7.0f, 0.0f, 0.0f);
+  const auto before = renderMan.current();
+  const auto beforeWorld = observe(renderMan, [](auto& impl) { impl.RiCoordSysTransform("world"); });
+  check(beforeWorld.threw && beforeWorld.thrownCode == RIE_BADTOKEN && beforeWorld.thrownSeverity == RIE_ERROR,
+        "\"world\" before RiWorldBegin throws RIE_BADTOKEN at RIE_ERROR");
+  check(sameMatrix(renderMan.current(), before), "\"world\" before RiWorldBegin leaves the transformation exact");
+  renderMan.RiTransformEnd();
+
+  renderMan.RiTranslate(0.0f, 0.0f, 5.0f);
+  renderMan.RiRotate(20.0f, 0.0f, 1.0f, 0.0f);
+  check(sameMatrix(renderMan.current(), atWorldBegin), "plumbing: the transformation is the one RiWorldBegin finds");
+  renderMan.RiWorldBegin();
+  renderMan.RiScale(3.0f, 3.0f, 3.0f);
+  renderMan.RiTranslate(1.0f, 1.0f, 1.0f);
+  check(!sameMatrix(renderMan.current(), atWorldBegin), "plumbing: the world moved the transformation");
+  renderMan.RiCoordSysTransform("world");
+  check(sameMatrix(renderMan.current(), atWorldBegin),
+        "\"world\" inside a world sets the transformation RiWorldBegin found");
+  renderMan.RiCoordSysTransform("camera");
+  check(sameMatrix(renderMan.current(), GMANMatrix4()), "\"camera\" inside a world sets the identity");
+  leaveWorld(renderMan);
+
+  renderMan.RiTranslate(0.0f, 4.0f, 0.0f);
+  const auto after = renderMan.current();
+  const auto afterWorld = observe(renderMan, [](auto& impl) { impl.RiCoordSysTransform("world"); });
+  check(afterWorld.threw && afterWorld.thrownCode == RIE_BADTOKEN, "\"world\" after RiWorldEnd throws RIE_BADTOKEN");
+  check(sameMatrix(renderMan.current(), after), "\"world\" after RiWorldEnd leaves the transformation exact");
+}
+
+void testUnresolvableNamesThrow() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiTranslate(1.0f, 2.0f, 3.0f);
+  renderMan.RiCoordinateSystem("kept");
+  renderMan.RiRotate(30.0f, 1.0f, 0.0f, 0.0f);
+  const auto before = renderMan.current();
+
+  for (auto const* name : {"undeclared", "Kept", "KEPT", "", "kept ", "screen", "object"}) {
+    const auto observation = observe(renderMan, [name](auto& impl) { impl.RiCoordSysTransform(name); });
+    const auto label = std::format("\"{}\"", name);
+    check(observation.threw && observation.thrownCode == RIE_BADTOKEN && observation.thrownSeverity == RIE_ERROR,
+          label + ": throws RIE_BADTOKEN at RIE_ERROR");
+    check(sameMatrix(renderMan.current(), before), label + ": the transformation is exact");
+  }
+  const auto null = observe(renderMan, [](auto& impl) { impl.RiCoordSysTransform(nullptr); });
+  check(null.threw && null.thrownCode == RIE_BADTOKEN && null.thrownSeverity == RIE_ERROR,
+        "a null token throws RIE_BADTOKEN at RIE_ERROR");
+  check(sameMatrix(renderMan.current(), before), "a null token leaves the transformation exact");
+
+  auto message = std::string();
+  try {
+    renderMan.RiCoordSysTransform("undeclared");
+  } catch (GMANError const& error) {
+    message = error.getMessage();
+  }
+  check(contains(message, "CoordSysTransform") && contains(message, "undeclared"),
+        "the error names the request and the name");
+}
+
+void testNameDeclaredInAWorldIsGoneAfterIt() {
+  auto renderMan = TableReadingRenderMan();
+  renderMan.RiWorldBegin();
+  renderMan.RiTranslate(2.0f, 0.0f, 0.0f);
+  renderMan.RiCoordinateSystem("spot");
+  renderMan.RiCoordSysTransform("spot");
+  leaveWorld(renderMan);
+  renderMan.RiTranslate(0.0f, 1.0f, 0.0f);
+  const auto before = renderMan.current();
+  const auto observation = observe(renderMan, [](auto& impl) { impl.RiCoordSysTransform("spot"); });
+  check(observation.threw && observation.thrownCode == RIE_BADTOKEN,
+        "a name declared in a world no longer places geometry after RiWorldEnd");
+  check(sameMatrix(renderMan.current(), before), "the transformation is exact after that refusal");
+}
+
 } // namespace
 
 int main() {
@@ -307,5 +426,9 @@ int main() {
   testWorldEndDropsItsNames();
   testWorldEndDropsItsNamesWithARenderer();
   testUnnamableNamesAreWarnedAndIgnored();
+  testPlacementReplacesTheTransformation();
+  testCameraAndWorldPlacements();
+  testUnresolvableNamesThrow();
+  testNameDeclaredInAWorldIsGoneAfterIt();
   return checkSummary("coordinate system requests hold");
 }

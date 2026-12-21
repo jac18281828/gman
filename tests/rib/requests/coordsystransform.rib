@@ -1,0 +1,13 @@
+## CoordinateSystem, then CoordSysTransform, then a Sphere. A string left unread raises RIE_SYNTAX and gman exits 1.
+## Not third-party.
+Display "coordsystransform.tif" "file" "rgba"
+Format 16 16 1
+PixelSamples 1 1
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+CoordinateSystem "marker"
+CoordSysTransform "marker"
+Sphere 1 -1 1 360
+WorldEnd

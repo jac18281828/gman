@@ -6743,9 +6743,11 @@ set_tests_properties(coordinatesystems PROPERTIES
 
 # RiCoordinateSystem records the current transformation under a name in the
 # options' table, which a block end leaves but FrameEnd and RiWorldEnd drop, and
-# refuses a null, empty or built-in name with a warning. Driven through a
-# GMANRenderManImpl, once with no renderer and once with the z-buffer rendering a
-# frame. Runs in a directory of its own. See tests/coordinatesystemrequests_test.cpp.
+# refuses a null, empty or built-in name with a warning. RiCoordSysTransform sets
+# the transformation to a named matrix, "camera" or "world", and refuses a name
+# nothing holds. Driven through a GMANRenderManImpl, once with no renderer and
+# once with the z-buffer rendering a frame. Runs in a directory of its own. See
+# tests/coordinatesystemrequests_test.cpp.
 add_executable(gman_coordinatesystemrequests coordinatesystemrequests_test.cpp)
 target_link_libraries(gman_coordinatesystemrequests PRIVATE gman gman_internal_headers)
 add_dependencies(gman_coordinatesystemrequests gman_zbuffer)

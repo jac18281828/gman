@@ -33,6 +33,7 @@
 #include "gmancoordinatesystems.h"
 #include "gmanfiledrivers.h"
 #include "gmangraphicstate.h"
+#include "gmanmatrix4.h"
 #include "gmanoutput.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrenderer.h"
@@ -76,6 +77,7 @@ private:
   std::unique_ptr<GMANOutput> output;
 
   std::shared_ptr<gman::CoordinateSystems const> coordinateSystemsBeforeWorld;
+  std::optional<GMANMatrix4> worldToCameraAtBegin;
 
   // the sample depth the command line asked of file output, kept for every RIB
   // of the run

@@ -106,6 +106,7 @@ int main(int argc, char* argv[]) {
       "depthoffield.rib",
       "shutter.rib",
       "coordinatesystem.rib",
+      "coordsystransform.rib",
       "motion.rib",
       "object.rib",
   };

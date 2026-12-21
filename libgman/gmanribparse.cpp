@@ -516,6 +516,10 @@ RtVoid GMANRIBParse::parseStatements() {
       debug("Keyword token: CoordinateSystem");
       parseCoordinateSystem();
       break;
+    case GMANToken::RI_COORD_SYS_TRANSFORM:
+      debug("Keyword token: CoordSysTransform");
+      parseCoordSysTransform();
+      break;
     case GMANToken::RI_IDENTITY:
       debug("Keyword token: Identity");
       renderMan.RiIdentity();
@@ -1041,6 +1045,13 @@ RtVoid GMANRIBParse::parseCoordinateSystem() {
   const auto name = copyStringToken();
 
   renderMan.RiCoordinateSystem(name.c_str());
+}
+
+RtVoid GMANRIBParse::parseCoordSysTransform() {
+
+  const auto name = copyStringToken();
+
+  renderMan.RiCoordSysTransform(name.c_str());
 }
 
 RtVoid GMANRIBParse::parseTransform() {

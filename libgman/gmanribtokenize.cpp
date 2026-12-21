@@ -261,6 +261,8 @@ const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
     return GMANToken(GMANToken::RI_BASIS);
   } else if (matchesRequest(request, "coordinateSystem")) {
     return GMANToken(GMANToken::RI_COORDINATE_SYSTEM);
+  } else if (matchesRequest(request, "coordSysTransform")) {
+    return GMANToken(GMANToken::RI_COORD_SYS_TRANSFORM);
   } else if (matchesRequest(request, "textureCoordinates")) {
     return GMANToken(GMANToken::RI_TEXTURE_COORDINATES);
   } else if (matchesRequest(request, "motionBegin")) {

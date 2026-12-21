@@ -546,10 +546,11 @@ parse-and-ignore coverage (`ifelse.rib` covers the four conditional requests
 together; `solid.rib` covers `SolidBegin`/`SolidEnd` together -- neither pair
 is meaningful RIB in isolation). `pixelfilter.rib` covers `PixelFilter`.
 `version.rib`, `shadinginterpolation.rib`, `orientation.rib`,
-`depthoffield.rib`, `shutter.rib` and `coordinatesystem.rib` each cover the
-request they are named for. `motion.rib` covers `MotionBegin` and `MotionEnd`
-around two `Translate` requests. `object.rib` covers `ObjectBegin`,
-`ObjectEnd` and `ObjectInstance` around a `Disk`. `Version` sits ahead of
+`depthoffield.rib`, `shutter.rib`, `coordinatesystem.rib` and
+`coordsystransform.rib` each cover the request they are named for.
+`motion.rib` covers `MotionBegin` and `MotionEnd` around two `Translate`
+requests. `object.rib` covers `ObjectBegin`, `ObjectEnd` and `ObjectInstance`
+around a `Disk`. `Version` sits ahead of
 `Format`. `DepthOfField` and `Shutter` sit ahead of `Clipping`. The others sit
 ahead of the `Sphere`.
 `generalpolygon.rib` covers `GeneralPolygon`, a request with a
