@@ -31,11 +31,8 @@
 
 #include "gman/rasterexport.h"
 #include "gmanbody.h"
-#include "gmanface.h"
 #include "gmanowned.h"
 #include "gmanprimitive.h"
-#include "gmanray.h"
-#include "gmansurface.h"
 #include "gmanvertex.h"
 #include "ri.h"
 
@@ -62,10 +59,6 @@ public:
   GMANObject& operator=(GMANObject const&) = delete;
 
   ~GMANObject(); // default destructor
-
-  // intersection test
-  // return the surface that intersects the ray or NULL
-  const GMANSurface* intersects(const GMANRay& ray);
 
   //
   // return a pointer to a handle for this object

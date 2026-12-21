@@ -27,7 +27,6 @@
 
 #include "gman/rasterexport.h"
 #include "gmancolor.h"
-#include "gmanray.h"
 #include "gmanvector.h"
 #include "gmanvertex.h"
 #include "gmanviewingsystem.h"
@@ -70,12 +69,6 @@ public:
   GMANFace(GMANFace const& source, GMANVertex* verts[GMAN_NFACE_VERTS], GMANSurface* p);
 
   ~GMANFace(); // default destructor
-
-  // Test this face for intersection in a ray
-  bool intersects(const GMANRay& /*ray*/) {
-    // fix me!
-    return false;
-  };
 
   RtFloat getArea() const { return area; }
 

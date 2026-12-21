@@ -30,12 +30,9 @@
 #include <utility>
 #include <vector>
 
-#include "gmanerror.h"
 #include "gmanface.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
-#include "gmanray.h"
-#include "ri.h"
 
 // forward declaration of body
 class GMANBody;
@@ -77,18 +74,6 @@ public:
     faceOwners.push_back(std::move(face));
     return faceOwners.back().get();
   }
-
-  // test all faces for intersection and return one if it does
-  const GMANFace* intersects(const GMANRay& /*ray*/) {
-    for ([[maybe_unused]] auto const& face : faces()) {
-      // FIXME test face for intersection
-    }
-
-    return NULL;
-  };
-
-  // return unsent flux
-  RtFloat getUnsentFlux() { throw GMANError(RIE_SYSTEM, RIE_ERROR, "Not implemented"); }
 
   // return the parent body
   GMANBody* getParent() const { return parentBody; };
