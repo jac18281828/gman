@@ -60,7 +60,7 @@ inline std::string getStringParam(GMANParameterList const& pl, std::string_view 
 }
 
 // The index of refraction of a shader's coat: the inline-declared "float eta", kDefaultCoatEta when it is absent,
-// not finite or not above 0. gman::BSDF::addCoat clamps any other value to [0.01, 100].
+// not finite or not above 0. gman::BSDFBuilder::addCoat clamps any other value to [0.01, 100].
 inline RtFloat getEtaParam(GMANParameterList const& pl) {
   const auto eta = getFloatParam(pl, "eta", kDefaultCoatEta);
   if (!(std::isfinite(eta) && eta > RtFloat{0})) {
@@ -79,7 +79,7 @@ inline GMANColor clampAlbedo(GMANColor const& c) {
 
 // GGX's alpha whose D falls to half where specular()'s Blinn-Phong
 // highlight does, for RenderMan roughness r: 0 for r <= 0 or NaN, which
-// BSDF::addGGX raises to kMinGGXAlpha.
+// BSDFBuilder::addGGX raises to kMinGGXAlpha.
 inline RtFloat alphaFromRoughness(RtFloat roughness) {
   if (!(roughness > (RtFloat)0.0)) {
     return (RtFloat)0.0;
@@ -96,6 +96,14 @@ inline void addPlasticLobes(gman::BSDF& closure, GMANColor const& d, GMANColor c
                             RtFloat eta) {
   closure.addLambert(d);
   closure.addCoat(s, alphaFromRoughness(roughness), eta);
+}
+
+// The same closure added to a BSDFBuilder: a Lambert lobe of d, then a coat of
+// tint s (gman::BSDFBuilder::addCoat) at roughness's alpha and the index eta.
+inline void addPlasticLobes(gman::BSDFBuilder& builder, GMANColor const& d, GMANColor const& s, RtFloat roughness,
+                            RtFloat eta) {
+  builder.addLambert(d);
+  builder.addCoat(s, alphaFromRoughness(roughness), eta);
 }
 
 } // namespace gmanshader
