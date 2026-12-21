@@ -28,9 +28,8 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmanframebuffer.h"
 #include "ri.h"
-
-class GMANFrameBuffer;
 
 namespace gman {
 

@@ -29,10 +29,9 @@
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanvector.h"
 #include "ri.h"
-
-class GMANPrimitive;
 
 namespace gman {
 

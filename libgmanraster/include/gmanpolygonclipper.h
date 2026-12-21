@@ -30,6 +30,7 @@
 #include "gmanface.h"
 #include "gmanoutputpolygon.h"
 #include "gmanvertex4.h"
+#include "gmanviewingsystem.h"
 
 /*
  * RenderMan API GMANPolygonClipper

@@ -31,9 +31,12 @@
 #include <vector>
 
 #include "gman/export.h"
+#include "gmanattributes.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanemitter.h"
+#include "gmanframebuffer.h"
+#include "gmanindirectpass.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
@@ -52,10 +55,6 @@
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
 #include "ri.h"
-
-namespace gman {
-class IndirectPass;
-} // namespace gman
 
 /*
  * The area emitters a render lights every shading point from, and the draws

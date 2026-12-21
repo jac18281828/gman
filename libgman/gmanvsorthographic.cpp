@@ -28,6 +28,7 @@
 #include "gmanray.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
+#include "gmanviewingsystem.h"
 #include "gmanvsorthographic.h"
 #include "ri.h"
 

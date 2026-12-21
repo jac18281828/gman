@@ -29,8 +29,10 @@
 #include <vector>
 
 #include "gman/export.h"
+#include "gmanattributes.h"
 #include "gmandenoise.h"
 #include "gmanemitter.h"
+#include "gmanframebuffer.h"
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanprimitivefactory.h"
@@ -38,7 +40,6 @@
 #include "gmanrayprimitivefactory.h"
 #include "gmanrenderer.h"
 #include "gmansamplebuffer.h"
-#include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"

@@ -33,6 +33,7 @@
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitives.h"
 #include "gmanradiositygrouping.h"
 #include "gmanradiositymesh.h"

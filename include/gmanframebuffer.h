@@ -28,9 +28,6 @@
 #include "gmanbitmap.h"
 #include "gmancolor.h"
 
-// the filter object forward declaration
-class GMANFilter;
-
 /*
  * RenderMan API GMANFrameBuffer
  *

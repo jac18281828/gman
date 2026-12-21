@@ -31,10 +31,12 @@
 
 #include "gman/export.h"
 #include "gmanattributes.h"
+#include "gmanframebuffer.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanpolygonmesh.h"
 #include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"

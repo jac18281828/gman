@@ -30,6 +30,7 @@
 #include "gmanray.h"
 #include "gmanvector.h"
 #include "gmanvertex.h"
+#include "gmanviewingsystem.h"
 #include "ri.h"
 
 /* Global Macros */
@@ -39,7 +40,6 @@
 
 // forward declarations
 class GMANSurface;
-class GMANViewingSystem;
 
 /*
  * RenderMan API GMANFace

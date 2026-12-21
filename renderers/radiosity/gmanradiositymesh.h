@@ -29,15 +29,15 @@
 
 #include "gmaninvertiblematrix.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
+#include "gmanprimitives.h"
 #include "gmanray.h"
+#include "gmanraypolygon.h"
+#include "gmanraypolygonmesh.h"
+#include "gmanrayprimitive.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
 #include "ri.h"
-
-class GMANParametric;
-class GMANRayPrimitive;
-class GMANRayPolygon;
-class GMANRayPolygonMesh;
 
 // One grid corner, shared by up to four elements. position and normal are
 // camera space. inside is false only for a polygon grid node clipping

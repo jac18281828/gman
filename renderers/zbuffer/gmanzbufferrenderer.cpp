@@ -49,6 +49,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanpolygonclipper.h"
+#include "gmanpolygonmesh.h"
 #include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"

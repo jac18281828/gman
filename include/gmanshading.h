@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "gman/export.h"
+#include "gmanattributes.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanlightsourcemgr.h"
@@ -35,14 +36,13 @@
 #include "gmannormal.h"
 #include "gmanocclude.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanray.h"
+#include "gmansurfaceshader.h"
 #include "gmantrace.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
-
-class GMANAttributes;
-class GMANSurfaceShader;
 
 /*
  * The renderer-facing shading API: whatever more than one renderer needs

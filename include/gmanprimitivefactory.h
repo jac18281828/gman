@@ -30,11 +30,10 @@
 #include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
+#include "gmanpolygonmesh.h"
 #include "gmanprimitive.h"
 #include "gmantransform.h"
 #include "ri.h"
-
-class GMANPolygonMesh;
 
 /*
  * RenderMan API GMANPrimitiveFactory

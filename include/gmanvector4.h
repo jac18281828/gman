@@ -35,9 +35,6 @@
 #include "gmanvector.h"
 #include "ri.h"
 
-/* forward declaration of the viewing system */
-class GMANViewingSystem;
-
 namespace gman {
 
 /// A four-component vector over the real scalar T; GMANVector4 names the instance for the RenderMan scalar. A pointer

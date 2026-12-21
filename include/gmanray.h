@@ -27,10 +27,9 @@
 
 #include "gmancolor.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanvector.h"
 #include "ri.h"
-
-class GMANPrimitive;
 
 /*
  * RenderMan API GMANRay

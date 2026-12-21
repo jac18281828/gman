@@ -35,6 +35,7 @@
 #include <variant>
 #include <vector>
 
+#include "gmanattributes.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanemitter.h"
