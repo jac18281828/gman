@@ -399,7 +399,7 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
   return {toTarget, distance};
 }
 
-// One light sample's shadowed contribution: betaF (throughput times the
+// One light sample's shadowed contribution: betaResponse (throughput times the
 // response of the view, which includes the cosine and the terminator factor)
 // scaled by 1 / pLight, the Cl of the light and the transmittance of the walk,
 // weighted. The pass-through part p of the walk, which the passThrough of
@@ -408,15 +408,15 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 // since an emitter hit through a delta-transmission chain adds nothing. When
 // weight is 1, or the walk has no dielectric crossing (v equal to p bitwise),
 // weight multiplies the whole transmittance v at once.
-GMANColor weightedShadowedTerm(GMANColor const& betaF, RtFloat pLight, RtFloat weight, GMANColor const& cl,
+GMANColor weightedShadowedTerm(GMANColor const& betaResponse, RtFloat pLight, RtFloat weight, GMANColor const& cl,
                                gman::ShadowWalkResult const& walk) {
   if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
-    auto term = betaF * (weight / pLight);
+    auto term = betaResponse * (weight / pLight);
     term = term * cl;
     return term * walk.v;
   }
 
-  const auto term = betaF / pLight * cl;
+  const auto term = betaResponse / pLight * cl;
   auto combined = walk.v - walk.p;
   combined = combined + walk.p * weight;
   return term * combined;
