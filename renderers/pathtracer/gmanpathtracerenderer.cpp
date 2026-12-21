@@ -513,42 +513,28 @@ struct BSDFStepDraw {
   bool isTransmission;
 };
 
-// The BSDF step: draws a direction and updates beta by f*|wi.N|/pdf,
-// tracking the etaScale of a dielectric transmission; then, from the fourth
-// vertex on, Russian roulette. Returns nullopt, ending the path, on a pdf of 0
-// or a lost roulette draw. A non-finite beta likewise ends the path and clears
-// finite.
-std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDF const& closure, GMANVector const& wo,
+// The BSDF step: draws a direction from view and multiplies beta by the weight
+// of the draw, which carries the cosine and the terminator factor, and etaScale
+// by the eta scale of the draw; then, from the fourth vertex on, Russian
+// roulette. Returns nullopt, ending the path, on a pdf of 0 or a lost roulette
+// draw. A non-finite beta likewise ends the path and clears finite.
+std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDFView const& view, GMANVector const& wo,
                                                 gman::SurfacePoint const& point, std::uint32_t seed, RtInt sx, RtInt sy,
                                                 std::uint32_t i, std::uint32_t N, std::uint32_t k, GMANColor& beta,
                                                 RtFloat& etaScale, bool& finite) {
   const auto uvBsdf = gman::sample2D(seed, sx, sy, i, N, 4u + 5u * k);
-  const auto sample = closure.sample(wo, uvBsdf.u1, uvBsdf.u2);
+  const auto sample = view.sample(uvBsdf.u1, uvBsdf.u2);
   if (!(sample.pdf > 0.0f)) {
     return std::nullopt;
   }
 
-  const auto cosI = std::fabs(closure.shadingNormal().dot(sample.wi));
-  const auto f = sample.f * gman::bumpShadowing(point.N, closure.shadingNormal(), sample.wi);
-  beta = beta * (f * (cosI / sample.pdf));
+  beta = beta * sample.weight;
   if (!colorFinite(beta)) {
     finite = false;
     return std::nullopt;
   }
 
-  if (sample.isDelta && closure.lobe(sample.lobeIndex).kind == gman::LobeKind::dielectric) {
-    const auto woDotN = wo.dot(point.N);
-    const auto wiDotN = sample.wi.dot(point.N);
-    const auto transmitted = (woDotN > 0.0f) != (wiDotN > 0.0f);
-    if (transmitted) {
-      const auto eta = closure.lobe(sample.lobeIndex).eta;
-      if (woDotN > 0.0f) {
-        etaScale *= eta * eta;
-      } else {
-        etaScale /= eta * eta;
-      }
-    }
-  }
+  etaScale = etaScale * sample.etaScale;
 
   if (k >= 3) {
     const auto q = GMANMin(kRouletteCap, maxChannel(beta * etaScale));
@@ -724,13 +710,14 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.beta = state.beta * (os / ((RtFloat)1.0 - qPass));
   const auto closure = gman::bsdf(appearance, point, cameraToWorld);
   const auto wo = -point.I;
+  const auto view = closure.toward(wo);
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
   state.result.L = state.result.L + nextEventEstimation(bvh, emitters, scope, hit, hitPrimitive, point, closure, wo,
                                                         state.beta, surfaceMagnitude, cameraToWorld, seed, sx, sy, i, N,
                                                         k, state.lightWeight, misEnabled);
   const auto draw =
-      bsdfStepAndRoulette(closure, wo, point, seed, sx, sy, i, N, k, state.beta, state.etaScale, state.result.finite);
+      bsdfStepAndRoulette(view, wo, point, seed, sx, sy, i, N, k, state.beta, state.etaScale, state.result.finite);
   if (!draw) {
     return false;
   }
