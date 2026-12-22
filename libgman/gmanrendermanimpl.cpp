@@ -181,7 +181,7 @@ void handleRadiosityOption(GMANDictionary& dictionary, int n, RtToken tokens[], 
   if (!matchOptionToken(dictionary, n, tokens, parms, kElementSizeToken, p)) {
     return;
   }
-  auto const* const value = (gman::Real const*)p.getPointer(dictionary.getTokenId(kElementSizeToken));
+  auto const* const value = p.floatData(dictionary.getTokenId(kElementSizeToken));
   if (value == nullptr) {
     return;
   }
@@ -853,7 +853,7 @@ namespace {
 // declared at all, which makes getTokenId throw.
 gman::Real* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToken token) {
   try {
-    return (gman::Real*)pl.getPointer(dictionary.getTokenId(token));
+    return pl.floatData(dictionary.getTokenId(token));
   } catch (GMANError&) {
     return NULL;
   }
@@ -1596,7 +1596,7 @@ RtVoid GMANRenderManImpl::RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], Rt
   // division. "Pw" exists only when the parameter list accepted its
   // vertex*4 size, a shorter supplied "Pw" having stopped the file, so this
   // loop is memory-safe.
-  auto* pw = (gman::Real*)paramList.getPointer(dictionary.getTokenId(RI_PW));
+  auto* pw = paramList.floatData(dictionary.getTokenId(RI_PW));
   if (pw) {
     for (auto i = 0; i < vertex; i++) {
       auto w = pw[4 * i + 3];

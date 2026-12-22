@@ -23,7 +23,7 @@
  * every lookup with NULL, a present zero-length entry still answers
  * non-NULL, a copy shares its source's storage and outlives it, a negative
  * vertex count throws RIE_RANGE and a supplied length below the declared one
- * throws RIE_CONSISTENCY.
+ * throws RIE_CONSISTENCY. floatData answers only for reals.
  */
 
 #include <optional>
@@ -33,6 +33,7 @@
 #include "gmandictionary.h"
 #include "gmanerror.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 
 namespace {
 
@@ -159,6 +160,26 @@ void checkStorageClassRecord() {
 
 } // namespace
 
+// floatData answers only for a parameter gman stores as reals.
+void checkFloatData() {
+  auto dictionary = GMANDictionary();
+  const auto kaId = dictionary.getTokenId(std::string(RI_KA));
+  const auto kdId = dictionary.getTokenId(std::string(RI_KD));
+
+  auto ka = RtFloat{0.25};
+  auto count = 7;
+  RtToken tokens[2] = {RI_KA, const_cast<RtToken>("integer count")};
+  RtPointer parms[2] = {&ka, &count};
+  const auto list = GMANParameterList(dictionary, 2, tokens, parms);
+  const auto countId = dictionary.getTokenId(std::string("integer count"));
+
+  auto const* const values = list.floatData(kaId);
+  check(values != nullptr && values[0] == gman::Real{0.25}, "floatData returns a float parameter's values");
+  check(list.floatData(countId) == nullptr, "floatData answers NULL for an integer parameter");
+  check(list.floatData(kdId) == nullptr, "floatData answers NULL for an absent parameter");
+  check(GMANParameterList().floatData(kaId) == nullptr, "floatData answers NULL on a default list");
+}
+
 int main() {
   checkDefaultAndMoved();
   checkZeroLengthEntry();
@@ -166,6 +187,7 @@ int main() {
   checkNegativeVertexCountThrowsRange();
   checkShortfallThrowsConsistency();
   checkStorageClassRecord();
+  checkFloatData();
 
   return checkSummary("GMANParameterList's contract holds");
 }

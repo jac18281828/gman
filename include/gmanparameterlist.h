@@ -91,6 +91,11 @@ public:
 
   RtPointer getPointer(GMANTokenId tid) const;
 
+  // The reals gman stores for tid, or NULL when tid is absent or holds
+  // integers or strings. A reader of gman's own reals calls this rather than
+  // cast getPointer, so the compiler checks the type.
+  gman::Real* floatData(GMANTokenId tid) const;
+
   // The values of the first parameter named name whose stored type matches,
   // or an empty span when none does. A parameter's name is its token with any
   // inline declaration removed: "float ior" answers to "ior". The span is as

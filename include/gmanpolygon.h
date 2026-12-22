@@ -66,11 +66,11 @@ GMAN_EXPORT GMANDictionary& standardDictionary();
 // scale.
 GMAN_EXPORT Real boundingBoxExtent(std::vector<GMANPoint> const& ring);
 
-// pl's token array for token, cast to RtFloat*: NULL when pl carries no
-// such token, non-NULL otherwise. token must be one standardDictionary()
+// pl's reals for token: NULL when pl carries no
+// such reals, non-NULL otherwise. token must be one standardDictionary()
 // pre-registers (RI_P, RI_PW, RI_S, RI_T, RI_ST), so getTokenId finds it.
 inline Real* floatArray(GMANParameterList const& pl, RtToken token) {
-  return (Real*)pl.getPointer(standardDictionary().getTokenId(token));
+  return pl.floatData(standardDictionary().getTokenId(token));
 }
 
 // Each of count points' own resolved (s, t): entry i defaults to (p[3i],

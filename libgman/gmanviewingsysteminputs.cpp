@@ -40,7 +40,7 @@ ViewingSystemInputs resolveViewingSystemInputs(GMANOptions const& opt, GMANDicti
   vsi.projectionName = opt.getProjection().name;
 
   GMANTokenId const fovTok = dictionary.getTokenId(RI_FOV);
-  Real const* param = (Real const*)opt.getProjection().pl.getPointer(fovTok);
+  Real const* param = opt.getProjection().pl.floatData(fovTok);
   vsi.fov = param ? param[0] : (Real)0.0;
   vsi.fovDefaulted = (vsi.fov == (Real)0.0);
   if (vsi.fovDefaulted) {

@@ -156,6 +156,22 @@ RtPointer GMANParameterList::getPointer(GMANTokenId tid) const {
   return NULL;
 }
 
+gman::Real* GMANParameterList::floatData(GMANTokenId tid) const {
+  if (!entries) {
+    return NULL;
+  }
+  for (auto const& entry : *entries) {
+    if (tid == entry.id) {
+      auto const* const data = std::get_if<std::unique_ptr<gman::Real[]>>(&entry.data);
+      if (data == nullptr) {
+        return NULL;
+      }
+      return data->get();
+    }
+  }
+  return NULL;
+}
+
 template <typename T> std::span<T const> GMANParameterList::valuesOf(std::string_view name) const {
   if (!entries) {
     return {};
