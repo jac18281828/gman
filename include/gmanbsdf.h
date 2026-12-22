@@ -40,32 +40,31 @@
  * A shader builds a closure through BSDFBuilder, whose build() returns the
  * BSDF, and an integrator scatters with it through BSDF::toward(wo), which
  * freezes the closure toward one wo as a BSDFView. BSDF's public members,
- * past its two constants, fall under four uses: build a closure, scatter with
- * it, summarize it and inspect it. Lobe lists the fields each lobe kind
- * reads.
+ * past its two constants, fall under three uses: build a closure, summarize
+ * it and inspect it; the view toward() returns scatters. Lobe lists the
+ * fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
  * the space of the normal the closure was built with (camera space for a
  * shader); wo points toward the viewer. f is per unit solid angle and
  * excludes the cosine, and every pdf is per unit solid angle, so
- * f * |cos(theta_i)| / pdf weights a sample. BSDF::eval and BSDF::sample
- * answer f; a BSDFView answers finished: its eval includes the cosine and
- * the terminator factor, and its sample reports the weight.
+ * f * |cos(theta_i)| / pdf weights a sample. A BSDFView answers finished: its
+ * eval is f with the cosine and the terminator factor, and its sample reports
+ * the weight.
  *
  * A closure is a fixed-capacity value owning no heap memory: a shader
  * builds one per hit, and no plugin code runs after bsdf() returns.
  *
  * A mirror or dielectric lobe is a delta: for a given wo it scatters into
- * one direction, so it contributes nothing to eval or pdf, which state a
- * density over solid angle. sample() still picks it with probability p_i,
- * the same mixture share a non-delta lobe carries; a draw from it reports
- * isDelta true, pdf equal to the discrete probability of that exact draw
- * and f equal to the draw's coefficient over |cos(theta_i)|, so
- * f * |cos(theta_i)| / pdf still weights the sample. isDelta tells an
- * integrator that pdf is a probability, not a density: it must not feed a
- * delta's pdf to MIS's power heuristic, must give a delta bounce weight 1,
- * and finds eval black at a closure of delta lobes alone, so next-event
- * estimation there contributes nothing.
+ * one direction, so it contributes nothing to a view's eval or pdf, which
+ * state a density over solid angle. A view's sample still picks it with
+ * probability p_i, the same mixture share a non-delta lobe carries; a draw
+ * from it reports isDelta true, pdf equal to the discrete probability of that
+ * exact draw and a weight of the draw's coefficient f * |cos(theta_i)| over
+ * pdf. isDelta tells an integrator that pdf is a probability, not a density:
+ * it must not feed a delta's pdf to MIS's power heuristic, must give a delta
+ * bounce weight 1, and finds eval black at a closure of delta lobes alone, so
+ * next-event estimation there contributes nothing.
  */
 
 namespace gman {
@@ -92,16 +91,6 @@ struct GMAN_EXPORT Lobe {
   RtFloat alpha;
   RtFloat eta;
   GMANColor transmitWeight;
-};
-
-// One draw from BSDF::sample. A failed draw reports pdf 0 and black f; its
-// other fields carry no meaning.
-struct GMAN_EXPORT BSDFSample {
-  GMANVector wi;
-  GMANColor f;
-  RtFloat pdf;
-  bool isDelta;
-  std::size_t lobeIndex;
 };
 
 // One draw from BSDFView::sample: the direction wi, the weight a path's
@@ -155,15 +144,15 @@ struct GMAN_EXPORT Outgoing {
   GMANVector woLocal;
 };
 
-// One lobe's terms at wo, read by eval and by the scaling of a delta draw's
-// f: its Fresnel reflectance there, and the factor, per channel, on its own
-// f, the product of the beneathFactor of every lobe added after it.
+// One lobe's terms at wo, read by a view's eval and by the scaling of a delta
+// draw's f: its Fresnel reflectance there, and the factor, per channel, on its
+// own f, the product of the beneathFactor of every lobe added after it.
 struct GMAN_EXPORT LobeTerms {
   RtFloat fresnel;
   GMANColor beneath;
 };
 
-// The closure's mixture of lobes, read by pdf and sample: each lobe's
+// The closure's mixture of lobes, read by a view's pdf and sample: each lobe's
 // unnormalized selection share and their total, built together so the total
 // is the sum of the shares.
 class GMAN_EXPORT LobeSelection {
@@ -196,23 +185,42 @@ private:
 // baseNormal().
 class GMAN_EXPORT BSDFView {
 public:
-  // f(wo, wi) * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), f being
-  // BSDF::eval(wo, wi), n_s the closure's shadingNormal() and n_b its
-  // baseNormal(): the cosine and the terminator factor included, where
-  // BSDF::eval returns f alone. Exactly 0 where that product is 0.
+  // f(wo, wi) * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), n_s the
+  // closure's shadingNormal() and n_b its baseNormal(): the cosine and the
+  // terminator factor included. f is the sum of every lobe's f at (wo, wi),
+  // each lobe's scaled by 1 - tint * F of every coat added after it. Exactly 0
+  // where that product is 0.
   GMANColor eval(GMANVector const& wi) const;
 
-  // BSDF::pdf(wo, wi), bit for bit.
+  // The mixture sum of p_i * pdf_i, p_i being the probability sample() picks
+  // lobe i; 0 for an empty or all-black closure.
   RtFloat pdf(GMANVector const& wi) const;
 
-  // The draw BSDF::sample(wo, u1, u2) makes: the same wi, pdf, isDelta and
-  // lobeIndex, failing exactly where that call fails. The weight is
+  // Picks lobe i with probability p_i, proportional to the mean of its
+  // weight's channels, by u1; a coat's mean is scaled by its F at wo, and a
+  // dielectric lobe's share is the mean of its reflection weight's and its
+  // transmission weight's channel means, so it is pickable while either
+  // weight is nonzero. Remaps u1 into [0, 1) within lobe i's share and draws
+  // wi from lobe i with (u1, u2). The weight is
   // f * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi) / pdf for every draw,
-  // f and pdf being that call's, so a path's throughput multiplies by weight
-  // whatever lobe drew. A delta draw's f is its branch coefficient over
-  // |n_s . wi| and its pdf the branch's probability: a lone dielectric's
-  // reflection branch weighs its reflection weight, not that times F, and its
-  // transmission branch weighs transmitWeight * (eta_o / eta_i)^2.
+  // so a path's throughput multiplies by weight whatever lobe drew.
+  //
+  // A non-delta draw's pdf is pdf(wi) and its f the sum of the lobes' f at wi.
+  // A delta lobe (mirror or dielectric) reports pdf equal to p_i times its
+  // branch's own probability and isDelta true; its f is the branch
+  // coefficient over |n_s . wi|. A lone dielectric's reflection branch weighs
+  // its reflection weight, not that times F, and its transmission branch
+  // weighs transmitWeight * (eta_o / eta_i)^2. See this header's own comment
+  // for what a delta draw asks of an integrator.
+  //
+  // A coat draws as a GGX lobe of its alpha does, with a selection weight
+  // equal to the mean of its tint's channels times its F at wo, and a coat
+  // added after a delta lobe scales that draw's f by 1 - tint * F.
+  //
+  // A draw fails for an empty or all-black closure, a wo in the tangent
+  // plane, a reflection landing off wo's side, a transmission landing off the
+  // far side, a dielectric draw into a branch whose weight is black, or a wi
+  // whose cos(theta_i) is 0; a failed draw has pdf 0 and black weight.
   //
   // etaScale is the factor a path multiplies its eta scale by, the radiance
   // scale Russian roulette weighs the throughput with: for a delta draw from a
@@ -238,9 +246,8 @@ private:
 };
 
 // A built closure. BSDF summarizes it and lets a caller inspect it, and
-// toward() freezes it toward one wo as a BSDFView. The constructor and adders
-// below build one in place, as BSDFBuilder does, and eval, pdf and sample
-// scatter for a pair of directions, answering f alone.
+// toward() freezes it toward one wo as a BSDFView, which scatters. The
+// constructor and adders below build one in place, as BSDFBuilder does.
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = gman::kMaxLobes;
@@ -286,8 +293,8 @@ public:
   // at the same wo, wi and alpha. At eta 1.5, F is 0.04 facing the surface and
   // 1 at grazing incidence. The coat reflects at most tint * F of the light
   // and lets the rest through to the lobes added before it, so it scales
-  // their f by 1 - tint * F per channel in eval and in every draw sample()
-  // reports, a delta draw's included. Lobes added after the coat are not
+  // their f by 1 - tint * F per channel in a view's eval and in every draw its
+  // sample reports, a delta draw's included. Lobes added after the coat are not
   // scaled. A closure whose lobes beneath the coat reflect and transmit at
   // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
   // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
@@ -312,37 +319,6 @@ public:
 
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, RtFloat eta);
-
-  // Scatter with a closure, for a renderer that samples: eval and pdf answer
-  // for a given wi, sample draws one, and shadingNormal is the normal whose
-  // |wi . n| weights a sample.
-
-  // The sum of every lobe's f, each lobe's scaled by 1 - tint * F of every
-  // coat added after it: f alone, without the cosine or the terminator
-  // factor.
-  GMANColor eval(GMANVector const& wo, GMANVector const& wi) const;
-
-  // The mixture sum of p_i * pdf_i, p_i being the probability sample()
-  // picks lobe i.
-  RtFloat pdf(GMANVector const& wo, GMANVector const& wi) const;
-
-  // Picks lobe i with probability p_i, proportional to the mean of its weight's
-  // channels, by u1; a coat's mean is scaled by its F at wo, and a dielectric
-  // lobe's share is the mean of its reflection weight's and its transmission
-  // weight's channel means, so it is pickable while either weight is nonzero.
-  // Remaps u1 into [0, 1) within lobe i's share and draws wi from lobe i with
-  // (u1, u2). A non-delta lobe reports f = eval(wo, wi) and pdf = pdf(wo, wi)
-  // at that wi. A delta lobe (mirror or dielectric) reports pdf equal to p_i
-  // times its branch's own probability, and its coefficient over |cos(theta_i)|
-  // as f, with isDelta true; see this header's own comment for what that asks
-  // of an integrator. A draw fails for an empty or all-black closure, a wo in
-  // the tangent plane, a reflection landing off wo's side, a transmission
-  // landing off the far side, a dielectric draw into a branch whose weight is
-  // black, or a wi whose cos(theta_i) is 0. A coat draws as a GGX lobe of its
-  // alpha does, with a selection weight equal to the mean of its tint's
-  // channels times its F at wo. A coat added after a delta lobe scales that
-  // draw's f by 1 - tint * F.
-  BSDFSample sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const;
 
   // The normal every lobe measures its angles against, the constructor's
   // argument normalized. An integrator weights a sample by |wi . n| of this

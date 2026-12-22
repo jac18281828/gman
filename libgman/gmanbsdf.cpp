@@ -114,9 +114,9 @@ GMANVector flipToSide(GMANVector const& shadingNormal, GMANVector const& wo) {
   return shadingNormal.dot(wo) < 0.0f ? -shadingNormal : shadingNormal;
 }
 
-// The directions eval and pdf measure: wo's and wi's cosines against the
-// normal as built, and both directions in the tangent frame flipped to wo's
-// side.
+// The directions a view's eval and pdf measure: wo's and wi's cosines against
+// the normal as built, and both directions in the tangent frame flipped to
+// wo's side.
 struct DirectionPair {
   RtFloat cosThetaO;
   RtFloat cosThetaI;
@@ -170,6 +170,17 @@ Lobe clampedCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta) {
 Lobe clampedDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
   return {LobeKind::dielectric, clampColor(reflectWeight), RtFloat{0}, clampEta(eta), clampColor(transmitWeight)};
 }
+
+// One draw before the cosine, the terminator factor and the division by pdf: wi
+// with the f and pdf it was drawn at. A failed draw reports pdf 0 and black f;
+// its other fields carry no meaning.
+struct BSDFSample {
+  GMANVector wi;
+  GMANColor f;
+  RtFloat pdf;
+  bool isDelta;
+  std::size_t lobeIndex;
+};
 
 BSDFSample failedSample() { return {GMANVector(0.0f, 0.0f, 0.0f), kBlack, 0.0f, false, 0}; }
 
@@ -420,7 +431,7 @@ RtFloat pdf(Lobe const& lobe, DirectionPair const& directions) {
 
 // wo reflected about a visible-normal draw made in the frame flipped to wo's
 // side, returned in world space; may land below wo's own horizon, which
-// BSDF::sample's generic side test catches.
+// sampleOf's generic side test catches.
 LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, RtFloat /*pChosen*/,
                 std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
   const auto hLocal = ggxVisibleNormal(outgoing.woLocal, lobe.alpha, u1, u2);
@@ -618,14 +629,6 @@ RtFloat pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t cou
   return mixture;
 }
 
-RtFloat pdfOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, LobeSelection const& selection,
-              Outgoing const& outgoing, GMANVector const& wi) {
-  if (!(selection.total() > 0.0f)) {
-    return 0.0f;
-  }
-  return pdfLobes(lobes, count, selection, directionPair(outgoing, wi));
-}
-
 BSDFSample sampleOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, Outgoing const& outgoing,
                     TangentFrame const& normalFrame, std::array<LobeTerms, BSDF::kMaxLobes> const& terms,
                     LobeSelection const& selection, RtFloat u1, RtFloat u2) {
@@ -794,24 +797,6 @@ GMANColor BSDF::rhoD() const {
   return sum;
 }
 
-GMANColor BSDF::eval(GMANVector const& wo, GMANVector const& wi) const {
-  const auto outgoing = outgoingOf(normal, wo);
-  const auto terms = lobeTermsOf(lobes, count, outgoing);
-  return evalLobes(lobes, count, terms, directionPair(outgoing, wi));
-}
-
-RtFloat BSDF::pdf(GMANVector const& wo, GMANVector const& wi) const {
-  const auto outgoing = outgoingOf(normal, wo);
-  const auto terms = lobeTermsOf(lobes, count, outgoing);
-  return pdfOf(lobes, count, LobeSelection(lobes, count, terms), outgoing, wi);
-}
-
-BSDFSample BSDF::sample(GMANVector const& wo, RtFloat u1, RtFloat u2) const {
-  const auto outgoing = outgoingOf(normal, wo);
-  const auto terms = lobeTermsOf(lobes, count, outgoing);
-  return sampleOf(lobes, count, outgoing, tangentFrame(normal), terms, LobeSelection(lobes, count, terms), u1, u2);
-}
-
 BSDFView BSDF::toward(GMANVector const& wo) const {
   const auto outgoing = outgoingOf(normal, wo);
   return BSDFView(lobes, count, base, outgoing, tangentFrame(normal), lobeTermsOf(lobes, count, outgoing));
@@ -829,7 +814,12 @@ GMANColor BSDFView::eval(GMANVector const& wi) const {
   return (f * bumpShadowing(base, outgoing.normal, wi)) * std::fabs(directions.cosThetaI);
 }
 
-RtFloat BSDFView::pdf(GMANVector const& wi) const { return pdfOf(lobes, count, selection, outgoing, wi); }
+RtFloat BSDFView::pdf(GMANVector const& wi) const {
+  if (!(selection.total() > 0.0f)) {
+    return 0.0f;
+  }
+  return pdfLobes(lobes, count, selection, directionPair(outgoing, wi));
+}
 
 BSDFDraw BSDFView::sample(RtFloat u1, RtFloat u2) const {
   const auto drawn = sampleOf(lobes, count, outgoing, normalFrame, terms, selection, u1, u2);
