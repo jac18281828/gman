@@ -32,9 +32,15 @@ namespace gman {
 
 // gman's real scalar, what its own code computes in. RtFloat belongs to the
 // RenderMan API, and code treats the two as distinct types.
+// GMAN_REAL_IS_DOUBLE is CI's compile check of that rule: it parts the types,
+// and the build it makes is never run.
+#ifdef GMAN_REAL_IS_DOUBLE
+using Real = double;
+#else
 using Real = RtFloat;
+#endif
 
-// A 4x4 matrix of Reals: RtMatrix, for gman\'s own code.
+// A 4x4 matrix of Reals: RtMatrix, for gman's own code.
 using RealMatrix = Real[4][4];
 
 // The real scalar a geometry template instantiates beside RtFloat: double, or
