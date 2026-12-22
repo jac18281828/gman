@@ -300,7 +300,7 @@ public:
   void setHider(std::string nm, GMANParameterList& p);
   const HiderStruct& getHider() const { return hider; };
 
-  void setColorSamples(int nb, gman::Real* nr, gman::Real* rn);
+  void setColorSamples(int nb, RtFloat* nr, RtFloat* rn);
   const GMANColorSamples& getColorSamples() const { return colorSamples; };
 
   void setRelativeDetail(gman::Real rd);

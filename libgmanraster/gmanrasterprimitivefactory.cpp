@@ -1473,9 +1473,9 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatchMesh(RtToken ty
 // for getRSPatchMesh: a NuPatch's varying values form a (nusegments+1) x
 // (nvsegments+1) grid, which resolveParametricCorners' fixed four-corner
 // shape only fits in the bilinear-equivalent case.
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int uorder, gman::Real uknot[],
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int uorder, RtFloat uknot[],
                                                                     gman::Real umin, gman::Real umax, int nv,
-                                                                    int vorder, gman::Real vknot[], gman::Real vmin,
+                                                                    int vorder, RtFloat vknot[], gman::Real vmin,
                                                                     gman::Real vmax, GMANParameterList pl,
                                                                     GMANOptions const& opt, GMANAttributes const& attr,
                                                                     GMANTransform const& t) {

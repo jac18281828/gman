@@ -31,7 +31,6 @@
 #include "gmanvector4.h"
 #include "gmanviewingsystem.h"
 #include "gmanvsperspective.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -73,6 +72,6 @@ bool VSPerspective::facesCamera(GMANPoint const& position, GMANVector const& nor
   return normal.dot(GMANVector(position)) > 0;
 }
 
-RtMatrix const& VSPerspective::getProjMatrix() const { return mtrx.get(); }
+RealMatrix const& VSPerspective::getProjMatrix() const { return mtrx.get(); }
 
 } // namespace gman

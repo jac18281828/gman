@@ -252,8 +252,8 @@ protected:
   void evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMANVector& Sv) const;
 
 public:
-  GMANNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
-              gman::Real vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational, GMANParameterList pl);
+  GMANNuPatch(int nu, int uorder, RtFloat uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
+              RtFloat vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational, GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;

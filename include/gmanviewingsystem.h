@@ -104,5 +104,5 @@ public:
    * return the current projective transformation
    * matrix
    */
-  virtual const RtMatrix& getProjMatrix() const = 0;
+  virtual gman::RealMatrix const& getProjMatrix() const = 0;
 };

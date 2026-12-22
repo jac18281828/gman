@@ -29,7 +29,6 @@
 #include "gmanray.h"
 #include "gmanreal.h"
 #include "gmanviewingsystem.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -47,7 +46,7 @@ public:
 
   bool facesCamera(GMANPoint const& position, GMANVector const& normal) const;
 
-  const RtMatrix& getProjMatrix() const;
+  gman::RealMatrix const& getProjMatrix() const;
 };
 
 } // namespace gman

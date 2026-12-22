@@ -113,8 +113,8 @@ private:
     gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap,
                                               GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                               GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax,
-                                            int nv, int vorder, gman::Real vknot[], gman::Real vmin, gman::Real vmax,
+    gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, RtFloat uknot[], gman::Real umin, gman::Real umax,
+                                            int nv, int vorder, RtFloat vknot[], gman::Real vmin, gman::Real vmax,
                                             GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                             GMANTransform const& t) override;
     gman::Owned<GMANPrimitive> getRSSphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax,

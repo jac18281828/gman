@@ -269,7 +269,7 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
       // GMANRenderer::getDepth's existing contract -- the minimum among
       // the pixel's own samples, not the wider filter support a
       // width-2-and-up kernel reads for colour.
-      auto pixelMinDepth = RI_INFINITY;
+      auto pixelMinDepth = gman::kRiInfinity<gman::Real>;
       for (auto j = 0; j < ysamples; j++) {
         for (auto i = 0; i < xsamples; i++) {
           const auto sxIdx = px * xsamples + i;

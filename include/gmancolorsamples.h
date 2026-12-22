@@ -29,6 +29,7 @@
 
 #include "gman/export.h"
 #include "gmanreal.h"
+#include "ri.h"
 
 class GMAN_EXPORT GMANColorSamples {
 private:
@@ -38,7 +39,7 @@ private:
 
 public:
   GMANColorSamples();
-  GMANColorSamples(int n, gman::Real* ncolor, gman::Real* colorn);
+  GMANColorSamples(int n, RtFloat* ncolor, RtFloat* colorn);
 
   int getNumber() const { return number; }
 };

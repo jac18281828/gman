@@ -295,7 +295,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     throw error;
   }
 }
-void GMANGraphicState::enterMotion(int n, gman::Real* s) {
+void GMANGraphicState::enterMotion(int n, RtFloat* s) {
   allowed(B | F | W | A | T | S);
   if (motion == 1) {
     error("RiMotionBegin cannot be nested");

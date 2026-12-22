@@ -475,8 +475,8 @@ void dersBasisFuns(int span, double u, int p, int nDeriv, std::vector<gman::Real
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_NUPATCH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANNuPatch::GMANNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
-                         gman::Real vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational,
+GMANNuPatch::GMANNuPatch(int nu, int uorder, RtFloat uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
+                         RtFloat vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational,
                          GMANParameterList pl)
     : GMANPrimDatStorage(pl), nu(nu), uorder(uorder), uknot(uknot, uknot + nu + uorder), umin(umin), umax(umax), nv(nv),
       vorder(vorder), vknot(vknot, vknot + nv + vorder), vmin(vmin), vmax(vmax), rational(rational),

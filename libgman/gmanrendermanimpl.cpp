@@ -935,9 +935,9 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
   auto type = GMANLightType();
   auto position = GMANPoint(0.0, 0.0, 0.0);
   auto direction = GMANVector(0.0, 0.0, 1.0);
-  auto coneAngle = RtFloat{0.0};
-  auto coneDeltaAngle = RtFloat{0.0};
-  auto beamDistribution = RtFloat{0.0};
+  auto coneAngle = gman::Real{0.0};
+  auto coneDeltaAngle = gman::Real{0.0};
+  auto beamDistribution = gman::Real{0.0};
 
   if (lightName == "ambientlight") {
     type = GMAN_LIGHT_AMBIENT;
@@ -969,9 +969,9 @@ RtLightHandle GMANRenderManImpl::RiLightSourceV(RtToken name, RtInt n, RtToken t
     // RISpec defaults: 30 degrees, 5 degrees and 2, stored in radians. The
     // RISpec takes "coneangle" in radians, so a scene's "coneangle" [30] means
     // 30 radians, not 30 degrees.
-    coneAngle = (RtFloat)0.5235987756;
-    coneDeltaAngle = (RtFloat)0.0872664626;
-    beamDistribution = (RtFloat)2.0;
+    coneAngle = (gman::Real)0.5235987756;
+    coneDeltaAngle = (gman::Real)0.0872664626;
+    beamDistribution = (gman::Real)2.0;
     readSpotConeParams(dictionary, paramList, coneAngle, coneDeltaAngle, beamDistribution);
   } else if (lightName == "domelight") {
     type = GMAN_LIGHT_DOME;
@@ -1190,13 +1190,13 @@ RtVoid GMANRenderManImpl::RiPerspective(RtFloat fov) {
   if (!allowed(cmdPerspective)) {
     return;
   }
-  buildTransform(gman::persp(fov));
+  buildTransform(gman::persp<gman::Real>(fov));
 }
 RtVoid GMANRenderManImpl::RiTranslate(RtFloat dx, RtFloat dy, RtFloat dz) {
   if (!allowed(cmdTranslate)) {
     return;
   }
-  buildTransform(gman::trans(dx, dy, dz));
+  buildTransform(gman::trans<gman::Real>(dx, dy, dz));
 }
 RtVoid GMANRenderManImpl::RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloat dz) {
   if (!allowed(cmdRotate)) {
@@ -1207,13 +1207,13 @@ RtVoid GMANRenderManImpl::RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloa
     reportIgnoredDegenerateAxis("Rotate", "the axis has no direction");
     return;
   }
-  buildTransform(gman::rot<RtFloat>(angle * DEGTORAD, axis->getX(), axis->getY(), axis->getZ()));
+  buildTransform(gman::rot<gman::Real>(angle * DEGTORAD, axis->getX(), axis->getY(), axis->getZ()));
 }
 RtVoid GMANRenderManImpl::RiScale(RtFloat sx, RtFloat sy, RtFloat sz) {
   if (!allowed(cmdScale)) {
     return;
   }
-  buildTransform(gman::scale(sx, sy, sz));
+  buildTransform(gman::scale<gman::Real>(sx, sy, sz));
 }
 RtVoid GMANRenderManImpl::RiSkew(RtFloat angle, RtFloat dx1, RtFloat dy1, RtFloat dz1, RtFloat dx2, RtFloat dy2,
                                  RtFloat dz2) {
@@ -1477,7 +1477,7 @@ bool nuPatchOrderValid(int n, int order) { return order >= 1 && n >= order; }
 
 // Index of the first knot less than its predecessor, or -1 when the
 // length-(n+order) array is non-decreasing throughout.
-int firstDecreasingKnot(int n, int order, gman::Real const* knot) {
+int firstDecreasingKnot(int n, int order, RtFloat const* knot) {
   for (auto i = 1; i < n + order; i++) {
     if (knot[i] < knot[i - 1]) {
       return i;
@@ -1487,8 +1487,8 @@ int firstDecreasingKnot(int n, int order, gman::Real const* knot) {
 }
 
 bool nuPatchRangeNonEmpty(gman::Real min, gman::Real max) { return min < max; }
-bool nuPatchRangeAboveFloor(gman::Real min, gman::Real const* knot, int order) { return min >= knot[order - 1]; }
-bool nuPatchRangeBelowCeiling(gman::Real max, gman::Real const* knot, int n) { return max <= knot[n]; }
+bool nuPatchRangeAboveFloor(gman::Real min, RtFloat const* knot, int order) { return min >= knot[order - 1]; }
+bool nuPatchRangeBelowCeiling(gman::Real max, RtFloat const* knot, int n) { return max <= knot[n]; }
 
 // RiSpec 3.2's RiNuPatch rules, checked once before the parameter list is
 // built: order positive and no greater than its point count, non-decreasing
@@ -1499,8 +1499,8 @@ bool nuPatchRangeBelowCeiling(gman::Real max, gman::Real const* knot, int n) { r
 // The first violated rule determines the one warning, so the sequence below
 // (order, overflow, knots, range, each axis checked in turn) is part of the
 // contract and may not be reordered.
-bool validateNuPatch(int nu, int uorder, gman::Real const* uknot, gman::Real umin, gman::Real umax, int nv, int vorder,
-                     gman::Real const* vknot, gman::Real vmin, gman::Real vmax) {
+bool validateNuPatch(int nu, int uorder, RtFloat const* uknot, gman::Real umin, gman::Real umax, int nv, int vorder,
+                     RtFloat const* vknot, gman::Real vmin, gman::Real vmax) {
   if (!nuPatchOrderValid(nu, uorder)) {
     warning("NuPatch: nu={} uorder={} violates nu >= uorder >= 1; "
             "ignoring.",

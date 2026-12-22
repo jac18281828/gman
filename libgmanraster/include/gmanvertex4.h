@@ -27,8 +27,8 @@
 
 #include "gmancolor.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector4.h"
-#include "ri.h"
 
 class GMANVertex4 {
 private:
@@ -43,7 +43,7 @@ public:
 
   GMANVector4 const& getCoord() const { return coord; }
 
-  void set(const GMANPoint& p, const GMANColor& c, const GMANAlpha& a, const RtMatrix& ptm) {
+  void set(const GMANPoint& p, const GMANColor& c, const GMANAlpha& a, gman::RealMatrix const& ptm) {
     coord = GMANVector4::projTransform(p, ptm);
 
     color = c;

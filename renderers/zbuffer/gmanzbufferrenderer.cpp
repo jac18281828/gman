@@ -114,7 +114,7 @@ gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactor
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSNuPatch(
-    int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder, gman::Real vknot[],
+    int nu, int uorder, RtFloat uknot[], gman::Real umin, gman::Real umax, int nv, int vorder, RtFloat vknot[],
     gman::Real vmin, gman::Real vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
     GMANTransform const& t) {
   countIfAreaLight(attr);

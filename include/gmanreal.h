@@ -34,6 +34,9 @@ namespace gman {
 // RenderMan API, and code treats the two as distinct types.
 using Real = RtFloat;
 
+// A 4x4 matrix of Reals: RtMatrix, for gman\'s own code.
+using RealMatrix = Real[4][4];
+
 // The real scalar a geometry template instantiates beside RtFloat: double, or
 // float when RtFloat is double. Each template over a real scalar is
 // instantiated for RtFloat and PartnerReal, so a build with any RtFloat

@@ -504,8 +504,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSNuPatch(
-    int /*nu*/, int /*uorder*/, gman::Real /*uknot*/[], gman::Real /*umin*/, gman::Real /*umax*/, int /*nv*/,
-    int /*vorder*/, gman::Real /*vknot*/[], gman::Real /*vmin*/, gman::Real /*vmax*/, GMANParameterList /*pl*/,
+    int /*nu*/, int /*uorder*/, RtFloat /*uknot*/[], gman::Real /*umin*/, gman::Real /*umax*/, int /*nv*/,
+    int /*vorder*/, RtFloat /*vknot*/[], gman::Real /*vmin*/, gman::Real /*vmax*/, GMANParameterList /*pl*/,
     GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   warningOnce("NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.");
   return nullptr;

@@ -27,11 +27,11 @@
 
 #include "gmancolorsamples.h"
 #include "gmandefaults.h"
-#include "gmanreal.h"
+#include "ri.h"
 
 GMANColorSamples::GMANColorSamples()
     : number(DefaultColorSamples), nRGB(DefaultCSMatrixNRGB, DefaultCSMatrixNRGB + DefaultColorSamples * 3),
       RGBn(DefaultCSMatrixRGBN, DefaultCSMatrixRGBN + DefaultColorSamples * 3) {}
 
-GMANColorSamples::GMANColorSamples(int n, gman::Real* ncolor, gman::Real* colorn)
+GMANColorSamples::GMANColorSamples(int n, RtFloat* ncolor, RtFloat* colorn)
     : number(n), nRGB(ncolor, ncolor + 3 * n), RGBn(colorn, colorn + 3 * n) {}

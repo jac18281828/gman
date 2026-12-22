@@ -308,7 +308,7 @@ void GMANOptions::setHider(std::string nm, GMANParameterList& p) {
   hider.pl = p;
 }
 
-void GMANOptions::setColorSamples(int nb, gman::Real* nr, gman::Real* rn) {
+void GMANOptions::setColorSamples(int nb, RtFloat* nr, RtFloat* rn) {
   auto cs = GMANColorSamples(nb, nr, rn);
   colorSamples = cs;
 }

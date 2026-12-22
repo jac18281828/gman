@@ -31,7 +31,6 @@
 #include "gmanvector4.h"
 #include "gmanviewingsystem.h"
 #include "gmanvsorthographic.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -63,6 +62,6 @@ GMANRay VSOrthographic::cameraRay(Real x, Real y) const {
  */
 bool VSOrthographic::facesCamera(GMANPoint const&, GMANVector const& normal) const { return normal.getZ() > 0; }
 
-RtMatrix const& VSOrthographic::getProjMatrix() const { return mtrx.get(); }
+RealMatrix const& VSOrthographic::getProjMatrix() const { return mtrx.get(); }
 
 } // namespace gman

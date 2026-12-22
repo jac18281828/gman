@@ -28,6 +28,7 @@
 
 #include "gman/export.h"
 #include "gmanreal.h"
+#include "ri.h"
 
 class GMAN_EXPORT GMANTrimCurve {
 private:
@@ -41,6 +42,6 @@ private:
 
 public:
   GMANTrimCurve();
-  GMANTrimCurve(int nl, int* nc, int* ord, gman::Real* kn, gman::Real* mn, gman::Real* mx, int* n, gman::Real* uu,
-                gman::Real* vv, gman::Real* ww);
+  GMANTrimCurve(int nl, int* nc, int* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, int* n, RtFloat* uu, RtFloat* vv,
+                RtFloat* ww);
 };

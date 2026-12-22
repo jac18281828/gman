@@ -37,6 +37,7 @@
 #include "gmanoptions.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
+#include "ri.h"
 
 class GMANGraphicState {
 public:
@@ -189,7 +190,7 @@ public:
   const GMANTransform& getTransform() const;
 
   void enterMode(CurrentState m);
-  void enterMotion(int n, gman::Real* s);
+  void enterMotion(int n, RtFloat* s);
   void leaveMode(CurrentState m);
 
   // Returns whether the request may run. Issued outside the blocks it is legal

@@ -104,7 +104,7 @@ gman::Real sanitizedEta(gman::Real eta) {
   return GMANClamp(eta, kMinEta, kMaxEta);
 }
 
-gman::Real sanitizedScale(gman::Real scale) { return GMANClamp(scale, 0.0f, 1.0f); }
+gman::Real sanitizedScale(gman::Real scale) { return GMANClamp(scale, gman::Real{0}, gman::Real{1}); }
 
 } // namespace
 

@@ -25,13 +25,13 @@
 #include <numeric>
 #include <vector>
 
-#include "gmanreal.h"
 #include "gmantrimcurve.h"
+#include "ri.h"
 
 GMANTrimCurve::GMANTrimCurve() = default;
 
-GMANTrimCurve::GMANTrimCurve(int nl, int* nc, int* ord, gman::Real* kn, gman::Real* mn, gman::Real* mx, int* nn,
-                             gman::Real* uu, gman::Real* vv, gman::Real* ww)
+GMANTrimCurve::GMANTrimCurve(int nl, int* nc, int* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, int* nn, RtFloat* uu,
+                             RtFloat* vv, RtFloat* ww)
     : ncurves(nc, nc + nl) {
   const auto nbcrvs = std::accumulate(ncurves.begin(), ncurves.end(), int{0});
   order.assign(ord, ord + nbcrvs);
