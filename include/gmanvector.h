@@ -45,7 +45,7 @@ template <typename T> class GMAN_EXPORT Normal;
 template <typename T> class GMAN_EXPORT Vector4;
 
 /// A physical simulation vector, i.e., magnitude and direction, not to be confused with the stl "vector" template. It
-/// is a template over the real scalar T; GMANVector names the instance for the RenderMan scalar. A pointer to any
+/// is a template over the real scalar T; GMANVector names the instance for gman::Real. A pointer to any
 /// arithmetic type builds a Vector, and Vector<U> converts explicitly to Vector<T>.
 ///
 /// A Vector is a value: built while the scene is built and frozen at RiWorldEnd, so threads share it without locks.

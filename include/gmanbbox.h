@@ -41,7 +41,7 @@
 namespace gman {
 
 /// An axis-aligned bounding box over the real scalar T: a value holding its min and max corners, immutable once
-/// built. GMANBBox names the instance for the RenderMan scalar.
+/// built. GMANBBox names the instance for gman::Real.
 ///
 /// The unbounded box, BBox::unbounded(), spans -kRiInfinity<T> to kRiInfinity<T> on every axis and marks a primitive
 /// with no box of its own, so it is always intersectable. It is not an empty box and no identity for union: its union

@@ -573,7 +573,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(gman::Real majrad
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSBlobby(
-    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, gman::Real /*flt*/[], int /*nstr*/, RtToken /*str*/[],
+    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, RtFloat /*flt*/[], int /*nstr*/, RtToken /*str*/[],
     GMANParameterList /*pl*/, GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };
@@ -595,7 +595,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCurves(RtToken /*type*/
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSubdivisionMesh(
     RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
-    int /*numargs*/[], int /*intargs*/[], gman::Real /*floatargs*/[], GMANParameterList /*pl*/,
-    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
+    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };

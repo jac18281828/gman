@@ -29,7 +29,7 @@
 
 namespace gman {
 
-// Half an RtFloat ulp at 1.0, the unit of kSelfShadowOffsetScale.
+// Half a Real ulp at 1.0, the unit of kSelfShadowOffsetScale.
 inline constexpr Real kUnitRoundoff = std::numeric_limits<Real>::epsilon() / (Real)2.0;
 
 // The scale of every ray offset, in units of kUnitRoundoff: an offset is this

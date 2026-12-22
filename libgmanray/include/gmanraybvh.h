@@ -38,7 +38,7 @@
 
 namespace gman {
 
-// A box built from RtFloat corner transforms can, by a few ULP, fall just
+// A box built from Real corner transforms can, by a few ULP, fall just
 // inside a hit a double-precision intersector computes (the torus solves
 // its quartic in double). The BVH pads each primitive's box outward by an
 // epsilon scaled to the box's own largest coordinate magnitude -- with an

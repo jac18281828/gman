@@ -37,7 +37,7 @@
 
 namespace gman {
 
-/// A four-component vector over the real scalar T; GMANVector4 names the instance for the RenderMan scalar. A pointer
+/// A four-component vector over the real scalar T; GMANVector4 names the instance for gman::Real. A pointer
 /// to any arithmetic type builds a Vector4, and a 4x4 array of any arithmetic type projects a point or a vector into
 /// one. perspective divides a Vector4 into a Point.
 ///

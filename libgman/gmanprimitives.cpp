@@ -104,7 +104,7 @@ struct JoinedAxes {
 };
 
 // Which axes of a bicubic basis join each sub-patch to the next. GMANBasis keeps
-// its matrices private, and the B-spline's, rounded to RtFloat, end a sub-patch
+// its matrices private, and the B-spline's, rounded to Real, end a sub-patch
 // a rounding from where the next starts, so a basis is recognised as a pair of
 // standard ones by evaluating alike. A matrix or step outside every standard
 // pair joins no axis.
@@ -194,7 +194,7 @@ bool validBilinearMeshDim(int n) { return n >= 2; }
 ////  GMAN_BLOBBY.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
-GMANBlobby::GMANBlobby(int nlf, int ncd, int cd[], int nf, gman::Real f[], int ns, RtString s[], GMANParameterList p)
+GMANBlobby::GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   requireNonNegative("nleaf", nlf);
   requireNonNegative("ncode", ncd);
@@ -881,11 +881,11 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_SUBDIVISIONMESH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, gman::Real* fargs)
+GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs)
     : tag(t), intargs(iargs, iargs + isize), floatargs(fargs, fargs + fsize) {}
 
 GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[],
-                                         int numargs[], int iargs[], gman::Real fargs[], GMANParameterList p)
+                                         int numargs[], int iargs[], RtFloat fargs[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   scheme = schm;
   nfaces = nf;

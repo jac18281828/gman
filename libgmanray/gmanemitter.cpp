@@ -284,7 +284,7 @@ struct SphericalTriangle {
 
 // Empty when a corner is p or two corners lie in line with it, where a
 // direction or an edge's great circle has no unit vector. An edge's normal is
-// the cross product of the unnormalized corner vectors, exact for RtFloat
+// the cross product of the unnormalized corner vectors, exact for Real
 // points where WideReal is wider, so corners in line with p cross to exactly 0;
 // the corners' unit vectors cross to a rounding residue.
 std::optional<SphericalTriangle> sphericalTriangle(WideVector const& p, WideVector const& v0, WideVector const& v1,

@@ -43,7 +43,7 @@ using GMANHPoint = gman::HPoint<gman::Real>;
 
 namespace gman {
 
-/// A point in space over the real scalar T; GMANPoint names the instance for the RenderMan scalar. A pointer to any
+/// A point in space over the real scalar T; GMANPoint names the instance for gman::Real. A pointer to any
 /// arithmetic type builds a Point, and Point<U> converts explicitly to Point<T>.
 ///
 /// A Point is a value: built while the scene is built and frozen at RiWorldEnd, so threads share it without locks.

@@ -65,8 +65,8 @@ struct GMANGeometricApproximation {
 class GMAN_EXPORT GMANAttributes {
 private:
   /* SHADING ATTRIBUTES */
-  RtColor color;
-  RtColor opacity;
+  gman::Real color[3];
+  gman::Real opacity[3];
 
   GMANTextureCoordinates textureCoordinates;
   GMANLightList lightList;

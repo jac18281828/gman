@@ -36,7 +36,7 @@
 
 namespace gman {
 
-/// A surface normal over the real scalar T; GMANNormal names the instance for the RenderMan scalar.
+/// A surface normal over the real scalar T; GMANNormal names the instance for gman::Real.
 ///
 /// A Normal is a value: built while the scene is built and frozen at RiWorldEnd, so threads share it without locks.
 /// withX, withY and withZ return a Normal with one component replaced.

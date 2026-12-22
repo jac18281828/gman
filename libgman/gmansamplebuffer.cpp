@@ -51,7 +51,7 @@ namespace {
 // dimension nor the frame's own resolution -- a 4096x2160 Format at
 // 16x16 samples/pixel is 2,264,924,160 samples, past INT_MAX for the
 // sample-space width*height multiply, and past any sane allocation at
-// sizeof(GMANColor)+sizeof(RtFloat) = 16 bytes/sample (33.8GB there).
+// sizeof(GMANColor)+sizeof(gman::Real) = 16 bytes/sample (33.8GB there).
 // 256Mi samples (4GB) is a generous ceiling for this renderer's scale --
 // well past any realistic Format/PixelSamples combination that isn't
 // already a mistake -- while still catching one.

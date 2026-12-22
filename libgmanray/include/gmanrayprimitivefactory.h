@@ -99,7 +99,7 @@ public:
                                                 GMANOptions const& opt, GMANAttributes const& attr,
                                                 GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSBlobby(int nleaf, int ncode, int code[], int nflt, gman::Real flt[], int nstr,
+  virtual gman::Owned<GMANPrimitive> getRSBlobby(int nleaf, int ncode, int code[], int nflt, RtFloat flt[], int nstr,
                                                  RtToken str[], GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t);
 
@@ -112,7 +112,7 @@ public:
 
   virtual gman::Owned<GMANPrimitive> getRSSubdivisionMesh(RtToken mask, int nf, int nverts[], int verts[], int ntags,
                                                           RtToken tags[], int numargs[], int intargs[],
-                                                          gman::Real floatargs[], GMANParameterList pl,
+                                                          RtFloat floatargs[], GMANParameterList pl,
                                                           GMANOptions const& opt, GMANAttributes const& attr,
                                                           GMANTransform const& t);
 };

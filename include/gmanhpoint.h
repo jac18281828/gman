@@ -34,7 +34,7 @@
 
 namespace gman {
 
-/// A homogeneous point over the real scalar T; GMANHPoint names the instance for the RenderMan scalar.
+/// A homogeneous point over the real scalar T; GMANHPoint names the instance for gman::Real.
 ///
 /// An HPoint is a value: built while the scene is built and frozen at RiWorldEnd, so threads share it without locks.
 /// withX, withY, withZ and withW return an HPoint with one component replaced; wToOne returns the point with w of 1.

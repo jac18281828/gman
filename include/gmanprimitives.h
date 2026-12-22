@@ -105,7 +105,7 @@ protected:
   std::vector<std::string> strings;
 
 public:
-  GMANBlobby(int nlf, int ncd, int cd[], int nf, gman::Real f[], int ns, RtString s[], GMANParameterList p);
+  GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANBlobby>(*this); }
 };
 
@@ -448,7 +448,7 @@ private:
   std::vector<int> intargs;
   std::vector<gman::Real> floatargs;
 
-  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, gman::Real* fargs);
+  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs);
 
   friend class GMANSubdivisionMesh;
 
@@ -471,7 +471,7 @@ protected:
 
 public:
   GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[], int numargs[],
-                      int iargs[], gman::Real fltargs[], GMANParameterList p);
+                      int iargs[], RtFloat fltargs[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANSubdivisionMesh>(*this); }
 };
 

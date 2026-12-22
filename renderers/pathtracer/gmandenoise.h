@@ -79,7 +79,7 @@ struct AtrousParameters {
 // The colour sigma atrousDenoise uses for image under parameters: the given
 // sigmaColor, else the lower median of the positive Euclidean colour norms of
 // the finite pixels, the element at index (n - 1) / 2 of the n sorted norms,
-// saturating at the largest finite RtFloat. 0 when every finite pixel is
+// saturating at the largest finite Real. 0 when every finite pixel is
 // black, which makes atrousDenoise return the colour unchanged. Throws what
 // atrousDenoise throws for the same arguments.
 Real atrousColorSigma(GuidedImage const& image, AtrousParameters const& parameters);

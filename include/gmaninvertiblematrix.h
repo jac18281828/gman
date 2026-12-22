@@ -40,7 +40,7 @@ public:
 
   // Inverts forward once and takes both determinants once. Empty when
   // Matrix4::inverted is empty, or when the determinant of forward or of
-  // backward is exactly 0 or non-finite in RtFloat or in WideReal. Throws
+  // backward is exactly 0 or non-finite in Real or in WideReal. Throws
   // nothing.
   static std::optional<InvertibleMatrix> of(GMANMatrix4 const& forward) {
     const auto backward = forward.inverted();
