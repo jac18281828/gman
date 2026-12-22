@@ -27,7 +27,8 @@
  * frame paints no pixel, under both projections and at 1 and 2 samples a
  * pixel.
  *
- * Crop against frame: an opaque quad that ends 0.3 pixels left of a crop, a
+ * Crop against frame: an opaque quad that ends 0.3 pixels left of a crop, one
+ * that starts half a pixel left of it and ends inside its first column, a
  * sphere that the crop's left edge cuts and one that its top edge cuts each
  * give the pixels of the uncropped render within 2 of 255.
  *
@@ -83,8 +84,9 @@ struct Cut {
 };
 
 // The crop's left edge is column 30, frame x -0.4, and its top edge row 20, frame y 0.6.
-constexpr auto cuts = std::array<Cut, 3>{
+constexpr auto cuts = std::array<Cut, 4>{
     Cut{"quad_left_of_crop", "Polygon \"P\" [-0.8 -0.4 0  -0.406 -0.4 0  -0.406 0.4 0  -0.8 0.4 0]\n"},
+    Cut{"quad_across_left_edge", "Polygon \"P\" [-0.41 -0.4 0  -0.386 -0.4 0  -0.386 0.4 0  -0.41 0.4 0]\n"},
     Cut{"sphere_on_left_edge", "Translate -0.55 0.072 0\nSphere 0.37 -0.37 0.37 360\n"},
     Cut{"sphere_on_top_edge", "Translate -0.006 0.445 0\nSphere 0.26 -0.26 0.26 360\n"},
 };
