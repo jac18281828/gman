@@ -4,9 +4,6 @@
 ## GMANSphere::getLocation's zmin/zmax parameterization. This one -- zmin
 ## = -0.5, zmax = radius = 1 -- is asymmetric: a cap is missing, a
 ## hemisphere is not.
-##
-## Explicit Clipping, not the RI_EPSILON-near default: this shape hits the
-## same near-clip precision defect a camera-facing Disk does.
 Display "partial_sphere.tif" "file" "rgba"
 Format 200 200 1
 Projection "perspective" "fov" [45]

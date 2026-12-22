@@ -8,12 +8,6 @@
 ## GMANPolygonClipper::clip must cut it cleanly at both ends, producing a
 ## finite visible band rather than the whole tube, a degenerate sliver, or
 ## a crash.
-##
-## Varying z along the cylinder's length (not a flat plate at one z) keeps
-## this clear of the near-clip precision defect (AGENTS.md: flat or
-## z-narrow geometry needs an explicit Clipping) -- that defect needs
-## vertices clustered at a single z, which a cylinder spanning [-10,10]
-## lacks.
 Display "clipping.tif" "file" "rgba"
 Format 400 400 1
 Projection "perspective" "fov" [45]

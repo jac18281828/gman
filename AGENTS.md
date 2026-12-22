@@ -219,8 +219,6 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
 - One scene, one thing.
 - **The desync convention.** A request fixture is the request under test, then
   a `Sphere`, so a mis-counted parameter list fails the next parse.
-- Flat or z-narrow geometry needs `Clipping 0.5 50`: a known near-clip
-  precision defect.
 - Third-party RIB: record source, commit and license in `tests/rib/README`.
 - Supported requests: `gmanribtokenize.cpp` and `gmanribparse.cpp` are ground
   truth.

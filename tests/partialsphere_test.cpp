@@ -104,8 +104,7 @@ bool differsFromBackground(const Image& img, uint32_t x, uint32_t y) {
 
 void testAsymmetricPartialSphere(const std::string& gman, const std::string& ribDir) {
   const std::string rib = ribDir + "/partial_sphere.rib";
-  check(runGman(gman, rib) == 0, "partial_sphere.rib renders (default Clipping would corrupt this "
-                                 "shape -- see AGENTS.md's near-clip precision note)");
+  check(runGman(gman, rib) == 0, "partial_sphere.rib renders");
 
   Image partial = readTIFF("partial_sphere.tif");
   check(partial.ok, "partial_sphere.rib: TIFF read back");

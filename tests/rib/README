@@ -435,10 +435,7 @@ A single convex pentagon (five vertices, not four -- a 4-vertex
 fixture is not enough to pin `RiPolygonV`'s parameter-list sizing)
 under one ambient light, so the raster coverage and the
 shaded color both have an independently hand-computable value
-(`tests/polygon_test.cpp`). `Clipping 0.5 50` per `AGENTS.md`'s RIB
-authoring section: a camera-facing planar polygon is exactly the flat,
-narrow-in-z geometry the near-clip precision defect hits hardest. Not
-third-party.
+(`tests/polygon_test.cpp`). Not third-party.
 
 ## polygon_general_hole.rib
 

@@ -229,9 +229,6 @@ level of a PNG, from 0 to 9 and 6 by default. A higher level writes a smaller fi
 Display "first.png" "file" "rgba" "integer compressionlevel" [9]
 ```
 
-Flat or z-narrow geometry needs an explicit `Clipping <near> <far>`; at the default it renders
-corrupted or blank.
-
 ## Build from source
 
 Requires CMake 3.24 or newer, a C++20 compiler with `<format>` (GCC 13 or Clang 17 or newer),

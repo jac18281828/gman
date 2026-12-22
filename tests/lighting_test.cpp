@@ -119,8 +119,6 @@ void testTerminator(const std::string& gman) {
   const char* rib = "Display \"lighting_terminator.tif\" \"file\" \"rgba\"\n"
                     "Format 200 200 1\n"
                     "Projection \"perspective\" \"fov\" [45]\n"
-                    // Explicit, not the RI_EPSILON-near default -- see
-                    // tests/rib/lights.rib's own comment on this.
                     "Clipping 0.5 50\n"
                     "Translate 0 0 5\n"
                     "WorldBegin\n"

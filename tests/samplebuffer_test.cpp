@@ -25,10 +25,8 @@
  * against the default white background, with one hard vertical edge at
  * world x=0.031 -- deliberately off any pixel or sample grid line, so a
  * pixel straddling it genuinely gets partial coverage rather than landing
- * exactly on a sample point by construction. Orthographic (no perspective
- * distortion to reason about) and Clipping 0.5 50 per AGENTS.md's RIB
- * authoring section: this polygon is flat in z, the shape the near-clip
- * precision defect corrupts hardest at the default near.
+ * exactly on a sample point by construction. Orthographic, with no
+ * perspective distortion to reason about.
  *
  * testSupersamplingEdge is the falsification proof: at 1x1 sample/pixel a
  * hard edge produces only fully-covered or fully-uncovered pixels (one

@@ -1456,9 +1456,7 @@ set_tests_properties(patchmesh PROPERTIES
 
 # No other test renders a genuinely asymmetric partial sphere's image
 # (transforms.rib's Sphere 0.5 -0.5 0.5 360 is a full sphere). This is
-# the end-to-end proof of GMANSphere::getLocation's zmin/zmax handling,
-# and of the Clipping workaround the near-clip precision defect requires
-# for this shape.
+# the end-to-end proof of GMANSphere::getLocation's zmin/zmax handling.
 add_executable(gman_partialsphere partialsphere_test.cpp)
 target_link_libraries(gman_partialsphere PRIVATE gman TIFF::TIFF)
 

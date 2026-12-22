@@ -4,9 +4,6 @@
 Display "r5a_disk.tif" "file" "rgba"
 Format 320 240 1
 Projection "perspective" "fov" [45]
-# Explicit, not the RI_EPSILON-near default: a flat, camera-facing disk is
-# exactly the shape the near-clip precision defect corrupts hardest
-# (AGENTS.md, "Flat or z-narrow geometry needs Clipping 0.5 50").
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin

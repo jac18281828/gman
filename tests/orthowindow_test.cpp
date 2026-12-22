@@ -37,14 +37,6 @@
  * scene with ScreenWindow -2 2 -2 2 comes out a quarter the expected
  * area, not the expected half, under that approach).
  *
- * RiScreenWindow's clip-space handling and the near-clip precision
- * defect are unrelated: the former is a projection/clip-space concern,
- * the latter a float-cancellation defect in GMANClipEdge::isInside's
- * back-clip-plane test, in GMANClipEdge not GMANPolygonClipper; every
- * scene below still pairs an explicit Clipping with a non-default near,
- * the near-clip defect's own documented workaround, to keep that
- * separate defect out of these results.
- *
  * Proof: an analytically computed raster position -- not a pixel-exact
  * match (this sphere's tessellation facets share edges; see
  * cropwindow_test.cpp's note on the same renderer's edge-tie-break float
