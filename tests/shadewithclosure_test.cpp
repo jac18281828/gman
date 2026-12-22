@@ -29,12 +29,10 @@
  * cast. The shaders here are written in the test.
  */
 
-#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "check.h"
@@ -43,9 +41,7 @@
 #include "gmancoordinatesystems.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
-#include "gmannormal.h"
 #include "gmanocclude.h"
-#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanreal.h"
@@ -54,29 +50,14 @@
 #include "gmansurfaceshader.h"
 #include "gmantrace.h"
 #include "gmanvector.h"
+#include "shadingtesthelpers.h"
 
 namespace {
 
+using namespace shadingtest;
+
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 constexpr double kInfinity = std::numeric_limits<double>::infinity();
-
-gman::Real real(double value) { return static_cast<gman::Real>(value); }
-
-GMANColor colour(double r, double g, double b) { return GMANColor(real(r), real(g), real(b)); }
-
-GMANVector vec(double x, double y, double z) { return GMANVector(real(x), real(y), real(z)); }
-
-GMANPoint pt(double x, double y, double z) { return GMANPoint(real(x), real(y), real(z)); }
-
-GMANNormal nrm(double x, double y, double z) { return GMANNormal(real(x), real(y), real(z)); }
-
-bool sameColor(GMANColor const& a, GMANColor const& b) {
-  return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
-}
-
-bool sameVector(GMANVector const& a, GMANVector const& b) {
-  return a.getX() == b.getX() && a.getY() == b.getY() && a.getZ() == b.getZ();
-}
 
 bool sameMatrix(GMANMatrix4 const& a, GMANMatrix4 const& b) {
   for (auto row = std::size_t{0}; row < 4; ++row) {
@@ -95,11 +76,6 @@ bool sameOptionalMatrix(std::optional<GMANMatrix4> const& a, std::optional<GMANM
   }
   return !a.has_value() || sameMatrix(*a, *b);
 }
-
-class PlainPrimitive : public GMANPrimitive {
-public:
-  gman::Owned<GMANPrimitive> clone() const override { return gman::make<PlainPrimitive>(*this); }
-};
 
 struct OccluderCall {
   bool fromTerminator;
@@ -134,82 +110,30 @@ public:
   mutable int calls = 0;
 };
 
-struct Snapshot {
-  std::vector<GMANLight const*> lights;
+struct Seen {
+  GMANSurfaceEnv env;
   std::size_t lightCapacity = 0;
-  gman::Occluder const* occluder = nullptr;
-  gman::Tracer const* tracer = nullptr;
-  GMANColor const* indirect = nullptr;
-  GMANPoint P;
-  GMANNormal N;
-  GMANNormal Ng;
-  GMANVector I;
-  GMANPoint E;
-  GMANColor Cs;
-  GMANColor Os;
-  gman::Real u = 0.0f;
-  gman::Real v = 0.0f;
-  gman::Real s = 0.0f;
-  gman::Real t = 0.0f;
-  GMANVector dPdu;
-  GMANVector dPdv;
-  gman::Real surfaceMagnitude = 0.0f;
-  GMANMatrix4 cameraToWorld;
-  GMANMatrix4 objectToCamera;
-  GMANMatrix4 shaderToCamera;
-  std::optional<GMANMatrix4> cameraToObject;
-  std::optional<GMANMatrix4> cameraToShader;
-  gman::CoordinateSystems const* coordinateSystems = nullptr;
 };
 
-Snapshot snapshotOf(GMANSurfaceEnv const& se) {
-  auto snapshot = Snapshot();
-  snapshot.lights = se.lights;
-  snapshot.lightCapacity = se.lights.capacity();
-  snapshot.occluder = se.occluder;
-  snapshot.tracer = se.tracer;
-  snapshot.indirect = se.indirect;
-  snapshot.P = se.P;
-  snapshot.N = se.N;
-  snapshot.Ng = se.Ng;
-  snapshot.I = se.I;
-  snapshot.E = se.E;
-  snapshot.Cs = se.Cs;
-  snapshot.Os = se.Os;
-  snapshot.u = se.u;
-  snapshot.v = se.v;
-  snapshot.s = se.s;
-  snapshot.t = se.t;
-  snapshot.dPdu = se.dPdu;
-  snapshot.dPdv = se.dPdv;
-  snapshot.surfaceMagnitude = se.surfaceMagnitude;
-  snapshot.cameraToWorld = se.cameraToWorld;
-  snapshot.objectToCamera = se.objectToCamera;
-  snapshot.shaderToCamera = se.shaderToCamera;
-  snapshot.cameraToObject = se.cameraToObject;
-  snapshot.cameraToShader = se.cameraToShader;
-  snapshot.coordinateSystems = se.coordinateSystems;
-  return snapshot;
-}
+Seen seenOf(GMANSurfaceEnv const& se) { return Seen{se, se.lights.capacity()}; }
 
 struct Probe {
   int ciCalls = 0;
   int oiCalls = 0;
   int bsdfCalls = 0;
-  Snapshot ci;
-  Snapshot oi;
-  Snapshot bsdf;
+  Seen ci;
+  Seen oi;
+  Seen bsdf;
 };
 
 class ProbeShader : public GMANSurfaceShader {
 public:
-  ProbeShader(Probe* probe, bool defines, GMANColor const& ciAnswer, GMANColor const& oiAnswer,
-              GMANLight const* rayLight)
-      : probe(probe), defines(defines), ciAnswer(ciAnswer), oiAnswer(oiAnswer), rayLight(rayLight) {}
+  ProbeShader(Probe* probe, GMANColor const& ciAnswer, GMANColor const& oiAnswer, GMANLight const* rayLight)
+      : probe(probe), ciAnswer(ciAnswer), oiAnswer(oiAnswer), rayLight(rayLight) {}
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     ++probe->ciCalls;
-    probe->ci = snapshotOf(se);
+    probe->ci = seenOf(se);
     if (se.occluder != nullptr) {
       se.occluder->transmission(*rayLight, se.P, vec(0.0, 0.0, 1.0), se.Ng, real(1.0), se.surfaceMagnitude);
     }
@@ -219,26 +143,30 @@ public:
 
   GMANColor computeOi(GMANSurfaceEnv const& se) const override {
     ++probe->oiCalls;
-    probe->oi = snapshotOf(se);
+    probe->oi = seenOf(se);
     return oiAnswer;
   }
 
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
     ++probe->bsdfCalls;
-    probe->bsdf = snapshotOf(se);
+    probe->bsdf = seenOf(se);
     auto builder = gman::BSDFBuilder(se.N);
     builder.addLambert(se.Cs);
     return builder.build();
   }
 
-  bool definesBSDF() const override { return defines; }
-
 private:
   Probe* probe;
-  bool defines;
   GMANColor ciAnswer;
   GMANColor oiAnswer;
   GMANLight const* rayLight;
+};
+
+class DefiningShader : public ProbeShader {
+public:
+  using ProbeShader::ProbeShader;
+
+  bool definesBSDF() const override { return true; }
 };
 
 struct Lights {
@@ -267,7 +195,11 @@ struct Scene {
   GMANMatrix4 cameraToWorld = gman::trans(real(5.0), real(6.0), real(7.0));
 
   Scene(bool defines, GMANColor const& ciAnswer, GMANColor const& oiAnswer) {
-    appearance.shader = std::make_shared<ProbeShader>(&probe, defines, ciAnswer, oiAnswer, &lights.distant);
+    if (defines) {
+      appearance.shader = std::make_shared<DefiningShader>(&probe, ciAnswer, oiAnswer, &lights.distant);
+    } else {
+      appearance.shader = std::make_shared<ProbeShader>(&probe, ciAnswer, oiAnswer, &lights.distant);
+    }
     appearance.lights = lights.all();
     appearance.Cs = colour(0.1, 0.2, 0.3);
     appearance.Os = colour(0.9, 0.8, 0.7);
@@ -302,17 +234,17 @@ struct Scene {
   }
 };
 
-bool carriesPoint(Snapshot const& env, Scene const& scene) {
+bool carriesPoint(Seen const& seen, Scene const& scene) {
+  auto const& env = seen.env;
   auto const& point = scene.point;
-  return env.P.getX() == point.P.getX() && env.P.getY() == point.P.getY() && env.P.getZ() == point.P.getZ() &&
-         sameVector(env.N, point.N) && sameVector(env.Ng, point.Ng) && sameVector(env.I, point.I) &&
-         env.E.getX() == point.E.getX() && env.E.getY() == point.E.getY() && env.E.getZ() == point.E.getZ() &&
-         env.u == point.u && env.v == point.v && env.s == point.s && env.t == point.t &&
-         sameVector(env.dPdu, point.dPdu) && sameVector(env.dPdv, point.dPdv) &&
+  return samePoint(env.P, point.P) && sameVector(env.N, point.N) && sameVector(env.Ng, point.Ng) &&
+         sameVector(env.I, point.I) && samePoint(env.E, point.E) && env.u == point.u && env.v == point.v &&
+         env.s == point.s && env.t == point.t && sameVector(env.dPdu, point.dPdu) && sameVector(env.dPdv, point.dPdv) &&
          env.surfaceMagnitude == point.surfaceMagnitude && sameColor(env.Cs, *point.Cs) && sameColor(env.Os, *point.Os);
 }
 
-bool carriesSpaces(Snapshot const& env, Scene const& scene) {
+bool carriesSpaces(Seen const& seen, Scene const& scene) {
+  auto const& env = seen.env;
   auto const& spaces = *scene.appearance.spaces;
   return sameMatrix(env.cameraToWorld, scene.cameraToWorld) && sameMatrix(env.objectToCamera, spaces.objectToCamera) &&
          sameMatrix(env.shaderToCamera, spaces.shaderToCamera) &&
@@ -334,20 +266,20 @@ void checkKeptLights() {
   auto scene = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
   scene.fill();
   const auto kept = scene.lights.withoutDirection();
-  check(scene.probe.ci.lights == kept, "computeCi sees the ambient and dome lights, in the order given");
-  check(scene.probe.oi.lights == kept, "computeOi sees the ambient and dome lights, in the order given");
-  check(scene.probe.bsdf.lights == kept, "bsdf sees the ambient and dome lights, in the order given");
+  check(scene.probe.ci.env.lights == kept, "computeCi's env holds the ambient and dome lights, in the order given");
+  check(scene.probe.oi.env.lights == kept, "computeOi's env holds the ambient and dome lights, in the order given");
+  check(scene.probe.bsdf.env.lights == kept, "bsdf's env holds the ambient and dome lights, in the order given");
 
   auto flipped = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
   flipped.appearance.lights = {&flipped.lights.ambient, &flipped.lights.point, &flipped.lights.dome};
   flipped.fill();
-  check(flipped.probe.ci.lights == std::vector<GMANLight const*>{&flipped.lights.ambient, &flipped.lights.dome},
+  check(flipped.probe.ci.env.lights == std::vector<GMANLight const*>{&flipped.lights.ambient, &flipped.lights.dome},
         "the lights keep their order");
 
   auto directed = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
   directed.appearance.lights = directed.lights.withDirection();
   directed.fill();
-  check(directed.probe.ci.lights.empty() && directed.probe.ci.lightCapacity == 0,
+  check(directed.probe.ci.env.lights.empty() && directed.probe.ci.lightCapacity == 0,
         "a scene with lights that have a direction alone allocates no list");
 }
 
@@ -355,15 +287,15 @@ void checkBindings() {
   auto scene = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
   scene.point.shadowOrigin = std::nullopt;
   scene.fill();
-  check(scene.probe.ci.occluder == &scene.occluder, "computeCi has the caller's occluder");
-  check(scene.probe.ci.tracer == &scene.tracer, "computeCi has the caller's tracer");
-  check(scene.probe.ci.indirect == &scene.indirect, "computeCi has the caller's indirect light");
-  check(scene.probe.oi.occluder == &scene.occluder && scene.probe.oi.tracer == &scene.tracer &&
-            scene.probe.oi.indirect == &scene.indirect,
+  check(scene.probe.ci.env.occluder == &scene.occluder, "computeCi has the caller's occluder");
+  check(scene.probe.ci.env.tracer == &scene.tracer, "computeCi has the caller's tracer");
+  check(scene.probe.ci.env.indirect == &scene.indirect, "computeCi has the caller's indirect light");
+  check(scene.probe.oi.env.occluder == &scene.occluder && scene.probe.oi.env.tracer == &scene.tracer &&
+            scene.probe.oi.env.indirect == &scene.indirect,
         "computeOi has the caller's occluder, tracer and indirect light");
-  check(scene.probe.bsdf.occluder == nullptr, "bsdf has no occluder");
-  check(scene.probe.bsdf.tracer == nullptr, "bsdf has no tracer");
-  check(scene.probe.bsdf.indirect == nullptr, "bsdf has no indirect light");
+  check(scene.probe.bsdf.env.occluder == nullptr, "bsdf has no occluder");
+  check(scene.probe.bsdf.env.tracer == nullptr, "bsdf has no tracer");
+  check(scene.probe.bsdf.env.indirect == nullptr, "bsdf has no indirect light");
   check(scene.occluder.calls.size() == 1, "computeCi's ray reaches the caller's occluder once");
   check(scene.tracer.calls == 1, "computeCi's trace reaches the caller's tracer once");
 }
@@ -375,14 +307,14 @@ void checkShadowOriginOccluder() {
   scene.point.N = nrm(0.0, 0.0, 1.0);
   scene.fill();
   const auto expected = gman::shadowStart(scene.point, vec(0.0, 0.0, 1.0));
-  check(scene.probe.ci.occluder != nullptr && scene.probe.ci.occluder != &scene.occluder,
+  check(scene.probe.ci.env.occluder != nullptr && scene.probe.ci.env.occluder != &scene.occluder,
         "computeCi has an occluder that lifts the shadow origin");
   check(scene.occluder.calls.size() == 1 && !scene.occluder.calls.front().fromTerminator &&
             scene.occluder.calls.front().P.getX() == expected.origin.getX() &&
             scene.occluder.calls.front().P.getY() == expected.origin.getY() &&
             scene.occluder.calls.front().P.getZ() == expected.origin.getZ(),
         "the caller's occluder receives shadowStart's origin");
-  check(scene.probe.bsdf.occluder == nullptr, "bsdf has no occluder with a shadow origin either");
+  check(scene.probe.bsdf.env.occluder == nullptr, "bsdf has no occluder with a shadow origin either");
 }
 
 void checkEnvFields() {
@@ -399,7 +331,7 @@ void checkEnvFields() {
   unset.point.Cs = std::nullopt;
   unset.point.Os = std::nullopt;
   unset.fill();
-  check(sameColor(unset.probe.ci.Cs, unset.appearance.Cs) && sameColor(unset.probe.ci.Os, unset.appearance.Os),
+  check(sameColor(unset.probe.ci.env.Cs, unset.appearance.Cs) && sameColor(unset.probe.ci.env.Os, unset.appearance.Os),
         "a point with no Cs and Os takes the appearance's");
 }
 
@@ -415,7 +347,7 @@ void checkAnswers() {
 
   auto const& closure = result->closure;
   check(closure.lobeCount() == 1 && closure.lobe(0).kind == gman::LobeKind::lambert &&
-            sameColor(closure.lobe(0).weight, scene.probe.bsdf.Cs),
+            sameColor(closure.lobe(0).weight, scene.probe.bsdf.env.Cs),
         "the closure is the shader's one Lambert lobe of the point's Cs");
   check(sameVector(closure.baseNormal(), scene.point.N), "the closure's base normal is the point's N, as given");
   check(!sameVector(closure.shadingNormal(), scene.point.N), "the shader's own shading normal is kept");

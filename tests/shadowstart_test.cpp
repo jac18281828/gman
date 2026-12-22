@@ -26,12 +26,14 @@
  * occluder exactly that start, through transmissionFromTerminator where the
  * start names a primitive and through transmission where it does not, with
  * the geometric normal, the distance and the magnitude it was given; and it
- * answers for the P the occluder receives, not the point's own.
+ * answers for the P and Ng the occluder receives, not the point's own. A
+ * direction whose dot product with N is NaN, from an infinite component that
+ * meets a zero, starts at P.
  */
 
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -43,7 +45,6 @@
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanocclude.h"
-#include "gmanowned.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanreal.h"
@@ -52,8 +53,11 @@
 #include "gmansurfaceshader.h"
 #include "gmanvector.h"
 #include "seededgenerator.h"
+#include "shadingtesthelpers.h"
 
 namespace {
+
+using namespace shadingtest;
 
 constexpr double kTolerance = 1.0e-5;
 constexpr double kFadeCosine = 0.05;
@@ -62,27 +66,6 @@ constexpr std::uint64_t kSeed = 20261221;
 constexpr int kDirections = 4000;
 constexpr double kDistance = 7.0;
 constexpr double kMagnitude = 0.75;
-
-class PlainPrimitive : public GMANPrimitive {
-public:
-  gman::Owned<GMANPrimitive> clone() const override { return gman::make<PlainPrimitive>(*this); }
-};
-
-gman::Real real(double value) { return static_cast<gman::Real>(value); }
-
-GMANVector vec(double x, double y, double z) { return GMANVector(real(x), real(y), real(z)); }
-
-GMANPoint pt(double x, double y, double z) { return GMANPoint(real(x), real(y), real(z)); }
-
-GMANNormal nrm(double x, double y, double z) { return GMANNormal(real(x), real(y), real(z)); }
-
-bool samePoint(GMANPoint const& a, GMANPoint const& b) {
-  return a.getX() == b.getX() && a.getY() == b.getY() && a.getZ() == b.getZ();
-}
-
-bool sameVector(GMANVector const& a, GMANVector const& b) {
-  return a.getX() == b.getX() && a.getY() == b.getY() && a.getZ() == b.getZ();
-}
 
 bool nearPoint(GMANPoint const& a, GMANPoint const& b) {
   return std::fabs(a.getX() - b.getX()) <= kTolerance && std::fabs(a.getY() - b.getY()) <= kTolerance &&
@@ -133,6 +116,9 @@ void checkRuleCases() {
   const auto noPrimitive = facet(tilted, up, true, false);
   checkExact("below the plane, no primitive", noPrimitive, vec(1.0, 0.0, -0.5), *noPrimitive.shadowOrigin, nullptr);
 
+  const auto infinity = std::numeric_limits<double>::infinity();
+  checkExact("w . N from an infinite component that meets a zero", lifted, vec(infinity, 0.0, 0.0), lifted.P, nullptr);
+
   const auto fade = gman::shadowStart(lifted, vec(std::sqrt(1.0 - kFadeCosine * kFadeCosine), 0.0, kFadeCosine));
   check(nearPoint(fade.origin, pt(1.5, 1.0, 4.0)), "cosine 0.05: the origin is halfway from P to the smooth one");
   check(fade.terminatorOrigin == nullptr, "cosine 0.05: the terminator");
@@ -169,12 +155,13 @@ public:
 
 class DirectionHandingShader : public GMANSurfaceShader {
 public:
-  DirectionHandingShader(GMANLight const& light, GMANVector const& towardLight, GMANPoint const& at)
-      : light(light), towardLight(towardLight), at(at) {}
+  DirectionHandingShader(GMANLight const& light, GMANVector const& towardLight, GMANPoint const& at,
+                         GMANVector const& Ng)
+      : light(light), towardLight(towardLight), at(at), Ng(Ng) {}
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     if (se.occluder != nullptr) {
-      se.occluder->transmission(light, at, towardLight, se.Ng, real(kDistance), se.surfaceMagnitude);
+      se.occluder->transmission(light, at, towardLight, Ng, real(kDistance), se.surfaceMagnitude);
     }
     return GMANColor();
   }
@@ -185,6 +172,7 @@ private:
   GMANLight const& light;
   GMANVector towardLight;
   GMANPoint at;
+  GMANVector Ng;
 };
 
 struct Tally {
@@ -197,10 +185,10 @@ struct Tally {
 };
 
 bool callMatches(Call const& call, gman::ShadowStart const& start, GMANLight const& light, GMANVector const& w,
-                 gman::SurfacePoint const& point) {
+                 gman::SurfacePoint const& handed, gman::SurfacePoint const& point) {
   const auto terminator = start.terminatorOrigin != nullptr;
   return call.fromTerminator == terminator && call.origin == start.terminatorOrigin && call.light == &light &&
-         samePoint(call.P, start.origin) && sameVector(call.towardLight, w) && sameVector(call.Ng, point.Ng) &&
+         samePoint(call.P, start.origin) && sameVector(call.towardLight, w) && sameVector(call.Ng, handed.Ng) &&
          call.distance == real(kDistance) && call.surfaceMagnitude == point.surfaceMagnitude;
 }
 
@@ -217,12 +205,13 @@ void classify(gman::ShadowStart const& start, gman::SurfacePoint const& point, T
   }
 }
 
-Tally walkSphere(GMANPoint const& handedP) {
+Tally walkSphere(GMANPoint const& handedP, GMANNormal const& handedNg) {
   const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), vec(0.0, 0.0, -1.0));
   const auto point = facet(nrm(1.0, 0.2, 1.0), nrm(0.0, 0.0, 2.0), true, true);
-  const auto moved = !samePoint(handedP, point.P);
   auto expectedPoint = point;
   expectedPoint.P = handedP;
+  expectedPoint.Ng = handedNg;
+  const auto moved = !samePoint(handedP, point.P) || !sameVector(handedNg, point.Ng);
 
   auto generator = seededgenerator::Generator(kSeed);
   auto tally = Tally();
@@ -233,12 +222,12 @@ Tally walkSphere(GMANPoint const& handedP) {
     const auto w = vec(ring * std::cos(around), ring * std::sin(around), z);
 
     auto appearance = gman::Appearance();
-    appearance.shader = std::make_shared<DirectionHandingShader>(light, w, handedP);
+    appearance.shader = std::make_shared<DirectionHandingShader>(light, w, handedP, handedNg);
     const auto recorder = RecordingOccluder();
     gman::shade(appearance, point, GMANMatrix4(), &recorder);
 
     const auto start = gman::shadowStart(expectedPoint, w);
-    if (recorder.calls.size() != 1 || !callMatches(recorder.calls.front(), start, light, w, point)) {
+    if (recorder.calls.size() != 1 || !callMatches(recorder.calls.front(), start, light, w, expectedPoint, point)) {
       ++tally.mismatches;
     }
     classify(start, expectedPoint, tally);
@@ -257,19 +246,20 @@ void checkCoverage(Tally const& tally, std::string const& label) {
 }
 
 void checkShadeAgrees() {
-  const auto tally = walkSphere(pt(1.0, 2.0, 3.0));
+  const auto tally = walkSphere(pt(1.0, 2.0, 3.0), nrm(0.0, 0.0, 2.0));
   check(tally.mismatches == 0, "shade hands its occluder shadowStart's origin, virtual, Ng, distance and magnitude, " +
                                    std::to_string(tally.mismatches) + " of " + std::to_string(kDirections) +
                                    " directions differ");
   checkCoverage(tally, "shade");
 }
 
-void checkShadeAnswersForTheHandedP() {
-  const auto tally = walkSphere(pt(-4.0, 0.5, 2.5));
-  check(tally.mismatches == 0, "shade answers for the P its occluder is handed, " + std::to_string(tally.mismatches) +
-                                   " of " + std::to_string(kDirections) + " directions differ");
-  check(tally.movedDiffers > 0, "a moved P changes the start of some direction");
-  checkCoverage(tally, "a moved P");
+void checkShadeAnswersForTheHandedPointAndNormal() {
+  const auto tally = walkSphere(pt(-4.0, 0.5, 2.5), nrm(0.3, -0.4, 1.5));
+  check(tally.mismatches == 0, "shade answers for the P and Ng its occluder is handed, " +
+                                   std::to_string(tally.mismatches) + " of " + std::to_string(kDirections) +
+                                   " directions differ");
+  check(tally.movedDiffers > 0, "a moved P and Ng change the start of some direction");
+  checkCoverage(tally, "a moved P and Ng");
 }
 
 } // namespace
@@ -277,6 +267,6 @@ void checkShadeAnswersForTheHandedP() {
 int main() {
   checkRuleCases();
   checkShadeAgrees();
-  checkShadeAnswersForTheHandedP();
+  checkShadeAnswersForTheHandedPointAndNormal();
   return checkSummary("shadowstart: the rule is exact in each case and shade's occluder receives it");
 }
