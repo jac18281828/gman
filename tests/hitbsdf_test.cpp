@@ -197,11 +197,11 @@ void checkMatteBuildsAtShadingNormal() {
 
   auto expectedEval =
       GMANColor(kMatteKd * kMatteCs.getRed(), kMatteKd * kMatteCs.getGreen(), kMatteKd * kMatteCs.getBlue());
-  expectedEval = expectedEval * std::numbers::inv_pi_v<RtFloat>;
+  expectedEval = expectedEval * std::numbers::inv_pi_v<RtFloat> * std::fabs(closure.shadingNormal().dot(wi));
 
-  check(colorNearRel(closure.eval(wo, wi), expectedEval, kTol),
-        "matte: eval at N = (0, 0, 1), Ng = (1, 0, 0) is Kd * Cs / pi within 1e-6 relative, on one side of N and "
-        "opposite sides of Ng");
+  check(colorNearRel(closure.toward(wo).eval(wi), expectedEval, kTol),
+        "matte: eval at N = (0, 0, 1), Ng = (1, 0, 0) is Kd * Cs * |cos(theta_i)| / pi within 1e-6 relative, on one "
+        "side of N and opposite sides of Ng");
 }
 
 // An appearance with no shader answers one Lambert lobe of Cs.

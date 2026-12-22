@@ -32,7 +32,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <limits>
 #include <numbers>
 #include <string>
@@ -100,18 +99,21 @@ void checkOppositeHemisphere() {
   closureBuilder.addDiffuseTransmission(kTransmittance);
   const auto closure = closureBuilder.build();
 
-  const auto value = closure.eval(wo, wi);
+  const auto view = closure.toward(wo);
+  const auto value = view.eval(wi);
   check(std::fabs(value.getRed() - kTransmittance.getRed() * std::numbers::inv_pi_v<RtFloat>) < kTolerance,
         "diffuse transmission evaluates transmittance / pi on the opposite hemisphere");
-  check(closure.eval(wo, kAxisNormal).getRed() == 0.0f, "diffuse transmission evaluates black on the same hemisphere");
-  check(std::fabs(closure.pdf(wo, wi) - std::numbers::inv_pi_v<RtFloat>) < kTolerance,
+  check(view.eval(kAxisNormal).getRed() == 0.0f, "diffuse transmission evaluates black on the same hemisphere");
+  check(std::fabs(view.pdf(wi) - std::numbers::inv_pi_v<RtFloat>) < kTolerance,
         "normal incidence has the cosine hemisphere density");
   check(closure.rhoD().getRed() == 0.0f, "diffuse transmission does not count as diffuse reflectance");
 
-  const auto draw = closure.sample(wo, 0.5f, 0.25f);
+  const auto draw = view.sample(0.5f, 0.25f);
   check(draw.pdf > 0.0f && !draw.isDelta && draw.wi.dot(kAxisNormal) < 0.0f,
         "the transmission lobe cosine-samples below the normal");
-  check(std::fabs(draw.f.getGreen() - kTransmittance.getGreen() * std::numbers::inv_pi_v<RtFloat>) < kTolerance,
+  const auto cosine = std::fabs(draw.wi.dot(closure.shadingNormal()));
+  check(std::fabs(draw.weight.getGreen() * draw.pdf -
+                  kTransmittance.getGreen() * std::numbers::inv_pi_v<RtFloat> * cosine) < kTolerance * cosine,
         "the sampled transmission carries the closure evaluation");
 }
 
@@ -121,12 +123,12 @@ void checkFurnaceEnergy() {
   closureBuilder.addDiffuseTransmission(kComplementWeight);
   const auto closure = closureBuilder.build();
 
+  const auto view = closure.toward(kAxisNormal);
   auto mean = GMANColor();
   for (auto i = std::size_t{0}; i < kFurnaceDraws; ++i) {
     const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / static_cast<RtFloat>(kFurnaceDraws);
-    const auto draw = closure.sample(kAxisNormal, u1, kFurnaceU2);
-    const auto cosine = std::fabs(draw.wi.dot(kAxisNormal));
-    mean = mean + draw.f * (cosine / draw.pdf);
+    const auto draw = view.sample(u1, kFurnaceU2);
+    mean = mean + draw.weight;
   }
   mean = mean / static_cast<RtFloat>(kFurnaceDraws);
   check(std::fabs(mean.getRed() - 1.0f) < kFurnaceTolerance && std::fabs(mean.getGreen() - 1.0f) < kFurnaceTolerance &&
@@ -140,17 +142,18 @@ void checkWoBelowNormal() {
   const auto closure = closureBuilder.build();
   const auto wo = unit(kWoBelowNormal);
 
+  const auto view = closure.toward(wo);
   auto allSucceed = true;
   auto allAboveNormal = true;
   for (auto i = std::size_t{0}; i < kBelowNormalDraws; ++i) {
     const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / static_cast<RtFloat>(kBelowNormalDraws);
-    const auto draw = closure.sample(wo, u1, kFurnaceU2);
+    const auto draw = view.sample(u1, kFurnaceU2);
     allSucceed = allSucceed && draw.pdf > 0.0f;
     allAboveNormal = allAboveNormal && draw.wi.dot(kAxisNormal) > 0.0f;
   }
   check(allSucceed, "a wo below the normal draws a transmitted direction every time");
   check(allAboveNormal, "a wo below the normal transmits to the side above the normal");
-  check(closure.eval(wo, unit(kWoAbove)).getRed() > 0.0f && closure.eval(wo, wo).getRed() == 0.0f,
+  check(view.eval(unit(kWoAbove)).getRed() > 0.0f && view.eval(wo).getRed() == 0.0f,
         "a wo below the normal evaluates above the normal and black below it");
 }
 
@@ -167,7 +170,7 @@ void checkLobeLimit() {
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
     closureBuilder.addDiffuseTransmission(kTransmittance);
   }
-  const auto before = closureBuilder.build().eval(kAxisNormal, kOppositeAxis);
+  const auto before = closureBuilder.build().toward(kAxisNormal).eval(kOppositeAxis);
 
   auto threwLimit = false;
   try {
@@ -177,7 +180,8 @@ void checkLobeLimit() {
   }
   check(threwLimit, "addDiffuseTransmission past kMaxLobes throws GMANError with code RIE_LIMIT");
   const auto closure = closureBuilder.build();
-  check(closure.lobeCount() == gman::BSDF::kMaxLobes && equalColors(closure.eval(kAxisNormal, kOppositeAxis), before),
+  check(closure.lobeCount() == gman::BSDF::kMaxLobes &&
+            equalColors(closure.toward(kAxisNormal).eval(kOppositeAxis), before),
         "the closure is unchanged after addDiffuseTransmission is refused");
 }
 
@@ -209,6 +213,7 @@ struct HistogramResult {
 // Bins directions over the whole sphere in (cosTheta, phi) about the closure's normal and compares each count with
 // N * mass, mass integrated from pdf by a midpoint rule of kMassPoints^2 points per bin.
 HistogramResult histogram(gman::BSDF const& closure, GMANVector const& wo, std::vector<GMANVector> const& wis) {
+  const auto view = closure.toward(wo);
   const auto frame = gman::tangentFrame(closure.shadingNormal());
   const auto dCos = 2.0 / kCosineBins;
   const auto dPhi = 2.0 * std::numbers::pi / kAzimuthBins;
@@ -238,7 +243,7 @@ HistogramResult histogram(gman::BSDF const& closure, GMANVector const& wo, std::
           const auto phi = (j + (b + 0.5) / kMassPoints) * dPhi;
           const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
                                         static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
-          mass += static_cast<double>(closure.pdf(wo, frame.toWorld(local))) * cellArea;
+          mass += static_cast<double>(view.pdf(frame.toWorld(local))) * cellArea;
         }
       }
       result.massSum += mass;
@@ -259,10 +264,11 @@ void checkSampleMatchesPdf(GMANVector const& wo, std::string const& name) {
   closureBuilder.addDiffuseTransmission(kComplementWeight);
   const auto closure = closureBuilder.build();
 
+  const auto view = closure.toward(wo);
   auto wis = std::vector<GMANVector>();
   auto transmitted = std::size_t{0};
   for (auto i = std::uint32_t{0}; i < kHistogramDraws; ++i) {
-    const auto draw = closure.sample(wo, uniform(i, kHistogramDimension), uniform(i, kHistogramDimension + 1u));
+    const auto draw = view.sample(uniform(i, kHistogramDimension), uniform(i, kHistogramDimension + 1u));
     if (!(draw.pdf > 0.0f)) {
       continue;
     }

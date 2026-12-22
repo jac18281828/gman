@@ -172,6 +172,8 @@ bool enoughSuccesses(std::uint32_t successes, std::uint32_t draws) {
   return static_cast<double>(successes) >= kMinSuccessFraction * static_cast<double>(draws);
 }
 
+RtFloat absCosine(gman::BSDF const& closure, GMANVector const& w) { return std::fabs(closure.shadingNormal().dot(w)); }
+
 gman::BSDF singleLobe(GMANVector const& normal, GMANColor const& weight) {
   auto builder = gman::BSDFBuilder(normal);
   builder.addLambert(weight);
@@ -189,9 +191,9 @@ std::string woName(std::size_t woIndex) {
   return "wo at " + std::to_string(static_cast<int>(kWoAnglesDegrees[woIndex])) + " degrees";
 }
 
-// f * |cos(theta_i)| / pdf equals the weight on every sample, and a
-// uniform-sphere estimate of the integral of eval * |cos(theta_i)|,
-// spanning both sides, converges to the weight.
+// A sample's weight equals the lobe's weight on every draw, and a
+// uniform-sphere estimate of the integral of eval, spanning both sides,
+// converges to the weight.
 void checkEnergy() {
   GMANColor const weights[] = {kR, kWhite};
   for (auto w = std::size_t{0}; w < 2; ++w) {
@@ -202,10 +204,11 @@ void checkEnergy() {
       const auto name = "energy, " + closureName + ", " + woName(k);
       const auto dim = kDimEnergySample + 8u * static_cast<std::uint32_t>(w) + 2u * static_cast<std::uint32_t>(k);
 
+      const auto view = bsdf.toward(wo);
       auto successes = std::uint32_t{0};
       auto ratioOk = true;
       for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-        const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+        const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
         if (!(s.pdf > 0.0f)) {
           continue;
         }
@@ -215,8 +218,7 @@ void checkEnergy() {
           continue;
         }
         for (auto c = 0; c < 3; ++c) {
-          const auto ratio = channel(s.f, c) * cosThetaI / s.pdf;
-          ratioOk = ratioOk && nearRel(ratio, channel(weights[w], c), kEnergyRelTol);
+          ratioOk = ratioOk && nearRel(channel(s.weight, c), channel(weights[w], c), kEnergyRelTol);
         }
       }
       check(enoughSuccesses(successes, kDraws), name + ": at least 99.99% of sample draws succeed");
@@ -229,10 +231,9 @@ void checkEnergy() {
       }
       for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
         const auto wi = gman::uniformSphere(uniform(i, sphereDim), uniform(i, sphereDim + 1u));
-        const auto f = bsdf.eval(wo, wi);
-        const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(wi)));
+        const auto answer = view.eval(wi);
         for (auto c = 0; c < 3; ++c) {
-          terms[c][i] = channel(f, c) * cosThetaI / gman::uniformSpherePdf();
+          terms[c][i] = channel(answer, c) / gman::uniformSpherePdf();
         }
       }
       for (auto c = 0; c < 3; ++c) {
@@ -256,7 +257,10 @@ void checkReciprocity() {
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
       const auto wo = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
       const auto wi = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
-      ok = ok && colorNearRelOrAbs(closures[n].eval(wo, wi), closures[n].eval(wi, wo), kRelTol, kAbsTol);
+      const auto cosineO = absCosine(closures[n], wo);
+      const auto cosineI = absCosine(closures[n], wi);
+      ok = ok && colorNearRelOrAbs(closures[n].toward(wo).eval(wi) * cosineO, closures[n].toward(wi).eval(wo) * cosineI,
+                                   kRelTol, kAbsTol * cosineO * cosineI);
     }
     check(ok, std::string("reciprocity, ") + (n == 0 ? "R" : "two-lobe") +
                   ": eval(wo, wi) equals eval(wi, wo) within 1e-6 relative or 1e-7 absolute");
@@ -275,6 +279,8 @@ void checkSides() {
     const auto name = "sides, " + woName(k);
     const auto dim = kDimSides + 2u * static_cast<std::uint32_t>(k);
     const auto cosThetaO = n0().dot(wo);
+    const auto atN0View = atN0.toward(wo);
+    const auto atTwiceN0View = atTwiceN0.toward(wo);
 
     auto nearSideOk = true;
     auto farSideOk = true;
@@ -282,17 +288,17 @@ void checkSides() {
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
       const auto wi = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
       const auto side = cosThetaO * n0().dot(wi);
-      const auto f = atN0.eval(wo, wi);
-      const auto p = atN0.pdf(wo, wi);
+      const auto f = atN0View.eval(wi);
+      const auto p = atN0View.pdf(wi);
       if (side > 0.0f) {
-        nearSideOk = nearSideOk && colorNearRel(f, expected, kRelTol);
+        nearSideOk = nearSideOk && colorNearRel(f, expected * absCosine(atN0, wi), kRelTol);
       } else if (side < 0.0f) {
         farSideOk = farSideOk && colorExactly(f, kBlack) && p == 0.0f;
       }
-      normalizedOk = normalizedOk && colorNearRel(atTwiceN0.eval(wo, wi), f, kRelTol) &&
-                     nearRel(atTwiceN0.pdf(wo, wi), p, kRelTol);
+      normalizedOk = normalizedOk && colorNearRel(atTwiceN0View.eval(wi), f, kRelTol) &&
+                     nearRel(atTwiceN0View.pdf(wi), p, kRelTol);
     }
-    check(nearSideOk, name + ": eval on wo's side is R / pi within 1e-6 relative");
+    check(nearSideOk, name + ": eval on wo's side is R * |cos(theta_i)| / pi within 1e-6 relative");
     check(farSideOk, name + ": eval on the far side is black and pdf is 0");
     check(normalizedOk, name + ": a closure built at 2 * N0 answers eval and pdf as one at N0 within 1e-6 relative");
   }
@@ -308,6 +314,7 @@ struct HistogramResult {
 // with N * mass, mass integrated from bsdf.pdf by a midpoint rule of
 // kMassPoints^2 points per bin.
 HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vector<GMANVector> const& wis) {
+  const auto view = bsdf.toward(wo);
   const auto frame = gman::tangentFrame(woNormal(wo));
   const auto dCos = 1.0 / kBins;
   const auto dPhi = 2.0 * std::numbers::pi / kBins;
@@ -337,7 +344,7 @@ HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vec
           const auto phi = (j + (b + 0.5) / kMassPoints) * dPhi;
           const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
                                         static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
-          mass += static_cast<double>(bsdf.pdf(wo, frame.toWorld(local))) * cellArea;
+          mass += static_cast<double>(view.pdf(frame.toWorld(local))) * cellArea;
         }
       }
       result.massSum += mass;
@@ -356,14 +363,15 @@ HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vec
 // Every success lies strictly on wo's side, has unit length, is no delta,
 // carries expectedLobe when one is given, and reports the closure's eval
 // and pdf at its wi.
-bool successHolds(gman::BSDF const& bsdf, GMANVector const& wo, gman::BSDFSample const& s, bool checkLobe,
-                  std::size_t expectedLobe) {
+bool successHolds(gman::BSDF const& bsdf, gman::BSDFView const& view, GMANVector const& wo, gman::BSDFDraw const& s,
+                  bool checkLobe, std::size_t expectedLobe) {
   const auto n = n0();
   const auto onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
   const auto unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
   const auto lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
-  const auto reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
-  const auto reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
+  const auto cosine = absCosine(bsdf, s.wi);
+  const auto reportsEval = colorNearRelOrAbs(s.weight * s.pdf, view.eval(s.wi), kRelTol, kAbsTol * cosine);
+  const auto reportsPdf = nearRelOrAbs(s.pdf, view.pdf(s.wi), kRelTol, kAbsTol);
   return onWoSide && unit && !s.isDelta && lobeOk && reportsEval && reportsPdf;
 }
 
@@ -375,15 +383,16 @@ void checkSamplingMatchesPdf() {
     const auto name = "sampling, " + woName(k);
     const auto dim = kDimHistogram + 2u * static_cast<std::uint32_t>(k);
 
+    const auto view = bsdf.toward(wo);
     auto wis = std::vector<GMANVector>();
     auto successesOk = true;
     for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
       wis.push_back(s.wi);
-      successesOk = successesOk && successHolds(bsdf, wo, s, true, 0);
+      successesOk = successesOk && successHolds(bsdf, view, wo, s, true, 0);
     }
     const auto h = histogram(bsdf, wo, wis);
     std::printf("info: %s: %zu successes, mass sum %.8f, largest bin deviation %.3f sigma\n", name.c_str(), wis.size(),
@@ -405,6 +414,7 @@ void checkTwoLobes() {
   const auto wo = woAt(kWoAnglesDegrees[kTwoLobeWoIndex]);
   const auto sum = kR1 + kR2;
   const auto expectedEval = sum * static_cast<RtFloat>(std::numbers::inv_pi);
+  const auto view = bsdf.toward(wo);
 
   check(colorExactly(bsdf.rhoD(), sum), "two lobes: rhoD is R1 + R2");
   check(bsdf.lobeCount() == 2, "two lobes: lobeCount is 2");
@@ -414,19 +424,19 @@ void checkTwoLobes() {
   auto successesOk = true;
   auto evalOk = true;
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-    const auto s = bsdf.sample(wo, uniform(i, kDimTwoLobe), uniform(i, kDimTwoLobe + 1u));
+    const auto s = view.sample(uniform(i, kDimTwoLobe), uniform(i, kDimTwoLobe + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
     ++successes;
-    successesOk = successesOk && s.lobeIndex < 2 && successHolds(bsdf, wo, s, false, 0);
-    evalOk = evalOk && colorNearRel(bsdf.eval(wo, s.wi), expectedEval, kRelTol);
+    successesOk = successesOk && s.lobeIndex < 2 && successHolds(bsdf, view, wo, s, false, 0);
+    evalOk = evalOk && colorNearRel(view.eval(s.wi), expectedEval * absCosine(bsdf, s.wi), kRelTol);
     if (s.lobeIndex < 2) {
       byLobe[s.lobeIndex].push_back(s.wi);
     }
   }
   check(enoughSuccesses(successes, kDraws), "two lobes: at least 99.99% of sample draws succeed");
-  check(evalOk, "two lobes: eval on wo's side is (R1 + R2) / pi within 1e-6 relative");
+  check(evalOk, "two lobes: eval on wo's side is (R1 + R2) * |cos(theta_i)| / pi within 1e-6 relative");
   check(successesOk, "two lobes: every success reports the closure's eval and pdf at its wi");
 
   const auto n = static_cast<double>(successes);
@@ -446,10 +456,11 @@ void checkTwoLobes() {
 }
 
 bool everyDrawFails(gman::BSDF const& bsdf, GMANVector const& wo, std::uint32_t dim) {
+  const auto view = bsdf.toward(wo);
   auto ok = true;
   for (auto i = std::uint32_t{0}; i < kFailedDraws; ++i) {
-    const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
-    ok = ok && s.pdf == 0.0f && colorExactly(s.f, kBlack);
+    const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
+    ok = ok && s.pdf == 0.0f && colorExactly(s.weight, kBlack);
   }
   return ok;
 }
@@ -465,8 +476,8 @@ void checkClampFailuresCapacity() {
 
   const auto empty = gman::BSDFBuilder(n0()).build();
   check(colorExactly(empty.rhoD(), kBlack), "an empty closure's rhoD is black");
-  check(colorExactly(empty.eval(wo, wo), kBlack), "an empty closure's eval is black");
-  check(empty.pdf(wo, wo) == 0.0f, "an empty closure's pdf is 0");
+  check(colorExactly(empty.toward(wo).eval(wo), kBlack), "an empty closure's eval is black");
+  check(empty.toward(wo).pdf(wo) == 0.0f, "an empty closure's pdf is 0");
   check(everyDrawFails(empty, wo, kDimFailedDraws), "an empty closure's 256 draws all answer pdf 0");
 
   const auto zeroWeight = singleLobe(n0(), kBlack);
@@ -532,13 +543,13 @@ void checkNoAllocation() {
     }
     const auto bsdf = builder.build();
     for (auto i = 0; i < kNoAllocCalls; ++i) {
-      sink += bsdf.eval(wo, wi).getRed();
+      sink += bsdf.toward(wo).eval(wi).getRed();
     }
     for (auto i = 0; i < kNoAllocCalls; ++i) {
-      sink += bsdf.pdf(wo, wi);
+      sink += bsdf.toward(wo).pdf(wi);
     }
     for (auto i = 0; i < kNoAllocCalls; ++i) {
-      sink += bsdf.sample(wo, u1[i], u2[i]).pdf;
+      sink += bsdf.toward(wo).sample(u1[i], u2[i]).pdf;
     }
   }
   const auto after = raybvhAllocationCount();

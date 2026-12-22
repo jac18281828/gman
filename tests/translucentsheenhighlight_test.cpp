@@ -98,13 +98,12 @@ translucenttest::ChannelMean pathTracerFront() {
   const auto unitGgx = unitGgxBuilder.build();
   const auto wo = GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ));
   const auto wi = GMANVector(0.0f, static_cast<RtFloat>(kLightY), static_cast<RtFloat>(kLightZ));
-  const auto g = static_cast<double>(unitGgx.eval(wo, wi).getRed());
+  const auto gTimesCosine = static_cast<double>(unitGgx.toward(wo).eval(wi).getRed());
   const auto diffuse = diffuseMean();
-  const auto scale = std::numbers::pi * translucenttest::kBacklitLightIntensity * translucenttest::kBacklitCosTheta *
-                     translucenttest::kEightBitSteps;
+  const auto scale = std::numbers::pi * translucenttest::kBacklitLightIntensity * translucenttest::kEightBitSteps;
   const auto coated = [&](double diffuseReading, double specularColor) {
     const auto tint = kKs * specularColor;
-    return diffuseReading * (1.0 - tint * kFacingFresnel) + scale * tint * kFacingFresnel * g;
+    return diffuseReading * (1.0 - tint * kFacingFresnel) + scale * tint * kFacingFresnel * gTimesCosine;
   };
   return {coated(diffuse.red, kSpecularColor[0]), coated(diffuse.green, kSpecularColor[1]),
           coated(diffuse.blue, kSpecularColor[2])};

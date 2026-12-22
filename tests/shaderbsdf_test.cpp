@@ -378,12 +378,13 @@ void checkMatteNormal() {
   const auto closure = matte->bsdf(se);
 
   auto expectedEval = kdCs(kMatteKd, kCs);
-  expectedEval = expectedEval * std::numbers::inv_pi_v<RtFloat>;
+  expectedEval = expectedEval * std::numbers::inv_pi_v<RtFloat> * std::fabs(closure.shadingNormal().dot(wi));
   const auto expectedPdf = unitN.dot(wi) / std::numbers::pi;
 
-  check(colorNearRel(closure.eval(wo, wi), expectedEval, kTol),
-        "matte normal: eval is Kd * Cs / pi within 1e-6 relative, wo and wi straddling Ng");
-  check(nearRel(closure.pdf(wo, wi), expectedPdf, kTol),
+  const auto view = closure.toward(wo);
+  check(colorNearRel(view.eval(wi), expectedEval, kTol),
+        "matte normal: eval is Kd * Cs * |cos(theta_i)| / pi within 1e-6 relative, wo and wi straddling Ng");
+  check(nearRel(view.pdf(wi), expectedPdf, kTol),
         "matte normal: pdf is cos(theta_i) / pi against the unit N within 1e-6 relative");
 }
 
@@ -692,7 +693,7 @@ void checkGlassOrientsByNg() {
     auto se = envWith(kCs, kOpaqueOs);
     se.N = kUpNormal;
     se.Ng = c.ng;
-    const auto closure = glass->bsdf(se);
+    const auto view = glass->bsdf(se).toward(wo);
 
     const auto dim = 2u * static_cast<std::uint32_t>(idx);
     auto transmitOccurred = false;
@@ -700,14 +701,14 @@ void checkGlassOrientsByNg() {
     auto transmitCOk = true;
     auto reflectPdfOk = true;
     for (auto i = std::uint32_t{0}; i < kOrientDraws; ++i) {
-      const auto s = closure.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
       if (s.wi.getZ() < 0.0f) {
         transmitOccurred = true;
         transmitDirOk = transmitDirOk && vectorNear(s.wi, GMANVector(0.0f, 0.0f, -1.0f), 1e-5);
-        const auto cVal = (double)s.f.getRed() * std::fabs((double)s.wi.getZ());
+        const auto cVal = (double)s.weight.getRed() * (double)s.pdf;
         transmitCOk = transmitCOk && std::fabs(cVal - c.expectedC) <= 1e-5 * c.expectedC;
       } else {
         reflectPdfOk = reflectPdfOk && std::fabs((double)s.pdf - 0.04) <= 1e-5;

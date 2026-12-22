@@ -4570,8 +4570,8 @@ add_test(NAME bsdfggx COMMAND gman_bsdfggx)
 set_tests_properties(bsdfggx PROPERTIES
   LABELS unit)
 
-# gman::BSDF's GGX lobe's statistics: energy by quadrature and by sample(),
-# sample() against pdf() by histogram, and a two-lobe mixture.
+# gman::BSDF's GGX lobe's statistics: energy by quadrature and by a view's sample,
+# sample against pdf by histogram, and a two-lobe mixture.
 add_executable(gman_bsdfggxstats bsdfggxstats_test.cpp)
 target_link_libraries(gman_bsdfggxstats PRIVATE gman)
 
@@ -4581,7 +4581,7 @@ set_tests_properties(bsdfggxstats PROPERTIES
 
 # gman::BSDF's coat lobe: f as the dielectric Fresnel reflectance times a unit GGX lobe, the
 # 1 - tint * F scaling of the lobes beneath it and no lobe above it, the directional albedo at
-# most 1, sample() against eval() and pdf(), the clamps and the lobe limit, the summaries
+# most 1, a view's sample against its eval and pdf, the clamps and the lobe limit, the summaries
 # without the coat and the draws of a black coat against a black GGX lobe. See
 # tests/bsdfcoat_test.cpp.
 add_executable(gman_bsdfcoat bsdfcoat_test.cpp)

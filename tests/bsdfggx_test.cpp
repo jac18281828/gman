@@ -149,6 +149,8 @@ bool colorExactly(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
 }
 
+RtFloat absCosine(gman::BSDF const& closure, GMANVector const& w) { return std::fabs(closure.shadingNormal().dot(w)); }
+
 gman::BSDF singleGgx(GMANVector const& normal, GMANColor const& weight, RtFloat alpha) {
   auto builder = gman::BSDFBuilder(normal);
   builder.addGGX(weight, alpha);
@@ -222,13 +224,16 @@ void checkReference() {
   const auto bsdf = singleGgx(wo, kR, kReferenceAlpha);
   const auto expectedFactor = 1.0 / (4.0 * std::numbers::pi * kReferenceAlpha * kReferenceAlpha);
 
-  const auto evalResult = bsdf.eval(wo, wo);
-  const auto pdfResult = bsdf.pdf(wo, wo);
+  const auto view = bsdf.toward(wo);
+  const auto evalResult = view.eval(wo);
+  const auto pdfResult = view.pdf(wo);
+  const auto cosine = static_cast<double>(absCosine(bsdf, wo));
   auto evalOk = true;
   for (auto c = 0; c < 3; ++c) {
-    evalOk = evalOk && nearRel(channel(evalResult, c), channel(kR, c) * expectedFactor, kReferenceRelTol);
+    evalOk = evalOk && nearRel(channel(evalResult, c), channel(kR, c) * expectedFactor * cosine, kReferenceRelTol);
   }
-  check(evalOk, "reference: eval at wo = wi = N0, alpha 0.3 is R / (4 pi alpha^2) within 1e-5 relative");
+  check(evalOk, "reference: eval at wo = wi = N0, alpha 0.3 is R * |cos(theta_i)| / (4 pi alpha^2) within 1e-5 "
+                "relative");
   check(nearRel(pdfResult, expectedFactor, kReferenceRelTol),
         "reference: pdf at wo = wi = N0, alpha 0.3 is 1 / (4 pi alpha^2) within 1e-5 relative");
 
@@ -242,14 +247,15 @@ void checkReference() {
       const auto wo2 = gman::uniformSphere(uniform(i, dim), uniform(i, dim + 1u));
       const auto wi2 = gman::uniformSphere(uniform(i, dim + 2u), uniform(i, dim + 3u));
       const auto ref = refFactor(alpha, n0d, toVec3(wo2), toVec3(wi2));
-      const auto actual = closure.eval(wo2, wi2);
+      const auto actual = closure.toward(wo2).eval(wi2);
       if (!ref.sideOk) {
         ok = ok && colorExactly(actual, kBlack);
         continue;
       }
+      const auto cosine = static_cast<double>(absCosine(closure, wi2));
       for (auto c = 0; c < 3; ++c) {
-        const auto expected = channel(kR, c) * ref.factor;
-        ok = ok && nearRelOrAbs(channel(actual, c), expected, kReferencePairRelTol, kReferencePairAbsTol);
+        const auto expected = channel(kR, c) * ref.factor * cosine;
+        ok = ok && nearRelOrAbs(channel(actual, c), expected, kReferencePairRelTol, kReferencePairAbsTol * cosine);
       }
     }
     check(ok, "reference: eval over " + std::to_string(kReferencePairs) + " uniform-sphere pairs at alpha " +
@@ -265,7 +271,10 @@ void checkReciprocity() {
   for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
     const auto wo = gman::uniformSphere(uniform(i, kDimReciprocity), uniform(i, kDimReciprocity + 1u));
     const auto wi = gman::uniformSphere(uniform(i, kDimReciprocity + 2u), uniform(i, kDimReciprocity + 3u));
-    ok = ok && colorNearRelOrAbs(closure.eval(wo, wi), closure.eval(wi, wo), kRelTol, kAbsTol);
+    const auto cosineO = absCosine(closure, wo);
+    const auto cosineI = absCosine(closure, wi);
+    ok = ok && colorNearRelOrAbs(closure.toward(wo).eval(wi) * cosineO, closure.toward(wi).eval(wo) * cosineI, kRelTol,
+                                 kAbsTol * cosineO * cosineI);
   }
   check(ok, "reciprocity: eval(wo, wi) equals eval(wi, wo) within 1e-6 relative or 1e-7 absolute, two-lobe closure");
 }
@@ -278,6 +287,8 @@ void checkSides() {
   for (auto k = std::size_t{0}; k < kWoCount; ++k) {
     const auto wo = woAt(kWoAnglesDegrees[k]);
     const auto normal = woNormal(wo);
+    const auto atN0View = atN0.toward(wo);
+    const auto atTwiceN0View = atTwiceN0.toward(wo);
     const auto name = "sides, " + woName(k);
 
     const auto farDim = kDimSidesFar + 2u * static_cast<std::uint32_t>(k);
@@ -285,7 +296,7 @@ void checkSides() {
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
       const auto raw = gman::uniformSphere(uniform(i, farDim), uniform(i, farDim + 1u));
       const auto wi = normal.dot(raw) > 0.0f ? -raw : raw;
-      farSideOk = farSideOk && colorExactly(atN0.eval(wo, wi), kBlack) && atN0.pdf(wo, wi) == 0.0f;
+      farSideOk = farSideOk && colorExactly(atN0View.eval(wi), kBlack) && atN0View.pdf(wi) == 0.0f;
     }
     check(farSideOk, name + ": eval is black and pdf is 0 on the far side of wo's normal");
 
@@ -293,18 +304,18 @@ void checkSides() {
     auto normalizedOk = true;
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
       const auto wi = gman::uniformSphere(uniform(i, normDim), uniform(i, normDim + 1u));
-      const auto f = atN0.eval(wo, wi);
-      const auto p = atN0.pdf(wo, wi);
-      normalizedOk = normalizedOk && colorNearRelOrAbs(atTwiceN0.eval(wo, wi), f, kRelTol, kAbsTol) &&
-                     nearRelOrAbs(atTwiceN0.pdf(wo, wi), p, kRelTol, kAbsTol);
+      const auto f = atN0View.eval(wi);
+      const auto p = atN0View.pdf(wi);
+      normalizedOk = normalizedOk && colorNearRelOrAbs(atTwiceN0View.eval(wi), f, kRelTol, kAbsTol) &&
+                     nearRelOrAbs(atTwiceN0View.pdf(wi), p, kRelTol, kAbsTol);
     }
     check(normalizedOk, name + ": a closure built at 2 * N0 answers eval and pdf as one at N0 within 1e-6 relative");
   }
 
-  const auto grazing = singleGgx(kAxisNormal, kR, kReferenceAlpha);
+  const auto grazing = singleGgx(kAxisNormal, kR, kReferenceAlpha).toward(kTangentWo);
   auto grazingOk = true;
   for (auto i = std::uint32_t{0}; i < kFailedDraws; ++i) {
-    const auto s = grazing.sample(kTangentWo, uniform(i, kDimGrazing), uniform(i, kDimGrazing + 1u));
+    const auto s = grazing.sample(uniform(i, kDimGrazing), uniform(i, kDimGrazing + 1u));
     grazingOk = grazingOk && s.pdf == 0.0f;
   }
   check(grazingOk, "sides: wo in the tangent plane answers pdf 0 from 256 draws");
@@ -319,7 +330,7 @@ void checkUnderflowGuard() {
   wo = gman::normalized(wo).value_or(wo);
   auto wi = GMANVector(0.0f, 1.0f, kUnderflowingCosine);
   wi = gman::normalized(wi).value_or(wi);
-  const auto f = closure.eval(wo, wi);
+  const auto f = closure.toward(wo).eval(wi);
   const auto finite = std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue());
   check(finite && colorExactly(f, kBlack),
         "underflow: eval at cosThetaO and cosThetaI whose squares underflow is finite and black");
@@ -355,18 +366,18 @@ void checkClampsAndCapacity() {
   const auto atMin = singleGgx(n0(), kR, gman::BSDF::kMinGGXAlpha);
   auto finiteOk = true;
   for (auto k = std::size_t{0}; k < kWoCount; ++k) {
-    const auto wo = woAt(kWoAnglesDegrees[k]);
+    const auto view = atMin.toward(woAt(kWoAnglesDegrees[k]));
     const auto sampleDim = kDimClampSample + 2u * static_cast<std::uint32_t>(k);
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
-      const auto s = atMin.sample(wo, uniform(i, sampleDim), uniform(i, sampleDim + 1u));
-      finiteOk = finiteOk && std::isfinite(s.pdf) && std::isfinite(s.f.getRed()) && std::isfinite(s.f.getGreen()) &&
-                 std::isfinite(s.f.getBlue());
+      const auto s = view.sample(uniform(i, sampleDim), uniform(i, sampleDim + 1u));
+      finiteOk = finiteOk && std::isfinite(s.pdf) && std::isfinite(s.weight.getRed()) &&
+                 std::isfinite(s.weight.getGreen()) && std::isfinite(s.weight.getBlue());
     }
     const auto evalDim = kDimClampEval + 2u * static_cast<std::uint32_t>(k);
     for (auto i = std::uint32_t{0}; i < kPairs; ++i) {
       const auto wi = gman::uniformSphere(uniform(i, evalDim), uniform(i, evalDim + 1u));
-      const auto f = atMin.eval(wo, wi);
-      const auto p = atMin.pdf(wo, wi);
+      const auto f = view.eval(wi);
+      const auto p = view.pdf(wi);
       finiteOk = finiteOk && std::isfinite(f.getRed()) && std::isfinite(f.getGreen()) && std::isfinite(f.getBlue()) &&
                  std::isfinite(p);
     }
@@ -428,13 +439,13 @@ void checkNoAllocation() {
   auto sink = 0.0;
   const auto before = raybvhAllocationCount();
   for (auto i = 0; i < kNoAllocCalls; ++i) {
-    sink += full.eval(wo, wi).getRed();
+    sink += full.toward(wo).eval(wi).getRed();
   }
   for (auto i = 0; i < kNoAllocCalls; ++i) {
-    sink += full.pdf(wo, wi);
+    sink += full.toward(wo).pdf(wi);
   }
   for (auto i = 0; i < kNoAllocCalls; ++i) {
-    sink += full.sample(wo, u1[i], u2[i]).pdf;
+    sink += full.toward(wo).sample(u1[i], u2[i]).pdf;
   }
   const auto after = raybvhAllocationCount();
 

@@ -332,8 +332,8 @@ void testClosure() {
   wi = gman::normalized(wi).value_or(wi);
   auto mapped = Card(Setup{"normalmap_redtilt.tif", std::nullopt, Frame{}, alongX()});
   auto unmapped = Card(Setup{"", std::nullopt, Frame{}, alongX()});
-  const auto mappedF = mapped.closure().eval(wo, wi);
-  const auto unmappedF = unmapped.closure().eval(wo, wi);
+  const auto mappedF = mapped.closure().toward(wo).eval(wi);
+  const auto unmappedF = unmapped.closure().toward(wo).eval(wi);
   check(mappedF.getRed() == 0.0f && mappedF.getGreen() == 0.0f && mappedF.getBlue() == 0.0f,
         "closure: wi below the bent normal evaluates to zero");
   check(unmappedF.getRed() > 0.0f, "closure: the same wi above N evaluates nonzero without the map");

@@ -135,6 +135,8 @@ double cosAgainstNormal(GMANVector const& w) {
                    static_cast<double>(kNormal.getZ()) * w.getZ());
 }
 
+RtFloat absCosine(gman::BSDF const& closure, GMANVector const& w) { return std::fabs(closure.shadingNormal().dot(w)); }
+
 bool nearRel(double value, double expected, double rel) {
   return std::fabs(value - expected) <= rel * std::max(std::fabs(value), std::fabs(expected));
 }
@@ -190,22 +192,22 @@ void checkEvalIsFresnelTimesGgx() {
   for (const auto eta : kEtas) {
     for (const auto angle : kAnglesDegrees) {
       const auto wo = direction(angle, 0.0);
-      const auto coat = coatOnly(kWhite, kCoatAlpha, eta);
-      const auto ggx = unitGgx(kCoatAlpha);
+      const auto coat = coatOnly(kWhite, kCoatAlpha, eta).toward(wo);
+      const auto ggx = unitGgx(kCoatAlpha).toward(wo);
       const auto fresnel = fresnelBySnell(eta, cosAgainstNormal(wo));
       auto matches = true;
       for (auto const& polar : samplePolars(angle)) {
         const auto wi = direction(polar);
-        const auto expected = ggx.eval(wo, wi) * static_cast<RtFloat>(fresnel);
-        matches = matches && colorNearRel(coat.eval(wo, wi), expected, kEvalTolerance);
+        const auto expected = ggx.eval(wi) * static_cast<RtFloat>(fresnel);
+        matches = matches && colorNearRel(coat.eval(wi), expected, kEvalTolerance);
       }
       check(matches, std::format("C1: a coat of tint 1 at eta {} evaluates F {:.6f} times a unit GGX lobe {}", eta,
                                  fresnel, where(angle)));
     }
     const auto wo = direction(0.0, 0.0);
     const auto wi = direction(20.0, 0.0);
-    const auto ratio = static_cast<double>(coatOnly(kWhite, kCoatAlpha, eta).eval(wo, wi).getRed()) /
-                       static_cast<double>(unitGgx(kCoatAlpha).eval(wo, wi).getRed());
+    const auto ratio = static_cast<double>(coatOnly(kWhite, kCoatAlpha, eta).toward(wo).eval(wi).getRed()) /
+                       static_cast<double>(unitGgx(kCoatAlpha).toward(wo).eval(wi).getRed());
     check(nearRel(ratio, fresnelFacing(eta), kEvalTolerance),
           std::format("C1: the ratio of a coat to a unit GGX lobe facing the surface is ((eta - 1) / (eta + 1))^2 at "
                       "eta {}",
@@ -217,11 +219,16 @@ void checkTwoSided() {
   const auto closure = coatOnly(kTint, kCoatAlpha, kCoatEta);
   for (const auto angle : kAnglesDegrees) {
     const auto woPolar = Polar{angle, 0.0};
+    const auto viewAbove = closure.toward(direction(woPolar));
+    const auto viewBelow = closure.toward(direction(belowNormal(woPolar)));
     auto matches = true;
     for (auto const& polar : samplePolars(angle)) {
-      const auto above = closure.eval(direction(woPolar), direction(polar));
-      const auto below = closure.eval(direction(belowNormal(woPolar)), direction(belowNormal(polar)));
-      matches = matches && above.getRed() > 0.0f && colorNearRel(above, below, kEvalTolerance);
+      const auto wiAbove = direction(polar);
+      const auto wiBelow = direction(belowNormal(polar));
+      const auto above = viewAbove.eval(wiAbove);
+      const auto below = viewBelow.eval(wiBelow);
+      matches = matches && above.getRed() > 0.0f &&
+                colorNearRel(above * absCosine(closure, wiBelow), below * absCosine(closure, wiAbove), kEvalTolerance);
     }
     check(matches, "C1: a coat evaluates a wo and wi below the normal as their mirror images above it " + where(angle));
   }
@@ -236,31 +243,37 @@ void checkLayering() {
     const auto beneath = GMANColor(static_cast<RtFloat>(1.0 - kTint.getRed() * fresnel),
                                    static_cast<RtFloat>(1.0 - kTint.getGreen() * fresnel),
                                    static_cast<RtFloat>(1.0 - kTint.getBlue() * fresnel));
-    const auto reference = coatOnly(kTint, kCoatAlpha, kCoatEta);
+    const auto referenceClosure = coatOnly(kTint, kCoatAlpha, kCoatEta);
+    const auto reference = referenceClosure.toward(wo);
 
     auto layeredBuilder = gman::BSDFBuilder(kNormal);
     layeredBuilder.addLambert(kRho);
     layeredBuilder.addDiffuseTransmission(kTransmittance);
     layeredBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
-    const auto layered = layeredBuilder.build();
-    const auto lambertPart = layered.eval(wo, wiSame) - reference.eval(wo, wiSame);
-    const auto expectedLambert = beneath * kRho * std::numbers::inv_pi_v<RtFloat>;
+    const auto layeredClosure = layeredBuilder.build();
+    const auto layered = layeredClosure.toward(wo);
+    const auto lambertPart = layered.eval(wiSame) - reference.eval(wiSame);
+    const auto expectedLambert = beneath * kRho * std::numbers::inv_pi_v<RtFloat> * absCosine(layeredClosure, wiSame);
     check(colorNearRel(lambertPart, expectedLambert, kEvalTolerance),
-          "C2: a Lambert lobe beneath a coat evaluates (1 - tint * F) * rho / pi per channel " + where(angle));
+          "C2: a Lambert lobe beneath a coat evaluates (1 - tint * F) * rho * |cos(theta_i)| / pi per channel " +
+              where(angle));
 
-    const auto transmissionPart = layered.eval(wo, wiOpposite);
-    const auto expectedTransmission = beneath * kTransmittance * std::numbers::inv_pi_v<RtFloat>;
+    const auto transmissionPart = layered.eval(wiOpposite);
+    const auto expectedTransmission =
+        beneath * kTransmittance * std::numbers::inv_pi_v<RtFloat> * absCosine(layeredClosure, wiOpposite);
     check(colorNearRel(transmissionPart, expectedTransmission, kEvalTolerance),
-          "C2: a diffuse transmission lobe beneath a coat evaluates (1 - tint * F) * t / pi on the far side " +
+          "C2: a diffuse transmission lobe beneath a coat evaluates (1 - tint * F) * t * |cos(theta_i)| / pi on the "
+          "far side " +
               where(angle));
 
     auto aboveBuilder = gman::BSDFBuilder(kNormal);
     aboveBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
     aboveBuilder.addLambert(kRho);
-    const auto above = aboveBuilder.build();
-    const auto afterPart = above.eval(wo, wiSame) - reference.eval(wo, wiSame);
-    check(colorNearRel(afterPart, kRho * std::numbers::inv_pi_v<RtFloat>, kEvalTolerance),
-          "C2: a Lambert lobe added after a coat evaluates rho / pi " + where(angle));
+    const auto aboveClosure = aboveBuilder.build();
+    const auto afterPart = aboveClosure.toward(wo).eval(wiSame) - reference.eval(wiSame);
+    check(colorNearRel(afterPart, kRho * std::numbers::inv_pi_v<RtFloat> * absCosine(aboveClosure, wiSame),
+                       kEvalTolerance),
+          "C2: a Lambert lobe added after a coat evaluates rho * |cos(theta_i)| / pi " + where(angle));
   }
 }
 
@@ -272,14 +285,14 @@ struct Albedo {
 // The directional albedo of closure at wo by sample(): the mean of f * |cos(theta_i)| / pdf over i.i.d. draws, a
 // failed draw counting 0.
 Albedo albedoBySampling(gman::BSDF const& closure, GMANVector const& wo, std::uint32_t dimension) {
+  const auto view = closure.toward(wo);
   auto values = std::vector<double>(kAlbedoDraws);
   for (auto i = std::uint32_t{0}; i < kAlbedoDraws; ++i) {
-    const auto draw = closure.sample(wo, uniform(i, dimension), uniform(i, dimension + 1u));
+    const auto draw = view.sample(uniform(i, dimension), uniform(i, dimension + 1u));
     if (!(draw.pdf > 0.0f)) {
       continue;
     }
-    values[i] = static_cast<double>(draw.f.getRed()) *
-                std::fabs(static_cast<double>(closure.shadingNormal().dot(draw.wi))) / static_cast<double>(draw.pdf);
+    values[i] = static_cast<double>(draw.weight.getRed());
   }
   const auto stats = meanStderr(values);
   return {stats.mean, stats.stderrOfMean};
@@ -334,17 +347,17 @@ void checkDrawsReportEval() {
   closureBuilder.addCoat(kTint, kCoatAlpha, kCoatEta);
   const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
-    const auto wo = direction(angle, 0.0);
+    const auto view = closure.toward(direction(angle, 0.0));
     auto reported = true;
     auto drawn = std::uint32_t{0};
     for (auto i = std::uint32_t{0}; i < kReportDraws; ++i) {
-      const auto draw = closure.sample(wo, uniform(i, kDimReports), uniform(i, kDimReports + 1u));
+      const auto draw = view.sample(uniform(i, kDimReports), uniform(i, kDimReports + 1u));
       if (!(draw.pdf > 0.0f)) {
         continue;
       }
       ++drawn;
-      reported = reported && colorNearRel(draw.f, closure.eval(wo, draw.wi), kDrawTolerance) &&
-                 nearRel(draw.pdf, closure.pdf(wo, draw.wi), kDrawTolerance);
+      reported = reported && colorNearRel(draw.weight * draw.pdf, view.eval(draw.wi), kDrawTolerance) &&
+                 nearRel(draw.pdf, view.pdf(draw.wi), kDrawTolerance);
     }
     check(reported && drawn > 0,
           std::format("C4: each of {} successful draws reports f and pdf equal to eval and pdf at its wi {}", drawn,
@@ -359,16 +372,17 @@ void checkDeltaDrawsAreScaled() {
   const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
+    const auto view = closure.toward(wo);
     const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
     auto scaled = true;
     auto delta = std::uint32_t{0};
     for (auto i = std::uint32_t{0}; i < kReportDraws; ++i) {
-      const auto draw = closure.sample(wo, uniform(i, kDimDeltaReports), uniform(i, kDimDeltaReports + 1u));
+      const auto draw = view.sample(uniform(i, kDimDeltaReports), uniform(i, kDimDeltaReports + 1u));
       if (!draw.isDelta || !(draw.pdf > 0.0f)) {
         continue;
       }
       ++delta;
-      const auto coefficient = draw.f * static_cast<RtFloat>(cosAgainstNormal(draw.wi));
+      const auto coefficient = draw.weight * draw.pdf;
       const auto expected =
           GMANColor(static_cast<RtFloat>((1.0 - kTint.getRed() * fresnel) * kMirrorWeight.getRed()),
                     static_cast<RtFloat>((1.0 - kTint.getGreen() * fresnel) * kMirrorWeight.getGreen()),
@@ -412,7 +426,7 @@ void checkClamps() {
   }
   const auto wo = direction(45.0, 0.0);
   const auto wi = direction(45.0, kDegreesPerHalfTurn);
-  const auto before = fullBuilder.build().eval(wo, wi);
+  const auto before = fullBuilder.build().toward(wo).eval(wi);
   auto threwLimit = false;
   try {
     fullBuilder.addCoat(kHalf, kCoatAlpha, kCoatEta);
@@ -421,7 +435,7 @@ void checkClamps() {
   }
   check(threwLimit, "C5: addCoat past kMaxLobes throws GMANError with code RIE_LIMIT");
   const auto full = fullBuilder.build();
-  check(full.lobeCount() == gman::BSDF::kMaxLobes && colorExactly(full.eval(wo, wi), before),
+  check(full.lobeCount() == gman::BSDF::kMaxLobes && colorExactly(full.toward(wo).eval(wi), before),
         "C5: the closure is unchanged after addCoat is refused");
 }
 
@@ -430,8 +444,8 @@ void checkEtaOne() {
     const auto wo = direction(angle, 0.0);
     const auto peak = direction(angle, kDegreesPerHalfTurn);
     const auto offPeak = direction(40.0, 0.0);
-    const auto flat = coatOnly(kWhite, kCoatAlpha, 1.0f).eval(wo, peak).getRed();
-    const auto ggx = unitGgx(kCoatAlpha).eval(wo, peak).getRed();
+    const auto flat = coatOnly(kWhite, kCoatAlpha, 1.0f).toward(wo).eval(peak).getRed();
+    const auto ggx = unitGgx(kCoatAlpha).toward(wo).eval(peak).getRed();
     check(ggx > 0.0f && flat <= kEtaOneTolerance * ggx,
           "C5: a coat at eta 1 evaluates below 1e-6 of a unit GGX lobe's f " + where(angle));
 
@@ -441,7 +455,7 @@ void checkEtaOne() {
     auto coatedBuilder = beneathBuilder;
     coatedBuilder.addCoat(kWhite, kCoatAlpha, 1.0f);
     const auto coated = coatedBuilder.build();
-    check(colorNearRel(coated.eval(wo, offPeak), beneath.eval(wo, offPeak), kEtaOneTolerance),
+    check(colorNearRel(coated.toward(wo).eval(offPeak), beneath.toward(wo).eval(offPeak), kEtaOneTolerance),
           "C5: the lobes beneath a coat at eta 1 evaluate as without it within 1e-6 relative " + where(angle));
   }
 }
@@ -472,11 +486,11 @@ void checkSummariesIgnoreCoat() {
         "C6: rhoD of a coat followed by a Lambert lobe equals the Lambert lobe's alone");
 }
 
-bool sameDraw(gman::BSDFSample const& a, gman::BSDFSample const& b) {
+bool sameDraw(gman::BSDFDraw const& a, gman::BSDFDraw const& b) {
   if (!(a.pdf > 0.0f) || !(b.pdf > 0.0f)) {
     return !(a.pdf > 0.0f) && !(b.pdf > 0.0f);
   }
-  return vectorExactly(a.wi, b.wi) && colorExactly(a.f, b.f) && a.pdf == b.pdf && a.isDelta == b.isDelta &&
+  return vectorExactly(a.wi, b.wi) && colorExactly(a.weight, b.weight) && a.pdf == b.pdf && a.isDelta == b.isDelta &&
          a.lobeIndex == b.lobeIndex;
 }
 
@@ -493,11 +507,13 @@ void checkBlackCoatDrawsAsBlackGgx() {
   const auto withGgx = withGgxBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
+    const auto coatView = withCoat.toward(wo);
+    const auto ggxView = withGgx.toward(wo);
     auto identical = true;
     for (auto i = std::uint32_t{0}; i < kPairedDraws; ++i) {
       const auto u1 = uniform(i, kDimPaired);
       const auto u2 = uniform(i, kDimPaired + 1u);
-      identical = identical && sameDraw(withCoat.sample(wo, u1, u2), withGgx.sample(wo, u1, u2));
+      identical = identical && sameDraw(coatView.sample(u1, u2), ggxView.sample(u1, u2));
     }
     check(identical, "C8: a black-tinted coat draws exactly what a black GGX lobe in its place draws, for 64 (u1, u2) "
                      "pairs " +
@@ -536,10 +552,12 @@ void checkCoatAloneHasGgxDensity() {
   const auto ggx = unitGgx(kCoatAlpha);
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
+    const auto aloneView = alone.toward(wo);
+    const auto ggxView = ggx.toward(wo);
     auto equal = true;
     for (auto const& polar : samplePolars(angle)) {
       const auto wi = direction(polar);
-      equal = equal && ggx.pdf(wo, wi) > 0.0f && nearRel(alone.pdf(wo, wi), ggx.pdf(wo, wi), kEvalTolerance);
+      equal = equal && ggxView.pdf(wi) > 0.0f && nearRel(aloneView.pdf(wi), ggxView.pdf(wi), kEvalTolerance);
     }
     check(equal, "a coat alone has the pdf of a unit GGX lobe of its alpha, since a sole lobe is picked with "
                  "probability 1 " +
@@ -554,13 +572,16 @@ void checkPdfMixesAtFresnelWeight() {
     const auto ggx = unitGgx(kCoatAlpha);
     for (const auto angle : kAnglesDegrees) {
       const auto wo = direction(angle, 0.0);
+      const auto closureView = closure.toward(wo);
+      const auto lambertView = lambert.toward(wo);
+      const auto ggxView = ggx.toward(wo);
       const auto coat = coatShare(each.rho, each.tint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
       auto mixes = true;
       for (auto const& polar : samplePolars(angle)) {
         const auto wi = direction(polar);
         const auto expected =
-            (1.0 - coat) * static_cast<double>(lambert.pdf(wo, wi)) + coat * static_cast<double>(ggx.pdf(wo, wi));
-        mixes = mixes && expected > 0.0 && nearRel(closure.pdf(wo, wi), expected, kEvalTolerance);
+            (1.0 - coat) * static_cast<double>(lambertView.pdf(wi)) + coat * static_cast<double>(ggxView.pdf(wi));
+        mixes = mixes && expected > 0.0 && nearRel(closureView.pdf(wi), expected, kEvalTolerance);
       }
       check(mixes, std::format("Lambert({:.3f}) under coat({:.3f}) has pdf (1 - p_C) * pdf_Lambert + p_C * pdf_GGX at "
                                "p_C = {:.6f}, mean(tint) * F over the sum of the lobes' selection weights {}",
@@ -577,9 +598,10 @@ void checkSampleDrawsLambertAtFresnelWeight() {
       const auto wo = direction(angle, 0.0);
       const auto lambertShare = 1.0 - coatShare(each.rho, each.tint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
       const auto dimension = kDimSelection + 2u * caseIndex;
+      const auto view = closure.toward(wo);
       auto lambertDraws = std::uint32_t{0};
       for (auto i = std::uint32_t{0}; i < kSelectionDraws; ++i) {
-        const auto draw = closure.sample(wo, uniform(i, dimension), uniform(i, dimension + 1u));
+        const auto draw = view.sample(uniform(i, dimension), uniform(i, dimension + 1u));
         if (draw.pdf > 0.0f && draw.lobeIndex == kLambertLobe) {
           ++lambertDraws;
         }
@@ -604,11 +626,12 @@ void checkDeltaDrawReportsFresnelWeightedProbability() {
   const auto closure = closureBuilder.build();
   for (const auto angle : kAnglesDegrees) {
     const auto wo = direction(angle, 0.0);
+    const auto view = closure.toward(wo);
     const auto coat = coatShare(kMirrorWeight, kTint, fresnelBySnell(kCoatEta, cosAgainstNormal(wo)));
     auto reported = true;
     auto delta = std::uint32_t{0};
     for (auto i = std::uint32_t{0}; i < kReportDraws; ++i) {
-      const auto draw = closure.sample(wo, uniform(i, kDimDeltaReports), uniform(i, kDimDeltaReports + 1u));
+      const auto draw = view.sample(uniform(i, kDimDeltaReports), uniform(i, kDimDeltaReports + 1u));
       if (!draw.isDelta || !(draw.pdf > 0.0f)) {
         continue;
       }
@@ -625,14 +648,15 @@ void checkDeltaDrawReportsFresnelWeightedProbability() {
 struct AnswersAtWo {
   GMANColor eval;
   RtFloat pdf;
-  std::vector<gman::BSDFSample> draws;
+  std::vector<gman::BSDFDraw> draws;
 };
 
 AnswersAtWo answersAt(gman::BSDF const& closure, GMANVector const& wo, GMANVector const& wi) {
-  auto answers = AnswersAtWo{closure.eval(wo, wi), closure.pdf(wo, wi), {}};
+  const auto view = closure.toward(wo);
+  auto answers = AnswersAtWo{view.eval(wi), view.pdf(wi), {}};
   for (const auto u1 : kReuseU1) {
     for (const auto u2 : kReuseU2) {
-      answers.draws.push_back(closure.sample(wo, u1, u2));
+      answers.draws.push_back(view.sample(u1, u2));
     }
   }
   return answers;
@@ -666,16 +690,19 @@ void checkAnswersFollowEachCallsWo() {
   for (auto const& visit : {Visit{grazing, first, kGrazingDegrees}, Visit{headOn, middle, kHeadOnDegrees},
                             Visit{grazing, last, kGrazingDegrees}}) {
     const auto wo = visit.wo;
+    const auto view = closure.toward(wo);
+    const auto lambertView = lambert.toward(wo);
+    const auto ggxView = ggx.toward(wo);
     const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
     const auto beneath = 1.0 - channelMean(kHalf) * fresnel;
-    const auto expectedEval = beneath * static_cast<double>(lambert.eval(wo, wi).getRed()) +
-                              channelMean(kHalf) * fresnel * static_cast<double>(ggx.eval(wo, wi).getRed());
+    const auto expectedEval = beneath * static_cast<double>(lambertView.eval(wi).getRed()) +
+                              channelMean(kHalf) * fresnel * static_cast<double>(ggxView.eval(wi).getRed());
     check(nearRel(visit.answers.eval.getRed(), expectedEval, kEvalTolerance),
           "a coated closure evaluates F and the beneath factor of the call's own wo " + where(visit.degrees));
 
     const auto coat = coatShare(kHalf, kHalf, fresnel);
     const auto expectedPdf =
-        (1.0 - coat) * static_cast<double>(lambert.pdf(wo, wi)) + coat * static_cast<double>(ggx.pdf(wo, wi));
+        (1.0 - coat) * static_cast<double>(lambertView.pdf(wi)) + coat * static_cast<double>(ggxView.pdf(wi));
     check(nearRel(visit.answers.pdf, expectedPdf, kEvalTolerance),
           "a coated closure mixes its lobes at the selection weights of the call's own wo " + where(visit.degrees));
 
@@ -686,8 +713,8 @@ void checkAnswersFollowEachCallsWo() {
         continue;
       }
       ++drawn;
-      reported = reported && colorNearRel(draw.f, closure.eval(wo, draw.wi), kDrawTolerance) &&
-                 nearRel(draw.pdf, closure.pdf(wo, draw.wi), kDrawTolerance);
+      reported = reported && colorNearRel(draw.weight * draw.pdf, view.eval(draw.wi), kDrawTolerance) &&
+                 nearRel(draw.pdf, view.pdf(draw.wi), kDrawTolerance);
     }
     check(reported && drawn > 0,
           std::format("each of {} draws reports f and pdf equal to eval and pdf at its wi, after calls at another wo "

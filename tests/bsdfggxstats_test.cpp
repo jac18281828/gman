@@ -278,6 +278,7 @@ Channels3 quadratureEnergy(gman::BSDF const& bsdf, GMANVector const& normal, GMA
   const auto woLocal = toLocal(frame, nf, woD);
   const auto cosThetaO = woLocal.z;
   const auto g1O = 1.0 / (1.0 + refLambda(alpha, cosThetaO));
+  const auto view = bsdf.toward(wo);
 
   double sum[3] = {0.0, 0.0, 0.0};
   const auto dv1 = 1.0 / n1;
@@ -304,10 +305,10 @@ Channels3 quadratureEnergy(gman::BSDF const& bsdf, GMANVector const& normal, GMA
         continue;
       }
       const auto wi = toGMANVector(toWorld(frame, nf, wiLocal));
-      const auto f = bsdf.eval(wo, wi);
+      const auto answer = view.eval(wi);
       const auto weight = jacobian / pdfNode;
       for (auto c = 0; c < 3; ++c) {
-        sum[c] += channel(f, c) * cosThetaI * weight;
+        sum[c] += channel(answer, c) * weight;
       }
     }
   }
@@ -329,6 +330,7 @@ BinMasses computeBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, int mas
   const auto dCos = 1.0 / kBins;
   const auto dPhi = 2.0 * std::numbers::pi / kBins;
   const auto cellArea = (dCos / massPoints) * (dPhi / massPoints);
+  const auto view = bsdf.toward(wo);
 
   auto result = BinMasses{};
   for (auto i = 0; i < kBins; ++i) {
@@ -341,7 +343,7 @@ BinMasses computeBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, int mas
           const auto phi = (j + (b + 0.5) / massPoints) * dPhi;
           const auto local = GMANVector(static_cast<RtFloat>(sinTheta * std::cos(phi)),
                                         static_cast<RtFloat>(sinTheta * std::sin(phi)), static_cast<RtFloat>(cosTheta));
-          mass += static_cast<double>(bsdf.pdf(wo, frame.toWorld(local))) * cellArea;
+          mass += static_cast<double>(view.pdf(frame.toWorld(local))) * cellArea;
         }
       }
       result.mass[i][j] = mass;
@@ -388,14 +390,15 @@ BinMasses convergedBinMasses(gman::BSDF const& bsdf, GMANVector const& wo, std::
 
 // Every success lies strictly on wo's side, has unit length, is no delta,
 // carries expectedLobe, and reports the closure's eval and pdf at its wi.
-bool successHolds(gman::BSDF const& bsdf, GMANVector const& wo, gman::BSDFSample const& s, bool checkLobe,
-                  std::size_t expectedLobe) {
+bool successHolds(gman::BSDF const& bsdf, gman::BSDFView const& view, GMANVector const& wo, gman::BSDFDraw const& s,
+                  bool checkLobe, std::size_t expectedLobe) {
   const auto n = n0();
   const auto onWoSide = n.dot(wo) * n.dot(s.wi) > 0.0f;
   const auto unit = std::fabs(std::sqrt(static_cast<double>(s.wi.dot(s.wi))) - 1.0) <= kUnitLengthTol;
   const auto lobeOk = !checkLobe || s.lobeIndex == expectedLobe;
-  const auto reportsEval = colorNearRelOrAbs(s.f, bsdf.eval(wo, s.wi), kRelTol, kAbsTol);
-  const auto reportsPdf = nearRelOrAbs(s.pdf, bsdf.pdf(wo, s.wi), kRelTol, kAbsTol);
+  const auto cosine = std::fabs(bsdf.shadingNormal().dot(s.wi));
+  const auto reportsEval = colorNearRelOrAbs(s.weight * s.pdf, view.eval(s.wi), kRelTol, kAbsTol * cosine);
+  const auto reportsPdf = nearRelOrAbs(s.pdf, view.pdf(s.wi), kRelTol, kAbsTol);
   return onWoSide && unit && !s.isDelta && lobeOk && reportsEval && reportsPdf;
 }
 
@@ -409,16 +412,17 @@ void checkHistogramAgainstMasses(gman::BSDF const& bsdf, GMANVector const& wo, B
   const auto dCos = 1.0 / kBins;
   const auto dPhi = 2.0 * std::numbers::pi / kBins;
 
+  const auto view = bsdf.toward(wo);
   auto counts = std::vector<double>(kBins * kBins, 0.0);
   auto successes = std::uint32_t{0};
   auto successesOk = true;
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-    const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+    const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
     if (!(s.pdf > 0.0f)) {
       continue;
     }
     ++successes;
-    successesOk = successesOk && successHolds(bsdf, wo, s, checkLobe, expectedLobe);
+    successesOk = successesOk && successHolds(bsdf, view, wo, s, checkLobe, expectedLobe);
     const auto local = frame.toLocal(s.wi);
     auto cosTheta = static_cast<double>(local.getZ());
     auto phi = std::atan2(static_cast<double>(local.getY()), static_cast<double>(local.getX()));
@@ -510,6 +514,7 @@ void checkEnergy() {
       check(albedoBoundOk, name + ": the quadrature estimate E is at most 1 + 1e-4 per channel");
 
       const auto dim = kDimEnergyMC + 2u * (4u * static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(k));
+      const auto view = bsdf.toward(wo);
       auto successes = std::uint32_t{0};
       auto perDrawOk = true;
       std::vector<double> terms[3];
@@ -517,14 +522,13 @@ void checkEnergy() {
         t.resize(kDraws, 0.0);
       }
       for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-        const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+        const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
         if (!(s.pdf > 0.0f)) {
           continue;
         }
         ++successes;
-        const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(s.wi)));
         for (auto c = 0; c < 3; ++c) {
-          const auto ratio = channel(s.f, c) * cosThetaI / s.pdf;
+          const auto ratio = channel(s.weight, c);
           perDrawOk = perDrawOk && ratio <= 1.0 + kPerDrawBoundTol;
           terms[c][i] = ratio;
         }
@@ -581,9 +585,10 @@ void checkTwoLobes() {
     // checkHistogramAgainstMasses' own draws exactly (same dimension). A
     // failed draw's lobeIndex carries no meaning, so the denominator is
     // every draw, not just the successful ones.
+    const auto view = bsdf.toward(wo);
     auto lobe0 = std::uint32_t{0};
     for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
       if (s.pdf > 0.0f && s.lobeIndex == 0) {
         ++lobe0;
       }
@@ -611,13 +616,12 @@ void checkTwoLobes() {
       t.resize(kDraws, 0.0);
     }
     for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
-      const auto s = bsdf.sample(wo, uniform(i, dim), uniform(i, dim + 1u));
+      const auto s = view.sample(uniform(i, dim), uniform(i, dim + 1u));
       if (!(s.pdf > 0.0f)) {
         continue;
       }
-      const auto cosThetaI = static_cast<double>(std::fabs(n0().dot(s.wi)));
       for (auto c = 0; c < 3; ++c) {
-        terms[c][i] = channel(s.f, c) * cosThetaI / s.pdf;
+        terms[c][i] = channel(s.weight, c);
       }
     }
     auto mcOk = true;
