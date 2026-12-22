@@ -42,6 +42,20 @@ namespace {
 constexpr unsigned planeCount = GMANBOTTOM + 1U;
 constexpr unsigned allPlanes = (1U << planeCount) - 1U;
 
+// The yon plane tests inside with its unscaled normal: a product with 1 or -1
+// is exact, so a vertex with z == w reads exactly 0 and passes, with or
+// without fused multiply-add. A crossing keeps the normalized normal. With no
+// far plane the yon test passes every vertex whose w is not negative.
+void setYonPlane(GMANClipEdge& edge, bool hasFarPlane) {
+  if (!hasFarPlane) {
+    edge.setNormal(GMANVector4(0.0, 0.0, 0.0, 1.0));
+    return;
+  }
+  const auto yonPlane = GMANVector4(0.0, 0.0, -1.0, 1.0);
+  edge.setNormal(gman::normalized(yonPlane).value_or(yonPlane));
+  edge.setInsideNormal(yonPlane);
+}
+
 } // namespace
 
 /*
@@ -73,17 +87,13 @@ GMANPolygonClipper::GMANPolygonClipper() {
   //
   // LEFT/RIGHT/TOP/BOTTOM here are placeholders; clip() below rebuilds
   // them from the screen window on every call, for both projections.
-  // FRONT/BACK (z, near/far) are correct for both, so clip() leaves them
-  // as set.
+  // FRONT (z, near) is correct for both, so clip() leaves it as set. clip()
+  // sets BACK, the yon plane, on every call: w >= 0 when the viewing system
+  // has no far plane.
   vec = GMANVector4(0.0, 0.0, 1.0, 1.0);
   clipper[GMANFRONT].setNormal(gman::normalized(vec).value_or(vec));
 
-  // The yon plane tests inside with its unscaled normal: a product with 1 or
-  // -1 is exact, so a vertex with z == w reads exactly 0 and passes, with or
-  // without fused multiply-add. A crossing keeps the normalized normal.
-  vec = GMANVector4(0.0, 0.0, -1.0, 1.0);
-  clipper[GMANBACK].setNormal(gman::normalized(vec).value_or(vec));
-  clipper[GMANBACK].setInsideNormal(vec);
+  setYonPlane(clipper[GMANBACK], true);
 
   vec = GMANVector4(1.0, 0.0, 0.0, 1.0);
   clipper[GMANLEFT].setNormal(gman::normalized(vec).value_or(vec));
@@ -126,6 +136,8 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   clipper[GMANTOP].setNormal(gman::normalized(topPlane).value_or(topPlane));
   const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -sw.bottom);
   clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
+
+  setYonPlane(clipper[GMANBACK], vs->hasFarPlane());
 
   const auto nVerts = face->getNumVerts();
   auto corners = std::array<GMANVertex4, GMAN_NFACE_VERTS>();

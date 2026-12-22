@@ -41,6 +41,10 @@ protected:
   int yres;
   GMANOptions::ScreenWindowStruct sw;
 
+  // False when the far distance is unbounded; the derived class sets it from
+  // the far distance it builds its projection with.
+  bool farPlane = true;
+
   // The CTM at RiWorldBegin -- legal only after RiProjection and before
   // any world-space geometry, so it is exactly the world-to-camera
   // transform. cameraToWorld is its inverse, for rays cast from raster
@@ -71,6 +75,11 @@ public:
   // bound the way prjPersp does; the screen window is the only bound
   // there is).
   const GMANOptions::ScreenWindowStruct& getScreenWindow() const { return sw; }
+
+  // Whether the projection's range ends at a far plane. A far distance of
+  // gman::kRiInfinity or more is unbounded: no far plane clips, and the hither
+  // plane still does.
+  bool hasFarPlane() const { return farPlane; }
 
   /* LJL February 2001 + project & ray */
   void screenToRaster(gman::Real& x, gman::Real& y) const;

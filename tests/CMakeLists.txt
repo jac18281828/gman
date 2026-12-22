@@ -746,8 +746,8 @@ add_test(NAME clipcolor COMMAND gman_clipcolor)
 set_tests_properties(clipcolor PROPERTIES
   LABELS unit)
 
-# A quad that faces the camera clips whole through the yon plane, over
-# distances from 2^-6 to 2^59.
+# A quad that faces the camera clips whole through the yon plane and orders by
+# depth when the far distance is unbounded, over distances from 2^-6 to 2^59.
 add_executable(gman_clipfarplane clipfarplane_test.cpp)
 target_link_libraries(gman_clipfarplane PRIVATE gman gman_raster gman_internal_headers)
 add_test(NAME clipfarplane COMMAND gman_clipfarplane)
@@ -6837,6 +6837,23 @@ if(GMAN_BUILD_PATHTRACER)
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
+
+# A scene with no Clipping request renders under the z-buffer as it does under
+# "Clipping 0.5 50": the same pixels covered and the nearer surface in front,
+# under both projections. See tests/defaultclipping_test.cpp.
+add_executable(gman_defaultclipping defaultclipping_test.cpp)
+target_link_libraries(gman_defaultclipping PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_defaultclipping gman_zbuffer gman_matte)
+
+set(GMAN_DEFAULTCLIPPING_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/defaultclipping-run")
+file(MAKE_DIRECTORY "${GMAN_DEFAULTCLIPPING_WORKDIR}")
+
+add_test(NAME defaultclipping
+  COMMAND gman_defaultclipping $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_DEFAULTCLIPPING_WORKDIR}")
+set_tests_properties(defaultclipping PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.

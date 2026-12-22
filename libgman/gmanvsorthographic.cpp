@@ -38,6 +38,7 @@ VSOrthographic::VSOrthographic(int xr, int yr, GMANOptions::ScreenWindowStruct c
                                const GMANMatrix4& worldToCamera, Real nearDist, Real farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjOrtho(nearDist, farDist);
+  farPlane = farDist < kRiInfinity<Real>;
 }
 GMANPoint VSOrthographic::project(GMANPoint const& p) {
   const auto a = GMANVector4::projTransform(p, mtrx.get()).perspective(); // w==1 under ortho; a no-op divide

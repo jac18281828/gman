@@ -128,8 +128,20 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> con
 // the projection stage (see persp(), above, which the RiPerspective
 // transform command builds the same way). w is placed in row 3 so it carries
 // z directly (RenderMan's camera looks down +z) instead of a constant.
+//
+// A far distance of kRiInfinity or more is no far plane. The perspective z row
+// is then (0, 0, 0, -near): clip z is -near and the depth z/w is -near/w, which
+// is -1 at the hither plane and strictly less for a nearer point. The finite
+// mapping's constant term 1 rounds away every depth at a small near distance.
+// The orthographic z row is (0, 0, 1, -(1 + near)): the depth is camera z less
+// a constant, which the hither plane takes to -1, and it exceeds w, so a
+// clipper that tests the far plane must drop it (GMANViewingSystem::hasFarPlane).
 template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {
   const auto invT = T(1.0 / tan((fov / 2) * DEGTORAD));
+  if (farDist >= kRiInfinity<T>) {
+    const T unbounded[4][4] = {{invT, 0, 0, 0}, {0, invT, 0, 0}, {0, 0, 0, -nearDist}, {0, 0, 1, 0}};
+    return Matrix4<T>(unbounded);
+  }
   const T entries[4][4] = {{invT, 0, 0, 0},
                            {0, invT, 0, 0},
                            {0, 0, (farDist + nearDist) / (farDist - nearDist),
@@ -139,6 +151,10 @@ template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {
 }
 
 template <typename T> Matrix4<T> prjOrtho(T nearDist, T farDist) {
+  if (farDist >= kRiInfinity<T>) {
+    const T unbounded[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, -(1 + nearDist)}, {0, 0, 0, 1}};
+    return Matrix4<T>(unbounded);
+  }
   const T entries[4][4] = {
       {1, 0, 0, 0},
       {0, 1, 0, 0},

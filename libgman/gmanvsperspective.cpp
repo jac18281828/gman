@@ -38,6 +38,7 @@ VSPerspective::VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct con
                              Real fov, Real nearDist, Real farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjPersp(fov, nearDist, farDist);
+  farPlane = farDist < kRiInfinity<Real>;
 }
 
 GMANPoint VSPerspective::project(GMANPoint const& p) {

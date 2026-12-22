@@ -20,21 +20,37 @@
 
 /*
  * A quad that faces the camera, well inside the side planes, clips whole
- * through the yon plane. Each trial clips the quad at one distance w from
- * the camera; w runs over 100 random mantissas at each power of two from
- * 2^-6 to 2^59, from the raw output of a fixed-seed std::mt19937. The window
- * is +-1, so a perspective camera of fov 90 sees +-w at distance w.
+ * through the yon plane and orders by depth when the range's far distance is
+ * unbounded. Each trial clips the quad at one distance w from the camera;
+ * w runs over 100 random mantissas at each power of two from 2^-6 to 2^59,
+ * from the raw output of a fixed-seed std::mt19937. The window is +-1, so a
+ * perspective camera of fov 90 sees +-w at distance w and an orthographic
+ * one sees +-1.
  *
  * Yon, finite: perspective from RI_EPSILON to 1e30 projects every vertex to
  * clip z equal to w, a vertex on the yon plane, and the plane keeps it.
  * A yon test that scales the plane's normal rounds each product and keeps a
  * vertex only where the roundings cancel.
+ *
+ * Unbounded: from RI_EPSILON to RI_INFINITY no far plane exists. Both
+ * projections keep every quad whole, and a quad at 1.0001 times the distance
+ * has the greater depth. A projection that spends its depth on the far
+ * distance maps every depth to one value.
+ *
+ * Hither, unbounded: the near plane still clips. Near 1, a quad at 0.5 is
+ * dropped and one at 2 is kept; an orthographic camera at the default range
+ * drops a quad at z = -5.
+ *
+ * An orthographic range 2 units deep has the depth row of the unbounded
+ * orthographic range and keeps its far plane: a quad past it is dropped.
  */
 
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "check.h"
@@ -48,18 +64,29 @@
 #include "gmanvector4.h"
 #include "gmanvertex.h"
 #include "gmanviewingsystem.h"
+#include "gmanvsorthographic.h"
 #include "gmanvsperspective.h"
 #include "ri.h"
 
 namespace {
+
+enum class Projection { perspective, orthographic };
 
 constexpr int firstExponent = -6;
 constexpr int lastExponent = 59;
 constexpr int mantissasPerExponent = 100;
 constexpr std::mt19937::result_type seed = 144;
 constexpr double halfSize = 0.25;
+constexpr double deeperBy = 1.0001;
 constexpr double finiteYon = 1e30;
 constexpr double fieldOfView = 90.0;
+constexpr double hither = 1.0;
+constexpr double nearer = 0.5;
+constexpr double farther = 2.0;
+constexpr double behindCamera = -5.0;
+constexpr double shallowYon = 3.0;
+constexpr double beyondShallowYon = 3.5;
+constexpr double insideShallowRange = 2.0;
 
 std::vector<double> distances() {
   auto engine = std::mt19937(seed);
@@ -82,11 +109,34 @@ GMANOptions::ScreenWindowStruct squareWindow() {
   return sw;
 }
 
-int verticesKeptAt(GMANViewingSystem const& vs, double distance) {
-  const auto half = static_cast<gman::Real>(halfSize * distance);
+std::unique_ptr<GMANViewingSystem> viewing(Projection projection, double nearDistance, double farDistance) {
+  const auto identity = GMANMatrix4();
+  if (projection == Projection::perspective) {
+    return std::make_unique<gman::VSPerspective>(100, 100, squareWindow(), identity, fieldOfView, nearDistance,
+                                                 farDistance);
+  }
+  return std::make_unique<gman::VSOrthographic>(100, 100, squareWindow(), identity, nearDistance, farDistance);
+}
+
+struct Clipped {
+  int vertices = 0;
+  double depth = 0.0;
+};
+
+double halfExtent(Projection projection, double distance) {
+  if (projection == Projection::perspective) {
+    return halfSize * distance;
+  }
+  return halfSize;
+}
+
+Clipped clipQuadAt(GMANViewingSystem const& vs, Projection projection, double distance) {
+  const auto half = halfExtent(projection, distance);
   const auto z = static_cast<gman::Real>(distance);
-  const auto corners = std::vector<GMANPoint>{GMANPoint(-half, -half, z), GMANPoint(half, -half, z),
-                                              GMANPoint(half, half, z), GMANPoint(-half, half, z)};
+  auto corners = std::vector<GMANPoint>{GMANPoint(static_cast<gman::Real>(-half), static_cast<gman::Real>(-half), z),
+                                        GMANPoint(static_cast<gman::Real>(half), static_cast<gman::Real>(-half), z),
+                                        GMANPoint(static_cast<gman::Real>(half), static_cast<gman::Real>(half), z),
+                                        GMANPoint(static_cast<gman::Real>(-half), static_cast<gman::Real>(half), z)};
 
   auto vertices = std::vector<GMANVertex>(corners.size());
   auto pointers = std::vector<GMANVertex*>();
@@ -98,21 +148,33 @@ int verticesKeptAt(GMANViewingSystem const& vs, double distance) {
 
   auto clipper = GMANPolygonClipper();
   auto out = GMANOutputPolygon();
-  return clipper.clip(&face, out, &vs);
+  auto clipped = Clipped();
+  clipped.vertices = clipper.clip(&face, out, &vs);
+  if (clipped.vertices > 0) {
+    clipped.depth = static_cast<double>(out.getVertexPosn(0).getZ());
+  }
+  return clipped;
+}
+
+std::string projectionName(Projection projection) {
+  if (projection == Projection::perspective) {
+    return "perspective";
+  }
+  return "orthographic";
 }
 
 void testYonFinite() {
-  const auto vs = gman::VSPerspective(100, 100, squareWindow(), GMANMatrix4(), fieldOfView, RI_EPSILON, finiteYon);
+  const auto vs = viewing(Projection::perspective, RI_EPSILON, finiteYon);
   auto offPlane = 0;
   auto notWhole = 0;
   auto trials = 0;
   for (auto const distance : distances()) {
-    const auto projected =
-        GMANVector4::projTransform(GMANPoint(0, 0, static_cast<gman::Real>(distance)), vs.getProjMatrix());
+    const auto z = static_cast<gman::Real>(distance);
+    const auto projected = GMANVector4::projTransform(GMANPoint(0, 0, z), vs->getProjMatrix());
     if (projected.getZ() != projected.getW()) {
       ++offPlane;
     }
-    if (verticesKeptAt(vs, distance) != 4) {
+    if (clipQuadAt(*vs, Projection::perspective, distance).vertices != 4) {
       ++notWhole;
     }
     ++trials;
@@ -123,10 +185,60 @@ void testYonFinite() {
         std::format("yon, finite: every quad keeps its four vertices ({} of {} trials do not)", notWhole, trials));
 }
 
+void testUnbounded(Projection projection) {
+  const auto vs = viewing(projection, RI_EPSILON, RI_INFINITY);
+  auto notWhole = 0;
+  auto unordered = 0;
+  auto trials = 0;
+  for (auto const distance : distances()) {
+    const auto here = clipQuadAt(*vs, projection, distance);
+    const auto beyond = clipQuadAt(*vs, projection, distance * deeperBy);
+    if (here.vertices != 4 || beyond.vertices != 4) {
+      ++notWhole;
+    } else if (!(beyond.depth > here.depth)) {
+      ++unordered;
+    }
+    ++trials;
+  }
+  check(notWhole == 0, std::format("unbounded, {}: every quad keeps its four vertices ({} of {} trials do not)",
+                                   projectionName(projection), notWhole, trials));
+  check(unordered == 0,
+        std::format("unbounded, {}: a quad at 1.0001 times the distance has the greater depth ({} of {} trials do not)",
+                    projectionName(projection), unordered, trials));
+}
+
+void testHitherUnbounded(Projection projection) {
+  const auto vs = viewing(projection, hither, RI_INFINITY);
+  check(clipQuadAt(*vs, projection, nearer).vertices == 0,
+        std::format("hither, unbounded, {}: a quad at 0.5 is dropped", projectionName(projection)));
+  check(clipQuadAt(*vs, projection, farther).vertices == 4,
+        std::format("hither, unbounded, {}: a quad at 2 is kept", projectionName(projection)));
+}
+
+void testOrthographicDefaultRangeDropsBehindCamera() {
+  const auto vs = viewing(Projection::orthographic, RI_EPSILON, RI_INFINITY);
+  check(clipQuadAt(*vs, Projection::orthographic, behindCamera).vertices == 0,
+        "hither, unbounded, orthographic: a quad at z = -5 is dropped at the default range");
+}
+
+void testOrthographicShallowRangeKeepsFarPlane() {
+  const auto vs = viewing(Projection::orthographic, hither, shallowYon);
+  check(clipQuadAt(*vs, Projection::orthographic, insideShallowRange).vertices == 4,
+        "finite orthographic range 1 to 3: a quad at 2 is kept");
+  check(clipQuadAt(*vs, Projection::orthographic, beyondShallowYon).vertices == 0,
+        "finite orthographic range 1 to 3: a quad at 3.5 is dropped");
+}
+
 } // namespace
 
 int main() {
   testYonFinite();
+  testUnbounded(Projection::perspective);
+  testUnbounded(Projection::orthographic);
+  testHitherUnbounded(Projection::perspective);
+  testHitherUnbounded(Projection::orthographic);
+  testOrthographicDefaultRangeDropsBehindCamera();
+  testOrthographicShallowRangeKeepsFarPlane();
 
   return checkSummary("clip far plane holds");
 }
