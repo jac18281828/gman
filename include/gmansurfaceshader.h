@@ -40,8 +40,9 @@
  * The base of every surface shader plugin. A subclass reads its parameters
  * in its constructor and answers computeCi and computeOi, the colour and
  * opacity at a hit, and overrides bsdf unless the material is one Lambert
- * lobe of Cs, bsdf's default. bsdf defines the material; computeCi is its
- * RenderMan-style preview. The plugin exports GMANGetLoadableInfo
+ * lobe of Cs, bsdf's default. bsdf defines the material the path tracer
+ * samples; computeCi is the RenderMan look the z-buffer and the ray tracer
+ * shade with. The plugin exports GMANGetLoadableInfo
  * (gmanloadable.h), GMANLoadShader and GMANDestroyShader (gmanshader.h).
  * gman's matte shader, shaders/matte/matte.cpp in the source tree, is a
  * complete example.
@@ -65,22 +66,21 @@ public:
   /*
    * Output of a surface shader: computeCi and computeOi answer the colour
    * and opacity the z-buffer and the ray tracer shade with, and bsdf, below,
-   * answers the closure the path tracer samples. The path tracer also reads
-   * coverage from computeOi, and the ray tracer's shadow walk reads both
-   * computeOi and bsdf. const: a shader instance is built fresh per Surface
-   * call and holds its own parameters, so shading only reads it.
+   * answers the closure the path tracer samples. The path tracer takes its
+   * ambient light from computeCi and its coverage from computeOi. The ray
+   * tracer's shadow walk reads both computeOi and bsdf. const: a shader
+   * instance is built fresh per Surface call and holds its own parameters, so
+   * shading only reads it.
    */
 
-  // The colour at a hit, RenderMan-style: a preview of bsdf()'s material. A
-  // shader keeps the two in agreement on direct light by building both from
-  // the same parameters: computeCi's diffuse term lights the reflectance
-  // bsdf()'s Lambert lobes carry, and its highlight, shaped by an RSL
-  // illumination model such as specular(), takes the colour, weight and
-  // roughness bsdf()'s glossy lobe takes. bsdf()'s clamping, energy headroom
-  // and roughness-to-alpha mapping count as the same parameters. Ambient
-  // light and trace() belong to computeCi alone. Its colour also carries the
-  // surface's opacity Os, which bsdf() leaves out; every renderer reads
-  // coverage from computeOi.
+  // The colour at a hit, RenderMan-style. Its direct-light terms are the
+  // RenderMan look, the illuminance loop of an RSL illumination model such as
+  // specular(), and need not equal bsdf()'s answer to the same light: a coat
+  // in bsdf() carries a Fresnel term that specular() lacks. Its diffuse term
+  // reflects what bsdf()'s Lambert lobes reflect. Ambient light, indirect
+  // light, trace() and an environment map belong to computeCi alone. Its
+  // colour also carries the surface's opacity Os, which bsdf() leaves out;
+  // every renderer reads coverage from computeOi.
   virtual GMANColor computeCi(GMANSurfaceEnv const& se) const = 0;
   virtual GMANColor computeOi(GMANSurfaceEnv const& se) const = 0;
 
@@ -92,8 +92,20 @@ public:
   virtual GMANColor albedo(GMANSurfaceEnv const& se) const;
 
   // The material: how the surface scatters light at this hit, the closure
-  // the path tracer samples. computeCi previews it and agrees with it on
-  // direct light. The default, built at se.N, holds one Lambert lobe of Cs.
-  // An override must not call the base albedo, which calls bsdf.
+  // the path tracer samples. The default, built at se.N, holds one Lambert
+  // lobe of Cs. An override must not call the base albedo, which calls bsdf.
   virtual gman::BSDF bsdf(GMANSurfaceEnv const& se) const;
+
+  // True when bsdf() is the surface's whole response to every light that has
+  // a direction (GMANLight::hasDirection), and computeCi, run under the
+  // ambient and dome lights alone, returns everything else: ambient, dome and
+  // indirect light, trace(), an environment map and a constant. True also
+  // promises that bsdf() reads the surface alone, never the env's lights,
+  // occluder, tracer or indirect, and that the surface is lit at the point's
+  // own P: a shader that shades a displaced copy of its env returns false. A
+  // renderer may then take direct light from bsdf() and the rest from
+  // computeCi (gman::shadeWithClosure). The default is false, which leaves
+  // the whole look to computeCi. A shader that overrides bsdf() checks these
+  // four and returns true.
+  virtual bool definesBSDF() const { return false; }
 };

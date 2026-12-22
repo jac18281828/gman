@@ -127,7 +127,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
   // is null by default. The pointer is never freed through this member and is
-  // valid for one gman::shade call. Only indirectDiffuse() uses it.
+  // valid for one gman::shade or gman::shadeWithClosure call. Only
+  // indirectDiffuse() uses it.
   GMANColor const* indirect = nullptr;
 
   // Object space, the coordinate system current at the primitive, and shader
@@ -145,7 +146,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // primitive was requested, which transform, vtransform and ntransform
   // resolve a name against after the five spaces above. It is null by default,
   // and null names none. The pointer is never freed through this member and is
-  // valid for one gman::shade, gman::albedo, gman::bsdf or gman::opacity call.
+  // valid for one gman::shade, gman::shadeWithClosure, gman::albedo,
+  // gman::bsdf or gman::opacity call.
   gman::CoordinateSystems const* coordinateSystems = nullptr;
 
   // RSL's trace(P, R): the colour along R from the point P of this surface.

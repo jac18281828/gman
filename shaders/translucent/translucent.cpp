@@ -140,6 +140,7 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override;
   GMANColor computeOi(GMANSurfaceEnv const& se) const override;
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override;
+  bool definesBSDF() const override { return true; }
 
 private:
   translucent(GMANParameterList const& parameters, Coefficients const& coefficients)

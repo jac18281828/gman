@@ -77,6 +77,10 @@ public:
 
   GMANLightType getType() const { return type; }
 
+  // True for every light but an ambient or a dome light, which have no direction
+  // toward them.
+  bool hasDirection() const { return type != GMAN_LIGHT_AMBIENT && type != GMAN_LIGHT_DOME; }
+
   // Const access to state that is otherwise private. gmanemitter.h is a
   // different translation unit, and it uses an arealight's Cl directly,
   // unlike the per-query Cl that sample() computes.

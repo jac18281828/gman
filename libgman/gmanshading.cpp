@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <list>
 #include <memory>
 #include <optional>
@@ -166,9 +167,10 @@ void fillSpaces(GMANSurfaceEnv& env, ShadingSpaces const& spaces) {
   env.coordinateSystems = spaces.coordinateSystems.get();
 }
 
-// shade's and albedo's shared fill, so the two agree: every field but
-// occluder, tracer and indirect, which each caller binds for itself.
-GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
+// The fill that every entry point shares, so they agree: every field but the
+// lights and occluder, tracer and indirect, which each caller binds for itself.
+GMANSurfaceEnv fillEnvWithoutLights(Appearance const& appearance, SurfacePoint const& point,
+                                    GMANMatrix4 const& cameraToWorld) {
   auto env = GMANSurfaceEnv();
   env.Cs = point.Cs.value_or(appearance.Cs);
   env.Os = point.Os.value_or(appearance.Os);
@@ -184,11 +186,16 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   env.dPdu = point.dPdu;
   env.dPdv = point.dPdv;
   env.surfaceMagnitude = point.surfaceMagnitude;
-  env.lights = appearance.lights;
   env.cameraToWorld = cameraToWorld;
   if (appearance.spaces) {
     fillSpaces(env, *appearance.spaces);
   }
+  return env;
+}
+
+GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
+  auto env = fillEnvWithoutLights(appearance, point, cameraToWorld);
+  env.lights = appearance.lights;
   return env;
 }
 
@@ -232,6 +239,20 @@ private:
   GMANPrimitive const* primitive;
 };
 
+// Binds the rays of a shading call to env: the occluder, behind a
+// ShadowOriginOccluder held in holder where the point carries a shadowOrigin,
+// the tracer and the indirect light. holder outlives env's use.
+void bindRays(GMANSurfaceEnv& env, std::optional<ShadowOriginOccluder>& holder, SurfacePoint const& point,
+              Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
+  env.occluder = occluder;
+  if (occluder != nullptr && point.shadowOrigin) {
+    holder.emplace(occluder, *point.shadowOrigin, point.N, point.primitive);
+    env.occluder = &*holder;
+  }
+  env.tracer = tracer;
+  env.indirect = indirect;
+}
+
 } // namespace
 
 ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight) {
@@ -245,18 +266,32 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
               Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
   auto env = fillEnv(appearance, point, cameraToWorld);
   auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
-  env.occluder = occluder;
-  if (occluder != nullptr && point.shadowOrigin) {
-    shadowOriginOccluder.emplace(occluder, *point.shadowOrigin, point.N, point.primitive);
-    env.occluder = &*shadowOriginOccluder;
-  }
-  env.tracer = tracer;
-  env.indirect = indirect;
+  bindRays(env, shadowOriginOccluder, point, occluder, tracer, indirect);
 
   auto shading = Shading();
   shading.Ci = finiteChannels(appearance.shader->computeCi(env));
   shading.Oi = appearance.shader->computeOi(env);
   return shading;
+}
+
+std::optional<ClosureShading> shadeWithClosure(Appearance const& appearance, SurfacePoint const& point,
+                                               GMANMatrix4 const& cameraToWorld, Occluder const* occluder,
+                                               Tracer const* tracer, GMANColor const* indirect) {
+  if (!appearance.shader || !appearance.shader->definesBSDF()) {
+    return std::nullopt;
+  }
+  auto env = fillEnvWithoutLights(appearance, point, cameraToWorld);
+  std::ranges::copy_if(appearance.lights, std::back_inserter(env.lights),
+                       [](GMANLight const* light) { return !light->hasDirection(); });
+  auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
+  bindRays(env, shadowOriginOccluder, point, occluder, tracer, indirect);
+
+  const auto Ci = finiteChannels(appearance.shader->computeCi(env));
+  const auto Oi = appearance.shader->computeOi(env);
+  env.occluder = nullptr;
+  env.tracer = nullptr;
+  env.indirect = nullptr;
+  return ClosureShading{Ci, Oi, appearance.shader->bsdf(env).withBaseNormal(point.N)};
 }
 
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {

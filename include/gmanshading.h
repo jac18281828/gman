@@ -211,6 +211,38 @@ GMAN_EXPORT Shading shade(Appearance const& appearance, SurfacePoint const& poin
                           Occluder const* occluder = nullptr, Tracer const* tracer = nullptr,
                           GMANColor const* indirect = nullptr);
 
+// What shadeWithClosure returns. Ci is the colour of the lights that have no
+// direction alone, so it is no finished Shading: a caller adds the lights that
+// have one by evaluating closure.
+struct GMAN_EXPORT ClosureShading {
+  GMANColor Ci;
+  GMANColor Oi;
+  BSDF closure;
+};
+
+// The shader's closure and the colour of the lights that have no direction at
+// point, from one fill of a GMANSurfaceEnv, each equal to what shade and bsdf
+// return for the same arguments. Ci is shade's Ci for an appearance whose
+// lights are reduced, in order, to those without a direction
+// (GMANLight::hasDirection): the ambient and dome lights, indirect light,
+// trace() and whatever else the shader's computeCi adds. It is premultiplied by
+// opacity as the shader does it, a NaN or infinite channel read as 0, and dome
+// rays start where shade starts them. Oi is computeOi's answer, unclamped, as
+// shade returns it. closure is bsdf's, with point.N, as given, for its base
+// normal; the shader's bsdf runs with no occluder, tracer or indirect bound,
+// as in bsdf. A caller that sums the lights with a direction through closure
+// scales that sum by Oi.
+//
+// Empty for a null shader and for a shader whose definesBSDF() is false, with
+// no other virtual of the shader run and no ray cast: the caller shades such a
+// hit whole through shade. One call fills the env once and calls computeCi,
+// computeOi and bsdf once each. occluder, tracer and indirect are shade's.
+GMAN_EXPORT std::optional<ClosureShading> shadeWithClosure(Appearance const& appearance, SurfacePoint const& point,
+                                                           GMANMatrix4 const& cameraToWorld,
+                                                           Occluder const* occluder = nullptr,
+                                                           Tracer const* tracer = nullptr,
+                                                           GMANColor const* indirect = nullptr);
+
 // A surface's diffuse reflectance where shade would shade point: fills a
 // GMANSurfaceEnv from appearance and point exactly as shade does, through
 // the same fill so the two agree, with no occluder, tracer or
