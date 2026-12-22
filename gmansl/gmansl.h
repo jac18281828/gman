@@ -39,7 +39,7 @@ extern FILE *outHeaderFile, *outSourceFile, *logFile;
 
 void usage(char* myname);
 
-RtBoolean compile(char* shader);
+bool compile(char* shader);
 
 // create a new header
 FILE* initHeader(std::string const& headerName);

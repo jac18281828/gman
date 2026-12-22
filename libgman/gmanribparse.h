@@ -152,7 +152,7 @@ public:
    * registered, and returns false if the keyword has been
    * registered in another context.
    */
-  virtual RtBoolean addHandler(RtToken keyword, RIBHandler handler);
+  virtual bool addHandler(RtToken keyword, RIBHandler handler);
 
   /*
    * the descendant parser may provide the 'addHandlers' method

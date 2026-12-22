@@ -76,7 +76,7 @@ void usage(char* myname) {
   std::cerr << "\tCompile shading language modules." << std::endl;
 }
 
-RtBoolean compile(char* shader) {
+bool compile(char* shader) {
   extern FILE *yyin, *yyout;
 
   // for now we assume the shader name passed is the name to

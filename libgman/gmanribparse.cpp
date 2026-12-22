@@ -267,7 +267,7 @@ GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken na
 // default destructor
 GMANRIBParse::~GMANRIBParse() { renderMan.RiEnd(); };
 
-RtBoolean GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
+bool GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
 
   // attempt to find keyword
   auto handlerIter = tokenHandlerMap.find(keyword);
