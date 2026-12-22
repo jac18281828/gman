@@ -78,8 +78,8 @@ constexpr RtFloat kPointLightZ = 9.0f;
 constexpr RtFloat kAllOnChoiceShare = 0.9f;
 constexpr RtFloat kChoiceProbeZ = 9.0f;
 constexpr RtFloat kFloorReflectance = 0.5f;
-constexpr RtInt kFloorRes = 81;
-constexpr RtInt kFloorSamples = 64;
+constexpr int kFloorRes = 81;
+constexpr int kFloorSamples = 64;
 constexpr std::size_t kMinMeasuredPixels = 400;
 constexpr double kResidualFloor = 1e-4;
 constexpr RtFloat kWallHeight = 3.0f;
@@ -149,7 +149,7 @@ void checkPointLightTakesAllOnChoice(GMANLight const& areaLight, GMANLight const
 
 // Renders world over a black background at paths per pixel, with multiple
 // importance sampling on or off. Returns the dropped-path count.
-std::size_t renderBlackBackground(GMANWorld const& world, RtInt paths, bool misEnabled, GMANFrameBuffer& frameBuffer) {
+std::size_t renderBlackBackground(GMANWorld const& world, int paths, bool misEnabled, GMANFrameBuffer& frameBuffer) {
   auto options = exposureOptions(kFloorRes, 1, paths);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
   auto view = exposureView(kFloorRes);

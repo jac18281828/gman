@@ -82,7 +82,7 @@ const RtFloat kTriangulationTolerance = (RtFloat)1.0e-6;
 // the current ShadingRate; this is both the cap that sizing clamps against and
 // the fallback when no projection can be resolved -- the same fixed count
 // gman::kParametricDiceCount gives createParametric's quadrics.
-const RtInt kPolygonDiceN = 16;
+const int kPolygonDiceN = 16;
 
 // getRSPatchMesh's own corners: RiTextureCoordinates spans a single
 // parametric surface's unit square, and a PatchMesh's sub-patches already
@@ -151,7 +151,7 @@ bool locationPrecedes(GMANPoint const& a, GMANPoint const& b) {
 // projection resolved, a non-positive ShadingRate, a non-finite L, or
 // (perspective only) an endpoint at or behind the eye, where a projection is
 // meaningless.
-RtInt diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection const& dicing) {
+int diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection const& dicing) {
   if (sameLocation(a, b)) {
     return 1;
   }
@@ -172,7 +172,7 @@ RtInt diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection cons
   // scale, or a screen window narrow enough to blow up the raster scale),
   // and converting an out-of-range double to int is undefined behaviour.
   const auto n = std::ceil((double)length / std::sqrt((double)dicing.shadingRate));
-  return (RtInt)GMANClamp(n, 1.0, (double)kPolygonDiceN);
+  return (int)GMANClamp(n, 1.0, (double)kPolygonDiceN);
 }
 
 // The bilinear interpolation RiTextureCoordinates' own corner rule spells
@@ -299,8 +299,8 @@ bool pointInTriangle(const GMANPoint& a, const GMANPoint& b, const GMANPoint& c,
 // Only a reflex vertex can lie inside a convex ear's triangle -- a
 // standard property of simple polygons -- so each candidate's containment
 // test runs against reflex alone, not every remaining position.
-std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<RtInt> const& remaining,
-                    std::vector<RtFloat> const& orient, std::vector<RtInt> const& reflex, GMANVector const& normal) {
+std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<int> const& remaining,
+                    std::vector<RtFloat> const& orient, std::vector<int> const& reflex, GMANVector const& normal) {
   const auto m = remaining.size();
   auto fallbackAt = std::size_t{0};
   auto fallbackOrient = orient[0];
@@ -340,21 +340,21 @@ std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<RtInt> const
 // returned triples index into that same ring. Each pass computes every
 // remaining position's own orientation and reflex set, then findEar picks
 // the position to clip.
-std::vector<std::array<RtInt, 3>> triangulateEarClipping(const std::vector<GMANPoint>& ring, const GMANVector& normal) {
-  auto triangles = std::vector<std::array<RtInt, 3>>();
-  const auto n = (RtInt)ring.size();
+std::vector<std::array<int, 3>> triangulateEarClipping(const std::vector<GMANPoint>& ring, const GMANVector& normal) {
+  auto triangles = std::vector<std::array<int, 3>>();
+  const auto n = (int)ring.size();
   if (n < 3) {
     return triangles;
   }
   triangles.reserve(n - 2);
 
-  auto remaining = std::vector<RtInt>(n);
+  auto remaining = std::vector<int>(n);
   for (auto i = 0; i < n; i++) {
     remaining[i] = i;
   }
 
   for (auto m = remaining.size(); m > 3; m = remaining.size()) {
-    auto reflex = std::vector<RtInt>();
+    auto reflex = std::vector<int>();
     auto orient = std::vector<RtFloat>(m);
     for (auto i = std::size_t{0}; i < m; i++) {
       const auto iPrev = remaining[(i + m - 1) % m];
@@ -394,7 +394,7 @@ struct PolygonVertexTexCoord {
 // before the CTM); nverts is also "s"/"t"/"st"'s own declared length, so
 // index i reads the same vertex from every one of them. s and t come from
 // polygonTexCoords, gman's one s/t rule.
-std::vector<PolygonVertexTexCoord> resolvePolygonTextureCoordinates(GMANParameterList const& pl, RtInt nverts,
+std::vector<PolygonVertexTexCoord> resolvePolygonTextureCoordinates(GMANParameterList const& pl, int nverts,
                                                                     RtFloat const* p) {
   const auto st = gman::polygonTexCoords(pl, p, (std::size_t)nverts);
 
@@ -408,7 +408,7 @@ std::vector<PolygonVertexTexCoord> resolvePolygonTextureCoordinates(GMANParamete
 // Row-major index into a triangle's own (n+1)(n+2)/2-point barycentric grid
 // of n divisions per side: row a (0..n) holds n-a+1 points (b = 0..n-a), so
 // row a starts right after every shorter row before it.
-RtInt dicedGridIndex(RtInt a, RtInt b, RtInt n) { return a * (n + 1) - a * (a - 1) / 2 + b; }
+int dicedGridIndex(int a, int b, int n) { return a * (n + 1) - a * (a - 1) / 2 + b; }
 
 // Shades vertex at its own stored location (the caller sets that first)
 // with shadingNormal, faceNormal, (u, v, s, t) and own, its own "Cs" and "Os",
@@ -438,7 +438,7 @@ GMANNormal shadingNormalOf(GMANVector blend, GMANNormal const& faceNormal) {
 // appendFace joins a whole face's already-built body and vertices onto a
 // mesh.
 void addFace(std::vector<gman::Owned<GMANFace>>& faces, GMANVertex* corners[GMAN_NFACE_VERTS], GMANSurface* surface,
-             RtInt sides, RtToken orientation) {
+             int sides, RtToken orientation) {
   auto face = gman::make<GMANFace>(corners, surface);
   face->calcNormal();
   face->setSides(sides);
@@ -531,8 +531,7 @@ std::optional<GMANColor> edgeBlendedColor(std::optional<GMANColor> const& lo, st
 // every edge vertex, with std::fma fixing each sum's rounding, so two triangles
 // that share an edge get bit-identical vertices on it whatever the compiler's
 // contraction setting.
-gman::Owned<GMANVertex> dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m,
-                                        std::vector<GMANPoint> const& vertexLocations,
+gman::Owned<GMANVertex> dicedEdgeVertex(int lo, int hi, int k, int m, std::vector<GMANPoint> const& vertexLocations,
                                         std::vector<PolygonVertexTexCoord> const& texCoords,
                                         std::vector<PolygonVertexColor> const& vertexColors,
                                         std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
@@ -565,7 +564,7 @@ gman::Owned<GMANVertex> dicedEdgeVertex(RtInt lo, RtInt hi, RtInt k, RtInt m,
 
 using VertexRow = std::vector<GMANVertex*>;
 
-VertexRow diceEdge(RtInt from, RtInt to, RtInt count, std::vector<GMANPoint> const& vertexLocations,
+VertexRow diceEdge(int from, int to, int count, std::vector<GMANPoint> const& vertexLocations,
                    std::vector<PolygonVertexTexCoord> const& texCoords,
                    std::vector<PolygonVertexColor> const& vertexColors, std::vector<GMANVector> const& vertexNormals,
                    GMANNormal const& normal, GMANVector const& normalVec, gman::Appearance const& appearance,
@@ -589,7 +588,7 @@ VertexRow diceEdge(RtInt from, RtInt to, RtInt count, std::vector<GMANPoint> con
 struct FacetSink {
   std::vector<gman::Owned<GMANFace>>& faces;
   GMANSurface* surface;
-  RtInt sides;
+  int sides;
   RtToken orientation;
 
   void add(GMANVertex* a, GMANVertex* b, GMANVertex* c) const {
@@ -604,7 +603,7 @@ struct FacetSink {
 // grid, n*n facets total. GMANFace's fixed 4-vertex shape repeats the 3rd slot
 // in the 4th, the same idiom every quadric's pole face already uses for a
 // degenerate triangle.
-void addGridFacets(std::vector<GMANVertex*> const& grid, RtInt n, FacetSink const& sink) {
+void addGridFacets(std::vector<GMANVertex*> const& grid, int n, FacetSink const& sink) {
   for (auto a = 0; a < n; a++) {
     for (auto b = 0; b < n - a; b++) {
       sink.add(grid[dicedGridIndex(a, b, n)], grid[dicedGridIndex(a + 1, b, n)], grid[dicedGridIndex(a, b + 1, n)]);
@@ -617,8 +616,8 @@ void addGridFacets(std::vector<GMANVertex*> const& grid, RtInt n, FacetSink cons
 }
 
 void stitchBand(VertexRow const& outer, VertexRow const& inner, FacetSink const& sink) {
-  const auto outerSteps = (RtInt)outer.size() - 1;
-  const auto innerSteps = (RtInt)inner.size() - 1;
+  const auto outerSteps = (int)outer.size() - 1;
+  const auto innerSteps = (int)inner.size() - 1;
   auto i = 0;
   auto j = 0;
   while (i < outerSteps || j < innerSteps) {
@@ -633,11 +632,11 @@ void stitchBand(VertexRow const& outer, VertexRow const& inner, FacetSink const&
   }
 }
 
-RtInt longestCount(std::array<RtInt, 3> const& counts) { return std::max({counts[0], counts[1], counts[2]}); }
+int longestCount(std::array<int, 3> const& counts) { return std::max({counts[0], counts[1], counts[2]}); }
 
-bool equalCounts(std::array<RtInt, 3> const& counts) { return counts[0] == counts[1] && counts[1] == counts[2]; }
+bool equalCounts(std::array<int, 3> const& counts) { return counts[0] == counts[1] && counts[1] == counts[2]; }
 
-RtInt diceFacetCount(std::array<RtInt, 3> const& counts) {
+int diceFacetCount(std::array<int, 3> const& counts) {
   const auto n = longestCount(counts);
   if (equalCounts(counts)) {
     return n * n;
@@ -652,7 +651,7 @@ RtInt diceFacetCount(std::array<RtInt, 3> const& counts) {
 
 // Three equal counts n: the barycentric grid, its boundary slots the edges'
 // own vertices and every other slot an interior vertex at weights (a/n, b/n).
-void addEqualCountFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto const& interiorVertex,
+void addEqualCountFacets(std::array<VertexRow, 3> const& edges, int n, auto const& interiorVertex,
                          FacetSink const& sink) {
   auto grid = std::vector<GMANVertex*>((n + 1) * (n + 2) / 2);
   for (auto a = 0; a <= n; a++) {
@@ -674,7 +673,7 @@ void addEqualCountFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto co
 
 // Largest count 2: the boundary ring fanned from the midpoint of a divided
 // edge, its vertex count less two facets.
-void addFannedFacets(std::array<VertexRow, 3> const& edges, std::array<RtInt, 3> const& counts, FacetSink const& sink) {
+void addFannedFacets(std::array<VertexRow, 3> const& edges, std::array<int, 3> const& counts, FacetSink const& sink) {
   auto ring = VertexRow();
   for (auto const& edge : edges) {
     ring.insert(ring.end(), edge.begin(), edge.end() - 1);
@@ -691,7 +690,7 @@ void addFannedFacets(std::array<VertexRow, 3> const& edges, std::array<RtInt, 3>
 // of the triangle is stitched from its boundary row to the inner grid's
 // parallel one (stitchBand): (n-3)^2 facets inside plus one per step of either
 // row of each band.
-void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto const& interiorVertex,
+void addStitchedFacets(std::array<VertexRow, 3> const& edges, int n, auto const& interiorVertex,
                        FacetSink const& sink) {
   const auto inner = n - 3;
   auto grid = std::vector<GMANVertex*>((inner + 1) * (inner + 2) / 2);
@@ -729,14 +728,14 @@ void addStitchedFacets(std::array<VertexRow, 3> const& edges, RtInt n, auto cons
 // wound as the grid's are and every facet edge either on the triangle's
 // boundary or shared with exactly one other facet: stitched bands for n of 3
 // or more (addStitchedFacets), a fan for n of 2 (addFannedFacets).
-void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> const& vertexLocations,
+void dicePolygonTriangle(int i0, int i1, int i2, std::vector<GMANPoint> const& vertexLocations,
                          std::vector<PolygonVertexTexCoord> const& texCoords,
                          std::vector<PolygonVertexColor> const& vertexColors,
                          std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
                          GMANVector const& normalVec, gman::Appearance const& appearance,
-                         GMANMatrix4 const& cameraToWorld, RtInt sides, RtToken orientation, GMANSurface* surface,
+                         GMANMatrix4 const& cameraToWorld, int sides, RtToken orientation, GMANSurface* surface,
                          std::vector<gman::Owned<GMANVertex>>& vertices, std::vector<gman::Owned<GMANFace>>& faceList,
-                         std::array<RtInt, 3> const& counts) {
+                         std::array<int, 3> const& counts) {
   auto const& p0 = vertexLocations[i0];
   auto const& p1 = vertexLocations[i1];
   auto const& p2 = vertexLocations[i2];
@@ -751,7 +750,7 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
     cornerNormals = std::array<GMANVector, 3>{vertexNormals[i0], vertexNormals[i1], vertexNormals[i2]};
   }
 
-  const auto interiorVertex = [&](RtInt a, RtInt b, RtInt n) {
+  const auto interiorVertex = [&](int a, int b, int n) {
     const auto w1 = (RtFloat)a / (RtFloat)n;
     const auto w2 = (RtFloat)b / (RtFloat)n;
     const auto w0 = (RtFloat)1.0 - w1 - w2;
@@ -760,7 +759,7 @@ void dicePolygonTriangle(RtInt i0, RtInt i1, RtInt i2, std::vector<GMANPoint> co
     return vertices.back().get();
   };
 
-  const auto ends = std::array<std::array<RtInt, 2>, 3>{{{i0, i1}, {i1, i2}, {i2, i0}}};
+  const auto ends = std::array<std::array<int, 2>, 3>{{{i0, i1}, {i1, i2}, {i2, i0}}};
   auto edges = std::array<VertexRow, 3>();
   for (auto e = 0; e < 3; e++) {
     edges[e] = diceEdge(ends[e][0], ends[e][1], counts[e], vertexLocations, texCoords, vertexColors, vertexNormals,
@@ -805,8 +804,8 @@ struct FaceNodes {
 // holds each vertex's own "Cs" and "Os". vertexNormals, index-aligned the same
 // way, holds each vertex's own "N" and shades it; empty, every vertex shades
 // with normalVec. Returns the face's body and its vertices, as FaceNodes.
-FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std::vector<RtInt> const& ring,
-                             GMANVector const& normalVec, RtInt sides, RtToken orientation,
+FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std::vector<int> const& ring,
+                             GMANVector const& normalVec, int sides, RtToken orientation,
                              gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld,
                              std::vector<PolygonVertexTexCoord> const& texCoords,
                              std::vector<PolygonVertexColor> const& vertexColors,
@@ -816,7 +815,7 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
   auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
-  const auto nverts = (RtInt)vertexLocations.size();
+  const auto nverts = (int)vertexLocations.size();
   auto vertices = std::vector<gman::Owned<GMANVertex>>(nverts);
   for (auto i = 0; i < nverts; i++) {
     vertices[i] = gman::make<GMANVertex>();
@@ -837,7 +836,7 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
 
   // Each triangle's edge counts, found before any dicing so faceList reserves
   // its exact total instead of every triangle's worst case at the cap.
-  auto diceCounts = std::vector<std::array<RtInt, 3>>(triangles.size());
+  auto diceCounts = std::vector<std::array<int, 3>>(triangles.size());
   auto totalFaces = std::size_t{0};
   for (auto i = std::size_t{0}; i < triangles.size(); i++) {
     auto const& tri = triangles[i];
@@ -900,11 +899,11 @@ struct PlanarFrame {
 // failing the coverage property every kept vertex must satisfy.
 struct Hole {
   std::vector<GMANPoint> points;
-  std::vector<RtInt> slots;
+  std::vector<int> slots;
   bool reversed;
-  RtInt rightmostLocal;
+  int rightmostLocal;
   RtFloat rightmostU;
-  RtInt loopIndex;
+  int loopIndex;
 };
 
 // The outer loop's own frame: uDir is the first edge of non-zero length, so
@@ -943,7 +942,7 @@ PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& no
 // boundary or a hole already bridged, since every hole still to come lies
 // at or left of that vertex), ties by ascending loopIndex.
 std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
-                               std::vector<std::vector<RtInt>> const& loopSlots, GMANVector const& normalVec,
+                               std::vector<std::vector<int>> const& loopSlots, GMANVector const& normalVec,
                                PlanarFrame const& frame) {
   auto holes = std::vector<Hole>();
 
@@ -955,7 +954,7 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
     auto holeNewell = gman::newellNormal(loop);
 
     auto hole = Hole();
-    hole.loopIndex = (RtInt)loopIndex;
+    hole.loopIndex = (int)loopIndex;
     hole.points = loop;
     hole.slots = loopSlots[loopIndex];
     // A hole wound the same way as the outer loop would add its area
@@ -969,7 +968,7 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
       auto u = frame.projU(loop[j]);
       if (u > hole.rightmostU) {
         hole.rightmostU = u;
-        hole.rightmostLocal = (RtInt)j;
+        hole.rightmostLocal = (int)j;
       }
     }
     holes.push_back(hole);
@@ -987,13 +986,13 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
 // Rule 2: the ring position e whose edge, ring[e] to ring[(e + 1) %
 // size], the +u ray from m crosses nearest -- the smallest u strictly
 // greater than m's own. -1 when the ray crosses no ring edge.
-RtInt nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vector<RtInt> const& ring,
-                         PlanarFrame const& frame, GMANPoint const& m) {
+int nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vector<int> const& ring,
+                       PlanarFrame const& frame, GMANPoint const& m) {
   const auto mu = frame.projU(m);
   const auto mv = frame.projV(m);
   auto edgeStart = -1;
   auto nearestU = RtFloat{0};
-  const auto ringSize = (RtInt)ring.size();
+  const auto ringSize = (int)ring.size();
   for (auto e = 0; e < ringSize; e++) {
     auto const& a = vertexPositions[ring[e]];
     auto const& b = vertexPositions[ring[(e + 1) % ringSize]];
@@ -1025,10 +1024,10 @@ RtInt nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vec
 // equal cosine: bridging straight to P past such a vertex would cross it.
 // Otherwise P itself: the crossed edge's endpoint with the larger u, the
 // end on a tie.
-RtInt chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vector<RtInt> const& ring, RtInt edgeStart,
-                         GMANPoint const& m, PlanarFrame const& frame, GMANVector const& normalVec,
-                         RtFloat outerBboxSide) {
-  const auto ringSize = (RtInt)ring.size();
+int chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vector<int> const& ring, int edgeStart,
+                       GMANPoint const& m, PlanarFrame const& frame, GMANVector const& normalVec,
+                       RtFloat outerBboxSide) {
+  const auto ringSize = (int)ring.size();
   const auto aId = ring[edgeStart];
   const auto bId = ring[(edgeStart + 1) % ringSize];
   auto const& a = vertexPositions[aId];
@@ -1086,9 +1085,9 @@ RtInt chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vec
 // bridging to it would cross into the wrong lobe. Returns the first ring
 // position holding target whose interior wedge (inInteriorWedge) contains
 // m, or the first position holding target when none does.
-RtInt chooseBridgeSlot(std::vector<GMANPoint> const& vertexPositions, std::vector<RtInt> const& ring, RtInt target,
-                       GMANPoint const& m, GMANVector const& normalVec) {
-  const auto ringSize = (RtInt)ring.size();
+int chooseBridgeSlot(std::vector<GMANPoint> const& vertexPositions, std::vector<int> const& ring, int target,
+                     GMANPoint const& m, GMANVector const& normalVec) {
+  const auto ringSize = (int)ring.size();
   auto targetSlot = -1;
   for (auto e = 0; e < ringSize; e++) {
     if (ring[e] != target) {
@@ -1116,14 +1115,14 @@ RtInt chooseBridgeSlot(std::vector<GMANPoint> const& vertexPositions, std::vecto
 // backwards when reversed), that vertex again, ring[targetSlot], then
 // ring[targetSlot + 1..] -- a doubled edge, not a split surface, since
 // both occurrences of ring[targetSlot] share the same GMANVertex.
-void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vertexPositions,
-                std::vector<RtInt>& vertexSlots, std::vector<RtInt>& ring) {
-  const auto n = (RtInt)hole.points.size();
-  const auto ringSize = (RtInt)ring.size();
+void spliceHole(Hole const& hole, int targetSlot, std::vector<GMANPoint>& vertexPositions,
+                std::vector<int>& vertexSlots, std::vector<int>& ring) {
+  const auto n = (int)hole.points.size();
+  const auto ringSize = (int)ring.size();
   const auto bridgeTarget = ring[targetSlot];
 
-  auto base = (RtInt)vertexPositions.size();
-  auto ids = std::vector<RtInt>(n);
+  auto base = (int)vertexPositions.size();
+  auto ids = std::vector<int>(n);
   for (auto j = 0; j < n; j++) {
     ids[j] = base + j;
   }
@@ -1131,7 +1130,7 @@ void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vert
   vertexSlots.insert(vertexSlots.end(), hole.slots.begin(), hole.slots.end());
   const auto mId = ids[hole.rightmostLocal];
 
-  auto bridged = std::vector<RtInt>();
+  auto bridged = std::vector<int>();
   bridged.reserve(ringSize + n + 2);
   for (auto e = 0; e <= targetSlot; e++) {
     bridged.push_back(ring[e]);
@@ -1172,9 +1171,9 @@ void spliceHole(Hole const& hole, RtInt targetSlot, std::vector<GMANPoint>& vert
 // (index-aligned with vertexPositions) carries each kept vertex's original
 // loopSlots entry, since bridging commits holes in descending-rightmostU
 // order, not input order.
-void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::vector<std::vector<RtInt>>& loopSlots,
+void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::vector<std::vector<int>>& loopSlots,
                  const GMANVector& normalVec, RtFloat outerBboxSide, std::vector<GMANPoint>& vertexPositions,
-                 std::vector<RtInt>& vertexSlots, std::vector<RtInt>& ring) {
+                 std::vector<int>& vertexSlots, std::vector<int>& ring) {
   auto const& outer = loops[0];
   const auto frame = outerFrame(outer, normalVec, outerBboxSide);
 
@@ -1184,7 +1183,7 @@ void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::ve
   vertexSlots = loopSlots[0];
   ring.resize(outer.size());
   for (auto i = std::size_t{0}; i < outer.size(); i++) {
-    ring[i] = (RtInt)i;
+    ring[i] = (int)i;
   }
 
   const auto holes = collectHoles(loops, loopSlots, normalVec, frame);
@@ -1206,7 +1205,7 @@ void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::ve
 }
 
 std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNormals,
-                                        std::vector<RtInt> const& vertexSlots) {
+                                        std::vector<int> const& vertexSlots) {
   auto vertexNormals = std::vector<GMANVector>();
   if (!pointNormals.empty()) {
     vertexNormals.reserve(vertexSlots.size());
@@ -1236,10 +1235,10 @@ std::vector<GMANVector> vertexNormalsAt(std::vector<GMANVector> const& pointNorm
 // Returns nothing for a degenerate or under-three-point outer loop -- the
 // caller skips the face rather than treating it as fatal.
 std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& loops,
-                                   std::vector<std::vector<RtInt>> const& loopSlots,
+                                   std::vector<std::vector<int>> const& loopSlots,
                                    std::vector<PolygonVertexTexCoord> const& pointTexCoords,
                                    std::vector<GMANVector> const& pointNormals, std::size_t face,
-                                   gman::PolygonColors const& pointCs, gman::PolygonColors const& pointOs, RtInt sides,
+                                   gman::PolygonColors const& pointCs, gman::PolygonColors const& pointOs, int sides,
                                    RtToken orientation, gman::Appearance const& appearance,
                                    GMANMatrix4 const& cameraToWorld, RasterProjection const& dicing) {
   auto const& outer = loops[0];
@@ -1251,8 +1250,8 @@ std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& lo
   normalVec = gman::normalized(normalVec).value_or(normalVec);
 
   auto vertexLocations = std::vector<GMANPoint>();
-  auto vertexSlots = std::vector<RtInt>();
-  auto ring = std::vector<RtInt>();
+  auto vertexSlots = std::vector<int>();
+  auto ring = std::vector<int>();
   bridgeHoles(loops, loopSlots, normalVec, outerBboxSide, vertexLocations, vertexSlots, ring);
 
   auto texCoords = std::vector<PolygonVertexTexCoord>(vertexLocations.size());
@@ -1361,7 +1360,7 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
                                                                         GMANAttributes const& attr,
                                                                         GMANTransform const& t) {
   const auto p = mesh.points();
-  const auto pointCount = (RtInt)(p.size() / 3);
+  const auto pointCount = (int)(p.size() / 3);
 
   auto pointTexCoords = resolvePolygonTextureCoordinates(mesh.parameters(), pointCount, p.data());
   const auto pointNormals = gman::cameraSpacePointNormals(mesh.parameters(), (std::size_t)pointCount, t);
@@ -1379,7 +1378,7 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPolygonMesh(GMANPoly
   for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
     const auto faceLoops = mesh.face(i);
     auto loops = std::vector<std::vector<GMANPoint>>(faceLoops.size());
-    auto loopSlots = std::vector<std::vector<RtInt>>(faceLoops.size());
+    auto loopSlots = std::vector<std::vector<int>>(faceLoops.size());
     for (auto li = std::size_t{0}; li < faceLoops.size(); li++) {
       const auto indices = mesh.loop(i, li);
       loops[li].resize(indices.size());
@@ -1431,7 +1430,7 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatch(RtToken type, 
 // coordinates would need a periodic-wrap-aware (nupatches+1) x
 // (nvpatches+1) grid of corners -- today's identity mapping stands until
 // that grid is worth the reading.
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv,
                                                                       RtToken vwrap, GMANParameterList pl,
                                                                       GMANOptions const& opt,
                                                                       GMANAttributes const& attr,
@@ -1472,11 +1471,10 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatchMesh(RtToken ty
 // for getRSPatchMesh: a NuPatch's varying values form a (nusegments+1) x
 // (nvsegments+1) grid, which resolveParametricCorners' fixed four-corner
 // shape only fits in the bilinear-equivalent case.
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[],
-                                                                    RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
-                                                                    RtFloat vknot[], RtFloat vmin, RtFloat vmax,
-                                                                    GMANParameterList pl, GMANOptions const& opt,
-                                                                    GMANAttributes const& attr,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin,
+                                                                    RtFloat umax, int nv, int vorder, RtFloat vknot[],
+                                                                    RtFloat vmin, RtFloat vmax, GMANParameterList pl,
+                                                                    GMANOptions const& opt, GMANAttributes const& attr,
                                                                     GMANTransform const& t) {
   // "Pw" wins over "P" when both are supplied; "P" alone means w = 1.
   auto* pw = gman::floatArray(pl, RI_PW);
@@ -1545,24 +1543,21 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSTorus(RtFloat majrad
   return createParametric(&torus, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSBlobby(RtInt /*nleaf*/, RtInt /*ncode*/, RtInt /*code*/[],
-                                                                   RtInt /*nflt*/, RtFloat /*flt*/[], RtInt /*nstr*/,
-                                                                   RtToken /*str*/[], GMANParameterList /*pl*/,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSBlobby(
+    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, RtFloat /*flt*/[], int /*nstr*/, RtToken /*str*/[],
+    GMANParameterList /*pl*/, GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+  return nullptr;
+};
+
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPoints(int /*npoints*/, GMANParameterList /*pl*/,
                                                                    GMANOptions const& /*opt*/,
                                                                    GMANAttributes const& /*attr*/,
                                                                    GMANTransform const& /*t*/) {
   return nullptr;
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPoints(RtInt /*npoints*/, GMANParameterList /*pl*/,
-                                                                   GMANOptions const& /*opt*/,
-                                                                   GMANAttributes const& /*attr*/,
-                                                                   GMANTransform const& /*t*/) {
-  return nullptr;
-};
-
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCurves(RtToken /*type*/, RtInt /*ncurves*/,
-                                                                   RtInt /*nvertices*/[], RtToken /*wrap*/,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCurves(RtToken /*type*/, int /*ncurves*/,
+                                                                   int /*nvertices*/[], RtToken /*wrap*/,
                                                                    GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
                                                                    GMANAttributes const& /*attr*/,
                                                                    GMANTransform const& /*t*/) {
@@ -1570,9 +1565,9 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCurves(RtToken /*typ
 };
 
 gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSSubdivisionMesh(
-    RtToken /*mask*/, RtInt /*nf*/, RtInt /*nverts*/[], RtInt /*verts*/[], RtInt /*ntags*/, RtToken /*tags*/[],
-    RtInt /*numargs*/[], RtInt /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/,
-    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
+    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
+    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };
 

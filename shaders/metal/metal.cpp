@@ -56,7 +56,7 @@ public:
         roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         specularcolor(getColorParam(parameters, RI_SPECULARCOLOR, gman::kWhite)) {}
 
-  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(int i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override;
   GMANColor computeOi(GMANSurfaceEnv const& se) const override;
@@ -69,7 +69,7 @@ private:
   GMANColor const specularcolor;
 };
 
-void metal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
+void metal::illuminance(int /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
   // Unused: computeCi sums lights itself via env.ambient()/specular(),
   // the C++-shader equivalent of an SL illuminance() loop.
 }

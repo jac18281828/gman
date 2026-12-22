@@ -45,7 +45,7 @@ GMANSurfaceShader::GMANSurfaceShader() : GMANShader() {};
 // default destructor
 GMANSurfaceShader::~GMANSurfaceShader() = default;
 
-void GMANSurfaceShader::illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol) { istmt[i](L, Cl, Ol); }
+void GMANSurfaceShader::illuminance(int i, GMANVector L, GMANColor Cl, GMANColor Ol) { istmt[i](L, Cl, Ol); }
 
 GMANColor GMANSurfaceShader::albedo(GMANSurfaceEnv const& se) const {
   GMANColor const rho = bsdf(se).rhoD();

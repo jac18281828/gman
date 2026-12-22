@@ -43,8 +43,8 @@ namespace {
 
 struct Raised {
   bool raised = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
 };
 

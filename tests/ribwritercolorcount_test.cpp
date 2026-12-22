@@ -36,8 +36,8 @@ constexpr int acceptedColorSamplesRequests = 5;
 
 struct Thrown {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
 };
 
 template <typename Call> Thrown thrownBy(Call&& call) {
@@ -64,19 +64,19 @@ class Script {
 public:
   explicit Script(GMANASCII& writer) : writer(writer) {}
 
-  void colorSamples(RtInt count) {
+  void colorSamples(int count) {
     std::vector<RtFloat> nRGB(3 * static_cast<std::size_t>(count), 0.0f);
     std::vector<RtFloat> RGBn(3 * static_cast<std::size_t>(count), 0.0f);
     writer.RiColorSamples(count, nRGB.data(), RGBn.data());
   }
 
-  void color(RtInt count, std::string const& label) {
+  void color(int count, std::string const& label) {
     std::vector<RtFloat> values = nextValues(count);
     writer.RiColor(values.data());
     expected.push_back({"Color", values, label});
   }
 
-  void opacity(RtInt count, std::string const& label) {
+  void opacity(int count, std::string const& label) {
     std::vector<RtFloat> values = nextValues(count);
     writer.RiOpacity(values.data());
     expected.push_back({"Opacity", values, label});
@@ -85,7 +85,7 @@ public:
   std::vector<ColorRequest> const& requests() const { return expected; }
 
 private:
-  std::vector<RtFloat> nextValues(RtInt count) {
+  std::vector<RtFloat> nextValues(int count) {
     std::vector<RtFloat> values(static_cast<std::size_t>(count));
     for (RtFloat& value : values) {
       value = 0.125f * static_cast<RtFloat>(++issued);
@@ -126,7 +126,7 @@ WrittenFile readWrittenFile(std::string const& path) {
   return file;
 }
 
-void checkRefusedBelowOne(GMANASCII& writer, RtInt count) {
+void checkRefusedBelowOne(GMANASCII& writer, int count) {
   const Thrown thrown = thrownBy([&] { writer.RiColorSamples(count, nullptr, nullptr); });
   const std::string label = "ColorSamples " + std::to_string(count);
   check(thrown.threw, label + " throws");

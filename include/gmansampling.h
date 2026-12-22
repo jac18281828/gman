@@ -63,7 +63,7 @@ struct GMAN_EXPORT Point2D {
 // dimension swapped -- does not collide: changing any one input changes
 // the output with overwhelming probability. The one source every other
 // function here draws from.
-GMAN_EXPORT std::uint32_t sampleHash(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex,
+GMAN_EXPORT std::uint32_t sampleHash(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex,
                                      std::uint32_t dimension);
 
 // A hash's top 24 bits as a float in [0, 1): (h >> 8) * 2^-24, exactly
@@ -77,7 +77,7 @@ GMAN_EXPORT RtFloat unitFloat(std::uint32_t h);
 // strata of [0, 1) exactly once. sampleIndex < sampleCount is a
 // precondition, checked by assert; a sampleCount of 0 behaves as 1. A
 // raw, unstratified draw stays reachable as unitFloat(sampleHash(...)).
-GMAN_EXPORT RtFloat sample1D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
+GMAN_EXPORT RtFloat sample1D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
                              std::uint32_t dimension);
 
 // Sample sampleIndex of pixel (x, y)'s correlated multi-jittered pattern
@@ -93,8 +93,8 @@ GMAN_EXPORT RtFloat sample1D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t
 // and column shuffles, so u1 and u2 stay unbiased across patterns
 // despite the short row. sampleIndex < sampleCount is a precondition,
 // checked by assert; a sampleCount of 0 behaves as 1.
-GMAN_EXPORT Sample2D sample2D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex,
-                              std::uint32_t sampleCount, std::uint32_t dimension);
+GMAN_EXPORT Sample2D sample2D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
+                              std::uint32_t dimension);
 
 // Shirley and Chiu's concentric map: [0, 1)^2 onto the unit disk, uniform
 // by area.

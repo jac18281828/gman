@@ -45,7 +45,7 @@
 
 namespace {
 
-template <typename Fn> RtInt thrownCode(Fn&& fn) {
+template <typename Fn> int thrownCode(Fn&& fn) {
   try {
     fn();
   } catch (GMANError const& error) {
@@ -58,7 +58,7 @@ struct Standard {
   RtToken name;
   GMANTokenEntry::TokenClass tokenClass;
   GMANTokenEntry::TokenType tokenType;
-  RtInt quantity;
+  int quantity;
 };
 
 void checkStandardTokens() {
@@ -319,9 +319,9 @@ void checkTokenEntryEquality() {
 
 void checkAllocSizeOfStandardTokens() {
   auto dictionary = GMANDictionary();
-  constexpr RtInt vertex = 8;
-  constexpr RtInt varying = 5;
-  constexpr RtInt uniform = 3;
+  constexpr int vertex = 8;
+  constexpr int varying = 5;
+  constexpr int uniform = 3;
   check(dictionary.allocSize(dictionary.getTokenId(RI_P), vertex, varying, uniform) == 3 * vertex,
         "P holds three floats per vertex");
   check(dictionary.allocSize(dictionary.getTokenId(RI_PW), vertex, varying, uniform) == 4 * vertex,

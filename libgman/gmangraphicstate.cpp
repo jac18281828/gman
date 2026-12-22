@@ -298,7 +298,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     throw error;
   }
 }
-void GMANGraphicState::enterMotion(RtInt n, RtFloat* s) {
+void GMANGraphicState::enterMotion(int n, RtFloat* s) {
   allowed(B | F | W | A | T | S);
   if (motion == 1) {
     error("RiMotionBegin cannot be nested");
@@ -308,7 +308,7 @@ void GMANGraphicState::enterMotion(RtInt n, RtFloat* s) {
 
   nbSamples = n;
   samples.resize(n);
-  for (RtInt i = 0; i < n; i++)
+  for (int i = 0; i < n; i++)
     samples[i] = s[i];
   motionIndex = 0;
   motionError = false;
@@ -430,7 +430,7 @@ bool GMANGraphicState::allowed(CommandIdentity& cid) {
   }
   return true;
 }
-void GMANGraphicState::allowed(RtInt mode) {
+void GMANGraphicState::allowed(int mode) {
   if ((block & mode) == 0) {
     auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, "Invalid mode for procedure");
     throw r;

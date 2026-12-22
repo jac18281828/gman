@@ -261,8 +261,8 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
   }
 
   const auto frame = gman::tangentFrame(*nn);
-  const auto x = static_cast<RtInt>(coordinateBits(P.getX()));
-  const auto y = static_cast<RtInt>(coordinateBits(P.getY()));
+  const auto x = static_cast<int>(coordinateBits(P.getX()));
+  const auto y = static_cast<int>(coordinateBits(P.getY()));
   const auto dimension = coordinateBits(P.getZ());
   auto visible = GMANColor();
   for (auto i = std::uint32_t{0}; i < count; ++i) {

@@ -39,7 +39,7 @@
 
 // Global variable
 RtErrorHandler GMANErrorHandler = (*RiErrorPrint);
-RtInt RiLastError;
+int RiLastError;
 
 namespace {
 
@@ -68,7 +68,7 @@ SourceLocation const& publishedLocation() { return publishedAt; }
 
 } // namespace gman
 
-static void print(RtInt code, RtInt severity, const char* msg) {
+static void print(int code, int severity, const char* msg) {
   std::string cd;
   std::string sev;
 
@@ -207,13 +207,13 @@ GMANError::GMANError() {
   severity = RIE_INFO;
 }
 
-GMANError::GMANError(RtInt cd, RtInt sev, const char* msg) {
+GMANError::GMANError(int cd, int sev, const char* msg) {
   code = cd;
   severity = sev;
   message = std::string(msg);
 }
 
-void GMANError::set(RtInt cd, RtInt sev, const char* msg) {
+void GMANError::set(int cd, int sev, const char* msg) {
   code = cd;
   severity = sev;
   message = std::string(msg);

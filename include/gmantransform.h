@@ -37,7 +37,7 @@ public:
   virtual ~GMANMatrixStorage();
 
   virtual GMANMatrix4 interpolate(RtFloat tm) = 0;
-  virtual RtInt getSamplesQuantity() = 0;
+  virtual int getSamplesQuantity() = 0;
 };
 
 class GMANOneMatrix : public GMANMatrixStorage {
@@ -48,7 +48,7 @@ public:
   GMANOneMatrix(GMANMatrix4 const& m);
 
   GMANMatrix4 interpolate(RtFloat tm);
-  RtInt getSamplesQuantity();
+  int getSamplesQuantity();
 };
 
 class GMANMovingMatrix : public GMANMatrixStorage {
@@ -60,9 +60,9 @@ public:
   explicit GMANMovingMatrix(std::vector<RtFloat> tms);
 
   GMANMatrix4 interpolate(RtFloat tm);
-  RtInt getSamplesQuantity();
-  GMANMatrix4& get(RtInt nb);
-  RtFloat getTime(RtInt n);
+  int getSamplesQuantity();
+  GMANMatrix4& get(int nb);
+  RtFloat getTime(int n);
 };
 
 class GMAN_EXPORT GMANTransform {

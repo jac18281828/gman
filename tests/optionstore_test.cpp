@@ -63,8 +63,8 @@ bool readsFloats(GMANOptions const& options, std::string const& option, std::str
 }
 
 bool readsInts(GMANOptions const& options, std::string const& option, std::string const& parameter,
-               std::vector<RtInt> const& expected) {
-  auto const* const value = readAs<RtInt>(options, option, parameter);
+               std::vector<int> const& expected) {
+  auto const* const value = readAs<int>(options, option, parameter);
   return value != nullptr && *value == expected;
 }
 
@@ -84,7 +84,7 @@ void setFloat(OptionReadingRenderMan& impl, RtToken option, RtToken token, RtFlo
   impl.RiOptionV(option, 1, tokens, parms);
 }
 
-void setInt(OptionReadingRenderMan& impl, RtToken option, RtToken token, RtInt value) {
+void setInt(OptionReadingRenderMan& impl, RtToken option, RtToken token, int value) {
   RtToken tokens[1] = {token};
   RtPointer parms[1] = {&value};
   impl.RiOptionV(option, 1, tokens, parms);
@@ -102,7 +102,7 @@ void setString(OptionReadingRenderMan& impl, RtToken option, RtToken token, char
 void testRoundTripThreeTypes() {
   OptionReadingRenderMan impl;
   RtFloat gain = 1.5f;
-  RtInt counts[2] = {7, 9};
+  int counts[2] = {7, 9};
   char* label = const_cast<char*>("hello");
   RtToken tokens[3] = {"float gain", "integer[2] counts", "string label"};
   RtPointer parms[3] = {&gain, counts, &label};
@@ -112,7 +112,7 @@ void testRoundTripThreeTypes() {
   check(readsFloats(options, "limits", "gain", {1.5f}), "round trip: a float reads back as one float");
   check(readsInts(options, "limits", "counts", {7, 9}), "round trip: an integer[2] reads back both ints in order");
   check(readsStrings(options, "limits", "label", {"hello"}), "round trip: a string reads back as one string");
-  check(readAs<RtInt>(options, "limits", "gain") == nullptr && readAs<RtFloat>(options, "limits", "counts") == nullptr,
+  check(readAs<int>(options, "limits", "gain") == nullptr && readAs<RtFloat>(options, "limits", "counts") == nullptr,
         "round trip: each value holds only its own alternative");
 }
 
@@ -146,7 +146,7 @@ void testReplaceAndAccumulate() {
 
   setInt(impl, "limits", "integer x", 3);
   setFloat(impl, "limits", "float x", 0.5f);
-  check(readsFloats(impl.options(), "limits", "x", {0.5f}) && readAs<RtInt>(impl.options(), "limits", "x") == nullptr,
+  check(readsFloats(impl.options(), "limits", "x", {0.5f}) && readAs<int>(impl.options(), "limits", "x") == nullptr,
         "replace: float x after integer x under one Option reads the float");
 }
 
@@ -155,7 +155,7 @@ void testReplaceAndAccumulate() {
 void testOwning() {
   OptionReadingRenderMan impl;
   std::vector<RtFloat> floats = {1.0f, 2.0f, 3.0f};
-  std::vector<RtInt> ints = {4, 5};
+  std::vector<int> ints = {4, 5};
   auto text = std::make_unique<std::string>("gather");
   char* textPointer = text->data();
   RtToken tokens[3] = {"float[3] weights", "integer[2] counts", "string mode"};
@@ -228,7 +228,7 @@ void testUnresolvablePairsDrop() {
   impl.RiErrorHandler(RiErrorIgnore);
   RiLastError = RIE_NOERROR;
 
-  RtInt bucket[2] = {32, 32};
+  int bucket[2] = {32, 32};
   RtFloat gain = 1.5f;
   RtToken tokens[2] = {"bucketsize", "float gain"};
   RtPointer parms[2] = {bucket, &gain};

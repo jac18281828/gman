@@ -91,7 +91,7 @@ std::uint32_t chain(std::uint32_t state, std::uint32_t value) { return lowbias32
 // and dimension -- a CMJ pattern seed -- so it folds in a purpose salt
 // instead of a sample index, from an initial state outside
 // sampleHash's reach.
-std::uint32_t structuralHash(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t dimension, std::uint32_t salt) {
+std::uint32_t structuralHash(std::uint32_t seed, int x, int y, std::uint32_t dimension, std::uint32_t salt) {
   std::uint32_t h = lowbias32(seed ^ kChainInit ^ kStructuralDomain);
   h = chain(h, static_cast<std::uint32_t>(x));
   h = chain(h, static_cast<std::uint32_t>(y));
@@ -167,7 +167,7 @@ std::uint32_t permute(std::uint32_t i, std::uint32_t length, std::uint32_t seed)
 
 } // namespace
 
-std::uint32_t sampleHash(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex, std::uint32_t dimension) {
+std::uint32_t sampleHash(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t dimension) {
   std::uint32_t h = lowbias32(seed ^ kChainInit);
   h = chain(h, static_cast<std::uint32_t>(x));
   h = chain(h, static_cast<std::uint32_t>(y));
@@ -178,7 +178,7 @@ std::uint32_t sampleHash(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sam
 
 RtFloat unitFloat(std::uint32_t h) { return static_cast<RtFloat>(h >> 8) * 0x1p-24f; }
 
-RtFloat sample1D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
+RtFloat sample1D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
                  std::uint32_t dimension) {
   std::uint32_t const count = zeroCountAsOne(sampleCount);
   assert(sampleIndex < count);
@@ -191,7 +191,7 @@ RtFloat sample1D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex
   return clampBelowOne((static_cast<RtFloat>(stratum) + jitter) / static_cast<RtFloat>(count));
 }
 
-Sample2D sample2D(std::uint32_t seed, RtInt x, RtInt y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
+Sample2D sample2D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
                   std::uint32_t dimension) {
   std::uint32_t const count = zeroCountAsOne(sampleCount);
   assert(sampleIndex < count);

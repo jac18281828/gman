@@ -383,7 +383,7 @@ void testPolygonArea() {
 
 // Whether every draw of emitter lies on the square [-1, 1] in x and z and the
 // draws fill an 8 x 8 grid over it, each bin within 5 sigma of N / 64.
-bool drawsFillSquareEvenly(gman::Emitter const& emitter, RtInt dim) {
+bool drawsFillSquareEvenly(gman::Emitter const& emitter, int dim) {
   constexpr int kBins = kMeshBinsPerSide * kMeshBinsPerSide;
   auto bins = std::vector<std::uint32_t>(kBins, 0);
   auto onSquare = true;

@@ -57,8 +57,8 @@ public:
   // public types
 
   struct FormatStruct {
-    RtInt xres;
-    RtInt yres;
+    int xres;
+    int yres;
     RtFloat pixelAspectRatio;
   };
 
@@ -128,22 +128,22 @@ public:
   };
 
   struct RasterInfo {
-    RtInt xres;
-    RtInt yres;
-    RtInt rxmin, rxmax;
-    RtInt rymin, rymax;
+    int xres;
+    int yres;
+    int rxmin, rxmax;
+    int rymin, rymax;
   };
 
   struct OutputDefaults {
-    RtInt xres;
-    RtInt yres;
+    int xres;
+    int yres;
     RtFloat par;
   };
 
   // The value of one Option parameter: floats for float, point, vector,
   // normal, color, matrix and hpoint tokens, ints for integer tokens, strings
   // for string tokens. The vector holds the token's declared length.
-  using NamedOptionValue = std::variant<std::vector<RtFloat>, std::vector<RtInt>, std::vector<std::string>>;
+  using NamedOptionValue = std::variant<std::vector<RtFloat>, std::vector<int>, std::vector<std::string>>;
 
 private:
   /******* CAMERA OPTIONS *******/
@@ -194,7 +194,7 @@ private:
   // appended after radiosityElementSize so every member above keeps its
   // offset. The default 2x2 PixelSamples grid then traces 16 paths a
   // pixel.
-  RtInt pathtracerSamples = 4;
+  int pathtracerSamples = 4;
 
   std::map<std::string, std::map<std::string, NamedOptionValue>> namedOptions;
 
@@ -212,7 +212,7 @@ public:
   ~GMANOptions(); // default destructor
 
   /******* CAMERA OPTIONS *******/
-  void setFormat(RtInt xres, RtInt yres, RtFloat aspect);
+  void setFormat(int xres, int yres, RtFloat aspect);
   const FormatStruct getFormat() const;
 
   void setFrameAspectRatio(RtFloat ar);
@@ -278,7 +278,7 @@ public:
   void setImager(std::string nm, GMANParameterList const& p, gman::TextureRegistry& textures);
   const GMANImagerShader* getImager() const { return imager; };
 
-  void setColorQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
+  void setColorQuantize(int one, int min, int max, RtFloat da);
 
   const QuantizeStruct& getColorQuantize() const { return colorQuantize; };
 
@@ -287,7 +287,7 @@ public:
   // this GMANOptions carries it.
   bool isColorQuantizeSet() const { return colorQuantizeSet; };
 
-  void setDepthQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
+  void setDepthQuantize(int one, int min, int max, RtFloat da);
 
   const QuantizeStruct& getDepthQuantize() const { return depthQuantize; };
 
@@ -299,7 +299,7 @@ public:
   void setHider(std::string nm, GMANParameterList& p);
   const HiderStruct& getHider() const { return hider; };
 
-  void setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn);
+  void setColorSamples(int nb, RtFloat* nr, RtFloat* rn);
   const GMANColorSamples& getColorSamples() const { return colorSamples; };
 
   void setRelativeDetail(RtFloat rd);
@@ -319,8 +319,8 @@ public:
 
   // Paths per slot for the path tracer, Option "pathtracer" "integer samples"
   // ["<n>"]; 4 until such an Option sets it.
-  void setPathtracerSamples(RtInt samples);
-  RtInt getPathtracerSamples() const { return pathtracerSamples; };
+  void setPathtracerSamples(int samples);
+  int getPathtracerSamples() const { return pathtracerSamples; };
 
   // Stores one Option parameter under the Option's name and the parameter's
   // identifier: the token without class, type or quantity, so "integer

@@ -57,11 +57,11 @@ public:
   GMANRenderer();          // default constructor
   virtual ~GMANRenderer(); // default destructor
 
-  virtual void illuminance(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminance(int i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
 
-  virtual void illuminate(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminate(int i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
 
-  virtual void solar(RtInt i, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void solar(int i, GMANVector const& axis, RtFloat angle) = 0;
 
   /**
    * To support output of depth all renderers must

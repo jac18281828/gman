@@ -41,7 +41,7 @@ namespace {
 // it threw a GMANError, and if so, its code and message.
 struct ThrowResult {
   bool threw = false;
-  RtInt code = 0;
+  int code = 0;
   std::string message;
 };
 

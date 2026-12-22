@@ -65,7 +65,7 @@ std::vector<GMANPoint> cubePoints() {
   };
 }
 
-std::vector<std::vector<RtInt>> cubeFaces() {
+std::vector<std::vector<int>> cubeFaces() {
   return {
       {0, 1, 2, 3}, // bottom, z == -1
       {4, 5, 6, 7}, // top, z == 1
@@ -77,8 +77,8 @@ std::vector<std::vector<RtInt>> cubeFaces() {
 }
 
 gman::Owned<GMANPrimitive> runGetRSPointsPolygonDirect(std::vector<GMANPoint> const& points,
-                                                       std::vector<std::vector<RtInt>> const& faces) {
-  const auto pointCount = (RtInt)points.size();
+                                                       std::vector<std::vector<int>> const& faces) {
+  const auto pointCount = (int)points.size();
   auto p = std::vector<RtFloat>(3 * pointCount);
   for (auto i = 0; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
@@ -86,11 +86,11 @@ gman::Owned<GMANPrimitive> runGetRSPointsPolygonDirect(std::vector<GMANPoint> co
     p[3 * i + 2] = points[i].getZ();
   }
 
-  const auto npolys = (RtInt)faces.size();
-  auto nverts = std::vector<RtInt>(npolys);
-  auto verts = std::vector<RtInt>();
+  const auto npolys = (int)faces.size();
+  auto nverts = std::vector<int>(npolys);
+  auto verts = std::vector<int>();
   for (auto i = 0; i < npolys; ++i) {
-    nverts[i] = (RtInt)faces[i].size();
+    nverts[i] = (int)faces[i].size();
     verts.insert(verts.end(), faces[i].begin(), faces[i].end());
   }
 
@@ -113,7 +113,7 @@ gman::Owned<GMANPrimitive> runGetRSPointsPolygonDirect(std::vector<GMANPoint> co
 // A face's own analytic ring, independent of GMANRayPolygonMesh's own
 // vertex gathering: faces()[k] indexed straight into points(), not
 // through the mesh under test.
-std::vector<GMANPoint> faceRing(std::vector<GMANPoint> const& points, std::vector<RtInt> const& face) {
+std::vector<GMANPoint> faceRing(std::vector<GMANPoint> const& points, std::vector<int> const& face) {
   auto ring = std::vector<GMANPoint>(face.size());
   for (auto i = std::size_t{0}; i < face.size(); ++i) {
     ring[i] = points[(std::size_t)face[i]];

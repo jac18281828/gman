@@ -33,5 +33,5 @@ GMANColorSamples::GMANColorSamples()
     : number(DefaultColorSamples), nRGB(DefaultCSMatrixNRGB, DefaultCSMatrixNRGB + DefaultColorSamples * 3),
       RGBn(DefaultCSMatrixRGBN, DefaultCSMatrixRGBN + DefaultColorSamples * 3) {}
 
-GMANColorSamples::GMANColorSamples(RtInt n, RtFloat* ncolor, RtFloat* colorn)
+GMANColorSamples::GMANColorSamples(int n, RtFloat* ncolor, RtFloat* colorn)
     : number(n), nRGB(ncolor, ncolor + 3 * n), RGBn(colorn, colorn + 3 * n) {}

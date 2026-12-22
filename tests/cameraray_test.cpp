@@ -53,8 +53,8 @@
 
 namespace {
 
-constexpr RtInt kXRes = 200;
-constexpr RtInt kYRes = 100;
+constexpr int kXRes = 200;
+constexpr int kYRes = 100;
 constexpr RtFloat kTolerance = 1e-4f;
 
 bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a - b) <= tol; }

@@ -34,8 +34,8 @@
 
 namespace gman {
 
-VSPerspective::VSPerspective(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStruct const& s,
-                             const GMANMatrix4& worldToCamera, RtFloat fov, RtFloat nearDist, RtFloat farDist)
+VSPerspective::VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct const& s, const GMANMatrix4& worldToCamera,
+                             RtFloat fov, RtFloat nearDist, RtFloat farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjPersp(fov, nearDist, farDist);
 }

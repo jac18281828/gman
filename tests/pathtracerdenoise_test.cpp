@@ -83,12 +83,12 @@
 
 namespace {
 
-constexpr RtInt kWidth = 32;
-constexpr RtInt kHeight = 32;
-constexpr RtInt kQuickPaths = 4;
-constexpr RtInt kPilotPaths = 16;
-constexpr RtInt kWorkersFew = 1;
-constexpr RtInt kWorkersMany = 3;
+constexpr int kWidth = 32;
+constexpr int kHeight = 32;
+constexpr int kQuickPaths = 4;
+constexpr int kPilotPaths = 16;
+constexpr int kWorkersFew = 1;
+constexpr int kWorkersMany = 3;
 constexpr RtFloat kPositiveVariance = 0.01f;
 constexpr double kGuideTolerance = 1.0e-4;
 constexpr RtFloat kFloorReflectance = 0.5f;
@@ -127,7 +127,7 @@ std::string const kInfoPrefix = "gmanpathtracer: denoised with the a-trous filte
 using NamedOptions = std::vector<std::pair<std::string, GMANOptions::NamedOptionValue>>;
 
 GMANOptions::NamedOptionValue text(std::string const& value) { return std::vector<std::string>{value}; }
-GMANOptions::NamedOptionValue integer(RtInt value) { return std::vector<RtInt>{value}; }
+GMANOptions::NamedOptionValue integer(int value) { return std::vector<int>{value}; }
 GMANOptions::NamedOptionValue real(RtFloat value) { return std::vector<RtFloat>{value}; }
 
 NamedOptions atrous() { return {{"denoise", text("atrous")}}; }
@@ -178,9 +178,9 @@ struct Frame {
 };
 
 struct Settings {
-  RtInt paths = kQuickPaths;
+  int paths = kQuickPaths;
   RtFloat variance = 0.0f;
-  RtInt workers = kWorkersMany;
+  int workers = kWorkersMany;
   NamedOptions named;
 };
 

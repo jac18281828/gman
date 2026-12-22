@@ -312,7 +312,7 @@ void checkReceives() {
     struct Case {
       int widest;
       GMANQuantize request;
-      RtInt code;
+      int code;
       std::string message;
     };
     std::string const dither = "Quantize dither amplitude ";

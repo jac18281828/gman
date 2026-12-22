@@ -159,7 +159,7 @@ GMANParameterList parameterList(std::vector<std::pair<RtToken, RtFloat>> const& 
     tokens.push_back(token);
     values.push_back(&stringValues.back());
   }
-  return GMANParameterList(dictionary, static_cast<RtInt>(tokens.size()), tokens.data(), values.data());
+  return GMANParameterList(dictionary, static_cast<int>(tokens.size()), tokens.data(), values.data());
 }
 
 gman::Appearance builtOn(std::string const& shader, GMANParameterList const& parameters,

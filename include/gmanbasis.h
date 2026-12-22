@@ -33,11 +33,11 @@
 class GMAN_EXPORT GMANBasis {
 private:
   GMANMatrix4 uBasis;
-  RtInt uStep;
+  int uStep;
   GMANMatrix4 vBasis;
-  RtInt vStep;
+  int vStep;
 
-  RtInt offset(RtInt astart, RtInt bstart, RtInt a, RtInt b, RtInt nu, RtInt nv, RtInt pntSize) const;
+  int offset(int astart, int bstart, int a, int b, int nu, int nv, int pntSize) const;
 
 public:
   GMANBasis();
@@ -52,17 +52,17 @@ public:
    * ctor is purely memberwise, so the defaulted assignment matches it. */
   GMANBasis& operator=(const GMANBasis&) = default;
 
-  GMANBasis(const GMANMatrix4& ubss, RtInt ustp, const GMANMatrix4& vbss, RtInt vstp)
+  GMANBasis(const GMANMatrix4& ubss, int ustp, const GMANMatrix4& vbss, int vstp)
       : uBasis(ubss), uStep(ustp), vBasis(vbss), vStep(vstp) {}
 
   GMANPoint bicubic(RtFloat u, RtFloat v, RtFloat const* pts) const;
   GMANPoint bicubicZ(RtFloat u, RtFloat v, RtFloat const* pts) const;
   GMANPoint bicubicW(RtFloat u, RtFloat v, RtFloat const* pts) const;
 
-  GMANPoint bicubicMesh(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtInt nv, bool vwrap, RtFloat const* pts) const;
-  GMANPoint bicubicMeshZ(RtFloat u, RtFloat v, RtInt nu, RtInt nv, RtFloat const* pts) const;
-  GMANPoint bicubicMeshW(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtInt nv, bool vwrap, RtFloat const* pts) const;
+  GMANPoint bicubicMesh(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap, RtFloat const* pts) const;
+  GMANPoint bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat const* pts) const;
+  GMANPoint bicubicMeshW(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap, RtFloat const* pts) const;
 
-  RtInt getUStep() const { return uStep; }
-  RtInt getVStep() const { return vStep; }
+  int getUStep() const { return uStep; }
+  int getVStep() const { return vStep; }
 };

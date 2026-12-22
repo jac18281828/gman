@@ -44,9 +44,9 @@ std::vector<RtFloat> rowMajor(RtMatrix matrix) {
 
 struct BasisCall {
   std::vector<RtFloat> u;
-  RtInt ustep = 0;
+  int ustep = 0;
   std::vector<RtFloat> v;
-  RtInt vstep = 0;
+  int vstep = 0;
 };
 
 class MatrixRecordingRenderMan : public GMANASCII {
@@ -68,8 +68,8 @@ public:
 
 struct Thrown {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
 };
 
 Thrown parseThrows(GMANRIBParse& parser) {
@@ -113,7 +113,7 @@ void testWellFormedMatricesArriveInOrder(std::string const& ribDir) {
   check(renderMan.bases[0].ustep == 3 && renderMan.bases[0].vstep == 3, "controls: Basis keeps its steps");
 }
 
-void checkRejectedBeforeRenderer(std::string const& ribDir, std::string const& name, RtInt code) {
+void checkRejectedBeforeRenderer(std::string const& ribDir, std::string const& name, int code) {
   const std::string rib = ribDir + "/malformed/matrixlength_" + name + ".rib";
   MatrixRecordingRenderMan renderMan;
   Thrown thrown;

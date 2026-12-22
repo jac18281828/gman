@@ -231,9 +231,9 @@ template <typename T> void testSkewRoundsAtItsOwnPrecision() {
   expectClose(label<T>("skew of 30 degrees"), m, {1, 0, 0, 0, t, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, 8);
 }
 
-template <typename F> void expectGMANError(std::string const& what, RtInt code, F&& action) {
-  auto thrownCode = RtInt{0};
-  auto thrownSeverity = RtInt{0};
+template <typename F> void expectGMANError(std::string const& what, int code, F&& action) {
+  auto thrownCode = int{0};
+  auto thrownSeverity = int{0};
   auto thrown = false;
   try {
     action();

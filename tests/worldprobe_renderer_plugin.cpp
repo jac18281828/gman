@@ -44,9 +44,9 @@ std::vector<std::size_t>& records() {
 
 class WorldProbeRenderer : public GMANRenderer {
 public:
-  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
 
   RtFloat getDepth(int /*xs*/, int /*ys*/) const override { return RI_INFINITY; }
 

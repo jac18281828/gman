@@ -44,7 +44,7 @@ namespace {
 // forwards to the base implementation.
 class CapturingRenderMan : public GMANRenderManImpl {
 public:
-  std::vector<RtInt> capturedNpoints;
+  std::vector<int> capturedNpoints;
 
   RtVoid RiPointsV(RtInt npoints, RtInt n, RtToken tokens[], RtPointer parms[]) override {
     capturedNpoints.push_back(npoints);

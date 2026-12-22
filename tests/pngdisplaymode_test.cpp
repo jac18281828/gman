@@ -125,8 +125,8 @@ void checkDepthRefused(char const* label, GMANOutput::DisplayMode mode, GMANQuan
   auto const path = std::string("depth_") + label + ".png";
   std::remove(path.c_str());
   auto output = gman::OutputPNG(path.c_str(), 2, 2);
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   try {
     output.save(mode, 1.0f, 1.0f, request);
   } catch (GMANError const& error) {

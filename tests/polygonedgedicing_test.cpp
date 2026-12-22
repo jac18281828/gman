@@ -76,8 +76,8 @@
 namespace {
 
 constexpr RtFloat kFov = 60.0f;
-constexpr RtInt kXres = 200;
-constexpr RtInt kYres = 200;
+constexpr int kXres = 200;
+constexpr int kYres = 200;
 constexpr RtFloat kDepth = 10.0f;
 constexpr int kDiceCap = 16;
 constexpr RtFloat kSharedEdgeShadingRate = 100.0;
@@ -177,28 +177,27 @@ gman::Owned<GMANPrimitive> dicePolygon(std::vector<GMANPoint> const& ring, GMANA
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  return dice(gman::polygonMesh((RtInt)ring.size(), dictionary, 1, tokens, parms, nullptr), attr);
+  return dice(gman::polygonMesh((int)ring.size(), dictionary, 1, tokens, parms, nullptr), attr);
 }
 
 gman::Owned<GMANPrimitive> diceGeneralPolygon(std::vector<std::vector<GMANPoint>> const& loops,
                                               GMANAttributes const& attr) {
-  auto nverts = std::vector<RtInt>();
+  auto nverts = std::vector<int>();
   auto points = std::vector<GMANPoint>();
   for (auto const& loop : loops) {
-    nverts.push_back((RtInt)loop.size());
+    nverts.push_back((int)loop.size());
     points.insert(points.end(), loop.begin(), loop.end());
   }
   auto p = flatten(points);
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  return dice(gman::generalPolygonMesh((RtInt)loops.size(), nverts.data(), dictionary, 1, tokens, parms, nullptr),
-              attr);
+  return dice(gman::generalPolygonMesh((int)loops.size(), nverts.data(), dictionary, 1, tokens, parms, nullptr), attr);
 }
 
 // verts indexes points as RiPointsPolygonsV's own "verts" does; st, when not
 // empty, supplies "st" per point.
-gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<RtInt> nverts, std::vector<RtInt> verts,
+gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<int> nverts, std::vector<int> verts,
                                               std::vector<GMANPoint> const& points, std::vector<RtFloat> st,
                                               GMANAttributes const& attr) {
   auto p = flatten(points);
@@ -206,9 +205,9 @@ gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<RtInt> nverts, std::ve
   RtToken tokens[2] = {RI_P, const_cast<RtToken>("st")};
   RtPointer parms[2] = {p.data(), st.data()};
   const auto n = st.empty() ? 1 : 2;
-  return dice(gman::pointsPolygonsMesh((RtInt)nverts.size(), nverts.data(), verts.data(), dictionary, n, tokens, parms,
-                                       nullptr),
-              attr);
+  return dice(
+      gman::pointsPolygonsMesh((int)nverts.size(), nverts.data(), verts.data(), dictionary, n, tokens, parms, nullptr),
+      attr);
 }
 
 std::vector<Facet> facetsOf(GMANBody const& body) {

@@ -75,7 +75,7 @@ RtToken GMANRenderMan::Declare(const char* name, const char* declaration) {
   return const_cast<RtToken>(name);
 }
 RtObjectHandle GMANRenderMan::ObjectBegin() {
-  RtInt t = lastObjectHandle;
+  int t = lastObjectHandle;
   lastObjectHandle += 1;
 
   return reinterpret_cast<RtObjectHandle>(static_cast<std::uintptr_t>(t));
@@ -84,19 +84,19 @@ RtObjectHandle GMANRenderMan::ObjectBegin() {
 // ******************************************************************
 // ******* ******* ******* ADDITIONAL OPTIONS ******* ******* *******
 // ******************************************************************
-void GMANRenderMan::ColorSamples(RtInt n) { colorNComps = n; }
-RtInt GMANRenderMan::colorSampleCount() const { return colorNComps; }
+void GMANRenderMan::ColorSamples(int n) { colorNComps = n; }
+int GMANRenderMan::colorSampleCount() const { return colorNComps; }
 
 // ******************************************************************
 // ******* ******* ******* SHADING ATTRIBUTES ******* ******* *******
 // ******************************************************************
 RtLightHandle GMANRenderMan::LightSource() {
-  RtInt t = lastLightHandle;
+  int t = lastLightHandle;
   lastLightHandle += 1;
   return reinterpret_cast<RtLightHandle>(static_cast<std::uintptr_t>(t));
 }
 RtLightHandle GMANRenderMan::AreaLightSource() {
-  RtInt t = lastLightHandle;
+  int t = lastLightHandle;
   lastLightHandle += 1;
   return reinterpret_cast<RtLightHandle>(static_cast<std::uintptr_t>(t));
 }
@@ -104,7 +104,7 @@ RtLightHandle GMANRenderMan::AreaLightSource() {
 // *******************************************************************
 // ******* ******* ******* GEOMETRY ATTRIBUTES ******* ******* *******
 // *******************************************************************
-void GMANRenderMan::Basis(RtInt ustep, RtInt vstep) {
+void GMANRenderMan::Basis(int ustep, int vstep) {
   steps.top().uStep = ustep;
   steps.top().vStep = vstep;
 }

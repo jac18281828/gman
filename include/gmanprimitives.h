@@ -40,15 +40,15 @@ namespace gman {
 
 // Segments along each of u and v of the grid every patch and quadric is
 // diced into.
-inline constexpr RtInt kParametricDiceCount = 16;
+inline constexpr int kParametricDiceCount = 16;
 
 // Whether n control points along one axis of a bicubic PatchMesh divide into
 // whole sub-patches for step, wrapped (periodic) or not.
-GMAN_EXPORT bool validBicubicMeshDim(RtInt n, bool periodic, RtInt step);
+GMAN_EXPORT bool validBicubicMeshDim(int n, bool periodic, int step);
 
 // Whether n control points along one axis of a bilinear PatchMesh form at
 // least one sub-patch.
-GMAN_EXPORT bool validBilinearMeshDim(RtInt n);
+GMAN_EXPORT bool validBilinearMeshDim(int n);
 
 // The edges of a parametric surface's unit square that its parameterization
 // closes onto each other or collapses to a point. Each member is true only
@@ -95,16 +95,16 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANBlobby : public GMANPrimDatStorage {
 protected:
-  RtInt nleaf;
-  RtInt ncode;
-  std::vector<RtInt> code;
-  RtInt nfloat;
+  int nleaf;
+  int ncode;
+  std::vector<int> code;
+  int nfloat;
   std::vector<RtFloat> floats;
-  RtInt nstrings;
+  int nstrings;
   std::vector<std::string> strings;
 
 public:
-  GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], RtInt ns, RtString s[], GMANParameterList p);
+  GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANBlobby>(*this); }
 };
 
@@ -132,12 +132,12 @@ public:
 class GMANCurves : public GMANPrimDatStorage {
 protected:
   RtToken type;
-  RtInt ncurves;
-  std::vector<RtInt> nvertices;
+  int ncurves;
+  std::vector<int> nvertices;
   RtToken wrap;
 
 public:
-  GMANCurves(RtToken type, RtInt ncurves, RtInt* nvertices, RtToken wrap, GMANParameterList p);
+  GMANCurves(RtToken type, int ncurves, int* nvertices, RtToken wrap, GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANCurves>(*this); }
 };
 
@@ -197,11 +197,11 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANGeneralPolygon : public GMANPrimDatStorage {
 protected:
-  RtInt nloop;
-  std::vector<RtInt> nvert;
+  int nloop;
+  std::vector<int> nvert;
 
 public:
-  GMANGeneralPolygon(RtInt, RtInt[], GMANParameterList p);
+  GMANGeneralPolygon(int, int[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANGeneralPolygon>(*this); }
 };
 
@@ -228,13 +228,13 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANNuPatch : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtInt nu;
-  RtInt uorder;
+  int nu;
+  int uorder;
   std::vector<RtFloat> uknot;
   RtFloat umin;
   RtFloat umax;
-  RtInt nv;
-  RtInt vorder;
+  int nv;
+  int vorder;
   std::vector<RtFloat> vknot;
   RtFloat vmin;
   RtFloat vmax;
@@ -251,8 +251,8 @@ protected:
   void evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMANVector& Sv) const;
 
 public:
-  GMANNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
-              RtFloat vknot[], RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl);
+  GMANNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder, RtFloat vknot[],
+              RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -313,9 +313,9 @@ public:
 class GMAN_EXPORT GMANPatchMesh : public GMANPrimDatStorage, public GMANParametric {
 protected:
   RtToken pt;
-  RtInt nu;
+  int nu;
   bool uPeriodic;
-  RtInt nv;
+  int nv;
   bool vPeriodic;
   bool bicubic;
   GMANBasis basis;
@@ -327,7 +327,7 @@ protected:
 
   // Point (i,j) of the nu-by-nv grid, i in [0,nu), j in [0,nv) -- matches
   // GMANBasis::offset's layout (pntSize*(i+nu*j)).
-  GMANPoint point(RtInt i, RtInt j) const;
+  GMANPoint point(int i, int j) const;
 
   // The bilinear sub-patch containing (u,v): its four corners and the
   // local parameter within it. Shared by getLocation and getNormal so
@@ -337,9 +337,9 @@ protected:
 
 public:
   // Bilinear: nu*nv control points, no basis.
-  GMANPatchMesh(RtToken pat, RtFloat* p, RtInt u, RtToken uw, RtInt v, RtToken vw, GMANParameterList pl);
+  GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl);
   // Bicubic: nu*nv control points, blended with b.
-  GMANPatchMesh(RtToken pat, RtFloat* p, RtInt u, RtToken uw, RtInt v, RtToken vw, GMANBasis const& b,
+  GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
                 GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
@@ -353,10 +353,10 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPoints : public GMANPrimDatStorage {
 protected:
-  RtInt npoints;
+  int npoints;
 
 public:
-  GMANPoints(RtInt npts, GMANParameterList p) : GMANPrimDatStorage(p), npoints(npts) {}
+  GMANPoints(int npts, GMANParameterList p) : GMANPrimDatStorage(p), npoints(npts) {}
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPoints>(*this); }
 };
 
@@ -365,13 +365,13 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPointsGeneralPolygons : public GMANPrimDatStorage {
 protected:
-  RtInt npolys;
-  std::vector<RtInt> nloops;
-  std::vector<RtInt> nvertices;
-  std::vector<RtInt> vertices;
+  int npolys;
+  std::vector<int> nloops;
+  std::vector<int> nvertices;
+  std::vector<int> vertices;
 
 public:
-  GMANPointsGeneralPolygons(RtInt, RtInt[], RtInt[], RtInt[], GMANParameterList p);
+  GMANPointsGeneralPolygons(int, int[], int[], int[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsGeneralPolygons>(*this); }
 };
 
@@ -380,12 +380,12 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPointsPolygons : public GMANPrimDatStorage {
 protected:
-  RtInt npolys;
-  std::vector<RtInt> nvertices;
-  std::vector<RtInt> vertices;
+  int npolys;
+  std::vector<int> nvertices;
+  std::vector<int> vertices;
 
 public:
-  GMANPointsPolygons(RtInt, RtInt[], RtInt[], GMANParameterList p);
+  GMANPointsPolygons(int, int[], int[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPointsPolygons>(*this); }
 };
 
@@ -394,10 +394,10 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMANPolygon : public GMANPrimDatStorage {
 protected:
-  RtInt nvert;
+  int nvert;
 
 public:
-  GMANPolygon(RtInt n, GMANParameterList p) : GMANPrimDatStorage(p), nvert(n) {}
+  GMANPolygon(int n, GMANParameterList p) : GMANPrimDatStorage(p), nvert(n) {}
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANPolygon>(*this); }
 };
 
@@ -444,16 +444,16 @@ public:
 class GMANSubdivisionTag {
 private:
   RtToken tag;
-  std::vector<RtInt> intargs;
+  std::vector<int> intargs;
   std::vector<RtFloat> floatargs;
 
-  GMANSubdivisionTag(RtToken t, RtInt isize, RtInt fsize, RtInt* iargs, RtFloat* fargs);
+  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs);
 
   friend class GMANSubdivisionMesh;
 
 public:
   RtToken name() const { return tag; }
-  std::vector<RtInt> const& intArgs() const { return intargs; }
+  std::vector<int> const& intArgs() const { return intargs; }
   std::vector<RtFloat> const& floatArgs() const { return floatargs; }
 };
 
@@ -461,16 +461,16 @@ class GMANSubdivisionMesh : public GMANPrimDatStorage {
 protected:
   RtToken scheme;
 
-  RtInt nfaces;
-  std::vector<RtInt> nvertices;
-  std::vector<RtInt> vertices;
+  int nfaces;
+  std::vector<int> nvertices;
+  std::vector<int> vertices;
 
-  RtInt ntags;
+  int ntags;
   std::vector<GMANSubdivisionTag> tags;
 
 public:
-  GMANSubdivisionMesh(RtToken schm, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntgs, RtToken tgs[], RtInt numargs[],
-                      RtInt iargs[], RtFloat fltargs[], GMANParameterList p);
+  GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[], int numargs[],
+                      int iargs[], RtFloat fltargs[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANSubdivisionMesh>(*this); }
 };
 

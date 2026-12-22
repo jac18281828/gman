@@ -38,14 +38,14 @@
 #include "gmanloadable.h"
 #include "ri.h"
 
-GMANError::GMANError(RtInt cd, RtInt sev, const char* msg) : code(cd), severity(sev), message(msg) {}
+GMANError::GMANError(int cd, int sev, const char* msg) : code(cd), severity(sev), message(msg) {}
 
 namespace {
 
 struct Caught {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
 };
 

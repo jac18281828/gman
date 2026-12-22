@@ -82,7 +82,7 @@ std::vector<RtFloat> flattenPoints(std::vector<GMANPoint> const& points) {
 }
 
 gman::Owned<GMANPrimitive> buildPolygon(std::vector<GMANPoint> const& outer) {
-  const auto nverts = (RtInt)outer.size();
+  const auto nverts = (int)outer.size();
   const auto p = flattenPoints(outer);
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
@@ -100,11 +100,11 @@ gman::Owned<GMANPrimitive> buildPolygon(std::vector<GMANPoint> const& outer) {
 }
 
 gman::Owned<GMANPrimitive> buildGeneralPolygon(std::vector<std::vector<GMANPoint>> const& loops) {
-  const auto nloops = (RtInt)loops.size();
-  auto nverts = std::vector<RtInt>(nloops);
+  const auto nloops = (int)loops.size();
+  auto nverts = std::vector<int>(nloops);
   auto flat = std::vector<GMANPoint>();
   for (auto i = 0; i < nloops; ++i) {
-    nverts[i] = (RtInt)loops[i].size();
+    nverts[i] = (int)loops[i].size();
     flat.insert(flat.end(), loops[i].begin(), loops[i].end());
   }
   const auto p = flattenPoints(flat);
@@ -124,14 +124,14 @@ gman::Owned<GMANPrimitive> buildGeneralPolygon(std::vector<std::vector<GMANPoint
 }
 
 gman::Owned<GMANPrimitive> buildPointsPolygon(std::vector<GMANPoint> const& points,
-                                              std::vector<std::vector<RtInt>> const& faces) {
+                                              std::vector<std::vector<int>> const& faces) {
   const auto p = flattenPoints(points);
 
-  const auto npolys = (RtInt)faces.size();
-  auto nverts = std::vector<RtInt>(npolys);
-  auto verts = std::vector<RtInt>();
+  const auto npolys = (int)faces.size();
+  auto nverts = std::vector<int>(npolys);
+  auto verts = std::vector<int>();
   for (auto i = 0; i < npolys; ++i) {
-    nverts[i] = (RtInt)faces[i].size();
+    nverts[i] = (int)faces[i].size();
     verts.insert(verts.end(), faces[i].begin(), faces[i].end());
   }
 
@@ -155,17 +155,17 @@ gman::Owned<GMANPrimitive> buildPointsPolygon(std::vector<GMANPoint> const& poin
 // (loop 0 the outer boundary, every later loop a hole), each loop a list
 // of indices into points.
 gman::Owned<GMANPrimitive> buildPointsGeneralPolygons(std::vector<GMANPoint> const& points,
-                                                      std::vector<std::vector<std::vector<RtInt>>> const& faces) {
+                                                      std::vector<std::vector<std::vector<int>>> const& faces) {
   const auto p = flattenPoints(points);
 
-  const auto npolys = (RtInt)faces.size();
-  auto nloops = std::vector<RtInt>(npolys);
-  auto nverts = std::vector<RtInt>();
-  auto verts = std::vector<RtInt>();
+  const auto npolys = (int)faces.size();
+  auto nloops = std::vector<int>(npolys);
+  auto nverts = std::vector<int>();
+  auto verts = std::vector<int>();
   for (auto i = 0; i < npolys; ++i) {
-    nloops[i] = (RtInt)faces[i].size();
+    nloops[i] = (int)faces[i].size();
     for (auto const& loop : faces[i]) {
-      nverts.push_back((RtInt)loop.size());
+      nverts.push_back((int)loop.size());
       verts.insert(verts.end(), loop.begin(), loop.end());
     }
   }
@@ -324,7 +324,7 @@ std::vector<GMANPoint> unitCubePoints() {
   };
 }
 
-std::vector<std::vector<RtInt>> unitCubeFaces() {
+std::vector<std::vector<int>> unitCubeFaces() {
   return {
       {0, 1, 2, 3}, // bottom, z == -h
       {4, 5, 6, 7}, // top, z == h
@@ -360,7 +360,7 @@ void testPointsGeneralPolygonsHoleArea() {
   const auto hole = holeSquare();
   points.insert(points.end(), hole.begin(), hole.end());
 
-  const auto faces = std::vector<std::vector<std::vector<RtInt>>>{{{0, 1, 2, 3}, {4, 5, 6, 7}}};
+  const auto faces = std::vector<std::vector<std::vector<int>>>{{{0, 1, 2, 3}, {4, 5, 6, 7}}};
   auto prim = buildPointsGeneralPolygons(points, faces);
   auto builder = gman::WorldBuilder();
   builder.add(std::move(prim));

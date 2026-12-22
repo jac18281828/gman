@@ -54,7 +54,7 @@
 
 namespace {
 
-constexpr RtInt kRes = 21;
+constexpr int kRes = 21;
 constexpr RtFloat kDiskRadius = 100.0f; // covers the whole frame at every z this stack reaches
 constexpr RtFloat kFirstLayerZ = 5.0f;
 constexpr RtFloat kGap = 0.01f; // under 1e-2 * kFirstLayerZ, the old bias at this depth

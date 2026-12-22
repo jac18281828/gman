@@ -104,6 +104,6 @@ RtFloat atrousColorSigma(GuidedImage const& image, AtrousParameters const& param
 // iteration or a sigma that is not finite and positive, and
 // GMANError(RIE_CONSISTENCY, RIE_ERROR, ...) when a vector's size differs
 // from width * height.
-std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters const& parameters, RtInt workers);
+std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters const& parameters, int workers);
 
 } // namespace gman

@@ -35,7 +35,7 @@
 #include "gmaninlineparse.h"
 #include "ri.h"
 
-GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt)
+GMANTokenEntry::GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, int qnt)
     : name(std::move(n)), quantity(qnt), tclass(tc), ttype(tt) {}
 
 GMANDictionary::GMANDictionary() {
@@ -85,7 +85,7 @@ GMANDictionary::GMANDictionary() {
 }
 
 GMANTokenId GMANDictionary::addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt,
-                                     RtInt qnt, bool inln) {
+                                     int qnt, bool inln) {
   const auto candidate = GMANTokenEntry(n, tc, tt, qnt);
   auto& slot = byName[n];
 
@@ -131,7 +131,7 @@ GMANTokenEntry::TokenType GMANDictionary::getType(GMANTokenId id) {
 }
 namespace {
 
-void requireNonNegative(char const* name, RtInt count) {
+void requireNonNegative(char const* name, int count) {
   if (count < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR, std::format("GMANDictionary: {} count {} is negative", name, count).c_str());
   }
@@ -139,7 +139,7 @@ void requireNonNegative(char const* name, RtInt count) {
 
 } // namespace
 
-int GMANDictionary::allocSize(GMANTokenId id, RtInt vertex, RtInt varying, RtInt uniform, RtInt facevarying) {
+int GMANDictionary::allocSize(GMANTokenId id, int vertex, int varying, int uniform, int facevarying) {
   requireNonNegative("vertex", vertex);
   requireNonNegative("varying", varying);
   requireNonNegative("uniform", uniform);

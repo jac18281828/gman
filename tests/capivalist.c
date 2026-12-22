@@ -35,7 +35,7 @@
 
 static int errorCount = 0;
 
-static void countingErrorHandler(RtInt code, RtInt severity, const char* msg) {
+static void countingErrorHandler(int code, int severity, const char* msg) {
   errorCount++;
   (void)code;
   (void)severity;
@@ -74,7 +74,7 @@ static char* readWholeFile(const char* path, long* len) {
 }
 
 static void writeScene(void) {
-  RtInt bucketsize = 4;
+  int bucketsize = 4;
   RtFloat ka = 1, kd = 0.5;
   RtFloat density = 2;
   RtFloat squareP[] = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};

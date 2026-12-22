@@ -56,15 +56,15 @@ extern GMAN_EXPORT const RtFloat DefaultFilterYWidth;
 extern GMAN_EXPORT const RtFloat DefaultGain;
 extern GMAN_EXPORT const RtFloat DefaultGamma;
 
-extern GMAN_EXPORT const RtInt DefaultColorQuantizerOne;
-extern GMAN_EXPORT const RtInt DefaultColorQuantizerMin;
-extern GMAN_EXPORT const RtInt DefaultColorQuantizerMax;
+extern GMAN_EXPORT const int DefaultColorQuantizerOne;
+extern GMAN_EXPORT const int DefaultColorQuantizerMin;
+extern GMAN_EXPORT const int DefaultColorQuantizerMax;
 extern GMAN_EXPORT const RtFloat DefaultColorQuantizerDA;
 
-extern GMAN_EXPORT const RtInt DefaultDepthQuantizerOne;
+extern GMAN_EXPORT const int DefaultDepthQuantizerOne;
 
 /******* ******* ADDITIONAL OPTIONS ******* *******/
-extern GMAN_EXPORT const RtInt DefaultColorSamples;
+extern GMAN_EXPORT const int DefaultColorSamples;
 extern GMAN_EXPORT const RtFloat DefaultCSMatrixNRGB[9];
 extern GMAN_EXPORT const RtFloat DefaultCSMatrixRGBN[9];
 
@@ -74,6 +74,6 @@ extern GMAN_EXPORT const GMANColor DefaultBGColor;
 
 extern GMAN_EXPORT const GMANAlpha DefaultAlpha; // opaque
 
-extern GMAN_EXPORT const RtInt GMANDisplayXRES;
-extern GMAN_EXPORT const RtInt GMANDisplayYRES;
+extern GMAN_EXPORT const int GMANDisplayXRES;
+extern GMAN_EXPORT const int GMANDisplayYRES;
 extern GMAN_EXPORT const RtFloat GMANDisplayPAR;

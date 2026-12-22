@@ -77,9 +77,9 @@ constexpr char const* kFacevaryingOs =
 constexpr char const* kAttributeColour = "shading with the attribute colour.";
 
 struct ListShape {
-  RtInt points = (RtInt)kPointCount;
-  RtInt faces = (RtInt)kFaceCount;
-  RtInt corners = (RtInt)kCornerCount;
+  int points = (int)kPointCount;
+  int faces = (int)kFaceCount;
+  int corners = (int)kCornerCount;
 };
 
 struct Parameter {
@@ -106,7 +106,7 @@ GMANParameterList listOf(std::vector<Parameter> parameters, ListShape const& sha
     tokens.push_back(parameter.token.data());
     pointers.push_back(parameter.values.data());
   }
-  return GMANParameterList(gman::standardDictionary(), (RtInt)parameters.size(), tokens.data(), pointers.data(),
+  return GMANParameterList(gman::standardDictionary(), (int)parameters.size(), tokens.data(), pointers.data(),
                            shape.points, shape.points, shape.faces, shape.corners);
 }
 
@@ -281,13 +281,13 @@ void checkLengthWarning(std::vector<std::string> const& warnings, std::string co
 }
 
 void testLengthMismatch() {
-  constexpr auto kShortPoints = ListShape{3, (RtInt)kFaceCount, (RtInt)kCornerCount};
+  constexpr auto kShortPoints = ListShape{3, (int)kFaceCount, (int)kCornerCount};
   const auto shortVertex = listOf({{"vertex color Cs", flattened(kPointColors)}}, kShortPoints);
   const auto vertexCs = resolved("primitivecolorresolve_length_vertex_cs.log", shortVertex, RI_CS);
   check(spreadsNothing(vertexCs.colors), "length: a \"Cs\" short of its points spreads nothing");
   checkLengthWarning(vertexCs.warnings, "Cs", 9, 12, "length: vertex \"Cs\"");
 
-  constexpr auto kOneFace = ListShape{(RtInt)kPointCount, 1, (RtInt)kCornerCount};
+  constexpr auto kOneFace = ListShape{(int)kPointCount, 1, (int)kCornerCount};
   const auto shortUniform = listOf({{"uniform color Cs", flattened(kFaceColors)}}, kOneFace);
   const auto uniformCs = resolved("primitivecolorresolve_length_uniform_cs.log", shortUniform, RI_CS);
   check(spreadsNothing(uniformCs.colors), "length: a uniform \"Cs\" short of its faces spreads nothing");

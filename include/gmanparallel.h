@@ -26,7 +26,6 @@
 #include <functional>
 
 #include "gman/export.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -55,7 +54,7 @@ namespace gman {
 // The worker count a parallelFor call with the same arguments uses.
 // workers <= 0 means the hardware's reported concurrency, floored at 1 if
 // that reports 0; the result is at most count. count <= 0 returns 0.
-GMAN_EXPORT RtInt parallelWorkers(RtInt count, RtInt workers = 0);
+GMAN_EXPORT int parallelWorkers(int count, int workers = 0);
 
 // Runs body(index, worker) exactly once for each index in [0, count), in
 // unspecified order. worker lies in [0, parallelWorkers(count,
@@ -63,8 +62,7 @@ GMAN_EXPORT RtInt parallelWorkers(RtInt count, RtInt workers = 0);
 // one at a time. count <= 0 calls nothing. When parallelWorkers
 // reports one worker, every body runs inline on the calling thread as
 // worker 0 and no thread is created.
-GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt worker)> const& body,
-                             RtInt workers = 0);
+GMAN_EXPORT void parallelFor(int count, std::function<void(int index, int worker)> const& body, int workers = 0);
 
 // As above, and calls onIndexDone(done) once after each body returns
 // normally, with done the number of indices finished so far: the calls see
@@ -72,7 +70,7 @@ GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt 
 // worker's thread. A body that throws produces no call for its index, and
 // an exception from onIndexDone stops the call as a body's does. An empty
 // onIndexDone behaves as the overload above.
-GMAN_EXPORT void parallelFor(RtInt count, std::function<void(RtInt index, RtInt worker)> const& body, RtInt workers,
-                             std::function<void(RtInt done)> const& onIndexDone);
+GMAN_EXPORT void parallelFor(int count, std::function<void(int index, int worker)> const& body, int workers,
+                             std::function<void(int done)> const& onIndexDone);
 
 } // namespace gman

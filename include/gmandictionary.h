@@ -34,7 +34,6 @@
 
 #include "gman/export.h"
 #include "gmantypes.h"
-#include "ri.h"
 
 typedef GMANUInt GMANTokenId;
 
@@ -46,12 +45,12 @@ public:
 
 private:
   std::string name;
-  RtInt quantity = 1;
+  int quantity = 1;
   TokenClass tclass = CONSTANT;
   TokenType ttype = FLOAT;
 
 public:
-  GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, RtInt qnt = 1);
+  GMANTokenEntry(std::string n, TokenClass tc, TokenType tt, int qnt = 1);
   GMANTokenEntry() = default;
 
   bool operator==(const GMANTokenEntry& ent) const {
@@ -61,7 +60,7 @@ public:
   const std::string& getName(void) const { return name; }
   TokenClass getClass(void) const { return tclass; }
   TokenType getType(void) const { return ttype; }
-  RtInt getQuantity(void) const { return quantity; }
+  int getQuantity(void) const { return quantity; }
 };
 
 class GMAN_EXPORT GMANDictionary {
@@ -89,7 +88,7 @@ public:
   // An inline declaration finds or creates its entry and leaves n's binding
   // alone. getTokenId(n) resolves to n's bound entry and throws RIE_BADTOKEN
   // for a name never declared; an id issued earlier keeps its entry.
-  GMANTokenId addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt, RtInt qnt = 1,
+  GMANTokenId addToken(std::string n, GMANTokenEntry::TokenClass tc, GMANTokenEntry::TokenType tt, int qnt = 1,
                        bool inln = false);
   GMANTokenId getTokenId(std::string_view token);
   GMANTokenEntry::TokenClass getClass(GMANTokenId id);
@@ -101,7 +100,7 @@ public:
   // varying, uniform or facevarying, for a negative quantity, and for a
   // result above INT_MAX, the largest count RtInt holds; a result of exactly
   // INT_MAX is returned.
-  RtInt allocSize(GMANTokenId id, RtInt vertex, RtInt varying, RtInt uniform, RtInt facevarying = 1);
-  RtInt getTypeSize(GMANTokenEntry::TokenType);
-  RtInt getQuantity(GMANTokenId id);
+  int allocSize(GMANTokenId id, int vertex, int varying, int uniform, int facevarying = 1);
+  int getTypeSize(GMANTokenEntry::TokenType);
+  int getQuantity(GMANTokenId id);
 };

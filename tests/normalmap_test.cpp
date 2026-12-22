@@ -156,7 +156,7 @@ GMANParameterList paintedParams(Setup const& setup) {
     tokens.push_back("float normalgreendown");
     values.push_back(&greenDown);
   }
-  return GMANParameterList(dictionary, (RtInt)tokens.size(), tokens.data(), values.data());
+  return GMANParameterList(dictionary, (int)tokens.size(), tokens.data(), values.data());
 }
 
 class Card {

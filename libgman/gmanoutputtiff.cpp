@@ -69,7 +69,7 @@ template <typename Sample>
 void writeTIFF(std::string const& outputName, OutputTIFF::Compression compression, int xres, int yres,
                GMANOutput::DisplayMode mode, int bitsPerSample, std::vector<Sample> const& samples) {
   const auto channels = displayChannels(mode);
-  const auto samplesperpixel = static_cast<RtInt>(channels.count);
+  const auto samplesperpixel = static_cast<int>(channels.count);
   auto const bits = std::is_same_v<Sample, float> ? kFloatBitsPerSample : bitsPerSample;
 
   auto writer =

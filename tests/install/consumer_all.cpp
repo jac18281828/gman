@@ -43,8 +43,8 @@
 
 namespace {
 
-constexpr RtInt kWidth = 40;
-constexpr RtInt kHeight = 30;
+constexpr int kWidth = 40;
+constexpr int kHeight = 30;
 constexpr RtFloat kAspect = 1.0f;
 constexpr RtFloat kCameraDistance = 5.0f;
 constexpr RtFloat kSphereRadius = 1.0f;

@@ -42,15 +42,15 @@
 namespace {
 
 struct Report {
-  RtInt code;
-  RtInt severity;
+  int code;
+  int severity;
   std::string message;
   RtContextHandle current;
 };
 
 std::vector<Report> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({code, severity, message, RiGetContext()});
 }
 
@@ -70,7 +70,7 @@ void checkNoActiveContext(std::vector<Report> const& reports, std::string const&
   check(reports[0].message == "No active context", when + " says exactly \"No active context\"");
 }
 
-void checkFailedBegin(std::vector<Report> const& reports, RtInt code, std::string const& when) {
+void checkFailedBegin(std::vector<Report> const& reports, int code, std::string const& when) {
   check(reports.size() == 1, when + " reports exactly once");
   if (reports.empty()) {
     return;

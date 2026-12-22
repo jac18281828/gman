@@ -44,16 +44,16 @@ private:
     GMANTokenId id;
     std::string name;
     GMANTokenEntry::TokenClass storage;
-    RtInt count;
-    std::variant<std::unique_ptr<RtFloat[]>, std::unique_ptr<RtInt[]>, std::unique_ptr<std::string[]>> data;
+    int count;
+    std::variant<std::unique_ptr<RtFloat[]>, std::unique_ptr<int[]>, std::unique_ptr<std::string[]>> data;
   };
 
   // Shared by every copy of this list; the last one to go frees the block.
   std::shared_ptr<std::vector<Entry>> entries;
 
-  void copy_float(RtInt number, RtFloat* source, RtFloat* dest);
-  void copy_integer(RtInt number, RtInt* source, RtInt* dest);
-  void copy_string(RtInt number, char** source, std::string* dest);
+  void copy_float(int number, RtFloat* source, RtFloat* dest);
+  void copy_integer(int number, int* source, int* dest);
+  void copy_string(int number, char** source, std::string* dest);
 
   template <typename T, typename CopyFn>
   static void appendEntry(std::vector<Entry>& block, GMANTokenId id, std::string name,
@@ -82,8 +82,8 @@ public:
   // length, or a parameter whose element count GMANDictionary::allocSize
   // rejects; RIE_NOMEM, naming the token, when an entry's allocation fails.
   // An entry already built when one of them is thrown is released.
-  GMANParameterList(GMANDictionary& di, RtInt n, RtToken* tk, RtPointer* dt, RtInt vertex = 1, RtInt varying = 1,
-                    RtInt uniform = 1, RtInt facevarying = 1, const RtInt* suppliedCounts = NULL);
+  GMANParameterList(GMANDictionary& di, int n, RtToken* tk, RtPointer* dt, int vertex = 1, int varying = 1,
+                    int uniform = 1, int facevarying = 1, const int* suppliedCounts = NULL);
 
   // Rule of zero: none of copy, move, or destroy is declared, so a moved-
   // from list's shared_ptr is left null instead of still owning its data.
@@ -96,7 +96,7 @@ public:
   // long as the parameter's allocated element count and stays valid while
   // this list or any copy of it lives.
   std::span<RtFloat const> floats(std::string_view name) const;
-  std::span<RtInt const> integers(std::string_view name) const;
+  std::span<int const> integers(std::string_view name) const;
   std::span<std::string const> strings(std::string_view name) const;
 
   // The storage class of the first parameter named name, whatever its type:

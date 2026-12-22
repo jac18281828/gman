@@ -46,13 +46,13 @@ public:
   GMANOptions& options() { return getOptions(); }
 };
 
-void setSamples(OptionReadingRenderMan& impl, RtInt value) {
+void setSamples(OptionReadingRenderMan& impl, int value) {
   RtToken tokens[1] = {"integer samples"};
   RtPointer parms[1] = {&value};
   impl.RiOptionV("pathtracer", 1, tokens, parms);
 }
 
-void setSamplesOther(OptionReadingRenderMan& impl, RtInt value) {
+void setSamplesOther(OptionReadingRenderMan& impl, int value) {
   RtToken tokens[1] = {"integer other"};
   RtPointer parms[1] = {&value};
   impl.RiOptionV("pathtracer", 1, tokens, parms);

@@ -33,11 +33,11 @@
 class GMAN_PLUGIN_EXPORT GMANASCII : public GMANRenderMan {
 protected:
   std::ofstream out;
-  void printArray(RtInt n, RtInt* p);
-  void printArray(RtInt n, RtFloat* p);
+  void printArray(int n, int* p);
+  void printArray(int n, RtFloat* p);
   void printToken(RtToken t);
   void printCharP(const char* c);
-  void printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vertex = 1, RtInt varying = 1, RtInt uniform = 1);
+  void printPL(int n, RtToken tokens[], RtPointer parms[], int vertex = 1, int varying = 1, int uniform = 1);
 
 public:
   RtToken RiDeclare(const char* name, const char* declaration);
@@ -192,5 +192,5 @@ public:
   RtVoid RiErrorHandler(RtErrorHandler handler);
 
 private:
-  std::optional<RtInt> frameColorNComps;
+  std::optional<int> frameColorNComps;
 };

@@ -129,8 +129,8 @@ GMANPoint GMANBasis::bicubicW(RtFloat u, RtFloat v, RtFloat const* pts) const {
 // that closes the loop back onto point 0 -- wrapping only when i is
 // strictly greater than nu leaves that exact index unwrapped and one past
 // the valid range.
-RtInt GMANBasis::offset(RtInt astart, RtInt bstart, RtInt a, RtInt b, RtInt nu, RtInt nv, RtInt pntSize) const {
-  RtInt i, j;
+int GMANBasis::offset(int astart, int bstart, int a, int b, int nu, int nv, int pntSize) const {
+  int i, j;
   i = astart + a;
   j = bstart + b;
   if (i >= nu)
@@ -140,10 +140,10 @@ RtInt GMANBasis::offset(RtInt astart, RtInt bstart, RtInt a, RtInt b, RtInt nu, 
   return pntSize * (i + nu * j);
 }
 
-GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtInt nv, bool vwrap,
+GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap,
                                  RtFloat const* pts) const {
   // number of patchs in u and v direction
-  RtInt nbupatch, nbvpatch;
+  int nbupatch, nbvpatch;
   if (uwrap == true) {
     nbupatch = nu / uStep;
   } else {
@@ -165,13 +165,13 @@ GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtI
   // sub-patch rather than the leading edge of one that does not exist,
   // and on a periodic axis it lands exactly on the sub-patch offset()
   // wraps back onto index 0, closing the loop onto u==0.0.
-  auto patchUStart = (RtInt)floor(u * nbupatch);
+  auto patchUStart = (int)floor(u * nbupatch);
   if (patchUStart < 0) {
     patchUStart = 0;
   } else if (patchUStart >= nbupatch) {
     patchUStart = nbupatch - 1;
   }
-  auto patchVStart = (RtInt)floor(v * nbvpatch);
+  auto patchVStart = (int)floor(v * nbvpatch);
   if (patchVStart < 0) {
     patchVStart = 0;
   } else if (patchVStart >= nbvpatch) {
@@ -189,7 +189,7 @@ GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtI
   pa = pa * uBasis;
   pb = pb * vBasis;
 
-  RtInt ofst;
+  int ofst;
   for (auto i = 0; i < 4; i++) {
     ofst = offset(patchUStart, patchVStart, 0, i, nu, nv, 3);
     auto p1 = GMANVector(&pts[ofst]);
@@ -209,14 +209,14 @@ GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtI
   return res;
 }
 
-GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, RtInt nu, RtInt nv, RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat const* pts) const {
   // number of patchs in u and v direction
   auto nbupatch = 1 + (nu - 4) / uStep;
   auto nbvpatch = 1 + (nv - 4) / vStep;
 
   // find which patch to draw
-  auto scustart = (RtInt)floor(u * nbupatch);
-  auto scvstart = (RtInt)floor(v * nbvpatch);
+  auto scustart = (int)floor(u * nbupatch);
+  auto scvstart = (int)floor(v * nbvpatch);
   auto newU = u * nbupatch - scustart;
   auto newV = v * nbvpatch - scvstart;
   auto patchUStart = scustart * uStep;
@@ -232,7 +232,7 @@ GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, RtInt nu, RtInt nv, RtFl
   auto scu = static_cast<RtFloat>(1.0 / (nu - 1));
   auto scv = static_cast<RtFloat>(1.0 / (nv - 1));
 
-  RtInt ofst;
+  int ofst;
   for (auto i = 0; i < 4; i++) {
     ofst = patchUStart + 0 + (patchVStart + i) * nu;
     auto p1 = GMANVector(scustart * scu, (scvstart + i) * scv, pts[ofst]);
@@ -252,10 +252,10 @@ GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, RtInt nu, RtInt nv, RtFl
   return res;
 }
 
-GMANPoint GMANBasis::bicubicMeshW(RtFloat u, RtFloat v, RtInt nu, bool uwrap, RtInt nv, bool vwrap,
+GMANPoint GMANBasis::bicubicMeshW(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap,
                                   RtFloat const* pts) const {
   // number of patchs in u and v direction
-  RtInt nbupatch, nbvpatch;
+  int nbupatch, nbvpatch;
   if (uwrap == true) {
     nbupatch = nu / uStep;
   } else {
@@ -268,8 +268,8 @@ GMANPoint GMANBasis::bicubicMeshW(RtFloat u, RtFloat v, RtInt nu, bool uwrap, Rt
   }
 
   // find which patch to draw
-  auto patchUStart = (RtInt)floor(u * nbupatch);
-  auto patchVStart = (RtInt)floor(v * nbvpatch);
+  auto patchUStart = (int)floor(u * nbupatch);
+  auto patchVStart = (int)floor(v * nbvpatch);
   auto newU = u * nbupatch - patchUStart;
   auto newV = v * nbvpatch - patchVStart;
   patchUStart *= uStep;
@@ -282,7 +282,7 @@ GMANPoint GMANBasis::bicubicMeshW(RtFloat u, RtFloat v, RtInt nu, bool uwrap, Rt
   pa = pa * uBasis;
   pb = pb * vBasis;
 
-  RtInt ofst;
+  int ofst;
   for (auto i = 0; i < 4; i++) {
     ofst = offset(patchUStart, patchVStart, 0, i, nu, nv, 4);
     auto p1 = GMANVector4(&pts[ofst]);

@@ -29,7 +29,6 @@
 
 #include "gman/export.h"
 #include "gmanoptions.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -37,20 +36,20 @@ GMAN_EXPORT bool progressRequested(GMANOptions const& options);
 
 GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 
-std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
+std::string progressLine(std::string_view name, std::string_view noun, int done, int total,
                          std::chrono::seconds elapsed);
 
 class GMAN_EXPORT RowProgress {
 public:
-  RowProgress(std::string name, std::string noun, RtInt total);
+  RowProgress(std::string name, std::string noun, int total);
 
-  void operator()(RtInt done);
+  void operator()(int done);
 
 private:
   std::string name;
   std::string noun;
-  RtInt total;
-  RtInt lastPercent = 0;
+  int total;
+  int lastPercent = 0;
   std::chrono::steady_clock::time_point start;
 };
 

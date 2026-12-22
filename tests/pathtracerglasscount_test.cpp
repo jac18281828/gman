@@ -102,7 +102,7 @@ gman::Owned<GMANRayPolygon> buildHorizontalGlassPane(RtFloat os) {
 // The render's own options: a square frame of res pixels a side, one
 // sample per pixel slot, a box filter and a black background, at samples
 // paths per slot.
-GMANOptions renderOptions(RtInt res, RtInt samples) {
+GMANOptions renderOptions(int res, int samples) {
   auto options = GMANOptions();
   options.setFormat(res, res, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
@@ -187,8 +187,8 @@ void testGlassPaneCountsOnce() {
   constexpr RtFloat kSphereCentreX = 10.0f;
   constexpr RtFloat kSphereCentreY = -2.0f;
   constexpr RtFloat kSphereCentreZ = 9.0f;
-  constexpr RtInt kFloorRes = 81;
-  constexpr RtInt kFloorSamples = 8;
+  constexpr int kFloorRes = 81;
+  constexpr int kFloorSamples = 8;
   constexpr std::size_t kMinMeasuredPixels = 400;
   constexpr double kResidualFloor = 1e-4;
 
@@ -253,11 +253,11 @@ constexpr RtFloat kBigSphereCentreY = 103.0f;
 constexpr RtFloat kBigSphereCentreZ = 9.0f;
 constexpr RtFloat kBigAreaLe = 10.0f;
 constexpr RtFloat kPairPaneOs = 0.5f;
-constexpr RtInt kPairRes = 41;
+constexpr int kPairRes = 41;
 constexpr std::uint32_t kPairSamples = 32u;
 
 std::unique_ptr<GMANFrameBuffer> renderGlassPanePair(bool misEnabled) {
-  const auto options = renderOptions(kPairRes, (RtInt)kPairSamples);
+  const auto options = renderOptions(kPairRes, (int)kPairSamples);
 
   const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);

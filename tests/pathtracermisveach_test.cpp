@@ -75,7 +75,7 @@ public:
   }
 };
 
-constexpr RtInt kRes = 16;
+constexpr int kRes = 16;
 constexpr RtFloat kFovDegrees = 40.0f;
 // The measured block: an 8x8 patch centred on the image, so every one of
 // its pixels' four corner camera rays lands on the plate with margin.
@@ -203,7 +203,7 @@ std::unique_ptr<GMANFrameBuffer> renderVeach(bool misEnabled, std::uint32_t N, P
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
-  options.setPathtracerSamples((RtInt)N);
+  options.setPathtracerSamples((int)N);
   options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
 
   const auto identity = GMANMatrix4();

@@ -46,7 +46,7 @@ struct Arguments {
   std::vector<RtToken> tokens;
   std::vector<RtPointer> parms;
 
-  RtInt n() const { return static_cast<RtInt>(tokens.size()); }
+  int n() const { return static_cast<int>(tokens.size()); }
 };
 
 // Walks args exactly once, reading RtToken/RtPointer pairs until RI_NULL.

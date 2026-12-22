@@ -49,7 +49,7 @@ std::string parameterName(std::string const& token) {
   return parse.isInline() ? parse.getIdentifier() : token;
 }
 
-void checkSuppliedLength(std::string const& token, RtInt size, RtInt supplied, bool counted) {
+void checkSuppliedLength(std::string const& token, int size, int supplied, bool counted) {
   if (supplied < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR,
                     std::format("Parameter \"{}\": supplied length {} is negative", token, supplied).c_str());
@@ -81,15 +81,15 @@ void GMANParameterList::appendEntry(std::vector<Entry>& block, GMANTokenId id, s
   try {
     auto data = std::make_unique<T[]>(size);
     copy(data.get());
-    block.push_back(Entry{id, std::move(name), storage, static_cast<RtInt>(size), std::move(data)});
+    block.push_back(Entry{id, std::move(name), storage, static_cast<int>(size), std::move(data)});
   } catch (std::bad_alloc const&) {
     throw GMANError(RIE_NOMEM, RIE_ERROR,
                     std::format("Parameter \"{}\": cannot allocate {} elements.", token, size).c_str());
   }
 }
 
-GMANParameterList::GMANParameterList(GMANDictionary& di, RtInt n, RtToken* tk, RtPointer* dt, RtInt vertex,
-                                     RtInt varying, RtInt uniform, RtInt facevarying, const RtInt* suppliedCounts) {
+GMANParameterList::GMANParameterList(GMANDictionary& di, int n, RtToken* tk, RtPointer* dt, int vertex, int varying,
+                                     int uniform, int facevarying, const int* suppliedCounts) {
   if (n < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR, std::format("GMANParameterList: parameter count {} is negative", n).c_str());
   }
@@ -123,8 +123,8 @@ GMANParameterList::GMANParameterList(GMANDictionary& di, RtInt n, RtToken* tk, R
                                [&](std::string* dest) { copy_string(size, (char**)dt[i], dest); });
       break;
     case GMANTokenEntry::INTEGER:
-      appendEntry<RtInt>(*block, tid, std::move(name), storage, token, static_cast<std::size_t>(size),
-                         [&](RtInt* dest) { copy_integer(size, (RtInt*)dt[i], dest); });
+      appendEntry<int>(*block, tid, std::move(name), storage, token, static_cast<std::size_t>(size),
+                       [&](int* dest) { copy_integer(size, (int*)dt[i], dest); });
       break;
     default:
       appendEntry<RtFloat>(*block, tid, std::move(name), storage, token, static_cast<std::size_t>(size),
@@ -172,7 +172,7 @@ template <typename T> std::span<T const> GMANParameterList::valuesOf(std::string
 
 std::span<RtFloat const> GMANParameterList::floats(std::string_view name) const { return valuesOf<RtFloat>(name); }
 
-std::span<RtInt const> GMANParameterList::integers(std::string_view name) const { return valuesOf<RtInt>(name); }
+std::span<int const> GMANParameterList::integers(std::string_view name) const { return valuesOf<int>(name); }
 
 std::span<std::string const> GMANParameterList::strings(std::string_view name) const {
   return valuesOf<std::string>(name);
@@ -190,15 +190,15 @@ std::optional<GMANTokenEntry::TokenClass> GMANParameterList::storageClass(std::s
   return std::nullopt;
 }
 
-void GMANParameterList::copy_float(RtInt n, RtFloat* source, RtFloat* dest) {
-  for (RtInt i = 0; i < n; i++)
+void GMANParameterList::copy_float(int n, RtFloat* source, RtFloat* dest) {
+  for (int i = 0; i < n; i++)
     dest[i] = source[i];
 }
-void GMANParameterList::copy_integer(RtInt n, RtInt* source, RtInt* dest) {
-  for (RtInt i = 0; i < n; i++)
+void GMANParameterList::copy_integer(int n, int* source, int* dest) {
+  for (int i = 0; i < n; i++)
     dest[i] = source[i];
 }
-void GMANParameterList::copy_string(RtInt n, char** source, std::string* dest) {
-  for (RtInt i = 0; i < n; i++)
+void GMANParameterList::copy_string(int n, char** source, std::string* dest) {
+  for (int i = 0; i < n; i++)
     dest[i] = std::string(source[i]);
 }

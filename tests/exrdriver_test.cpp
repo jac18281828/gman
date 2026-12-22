@@ -185,8 +185,8 @@ void checkDepthRefused(char const* label, GMANOutput::DisplayMode mode) {
   std::remove(path.c_str());
   auto output = gman::OutputEXR(path.c_str(), kWidth, kHeight);
   fill(output);
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   try {
     output.save(mode, 1.0f, 1.0f, kFloatRequest);
   } catch (GMANError const& error) {
@@ -331,8 +331,8 @@ void checkUnwritablePath() {
   fill(output);
   auto threwGMANError = false;
   auto threwOther = false;
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, kFloatRequest);
   } catch (GMANError const& error) {
@@ -352,8 +352,8 @@ void checkQuantizedRequestRefused() {
   auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   auto threw = false;
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   auto message = std::string();
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, GMANQuantize{255, 0, 255, 0.5f});
@@ -375,7 +375,7 @@ void checkWideRequestRefusedAsNotQuantizing() {
   auto output = gman::OutputEXR(path, kWidth, kHeight);
   fill(output);
   auto threw = false;
-  auto code = RtInt{0};
+  auto code = int{0};
   auto message = std::string();
   try {
     output.save(GMANOutput::RGBA, 1.0f, 1.0f, GMANQuantize{65535, 0, 65535, 0.5f});

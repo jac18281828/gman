@@ -37,7 +37,7 @@ private:
   GMANMatrix4 mtrx;
 
 public:
-  VSOrthographic(RtInt xres, RtInt yres, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
+  VSOrthographic(int xres, int yres, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
                  RtFloat nearDist, RtFloat farDist);
   ~VSOrthographic() = default;
 

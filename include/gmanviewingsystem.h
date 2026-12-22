@@ -36,8 +36,8 @@
 
 class GMAN_EXPORT GMANViewingSystem {
 protected:
-  RtInt xres;
-  RtInt yres;
+  int xres;
+  int yres;
   GMANOptions::ScreenWindowStruct sw;
 
   // The CTM at RiWorldBegin -- legal only after RiProjection and before
@@ -57,7 +57,7 @@ protected:
   }
 
 public:
-  GMANViewingSystem(RtInt xr, RtInt yr, const GMANOptions::ScreenWindowStruct& s, const GMANMatrix4& w2c)
+  GMANViewingSystem(int xr, int yr, const GMANOptions::ScreenWindowStruct& s, const GMANMatrix4& w2c)
       : xres(xr), yres(yr), sw(s), worldToCamera(w2c), cameraToWorld(inverseOrThrow(w2c)) {}
   virtual ~GMANViewingSystem() = default;
 

@@ -36,7 +36,7 @@ namespace gman {
 // The bits per sample that a Quantize request with the given max writes: 16
 // when max exceeds 255, else 8. Every file driver that sizes a sample from
 // the request calls this function.
-constexpr int quantizedBitsPerSample(RtInt max) { return max > 255 ? 16 : 8; }
+constexpr int quantizedBitsPerSample(int max) { return max > 255 ? 16 : 8; }
 
 // RISpec 3.2's own rule: round(one * v + ditheramplitude * xi) then clamp
 // into [min, max], round as floor(x + 0.5). Runs in double: for 0 <= a <=

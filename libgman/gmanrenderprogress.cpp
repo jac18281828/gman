@@ -33,7 +33,6 @@
 #include "gmanlog.h"
 #include "gmanoptions.h"
 #include "gmanrenderprogress.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -41,11 +40,11 @@ namespace {
 
 constexpr std::int64_t kPercentWhole = 100;
 
-RtInt percentDone(RtInt done, RtInt total) {
+int percentDone(int done, int total) {
   if (total <= 0) {
-    return static_cast<RtInt>(kPercentWhole);
+    return static_cast<int>(kPercentWhole);
   }
-  return static_cast<RtInt>(static_cast<std::int64_t>(done) * kPercentWhole / total);
+  return static_cast<int>(static_cast<std::int64_t>(done) * kPercentWhole / total);
 }
 
 } // namespace
@@ -55,7 +54,7 @@ bool progressRequested(GMANOptions const& options) {
   if (named == nullptr) {
     return false;
   }
-  auto const* const integers = std::get_if<std::vector<RtInt>>(named);
+  auto const* const integers = std::get_if<std::vector<int>>(named);
   return integers != nullptr && !integers->empty() && integers->front() != 0;
 }
 
@@ -70,7 +69,7 @@ std::string formatDuration(std::chrono::seconds duration) {
   return std::format("{}s", split.seconds().count());
 }
 
-std::string progressLine(std::string_view name, std::string_view noun, RtInt done, RtInt total,
+std::string progressLine(std::string_view name, std::string_view noun, int done, int total,
                          std::chrono::seconds elapsed) {
   const auto head = std::format("{}: {}% ({}/{} {}), {} elapsed", name, percentDone(done, total), done, total, noun,
                                 formatDuration(elapsed));
@@ -81,10 +80,10 @@ std::string progressLine(std::string_view name, std::string_view noun, RtInt don
   return std::format("{}, ~{} left", head, formatDuration(left));
 }
 
-RowProgress::RowProgress(std::string name, std::string noun, RtInt total)
+RowProgress::RowProgress(std::string name, std::string noun, int total)
     : name(std::move(name)), noun(std::move(noun)), total(total), start(std::chrono::steady_clock::now()) {}
 
-void RowProgress::operator()(RtInt done) {
+void RowProgress::operator()(int done) {
   const auto percent = percentDone(done, total);
   if (percent <= lastPercent) {
     return;

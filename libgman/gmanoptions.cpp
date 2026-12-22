@@ -62,16 +62,16 @@ void bindLoadableShader(std::shared_ptr<GMANLoadableShader>& module, Typed*& typ
   typed = (module.get()->*getter)();
 }
 
-RtInt toRtInt(RtFloat value) {
+int toRtInt(RtFloat value) {
   constexpr RtFloat kLargest = 0x1.fffffep30f;
   constexpr RtFloat kSmallest = -0x1p31f;
   if (std::isnan(value)) {
     return 0;
   }
-  return static_cast<RtInt>(GMANClamp<RtFloat>(value, kSmallest, kLargest));
+  return static_cast<int>(GMANClamp<RtFloat>(value, kSmallest, kLargest));
 }
 
-RtInt toRoundedRtInt(RtFloat value) { return toRtInt(std::round(value)); }
+int toRoundedRtInt(RtFloat value) { return toRtInt(std::round(value)); }
 
 } // namespace
 
@@ -134,7 +134,7 @@ GMANOptions::GMANOptions() : imager(nullptr) {
 GMANOptions::~GMANOptions() = default;
 
 // ******* ******* CAMERA OPTIONS ******* *******
-void GMANOptions::setFormat(RtInt xres, RtInt yres, RtFloat aspect) {
+void GMANOptions::setFormat(int xres, int yres, RtFloat aspect) {
   format.xres = xres;
   format.yres = yres;
   format.pixelAspectRatio = aspect;
@@ -279,7 +279,7 @@ void GMANOptions::setImager(std::string name, GMANParameterList const& pl, gman:
                      &GMANLoadableShader::getImager);
 }
 
-void GMANOptions::setColorQuantize(RtInt o, RtInt mn, RtInt mx, RtFloat da) {
+void GMANOptions::setColorQuantize(int o, int mn, int mx, RtFloat da) {
   colorQuantize.one = o;
   colorQuantize.min = mn;
   colorQuantize.max = mx;
@@ -287,7 +287,7 @@ void GMANOptions::setColorQuantize(RtInt o, RtInt mn, RtInt mx, RtFloat da) {
   colorQuantizeSet = true;
 }
 
-void GMANOptions::setDepthQuantize(RtInt o, RtInt mn, RtInt mx, RtFloat da) {
+void GMANOptions::setDepthQuantize(int o, int mn, int mx, RtFloat da) {
   depthQuantize.one = o;
   depthQuantize.min = mn;
   depthQuantize.max = mx;
@@ -307,7 +307,7 @@ void GMANOptions::setHider(std::string nm, GMANParameterList& p) {
   hider.pl = p;
 }
 
-void GMANOptions::setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn) {
+void GMANOptions::setColorSamples(int nb, RtFloat* nr, RtFloat* rn) {
   auto cs = GMANColorSamples(nb, nr, rn);
   colorSamples = cs;
 }
@@ -318,7 +318,7 @@ void GMANOptions::setIndirectPass(std::string const& name) { indirectPass = name
 
 void GMANOptions::setRadiosityElementSize(RtFloat size) { radiosityElementSize = size; }
 
-void GMANOptions::setPathtracerSamples(RtInt samples) { pathtracerSamples = samples; }
+void GMANOptions::setPathtracerSamples(int samples) { pathtracerSamples = samples; }
 
 void GMANOptions::setNamedOption(std::string const& option, std::string const& parameter, NamedOptionValue value) {
   namedOptions[option].insert_or_assign(parameter, std::move(value));

@@ -45,7 +45,7 @@ namespace {
 constexpr std::uint32_t kSeed = 12345u;
 
 struct Pixel {
-  RtInt x, y;
+  int x, y;
 };
 
 // floor(value * count) covers {0, ..., count-1} exactly once: the
@@ -170,12 +170,12 @@ void checkSampleHashPairIndependence() {
   std::vector<double> hashSeedS(kCount), hashSeedS1(kCount);
 
   for (std::uint32_t i = 0; i < kCount; ++i) {
-    auto const x = static_cast<RtInt>(i);
+    auto const x = static_cast<int>(i);
     hashDimD[i] = gman::unitFloat(gman::sampleHash(kSeed, x, 5, 0u, 3u));
     hashDimD1[i] = gman::unitFloat(gman::sampleHash(kSeed, x, 5, 0u, 4u));
     hashPixel[i] = gman::unitFloat(gman::sampleHash(kSeed, x, 5, 0u, 3u));
     hashPixelXp1[i] = gman::unitFloat(gman::sampleHash(kSeed, x + 1, 5, 0u, 3u));
-    auto const yScrambled = static_cast<RtInt>((i * 2654435761u) % 100000u);
+    auto const yScrambled = static_cast<int>((i * 2654435761u) % 100000u);
     hashPixelXY[i] = gman::unitFloat(gman::sampleHash(kSeed, x, yScrambled, 0u, 3u));
     hashPixelYX[i] = gman::unitFloat(gman::sampleHash(kSeed, yScrambled, x, 0u, 3u));
     hashXDim[i] = gman::unitFloat(gman::sampleHash(kSeed, x, 5, 0u, 7u));
@@ -196,7 +196,7 @@ void checkSample1DSample2DIndependence() {
   constexpr std::uint32_t kCount = 1u << 16;
   std::vector<double> sample1DValues(kCount), sample2DU1Values(kCount);
   for (std::uint32_t i = 0; i < kCount; ++i) {
-    auto const x = static_cast<RtInt>(i);
+    auto const x = static_cast<int>(i);
     sample1DValues[i] = gman::sample1D(kSeed, x, 5, 0u, 16u, 3u);
     sample2DU1Values[i] = gman::sample2D(kSeed, x, 5, 0u, 16u, 3u).u1;
   }
@@ -206,7 +206,7 @@ void checkSample1DSample2DIndependence() {
 
 // sample2D fills every m*n cell and every N-stratum of each axis once,
 // for one (pixel, dimension) pair.
-bool sample2DFillsGridOnce(std::uint32_t sampleCount, std::uint32_t mCols, std::uint32_t nRows, RtInt x, RtInt y,
+bool sample2DFillsGridOnce(std::uint32_t sampleCount, std::uint32_t mCols, std::uint32_t nRows, int x, int y,
                            std::uint32_t dim) {
   std::vector<bool> cellSeen(static_cast<std::size_t>(mCols) * nRows, false);
   std::vector<bool> u1Seen(sampleCount, false);
@@ -266,7 +266,7 @@ void checkSample2DBoundsAtN7() {
   constexpr std::uint32_t kCount = 1u << 16;
   bool boundsOk = true;
   for (std::uint32_t i = 0; i < kCount; ++i) {
-    auto const x = static_cast<RtInt>(i);
+    auto const x = static_cast<int>(i);
     for (std::uint32_t s = 0; s < 7u; ++s) {
       gman::Sample2D const p = gman::sample2D(kSeed, x, 0, s, 7u, 0u);
       boundsOk = boundsOk && p.u1 >= 0.0f && p.u1 < 1.0f && p.u2 >= 0.0f && p.u2 < 1.0f;
@@ -313,7 +313,7 @@ void checkSample2DRowColumnCorrelation() {
 void checkPatternDecorrelation() {
   constexpr std::uint32_t kN = 16u;
 
-  auto cellStratumSequence = [](RtInt x, RtInt y, std::uint32_t dim) {
+  auto cellStratumSequence = [](int x, int y, std::uint32_t dim) {
     std::vector<std::pair<int, int>> seq;
     seq.reserve(kN);
     for (std::uint32_t s = 0; s < kN; ++s) {
@@ -325,7 +325,7 @@ void checkPatternDecorrelation() {
     return seq;
   };
 
-  auto sample1DSequence = [](RtInt x, RtInt y, std::uint32_t dim) {
+  auto sample1DSequence = [](int x, int y, std::uint32_t dim) {
     std::vector<int> seq;
     seq.reserve(kN);
     for (std::uint32_t s = 0; s < kN; ++s) {
@@ -350,42 +350,42 @@ void checkPatternDecorrelation() {
 
 // The canonical (x, y, sampleIndex) a flat buffer index unpacks to under
 // row-major and 8x8-tile order, shared by checkScheduleIndependence.
-std::tuple<RtInt, RtInt, std::uint32_t> rowOrder(RtInt index, RtInt side, std::uint32_t samples) {
-  RtInt const y = index / (side * static_cast<RtInt>(samples));
-  RtInt const rem = index % (side * static_cast<RtInt>(samples));
-  RtInt const x = rem / static_cast<RtInt>(samples);
-  return {x, y, static_cast<std::uint32_t>(rem % static_cast<RtInt>(samples))};
+std::tuple<int, int, std::uint32_t> rowOrder(int index, int side, std::uint32_t samples) {
+  int const y = index / (side * static_cast<int>(samples));
+  int const rem = index % (side * static_cast<int>(samples));
+  int const x = rem / static_cast<int>(samples);
+  return {x, y, static_cast<std::uint32_t>(rem % static_cast<int>(samples))};
 }
 
-std::tuple<RtInt, RtInt, std::uint32_t> tileOrder(RtInt index, RtInt side, std::uint32_t samples) {
-  constexpr RtInt kTileSide = 8;
-  RtInt const tilesPerSide = side / kTileSide;
-  RtInt const pixelsPerTile = kTileSide * kTileSide;
+std::tuple<int, int, std::uint32_t> tileOrder(int index, int side, std::uint32_t samples) {
+  constexpr int kTileSide = 8;
+  int const tilesPerSide = side / kTileSide;
+  int const pixelsPerTile = kTileSide * kTileSide;
 
-  RtInt const pixelIndex = index / static_cast<RtInt>(samples);
-  auto const s = static_cast<std::uint32_t>(index % static_cast<RtInt>(samples));
-  RtInt const tileIndex = pixelIndex / pixelsPerTile;
-  RtInt const withinTile = pixelIndex % pixelsPerTile;
-  RtInt const y = (tileIndex / tilesPerSide) * kTileSide + withinTile / kTileSide;
-  RtInt const x = (tileIndex % tilesPerSide) * kTileSide + withinTile % kTileSide;
+  int const pixelIndex = index / static_cast<int>(samples);
+  auto const s = static_cast<std::uint32_t>(index % static_cast<int>(samples));
+  int const tileIndex = pixelIndex / pixelsPerTile;
+  int const withinTile = pixelIndex % pixelsPerTile;
+  int const y = (tileIndex / tilesPerSide) * kTileSide + withinTile / kTileSide;
+  int const x = (tileIndex % tilesPerSide) * kTileSide + withinTile % kTileSide;
   return {x, y, s};
 }
 
 // Schedule independence: a serial fill and parallelFor fills (1, 3, 8
 // workers, row and 8x8-tile order) land the same buffer, bit for bit.
 void checkScheduleIndependence() {
-  constexpr RtInt kSide = 64;
+  constexpr int kSide = 64;
   constexpr std::uint32_t kSamples = 16u;
   constexpr std::uint32_t kDim = 2u;
-  constexpr RtInt kTotal = kSide * kSide * static_cast<RtInt>(kSamples);
+  constexpr int kTotal = kSide * kSide * static_cast<int>(kSamples);
 
-  auto canonicalIndex = [](RtInt x, RtInt y, std::uint32_t s) {
-    return (y * kSide + x) * static_cast<RtInt>(kSamples) + static_cast<RtInt>(s);
+  auto canonicalIndex = [](int x, int y, std::uint32_t s) {
+    return (y * kSide + x) * static_cast<int>(kSamples) + static_cast<int>(s);
   };
 
   std::vector<gman::Sample2D> serial(static_cast<std::size_t>(kTotal));
-  for (RtInt y = 0; y < kSide; ++y) {
-    for (RtInt x = 0; x < kSide; ++x) {
+  for (int y = 0; y < kSide; ++y) {
+    for (int x = 0; x < kSide; ++x) {
       for (std::uint32_t s = 0; s < kSamples; ++s) {
         serial[static_cast<std::size_t>(canonicalIndex(x, y, s))] = gman::sample2D(kSeed, x, y, s, kSamples, kDim);
       }
@@ -393,11 +393,11 @@ void checkScheduleIndependence() {
   }
 
   bool allMatch = true;
-  auto runAndCompare = [&](auto const& order, RtInt workers) {
+  auto runAndCompare = [&](auto const& order, int workers) {
     std::vector<gman::Sample2D> buffer(static_cast<std::size_t>(kTotal));
     gman::parallelFor(
         kTotal,
-        [&](RtInt index, RtInt) {
+        [&](int index, int) {
           auto const [x, y, s] = order(index, kSide, kSamples);
           buffer[static_cast<std::size_t>(canonicalIndex(x, y, s))] = gman::sample2D(kSeed, x, y, s, kSamples, kDim);
         },
@@ -407,7 +407,7 @@ void checkScheduleIndependence() {
     }
   };
 
-  for (RtInt workers : {1, 3, 8}) {
+  for (int workers : {1, 3, 8}) {
     runAndCompare(rowOrder, workers);
     runAndCompare(tileOrder, workers);
   }
@@ -444,7 +444,7 @@ void checkWithinPixelIndependence() {
   constexpr int kPixels = 1 << 14;
 
   double const sample1DFraction = globalFunctionMatchFraction(
-      [](RtInt px, std::uint32_t s) {
+      [](int px, std::uint32_t s) {
         return std::pair(static_cast<int>(gman::sample1D(kSeed, px, 0, s, kN, 2u) * kN),
                          static_cast<int>(gman::sample1D(kSeed, px, 0, s, kN, 3u) * kN));
       },
@@ -452,7 +452,7 @@ void checkWithinPixelIndependence() {
   checkNear(sample1DFraction, 0.0, 0.0, 0.01, "sample1D: dimension d+1's stratum order is not fixed by d's");
 
   double const sample2DFraction = globalFunctionMatchFraction(
-      [](RtInt px, std::uint32_t s) {
+      [](int px, std::uint32_t s) {
         return std::pair(static_cast<int>(gman::sample2D(kSeed, px, 0, s, kN, 2u).u1 * 4.0f),
                          static_cast<int>(gman::sample2D(kSeed, px, 0, s, kN, 3u).u1 * 4.0f));
       },
@@ -460,7 +460,7 @@ void checkWithinPixelIndependence() {
   checkNear(sample2DFraction, 0.0, 0.0, 0.01, "sample2D: dimension d+1's u1 column is not fixed by d's");
 
   double const crossFraction = globalFunctionMatchFraction(
-      [](RtInt px, std::uint32_t s) {
+      [](int px, std::uint32_t s) {
         return std::pair(static_cast<int>(gman::sample1D(kSeed, px, 0, s, kN, 2u) * kN),
                          static_cast<int>(gman::sample2D(kSeed, px, 0, s, kN, 2u).u1 * 4.0f));
       },
@@ -545,8 +545,8 @@ std::uint64_t sample2DDigest(std::uint32_t sampleCount) {
 
   std::uint64_t digest = kFnvOffset;
   for (std::uint32_t seed : {0u, 1u, 7u}) {
-    for (RtInt y = 0; y < 8; ++y) {
-      for (RtInt x = 0; x < 8; ++x) {
+    for (int y = 0; y < 8; ++y) {
+      for (int x = 0; x < 8; ++x) {
         for (std::uint32_t s = 0; s < sampleCount; ++s) {
           gman::Sample2D const draw = gman::sample2D(seed, x, y, s, sampleCount, 3u);
           std::uint32_t bits[2];
@@ -609,8 +609,8 @@ void checkSample2DPartialGridUnbiased() {
     int hist[4][4] = {};
 
     for (std::uint32_t p = 0; p < patterns; ++p) {
-      auto const x = static_cast<RtInt>(p % kWidth);
-      auto const y = static_cast<RtInt>(p / kWidth);
+      auto const x = static_cast<int>(p % kWidth);
+      auto const y = static_cast<int>(p / kWidth);
       for (std::uint32_t s = 0; s < n; ++s) {
         gman::Sample2D const draw = gman::sample2D(kSeed, x, y, s, n, 40u);
         u1Stat.add(static_cast<double>(draw.u1));
@@ -693,7 +693,7 @@ bool stratumCountsMatch(std::vector<StratumRange> const& draws, std::uint32_t st
 // row full but one, every column holding n or n-1 samples. Each count
 // matches exactly, sorted; only a draw at a stratum boundary may count in
 // either adjacent stratum.
-bool sample2DPartialLayoutHolds(std::uint32_t sampleCount, RtInt x, RtInt y) {
+bool sample2DPartialLayoutHolds(std::uint32_t sampleCount, int x, int y) {
   Sample2DGrid const grid = sample2DGridShape(sampleCount);
   std::vector<StratumRange> columns;
   std::vector<StratumRange> rows;
@@ -738,7 +738,7 @@ void checkSample2DShortRowAndColumnsUniform() {
   std::vector<int> missingColumnFrequency(grid.m, 0);
 
   for (int p = 0; p < kPatterns; ++p) {
-    auto const x = static_cast<RtInt>(p);
+    auto const x = static_cast<int>(p);
     std::vector<std::uint32_t> rowCounts(grid.n, 0);
     std::vector<std::uint32_t> colCounts(grid.m, 0);
     for (std::uint32_t s = 0; s < kN; ++s) {

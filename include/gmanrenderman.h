@@ -37,13 +37,13 @@ class GMAN_EXPORT GMANRenderMan {
 protected:
   GMANDictionary dictionary;
 
-  RtInt colorNComps;
-  RtInt lastObjectHandle;
-  RtInt lastLightHandle;
+  int colorNComps;
+  int lastObjectHandle;
+  int lastLightHandle;
 
   struct Steps {
-    RtInt uStep;
-    RtInt vStep;
+    int uStep;
+    int vStep;
   };
   std::stack<Steps> steps;
 
@@ -62,10 +62,10 @@ public:
   GMANDictionary& getDictionary() { return dictionary; }
 
   RtToken Declare(const char* name, const char* declaration);
-  void ColorSamples(RtInt n);
+  void ColorSamples(int n);
   RtLightHandle LightSource();
   RtLightHandle AreaLightSource();
-  void Basis(RtInt u, RtInt v);
+  void Basis(int u, int v);
   RtObjectHandle ObjectBegin();
 
   /* Declare Shading Language variable */
@@ -232,5 +232,5 @@ public:
   // before any ColorSamples request. The RIB parser sizes every Color and
   // Opacity read by it. The default answers colorNComps; a renderer that
   // keeps the count elsewhere overrides it to answer from there.
-  virtual RtInt colorSampleCount() const;
+  virtual int colorSampleCount() const;
 };

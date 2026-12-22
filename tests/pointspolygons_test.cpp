@@ -115,9 +115,9 @@ std::vector<GMANPoint> fourPointedStar() {
 // ---- primitive-factory call helpers ----
 
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
-  const auto nverts = (RtInt)ring.size();
+  const auto nverts = (int)ring.size();
   auto p = std::vector<RtFloat>(3 * nverts);
-  for (auto i = RtInt{0}; i < nverts; ++i) {
+  for (auto i = int{0}; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();
@@ -138,16 +138,16 @@ gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& r
 }
 
 gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<GMANPoint>> const& loops) {
-  const auto nloops = (RtInt)loops.size();
-  auto nverts = std::vector<RtInt>(nloops);
-  auto total = RtInt{0};
-  for (auto i = RtInt{0}; i < nloops; ++i) {
-    nverts[i] = (RtInt)loops[i].size();
+  const auto nloops = (int)loops.size();
+  auto nverts = std::vector<int>(nloops);
+  auto total = int{0};
+  for (auto i = int{0}; i < nloops; ++i) {
+    nverts[i] = (int)loops[i].size();
     total += nverts[i];
   }
   auto p = std::vector<RtFloat>(3 * total);
-  auto k = RtInt{0};
-  for (auto i = RtInt{0}; i < nloops; ++i) {
+  auto k = int{0};
+  for (auto i = int{0}; i < nloops; ++i) {
     for (auto const& pt : loops[i]) {
       p[3 * k] = pt.getX();
       p[3 * k + 1] = pt.getY();
@@ -172,11 +172,11 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<
 
 // points is the shared "P" -- point i lands at p[3*i..3*i+2] -- and verts
 // indexes into it exactly as RiPointsPolygonsV's own "verts" does.
-gman::Owned<GMANPrimitive> runGetRSPointsPolygon(RtInt npolys, std::vector<RtInt> nverts, std::vector<RtInt> verts,
+gman::Owned<GMANPrimitive> runGetRSPointsPolygon(int npolys, std::vector<int> nverts, std::vector<int> verts,
                                                  std::vector<GMANPoint> const& points) {
-  const auto pointCount = (RtInt)points.size();
+  const auto pointCount = (int)points.size();
   auto p = std::vector<RtFloat>(3 * pointCount);
-  for (auto i = RtInt{0}; i < pointCount; ++i) {
+  for (auto i = int{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
@@ -197,12 +197,11 @@ gman::Owned<GMANPrimitive> runGetRSPointsPolygon(RtInt npolys, std::vector<RtInt
   return factory.getRSPolygonMesh(*mesh, options, attr, transform);
 }
 
-gman::Owned<GMANPrimitive> runGetRSPointsGeneralPolygons(RtInt npolys, std::vector<RtInt> nloops,
-                                                         std::vector<RtInt> nverts, std::vector<RtInt> verts,
-                                                         std::vector<GMANPoint> const& points) {
-  const auto pointCount = (RtInt)points.size();
+gman::Owned<GMANPrimitive> runGetRSPointsGeneralPolygons(int npolys, std::vector<int> nloops, std::vector<int> nverts,
+                                                         std::vector<int> verts, std::vector<GMANPoint> const& points) {
+  const auto pointCount = (int)points.size();
   auto p = std::vector<RtFloat>(3 * pointCount);
-  for (auto i = RtInt{0}; i < pointCount; ++i) {
+  for (auto i = int{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
@@ -331,9 +330,9 @@ void testOneFaceIdentity() {
   for (auto const& namedRing : cases) {
     auto const& name = namedRing.first;
     auto const& ring = namedRing.second;
-    const auto n = (RtInt)ring.size();
-    auto verts = std::vector<RtInt>(n);
-    for (auto i = RtInt{0}; i < n; ++i) {
+    const auto n = (int)ring.size();
+    auto verts = std::vector<int>(n);
+    for (auto i = int{0}; i < n; ++i) {
       verts[i] = i;
     }
 
@@ -385,8 +384,8 @@ void testIndicesNotOrder() {
     newIndexOf[order[i]] = i;
   }
 
-  auto verts = std::vector<RtInt>{newIndexOf[0], newIndexOf[1], newIndexOf[4], newIndexOf[3],
-                                  newIndexOf[1], newIndexOf[2], newIndexOf[5], newIndexOf[4]};
+  auto verts = std::vector<int>{newIndexOf[0], newIndexOf[1], newIndexOf[4], newIndexOf[3],
+                                newIndexOf[1], newIndexOf[2], newIndexOf[5], newIndexOf[4]};
 
   auto prim = runGetRSPointsPolygon(2, {4, 4}, verts, scrambled);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
@@ -464,8 +463,8 @@ void testOneBadFace() {
       {3, 0, 0}, {4, 0, 0}, {5, 0, 0}, // face 1: collinear -- degenerate
       {0, 5, 0}, {2, 5, 0}, {1, 7, 0}, // face 2: a valid triangle
   };
-  const auto nverts = std::vector<RtInt>{3, 3, 3};
-  const auto verts = std::vector<RtInt>{0, 1, 2, 3, 4, 5, 6, 7, 8};
+  const auto nverts = std::vector<int>{3, 3, 3};
+  const auto verts = std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8};
 
   auto prim = runGetRSPointsPolygon(3, nverts, verts, points);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
@@ -507,9 +506,9 @@ void testUnreferencedPoints() {
   const auto withExtra = std::vector<GMANPoint>{withoutExtra[0], {99, 99, 99},    {-50, -50, -50},
                                                 {0, 0, -1},      withoutExtra[1], withoutExtra[2]};
 
-  const auto nverts = std::vector<RtInt>{3};
-  const auto vertsWithoutExtra = std::vector<RtInt>{0, 1, 2};
-  const auto vertsWithExtra = std::vector<RtInt>{0, 4, 5};
+  const auto nverts = std::vector<int>{3};
+  const auto vertsWithoutExtra = std::vector<int>{0, 1, 2};
+  const auto vertsWithExtra = std::vector<int>{0, 4, 5};
 
   auto basePrim = runGetRSPointsPolygon(1, nverts, vertsWithoutExtra, withoutExtra);
   auto extraPrim = runGetRSPointsPolygon(1, nverts, vertsWithExtra, withExtra);

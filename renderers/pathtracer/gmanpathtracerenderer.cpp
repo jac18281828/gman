@@ -343,7 +343,7 @@ GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit con
 // lightWeight is the per-path buffer of the caller, sized to emitters.size()
 // and overwritten in place.
 bool chooseLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope, GMANPoint const& p,
-                 GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
+                 GMANRayPrimitive const* primitive, std::uint32_t seed, int sx, int sy, std::uint32_t i,
                  std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, std::size_t& chosen,
                  RtFloat& pj) {
   const auto totalWeight = lightChoiceWeights(emitters, scope, p, primitive, lightWeight);
@@ -446,8 +446,8 @@ struct LightDraw {
 // lightWeight is the per-path buffer of the caller, sized to emitters.size() and
 // overwritten in place.
 std::optional<LightDraw> drawLight(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
-                                   GMANPoint const& p, GMANRayPrimitive const* primitive, std::uint32_t seed, RtInt sx,
-                                   RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
+                                   GMANPoint const& p, GMANRayPrimitive const* primitive, std::uint32_t seed, int sx,
+                                   int sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
                                    std::vector<RtFloat>& lightWeight) {
   auto chosen = std::size_t{0};
   auto pj = RtFloat{0};
@@ -524,7 +524,7 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                               std::vector<bool> const& scope, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDFView const& view, GMANColor const& beta,
-                              GMANMatrix4 const& cameraToWorld, std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i,
+                              GMANMatrix4 const& cameraToWorld, std::uint32_t seed, int sx, int sy, std::uint32_t i,
                               std::uint32_t N, std::uint32_t k, std::vector<RtFloat>& lightWeight, bool misEnabled) {
   const auto light = drawLight(emitters, scope, point.P, hitPrimitive, seed, sx, sy, i, N, k, lightWeight);
   if (!light) {
@@ -562,7 +562,7 @@ struct BSDFStepDraw {
 // roulette. Returns nullopt, ending the path, on a pdf of 0 or a lost roulette
 // draw. A non-finite beta likewise ends the path and clears finite.
 std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDFView const& view, GMANVector const& wo,
-                                                gman::SurfacePoint const& point, std::uint32_t seed, RtInt sx, RtInt sy,
+                                                gman::SurfacePoint const& point, std::uint32_t seed, int sx, int sy,
                                                 std::uint32_t i, std::uint32_t N, std::uint32_t k, GMANColor& beta,
                                                 RtFloat& etaScale, bool& finite) {
   const auto uvBsdf = gman::sample2D(seed, sx, sy, i, N, 4u + 5u * k);
@@ -723,7 +723,7 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
 // and returns false to end the path here.
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
-                     std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
+                     std::uint32_t seed, int sx, int sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
                      bool misEnabled, PathState& state) {
   const auto point = gman::hitSurfacePoint(state.ray, hit);
   auto const& appearance = hitPrimitive->getAppearance();
@@ -837,8 +837,8 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 // passes between paths or slots.
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, GMANRay cameraRay,
-                     std::uint32_t seed, RtInt sx, RtInt sy, std::uint32_t i, std::uint32_t N, bool misEnabled,
-                     bool guided, bool ambientPresent) {
+                     std::uint32_t seed, int sx, int sy, std::uint32_t i, std::uint32_t N, bool misEnabled, bool guided,
+                     bool ambientPresent) {
   auto state = PathState(cameraRay, emitters.size(), guided, ambientPresent);
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
@@ -909,8 +909,8 @@ struct SlotTrace {
   GMANViewingSystem const* viewingSys;
   GMANMatrix4 const& cameraToWorld;
   GMANColor const& background;
-  RtInt sx;
-  RtInt sy;
+  int sx;
+  int sy;
   int xsamples;
   int ysamples;
   bool misEnabled;
@@ -986,7 +986,7 @@ std::uint32_t pilotSize(GMANOptions const& options, std::uint32_t N) {
   if (named == nullptr) {
     return fallback;
   }
-  auto const* const integers = std::get_if<std::vector<RtInt>>(named);
+  auto const* const integers = std::get_if<std::vector<int>>(named);
   if (integers == nullptr || integers->empty() || integers->front() < 2) {
     warning("gmanpathtracer: Option \"pathtracer\" \"minsamples\" must be an integer of at least 2; using {}.",
             fallback);
@@ -1032,7 +1032,7 @@ int denoiseIterations(GMANOptions const& options, int fallback) {
   if (named == nullptr) {
     return fallback;
   }
-  auto const* const integers = std::get_if<std::vector<RtInt>>(named);
+  auto const* const integers = std::get_if<std::vector<int>>(named);
   if (integers == nullptr || integers->empty() || integers->front() < 1) {
     warning("gmanpathtracer: Option \"pathtracer\" \"denoiseiterations\" must be an integer of at least 1; using {}.",
             fallback);
@@ -1118,7 +1118,7 @@ SlotResult renderSlot(SlotTrace const& slot, std::uint32_t N, SamplingPlan const
 // given as const. render() runs one row per gman::parallelFor body.
 void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                GMANViewingSystem const* viewingSys, GMANMatrix4 const& cameraToWorld,
-               GMANOptions::RasterInfo const& raster, RtInt width, int xsamples, int ysamples, std::uint32_t N,
+               GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, std::uint32_t N,
                SamplingPlan const& plan, GMANColor const& background, int py, GMANSampleBuffer& sampleBuffer,
                GuideSamples const& guides, std::vector<std::uint32_t>& slotPaths, std::size_t& dropped, bool misEnabled,
                bool ambientPresent) {
@@ -1163,7 +1163,7 @@ GMANPathtraceRenderer::~GMANPathtraceRenderer() = default;
 
 void GMANPathtraceRenderer::setMultipleImportanceSampling(bool enabled) { multipleImportanceSamplingEnabled = enabled; }
 
-void GMANPathtraceRenderer::setWorkers(RtInt workers) { requestedWorkers = workers; }
+void GMANPathtraceRenderer::setWorkers(int workers) { requestedWorkers = workers; }
 
 void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    GMANOptions const& options, GMANAttributes const& /*attributes*/) {
@@ -1210,7 +1210,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   const auto slotCount = static_cast<std::size_t>(width * xsamples) * static_cast<std::size_t>(height * ysamples);
   slotPaths.assign(slotCount, 0);
 
-  auto const renderRowAt = [&](RtInt row, RtInt worker) {
+  auto const renderRowAt = [&](int row, int worker) {
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
     renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,

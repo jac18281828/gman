@@ -31,10 +31,10 @@
 
 namespace {
 
-RtInt lastCode = RIE_NOERROR;
+int lastCode = RIE_NOERROR;
 std::string lastMessage;
 
-void recordingErrorHandler(RtInt code, RtInt, char const* message) {
+void recordingErrorHandler(int code, int, char const* message) {
   lastCode = code;
   lastMessage = message;
 }

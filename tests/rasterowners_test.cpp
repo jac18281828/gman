@@ -62,13 +62,13 @@ constexpr auto kGrowth = 64;
 
 gman::Owned<GMANPrimitive> twoFaceMesh(GMANRasterPrimitiveFactory& factory) {
   auto p = std::vector<RtFloat>{0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0};
-  const auto nverts = std::vector<RtInt>{4, 4};
-  const auto verts = std::vector<RtInt>{0, 1, 4, 3, 1, 2, 5, 4};
+  const auto nverts = std::vector<int>{4, 4};
+  const auto verts = std::vector<int>{0, 1, 4, 3, 1, 2, 5, 4};
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
-  const auto mesh = gman::pointsPolygonsMesh((RtInt)nverts.size(), nverts.data(), verts.data(), dictionary, 1, tokens,
-                                             parms, nullptr);
+  const auto mesh =
+      gman::pointsPolygonsMesh((int)nverts.size(), nverts.data(), verts.data(), dictionary, 1, tokens, parms, nullptr);
   check(mesh.has_value(), "the factory builds a two-face mesh");
   if (!mesh.has_value()) {
     return nullptr;

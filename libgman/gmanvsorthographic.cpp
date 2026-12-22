@@ -34,7 +34,7 @@
 
 namespace gman {
 
-VSOrthographic::VSOrthographic(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStruct const& s,
+VSOrthographic::VSOrthographic(int xr, int yr, GMANOptions::ScreenWindowStruct const& s,
                                const GMANMatrix4& worldToCamera, RtFloat nearDist, RtFloat farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjOrtho(nearDist, farDist);

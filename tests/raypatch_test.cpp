@@ -67,7 +67,7 @@ using Matrix4 = std::array<std::array<double, 4>, 4>;
 
 struct BasisDef {
   Matrix4 matrix;
-  RtInt step;
+  int step;
 };
 
 BasisDef const kBezier = {{{{-1, 3, -3, 1}, {3, -6, 3, 0}, {-3, 3, 0, 0}, {1, 0, 0, 0}}}, 3};
@@ -92,8 +92,8 @@ struct SurfaceDef {
   bool bicubic = false;
   BasisDef uBasis = kBezier;
   BasisDef vBasis = kBezier;
-  RtInt nu = 0;
-  RtInt nv = 0;
+  int nu = 0;
+  int nv = 0;
   bool uPeriodic = false;
   bool vPeriodic = false;
   std::vector<RtFloat> p;
@@ -104,16 +104,16 @@ double cubicWeight(Matrix4 const& m, double t, std::size_t k) {
 }
 
 struct Cell {
-  RtInt start;
+  int start;
   double local;
 };
 
-Cell cellOf(double t, RtInt patches) {
-  const auto start = std::clamp((RtInt)std::floor(t * patches), 0, patches - 1);
+Cell cellOf(double t, int patches) {
+  const auto start = std::clamp((int)std::floor(t * patches), 0, patches - 1);
   return {start, t * patches - start};
 }
 
-Vec3 controlPoint(SurfaceDef const& s, RtInt i, RtInt j) {
+Vec3 controlPoint(SurfaceDef const& s, int i, int j) {
   const auto base = 3 * ((std::size_t)(i % s.nu) + (std::size_t)s.nu * (std::size_t)(j % s.nv));
   return {s.p[base], s.p[base + 1], s.p[base + 2]};
 }
@@ -139,7 +139,7 @@ Vec3 evaluate(SurfaceDef const& s, double u, double v) {
     for (auto j = std::size_t{0}; j < 4; ++j) {
       for (auto i = std::size_t{0}; i < 4; ++i) {
         const auto weight = cubicWeight(s.uBasis.matrix, uCell.local, i) * cubicWeight(s.vBasis.matrix, vCell.local, j);
-        add(weight, controlPoint(s, uCell.start * s.uBasis.step + (RtInt)i, vCell.start * s.vBasis.step + (RtInt)j));
+        add(weight, controlPoint(s, uCell.start * s.uBasis.step + (int)i, vCell.start * s.vBasis.step + (int)j));
       }
     }
     return result;
@@ -205,9 +205,9 @@ struct Param {
 };
 
 struct Counts {
-  RtInt vertex;
-  RtInt varying;
-  RtInt uniform;
+  int vertex;
+  int varying;
+  int uniform;
 };
 
 GMANParameterList makeList(std::vector<Param>& params, Counts counts) {
@@ -218,7 +218,7 @@ GMANParameterList makeList(std::vector<Param>& params, Counts counts) {
     tokens.push_back(param.token);
     data.push_back((RtPointer)param.values.data());
   }
-  return GMANParameterList(dictionary, (RtInt)params.size(), tokens.data(), data.data(), counts.vertex, counts.varying,
+  return GMANParameterList(dictionary, (int)params.size(), tokens.data(), data.data(), counts.vertex, counts.varying,
                            counts.uniform);
 }
 
@@ -236,7 +236,7 @@ struct Request {
     primitive = factory.getRSPatch((RtToken)type, pl, options, attr, transform);
   }
 
-  void patchMesh(char const* type, RtInt nu, bool uPeriodic, RtInt nv, bool vPeriodic, std::vector<Param> params,
+  void patchMesh(char const* type, int nu, bool uPeriodic, int nv, bool vPeriodic, std::vector<Param> params,
                  Counts counts) {
     const auto pl = makeList(params, counts);
     primitive = factory.getRSPatchMesh((RtToken)type, nu, uPeriodic ? RI_PERIODIC : RI_NONPERIODIC, nv,
@@ -347,11 +347,11 @@ SurfaceDef bicubicPatchDef(std::vector<RtFloat> p, BasisDef const& u, BasisDef c
   return s;
 }
 
-constexpr RtInt kGrid = gman::kParametricDiceCount;
+constexpr int kGrid = gman::kParametricDiceCount;
 constexpr std::size_t kTriangles = 2 * (std::size_t)kGrid * (std::size_t)kGrid;
 constexpr std::size_t kLines = (std::size_t)kGrid + 1;
 
-double gridU(RtInt i) { return i / (double)kGrid; }
+double gridU(int i) { return i / (double)kGrid; }
 
 bool hitTexCoordNear(GMANRayPolygonMesh const& mesh, Vec3 const& target, Vec3 const& origin, double s, double t) {
   auto hit = GMANHit();
@@ -365,7 +365,7 @@ double bilerp(double u, double v, double c00, double c10, double c01, double c11
   return (1 - u) * (1 - v) * c00 + u * (1 - v) * c10 + (1 - u) * v * c01 + u * v * c11;
 }
 
-SurfaceDef flatMeshDef(RtInt nu, RtInt nv) {
+SurfaceDef flatMeshDef(int nu, int nv) {
   auto s = SurfaceDef();
   s.nu = nu;
   s.nv = nv;
@@ -441,8 +441,7 @@ void testBicubicPatchBases() {
     const auto stats = analyze(*mesh);
     check(stats.vertices.size() == kLines * kLines, label + "17 x 17 distinct vertices");
     const auto tolerance = 1e-5 * extentOf(s.p);
-    const auto samples =
-        std::array<std::pair<RtInt, RtInt>, 5>{{{0, 0}, {kGrid, 0}, {0, kGrid}, {kGrid, kGrid}, {6, 10}}};
+    const auto samples = std::array<std::pair<int, int>, 5>{{{0, 0}, {kGrid, 0}, {0, kGrid}, {kGrid, kGrid}, {6, 10}}};
     auto onSurface = true;
     for (auto const& sample : samples) {
       onSurface = onSurface && hasVertexNear(stats, evaluate(s, gridU(sample.first), gridU(sample.second)), tolerance);
@@ -546,7 +545,7 @@ SurfaceDef torusDef() {
   return s;
 }
 
-bool seamRaysHit(GMANRayPolygonMesh const& mesh, SurfaceDef const& s, std::initializer_list<RtInt> rows) {
+bool seamRaysHit(GMANRayPolygonMesh const& mesh, SurfaceDef const& s, std::initializer_list<int> rows) {
   auto allHit = true;
   for (auto j : rows) {
     for (auto u : {0.0, 0.004, 0.996}) {
@@ -743,7 +742,7 @@ void testPatchTexCoords() {
       continue;
     }
     auto allMatch = true;
-    for (auto const& g : std::array<std::pair<RtInt, RtInt>, 3>{{{4, 12}, {8, 8}, {13, 3}}}) {
+    for (auto const& g : std::array<std::pair<int, int>, 3>{{{4, 12}, {8, 8}, {13, 3}}}) {
       const auto u = gridU(g.first);
       const auto v = gridU(g.second);
       const auto target = evaluate(flat, u, v);
@@ -851,7 +850,7 @@ void testVaryingMeshTexCoords() {
   check(tubeMesh != nullptr, "periodic bicubic PatchMesh with varying \"st\": a triangle mesh");
   if (tubeMesh != nullptr) {
     auto blended = true;
-    for (auto const& g : std::array<std::pair<RtInt, RtInt>, 3>{{{5, 6}, {10, 9}, {14, 3}}}) {
+    for (auto const& g : std::array<std::pair<int, int>, 3>{{{5, 6}, {10, 9}, {14, 3}}}) {
       const auto u = gridU(g.first);
       const auto v = gridU(g.second);
       const auto local = u * 4 - std::floor(u * 4);
@@ -888,7 +887,7 @@ void testVaryingMeshTexCoords() {
       continue;
     }
     auto overridden = true;
-    for (auto const& g : std::array<std::pair<RtInt, RtInt>, 3>{{{4, 4}, {12, 12}, {9, 5}}}) {
+    for (auto const& g : std::array<std::pair<int, int>, 3>{{{4, 4}, {12, 12}, {9, 5}}}) {
       const auto u = gridU(g.first);
       const auto v = gridU(g.second);
       const auto first = std::size_t(u < 0.5 ? 0 : 1);

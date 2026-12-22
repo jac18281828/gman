@@ -83,7 +83,7 @@ namespace {
 
 // The severity of the RIE_MATH report for a Rotate axis with no direction and for a Skew axis with no direction or
 // parallel to the other Skew axis. The request is ignored.
-constexpr RtInt kDegenerateAxisSeverity = RIE_ERROR;
+constexpr int kDegenerateAxisSeverity = RIE_ERROR;
 
 // Option "render" "string indirect" ["<name>"]'s declaration token, type
 // included: RiOptionV matches it literally, so a scene without it
@@ -147,7 +147,7 @@ std::optional<GMANMatrix4> skewOrNone(RtFloat angle, GMANVector const& a, GMANVe
 // Scans an Option's (token, parm) pairs for the exact declaration token
 // and, on a match, wraps that one pair in a GMANParameterList. Returns
 // false and does not modify matched when the token is absent.
-bool matchOptionToken(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[], char const* token,
+bool matchOptionToken(GMANDictionary& dictionary, int n, RtToken tokens[], RtPointer parms[], char const* token,
                       GMANParameterList& matched) {
   for (auto i = 0; i < n; ++i) {
     if (std::string(tokens[i]) == token) {
@@ -160,8 +160,7 @@ bool matchOptionToken(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtP
 
 // Option "render" "string indirect" ["<name>"]: stores the name, ignoring
 // a parameter list lacking that exact token.
-void handleRenderOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
-                        GMANOptions& options) {
+void handleRenderOption(GMANDictionary& dictionary, int n, RtToken tokens[], RtPointer parms[], GMANOptions& options) {
   auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kIndirectPassToken, p)) {
     return;
@@ -175,7 +174,7 @@ void handleRenderOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], R
 // Option "radiosity" "float elementsize" ["<size>"]: stores a finite,
 // positive size; a value failing that test logs one warning and changes
 // nothing.
-void handleRadiosityOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
+void handleRadiosityOption(GMANDictionary& dictionary, int n, RtToken tokens[], RtPointer parms[],
                            GMANOptions& options) {
   auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kElementSizeToken, p)) {
@@ -195,13 +194,13 @@ void handleRadiosityOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[]
 // Option "pathtracer" "integer samples" ["<n>"]: stores a count of at least
 // 1; a lower value logs one warning naming samples and the value and
 // changes nothing.
-void handlePathtracerOption(GMANDictionary& dictionary, RtInt n, RtToken tokens[], RtPointer parms[],
+void handlePathtracerOption(GMANDictionary& dictionary, int n, RtToken tokens[], RtPointer parms[],
                             GMANOptions& options) {
   auto p = GMANParameterList();
   if (!matchOptionToken(dictionary, n, tokens, parms, kSamplesToken, p)) {
     return;
   }
-  auto const* const value = (RtInt const*)p.getPointer(dictionary.getTokenId(kSamplesToken));
+  auto const* const value = (int const*)p.getPointer(dictionary.getTokenId(kSamplesToken));
   if (value == nullptr) {
     return;
   }
@@ -252,8 +251,8 @@ GMANOptions::NamedOptionValue copyOptionValue(GMANDictionary& dictionary, GMANTo
     return strings;
   }
   case GMANTokenEntry::INTEGER: {
-    auto const* const source = static_cast<RtInt const*>(parm);
-    return std::vector<RtInt>(source, source + count);
+    auto const* const source = static_cast<int const*>(parm);
+    return std::vector<int>(source, source + count);
   }
   default: {
     auto const* const source = static_cast<RtFloat const*>(parm);
@@ -265,7 +264,7 @@ GMANOptions::NamedOptionValue copyOptionValue(GMANDictionary& dictionary, GMANTo
 // Stores every (token, parm) pair under the Option name except the pairs the
 // typed handlers process. A pair whose token the dictionary cannot resolve,
 // or whose value is null, is dropped without a report.
-void storeNamedOptions(GMANDictionary& dictionary, std::string const& option, RtInt n, RtToken tokens[],
+void storeNamedOptions(GMANDictionary& dictionary, std::string const& option, int n, RtToken tokens[],
                        RtPointer parms[], GMANOptions& options) {
   for (auto i = 0; i < n; ++i) {
     if (parms[i] == nullptr) {
@@ -320,7 +319,7 @@ std::optional<GMANOutput::DisplayMode> displayModeNamed(std::string const& token
 // count clamped into [0, INT_MAX]: a count too large for RtInt reaches the
 // parameter list as INT_MAX, which its sizing rejects when a parameter
 // depends on it.
-RtInt saturatedCount(std::int64_t count) { return static_cast<RtInt>(std::clamp<std::int64_t>(count, 0, INT_MAX)); }
+int saturatedCount(std::int64_t count) { return static_cast<int>(std::clamp<std::int64_t>(count, 0, INT_MAX)); }
 
 std::string filterName(RtFilterFunc filter) {
   if (filter == RiBoxFilter) {
@@ -794,7 +793,7 @@ RtVoid GMANRenderManImpl::RiColorSamples(RtInt n, RtFloat nRGB[], RtFloat RGBn[]
   }
   getOptions().setColorSamples(n, nRGB, RGBn);
 }
-RtInt GMANRenderManImpl::colorSampleCount() const { return getOptions().getColorSamples().getNumber(); }
+int GMANRenderManImpl::colorSampleCount() const { return getOptions().getColorSamples().getNumber(); }
 RtVoid GMANRenderManImpl::RiRelativeDetail(RtFloat relativedetail) {
   if (!allowed(cmdRelativeDetail)) {
     return;
@@ -1474,11 +1473,11 @@ namespace {
 // axis has a separate, full warning literal, so the text a violation prints
 // always names the axis that failed. Only the test itself is common to both
 // axes.
-bool nuPatchOrderValid(RtInt n, RtInt order) { return order >= 1 && n >= order; }
+bool nuPatchOrderValid(int n, int order) { return order >= 1 && n >= order; }
 
 // Index of the first knot less than its predecessor, or -1 when the
 // length-(n+order) array is non-decreasing throughout.
-RtInt firstDecreasingKnot(RtInt n, RtInt order, RtFloat const* knot) {
+int firstDecreasingKnot(int n, int order, RtFloat const* knot) {
   for (auto i = 1; i < n + order; i++) {
     if (knot[i] < knot[i - 1]) {
       return i;
@@ -1488,8 +1487,8 @@ RtInt firstDecreasingKnot(RtInt n, RtInt order, RtFloat const* knot) {
 }
 
 bool nuPatchRangeNonEmpty(RtFloat min, RtFloat max) { return min < max; }
-bool nuPatchRangeAboveFloor(RtFloat min, RtFloat const* knot, RtInt order) { return min >= knot[order - 1]; }
-bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, RtInt n) { return max <= knot[n]; }
+bool nuPatchRangeAboveFloor(RtFloat min, RtFloat const* knot, int order) { return min >= knot[order - 1]; }
+bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, int n) { return max <= knot[n]; }
 
 // RiSpec 3.2's RiNuPatch rules, checked once before the parameter list is
 // built: order positive and no greater than its point count, non-decreasing
@@ -1500,7 +1499,7 @@ bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, RtInt n) { retur
 // The first violated rule determines the one warning, so the sequence below
 // (order, overflow, knots, range, each axis checked in turn) is part of the
 // contract and may not be reordered.
-bool validateNuPatch(RtInt nu, RtInt uorder, RtFloat const* uknot, RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
+bool validateNuPatch(int nu, int uorder, RtFloat const* uknot, RtFloat umin, RtFloat umax, int nv, int vorder,
                      RtFloat const* vknot, RtFloat vmin, RtFloat vmax) {
   if (!nuPatchOrderValid(nu, uorder)) {
     warning("NuPatch: nu={} uorder={} violates nu >= uorder >= 1; "

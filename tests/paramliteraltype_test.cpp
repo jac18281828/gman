@@ -45,7 +45,7 @@
 namespace {
 
 struct SurfaceCall {
-  RtInt n;
+  int n;
   std::vector<std::string> tokens;
 };
 

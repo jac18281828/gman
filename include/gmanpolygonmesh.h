@@ -42,16 +42,16 @@ class GMANPolygonMesh;
 // libgman and not GMAN_EXPORT: an embedder linking against the release
 // library fails to link a call to any of the four.
 namespace gman {
-std::optional<GMANPolygonMesh> polygonMesh(RtInt nverts, GMANDictionary& dictionary, RtInt n, RtToken tokens[],
-                                           RtPointer parms[], RtInt const* counts);
-std::optional<GMANPolygonMesh> generalPolygonMesh(RtInt nloops, RtInt const nverts[], GMANDictionary& dictionary,
-                                                  RtInt n, RtToken tokens[], RtPointer parms[], RtInt const* counts);
-std::optional<GMANPolygonMesh> pointsPolygonsMesh(RtInt npolys, RtInt const nverts[], RtInt const verts[],
-                                                  GMANDictionary& dictionary, RtInt n, RtToken tokens[],
-                                                  RtPointer parms[], RtInt const* counts);
-std::optional<GMANPolygonMesh> pointsGeneralPolygonsMesh(RtInt npolys, RtInt const nloops[], RtInt const nverts[],
-                                                         RtInt const verts[], GMANDictionary& dictionary, RtInt n,
-                                                         RtToken tokens[], RtPointer parms[], RtInt const* counts);
+std::optional<GMANPolygonMesh> polygonMesh(int nverts, GMANDictionary& dictionary, int n, RtToken tokens[],
+                                           RtPointer parms[], int const* counts);
+std::optional<GMANPolygonMesh> generalPolygonMesh(int nloops, int const nverts[], GMANDictionary& dictionary, int n,
+                                                  RtToken tokens[], RtPointer parms[], int const* counts);
+std::optional<GMANPolygonMesh> pointsPolygonsMesh(int npolys, int const nverts[], int const verts[],
+                                                  GMANDictionary& dictionary, int n, RtToken tokens[],
+                                                  RtPointer parms[], int const* counts);
+std::optional<GMANPolygonMesh> pointsGeneralPolygonsMesh(int npolys, int const nloops[], int const nverts[],
+                                                         int const verts[], GMANDictionary& dictionary, int n,
+                                                         RtToken tokens[], RtPointer parms[], int const* counts);
 } // namespace gman
 
 // The four polygon requests -- Polygon, GeneralPolygon, PointsPolygons and
@@ -71,31 +71,30 @@ public:
   // Face i's own loops, i < faceCount(): one entry per loop, that loop's
   // point count. Loop 0 is the outer ring; any later loop is a hole. At
   // least one entry.
-  std::span<RtInt const> face(std::size_t i) const;
+  std::span<int const> face(std::size_t i) const;
 
   // Loop j of face i, j < face(i).size(): face(i)[j] point indices, each
   // into points().
-  std::span<RtInt const> loop(std::size_t i, std::size_t j) const;
+  std::span<int const> loop(std::size_t i, std::size_t j) const;
 
   // The parameter list the factory built: vertex, varying, uniform and
   // facevarying lookups on RISpec's own indexing for this mesh's request.
   GMANParameterList const& parameters() const;
 
 private:
-  friend std::optional<GMANPolygonMesh> gman::polygonMesh(RtInt nverts, GMANDictionary& dictionary, RtInt n,
-                                                          RtToken tokens[], RtPointer parms[], RtInt const* counts);
-  friend std::optional<GMANPolygonMesh> gman::generalPolygonMesh(RtInt nloops, RtInt const nverts[],
-                                                                 GMANDictionary& dictionary, RtInt n, RtToken tokens[],
-                                                                 RtPointer parms[], RtInt const* counts);
-  friend std::optional<GMANPolygonMesh> gman::pointsPolygonsMesh(RtInt npolys, RtInt const nverts[],
-                                                                 RtInt const verts[], GMANDictionary& dictionary,
-                                                                 RtInt n, RtToken tokens[], RtPointer parms[],
-                                                                 RtInt const* counts);
-  friend std::optional<GMANPolygonMesh> gman::pointsGeneralPolygonsMesh(RtInt npolys, RtInt const nloops[],
-                                                                        RtInt const nverts[], RtInt const verts[],
-                                                                        GMANDictionary& dictionary, RtInt n,
+  friend std::optional<GMANPolygonMesh> gman::polygonMesh(int nverts, GMANDictionary& dictionary, int n,
+                                                          RtToken tokens[], RtPointer parms[], int const* counts);
+  friend std::optional<GMANPolygonMesh> gman::generalPolygonMesh(int nloops, int const nverts[],
+                                                                 GMANDictionary& dictionary, int n, RtToken tokens[],
+                                                                 RtPointer parms[], int const* counts);
+  friend std::optional<GMANPolygonMesh> gman::pointsPolygonsMesh(int npolys, int const nverts[], int const verts[],
+                                                                 GMANDictionary& dictionary, int n, RtToken tokens[],
+                                                                 RtPointer parms[], int const* counts);
+  friend std::optional<GMANPolygonMesh> gman::pointsGeneralPolygonsMesh(int npolys, int const nloops[],
+                                                                        int const nverts[], int const verts[],
+                                                                        GMANDictionary& dictionary, int n,
                                                                         RtToken tokens[], RtPointer parms[],
-                                                                        RtInt const* counts);
+                                                                        int const* counts);
 
   // parameterList is the parameter list the factory built; pointCount is
   // the number of points its "P" holds. faceLoopCounts holds every face's
@@ -105,13 +104,13 @@ private:
   // indices, concatenated in the same (face, loop) order; loopOffsets,
   // indexed the same way as faceLoopCounts, marks where each loop's own
   // run starts in loopIndices, the last entry its total length.
-  GMANPolygonMesh(GMANParameterList parameterList, std::size_t pointCount, std::vector<RtInt> faceLoopCounts,
-                  std::vector<std::size_t> faceOffsets, std::vector<RtInt> loopIndices);
+  GMANPolygonMesh(GMANParameterList parameterList, std::size_t pointCount, std::vector<int> faceLoopCounts,
+                  std::vector<std::size_t> faceOffsets, std::vector<int> loopIndices);
 
   GMANParameterList parameterList;
   std::size_t pointCount;
-  std::vector<RtInt> faceLoopCounts;
+  std::vector<int> faceLoopCounts;
   std::vector<std::size_t> faceOffsets;
-  std::vector<RtInt> loopIndices;
+  std::vector<int> loopIndices;
   std::vector<std::size_t> loopOffsets;
 };

@@ -72,8 +72,8 @@
 namespace {
 
 struct FrameSize {
-  RtInt width;
-  RtInt height;
+  int width;
+  int height;
 };
 
 constexpr FrameSize kDirectSize{32, 24};
@@ -82,9 +82,9 @@ constexpr FrameSize kBoxSize{24, 24};
 constexpr RtFloat kDirectPixelSamples = 2.0f;
 constexpr RtFloat kSinglePixelSample = 1.0f;
 
-constexpr RtInt kSerialWorkers = 1;
-constexpr RtInt kThreeWorkers = 3;
-constexpr RtInt kParallelWorkers = 8;
+constexpr int kSerialWorkers = 1;
+constexpr int kThreeWorkers = 3;
+constexpr int kParallelWorkers = 8;
 
 GMANColor const kBackground(0.2f, 0.4f, 0.6f);
 constexpr RtFloat kHalfOpacity = 0.5f;
@@ -139,7 +139,7 @@ std::array<std::array<GMANPoint, 4>, 4> const kBoxGrey = {{
 }};
 
 constexpr FrameSize kEmitterSize{32, 24};
-constexpr RtInt kEmitterSamples = 4;
+constexpr int kEmitterSamples = 4;
 constexpr RtFloat kEmitterRadianceValue = 40.0f;
 constexpr RtFloat kEmitterDark = 0.0f;
 constexpr RtFloat kEmitterFacesWall = 180.0f;
@@ -168,7 +168,7 @@ GMANParameterList floatParams(std::vector<RtToken> const& tokens, std::vector<Rt
   for (auto& value : values) {
     parms.push_back(&value);
   }
-  return GMANParameterList(dictionary, static_cast<RtInt>(names.size()), names.data(), parms.data());
+  return GMANParameterList(dictionary, static_cast<int>(names.size()), names.data(), parms.data());
 }
 
 GMANParameterList matteParams(RtFloat ka, RtFloat kd) { return floatParams({RI_KA, RI_KD}, {ka, kd}); }
@@ -228,7 +228,7 @@ struct TracedScene {
     builder.add(std::move(sphere));
   }
 
-  void render(RtInt workers) {
+  void render(int workers) {
     renderer.setWorkers(workers);
     const auto attributes = GMANAttributes();
     if (!world) {
@@ -297,7 +297,7 @@ struct EmitterScene : TracedScene {
       : TracedScene(kEmitterSize, kDirectPixelSamples, kDirectFov, kDirectNear, kDirectFar, kDirectLight,
                     pointIntensity),
         emitted(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector()), pointLit(pointLit) {
-    options.setNamedOption("raytracer", "lightsamples", std::vector<RtInt>{kEmitterSamples});
+    options.setNamedOption("raytracer", "lightsamples", std::vector<int>{kEmitterSamples});
   }
 
   gman::Appearance surface(std::shared_ptr<GMANSurfaceShader const> shader, GMANColor const& color) const {
@@ -354,7 +354,7 @@ std::unique_ptr<EmitterScene> viewedEmitterScene(GMANColor const& radiance, bool
 struct Snapshot {
   static constexpr std::size_t kChannels = 7;
   std::vector<std::array<RtFloat, kChannels>> pixels;
-  std::vector<RtInt> workers;
+  std::vector<int> workers;
 };
 
 Snapshot snapshotOf(TracedScene const& scene, FrameSize const& size) {
@@ -371,7 +371,7 @@ Snapshot snapshotOf(TracedScene const& scene, FrameSize const& size) {
   return snapshot;
 }
 
-Snapshot renderAt(TracedScene& scene, FrameSize const& size, RtInt workers) {
+Snapshot renderAt(TracedScene& scene, FrameSize const& size, int workers) {
   scene.render(workers);
   return snapshotOf(scene, size);
 }
@@ -400,7 +400,7 @@ std::size_t relitPixels(Snapshot const& a, Snapshot const& b) {
   return relit;
 }
 
-bool everyWorkerIdIs(std::vector<RtInt> const& workers, RtInt expected) {
+bool everyWorkerIdIs(std::vector<int> const& workers, int expected) {
   for (auto worker : workers) {
     if (worker != expected) {
       return false;
@@ -409,7 +409,7 @@ bool everyWorkerIdIs(std::vector<RtInt> const& workers, RtInt expected) {
   return true;
 }
 
-bool workerIdsInRange(std::vector<RtInt> const& workers, RtInt count) {
+bool workerIdsInRange(std::vector<int> const& workers, int count) {
   for (auto worker : workers) {
     if (worker < 0 || worker >= count) {
       return false;
@@ -418,11 +418,11 @@ bool workerIdsInRange(std::vector<RtInt> const& workers, RtInt count) {
   return true;
 }
 
-std::set<RtInt> distinctWorkerIds(std::vector<RtInt> const& workers) {
-  return std::set<RtInt>(workers.begin(), workers.end());
+std::set<int> distinctWorkerIds(std::vector<int> const& workers) {
+  return std::set<int>(workers.begin(), workers.end());
 }
 
-std::string idList(std::set<RtInt> const& ids) {
+std::string idList(std::set<int> const& ids) {
   auto list = std::string();
   for (auto id : ids) {
     list += (list.empty() ? "" : ",") + std::to_string(id);
@@ -430,7 +430,7 @@ std::string idList(std::set<RtInt> const& ids) {
   return "{" + list + "}";
 }
 
-void checkWorkerIds(Snapshot const& snapshot, FrameSize const& size, RtInt workers, std::string const& scene) {
+void checkWorkerIds(Snapshot const& snapshot, FrameSize const& size, int workers, std::string const& scene) {
   const auto label = "B: the " + scene + " scene at " + std::to_string(workers) + " workers";
   check(snapshot.workers.size() == static_cast<std::size_t>(size.height), label + " reports one worker id per row");
   if (workers == kSerialWorkers) {
@@ -441,7 +441,7 @@ void checkWorkerIds(Snapshot const& snapshot, FrameSize const& size, RtInt worke
   std::printf("note: %s ran rows on workers %s\n", label.c_str(), idList(distinctWorkerIds(snapshot.workers)).c_str());
 }
 
-void checkMatchesSerial(Snapshot const& serial, Snapshot const& other, RtInt workers, std::string const& scene) {
+void checkMatchesSerial(Snapshot const& serial, Snapshot const& other, int workers, std::string const& scene) {
   const auto differing = differingPixels(serial, other);
   check(differing == 0, "A: colour, alpha and depth of the " + scene + " scene match between 1 and " +
                             std::to_string(workers) + " workers (" + std::to_string(differing) + " of " +

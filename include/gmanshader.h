@@ -35,7 +35,7 @@ struct GMANShaderParamInfo {
   char* name;
   GMANTokenEntry::TokenClass cls;
   GMANTokenEntry::TokenType type;
-  RtInt quantity;
+  int quantity;
   union {
     RtFloat* f;
     int* i;

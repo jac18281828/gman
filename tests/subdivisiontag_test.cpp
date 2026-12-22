@@ -39,8 +39,8 @@ class TestSubdivisionMesh : public GMANSubdivisionMesh {
 public:
   using GMANSubdivisionMesh::GMANSubdivisionMesh;
 
-  RtInt tagCount() const { return ntags; }
-  GMANSubdivisionTag const& tagAt(RtInt i) const { return tags[i]; }
+  int tagCount() const { return ntags; }
+  GMANSubdivisionTag const& tagAt(int i) const { return tags[i]; }
 };
 
 void checkTags(TestSubdivisionMesh const& mesh, std::string const& label) {
@@ -48,7 +48,7 @@ void checkTags(TestSubdivisionMesh const& mesh, std::string const& label) {
 
   auto const& crease = mesh.tagAt(0);
   check(std::string(crease.name()) == "crease", label + ": tag 0 name round-trips");
-  const auto expectedCreaseInt = std::vector<RtInt>{2, 5};
+  const auto expectedCreaseInt = std::vector<int>{2, 5};
   const auto expectedCreaseFloat = std::vector<RtFloat>{1.5f, 2.5f, 3.5f};
   check(crease.intArgs() == expectedCreaseInt, label + ": tag 0 int args round-trip");
   check(crease.floatArgs() == expectedCreaseFloat, label + ": tag 0 float args round-trip");
@@ -63,11 +63,11 @@ void checkTags(TestSubdivisionMesh const& mesh, std::string const& label) {
 } // namespace
 
 int main() {
-  RtInt nverts[] = {4};
-  RtInt verts[] = {0, 1, 2, 3};
+  int nverts[] = {4};
+  int verts[] = {0, 1, 2, 3};
   RtToken tags[] = {"crease", "hole"};
-  RtInt numargs[] = {2, 3, 0, 2};
-  RtInt iargs[] = {2, 5};
+  int numargs[] = {2, 3, 0, 2};
+  int iargs[] = {2, 5};
   RtFloat fargs[] = {1.5f, 2.5f, 3.5f, 10.25f, -3.75f};
   auto pl = GMANParameterList();
 

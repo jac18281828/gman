@@ -34,14 +34,14 @@
 // **************************************************************
 // ******* ******* ******* PRINTING TOOLS ******* ******* *******
 // **************************************************************
-void GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vertex, RtInt varying, RtInt uniform) {
-  for (auto i = RtInt{0}; i < n; i++) {
+void GMANASCII::printPL(int n, RtToken tokens[], RtPointer parms[], int vertex, int varying, int uniform) {
+  for (auto i = int{0}; i < n; i++) {
     out << " \"" << std::string(tokens[i]) << "\"";
     out << " [";
     auto id = dictionary.getTokenId(std::string(tokens[i]));
     auto tt = dictionary.getType(id);
 
-    for (auto j = RtInt{0}; j < (dictionary.allocSize(id, vertex, varying, uniform)); j++) {
+    for (auto j = int{0}; j < (dictionary.allocSize(id, vertex, varying, uniform)); j++) {
       switch (tt) {
       case GMANTokenEntry::FLOAT:
       case GMANTokenEntry::POINT:
@@ -60,7 +60,7 @@ void GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vert
         break;
       }
       case GMANTokenEntry::INTEGER: {
-        auto* nt = static_cast<RtInt*>(parms[i]);
+        auto* nt = static_cast<int*>(parms[i]);
         out << " " << nt[j];
         break;
       }
@@ -74,17 +74,17 @@ void GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vert
 void GMANASCII::printToken(RtToken t) { out << " \"" << std::string(t) << "\""; }
 void GMANASCII::printCharP(const char* c) { out << " \"" << std::string(c) << "\""; }
 
-void GMANASCII::printArray(RtInt n, RtInt* p) {
+void GMANASCII::printArray(int n, int* p) {
   out << " [";
-  for (auto i = RtInt{0}; i < n; i++) {
+  for (auto i = int{0}; i < n; i++) {
     out << " " << p[i];
   }
   out << " ]";
 }
 
-void GMANASCII::printArray(RtInt n, RtFloat* p) {
+void GMANASCII::printArray(int n, RtFloat* p) {
   out << " [";
-  for (auto i = RtInt{0}; i < n; i++) {
+  for (auto i = int{0}; i < n; i++) {
     out << " " << p[i];
   }
   out << " ]";

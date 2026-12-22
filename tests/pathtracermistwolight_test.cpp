@@ -77,8 +77,8 @@ constexpr RtFloat kSphere2CentreZ = 10.0f;
 // half would dilute it with pixels the mistake barely touches.
 constexpr double kNearSphere2XBound = -5.0;
 
-constexpr RtInt kFloorRes = 20;
-constexpr RtInt kFloorSamples = 1024;
+constexpr int kFloorRes = 20;
+constexpr int kFloorSamples = 1024;
 constexpr std::size_t kMinMeasuredPixels = 100;
 constexpr double kResidualFloor = 1e-4;
 

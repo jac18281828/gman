@@ -68,10 +68,10 @@
 
 namespace {
 
-constexpr RtInt kGridLines = gman::kParametricDiceCount + 1;
+constexpr int kGridLines = gman::kParametricDiceCount + 1;
 
 std::vector<GMANColor> outerLoopColors(gman::PolygonColors const& colors, std::size_t face,
-                                       std::vector<RtInt> const& outerLoop) {
+                                       std::vector<int> const& outerLoop) {
   auto gathered = std::vector<GMANColor>();
   gathered.reserve(outerLoop.size());
   for (auto const pointIndex : outerLoop) {
@@ -90,7 +90,7 @@ std::vector<GMANColor> outerLoopColors(gman::PolygonColors const& colors, std::s
 // Rejects a degenerate outer loop exactly as the z-buffer's buildFace does; a
 // hole needs no texCoords, normals or colours, so only the outer loop's are
 // gathered.
-bool buildMeshFace(std::vector<std::vector<RtInt>> const& loopVerts, std::size_t face, RtFloat const* p,
+bool buildMeshFace(std::vector<std::vector<int>> const& loopVerts, std::size_t face, RtFloat const* p,
                    std::vector<std::pair<RtFloat, RtFloat>> const& pointTexCoords,
                    std::vector<GMANVector> const& pointNormals, gman::PolygonColors const& pointCs,
                    gman::PolygonColors const& pointOs, GMANTransform const& t,
@@ -143,14 +143,14 @@ struct Wrap {
 };
 
 struct MeshAxis {
-  RtInt patches;
+  int patches;
   bool periodic;
-  RtInt corners() const { return periodic ? patches : patches + 1; }
+  int corners() const { return periodic ? patches : patches + 1; }
 };
 
 struct MeshCell {
-  RtInt first;
-  RtInt second;
+  int first;
+  int second;
   double local;
 };
 
@@ -171,9 +171,9 @@ TexCoord cornerTexCoord(GMANTextureCoordinates const& c, double u, double v) {
   return {bilerp(u, v, c.s1, c.s2, c.s3, c.s4), bilerp(u, v, c.t1, c.t2, c.t3, c.t4)};
 }
 
-RtInt bilinearPatchCount(RtInt n, bool periodic) { return periodic ? n : n - 1; }
+int bilinearPatchCount(int n, bool periodic) { return periodic ? n : n - 1; }
 
-RtInt bicubicPatchCount(RtInt n, bool periodic, RtInt step) {
+int bicubicPatchCount(int n, bool periodic, int step) {
   if (periodic) {
     return n / step;
   }
@@ -181,7 +181,7 @@ RtInt bicubicPatchCount(RtInt n, bool periodic, RtInt step) {
 }
 
 MeshCell locate(MeshAxis const& axis, double parameter) {
-  const auto start = std::clamp((RtInt)std::floor(parameter * axis.patches), 0, axis.patches - 1);
+  const auto start = std::clamp((int)std::floor(parameter * axis.patches), 0, axis.patches - 1);
   auto next = start + 1;
   if (next >= axis.corners()) {
     next -= axis.corners();
@@ -333,7 +333,7 @@ std::unique_ptr<GMANRayPolygonMesh> tessellate(std::string_view request, GMANPar
   if (!grid) {
     return nullptr;
   }
-  auto const vertexAt = [&](RtInt i, RtInt j) -> GridVertex const& {
+  auto const vertexAt = [&](int i, int j) -> GridVertex const& {
     return (*grid)[(std::size_t)i * (std::size_t)kGridLines + (std::size_t)j];
   };
 
@@ -406,7 +406,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPolygonMesh(GMANPolygon
   auto faces = std::vector<std::unique_ptr<GMANRayPolygon>>();
   for (auto i = std::size_t{0}; i < mesh.faceCount(); i++) {
     const auto faceLoops = mesh.face(i);
-    auto loopVerts = std::vector<std::vector<RtInt>>(faceLoops.size());
+    auto loopVerts = std::vector<std::vector<int>>(faceLoops.size());
     for (auto li = std::size_t{0}; li < faceLoops.size(); li++) {
       const auto indices = mesh.loop(i, li);
       loopVerts[li].assign(indices.begin(), indices.end());
@@ -456,7 +456,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatch(RtToken type, GMA
   return mesh;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv,
                                                                    RtToken vwrap, GMANParameterList pl,
                                                                    GMANOptions const& opt, GMANAttributes const& attr,
                                                                    GMANTransform const& t) {
@@ -503,9 +503,9 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSNuPatch(
-    RtInt /*nu*/, RtInt /*uorder*/, RtFloat /*uknot*/[], RtFloat /*umin*/, RtFloat /*umax*/, RtInt /*nv*/,
-    RtInt /*vorder*/, RtFloat /*vknot*/[], RtFloat /*vmin*/, RtFloat /*vmax*/, GMANParameterList /*pl*/,
-    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    int /*nu*/, int /*uorder*/, RtFloat /*uknot*/[], RtFloat /*umin*/, RtFloat /*umax*/, int /*nv*/, int /*vorder*/,
+    RtFloat /*vknot*/[], RtFloat /*vmin*/, RtFloat /*vmax*/, GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
+    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   warningOnce("NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.");
   return nullptr;
 };
@@ -571,33 +571,30 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(RtFloat majrad, R
   return torus;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSBlobby(RtInt /*nleaf*/, RtInt /*ncode*/, RtInt /*code*/[],
-                                                                RtInt /*nflt*/, RtFloat /*flt*/[], RtInt /*nstr*/,
-                                                                RtToken /*str*/[], GMANParameterList /*pl*/,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSBlobby(
+    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, RtFloat /*flt*/[], int /*nstr*/, RtToken /*str*/[],
+    GMANParameterList /*pl*/, GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+  return nullptr;
+};
+
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPoints(int /*npoints*/, GMANParameterList /*pl*/,
                                                                 GMANOptions const& /*opt*/,
                                                                 GMANAttributes const& /*attr*/,
                                                                 GMANTransform const& /*t*/) {
   return nullptr;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPoints(RtInt /*npoints*/, GMANParameterList /*pl*/,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCurves(RtToken /*type*/, int /*ncurves*/, int /*nvertices*/[],
+                                                                RtToken /*wrap*/, GMANParameterList /*pl*/,
                                                                 GMANOptions const& /*opt*/,
-                                                                GMANAttributes const& /*attr*/,
-                                                                GMANTransform const& /*t*/) {
-  return nullptr;
-};
-
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCurves(RtToken /*type*/, RtInt /*ncurves*/,
-                                                                RtInt /*nvertices*/[], RtToken /*wrap*/,
-                                                                GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
                                                                 GMANAttributes const& /*attr*/,
                                                                 GMANTransform const& /*t*/) {
   return nullptr;
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSubdivisionMesh(
-    RtToken /*mask*/, RtInt /*nf*/, RtInt /*nverts*/[], RtInt /*verts*/[], RtInt /*ntags*/, RtToken /*tags*/[],
-    RtInt /*numargs*/[], RtInt /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/,
-    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
+    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
+    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };

@@ -81,4 +81,4 @@ void GMANLoadableRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
 GMANPrimitiveFactory* GMANLoadableRenderer::getPrimitiveFactory() { return renderer->getPrimitiveFactory(); }
 
-RtFloat GMANLoadableRenderer::getDepth(RtInt xs, RtInt ys) const { return renderer->getDepth(xs, ys); }
+RtFloat GMANLoadableRenderer::getDepth(int xs, int ys) const { return renderer->getDepth(xs, ys); }

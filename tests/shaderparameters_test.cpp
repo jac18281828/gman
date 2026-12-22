@@ -140,7 +140,7 @@ void checkAbsentName() {
 void checkIntegerArray() {
   GMANDictionary dictionary;
 
-  RtInt n[3] = {4, 5, 6};
+  int n[3] = {4, 5, 6};
   RtToken tokens[1] = {"integer[3] n"};
   RtPointer parms[1] = {n};
   GMANParameterList const pl(dictionary, 1, tokens, parms);

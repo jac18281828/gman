@@ -271,7 +271,7 @@ struct FaceRecord {
   std::array<std::size_t, GMAN_NFACE_VERTS> corners;
   Triple normal;
   Triple color;
-  RtInt sides;
+  int sides;
   std::string orientation;
 
   friend bool operator==(FaceRecord const&, FaceRecord const&) = default;
@@ -575,11 +575,11 @@ class TestBlobby : public GMANBlobby {
 public:
   using GMANBlobby::GMANBlobby;
 
-  RtInt leafCount() const { return nleaf; }
-  RtInt codeCount() const { return ncode; }
-  RtInt floatCount() const { return nfloat; }
-  RtInt stringCount() const { return nstrings; }
-  std::vector<RtInt> const& codes() const { return code; }
+  int leafCount() const { return nleaf; }
+  int codeCount() const { return ncode; }
+  int floatCount() const { return nfloat; }
+  int stringCount() const { return nstrings; }
+  std::vector<int> const& codes() const { return code; }
   std::vector<RtFloat> const& floatValues() const { return floats; }
   std::vector<std::string> const& stringValues() const { return strings; }
 };
@@ -589,15 +589,15 @@ public:
   using GMANSubdivisionMesh::GMANSubdivisionMesh;
 
   RtToken schemeName() const { return scheme; }
-  RtInt faceCount() const { return nfaces; }
-  RtInt tagCount() const { return ntags; }
-  std::vector<RtInt> const& faceSizes() const { return nvertices; }
-  std::vector<RtInt> const& faceVertices() const { return vertices; }
+  int faceCount() const { return nfaces; }
+  int tagCount() const { return ntags; }
+  std::vector<int> const& faceSizes() const { return nvertices; }
+  std::vector<int> const& faceVertices() const { return vertices; }
   std::vector<GMANSubdivisionTag> const& tagList() const { return tags; }
 };
 
 void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
-  const auto expectedCode = std::vector<RtInt>{1001, 0, 1001, 1, 1002, 2, 0, 1};
+  const auto expectedCode = std::vector<int>{1001, 0, 1001, 1, 1002, 2, 0, 1};
   const auto expectedFloats = std::vector<RtFloat>{RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};
   const auto expectedStrings = std::vector<std::string>{"first", "second"};
   check(blobby.leafCount() == 3, label + ": leaf count");
@@ -610,8 +610,8 @@ void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
 }
 
 void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
-  const auto expectedSizes = std::vector<RtInt>{4, 3};
-  const auto expectedVertices = std::vector<RtInt>{0, 1, 2, 3, 3, 2, 4};
+  const auto expectedSizes = std::vector<int>{4, 3};
+  const auto expectedVertices = std::vector<int>{0, 1, 2, 3, 3, 2, 4};
   check(std::string(mesh.schemeName()) == "catmull-clark", label + ": scheme");
   check(mesh.faceCount() == 2, label + ": face count");
   check(mesh.faceSizes() == expectedSizes, label + ": face sizes");
@@ -621,7 +621,7 @@ void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
   if (mesh.tagList().size() != 2) {
     return;
   }
-  const auto expectedCreaseInts = std::vector<RtInt>{2};
+  const auto expectedCreaseInts = std::vector<int>{2};
   const auto expectedCreaseFloats = std::vector<RtFloat>{RtFloat{3.5}};
   const auto expectedHoleFloats = std::vector<RtFloat>{RtFloat{1.5}, RtFloat{2.5}};
   auto const& crease = mesh.tagList()[0];
@@ -637,7 +637,7 @@ void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
 void checkCopiedArraysAreOwned() {
   const auto none = GMANParameterList();
 
-  RtInt code[] = {1001, 0, 1001, 1, 1002, 2, 0, 1};
+  int code[] = {1001, 0, 1001, 1, 1002, 2, 0, 1};
   RtFloat floatValues[] = {RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};
   char first[] = "first";
   char second[] = "second";
@@ -652,11 +652,11 @@ void checkCopiedArraysAreOwned() {
   blobbySource.reset();
   checkBlobbyHolds(*blobbyCopy, "C4: a blobby copy outlives its source");
 
-  RtInt nverts[] = {4, 3};
-  RtInt verts[] = {0, 1, 2, 3, 3, 2, 4};
+  int nverts[] = {4, 3};
+  int verts[] = {0, 1, 2, 3, 3, 2, 4};
   RtToken tags[] = {"crease", "hole"};
-  RtInt numargs[] = {1, 1, 0, 2};
-  RtInt intArgs[] = {2};
+  int numargs[] = {1, 1, 0, 2};
+  int intArgs[] = {2};
   RtFloat floatArgs[] = {RtFloat{3.5}, RtFloat{1.5}, RtFloat{2.5}};
   auto meshSource =
       gman::make<TestSubdivisionMesh>("catmull-clark", 2, nverts, verts, 2, tags, numargs, intArgs, floatArgs, none);

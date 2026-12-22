@@ -139,7 +139,7 @@ std::unique_ptr<char[]> duplicateCString(std::string const& s) {
 // generic lambda taking the renderer reference and a trailing pack for those
 // lengths; the pack holds counts on the GMANRenderManImpl path and is empty
 // otherwise, so the same call expression resolves to either overload.
-template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, RtInt const* counts, Request&& request) {
+template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, int const* counts, Request&& request) {
   if (auto* impl = dynamic_cast<GMANRenderManImpl*>(&renderMan)) {
     request(*impl, counts);
   } else {
@@ -147,7 +147,7 @@ template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, Rt
   }
 }
 
-void requireColorSampleCount(char const* request, std::size_t length, RtInt count) {
+void requireColorSampleCount(char const* request, std::size_t length, int count) {
   if (length != static_cast<std::size_t>(count)) {
     throw GMANError(
         RIE_CONSISTENCY, RIE_ERROR,
@@ -181,7 +181,7 @@ void requireFiniteColorSamples(std::vector<RtFloat> const& matrix, char const* n
 
 // An error that belongs to the token that caused it rather than to the
 // request around it.
-GMANError errorAtToken(GMANToken const& token, RtInt code, RtInt severity, char const* message) {
+GMANError errorAtToken(GMANToken const& token, int code, int severity, char const* message) {
   auto error = GMANError(code, severity, message);
   error.setLocation({std::string(), token.getLine()});
   return error;
@@ -771,7 +771,7 @@ RtFloat GMANRIBParse::nextFloat() {
   return real;
 }
 
-RtInt GMANRIBParse::nextInt() {
+int GMANRIBParse::nextInt() {
   auto const& tok = nextToken();
 
   if (tok.getType() != GMANToken::LONGINT) {
@@ -926,7 +926,7 @@ void GMANRIBParse::parseColorSamples() {
   requireFiniteColorSamples(nRGB, "nRGB");
   requireFiniteColorSamples(RGBn, "RGBn");
 
-  renderMan.RiColorSamples(static_cast<RtInt>(nRGB.size() / RgbComponents), nRGB.data(), RGBn.data());
+  renderMan.RiColorSamples(static_cast<int>(nRGB.size() / RgbComponents), nRGB.data(), RGBn.data());
 }
 
 void GMANRIBParse::parseCropWindow() {
@@ -1011,7 +1011,7 @@ void GMANRIBParse::parseOpacity() {
 }
 
 void GMANRIBParse::parseLightRequest(std::string const& request,
-                                     RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*)) {
+                                     RtLightHandle (GMANRenderMan::*call)(RtToken, int, RtToken*, RtPointer*)) {
   const auto shadername = copyStringToken();
   auto sequence = nextInt();
 
@@ -1252,7 +1252,7 @@ void GMANRIBParse::parseGeneralPolygon() {
 
   auto [n, tokens, parms, counts] = parseParameterList("GeneralPolygon");
 
-  auto nloops = (RtInt)nvertsVector.size();
+  auto nloops = (int)nvertsVector.size();
 
   dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
     target.RiGeneralPolygonV(nloops, nverts.data(), n, tokens, parms, supplied...);
@@ -1297,7 +1297,7 @@ void GMANRIBParse::parsePointsPolygons() {
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsPolygons");
 
-  auto npolys = (RtInt)nvertsVector.size();
+  auto npolys = (int)nvertsVector.size();
 
   // The RI signature carries no array length, so a RIB file -- not a
   // trusted caller -- gets its own structural check here: a verts array
@@ -1333,7 +1333,7 @@ void GMANRIBParse::parsePointsGeneralPolygons() {
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsGeneralPolygons");
 
-  auto npolys = (RtInt)nloopsVector.size();
+  auto npolys = (int)nloopsVector.size();
 
   // nverts' own required length is nloops' sum, and verts' own required
   // length is nverts' sum -- two structural checks this request carries
@@ -1941,7 +1941,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     pendingParamValues.push_back({nullptr, count, {}, {}, {}, {}});
     auto& pending = pendingParamValues.back();
     auto& storage = [&]() -> auto& {
-      if constexpr (std::is_same_v<T, RtInt>) {
+      if constexpr (std::is_same_v<T, int>) {
         return pending.intStorage;
       } else {
         return pending.floatStorage;
@@ -2012,7 +2012,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
       }
     } else if (lookAhead.getType() == GMANToken::LONGINT) {
       auto token = nextToken();
-      auto value = isDeclaredInteger ? pushValue(std::vector<RtInt>{token.getInt()})
+      auto value = isDeclaredInteger ? pushValue(std::vector<int>{token.getInt()})
                                      : pushValue(std::vector<RtFloat>{(RtFloat)token.getInt()});
       paramMap[key] = {value, 1};
     } else if (lookAhead.getType() == GMANToken::REAL) {
@@ -2040,14 +2040,14 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
     }
   }
 
-  const auto n = (RtInt)paramMap.size();
+  const auto n = (int)paramMap.size();
   auto tokens = std::vector<RtToken>();
   auto parms = std::vector<RtPointer>();
-  auto counts = std::vector<RtInt>();
+  auto counts = std::vector<int>();
   for (auto const& [name, entry] : paramMap) {
     tokens.push_back(name);
     parms.push_back(entry.value);
-    counts.push_back((RtInt)entry.count);
+    counts.push_back((int)entry.count);
   }
   auto& storedTokens = pendingTokenArrays.emplace_back(std::move(tokens));
   auto& storedParms = pendingParmArrays.emplace_back(std::move(parms));
@@ -2149,8 +2149,8 @@ std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {
   return strings;
 }
 
-std::vector<RtInt> GMANRIBParse::TokenVector::toRtIntVector() {
-  auto array = std::vector<RtInt>(size());
+std::vector<int> GMANRIBParse::TokenVector::toRtIntVector() {
+  auto array = std::vector<int>(size());
 
   for (auto i = 0u; i < size(); i++) {
     auto tok = (*this)[i];

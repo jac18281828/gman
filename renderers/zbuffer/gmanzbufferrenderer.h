@@ -109,11 +109,11 @@ private:
                                                 GMANAttributes const& attr, GMANTransform const& t) override;
     gman::Owned<GMANPrimitive> getRSPatch(RtToken type, GMANParameterList pl, GMANOptions const& opt,
                                           GMANAttributes const& attr, GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap,
+    gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap,
                                               GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                               GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax,
-                                            RtInt nv, RtInt vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
+    gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv,
+                                            int vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
                                             GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                             GMANTransform const& t) override;
     gman::Owned<GMANPrimitive> getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax,
@@ -154,9 +154,9 @@ private:
 
   bool initZBuffer(void);
 
-  void setZBuffer(RtInt x, RtInt y, RtFloat val);
+  void setZBuffer(int x, int y, RtFloat val);
 
-  RtFloat getZBuffer(RtInt x, RtInt y) const;
+  RtFloat getZBuffer(int x, int y) const;
 
 public:
   GMANZBufferRenderer(int w, int h);
@@ -165,9 +165,9 @@ public:
 
   ~GMANZBufferRenderer(); // default destructor
 
-  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   inline RtFloat getDepth(int x, int y) const { return zbuffer[y * width + x]; }
 

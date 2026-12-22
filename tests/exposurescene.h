@@ -83,7 +83,7 @@ inline GMANParameterList matteParams(RtFloat ka, RtFloat kd) {
 // samples each under the 1 x 1 box filter, so every sample falls in exactly
 // one pixel and a pixel is the plain mean of its own samples. pathSamples is
 // the path tracer's paths per sample.
-inline GMANOptions exposureOptions(RtInt resolution, RtInt axisSamples, RtInt pathSamples) {
+inline GMANOptions exposureOptions(int resolution, int axisSamples, int pathSamples) {
   auto options = GMANOptions();
   options.setFormat(resolution, resolution, 1.0f);
   options.setPixelSamples(static_cast<RtFloat>(axisSamples), static_cast<RtFloat>(axisSamples));
@@ -92,7 +92,7 @@ inline GMANOptions exposureOptions(RtInt resolution, RtInt axisSamples, RtInt pa
   return options;
 }
 
-inline gman::VSPerspective exposureView(RtInt resolution) {
+inline gman::VSPerspective exposureView(int resolution) {
   const auto identity = GMANMatrix4();
   return gman::VSPerspective(resolution, resolution, squareScreenWindow(), identity, kExposureFov, kExposureNear,
                              kExposureFar);
@@ -151,7 +151,7 @@ inline double largestRelativeError(std::vector<double> const& values, double exp
   return largest;
 }
 
-inline constexpr RtInt kAmbientResolution = 96;
+inline constexpr int kAmbientResolution = 96;
 inline constexpr RtFloat kAmbientSphereRadius = 2.0f;
 inline constexpr RtFloat kAmbientSphereDepth = 5.0f;
 inline constexpr RtFloat kAmbientReflectance = 0.5f;

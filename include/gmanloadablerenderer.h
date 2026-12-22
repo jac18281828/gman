@@ -59,11 +59,11 @@ public:
 
   ~GMANLoadableRenderer(); // default destructor
 
-  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
-  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
-  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   /*
    * Default rendering interface.
@@ -79,7 +79,7 @@ public:
   /*
    * Return the depth from the renderer.
    */
-  virtual RtFloat getDepth(RtInt xs, RtInt ys) const;
+  virtual RtFloat getDepth(int xs, int ys) const;
 
   /*
    * Each renderer provides its own primitive factory.

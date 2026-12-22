@@ -44,7 +44,7 @@
 
 namespace {
 
-constexpr RtInt kRes = 100;
+constexpr int kRes = 100;
 
 gman::ViewingSystemInputs inputsFor(std::string const& projectionName, RtFloat fov) {
   gman::ViewingSystemInputs inputs;
@@ -132,7 +132,7 @@ void testWorldToCameraCarried() {
 
 void testSingularWorldToCameraThrows() {
   const auto singular = gman::scale<RtFloat>(1.0, 0.0, 1.0);
-  auto code = RtInt(0);
+  auto code = int(0);
   try {
     static_cast<void>(gman::makeViewingSystem(inputsFor("perspective", 90.0), singular));
   } catch (GMANError const& error) {

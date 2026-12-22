@@ -80,7 +80,7 @@ struct GMANAreaLights {
  */
 class GMANAreaLightSample {
 public:
-  GMANAreaLightSample(GMANAreaLights const& lights, RtInt gridX, RtInt gridY)
+  GMANAreaLightSample(GMANAreaLights const& lights, int gridX, int gridY)
       : lights(lights), gridX(gridX), gridY(gridY) {}
 
   // The point lights of this sample's next shading point, at P on
@@ -97,8 +97,8 @@ public:
 
 private:
   GMANAreaLights const& lights;
-  RtInt gridX;
-  RtInt gridY;
+  int gridX;
+  int gridY;
   std::uint32_t nextSite = 0;
 };
 
@@ -208,12 +208,12 @@ private:
 
   // The worker count that render() passes to gman::parallelFor; 0 selects the
   // hardware's concurrency. Set only through setWorkers.
-  RtInt requestedWorkers = 0;
+  int requestedWorkers = 0;
 
   // The worker that rendered each pixel row of the last render(), one entry
   // per row. The body of each row writes the element of its row, so no two
   // workers touch the same one.
-  std::vector<RtInt> rowWorker;
+  std::vector<int> rowWorker;
 
   // Finds the ray primitive nearest ray's origin, through bvh. Uses only
   // state that no render() call changes after it builds bvh.
@@ -246,9 +246,9 @@ public:
 
   ~GMANRaytraceRenderer(); // default destructor
 
-  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   /*
    * Apply a ray-tracing environment to the objects in world
@@ -278,12 +278,12 @@ public:
   // The worker count that render() passes to gman::parallelFor; 0, the
   // default, selects the hardware's concurrency. Takes effect on the next
   // render(); the image is the same at any worker count.
-  void setWorkers(RtInt workers);
+  void setWorkers(int workers);
 
   // The worker that rendered each pixel row of the last render(), one entry
   // per row; empty before the first. For a test to check how rows spread over
   // workers.
-  std::vector<RtInt> const& rowWorkers() const { return rowWorker; }
+  std::vector<int> const& rowWorkers() const { return rowWorker; }
 
   // Camera-space z of the nearest sample at (x, y), RI_INFINITY where none
   // hit, which is the uncovered value of the sample buffer. Unlike getDepth of

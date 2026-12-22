@@ -68,9 +68,9 @@ namespace {
 
 constexpr RtFloat kDomeRadiance = 0.8f;
 constexpr RtFloat kDomeReflectance = 0.5f;
-constexpr RtInt kSpherePathSamples = 16;
-constexpr RtInt kSmallResolution = 16;
-constexpr RtInt kSmallPathSamples = 8;
+constexpr int kSpherePathSamples = 16;
+constexpr int kSmallResolution = 16;
+constexpr int kSmallPathSamples = 8;
 constexpr RtFloat kMirrorKr = 0.8f;
 constexpr RtFloat kMirrorCs = 0.6f;
 constexpr RtFloat kCardDepth = 2.0f;
@@ -79,7 +79,7 @@ constexpr RtFloat kShellRadius = 10.0f;
 constexpr RtFloat kPairRadius = 1.0f;
 constexpr RtFloat kPairCentreX = 1.1f;
 constexpr RtFloat kPairDepth = 3.2f;
-constexpr RtInt kPairPathSamples = 4;
+constexpr int kPairPathSamples = 4;
 constexpr int kChainGrid = 5;
 constexpr int kMaxReflections = 3;
 constexpr std::size_t kMinChainPixels = 8;

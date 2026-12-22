@@ -35,7 +35,6 @@
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * The base of every surface shader plugin. A subclass reads its parameters
@@ -61,7 +60,7 @@ public:
 
   ShaderType getType() const { return SURFACE; }
 
-  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(int i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   /*
    * Output of a surface shader: computeCi and computeOi answer the colour

@@ -49,7 +49,7 @@ std::vector<GMANPoint> collinearFour() {
 // getRSPolygonMesh, as raypolygonhole_test.cpp's own runGetRSPolygonDirect
 // does.
 gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& ring) {
-  const auto nverts = (RtInt)ring.size();
+  const auto nverts = (int)ring.size();
   auto p = std::vector<RtFloat>(3 * nverts);
   for (auto i = 0; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();

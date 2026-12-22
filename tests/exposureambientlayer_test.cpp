@@ -71,7 +71,7 @@ bool throughSquare(gman::VSPerspective& view, int px, int py) {
   return true;
 }
 
-void checkLayerScene(GMANWorld const& world, RtInt pathSamples, std::string const& label) {
+void checkLayerScene(GMANWorld const& world, int pathSamples, std::string const& label) {
   const auto options = exposureOptions(kAmbientResolution, 1, pathSamples);
   auto ray = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());
   auto path = GMANFrameBuffer(kAmbientResolution, kAmbientResolution, options.getBackground());

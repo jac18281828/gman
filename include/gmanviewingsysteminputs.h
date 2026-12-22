@@ -46,8 +46,8 @@ struct ViewingSystemInputs {
   bool fovDefaulted; // fov absent or explicitly 0: substituted with 90
   GMANOptions::ScreenWindowStruct screenWindow;
   GMANOptions::ClippingStruct clipping;
-  RtInt xres;
-  RtInt yres;
+  int xres;
+  int yres;
 };
 
 // dictionary must be the one that resolved opt's projection parameter

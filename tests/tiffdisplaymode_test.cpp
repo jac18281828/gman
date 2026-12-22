@@ -161,8 +161,8 @@ void checkAFile(char const* label, char const* path, GMANQuantize const& request
 void checkDepthRefused(char const* path) {
   std::remove(path);
   auto output = gman::OutputTIFF(path, 2, 2);
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   try {
     output.save(GMANOutput::Z, 1.0, 1.0, GMANQuantize{255, 0, 255, 0.5});
   } catch (GMANError const& error) {

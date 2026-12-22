@@ -64,8 +64,8 @@ constexpr RtFloat kSphereCentreZ = 9.0f;
 // floor already keeps from the emitter's own centre, so it stays clear of
 // every camera ray to a measured pixel.
 constexpr RtFloat kOccluderRadius = kSphereRadius * 1.2f;
-constexpr RtInt kFloorRes = 81;
-constexpr RtInt kFloorSamples = 64;
+constexpr int kFloorRes = 81;
+constexpr int kFloorSamples = 64;
 constexpr std::size_t kMinMeasuredPixels = 400;
 constexpr RtFloat kNear = 0.5f;
 constexpr RtFloat kFar = 50.0f;

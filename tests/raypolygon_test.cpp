@@ -188,7 +188,7 @@ void testIntervalRejects() {
 // case, "st"/"s" -- rather than raypolygon_test.cpp's own default-
 // constructed, "P"-less GMANParameterList(). vertices and "P" are the
 // identical unit-square corners (an implicit identity CTM).
-GMANRayPolygon squareWithP(RtToken* tokens, RtPointer* parms, RtInt n) {
+GMANRayPolygon squareWithP(RtToken* tokens, RtPointer* parms, int n) {
   auto verts = std::vector<GMANPoint>{GMANPoint(-1.0, -1.0, 0.0), GMANPoint(1.0, -1.0, 0.0), GMANPoint(1.0, 1.0, 0.0),
                                       GMANPoint(-1.0, 1.0, 0.0)};
   auto pl = GMANParameterList(gman::standardDictionary(), n, tokens, parms, 4, 4, 1, 1);

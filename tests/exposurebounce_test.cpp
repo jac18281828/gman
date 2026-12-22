@@ -40,8 +40,8 @@
 
 namespace {
 
-constexpr RtInt kResolution = 16;
-constexpr RtInt kPathSamples = 64;
+constexpr int kResolution = 16;
+constexpr int kPathSamples = 64;
 constexpr RtFloat kRadius = 10.0f;
 constexpr RtFloat kIntensity = 100.0f;
 constexpr RtFloat kReflectances[] = {0.25f, 0.5f, 0.75f};

@@ -194,7 +194,7 @@ void renderFailedRequestScene() {
   RtPointer polygonParms[1] = {collinear};
   renderMan.RiPolygonV(3, 1, polygonTokens, polygonParms, nullptr);
 
-  RtInt nverts[2] = {4, -1};
+  int nverts[2] = {4, -1};
   RtFloat square[12] = {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
   RtPointer generalParms[1] = {square};
   renderMan.RiGeneralPolygonV(2, nverts, 1, polygonTokens, generalParms, nullptr);
@@ -217,7 +217,7 @@ void renderTwoNuPatchesScene() {
   beginRayTracerScene(renderMan, "primitiveowners_nupatch.tif");
   renderMan.RiWorldBegin();
 
-  const auto order = RtInt{2};
+  const auto order = int{2};
   RtFloat knots[4] = {0, 0, 1, 1};
   RtFloat controlPoints[12] = {-0.5f, -0.5f, 0.0f, 0.5f, -0.4f, 0.2f, -0.4f, 0.5f, -0.1f, 0.5f, 0.5f, 0.3f};
   RtToken tokens[1] = {RI_P};

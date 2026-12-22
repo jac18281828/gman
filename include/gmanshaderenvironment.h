@@ -228,7 +228,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   }
   RtFloat smoothstep(RtFloat min, RtFloat max, RtFloat value) const { return GMANSmoothStep(min, max, value); }
 
-  template <class T> T spline(const std::string& basis, RtFloat value, RtInt nvals, T fvals[]) const {
+  template <class T> T spline(const std::string& basis, RtFloat value, int nvals, T fvals[]) const {
     if (basis == "catmull-rom")
       return GMANCatmullSpline<T>(value, nvals, fvals);
     if (basis == "bezier")

@@ -44,11 +44,11 @@ namespace {
 
 struct Outcome {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
   GMANToken::TokenType type = GMANToken::UNKNOWN;
-  RtInt integer = 0;
+  int integer = 0;
   RtFloat real = 0;
 };
 
@@ -76,7 +76,7 @@ Outcome tokenize(std::string const& literal) {
 
 struct IntegerRow {
   std::string literal;
-  RtInt value;
+  int value;
 };
 
 struct RealRow {
@@ -84,8 +84,8 @@ struct RealRow {
   RtFloat value;
 };
 
-constexpr auto kMaxInt = std::numeric_limits<RtInt>::max();
-constexpr auto kMinInt = std::numeric_limits<RtInt>::min();
+constexpr auto kMaxInt = std::numeric_limits<int>::max();
+constexpr auto kMinInt = std::numeric_limits<int>::min();
 
 std::string beyondMax() { return std::to_string(std::int64_t{kMaxInt} + 1); }
 

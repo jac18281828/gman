@@ -48,7 +48,7 @@
 namespace {
 
 constexpr RtFloat kFullSweepDegrees = 360.0;
-constexpr RtInt kProbeMeshDim = 4;
+constexpr int kProbeMeshDim = 4;
 constexpr std::size_t kProbeCoordinates = 3 * kProbeMeshDim * kProbeMeshDim;
 constexpr std::array<RtFloat, 5> kProbeParameters = {0.0, 0.25, 0.5, 0.75, 1.0};
 
@@ -58,11 +58,11 @@ bool onAxis(GMANPoint const& p) { return p.getX() == 0.0 && p.getY() == 0.0; }
 
 double clampedSine(RtFloat z, RtFloat radius) { return GMANClamp<double>(z / radius, -1.0, 1.0); }
 
-RtInt total(std::vector<RtInt> const& counts) { return std::accumulate(counts.begin(), counts.end(), RtInt{0}); }
+int total(std::vector<int> const& counts) { return std::accumulate(counts.begin(), counts.end(), int{0}); }
 
 struct StandardBasis {
   RtBasis const* matrix;
-  RtInt step;
+  int step;
   bool joinsSubPatches;
 };
 
@@ -131,7 +131,7 @@ JoinedAxes joinedAxes(GMANBasis const& basis) {
 // direction agree across primitives (verified sphere, cylinder and torus
 // against their textbook closed forms).
 
-void requireNonNegative(char const* name, RtInt count) {
+void requireNonNegative(char const* name, int count) {
   if (count < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR, std::format("Blobby: {} {} is negative", name, count).c_str());
   }
@@ -149,7 +149,7 @@ void requireNonNegative(char const* name, RtInt count) {
 // step>=4 (e.g. RI_POWERSTEP) 4-step<=0, so n>=step alone already covers
 // it; the max only bites at step==1 (b-spline, catmull-rom), where 4-step
 // exceeds step.
-bool validPeriodicBicubicMeshDim(RtInt n, RtInt step) {
+bool validPeriodicBicubicMeshDim(int n, int step) {
   if (step < 1) {
     return false;
   }
@@ -173,7 +173,7 @@ namespace gman {
 // which the same integer division can otherwise round up to nbupatch>=1
 // and read past the n points that actually exist. The periodic axis needs
 // a second, tighter bound below -- see validPeriodicBicubicMeshDim.
-bool validBicubicMeshDim(RtInt n, bool periodic, RtInt step) {
+bool validBicubicMeshDim(int n, bool periodic, int step) {
   if (periodic) {
     return validPeriodicBicubicMeshDim(n, step);
   }
@@ -185,7 +185,7 @@ bool validBicubicMeshDim(RtInt n, bool periodic, RtInt step) {
 
 // A bilinear sub-patch is one 2x2 block of corners; either axis needs at
 // least two distinct control points to form one, wrapped or not.
-bool validBilinearMeshDim(RtInt n) { return n >= 2; }
+bool validBilinearMeshDim(int n) { return n >= 2; }
 
 } // namespace gman
 
@@ -193,8 +193,7 @@ bool validBilinearMeshDim(RtInt n) { return n >= 2; }
 ////  GMAN_BLOBBY.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
-GMANBlobby::GMANBlobby(RtInt nlf, RtInt ncd, RtInt cd[], RtInt nf, RtFloat f[], RtInt ns, RtString s[],
-                       GMANParameterList p)
+GMANBlobby::GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   requireNonNegative("nleaf", nlf);
   requireNonNegative("ncode", ncd);
@@ -245,7 +244,7 @@ gman::ParametricEdges GMANCone::edges() const { return {.uClosed = sweepsFully(t
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_CURVES.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANCurves::GMANCurves(RtToken ty, RtInt nc, RtInt* nv, RtToken wr, GMANParameterList p)
+GMANCurves::GMANCurves(RtToken ty, int nc, int* nv, RtToken wr, GMANParameterList p)
     : GMANPrimDatStorage(p), type(ty), ncurves(nc), nvertices(nv, nv + nc), wrap(wr) {}
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -320,7 +319,7 @@ GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_GENERALPOLYGON.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANGeneralPolygon::GMANGeneralPolygon(RtInt nl, RtInt nv[], GMANParameterList p)
+GMANGeneralPolygon::GMANGeneralPolygon(int nl, int nv[], GMANParameterList p)
     : GMANPrimDatStorage(p), nloop(nl), nvert(nv, nv + nl) {}
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -475,7 +474,7 @@ void dersBasisFuns(int span, double u, int p, int nDeriv, std::vector<RtFloat> c
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_NUPATCH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANNuPatch::GMANNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder,
+GMANNuPatch::GMANNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder,
                          RtFloat vknot[], RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl)
     : GMANPrimDatStorage(pl), nu(nu), uorder(uorder), uknot(uknot, uknot + nu + uorder), umin(umin), umax(umax), nv(nv),
       vorder(vorder), vknot(vknot, vknot + nv + vorder), vmin(vmin), vmax(vmax), rational(rational),
@@ -681,16 +680,16 @@ gman::ParametricEdges GMANPatch::edges() const { return {}; }
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_PATCHMESH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, RtInt u, RtToken uw, RtInt v, RtToken vw, GMANParameterList pl)
+GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl)
     : GMANPrimDatStorage(pl), pt(pat), nu(u), uPeriodic(strcmp(uw, RI_PERIODIC) == 0), nv(v),
       vPeriodic(strcmp(vw, RI_PERIODIC) == 0), bicubic(false), cpts(p, p + (std::size_t)u * v * 3) {}
 
-GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, RtInt u, RtToken uw, RtInt v, RtToken vw, GMANBasis const& b,
+GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
                              GMANParameterList pl)
     : GMANPrimDatStorage(pl), pt(pat), nu(u), uPeriodic(strcmp(uw, RI_PERIODIC) == 0), nv(v),
       vPeriodic(strcmp(vw, RI_PERIODIC) == 0), bicubic(true), basis(b), cpts(p, p + (std::size_t)u * v * 3) {}
 
-GMANPoint GMANPatchMesh::point(RtInt i, RtInt j) const {
+GMANPoint GMANPatchMesh::point(int i, int j) const {
   auto const* p = &cpts[3 * (i + nu * j)];
   return GMANPoint(p[0], p[1], p[2]);
 }
@@ -704,13 +703,13 @@ void GMANPatchMesh::bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint&
   const auto nbupatch = uPeriodic ? nu : nu - 1;
   const auto nbvpatch = vPeriodic ? nv : nv - 1;
 
-  auto patchUStart = (RtInt)floor(u * nbupatch);
+  auto patchUStart = (int)floor(u * nbupatch);
   if (patchUStart < 0) {
     patchUStart = 0;
   } else if (patchUStart >= nbupatch) {
     patchUStart = nbupatch - 1;
   }
-  auto patchVStart = (RtInt)floor(v * nbvpatch);
+  auto patchVStart = (int)floor(v * nbvpatch);
   if (patchVStart < 0) {
     patchVStart = 0;
   } else if (patchVStart >= nbvpatch) {
@@ -807,14 +806,14 @@ gman::ParametricEdges GMANPatchMesh::edges() const {
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_POINTSGENERALPOLYGONS.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANPointsGeneralPolygons::GMANPointsGeneralPolygons(RtInt np, RtInt nl[], RtInt nv[], RtInt v[], GMANParameterList p)
+GMANPointsGeneralPolygons::GMANPointsGeneralPolygons(int np, int nl[], int nv[], int v[], GMANParameterList p)
     : GMANPrimDatStorage(p), npolys(np), nloops(nl, nl + np), nvertices(nv, nv + total(nloops)),
       vertices(v, v + total(nvertices)) {}
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_POINTSPOLYGONS.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANPointsPolygons::GMANPointsPolygons(RtInt np, RtInt nv[], RtInt v[], GMANParameterList p)
+GMANPointsPolygons::GMANPointsPolygons(int np, int nv[], int v[], GMANParameterList p)
     : GMANPrimDatStorage(p), npolys(np), nvertices(nv, nv + np), vertices(v, v + total(nvertices)) {}
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -879,17 +878,16 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_SUBDIVISIONMESH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, RtInt isize, RtInt fsize, RtInt* iargs, RtFloat* fargs)
+GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs)
     : tag(t), intargs(iargs, iargs + isize), floatargs(fargs, fargs + fsize) {}
 
-GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntgs,
-                                         RtToken tgs[], RtInt numargs[], RtInt iargs[], RtFloat fargs[],
-                                         GMANParameterList p)
+GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[],
+                                         int numargs[], int iargs[], RtFloat fargs[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   scheme = schm;
   nfaces = nf;
   nvertices.assign(nverts, nverts + nfaces);
-  const auto total = std::accumulate(nvertices.begin(), nvertices.end(), RtInt{0});
+  const auto total = std::accumulate(nvertices.begin(), nvertices.end(), int{0});
   vertices.assign(verts, verts + total);
 
   ntags = ntgs;

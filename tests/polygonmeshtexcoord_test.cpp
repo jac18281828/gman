@@ -59,12 +59,12 @@ gman::Owned<GMANPrimitive> buildTexturedMesh() {
       GMANPoint(0, 1, 0), GMANPoint(1, 1, 0), GMANPoint(2, 1, 0),
   };
   RtFloat st[] = {0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1};
-  auto nverts = std::vector<RtInt>{4, 4};
-  auto verts = std::vector<RtInt>{0, 1, 4, 3, 1, 2, 5, 4};
+  auto nverts = std::vector<int>{4, 4};
+  auto verts = std::vector<int>{0, 1, 4, 3, 1, 2, 5, 4};
 
-  const auto pointCount = (RtInt)points.size();
+  const auto pointCount = (int)points.size();
   auto p = std::vector<RtFloat>(3 * pointCount);
-  for (auto i = RtInt{0}; i < pointCount; ++i) {
+  for (auto i = int{0}; i < pointCount; ++i) {
     p[3 * i] = points[i].getX();
     p[3 * i + 1] = points[i].getY();
     p[3 * i + 2] = points[i].getZ();
@@ -73,8 +73,8 @@ gman::Owned<GMANPrimitive> buildTexturedMesh() {
   auto dictionary = GMANDictionary();
   RtToken tokens[2] = {RI_P, RI_ST};
   RtPointer parms[2] = {(RtPointer)p.data(), (RtPointer)st};
-  const auto mesh = gman::pointsPolygonsMesh((RtInt)nverts.size(), nverts.data(), verts.data(), dictionary, 2, tokens,
-                                             parms, nullptr);
+  const auto mesh =
+      gman::pointsPolygonsMesh((int)nverts.size(), nverts.data(), verts.data(), dictionary, 2, tokens, parms, nullptr);
   auto options = GMANOptions();
   auto attr = GMANAttributes();
   auto transform = GMANTransform();

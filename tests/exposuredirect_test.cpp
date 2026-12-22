@@ -44,9 +44,9 @@
 
 namespace {
 
-constexpr RtInt kResolution = 36;
-constexpr RtInt kRaySamples = 16;
-constexpr RtInt kPathSamples = 64;
+constexpr int kResolution = 36;
+constexpr int kRaySamples = 16;
+constexpr int kPathSamples = 64;
 constexpr RtFloat kReflectance = 0.5f;
 constexpr std::size_t kMinMeasuredPixels = 400;
 

@@ -165,7 +165,7 @@ private:
   struct TokVals {
     std::string stringVal;
     RtFloat real{};
-    RtInt intVal{};
+    int intVal{};
   } value;
 
   int line{};
@@ -202,7 +202,7 @@ public:
   };
 
   // int ctor -- the caller has already bounded the value to RtInt's range
-  GMANToken(RtInt i) {
+  GMANToken(int i) {
     type = LONGINT;
     value.intVal = i;
   };
@@ -223,7 +223,7 @@ public:
 
   operator RtFloat() { return getReal(); }
 
-  RtInt getInt() const { return value.intVal; }
+  int getInt() const { return value.intVal; }
 
   operator long() { return getInt(); };
 

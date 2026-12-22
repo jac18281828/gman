@@ -57,12 +57,12 @@ void testBsplineSegmentStart() {
         "b-spline at value 0 is (p0 + 4 p1 + p2) / 6");
 }
 
-using SplineFunction = RtFloat (*)(RtFloat, RtInt, RtFloat*);
+using SplineFunction = RtFloat (*)(RtFloat, int, RtFloat*);
 
 struct Basis {
   char const* name;
   SplineFunction spline;
-  std::vector<RtInt> sizes;
+  std::vector<int> sizes;
   RtFloat (*endPoint)(std::vector<RtFloat> const&);
 };
 
@@ -86,14 +86,14 @@ std::vector<Basis> const& bases() {
   return table;
 }
 
-std::vector<RtFloat> controlValues(RtInt nvals) {
+std::vector<RtFloat> controlValues(int nvals) {
   const std::vector<RtFloat> source{0.5f, 2.0f, -1.0f, 3.0f, 1.5f, 4.0f, 2.5f};
   return std::vector<RtFloat>(source.begin(), source.begin() + nvals);
 }
 
 void testNoReadPastTheArray() {
   for (Basis const& basis : bases()) {
-    for (const RtInt nvals : basis.sizes) {
+    for (const int nvals : basis.sizes) {
       std::vector<RtFloat> const values = controlValues(nvals);
       const RtFloat atStart = basis.spline(0.0f, nvals, controlValues(nvals).data());
       const RtFloat atEnd = basis.endPoint(values);
@@ -119,7 +119,7 @@ void testNoReadPastTheArray() {
 void testNanValueEvaluatesAsZero() {
   const RtFloat nan = std::numeric_limits<RtFloat>::quiet_NaN();
   for (Basis const& basis : bases()) {
-    for (const RtInt nvals : basis.sizes) {
+    for (const int nvals : basis.sizes) {
       std::vector<RtFloat> atNan = controlValues(nvals);
       std::vector<RtFloat> atZero = controlValues(nvals);
       const RtFloat result = basis.spline(nan, nvals, atNan.data());
@@ -191,7 +191,7 @@ void checkSegmentWalk(char const* name, SplineFunction spline, std::vector<RtFlo
   const std::vector<RtFloat> positions{0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
   for (std::size_t i = 0; i < positions.size(); ++i) {
     std::vector<RtFloat> exact = values;
-    check(near(spline(positions[i], static_cast<RtInt>(exact.size()), exact.data()), expected[i]),
+    check(near(spline(positions[i], static_cast<int>(exact.size()), exact.data()), expected[i]),
           std::string(name) + " at value " + std::to_string(positions[i]) + " is " + std::to_string(expected[i]));
   }
 }

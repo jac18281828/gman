@@ -449,7 +449,7 @@ RtFloat parseReal(char const* text, char** end) {
 
 enum class IntegerLiteral { Absent, InRange, OutOfRange };
 
-IntegerLiteral parseInteger(std::string const& text, RtInt& value) {
+IntegerLiteral parseInteger(std::string const& text, int& value) {
   auto const* first = text.data();
   auto const* const last = first + text.size();
   if (first != last && *first == '+') {
@@ -485,7 +485,7 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
     buffer += c;
   }
 
-  auto integerValue = RtInt{0};
+  auto integerValue = int{0};
   const auto integer = parseInteger(buffer, integerValue);
   if (integer == IntegerLiteral::InRange) {
     return GMANToken(integerValue);
@@ -493,8 +493,8 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
   if (integer == IntegerLiteral::OutOfRange) {
     auto error = GMANError(RIE_RANGE, RIE_ERROR,
                            ("RIB integer literal \"" + buffer + "\" exceeds RtInt's range [" +
-                            std::to_string(std::numeric_limits<RtInt>::min()) + ", " +
-                            std::to_string(std::numeric_limits<RtInt>::max()) + "]")
+                            std::to_string(std::numeric_limits<int>::min()) + ", " +
+                            std::to_string(std::numeric_limits<int>::max()) + "]")
                                .c_str());
     error.setLocation({std::string(), line});
     throw(error);

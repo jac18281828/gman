@@ -39,7 +39,7 @@ namespace {
 constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
 constexpr RtFloat kLatticeLimit = 0x1p30f;
 
-bool wrapLattice(RtFloat& coordinate, RtInt lattice) {
+bool wrapLattice(RtFloat& coordinate, int lattice) {
   if (!std::isfinite(coordinate)) {
     return false;
   }
@@ -49,7 +49,7 @@ bool wrapLattice(RtFloat& coordinate, RtInt lattice) {
   return true;
 }
 
-bool wrapPeriodic(RtFloat& coordinate, RtFloat period, RtInt lattice) {
+bool wrapPeriodic(RtFloat& coordinate, RtFloat period, int lattice) {
   if (!std::isfinite(period)) {
     return false;
   }
@@ -65,7 +65,7 @@ Noise::Noise() : rng(808) {
   prn = prn1;
   cprn = cprn1;
 
-  RtInt i, t, u;
+  int i, t, u;
   for (i = 0; i < kN; i++) {
     prn1[i] = i;
     prn2[i] = i;
@@ -73,21 +73,21 @@ Noise::Noise() : rng(808) {
   }
   for (i = 0; i < kN; i++) {
     t = prn1[i];
-    u = (RtInt)(kN * (rng() / (rng.max() + 1.0)));
+    u = (int)(kN * (rng() / (rng.max() + 1.0)));
     prn1[i] = prn1[u];
     prn1[u] = t;
   }
 
   for (i = 0; i < kN; i++) {
     t = prn2[i];
-    u = (RtInt)(kN * (rng() / (rng.max() + 1.0)));
+    u = (int)(kN * (rng() / (rng.max() + 1.0)));
     prn2[i] = prn2[u];
     prn2[u] = t;
   }
 
   for (i = 0; i < kN; i++) {
     t = prn3[i];
-    u = (RtInt)(kN * (rng() / (rng.max() + 1.0)));
+    u = (int)(kN * (rng() / (rng.max() + 1.0)));
     prn3[i] = prn3[u];
     prn3[u] = t;
   }
@@ -112,21 +112,21 @@ Noise::Noise() : rng(808) {
   }
   for (i = 0; i < CN; i++) {
     t = cprn1[i];
-    u = (RtInt)(CN * (rng() / (rng.max() + 1.0)));
+    u = (int)(CN * (rng() / (rng.max() + 1.0)));
     cprn1[i] = cprn1[u];
     cprn1[u] = t;
   }
 
   for (i = 0; i < CN; i++) {
     t = cprn2[i];
-    u = (RtInt)(CN * (rng() / (rng.max() + 1.0)));
+    u = (int)(CN * (rng() / (rng.max() + 1.0)));
     cprn2[i] = cprn2[u];
     cprn2[u] = t;
   }
 
   for (i = 0; i < CN; i++) {
     t = cprn3[i];
-    u = (RtInt)(CN * (rng() / (rng.max() + 1.0)));
+    u = (int)(CN * (rng() / (rng.max() + 1.0)));
     cprn3[i] = cprn3[u];
     cprn3[u] = t;
   }
@@ -148,7 +148,7 @@ RtFloat Noise::noise(RtFloat v) {
   if (!wrapLattice(v, kN)) {
     return kNaN;
   }
-  auto i = (RtInt)floor(v);
+  auto i = (int)floor(v);
 
   RtFloat f0, f1, st;
   f0 = v - i;
@@ -165,8 +165,8 @@ RtFloat Noise::noise(RtFloat u, RtFloat v) {
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN))) {
     return kNaN;
   }
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -204,9 +204,9 @@ RtFloat Noise::noise(GMANPoint const& p) {
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN) && wrapLattice(w, kN))) {
     return kNaN;
   }
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
-  auto k = (RtInt)floor(w);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
+  auto k = (int)floor(w);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -263,10 +263,10 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN) && wrapLattice(w, kN) && wrapLattice(t, kN))) {
     return kNaN;
   }
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
-  auto k = (RtInt)floor(w);
-  auto l = (RtInt)floor(t);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
+  auto k = (int)floor(w);
+  auto l = (int)floor(t);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -400,7 +400,7 @@ RtFloat Noise::periodic(RtFloat v, RtFloat pv) {
   if (!wrapPeriodic(v, pv, kN)) {
     return kNaN;
   }
-  auto i = (RtInt)floor(v);
+  auto i = (int)floor(v);
 
   RtFloat f0, f1, st;
   f0 = v - i;
@@ -419,8 +419,8 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
   if (!(wrapPeriodic(u, pu, kN) && wrapPeriodic(v, pv, kN))) {
     return kNaN;
   }
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -432,7 +432,7 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtInt wi, wj;
+  int wi, wj;
   if (i == (pu - 1))
     wi = 0;
   else
@@ -468,9 +468,9 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
     return kNaN;
   }
 
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
-  auto k = (RtInt)floor(w);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
+  auto k = (int)floor(w);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -487,7 +487,7 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
 
-  RtInt wi, wj, wk;
+  int wi, wj, wk;
   if (i == (pu - 1))
     wi = 0;
   else
@@ -541,10 +541,10 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
     return kNaN;
   }
 
-  auto i = (RtInt)floor(u);
-  auto j = (RtInt)floor(v);
-  auto k = (RtInt)floor(w);
-  auto l = (RtInt)floor(t);
+  auto i = (int)floor(u);
+  auto j = (int)floor(v);
+  auto k = (int)floor(w);
+  auto l = (int)floor(t);
 
   RtFloat fu0, fu1, stu;
   fu0 = u - i;
@@ -566,7 +566,7 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
   ft1 = ft0 - 1.0;
   stt = SMOOTH(ft0);
 
-  RtInt wi, wj, wk, wl;
+  int wi, wj, wk, wl;
   if (i == (pu - 1))
     wi = 0;
   else
@@ -697,15 +697,15 @@ RtFloat Noise::cellnoise(RtFloat v) {
   if (!wrapLattice(v, CN)) {
     return kNaN;
   }
-  auto a = (RtInt)floor(v);
+  auto a = (int)floor(v);
   return cvect[RND1(a)];
 }
 RtFloat Noise::cellnoise(RtFloat u, RtFloat v) {
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN))) {
     return kNaN;
   }
-  auto a = (RtInt)floor(u);
-  auto b = (RtInt)floor(v);
+  auto a = (int)floor(u);
+  auto b = (int)floor(v);
   return cvect[RND2(a, b)];
 }
 RtFloat Noise::cellnoise(GMANPoint const& p) {
@@ -715,9 +715,9 @@ RtFloat Noise::cellnoise(GMANPoint const& p) {
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN) && wrapLattice(w, CN))) {
     return kNaN;
   }
-  auto a = (RtInt)floor(u);
-  auto b = (RtInt)floor(v);
-  auto c = (RtInt)floor(w);
+  auto a = (int)floor(u);
+  auto b = (int)floor(v);
+  auto c = (int)floor(w);
   return cvect[RND3(a, b, c)];
 }
 RtFloat Noise::cellnoise(GMANPoint const& p, RtFloat t) {
@@ -727,10 +727,10 @@ RtFloat Noise::cellnoise(GMANPoint const& p, RtFloat t) {
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN) && wrapLattice(w, CN) && wrapLattice(t, CN))) {
     return kNaN;
   }
-  auto a = (RtInt)floor(u);
-  auto b = (RtInt)floor(v);
-  auto c = (RtInt)floor(w);
-  auto d = (RtInt)floor(t);
+  auto a = (int)floor(u);
+  auto b = (int)floor(v);
+  auto c = (int)floor(w);
+  auto d = (int)floor(t);
   return cvect[RND4(a, b, c, d)];
 }
 

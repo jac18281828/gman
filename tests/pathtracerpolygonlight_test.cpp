@@ -57,8 +57,8 @@
 
 namespace {
 
-constexpr RtInt kFloorRes = 81;
-constexpr RtInt kFloorSamples = 64;
+constexpr int kFloorRes = 81;
+constexpr int kFloorSamples = 64;
 constexpr std::size_t kMinMeasuredPixels = 400;
 constexpr double kResidualFloor = 1e-4;
 constexpr RtFloat kReflectance = 0.5f;
@@ -69,8 +69,8 @@ constexpr RtFloat kPanelY = -1.0f;
 constexpr RtFloat kPanelZMin = 8.0f;
 constexpr RtFloat kPanelZMax = 10.0f;
 
-constexpr RtInt kDirectRes = 41;
-constexpr RtInt kDirectSamples = 4;
+constexpr int kDirectRes = 41;
+constexpr int kDirectSamples = 4;
 constexpr RtFloat kDirectPanelZ = 8.0f;
 constexpr RtFloat kDirectPanelHalfExtent = 1.0f;
 constexpr RtFloat kTowardPanelX = -5.0f;

@@ -40,14 +40,14 @@ namespace {
 const std::string kName = "gmanrows";
 const std::string kNamePrefix = kName + ": ";
 
-std::vector<int> percentsLogged(RtInt total) {
+std::vector<int> percentsLogged(int total) {
   const std::string path = "renderprogressrows_" + std::to_string(total) + ".log";
   std::remove(path.c_str());
   setLogFile(path.c_str());
   setScreenOutput(false);
 
   gman::RowProgress progress(kName, "rows", total);
-  for (RtInt done = 1; done <= total; ++done) {
+  for (int done = 1; done <= total; ++done) {
     progress(done);
   }
 
@@ -75,9 +75,9 @@ std::vector<int> everyPercent() {
   return percents;
 }
 
-std::vector<int> wholePercentsOf(RtInt total) {
+std::vector<int> wholePercentsOf(int total) {
   std::vector<int> percents;
-  for (RtInt done = 1; done <= total; ++done) {
+  for (int done = 1; done <= total; ++done) {
     percents.push_back(done * 100 / total);
   }
   return percents;

@@ -62,22 +62,22 @@ public:
 
 class GMAN_EXPORT GMANError {
 private:
-  RtInt code;
-  RtInt severity;
+  int code;
+  int severity;
   std::string message;
   gman::SourceLocation location;
 
 public:
   GMANError();
-  GMANError(RtInt cd, RtInt sev, const char* msg);
+  GMANError(int cd, int sev, const char* msg);
 
-  void set(RtInt cd, RtInt sev, const char* msg);
-  void setCode(RtInt cd) { code = cd; }
-  void setSeverity(RtInt sev) { severity = sev; }
+  void set(int cd, int sev, const char* msg);
+  void setCode(int cd) { code = cd; }
+  void setSeverity(int sev) { severity = sev; }
   void setMessage(const char* msg) { message = std::string(msg); }
 
-  RtInt getCode() const { return code; }
-  RtInt getSeverity() const { return severity; }
+  int getCode() const { return code; }
+  int getSeverity() const { return severity; }
   const char* getMessage() const { return message.c_str(); }
 
   // Where in a RIB the error belongs, set by the parser as the error leaves

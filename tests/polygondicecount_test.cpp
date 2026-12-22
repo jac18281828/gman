@@ -63,10 +63,10 @@
 namespace {
 
 const RtFloat kFov = 60.0f;
-const RtInt kXres = 200;
-const RtInt kYres = 200;
+const int kXres = 200;
+const int kYres = 200;
 const RtFloat kDepth = 10.0f;
-constexpr RtInt kOrthographicRes = 128;
+constexpr int kOrthographicRes = 128;
 constexpr RtFloat kOrthographicScale = 64.0;
 constexpr int kDiceCap = 16;
 constexpr RtFloat kEdgeTolerance = 1e-4;

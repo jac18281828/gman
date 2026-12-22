@@ -33,10 +33,10 @@
 #include "ri.h"
 
 static int errorCount = 0;
-static RtInt lastCode = 0;
-static RtInt lastSeverity = 0;
+static int lastCode = 0;
+static int lastSeverity = 0;
 
-static void countingErrorHandler(RtInt code, RtInt severity, const char* msg) {
+static void countingErrorHandler(int code, int severity, const char* msg) {
   errorCount++;
   lastCode = code;
   lastSeverity = severity;

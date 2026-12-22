@@ -30,19 +30,18 @@
 #include <vector>
 
 #include "gmanparallel.h"
-#include "ri.h"
 
 namespace gman {
 
 namespace {
 
-constexpr RtInt kNoIndexLeft = -1;
+constexpr int kNoIndexLeft = -1;
 
 // Takes the next unclaimed index in [0, count), or kNoIndexLeft once all are
 // claimed. The counter only advances while it is below count, so it is
 // at most count and cannot overflow RtInt.
-RtInt claimIndex(std::atomic<RtInt>& next, RtInt count) {
-  RtInt index = next.load(std::memory_order_relaxed);
+int claimIndex(std::atomic<int>& next, int count) {
+  int index = next.load(std::memory_order_relaxed);
   while (index < count) {
     if (next.compare_exchange_weak(index, index + 1, std::memory_order_relaxed)) {
       return index;
@@ -53,15 +52,15 @@ RtInt claimIndex(std::atomic<RtInt>& next, RtInt count) {
 
 } // namespace
 
-RtInt parallelWorkers(RtInt count, RtInt workers) {
+int parallelWorkers(int count, int workers) {
   if (count <= 0) {
     return 0;
   }
 
-  RtInt result = workers;
+  int result = workers;
   if (result <= 0) {
     unsigned hardware = std::thread::hardware_concurrency();
-    result = hardware == 0 ? 1 : static_cast<RtInt>(hardware);
+    result = hardware == 0 ? 1 : static_cast<int>(hardware);
   }
   if (result > count) {
     result = count;
@@ -69,26 +68,26 @@ RtInt parallelWorkers(RtInt count, RtInt workers) {
   return result;
 }
 
-void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtInt workers) {
-  parallelFor(count, body, workers, std::function<void(RtInt)>());
+void parallelFor(int count, std::function<void(int, int)> const& body, int workers) {
+  parallelFor(count, body, workers, std::function<void(int)>());
 }
 
-void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtInt workers,
-                 std::function<void(RtInt)> const& onIndexDone) {
+void parallelFor(int count, std::function<void(int, int)> const& body, int workers,
+                 std::function<void(int)> const& onIndexDone) {
   if (count <= 0) {
     return;
   }
 
-  const RtInt numWorkers = parallelWorkers(count, workers);
+  const int numWorkers = parallelWorkers(count, workers);
 
   // One shared stop_source: any worker's exception stops every worker, not
   // only the one that threw.
   std::stop_source stopSource;
-  std::atomic<RtInt> nextIndex{0};
+  std::atomic<int> nextIndex{0};
   std::mutex exceptionMutex;
   std::exception_ptr firstException;
   std::mutex doneMutex;
-  RtInt finished = 0;
+  int finished = 0;
 
   const auto reportDone = [&] {
     if (!onIndexDone) {
@@ -99,10 +98,10 @@ void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtI
     onIndexDone(finished);
   };
 
-  auto runWorker = [&](RtInt worker) {
+  auto runWorker = [&](int worker) {
     std::stop_token token = stopSource.get_token();
     while (!token.stop_requested()) {
-      const RtInt i = claimIndex(nextIndex, count);
+      const int i = claimIndex(nextIndex, count);
       if (i == kNoIndexLeft) {
         break;
       }
@@ -125,7 +124,7 @@ void parallelFor(RtInt count, std::function<void(RtInt, RtInt)> const& body, RtI
   } else {
     std::vector<std::jthread> threads;
     threads.reserve(numWorkers - 1);
-    for (RtInt w = 1; w < numWorkers; ++w) {
+    for (int w = 1; w < numWorkers; ++w) {
       threads.emplace_back([&runWorker, w] { runWorker(w); });
     }
     runWorker(0);

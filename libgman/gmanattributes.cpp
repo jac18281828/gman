@@ -193,9 +193,9 @@ void GMANAttributes::toggleOrientation() {
   else if (orientation == RI_RH)
     orientation = RI_LH;
 }
-void GMANAttributes::setSides(RtInt n) { sides = n; }
+void GMANAttributes::setSides(int n) { sides = n; }
 void GMANAttributes::setTrimCurves(GMANTrimCurve const& tc) { trimCurves = tc; }
-void GMANAttributes::setUVBasis(RtBasis uu, RtInt uustep, RtBasis vv, RtInt vvstep) {
+void GMANAttributes::setUVBasis(RtBasis uu, int uustep, RtBasis vv, int vvstep) {
   auto uuBas = GMANMatrix4(uu);
 
   auto vvBas = GMANMatrix4(vv);

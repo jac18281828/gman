@@ -49,14 +49,14 @@ constexpr RtFloat kPositiveInfinity = std::numeric_limits<RtFloat>::infinity();
 using namespace geometrycheck;
 
 struct RecordedError {
-  RtInt code;
-  RtInt severity;
+  int code;
+  int severity;
   std::string message;
 };
 
 std::vector<RecordedError> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({code, severity, message});
 }
 
@@ -80,7 +80,7 @@ private:
 struct Observation {
   std::vector<RecordedError> reports;
   bool threw = false;
-  RtInt thrownCode = 0;
+  int thrownCode = 0;
 };
 
 template <typename Request> Observation observe(TransformReadingRenderMan& renderMan, Request&& request) {

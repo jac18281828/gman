@@ -49,17 +49,17 @@ namespace {
 constexpr auto kGridSegments = gman::kParametricDiceCount;
 constexpr double kCoincident = 1e-5;
 constexpr double kSeparated = 1e-2;
-constexpr RtInt kBezierStep = 3;
-constexpr RtInt kBSplineStep = 1;
-constexpr RtInt kCatmullRomStep = 1;
-constexpr RtInt kHermiteStep = 2;
-constexpr RtInt kPowerStep = 4;
-constexpr RtInt kSingleSubPatchDim = 4;
+constexpr int kBezierStep = 3;
+constexpr int kBSplineStep = 1;
+constexpr int kCatmullRomStep = 1;
+constexpr int kHermiteStep = 2;
+constexpr int kPowerStep = 4;
+constexpr int kSingleSubPatchDim = 4;
 constexpr RtFloat kPerturbedWeight = 0.5;
-constexpr RtInt kBezierPeriodicMeshDim = 6;
-constexpr RtInt kBezierOpenMeshDim = 7;
-constexpr RtInt kBSplineMeshDim = 4;
-constexpr RtInt kBilinearMeshDim = 4;
+constexpr int kBezierPeriodicMeshDim = 6;
+constexpr int kBezierOpenMeshDim = 7;
+constexpr int kBSplineMeshDim = 4;
+constexpr int kBilinearMeshDim = 4;
 
 double gridValue(int index) { return index / static_cast<double>(kGridSegments); }
 
@@ -169,7 +169,7 @@ void testTorus() {
              {.uClosed = true, .vClosed = true});
 }
 
-RtInt bezierMeshDim(bool periodic) { return periodic ? kBezierPeriodicMeshDim : kBezierOpenMeshDim; }
+int bezierMeshDim(bool periodic) { return periodic ? kBezierPeriodicMeshDim : kBezierOpenMeshDim; }
 
 std::string wrapName(bool periodic) { return periodic ? "periodic" : "nonperiodic"; }
 
@@ -215,12 +215,12 @@ void testPatchMeshes() {
   }
 }
 
-GMANBasis basisOf(RtBasis const& matrix, RtInt step) {
+GMANBasis basisOf(RtBasis const& matrix, int step) {
   return GMANBasis(GMANMatrix4(matrix), step, GMANMatrix4(matrix), step);
 }
 
-void checkBicubicMesh(std::string const& label, GMANBasis const& basis, RtInt nu, bool uPeriodic, RtInt nv,
-                      bool vPeriodic, gman::ParametricEdges const& expected) {
+void checkBicubicMesh(std::string const& label, GMANBasis const& basis, int nu, bool uPeriodic, int nv, bool vPeriodic,
+                      gman::ParametricEdges const& expected) {
   check(gman::validBicubicMeshDim(nu, uPeriodic, basis.getUStep()) &&
             gman::validBicubicMeshDim(nv, vPeriodic, basis.getVStep()),
         label + ": mesh dimensions are valid");

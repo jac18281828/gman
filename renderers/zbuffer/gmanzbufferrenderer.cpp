@@ -106,16 +106,15 @@ gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactor
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSPatchMesh(
-    RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap, GMANParameterList pl, GMANOptions const& opt,
+    RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSPatchMesh(type, nu, uwrap, nv, vwrap, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSNuPatch(
-    RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, RtInt nv, RtInt vorder, RtFloat vknot[],
-    RtFloat vmin, RtFloat vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
-    GMANTransform const& t) {
+    int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder, RtFloat vknot[], RtFloat vmin,
+    RtFloat vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSNuPatch(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, pl, opt,
                                                   attr, t);
@@ -718,9 +717,9 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
   const auto surfaces = surfacesOf(world);
   auto progress = std::optional<gman::RowProgress>();
   if (gman::progressRequested(options)) {
-    progress.emplace("gmanzbuffer", "surfaces", static_cast<RtInt>(surfaces.size()));
+    progress.emplace("gmanzbuffer", "surfaces", static_cast<int>(surfaces.size()));
   }
-  auto surfacesDone = RtInt{0};
+  auto surfacesDone = int{0};
 
   // render each object's faces into the sample buffer, a batch at a time; a
   // surface counts as done once the batch holding its last face is drawn
@@ -760,6 +759,6 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
 // return its primitive factory
 GMANPrimitiveFactory* GMANZBufferRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }
 
-void GMANZBufferRenderer::setZBuffer(RtInt x, RtInt y, RtFloat val) { zbuffer[y * width + x] = val; }
+void GMANZBufferRenderer::setZBuffer(int x, int y, RtFloat val) { zbuffer[y * width + x] = val; }
 
-RtFloat GMANZBufferRenderer::getZBuffer(RtInt x, RtInt y) const { return zbuffer[y * width + x]; }
+RtFloat GMANZBufferRenderer::getZBuffer(int x, int y) const { return zbuffer[y * width + x]; }

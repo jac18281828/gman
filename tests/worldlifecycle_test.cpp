@@ -47,14 +47,14 @@ namespace {
 std::string const ignoredMessage = "Invalid mode for procedure; the request is ignored.";
 
 struct RecordedError {
-  RtInt code;
-  RtInt severity;
+  int code;
+  int severity;
   std::string message;
 };
 
 std::vector<RecordedError> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({code, severity, message});
 }
 

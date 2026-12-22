@@ -41,7 +41,7 @@ namespace {
 
 void testTriggerThrowsSyntaxError() {
   gman::InlineParse ip;
-  RtInt code = 0;
+  int code = 0;
   bool threw = false;
   try {
     ip.parse("a b c d e f g[h]");
@@ -55,7 +55,7 @@ void testTriggerThrowsSyntaxError() {
 
 void testSevenWordsNoBracketStillThrows() {
   gman::InlineParse ip;
-  RtInt code = 0;
+  int code = 0;
   bool threw = false;
   try {
     ip.parse("a b c d e f g");

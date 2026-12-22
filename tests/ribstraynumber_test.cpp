@@ -40,14 +40,14 @@
 namespace {
 
 struct RecordedError {
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
 };
 
 std::vector<RecordedError> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({code, severity, message});
 }
 

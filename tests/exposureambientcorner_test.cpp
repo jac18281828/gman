@@ -38,7 +38,7 @@
 
 namespace {
 
-constexpr RtInt kResolution = 96;
+constexpr int kResolution = 96;
 constexpr RtFloat kDistantRadiance = 1.0f;
 constexpr RtFloat kSurfaceKa = 0.7f;
 constexpr RtFloat kSurfaceKd = 0.8f;

@@ -88,7 +88,7 @@ constexpr RtFloat kCosTheta = 0.8f;
 
 constexpr RtFloat kReflectance = 1.0f; // white matte, Kd 1, Cs (1, 1, 1)
 constexpr RtFloat kFov = 90.0f;
-constexpr RtInt kRes = 9;
+constexpr int kRes = 9;
 constexpr std::uint32_t kSamples = 1024u;
 
 // The pooled standard error's own bound: a flat disk under one distant
@@ -109,7 +109,7 @@ constexpr RtFloat kPairSphereRadius = 3.0f;
 constexpr RtFloat kPairSphereX = 7.0f;
 constexpr RtFloat kPairSphereY = 0.0f;
 constexpr RtFloat kPairSphereZ = 2.0f;
-constexpr RtInt kPairRes = 9;
+constexpr int kPairRes = 9;
 constexpr std::uint32_t kPairSamples = 1024u;
 
 // Renders the disk scene and collects each measured pixel's residual
@@ -121,7 +121,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
-  options.setPathtracerSamples((RtInt)kSamples);
+  options.setPathtracerSamples((int)kSamples);
 
   const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, kFov, 0.5f, 50.0f);
@@ -222,7 +222,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   options.setFormat(kPairRes, kPairRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
   options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
-  options.setPathtracerSamples((RtInt)kPairSamples);
+  options.setPathtracerSamples((int)kPairSamples);
 
   const auto identity = GMANMatrix4();
   auto viewingSys = gman::VSPerspective(kPairRes, kPairRes, squareScreenWindow(), identity, kFov, 0.5f, 50.0f);

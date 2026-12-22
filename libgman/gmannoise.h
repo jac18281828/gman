@@ -43,8 +43,8 @@ namespace gman {
 class Noise {
 private:
   /* Noise and pnoise */
-  static constexpr RtInt kN = 256;
-  static constexpr RtInt kMask = 0xff;
+  static constexpr int kN = 256;
+  static constexpr int kMask = 0xff;
 
   // Seeded (808) once per instance, so every instance's noise field is
   // pinned to the same values independent of any other instance or of
@@ -54,16 +54,16 @@ private:
   // library, so through them a fixed seed would draw different values.
   std::mt19937 rng;
 
-  RtInt* prn;
-  RtInt prn1[kN]; /* 0 to kN in random order*/
-  RtInt prn2[kN];
-  RtInt prn3[kN];
+  int* prn;
+  int prn1[kN]; /* 0 to kN in random order*/
+  int prn2[kN];
+  int prn3[kN];
   RtFloat vect[4 * kN]; /* kN 4D random unit vectors */
 
-  RtInt* cprn;
-  RtInt cprn1[CN];
-  RtInt cprn2[CN];
-  RtInt cprn3[CN];
+  int* cprn;
+  int cprn1[CN];
+  int cprn2[CN];
+  int cprn3[CN];
   RtFloat cvect[CN];
 
   RtFloat rn();

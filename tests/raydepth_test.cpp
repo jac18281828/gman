@@ -55,7 +55,7 @@
 
 namespace {
 
-constexpr RtInt kRes = 41;
+constexpr int kRes = 41;
 constexpr RtFloat kTolerance = 1e-3f;
 
 GMANOptions::ScreenWindowStruct squareScreenWindow() {

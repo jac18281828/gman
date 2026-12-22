@@ -58,14 +58,14 @@ constexpr std::array<std::string_view, 8> kReservedNames = {"current", "camera",
                                                             "shader",  "screen", "raster", "NDC"};
 
 struct RecordedError {
-  RtInt code;
-  RtInt severity;
+  int code;
+  int severity;
   std::string message;
 };
 
 std::vector<RecordedError> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({code, severity, message});
 }
 
@@ -99,8 +99,8 @@ private:
 struct Observation {
   std::vector<RecordedError> reports;
   bool threw = false;
-  RtInt thrownCode = 0;
-  RtInt thrownSeverity = 0;
+  int thrownCode = 0;
+  int thrownSeverity = 0;
 };
 
 template <typename Request> Observation observe(TableReadingRenderMan& renderMan, Request&& request) {

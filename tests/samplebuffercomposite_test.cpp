@@ -485,7 +485,7 @@ void testRowsFedFromSeveralThreads() {
   for (auto y = 0; y < kConcurrentRows; ++y) {
     feedConcurrentRow(inOrder, y);
   }
-  gman::parallelFor(kConcurrentRows, [&](RtInt y, RtInt) { feedConcurrentRow(fromThreads, y); });
+  gman::parallelFor(kConcurrentRows, [&](int y, int) { feedConcurrentRow(fromThreads, y); });
 
   auto inOrderFrame = GMANFrameBuffer(kConcurrentWidth, kConcurrentRows, kBlack);
   auto fromThreadsFrame = GMANFrameBuffer(kConcurrentWidth, kConcurrentRows, kBlack);

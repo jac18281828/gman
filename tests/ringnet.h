@@ -38,7 +38,7 @@ inline constexpr RtFloat kMajorRadius = 2.0;
 inline constexpr RtFloat kMinorRadius = 0.5;
 inline constexpr auto kFullTurn = 2.0 * std::numbers::pi;
 
-inline std::vector<RtFloat> ringNet(RtInt nu, RtInt nv) {
+inline std::vector<RtFloat> ringNet(int nu, int nv) {
   auto net = std::vector<RtFloat>();
   for (auto j = 0; j < nv; ++j) {
     const auto phi = kFullTurn * j / nv;

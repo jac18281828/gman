@@ -123,7 +123,7 @@ GMANParameterList parametersOf(Settings const& settings) {
     tokens.push_back("float eta");
     values.push_back(&eta);
   }
-  return GMANParameterList(kDictionary, static_cast<RtInt>(tokens.size()), tokens.data(), values.data());
+  return GMANParameterList(kDictionary, static_cast<int>(tokens.size()), tokens.data(), values.data());
 }
 
 std::shared_ptr<GMANSurfaceShader const> loadTranslucent(Settings const& settings) {

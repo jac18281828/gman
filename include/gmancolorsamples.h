@@ -32,13 +32,13 @@
 
 class GMAN_EXPORT GMANColorSamples {
 private:
-  RtInt number;
+  int number;
   std::vector<RtFloat> nRGB;
   std::vector<RtFloat> RGBn;
 
 public:
   GMANColorSamples();
-  GMANColorSamples(RtInt n, RtFloat* ncolor, RtFloat* colorn);
+  GMANColorSamples(int n, RtFloat* ncolor, RtFloat* colorn);
 
   int getNumber() const { return number; }
 };

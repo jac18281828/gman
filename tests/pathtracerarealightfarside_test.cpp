@@ -53,8 +53,8 @@
 
 namespace {
 
-constexpr RtInt kFloorRes = 81;
-constexpr RtInt kFloorSamples = 64;
+constexpr int kFloorRes = 81;
+constexpr int kFloorSamples = 64;
 constexpr double kResidualFloor = 1e-4;
 
 // Placed behind the camera's own near plane, at the same height above the

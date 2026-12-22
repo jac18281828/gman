@@ -107,7 +107,7 @@ private:
   // RtLightHandle is RtPointer (void*); a plain counter, cast to
   // RtLightHandle at handout, is simpler than allocating an object per
   // handle just to have a unique address.
-  RtInt nextHandle;
+  int nextHandle;
 
 public:
   GMANLightSourceMgr(); // default constructor

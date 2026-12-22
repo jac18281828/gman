@@ -70,12 +70,12 @@ public:
   TextureWrap twrap = TEXTURE_CLAMP;
 
 private:
-  RtInt width;
-  RtInt height;
+  int width;
+  int height;
 
   std::vector<GMANColor> texels; // row-major, texels[0] is the top-left
 
-  GMANColor texel(RtInt x, RtInt y) const { return texels[y * width + x]; }
+  GMANColor texel(int x, int y) const { return texels[y * width + x]; }
 };
 
 /*

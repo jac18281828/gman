@@ -42,17 +42,17 @@
 // in the interval min to max
 GMAN_EXPORT RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value);
 
-inline RtFloat GMANSplineSegment(RtFloat value, RtInt nbSeg, RtInt& ptr) {
+inline RtFloat GMANSplineSegment(RtFloat value, int nbSeg, int& ptr) {
   const auto position = GMANClamp(value, RtFloat(0.0), RtFloat(1.0)) * nbSeg;
-  ptr = std::min((RtInt)position, nbSeg - 1);
+  ptr = std::min((int)position, nbSeg - 1);
   return position - ptr;
 }
 
 // the spline family fits a spline to the control points given
 // LJL - spline functions added - February 2001
-template <class T> T GMANCatmullSpline(RtFloat value, RtInt nvals, T fvals[]) {
+template <class T> T GMANCatmullSpline(RtFloat value, int nvals, T fvals[]) {
   auto nbSeg = nvals - 3;
-  RtInt ptr;
+  int ptr;
   value = GMANSplineSegment(value, nbSeg, ptr);
   auto vv = value * value;
   auto vvv = vv * value;
@@ -66,9 +66,9 @@ template <class T> T GMANCatmullSpline(RtFloat value, RtInt nvals, T fvals[]) {
   return (fvals[ptr] * c0 + fvals[ptr + 1] * c1 + fvals[ptr + 2] * c2 + fvals[ptr + 3] * c3);
 }
 
-template <class T> T GMANBezierSpline(RtFloat value, RtInt nvals, T fvals[]) {
+template <class T> T GMANBezierSpline(RtFloat value, int nvals, T fvals[]) {
   auto nbSeg = 1 + (nvals - 4) / 3;
-  RtInt ptr;
+  int ptr;
   value = GMANSplineSegment(value, nbSeg, ptr);
   const auto first = ptr * RI_BEZIERSTEP;
   auto vv = value * value;
@@ -83,9 +83,9 @@ template <class T> T GMANBezierSpline(RtFloat value, RtInt nvals, T fvals[]) {
   return (fvals[first] * c0 + fvals[first + 1] * c1 + fvals[first + 2] * c2 + fvals[first + 3] * c3);
 }
 
-template <class T> T GMANBsplineSpline(RtFloat value, RtInt nvals, T fvals[]) {
+template <class T> T GMANBsplineSpline(RtFloat value, int nvals, T fvals[]) {
   auto nbSeg = nvals - 3;
-  RtInt ptr;
+  int ptr;
   value = GMANSplineSegment(value, nbSeg, ptr);
   auto vv = value * value;
   auto vvv = vv * value;
@@ -99,9 +99,9 @@ template <class T> T GMANBsplineSpline(RtFloat value, RtInt nvals, T fvals[]) {
   return (fvals[ptr] * c0 + fvals[ptr + 1] * c1 + fvals[ptr + 2] * c2 + fvals[ptr + 3] * c3);
 }
 
-template <class T> T GMANHermiteSpline(RtFloat value, RtInt nvals, T fvals[]) {
+template <class T> T GMANHermiteSpline(RtFloat value, int nvals, T fvals[]) {
   auto nbSeg = 1 + (nvals - 4) / 2;
-  RtInt ptr;
+  int ptr;
   value = GMANSplineSegment(value, nbSeg, ptr);
   const auto first = ptr * RI_HERMITESTEP;
   auto vv = value * value;
@@ -116,9 +116,9 @@ template <class T> T GMANHermiteSpline(RtFloat value, RtInt nvals, T fvals[]) {
   return (fvals[first] * c0 + fvals[first + 1] * c1 + fvals[first + 2] * c2 + fvals[first + 3] * c3);
 }
 
-template <class T> T GMANLinearSpline(RtFloat value, RtInt nvals, T fvals[]) {
+template <class T> T GMANLinearSpline(RtFloat value, int nvals, T fvals[]) {
   auto nbSeg = 1 + (nvals - 4);
-  RtInt ptr;
+  int ptr;
   value = GMANSplineSegment(value, nbSeg, ptr);
 
   return (fvals[ptr + 1] * (1 - value) + fvals[ptr + 2] * value);

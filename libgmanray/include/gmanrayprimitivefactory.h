@@ -60,12 +60,12 @@ public:
   virtual gman::Owned<GMANPrimitive> getRSPatch(RtToken type, GMANParameterList pl, GMANOptions const& opt,
                                                 GMANAttributes const& attr, GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, RtInt nu, RtToken uwrap, RtInt nv, RtToken vwrap,
+  virtual gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap,
                                                     GMANParameterList pl, GMANOptions const& opt,
                                                     GMANAttributes const& attr, GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSNuPatch(RtInt nu, RtInt uorder, RtFloat uknot[], RtFloat umin, RtFloat umax,
-                                                  RtInt nv, RtInt vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
+  virtual gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax,
+                                                  int nv, int vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
                                                   GMANParameterList pl, GMANOptions const& opt,
                                                   GMANAttributes const& attr, GMANTransform const& t);
 
@@ -97,20 +97,19 @@ public:
                                                 RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
                                                 GMANAttributes const& attr, GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSBlobby(RtInt nleaf, RtInt ncode, RtInt code[], RtInt nflt, RtFloat flt[],
-                                                 RtInt nstr, RtToken str[], GMANParameterList pl,
-                                                 GMANOptions const& opt, GMANAttributes const& attr,
-                                                 GMANTransform const& t);
-
-  virtual gman::Owned<GMANPrimitive> getRSPoints(RtInt npoints, GMANParameterList pl, GMANOptions const& opt,
+  virtual gman::Owned<GMANPrimitive> getRSBlobby(int nleaf, int ncode, int code[], int nflt, RtFloat flt[], int nstr,
+                                                 RtToken str[], GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSCurves(RtToken type, RtInt ncurves, RtInt nvertices[], RtToken wrap,
+  virtual gman::Owned<GMANPrimitive> getRSPoints(int npoints, GMANParameterList pl, GMANOptions const& opt,
+                                                 GMANAttributes const& attr, GMANTransform const& t);
+
+  virtual gman::Owned<GMANPrimitive> getRSCurves(RtToken type, int ncurves, int nvertices[], RtToken wrap,
                                                  GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t);
 
-  virtual gman::Owned<GMANPrimitive> getRSSubdivisionMesh(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[],
-                                                          RtInt ntags, RtToken tags[], RtInt numargs[], RtInt intargs[],
+  virtual gman::Owned<GMANPrimitive> getRSSubdivisionMesh(RtToken mask, int nf, int nverts[], int verts[], int ntags,
+                                                          RtToken tags[], int numargs[], int intargs[],
                                                           RtFloat floatargs[], GMANParameterList pl,
                                                           GMANOptions const& opt, GMANAttributes const& attr,
                                                           GMANTransform const& t);

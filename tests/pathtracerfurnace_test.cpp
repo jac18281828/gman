@@ -52,7 +52,7 @@
 
 namespace {
 
-constexpr RtInt kRes = 16;
+constexpr int kRes = 16;
 constexpr RtFloat kSphereRadius = 10.0f;
 constexpr RtFloat kReflectance = 0.75f;
 constexpr RtFloat kIntensity = 100.0f;
@@ -61,7 +61,7 @@ constexpr double kFloor = 3e-4;
 
 // Renders the furnace at samples paths per slot and appends every
 // pixel's colour into outChannels, red first, one vector per channel.
-void renderFurnace(RtInt samples, std::vector<double> outChannels[3], std::size_t& droppedOut) {
+void renderFurnace(int samples, std::vector<double> outChannels[3], std::size_t& droppedOut) {
   auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);

@@ -405,7 +405,7 @@ struct LightSamples {
 
 // The first integer of named, when it holds one of at least 1.
 std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named) {
-  auto const* const integers = std::get_if<std::vector<RtInt>>(&named);
+  auto const* const integers = std::get_if<std::vector<int>>(&named);
   if (integers == nullptr || integers->empty() || integers->front() < 1) {
     return std::nullopt;
   }
@@ -517,7 +517,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   const auto shadingOccluder = GMANRayOccluder(bvh, cameraToWorld, samples.dome);
   rowWorker.assign(static_cast<std::size_t>(height), 0);
 
-  auto const shadeRowAt = [&](RtInt row, RtInt worker) {
+  auto const shadeRowAt = [&](int row, int worker) {
     rowWorker[static_cast<std::size_t>(row)] = worker;
     shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, indirectPass,
              shadingOccluder, areaLights);
@@ -533,7 +533,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
 }
 
-void GMANRaytraceRenderer::setWorkers(RtInt workers) { requestedWorkers = workers; }
+void GMANRaytraceRenderer::setWorkers(int workers) { requestedWorkers = workers; }
 
 // return its primitive factory
 GMANPrimitiveFactory* GMANRaytraceRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }

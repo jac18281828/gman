@@ -677,13 +677,13 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
                                    std::vector<bool> const& shootsItself, std::vector<GMANColor> const& reflectance,
                                    std::vector<GMANColor> const& transmittance, std::size_t samples,
                                    std::size_t shooterSide, GMANColor const& shot, GMANRadiositySolution& solution,
-                                   std::vector<GMANColor>& unshot, RtInt workers) {
+                                   std::vector<GMANColor>& unshot, int workers) {
   const auto element = shooterSide / 2;
   auto const shootingSide = static_cast<GMANRadiositySide>(shooterSide % 2);
   const auto shooterSamples = gman::placeRadiositySamples(mesh, element, solution.areas[element], samples);
   gman::parallelFor(
-      static_cast<RtInt>(receivers.size()),
-      [&](RtInt index, RtInt) {
+      static_cast<int>(receivers.size()),
+      [&](int index, int) {
         auto const receiver = static_cast<std::size_t>(index);
         if (receiver == element && !shootsItself[element]) {
           return;
@@ -709,7 +709,7 @@ void GMANRadiositySolver::finalizeIndirect(GMANRadiosityMesh const& mesh, double
 
 GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                                  std::vector<GMANColor> const& reflectance, std::size_t samples,
-                                                 RtInt workers, bool progress,
+                                                 int workers, bool progress,
                                                  std::chrono::duration<gman::WideReal> heartbeat) const {
   const auto opaque = std::vector<GMANColor>(mesh.getElementCount());
   return solve(mesh, occluder, reflectance, opaque, samples, workers, progress, heartbeat);
@@ -718,7 +718,7 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
 GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                                  std::vector<GMANColor> const& reflectance,
                                                  std::vector<GMANColor> const& transmittance, std::size_t samples,
-                                                 RtInt workers, bool progress,
+                                                 int workers, bool progress,
                                                  std::chrono::duration<gman::WideReal> heartbeat) const {
   checkPerElementColors(mesh, reflectance, "reflectance");
   checkPerElementColors(mesh, transmittance, "transmittance");

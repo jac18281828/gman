@@ -87,8 +87,8 @@ bool sphereHitDouble(GMANRay const& ray, double cx, double cy, double cz, double
 }
 
 // The direct case.
-constexpr RtInt kDirectRes = 41;
-constexpr RtInt kDirectSamples = 4;
+constexpr int kDirectRes = 41;
+constexpr int kDirectSamples = 4;
 
 bool cornersAllHitEmitter(gman::VSPerspective& viewingSys, int px, int py) {
   for (auto dy = 0; dy <= 1; ++dy) {
@@ -250,8 +250,8 @@ void testDirectHit() {
 constexpr RtFloat kMirrorCentreX = 4.7f;
 constexpr RtFloat kMirrorCentreZ = 1.0f;
 constexpr RtFloat kMirrorRadius = 3.3f;
-constexpr RtInt kMirrorRes = 81;
-constexpr RtInt kMirrorSamples = 64;
+constexpr int kMirrorRes = 81;
+constexpr int kMirrorSamples = 64;
 constexpr std::size_t kMinMirrorPixels = 8;
 constexpr double kMirrorTolerance = 0.01; // 1% relative
 // cos(angle from the surface normal) a mirror or emitter hit must clear to
@@ -364,8 +364,8 @@ void testMirrorBounce() {
 }
 
 // The after-glass case.
-constexpr RtInt kGlassRes = 81;
-constexpr RtInt kGlassSamples = 64;
+constexpr int kGlassRes = 81;
+constexpr int kGlassSamples = 64;
 constexpr double kGlassConeRadians = 0.12;
 constexpr double kFresnelNormal = 0.04; // exact Fresnel at normal incidence, index 1 -> 1.5
 constexpr double kGlassTolerance = 0.01;

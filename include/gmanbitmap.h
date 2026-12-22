@@ -29,7 +29,6 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANBitmap
@@ -107,6 +106,6 @@ public:
   // Fill bitmap to specified color
   void fill(const GMANColor& fillColor);
 
-  RtInt getWidth(void) const;
-  RtInt getHeight(void) const;
+  int getWidth(void) const;
+  int getHeight(void) const;
 };

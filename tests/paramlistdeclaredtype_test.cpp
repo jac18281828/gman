@@ -71,7 +71,7 @@ GMANRunResult runCapturingOutput(std::string const& gman, std::string const& rib
 class CapturingRenderMan : public GMANRenderManImpl {
 public:
   bool found = false;
-  RtInt capturedInt = 0;
+  int capturedInt = 0;
 
   RtVoid RiSurfaceV(RtToken name, RtInt n, RtToken tokens[], RtPointer parms[]) override {
     for (RtInt i = 0; i < n; ++i) {

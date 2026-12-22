@@ -37,8 +37,8 @@ private:
   GMANMatrix4 mtrx;
 
 public:
-  VSPerspective(RtInt xr, RtInt yr, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
-                RtFloat fov, RtFloat nearDist, RtFloat farDist);
+  VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera, RtFloat fov,
+                RtFloat nearDist, RtFloat farDist);
   ~VSPerspective() = default;
 
   GMANPoint project(GMANPoint const& p);

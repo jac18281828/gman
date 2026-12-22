@@ -37,11 +37,11 @@
 
 namespace {
 
-RtInt lastCode = 0;
-RtInt lastSeverity = 0;
+int lastCode = 0;
+int lastSeverity = 0;
 std::string lastMessage;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   lastCode = code;
   lastSeverity = severity;
   lastMessage = message;

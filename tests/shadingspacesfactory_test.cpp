@@ -81,8 +81,8 @@ constexpr double kObjectAngle = 0.6;
 constexpr double kShaderAngle = -0.9;
 constexpr double kMarkerAngle = 0.5;
 constexpr RtFloat kFov = 60.0f;
-constexpr RtInt kXres = 200;
-constexpr RtInt kYres = 200;
+constexpr int kXres = 200;
+constexpr int kYres = 200;
 
 struct Placement {
   GMANMatrix4 forward;
@@ -184,9 +184,9 @@ struct Param {
 };
 
 struct Counts {
-  RtInt vertex;
-  RtInt varying;
-  RtInt uniform;
+  int vertex;
+  int varying;
+  int uniform;
 };
 
 GMANParameterList makeList(std::vector<Param>& params, Counts counts) {
@@ -197,7 +197,7 @@ GMANParameterList makeList(std::vector<Param>& params, Counts counts) {
     tokens.push_back(param.token);
     data.push_back(static_cast<RtPointer>(param.values.data()));
   }
-  return GMANParameterList(dictionary, static_cast<RtInt>(params.size()), tokens.data(), data.data(), counts.vertex,
+  return GMANParameterList(dictionary, static_cast<int>(params.size()), tokens.data(), data.data(), counts.vertex,
                            counts.varying, counts.uniform);
 }
 
@@ -224,8 +224,8 @@ std::vector<Request> rayRequests(GMANOptions const& options, GMANAttributes cons
   auto dictionary = GMANDictionary();
   RtToken meshTokens[1] = {RI_P};
   RtPointer meshParms[1] = {pointsPolygonsP.data()};
-  const RtInt nverts[2] = {4, 3};
-  const RtInt verts[7] = {0, 1, 2, 3, 3, 2, 4};
+  const int nverts[2] = {4, 3};
+  const int verts[7] = {0, 1, 2, 3, 3, 2, 4};
   const auto mesh = gman::pointsPolygonsMesh(2, nverts, verts, dictionary, 1, meshTokens, meshParms, nullptr);
   check(mesh.has_value(), "plumbing: the polygon mesh builds");
   if (mesh) {

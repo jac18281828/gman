@@ -41,18 +41,18 @@ public:
 };
 
 struct Size {
-  RtInt xres;
-  RtInt yres;
+  int xres;
+  int yres;
 };
 
-Size formatRaster(RtInt xres, RtInt yres, RtFloat pixelAspect) {
+Size formatRaster(int xres, int yres, RtFloat pixelAspect) {
   OptionReadingRenderMan impl;
   impl.RiFormat(xres, yres, pixelAspect);
   const auto raster = impl.options().getRasterInfo();
   return {raster.xres, raster.yres};
 }
 
-Size ratioRaster(RtInt xres, RtInt yres, RtFloat pixelAspect, RtFloat ratio) {
+Size ratioRaster(int xres, int yres, RtFloat pixelAspect, RtFloat ratio) {
   OptionReadingRenderMan impl;
   impl.RiFormat(xres, yres, pixelAspect);
   impl.RiFrameAspectRatio(ratio);

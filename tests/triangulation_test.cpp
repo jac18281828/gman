@@ -180,9 +180,9 @@ std::array<double, 3> newellNormal(const std::vector<GMANPoint>& ring) {
 }
 
 gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
-  const auto nverts = (RtInt)ring.size();
+  const auto nverts = (int)ring.size();
   auto p = std::vector<RtFloat>(3 * nverts);
-  for (auto i = RtInt{0}; i < nverts; ++i) {
+  for (auto i = int{0}; i < nverts; ++i) {
     p[3 * i] = ring[i].getX();
     p[3 * i + 1] = ring[i].getY();
     p[3 * i + 2] = ring[i].getZ();

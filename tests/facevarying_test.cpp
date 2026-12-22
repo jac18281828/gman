@@ -56,10 +56,10 @@ int main() {
   // 9 tessellated vertices, 4 shared (varying) corners, 6 faces (uniform),
   // 24 facevarying corners -- e.g. six quads sharing no UVs across face
   // boundaries.
-  const RtInt vertex = 9;
-  const RtInt varying = 4;
-  const RtInt uniform = 6;
-  const RtInt facevarying = 24;
+  const int vertex = 9;
+  const int varying = 4;
+  const int uniform = 6;
+  const int facevarying = 24;
 
   const int size = dictionary.allocSize(id, vertex, varying, uniform, facevarying);
   check(size == facevarying, "allocSize returns the facevarying total, not the varying count");

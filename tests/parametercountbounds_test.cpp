@@ -67,7 +67,7 @@ template <typename Fn> std::string captureLog(std::string const& path, Fn&& fn) 
   return contents.str();
 }
 
-template <typename Body> void expectError(Body&& body, RtInt code, std::string const& what) {
+template <typename Body> void expectError(Body&& body, int code, std::string const& what) {
   try {
     body();
   } catch (GMANError const& error) {
@@ -118,7 +118,7 @@ void checkConstructorNegativeQuantity() {
   auto value = RtFloat{1};
   RtToken token[1] = {const_cast<RtToken>("negative")};
   RtPointer parm[1] = {&value};
-  const RtInt supplied[1] = {1};
+  const int supplied[1] = {1};
 
   expectError([&] { GMANParameterList list(dictionary, 1, token, parm, 1, 1, 1, 1, supplied); }, RIE_RANGE,
               "a negative quantity with supplied counts");
@@ -137,13 +137,13 @@ void checkConstructorNegativeCounts() {
               "a negative parameter count");
   expectError([&] { GMANParameterList list(dictionary, 1, pointToken, pointParm, -1); }, RIE_RANGE,
               "a negative vertex count");
-  const RtInt negativeSupplied[1] = {-1};
+  const int negativeSupplied[1] = {-1};
   expectError([&] { GMANParameterList list(dictionary, 1, kaToken, kaParm, 1, 1, 1, 1, negativeSupplied); }, RIE_RANGE,
               "a negative supplied length");
 }
 
 void checkBlobbyNegativeCounts() {
-  RtInt code[1] = {0};
+  int code[1] = {0};
   RtFloat floats[1] = {0.0f};
   RtString strings[1] = {const_cast<RtString>("")};
   const GMANParameterList none;
@@ -161,9 +161,9 @@ void checkSuppliedLengths() {
   RtFloat points[7] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {points};
-  const RtInt oneShort[1] = {5};
-  const RtInt exact[1] = {6};
-  const RtInt longer[1] = {7};
+  const int oneShort[1] = {5};
+  const int exact[1] = {6};
+  const int longer[1] = {7};
 
   expectError([&] { GMANParameterList list(dictionary, 1, tokens, parms, 2, 1, 1, 1, oneShort); }, RIE_CONSISTENCY,
               "a supplied length one value short");

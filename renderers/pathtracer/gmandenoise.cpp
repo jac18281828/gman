@@ -202,10 +202,10 @@ Triple filteredPixel(Guides const& guides, Sigmas const& sigmas, double colorSig
 }
 
 void filterLevel(Guides const& guides, Sigmas const& sigmas, double colorSigma, std::int64_t step,
-                 std::vector<Triple> const& source, std::vector<Triple>& target, RtInt workers) {
+                 std::vector<Triple> const& source, std::vector<Triple>& target, int workers) {
   gman::parallelFor(
       guides.height,
-      [&](RtInt row, RtInt) {
+      [&](int row, int) {
         for (int x = 0; x < guides.width; ++x) {
           std::size_t const index =
               static_cast<std::size_t>(row) * static_cast<std::size_t>(guides.width) + static_cast<std::size_t>(x);
@@ -228,7 +228,7 @@ RtFloat atrousColorSigma(GuidedImage const& image, AtrousParameters const& param
   return resolvedColorSigma(image, parameters);
 }
 
-std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters const& parameters, RtInt workers) {
+std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters const& parameters, int workers) {
   validate(image, parameters);
   double const baseColorSigma = static_cast<double>(resolvedColorSigma(image, parameters));
   if (baseColorSigma == 0.0) {

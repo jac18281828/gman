@@ -156,17 +156,17 @@ private:
 
   CurrentState block;
 
-  RtInt frame, world;
-  RtInt attribute, transform;
-  RtInt solid, motion, object;
+  int frame, world;
+  int attribute, transform;
+  int solid, motion, object;
 
   bool attribsChangedFlag;
   bool transformChangedFlag;
 
   /* Motion stuff */
-  RtInt nbSamples;
+  int nbSamples;
   std::vector<RtFloat> samples;
-  RtInt motionIndex;
+  int motionIndex;
   GMANMovingMatrix mm;
 
   CommandIdentity* currentMC;
@@ -180,7 +180,7 @@ private:
   void pop();
   void overlap(CurrentState mode, CurrentState current);
   void error(const char* message);
-  void allowed(RtInt mode);
+  void allowed(int mode);
 
 public:
   GMANGraphicState();
@@ -191,7 +191,7 @@ public:
   const GMANTransform& getTransform() const;
 
   void enterMode(CurrentState m);
-  void enterMotion(RtInt n, RtFloat* s);
+  void enterMotion(int n, RtFloat* s);
   void leaveMode(CurrentState m);
 
   // Returns whether the request may run. Issued outside the blocks it is legal

@@ -27,7 +27,6 @@
 #include <string>
 
 #include "gmandictionary.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -35,15 +34,15 @@ class InlineParse {
 private:
   // check_syntax's grammar caps an inline declaration at seven words
   // (class type [ size ] id); an eighth is RIE_SYNTAX same as a seventh.
-  static constexpr RtInt kWordCount = 7;
+  static constexpr int kWordCount = 7;
 
-  RtInt number_of_words;
+  int number_of_words;
   std::string word[kWordCount];
 
   bool inline_def;
   GMANTokenEntry::TokenClass tc;
   GMANTokenEntry::TokenType tt;
-  RtInt size;
+  int size;
   std::string identifier;
 
   bool is_class(std::string str);
@@ -51,7 +50,7 @@ private:
 
   GMANTokenEntry::TokenClass get_class(std::string str);
   GMANTokenEntry::TokenType get_type(std::string str);
-  RtInt parseSize(std::string const& text);
+  int parseSize(std::string const& text);
 
   void check_syntax();
   void lc(std::string&);
@@ -62,7 +61,7 @@ public:
   bool isInline() { return inline_def; }
   GMANTokenEntry::TokenClass getClass() { return tc; }
   GMANTokenEntry::TokenType getType() { return tt; }
-  RtInt getQuantity() { return size; }
+  int getQuantity() { return size; }
   std::string getIdentifier() { return identifier; }
 };
 

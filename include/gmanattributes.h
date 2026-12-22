@@ -118,7 +118,7 @@ private:
   GMANDetailRange detailRange;
   GMANGeometricApproximation geometricApproximation;
   RtToken orientation;
-  RtInt sides;
+  int sides;
   GMANTrimCurve trimCurves;
   GMANBasis uvBasis;
   GMANBasis objectBasis;
@@ -198,13 +198,13 @@ public:
 
   void toggleOrientation();
 
-  void setSides(RtInt n);
-  RtInt getSides() const { return sides; };
+  void setSides(int n);
+  int getSides() const { return sides; };
 
   void setTrimCurves(GMANTrimCurve const& tc);
   GMANTrimCurve const getTrimCurves() const { return trimCurves; };
 
-  void setUVBasis(RtBasis u, RtInt ustep, RtBasis v, RtInt vstep);
+  void setUVBasis(RtBasis u, int ustep, RtBasis v, int vstep);
 
   void setObjectBasis(GMANBasis* b);
   void clearObjectFlag();

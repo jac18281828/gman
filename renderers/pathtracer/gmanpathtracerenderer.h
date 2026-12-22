@@ -218,13 +218,13 @@ private:
   // The worker count that render() passes to gman::parallelFor; 0 selects the
   // hardware's concurrency. Not a RIB option or an environment variable: a
   // switch for determinism proofs, set only through setWorkers.
-  RtInt requestedWorkers = 0;
+  int requestedWorkers = 0;
 
   // The worker that rendered each row of the last render() call, indexed
   // by row. render() sizes it to the frame's height before its rows run
   // and each row writes only its element, so no two threads write one
   // location.
-  std::vector<RtInt> rowWorker;
+  std::vector<int> rowWorker;
 
   // The paths each slot traced in the last render() call, indexed by
   // sampleY * (width * xsamples) + sampleX. render() sizes it before its
@@ -245,9 +245,9 @@ public:
 
   ~GMANPathtraceRenderer(); // default destructor
 
-  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       GMANOptions const& options, GMANAttributes const& attributes);
@@ -271,12 +271,12 @@ public:
   // a test that constructs this renderer by hand; RIB cannot set it. This
   // header is not installed, so no out-of-tree consumer reaches it
   // regardless.
-  void setWorkers(RtInt workers);
+  void setWorkers(int workers);
 
   // The last render() call's worker for each row, one entry per row of the
   // frame; every entry is 0 when one worker ran them all. Exported as
   // setWorkers is, and for the same tests.
-  std::vector<RtInt> const& rowWorkers() const { return rowWorker; }
+  std::vector<int> const& rowWorkers() const { return rowWorker; }
 
   // The last render() call's path count for each slot of the sample grid,
   // indexed by sampleY * (width * xsamples) + sampleX, the coordinates a

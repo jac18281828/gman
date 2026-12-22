@@ -70,13 +70,13 @@ constexpr double kUnitTolerance = 1e-4;
 constexpr double kApart = 0.5;
 constexpr double kSeparated = 1e-2;
 constexpr double kInward = -0.9;
-constexpr RtInt kBSplineStep = 1;
-constexpr RtInt kBezierStep = 3;
-constexpr RtInt kCatmullRomStep = 1;
-constexpr RtInt kHermiteStep = 2;
-constexpr RtInt kPowerStep = 4;
-constexpr RtInt kBezierMeshDim = 6;
-constexpr RtInt kRingMeshDim = 4;
+constexpr int kBSplineStep = 1;
+constexpr int kBezierStep = 3;
+constexpr int kCatmullRomStep = 1;
+constexpr int kHermiteStep = 2;
+constexpr int kPowerStep = 4;
+constexpr int kBezierMeshDim = 6;
+constexpr int kRingMeshDim = 4;
 
 struct Diced {
   gman::Owned<GMANPrimitive> primitive;
@@ -176,7 +176,7 @@ Maker torus(RtFloat thetamax) {
   };
 }
 
-Maker patchMesh(RtToken type, RtInt nu, RtInt nv, bool uPeriodic, bool vPeriodic) {
+Maker patchMesh(RtToken type, int nu, int nv, bool uPeriodic, bool vPeriodic) {
   return [=](auto& factory, auto const& options, auto const& attr, auto const& transform) {
     auto net = ringnet::ringNet(nu, nv);
     auto dictionary = GMANDictionary();
@@ -188,7 +188,7 @@ Maker patchMesh(RtToken type, RtInt nu, RtInt nv, bool uPeriodic, bool vPeriodic
   };
 }
 
-GMANAttributes basisAttributes(RtBasis matrix, RtInt step) {
+GMANAttributes basisAttributes(RtBasis matrix, int step) {
   auto attr = GMANAttributes();
   attr.setUVBasis(matrix, step, matrix, step);
   return attr;

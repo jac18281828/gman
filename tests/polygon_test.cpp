@@ -302,7 +302,7 @@ const int kSubTrianglesPerEar = 256;
 
 // mixedEars lists the edge counts of each of the ring's ears that hold an
 // edge under the cap; every other ear dices to kSubTrianglesPerEar.
-void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, RtInt nverts,
+void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, int nverts,
                         std::vector<std::array<int, 3>> const& mixedEars = {}) {
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};

@@ -245,13 +245,13 @@ public:
   // for every element.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
-                              RtInt workers = 0, bool progress = false,
+                              int workers = 0, bool progress = false,
                               std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
 
   // The solve with transmittance, each element's tau, one per element.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
-                              std::size_t samples = kDefaultSamples, RtInt workers = 0, bool progress = false,
+                              std::size_t samples = kDefaultSamples, int workers = 0, bool progress = false,
                               std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
 
 private:
@@ -279,7 +279,7 @@ private:
                        std::vector<gman::RadiosityReceiver> const& receivers, std::vector<bool> const& shootsItself,
                        std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
                        std::size_t samples, std::size_t shooterSide, GMANColor const& shot,
-                       GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, RtInt workers);
+                       GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, int workers);
 
   // H_ind = H - H_d per side, and each node side's A_i-weighted mean
   // H_ind, once the solve is complete.

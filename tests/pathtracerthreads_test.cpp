@@ -75,9 +75,9 @@
 namespace {
 
 struct SceneSize {
-  RtInt width;
-  RtInt height;
-  RtInt samples;
+  int width;
+  int height;
+  int samples;
 };
 
 constexpr SceneSize kFloorSize{48, 32, 12};
@@ -90,9 +90,9 @@ constexpr RtFloat kFilterWidth = 1.0f;
 
 constexpr RtFloat kAdaptiveVariance = 0.05f;
 constexpr RtFloat kPixelSamples = 2.0f;
-constexpr RtInt kSerialWorkers = 1;
-constexpr RtInt kThreeWorkers = 3;
-constexpr RtInt kParallelWorkers = 8;
+constexpr int kSerialWorkers = 1;
+constexpr int kThreeWorkers = 3;
+constexpr int kParallelWorkers = 8;
 
 GMANColor const kFloorBackground(0.2f, 0.4f, 0.6f);
 constexpr RtFloat kFloorReflectance = 0.5f;
@@ -118,7 +118,7 @@ char const* const kSerialLog = "pathtracerthreads_serial.log";
 char const* const kParallelLog = "pathtracerthreads_parallel.log";
 char const* const kDropLog = "pathtracerthreads_drops.log";
 
-constexpr RtInt kViewRes = 64;
+constexpr int kViewRes = 64;
 constexpr RtFloat kViewFov = 90.0f;
 constexpr RtFloat kViewNear = 1.0f;
 constexpr RtFloat kViewFar = 100.0f;
@@ -198,7 +198,7 @@ struct SphereLitFloor {
   GMANPathtraceRenderer renderer;
   GMANWorld world;
 
-  SphereLitFloor(SceneSize const& size, RtInt workers)
+  SphereLitFloor(SceneSize const& size, int workers)
       : pointLight(GMAN_LIGHT_POINT, GMANColor(kPointIntensity, kPointIntensity, kPointIntensity),
                    GMANPoint(kPointX, kPointY, kPointZ), GMANVector()),
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
@@ -259,7 +259,7 @@ std::size_t pixelsWithGeometry(SphereLitFloor const& scene, SceneSize const& siz
   return covered;
 }
 
-bool everyWorkerIdIs(std::vector<RtInt> const& workers, RtInt expected) {
+bool everyWorkerIdIs(std::vector<int> const& workers, int expected) {
   for (auto worker : workers) {
     if (worker != expected) {
       return false;
@@ -268,7 +268,7 @@ bool everyWorkerIdIs(std::vector<RtInt> const& workers, RtInt expected) {
   return true;
 }
 
-bool workerIdsInRange(std::vector<RtInt> const& workers, RtInt count) {
+bool workerIdsInRange(std::vector<int> const& workers, int count) {
   for (auto worker : workers) {
     if (worker < 0 || worker >= count) {
       return false;
@@ -277,8 +277,8 @@ bool workerIdsInRange(std::vector<RtInt> const& workers, RtInt count) {
   return true;
 }
 
-std::size_t distinctWorkerIds(std::vector<RtInt> const& workers) {
-  return std::set<RtInt>(workers.begin(), workers.end()).size();
+std::size_t distinctWorkerIds(std::vector<int> const& workers) {
+  return std::set<int>(workers.begin(), workers.end()).size();
 }
 
 void checkImagesAndWorkerIds() {
@@ -359,7 +359,7 @@ struct DropScene {
   GMANPathtraceRenderer renderer;
   GMANWorld world;
 
-  explicit DropScene(RtInt workers)
+  explicit DropScene(int workers)
       : light(GMAN_LIGHT_POINT, GMANColor(kDropIntensity, kDropIntensity, kDropIntensity), GMANPoint(0.0f, 0.0f, 0.0f),
               GMANVector()),
         options(pathtracerOptions(kDropSize, nanBackground())), viewingSys(sceneViewingSystem(kDropSize, identity)),
@@ -398,7 +398,7 @@ struct DropScene {
   }
 };
 
-std::size_t renderDropsAt(RtInt workers, double& alphaTally) {
+std::size_t renderDropsAt(int workers, double& alphaTally) {
   auto scene = DropScene(workers);
   scene.render();
   alphaTally = static_cast<double>(kDropSize.samples) *
@@ -460,7 +460,7 @@ struct MissingTextureQuad {
   GMANPathtraceRenderer renderer;
   GMANWorld world;
 
-  explicit MissingTextureQuad(RtInt workers)
+  explicit MissingTextureQuad(int workers)
       : options(pathtracerOptions(kTextureSize, GMANColor(0.0f, 0.0f, 0.0f))),
         viewingSys(sceneViewingSystem(kTextureSize, identity)),
         frameBuffer(kTextureSize.width, kTextureSize.height, GMANColor(0.0f, 0.0f, 0.0f)) {
@@ -486,7 +486,7 @@ struct MissingTextureRun {
   std::size_t workersThatRan;
 };
 
-MissingTextureRun missingTextureRun(RtInt workers, char const* logPath) {
+MissingTextureRun missingTextureRun(int workers, char const* logPath) {
   beginLogCapture(logPath);
   auto scene = MissingTextureQuad(workers);
   scene.render();

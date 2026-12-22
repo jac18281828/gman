@@ -182,7 +182,7 @@ constexpr RtFloat kPassElementSize = 0.5f;
 constexpr gman::WideReal kTraceTolerance = 1e-9;
 
 // The worker counts compared against one worker.
-constexpr RtInt kIdentityWorkers[] = {3};
+constexpr int kIdentityWorkers[] = {3};
 
 // ---- The shots-to-converge fit ----
 
@@ -932,7 +932,7 @@ public:
     reflectance = uniformReflectance(mesh.getElementCount(), kEnclosureReflectance);
   }
 
-  GMANRadiositySolution solve(RtInt workers) const {
+  GMANRadiositySolution solve(int workers) const {
     return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, workers);
   }
 
@@ -1076,7 +1076,7 @@ std::vector<std::string> passLines(bool progress) {
   const auto occluder = GMANRayOccluder(bvh);
   auto options = GMANOptions();
   options.setRadiosityElementSize(kPassElementSize);
-  options.setNamedOption("statistics", "progress", std::vector<RtInt>{progress ? 1 : 0});
+  options.setNamedOption("statistics", "progress", std::vector<int>{progress ? 1 : 0});
   return radiosityLinesDuring([&] { GMANRadiosityPass().prepare(world, occluder, options); });
 }
 
@@ -1118,7 +1118,7 @@ struct TimedSolve {
   double seconds = 0;
 };
 
-TimedSolve timedSolve(Enclosure const& enclosure, RtInt workers) {
+TimedSolve timedSolve(Enclosure const& enclosure, int workers) {
   auto const start = std::chrono::steady_clock::now();
   auto solution = enclosure.solve(workers);
   auto const stop = std::chrono::steady_clock::now();

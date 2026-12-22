@@ -42,23 +42,23 @@
 namespace gman {
 
 // Polygon's own two rules, applied to its one loop.
-std::optional<GMANPolygonMesh> polygonMesh(RtInt nverts, GMANDictionary& dictionary, RtInt n, RtToken tokens[],
-                                           RtPointer parms[], RtInt const* counts);
+std::optional<GMANPolygonMesh> polygonMesh(int nverts, GMANDictionary& dictionary, int n, RtToken tokens[],
+                                           RtPointer parms[], int const* counts);
 
 // GeneralPolygon's own rules: nloops, then each nverts[i], then their sum.
-std::optional<GMANPolygonMesh> generalPolygonMesh(RtInt nloops, RtInt const nverts[], GMANDictionary& dictionary,
-                                                  RtInt n, RtToken tokens[], RtPointer parms[], RtInt const* counts);
+std::optional<GMANPolygonMesh> generalPolygonMesh(int nloops, int const nverts[], GMANDictionary& dictionary, int n,
+                                                  RtToken tokens[], RtPointer parms[], int const* counts);
 
 // PointsPolygons' own rules: npolys, then nverts, verts and the resulting
 // vertex count.
-std::optional<GMANPolygonMesh> pointsPolygonsMesh(RtInt npolys, RtInt const nverts[], RtInt const verts[],
-                                                  GMANDictionary& dictionary, RtInt n, RtToken tokens[],
-                                                  RtPointer parms[], RtInt const* counts);
+std::optional<GMANPolygonMesh> pointsPolygonsMesh(int npolys, int const nverts[], int const verts[],
+                                                  GMANDictionary& dictionary, int n, RtToken tokens[],
+                                                  RtPointer parms[], int const* counts);
 
 // PointsGeneralPolygons' own rules: npolys, then nloops and its sum, then
 // nverts, verts and the resulting vertex count.
-std::optional<GMANPolygonMesh> pointsGeneralPolygonsMesh(RtInt npolys, RtInt const nloops[], RtInt const nverts[],
-                                                         RtInt const verts[], GMANDictionary& dictionary, RtInt n,
-                                                         RtToken tokens[], RtPointer parms[], RtInt const* counts);
+std::optional<GMANPolygonMesh> pointsGeneralPolygonsMesh(int npolys, int const nloops[], int const nverts[],
+                                                         int const verts[], GMANDictionary& dictionary, int n,
+                                                         RtToken tokens[], RtPointer parms[], int const* counts);
 
 } // namespace gman

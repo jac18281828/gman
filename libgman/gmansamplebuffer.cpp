@@ -278,7 +278,7 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
   };
 
   if (isBuiltInFilter(filterfunc)) {
-    gman::parallelFor(height, [&](RtInt py, RtInt) { resolveRow(py); });
+    gman::parallelFor(height, [&](int py, int) { resolveRow(py); });
   } else {
     for (auto py = 0; py < height; py++) {
       resolveRow(py);

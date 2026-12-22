@@ -145,7 +145,7 @@ constexpr RtFloat kSolverHalfWidth = 6.0f;
 constexpr RtFloat kSolverDepth = 4.0f;
 constexpr RtFloat kSolverElementEdge = 1.0f;
 
-constexpr RtInt kFrameResolution = 48;
+constexpr int kFrameResolution = 48;
 constexpr RtFloat kFrameWallHalfWidth = 6.0f;
 constexpr RtFloat kFrameWallHeight = 6.0f;
 constexpr RtFloat kPixelCentre = 0.5f;
@@ -159,11 +159,11 @@ constexpr RtFloat kEmitterProbeX = 1.0f;
 constexpr RtFloat kEmitterProbeU = 0.3f;
 constexpr RtFloat kEmitterProbeV = 0.7f;
 
-constexpr RtInt kOptionResolution = 24;
-constexpr RtInt kThreeWorkers = 3;
-constexpr RtInt kOneWorker = 1;
+constexpr int kOptionResolution = 24;
+constexpr int kThreeWorkers = 3;
+constexpr int kOneWorker = 1;
 
-constexpr RtInt kPassResolution = 24;
+constexpr int kPassResolution = 24;
 constexpr RtFloat kPassElementSize = 2.8f;
 constexpr RtFloat kPassReflectance = 0.5f;
 constexpr double kPassLeastDifference = 1e-4;
@@ -643,10 +643,10 @@ GMANWorld floorAndWall(gman::Appearance const& look, GMANLight const* emitter) {
   return std::move(builder).freeze();
 }
 
-GMANOptions frameOptions(RtInt resolution, std::optional<RtInt> rays) {
+GMANOptions frameOptions(int resolution, std::optional<int> rays) {
   auto options = exposureOptions(resolution, 1, 1);
   if (rays) {
-    options.setNamedOption("raytracer", "lightsamples", std::vector<RtInt>{*rays});
+    options.setNamedOption("raytracer", "lightsamples", std::vector<int>{*rays});
   }
   return options;
 }
@@ -721,7 +721,7 @@ void checkFloorFrame(std::string const& label, GMANWorld const& world, GMANOptio
 void checkRayTracerWall() {
   const auto dome = domeLight();
   const auto look = matteAppearance(0.0f, 1.0f, kReflectance, {&dome});
-  const auto options = frameOptions(kFrameResolution, static_cast<RtInt>(kFrameRays));
+  const auto options = frameOptions(kFrameResolution, static_cast<int>(kFrameRays));
   checkFloorFrame("ray tracer floor beside a wall", floorAndWall(look, nullptr), options);
 }
 
@@ -744,7 +744,7 @@ void checkRayTracerWallWithAreaLight() {
           "area light frame setup: the emitter under the floor lights the floor's points, so each shades with a draw");
   }
   checkFloorFrame("ray tracer floor beside a wall, area light under the floor", world,
-                  frameOptions(kFrameResolution, static_cast<RtInt>(kFrameRays)));
+                  frameOptions(kFrameResolution, static_cast<int>(kFrameRays)));
 }
 
 using Pixels = std::vector<GMANColor>;
@@ -801,7 +801,7 @@ struct Rendered {
   std::string log;
 };
 
-Rendered renderLogged(GMANWorld const& world, GMANOptions const& options, RtInt resolution, RtInt workers = 0) {
+Rendered renderLogged(GMANWorld const& world, GMANOptions const& options, int resolution, int workers = 0) {
   std::remove(kRenderLog);
   setLogFile(kRenderLog);
   setScreenOutput(false);
@@ -836,7 +836,7 @@ Rendered renderVariant(GMANWorld const& world, OptionVariant const& variant) {
   return renderLogged(world, options, kOptionResolution);
 }
 
-GMANOptions::NamedOptionValue integers(std::vector<RtInt> values) { return values; }
+GMANOptions::NamedOptionValue integers(std::vector<int> values) { return values; }
 
 void checkOption() {
   const auto dome = domeLight();
@@ -888,14 +888,14 @@ void checkOption() {
   check(occurrences(rendered[2].log, "gmanraytracer: lightsamples area 4, dome 4") == 1,
         "option: lightsamples 4 logs area 4, dome 4");
 
-  const auto options = frameOptions(kOptionResolution, static_cast<RtInt>(kFewRays));
+  const auto options = frameOptions(kOptionResolution, static_cast<int>(kFewRays));
   const auto serial = renderLogged(world, options, kOptionResolution, kOneWorker);
   const auto threaded = renderLogged(world, options, kOptionResolution, kThreeWorkers);
   check(samePixels(serial.pixels, threaded.pixels),
         "option: the dome light frame is byte-identical at 1 and 3 workers");
 }
 
-Pixels indirectOf(GMANWorld const& world, RtInt rays) {
+Pixels indirectOf(GMANWorld const& world, int rays) {
   auto options = frameOptions(kPassResolution, rays);
   const auto direct = renderLogged(world, options, kPassResolution);
   options.setIndirectPass("radiosity");
@@ -913,7 +913,7 @@ void checkRadiosityPassCount() {
   const auto look = matteAppearance(1.0f, 1.0f, kPassReflectance, {&dome});
   const auto world = floorAndWall(look, nullptr);
   const auto one = indirectOf(world, 1);
-  const auto sixteen = indirectOf(world, static_cast<RtInt>(gman::kDefaultDomeLightSamples));
+  const auto sixteen = indirectOf(world, static_cast<int>(gman::kDefaultDomeLightSamples));
   const auto reach = largestDifference(sixteen, Pixels(sixteen.size()));
   const auto spread = largestDifference(one, sixteen);
   std::printf("radiosity pass: largest indirect term at 16 rays %.6f; largest difference between 1 and 16 rays %.6f\n",

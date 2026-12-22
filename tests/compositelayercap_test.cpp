@@ -69,7 +69,7 @@
 
 namespace {
 
-constexpr RtInt kRes = 21;
+constexpr int kRes = 21;
 constexpr RtFloat kDiskRadius = 100.0f; // covers the whole frame at every z this stack reaches
 constexpr RtFloat kLayerSpacing = 1.0f; // well past the 0.1 composite-gap floor AGENTS.md's own fixtures rely on
 constexpr RtFloat kFirstLayerZ = 5.0f;

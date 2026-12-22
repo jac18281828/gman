@@ -77,7 +77,7 @@ template <typename Fn> std::string captureLog(std::string const& path, Fn&& fn) 
 // RiPolygonV with or without a "P" parameter. Catches std::exception around
 // the call so an unfixed throw fails the check below rather than crashing
 // the test binary. Returns whether the call returned rather than throwing.
-bool callPolygon(GMANRenderManImpl& renderMan, RtInt nverts, bool withP) {
+bool callPolygon(GMANRenderManImpl& renderMan, int nverts, bool withP) {
   RtFloat p[3] = {0, 0, 0};
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p};
@@ -127,7 +127,7 @@ void testOverflowingNvertsWithoutP(std::string const& logPath) {
   char displayName[] = "polygonnverts_overflow_nop.tif";
   openWorld(renderMan, displayName);
 
-  RtInt const nverts = INT_MAX / 3 + 1;
+  int const nverts = INT_MAX / 3 + 1;
   bool returned = false;
   std::string const log = captureLog(logPath, [&] { returned = callPolygon(renderMan, nverts, /*withP=*/false); });
   check(returned, "overflowing nverts, no parameter: RiPolygonV returns rather than throwing");

@@ -182,8 +182,8 @@ double distance(GMANVector const& a, GMANVector const& b) {
 
 struct Geometry {
   std::vector<RtFloat> points;
-  std::vector<RtInt> nverts;
-  std::vector<RtInt> verts;
+  std::vector<int> nverts;
+  std::vector<int> verts;
 };
 
 Geometry square() {
@@ -194,7 +194,7 @@ Geometry square() {
   g.nverts = {3, 3};
   for (auto const& triangle : kTriangles) {
     for (auto corner : triangle) {
-      g.verts.push_back((RtInt)corner);
+      g.verts.push_back((int)corner);
     }
   }
   return g;
@@ -224,9 +224,8 @@ Built buildMesh(Geometry const& geometry, std::optional<NormalInput> const& norm
   RtToken tokens[2] = {RI_P, normals ? normals->token : nullptr};
   auto values = normals ? normals->values : std::vector<RtFloat>();
   RtPointer parms[2] = {(RtPointer)points.data(), (RtPointer)values.data()};
-  const auto mesh =
-      gman::pointsPolygonsMesh((RtInt)geometry.nverts.size(), geometry.nverts.data(), geometry.verts.data(), dictionary,
-                               normals ? 2 : 1, tokens, parms, nullptr);
+  const auto mesh = gman::pointsPolygonsMesh((int)geometry.nverts.size(), geometry.nverts.data(), geometry.verts.data(),
+                                             dictionary, normals ? 2 : 1, tokens, parms, nullptr);
   check(mesh.has_value(), "the factory builds a mesh");
   auto built = Built();
   if (!mesh.has_value()) {

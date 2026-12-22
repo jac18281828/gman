@@ -68,8 +68,8 @@
 
 namespace {
 
-constexpr RtInt kResX = 801;
-constexpr RtInt kResY = 1;
+constexpr int kResX = 801;
+constexpr int kResY = 1;
 constexpr int kCheckColumn = 400;
 constexpr RtFloat kOpacity = 0.3f;
 constexpr RtFloat kSphereRadius = 5.0f;

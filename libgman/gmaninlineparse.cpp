@@ -108,7 +108,7 @@ void InlineParse::check_syntax() {
 
 void InlineParse::parse(std::string str) {
   auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
-  auto j = RtInt{0};
+  auto j = int{0};
   auto sp = std::size_t{0};
   auto sz = std::size_t{1};
   auto start_found = false;
@@ -217,12 +217,12 @@ GMANTokenEntry::TokenType InlineParse::get_type(std::string str) {
 
 // A declared size is a plain run of digits that is positive and fits RtInt:
 // RIE_SYNTAX for any other text, RIE_RANGE for a run beyond RtInt.
-RtInt InlineParse::parseSize(std::string const& text) {
+int InlineParse::parseSize(std::string const& text) {
   auto syntaxError = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
   if (text.empty() || !std::isdigit(static_cast<unsigned char>(text.front()))) {
     throw syntaxError;
   }
-  auto parsed = RtInt{0};
+  auto parsed = int{0};
   auto const* const last = text.data() + text.size();
   const auto [end, status] = std::from_chars(text.data(), last, parsed);
   if (end != last) {
@@ -231,7 +231,7 @@ RtInt InlineParse::parseSize(std::string const& text) {
   if (status == std::errc::result_out_of_range) {
     auto rangeError = GMANError(RIE_RANGE, RIE_ERROR,
                                 ("InlineParse: declared array size " + text + " exceeds RtInt's limit of " +
-                                 std::to_string(std::numeric_limits<RtInt>::max()))
+                                 std::to_string(std::numeric_limits<int>::max()))
                                     .c_str());
     throw rangeError;
   }

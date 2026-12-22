@@ -34,7 +34,6 @@
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANLightSourceShader
@@ -56,8 +55,8 @@ public:
 
   ~GMANLightSourceShader(); // default destructor
 
-  void illuminate(RtInt i, GMANVector L);
-  void solar(RtInt i, GMANVector L);
+  void illuminate(int i, GMANVector L);
+  void solar(int i, GMANVector L);
 
   /* output of light source shader */
   virtual const GMANColor& computeCl(GMANLightEnv& le) = 0;

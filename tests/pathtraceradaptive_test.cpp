@@ -99,15 +99,15 @@
 
 namespace {
 
-constexpr RtInt kWidth = 24;
-constexpr RtInt kHeight = 16;
-constexpr RtInt kMaximum = 16;
-constexpr RtInt kShortMaximum = 10;
-constexpr RtInt kTinyMaximum = 4;
-constexpr RtInt kSizingPilot = 3;
-constexpr RtInt kExplicitPilot = 5;
-constexpr RtInt kBelowTwo = 1;
-constexpr RtInt kBeyondMaximum = 20;
+constexpr int kWidth = 24;
+constexpr int kHeight = 16;
+constexpr int kMaximum = 16;
+constexpr int kShortMaximum = 10;
+constexpr int kTinyMaximum = 4;
+constexpr int kSizingPilot = 3;
+constexpr int kExplicitPilot = 5;
+constexpr int kBelowTwo = 1;
+constexpr int kBeyondMaximum = 20;
 constexpr std::uint32_t kDefaultPilot = 4;
 constexpr std::uint32_t kTinyDefaultPilot = 2;
 constexpr std::uint32_t kFlatProbeCounts[] = {1, 2, 4};
@@ -156,7 +156,7 @@ constexpr char const* kMeasureBaseline = "baseline";
 
 struct MeasureRun {
   char const* name;
-  RtInt samples;
+  int samples;
   double variance;
 };
 
@@ -270,7 +270,7 @@ struct FloorScene {
     builder.add(std::move(disk));
   }
 
-  Frame render(RtInt maximum, RtFloat variance, Minsamples const& minsamples = std::nullopt) {
+  Frame render(int maximum, RtFloat variance, Minsamples const& minsamples = std::nullopt) {
     auto options = GMANOptions();
     options.setFormat(kWidth, kHeight, 1.0f);
     options.setPathtracerSamples(maximum);
@@ -321,7 +321,7 @@ struct FloorScene {
     return slots;
   }
 
-  static std::size_t slotIndex(RtInt x, RtInt y) {
+  static std::size_t slotIndex(int x, int y) {
     return static_cast<std::size_t>(y) * static_cast<std::size_t>(kWidth) + static_cast<std::size_t>(x);
   }
 };
@@ -361,7 +361,7 @@ std::string minsamplesWarning(std::uint32_t used) {
                      used);
 }
 
-GMANOptions::NamedOptionValue integerOption(RtInt value) { return std::vector<RtInt>{value}; }
+GMANOptions::NamedOptionValue integerOption(int value) { return std::vector<int>{value}; }
 
 void checkFlatSlotsAreFlat(FloorScene& flat, std::vector<std::size_t> const& floorSlots,
                            std::vector<std::size_t> const& backgroundSlots) {

@@ -63,10 +63,10 @@
 
 namespace {
 
-constexpr RtInt kDefaultSamples = 16;
+constexpr int kDefaultSamples = 16;
 GMANColor const kDefaultBackground(0.2f, 0.4f, 0.6f);
 
-constexpr RtInt kFloorRes = 81;
+constexpr int kFloorRes = 81;
 constexpr std::size_t kMinMeasuredPixels = 400;
 
 bool colorExactly(GMANColor const& a, GMANColor const& b) {
@@ -111,7 +111,7 @@ std::string readFile(std::string const& path) {
 
 // Escape: an empty scene.
 void checkEscape() {
-  constexpr RtInt kRes = 16;
+  constexpr int kRes = 16;
   auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
@@ -293,7 +293,7 @@ void checkCoverageLitAndColoured() {
 // ends without ever scattering or escaping to the background; its coverage
 // estimate reads fully opaque, as every non-escaping ending does.
 void checkCappedCameraPath() {
-  constexpr RtInt kRes = 8;
+  constexpr int kRes = 8;
   constexpr int kLayers = gman::kMaxCompositeLayers + 1;
 
   auto renderer = GMANPathtraceRenderer();
@@ -345,7 +345,7 @@ void checkCappedCameraPath() {
 
 // Depth: a wall filling the frame.
 void checkDepth() {
-  constexpr RtInt kRes = 16;
+  constexpr int kRes = 16;
   constexpr RtFloat kZ = 5.0f;
   const auto verts = std::vector<GMANPoint>{GMANPoint(-10.0f, -10.0f, kZ), GMANPoint(-10.0f, 10.0f, kZ),
                                             GMANPoint(10.0f, 10.0f, kZ), GMANPoint(10.0f, -10.0f, kZ)};
@@ -393,7 +393,7 @@ void checkDepth() {
 
 // Antialiasing: a slanted edge's own column.
 void checkAntialiasing() {
-  constexpr RtInt kRes = 41;
+  constexpr int kRes = 41;
   static_assert(kRes >= 16, "the edge column must measure over at least 16 pixels");
   constexpr int kX0 = kRes / 2;
   constexpr RtFloat kZ0 = 10.0f;
@@ -462,8 +462,8 @@ void buildTwoLightScene(gman::WorldBuilder& builder, std::vector<GMANLight const
   builder.add(std::move(floor));
 }
 
-constexpr RtInt kRepeatRes = 41;
-constexpr RtInt kRepeatSamples = 16;
+constexpr int kRepeatRes = 41;
+constexpr int kRepeatSamples = 16;
 
 GMANOptions twoLightOptions() {
   auto options = GMANOptions();
@@ -636,7 +636,7 @@ void checkNoIndirectPass() {
 
 // Drops: a non-finite background drops its own paths without spreading.
 void checkDrops() {
-  constexpr RtInt kRes = 16;
+  constexpr int kRes = 16;
   constexpr RtFloat kSphereRadius = 10.0f;
   constexpr RtFloat kReflectance = 0.75f;
   constexpr RtFloat kIntensity = 100.0f;

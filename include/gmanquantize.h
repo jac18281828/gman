@@ -37,8 +37,8 @@
  * without a cycle.
  */
 struct GMANQuantize {
-  RtInt one;
-  RtInt min;
-  RtInt max;
+  int one;
+  int min;
+  int max;
   RtFloat ditheramplitude;
 };

@@ -246,7 +246,7 @@ void checkLifetimeAndDestruction() {
 // standing in for a plugin lacking the destroy entry point.
 void checkRefusalInProcess() {
   auto threw = false;
-  auto code = RtInt{0};
+  auto code = int{0};
   auto message = std::string();
   auto textures = gman::TextureRegistry();
   try {

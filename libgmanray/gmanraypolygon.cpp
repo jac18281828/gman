@@ -360,7 +360,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, GMANParameterList p
 
 GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holeLoops,
                                GMANParameterList pl)
-    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), pl), vertices(std::move(outer)),
+    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((int)outer.size(), pl), vertices(std::move(outer)),
       holes(std::move(holeLoops)) {
   texCoords = gman::resolvePointTexCoords(pl, vertices.size());
   initGeometry();
@@ -370,7 +370,7 @@ GMANRayPolygon::GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::ve
                                std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords,
                                std::vector<GMANVector> outerNormals, std::vector<GMANColor> outerColors,
                                std::vector<GMANColor> outerOpacities)
-    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((RtInt)outer.size(), GMANParameterList()),
+    : GMANPrimitive(gman::polygonBBox(outer)), GMANPolygon((int)outer.size(), GMANParameterList()),
       vertices(std::move(outer)), holes(std::move(holeLoops)), texCoords(std::move(outerTexCoords)),
       vertexNormals(std::move(outerNormals)), vertexColors(std::move(outerColors)),
       vertexOpacities(std::move(outerOpacities)) {

@@ -96,6 +96,6 @@ void GMANBitmap::fill(const GMANColor& fillColor) {
   }
 }
 
-RtInt GMANBitmap::getWidth() const { return xres; }
+int GMANBitmap::getWidth() const { return xres; }
 
-RtInt GMANBitmap::getHeight() const { return yres; }
+int GMANBitmap::getHeight() const { return yres; }

@@ -69,7 +69,7 @@ struct QuantizeTraits {
 
 struct QuantizeRefusal {
   bool (*applies)(QuantizeTraits const&, GMANQuantize const&);
-  RtInt code;
+  int code;
   std::string (*message)(QuantizeTraits const&, GMANQuantize const&);
 };
 

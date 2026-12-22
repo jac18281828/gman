@@ -49,8 +49,8 @@ void checkChannels(char const* label, GMANOutput::DisplayMode mode, std::size_t 
 void checkRefusal(char const* token, GMANOutput::DisplayMode mode) {
   const auto label = std::string(token);
   auto threw = false;
-  auto code = RtInt{0};
-  auto severity = RtInt{0};
+  auto code = int{0};
+  auto severity = int{0};
   auto message = std::string();
   try {
     gman::displayChannels(mode);

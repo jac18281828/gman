@@ -43,11 +43,11 @@
 namespace {
 
 std::string fmt(RtFloat v) { return std::to_string(v); }
-std::string fmt(RtInt v) { return std::to_string(v); }
+std::string fmt(int v) { return std::to_string(v); }
 std::string fmt(char const* v) { return std::string(v); }
 
-template <typename T> void appendArray(std::vector<std::string>& out, T* values, RtInt count) {
-  for (RtInt i = 0; i < count; ++i) {
+template <typename T> void appendArray(std::vector<std::string>& out, T* values, int count) {
+  for (int i = 0; i < count; ++i) {
     out.push_back(fmt(values[i]));
   }
 }
@@ -55,7 +55,7 @@ template <typename T> void appendArray(std::vector<std::string>& out, T* values,
 struct RecordedCall {
   std::string request;
   std::vector<std::string> positional;
-  RtInt n = 0;
+  int n = 0;
   std::map<std::string, std::string> params;
 };
 
@@ -164,12 +164,12 @@ private:
   // Every parameter's value here is stored through parseParameterList's
   // float path (see the class comment), so its first element reads back as
   // RtFloat regardless of which request carried it.
-  void record(std::string request, std::vector<std::string> positional, RtInt n, RtToken tokens[], RtPointer parms[]) {
+  void record(std::string request, std::vector<std::string> positional, int n, RtToken tokens[], RtPointer parms[]) {
     RecordedCall call;
     call.request = std::move(request);
     call.positional = std::move(positional);
     call.n = n;
-    for (RtInt i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i) {
       call.params[tokens[i]] = fmt(static_cast<RtFloat*>(parms[i])[0]);
     }
     calls.push_back(std::move(call));
@@ -187,7 +187,7 @@ void checkCall(std::vector<RecordedCall> const& calls, std::size_t index, std::s
   RecordedCall const& call = calls[index];
   check(call.request == request, request + ": request name matches");
   check(call.positional == positional, request + ": positional arguments match, in order");
-  check(call.n == (RtInt)params.size(), request + ": parameter count matches");
+  check(call.n == (int)params.size(), request + ": parameter count matches");
   check(call.params == params, request + ": every parameter's token and first value matches");
 }
 

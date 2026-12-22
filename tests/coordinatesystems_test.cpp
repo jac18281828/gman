@@ -296,7 +296,7 @@ GMANVector vectorOf(Triple const& t) { return GMANVector(t[0], t[1], t[2]); }
 
 GMANNormal normalOf(Triple const& t) { return GMANNormal(t[0], t[1], t[2]); }
 
-template <typename Call> bool throwsWithCode(Call const& call, RtInt code) {
+template <typename Call> bool throwsWithCode(Call const& call, int code) {
   try {
     call();
   } catch (GMANError const& error) {

@@ -45,10 +45,10 @@ namespace {
 
 struct Outcome {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
-  RtInt quantity = 0;
+  int quantity = 0;
 };
 
 Outcome parseDeclaration(std::string const& declaration) {
@@ -68,14 +68,14 @@ Outcome parseDeclaration(std::string const& declaration) {
 
 const auto kForms = std::vector<std::string>{"float [", "constant float ["};
 
-constexpr auto kMaxInt = std::numeric_limits<RtInt>::max();
+constexpr auto kMaxInt = std::numeric_limits<int>::max();
 
 std::string beyondMax() { return std::to_string(std::int64_t{kMaxInt} + 1); }
 
 std::string declarationWithSize(std::string const& form, std::string const& size) { return form + size + "] x"; }
 
 void checkSizesThatFit() {
-  const auto sizes = std::vector<std::pair<std::string, RtInt>>{{"3", 3}, {std::to_string(kMaxInt), kMaxInt}};
+  const auto sizes = std::vector<std::pair<std::string, int>>{{"3", 3}, {std::to_string(kMaxInt), kMaxInt}};
   for (auto const& form : kForms) {
     for (auto const& [size, quantity] : sizes) {
       const auto declaration = declarationWithSize(form, size);

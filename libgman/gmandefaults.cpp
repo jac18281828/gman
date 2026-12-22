@@ -50,15 +50,15 @@ const RtFloat DefaultFilterYWidth = 2;
 const RtFloat DefaultGain = 1;
 const RtFloat DefaultGamma = 1;
 
-const RtInt DefaultColorQuantizerOne = 255;
-const RtInt DefaultColorQuantizerMin = 0;
-const RtInt DefaultColorQuantizerMax = 255;
+const int DefaultColorQuantizerOne = 255;
+const int DefaultColorQuantizerMin = 0;
+const int DefaultColorQuantizerMax = 255;
 const RtFloat DefaultColorQuantizerDA = 0.5;
 
-const RtInt DefaultDepthQuantizerOne = 0;
+const int DefaultDepthQuantizerOne = 0;
 
 /******* ******* ADDITIONAL OPTIONS ******* *******/
-const RtInt DefaultColorSamples = 3;
+const int DefaultColorSamples = 3;
 const RtFloat DefaultCSMatrixNRGB[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 const RtFloat DefaultCSMatrixRGBN[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
@@ -68,6 +68,6 @@ const GMANColor DefaultBGColor = gman::kBlack;
 
 const GMANAlpha DefaultAlpha(1.0); // opaque
 
-const RtInt GMANDisplayXRES = 100;
-const RtInt GMANDisplayYRES = 100;
+const int GMANDisplayXRES = 100;
+const int GMANDisplayYRES = 100;
 const RtFloat GMANDisplayPAR = 1.0;

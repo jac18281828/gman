@@ -46,8 +46,8 @@ public:
 
 struct Thrown {
   bool threw = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
 };
 
@@ -60,7 +60,7 @@ template <typename Call> Thrown thrownBy(Call&& call) {
   return {};
 }
 
-void checkRejectedBelowOne(ColorSamplesRenderMan& renderMan, RtInt count) {
+void checkRejectedBelowOne(ColorSamplesRenderMan& renderMan, int count) {
   const Thrown thrown = thrownBy([&] { renderMan.RiColorSamples(count, nullptr, nullptr); });
   const std::string label = "ColorSamples " + std::to_string(count);
   check(thrown.threw, label + " throws");
@@ -86,7 +86,7 @@ void testCountBelowOneIsRejected() {
   renderMan.RiEnd();
 }
 
-void setColorSamples(GMANRenderMan& renderMan, RtInt count) {
+void setColorSamples(GMANRenderMan& renderMan, int count) {
   std::vector<RtFloat> matrix(3 * static_cast<std::size_t>(count), 0.0f);
   renderMan.RiColorSamples(count, matrix.data(), matrix.data());
 }
@@ -95,7 +95,7 @@ bool colorIs(GMANColor const& color, RtColor const& expected) {
   return color.getRed() == expected[0] && color.getGreen() == expected[1] && color.getBlue() == expected[2];
 }
 
-void checkColorAndOpacityRefused(ColorSamplesRenderMan& renderMan, RtInt count) {
+void checkColorAndOpacityRefused(ColorSamplesRenderMan& renderMan, int count) {
   const std::string label = "ColorSamples " + std::to_string(count) + ": ";
   RtColor const supplied = {0.9f, 0.8f, 0.7f};
   RtColor const priorColor = {0.25f, 0.5f, 0.75f};
@@ -136,12 +136,12 @@ void testColorAndOpacityNeedThreeSamples() {
 }
 
 struct ColorSamplesCall {
-  RtInt n = 0;
+  int n = 0;
   std::vector<RtFloat> nRGB;
   std::vector<RtFloat> RGBn;
 };
 
-ColorSamplesCall colorSamplesCall(RtInt n, RtFloat const* nRGB, RtFloat const* RGBn) {
+ColorSamplesCall colorSamplesCall(int n, RtFloat const* nRGB, RtFloat const* RGBn) {
   const auto length = 3 * static_cast<std::size_t>(n);
   return {n, {nRGB, nRGB + length}, {RGBn, RGBn + length}};
 }
@@ -201,9 +201,9 @@ void testCountAnswersThroughTheBase() {
   checkCountThroughBase(impl, "GMANRenderManImpl: ");
 }
 
-std::vector<RtFloat> run(RtInt count, int firstStep) {
+std::vector<RtFloat> run(int count, int firstStep) {
   std::vector<RtFloat> values;
-  for (RtInt i = 0; i < count; ++i) {
+  for (int i = 0; i < count; ++i) {
     values.push_back(0.125f * static_cast<RtFloat>(firstStep + i + 1));
   }
   return values;
@@ -218,7 +218,7 @@ bool parses(GMANRIBParse& parser) {
   return true;
 }
 
-void testParserReadsAtColorSampleCount(std::string const& ribDir, RtInt count) {
+void testParserReadsAtColorSampleCount(std::string const& ribDir, int count) {
   const std::string label = "ColorSamples " + std::to_string(count) + ": ";
   const std::string rib = ribDir + "/colorsamples_" + std::to_string(count) + ".rib";
   RecordingRenderMan renderMan;
@@ -290,7 +290,7 @@ Thrown parseThrown(GMANRenderMan& renderMan, std::string const& rib) {
   return thrownBy([&] { parser.parse(); });
 }
 
-void testColorsWriteBackAtTheirCount(std::string const& ribDir, RtInt count) {
+void testColorsWriteBackAtTheirCount(std::string const& ribDir, int count) {
   const std::string label = "write-back at " + std::to_string(count) + ": ";
   const std::string source = ribDir + "/colorcount_" + std::to_string(count) + ".rib";
   const std::string written = "colorcount_" + std::to_string(count) + "_writeback.rib";
@@ -347,7 +347,7 @@ void testRequestAtOneSampleStopsAtColor(std::string const& ribDir) {
   check(thrown.severity == RIE_ERROR, "refused: the stop is at RIE_ERROR");
 }
 
-void checkPairRejected(std::string const& ribDir, std::string const& name, RtInt code) {
+void checkPairRejected(std::string const& ribDir, std::string const& name, int code) {
   const std::string label = "malformed " + name + ": ";
   RecordingRenderMan renderMan;
   const Thrown thrown = parseThrown(renderMan, ribDir + "/malformed/colorsamples_" + name + ".rib");
@@ -392,7 +392,7 @@ void testBracketedArrayMustHoldTheSampleCount(std::string const& ribDir) {
 
 void testWrittenColorSamplesReadBack() {
   const std::string rib = "colorsamples_writeback.rib";
-  constexpr RtInt count = 4;
+  constexpr int count = 4;
   std::vector<RtFloat> nRGB = run(3 * count, 0);
   std::vector<RtFloat> RGBn = run(3 * count, 3 * count);
 
@@ -432,7 +432,7 @@ int main(int argc, char* argv[]) {
   testCountBelowOneIsRejected();
   testColorAndOpacityNeedThreeSamples();
   testCountAnswersThroughTheBase();
-  for (const RtInt count : {1, 2, 5}) {
+  for (const int count : {1, 2, 5}) {
     testParserReadsAtColorSampleCount(ribDir, count);
   }
   testRendererWithoutColorSamplesReadsThree(ribDir);
@@ -441,7 +441,7 @@ int main(int argc, char* argv[]) {
   testMalformedPairsAreRejected(ribDir);
   testBracketedArrayMustHoldTheSampleCount(ribDir);
   testWrittenColorSamplesReadBack();
-  for (const RtInt count : {1, 5}) {
+  for (const int count : {1, 5}) {
     testColorsWriteBackAtTheirCount(ribDir, count);
   }
 

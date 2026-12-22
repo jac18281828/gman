@@ -41,7 +41,7 @@ namespace {
 
 constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
 constexpr RtFloat kInfinity = std::numeric_limits<RtFloat>::infinity();
-constexpr RtInt kLargestFloatBelowIntRange = 2147483520;
+constexpr int kLargestFloatBelowIntRange = 2147483520;
 
 class OptionReadingRenderMan : public GMANRenderManImpl {
 public:

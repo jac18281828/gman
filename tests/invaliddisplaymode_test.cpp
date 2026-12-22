@@ -40,8 +40,8 @@ namespace {
 
 struct Raised {
   bool raised = false;
-  RtInt code = 0;
-  RtInt severity = 0;
+  int code = 0;
+  int severity = 0;
   std::string message;
 };
 
@@ -56,7 +56,7 @@ template <typename Request> Raised raisedBy(Request request) {
 
 std::vector<Raised> recorded;
 
-void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(int code, int severity, char const* message) {
   recorded.push_back({true, code, severity, message});
 }
 

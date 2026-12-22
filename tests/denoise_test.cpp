@@ -81,8 +81,8 @@ constexpr RtFloat kGuidesOnlySigma = 1.0e6f;
 constexpr double kSceneDefaultSigma = 0.631196;
 constexpr double kSceneDefaultSigmaTolerance = 1.0e-6;
 
-constexpr RtInt kFourWorkers = 4;
-constexpr RtInt kOneWorker = 1;
+constexpr int kFourWorkers = 4;
+constexpr int kOneWorker = 1;
 constexpr int kUniformSize = 16;
 constexpr RtFloat kUniformLevel = 0.5f;
 constexpr int kImpulseSize = 64;
@@ -484,7 +484,7 @@ void checkTinySigma() {
   }
 }
 
-template <class F> RtInt thrownCode(F const& call) {
+template <class F> int thrownCode(F const& call) {
   try {
     call();
   } catch (GMANError const& e) {

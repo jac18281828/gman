@@ -70,7 +70,7 @@ inline constexpr RtFloat kFloorZMax = 17.0f;
 // should hit.
 inline constexpr double kEdgeMargin = 1.0;
 
-inline constexpr RtInt kDirectResolution = 81;
+inline constexpr int kDirectResolution = 81;
 
 inline GMANOptions::ScreenWindowStruct squareScreenWindow() {
   auto sw = GMANOptions::ScreenWindowStruct();
@@ -194,11 +194,11 @@ inline GMANColor analyticExpected(gman::VSPerspective& viewingSys, int px, int p
 // Renders the floor, Kd 1 and Cs 0.5 so rho = 0.5, lit by lights, at
 // resolution x resolution and N = 64, and reports each measured pixel's
 // residual (pixel - expected) per channel, plus the count measured.
-inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& lights, RtInt resolution,
+inline void renderAndCollectResiduals(std::vector<GMANLight const*> const& lights, int resolution,
                                       std::vector<double> residuals[3], std::vector<double> expectedByChannel[3],
                                       std::size_t& measuredCount, std::size_t& droppedCount) {
   constexpr RtFloat kReflectance = 0.5f;
-  constexpr RtInt kSamples = 64;
+  constexpr int kSamples = 64;
 
   auto options = GMANOptions();
   options.setFormat(resolution, resolution, 1.0f);

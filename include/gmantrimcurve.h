@@ -31,16 +31,16 @@
 
 class GMAN_EXPORT GMANTrimCurve {
 private:
-  std::vector<RtInt> ncurves;
-  std::vector<RtInt> order;
+  std::vector<int> ncurves;
+  std::vector<int> order;
   std::vector<RtFloat> knot;
   std::vector<RtFloat> min;
   std::vector<RtFloat> max;
-  std::vector<RtInt> n;
+  std::vector<int> n;
   std::vector<RtFloat> u, v, w;
 
 public:
   GMANTrimCurve();
-  GMANTrimCurve(RtInt nl, RtInt* nc, RtInt* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, RtInt* n, RtFloat* uu,
-                RtFloat* vv, RtFloat* ww);
+  GMANTrimCurve(int nl, int* nc, int* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, int* n, RtFloat* uu, RtFloat* vv,
+                RtFloat* ww);
 };

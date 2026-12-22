@@ -69,13 +69,13 @@ void testOption() {
   GMANOptions options;
   check(!gman::progressRequested(options), "absent, progress is off");
 
-  options.setNamedOption("statistics", "progress", std::vector<RtInt>{0});
+  options.setNamedOption("statistics", "progress", std::vector<int>{0});
   check(!gman::progressRequested(options), "0 turns progress off");
 
-  options.setNamedOption("statistics", "progress", std::vector<RtInt>{1});
+  options.setNamedOption("statistics", "progress", std::vector<int>{1});
   check(gman::progressRequested(options), "1 turns progress on");
 
-  options.setNamedOption("statistics", "progress", std::vector<RtInt>{2});
+  options.setNamedOption("statistics", "progress", std::vector<int>{2});
   check(gman::progressRequested(options), "any nonzero value turns progress on");
 
   options.setNamedOption("statistics", "progress", std::vector<std::string>{"yes"});

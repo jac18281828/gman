@@ -119,7 +119,7 @@ void checkShortfallThrowsConsistency() {
   RtFloat points[6] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
   RtToken tokens[2] = {RI_KA, RI_P};
   RtPointer parms[2] = {&ka, points};
-  const RtInt supplied[2] = {1, 3};
+  const int supplied[2] = {1, 3};
 
   auto threw = false;
   try {

@@ -30,20 +30,20 @@
 
 GMANTrimCurve::GMANTrimCurve() = default;
 
-GMANTrimCurve::GMANTrimCurve(RtInt nl, RtInt* nc, RtInt* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, RtInt* nn,
-                             RtFloat* uu, RtFloat* vv, RtFloat* ww)
+GMANTrimCurve::GMANTrimCurve(int nl, int* nc, int* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, int* nn, RtFloat* uu,
+                             RtFloat* vv, RtFloat* ww)
     : ncurves(nc, nc + nl) {
-  const auto nbcrvs = std::accumulate(ncurves.begin(), ncurves.end(), RtInt{0});
+  const auto nbcrvs = std::accumulate(ncurves.begin(), ncurves.end(), int{0});
   order.assign(ord, ord + nbcrvs);
   min.assign(mn, mn + nbcrvs);
   max.assign(mx, mx + nbcrvs);
   n.assign(nn, nn + nbcrvs);
 
-  const auto nbcoords = std::accumulate(n.begin(), n.end(), RtInt{0});
+  const auto nbcoords = std::accumulate(n.begin(), n.end(), int{0});
   u.assign(uu, uu + nbcoords);
   v.assign(vv, vv + nbcoords);
   w.assign(ww, ww + nbcoords);
 
-  const auto knotsize = std::accumulate(order.begin(), order.end(), RtInt{0}) + nbcoords;
+  const auto knotsize = std::accumulate(order.begin(), order.end(), int{0}) + nbcoords;
   knot.assign(kn, kn + knotsize);
 }

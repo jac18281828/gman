@@ -47,13 +47,13 @@ public: // types
   typedef RtBoolean (GMANRIBParse::*RIBHandler)(RtToken keyword, GMANRIBTokenize& tokenizer);
 
   typedef std::map<RtToken, RIBHandler> TokenHandlerMap;
-  typedef std::map<RtInt, RtLightHandle> LightHandleMap;
-  typedef std::map<RtInt, RtObjectHandle> ObjectHandleMap;
+  typedef std::map<int, RtLightHandle> LightHandleMap;
+  typedef std::map<int, RtObjectHandle> ObjectHandleMap;
 
   class TokenVector : public std::vector<GMANToken> {
   public:
     std::vector<std::string> toStringVector();
-    std::vector<RtInt> toRtIntVector();
+    std::vector<int> toRtIntVector();
     std::vector<RtFloat> toRtFloatVector();
   };
 
@@ -117,7 +117,7 @@ private:
     // stringStorage owns the characters tokenStorage's pointers read. The
     // storage value does not name stays empty.
     std::vector<RtFloat> floatStorage;
-    std::vector<RtInt> intStorage;
+    std::vector<int> intStorage;
     std::vector<std::string> stringStorage;
     std::vector<RtToken> tokenStorage;
   };
@@ -125,7 +125,7 @@ private:
   std::vector<PendingParamValue> pendingParamValues;
   std::vector<std::vector<RtToken>> pendingTokenArrays;
   std::vector<std::vector<RtPointer>> pendingParmArrays;
-  std::vector<std::vector<RtInt>> pendingCountArrays;
+  std::vector<std::vector<int>> pendingCountArrays;
 
   GMANRIBTokenize tokenizer;
 
@@ -176,7 +176,7 @@ private:
 
   // Utility functions
   RtFloat nextFloat();
-  RtInt nextInt();
+  int nextInt();
 
   // Reads the next STRING token and hands back an owning copy. A
   // std::string's destructor runs on every unwind path -- including a
@@ -193,10 +193,10 @@ private:
   // key, not push order. This struct is non-owning: the pending* members
   // own every array, valid until freePendingParams releases them.
   struct ParsedParameterList {
-    RtInt n;
+    int n;
     RtToken* tokens;
     RtPointer* parms;
-    RtInt* counts;
+    int* counts;
   };
 
   // Reads a request's parameter list and returns it. Throws GMANError
@@ -256,7 +256,7 @@ private:
   // in which RenderMan call the parsed shader name and parameter list
   // reach.
   void parseLightRequest(std::string const& request,
-                         RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*));
+                         RtLightHandle (GMANRenderMan::*call)(RtToken, int, RtToken*, RtPointer*));
   void parseLightSource();
   void parseAreaLightSource();
   void parseSurface();

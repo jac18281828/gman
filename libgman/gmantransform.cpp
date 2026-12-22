@@ -78,11 +78,11 @@ GMANMatrixStorage::~GMANMatrixStorage() = default;
 // ONE MATRIX
 GMANOneMatrix::GMANOneMatrix(GMANMatrix4 const& m) { mx = m; }
 GMANMatrix4 GMANOneMatrix::interpolate(RtFloat /*tm*/) { return mx; }
-RtInt GMANOneMatrix::getSamplesQuantity() { return 1; }
+int GMANOneMatrix::getSamplesQuantity() { return 1; }
 
 // MOVING MATRIX
 GMANMovingMatrix::GMANMovingMatrix(std::vector<RtFloat> tms) : times(std::move(tms)), storage(times.size()) {}
-GMANMatrix4& GMANMovingMatrix::get(RtInt nb) { return storage[nb]; }
+GMANMatrix4& GMANMovingMatrix::get(int nb) { return storage[nb]; }
 GMANMatrix4 GMANMovingMatrix::interpolate(RtFloat time) {
   auto temp = GMANMatrix4();
   auto result = GMANMatrix4();
@@ -105,9 +105,9 @@ GMANMatrix4 GMANMovingMatrix::interpolate(RtFloat time) {
   result = storage[i];
   return (result * (n) + temp * (1 - n));
 }
-RtInt GMANMovingMatrix::getSamplesQuantity() { return (RtInt)times.size(); }
+int GMANMovingMatrix::getSamplesQuantity() { return (int)times.size(); }
 
-RtFloat GMANMovingMatrix::getTime(RtInt t) { return times[t]; }
+RtFloat GMANMovingMatrix::getTime(int t) { return times[t]; }
 
 // GMAN TRANSFORM ---
 void GMANTransform::copy(GMANTransform const& t) {
@@ -145,7 +145,7 @@ GMANTransform const& GMANTransform::operator=(GMANTransform const& t) {
 }
 GMANMatrix4 GMANTransform::interpolate(RtFloat tm) const { return storage->interpolate(tm); }
 void GMANTransform::concat(GMANTransform& t) {
-  RtInt a, b;
+  int a, b;
   auto m = GMANMatrix4();
   a = storage->getSamplesQuantity();
   b = t.storage->getSamplesQuantity();

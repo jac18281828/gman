@@ -51,8 +51,8 @@ struct RunRecord {
   std::vector<std::set<std::thread::id>> perWorkerThreadIds;
 };
 
-RunRecord runRecording(RtInt count, RtInt workers) {
-  RtInt numWorkers = gman::parallelWorkers(count, workers);
+RunRecord runRecording(int count, int workers) {
+  int numWorkers = gman::parallelWorkers(count, workers);
   RunRecord record;
   record.indexHits.assign(static_cast<std::size_t>(count), 0);
   record.perWorkerCount.assign(static_cast<std::size_t>(numWorkers), 0);
@@ -60,7 +60,7 @@ RunRecord runRecording(RtInt count, RtInt workers) {
 
   gman::parallelFor(
       count,
-      [&](RtInt index, RtInt worker) {
+      [&](int index, int worker) {
         record.indexHits[static_cast<std::size_t>(index)]++;
         record.perWorkerCount[static_cast<std::size_t>(worker)]++;
         record.perWorkerThreadIds[static_cast<std::size_t>(worker)].insert(std::this_thread::get_id());
@@ -73,11 +73,11 @@ RunRecord runRecording(RtInt count, RtInt workers) {
 // Every index in [0, count) hit exactly once, for every count/workers
 // combination the contract names.
 void testExactlyOnce() {
-  const std::vector<RtInt> counts = {0, 1, 7, 1000};
-  const std::vector<RtInt> workerCounts = {1, 2, 8, 0};
+  const std::vector<int> counts = {0, 1, 7, 1000};
+  const std::vector<int> workerCounts = {1, 2, 8, 0};
 
-  for (RtInt count : counts) {
-    for (RtInt workers : workerCounts) {
+  for (int count : counts) {
+    for (int workers : workerCounts) {
       RunRecord record = runRecording(count, workers);
       const bool allOnce = std::ranges::all_of(record.indexHits, [](int hits) { return hits == 1; });
       check(allOnce, "count=" + std::to_string(count) + " workers=" + std::to_string(workers) +
@@ -102,15 +102,15 @@ void testSerialPath() {
 // worker index stays below it; a worker's indices all ran on one thread;
 // per-worker counts sum to count.
 void testWorkerIndices() {
-  const std::vector<RtInt> counts = {0, 1, 7, 1000};
-  const std::vector<RtInt> workerCounts = {1, 2, 8, 0};
+  const std::vector<int> counts = {0, 1, 7, 1000};
+  const std::vector<int> workerCounts = {1, 2, 8, 0};
 
-  for (RtInt count : counts) {
-    for (RtInt workers : workerCounts) {
-      RtInt numWorkers = gman::parallelWorkers(count, workers);
+  for (int count : counts) {
+    for (int workers : workerCounts) {
+      int numWorkers = gman::parallelWorkers(count, workers);
       RunRecord record = runRecording(count, workers);
 
-      check(static_cast<RtInt>(record.perWorkerCount.size()) == numWorkers,
+      check(static_cast<int>(record.perWorkerCount.size()) == numWorkers,
             "count=" + std::to_string(count) + " workers=" + std::to_string(workers) +
                 ": worker index stays below gman::parallelWorkers' report");
 
@@ -144,8 +144,8 @@ template <typename Done> bool waitUntil(Done const& done, std::chrono::steady_cl
 // after every worker returns, the exception is rethrown on the calling
 // thread and the process survives.
 void testExceptionsStopTheCall() {
-  const RtInt count = 400;
-  const RtInt workers = 4;
+  const int count = 400;
+  const int workers = 4;
 
   std::atomic<int> started{0};
   std::atomic<int> completed{0};
@@ -155,7 +155,7 @@ void testExceptionsStopTheCall() {
   try {
     gman::parallelFor(
         count,
-        [&](RtInt index, RtInt /*worker*/) {
+        [&](int index, int /*worker*/) {
           ++started;
           // The first index claimed throws before doing any work, so the
           // stop request goes out as close to immediately as this thread
@@ -188,8 +188,8 @@ void testExceptionsStopTheCall() {
 // A body stuck on index 0 holds back only itself: the other workers claim
 // every remaining index while it waits.
 void testSlowIndexHoldsNothingBack() {
-  const RtInt count = 64;
-  const RtInt workers = 4;
+  const int count = 64;
+  const int workers = 4;
 
   std::vector<std::atomic<int>> hits(static_cast<std::size_t>(count));
   std::atomic<int> finishedOthers{0};
@@ -197,7 +197,7 @@ void testSlowIndexHoldsNothingBack() {
 
   gman::parallelFor(
       count,
-      [&](RtInt index, RtInt /*worker*/) {
+      [&](int index, int /*worker*/) {
         if (index == 0) {
           const auto deadline = std::chrono::steady_clock::now() + kWaitDeadline;
           waitEndedOnCompletion = waitUntil([&] { return finishedOthers.load() == count - 1; }, deadline);
@@ -218,18 +218,18 @@ void testSlowIndexHoldsNothingBack() {
 // others to start, each body sees all four bodies start before the deadline
 // only when the four workers run at once, each on its own thread.
 void testEveryWorkerRunsAtOnce() {
-  const RtInt workers = 4;
-  const RtInt count = workers;
+  const int workers = 4;
+  const int count = workers;
 
   std::atomic<int> started{0};
   std::vector<int> sawEveryStart(static_cast<std::size_t>(count), 0);
-  std::vector<RtInt> workerOfIndex(static_cast<std::size_t>(count), -1);
+  std::vector<int> workerOfIndex(static_cast<std::size_t>(count), -1);
   std::vector<std::thread::id> threadOfIndex(static_cast<std::size_t>(count));
 
   const auto deadline = std::chrono::steady_clock::now() + kWaitDeadline;
   gman::parallelFor(
       count,
-      [&](RtInt index, RtInt worker) {
+      [&](int index, int worker) {
         const auto slot = static_cast<std::size_t>(index);
         workerOfIndex[slot] = worker;
         threadOfIndex[slot] = std::this_thread::get_id();
@@ -239,19 +239,19 @@ void testEveryWorkerRunsAtOnce() {
       workers);
 
   const bool allSawEveryStart = std::ranges::all_of(sawEveryStart, [](int saw) { return saw == 1; });
-  const std::set<RtInt> distinctWorkers(workerOfIndex.begin(), workerOfIndex.end());
+  const std::set<int> distinctWorkers(workerOfIndex.begin(), workerOfIndex.end());
   const std::set<std::thread::id> distinctThreads(threadOfIndex.begin(), threadOfIndex.end());
 
   check(allSawEveryStart, "every body saw all four bodies started before the deadline");
-  check(distinctWorkers == std::set<RtInt>({0, 1, 2, 3}), "the four bodies ran as worker ids 0, 1, 2 and 3");
+  check(distinctWorkers == std::set<int>({0, 1, 2, 3}), "the four bodies ran as worker ids 0, 1, 2 and 3");
   check(distinctThreads.size() == static_cast<std::size_t>(count), "the four bodies ran on four distinct threads");
 }
 
 // count <= 0 calls nothing, at all.
 void testCountZeroOrNegative() {
   int calls = 0;
-  gman::parallelFor(0, [&](RtInt, RtInt) { ++calls; });
-  gman::parallelFor(-5, [&](RtInt, RtInt) { ++calls; });
+  gman::parallelFor(0, [&](int, int) { ++calls; });
+  gman::parallelFor(-5, [&](int, int) { ++calls; });
   check(calls == 0, "count <= 0 calls the body zero times");
 }
 
@@ -259,24 +259,24 @@ void testCountZeroOrNegative() {
 // runs only after the body of an index it counts has returned. The overlap
 // probe and the log are plain, unguarded state: only the call's own
 // serialization keeps them sound, which a sanitizer build checks.
-void testIndexDoneSequence(RtInt workers) {
-  const RtInt count = 1000;
+void testIndexDoneSequence(int workers) {
+  const int count = 1000;
   const std::string tag = "workers=" + std::to_string(workers);
 
-  std::atomic<RtInt> bodiesFinished{0};
-  std::vector<RtInt> seen;
+  std::atomic<int> bodiesFinished{0};
+  std::vector<int> seen;
   int active = 0;
   bool overlapped = false;
   bool outran = false;
 
   gman::parallelFor(
       count,
-      [&](RtInt, RtInt) {
+      [&](int, int) {
         std::this_thread::yield();
         ++bodiesFinished;
       },
       workers,
-      [&](RtInt done) {
+      [&](int done) {
         overlapped = overlapped || active != 0;
         ++active;
         outran = outran || bodiesFinished.load() < done;
@@ -285,8 +285,8 @@ void testIndexDoneSequence(RtInt workers) {
         --active;
       });
 
-  std::vector<RtInt> expected(static_cast<std::size_t>(count));
-  std::iota(expected.begin(), expected.end(), RtInt{1});
+  std::vector<int> expected(static_cast<std::size_t>(count));
+  std::iota(expected.begin(), expected.end(), int{1});
   check(seen == expected, tag + ": the callback sees 1 through 1000 in order");
   check(!overlapped, tag + ": no two callbacks overlap");
   check(!outran, tag + ": a callback runs only after the bodies it counts have returned");
@@ -295,37 +295,37 @@ void testIndexDoneSequence(RtInt workers) {
 // A body that throws produces no call for its index; the exception still
 // reaches the calling thread.
 void testIndexDoneSkipsThrowingBody() {
-  const RtInt count = 1000;
-  const RtInt throwingIndex = 500;
+  const int count = 1000;
+  const int throwingIndex = 500;
 
-  std::atomic<RtInt> bodiesReturned{0};
-  std::vector<RtInt> seen;
+  std::atomic<int> bodiesReturned{0};
+  std::vector<int> seen;
   bool rethrown = false;
 
   try {
     gman::parallelFor(
         count,
-        [&](RtInt index, RtInt) {
+        [&](int index, int) {
           if (index == throwingIndex) {
             throw GMANError(RIE_BUG, RIE_SEVERE, "parallel_test probe");
           }
           ++bodiesReturned;
         },
-        8, [&](RtInt done) { seen.push_back(done); });
+        8, [&](int done) { seen.push_back(done); });
   } catch (GMANError&) {
     rethrown = true;
   }
 
   check(rethrown, "a throwing body still rethrows with a callback installed");
-  check(static_cast<RtInt>(seen.size()) < count, "at most 999 callbacks follow a throwing body");
-  check(static_cast<RtInt>(seen.size()) == bodiesReturned.load(),
+  check(static_cast<int>(seen.size()) < count, "at most 999 callbacks follow a throwing body");
+  check(static_cast<int>(seen.size()) == bodiesReturned.load(),
         "every callback follows a body that returned, none follows the one that threw");
 }
 
 // An empty callback leaves parallelFor as the three-argument overload.
 void testEmptyIndexDoneIsPlain() {
   std::atomic<int> calls{0};
-  gman::parallelFor(100, [&](RtInt, RtInt) { ++calls; }, 4, std::function<void(RtInt)>());
+  gman::parallelFor(100, [&](int, int) { ++calls; }, 4, std::function<void(int)>());
   check(calls.load() == 100, "an empty callback still runs every body once");
 }
 

@@ -57,7 +57,7 @@ protected:
   // RiSides/RiOrientation active when this face was tessellated, so
   // gman::faceVisible can answer honestly without depending on renderer-global
   // state that may differ per attribute block.
-  RtInt sides;
+  int sides;
   RtToken orientation;
 
   GMANVertex* vertices[GMAN_NFACE_VERTS]; // borrowed corners: the object's vertices own the nodes
@@ -93,8 +93,8 @@ public:
   const GMANVertex* getVertex(int n) const { return vertices[n]; };
 
   // RiSides/RiOrientation captured at tessellation time
-  void setSides(RtInt s) { sides = s; };
-  RtInt getSides() const { return sides; };
+  void setSides(int s) { sides = s; };
+  int getSides() const { return sides; };
   void setOrientation(RtToken o) { orientation = o; };
   RtToken getOrientation() const { return orientation; };
 

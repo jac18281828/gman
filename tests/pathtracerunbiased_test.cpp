@@ -66,10 +66,10 @@
 
 namespace {
 
-constexpr RtInt kFrameSize = 160;
-constexpr RtInt kSamples = 64;
-constexpr RtInt kMinSamples = 4;
-constexpr RtInt kDepthMinSamples = 2;
+constexpr int kFrameSize = 160;
+constexpr int kSamples = 64;
+constexpr int kMinSamples = 4;
+constexpr int kDepthMinSamples = 2;
 constexpr RtFloat kSceneNear = 0.5f;
 constexpr RtFloat kSceneFar = 50.0f;
 constexpr RtFloat kViewFov = 90.0f;
@@ -129,7 +129,7 @@ struct HairlineScene {
     world = std::move(builder).freeze();
   }
 
-  Frame render(RtFloat variance, RtInt minsamples = kMinSamples) {
+  Frame render(RtFloat variance, int minsamples = kMinSamples) {
     auto options = GMANOptions();
     options.setFormat(kFrameSize, kFrameSize, 1.0f);
     options.setPathtracerSamples(kSamples);
@@ -137,7 +137,7 @@ struct HairlineScene {
     options.setPixelFilter(RiBoxFilter, kFilterWidth, kFilterWidth);
     options.setPixelSamples(1.0f, 1.0f);
     options.setPixelVariance(variance);
-    options.setNamedOption("pathtracer", "minsamples", std::vector<RtInt>{minsamples});
+    options.setNamedOption("pathtracer", "minsamples", std::vector<int>{minsamples});
 
     auto frameBuffer = GMANFrameBuffer(kFrameSize, kFrameSize, kBlack);
     const auto attributes = GMANAttributes();

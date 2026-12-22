@@ -162,17 +162,17 @@ double ringArea(const std::vector<GMANPoint>& ring) {
 // holes), builds its mesh through the factory and calls getRSPolygonMesh,
 // identity transform.
 gman::Owned<GMANPrimitive> runGetRSGeneralPolygon(const std::vector<std::vector<GMANPoint>>& loops) {
-  const auto nloops = (RtInt)loops.size();
-  auto nverts = std::vector<RtInt>(nloops);
-  auto total = RtInt{0};
-  for (auto i = RtInt{0}; i < nloops; ++i) {
-    nverts[i] = (RtInt)loops[i].size();
+  const auto nloops = (int)loops.size();
+  auto nverts = std::vector<int>(nloops);
+  auto total = int{0};
+  for (auto i = int{0}; i < nloops; ++i) {
+    nverts[i] = (int)loops[i].size();
     total += nverts[i];
   }
 
   auto p = std::vector<RtFloat>(3 * total);
-  auto k = RtInt{0};
-  for (auto i = RtInt{0}; i < nloops; ++i) {
+  auto k = int{0};
+  for (auto i = int{0}; i < nloops; ++i) {
     for (auto const& pt : loops[i]) {
       p[3 * k] = pt.getX();
       p[3 * k + 1] = pt.getY();
@@ -412,10 +412,10 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
       std::snprintf(buf, sizeof(buf), "%s one-loop parity (scale=%.0e, %s)", name.c_str(), scale,
                     rotated ? "rotated" : "axis-aligned");
       auto ring = placeLoop(canonical, scale, rotated);
-      auto nverts = (RtInt)ring.size();
+      auto nverts = (int)ring.size();
 
       auto p = std::vector<RtFloat>(3 * nverts);
-      for (auto i = RtInt{0}; i < nverts; ++i) {
+      for (auto i = int{0}; i < nverts; ++i) {
         p[3 * i] = ring[i].getX();
         p[3 * i + 1] = ring[i].getY();
         p[3 * i + 2] = ring[i].getZ();

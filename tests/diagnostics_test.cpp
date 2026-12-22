@@ -34,10 +34,10 @@
 
 namespace {
 
-RtInt lastCode = 0;
+int lastCode = 0;
 std::string lastMessage;
 
-void recordingErrorHandler(RtInt code, RtInt, char const* message) {
+void recordingErrorHandler(int code, int, char const* message) {
   lastCode = code;
   lastMessage = message;
 }

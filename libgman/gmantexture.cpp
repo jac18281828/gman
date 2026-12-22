@@ -56,7 +56,7 @@ std::vector<GMANColor> blackTexel() { return std::vector<GMANColor>(1, kBlack); 
 // taps, so a coordinate anywhere outside [0, 1] -- not just past the
 // image's outer edge -- already gets clamp/periodic/black's own answer
 // with no separate top-level check.
-RtInt wrapIndex(RtInt i, RtInt dim, TextureWrap wrap, bool& valid) {
+int wrapIndex(int i, int dim, TextureWrap wrap, bool& valid) {
   valid = true;
   switch (wrap) {
   case TEXTURE_PERIODIC: {
@@ -80,11 +80,11 @@ RtInt wrapIndex(RtInt i, RtInt dim, TextureWrap wrap, bool& valid) {
 }
 
 struct TexelAxis {
-  RtInt index;
+  int index;
   RtFloat fraction;
 };
 
-RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
+RtFloat texelPastIndexRange(RtFloat s, RtFloat x, int dim, TextureWrap wrap) {
   if (wrap != TEXTURE_PERIODIC) {
     return std::copysign(kIndexLimit, x);
   }
@@ -99,13 +99,13 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, RtInt dim, TextureWrap wrap) {
 // coordinate where an integer means "exactly this texel's centre" and a
 // half-integer means "exactly between two centres" -- what the direct sampler
 // assertions in tests/texture_test.cpp pin.
-TexelAxis texelAxis(RtFloat s, RtInt dim, TextureWrap wrap) {
+TexelAxis texelAxis(RtFloat s, int dim, TextureWrap wrap) {
   auto x = s * static_cast<RtFloat>(dim) - kHalf;
   if (std::fabs(x) >= kIndexLimit) {
     x = texelPastIndexRange(s, x, dim, wrap);
   }
   const auto whole = std::floor(x);
-  return {static_cast<RtInt>(whole), x - whole};
+  return {static_cast<int>(whole), x - whole};
 }
 
 // Matches a wrap name case-insensitively, the way gmanribparse.cpp's
@@ -273,8 +273,8 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
     warningOnce("texture \"{}\": 16-bit file read at 8 bits", name.c_str());
   }
 
-  width = static_cast<RtInt>(w);
-  height = static_cast<RtInt>(h);
+  width = static_cast<int>(w);
+  height = static_cast<int>(h);
   const auto maxSample = static_cast<RtFloat>((1u << bitsPerSample) - 1u);
   texels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
   for (auto i = std::size_t{0}; i < rgb.size(); i += 3) {

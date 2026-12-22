@@ -55,8 +55,8 @@
 namespace {
 
 constexpr RtFloat kReflectance = 0.5f; // Kd = 1, Cs = 0.5
-constexpr RtInt kSamples = 2;
-constexpr RtInt kFloorResolution = 41;
+constexpr int kSamples = 2;
+constexpr int kFloorResolution = 41;
 constexpr RtFloat kAmbientRadiance = 1.0f;
 constexpr double kExpectedFloor = static_cast<double>(kReflectance * kAmbientRadiance);
 constexpr double kRelativeTolerance = 1e-5;
