@@ -68,7 +68,7 @@ static_assert(std::is_same_v<StandInWideReal<float>, double>);
 static_assert(std::is_same_v<StandInWideReal<double>, double>);
 
 static_assert(std::is_same_v<gman::PartnerReal, StandInPartnerReal<RtFloat>>);
-static_assert(std::is_same_v<gman::WideReal, StandInWideReal<RtFloat>>);
+static_assert(std::is_same_v<gman::WideReal, StandInWideReal<gman::Real>>);
 static_assert(!std::is_same_v<RtFloat, gman::PartnerReal>);
 static_assert(std::is_same_v<gman::WideReal, RtFloat> || std::is_same_v<gman::WideReal, gman::PartnerReal>);
 

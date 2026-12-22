@@ -39,8 +39,8 @@ using RealMatrix = Real[4][4];
 
 // The real scalar a geometry template instantiates beside RtFloat: double, or
 // float when RtFloat is double. Each template over a real scalar is
-// instantiated for RtFloat and PartnerReal, so a build with any RtFloat
-// compiles and no type is instantiated twice.
+// instantiated for RtFloat and PartnerReal, so a build with RtFloat as float or
+// double compiles and no type is instantiated twice.
 using PartnerReal = std::conditional_t<std::is_same_v<RtFloat, double>, float, double>;
 
 // The wider of Real and double. Code that needs more precision than Real

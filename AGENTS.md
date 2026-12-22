@@ -22,7 +22,7 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
   template over a real scalar.
 - A class template over a real scalar is explicitly instantiated for `RtFloat`
   and `gman::PartnerReal` (`double`, or `float` when `RtFloat` is `double`),
-  so a build with any `RtFloat` compiles.
+  so a build with `RtFloat` as `float` or `double` compiles.
 - RenderMan types (`Rt…`) belong to the RenderMan API: `ri.h`, the `Ri…`
   calls and their implementation. gman's own code, internal or public, uses
   C++ types (`void`, `void*`, `int`, `bool`, `char const*`). New code follows
@@ -30,11 +30,12 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - gman's real scalar is `gman::Real`, gman's own choice, which is `float`.
   `RtFloat` belongs to the RenderMan API, and code that calls the API (the RIB
   parser and writer, the C binding) is on its side.
-- Never assume a cast between `Real` and `RtFloat` works: they are distinct
-  types. Convert the values; for a pointer or array, convert into storage of
-  the other type. A `void*` holding the caller's data is read as `RtFloat`; one
-  from gman's own storage as `Real`, and a parameter list's reals come from
-  `floatData` or `floats`, never a cast of `getPointer`.
+- Never assume a cast between `Real` and `RtFloat` works: treat them as distinct
+  types. Both are `float`, so no compiler reports a mix-up; review does. Convert
+  the values; for a pointer or array, convert into storage of the other type. A
+  `void*` holding the caller's data is read as `RtFloat`; one from gman's own
+  storage as `Real`, and a parameter list's reals come from `floatData` or
+  `floats`, never a cast of `getPointer`.
 - A parameter that takes the caller's array is `RtFloat*`, and the callee
   converts as it copies.
 - A class template over a real scalar uses its parameter, not `Real` or
