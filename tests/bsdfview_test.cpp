@@ -25,14 +25,19 @@
  * unchanged, and gman::bsdf stamps the hit's N on the closure of a null
  * shader and of a shader that builds at another normal.
  *
- * A view's eval is f * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi) and its
- * pdf is the closure's, bit for bit. Its sample draws what the closure's
- * draws, and reports a weight of f * |n_s . wi| * bumpShadowing / pdf for
- * every draw, a delta draw's included, grouped as a path tracer's throughput
- * update groups it. A lone dielectric's reflection branch weighs its
- * reflection weight, its transmission branch weighs its transmission weight
- * times (eta_o / eta_i)^2, and etaScale is eta^2 entering, 1 / eta^2 leaving
- * and 1 otherwise, the side judged against the base normal. A view holds no
+ * A view's eval is f * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), n_s the
+ * shading normal and n_b the base normal. Against the closure restamped with
+ * its own shading normal as base normal, whose terminator factor is exactly
+ * 1, a view's eval and sample weight are that closure's times bumpShadowing,
+ * and its pdf, wi, isDelta, lobeIndex and failures are that closure's bit for
+ * bit. On a closure with no base normal stamped, eval is a closed-form f
+ * times the cosine exactly. A weight of f * |n_s . wi| * bumpShadowing / pdf
+ * holds for every draw, a delta draw's included, grouped as (f *
+ * bumpShadowing) * (|n_s . wi| / pdf) as a path tracer's throughput update
+ * groups it. A lone dielectric's reflection branch weighs its reflection
+ * weight, its transmission branch weighs its transmission weight times (eta_o
+ * / eta_i)^2, and etaScale is eta^2 entering, 1 / eta^2 leaving and 1
+ * otherwise, the side judged against the base normal. A view holds no
  * reference to its closure.
  */
 
@@ -297,6 +302,23 @@ void checkTiltIsLargeEnough() {
         "the base normal the view checks use is tilted at least 30 degrees from the shading normal");
 }
 
+gman::BSDF unshadowed(gman::BSDF const& closure) { return closure.withBaseNormal(closure.shadingNormal()); }
+
+// The f of diffuseTransmissionWithLambert() in closed form: the Lambert weight
+// over pi where wo and wi lie on one side of the shading normal, the
+// transmission weight over pi where they lie on opposite sides, black where
+// either lies in the tangent plane.
+GMANColor lambertWithTransmissionF(gman::BSDF const& closure, GMANVector const& wo, GMANVector const& wi) {
+  const auto side = closure.shadingNormal().dot(wo) * closure.shadingNormal().dot(wi);
+  if (side > 0.0f) {
+    return kRho * std::numbers::inv_pi_v<RtFloat>;
+  }
+  if (side < 0.0f) {
+    return kTau * std::numbers::inv_pi_v<RtFloat>;
+  }
+  return GMANColor(0.0f, 0.0f, 0.0f);
+}
+
 struct EvalCounts {
   std::size_t attenuated = 0;
   std::size_t cutOff = 0;
@@ -308,48 +330,50 @@ EvalCounts checkViewEval(char const* label, gman::BSDF const& closure) {
   auto matches = true;
   auto exactZero = true;
   auto pdfBitForBit = true;
+  const auto reference = unshadowed(closure);
   for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
     const auto wo = randomDirection(rng);
     const auto wi = randomDirection(rng);
     const auto view = closure.toward(wo);
-    const auto f = closure.eval(wo, wi);
-    const auto cosine = std::fabs(static_cast<double>(closure.shadingNormal().dot(wi)));
+    const auto referenceView = reference.toward(wo);
+    const auto referenceAnswer = referenceView.eval(wi);
     const auto factor = gman::bumpShadowing(closure.baseNormal(), closure.shadingNormal(), wi);
     const auto answer = view.eval(wi);
-    matches = matches && colorNearProduct(answer, f, cosine * static_cast<double>(factor), kRelativeTolerance);
-    if (!gman::isBlack(f) && factor > 0.0f && factor < 1.0f) {
+    matches = matches && colorNearProduct(answer, referenceAnswer, static_cast<double>(factor), kRelativeTolerance);
+    if (!gman::isBlack(referenceAnswer) && factor > 0.0f && factor < 1.0f) {
       ++counts.attenuated;
     }
-    if (!gman::isBlack(f) && factor == 0.0f) {
+    if (!gman::isBlack(referenceAnswer) && factor == 0.0f) {
       ++counts.cutOff;
       exactZero = exactZero && gman::isBlack(answer);
     }
-    pdfBitForBit = pdfBitForBit && view.pdf(wi) == closure.pdf(wo, wi);
+    pdfBitForBit = pdfBitForBit && view.pdf(wi) == referenceView.pdf(wi);
   }
-  check(matches, std::format("{}: view.eval equals f * |n_s . wi| * bumpShadowing within 1e-5 relative per channel "
-                             "over {} random (wo, wi) pairs",
+  check(matches, std::format("{}: view.eval equals the unshadowed closure's view.eval times bumpShadowing within 1e-5 "
+                             "relative per channel over {} random (wo, wi) pairs",
                              label, kTrials));
   check(exactZero, std::format("{}: view.eval is exactly black where the terminator factor is 0", label));
   check(counts.attenuated >= kMinimumInteresting && counts.cutOff >= kMinimumInteresting,
         std::format("{}: the pairs include {} where the factor lies strictly between 0 and 1 and {} where it is 0, "
                     "each at least 100",
                     label, counts.attenuated, counts.cutOff));
-  check(pdfBitForBit, std::format("{}: view.pdf equals closure.pdf bit for bit at every pair", label));
+  check(pdfBitForBit,
+        std::format("{}: view.pdf equals the unshadowed closure's view.pdf bit for bit at every pair", label));
   return counts;
 }
 
 void checkViewEvalWithoutABaseNormal() {
   auto rng = std::mt19937(kSeed);
-  const auto closure = lambertUnderCoat();
+  const auto closure = diffuseTransmissionWithLambert();
   auto exact = true;
   for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
     const auto wo = randomDirection(rng);
     const auto wi = randomDirection(rng);
-    const auto expected = closure.eval(wo, wi) * std::fabs(closure.shadingNormal().dot(wi));
+    const auto expected = lambertWithTransmissionF(closure, wo, wi) * std::fabs(closure.shadingNormal().dot(wi));
     const auto answer = closure.toward(wo).eval(wi);
     exact = exact && colorExactly(answer, expected);
   }
-  check(exact, "on a closure with no base normal stamped, view.eval equals f * |n_s . wi| exactly");
+  check(exact, "on a closure with no base normal stamped, view.eval equals a closed-form f * |n_s . wi| exactly");
 }
 
 struct DrawCounts {
@@ -363,44 +387,63 @@ DrawCounts checkViewDraws(char const* label, gman::BSDF const& closure) {
   auto failsTogether = true;
   auto reportsTheSameDraw = true;
   auto weightNearOracle = true;
-  auto weightBitForBit = true;
   auto const& shading = closure.shadingNormal();
   auto const& base = closure.baseNormal();
+  const auto reference = unshadowed(closure);
   for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
     const auto wo = randomDirection(rng);
     const auto u1 = unitFloat(rng);
     const auto u2 = unitFloat(rng);
-    const auto sample = closure.sample(wo, u1, u2);
+    const auto expected = reference.toward(wo).sample(u1, u2);
     const auto draw = closure.toward(wo).sample(u1, u2);
-    const auto failed = !(sample.pdf > 0.0f);
+    const auto failed = !(expected.pdf > 0.0f);
     failsTogether = failsTogether && failed == !(draw.pdf > 0.0f);
     if (failed) {
       failsTogether = failsTogether && draw.pdf == 0.0f && gman::isBlack(draw.weight);
       continue;
     }
     ++counts.checked;
-    counts.delta += sample.isDelta ? 1 : 0;
-    reportsTheSameDraw = reportsTheSameDraw && vectorExactly(draw.wi, sample.wi) && draw.pdf == sample.pdf &&
-                         draw.isDelta == sample.isDelta && draw.lobeIndex == sample.lobeIndex;
-    const auto factor = gman::bumpShadowing(base, shading, sample.wi);
-    const auto cosine = std::fabs(static_cast<double>(shading.dot(sample.wi)));
-    const auto scale = cosine * static_cast<double>(factor) / static_cast<double>(sample.pdf);
-    weightNearOracle = weightNearOracle && colorNearProduct(draw.weight, sample.f, scale, kRelativeTolerance);
-    const auto grouped = (sample.f * factor) * (std::fabs(shading.dot(sample.wi)) / sample.pdf);
+    counts.delta += expected.isDelta ? 1 : 0;
+    reportsTheSameDraw = reportsTheSameDraw && vectorExactly(draw.wi, expected.wi) && draw.pdf == expected.pdf &&
+                         draw.isDelta == expected.isDelta && draw.lobeIndex == expected.lobeIndex;
+    const auto factor = gman::bumpShadowing(base, shading, expected.wi);
+    weightNearOracle = weightNearOracle &&
+                       colorNearProduct(draw.weight, expected.weight, static_cast<double>(factor), kRelativeTolerance);
+  }
+  check(failsTogether,
+        std::format("{}: view.sample fails exactly where the unshadowed closure's view.sample fails", label));
+  check(reportsTheSameDraw,
+        std::format("{}: view.sample reports the unshadowed closure's wi, pdf, isDelta and lobeIndex bit for bit over "
+                    "{} draws",
+                    label, counts.checked));
+  check(weightNearOracle, std::format("{}: draw.weight equals the unshadowed closure's draw.weight times "
+                                      "bumpShadowing within 1e-5 relative per channel",
+                                      label));
+  return counts;
+}
+
+void checkWeightRoundingOrder(char const* label, gman::BSDF const& closure) {
+  auto rng = std::mt19937(kSeed);
+  auto weightBitForBit = true;
+  auto checked = std::size_t{0};
+  auto const& shading = closure.shadingNormal();
+  auto const& base = closure.baseNormal();
+  for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+    const auto wo = randomDirection(rng);
+    const auto draw = closure.toward(wo).sample(unitFloat(rng), unitFloat(rng));
+    if (!(draw.pdf > 0.0f)) {
+      continue;
+    }
+    ++checked;
+    const auto f = lambertWithTransmissionF(closure, wo, draw.wi);
+    const auto grouped =
+        (f * gman::bumpShadowing(base, shading, draw.wi)) * (std::fabs(shading.dot(draw.wi)) / draw.pdf);
     weightBitForBit = weightBitForBit && colorExactly(draw.weight, grouped);
   }
-  check(failsTogether, std::format("{}: view.sample fails exactly where closure.sample fails", label));
-  check(reportsTheSameDraw,
-        std::format("{}: view.sample reports closure.sample's wi, pdf, isDelta and lobeIndex bit for bit over {} "
-                    "draws",
-                    label, counts.checked));
-  check(weightNearOracle, std::format("{}: draw.weight equals f * |n_s . wi| * bumpShadowing / pdf within 1e-5 "
-                                      "relative per channel",
-                                      label));
-  check(weightBitForBit, std::format("{}: draw.weight equals (f * bumpShadowing) * (|n_s . wi| / pdf) in RtFloat, "
-                                     "bit for bit at every draw",
-                                     label));
-  return counts;
+  check(weightBitForBit && checked > 0,
+        std::format("{}: draw.weight equals (f * bumpShadowing) * (|n_s . wi| / pdf) in RtFloat, f in closed form, bit "
+                    "for bit at every draw",
+                    label));
 }
 
 void checkViewsAgainstTheClosure() {
@@ -422,6 +465,7 @@ void checkViewsAgainstTheClosure() {
   delta += checkViewDraws("dielectric under a coat", dielectricCoat).delta;
   delta += checkViewDraws("a lone dielectric", dielectric).delta;
   checkViewDraws("diffuse transmission with Lambert", transmissionLambert);
+  checkWeightRoundingOrder("diffuse transmission with Lambert", transmissionLambert);
   check(delta >= kMinimumInteresting, std::format("the delta lobes' draws number {}, at least 100", delta));
 }
 

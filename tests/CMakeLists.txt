@@ -4605,10 +4605,12 @@ set_tests_properties(bsdfbuilder PROPERTIES
 # gman::BSDF's base normal and gman::BSDFView: the constructor and BSDFBuilder::build() set the
 # base normal to the shading normal, withBaseNormal stores its argument bit for bit and leaves its
 # source unchanged, and gman::bsdf stamps the hit's N on a null shader's closure and on a
-# shader's. A view's eval is f * |n_s . wi| * bumpShadowing and its pdf the closure's; its sample
-# draws what the closure draws, with a weight of f * |n_s . wi| * bumpShadowing / pdf grouped as
-# the path tracer groups it, delta draws included; and its etaScale is eta^2 entering, 1 / eta^2
-# leaving and 1 otherwise, judged against the base normal. See tests/bsdfview_test.cpp.
+# shader's. A view's eval and sample weight are those of the closure restamped with its own shading
+# normal times bumpShadowing, and its pdf, wi, isDelta, lobeIndex and failures are that closure's;
+# its eval is a closed-form f times |n_s . wi| where no base normal is stamped; its weight groups
+# (f * bumpShadowing) * (|n_s . wi| / pdf) as the path tracer groups it, delta draws included; and
+# its etaScale is eta^2 entering, 1 / eta^2 leaving and 1 otherwise, judged against the base
+# normal. See tests/bsdfview_test.cpp.
 add_executable(gman_bsdfview bsdfview_test.cpp)
 target_link_libraries(gman_bsdfview PRIVATE gman)
 
