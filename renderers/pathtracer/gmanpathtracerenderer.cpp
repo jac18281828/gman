@@ -479,7 +479,7 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
 // contribution of one light sample to the radiance L of the path, scaled by the
 // throughput beta of the path.
 //
-// view is the closure at the shading point frozen toward the direction back
+// view is the BSDF at the shading point frozen toward the direction back
 // along the incoming ray; its response includes the cosine against the shading
 // normal and the terminator factor. misEnabled is true when multiple importance
 // sampling is enabled. hitPrimitive is the primitive of the shading point. It is
@@ -725,9 +725,8 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.passThroughRun = 0;
   state.hasScattered = true;
   state.beta = state.beta * (os / ((gman::Real)1.0 - qPass));
-  const auto closure = gman::bsdf(appearance, point, cameraToWorld);
   const auto wo = -point.I;
-  const auto view = closure.toward(wo);
+  const auto view = gman::bsdf(appearance, point, cameraToWorld).toward(wo);
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
   state.result.L =

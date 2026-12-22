@@ -2060,14 +2060,14 @@ set_tests_properties(shadowstart PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
-# gman::shadeWithClosure fills one env, runs computeCi, computeOi and bsdf once
+# gman::shadeWithBSDF fills one env, runs computeCi, computeOi and bsdf once
 # each, and answers nothing for a shader that does not define its BSDF. See
-# tests/shadewithclosure_test.cpp.
-add_executable(gman_shadewithclosure shadewithclosure_test.cpp)
-target_link_libraries(gman_shadewithclosure PRIVATE gman gman_internal_headers)
+# tests/shadewithbsdf_test.cpp.
+add_executable(gman_shadewithbsdf shadewithbsdf_test.cpp)
+target_link_libraries(gman_shadewithbsdf PRIVATE gman gman_internal_headers)
 
-add_test(NAME shadewithclosure COMMAND gman_shadewithclosure)
-set_tests_properties(shadewithclosure PROPERTIES
+add_test(NAME shadewithbsdf COMMAND gman_shadewithbsdf)
+set_tests_properties(shadewithbsdf PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
@@ -4709,23 +4709,23 @@ set_tests_properties(hitbsdf PROPERTIES
   LABELS integration)
 
 # Each of the eight surface shaders that override bsdf defines its BSDF, and
-# gman::shadeWithClosure returns gman::shade's Ci and Oi under the ambient and
-# dome lights alone, gman::bsdf's closure and shade's ray calls. The test writes
+# gman::shadeWithBSDF returns gman::shade's Ci and Oi under the ambient and
+# dome lights alone, gman::bsdf's answer and shade's ray calls. The test writes
 # the maps that paintedplastic and shinymetal read into its own directory. See
-# tests/shaderclosures_test.cpp.
-add_executable(gman_shaderclosures shaderclosures_test.cpp)
-target_link_libraries(gman_shaderclosures PRIVATE gman gman_ray gman_internal_headers TIFF::TIFF)
-target_include_directories(gman_shaderclosures PRIVATE
+# tests/shadewithbsdfshaders_test.cpp.
+add_executable(gman_shadewithbsdfshaders shadewithbsdfshaders_test.cpp)
+target_link_libraries(gman_shadewithbsdfshaders PRIVATE gman gman_ray gman_internal_headers TIFF::TIFF)
+target_include_directories(gman_shadewithbsdfshaders PRIVATE
   $<TARGET_PROPERTY:gman_pathtracer_objects,INTERFACE_INCLUDE_DIRECTORIES>)
-add_dependencies(gman_shaderclosures gman_glass gman_matte gman_metal gman_mirror gman_paintedplastic gman_plastic
+add_dependencies(gman_shadewithbsdfshaders gman_glass gman_matte gman_metal gman_mirror gman_paintedplastic gman_plastic
   gman_shinymetal gman_translucent)
 
-set(GMAN_SHADERCLOSURES_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shaderclosures-run")
-file(MAKE_DIRECTORY "${GMAN_SHADERCLOSURES_WORKDIR}")
+set(GMAN_SHADEWITHBSDFSHADERS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/shadewithbsdfshaders-run")
+file(MAKE_DIRECTORY "${GMAN_SHADEWITHBSDFSHADERS_WORKDIR}")
 
-add_test(NAME shaderclosures COMMAND gman_shaderclosures
-  WORKING_DIRECTORY "${GMAN_SHADERCLOSURES_WORKDIR}")
-set_tests_properties(shaderclosures PROPERTIES
+add_test(NAME shadewithbsdfshaders COMMAND gman_shadewithbsdfshaders
+  WORKING_DIRECTORY "${GMAN_SHADEWITHBSDFSHADERS_WORKDIR}")
+set_tests_properties(shadewithbsdfshaders PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

@@ -19,7 +19,7 @@
  */
 
 /*
- * What the shadow-start and closure-fill tests share: builders of a point, a
+ * What the shadow-start and shadeWithBSDF tests share: builders of a point, a
  * vector, a normal and a colour from doubles, exact equality of each, and a
  * primitive with no geometry to stand for the one a surface point lies on.
  */

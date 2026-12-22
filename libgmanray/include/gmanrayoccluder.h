@@ -66,7 +66,7 @@ inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 GMANRAY_EXPORT GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVector const& reference,
                                       Real surfaceMagnitude);
 
-// The light a blocker passes a shadow ray. straightThrough passes the closure's
+// The light a blocker passes a shadow ray. straightThrough passes the BSDF's
 // straight-through transmittance T alone (BSDF::shadowTransmittance), the light
 // a path that continues in the ray's direction carries. straightAndDiffuse also
 // passes its diffuse transmittance D (BSDF::tauD), for a renderer that samples
@@ -83,9 +83,9 @@ struct GMANRAY_EXPORT BlockerTransmittance {
 
 // A blocker's factor on a shadow ray: per channel (1 - c) + c * T, c the
 // coverage, from gman::opacity at the shadow ray's hit, and T the
-// closure's straight-through thin transmittance along the ray's direction,
+// BSDF's straight-through thin transmittance along the ray's direction,
 // from gman::bsdf at that hit (BSDF::shadowTransmittance). In mode
-// straightAndDiffuse the factor is (1 - c) + c * (T + D), D the closure's
+// straightAndDiffuse the factor is (1 - c) + c * (T + D), D the BSDF's
 // diffuse transmittance (BSDF::tauD). A null-shader appearance gives c = Os
 // and a Lambert lobe, so T and D are black and the factor 1 - Os. A
 // non-finite channel of the factor is taken as 0, so a NaN transmittance

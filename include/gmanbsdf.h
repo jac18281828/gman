@@ -34,25 +34,24 @@
 #include "gmanvector.h"
 
 /*
- * How a surface scatters light at one hit: a closure of lobes a shader
- * returns from bsdf(env) and an integrator evaluates and samples. Every
- * lobe kind lives here; a shader plugin combines lobes and defines none.
- * A shader builds a closure through BSDFBuilder, whose build() returns the
- * BSDF, and an integrator scatters with it through BSDF::toward(wo), which
- * freezes the closure toward one wo as a BSDFView. BSDF's public members,
- * past its two constants, fall under three uses: build a closure, summarize
- * it and inspect it; the view that toward() returns scatters. Lobe lists the
- * fields each lobe kind reads.
+ * How a surface scatters light at one hit: the lobes a shader returns from
+ * bsdf(env) and an integrator evaluates and samples. Every lobe kind lives
+ * here; a shader plugin combines lobes and defines none.
+ * A shader builds a BSDF through BSDFBuilder::build(), and an integrator
+ * scatters with it through BSDF::toward(wo), which freezes it toward one wo
+ * as a BSDFView. BSDF's public members, past its two constants, fall under
+ * three uses: build, summarize and inspect; the view that toward() returns
+ * scatters. Lobe lists the fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
- * the space of the normal the closure was built with (camera space for a
+ * the space of the normal the BSDF was built with (camera space for a
  * shader); wo points toward the viewer. f is per unit solid angle and
  * excludes the cosine, and every pdf is per unit solid angle, so
  * f * |cos(theta_i)| / pdf weights a sample. A BSDFView answers finished: its
  * eval is f with the cosine and the terminator factor, and its sample reports
  * the weight.
  *
- * A closure is a fixed-capacity value owning no heap memory: a shader
+ * A BSDF is a fixed-capacity value owning no heap memory: a shader
  * builds one per hit, and no plugin code runs after bsdf() returns.
  *
  * A mirror or dielectric lobe is a delta: for a given wo it scatters into
@@ -64,7 +63,7 @@
  * the terminator factor, over pdf. isDelta tells an integrator that pdf is a
  * probability, not a density: it must not feed a delta's pdf to MIS's power
  * heuristic, must give a delta bounce weight 1, and finds eval black at a
- * closure of delta lobes alone, so next-event estimation there contributes
+ * BSDF of delta lobes alone, so next-event estimation there contributes
  * nothing.
  */
 
@@ -72,7 +71,7 @@ namespace gman {
 
 enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission, coat };
 
-// One lobe of a closure: a kind and the fields that kind reads. Every kind
+// One lobe of a BSDF: a kind and the fields that kind reads. Every kind
 // reads kind.
 //   lambert              weight, the lobe's reflectance
 //   ggx                  weight, its reflectance; alpha, its width
@@ -99,7 +98,7 @@ struct GMAN_EXPORT Lobe {
 // delta, the index of the lobe that drew it and the factor a path multiplies
 // its eta scale by. The weight is f * |n_s . wi| *
 // gman::bumpShadowing(n_b, n_s, wi) / pdf for every draw, a delta draw's
-// included, n_s the closure's shadingNormal() and n_b its baseNormal(). A
+// included, n_s the BSDF's shadingNormal() and n_b its baseNormal(). A
 // failed draw reports pdf 0 and black weight; its other fields carry no
 // meaning.
 struct GMAN_EXPORT BSDFDraw {
@@ -131,7 +130,7 @@ struct GMAN_EXPORT FresnelResult {
 // incidence. A NaN cosThetaO yields a NaN reflectance at unequal indices.
 GMAN_EXPORT FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO);
 
-// A closure holds at most this many lobes.
+// A BSDF holds at most this many lobes.
 inline constexpr std::size_t kMaxLobes = 8;
 
 // The direction every lobe kind reads, built once per wo: the normal as
@@ -153,7 +152,7 @@ struct GMAN_EXPORT LobeTerms {
   GMANColor beneath;
 };
 
-// The closure's mixture of lobes, read by a view's pdf and sample: each lobe's
+// The mixture of a BSDF's lobes, read by a view's pdf and sample: each lobe's
 // unnormalized selection share and their total, built together so the total
 // is the sum of the shares.
 class GMAN_EXPORT LobeSelection {
@@ -178,23 +177,22 @@ private:
   std::size_t size;
 };
 
-// A closure frozen toward one wo, made by BSDF::toward: the view scatters. It
-// owns a copy of the closure's lobes and what depends on wo alone, so it
-// holds no reference back to its closure and outlives it. Its answers are
-// finished, in the units of an integrator: they include the cosine against
-// the closure's shadingNormal() and the terminator factor of its
-// baseNormal().
+// A BSDF frozen toward one wo, made by BSDF::toward: the view scatters. It
+// owns a copy of the lobes and what depends on wo alone, so it holds no
+// reference back to its BSDF and outlives it. Its answers are finished, in
+// the units of an integrator: they include the cosine against the BSDF's
+// shadingNormal() and the terminator factor of its baseNormal().
 class GMAN_EXPORT BSDFView {
 public:
   // f(wo, wi) * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), n_s the
-  // closure's shadingNormal() and n_b its baseNormal(): the cosine and the
+  // BSDF's shadingNormal() and n_b its baseNormal(): the cosine and the
   // terminator factor included. f is the sum of every lobe's f at (wo, wi),
   // each lobe's scaled by 1 - tint * F of every coat added after it. Exactly 0
   // where that product is 0.
   GMANColor eval(GMANVector const& wi) const;
 
   // The mixture sum of p_i * pdf_i, p_i being the probability sample() picks
-  // lobe i; 0 for an empty or all-black closure.
+  // lobe i; 0 for an empty or all-black BSDF.
   Real pdf(GMANVector const& wi) const;
 
   // Picks lobe i with probability p_i, proportional to the mean of its
@@ -218,7 +216,7 @@ public:
   // equal to the mean of its tint's channels times its F at wo, and a coat
   // added after a delta lobe scales that draw's f by 1 - tint * F.
   //
-  // A draw fails for an empty or all-black closure, a wo in the tangent
+  // A draw fails for an empty or all-black BSDF, a wo in the tangent
   // plane, a reflection landing off wo's side, a transmission landing off the
   // far side, a dielectric draw into a branch whose weight is black, or a wi
   // whose cos(theta_i) is 0; a failed draw has pdf 0 and black weight.
@@ -246,9 +244,9 @@ private:
   LobeSelection selection;
 };
 
-// A built closure. BSDF summarizes it and lets a caller inspect it, and
-// toward() freezes it toward one wo as a BSDFView, which scatters. The
-// constructor and adders below build one in place, as BSDFBuilder does.
+// The lobes at one hit and the normals they are measured against. toward()
+// freezes them toward one wo as a BSDFView, which scatters. The constructor
+// and adders below build one in place, as BSDFBuilder does.
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = gman::kMaxLobes;
@@ -256,8 +254,8 @@ public:
   // territory; addGGX raises a lower alpha to it.
   static constexpr Real kMinGGXAlpha = 0.01f;
 
-  // Build a closure: the constructor, then one adder per lobe. A closure
-  // holds at most kMaxLobes lobes.
+  // Build: the constructor, then one adder per lobe, at most kMaxLobes of
+  // them.
 
   // Normalizes shadingNormal; every lobe measures its angles against it.
   explicit BSDF(GMANVector const& shadingNormal);
@@ -265,25 +263,25 @@ public:
   // A two-sided Lambert lobe: reflectance / pi wherever wo and wi lie
   // strictly on one side of the normal. Each channel of reflectance clamps
   // to [0, 1], a NaN channel to 0, so the lobe creates no energy. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
+  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF unchanged.
   void addLambert(GMANColor const& reflectance);
 
   // A diffuse transmission lobe: f = transmittance / pi wherever wo and wi
   // lie strictly on opposite sides of the normal, 0 elsewhere, sampled by
   // cosine on the side opposite wo. Each channel of transmittance clamps to
   // [0, 1], a NaN channel to 0, as addLambert's reflectance does. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and the closure is unchanged.
+  // kMaxLobes, throws GMANError(RIE_LIMIT) and the BSDF is unchanged.
   void addDiffuseTransmission(GMANColor const& transmittance);
 
   // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
   // visible normals. reflectance clamps as addLambert's does. alpha bounds
   // to [kMinGGXAlpha, 1], a NaN mapped to kMinGGXAlpha. Past kMaxLobes,
-  // throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
+  // throws GMANError(RIE_LIMIT) and leaves the BSDF unchanged.
   void addGGX(GMANColor const& reflectance, Real alpha);
 
   // A two-sided perfect mirror reflection, wi = 2(wo . n)n - wo, no
   // Fresnel factor. reflectance clamps as addLambert's does. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure
+  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF
   // unchanged.
   void addMirror(GMANColor const& reflectance);
 
@@ -296,14 +294,14 @@ public:
   // and lets the rest through to the lobes added before it, so it scales
   // their f by 1 - tint * F per channel in a view's eval and in every draw its
   // sample reports, a delta draw's included. Lobes added after the coat are not
-  // scaled. A closure whose lobes beneath the coat reflect and transmit at
+  // scaled. A BSDF whose lobes beneath the coat reflect and transmit at
   // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
   // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
   // as addGGX's and eta as addDielectric's. Past kMaxLobes, throws
-  // GMANError(RIE_LIMIT) and the closure is unchanged.
+  // GMANError(RIE_LIMIT) and the BSDF is unchanged.
   void addCoat(GMANColor const& tint, Real alpha, Real eta);
 
-  // A smooth dielectric interface: the closure's normal faces the side of
+  // A smooth dielectric interface: the BSDF's normal faces the side of
   // index 1, eta the relative index of the side behind it. Reflects with
   // Fresnel probability F and transmits with 1 - F, both delta branches.
   // reflectWeight scales the reflection branch, a draw's coefficient
@@ -314,14 +312,14 @@ public:
   // transmitWeight 1, it reaches 2.16. Each weight clamps as addLambert's
   // reflectance does; eta clamps to [0.01, 100], a NaN, zero or negative eta
   // stored as 1, an index-matched interface that transmits straight through.
-  // Past kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure
+  // Past kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF
   // unchanged.
   void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
 
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, Real eta);
 
-  // Inspect a closure's normals.
+  // Inspect the normals.
 
   // The normal every lobe measures its angles against, the constructor's
   // argument normalized. An integrator weights a sample by |wi . n| of this
@@ -331,24 +329,23 @@ public:
   // The surface's own normal at the hit, which a bent shadingNormal() is
   // judged against: gman::bumpShadowing's terminator factor and the side a
   // transmission leaves on measure it. The constructor and
-  // BSDFBuilder::build() set it to shadingNormal(), so a closure built by
+  // BSDFBuilder::build() set it to shadingNormal(), so a BSDF built by
   // hand has a terminator factor of exactly 1; gman::bsdf sets it to the hit's
   // normal, as given.
   GMANVector const& baseNormal() const { return base; }
 
-  // Summarize a closure with answers that need no sampling: the diffuse
-  // reflectance a radiosity pass or a guide recording reads, and the
-  // transmittances a shadow ray and a radiosity pass use. A coat does not
-  // enter any of them, since its F needs a wo and these queries have no wo
-  // parameter.
+  // Summarize with answers that need no sampling: the diffuse reflectance a
+  // radiosity pass or a guide recording reads, and the transmittances a shadow
+  // ray and a radiosity pass use. A coat does not enter any of them, since its
+  // F needs a wo and these queries have no wo parameter.
 
-  // The sum of the Lambert lobes' weights alone, unclamped: the closure's
+  // The sum of the Lambert lobes' weights alone, unclamped: the BSDF's
   // diffuse reflectance, with a glossy lobe's and a diffuse transmission
   // lobe's contribution excluded. Each channel is at most 1 when the
   // Lambert weights sum to at most 1 per channel.
   GMANColor rhoD() const;
 
-  // The closure's straight-through thin transmittance along a unit
+  // The BSDF's straight-through thin transmittance along a unit
   // direction w: the sum over its dielectric lobes of transmitWeight *
   // (1 - F), F evaluated as though w always enters from index 1 into that
   // lobe's eta, at |w . shadingNormal|, regardless of which side w arrives
@@ -361,25 +358,25 @@ public:
   // The sum of the diffuse transmission lobes' weights alone, unclamped: the
   // fraction of the light arriving on one side that exits the other side
   // diffusely, a dielectric's straight-through transmission excluded. Black
-  // when the closure has no diffuse transmission lobe. Each channel is at
+  // when the BSDF has no diffuse transmission lobe. Each channel is at
   // most 1 when those weights sum to at most 1 per channel. A caller
   // that lets a shadow ray carry that light past a surface of coverage Os
   // attenuates the ray by (1 - Os) + Os * (T + D), T being
   // shadowTransmittance and D this query.
   GMANColor tauD() const;
 
-  // Inspect a closure's lobes, in the order the adders added them.
+  // Inspect the lobes, in the order the adders added them.
 
   std::size_t lobeCount() const;
   // index < lobeCount() is a precondition, checked by assert.
   Lobe const& lobe(std::size_t index) const;
 
-  // A copy of this closure whose baseNormal() is baseNormal, stored as given,
-  // unnormalized, since gman::bumpShadowing normalizes its arguments itself.
-  // This closure is unchanged.
+  // A copy whose baseNormal() is baseNormal, stored as given, unnormalized,
+  // since gman::bumpShadowing normalizes its arguments itself. The original is
+  // unchanged.
   BSDF withBaseNormal(GMANVector const& baseNormal) const;
 
-  // The closure frozen toward wo, a unit vector pointing away from the
+  // This BSDF frozen toward wo, a unit vector pointing away from the
   // surface: everything that depends on wo alone is computed here, once, and
   // the view scatters with it.
   BSDFView toward(GMANVector const& wo) const;
@@ -395,10 +392,10 @@ private:
   std::size_t count = 0;
 };
 
-// Builds a closure: the constructor takes the shading normal, each adder
-// stores one lobe and build() returns the BSDF. The adders clamp their
+// Builds a BSDF: the constructor takes the shading normal, each adder
+// stores one lobe and build() returns the result. The adders clamp their
 // arguments, and refuse a lobe past BSDF::kMaxLobes, exactly as BSDF's own
-// adders do. build() is const, so a builder can be reused: a closure already
+// adders do. build() is const, so a builder can be reused: a BSDF already
 // built never changes, whatever the builder adds afterward.
 class GMAN_EXPORT BSDFBuilder {
 public:
@@ -416,7 +413,7 @@ public:
   void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
   void addDielectric(GMANColor const& weight, Real eta);
 
-  // The closure of the lobes added so far, in the order added.
+  // The BSDF of the lobes added so far, in the order added.
   BSDF build() const;
 
 private:

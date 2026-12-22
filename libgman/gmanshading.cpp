@@ -274,9 +274,9 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
   return shading;
 }
 
-std::optional<ClosureShading> shadeWithClosure(Appearance const& appearance, SurfacePoint const& point,
-                                               GMANMatrix4 const& cameraToWorld, Occluder const* occluder,
-                                               Tracer const* tracer, GMANColor const* indirect) {
+std::optional<BSDFShading> shadeWithBSDF(Appearance const& appearance, SurfacePoint const& point,
+                                         GMANMatrix4 const& cameraToWorld, Occluder const* occluder,
+                                         Tracer const* tracer, GMANColor const* indirect) {
   if (!appearance.shader || !appearance.shader->definesBSDF()) {
     return std::nullopt;
   }
@@ -291,7 +291,7 @@ std::optional<ClosureShading> shadeWithClosure(Appearance const& appearance, Sur
   env.occluder = nullptr;
   env.tracer = nullptr;
   env.indirect = nullptr;
-  return ClosureShading{Ci, Oi, appearance.shader->bsdf(env).withBaseNormal(point.N)};
+  return BSDFShading{Ci, Oi, appearance.shader->bsdf(env).withBaseNormal(point.N)};
 }
 
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {

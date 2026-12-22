@@ -20,9 +20,9 @@
 
 /*
  * Each of the eight surface shaders that override bsdf defines its BSDF, and
- * gman::shadeWithClosure under ambient, dome, point and distant lights returns,
+ * gman::shadeWithBSDF under ambient, dome, point and distant lights returns,
  * bit for bit, gman::shade's Ci and Oi under the ambient and dome lights alone
- * and gman::bsdf's closure, with the same occluder and tracer calls as that
+ * and gman::bsdf's answer, with the same occluder and tracer calls as that
  * gman::shade: none for a light with a direction, and one trace() call for
  * mirror and two for glass. paintedplastic carries all three of its maps and
  * shinymetal its environment map, and the point carries a shadow origin, a
@@ -69,7 +69,7 @@ bool sameLobe(gman::Lobe const& a, gman::Lobe const& b) {
          sameColor(a.transmitWeight, b.transmitWeight);
 }
 
-bool sameClosure(gman::BSDF const& a, gman::BSDF const& b) {
+bool sameBSDF(gman::BSDF const& a, gman::BSDF const& b) {
   if (a.lobeCount() == 0 || a.lobeCount() != b.lobeCount() || !sameVector(a.shadingNormal(), b.shadingNormal()) ||
       !sameVector(a.baseNormal(), b.baseNormal())) {
     return false;
@@ -194,10 +194,10 @@ bool writeRow(std::string const& path, std::vector<Texel> const& texels) {
   return ok;
 }
 
-constexpr char const* kBaseMap = "shaderclosures_base.tif";
-constexpr char const* kOpacityMap = "shaderclosures_opacity.tif";
-constexpr char const* kNormalMap = "shaderclosures_normal.tif";
-constexpr char const* kEnvironmentMap = "shaderclosures_environment.tif";
+constexpr char const* kBaseMap = "shadewithbsdfshaders_base.tif";
+constexpr char const* kOpacityMap = "shadewithbsdfshaders_opacity.tif";
+constexpr char const* kNormalMap = "shadewithbsdfshaders_normal.tif";
+constexpr char const* kEnvironmentMap = "shadewithbsdfshaders_environment.tif";
 
 bool writeMaps() {
   auto ok = writeRow(kBaseMap, {{250, 120, 40}, {30, 200, 90}, {60, 80, 230}, {220, 220, 20}});
@@ -302,8 +302,8 @@ struct Hit {
     return appearance;
   }
 
-  std::optional<gman::ClosureShading> fill(gman::Appearance const& appearance, Rig& rig) const {
-    return gman::shadeWithClosure(appearance, point, cameraToWorld, &rig.occluder, &rig.tracer, &indirect);
+  std::optional<gman::BSDFShading> fill(gman::Appearance const& appearance, Rig& rig) const {
+    return gman::shadeWithBSDF(appearance, point, cameraToWorld, &rig.occluder, &rig.tracer, &indirect);
   }
 
   gman::Shading shadeUnderAmbientAndDome(gman::Appearance appearance, Rig& rig) const {
@@ -324,19 +324,19 @@ bool lobeWeightsDiffer(gman::BSDF const& a, gman::BSDF const& b) {
   return false;
 }
 
-MapEffects effectOfMaps(gman::ClosureShading const& mapped, gman::ClosureShading const& plain) {
+MapEffects effectOfMaps(gman::BSDFShading const& mapped, gman::BSDFShading const& plain) {
   return {!sameColor(mapped.Ci, plain.Ci), !sameColor(mapped.Oi, plain.Oi),
-          !sameVector(mapped.closure.shadingNormal(), plain.closure.shadingNormal()),
-          lobeWeightsDiffer(mapped.closure, plain.closure)};
+          !sameVector(mapped.bsdf.shadingNormal(), plain.bsdf.shadingNormal()),
+          lobeWeightsDiffer(mapped.bsdf, plain.bsdf)};
 }
 
 void checkValues(std::string const& name, Hit const& hit, gman::Appearance const& appearance,
-                 gman::ClosureShading const& fill, Rig& referenceRig) {
+                 gman::BSDFShading const& fill, Rig& referenceRig) {
   const auto reference = hit.shadeUnderAmbientAndDome(appearance, referenceRig);
   check(sameColor(fill.Ci, reference.Ci), name + ": Ci equals shade's under the ambient and dome lights alone");
   check(sameColor(fill.Oi, reference.Oi), name + ": Oi equals shade's");
-  check(sameClosure(fill.closure, gman::bsdf(appearance, hit.point, hit.cameraToWorld)),
-        name + ": the closure equals gman::bsdf's in lobes and both normals");
+  check(sameBSDF(fill.bsdf, gman::bsdf(appearance, hit.point, hit.cameraToWorld)),
+        name + ": the BSDF equals gman::bsdf's in lobes and both normals");
 }
 
 void checkRays(std::string const& name, ShaderCase const& shaderCase, Rig const& fillRig, Rig const& referenceRig,
@@ -357,7 +357,7 @@ void checkRays(std::string const& name, ShaderCase const& shaderCase, Rig const&
 }
 
 void checkLightsRead(std::string const& name, ShaderCase const& shaderCase, Hit const& hit,
-                     gman::Appearance const& appearance, gman::ClosureShading const& fill) {
+                     gman::Appearance const& appearance, gman::BSDFShading const& fill) {
   auto fullRig = Rig();
   const auto full =
       gman::shade(appearance, hit.point, hit.cameraToWorld, &fullRig.occluder, &fullRig.tracer, &hit.indirect);
@@ -365,8 +365,7 @@ void checkLightsRead(std::string const& name, ShaderCase const& shaderCase, Hit 
         name + ": shade under every light differs from the fill's Ci exactly when the shader reads lights");
 }
 
-void checkMaps(std::string const& name, ShaderCase const& shaderCase, Hit const& hit,
-               gman::ClosureShading const& fill) {
+void checkMaps(std::string const& name, ShaderCase const& shaderCase, Hit const& hit, gman::BSDFShading const& fill) {
   if (!shaderCase.mapEffects) {
     return;
   }
@@ -401,7 +400,7 @@ void checkShader(ShaderCase const& shaderCase, std::size_t& terminatorDomeRays) 
   const auto appearance = hit.appearanceOf(shader);
   auto fillRig = Rig();
   const auto fill = hit.fill(appearance, fillRig);
-  check(fill.has_value(), name + ": shadeWithClosure answers");
+  check(fill.has_value(), name + ": shadeWithBSDF answers");
   if (!fill) {
     return;
   }
@@ -423,5 +422,5 @@ int main() {
     checkShader(shaderCase, terminatorDomeRays);
   }
   check(terminatorDomeRays > 0, "some dome ray starts at the terminator");
-  return checkSummary("shaderclosures: each shader's fill equals shade and bsdf, ray for ray");
+  return checkSummary("shadewithbsdfshaders: each shader's fill equals shade and bsdf, ray for ray");
 }

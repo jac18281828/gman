@@ -29,7 +29,7 @@
 #include "gmanvector.h"
 
 /*
- * The shading-normal corrections a renderer applies around a closure.
+ * The shading-normal corrections a renderer applies around a BSDF.
  */
 
 namespace gman {

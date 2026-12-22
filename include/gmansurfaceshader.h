@@ -66,7 +66,7 @@ public:
   /*
    * Output of a surface shader: computeCi and computeOi answer the colour
    * and opacity the z-buffer and the ray tracer shade with, and bsdf, below,
-   * answers the closure the path tracer samples. The path tracer takes its
+   * answers the BSDF the path tracer samples. The path tracer takes its
    * ambient light from computeCi and its coverage from computeOi. The ray
    * tracer's shadow walk reads both computeOi and bsdf. const: a shader
    * instance is built fresh per Surface call and holds its own parameters, so
@@ -91,7 +91,7 @@ public:
   // same reflectance.
   virtual GMANColor albedo(GMANSurfaceEnv const& se) const;
 
-  // The material: how the surface scatters light at this hit, the closure
+  // The material: how the surface scatters light at this hit, the BSDF
   // the path tracer samples. The default, built at se.N, holds one Lambert
   // lobe of Cs. An override must not call the base albedo, which calls bsdf.
   virtual gman::BSDF bsdf(GMANSurfaceEnv const& se) const;
@@ -104,7 +104,7 @@ public:
   // occluder, tracer or indirect, and that the surface is lit at the point's
   // own P: a shader that shades a displaced copy of its env returns false. A
   // renderer may then take direct light from bsdf() and the rest from
-  // computeCi (gman::shadeWithClosure). The default is false, which leaves
+  // computeCi (gman::shadeWithBSDF). The default is false, which leaves
   // the whole look to computeCi. A shader that overrides bsdf() checks these
   // four and returns true.
   virtual bool definesBSDF() const { return false; }

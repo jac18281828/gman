@@ -75,7 +75,7 @@
  * the alpha roughness maps to. Here s is Ks * specularcolor clamped to
  * [0, 1]. The coat is a GGX reflection weighted by F, the dielectric Fresnel
  * reflectance of an interface from index 1 into eta, and it scales both
- * diffuse lobes by 1 - s * F per channel, so the closure reflects and
+ * diffuse lobes by 1 - s * F per channel, so the BSDF reflects and
  * transmits at most the light that arrives. eta is a float parameter that a
  * scene declares inline, 1.5 by default and for a value that is not finite or
  * not above 0:

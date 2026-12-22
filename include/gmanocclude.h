@@ -81,7 +81,7 @@ public:
                                  GMANVector const& Ng, Real distance, Real surfaceMagnitude) const = 0;
 
   // The variant of transmission for a shadow ray that starts inside the
-  // facets of its mesh. gman::shade and gman::shadeWithClosure call it where
+  // facets of its mesh. gman::shade and gman::shadeWithBSDF call it where
   // the shading normal of the point faces the light and its facet normal Ng
   // faces away. origin is the primitive that P lies on. The default returns
   // transmission called with the first six arguments. An override may let the

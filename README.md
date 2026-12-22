@@ -309,7 +309,7 @@ Open the repo in VS Code and choose "Reopen in Container".
 
 Surface shaders are C++ plugins that gman loads at run time. A shader
 subclasses `GMANSurfaceShader`, whose header documents the contract, and
-`gman::BSDF` in `gmanbsdf.h` describes the closure the path tracer samples.
+`gman::BSDF` in `gmanbsdf.h` describes how a surface scatters light.
 Start from `shaders/matte/matte.cpp`, the RISpec's matte shader.
 
 Build a shader in-tree in its own folder, `shaders/myshader/`, holding

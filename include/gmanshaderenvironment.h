@@ -127,7 +127,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
   // is null by default. The pointer is never freed through this member and is
-  // valid for one gman::shade or gman::shadeWithClosure call. Only
+  // valid for one gman::shade or gman::shadeWithBSDF call. Only
   // indirectDiffuse() uses it.
   GMANColor const* indirect = nullptr;
 
@@ -146,7 +146,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // primitive was requested, which transform, vtransform and ntransform
   // resolve a name against after the five spaces above. It is null by default,
   // and null names none. The pointer is never freed through this member and is
-  // valid for one gman::shade, gman::shadeWithClosure, gman::albedo,
+  // valid for one gman::shade, gman::shadeWithBSDF, gman::albedo,
   // gman::bsdf or gman::opacity call.
   gman::CoordinateSystems const* coordinateSystems = nullptr;
 

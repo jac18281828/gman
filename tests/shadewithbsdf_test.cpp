@@ -19,11 +19,11 @@
  */
 
 /*
- * gman::shadeWithClosure fills one GMANSurfaceEnv and calls computeCi,
+ * gman::shadeWithBSDF fills one GMANSurfaceEnv and calls computeCi,
  * computeOi and bsdf once each. Its env holds the lights without a direction,
  * in order, and the point's spaces, Cs and Os; occluder, tracer and indirect
  * are bound for computeCi and computeOi and null for bsdf. Ci reads a
- * non-finite channel as 0, Oi is computeOi's answer unclamped, and the closure
+ * non-finite channel as 0, Oi is computeOi's answer unclamped, and the BSDF
  * carries the point's N as its base normal. A null shader and a shader whose
  * definesBSDF is false give an empty answer with no virtual run and no ray
  * cast. The shaders here are written in the test.
@@ -229,8 +229,8 @@ struct Scene {
     point.Os = colour(0.4, 0.3, 0.2);
   }
 
-  std::optional<gman::ClosureShading> fill() {
-    return gman::shadeWithClosure(appearance, point, cameraToWorld, &occluder, &tracer, &indirect);
+  std::optional<gman::BSDFShading> fill() {
+    return gman::shadeWithBSDF(appearance, point, cameraToWorld, &occluder, &tracer, &indirect);
   }
 };
 
@@ -345,18 +345,18 @@ void checkAnswers() {
   check(sameColor(result->Ci, colour(0.0, 0.25, 0.0)), "a NaN or infinite channel of Ci reads as 0");
   check(sameColor(result->Oi, colour(2.5, 1.0, 0.5)), "Oi above 1 stays unclamped");
 
-  auto const& closure = result->closure;
-  check(closure.lobeCount() == 1 && closure.lobe(0).kind == gman::LobeKind::lambert &&
-            sameColor(closure.lobe(0).weight, scene.probe.bsdf.env.Cs),
-        "the closure is the shader's one Lambert lobe of the point's Cs");
-  check(sameVector(closure.baseNormal(), scene.point.N), "the closure's base normal is the point's N, as given");
-  check(!sameVector(closure.shadingNormal(), scene.point.N), "the shader's own shading normal is kept");
+  auto const& bsdf = result->bsdf;
+  check(bsdf.lobeCount() == 1 && bsdf.lobe(0).kind == gman::LobeKind::lambert &&
+            sameColor(bsdf.lobe(0).weight, scene.probe.bsdf.env.Cs),
+        "the BSDF is the shader's one Lambert lobe of the point's Cs");
+  check(sameVector(bsdf.baseNormal(), scene.point.N), "the BSDF's base normal is the point's N, as given");
+  check(!sameVector(bsdf.shadingNormal(), scene.point.N), "the shader's own shading normal is kept");
 
   const auto direct = gman::bsdf(scene.appearance, scene.point, scene.cameraToWorld);
-  check(direct.lobeCount() == closure.lobeCount() && sameColor(direct.lobe(0).weight, closure.lobe(0).weight) &&
-            sameVector(direct.shadingNormal(), closure.shadingNormal()) &&
-            sameVector(direct.baseNormal(), closure.baseNormal()),
-        "the closure equals gman::bsdf's");
+  check(direct.lobeCount() == bsdf.lobeCount() && sameColor(direct.lobe(0).weight, bsdf.lobe(0).weight) &&
+            sameVector(direct.shadingNormal(), bsdf.shadingNormal()) &&
+            sameVector(direct.baseNormal(), bsdf.baseNormal()),
+        "the BSDF equals gman::bsdf's");
 
   auto reduced = scene.appearance;
   reduced.lights = scene.lights.withoutDirection();
@@ -391,5 +391,5 @@ int main() {
   checkEnvFields();
   checkAnswers();
   checkEmptyAnswers();
-  return checkSummary("shadewithclosure: one fill, the lights without a direction, the bindings and the empty answers");
+  return checkSummary("shadewithbsdf: one fill, the lights without a direction, the bindings and the empty answers");
 }

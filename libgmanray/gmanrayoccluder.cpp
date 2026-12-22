@@ -92,10 +92,10 @@ BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit cons
   const auto point = hitSurfacePoint(shadowRay, hit);
   auto result = BlockerTransmittance();
   result.coverage = clampCoverage(opacity(appearance, point, cameraToWorld));
-  const auto closure = bsdf(appearance, point, cameraToWorld);
-  auto passed = closure.shadowTransmittance(shadowRay.getDirection());
+  const auto bsdf = gman::bsdf(appearance, point, cameraToWorld);
+  auto passed = bsdf.shadowTransmittance(shadowRay.getDirection());
   if (mode == ShadowTransmissionMode::straightAndDiffuse) {
-    passed = passed + closure.tauD();
+    passed = passed + bsdf.tauD();
   }
   result.transmittance = kWhite - result.coverage;
   result.transmittance = result.transmittance + result.coverage * passed;

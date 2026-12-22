@@ -76,7 +76,7 @@
  * reflection of the view direction above Ng (gman::ensureValidReflection),
  * so both renderers shade it from the viewer's side.
  *
- * The path tracer samples plastic's closure over the textured base: one
+ * The path tracer samples plastic's lobes over the textured base: one
  * Lambert lobe of Kd * Cs * texture under a coat of tint Ks * specularcolor,
  * with plastic's alpha, its "float eta" parameter and its Fresnel weighting
  * (plastic.cpp). albedo is Kd * Cs * texture.
@@ -225,7 +225,7 @@ GMANColor paintedplastic::computeOi(GMANSurfaceEnv const& se) const {
   return GMANColor(se.Os.getRed() * coverage, se.Os.getGreen() * coverage, se.Os.getBlue() * coverage);
 }
 
-// plastic's closure (plastic.cpp) with the diffuse base tinted by the
+// plastic's lobes (plastic.cpp) with the diffuse base tinted by the
 // texture, white when texturename is empty. The coat scales that textured
 // Lambert lobe, texel by texel.
 gman::BSDF paintedplastic::bsdf(GMANSurfaceEnv const& se) const {

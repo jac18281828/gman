@@ -134,12 +134,12 @@ DirectionPair directionPair(Outgoing const& outgoing, GMANVector const& wi) {
   return {outgoing.cosThetaO, outgoing.normal.dot(wi), outgoing.woLocal, outgoing.frame.toLocal(wi)};
 }
 
-// Stores lobe at the next free slot, or throws RIE_LIMIT naming adder when a
-// closure already holds kMaxLobes.
+// Stores lobe at the next free slot, or throws RIE_LIMIT naming adder when
+// kMaxLobes are already stored.
 void appendLobe(std::array<Lobe, BSDF::kMaxLobes>& lobes, std::size_t& count, Lobe const& lobe,
                 std::string_view adder) {
   if (count == BSDF::kMaxLobes) {
-    const auto message = std::format("{}: a closure holds at most kMaxLobes lobes", adder);
+    const auto message = std::format("{}: a BSDF holds at most kMaxLobes lobes", adder);
     throw GMANError(RIE_LIMIT, RIE_ERROR, message.c_str());
   }
   lobes[count] = lobe;
@@ -186,10 +186,10 @@ struct BSDFSample {
 BSDFSample failedSample() { return {GMANVector(0.0f, 0.0f, 0.0f), kBlack, 0.0f, false, 0}; }
 
 // One lobe's draw. A delta kind reports its own f, pdf and delta flag; any
-// other kind supplies the direction alone and the closure reports the rest.
+// other kind supplies the direction alone and sampleOf reports the rest.
 struct LobeDraw {
   BSDFSample report;
-  bool closureReports;
+  bool directionOnly;
 };
 
 LobeDraw directionDraw(GMANVector const& wi, std::size_t lobeIndex) {
@@ -328,7 +328,7 @@ Real noFresnel(Lobe const& /*lobe*/, Real /*cosThetaO*/) { return 0.0f; }
 
 Real unitEtaSquared(Lobe const& /*lobe*/) { return Real{1}; }
 
-// A lobe kind's answers to the closure's questions, one function each. A
+// What one lobe kind contributes, one function per quantity. A
 // kind with nothing to contribute has black or 0 for each answer. onSide is
 // the side wi must lie on relative to wo for a non-delta draw to stand.
 // fresnel is the lobe's Fresnel reflectance at wo's cosine against the normal,
@@ -640,7 +640,7 @@ BSDFSample sampleOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t 
   auto const& lobe = lobes[chosen];
   const auto pChosen = selection.probability(chosen);
   const auto draw = answersFor(lobe).sample(lobe, outgoing, normalFrame, pChosen, chosen, lobeU1, u2);
-  if (!draw.closureReports) {
+  if (!draw.directionOnly) {
     auto report = draw.report;
     report.f = report.f * terms[chosen].beneath;
     return report;
