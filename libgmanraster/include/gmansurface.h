@@ -25,7 +25,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <ranges>
 #include <utility>
 #include <vector>
