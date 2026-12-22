@@ -171,6 +171,24 @@ struct GMAN_EXPORT Shading {
   GMANColor Oi;
 };
 
+// Where a shadow ray leaves a surface point. terminatorOrigin is the primitive
+// whose facets the ray starts inside, which the occluder may let the ray pass
+// the first surface of (Occluder::transmissionFromTerminator); null when the
+// ray starts outside them. Non-owning, valid as long as point.primitive is.
+struct GMAN_EXPORT ShadowStart {
+  GMANPoint origin;
+  GMANPrimitive const* terminatorOrigin = nullptr;
+};
+
+// The start of the shadow ray from point toward towardLight, the rule that
+// shade applies to every ray its occluder receives. The ray leaves from P,
+// unless the point carries a shadowOrigin and towardLight lies in the
+// hemisphere of N; then it leaves from gman::smoothShadowOrigin's point. When
+// towardLight also lies below Ng, the geometric normal, that ray starts inside
+// the facets of the mesh and terminatorOrigin is point.primitive (null stays
+// null).
+GMAN_EXPORT ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight);
+
 // Fills a GMANSurfaceEnv from appearance and point and returns the
 // shader's Ci, a NaN or infinite channel read as 0, and its Oi, unchanged:
 // each renderer reads Oi as coverage where it composites. cameraToWorld is
@@ -179,11 +197,11 @@ struct GMAN_EXPORT Shading {
 // the camera, not to what a primitive looks like. occluder answers the
 // illuminance loop's "does light reach P?" (gmanocclude.h); a caller that
 // omits it keeps every light visible. When the point carries a
-// shadowOrigin, the occluder receives gman::smoothShadowOrigin's point in
-// place of P for every light direction with a positive dot product with N,
-// with the direction and distance measured from P; where the point's facet
-// faces away from that light, the occluder's transmissionFromTerminator
-// answers in place of transmission. tracer
+// shadowOrigin, the occluder receives shadowStart's origin in place of P
+// for every light direction with a positive dot product with N, with the
+// direction and distance measured from P; where shadowStart names a
+// terminatorOrigin, the occluder's transmissionFromTerminator answers in place
+// of transmission. tracer
 // answers a shader's own trace() calls (gmantrace.h); a caller that omits
 // it leaves trace() returning black.
 // indirect is the host's answer for indirect light at this point

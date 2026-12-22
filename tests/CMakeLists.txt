@@ -2049,6 +2049,17 @@ set_tests_properties(shadingnonfinite PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# gman::shadowStart, the rule for where a shadow ray leaves a surface point,
+# exact in each of its cases, and the start gman::shade hands its occluder. See
+# tests/shadowstart_test.cpp.
+add_executable(gman_shadowstart shadowstart_test.cpp)
+target_link_libraries(gman_shadowstart PRIVATE gman gman_internal_headers)
+
+add_test(NAME shadowstart COMMAND gman_shadowstart)
+set_tests_properties(shadowstart PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # gman::runImager hands the imager a Ci with every channel finite. See
 # tests/imagernonfinite_test.cpp.
 add_executable(gman_imagernonfinite imagernonfinite_test.cpp)

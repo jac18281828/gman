@@ -192,6 +192,21 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   return env;
 }
 
+// The start of a shadow ray toward towardLight from P: the one rule behind
+// shadowStart and ShadowOriginOccluder. N is the shading normal and Ng the
+// geometric normal that the rule reads.
+ShadowStart startFrom(GMANPoint const& P, GMANPoint const& shadowOrigin, GMANNormal const& N, GMANVector const& Ng,
+                      GMANPrimitive const* primitive, GMANVector const& towardLight) {
+  if (!(towardLight.dot(N) > Real{0})) {
+    return {P};
+  }
+  const auto origin = smoothShadowOrigin(P, shadowOrigin, Ng, towardLight);
+  if (towardLight.dot(Ng) < Real{0}) {
+    return {origin, primitive};
+  }
+  return {origin};
+}
+
 class ShadowOriginOccluder : public Occluder {
 public:
   ShadowOriginOccluder(Occluder const* answering, GMANPoint const& shadowOrigin, GMANNormal const& N,
@@ -200,16 +215,12 @@ public:
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, Real distance, Real surfaceMagnitude) const override {
-    const auto facesLight = towardLight.dot(N) > (Real)0.0;
-    auto origin = P;
-    if (facesLight) {
-      origin = smoothShadowOrigin(P, shadowOrigin, Ng, towardLight);
+    const auto start = startFrom(P, shadowOrigin, N, Ng, primitive, towardLight);
+    if (start.terminatorOrigin != nullptr) {
+      return answering->transmissionFromTerminator(light, start.origin, towardLight, Ng, distance, surfaceMagnitude,
+                                                   *start.terminatorOrigin);
     }
-    if (facesLight && towardLight.dot(Ng) < (Real)0.0 && primitive != nullptr) {
-      return answering->transmissionFromTerminator(light, origin, towardLight, Ng, distance, surfaceMagnitude,
-                                                   *primitive);
-    }
-    return answering->transmission(light, origin, towardLight, Ng, distance, surfaceMagnitude);
+    return answering->transmission(light, start.origin, towardLight, Ng, distance, surfaceMagnitude);
   }
 
   std::uint32_t domeLightSamples() const override { return answering->domeLightSamples(); }
@@ -222,6 +233,13 @@ private:
 };
 
 } // namespace
+
+ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight) {
+  if (!point.shadowOrigin) {
+    return {point.P};
+  }
+  return startFrom(point.P, *point.shadowOrigin, point.N, point.Ng, point.primitive, towardLight);
+}
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
               Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {

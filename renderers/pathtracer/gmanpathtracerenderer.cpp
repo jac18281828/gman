@@ -54,7 +54,6 @@
 #include "gmanpathtracerenderer.h"
 #include "gmanpathtracerweights.h"
 #include "gmanpoint.h"
-#include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanray.h"
 #include "gmanraybvh.h"
@@ -66,7 +65,6 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
-#include "gmanshadingnormal.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -463,37 +461,13 @@ std::optional<LightDraw> drawLight(std::vector<gman::Emitter> const& emitters, s
   return LightDraw{&emitters[chosen], sample, pdf};
 }
 
-// Where a shadow ray leaves the shading point. terminatorOrigin is the
-// primitive whose facets the ray starts inside, for which gman::shadowWalk may
-// pass the first hit; it is null when the ray starts outside them.
-struct ShadowStart {
-  GMANPoint origin;
-  GMANPrimitive const* terminatorOrigin = nullptr;
-};
-
-// The start of the shadow ray from point toward the direction wi. The ray leaves
-// from P, unless the point carries a shadowOrigin and wi lies in the hemisphere
-// of N; then it leaves from the smooth origin gman::smoothShadowOrigin places.
-// When wi also lies below Ng, the geometric normal, that ray starts inside the
-// facets of the mesh and terminatorOrigin is point.primitive.
-ShadowStart shadowStart(gman::SurfacePoint const& point, GMANVector const& wi) {
-  if (!point.shadowOrigin || !(wi.dot(point.N) > gman::Real{0})) {
-    return {point.P};
-  }
-  const auto origin = gman::smoothShadowOrigin(point.P, *point.shadowOrigin, point.Ng, wi);
-  if (wi.dot(point.Ng) < gman::Real{0}) {
-    return {origin, point.primitive};
-  }
-  return {origin};
-}
-
 // The transmittance of the shadow walk from point to the light of the draw. The
 // walk starts at the origin of shadowStart, offset off the surface, and takes
 // its direction and distance from shadowWalkStart.
 gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint const& point, LightDraw const& light,
                                    GMANMatrix4 const& cameraToWorld) {
   auto const& es = light.sample;
-  const auto start = shadowStart(point, es.wi);
+  const auto start = gman::shadowStart(point, es.wi);
   const auto origin = gman::offsetOrigin(start.origin, point.Ng, es.wi, point.surfaceMagnitude);
   const auto keepsDirection = es.isDelta || isDome(*light.emitter);
   const auto aim = shadowWalkStart(origin, es, keepsDirection);
