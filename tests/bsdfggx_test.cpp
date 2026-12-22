@@ -306,7 +306,8 @@ void checkSides() {
       const auto wi = gman::uniformSphere(uniform(i, normDim), uniform(i, normDim + 1u));
       const auto f = atN0View.eval(wi);
       const auto p = atN0View.pdf(wi);
-      normalizedOk = normalizedOk && colorNearRelOrAbs(atTwiceN0View.eval(wi), f, kRelTol, kAbsTol) &&
+      normalizedOk = normalizedOk &&
+                     colorNearRelOrAbs(atTwiceN0View.eval(wi), f, kRelTol, kAbsTol * absCosine(atN0, wi)) &&
                      nearRelOrAbs(atTwiceN0View.pdf(wi), p, kRelTol, kAbsTol);
     }
     check(normalizedOk, name + ": a closure built at 2 * N0 answers eval and pdf as one at N0 within 1e-6 relative");

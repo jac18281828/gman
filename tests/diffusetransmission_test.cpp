@@ -125,15 +125,19 @@ void checkFurnaceEnergy() {
 
   const auto view = closure.toward(kAxisNormal);
   auto mean = GMANColor();
+  auto everyDrawSucceeds = true;
   for (auto i = std::size_t{0}; i < kFurnaceDraws; ++i) {
     const auto u1 = (static_cast<RtFloat>(i) + 0.5f) / static_cast<RtFloat>(kFurnaceDraws);
     const auto draw = view.sample(u1, kFurnaceU2);
+    everyDrawSucceeds = everyDrawSucceeds && draw.pdf > 0.0f;
     mean = mean + draw.weight;
   }
   mean = mean / static_cast<RtFloat>(kFurnaceDraws);
-  check(std::fabs(mean.getRed() - 1.0f) < kFurnaceTolerance && std::fabs(mean.getGreen() - 1.0f) < kFurnaceTolerance &&
+  check(everyDrawSucceeds && std::fabs(mean.getRed() - 1.0f) < kFurnaceTolerance &&
+            std::fabs(mean.getGreen() - 1.0f) < kFurnaceTolerance &&
             std::fabs(mean.getBlue() - 1.0f) < kFurnaceTolerance,
-        "a white furnace returns unit radiance when diffuse reflection plus transmission equals one");
+        "a white furnace of draws that all succeed returns unit radiance when diffuse reflection plus transmission "
+        "equals one");
 }
 
 void checkWoBelowNormal() {

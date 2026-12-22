@@ -80,10 +80,8 @@ GMANParameterList nonReflectingGlassParams() {
 
 bool lit(GMANColor const& pixel) { return pixel.getRed() > 0.0f || pixel.getGreen() > 0.0f || pixel.getBlue() > 0.0f; }
 
-} // namespace
-
-int main() {
-  const auto light = ambientLight(kAmbientRadiance);
+// The four panes in front of the card, the card lit by light alone.
+GMANWorld buildPanesInFrontOfCard(GMANLight const& light) {
   const auto glass = loadShader("glass", nonReflectingGlassParams());
   auto builder = gman::WorldBuilder();
   for (auto pane = 0; pane < kPaneCount; ++pane) {
@@ -95,7 +93,37 @@ int main() {
   auto card = wallAtDepth(kCardDepth, kPaneHalfWidth, -kPaneHalfWidth, kPaneHalfWidth);
   card->setAppearance(matteAppearance(kCardKa, kCardKd, kCardCs, {&light}));
   builder.add(std::move(card));
-  const auto world = std::move(builder).freeze();
+  return std::move(builder).freeze();
+}
+
+// The pixels of frameBuffer with any channel above 0, and each one's channels.
+struct LitPixels {
+  std::size_t count = 0;
+  std::vector<double> values[3];
+};
+
+LitPixels collectLitPixels(GMANFrameBuffer const& frameBuffer) {
+  auto collected = LitPixels();
+  for (auto y = 0; y < frameBuffer.getHeight(); ++y) {
+    for (auto x = 0; x < frameBuffer.getWidth(); ++x) {
+      const auto pixel = frameBuffer.getPixel(x, y);
+      if (!lit(pixel)) {
+        continue;
+      }
+      ++collected.count;
+      for (auto c = 0; c < 3; ++c) {
+        collected.values[c].push_back(channel(pixel, c));
+      }
+    }
+  }
+  return collected;
+}
+
+} // namespace
+
+int main() {
+  const auto light = ambientLight(kAmbientRadiance);
+  const auto world = buildPanesInFrontOfCard(light);
 
   const auto options = exposureOptions(kResolution, 1, 1);
   auto frameBuffer = GMANFrameBuffer(kResolution, kResolution, options.getBackground());
@@ -106,36 +134,22 @@ int main() {
   renderer.render(world, &frameBuffer, &view, options, attributes);
   const auto dropped = renderer.droppedPathCount();
 
-  std::vector<double> litValues[3];
-  auto litPixels = std::size_t{0};
-  for (auto y = 0; y < kResolution; ++y) {
-    for (auto x = 0; x < kResolution; ++x) {
-      const auto pixel = frameBuffer.getPixel(x, y);
-      if (!lit(pixel)) {
-        continue;
-      }
-      ++litPixels;
-      for (auto c = 0; c < 3; ++c) {
-        litValues[c].push_back(channel(pixel, c));
-      }
-    }
-  }
+  const auto litPixels = collectLitPixels(frameBuffer);
 
   const auto draws = static_cast<double>(kResolution * kResolution);
-  const auto share = static_cast<double>(litPixels) / draws;
+  const auto share = static_cast<double>(litPixels.count) / draws;
   const auto sigma = std::sqrt(kLitShare * (1.0 - kLitShare) / draws);
-  std::printf("info: %zu of %.0f pixels lit, share %.5f against %.5f, sigma %.5f\n", litPixels, draws, share, kLitShare,
-              sigma);
+  std::printf("info: %zu of %.0f pixels lit, share %.5f against %.5f, sigma %.5f\n", litPixels.count, draws, share,
+              kLitShare, sigma);
 
   check(dropped == 0, "the path tracer drops no path");
   check(std::fabs(share - kLitShare) <= kShareSigmas * sigma,
         std::format("the share of lit pixels is within 5 sigma of 0.96^4 * 0.95 = {:.5f}", kLitShare));
-  check(litPixels > 0, "some pixels are lit");
   for (auto c = 0; c < 3; ++c) {
-    const auto error = largestRelativeError(litValues[c], kLitValue);
+    const auto error = largestRelativeError(litPixels.values[c], kLitValue);
     std::printf("info: %s: wanted %.6f, worst lit pixel error %.3g over %zu pixels\n", channelName(c), kLitValue, error,
-                litValues[c].size());
-    check(!litValues[c].empty() && error <= kFloatTolerance,
+                litPixels.values[c].size());
+    check(!litPixels.values[c].empty() && error <= kFloatTolerance,
           std::format("every lit pixel's {} channel reads Ka * Cs * L / 0.95 = 0.421053", channelName(c)));
   }
 
