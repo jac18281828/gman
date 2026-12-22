@@ -76,30 +76,30 @@ public:
   RtFloat noise(GMANPoint const& p);
   RtFloat noise(GMANPoint const& p, RtFloat t);
 
-  RtVoid noise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid noise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid noise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid noise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
+  void noise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
+  void noise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
+  void noise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
+  void noise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
 
   RtFloat periodic(RtFloat v, RtFloat pv);
   RtFloat periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv);
   RtFloat periodic(GMANPoint const& p, GMANPoint const& pp);
   RtFloat periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt);
 
-  RtVoid periodic(RtFloat v, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid periodic(GMANPoint const& p, GMANPoint const& pp, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt, RtFloat& a, RtFloat& b, RtFloat& c);
+  void periodic(RtFloat v, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
+  void periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
+  void periodic(GMANPoint const& p, GMANPoint const& pp, RtFloat& a, RtFloat& b, RtFloat& c);
+  void periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt, RtFloat& a, RtFloat& b, RtFloat& c);
 
   RtFloat cellnoise(RtFloat v);
   RtFloat cellnoise(RtFloat u, RtFloat v);
   RtFloat cellnoise(GMANPoint const& p);
   RtFloat cellnoise(GMANPoint const& p, RtFloat t);
 
-  RtVoid cellnoise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid cellnoise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid cellnoise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
-  RtVoid cellnoise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
+  void cellnoise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
+  void cellnoise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
+  void cellnoise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
+  void cellnoise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
 };
 
 } // namespace gman

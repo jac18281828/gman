@@ -69,7 +69,7 @@ class GMAN_EXPORT GMANTransform {
 private:
   gman::Owned<GMANMatrixStorage> storage;
 
-  RtVoid copy(GMANTransform const& t);
+  void copy(GMANTransform const& t);
 
 public:
   GMANTransform();
@@ -79,7 +79,7 @@ public:
   GMANTransform const& operator=(GMANTransform const& t);
 
   GMANMatrix4 interpolate(RtFloat tm) const;
-  RtVoid concat(GMANTransform& t);
+  void concat(GMANTransform& t);
   bool isMoving() const;
 
   GMANPoint apply(const GMANPoint& p) const;

@@ -126,7 +126,7 @@ public:
   // RiTriangleFilter, RiCatmullRomFilter or RiSincFilter resolves its rows
   // through gman::parallelFor; any other filter resolves them in order on the
   // calling thread, so a filter that holds state needs no lock.
-  RtVoid resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth);
+  void resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth);
 
   RtFloat getResolvedDepth(int x, int y) const;
 

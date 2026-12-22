@@ -78,7 +78,7 @@ public:
         kr(getFloatParam(parameters, RI_KR, 1.0)), roughness(getFloatParam(parameters, RI_ROUGHNESS, 0.1)),
         environmentMap(resolveNamed(textures, getStringParam(parameters, RI_TEXTURENAME, std::string()))) {}
 
-  RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override;
   GMANColor computeOi(GMANSurfaceEnv const& se) const override;
@@ -92,7 +92,7 @@ private:
   std::shared_ptr<gman::Texture const> const environmentMap;
 };
 
-RtVoid shinymetal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
+void shinymetal::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
   // Unused: computeCi sums lights itself via env.ambient()/specular(),
   // the C++-shader equivalent of an SL illuminance() loop.
 }

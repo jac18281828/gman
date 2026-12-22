@@ -36,7 +36,7 @@
 
 namespace gman {
 
-RtVoid InlineParse::check_syntax() {
+void InlineParse::check_syntax() {
   // number_of_words =0 ---> ERROR
   // number_of_words =1 ---> not an inline def
   // number_of_words =2 ---> type id
@@ -106,7 +106,7 @@ RtVoid InlineParse::check_syntax() {
   }
 }
 
-RtVoid InlineParse::parse(std::string str) {
+void InlineParse::parse(std::string str) {
   auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "BAD_SYNTAX");
   auto j = RtInt{0};
   auto sp = std::size_t{0};
@@ -241,7 +241,7 @@ RtInt InlineParse::parseSize(std::string const& text) {
   return parsed;
 }
 
-RtVoid InlineParse::lc(std::string& str) {
+void InlineParse::lc(std::string& str) {
   for (auto i = std::size_t{0}; i < str.length(); i++) {
     str[i] = asciiLower(str[i]);
   }

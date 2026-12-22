@@ -104,7 +104,7 @@ public:
         normalMap(resolveNamed(textures, getStringParam(parameters, "normalname", std::string()))),
         normalgreendown(getFloatParam(parameters, "normalgreendown", 0.0) != 0.0) {}
 
-  RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override;
   GMANColor computeOi(GMANSurfaceEnv const& se) const override;
@@ -180,7 +180,7 @@ GMANColor paintedplastic::baseColor(GMANSurfaceEnv const& se) const {
   return se.texture(*baseMap, se.s, se.t);
 }
 
-RtVoid paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
+void paintedplastic::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
   // Unused: computeCi sums lights itself via env.ambient()/diffuse()/
   // specular(), the C++-shader equivalent of an SL illuminance() loop.
 }

@@ -37,7 +37,6 @@
 #include "gmanpoint.h"
 #include "gmanvector4.h"
 #include "gmanvertex4.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANOutputPolygon
@@ -56,7 +55,7 @@ public:
   const GMANColor& getColor() const { return color; }
   GMANAlpha const& getAlpha() const { return alpha; }
 
-  RtVoid set(const GMANVertex4& v) {
+  void set(const GMANVertex4& v) {
     posn = v.getCoord().perspective();
     color = v.getColor();
     alpha = v.getAlpha();
@@ -80,7 +79,7 @@ public:
 
   GMANAlpha const& getVertexAlpha(int n) { return vertexVec[n].getAlpha(); };
 
-  RtVoid addVertex(const GMANVertex4& v) {
+  void addVertex(const GMANVertex4& v) {
     auto vert = GMANOutVertex();
 
     vert.set(v);
@@ -88,5 +87,5 @@ public:
     vertexVec.push_back(vert);
   };
 
-  RtVoid reset() { vertexVec.clear(); };
+  void reset() { vertexVec.clear(); };
 };

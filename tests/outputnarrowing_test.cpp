@@ -86,8 +86,8 @@ public:
   int maxBitsPerSample() const override { return widestBits; }
 
 protected:
-  RtVoid writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                    RtFloat /*gamma*/) override {
+  void writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                  RtFloat /*gamma*/) override {
     received = samples;
     receivedBitsPerSample = bitsPerSample;
     ++writes;

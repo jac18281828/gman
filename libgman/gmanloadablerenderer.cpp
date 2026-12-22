@@ -68,8 +68,8 @@ GMANLoadableRenderer::~GMANLoadableRenderer() = default;
  * by the viewing system, and uses this information to
  * produce a frame buffer with a representation of the environment.
  */
-RtVoid GMANLoadableRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                                    const GMANOptions& options, const GMANAttributes& attributes)
+void GMANLoadableRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+                                  const GMANOptions& options, const GMANAttributes& attributes)
 
 {
   if (renderer) {

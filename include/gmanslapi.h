@@ -129,6 +129,6 @@ template <class T> T GMANLinearSpline(RtFloat value, RtInt nvals, T fvals[]) {
 GMAN_EXPORT GMANVector GMANFaceForward(const GMANVector& n, const GMANVector& i, const GMANVector& nr);
 GMAN_EXPORT GMANVector GMANReflect(const GMANVector& i, const GMANVector& n);
 GMAN_EXPORT GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, RtFloat eta);
-GMAN_EXPORT RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt);
-GMAN_EXPORT RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt,
-                               GMANVector& r, GMANVector& t);
+GMAN_EXPORT void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt);
+GMAN_EXPORT void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt,
+                             GMANVector& r, GMANVector& t);

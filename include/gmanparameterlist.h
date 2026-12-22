@@ -51,14 +51,13 @@ private:
   // Shared by every copy of this list; the last one to go frees the block.
   std::shared_ptr<std::vector<Entry>> entries;
 
-  RtVoid copy_float(RtInt number, RtFloat* source, RtFloat* dest);
-  RtVoid copy_integer(RtInt number, RtInt* source, RtInt* dest);
-  RtVoid copy_string(RtInt number, char** source, std::string* dest);
+  void copy_float(RtInt number, RtFloat* source, RtFloat* dest);
+  void copy_integer(RtInt number, RtInt* source, RtInt* dest);
+  void copy_string(RtInt number, char** source, std::string* dest);
 
   template <typename T, typename CopyFn>
-  static RtVoid appendEntry(std::vector<Entry>& block, GMANTokenId id, std::string name,
-                            GMANTokenEntry::TokenClass storage, std::string const& token, std::size_t size,
-                            CopyFn copy);
+  static void appendEntry(std::vector<Entry>& block, GMANTokenId id, std::string name,
+                          GMANTokenEntry::TokenClass storage, std::string const& token, std::size_t size, CopyFn copy);
 
   template <typename T> std::span<T const> valuesOf(std::string_view name) const;
 

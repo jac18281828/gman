@@ -52,7 +52,7 @@ public:
   ~OutputTIFF(); // default destructor
 
   // get/set the TIFF compression type
-  RtVoid setCompression(Compression c);
+  void setCompression(Compression c);
 
   Compression getCompression(void) const;
 
@@ -62,10 +62,10 @@ public:
   bool writesFloat() const override;
 
 protected:
-  RtVoid writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat gamma) override;
+  void writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat gamma) override;
 
-  RtVoid writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                    RtFloat gamma) override;
+  void writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                  RtFloat gamma) override;
 };
 
 } // namespace gman

@@ -53,11 +53,11 @@ private:
   GMANTokenEntry::TokenType get_type(std::string str);
   RtInt parseSize(std::string const& text);
 
-  RtVoid check_syntax();
-  RtVoid lc(std::string&);
+  void check_syntax();
+  void lc(std::string&);
 
 public:
-  RtVoid parse(std::string str);
+  void parse(std::string str);
 
   bool isInline() { return inline_def; }
   GMANTokenEntry::TokenClass getClass() { return tc; }

@@ -48,14 +48,14 @@ public:
   ~OutputJPEG(); // default destructor
 
   /* set the jpeg quality */
-  RtVoid setQuality(int q);
+  void setQuality(int q);
 
   /* get the current jpeg quality */
   int getQuality();
 
 protected:
-  RtVoid writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                    RtFloat gamma) override;
+  void writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                  RtFloat gamma) override;
 };
 
 } // namespace gman

@@ -51,8 +51,8 @@ protected:
   // these may be overridden by a specific output device
   // depending on how it allocates or frees it's memory
 
-  virtual RtVoid freeMemory();
-  virtual RtVoid allocMemory();
+  virtual void freeMemory();
+  virtual void allocMemory();
 
 public:
   GMANBitmap(); // default constructor
@@ -64,7 +64,7 @@ public:
 
   // setup buffer -- throws GMANError for a negative width or height, or
   // one whose pixel count overflows int
-  virtual RtVoid set(int width, int height, const GMANColor& bgcolor);
+  virtual void set(int width, int height, const GMANColor& bgcolor);
 
   // copy operation -- takes the source's dimensions unconditionally
   GMANBitmap& operator=(const GMANBitmap& amap);
@@ -75,16 +75,16 @@ public:
   // set the color value of a specific pixel; GMANSampleBuffer::resolve calls
   // setPixel and setAlpha from several threads at once, each pixel from one
   // thread
-  virtual RtVoid setPixel(int x, int y, const GMANColor& color) { pixels[y * xres + x] = color; };
+  virtual void setPixel(int x, int y, const GMANColor& color) { pixels[y * xres + x] = color; };
 
   // what is the alpha value of a specific pixel
   virtual GMANAlpha const& getAlpha(int x, int y) const { return alphas[y * xres + x]; };
 
   // set the alpha value of a specific pixel
-  virtual RtVoid setAlpha(int x, int y, GMANAlpha const& alpha) { alphas[y * xres + x] = alpha; };
+  virtual void setAlpha(int x, int y, GMANAlpha const& alpha) { alphas[y * xres + x] = alpha; };
 
   // set a specific row in the frame buffer
-  virtual RtVoid setRow(int y, const GMANColor* row) {
+  virtual void setRow(int y, const GMANColor* row) {
     for (auto i = 0; i < xres; i++) {
       setPixel(i, y, row[i]);
     }
@@ -95,17 +95,17 @@ public:
 
   // overwrite color value with the specified color
   // keeping track of alpha layers
-  RtVoid overlayPixel(int x, int y, const GMANColor& color, const GMANAlpha& alpha) {
+  void overlayPixel(int x, int y, const GMANColor& color, const GMANAlpha& alpha) {
     auto combine = GMANCombine();
     const auto result = combine(getPixel(x, y), color, alpha);
     setPixel(x, y, result);
   };
 
   // Erase bitmap to background color
-  RtVoid erase();
+  void erase();
 
   // Fill bitmap to specified color
-  RtVoid fill(const GMANColor& fillColor);
+  void fill(const GMANColor& fillColor);
 
   RtInt getWidth(void) const;
   RtInt getHeight(void) const;

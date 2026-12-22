@@ -97,12 +97,12 @@ OutputEXR::~OutputEXR() = default;
 
 bool OutputEXR::writesFloat() const { return true; }
 
-RtVoid OutputEXR::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat /*gamma*/) {
+void OutputEXR::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat /*gamma*/) {
   writeEXR(outputName, xres, yres, mode, samples);
 }
 
-RtVoid OutputEXR::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& /*samples*/,
-                             int /*bitsPerSample*/, RtFloat /*gamma*/) {
+void OutputEXR::writeImage(GMANOutput::DisplayMode /*mode*/, std::vector<std::uint16_t> const& /*samples*/,
+                           int /*bitsPerSample*/, RtFloat /*gamma*/) {
   throw GMANError(RIE_BUG, RIE_SEVERE, "OpenEXR received integer samples");
 }
 

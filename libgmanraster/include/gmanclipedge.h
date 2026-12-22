@@ -28,7 +28,6 @@
 #include "gmanoutputpolygon.h"
 #include "gmanvector4.h"
 #include "gmanvertex4.h"
-#include "ri.h"
 
 /* Global types */
 enum GMANPlane { GMANFRONT, GMANBACK, GMANLEFT, GMANRIGHT, GMANTOP, GMANBOTTOM };
@@ -52,16 +51,16 @@ private:
   // private methods
   GMANVertex4 intersect(const GMANVertex4& s, const GMANVertex4& e);
 
-  RtVoid output(const GMANVertex4& v, GMANOutputPolygon& out);
+  void output(const GMANVertex4& v, GMANOutputPolygon& out);
 
 public:
   GMANClipEdge(); // default constructor
 
   ~GMANClipEdge(); // default destructor
 
-  RtVoid add(GMANClipEdge* c) { next = c; };
-  RtVoid clip(const GMANVertex4& v, GMANOutputPolygon& p);
-  RtVoid close(GMANOutputPolygon& p);
-  RtVoid setNormal(const GMANVector4& n) { normal = n; };
+  void add(GMANClipEdge* c) { next = c; };
+  void clip(const GMANVertex4& v, GMANOutputPolygon& p);
+  void close(GMANOutputPolygon& p);
+  void setNormal(const GMANVector4& n) { normal = n; };
   bool isInside(GMANVertex4 const& v) const { return normal.dot(v.getCoord()) >= 0.0; };
 };

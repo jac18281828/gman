@@ -220,7 +220,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // GMANReflect/GMANRefract/GMANFresnel/GMANFaceForward in gmanslapi.cpp. ----
   GMANVector reflect(const GMANVector& i, const GMANVector& n) const { return GMANReflect(i, n); }
   GMANVector refract(const GMANVector& i, const GMANVector& n, RtFloat eta) const { return GMANRefract(i, n, eta); }
-  RtVoid fresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) const {
+  void fresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) const {
     GMANFresnel(i, n, eta, kr, kt);
   }
   GMANVector faceforward(const GMANVector& n, const GMANVector& i, const GMANVector& nr) const {

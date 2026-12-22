@@ -160,7 +160,7 @@ int GMANOutput::maxBitsPerSample() const { return 8; }
 
 bool GMANOutput::writesFloat() const { return false; }
 
-RtVoid GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> const& /*samples*/, RtFloat /*gamma*/) {}
+void GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> const& /*samples*/, RtFloat /*gamma*/) {}
 
 namespace gman {
 
@@ -196,7 +196,7 @@ void checkQuantize(GMANOutput const& output, GMANQuantize const& quantize) {
 
 } // namespace gman
 
-RtVoid GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize) {
+void GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize) {
   gman::displayChannels(mode);
   gman::checkQuantize(*this, quantize);
 

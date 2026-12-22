@@ -71,10 +71,10 @@ public:
   GMANError();
   GMANError(RtInt cd, RtInt sev, const char* msg);
 
-  RtVoid set(RtInt cd, RtInt sev, const char* msg);
-  RtVoid setCode(RtInt cd) { code = cd; }
-  RtVoid setSeverity(RtInt sev) { severity = sev; }
-  RtVoid setMessage(const char* msg) { message = std::string(msg); }
+  void set(RtInt cd, RtInt sev, const char* msg);
+  void setCode(RtInt cd) { code = cd; }
+  void setSeverity(RtInt sev) { severity = sev; }
+  void setMessage(const char* msg) { message = std::string(msg); }
 
   RtInt getCode() const { return code; }
   RtInt getSeverity() const { return severity; }
@@ -83,9 +83,9 @@ public:
   // Where in a RIB the error belongs, set by the parser as the error leaves
   // it; unknown for an error raised elsewhere.
   gman::SourceLocation const& getLocation() const { return location; }
-  RtVoid setLocation(gman::SourceLocation const& where) { location = where; }
+  void setLocation(gman::SourceLocation const& where) { location = where; }
 };
 
-extern RtVoid GMAN_EXPORT GMANHandleError(GMANError&);
+extern void GMAN_EXPORT GMANHandleError(GMANError&);
 
 extern RtErrorHandler GMAN_EXPORT GMANErrorHandler;

@@ -154,7 +154,7 @@ private:
 
   bool initZBuffer(void);
 
-  RtVoid setZBuffer(RtInt x, RtInt y, RtFloat val);
+  void setZBuffer(RtInt x, RtInt y, RtFloat val);
 
   RtFloat getZBuffer(RtInt x, RtInt y) const;
 
@@ -165,9 +165,9 @@ public:
 
   ~GMANZBufferRenderer(); // default destructor
 
-  RtVoid illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  RtVoid illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  RtVoid solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   inline RtFloat getDepth(int x, int y) const { return zbuffer[y * width + x]; }
 
@@ -175,8 +175,8 @@ public:
    * Apply a zbuffer environment to the objects in world
    * to generate a frameBuffer output.
    */
-  virtual RtVoid render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                        const GMANOptions& options, const GMANAttributes& attributes);
+  virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+                      const GMANOptions& options, const GMANAttributes& attributes);
 
   void setHeight(int h) { height = h; };
 

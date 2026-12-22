@@ -70,7 +70,7 @@ int main(int argc, char* argv[]) {
   return rc;
 }
 
-RtVoid usage(char* myname) {
+void usage(char* myname) {
 
   std::cerr << myname << ": files ..." << std::endl;
   std::cerr << "\tCompile shading language modules." << std::endl;
@@ -187,4 +187,4 @@ FILE* initSource(std::string const& headerName, std::string const& srcName) {
   yyerror("Opening shader output source.");
 }
 
-RtVoid build(std::string const& srcName) {}
+void build(std::string const& srcName) {}

@@ -161,8 +161,8 @@ OutputPNG::~OutputPNG() = default;
 
 int OutputPNG::maxBitsPerSample() const { return 16; }
 
-RtVoid OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                             RtFloat /*gamma*/) {
+void OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                           RtFloat /*gamma*/) {
   // write a PNG file to 'fileName'
 
   // The channels displayChannels names set the colour type: coverage alone is

@@ -177,8 +177,7 @@ void GMANSampleBuffer::foldFragmentDepths(std::unordered_map<int, Composited> co
   }
 }
 
-RtVoid GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth,
-                                 RtFloat ywidth) {
+void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth) {
   const auto xhalf = static_cast<RtFloat>(xwidth / 2.0);
   const auto yhalf = static_cast<RtFloat>(ywidth / 2.0);
   const auto composited = compositeFragments();

@@ -36,7 +36,7 @@ RtInt lastCode = RIE_NOERROR;
 RtInt lastSeverity = RIE_INFO;
 std::string lastMessage;
 
-RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
   lastCode = code;
   lastSeverity = severity;
   lastMessage = message;

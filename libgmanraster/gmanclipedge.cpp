@@ -45,7 +45,7 @@ GMANClipEdge::GMANClipEdge() { first_flag = false; };
 // default destructor
 GMANClipEdge::~GMANClipEdge() = default;
 
-RtVoid GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
+void GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
 
   if (next != NULL)
     next->clip(v, out);
@@ -91,7 +91,7 @@ GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) 
   return v;
 }
 
-RtVoid GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
+void GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
   bool curr_inside; // current point inside flag
 
   GMANVertex4 isect; // intersection vertex
@@ -117,7 +117,7 @@ RtVoid GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
   start_inside = curr_inside;
 }
 
-RtVoid GMANClipEdge::close(GMANOutputPolygon& out) {
+void GMANClipEdge::close(GMANOutputPolygon& out) {
   GMANVertex4 isect; // intersection vertex
 
   if (first_flag) {

@@ -129,21 +129,21 @@ public:
   ~GMANAttributes();
 
   /* SHADING ATTRIBUTES */
-  RtVoid setColor(RtColor c);
-  RtVoid setOpacity(RtColor o);
+  void setColor(RtColor c);
+  void setOpacity(RtColor o);
   GMANColor getColor() const { return GMANColor(color[0], color[1], color[2]); };
   GMANColor getOpacity() const { return GMANColor(opacity[0], opacity[1], opacity[2]); };
 
-  RtVoid setTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFloat t2, RtFloat s3, RtFloat t3, RtFloat s4,
-                               RtFloat t4);
+  void setTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFloat t2, RtFloat s3, RtFloat t3, RtFloat s4,
+                             RtFloat t4);
   GMANTextureCoordinates const getTextureCoordinates() const { return textureCoordinates; };
 
   // RiLightSource
-  RtVoid setIlluminate(RtLightHandle lh, RtBoolean onoff);
+  void setIlluminate(RtLightHandle lh, RtBoolean onoff);
   const GMANLightList& getLightList() const { return lightList; };
 
   // RiAreaLightSource
-  RtVoid setAreaLight(RtLightHandle lh) { pendingAreaLight = lh; }
+  void setAreaLight(RtLightHandle lh) { pendingAreaLight = lh; }
   RtLightHandle getAreaLight() const { return pendingAreaLight; }
 
   /* SHADERS */
@@ -171,43 +171,43 @@ public:
   void setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANDisplacementShader* getDisplacement(RtFloat /*time*/) const { return displacement; };
 
-  RtVoid setShadingRate(RtFloat sz);
+  void setShadingRate(RtFloat sz);
   RtFloat getShadingRate() const { return shadingRate; };
 
-  RtVoid setShadingInterpolation(RtToken si);
+  void setShadingInterpolation(RtToken si);
   RtToken getShadingInterpolation() const { return shadingInterpolation; };
 
-  RtVoid setMatte(RtBoolean on);
+  void setMatte(RtBoolean on);
   bool getMatte() const { return matte; };
 
   /* GEOMETRY ATTRIBUTES */
-  RtVoid setBound(RtBound b);
+  void setBound(RtBound b);
   GMANBBox const getBound(RtFloat /*time*/) const { return bound; };
 
-  RtVoid setDetail(RtBound d);
+  void setDetail(RtBound d);
   GMANBBox const getDetail(RtFloat /*time*/) const { return detail; };
 
-  RtVoid setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv);
+  void setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv);
   GMANDetailRange const getDetailRange() const { return detailRange; };
 
-  RtVoid setGeometricApproximation(RtToken ga, RtFloat v);
+  void setGeometricApproximation(RtToken ga, RtFloat v);
   GMANGeometricApproximation const getGeometricApproximation() const { return geometricApproximation; };
 
-  RtVoid setOrientation(RtToken o);
+  void setOrientation(RtToken o);
   RtToken getOrientation() const { return orientation; };
 
-  RtVoid toggleOrientation();
+  void toggleOrientation();
 
-  RtVoid setSides(RtInt n);
+  void setSides(RtInt n);
   RtInt getSides() const { return sides; };
 
-  RtVoid setTrimCurves(GMANTrimCurve const& tc);
+  void setTrimCurves(GMANTrimCurve const& tc);
   GMANTrimCurve const getTrimCurves() const { return trimCurves; };
 
-  RtVoid setUVBasis(RtBasis u, RtInt ustep, RtBasis v, RtInt vstep);
+  void setUVBasis(RtBasis u, RtInt ustep, RtBasis v, RtInt vstep);
 
-  RtVoid setObjectBasis(GMANBasis* b);
-  RtVoid clearObjectFlag();
+  void setObjectBasis(GMANBasis* b);
+  void clearObjectFlag();
   GMANBasis const getUVBasis() const {
     if (objectFlag == true)
       return objectBasis;

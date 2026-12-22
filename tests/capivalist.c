@@ -35,7 +35,7 @@
 
 static int errorCount = 0;
 
-static RtVoid countingErrorHandler(RtInt code, RtInt severity, const char* msg) {
+static void countingErrorHandler(RtInt code, RtInt severity, const char* msg) {
   errorCount++;
   (void)code;
   (void)severity;

@@ -212,13 +212,13 @@ public:
   ~GMANOptions(); // default destructor
 
   /******* CAMERA OPTIONS *******/
-  RtVoid setFormat(RtInt xres, RtInt yres, RtFloat aspect);
+  void setFormat(RtInt xres, RtInt yres, RtFloat aspect);
   const FormatStruct getFormat() const;
 
-  RtVoid setFrameAspectRatio(RtFloat ar);
+  void setFrameAspectRatio(RtFloat ar);
   RtFloat getFrameAspectRatio() const;
 
-  RtVoid setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top);
+  void setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top);
 
   const ScreenWindowStruct getScreenWindow() const;
 
@@ -227,27 +227,27 @@ public:
   // range saturates at its end, and a NaN reads as 0.
   const RasterInfo getRasterInfo() const;
 
-  RtVoid setCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat ymax);
+  void setCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat ymax);
 
   const CropWindowStruct& getCropWindow() const { return cropWindow; };
 
-  RtVoid setProjection(std::string n, GMANParameterList& p);
+  void setProjection(std::string n, GMANParameterList& p);
 
   const ProjectionStruct& getProjection(RtFloat /*time*/ = 0.0) const { return projection; };
 
-  RtVoid setClipping(RtFloat nearDist, RtFloat farDist);
+  void setClipping(RtFloat nearDist, RtFloat farDist);
 
   const ClippingStruct& getClipping() const { return clipping; };
 
-  RtVoid setDepthOfField(RtFloat fstop, RtFloat flength, RtFloat fdistance);
+  void setDepthOfField(RtFloat fstop, RtFloat flength, RtFloat fdistance);
 
   DepthOfFieldStruct const getDepthOfField() const { return depthOfField; };
 
-  RtVoid setShutter(RtFloat mn, RtFloat mx);
+  void setShutter(RtFloat mn, RtFloat mx);
 
   const ShutterStruct& getShutter() const { return shutter; };
 
-  RtVoid setCameraToWorld(GMANMatrix4 const& m);
+  void setCameraToWorld(GMANMatrix4 const& m);
   GMANMatrix4 const& getCameraToWorld() const;
 
   // The coordinate systems RiCoordinateSystem has named, null when none has.
@@ -259,26 +259,26 @@ public:
   std::shared_ptr<gman::CoordinateSystems const> const& getCoordinateSystems() const;
 
   /******* DISPLAY OPTIONS *******/
-  RtVoid setPixelVariance(RtFloat var);
+  void setPixelVariance(RtFloat var);
   // The allowed error of a pixel's estimate, absolute and in linear output;
   // 0 until RiPixelVariance sets it, which asks for no early stop.
   RtFloat getPixelVariance() const { return pixelVariance; };
 
   // Stores each count rounded to the nearest integer and held in [1, 16]; a NaN
   // stores 1.
-  RtVoid setPixelSamples(RtFloat xsamples, RtFloat ysamples);
+  void setPixelSamples(RtFloat xsamples, RtFloat ysamples);
   const PixelSamplesStruct& getPixelSamples() const { return pixelSamples; };
 
-  RtVoid setPixelFilter(RtFilterFunc ff, RtFloat xw, RtFloat yw);
+  void setPixelFilter(RtFilterFunc ff, RtFloat xw, RtFloat yw);
   const PixelFilterStruct& getPixelFilter() const { return pixelFilter; };
 
-  RtVoid setExposure(RtFloat gn, RtFloat gmm);
+  void setExposure(RtFloat gn, RtFloat gmm);
   const ExposureStruct& getExposure() const { return exposure; };
 
   void setImager(std::string nm, GMANParameterList const& p, gman::TextureRegistry& textures);
   const GMANImagerShader* getImager() const { return imager; };
 
-  RtVoid setColorQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
+  void setColorQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
 
   const QuantizeStruct& getColorQuantize() const { return colorQuantize; };
 
@@ -287,39 +287,39 @@ public:
   // this GMANOptions carries it.
   bool isColorQuantizeSet() const { return colorQuantizeSet; };
 
-  RtVoid setDepthQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
+  void setDepthQuantize(RtInt one, RtInt min, RtInt max, RtFloat da);
 
   const QuantizeStruct& getDepthQuantize() const { return depthQuantize; };
 
-  RtVoid setDisplay(std::string nm, std::string tp, std::string md, GMANParameterList& p);
+  void setDisplay(std::string nm, std::string tp, std::string md, GMANParameterList& p);
 
   const DisplayStruct& getDisplay() const { return display; };
 
   /******* ADDITIONAL OPTIONS *******/
-  RtVoid setHider(std::string nm, GMANParameterList& p);
+  void setHider(std::string nm, GMANParameterList& p);
   const HiderStruct& getHider() const { return hider; };
 
-  RtVoid setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn);
+  void setColorSamples(RtInt nb, RtFloat* nr, RtFloat* rn);
   const GMANColorSamples& getColorSamples() const { return colorSamples; };
 
-  RtVoid setRelativeDetail(RtFloat rd);
+  void setRelativeDetail(RtFloat rd);
   RtFloat getRelativeDetail() const { return relativeDetail; };
 
-  RtVoid setBackground(const GMANColor& bgcolor) { background = bgcolor; }
+  void setBackground(const GMANColor& bgcolor) { background = bgcolor; }
 
   const GMANColor& getBackground() const { return background; }
 
-  RtVoid setIndirectPass(std::string const& name);
+  void setIndirectPass(std::string const& name);
   std::string const& getIndirectPass() const { return indirectPass; };
 
   // The camera-space length Option "radiosity" "float elementsize" set,
   // or 0 when no such Option has run yet.
-  RtVoid setRadiosityElementSize(RtFloat size);
+  void setRadiosityElementSize(RtFloat size);
   RtFloat getRadiosityElementSize() const { return radiosityElementSize; };
 
   // Paths per slot for the path tracer, Option "pathtracer" "integer samples"
   // ["<n>"]; 4 until such an Option sets it.
-  RtVoid setPathtracerSamples(RtInt samples);
+  void setPathtracerSamples(RtInt samples);
   RtInt getPathtracerSamples() const { return pathtracerSamples; };
 
   // Stores one Option parameter under the Option's name and the parameter's
@@ -330,7 +330,7 @@ public:
   // accumulates beside it. RiOptionV feeds this with every pair except the
   // ones the typed accessors above read: "indirect" under "render",
   // "elementsize" under "radiosity" and "samples" under "pathtracer".
-  RtVoid setNamedOption(std::string const& option, std::string const& parameter, NamedOptionValue value);
+  void setNamedOption(std::string const& option, std::string const& parameter, NamedOptionValue value);
 
   // The value stored for the option and parameter, or null when either is
   // absent. The pointer stays valid until the next setNamedOption for the

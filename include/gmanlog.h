@@ -30,7 +30,6 @@
 #include <utility>
 
 #include "gman/export.h"
-#include "ri.h"
 
 /*
  * GMAN logging
@@ -131,9 +130,9 @@ public:
 
   ~GMANLog(); // default destructor
 
-  RtVoid setLogLevel(GMANLogLevel lvl) { ::setLogLevel(lvl); }
+  void setLogLevel(GMANLogLevel lvl) { ::setLogLevel(lvl); }
 
-  RtVoid setLogFile(const char* path) { ::setLogFile(path); }
+  void setLogFile(const char* path) { ::setLogFile(path); }
 
-  RtVoid setScreenOutput(bool output) { ::setScreenOutput(output); }
+  void setScreenOutput(bool output) { ::setScreenOutput(output); }
 };

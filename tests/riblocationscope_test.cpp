@@ -40,7 +40,7 @@
 
 namespace {
 
-RtVoid silentErrorHandler(RtInt, RtInt, char const*) {}
+void silentErrorHandler(RtInt, RtInt, char const*) {}
 
 class LocationRecordingRenderMan : public GMANASCII {
 public:

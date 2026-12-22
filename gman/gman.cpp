@@ -89,7 +89,7 @@ public:
 // does, then stops the file being parsed at RIE_ERROR or above by
 // throwing ReportedStop. The library's own default handler stays
 // RiErrorPrint, for an embedder to replace with its own policy.
-RtVoid handleReport(RtInt code, RtInt severity, char const* message) {
+void handleReport(RtInt code, RtInt severity, char const* message) {
   RiErrorPrint(code, severity, message);
   if (severity >= RIE_ERROR) {
     throw ReportedStop(code, severity, message);

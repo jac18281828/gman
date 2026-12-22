@@ -72,8 +72,8 @@ public:
   const GMANOptions::ScreenWindowStruct& getScreenWindow() const { return sw; }
 
   /* LJL February 2001 + project & ray */
-  RtVoid screenToRaster(RtFloat& x, RtFloat& y) const;
-  RtVoid rasterToScreen(RtFloat& x, RtFloat& y) const;
+  void screenToRaster(RtFloat& x, RtFloat& y) const;
+  void rasterToScreen(RtFloat& x, RtFloat& y) const;
 
   /* Project a point on screen (raster space coords) */
   virtual GMANPoint project(GMANPoint const& p) = 0;

@@ -58,7 +58,7 @@ RtFloat pointToLight(const GMANPoint& position, const GMANPoint& p, GMANVector& 
  *
  */
 
-RtVoid GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const {
+void GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const {
   switch (type) {
   case GMAN_LIGHT_AMBIENT:
     // No direction: illuminance loops (which need an L to dot against N)
@@ -162,7 +162,7 @@ GMANLightSourceMgr& gmanLightSourceMgr() {
  *
  */
 
-RtVoid GMANLightList::on(RtLightHandle h) {
+void GMANLightList::on(RtLightHandle h) {
   std::list<RtLightHandle>::iterator first = ll.begin();
   std::list<RtLightHandle>::iterator last = ll.end();
   for (; first != last; first++) {
@@ -172,7 +172,7 @@ RtVoid GMANLightList::on(RtLightHandle h) {
   ll.push_back(h);
 }
 
-RtVoid GMANLightList::off(RtLightHandle h) {
+void GMANLightList::off(RtLightHandle h) {
   std::list<RtLightHandle>::iterator first = ll.begin();
   std::list<RtLightHandle>::iterator last = ll.end();
   for (; first != last; first++) {

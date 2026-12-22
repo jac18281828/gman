@@ -65,7 +65,7 @@ public:
   virtual ~GMANOutput(); // default destructor
 
   // set the output name
-  virtual RtVoid setName(const char* name) { outputName = name; };
+  virtual void setName(const char* name) { outputName = name; };
 
   // The widest bit depth a sample this driver writes can hold. 8 unless a
   // subclass writes more.
@@ -98,7 +98,7 @@ public:
   // exceeds 255 and 8 otherwise. For a format that
   // stores straight alpha, colour divides by coverage before gain and gamma
   // wherever coverage lies strictly between 0 and 1.
-  RtVoid save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize);
+  void save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize);
 
 protected:
   // Writes the channels displayChannels(mode) names out of image, 4 samples
@@ -107,15 +107,15 @@ protected:
   // alpha the coverage, none of them rounded, dithered or clamped. gamma is
   // the exponent save already applied. Called only when writesFloat() is
   // true; the default writes nothing.
-  virtual RtVoid writeFloatImage(DisplayMode mode, std::vector<float> const& samples, RtFloat gamma);
+  virtual void writeFloatImage(DisplayMode mode, std::vector<float> const& samples, RtFloat gamma);
 
   // Writes the channels displayChannels(mode) names out of image, 4 samples
   // per pixel -- R, G, B, alpha -- in row-major order, index
   // 4 * (y * xres + x) + channel, each already resolved into the request's
   // [min, max] and packed into bitsPerSample bits (8 or 16). gamma is the
   // exponent save already applied; no shipped driver records it.
-  virtual RtVoid writeImage(DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                            RtFloat gamma) = 0;
+  virtual void writeImage(DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                          RtFloat gamma) = 0;
 };
 
 namespace gman {

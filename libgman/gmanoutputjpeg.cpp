@@ -77,8 +77,8 @@ OutputJPEG::OutputJPEG(char const* path, int width, int height)
 // default destructor
 OutputJPEG::~OutputJPEG() = default;
 
-RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
-                              int /*bitsPerSample*/, RtFloat /*gamma*/) {
+void OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
+                            int /*bitsPerSample*/, RtFloat /*gamma*/) {
   // Coverage alone is one grey component and colour is three. JPEG has no
   // alpha channel, so colour with coverage writes the colour and names the
   // loss rather than fail a render over a lossy visual proxy.
@@ -164,7 +164,7 @@ RtVoid OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uin
   }
 }
 
-RtVoid OutputJPEG::setQuality(int q) { quality = q; }
+void OutputJPEG::setQuality(int q) { quality = q; }
 
 int OutputJPEG::getQuality() { return quality; }
 

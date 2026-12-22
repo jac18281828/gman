@@ -39,7 +39,6 @@
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
 #include "gmanvolumeshader.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANLoadableShader
@@ -51,7 +50,7 @@ class GMANLoadableShader : public GMANShader, GMANLoadable {
 public:
   // public types
   typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&, gman::TextureResolver const&);
-  typedef RtVoid (*DestroyShaderFnc)(GMANShader*);
+  typedef void (*DestroyShaderFnc)(GMANShader*);
 
   static const char* LoadShaderFncName;
   static char const* DestroyShaderFncName;

@@ -150,17 +150,17 @@ int OutputTIFF::maxBitsPerSample() const { return 16; }
 
 bool OutputTIFF::writesFloat() const { return true; }
 
-RtVoid OutputTIFF::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
-                              int bitsPerSample, RtFloat /*gamma*/) {
+void OutputTIFF::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                            RtFloat /*gamma*/) {
   writeTIFF(outputName, compression, xres, yres, mode, bitsPerSample, samples);
 }
 
-RtVoid OutputTIFF::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat /*gamma*/) {
+void OutputTIFF::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat /*gamma*/) {
   writeTIFF(outputName, compression, xres, yres, mode, kFloatBitsPerSample, samples);
 }
 
 // get/set the TIFF compression type
-RtVoid OutputTIFF::setCompression(Compression c) { compression = c; }
+void OutputTIFF::setCompression(Compression c) { compression = c; }
 
 OutputTIFF::Compression OutputTIFF::getCompression(void) const { return compression; }
 

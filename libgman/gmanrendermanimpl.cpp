@@ -407,7 +407,7 @@ RtVoid GMANRenderManImpl::RiEnd(RtVoid) {
   releaseRenderer();
 }
 
-RtVoid GMANRenderManImpl::releaseRenderer() {
+void GMANRenderManImpl::releaseRenderer() {
   currentWorld = gman::WorldBuilder();
   renderer.reset();
   // primitiveFactory belongs to renderer, not to this object; deleting it
@@ -416,7 +416,7 @@ RtVoid GMANRenderManImpl::releaseRenderer() {
   viewingSystem.reset();
 }
 
-RtVoid GMANRenderManImpl::reportNoRendererOnce() {
+void GMANRenderManImpl::reportNoRendererOnce() {
   if (noRendererReported) {
     return;
   }
@@ -424,11 +424,11 @@ RtVoid GMANRenderManImpl::reportNoRendererOnce() {
   throw GMANError(RIE_NOTSTARTED, RIE_SEVERE, "No renderer loaded.");
 }
 
-RtVoid GMANRenderManImpl::setBitDepth(gman::BitDepth depth) { bitDepth = depth; }
+void GMANRenderManImpl::setBitDepth(gman::BitDepth depth) { bitDepth = depth; }
 
-RtVoid GMANRenderManImpl::setDefaultIndirectPass(std::string const& name) { defaultIndirectPass = name; }
+void GMANRenderManImpl::setDefaultIndirectPass(std::string const& name) { defaultIndirectPass = name; }
 
-RtVoid GMANRenderManImpl::setDefaultProgress(bool progress) { defaultProgress = progress; }
+void GMANRenderManImpl::setDefaultProgress(bool progress) { defaultProgress = progress; }
 
 RtVoid GMANRenderManImpl::RiFrameBegin(RtInt /*frame*/) { enterMode(F); }
 
@@ -502,14 +502,14 @@ RtVoid GMANRenderManImpl::RiWorldBegin(RtVoid) {
   output = std::move(newOutput);
 }
 
-RtVoid GMANRenderManImpl::abandonWorld() {
+void GMANRenderManImpl::abandonWorld() {
   output.reset();
   leaveMode(W);
   getOptions().setCoordinateSystems(std::move(coordinateSystemsBeforeWorld));
   worldToCameraAtBegin.reset();
 }
 
-RtVoid GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
+void GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode) {
   auto const& exposure = getOptions().getExposure();
   logWorldAndSettings(world, getOptions());
   renderer->render(world, output.get(), viewingSystem.get(), getOptions(), getAttributes());
@@ -862,7 +862,7 @@ RtFloat* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToke
 
 // "intensity" (RtFloat) and "lightcolor" (RtColor), the two parameters common
 // to the three built-in light types.
-RtVoid readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& intensity, GMANColor& color) {
+void readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& intensity, GMANColor& color) {
   auto* ip = tryGetPointer(dictionary, pl, RI_INTENSITY);
   if (ip) {
     intensity = ip[0];
@@ -885,7 +885,7 @@ GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
 // "from" and "to" (RtPoint), defaulting to the RISpec values from (0,0,0) and
 // to (0,0,1), so a distantlight or pointlight with no explicit position or
 // direction still has a sensible one.
-RtVoid readFromTo(GMANDictionary& dictionary, GMANParameterList& pl, GMANPoint& from, GMANPoint& to) {
+void readFromTo(GMANDictionary& dictionary, GMANParameterList& pl, GMANPoint& from, GMANPoint& to) {
   auto* fp = tryGetPointer(dictionary, pl, RI_FROM);
   if (fp) {
     from = GMANPoint(fp[0], fp[1], fp[2]);
@@ -898,8 +898,8 @@ RtVoid readFromTo(GMANDictionary& dictionary, GMANParameterList& pl, GMANPoint& 
 
 // "coneangle"/"conedeltaangle"/"beamdistribution" (RtFloat), all optional;
 // the caller passes in the RISpec defaults to fall back on.
-RtVoid readSpotConeParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& coneAngle,
-                          RtFloat& coneDeltaAngle, RtFloat& beamDistribution) {
+void readSpotConeParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& coneAngle, RtFloat& coneDeltaAngle,
+                        RtFloat& beamDistribution) {
   auto* cap = tryGetPointer(dictionary, pl, RI_CONEANGLE);
   if (cap) {
     coneAngle = cap[0];

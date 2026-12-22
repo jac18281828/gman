@@ -50,7 +50,7 @@
 
 class GMAN_EXPORT GMANSurfaceShader : public GMANShader {
 protected:
-  typedef RtVoid (*illuminanceFunc)(GMANVector L, GMANColor Cl, GMANColor Ol);
+  typedef void (*illuminanceFunc)(GMANVector L, GMANColor Cl, GMANColor Ol);
 
   std::vector<illuminanceFunc> istmt;
 
@@ -61,7 +61,7 @@ public:
 
   ShaderType getType() const { return SURFACE; }
 
-  RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   /*
    * Output of a surface shader: computeCi and computeOi answer the colour

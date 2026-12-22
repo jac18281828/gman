@@ -44,14 +44,14 @@ std::vector<std::size_t>& records() {
 
 class WorldProbeRenderer : public GMANRenderer {
 public:
-  RtVoid illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
 
   RtFloat getDepth(int /*xs*/, int /*ys*/) const override { return RI_INFINITY; }
 
-  RtVoid render(GMANWorld const& world, GMANFrameBuffer* /*frameBuffer*/, GMANViewingSystem* /*viewingSys*/,
-                GMANOptions const& /*options*/, GMANAttributes const& /*attributes*/) override {
+  void render(GMANWorld const& world, GMANFrameBuffer* /*frameBuffer*/, GMANViewingSystem* /*viewingSys*/,
+              GMANOptions const& /*options*/, GMANAttributes const& /*attributes*/) override {
     records().push_back(static_cast<std::size_t>(std::ranges::distance(world)));
   }
 

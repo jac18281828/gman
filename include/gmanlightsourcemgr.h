@@ -90,7 +90,7 @@ public:
   // radiance, which GMANSurfaceEnv::diffuse() adds without an N.L factor.
   // For point lights and spotlights, Cl includes inverse-square falloff, and
   // for spotlights the cone falloff, so a shader's math stays a plain N.L.
-  RtVoid sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const;
+  void sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) const;
 };
 
 /*
@@ -138,8 +138,8 @@ private:
   std::list<RtLightHandle> ll;
 
 public:
-  RtVoid on(RtLightHandle h);
-  RtVoid off(RtLightHandle h);
+  void on(RtLightHandle h);
+  void off(RtLightHandle h);
 
   const std::list<RtLightHandle>& getHandles() const { return ll; }
 };

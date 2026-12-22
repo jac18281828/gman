@@ -29,11 +29,11 @@
 #include "gmanviewingsystem.h"
 #include "ri.h"
 
-RtVoid GMANViewingSystem::screenToRaster(RtFloat& x, RtFloat& y) const {
+void GMANViewingSystem::screenToRaster(RtFloat& x, RtFloat& y) const {
   x = xres * (x - sw.left) / (sw.right - sw.left);
   y = yres - yres * (y - sw.bottom) / (sw.top - sw.bottom);
 }
-RtVoid GMANViewingSystem::rasterToScreen(RtFloat& x, RtFloat& y) const {
+void GMANViewingSystem::rasterToScreen(RtFloat& x, RtFloat& y) const {
   x = sw.left + (sw.right - sw.left) * x / xres;
   y = sw.bottom + (sw.top - sw.bottom) * (yres - y) / yres;
 }

@@ -229,7 +229,7 @@ GMANGraphicState::GMANGraphicState() : mm(std::vector<RtFloat>{0}) {
 GMANOptions& GMANGraphicState::getOptions() { return optionsStack.top(); }
 GMANOptions const& GMANGraphicState::getOptions() const { return optionsStack.top(); }
 GMANAttributes& GMANGraphicState::getAttributes() { return attributesStack.top(); }
-RtVoid GMANGraphicState::enterMode(CurrentState mode) {
+void GMANGraphicState::enterMode(CurrentState mode) {
   switch (mode) {
   case B: // the outermost block has no enter or leave request
     break;
@@ -298,7 +298,7 @@ RtVoid GMANGraphicState::enterMode(CurrentState mode) {
     throw error;
   }
 }
-RtVoid GMANGraphicState::enterMotion(RtInt n, RtFloat* s) {
+void GMANGraphicState::enterMotion(RtInt n, RtFloat* s) {
   allowed(B | F | W | A | T | S);
   if (motion == 1) {
     error("RiMotionBegin cannot be nested");
@@ -314,7 +314,7 @@ RtVoid GMANGraphicState::enterMotion(RtInt n, RtFloat* s) {
   motionError = false;
 }
 
-RtVoid GMANGraphicState::leaveMode(CurrentState mode) {
+void GMANGraphicState::leaveMode(CurrentState mode) {
   auto i = nest.top();
   switch (mode) {
   case B: // the outermost block has no enter or leave request
@@ -430,28 +430,28 @@ bool GMANGraphicState::allowed(CommandIdentity& cid) {
   }
   return true;
 }
-RtVoid GMANGraphicState::allowed(RtInt mode) {
+void GMANGraphicState::allowed(RtInt mode) {
   if ((block & mode) == 0) {
     auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, "Invalid mode for procedure");
     throw r;
   }
 }
-RtVoid GMANGraphicState::push(CurrentState mode) {
+void GMANGraphicState::push(CurrentState mode) {
   nest.push(mode);
   block = mode;
 }
-RtVoid GMANGraphicState::pop() {
+void GMANGraphicState::pop() {
   if (nest.size() == 0)
     return;
   nest.pop();
   block = nest.top();
 }
-RtVoid GMANGraphicState::overlap(CurrentState mode, CurrentState current) {
+void GMANGraphicState::overlap(CurrentState mode, CurrentState current) {
   if (mode != current) {
     error("Blocks cannot overlap");
   }
 }
-RtVoid GMANGraphicState::error(const char* message) {
+void GMANGraphicState::error(const char* message) {
   auto error = GMANError(RIE_NESTING, RIE_SEVERE, message);
   throw error;
 }
@@ -462,7 +462,7 @@ bool GMANGraphicState::sameTransform() { return !transformChangedFlag; }
 
 const GMANTransform& GMANGraphicState::getTransform() const { return transformStack.top(); }
 
-RtVoid GMANGraphicState::setTransform(GMANMatrix4& m) {
+void GMANGraphicState::setTransform(GMANMatrix4& m) {
   if (motion == 1) { // in motion
     if (motionIndex == 0) {
       auto mm2 = GMANMovingMatrix(samples);
@@ -500,7 +500,7 @@ void foldLocalAhead(GMANTransform& local, GMANGraphicState::TransformStack& tran
 
 } // namespace
 
-RtVoid GMANGraphicState::buildTransform(GMANMatrix4 const& m) {
+void GMANGraphicState::buildTransform(GMANMatrix4 const& m) {
   if (motion == 1) { // in motion
     if (motionIndex == 0) {
       auto mm2 = GMANMovingMatrix(samples);

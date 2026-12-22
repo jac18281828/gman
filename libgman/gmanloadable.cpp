@@ -123,7 +123,7 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 // loader cache and every other holder have released theirs.
 GMANLoadable::~GMANLoadable() = default;
 
-RtVoid* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object.get(), symName); }
+void* GMANLoadable::loadSymbol(const char* symName) { return gman::findSymbol(object.get(), symName); }
 
 // get name of DSO
 const char* GMANLoadable::getName() const {

@@ -50,7 +50,7 @@ struct Report {
 
 std::vector<Report> recorded;
 
-RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
   recorded.push_back({code, severity, message, RiGetContext()});
 }
 

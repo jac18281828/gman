@@ -34,7 +34,7 @@
 // **************************************************************
 // ******* ******* ******* PRINTING TOOLS ******* ******* *******
 // **************************************************************
-RtVoid GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vertex, RtInt varying, RtInt uniform) {
+void GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt vertex, RtInt varying, RtInt uniform) {
   for (auto i = RtInt{0}; i < n; i++) {
     out << " \"" << std::string(tokens[i]) << "\"";
     out << " [";
@@ -71,10 +71,10 @@ RtVoid GMANASCII::printPL(RtInt n, RtToken tokens[], RtPointer parms[], RtInt ve
   out << std::endl;
 }
 
-RtVoid GMANASCII::printToken(RtToken t) { out << " \"" << std::string(t) << "\""; }
-RtVoid GMANASCII::printCharP(const char* c) { out << " \"" << std::string(c) << "\""; }
+void GMANASCII::printToken(RtToken t) { out << " \"" << std::string(t) << "\""; }
+void GMANASCII::printCharP(const char* c) { out << " \"" << std::string(c) << "\""; }
 
-RtVoid GMANASCII::printArray(RtInt n, RtInt* p) {
+void GMANASCII::printArray(RtInt n, RtInt* p) {
   out << " [";
   for (auto i = RtInt{0}; i < n; i++) {
     out << " " << p[i];
@@ -82,7 +82,7 @@ RtVoid GMANASCII::printArray(RtInt n, RtInt* p) {
   out << " ]";
 }
 
-RtVoid GMANASCII::printArray(RtInt n, RtFloat* p) {
+void GMANASCII::printArray(RtInt n, RtFloat* p) {
   out << " [";
   for (auto i = RtInt{0}; i < n; i++) {
     out << " " << p[i];

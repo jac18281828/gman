@@ -30,11 +30,10 @@
 #include <string_view>
 
 #include "gman/export.h"
-#include "ri.h"
 
 /* Global loadable object types */
 
-typedef RtVoid* GMANLoadableObjectHandle;
+typedef void* GMANLoadableObjectHandle;
 
 typedef struct {
   const char* name;
@@ -90,7 +89,7 @@ protected:
   /*
    * Load a symbol by name form of the current object
    */
-  RtVoid* loadSymbol(const char* symName);
+  void* loadSymbol(const char* symName);
 
 public:
   // construct a loadable object from the

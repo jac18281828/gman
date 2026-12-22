@@ -88,18 +88,18 @@ GMANAttributes::GMANAttributes()
 // the last GMANAttributes holding it.
 GMANAttributes::~GMANAttributes() = default;
 
-RtVoid GMANAttributes::setColor(RtColor c) {
+void GMANAttributes::setColor(RtColor c) {
   for (auto i = 0; i < NCOMPS; i++) {
     color[i] = c[i];
   }
 }
-RtVoid GMANAttributes::setOpacity(RtColor o) {
+void GMANAttributes::setOpacity(RtColor o) {
   for (auto i = 0; i < NCOMPS; i++) {
     opacity[i] = o[i];
   }
 }
-RtVoid GMANAttributes::setTextureCoordinates(RtFloat sf1, RtFloat tf1, RtFloat sf2, RtFloat tf2, RtFloat sf3,
-                                             RtFloat tf3, RtFloat sf4, RtFloat tf4) {
+void GMANAttributes::setTextureCoordinates(RtFloat sf1, RtFloat tf1, RtFloat sf2, RtFloat tf2, RtFloat sf3, RtFloat tf3,
+                                           RtFloat sf4, RtFloat tf4) {
   textureCoordinates.s1 = sf1;
   textureCoordinates.t1 = tf1;
   textureCoordinates.s2 = sf2;
@@ -111,7 +111,7 @@ RtVoid GMANAttributes::setTextureCoordinates(RtFloat sf1, RtFloat tf1, RtFloat s
 }
 // RiLightSource
 // RiAreaLightSource
-RtVoid GMANAttributes::setIlluminate(RtLightHandle lh, RtBoolean onoff) {
+void GMANAttributes::setIlluminate(RtLightHandle lh, RtBoolean onoff) {
   if (onoff == RI_TRUE)
     lightList.on(lh);
   else
@@ -160,9 +160,9 @@ void GMANAttributes::setExterior(std::string const& name, GMANParameterList cons
                      &GMANLoadableShader::getVolume);
 }
 
-RtVoid GMANAttributes::setShadingRate(RtFloat sz) { shadingRate = sz; }
-RtVoid GMANAttributes::setShadingInterpolation(RtToken si) { shadingInterpolation = si; }
-RtVoid GMANAttributes::setMatte(RtBoolean on) {
+void GMANAttributes::setShadingRate(RtFloat sz) { shadingRate = sz; }
+void GMANAttributes::setShadingInterpolation(RtToken si) { shadingInterpolation = si; }
+void GMANAttributes::setMatte(RtBoolean on) {
   if (on == RI_TRUE)
     matte = true;
   else
@@ -170,20 +170,20 @@ RtVoid GMANAttributes::setMatte(RtBoolean on) {
 }
 
 // ******* ******* GEOMETRY ATTRIBUTES ******* *******
-RtVoid GMANAttributes::setBound(RtBound b) { bound = GMANBBox(b); }
-RtVoid GMANAttributes::setDetail(RtBound d) { detail = GMANBBox(d); }
-RtVoid GMANAttributes::setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv) {
+void GMANAttributes::setBound(RtBound b) { bound = GMANBBox(b); }
+void GMANAttributes::setDetail(RtBound d) { detail = GMANBBox(d); }
+void GMANAttributes::setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv) {
   detailRange.minVisible = minv;
   detailRange.lowerTransition = lt;
   detailRange.upperTransition = up;
   detailRange.maxVisible = maxv;
 }
-RtVoid GMANAttributes::setGeometricApproximation(RtToken ga, RtFloat v) {
+void GMANAttributes::setGeometricApproximation(RtToken ga, RtFloat v) {
   geometricApproximation.type = ga;
   geometricApproximation.value = v;
 }
-RtVoid GMANAttributes::setOrientation(RtToken o) { orientation = o; }
-RtVoid GMANAttributes::toggleOrientation() {
+void GMANAttributes::setOrientation(RtToken o) { orientation = o; }
+void GMANAttributes::toggleOrientation() {
   if (orientation == RI_OUTSIDE)
     orientation = RI_INSIDE;
   else if (orientation == RI_INSIDE)
@@ -193,20 +193,20 @@ RtVoid GMANAttributes::toggleOrientation() {
   else if (orientation == RI_RH)
     orientation = RI_LH;
 }
-RtVoid GMANAttributes::setSides(RtInt n) { sides = n; }
-RtVoid GMANAttributes::setTrimCurves(GMANTrimCurve const& tc) { trimCurves = tc; }
-RtVoid GMANAttributes::setUVBasis(RtBasis uu, RtInt uustep, RtBasis vv, RtInt vvstep) {
+void GMANAttributes::setSides(RtInt n) { sides = n; }
+void GMANAttributes::setTrimCurves(GMANTrimCurve const& tc) { trimCurves = tc; }
+void GMANAttributes::setUVBasis(RtBasis uu, RtInt uustep, RtBasis vv, RtInt vvstep) {
   auto uuBas = GMANMatrix4(uu);
 
   auto vvBas = GMANMatrix4(vv);
 
   uvBasis = GMANBasis(uuBas, uustep, vvBas, vvstep);
 }
-RtVoid GMANAttributes::setObjectBasis(GMANBasis* b) {
+void GMANAttributes::setObjectBasis(GMANBasis* b) {
   objectBasis = *b;
   objectFlag = true;
 }
-RtVoid GMANAttributes::clearObjectFlag() { objectFlag = false; }
+void GMANAttributes::clearObjectFlag() { objectFlag = false; }
 
 namespace gman {
 

@@ -45,8 +45,8 @@
 
 class GMAN_EXPORT GMANLightSourceShader : public GMANShader {
 protected:
-  typedef RtVoid (*illuminateFunc)(GMANVector L);
-  typedef RtVoid (*solarFunc)(GMANVector L);
+  typedef void (*illuminateFunc)(GMANVector L);
+  typedef void (*solarFunc)(GMANVector L);
 
   std::vector<illuminateFunc> istmt;
   std::vector<solarFunc> solstmt;
@@ -56,8 +56,8 @@ public:
 
   ~GMANLightSourceShader(); // default destructor
 
-  RtVoid illuminate(RtInt i, GMANVector L);
-  RtVoid solar(RtInt i, GMANVector L);
+  void illuminate(RtInt i, GMANVector L);
+  void solar(RtInt i, GMANVector L);
 
   /* output of light source shader */
   virtual const GMANColor& computeCl(GMANLightEnv& le) = 0;

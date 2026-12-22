@@ -96,18 +96,18 @@ private:
   bool noRendererReported = false;
 
   // frees the renderer and everything borrowed from or built for it
-  RtVoid releaseRenderer();
+  void releaseRenderer();
 
   // raises RIE_NOTSTARTED the first time it is called while no renderer is
   // loaded, and returns quietly thereafter
-  RtVoid reportNoRendererOnce();
+  void reportNoRendererOnce();
 
   // drops the frame's output, leaves the world and restores the coordinate
   // systems that were named before it, as every way out of RiWorldEnd does
-  RtVoid abandonWorld();
+  void abandonWorld();
 
   // renders world into the frame's output and saves it in the display mode
-  RtVoid renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode);
+  void renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode);
 
 public:
   GMANRenderManImpl();  // default constructor
@@ -116,17 +116,17 @@ public:
   // Sets the sample depth every file Display of this object's RIBs receives
   // when the RIB sets no Quantize "rgba"; an explicit Quantize that disagrees
   // stops the file at RiWorldBegin. RiBegin, RiEnd and frames leave it alone.
-  RtVoid setBitDepth(gman::BitDepth depth);
+  void setBitDepth(gman::BitDepth depth);
 
   // Sets the indirect pass every RIB of this object's run starts with, as if
   // it began with Option "render" "string indirect" [name]. The RIB's own such
   // Option replaces it. RiEnd and frames leave it alone.
-  RtVoid setDefaultIndirectPass(std::string const& name);
+  void setDefaultIndirectPass(std::string const& name);
 
   // Turns on progress lines for every RIB of this object's run, as if it began
   // with Option "statistics" "integer progress" [1]. The RIB's own such Option
   // replaces it. RiEnd and frames leave it alone.
-  RtVoid setDefaultProgress(bool progress);
+  void setDefaultProgress(bool progress);
 
   /* Declare Shading Language variable */
   RtToken RiDeclare(const char* name, const char* declaration) override;

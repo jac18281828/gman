@@ -28,7 +28,6 @@
 #include <type_traits>
 
 #include "gmantypes.h"
-#include "ri.h"
 
 /// A colour of three samples, immutable once built: the world frozen at RiWorldEnd is shared across threads, so a
 /// colour is replaced whole and every operation on it returns a new value. GMANColor and GMANAlpha name its two
@@ -74,10 +73,10 @@ public:
   constexpr SampleType getGreen() const { return g; };
   constexpr SampleType getBlue() const { return b; };
 
-  RtVoid setRed(SampleType) = delete;
-  RtVoid setGreen(SampleType) = delete;
-  RtVoid setBlue(SampleType) = delete;
-  RtVoid scale(SampleType) = delete;
+  void setRed(SampleType) = delete;
+  void setGreen(SampleType) = delete;
+  void setBlue(SampleType) = delete;
+  void scale(SampleType) = delete;
   GMANColorBase& operator+=(const GMANColorBase&) = delete;
   GMANColorBase& operator-=(const GMANColorBase&) = delete;
   GMANColorBase& operator/=(SampleType) = delete;

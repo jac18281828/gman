@@ -110,7 +110,7 @@ RtInt GMANMovingMatrix::getSamplesQuantity() { return (RtInt)times.size(); }
 RtFloat GMANMovingMatrix::getTime(RtInt t) { return times[t]; }
 
 // GMAN TRANSFORM ---
-RtVoid GMANTransform::copy(GMANTransform const& t) {
+void GMANTransform::copy(GMANTransform const& t) {
   auto* om = dynamic_cast<GMANOneMatrix*>(t.storage.get());
   auto* mm = dynamic_cast<GMANMovingMatrix*>(t.storage.get());
   if (om) {
@@ -144,7 +144,7 @@ GMANTransform const& GMANTransform::operator=(GMANTransform const& t) {
   return *this;
 }
 GMANMatrix4 GMANTransform::interpolate(RtFloat tm) const { return storage->interpolate(tm); }
-RtVoid GMANTransform::concat(GMANTransform& t) {
+void GMANTransform::concat(GMANTransform& t) {
   RtInt a, b;
   auto m = GMANMatrix4();
   a = storage->getSamplesQuantity();

@@ -61,7 +61,7 @@ Context::Context() { active = (GMANRenderMan*)RI_NULL; }
 // RI_NULL until RiBegin or RiContext selects one. The context active before
 // this call is untouched here, so it survives for RiContext to return to;
 // nothing falls back to rendering.
-RtVoid Context::activateRibWriter() {
+void Context::activateRibWriter() {
   try {
     chl.push_back(loadRenderMan(pluginFileName(kRibWriterToken).c_str()));
   } catch (GMANError&) {
@@ -71,7 +71,7 @@ RtVoid Context::activateRibWriter() {
   active = chl.back().get();
 }
 
-RtVoid Context::addContext(RtToken name) {
+void Context::addContext(RtToken name) {
   if (namesRibFile(name)) {
     activateRibWriter();
     return;
@@ -81,7 +81,7 @@ RtVoid Context::addContext(RtToken name) {
   chl.push_back(std::move(renderer));
 }
 
-RtVoid Context::beginContext(RtToken name) {
+void Context::beginContext(RtToken name) {
   addContext(name);
   try {
     active->RiBegin(name);
@@ -100,7 +100,7 @@ GMANRenderMan& Context::current() {
   }
   return *active;
 }
-RtVoid Context::switchTo(RtContextHandle ch) {
+void Context::switchTo(RtContextHandle ch) {
   auto* r = (GMANRenderMan*)ch;
   for (auto const& owned : chl) {
     if (owned.get() == r) {
@@ -111,7 +111,7 @@ RtVoid Context::switchTo(RtContextHandle ch) {
   auto error = GMANError(RIE_NESTING, RIE_SEVERE, "invalid Context Handle");
   throw(error);
 }
-RtVoid Context::removeCurrent() {
+void Context::removeCurrent() {
   auto const owned = std::ranges::find_if(chl, [this](auto const& context) { return context.get() == active; });
   if (owned == chl.end()) {
     return;

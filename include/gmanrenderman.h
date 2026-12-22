@@ -51,8 +51,8 @@ public:
   GMANRenderMan();
   virtual ~GMANRenderMan();
 
-  RtVoid push();
-  RtVoid pop();
+  void push();
+  void pop();
 
   // The dictionary RiDeclare and inline declarations populate. A parameter's
   // producer and its consumer must resolve the same declared type from the
@@ -62,10 +62,10 @@ public:
   GMANDictionary& getDictionary() { return dictionary; }
 
   RtToken Declare(const char* name, const char* declaration);
-  RtVoid ColorSamples(RtInt n);
+  void ColorSamples(RtInt n);
   RtLightHandle LightSource();
   RtLightHandle AreaLightSource();
-  RtVoid Basis(RtInt u, RtInt v);
+  void Basis(RtInt u, RtInt v);
   RtObjectHandle ObjectBegin();
 
   /* Declare Shading Language variable */

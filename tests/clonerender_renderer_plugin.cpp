@@ -56,14 +56,14 @@ class CloneRenderer : public GMANRenderer {
 public:
   CloneRenderer() : loaded(loadedLibraryName().c_str()) {}
 
-  RtVoid illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
 
   RtFloat getDepth(int xs, int ys) const override { return loaded.getDepth(xs, ys); }
 
-  RtVoid render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                GMANOptions const& options, GMANAttributes const& attributes) override {
+  void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+              GMANOptions const& options, GMANAttributes const& attributes) override {
     const auto secondClone = [&world] {
       const auto firstClone = world.clone().freeze();
       return firstClone.clone().freeze();

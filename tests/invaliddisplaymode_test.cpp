@@ -56,7 +56,7 @@ template <typename Request> Raised raisedBy(Request request) {
 
 std::vector<Raised> recorded;
 
-RtVoid recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
+void recordingErrorHandler(RtInt code, RtInt severity, char const* message) {
   recorded.push_back({true, code, severity, message});
 }
 

@@ -37,7 +37,7 @@ extern FILE *outHeaderFile, *outSourceFile, *logFile;
 
 /* function prototypes */
 
-RtVoid usage(char* myname);
+void usage(char* myname);
 
 RtBoolean compile(char* shader);
 
@@ -48,6 +48,6 @@ FILE* initSource(std::string const& headerName, std::string const& srcName);
 
 // build a shading language source
 // into a dynamic loadable module
-RtVoid build(std::string const& srcName);
+void build(std::string const& srcName);
 
 void yyerror(char* s);

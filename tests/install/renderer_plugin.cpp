@@ -40,14 +40,14 @@ namespace {
 
 class OffsettingRenderer : public GMANRenderer {
 public:
-  RtVoid illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
-  RtVoid solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
+  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) override {}
 
   RtFloat getDepth(int /*xs*/, int /*ys*/) const override { return RI_INFINITY; }
 
-  RtVoid render(GMANWorld const& /*world*/, GMANFrameBuffer* frameBuffer, GMANViewingSystem* /*viewingSys*/,
-                GMANOptions const& /*options*/, GMANAttributes const& /*attributes*/) override {
+  void render(GMANWorld const& /*world*/, GMANFrameBuffer* frameBuffer, GMANViewingSystem* /*viewingSys*/,
+              GMANOptions const& /*options*/, GMANAttributes const& /*attributes*/) override {
     const auto normal = GMANVector(0.0f, 0.0f, 1.0f);
     const auto origin = gman::offsetOrigin(GMANPoint(0.0f, 0.0f, 0.0f), normal, normal, 0.0f);
     frameBuffer->setPixel(0, 0, GMANColor(origin.getX(), origin.getY(), origin.getZ()));

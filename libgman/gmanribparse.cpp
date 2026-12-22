@@ -280,7 +280,7 @@ RtBoolean GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
   return RI_FALSE;
 }
 
-RtVoid GMANRIBParse::parse() {
+void GMANRIBParse::parse() {
 
   // add all handlers
   if (!handlersRegistered) {
@@ -309,7 +309,7 @@ RtVoid GMANRIBParse::parse() {
   }
 }
 
-RtVoid GMANRIBParse::parseStream() {
+void GMANRIBParse::parseStream() {
   try {
     parseStatements();
   } catch (GMANError& error) {
@@ -318,7 +318,7 @@ RtVoid GMANRIBParse::parseStream() {
   }
 }
 
-RtVoid GMANRIBParse::parseStatements() {
+void GMANRIBParse::parseStatements() {
 
   /* A GMANError thrown out of a request handler -- malformed parameter list,
    * bad token, unreadable archive -- unwinds past the end of the loop body,
@@ -793,7 +793,7 @@ std::string GMANRIBParse::copyStringToken() {
   return tok.getString();
 }
 
-RtVoid GMANRIBParse::parseOption() {
+void GMANRIBParse::parseOption() {
   const auto name = copyStringToken();
 
   auto [n, tokens, parms, counts] = parseParameterList("Option");
@@ -801,7 +801,7 @@ RtVoid GMANRIBParse::parseOption() {
   renderMan.RiOptionV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseDisplay() {
+void GMANRIBParse::parseDisplay() {
   const auto name = copyStringToken();
   const auto type = copyStringToken();
   const auto mode = copyStringToken();
@@ -813,7 +813,7 @@ RtVoid GMANRIBParse::parseDisplay() {
   renderMan.RiDisplayV(const_cast<char*>(name.c_str()), type.c_str(), mode.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseFormat() {
+void GMANRIBParse::parseFormat() {
   auto xresolution = nextInt();
   auto yresolution = nextInt();
   auto pixelaspectratio = nextFloat();
@@ -821,7 +821,7 @@ RtVoid GMANRIBParse::parseFormat() {
   renderMan.RiFormat(xresolution, yresolution, pixelaspectratio);
 }
 
-RtVoid GMANRIBParse::parseProjection() {
+void GMANRIBParse::parseProjection() {
   const auto name = copyStringToken();
 
   auto [n, tokens, parms, counts] = parseParameterList("Projection");
@@ -829,35 +829,35 @@ RtVoid GMANRIBParse::parseProjection() {
   renderMan.RiProjectionV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseGeometricApproximation() {
+void GMANRIBParse::parseGeometricApproximation() {
   const auto type = copyStringToken();
   auto value = nextFloat();
 
   renderMan.RiGeometricApproximation(type.c_str(), value);
 }
 
-RtVoid GMANRIBParse::parseShadingInterpolation() {
+void GMANRIBParse::parseShadingInterpolation() {
 
   const auto type = copyStringToken();
 
   renderMan.RiShadingInterpolation(type.c_str());
 }
 
-RtVoid GMANRIBParse::parseShadingRate() {
+void GMANRIBParse::parseShadingRate() {
 
   auto size = nextFloat();
 
   renderMan.RiShadingRate(size);
 }
 
-RtVoid GMANRIBParse::parseOrientation() {
+void GMANRIBParse::parseOrientation() {
 
   const auto orientation = copyStringToken();
 
   renderMan.RiOrientation(orientation.c_str());
 }
 
-RtVoid GMANRIBParse::parsePixelSamples() {
+void GMANRIBParse::parsePixelSamples() {
 
   auto xsamples = nextFloat();
   auto ysamples = nextFloat();
@@ -865,14 +865,14 @@ RtVoid GMANRIBParse::parsePixelSamples() {
   renderMan.RiPixelSamples(xsamples, ysamples);
 }
 
-RtVoid GMANRIBParse::parsePixelVariance() {
+void GMANRIBParse::parsePixelVariance() {
 
   auto variance = nextFloat();
 
   renderMan.RiPixelVariance(variance);
 }
 
-RtVoid GMANRIBParse::parseExposure() {
+void GMANRIBParse::parseExposure() {
 
   auto gain = nextFloat();
   auto gamma = nextFloat();
@@ -880,7 +880,7 @@ RtVoid GMANRIBParse::parseExposure() {
   renderMan.RiExposure(gain, gamma);
 }
 
-RtVoid GMANRIBParse::parseQuantize() {
+void GMANRIBParse::parseQuantize() {
 
   const auto type = copyStringToken();
   auto one = nextInt();
@@ -891,7 +891,7 @@ RtVoid GMANRIBParse::parseQuantize() {
   renderMan.RiQuantize(type.c_str(), one, min, max, amplitude);
 }
 
-RtVoid GMANRIBParse::parseDepthOfField() {
+void GMANRIBParse::parseDepthOfField() {
 
   auto fstop = nextFloat();
   auto focallength = nextFloat();
@@ -900,7 +900,7 @@ RtVoid GMANRIBParse::parseDepthOfField() {
   renderMan.RiDepthOfField(fstop, focallength, focaldistance);
 }
 
-RtVoid GMANRIBParse::parseShutter() {
+void GMANRIBParse::parseShutter() {
 
   auto min = nextFloat();
   auto max = nextFloat();
@@ -908,7 +908,7 @@ RtVoid GMANRIBParse::parseShutter() {
   renderMan.RiShutter(min, max);
 }
 
-RtVoid GMANRIBParse::parseHider() {
+void GMANRIBParse::parseHider() {
 
   const auto type = copyStringToken();
 
@@ -917,7 +917,7 @@ RtVoid GMANRIBParse::parseHider() {
   renderMan.RiHiderV(type.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseColorSamples() {
+void GMANRIBParse::parseColorSamples() {
   auto nRGB = parseArray().toRtFloatVector();
   auto RGBn = parseArray().toRtFloatVector();
 
@@ -929,7 +929,7 @@ RtVoid GMANRIBParse::parseColorSamples() {
   renderMan.RiColorSamples(static_cast<RtInt>(nRGB.size() / RgbComponents), nRGB.data(), RGBn.data());
 }
 
-RtVoid GMANRIBParse::parseCropWindow() {
+void GMANRIBParse::parseCropWindow() {
 
   auto xmin = nextFloat();
   auto xmax = nextFloat();
@@ -939,7 +939,7 @@ RtVoid GMANRIBParse::parseCropWindow() {
   renderMan.RiCropWindow(xmin, xmax, ymin, ymax);
 }
 
-RtVoid GMANRIBParse::parseScreenWindow() {
+void GMANRIBParse::parseScreenWindow() {
 
   auto left = nextFloat();
   auto right = nextFloat();
@@ -949,7 +949,7 @@ RtVoid GMANRIBParse::parseScreenWindow() {
   renderMan.RiScreenWindow(left, right, bottom, top);
 }
 
-RtVoid GMANRIBParse::parseClipping() {
+void GMANRIBParse::parseClipping() {
 
   auto nearDist = nextFloat();
   auto farDist = nextFloat();
@@ -957,7 +957,7 @@ RtVoid GMANRIBParse::parseClipping() {
   renderMan.RiClipping(nearDist, farDist);
 }
 
-RtVoid GMANRIBParse::parseDeclare() {
+void GMANRIBParse::parseDeclare() {
 
   const auto name = copyStringToken();
   const auto declaration = copyStringToken();
@@ -965,7 +965,7 @@ RtVoid GMANRIBParse::parseDeclare() {
   renderMan.RiDeclare(name.c_str(), declaration.c_str());
 }
 
-RtVoid GMANRIBParse::parseAttribute() {
+void GMANRIBParse::parseAttribute() {
 
   const auto name = copyStringToken();
 
@@ -974,7 +974,7 @@ RtVoid GMANRIBParse::parseAttribute() {
   renderMan.RiAttributeV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseColor() {
+void GMANRIBParse::parseColor() {
   const auto number = renderMan.colorSampleCount();
 
   auto color = std::vector<RtFloat>(number);
@@ -992,7 +992,7 @@ RtVoid GMANRIBParse::parseColor() {
   renderMan.RiColor(color.data());
 }
 
-RtVoid GMANRIBParse::parseOpacity() {
+void GMANRIBParse::parseOpacity() {
   const auto number = renderMan.colorSampleCount();
 
   auto color = std::vector<RtFloat>(number);
@@ -1010,8 +1010,8 @@ RtVoid GMANRIBParse::parseOpacity() {
   renderMan.RiOpacity(color.data());
 }
 
-RtVoid GMANRIBParse::parseLightRequest(std::string const& request,
-                                       RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*)) {
+void GMANRIBParse::parseLightRequest(std::string const& request,
+                                     RtLightHandle (GMANRenderMan::*call)(RtToken, RtInt, RtToken*, RtPointer*)) {
   const auto shadername = copyStringToken();
   auto sequence = nextInt();
 
@@ -1022,16 +1022,14 @@ RtVoid GMANRIBParse::parseLightRequest(std::string const& request,
   lightHandleMap[sequence] = handle;
 }
 
-RtVoid GMANRIBParse::parseLightSource() { parseLightRequest("LightSource", &GMANRenderMan::RiLightSourceV); }
+void GMANRIBParse::parseLightSource() { parseLightRequest("LightSource", &GMANRenderMan::RiLightSourceV); }
 
 // Addresses an area light through Illuminate <seq> exactly as any other
 // light: the same shader-name, sequence and parameter-list shape, filling
 // the same lightHandleMap.
-RtVoid GMANRIBParse::parseAreaLightSource() {
-  parseLightRequest("AreaLightSource", &GMANRenderMan::RiAreaLightSourceV);
-}
+void GMANRIBParse::parseAreaLightSource() { parseLightRequest("AreaLightSource", &GMANRenderMan::RiAreaLightSourceV); }
 
-RtVoid GMANRIBParse::parseSurface() {
+void GMANRIBParse::parseSurface() {
   const auto shadername = copyStringToken();
 
   auto [n, tokens, parms, counts] = parseParameterList("Surface");
@@ -1040,7 +1038,7 @@ RtVoid GMANRIBParse::parseSurface() {
   renderMan.RiSurfaceV(shadername.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseCoordinateSystem() {
+void GMANRIBParse::parseCoordinateSystem() {
 
   const auto name = copyStringToken();
 
@@ -1054,7 +1052,7 @@ void GMANRIBParse::parseCoordSysTransform() {
   renderMan.RiCoordSysTransform(name.c_str());
 }
 
-RtVoid GMANRIBParse::parseTransform() {
+void GMANRIBParse::parseTransform() {
   auto tokenVector = parseArray();
   if (tokenVector.size() != 16) {
     auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: Transform matrix must have 16 elements");
@@ -1072,7 +1070,7 @@ RtVoid GMANRIBParse::parseTransform() {
   renderMan.RiTransform(transform);
 }
 
-RtVoid GMANRIBParse::parseConcatTransform() {
+void GMANRIBParse::parseConcatTransform() {
   auto tokenVector = parseArray();
   if (tokenVector.size() != 16) {
     auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: ConcatTransform matrix must have 16 elements");
@@ -1090,7 +1088,7 @@ RtVoid GMANRIBParse::parseConcatTransform() {
   renderMan.RiConcatTransform(transform);
 }
 
-RtVoid GMANRIBParse::parseTranslate() {
+void GMANRIBParse::parseTranslate() {
   auto dx = nextFloat();
   auto dy = nextFloat();
   auto dz = nextFloat();
@@ -1098,7 +1096,7 @@ RtVoid GMANRIBParse::parseTranslate() {
   renderMan.RiTranslate(dx, dy, dz);
 }
 
-RtVoid GMANRIBParse::parseRotate() {
+void GMANRIBParse::parseRotate() {
   auto angle = nextFloat();
   auto dx = nextFloat();
   auto dy = nextFloat();
@@ -1107,7 +1105,7 @@ RtVoid GMANRIBParse::parseRotate() {
   renderMan.RiRotate(angle, dx, dy, dz);
 }
 
-RtVoid GMANRIBParse::parseScale() {
+void GMANRIBParse::parseScale() {
   auto sx = nextFloat();
   auto sy = nextFloat();
   auto sz = nextFloat();
@@ -1115,7 +1113,7 @@ RtVoid GMANRIBParse::parseScale() {
   renderMan.RiScale(sx, sy, sz);
 }
 
-RtVoid GMANRIBParse::parseSphere() {
+void GMANRIBParse::parseSphere() {
   auto radius = nextFloat();
   auto zmin = nextFloat();
   auto zmax = nextFloat();
@@ -1128,7 +1126,7 @@ RtVoid GMANRIBParse::parseSphere() {
   });
 }
 
-RtVoid GMANRIBParse::parseCone() {
+void GMANRIBParse::parseCone() {
   auto height = nextFloat();
   auto radius = nextFloat();
   auto thetamax = nextFloat();
@@ -1140,7 +1138,7 @@ RtVoid GMANRIBParse::parseCone() {
   });
 }
 
-RtVoid GMANRIBParse::parseCylinder() {
+void GMANRIBParse::parseCylinder() {
   auto radius = nextFloat();
   auto zmin = nextFloat();
   auto zmax = nextFloat();
@@ -1153,13 +1151,13 @@ RtVoid GMANRIBParse::parseCylinder() {
   });
 }
 
-RtVoid GMANRIBParse::parseSides() {
+void GMANRIBParse::parseSides() {
   auto sides = nextInt();
 
   renderMan.RiSides(sides);
 }
 
-RtVoid GMANRIBParse::parseHyperboloid() {
+void GMANRIBParse::parseHyperboloid() {
   RtPoint point1, point2;
   point1[0] = nextFloat();
   point1[1] = nextFloat();
@@ -1177,7 +1175,7 @@ RtVoid GMANRIBParse::parseHyperboloid() {
   });
 }
 
-RtVoid GMANRIBParse::parseParaboloid() {
+void GMANRIBParse::parseParaboloid() {
   auto rmax = nextFloat();
   auto zmin = nextFloat();
   auto zmax = nextFloat();
@@ -1190,7 +1188,7 @@ RtVoid GMANRIBParse::parseParaboloid() {
   });
 }
 
-RtVoid GMANRIBParse::parseTorus() {
+void GMANRIBParse::parseTorus() {
   auto majorradius = nextFloat();
   auto minorradius = nextFloat();
   auto phimin = nextFloat();
@@ -1204,7 +1202,7 @@ RtVoid GMANRIBParse::parseTorus() {
   });
 }
 
-RtVoid GMANRIBParse::parseDisk() {
+void GMANRIBParse::parseDisk() {
   auto height = nextFloat();
   auto radius = nextFloat();
   auto thetamax = nextFloat();
@@ -1216,7 +1214,7 @@ RtVoid GMANRIBParse::parseDisk() {
   });
 }
 
-RtVoid GMANRIBParse::parsePolygon() {
+void GMANRIBParse::parsePolygon() {
 
   auto [n, tokens, parms, counts] = parseParameterList("Polygon");
 
@@ -1247,7 +1245,7 @@ RtVoid GMANRIBParse::parsePolygon() {
   });
 }
 
-RtVoid GMANRIBParse::parseGeneralPolygon() {
+void GMANRIBParse::parseGeneralPolygon() {
 
   auto nvertsVector = parseArray();
   auto nverts = nvertsVector.toRtIntVector();
@@ -1261,7 +1259,7 @@ RtVoid GMANRIBParse::parseGeneralPolygon() {
   });
 }
 
-RtVoid GMANRIBParse::parsePoints() {
+void GMANRIBParse::parsePoints() {
 
   auto [n, tokens, parms, counts] = parseParameterList("Points");
 
@@ -1289,7 +1287,7 @@ RtVoid GMANRIBParse::parsePoints() {
   renderMan.RiPointsV(npoints, n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parsePointsPolygons() {
+void GMANRIBParse::parsePointsPolygons() {
 
   auto nvertsVector = parseArray();
   auto nverts = nvertsVector.toRtIntVector();
@@ -1322,7 +1320,7 @@ RtVoid GMANRIBParse::parsePointsPolygons() {
   });
 }
 
-RtVoid GMANRIBParse::parsePointsGeneralPolygons() {
+void GMANRIBParse::parsePointsGeneralPolygons() {
 
   auto nloopsVector = parseArray();
   auto nloops = nloopsVector.toRtIntVector();
@@ -1367,7 +1365,7 @@ RtVoid GMANRIBParse::parsePointsGeneralPolygons() {
   });
 }
 
-RtVoid GMANRIBParse::parsePatch() {
+void GMANRIBParse::parsePatch() {
 
   const auto type = copyStringToken();
 
@@ -1378,7 +1376,7 @@ RtVoid GMANRIBParse::parsePatch() {
   });
 }
 
-RtVoid GMANRIBParse::parseNuPatch() {
+void GMANRIBParse::parseNuPatch() {
 
   auto nu = nextInt();
   auto uorder = nextInt();
@@ -1418,7 +1416,7 @@ RtVoid GMANRIBParse::parseNuPatch() {
   });
 }
 
-RtVoid GMANRIBParse::parsePatchMesh() {
+void GMANRIBParse::parsePatchMesh() {
 
   const auto type = copyStringToken();
   auto nu = nextInt();
@@ -1433,7 +1431,7 @@ RtVoid GMANRIBParse::parsePatchMesh() {
   });
 }
 
-RtVoid GMANRIBParse::parseTextureCoordinates() {
+void GMANRIBParse::parseTextureCoordinates() {
   auto s1 = nextFloat();
   auto t1 = nextFloat();
   auto s2 = nextFloat();
@@ -1446,7 +1444,7 @@ RtVoid GMANRIBParse::parseTextureCoordinates() {
   renderMan.RiTextureCoordinates(s1, t1, s2, t2, s3, t3, s4, t4);
 }
 
-RtVoid GMANRIBParse::parseReadArchive() {
+void GMANRIBParse::parseReadArchive() {
 
   const auto requested = copyStringToken();
 
@@ -1513,7 +1511,7 @@ RtVoid GMANRIBParse::parseReadArchive() {
   tokenizer.resumeAtLine(savedLine);
 }
 
-RtVoid GMANRIBParse::parseMotionBegin() {
+void GMANRIBParse::parseMotionBegin() {
   auto tokenVector = parseArray();
 
   auto n = static_cast<int>(tokenVector.size());
@@ -1522,9 +1520,9 @@ RtVoid GMANRIBParse::parseMotionBegin() {
   renderMan.RiMotionBeginV(n, times.data());
 }
 
-RtVoid GMANRIBParse::parseMotionEnd() { renderMan.RiMotionEnd(); }
+void GMANRIBParse::parseMotionEnd() { renderMan.RiMotionEnd(); }
 
-RtVoid GMANRIBParse::parseObjectBegin() {
+void GMANRIBParse::parseObjectBegin() {
 
   auto sequence = nextInt();
 
@@ -1532,9 +1530,9 @@ RtVoid GMANRIBParse::parseObjectBegin() {
   objectHandleMap[sequence] = handle;
 }
 
-RtVoid GMANRIBParse::parseObjectEnd() { renderMan.RiObjectEnd(); }
+void GMANRIBParse::parseObjectEnd() { renderMan.RiObjectEnd(); }
 
-RtVoid GMANRIBParse::parseObjectInstance() {
+void GMANRIBParse::parseObjectInstance() {
 
   auto sequence = nextInt();
 
@@ -1543,7 +1541,7 @@ RtVoid GMANRIBParse::parseObjectInstance() {
   renderMan.RiObjectInstance(handle);
 }
 
-RtVoid GMANRIBParse::parseBasis() {
+void GMANRIBParse::parseBasis() {
 
   RtBasis ubasis;
   RtBasis vbasis;
@@ -1599,7 +1597,7 @@ RtVoid GMANRIBParse::parseBasis() {
   renderMan.RiBasis(ubasis, ustep, vbasis, vstep);
 }
 
-RtVoid GMANRIBParse::parseAtmosphere() {
+void GMANRIBParse::parseAtmosphere() {
 
   const auto name = copyStringToken();
 
@@ -1608,7 +1606,7 @@ RtVoid GMANRIBParse::parseAtmosphere() {
   renderMan.RiAtmosphereV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseDisplacement() {
+void GMANRIBParse::parseDisplacement() {
 
   const auto name = copyStringToken();
 
@@ -1617,7 +1615,7 @@ RtVoid GMANRIBParse::parseDisplacement() {
   renderMan.RiDisplacementV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseImager() {
+void GMANRIBParse::parseImager() {
 
   const auto name = copyStringToken();
 
@@ -1626,7 +1624,7 @@ RtVoid GMANRIBParse::parseImager() {
   renderMan.RiImagerV(name.c_str(), n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseIlluminate() {
+void GMANRIBParse::parseIlluminate() {
 
   auto sequence = nextInt();
   auto onoff = nextInt();
@@ -1641,7 +1639,7 @@ RtVoid GMANRIBParse::parseIlluminate() {
 // calls into renderMan, since rendering these is not implemented.
 // **************************************************************
 
-RtVoid GMANRIBParse::parseCurves() {
+void GMANRIBParse::parseCurves() {
   // Curves type ncurves[] wrap paramlist
   (void)copyStringToken(); // type
   auto ncurves = parseArray();
@@ -1650,7 +1648,7 @@ RtVoid GMANRIBParse::parseCurves() {
   parseParameterList("Curves");
 }
 
-RtVoid GMANRIBParse::parseBlobby() {
+void GMANRIBParse::parseBlobby() {
   // Blobby nleaf code[] float[] str[] paramlist
   nextInt(); // nleaf
   auto code = parseArray();
@@ -1660,7 +1658,7 @@ RtVoid GMANRIBParse::parseBlobby() {
   parseParameterList("Blobby");
 }
 
-RtVoid GMANRIBParse::parseSubdivisionMesh() {
+void GMANRIBParse::parseSubdivisionMesh() {
   // SubdivisionMesh scheme nvertices[] vertices[] tags[] nargs[] intargs[] floatargs[] paramlist
   (void)copyStringToken(); // scheme
   auto nvertices = parseArray();
@@ -1673,28 +1671,28 @@ RtVoid GMANRIBParse::parseSubdivisionMesh() {
   parseParameterList("SubdivisionMesh");
 }
 
-RtVoid GMANRIBParse::parseProcedural() {
+void GMANRIBParse::parseProcedural() {
   // Procedural procname procargs[] bound[6] -- no trailing paramlist
   (void)copyStringToken(); // procname
   auto procargs = parseArray();
   auto bound = parseArray();
 }
 
-RtVoid GMANRIBParse::parseSolidBegin() {
+void GMANRIBParse::parseSolidBegin() {
   // SolidBegin "type"
   (void)copyStringToken(); // type
 }
 
-RtVoid GMANRIBParse::parseSolidEnd() {
+void GMANRIBParse::parseSolidEnd() {
   // SolidEnd -- no arguments
 }
 
-RtVoid GMANRIBParse::parseDetail() {
+void GMANRIBParse::parseDetail() {
   // Detail [bound(6 floats)]
   auto bound = parseArray();
 }
 
-RtVoid GMANRIBParse::parseDetailRange() {
+void GMANRIBParse::parseDetailRange() {
   // DetailRange minvis lowtran uptran maxvis
   nextFloat();
   nextFloat();
@@ -1702,24 +1700,24 @@ RtVoid GMANRIBParse::parseDetailRange() {
   nextFloat();
 }
 
-RtVoid GMANRIBParse::parseRelativeDetail() {
+void GMANRIBParse::parseRelativeDetail() {
   // RelativeDetail relativedetail
   nextFloat();
 }
 
-RtVoid GMANRIBParse::parseSkew() {
+void GMANRIBParse::parseSkew() {
   // Skew angle dx1 dy1 dz1 dx2 dy2 dz2
   for (auto i = 0; i < 7; i++) {
     nextFloat();
   }
 }
 
-RtVoid GMANRIBParse::parseMatte() {
+void GMANRIBParse::parseMatte() {
   // Matte onoff
   nextInt();
 }
 
-RtVoid GMANRIBParse::parseTrimCurve() {
+void GMANRIBParse::parseTrimCurve() {
   // TrimCurve nloops ncurves[] order[] knot[] min[] max[] n[] u[] v[] w[]
   nextInt(); // nloops
   auto ncurves = parseArray();
@@ -1733,18 +1731,18 @@ RtVoid GMANRIBParse::parseTrimCurve() {
   auto w = parseArray();
 }
 
-RtVoid GMANRIBParse::parseErrorHandler() {
+void GMANRIBParse::parseErrorHandler() {
   // ErrorHandler "handler"
   (void)copyStringToken(); // handler
 }
 
-RtVoid GMANRIBParse::parseArchiveRecord() {
+void GMANRIBParse::parseArchiveRecord() {
   // ArchiveRecord "type" "text"
   (void)copyStringToken(); // type
   (void)copyStringToken(); // text
 }
 
-RtVoid GMANRIBParse::parseMakeTexture() {
+void GMANRIBParse::parseMakeTexture() {
   // MakeTexture picture texture swrap twrap filter swidth twidth paramlist
   const auto picture = copyStringToken();
   const auto texture = copyStringToken();
@@ -1769,7 +1767,7 @@ RtVoid GMANRIBParse::parseMakeTexture() {
                            twrap.c_str(), filterfunc, swidth, twidth, n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseMakeBump() {
+void GMANRIBParse::parseMakeBump() {
   // Same grammar as MakeTexture.
   (void)copyStringToken(); // picture
   (void)copyStringToken(); // texture
@@ -1782,7 +1780,7 @@ RtVoid GMANRIBParse::parseMakeBump() {
   parseParameterList("MakeBump");
 }
 
-RtVoid GMANRIBParse::parseMakeLatLongEnvironment() {
+void GMANRIBParse::parseMakeLatLongEnvironment() {
   // MakeLatLongEnvironment picture texture filter swidth twidth paramlist
   const auto picture = copyStringToken();
   const auto texture = copyStringToken();
@@ -1805,7 +1803,7 @@ RtVoid GMANRIBParse::parseMakeLatLongEnvironment() {
                                       filterfunc, swidth, twidth, n, tokens, parms);
 }
 
-RtVoid GMANRIBParse::parseMakeCubeFaceEnvironment() {
+void GMANRIBParse::parseMakeCubeFaceEnvironment() {
   // MakeCubeFaceEnvironment px nx py ny pz nz texture fov filter swidth twidth paramlist
   (void)copyStringToken(); // px
   (void)copyStringToken(); // nx
@@ -1822,7 +1820,7 @@ RtVoid GMANRIBParse::parseMakeCubeFaceEnvironment() {
   parseParameterList("MakeCubeFaceEnvironment");
 }
 
-RtVoid GMANRIBParse::parseMakeShadow() {
+void GMANRIBParse::parseMakeShadow() {
   // MakeShadow picture texture paramlist
   (void)copyStringToken(); // picture
   (void)copyStringToken(); // texture
@@ -1830,25 +1828,25 @@ RtVoid GMANRIBParse::parseMakeShadow() {
   parseParameterList("MakeShadow");
 }
 
-RtVoid GMANRIBParse::parseIfBegin() {
+void GMANRIBParse::parseIfBegin() {
   // IfBegin "expression"
   (void)copyStringToken(); // expression
 }
 
-RtVoid GMANRIBParse::parseElseIf() {
+void GMANRIBParse::parseElseIf() {
   // ElseIf "expression"
   (void)copyStringToken(); // expression
 }
 
-RtVoid GMANRIBParse::parseElse() {
+void GMANRIBParse::parseElse() {
   // Else -- no arguments
 }
 
-RtVoid GMANRIBParse::parseIfEnd() {
+void GMANRIBParse::parseIfEnd() {
   // IfEnd -- no arguments
 }
 
-RtVoid GMANRIBParse::parsePixelFilter() {
+void GMANRIBParse::parsePixelFilter() {
   // PixelFilter filterfunc xwidth ywidth -- filterfunc names one of the
   // built-in RtFilterFunc implementations.
   const auto name = copyStringToken();
@@ -1865,7 +1863,7 @@ RtVoid GMANRIBParse::parsePixelFilter() {
   renderMan.RiPixelFilter(filterfunc, xwidth, ywidth);
 }
 
-RtVoid GMANRIBParse::skipUnknownRequest(const std::string& name) {
+void GMANRIBParse::skipUnknownRequest(const std::string& name) {
   if (skippedRequests.insert(name).second) {
     warning("RIB: skipping unrecognized request \"{}\"", name.c_str());
   }
@@ -2057,7 +2055,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   return {n, storedTokens.data(), storedParms.data(), storedCounts.data()};
 }
 
-RtVoid GMANRIBParse::freePendingParams() {
+void GMANRIBParse::freePendingParams() {
   pendingParamKeys.clear();
   pendingParamValues.clear();
   pendingTokenArrays.clear();

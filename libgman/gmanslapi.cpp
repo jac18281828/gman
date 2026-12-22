@@ -68,7 +68,7 @@ GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, RtFloat eta) {
 
 // GMANFresnel's eta is RSL's n1/n2, the incident index over the transmitted,
 // the ratio dielectricFresnel's Snell step takes from its two indices.
-RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) {
+void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) {
   const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
   kr = fresnel.reflectance;
   kt = 1 - kr;
@@ -76,8 +76,8 @@ RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloa
 
 // As the four-argument overload, with r the reflected direction and t the
 // transmitted one: the zero vector under total internal reflection.
-RtVoid GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt, GMANVector& r,
-                   GMANVector& t) {
+void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt, GMANVector& r,
+                 GMANVector& t) {
   const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
   kr = fresnel.reflectance;
   kt = 1 - kr;

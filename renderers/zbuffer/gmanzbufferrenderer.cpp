@@ -678,8 +678,8 @@ std::vector<GMANSurface const*> surfacesOf(GMANWorld const& world) {
 
 } // namespace
 
-RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                                   const GMANOptions& options, const GMANAttributes& /*attributes*/) {
+void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+                                 const GMANOptions& options, const GMANAttributes& /*attributes*/) {
 
   info("Rendering with gmanzbuffer");
 
@@ -760,6 +760,6 @@ RtVoid GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
 // return its primitive factory
 GMANPrimitiveFactory* GMANZBufferRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }
 
-RtVoid GMANZBufferRenderer::setZBuffer(RtInt x, RtInt y, RtFloat val) { zbuffer[y * width + x] = val; }
+void GMANZBufferRenderer::setZBuffer(RtInt x, RtInt y, RtFloat val) { zbuffer[y * width + x] = val; }
 
 RtFloat GMANZBufferRenderer::getZBuffer(RtInt x, RtInt y) const { return zbuffer[y * width + x]; }

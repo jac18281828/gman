@@ -59,11 +59,11 @@ public:
 
   ~GMANLoadableRenderer(); // default destructor
 
-  RtVoid illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
-  RtVoid illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(RtInt /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
-  RtVoid solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(RtInt /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
 
   /*
    * Default rendering interface.
@@ -73,8 +73,8 @@ public:
    * by the viewing system, and uses this information to
    * produce a frame buffer with a representation of the environment.
    */
-  virtual RtVoid render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                        const GMANOptions& options, const GMANAttributes& attributes);
+  virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+                      const GMANOptions& options, const GMANAttributes& attributes);
 
   /*
    * Return the depth from the renderer.

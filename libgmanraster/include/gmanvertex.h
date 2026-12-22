@@ -29,7 +29,6 @@
 #include "gmandefaults.h"
 #include "gmanpoint.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 class GMANVertex {
 private:
@@ -44,15 +43,15 @@ private:
   GMANAlpha alpha = DefaultAlpha;
 
 public:
-  RtVoid setLocation(GMANPoint const& p) { location = p; }
+  void setLocation(GMANPoint const& p) { location = p; }
   GMANPoint const& getLocation() const { return location; }
 
-  RtVoid setColor(GMANColor const& c) { color = c; }
+  void setColor(GMANColor const& c) { color = c; }
   GMANColor const& getColor() const { return color; }
 
-  RtVoid setAlpha(GMANAlpha const& a) { alpha = a; }
+  void setAlpha(GMANAlpha const& a) { alpha = a; }
   GMANAlpha const& getAlpha() const { return alpha; }
 
-  RtVoid setNormal(GMANVector const& n) { normal = n; }
+  void setNormal(GMANVector const& n) { normal = n; }
   GMANVector const& getNormal() const { return normal; }
 };

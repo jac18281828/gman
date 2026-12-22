@@ -75,9 +75,9 @@ void checkSuppliedLength(std::string const& token, RtInt size, RtInt supplied, b
 // copy_integer/copy_string matches T. A failed allocation throws RIE_NOMEM
 // naming token and leaves block as it was.
 template <typename T, typename CopyFn>
-RtVoid GMANParameterList::appendEntry(std::vector<Entry>& block, GMANTokenId id, std::string name,
-                                      GMANTokenEntry::TokenClass storage, std::string const& token, std::size_t size,
-                                      CopyFn copy) {
+void GMANParameterList::appendEntry(std::vector<Entry>& block, GMANTokenId id, std::string name,
+                                    GMANTokenEntry::TokenClass storage, std::string const& token, std::size_t size,
+                                    CopyFn copy) {
   try {
     auto data = std::make_unique<T[]>(size);
     copy(data.get());
@@ -190,15 +190,15 @@ std::optional<GMANTokenEntry::TokenClass> GMANParameterList::storageClass(std::s
   return std::nullopt;
 }
 
-RtVoid GMANParameterList::copy_float(RtInt n, RtFloat* source, RtFloat* dest) {
+void GMANParameterList::copy_float(RtInt n, RtFloat* source, RtFloat* dest) {
   for (RtInt i = 0; i < n; i++)
     dest[i] = source[i];
 }
-RtVoid GMANParameterList::copy_integer(RtInt n, RtInt* source, RtInt* dest) {
+void GMANParameterList::copy_integer(RtInt n, RtInt* source, RtInt* dest) {
   for (RtInt i = 0; i < n; i++)
     dest[i] = source[i];
 }
-RtVoid GMANParameterList::copy_string(RtInt n, char** source, std::string* dest) {
+void GMANParameterList::copy_string(RtInt n, char** source, std::string* dest) {
   for (RtInt i = 0; i < n; i++)
     dest[i] = std::string(source[i]);
 }

@@ -51,8 +51,8 @@ RtVoid RiProcDynamicLoad(RtPointer /*data*/, RtFloat /*detail*/) {}
 // *********************************************************************
 // ******* ******* ******* STEPS STACK FUNCTIONS ******* ******* *******
 // *********************************************************************
-RtVoid GMANRenderMan::push() { steps.push(steps.top()); }
-RtVoid GMANRenderMan::pop() {
+void GMANRenderMan::push() { steps.push(steps.top()); }
+void GMANRenderMan::pop() {
   if (steps.size() == 0) {
     return;
   }
@@ -84,7 +84,7 @@ RtObjectHandle GMANRenderMan::ObjectBegin() {
 // ******************************************************************
 // ******* ******* ******* ADDITIONAL OPTIONS ******* ******* *******
 // ******************************************************************
-RtVoid GMANRenderMan::ColorSamples(RtInt n) { colorNComps = n; }
+void GMANRenderMan::ColorSamples(RtInt n) { colorNComps = n; }
 RtInt GMANRenderMan::colorSampleCount() const { return colorNComps; }
 
 // ******************************************************************
@@ -104,7 +104,7 @@ RtLightHandle GMANRenderMan::AreaLightSource() {
 // *******************************************************************
 // ******* ******* ******* GEOMETRY ATTRIBUTES ******* ******* *******
 // *******************************************************************
-RtVoid GMANRenderMan::Basis(RtInt ustep, RtInt vstep) {
+void GMANRenderMan::Basis(RtInt ustep, RtInt vstep) {
   steps.top().uStep = ustep;
   steps.top().vStep = vstep;
 }

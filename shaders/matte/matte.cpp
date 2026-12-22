@@ -55,7 +55,7 @@ public:
   explicit matte(GMANParameterList const& parameters)
       : ka(getFloatParam(parameters, RI_KA, 1.0)), kd(getFloatParam(parameters, RI_KD, 1.0)) {}
 
-  RtVoid illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
+  void illuminance(RtInt i, GMANVector L, GMANColor Cl, GMANColor Ol);
 
   /*
    * Output of a surface shader
@@ -70,7 +70,7 @@ private:
   RtFloat const kd;
 };
 
-RtVoid matte::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
+void matte::illuminance(RtInt /*i*/, GMANVector /*L*/, GMANColor /*Cl*/, GMANColor /*Ol*/) {
   // Unused: computeCi below sums lights itself via env.ambient()/
   // diffuse(), the C++-shader equivalent of an SL illuminance() loop.
 }

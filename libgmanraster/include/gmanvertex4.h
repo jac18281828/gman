@@ -43,14 +43,14 @@ public:
 
   GMANVector4 const& getCoord() const { return coord; }
 
-  RtVoid set(const GMANPoint& p, const GMANColor& c, const GMANAlpha& a, const RtMatrix& ptm) {
+  void set(const GMANPoint& p, const GMANColor& c, const GMANAlpha& a, const RtMatrix& ptm) {
     coord = GMANVector4::projTransform(p, ptm);
 
     color = c;
     alpha = a;
   }
 
-  RtVoid set(const GMANVector4& v, const GMANColor& c, const GMANAlpha& a) {
+  void set(const GMANVector4& v, const GMANColor& c, const GMANAlpha& a) {
     coord = v;
     color = c;
     alpha = a;

@@ -52,8 +52,8 @@ public:
   int maxBitsPerSample() const override;
 
 protected:
-  RtVoid writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                    RtFloat gamma) override;
+  void writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
+                  RtFloat gamma) override;
 
 private:
   int compressionLevel;

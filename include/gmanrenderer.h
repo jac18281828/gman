@@ -57,11 +57,11 @@ public:
   GMANRenderer();          // default constructor
   virtual ~GMANRenderer(); // default destructor
 
-  virtual RtVoid illuminance(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminance(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
 
-  virtual RtVoid illuminate(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminate(RtInt i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
 
-  virtual RtVoid solar(RtInt i, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void solar(RtInt i, GMANVector const& axis, RtFloat angle) = 0;
 
   /**
    * To support output of depth all renderers must
@@ -81,8 +81,8 @@ public:
    * produce a frame buffer with a representation of the environment.
    * The world is borrowed for the call and never modified.
    */
-  virtual RtVoid render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
-                        const GMANOptions& options, const GMANAttributes& attributes) = 0;
+  virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
+                      const GMANOptions& options, const GMANAttributes& attributes) = 0;
 
   /*
    * Each renderer provides its own primitive factory.

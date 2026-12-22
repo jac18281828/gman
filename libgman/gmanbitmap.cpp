@@ -51,7 +51,7 @@ GMANBitmap::GMANBitmap(int width, int height, const GMANColor& bgcolor = Default
 // default destructor
 GMANBitmap::~GMANBitmap() = default;
 
-RtVoid GMANBitmap::set(int width, int height, const GMANColor& bgcolor) {
+void GMANBitmap::set(int width, int height, const GMANColor& bgcolor) {
   if (width < 0 || height < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR, "GMANBitmap: width and height must not be negative");
   }
@@ -73,22 +73,22 @@ RtVoid GMANBitmap::set(int width, int height, const GMANColor& bgcolor) {
 // copy operation
 GMANBitmap& GMANBitmap::operator=(GMANBitmap const& amap) = default;
 
-RtVoid GMANBitmap::freeMemory() {
+void GMANBitmap::freeMemory() {
   pixels.clear();
   pixels.shrink_to_fit();
   alphas.clear();
   alphas.shrink_to_fit();
 }
 
-RtVoid GMANBitmap::allocMemory() {
+void GMANBitmap::allocMemory() {
   const int pixelsNeeded = xres * yres;
   pixels.assign((std::size_t)pixelsNeeded, GMANColor());
   alphas.assign((std::size_t)pixelsNeeded, GMANAlpha());
 }
 
-RtVoid GMANBitmap::erase() { fill(background); }
+void GMANBitmap::erase() { fill(background); }
 
-RtVoid GMANBitmap::fill(const GMANColor& fillColor) {
+void GMANBitmap::fill(const GMANColor& fillColor) {
   for (int x = 0; x < xres; x++) {
     for (int y = 0; y < yres; y++) {
       setPixel(x, y, fillColor);

@@ -84,7 +84,7 @@ public:
   GMANSurface* getParent() const { return parentSurf; };
 
   // set color
-  RtVoid setColor(const GMANColor& c) { color = c; };
+  void setColor(const GMANColor& c) { color = c; };
   // get color
   const GMANColor& getColor() const { return color; };
   // get normal
@@ -93,13 +93,13 @@ public:
   const GMANVertex* getVertex(int n) const { return vertices[n]; };
 
   // RiSides/RiOrientation captured at tessellation time
-  RtVoid setSides(RtInt s) { sides = s; };
+  void setSides(RtInt s) { sides = s; };
   RtInt getSides() const { return sides; };
-  RtVoid setOrientation(RtToken o) { orientation = o; };
+  void setOrientation(RtToken o) { orientation = o; };
   RtToken getOrientation() const { return orientation; };
 
-  RtVoid calcArea();
-  RtVoid calcNormal();
+  void calcArea();
+  void calcNormal();
 };
 
 namespace gman {

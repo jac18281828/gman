@@ -77,7 +77,7 @@ public:
   gman::Owned<GMANPrimitive> clone() const override;
 
   GMANObject* getNext() { return next; };
-  RtVoid setNext(GMANObject* o) { next = o; };
+  void setNext(GMANObject* o) { next = o; };
 
   // The bodies, in the order added; the object owns each.
   auto bodies() const {

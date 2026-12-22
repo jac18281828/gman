@@ -42,6 +42,6 @@ GMANLightSourceShader::GMANLightSourceShader() : GMANShader() {};
 GMANLightSourceShader::~GMANLightSourceShader() = default;
 
 // execute corresponding illuminate and solar statement
-RtVoid GMANLightSourceShader::illuminate(RtInt i, GMANVector L) { istmt[i](L); }
+void GMANLightSourceShader::illuminate(RtInt i, GMANVector L) { istmt[i](L); }
 
-RtVoid GMANLightSourceShader::solar(RtInt i, GMANVector L) { solstmt[i](L); }
+void GMANLightSourceShader::solar(RtInt i, GMANVector L) { solstmt[i](L); }

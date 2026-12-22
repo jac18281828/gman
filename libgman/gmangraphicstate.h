@@ -176,11 +176,11 @@ private:
   AttributesStack attributesStack;
   TransformStack transformStack;
 
-  RtVoid push(CurrentState st);
-  RtVoid pop();
-  RtVoid overlap(CurrentState mode, CurrentState current);
-  RtVoid error(const char* message);
-  RtVoid allowed(RtInt mode);
+  void push(CurrentState st);
+  void pop();
+  void overlap(CurrentState mode, CurrentState current);
+  void error(const char* message);
+  void allowed(RtInt mode);
 
 public:
   GMANGraphicState();
@@ -190,9 +190,9 @@ public:
   GMANAttributes& getAttributes();
   const GMANTransform& getTransform() const;
 
-  RtVoid enterMode(CurrentState m);
-  RtVoid enterMotion(RtInt n, RtFloat* s);
-  RtVoid leaveMode(CurrentState m);
+  void enterMode(CurrentState m);
+  void enterMotion(RtInt n, RtFloat* s);
+  void leaveMode(CurrentState m);
 
   // Returns whether the request may run. Issued outside the blocks it is legal
   // in, it reports RIE_ILLSTATE at RIE_WARNING through GMANHandleError, changes
@@ -204,6 +204,6 @@ public:
   bool sameTransform();
 
   /* Motion block */
-  RtVoid setTransform(GMANMatrix4& m);
-  RtVoid buildTransform(GMANMatrix4 const& m);
+  void setTransform(GMANMatrix4& m);
+  void buildTransform(GMANMatrix4 const& m);
 };

@@ -37,7 +37,7 @@ namespace {
 RtInt lastCode = 0;
 std::string lastMessage;
 
-RtVoid recordingErrorHandler(RtInt code, RtInt, char const* message) {
+void recordingErrorHandler(RtInt code, RtInt, char const* message) {
   lastCode = code;
   lastMessage = message;
 }

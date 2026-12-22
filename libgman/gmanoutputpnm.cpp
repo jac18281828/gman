@@ -73,8 +73,8 @@ int OutputPNM::maxBitsPerSample() const { return 16; }
 // greymap for coverage alone and P6 for colour. PNM holds no alpha, so colour
 // with coverage writes the colour and names the loss. A sample takes two bytes,
 // most significant first, when maxval exceeds 255 and one byte otherwise.
-RtVoid OutputPNM::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
-                             int /*bitsPerSample*/, RtFloat /*gamma*/) {
+void OutputPNM::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
+                           int /*bitsPerSample*/, RtFloat /*gamma*/) {
   const auto channels = displayChannels(mode);
   const auto components = std::min<std::size_t>(channels.count, 3);
   if (channels.count == 4) {

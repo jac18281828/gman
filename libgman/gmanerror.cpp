@@ -68,7 +68,7 @@ SourceLocation const& publishedLocation() { return publishedAt; }
 
 } // namespace gman
 
-static RtVoid print(RtInt code, RtInt severity, const char* msg) {
+static void print(RtInt code, RtInt severity, const char* msg) {
   std::string cd;
   std::string sev;
 
@@ -213,10 +213,10 @@ GMANError::GMANError(RtInt cd, RtInt sev, const char* msg) {
   message = std::string(msg);
 }
 
-RtVoid GMANError::set(RtInt cd, RtInt sev, const char* msg) {
+void GMANError::set(RtInt cd, RtInt sev, const char* msg) {
   code = cd;
   severity = sev;
   message = std::string(msg);
 }
 
-RtVoid GMANHandleError(GMANError& r) { (*GMANErrorHandler)(r.getCode(), r.getSeverity(), r.getMessage()); }
+void GMANHandleError(GMANError& r) { (*GMANErrorHandler)(r.getCode(), r.getSeverity(), r.getMessage()); }
