@@ -2680,10 +2680,6 @@ foreach(GMAN_ZBUFFERBANDS_FIXTURE batches cards magnified cover clipped)
     LABELS integration)
 endforeach()
 
-# A triangle that overruns the frame's top and bottom dices into facets the frame clips, and samples on edges those
-# facets share read two layers where the oracle expects one. The pin stays until a fix makes the check pass.
-set_tests_properties(zbufferbands_clipped PROPERTIES WILL_FAIL TRUE)
-
 # A normal map's light fades to zero at the smooth terminator under both renderers, and the lit face keeps its light.
 add_executable(gman_bumpterminator bumpterminator_test.cpp)
 target_link_libraries(gman_bumpterminator PRIVATE gman TIFF::TIFF)

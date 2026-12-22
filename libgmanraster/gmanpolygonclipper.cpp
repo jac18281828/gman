@@ -31,6 +31,7 @@
 #include "gmanoptions.h"
 #include "gmanoutputpolygon.h"
 #include "gmanpolygonclipper.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "gmanvertex.h"
@@ -122,19 +123,24 @@ unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
 }
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
-  // Both projections clip against RiScreenWindow: the same window
-  // GMANViewingSystem::screenToRaster maps to the raster, so the bound
-  // that discards geometry here and the bound that lays out pixels there
-  // agree by construction. A window wider than the canonical +-1 square
-  // must show more of the projected scene, not less.
+  // Both projections clip against RiScreenWindow, the window
+  // GMANViewingSystem::screenToRaster maps to the raster, grown by one pixel
+  // of the full Format on every side: a crossing lies a whole pixel from the
+  // frame, and rounding does not carry it in. A window wider than the
+  // canonical +-1 square must show more of the projected scene, not less.
   auto const& sw = vs->getScreenWindow();
-  const auto leftPlane = GMANVector4(1.0, 0.0, 0.0, -sw.left);
+  auto left = gman::Real{-1};
+  auto top = gman::Real{-1};
+  vs->rasterToScreen(left, top);
+  const auto right = sw.right + (sw.left - left);
+  const auto bottom = sw.bottom - (top - sw.top);
+  const auto leftPlane = GMANVector4(1.0, 0.0, 0.0, -left);
   clipper[GMANLEFT].setNormal(gman::normalized(leftPlane).value_or(leftPlane));
-  const auto rightPlane = GMANVector4(-1.0, 0.0, 0.0, sw.right);
+  const auto rightPlane = GMANVector4(-1.0, 0.0, 0.0, right);
   clipper[GMANRIGHT].setNormal(gman::normalized(rightPlane).value_or(rightPlane));
-  const auto topPlane = GMANVector4(0.0, -1.0, 0.0, sw.top);
+  const auto topPlane = GMANVector4(0.0, -1.0, 0.0, top);
   clipper[GMANTOP].setNormal(gman::normalized(topPlane).value_or(topPlane));
-  const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -sw.bottom);
+  const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -bottom);
   clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
 
   setYonPlane(clipper[GMANBACK], vs->hasFarPlane());

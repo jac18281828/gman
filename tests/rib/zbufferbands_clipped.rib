@@ -1,9 +1,8 @@
 ## The triangle of `zbufferbands_magnified.rib` extended past the frame's top and bottom: raster vertices (106.875,
 ## -816.732), (31.245, 1016.732) and (111.459, 1016.732), under the same frame, one sample per pixel. It dices into
-## facets that the frame's top and bottom clip. Every pixel at least 3 pixels inside the silhouette should read one
-## layer, alpha 127, and every pixel at least 3 pixels outside the background, alpha 0; samples on edges that diced
-## facets share and the frame clips read two layers. Registered in `tests/zbufferbands_test.cpp`, as a known defect.
-## Not third-party.
+## facets that the frame's top and bottom clip. Every pixel at least 3 pixels inside the silhouette reads one layer,
+## alpha 127, and every pixel at least 3 pixels outside the background, alpha 0. Registered in
+## `tests/zbufferbands_test.cpp`. Not third-party.
 Display "zbufferbands_clipped.tif" "file" "rgba"
 Format 200 200 1
 PixelSamples 1 1

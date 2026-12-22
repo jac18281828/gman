@@ -23,15 +23,18 @@
  * and alpha interpolated at the crossing: the end vertices' values weighted
  * by the crossing's fraction t along the edge.
  *
- * Under fov=90 the LEFT plane's boundary at z=5 is x=-5. A quad spans
- * x=-7 (colour 0, alpha 0.2) to x=-4 (colour 1, alpha 0.8), so each edge
- * crosses at t = (-5 - -7) / (-4 - -7) = 2/3 and the two clip vertices
- * read colour 0 + (1 - 0) * 2/3 = 2/3 and alpha 0.2 + (0.8 - 0.2) * 2/3 =
- * 0.6. A weight that is the edge's end alpha instead gives colour 0.8 and
- * alpha 0.68.
+ * The side planes stand one pixel outside the frame. The camera has 100
+ * pixels over a window of width 2, so they stand at 1.02 and, under fov=90,
+ * the LEFT plane's boundary at z=5 is x=-5.1. A quad spans x=-7 (colour 0,
+ * alpha 0.2) to x=-4 (colour 1, alpha 0.8), so each edge crosses at
+ * t = (-5.1 - -7) / (-4 - -7) = 1.9/3 and the two clip vertices read colour
+ * 0 + (1 - 0) * 1.9/3 = 1.9/3 and alpha 0.2 + (0.8 - 0.2) * 1.9/3 = 0.58. A
+ * weight that is the outside end's alpha instead gives colour 0.8 and alpha
+ * 0.68.
  *
  * Revert check: restore GMANClipEdge::intersect's colour and alpha weights
- * to e.getAlpha() and the clip-vertex colour and alpha assertions go red.
+ * to outside.getAlpha() and the clip-vertex colour and alpha assertions go
+ * red.
  *
  * A default-constructed GMANVertex holds location and normal (0, 0, 0), colour
  * DefaultBGColor and alpha DefaultAlpha. Alpha must default
@@ -47,7 +50,7 @@
  * each with its own colour, alpha and projection. A quad wholly beyond any
  * one of the six planes keeps no vertex. A quad larger than the window has
  * each corner outside two planes and no plane holding all four outside, so
- * it clips to the window's four corners.
+ * it clips to the four corners of the window grown by one pixel.
  *
  * Revert check: emit an inside quad's corners in another order and the
  * inside assertions go red; drop a quad when each corner fails some plane,
@@ -75,6 +78,7 @@
 namespace {
 
 constexpr RtFloat tolerance = 1e-3;
+constexpr RtFloat sideBound = 1.02;
 
 bool near(RtFloat a, RtFloat b) { return std::fabs(a - b) <= tolerance; }
 
@@ -144,10 +148,11 @@ void testClipVertexInterpolation() {
   auto inside = 0;
   for (auto i = 0; i < n; ++i) {
     const auto x = out.getVertexPosn(i).getX();
-    if (near(x, -1.0)) {
+    if (near(x, -sideBound)) {
       ++onPlane;
-      check(channelIs(out.getVertexColor(i), 2.0 / 3.0), "clip: a clip vertex reads the colour interpolated at t=2/3");
-      check(channelIs(out.getVertexAlpha(i), 0.6), "clip: a clip vertex reads the alpha interpolated at t=2/3");
+      check(channelIs(out.getVertexColor(i), 1.9 / 3.0),
+            "clip: a clip vertex reads the colour interpolated at t=1.9/3");
+      check(channelIs(out.getVertexAlpha(i), 0.58), "clip: a clip vertex reads the alpha interpolated at t=1.9/3");
     } else {
       ++inside;
       check(near(x, -0.8), "clip: the inside vertex at x=-4 projects to NDC x=-0.8");
@@ -237,12 +242,13 @@ void testFaceCoveringTheWindow() {
   auto quadrants = 0U;
   for (auto i = 0; i < n; ++i) {
     auto const& posn = out.getVertexPosn(i);
-    if (near(std::fabs(posn.getX()), 1.0) && near(std::fabs(posn.getY()), 1.0)) {
+    if (near(std::fabs(posn.getX()), sideBound) && near(std::fabs(posn.getY()), sideBound)) {
       ++onCorner;
       quadrants |= 1U << ((posn.getX() > 0.0 ? 1U : 0U) + (posn.getY() > 0.0 ? 2U : 0U));
     }
   }
-  check(onCorner == 4 && quadrants == 0xFU, "clip: a quad larger than the window clips to the window's four corners");
+  check(onCorner == 4 && quadrants == 0xFU,
+        "clip: a quad larger than the window clips to the grown window's four corners");
 }
 
 } // namespace

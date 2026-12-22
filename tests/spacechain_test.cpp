@@ -179,13 +179,13 @@ void testClipperNearPlane() {
 }
 
 // ---- Step 4: the other five of the clipper's six planes ----
-// testClipperNearPlane above already covers FRONT. Under fov=90 (invT=1),
-// the frustum's side planes are exactly |x|<=z and |y|<=z; BACK is the far
-// plane, z=100. Each case here places two vertices outside a single plane
-// and two inside, at a z away from every other plane's own boundary, so
-// exactly one plane clips: a quad clipped this way always produces 4
-// output vertices (2 original + 2 new intersections), matching the near
-// plane test's own derivation.
+// testClipperNearPlane above already covers FRONT. Under fov=90 (invT=1)
+// and 100 pixels over a window of width 2, the side planes are |x|<=1.02z and
+// |y|<=1.02z; BACK is the far plane, z=100. Each case here places two vertices
+// outside a single plane and two inside, at a z away from every other plane's
+// own boundary, so exactly one plane clips: a quad clipped this way always
+// produces 4 output vertices (2 original + 2 new intersections), matching the
+// near plane test's own derivation.
 int clipQuad(const GMANPoint& p0, const GMANPoint& p1, const GMANPoint& p2, const GMANPoint& p3,
              gman::VSPerspective const& vs) {
   GMANVertex v0, v1, v2, v3;
@@ -205,23 +205,25 @@ void testClipperOtherFivePlanes() {
   GMANMatrix4 identity;
   auto vs = gman::VSPerspective(100, 100, sw, identity, 90.0, 1.0, 100.0);
 
-  // LEFT: boundary at x=-z=-5. Two vertices at x=-6 (outside), two at
-  // x=-4 (inside).
+  // LEFT: boundary at x=-1.02z=-5.1, one pixel outside the frame. Two
+  // vertices at x=-6 (outside), two at x=-4 (inside).
   auto nLeft = clipQuad(GMANPoint(-6.0, -0.1, 5.0), GMANPoint(-4.0, -0.1, 5.0), GMANPoint(-4.0, 0.1, 5.0),
                         GMANPoint(-6.0, 0.1, 5.0), vs);
   check(nLeft == 4, "clip: a quad straddling the LEFT plane keeps 4 vertices");
 
-  // RIGHT: boundary at x=+z=5. Two at x=6 (outside), two at x=4 (inside).
+  // RIGHT: boundary at x=+1.02z=5.1. Two at x=6 (outside), two at x=4
+  // (inside).
   auto nRight = clipQuad(GMANPoint(6.0, -0.1, 5.0), GMANPoint(4.0, -0.1, 5.0), GMANPoint(4.0, 0.1, 5.0),
                          GMANPoint(6.0, 0.1, 5.0), vs);
   check(nRight == 4, "clip: a quad straddling the RIGHT plane keeps 4 vertices");
 
-  // TOP: boundary at y=+z=5. Two at y=6 (outside), two at y=4 (inside).
+  // TOP: boundary at y=+1.02z=5.1. Two at y=6 (outside), two at y=4
+  // (inside).
   auto nTop = clipQuad(GMANPoint(-0.1, 6.0, 5.0), GMANPoint(0.1, 6.0, 5.0), GMANPoint(0.1, 4.0, 5.0),
                        GMANPoint(-0.1, 4.0, 5.0), vs);
   check(nTop == 4, "clip: a quad straddling the TOP plane keeps 4 vertices");
 
-  // BOTTOM: boundary at y=-z=-5. Two at y=-6 (outside), two at y=-4
+  // BOTTOM: boundary at y=-1.02z=-5.1. Two at y=-6 (outside), two at y=-4
   // (inside).
   auto nBottom = clipQuad(GMANPoint(-0.1, -6.0, 5.0), GMANPoint(0.1, -6.0, 5.0), GMANPoint(0.1, -4.0, 5.0),
                           GMANPoint(-0.1, -4.0, 5.0), vs);

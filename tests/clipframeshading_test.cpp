@@ -29,13 +29,13 @@
  * columns and 100 rows, so narrow pixel (x, y) is wide pixel (x + 160,
  * y + 100).
  *
- * The wall clips at narrow column 0 and at wide column 0, which is narrow
- * column -160. Over narrow columns 0-119 and rows 100-299 the wide frame's
- * pixels do not depend on a clip vertex's colour, so it is the reference.
- * A clip vertex coloured by its end vertex instead of by t lays wedges of
- * wrong colour along the narrow frame's edge and the frames part. Other
- * rows carry differences from other frame-edge clipping and stay outside
- * the region.
+ * The wall clips one column beyond each frame: at narrow column -1 and at
+ * wide column -1, which is narrow column -161. Over narrow columns 0-119 and
+ * rows 100-299 the wide frame's pixels do not depend on a clip vertex's
+ * colour, so it is the reference. A clip vertex coloured by its end vertex
+ * instead of by t lays wedges of wrong colour along the narrow frame's edge
+ * and the frames part. Other rows carry differences from other frame-edge
+ * clipping and stay outside the region.
  *
  * The tolerance sits between the largest difference at the fix (8, the
  * Gouraud residual of a clipped triangle against an unclipped one) and the

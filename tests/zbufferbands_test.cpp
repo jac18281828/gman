@@ -33,9 +33,8 @@
  *              one layer inside and nothing outside across every band.
  *   cover      a partly opaque surface over an opaque one, both overrunning a frame of 2 by 2 samples per pixel, reads
  *              one layer over the opaque colour at every pixel.
- *   clipped    the magnified triangle overrunning the top and bottom of the frame should read one layer at every
- *              pixel well inside it. Samples on edges that diced facets share and the frame clips read two layers, so
- *              this fixture is registered WILL_FAIL.
+ *   clipped    the magnified triangle overrunning the top and bottom of the frame, whose diced facets the frame
+ *              clips, reads one layer at every pixel well inside it and nothing outside.
  */
 
 #include <algorithm>

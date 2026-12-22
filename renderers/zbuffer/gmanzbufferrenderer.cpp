@@ -296,7 +296,7 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
   // itself is a separate concern, already handled per pixel further down
   // (scanEdge/drawEdgeList's own bounds checks) once the position
   // below has been translated into this buffer's local grid.
-  const auto rasterMargin = static_cast<gman::Real>(std::max(grid.fullResX, grid.fullResY));
+  const auto rasterMargin = static_cast<gman::Real>(std::max({grid.fullResX, grid.fullResY, 2}));
 
   for (auto i = 0; i < numVerts; i++) {
 
@@ -486,9 +486,8 @@ void drawEdgeList(int firstRow, int lastRow, EdgeInfo const* edges, int sampleWi
     // Gouraud shade scan line, one sample at a time
     for (auto x = sx; x <= ex; x++) {
 
-      // Polygons are clipped to the full frame, so a crop window leaves span
-      // columns on either side of the grid, and an edge on the right side of
-      // the frame falls in column sampleWidth, one past the last.
+      // Polygons are clipped one pixel outside the full frame, so span columns
+      // fall on either side of the grid, further under a crop window.
       if (x >= 0 && x < sampleWidth) {
 
         // Alpha is a coverage fraction, clamped to [0, 1]. Colour

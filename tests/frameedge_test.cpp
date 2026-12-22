@@ -30,6 +30,10 @@
  * Crop against frame: an opaque quad that ends 0.3 pixels left of a crop, a
  * sphere that the crop's left edge cuts and one that its top edge cuts each
  * give the pixels of the uncropped render within 2 of 255.
+ *
+ * A tiny frame: an opaque quad with corners at x and y of +-1000 covers a 1 by
+ * 1 frame whole, at 2 samples a pixel and under an orthographic camera, under
+ * each of 60 screen windows from the raw output of a fixed-seed std::mt19937.
  */
 
 #include <algorithm>
@@ -39,6 +43,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <random>
 #include <string>
 
 #include <tiffio.h>
@@ -54,6 +59,9 @@ constexpr int frameSize = 100;
 constexpr int channelTolerance = 2;
 constexpr PixelBlock crop = {30, 20, 50, 60};
 constexpr char const* orthographic = "Projection \"orthographic\"";
+constexpr int windows = 60;
+constexpr std::mt19937::result_type seed = 112;
+constexpr char const* coveringQuad = "Polygon \"P\" [-1000 -1000 0  1000 -1000 0  1000 1000 0  -1000 1000 0]\n";
 
 struct Outside {
   char const* projection;
@@ -152,6 +160,31 @@ void testCropAgainstFrame(std::string const& gman) {
   }
 }
 
+double draw(std::mt19937& engine, double low, double high) {
+  const auto unit = static_cast<double>(engine()) / (static_cast<double>(std::mt19937::max()) + 1.0);
+  return low + (high - low) * unit;
+}
+
+void testTinyFrame(std::string const& gman) {
+  auto engine = std::mt19937(seed);
+  auto uncovered = 0;
+  for (auto window = 0; window < windows; ++window) {
+    const auto left = draw(engine, -3.0, 1.0);
+    const auto bottom = draw(engine, -3.0, 1.0);
+    const auto width = draw(engine, 0.3, 3.0);
+    const auto height = draw(engine, 0.3, 3.0);
+    const auto view =
+        std::format("{}\nScreenWindow {} {} {} {}", orthographic, left, left + width, bottom, bottom + height);
+    const auto stem = std::format("tiny_{}", window);
+    const auto image = render(gman, stem, scene(stem, 1, 2, view, coveringQuad));
+    if (!image.ok || TIFFGetA(image.raster.front()) != 255) {
+      ++uncovered;
+    }
+  }
+  check(uncovered == 0, std::format("tiny: a quad covers a 1 by 1 frame under each of {} screen windows ({} do not)",
+                                    windows, uncovered));
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -162,6 +195,7 @@ int main(int argc, char* argv[]) {
   const auto gman = std::string(argv[1]);
   testOutsideTheFrame(gman);
   testCropAgainstFrame(gman);
+  testTinyFrame(gman);
 
   return checkSummary("frame edge holds");
 }
