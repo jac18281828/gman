@@ -1,9 +1,8 @@
 ## acnesphere_x1.rib's scene scaled x1000 -- radius,
 ## camera distance and Clipping all scale together, so this must render
 ## the same image as acnesphere_x1.rib once self-shadow acne is
-## scale-independent. This overrides AGENTS.md's default camera and
-## Clipping for this fixture, on r5b_quadrics.rib's own precedent. Not
-## third-party.
+## scale-independent. This overrides AGENTS.md's default camera for this
+## fixture, on r5b_quadrics.rib's own precedent. Not third-party.
 Display "acnesphere_x1000.tif" "file" "rgba"
 Format 100 100 1
 Projection "perspective" "fov" [45]

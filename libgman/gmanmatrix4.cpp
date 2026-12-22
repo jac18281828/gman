@@ -131,11 +131,12 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> con
 //
 // A far distance of kRiInfinity or more is no far plane. The perspective z row
 // is then (0, 0, 0, -near): clip z is -near and the depth z/w is -near/w, which
-// is -1 at the hither plane and strictly less for a nearer point. The finite
-// mapping's constant term 1 rounds away every depth at a small near distance.
-// The orthographic z row is (0, 0, 1, -(1 + near)): the depth is camera z less
-// a constant, which the hither plane takes to -1, and it exceeds w, so a
-// clipper that tests the far plane must drop it (GMANViewingSystem::hasFarPlane).
+// is -1 at the hither plane and, for a near distance above 0, strictly less for
+// a nearer point. The finite mapping's constant term 1 rounds away every depth
+// at a small near distance. The orthographic z row is (0, 0, 1, -(1 + near)):
+// the depth is camera z less a constant, which the hither plane takes to -1,
+// and it exceeds w, so a clipper that tests the far plane must drop it
+// (GMANViewingSystem::hasFarPlane).
 template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {
   const auto invT = T(1.0 / tan((fov / 2) * DEGTORAD));
   if (farDist >= kRiInfinity<T>) {

@@ -138,12 +138,13 @@ void compare(std::string const& gman, Projection const& projection, Scene const&
   auto differing = 0;
   for (auto y = std::uint32_t{0}; y < finiteImage.height; ++y) {
     for (auto x = std::uint32_t{0}; x < finiteImage.width; ++x) {
-      const auto pixel = finiteImage.at(x, y);
-      if (TIFFGetA(pixel) == 0) {
+      const auto finitePixel = finiteImage.at(x, y);
+      const auto defaultPixel = defaultImage.at(x, y);
+      if (TIFFGetA(finitePixel) == 0 && TIFFGetA(defaultPixel) == 0) {
         continue;
       }
       ++covered;
-      if (channelDifference(pixel, defaultImage.at(x, y)) > channelTolerance) {
+      if (channelDifference(finitePixel, defaultPixel) > channelTolerance) {
         ++differing;
       }
     }
@@ -162,7 +163,7 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
+  const auto gman = std::string(argv[1]);
   const auto projections = std::vector<Projection>{{"perspective", "Projection \"perspective\" \"fov\" [30]"},
                                                    {"orthographic", "Projection \"orthographic\""}};
   for (auto const& projection : projections) {

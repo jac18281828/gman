@@ -2,7 +2,7 @@
 ## at the scene's own scale (x1). acnesphere_x1000.rib and
 ## acnesphere_xsmall.rib are the same scene at x1000 and x0.001, camera
 ## distance and Clipping scaled with the geometry -- AGENTS.md's default
-## camera and Clipping overridden for this fixture on r5b_quadrics.rib's
+## camera overridden for this fixture on r5b_quadrics.rib's
 ## own precedent, so a uniformly scaled scene renders the same image
 ## before scale-dependent self-shadow acne can tell the renders apart.
 ## Not third-party.

@@ -34,20 +34,24 @@
  *
  * Unbounded: from RI_EPSILON to RI_INFINITY no far plane exists. Both
  * projections keep every quad whole, and a quad at 1.0001 times the distance
- * has the greater depth. A projection that spends its depth on the far
- * distance maps every depth to one value.
+ * has the greater depth. A projection that scales depth by the far
+ * distance maps every depth to one value. The viewing system reports no far
+ * plane. A far distance of std::numeric_limits<double>::infinity(), as the C
+ * API can pass, takes the same path as RI_INFINITY.
  *
- * Hither, unbounded: the near plane still clips. Near 1, a quad at 0.5 is
- * dropped and one at 2 is kept; an orthographic camera at the default range
- * drops a quad at z = -5.
+ * Hither, unbounded: the near plane still clips, at both unbounded far
+ * distances. Near 1, a quad at 0.99 is dropped and one at 1.01 is kept; an
+ * orthographic camera at the default range drops a quad at z = -5.
  *
  * An orthographic range 2 units deep has the depth row of the unbounded
  * orthographic range and keeps its far plane: a quad past it is dropped.
  */
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <memory>
 #include <random>
 #include <string>
@@ -72,6 +76,11 @@ namespace {
 
 enum class Projection { perspective, orthographic };
 
+struct UnboundedFar {
+  double distance;
+  char const* name;
+};
+
 constexpr int firstExponent = -6;
 constexpr int lastExponent = 59;
 constexpr int mantissasPerExponent = 100;
@@ -81,8 +90,10 @@ constexpr double deeperBy = 1.0001;
 constexpr double finiteYon = 1e30;
 constexpr double fieldOfView = 90.0;
 constexpr double hither = 1.0;
-constexpr double nearer = 0.5;
-constexpr double farther = 2.0;
+constexpr double nearer = 0.99;
+constexpr double farther = 1.01;
+constexpr auto unboundedFars = std::array<UnboundedFar, 2>{
+    UnboundedFar{RI_INFINITY, "RI_INFINITY"}, UnboundedFar{std::numeric_limits<double>::infinity(), "infinity"}};
 constexpr double behindCamera = -5.0;
 constexpr double shallowYon = 3.0;
 constexpr double beyondShallowYon = 3.5;
@@ -165,6 +176,7 @@ std::string projectionName(Projection projection) {
 
 void testYonFinite() {
   const auto vs = viewing(Projection::perspective, RI_EPSILON, finiteYon);
+  check(vs->hasFarPlane(), "yon, finite: the viewing system has a far plane");
   auto offPlane = 0;
   auto notWhole = 0;
   auto trials = 0;
@@ -185,8 +197,10 @@ void testYonFinite() {
         std::format("yon, finite: every quad keeps its four vertices ({} of {} trials do not)", notWhole, trials));
 }
 
-void testUnbounded(Projection projection) {
-  const auto vs = viewing(projection, RI_EPSILON, RI_INFINITY);
+void testUnbounded(Projection projection, UnboundedFar const& range) {
+  const auto vs = viewing(projection, RI_EPSILON, range.distance);
+  check(!vs->hasFarPlane(), std::format("unbounded, {}, far {}: the viewing system has no far plane",
+                                        projectionName(projection), range.name));
   auto notWhole = 0;
   auto unordered = 0;
   auto trials = 0;
@@ -200,19 +214,21 @@ void testUnbounded(Projection projection) {
     }
     ++trials;
   }
-  check(notWhole == 0, std::format("unbounded, {}: every quad keeps its four vertices ({} of {} trials do not)",
-                                   projectionName(projection), notWhole, trials));
+  check(notWhole == 0, std::format("unbounded, {}, far {}: every quad keeps its four vertices ({} of {} trials do not)",
+                                   projectionName(projection), range.name, notWhole, trials));
   check(unordered == 0,
-        std::format("unbounded, {}: a quad at 1.0001 times the distance has the greater depth ({} of {} trials do not)",
-                    projectionName(projection), unordered, trials));
+        std::format("unbounded, {}, far {}: a quad at 1.0001 times the distance has the greater depth ({} of {} "
+                    "trials do not)",
+                    projectionName(projection), range.name, unordered, trials));
 }
 
-void testHitherUnbounded(Projection projection) {
-  const auto vs = viewing(projection, hither, RI_INFINITY);
-  check(clipQuadAt(*vs, projection, nearer).vertices == 0,
-        std::format("hither, unbounded, {}: a quad at 0.5 is dropped", projectionName(projection)));
+void testHitherUnbounded(Projection projection, UnboundedFar const& range) {
+  const auto vs = viewing(projection, hither, range.distance);
+  check(
+      clipQuadAt(*vs, projection, nearer).vertices == 0,
+      std::format("hither, unbounded, {}, far {}: a quad at 0.99 is dropped", projectionName(projection), range.name));
   check(clipQuadAt(*vs, projection, farther).vertices == 4,
-        std::format("hither, unbounded, {}: a quad at 2 is kept", projectionName(projection)));
+        std::format("hither, unbounded, {}, far {}: a quad at 1.01 is kept", projectionName(projection), range.name));
 }
 
 void testOrthographicDefaultRangeDropsBehindCamera() {
@@ -223,6 +239,7 @@ void testOrthographicDefaultRangeDropsBehindCamera() {
 
 void testOrthographicShallowRangeKeepsFarPlane() {
   const auto vs = viewing(Projection::orthographic, hither, shallowYon);
+  check(vs->hasFarPlane(), "finite orthographic range 1 to 3: the viewing system has a far plane");
   check(clipQuadAt(*vs, Projection::orthographic, insideShallowRange).vertices == 4,
         "finite orthographic range 1 to 3: a quad at 2 is kept");
   check(clipQuadAt(*vs, Projection::orthographic, beyondShallowYon).vertices == 0,
@@ -233,10 +250,12 @@ void testOrthographicShallowRangeKeepsFarPlane() {
 
 int main() {
   testYonFinite();
-  testUnbounded(Projection::perspective);
-  testUnbounded(Projection::orthographic);
-  testHitherUnbounded(Projection::perspective);
-  testHitherUnbounded(Projection::orthographic);
+  for (auto const& range : unboundedFars) {
+    for (auto const projection : {Projection::perspective, Projection::orthographic}) {
+      testUnbounded(projection, range);
+      testHitherUnbounded(projection, range);
+    }
+  }
   testOrthographicDefaultRangeDropsBehindCamera();
   testOrthographicShallowRangeKeepsFarPlane();
 
