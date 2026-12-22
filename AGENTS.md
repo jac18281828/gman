@@ -37,9 +37,9 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
   `floatData` or `floats`, never a cast of `getPointer`.
 - A parameter that takes the caller's array is `RtFloat*`, and the callee
   converts as it copies.
-- CI compiles the production code with `Real` as `double`. It sees no cast from
-  `void*`. Run it locally with
-  `cmake --preset dev -B build-real -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-DGMAN_REAL_IS_DOUBLE`.
+- CI compiles the production code with `Real` as `double`. It sees no explicit
+  pointer cast. Run it locally with
+  `cmake --preset dev -B build-real -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-DGMAN_REAL_IS_DOUBLE && cmake --build build-real --parallel`.
 - A class template over a real scalar uses its parameter, not `Real` or
   `RtFloat`; `Real` appears only in its aliases, `RtFloat` only in its explicit
   instantiations.

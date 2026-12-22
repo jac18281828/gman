@@ -158,8 +158,6 @@ void checkStorageClassRecord() {
   check(copy.storageClass("N") == GMANTokenEntry::UNIFORM, "a copy of the uniform list records UNIFORM");
 }
 
-} // namespace
-
 // floatData answers only for a parameter gman stores as reals.
 void checkFloatData() {
   auto dictionary = GMANDictionary();
@@ -179,6 +177,8 @@ void checkFloatData() {
   check(list.floatData(kdId) == nullptr, "floatData answers NULL for an absent parameter");
   check(GMANParameterList().floatData(kaId) == nullptr, "floatData answers NULL on a default list");
 }
+
+} // namespace
 
 int main() {
   checkDefaultAndMoved();

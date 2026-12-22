@@ -847,7 +847,7 @@ RtVoid GMANRenderManImpl::RiTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s
 }
 namespace {
 
-// GMANParameterList::getPointer returns NULL for a token this parameter
+// GMANParameterList::floatData returns NULL for a token this parameter
 // list doesn't carry. Every light parameter here is optional, so probing
 // for one is routine. The try/catch covers a token the dictionary has not
 // declared at all, which makes getTokenId throw.
