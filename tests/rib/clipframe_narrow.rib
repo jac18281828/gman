@@ -1,7 +1,8 @@
-## A wall crossing the left frame edge, the frame clipping it there. A vertex
-## the clipper adds at the crossing takes the colour interpolated along the
-## edge, so this frame's left columns match the same pixels of
-## clipframe_wide.rib, whose own clip edge lies 160 columns beyond them.
+## A wall crossing the left frame edge, the frame clipping it one column
+## beyond. A vertex the clipper adds at the crossing takes the colour
+## interpolated along the edge, so this frame's left columns match the same
+## pixels of clipframe_wide.rib, whose own clip edge lies 161 columns beyond
+## them.
 ## Format 640x400 with the default window [-1.6,1.6]x[-1,1] is 200 pixels
 ## per unit; tests/clipframeshading_test.cpp compares columns 0-119.
 Display "clipframe_narrow.tif" "file" "rgba"

@@ -21,7 +21,7 @@
 /*
  * tests/rib/r5a_polygon.rib, a single camera-facing polygon,
  * renders the same shape under both renderers. The two renderers place
- * samples differently (the z-buffer truncates to integer sample
+ * samples differently (the z-buffer rounds down to integer sample
  * coordinates, the tracer uses gman::sampleCentre), so edge pixels differ
  * by design. Two checks, over two different pixel sets:
  *

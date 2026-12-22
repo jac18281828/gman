@@ -295,7 +295,9 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
   // tight a crop the caller asked for. Windowing to the crop rectangle
   // itself is a separate concern, already handled per pixel further down
   // (scanEdge/drawEdgeList's own bounds checks) once the position
-  // below has been translated into this buffer's local grid.
+  // below has been translated into this buffer's local grid. The margin is
+  // at least two pixels, since the clip planes stand one pixel outside the
+  // frame and rounding can carry a crossing past them.
   const auto rasterMargin = static_cast<gman::Real>(std::max({grid.fullResX, grid.fullResY, 2}));
 
   for (auto i = 0; i < numVerts; i++) {

@@ -192,7 +192,7 @@ int main(int argc, char* argv[]) {
                  "silhouette (used to vanish entirely)");
 
   // ---- differential control: the default (unit) ScreenWindow still
-  // clips at camera-space x=+-1, so this is not a "clip nothing" fix ----
+  // clips at the frame's edges, so this is not a "clip nothing" fix ----
   const char* unit = "Display \"unit.tif\" \"file\" \"rgb\"\n"
                      "Format 400 200 1\n"
                      "Projection \"orthographic\"\n"
@@ -208,12 +208,12 @@ int main(int argc, char* argv[]) {
   BBox u = findSilhouette("unit.tif");
   // The same sphere (camera-space x in [-2.5,-0.5]) under the *default*
   // screen window (aspect-derived, here [-2,2]x[-1,1] for a 2:1 Format)
-  // is clipped at x_camera=-2, inside the sphere itself -- its
-  // silhouette has to touch the frame's own left edge (clipped there),
-  // unlike the reproduction's silhouette above, which sits well clear of
-  // both edges because ScreenWindow -3 3 is wide enough not to clip this
-  // sphere at all. Different ScreenWindows produce different clipping,
-  // not the same hardcoded box either way.
+  // is clipped at x_camera=-2.01, one pixel outside the frame and inside
+  // the sphere itself -- its silhouette has to touch the frame's own left
+  // edge, unlike the reproduction's silhouette above, which sits well
+  // clear of both edges because ScreenWindow -3 3 is wide enough not to
+  // clip this sphere at all. Different ScreenWindows produce different
+  // clipping, not the same hardcoded box either way.
   if (u.found) {
     check(u.xmin <= 4, "under the (narrower) default screen window the same sphere is "
                        "clipped at the frame's left edge -- honoring ScreenWindow is "

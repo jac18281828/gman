@@ -124,14 +124,14 @@ int channelDifference(std::uint32_t a, std::uint32_t b) {
 
 void testOutsideTheFrame(std::string const& gman) {
   for (auto const& outside : outsides) {
-    for (auto const samples : {1, 2}) {
+    for (const auto samples : {1, 2}) {
       const auto stem = std::format("outside_{}_{}", outside.projection, samples);
       const auto image = render(gman, stem, scene(stem, frameSize, samples, outside.request, outside.quad));
       if (!image.ok) {
         continue;
       }
       auto painted = 0;
-      for (auto const pixel : image.raster) {
+      for (const auto pixel : image.raster) {
         painted += TIFFGetA(pixel) != 0 ? 1 : 0;
       }
       check(painted == 0, std::format("{}: a quad that ends left of the frame paints no pixel ({})", stem, painted));

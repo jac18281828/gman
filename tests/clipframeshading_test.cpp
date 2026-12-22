@@ -37,9 +37,9 @@
  * and the frames part. Other rows carry differences from other frame-edge
  * clipping and stay outside the region.
  *
- * The tolerance sits between the largest difference at the fix (8, the
+ * The tolerance sits between the largest difference at the fix (7, the
  * Gouraud residual of a clipped triangle against an unclipped one) and the
- * largest unfixed (80, with about 8,900 of the region's 24,000 pixels
+ * largest unfixed (28, with about 9,300 of the region's 24,000 pixels
  * beyond 8).
  *
  * Each frame renders under a CropWindow over the compared region grown by
@@ -47,7 +47,7 @@
  * above the wall's top edge, which the test reads as the background.
  *
  * Revert check: weight GMANClipEdge::intersect's colour blend by
- * e.getAlpha() again and the frames-agree assertion goes red.
+ * outside.getAlpha() and the frames-agree assertion goes red.
  */
 
 #include <algorithm>

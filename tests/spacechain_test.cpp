@@ -30,9 +30,8 @@
  *   - Revert GMANTransform::apply to `return p;` (step 1): the full-chain
  *     test's camera-space point stops moving with the object's Translate,
  *     and the raster-pixel assertions go red.
- *   - Revert GMANClipEdge::intersect's `p = s.getCoord() + r*t;` (drop it,
- *     restoring the uninitialized-vector bug): the near-plane vertex count
- *     stays 4 but its NDC z is garbage, not -1.
+ *   - Drop `+ r * t` from GMANClipEdge::intersect's crossing: the near-plane
+ *     vertex count stays 4 but its NDC z is not -1.
  *   - Revert GMANClipEdge::clip's `output(isect, out)` back to
  *     `output(current, out)`: the near-plane intersection assertion goes
  *     red because no output vertex has NDC z near -1.

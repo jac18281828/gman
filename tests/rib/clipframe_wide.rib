@@ -1,9 +1,9 @@
 ## The reference frame for clipframe_narrow.rib: the same scene at the same
 ## 200 pixels per unit, widened to 960x600 by ScreenWindow -2.4 2.4 -1.5 1.5.
 ## Narrow pixel (x, y) is this frame's pixel (x + 160, y + 100). This frame
-## clips the wall at its own left edge, narrow column -160, so inside the
-## compared region its pixels do not depend on how the clipper colours a
-## clip vertex.
+## clips the wall one column beyond its own left edge, at narrow column -161,
+## so inside the compared region its pixels do not depend on how the clipper
+## colours a clip vertex.
 Display "clipframe_wide.tif" "file" "rgba"
 Format 960 600 1
 ScreenWindow -2.4 2.4 -1.5 1.5
