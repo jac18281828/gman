@@ -40,14 +40,14 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
 #include "gmanraysphere.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace {
 
-void sphereTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat phiSpan, RtFloat theta, RtFloat phi, double px,
-                    double py, GMANVector& dPdu, GMANVector& dPdv) {
+void sphereTangents(gman::Real radius, gman::Real thetamaxRad, gman::Real phiSpan, gman::Real theta, gman::Real phi,
+                    double px, double py, GMANVector& dPdu, GMANVector& dPdv) {
   const auto cosTheta = std::cos((double)theta);
   const auto sinTheta = std::sin((double)theta);
   const auto cosPhi = std::cos((double)phi);
@@ -55,21 +55,22 @@ void sphereTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat phiSpan, RtFloa
   const auto absRadius = std::fabs((double)radius);
   const auto alongU = (double)thetamaxRad;
   const auto alongV = (double)phiSpan;
-  dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
-  dPdv = GMANVector((RtFloat)(-alongV * absRadius * sinPhi * cosTheta),
-                    (RtFloat)(-alongV * absRadius * sinPhi * sinTheta), (RtFloat)(alongV * (double)radius * cosPhi));
+  dPdu = GMANVector((gman::Real)(-alongU * py), (gman::Real)(alongU * px), 0.0);
+  dPdv =
+      GMANVector((gman::Real)(-alongV * absRadius * sinPhi * cosTheta),
+                 (gman::Real)(-alongV * absRadius * sinPhi * sinTheta), (gman::Real)(alongV * (double)radius * cosPhi));
 }
 
 // The full sphere's revolution bounds x and y in +/-radius regardless of
 // thetamax (conservative when the wedge is narrower); z takes zmin/zmax
 // exactly, the parameters that directly clip the shape.
-GMANBBox sphereBBox(RtFloat radius, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
+GMANBBox sphereBBox(gman::Real radius, gman::Real zmin, gman::Real zmax, GMANTransform const& transform) {
   return gman::placedRevolutionBBox(transform, radius, zmin, zmax);
 }
 
 } // namespace
 
-GMANRaySphere::GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl,
+GMANRaySphere::GMANRaySphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl,
                              GMANTransform const& transform)
     : GMANPrimitive(sphereBBox(radius, zmin, zmax, transform)), GMANSphere(radius, zmin, zmax, tmax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
@@ -122,8 +123,8 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   double const roots[2] = {t0, t1};
-  const auto phimin = (RtFloat)asin(GMANClamp<double>(zmin / radius, -1.0, 1.0));
-  const auto phimax = (RtFloat)asin(GMANClamp<double>(zmax / radius, -1.0, 1.0));
+  const auto phimin = (gman::Real)asin(GMANClamp<double>(zmin / radius, -1.0, 1.0));
+  const auto phimax = (gman::Real)asin(GMANClamp<double>(zmax / radius, -1.0, 1.0));
   const auto thetamaxRad = GMANRadians(thetamax);
 
   // Test the near root first and fall through to the far one rather than
@@ -136,22 +137,22 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    const auto z = (RtFloat)root.pz;
+    const auto z = (gman::Real)root.pz;
     if (!(zmin <= z && z <= zmax))
       continue;
 
     const auto theta =
-        GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
     if (!(theta <= thetamaxRad))
       continue;
 
-    const auto phi = (RtFloat)asin(GMANClamp<double>(root.pz / radius, -1.0, 1.0));
+    const auto phi = (gman::Real)asin(GMANClamp<double>(root.pz / radius, -1.0, 1.0));
 
     // The sphere is centred at the object-space origin, so the outward
     // normal is the point itself, normalized: valid for either sign of
     // radius, unlike dividing by radius, which points inward when it is
     // negative.
-    auto objNormal = GMANVector((RtFloat)root.px, (RtFloat)root.py, (RtFloat)root.pz);
+    auto objNormal = GMANVector((gman::Real)root.px, (gman::Real)root.py, (gman::Real)root.pz);
     objNormal = gman::normalized(objNormal).value_or(objNormal);
 
     auto normal = gman::transformNormal(placement, objNormal);
@@ -159,7 +160,7 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
 
     auto objDPdu = GMANVector();
     auto objDPdv = GMANVector();
-    if ((RtFloat)root.px != 0.0 || (RtFloat)root.py != 0.0)
+    if ((gman::Real)root.px != 0.0 || (gman::Real)root.py != 0.0)
       sphereTangents(radius, thetamaxRad, phimax - phimin, theta, phi, root.px, root.py, objDPdu, objDPdv);
 
     auto candidate = GMANHit();

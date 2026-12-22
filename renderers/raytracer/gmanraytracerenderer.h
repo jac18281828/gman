@@ -47,6 +47,7 @@
 #include "gmanrayoccluder.h"
 #include "gmanrayprimitive.h"
 #include "gmanrayprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmansamplebuffer.h"
 #include "gmanshading.h"
@@ -133,7 +134,7 @@ public:
         indirectPass(indirectPass), areaSample(areaSample) {}
 
   GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  RtFloat surfaceMagnitude) const override;
+                  gman::Real surfaceMagnitude) const override;
 
   // Shades hit, the nearest hit of ray on hitPrimitive, with this tracer as
   // the tracer for the trace() calls of the shader. Returns the Ci of the
@@ -229,8 +230,9 @@ private:
   // this sample on the area emitters of the render, which every shading point
   // the sample reaches draws from.
   void shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
-                   RtFloat rasterX, RtFloat rasterY, int sampleX, int sampleY, gman::IndirectPass const* indirectPass,
-                   GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample) const;
+                   gman::Real rasterX, gman::Real rasterY, int sampleX, int sampleY,
+                   gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
+                   GMANAreaLightSample& areaSample) const;
 
   // Shades every sample of pixel row py, in raster order, through
   // shadingOccluder: one gman::parallelFor body. Writes only the sample rows
@@ -246,9 +248,9 @@ public:
 
   ~GMANRaytraceRenderer(); // default destructor
 
-  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
   /*
    * Apply a ray-tracing environment to the objects in world
@@ -288,7 +290,7 @@ public:
   // Camera-space z of the nearest sample at (x, y), RI_INFINITY where none
   // hit, which is the uncovered value of the sample buffer. Unlike getDepth of
   // the z-buffer, this is not post-projection z.
-  RtFloat getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
+  gman::Real getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
 
   // return its primitive factory
   virtual GMANPrimitiveFactory* getPrimitiveFactory(void);

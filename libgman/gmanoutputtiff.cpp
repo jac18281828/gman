@@ -35,6 +35,7 @@
 #include "gmanfiledrivers.h"
 #include "gmanoutput.h"
 #include "gmanoutputtiff.h"
+#include "gmanreal.h"
 #include "gmantiff.h"
 #include "ri.h"
 
@@ -151,11 +152,11 @@ int OutputTIFF::maxBitsPerSample() const { return 16; }
 bool OutputTIFF::writesFloat() const { return true; }
 
 void OutputTIFF::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                            RtFloat /*gamma*/) {
+                            Real /*gamma*/) {
   writeTIFF(outputName, compression, xres, yres, mode, bitsPerSample, samples);
 }
 
-void OutputTIFF::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, RtFloat /*gamma*/) {
+void OutputTIFF::writeFloatImage(GMANOutput::DisplayMode mode, std::vector<float> const& samples, Real /*gamma*/) {
   writeTIFF(outputName, compression, xres, yres, mode, kFloatBitsPerSample, samples);
 }
 

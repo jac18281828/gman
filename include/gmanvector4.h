@@ -135,7 +135,7 @@ public:
 
 } // namespace gman
 
-using GMANVector4 = gman::Vector4<RtFloat>;
+using GMANVector4 = gman::Vector4<gman::Real>;
 
 extern template class gman::Vector4<RtFloat>;
 extern template class gman::Vector4<gman::PartnerReal>;

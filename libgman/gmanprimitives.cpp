@@ -42,21 +42,22 @@
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanprimitives.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
 namespace {
 
-constexpr RtFloat kFullSweepDegrees = 360.0;
+constexpr gman::Real kFullSweepDegrees = 360.0;
 constexpr int kProbeMeshDim = 4;
 constexpr std::size_t kProbeCoordinates = 3 * kProbeMeshDim * kProbeMeshDim;
-constexpr std::array<RtFloat, 5> kProbeParameters = {0.0, 0.25, 0.5, 0.75, 1.0};
+constexpr std::array<gman::Real, 5> kProbeParameters = {0.0, 0.25, 0.5, 0.75, 1.0};
 
-bool sweepsFully(RtFloat degrees) { return std::fabs(degrees) == kFullSweepDegrees; }
+bool sweepsFully(gman::Real degrees) { return std::fabs(degrees) == kFullSweepDegrees; }
 
 bool onAxis(GMANPoint const& p) { return p.getX() == 0.0 && p.getY() == 0.0; }
 
-double clampedSine(RtFloat z, RtFloat radius) { return GMANClamp<double>(z / radius, -1.0, 1.0); }
+double clampedSine(gman::Real z, gman::Real radius) { return GMANClamp<double>(z / radius, -1.0, 1.0); }
 
 int total(std::vector<int> const& counts) { return std::accumulate(counts.begin(), counts.end(), int{0}); }
 
@@ -81,9 +82,9 @@ std::array<StandardBasis, 5> standardBases() {
 // Whether two bases give one point, bit for bit, over a grid of parameters on one
 // sub-patch of a fixed control net.
 bool evaluateAlike(GMANBasis const& a, GMANBasis const& b) {
-  auto net = std::array<RtFloat, kProbeCoordinates>();
+  auto net = std::array<gman::Real, kProbeCoordinates>();
   for (auto k = std::size_t{0}; k < net.size(); k++) {
-    net[k] = static_cast<RtFloat>(k + 1);
+    net[k] = static_cast<gman::Real>(k + 1);
   }
   for (const auto u : kProbeParameters) {
     for (const auto v : kProbeParameters) {
@@ -193,7 +194,7 @@ bool validBilinearMeshDim(int n) { return n >= 2; }
 ////  GMAN_BLOBBY.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
-GMANBlobby::GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p)
+GMANBlobby::GMANBlobby(int nlf, int ncd, int cd[], int nf, gman::Real f[], int ns, RtString s[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   requireNonNegative("nleaf", nlf);
   requireNonNegative("ncode", ncd);
@@ -301,10 +302,10 @@ gman::Owned<GMANPrimitive> GMANDisk::clone() const { return gman::make<GMANDisk>
 
 gman::ParametricEdges GMANDisk::edges() const { return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = true}; }
 
-RtFloat GMANDisk::area() const {
+gman::Real GMANDisk::area() const {
   const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
-  return (RtFloat)(0.5 * (double)radius * (double)radius * thetaMaxRadians);
+  return (gman::Real)(0.5 * (double)radius * (double)radius * thetaMaxRadians);
 }
 
 GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const {
@@ -313,7 +314,7 @@ GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const 
   const auto r = (double)radius * sqrt(u1);
   const auto theta = u2 * thetaMaxRadians;
   normal = GMANVector(0.0, 0.0, -1.0);
-  return GMANPoint((RtFloat)(r * cos(theta)), (RtFloat)(r * sin(theta)), height);
+  return GMANPoint((gman::Real)(r * cos(theta)), (gman::Real)(r * sin(theta)), height);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -384,7 +385,7 @@ namespace {
 // half-open, [U[i], U[i+1)), except the last, which closes on the right
 // so u == U[n+1] still resolves to span n rather than falling off the
 // knot vector.
-int findSpan(int n, int p, double u, std::vector<RtFloat> const& U) {
+int findSpan(int n, int p, double u, std::vector<gman::Real> const& U) {
   if (u >= U[n + 1]) {
     return n;
   }
@@ -406,7 +407,7 @@ int findSpan(int n, int p, double u, std::vector<RtFloat> const& U) {
 // their first derivative. nDeriv is always 1 here; carried as a parameter
 // because A2.3 is written for the general case and specializing it by hand
 // risks a transcription bug the book's own indices do not have.
-void dersBasisFuns(int span, double u, int p, int nDeriv, std::vector<RtFloat> const& U,
+void dersBasisFuns(int span, double u, int p, int nDeriv, std::vector<gman::Real> const& U,
                    std::vector<std::vector<double>>& ders) {
   auto ndu = std::vector<std::vector<double>>(p + 1, std::vector<double>(p + 1));
   auto left = std::vector<double>(p + 1);
@@ -474,8 +475,9 @@ void dersBasisFuns(int span, double u, int p, int nDeriv, std::vector<RtFloat> c
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_NUPATCH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANNuPatch::GMANNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder,
-                         RtFloat vknot[], RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl)
+GMANNuPatch::GMANNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
+                         gman::Real vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational,
+                         GMANParameterList pl)
     : GMANPrimDatStorage(pl), nu(nu), uorder(uorder), uknot(uknot, uknot + nu + uorder), umin(umin), umax(umax), nv(nv),
       vorder(vorder), vknot(vknot, vknot + nv + vorder), vmin(vmin), vmax(vmax), rational(rational),
       cpts(p, p + (std::size_t)nu * nv * (rational ? 4 : 3)) {}
@@ -518,15 +520,15 @@ void GMANNuPatch::evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMA
     // w_u*S)/w. RiNuPatchV rejects every non-positive "Pw" weight before
     // this evaluator ever runs, so w > 0 always -- no defensive guard here.
     const auto w = A[3];
-    S = GMANPoint((RtFloat)(A[0] / w), (RtFloat)(A[1] / w), (RtFloat)(A[2] / w));
-    Su = GMANVector((RtFloat)((Au[0] - Au[3] * S.getX()) / w), (RtFloat)((Au[1] - Au[3] * S.getY()) / w),
-                    (RtFloat)((Au[2] - Au[3] * S.getZ()) / w));
-    Sv = GMANVector((RtFloat)((Av[0] - Av[3] * S.getX()) / w), (RtFloat)((Av[1] - Av[3] * S.getY()) / w),
-                    (RtFloat)((Av[2] - Av[3] * S.getZ()) / w));
+    S = GMANPoint((gman::Real)(A[0] / w), (gman::Real)(A[1] / w), (gman::Real)(A[2] / w));
+    Su = GMANVector((gman::Real)((Au[0] - Au[3] * S.getX()) / w), (gman::Real)((Au[1] - Au[3] * S.getY()) / w),
+                    (gman::Real)((Au[2] - Au[3] * S.getZ()) / w));
+    Sv = GMANVector((gman::Real)((Av[0] - Av[3] * S.getX()) / w), (gman::Real)((Av[1] - Av[3] * S.getY()) / w),
+                    (gman::Real)((Av[2] - Av[3] * S.getZ()) / w));
   } else {
-    S = GMANPoint((RtFloat)A[0], (RtFloat)A[1], (RtFloat)A[2]);
-    Su = GMANVector((RtFloat)Au[0], (RtFloat)Au[1], (RtFloat)Au[2]);
-    Sv = GMANVector((RtFloat)Av[0], (RtFloat)Av[1], (RtFloat)Av[2]);
+    S = GMANPoint((gman::Real)A[0], (gman::Real)A[1], (gman::Real)A[2]);
+    Su = GMANVector((gman::Real)Au[0], (gman::Real)Au[1], (gman::Real)Au[2]);
+    Sv = GMANVector((gman::Real)Av[0], (gman::Real)Av[1], (gman::Real)Av[2]);
   }
 }
 
@@ -557,17 +559,17 @@ gman::ParametricEdges GMANNuPatch::edges() const { return {}; }
 ////  GMAN_PARABOLOID.CPP
 ///////////////////////////////////////////////////////////////////////////////
 GMANPoint GMANParaboloid::getLocation(double u, double v) const {
-  const auto theta = (RtFloat)(u * (thetamax / 360.0) * 2.0 * std::numbers::pi);
+  const auto theta = (gman::Real)(u * (thetamax / 360.0) * 2.0 * std::numbers::pi);
   const auto z = zmin + (zmax - zmin) * v;
   const auto ratio = z / zmax;
   if (ratio < 0.0)
-    return GMANPoint(0.0, 0.0, (RtFloat)z);
+    return GMANPoint(0.0, 0.0, (gman::Real)z);
 
-  const auto factor = (RtFloat)(rmax * sqrt(ratio));
-  const auto x = (RtFloat)(factor * cos(theta));
-  const auto y = (RtFloat)(factor * sin(theta));
+  const auto factor = (gman::Real)(rmax * sqrt(ratio));
+  const auto x = (gman::Real)(factor * cos(theta));
+  const auto y = (gman::Real)(factor * sin(theta));
 
-  return GMANPoint(x, y, (RtFloat)z);
+  return GMANPoint(x, y, (gman::Real)z);
 }
 
 GMANVector GMANParaboloid::getNormal(double u, double v) const {
@@ -583,7 +585,7 @@ GMANVector GMANParaboloid::getNormal(double u, double v) const {
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
   const auto slope = rmax * sqrt(z / zmax) / (2.0 * z);
   const auto scale = 1.0 / std::hypot(1.0, slope);
-  return GMANVector((RtFloat)(cos(theta) * scale), (RtFloat)(sin(theta) * scale), (RtFloat)(-slope * scale));
+  return GMANVector((gman::Real)(cos(theta) * scale), (gman::Real)(sin(theta) * scale), (gman::Real)(-slope * scale));
 }
 
 gman::Owned<GMANPrimitive> GMANParaboloid::clone() const { return gman::make<GMANParaboloid>(*this); }
@@ -595,13 +597,14 @@ gman::ParametricEdges GMANParaboloid::edges() const {
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_PATCH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANPatch::GMANPatch(RtToken pat, RtFloat* p, GMANParameterList pl) : GMANPrimDatStorage(pl), pt(pat), bicubic(false) {
+GMANPatch::GMANPatch(RtToken pat, gman::Real* p, GMANParameterList pl)
+    : GMANPrimDatStorage(pl), pt(pat), bicubic(false) {
   for (auto i = 0; i < 4; i++) {
     corner[i] = GMANPoint(p[3 * i], p[3 * i + 1], p[3 * i + 2]);
   }
 }
 
-GMANPatch::GMANPatch(RtToken pat, RtFloat* p, GMANBasis const& b, GMANParameterList pl)
+GMANPatch::GMANPatch(RtToken pat, gman::Real* p, GMANBasis const& b, GMANParameterList pl)
     : GMANPrimDatStorage(pl), pt(pat), bicubic(true), basis(b) {
   for (auto i = 0; i < 48; i++) {
     cpts[i] = p[i];
@@ -611,11 +614,11 @@ GMANPatch::GMANPatch(RtToken pat, RtFloat* p, GMANBasis const& b, GMANParameterL
 
 GMANPoint GMANPatch::getLocation(double u, double v) const {
   if (bicubic) {
-    return basis.bicubic((RtFloat)u, (RtFloat)v, cpts);
+    return basis.bicubic((gman::Real)u, (gman::Real)v, cpts);
   }
 
-  const auto uu = (RtFloat)u;
-  const auto vv = (RtFloat)v;
+  const auto uu = (gman::Real)u;
+  const auto vv = (gman::Real)v;
   const auto w00 = (1 - uu) * (1 - vv);
   const auto w10 = uu * (1 - vv);
   const auto w01 = (1 - uu) * vv;
@@ -631,11 +634,11 @@ GMANVector GMANPatch::getNormal(double u, double v) const {
     // GMANBasis::bicubic has no derivative of its own; central-difference
     // it instead. The evaluator is a cubic polynomial in u and v, defined
     // for any real argument, so sampling h past 0 or 1 needs no clamp.
-    constexpr RtFloat h = (RtFloat)1.0e-4;
-    const auto pu0 = basis.bicubic((RtFloat)(u - h), (RtFloat)v, cpts);
-    const auto pu1 = basis.bicubic((RtFloat)(u + h), (RtFloat)v, cpts);
-    const auto pv0 = basis.bicubic((RtFloat)u, (RtFloat)(v - h), cpts);
-    const auto pv1 = basis.bicubic((RtFloat)u, (RtFloat)(v + h), cpts);
+    constexpr gman::Real h = (gman::Real)1.0e-4;
+    const auto pu0 = basis.bicubic((gman::Real)(u - h), (gman::Real)v, cpts);
+    const auto pu1 = basis.bicubic((gman::Real)(u + h), (gman::Real)v, cpts);
+    const auto pv0 = basis.bicubic((gman::Real)u, (gman::Real)(v - h), cpts);
+    const auto pv1 = basis.bicubic((gman::Real)u, (gman::Real)(v + h), cpts);
     auto dU = GMANVector(pu0, pu1);
     auto dV = GMANVector(pv0, pv1);
 
@@ -657,8 +660,8 @@ GMANVector GMANPatch::getNormal(double u, double v) const {
     return n;
   }
 
-  const auto uu = (RtFloat)u;
-  const auto vv = (RtFloat)v;
+  const auto uu = (gman::Real)u;
+  const auto vv = (gman::Real)v;
 
   const auto eu0 = GMANVector(corner[0], corner[1]); // P(1,0) - P(0,0)
   const auto eu1 = GMANVector(corner[2], corner[3]); // P(1,1) - P(0,1)
@@ -680,11 +683,11 @@ gman::ParametricEdges GMANPatch::edges() const { return {}; }
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_PATCHMESH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl)
+GMANPatchMesh::GMANPatchMesh(RtToken pat, gman::Real* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl)
     : GMANPrimDatStorage(pl), pt(pat), nu(u), uPeriodic(strcmp(uw, RI_PERIODIC) == 0), nv(v),
       vPeriodic(strcmp(vw, RI_PERIODIC) == 0), bicubic(false), cpts(p, p + (std::size_t)u * v * 3) {}
 
-GMANPatchMesh::GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
+GMANPatchMesh::GMANPatchMesh(RtToken pat, gman::Real* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
                              GMANParameterList pl)
     : GMANPrimDatStorage(pl), pt(pat), nu(u), uPeriodic(strcmp(uw, RI_PERIODIC) == 0), nv(v),
       vPeriodic(strcmp(vw, RI_PERIODIC) == 0), bicubic(true), basis(b), cpts(p, p + (std::size_t)u * v * 3) {}
@@ -699,7 +702,7 @@ GMANPoint GMANPatchMesh::point(int i, int j) const {
 // carry the overshoot, so u==1.0 lands on the trailing edge of the last
 // sub-patch rather than the leading edge of one that does not exist.
 void GMANPatchMesh::bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint& p10, GMANPoint& p01, GMANPoint& p11,
-                                  RtFloat& newU, RtFloat& newV) const {
+                                  gman::Real& newU, gman::Real& newV) const {
   const auto nbupatch = uPeriodic ? nu : nu - 1;
   const auto nbvpatch = vPeriodic ? nv : nv - 1;
 
@@ -716,8 +719,8 @@ void GMANPatchMesh::bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint&
     patchVStart = nbvpatch - 1;
   }
 
-  newU = (RtFloat)(u * nbupatch - patchUStart);
-  newV = (RtFloat)(v * nbvpatch - patchVStart);
+  newU = (gman::Real)(u * nbupatch - patchUStart);
+  newV = (gman::Real)(v * nbvpatch - patchVStart);
 
   const auto u1 = (patchUStart + 1 >= nu) ? patchUStart + 1 - nu : patchUStart + 1;
   const auto v1 = (patchVStart + 1 >= nv) ? patchVStart + 1 - nv : patchVStart + 1;
@@ -730,14 +733,14 @@ void GMANPatchMesh::bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint&
 
 GMANPoint GMANPatchMesh::getLocation(double u, double v) const {
   if (bicubic) {
-    return basis.bicubicMesh((RtFloat)u, (RtFloat)v, nu, uPeriodic, nv, vPeriodic, cpts.data());
+    return basis.bicubicMesh((gman::Real)u, (gman::Real)v, nu, uPeriodic, nv, vPeriodic, cpts.data());
   }
 
   auto p00 = GMANPoint();
   auto p10 = GMANPoint();
   auto p01 = GMANPoint();
   auto p11 = GMANPoint();
-  RtFloat newU, newV;
+  gman::Real newU, newV;
   bilinearPatch(u, v, p00, p10, p01, p11, newU, newV);
 
   const auto w00 = (1 - newU) * (1 - newV);
@@ -757,12 +760,12 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
     // step-size factor. Its own comment records why the fixed step still
     // underflows at large coordinate magnitudes -- unfixed here for the
     // same reason.
-    constexpr RtFloat h = (RtFloat)1.0e-4;
+    constexpr gman::Real h = (gman::Real)1.0e-4;
     auto const* pts = cpts.data();
-    const auto pu0 = basis.bicubicMesh((RtFloat)(u - h), (RtFloat)v, nu, uPeriodic, nv, vPeriodic, pts);
-    const auto pu1 = basis.bicubicMesh((RtFloat)(u + h), (RtFloat)v, nu, uPeriodic, nv, vPeriodic, pts);
-    const auto pv0 = basis.bicubicMesh((RtFloat)u, (RtFloat)(v - h), nu, uPeriodic, nv, vPeriodic, pts);
-    const auto pv1 = basis.bicubicMesh((RtFloat)u, (RtFloat)(v + h), nu, uPeriodic, nv, vPeriodic, pts);
+    const auto pu0 = basis.bicubicMesh((gman::Real)(u - h), (gman::Real)v, nu, uPeriodic, nv, vPeriodic, pts);
+    const auto pu1 = basis.bicubicMesh((gman::Real)(u + h), (gman::Real)v, nu, uPeriodic, nv, vPeriodic, pts);
+    const auto pv0 = basis.bicubicMesh((gman::Real)u, (gman::Real)(v - h), nu, uPeriodic, nv, vPeriodic, pts);
+    const auto pv1 = basis.bicubicMesh((gman::Real)u, (gman::Real)(v + h), nu, uPeriodic, nv, vPeriodic, pts);
     auto dU = GMANVector(pu0, pu1);
     auto dV = GMANVector(pv0, pv1);
     dU = gman::normalized(dU).value_or(dU);
@@ -776,7 +779,7 @@ GMANVector GMANPatchMesh::getNormal(double u, double v) const {
   auto p10 = GMANPoint();
   auto p01 = GMANPoint();
   auto p11 = GMANPoint();
-  RtFloat newU, newV;
+  gman::Real newU, newV;
   bilinearPatch(u, v, p00, p10, p01, p11, newU, newV);
 
   const auto eu0 = GMANVector(p00, p10);
@@ -825,8 +828,8 @@ GMANPoint GMANSphere::getLocation(double u, double v) const {
   // the two poles; RiSphere 1 -0.5 1 360 (a partial sphere) is why this
   // can't just be "phi = v*2*pi" -- that always swept a full latitude
   // circle regardless of zmin/zmax.
-  const auto phimin = (RtFloat)asin(clampedSine(zmin, radius));
-  const auto phimax = (RtFloat)asin(clampedSine(zmax, radius));
+  const auto phimin = (gman::Real)asin(clampedSine(zmin, radius));
+  const auto phimax = (gman::Real)asin(clampedSine(zmax, radius));
 
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
   const auto phi = phimin + v * (phimax - phimin);
@@ -856,10 +859,10 @@ gman::ParametricEdges GMANSphere::edges() const {
           .vMaxCollapsed = std::fabs(clampedSine(zmax, radius)) == 1.0};
 }
 
-RtFloat GMANSphere::area() const {
+gman::Real GMANSphere::area() const {
   const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
-  return (RtFloat)((double)radius * ((double)zmax - (double)zmin) * thetaMaxRadians);
+  return (gman::Real)((double)radius * ((double)zmax - (double)zmin) * thetaMaxRadians);
 }
 
 GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) const {
@@ -869,7 +872,7 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
   const auto theta = u2 * thetaMaxRadians;
   const auto r = sqrt(GMANMax(0.0, (double)radius * (double)radius - z * z));
 
-  const auto point = GMANPoint((RtFloat)(r * cos(theta)), (RtFloat)(r * sin(theta)), (RtFloat)z);
+  const auto point = GMANPoint((gman::Real)(r * cos(theta)), (gman::Real)(r * sin(theta)), (gman::Real)z);
   normal = GMANVector(point.getX(), point.getY(), point.getZ());
   normal = gman::normalized(normal).value_or(normal);
   return point;
@@ -878,11 +881,11 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
 ///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_SUBDIVISIONMESH.CPP
 ///////////////////////////////////////////////////////////////////////////////////////////////
-GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs)
+GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, gman::Real* fargs)
     : tag(t), intargs(iargs, iargs + isize), floatargs(fargs, fargs + fsize) {}
 
 GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[],
-                                         int numargs[], int iargs[], RtFloat fargs[], GMANParameterList p)
+                                         int numargs[], int iargs[], gman::Real fargs[], GMANParameterList p)
     : GMANPrimDatStorage(p) {
   scheme = schm;
   nfaces = nf;

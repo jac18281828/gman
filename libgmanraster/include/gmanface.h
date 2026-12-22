@@ -27,6 +27,7 @@
 
 #include "gman/rasterexport.h"
 #include "gmancolor.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvertex.h"
 #include "gmanviewingsystem.h"
@@ -47,7 +48,7 @@ class GMANSurface;
 
 class GMANFace {
 protected:
-  RtFloat area;
+  gman::Real area;
   GMANSurface* parentSurf; // the parent surface
   GMANColor color;         // the face color
   GMANVector normal;       // normal to the face, in the space the
@@ -70,7 +71,7 @@ public:
 
   ~GMANFace(); // default destructor
 
-  RtFloat getArea() const { return area; }
+  gman::Real getArea() const { return area; }
 
   int getNumVerts() const { return GMAN_NFACE_VERTS; };
 

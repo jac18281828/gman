@@ -36,7 +36,6 @@
 #include "gmanrayoccluder.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 // An element's two faces: front along its normal, back against it.
 enum class GMANRadiositySide : std::size_t { front = 0, back = 1 };
@@ -50,7 +49,7 @@ namespace gman {
 struct RadiosityReceiver {
   GMANPoint P;
   GMANVector N;
-  RtFloat surfaceMagnitude = 0;
+  Real surfaceMagnitude = 0;
 };
 
 // One form-factor sample of a shooter: a true-surface point, its normal
@@ -59,7 +58,7 @@ struct RadiosityReceiver {
 struct RadiositySample {
   GMANPoint P;
   GMANVector N;
-  RtFloat weight = 0;
+  Real weight = 0;
 };
 
 RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t element);
@@ -69,12 +68,12 @@ RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t e
 // sqrt(samples) x sqrt(samples) subgrid of its cell, the midpoint rule.
 // samples must be a perfect square with an even root; GMANError
 // otherwise.
-RtFloat radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element, std::size_t samples);
+Real radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element, std::size_t samples);
 
 // A shooter's samples at the same subgrid centres, those on the surface
 // sharing area in proportion to their densities. With none on the
 // surface, the element's receiver point stands alone with all of area.
-std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh, std::size_t element, RtFloat area,
+std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh, std::size_t element, Real area,
                                                    std::size_t samples);
 
 // F(receiver <- shooter), per channel, indexed by the receiver side each
@@ -105,7 +104,7 @@ public:
   std::size_t getNodeCount() const { return nodeIndirect.size() / 2; }
 
   // A_i, the element's true area.
-  RtFloat getArea(std::size_t element) const { return areas[element]; }
+  gman::Real getArea(std::size_t element) const { return areas[element]; }
 
   // H_d, H and H_ind = H - H_d.
   GMANColor const& getDirect(std::size_t element, GMANRadiositySide side) const {
@@ -136,7 +135,7 @@ private:
     return 2 * index + static_cast<std::size_t>(side);
   }
 
-  std::vector<RtFloat> areas;
+  std::vector<gman::Real> areas;
   std::vector<GMANColor> direct;
   std::vector<GMANColor> irradiance;
   std::vector<GMANColor> indirect;

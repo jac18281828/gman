@@ -37,30 +37,30 @@
 #include "gmanraybbox.h"
 #include "gmanraydisk.h"
 #include "gmanrayfinitehit.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace {
 
-void diskTangents(RtFloat radius, RtFloat thetamaxRad, RtFloat theta, double x, double y, GMANVector& dPdu,
+void diskTangents(gman::Real radius, gman::Real thetamaxRad, gman::Real theta, double x, double y, GMANVector& dPdu,
                   GMANVector& dPdv) {
   const auto cosTheta = std::cos((double)theta);
   const auto sinTheta = std::sin((double)theta);
   const auto alongU = (double)thetamaxRad;
-  dPdu = GMANVector((RtFloat)(-alongU * y), (RtFloat)(alongU * x), 0.0);
-  dPdv = GMANVector((RtFloat)((double)radius * cosTheta), (RtFloat)((double)radius * sinTheta), 0.0);
+  dPdu = GMANVector((gman::Real)(-alongU * y), (gman::Real)(alongU * x), 0.0);
+  dPdv = GMANVector((gman::Real)((double)radius * cosTheta), (gman::Real)((double)radius * sinTheta), 0.0);
 }
 
 // The flat plate's z is height exactly, the parameter that directly clips
 // the shape; x and y bound in +/-radius, the full revolution.
-GMANBBox diskBBox(RtFloat height, RtFloat radius, GMANTransform const& transform) {
+GMANBBox diskBBox(gman::Real height, gman::Real radius, GMANTransform const& transform) {
   return gman::placedRevolutionBBox(transform, radius, height, height);
 }
 
 } // namespace
 
-GMANRayDisk::GMANRayDisk(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl,
+GMANRayDisk::GMANRayDisk(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl,
                          GMANTransform const& transform)
     : GMANPrimitive(diskBBox(height, radius, transform)), GMANDisk(height, radius, thetamax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
@@ -103,7 +103,7 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   // A plane solve has no discriminant to cancel, so it runs in double
   // from the unshifted origin: no bounding-sphere shift applies here.
   const auto tLocal = ((double)height - oz) / dz;
-  const auto t = (RtFloat)tLocal;
+  const auto t = (gman::Real)tLocal;
   if (!(ray.getTMin() <= t && t <= ray.getTMax()))
     return false;
 
@@ -114,7 +114,7 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   const auto thetamaxRad = GMANRadians(thetamax);
-  const auto theta = GMANMod(GMANAtan((RtFloat)y, (RtFloat)x), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+  const auto theta = GMANMod(GMANAtan((gman::Real)y, (gman::Real)x), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
   if (!(theta <= thetamaxRad))
     return false;
 
@@ -124,11 +124,11 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   auto normal = gman::transformNormal(placement, objNormal);
   normal = gman::normalized(normal).value_or(normal);
 
-  const auto objPoint = GMANPoint((RtFloat)x, (RtFloat)y, height);
+  const auto objPoint = GMANPoint((gman::Real)x, (gman::Real)y, height);
 
   auto objDPdu = GMANVector();
   auto objDPdv = GMANVector();
-  if ((RtFloat)x != 0.0 || (RtFloat)y != 0.0)
+  if ((gman::Real)x != 0.0 || (gman::Real)y != 0.0)
     diskTangents(radius, thetamaxRad, theta, x, y, objDPdu, objDPdv);
 
   auto candidate = GMANHit();
@@ -136,7 +136,7 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   candidate.point = gman::transformPoint(placement, objPoint);
   candidate.normal = normal;
   candidate.u = theta / thetamaxRad;
-  candidate.v = (RtFloat)(r / (double)radius);
+  candidate.v = (gman::Real)(r / (double)radius);
   candidate.dPdu = gman::transformDirection(placement, objDPdu);
   candidate.dPdv = gman::transformDirection(placement, objDPdv);
   candidate.primitive = this;

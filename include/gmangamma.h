@@ -28,7 +28,7 @@
 #include <cmath>
 
 #include "gmancolor.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
@@ -36,14 +36,14 @@ namespace gman {
 // pixel, ahead of narrowing to bytes, so a channel below 1/255 can still
 // gamma-lift into a nonzero byte. GMANColor is trivially copyable and three
 // floats wide, so it is taken and returned in registers.
-inline GMANColor gammaCorrected(GMANColor color, RtFloat gain, RtFloat gamma) {
+inline GMANColor gammaCorrected(GMANColor color, Real gain, Real gamma) {
   static_assert(GMANColor::hasFloatingPointSamples, "gamma correction designed for normalized floating point math");
 
   if (gain == 1.0f && gamma == 1.0f) {
     return color;
   }
 
-  const RtFloat exponent = 1.0f / gamma;
+  const Real exponent = 1.0f / gamma;
   return GMANColor(static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getRed(), exponent)),
                    static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getGreen(), exponent)),
                    static_cast<GMANColor::ColorSampleType>(std::pow(gain * color.getBlue(), exponent)));

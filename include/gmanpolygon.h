@@ -34,6 +34,7 @@
 #include "gmandictionary.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -63,13 +64,13 @@ GMAN_EXPORT GMANDictionary& standardDictionary();
 // length against this extent, rather than against an absolute constant,
 // reads a sliver a million times longer than it is wide the same way at any
 // scale.
-GMAN_EXPORT RtFloat boundingBoxExtent(std::vector<GMANPoint> const& ring);
+GMAN_EXPORT Real boundingBoxExtent(std::vector<GMANPoint> const& ring);
 
 // pl's token array for token, cast to RtFloat*: NULL when pl carries no
 // such token, non-NULL otherwise. token must be one standardDictionary()
 // pre-registers (RI_P, RI_PW, RI_S, RI_T, RI_ST), so getTokenId finds it.
-inline RtFloat* floatArray(GMANParameterList const& pl, RtToken token) {
-  return (RtFloat*)pl.getPointer(standardDictionary().getTokenId(token));
+inline Real* floatArray(GMANParameterList const& pl, RtToken token) {
+  return (Real*)pl.getPointer(standardDictionary().getTokenId(token));
 }
 
 // Each of count points' own resolved (s, t): entry i defaults to (p[3i],
@@ -77,8 +78,8 @@ inline RtFloat* floatArray(GMANParameterList const& pl, RtToken token) {
 // (each its own component). p is non-null and holds 3 * count floats. The
 // one definition of the rule every polygon and ray-polygon face resolves
 // its texture coordinates through.
-GMAN_EXPORT std::vector<std::pair<RtFloat, RtFloat>> polygonTexCoords(GMANParameterList const& pl, RtFloat const* p,
-                                                                      std::size_t count);
+GMAN_EXPORT std::vector<std::pair<Real, Real>> polygonTexCoords(GMANParameterList const& pl, Real const* p,
+                                                                std::size_t count);
 
 // Each of pointCount points' own "N" in camera space, unit length, or zero
 // where a point's "N" is zero: entry i is point i's normal, turned by the

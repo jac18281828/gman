@@ -31,6 +31,7 @@
 #include "gman/export.h"
 #include "gmandictionary.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 class GMANPolygonMesh;
@@ -63,7 +64,7 @@ class GMAN_EXPORT GMANPolygonMesh {
 public:
   // The "P" parameter (parameters() holds it too): object-space points,
   // three floats per point, every index loop() returns in range.
-  std::span<RtFloat const> points() const;
+  std::span<gman::Real const> points() const;
 
   // The number of faces; may be 0.
   std::size_t faceCount() const;

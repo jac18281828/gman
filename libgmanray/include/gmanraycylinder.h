@@ -33,18 +33,18 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRayCylinder : public GMANRayPrimitive, public GMANCylinder {
 public:
-  GMANRayCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl)
+  GMANRayCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real thetamax, GMANParameterList pl)
       : GMANCylinder(radius, zmin, zmax, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the cylinder is built anyway and simply misses.
-  GMANRayCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl,
+  GMANRayCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real thetamax, GMANParameterList pl,
                   GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;

@@ -28,28 +28,28 @@
 #include "gmanmath.h"
 #include "gmannoise.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
-#include "ri.h"
 
 namespace gman {
 
 namespace {
 
-constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
-constexpr RtFloat kLatticeLimit = 0x1p30f;
+constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
+constexpr Real kLatticeLimit = 0x1p30f;
 
-bool wrapLattice(RtFloat& coordinate, int lattice) {
+bool wrapLattice(Real& coordinate, int lattice) {
   if (!std::isfinite(coordinate)) {
     return false;
   }
   if (std::fabs(coordinate) >= kLatticeLimit) {
-    coordinate = std::fmod(coordinate, static_cast<RtFloat>(lattice));
+    coordinate = std::fmod(coordinate, static_cast<Real>(lattice));
   }
   return true;
 }
 
-bool wrapPeriodic(RtFloat& coordinate, RtFloat period, int lattice) {
+bool wrapPeriodic(Real& coordinate, Real period, int lattice) {
   if (!std::isfinite(period)) {
     return false;
   }
@@ -59,7 +59,7 @@ bool wrapPeriodic(RtFloat& coordinate, RtFloat period, int lattice) {
 
 } // namespace
 
-RtFloat Noise::rn() { return 1.0 - 2.0 * (rng() / (rng.max() + 0.0)); }
+Real Noise::rn() { return 1.0 - 2.0 * (rng() / (rng.max() + 0.0)); }
 
 Noise::Noise() : rng(808) {
   prn = prn1;
@@ -144,13 +144,13 @@ Noise::Noise() : rng(808) {
 #define RND4(x, y, z, w) prn[(prn[(prn[(prn[(x) & kMask] + y) & kMask] + z) & kMask] + w) & kMask]
 
 /* 1D noise */
-RtFloat Noise::noise(RtFloat v) {
+Real Noise::noise(Real v) {
   if (!wrapLattice(v, kN)) {
     return kNaN;
   }
   auto i = (int)floor(v);
 
-  RtFloat f0, f1, st;
+  Real f0, f1, st;
   f0 = v - i;
   f1 = f0 - 1.0;
   st = SMOOTH(f0);
@@ -161,19 +161,19 @@ RtFloat Noise::noise(RtFloat v) {
 }
 
 /* 2D noise */
-RtFloat Noise::noise(RtFloat u, RtFloat v) {
+Real Noise::noise(Real u, Real v) {
   if (!(wrapLattice(u, kN) && wrapLattice(v, kN))) {
     return kNaN;
   }
   auto i = (int)floor(u);
   auto j = (int)floor(v);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
@@ -183,20 +183,20 @@ RtFloat Noise::noise(RtFloat u, RtFloat v) {
   auto id2 = 4 * RND2(i, j + 1);
   auto id3 = 4 * RND2(i + 1, j + 1);
 
-  RtFloat t1, t2, t3, t4;
+  Real t1, t2, t3, t4;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1];
   t3 = fu0 * vect[id2] + fv1 * vect[id2 + 1];
   t4 = fu1 * vect[id3] + fv1 * vect[id3 + 1];
 
-  RtFloat a, b;
+  Real a, b;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   return 0.5 + 0.5 * LERP(stv, a, b);
 }
 
 /* 3D noise */
-RtFloat Noise::noise(GMANPoint const& p) {
+Real Noise::noise(GMANPoint const& p) {
   auto u = p.getX();
   auto v = p.getY();
   auto w = p.getZ();
@@ -208,17 +208,17 @@ RtFloat Noise::noise(GMANPoint const& p) {
   auto j = (int)floor(v);
   auto k = (int)floor(w);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtFloat fw0, fw1, stw;
+  Real fw0, fw1, stw;
   fw0 = w - k;
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
@@ -232,7 +232,7 @@ RtFloat Noise::noise(GMANPoint const& p) {
   auto id6 = 4 * RND3(i, j + 1, k + 1);
   auto id7 = 4 * RND3(i + 1, j + 1, k + 1);
 
-  RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
+  Real t1, t2, t3, t4, t5, t6, t7, t8;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1] + fw0 * vect[id1 + 2];
   t3 = fu0 * vect[id2] + fv1 * vect[id2 + 1] + fw0 * vect[id2 + 2];
@@ -243,7 +243,7 @@ RtFloat Noise::noise(GMANPoint const& p) {
   t7 = fu0 * vect[id6] + fv1 * vect[id6 + 1] + fw1 * vect[id6 + 2];
   t8 = fu1 * vect[id7] + fv1 * vect[id7 + 1] + fw1 * vect[id7 + 2];
 
-  RtFloat a, b, c, d, e, f;
+  Real a, b, c, d, e, f;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   c = LERP(stu, t5, t6);
@@ -255,7 +255,7 @@ RtFloat Noise::noise(GMANPoint const& p) {
 }
 
 /* 4D noise */
-RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
+Real Noise::noise(GMANPoint const& p, Real t) {
   auto u = p.getX();
   auto v = p.getY();
   auto w = p.getZ();
@@ -268,22 +268,22 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
   auto k = (int)floor(w);
   auto l = (int)floor(t);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtFloat fw0, fw1, stw;
+  Real fw0, fw1, stw;
   fw0 = w - k;
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
 
-  RtFloat ft0, ft1, stt;
+  Real ft0, ft1, stt;
   ft0 = t - l;
   ft1 = ft0 - 1.0;
   stt = SMOOTH(ft0);
@@ -306,8 +306,8 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
   auto id14 = 4 * RND4(i, j + 1, k + 1, l + 1);
   auto id15 = 4 * RND4(i + 1, j + 1, k + 1, l + 1);
 
-  RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
-  RtFloat t9, t10, t11, t12, t13, t14, t15, t16;
+  Real t1, t2, t3, t4, t5, t6, t7, t8;
+  Real t9, t10, t11, t12, t13, t14, t15, t16;
 
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2] + ft0 * vect[id0 + 3];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1] + fw0 * vect[id1 + 2] + ft0 * vect[id1 + 3];
@@ -329,8 +329,8 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
   t15 = fu0 * vect[id14] + fv1 * vect[id14 + 1] + fw1 * vect[id14 + 2] + ft1 * vect[id14 + 3];
   t16 = fu1 * vect[id15] + fv1 * vect[id15 + 1] + fw1 * vect[id15 + 2] + ft1 * vect[id15 + 3];
 
-  RtFloat a, b, c, d, e, f;
-  RtFloat aa, bb, cc, dd, ee, ff;
+  Real a, b, c, d, e, f;
+  Real aa, bb, cc, dd, ee, ff;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   c = LERP(stu, t5, t6);
@@ -357,7 +357,7 @@ RtFloat Noise::noise(GMANPoint const& p, RtFloat t) {
 /* I just change the prn table to get a */
 /* different value in x,y and z         */
 /****************************************/
-void Noise::noise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::noise(Real v, Real& a, Real& b, Real& c) {
   a = noise(v);
   prn = prn2;
   b = noise(v);
@@ -366,7 +366,7 @@ void Noise::noise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
   prn = prn1;
 }
 
-void Noise::noise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::noise(Real u, Real v, Real& a, Real& b, Real& c) {
   a = noise(u, v);
   prn = prn2;
   b = noise(u, v);
@@ -375,7 +375,7 @@ void Noise::noise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
   prn = prn1;
 }
 
-void Noise::noise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::noise(GMANPoint const& p, Real& a, Real& b, Real& c) {
   a = noise(p);
   prn = prn2;
   b = noise(p);
@@ -384,7 +384,7 @@ void Noise::noise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c) {
   prn = prn1;
 }
 
-void Noise::noise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::noise(GMANPoint const& p, Real t, Real& a, Real& b, Real& c) {
   a = noise(p, t);
   prn = prn2;
   b = noise(p, t);
@@ -396,13 +396,13 @@ void Noise::noise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat
 /****************************/
 /* Periodic noise functions */
 /****************************/
-RtFloat Noise::periodic(RtFloat v, RtFloat pv) {
+Real Noise::periodic(Real v, Real pv) {
   if (!wrapPeriodic(v, pv, kN)) {
     return kNaN;
   }
   auto i = (int)floor(v);
 
-  RtFloat f0, f1, st;
+  Real f0, f1, st;
   f0 = v - i;
   f1 = f0 - 1.0;
   st = SMOOTH(f0);
@@ -415,19 +415,19 @@ RtFloat Noise::periodic(RtFloat v, RtFloat pv) {
   f1 *= vect[4 * RND1(i)];
   return 0.5 + 0.5 * LERP(st, f0, f1);
 }
-RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
+Real Noise::periodic(Real u, Real v, Real pu, Real pv) {
   if (!(wrapPeriodic(u, pu, kN) && wrapPeriodic(v, pv, kN))) {
     return kNaN;
   }
   auto i = (int)floor(u);
   auto j = (int)floor(v);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
@@ -446,18 +446,18 @@ RtFloat Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv) {
   auto id2 = 4 * RND2(i, wj);
   auto id3 = 4 * RND2(wi, wj);
 
-  RtFloat t1, t2, t3, t4;
+  Real t1, t2, t3, t4;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1];
   t3 = fu0 * vect[id2] + fv1 * vect[id2 + 1];
   t4 = fu1 * vect[id3] + fv1 * vect[id3 + 1];
 
-  RtFloat a, b;
+  Real a, b;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   return 0.5 + 0.5 * LERP(stv, a, b);
 }
-RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
+Real Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   auto pu = pp.getX();
   auto pv = pp.getY();
   auto pw = pp.getZ();
@@ -472,17 +472,17 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   auto j = (int)floor(v);
   auto k = (int)floor(w);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtFloat fw0, fw1, stw;
+  Real fw0, fw1, stw;
   fw0 = w - k;
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
@@ -509,7 +509,7 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   auto id6 = 4 * RND3(i, wj, wk);
   auto id7 = 4 * RND3(wi, wj, wk);
 
-  RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
+  Real t1, t2, t3, t4, t5, t6, t7, t8;
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1] + fw0 * vect[id1 + 2];
   t3 = fu0 * vect[id2] + fv1 * vect[id2 + 1] + fw0 * vect[id2 + 2];
@@ -520,7 +520,7 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   t7 = fu0 * vect[id6] + fv1 * vect[id6 + 1] + fw1 * vect[id6 + 2];
   t8 = fu1 * vect[id7] + fv1 * vect[id7 + 1] + fw1 * vect[id7 + 2];
 
-  RtFloat a, b, c, d, e, f;
+  Real a, b, c, d, e, f;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   c = LERP(stu, t5, t6);
@@ -530,7 +530,7 @@ RtFloat Noise::periodic(GMANPoint const& p, GMANPoint const& pp) {
   f = LERP(stv, c, d);
   return 0.5 + 0.5 * LERP(stw, e, f);
 }
-RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt) {
+Real Noise::periodic(GMANPoint const& p, Real t, GMANPoint const& pp, Real pt) {
   auto pu = pp.getX();
   auto pv = pp.getY();
   auto pw = pp.getZ();
@@ -546,22 +546,22 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
   auto k = (int)floor(w);
   auto l = (int)floor(t);
 
-  RtFloat fu0, fu1, stu;
+  Real fu0, fu1, stu;
   fu0 = u - i;
   fu1 = fu0 - 1.0;
   stu = SMOOTH(fu0);
 
-  RtFloat fv0, fv1, stv;
+  Real fv0, fv1, stv;
   fv0 = v - j;
   fv1 = fv0 - 1.0;
   stv = SMOOTH(fv0);
 
-  RtFloat fw0, fw1, stw;
+  Real fw0, fw1, stw;
   fw0 = w - k;
   fw1 = fw0 - 1.0;
   stw = SMOOTH(fw0);
 
-  RtFloat ft0, ft1, stt;
+  Real ft0, ft1, stt;
   ft0 = t - l;
   ft1 = ft0 - 1.0;
   stt = SMOOTH(ft0);
@@ -601,8 +601,8 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
   auto id14 = 4 * RND4(i, wj, wk, wl);
   auto id15 = 4 * RND4(wi, wj, wk, wl);
 
-  RtFloat t1, t2, t3, t4, t5, t6, t7, t8;
-  RtFloat t9, t10, t11, t12, t13, t14, t15, t16;
+  Real t1, t2, t3, t4, t5, t6, t7, t8;
+  Real t9, t10, t11, t12, t13, t14, t15, t16;
 
   t1 = fu0 * vect[id0] + fv0 * vect[id0 + 1] + fw0 * vect[id0 + 2] + ft0 * vect[id0 + 3];
   t2 = fu1 * vect[id1] + fv0 * vect[id1 + 1] + fw0 * vect[id1 + 2] + ft0 * vect[id1 + 3];
@@ -624,8 +624,8 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
   t15 = fu0 * vect[id14] + fv1 * vect[id14 + 1] + fw1 * vect[id14 + 2] + ft1 * vect[id14 + 3];
   t16 = fu1 * vect[id15] + fv1 * vect[id15 + 1] + fw1 * vect[id15 + 2] + ft1 * vect[id15 + 3];
 
-  RtFloat a, b, c, d, e, f;
-  RtFloat aa, bb, cc, dd, ee, ff;
+  Real a, b, c, d, e, f;
+  Real aa, bb, cc, dd, ee, ff;
   a = LERP(stu, t1, t2);
   b = LERP(stu, t3, t4);
   c = LERP(stu, t5, t6);
@@ -646,7 +646,7 @@ RtFloat Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFl
   return 0.5 + 0.5 * LERP(stt, g, h);
 }
 
-void Noise::periodic(RtFloat v, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::periodic(Real v, Real pv, Real& a, Real& b, Real& c) {
   a = periodic(v, pv);
   prn = prn2;
   b = periodic(v, pv);
@@ -654,7 +654,7 @@ void Noise::periodic(RtFloat v, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c) 
   c = periodic(v, pv);
   prn = prn1;
 }
-void Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::periodic(Real u, Real v, Real pu, Real pv, Real& a, Real& b, Real& c) {
   a = periodic(u, v, pu, pv);
   prn = prn2;
   b = periodic(u, v, pu, pv);
@@ -662,7 +662,7 @@ void Noise::periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv, RtFloat& a, R
   c = periodic(u, v, pu, pv);
   prn = prn1;
 }
-void Noise::periodic(GMANPoint const& p, GMANPoint const& pp, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::periodic(GMANPoint const& p, GMANPoint const& pp, Real& a, Real& b, Real& c) {
   a = periodic(p, pp);
   prn = prn2;
   b = periodic(p, pp);
@@ -670,8 +670,7 @@ void Noise::periodic(GMANPoint const& p, GMANPoint const& pp, RtFloat& a, RtFloa
   c = periodic(p, pp);
   prn = prn1;
 }
-void Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt, RtFloat& a, RtFloat& b,
-                     RtFloat& c) {
+void Noise::periodic(GMANPoint const& p, Real t, GMANPoint const& pp, Real pt, Real& a, Real& b, Real& c) {
   a = periodic(p, t, pp, pt);
   prn = prn2;
   b = periodic(p, t, pp, pt);
@@ -693,14 +692,14 @@ void Noise::periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat
 #define RND3(x, y, z) cprn[(cprn[(cprn[(x) & CMASK] + y) & CMASK] + z) & CMASK]
 #define RND4(x, y, z, w) cprn[(cprn[(cprn[(cprn[(x) & CMASK] + y) & CMASK] + z) & CMASK] + w) & CMASK]
 
-RtFloat Noise::cellnoise(RtFloat v) {
+Real Noise::cellnoise(Real v) {
   if (!wrapLattice(v, CN)) {
     return kNaN;
   }
   auto a = (int)floor(v);
   return cvect[RND1(a)];
 }
-RtFloat Noise::cellnoise(RtFloat u, RtFloat v) {
+Real Noise::cellnoise(Real u, Real v) {
   if (!(wrapLattice(u, CN) && wrapLattice(v, CN))) {
     return kNaN;
   }
@@ -708,7 +707,7 @@ RtFloat Noise::cellnoise(RtFloat u, RtFloat v) {
   auto b = (int)floor(v);
   return cvect[RND2(a, b)];
 }
-RtFloat Noise::cellnoise(GMANPoint const& p) {
+Real Noise::cellnoise(GMANPoint const& p) {
   auto u = p.getX();
   auto v = p.getY();
   auto w = p.getZ();
@@ -720,7 +719,7 @@ RtFloat Noise::cellnoise(GMANPoint const& p) {
   auto c = (int)floor(w);
   return cvect[RND3(a, b, c)];
 }
-RtFloat Noise::cellnoise(GMANPoint const& p, RtFloat t) {
+Real Noise::cellnoise(GMANPoint const& p, Real t) {
   auto u = p.getX();
   auto v = p.getY();
   auto w = p.getZ();
@@ -734,7 +733,7 @@ RtFloat Noise::cellnoise(GMANPoint const& p, RtFloat t) {
   return cvect[RND4(a, b, c, d)];
 }
 
-void Noise::cellnoise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::cellnoise(Real v, Real& a, Real& b, Real& c) {
   a = cellnoise(v);
   cprn = cprn2;
   b = cellnoise(v);
@@ -742,7 +741,7 @@ void Noise::cellnoise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
   c = cellnoise(v);
   cprn = cprn1;
 }
-void Noise::cellnoise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::cellnoise(Real u, Real v, Real& a, Real& b, Real& c) {
   a = cellnoise(u, v);
   cprn = cprn2;
   b = cellnoise(u, v);
@@ -750,7 +749,7 @@ void Noise::cellnoise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c) 
   c = cellnoise(u, v);
   cprn = cprn1;
 }
-void Noise::cellnoise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::cellnoise(GMANPoint const& p, Real& a, Real& b, Real& c) {
   a = cellnoise(p);
   cprn = cprn2;
   b = cellnoise(p);
@@ -758,7 +757,7 @@ void Noise::cellnoise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c) {
   c = cellnoise(p);
   cprn = cprn1;
 }
-void Noise::cellnoise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c) {
+void Noise::cellnoise(GMANPoint const& p, Real t, Real& a, Real& b, Real& c) {
   a = cellnoise(p, t);
   cprn = cprn2;
   b = cellnoise(p, t);

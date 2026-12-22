@@ -27,20 +27,20 @@
 #include <vector>
 
 #include "gman/export.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 class GMAN_EXPORT GMANTrimCurve {
 private:
   std::vector<int> ncurves;
   std::vector<int> order;
-  std::vector<RtFloat> knot;
-  std::vector<RtFloat> min;
-  std::vector<RtFloat> max;
+  std::vector<gman::Real> knot;
+  std::vector<gman::Real> min;
+  std::vector<gman::Real> max;
   std::vector<int> n;
-  std::vector<RtFloat> u, v, w;
+  std::vector<gman::Real> u, v, w;
 
 public:
   GMANTrimCurve();
-  GMANTrimCurve(int nl, int* nc, int* ord, RtFloat* kn, RtFloat* mn, RtFloat* mx, int* n, RtFloat* uu, RtFloat* vv,
-                RtFloat* ww);
+  GMANTrimCurve(int nl, int* nc, int* ord, gman::Real* kn, gman::Real* mn, gman::Real* mx, int* n, gman::Real* uu,
+                gman::Real* vv, gman::Real* ww);
 };

@@ -30,6 +30,7 @@
 #include "gmanclipedge.h"
 #include "gmancolor.h"
 #include "gmanoutputpolygon.h"
+#include "gmanreal.h"
 #include "gmanvector4.h"
 #include "gmanvertex4.h"
 #include "ri.h"
@@ -55,7 +56,7 @@ void GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
 
 GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) {
 
-  RtFloat d, t;
+  gman::Real d, t;
   GMANColor color;
   GMANVector4 p, r;
   GMANVertex4 v;

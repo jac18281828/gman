@@ -74,7 +74,7 @@ public:
 
 } // namespace gman
 
-using GMANHPoint = gman::HPoint<RtFloat>;
+using GMANHPoint = gman::HPoint<gman::Real>;
 
 extern template class gman::HPoint<RtFloat>;
 extern template class gman::HPoint<gman::PartnerReal>;

@@ -34,6 +34,7 @@
 #include "gmancolor.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -60,17 +61,17 @@ enum GMANLightType {
 class GMAN_EXPORT GMANLight {
 private:
   GMANLightType type;
-  GMANColor cl;             // color * intensity, RiLightSourceV time
-  GMANPoint position;       // camera space; pointlight and spotlight
-  GMANVector direction;     // camera space, light -> scene; distantlight
-                            // and spotlight (the cone's axis)
-  RtFloat coneAngle;        // radians; spotlight only
-  RtFloat coneDeltaAngle;   // radians; spotlight only
-  RtFloat beamDistribution; // spotlight only
+  GMANColor cl;                // color * intensity, RiLightSourceV time
+  GMANPoint position;          // camera space; pointlight and spotlight
+  GMANVector direction;        // camera space, light -> scene; distantlight
+                               // and spotlight (the cone's axis)
+  gman::Real coneAngle;        // radians; spotlight only
+  gman::Real coneDeltaAngle;   // radians; spotlight only
+  gman::Real beamDistribution; // spotlight only
 
 public:
-  GMANLight(GMANLightType t, const GMANColor& c, const GMANPoint& pos, const GMANVector& dir, RtFloat cAngle = 0.0,
-            RtFloat cDeltaAngle = 0.0, RtFloat beamDist = 0.0)
+  GMANLight(GMANLightType t, const GMANColor& c, const GMANPoint& pos, const GMANVector& dir, gman::Real cAngle = 0.0,
+            gman::Real cDeltaAngle = 0.0, gman::Real beamDist = 0.0)
       : type(t), cl(c), position(pos), direction(dir), coneAngle(cAngle), coneDeltaAngle(cDeltaAngle),
         beamDistribution(beamDist) {}
 

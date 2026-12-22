@@ -42,6 +42,7 @@
 #include "gmanocclude.h"
 #include "gmanprimitive.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
 #include "gmanshadingnormal.h"
@@ -49,7 +50,6 @@
 #include "gmantexture.h"
 #include "gmantrace.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -58,8 +58,8 @@ namespace gman {
 Occluder::~Occluder() = default;
 
 GMANColor Occluder::transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,
-                                               GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
-                                               RtFloat surfaceMagnitude, GMANPrimitive const& /*origin*/) const {
+                                               GMANVector const& towardLight, GMANVector const& Ng, Real distance,
+                                               Real surfaceMagnitude, GMANPrimitive const& /*origin*/) const {
   return transmission(light, P, towardLight, Ng, distance, surfaceMagnitude);
 }
 
@@ -137,7 +137,7 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   auto point = SurfacePoint();
   point.P = hit.point;
   const auto shading = hit.shadingNormal.value_or(hit.normal);
-  const auto geometric = hit.shadingNormal && hit.normal.dot(shading) < (RtFloat)0.0 ? -hit.normal : hit.normal;
+  const auto geometric = hit.shadingNormal && hit.normal.dot(shading) < (Real)0.0 ? -hit.normal : hit.normal;
   point.N = GMANNormal(shading.getX(), shading.getY(), shading.getZ());
   point.Ng = GMANNormal(geometric.getX(), geometric.getY(), geometric.getZ());
   point.I = ray.getDirection();
@@ -199,13 +199,13 @@ public:
       : answering(answering), shadowOrigin(shadowOrigin), N(N), primitive(primitive) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                         GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override {
-    const auto facesLight = towardLight.dot(N) > (RtFloat)0.0;
+                         GMANVector const& Ng, Real distance, Real surfaceMagnitude) const override {
+    const auto facesLight = towardLight.dot(N) > (Real)0.0;
     auto origin = P;
     if (facesLight) {
       origin = smoothShadowOrigin(P, shadowOrigin, Ng, towardLight);
     }
-    if (facesLight && towardLight.dot(Ng) < (RtFloat)0.0 && primitive != nullptr) {
+    if (facesLight && towardLight.dot(Ng) < (Real)0.0 && primitive != nullptr) {
       return answering->transmissionFromTerminator(light, origin, towardLight, Ng, distance, surfaceMagnitude,
                                                    *primitive);
     }
@@ -244,9 +244,8 @@ Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatri
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   if (!appearance.shader) {
     const auto Cs = point.Cs.value_or(appearance.Cs);
-    return GMANColor(GMANClamp(Cs.getRed(), RtFloat(0.0), RtFloat(1.0)),
-                     GMANClamp(Cs.getGreen(), RtFloat(0.0), RtFloat(1.0)),
-                     GMANClamp(Cs.getBlue(), RtFloat(0.0), RtFloat(1.0)));
+    return GMANColor(GMANClamp(Cs.getRed(), Real(0.0), Real(1.0)), GMANClamp(Cs.getGreen(), Real(0.0), Real(1.0)),
+                     GMANClamp(Cs.getBlue(), Real(0.0), Real(1.0)));
   }
   const auto env = fillEnv(appearance, point, cameraToWorld);
   return finiteChannels(appearance.shader->albedo(env));

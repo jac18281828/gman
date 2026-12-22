@@ -33,18 +33,18 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRayParaboloid : public GMANRayPrimitive, public GMANParaboloid {
 public:
-  GMANRayParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl)
+  GMANRayParaboloid(gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real thetamax, GMANParameterList pl)
       : GMANParaboloid(rmax, zmin, zmax, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the paraboloid is built anyway and simply misses.
-  GMANRayParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl,
+  GMANRayParaboloid(gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real thetamax, GMANParameterList pl,
                     GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;

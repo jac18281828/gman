@@ -38,6 +38,7 @@
 #include "gmanrayoffset.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -54,8 +55,8 @@ namespace {
 // offset. kSelfShadowOffsetCeiling caps the result at
 // kSelfShadowOffsetCeiling * max|P|, so a large receiver near the camera,
 // whose own M would otherwise widen the offset, keeps its contact shadows.
-constexpr RtFloat kSelfShadowOffsetCeiling = (RtFloat)3.0e-5;
-constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
+constexpr gman::Real kSelfShadowOffsetCeiling = (gman::Real)3.0e-5;
+constexpr gman::Real kSelfShadowOffsetFloor = (gman::Real)1.0e-9;
 
 // The self-shadow offset's own magnitude at hitPoint (see
 // gman::offsetDistance/kSelfShadowOffsetFloor); gman::offsetOrigin below
@@ -63,7 +64,7 @@ constexpr RtFloat kSelfShadowOffsetFloor = (RtFloat)1.0e-9;
 // guard compares a ray's remaining interval against it directly.
 // surfaceMagnitude is the hit primitive's own M (0 for a free point, no
 // surface known), so max|P| alone applies there.
-RtFloat selfShadowOffsetMagnitude(GMANPoint const& hitPoint, RtFloat surfaceMagnitude) {
+gman::Real selfShadowOffsetMagnitude(GMANPoint const& hitPoint, gman::Real surfaceMagnitude) {
   const auto maxP = GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ()));
   const auto keyMagnitude = GMANMax(maxP, surfaceMagnitude);
   const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, gman::offsetDistance(keyMagnitude));
@@ -79,9 +80,9 @@ GMANColor::ColorSampleType blockedIfNotFinite(GMANColor::ColorSampleType v) {
 namespace gman {
 
 GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVector const& reference,
-                       RtFloat surfaceMagnitude) {
+                       Real surfaceMagnitude) {
   const auto magnitude = selfShadowOffsetMagnitude(hitPoint, surfaceMagnitude);
-  const auto offset = (Ng.dot(reference) < (RtFloat)0.0) ? -magnitude : magnitude;
+  const auto offset = (Ng.dot(reference) < (Real)0.0) ? -magnitude : magnitude;
   return GMANPoint(hitPoint.getX() + Ng.getX() * offset, hitPoint.getY() + Ng.getY() * offset,
                    hitPoint.getZ() + Ng.getZ() * offset);
 }
@@ -112,7 +113,7 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
       hitPolygon->getMesh() != originPolygon->getMesh()) {
     return false;
   }
-  if (!hit.shadingNormal || !(hit.shadingNormal->dot(towardLight) > (RtFloat)0.0)) {
+  if (!hit.shadingNormal || !(hit.shadingNormal->dot(towardLight) > (Real)0.0)) {
     return false;
   }
   // The diagonal only caps how far past the origin a hit may lie, so a box
@@ -121,7 +122,7 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
   return hit.t <= gman::magnitude(GMANVector(box.getMin(), box.getMax()));
 }
 
-ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance, bool isDelta,
+ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, Real maxDistance, bool isDelta,
                             GMANPoint const& shadowTarget, GMANMatrix4 const& cameraToWorld,
                             GMANPrimitive const* terminatorOrigin, ShadowTransmissionMode mode) {
   auto result = ShadowWalkResult();
@@ -179,13 +180,13 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
 } // namespace gman
 
 GMANColor GMANRayOccluder::transmission(GMANLight const& /*light*/, GMANPoint const& P, GMANVector const& towardLight,
-                                        GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const {
+                                        GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude) const {
   return walk(P, towardLight, Ng, distance, surfaceMagnitude, nullptr);
 }
 
 GMANColor GMANRayOccluder::transmissionFromTerminator(GMANLight const& /*light*/, GMANPoint const& P,
                                                       GMANVector const& towardLight, GMANVector const& Ng,
-                                                      RtFloat distance, RtFloat surfaceMagnitude,
+                                                      gman::Real distance, gman::Real surfaceMagnitude,
                                                       GMANPrimitive const& origin) const {
   return walk(P, towardLight, Ng, distance, surfaceMagnitude, &origin);
 }
@@ -201,7 +202,7 @@ GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const
 }
 
 GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
-                                RtFloat distance, RtFloat surfaceMagnitude,
+                                gman::Real distance, gman::Real surfaceMagnitude,
                                 GMANPrimitive const* terminatorOrigin) const {
   auto transmission = gman::kWhite;
   auto origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);

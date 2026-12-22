@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "ri.h"
+#include "gmanreal.h"
 
 /* useful values */
 constexpr auto GMAN_BYTEMAX = 255;
@@ -38,4 +38,4 @@ using GMANUInt = unsigned int;
 using GMANInt = int;
 
 /* Color sample type */
-using GMANColorSample = RtFloat;
+using GMANColorSample = gman::Real;

@@ -30,9 +30,9 @@
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -55,9 +55,9 @@ inline GMANPoint pointMax(GMANPoint const& a, GMANPoint const& b) {
 // Every ray primitive but the polygon (already camera space at
 // construction) calls this from its own transform-taking constructor.
 inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint const& objMin, GMANPoint const& objMax) {
-  RtFloat const xs[2] = {objMin.getX(), objMax.getX()};
-  RtFloat const ys[2] = {objMin.getY(), objMax.getY()};
-  RtFloat const zs[2] = {objMin.getZ(), objMax.getZ()};
+  Real const xs[2] = {objMin.getX(), objMax.getX()};
+  Real const ys[2] = {objMin.getY(), objMax.getY()};
+  Real const zs[2] = {objMin.getZ(), objMax.getZ()};
 
   auto camMin = GMANPoint();
   auto camMax = GMANPoint();
@@ -87,8 +87,8 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
 // (already camera space, see cameraSpaceBBox above) calls this, each
 // computing its own r from the fields its own intersect() reads -- the
 // disk passes height for both z0 and z1.
-inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, RtFloat r, RtFloat z0, RtFloat z1) {
-  const auto absR = (RtFloat)std::fabs(r);
+inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, Real r, Real z0, Real z1) {
+  const auto absR = (Real)std::fabs(r);
   const auto objMin = GMANPoint(-absR, -absR, GMANMin(z0, z1));
   const auto objMax = GMANPoint(absR, absR, GMANMax(z0, z1));
   return cameraSpaceBBox(objectToCamera, objMin, objMax);
@@ -96,7 +96,7 @@ inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, RtFloat r, RtF
 
 // revolutionBBox through transform's shutter-open matrix: the unbounded
 // box for a singular matrix, which cannot place the shape.
-inline GMANBBox placedRevolutionBBox(GMANTransform const& transform, RtFloat r, RtFloat z0, RtFloat z1) {
+inline GMANBBox placedRevolutionBBox(GMANTransform const& transform, Real r, Real z0, Real z1) {
   const auto placement = InvertibleMatrix::of(transform.interpolate(0.0));
   if (!placement) {
     return GMANBBox::unbounded();
@@ -167,7 +167,7 @@ inline bool shiftIntoBoundingSphere(GMANPoint const& objOrigin, GMANVector const
 // object and camera coordinates both: hit.t, hit.point and the double
 // (px, py, pz) a caller's own surface checks (z-band, theta, phi) read.
 struct ShiftedRootPoint {
-  RtFloat t;
+  Real t;
   double px, py, pz;
   GMANPoint point;
 };
@@ -177,11 +177,11 @@ struct ShiftedRootPoint {
 // the camera-space distance along the ray's own (unshifted) origin.
 inline ShiftedRootPoint shiftedRootPoint(ShiftedRay const& shifted, double tLocal, GMANMatrix4 const& objectToCamera) {
   auto result = ShiftedRootPoint();
-  result.t = (RtFloat)(tLocal + shifted.shift);
+  result.t = (Real)(tLocal + shifted.shift);
   result.px = shifted.ox + tLocal * shifted.dx;
   result.py = shifted.oy + tLocal * shifted.dy;
   result.pz = shifted.oz + tLocal * shifted.dz;
-  const auto objPoint = GMANPoint((RtFloat)result.px, (RtFloat)result.py, (RtFloat)result.pz);
+  const auto objPoint = GMANPoint((Real)result.px, (Real)result.py, (Real)result.pz);
   result.point = gman::transformPoint(objectToCamera, objPoint);
   return result;
 }

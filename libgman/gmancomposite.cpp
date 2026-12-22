@@ -24,14 +24,14 @@
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanmath.h"
+#include "gmanreal.h"
 #include "gmantypes.h"
-#include "ri.h"
 
 namespace {
 
 // A transmission below this in every channel is invisible in an 8-bit
 // image.
-constexpr RtFloat kTransmissionCutoff = (RtFloat)(1.0 / 255.0);
+constexpr gman::Real kTransmissionCutoff = (gman::Real)(1.0 / 255.0);
 
 constexpr GMANColorSample kFullCoverage = 1.0;
 constexpr GMANColorSample kNoCoverage = 0.0;

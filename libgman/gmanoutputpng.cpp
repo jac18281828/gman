@@ -39,6 +39,7 @@ extern "C" {
 #include "gmanfiledrivers.h"
 #include "gmanoutput.h"
 #include "gmanoutputpng.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace gman {
@@ -162,7 +163,7 @@ OutputPNG::~OutputPNG() = default;
 int OutputPNG::maxBitsPerSample() const { return 16; }
 
 void OutputPNG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                           RtFloat /*gamma*/) {
+                           Real /*gamma*/) {
   // write a PNG file to 'fileName'
 
   // The channels displayChannels names set the colour type: coverage alone is

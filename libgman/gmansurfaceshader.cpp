@@ -28,11 +28,11 @@
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanmath.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmansurfaceshader.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANSurfaceShader
@@ -49,9 +49,9 @@ void GMANSurfaceShader::illuminance(int i, GMANVector L, GMANColor Cl, GMANColor
 
 GMANColor GMANSurfaceShader::albedo(GMANSurfaceEnv const& se) const {
   GMANColor const rho = bsdf(se).rhoD();
-  return GMANColor(GMANClamp(rho.getRed(), RtFloat(0.0), RtFloat(1.0)),
-                   GMANClamp(rho.getGreen(), RtFloat(0.0), RtFloat(1.0)),
-                   GMANClamp(rho.getBlue(), RtFloat(0.0), RtFloat(1.0)));
+  return GMANColor(GMANClamp(rho.getRed(), gman::Real(0.0), gman::Real(1.0)),
+                   GMANClamp(rho.getGreen(), gman::Real(0.0), gman::Real(1.0)),
+                   GMANClamp(rho.getBlue(), gman::Real(0.0), gman::Real(1.0)));
 }
 
 gman::BSDF GMANSurfaceShader::bsdf(GMANSurfaceEnv const& se) const {

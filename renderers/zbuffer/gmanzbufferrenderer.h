@@ -40,6 +40,7 @@
 #include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmansamplebuffer.h"
 #include "gmantransform.h"
@@ -58,7 +59,7 @@
 class GMAN_PLUGIN_EXPORT GMANZBufferRenderer : public GMANRenderer {
 private:
   // private data
-  std::vector<RtFloat> zbuffer; // the depth buffer.
+  std::vector<gman::Real> zbuffer; // the depth buffer.
 
   int width;  // display width, in pixels
   int height; // display height, in pixels
@@ -112,31 +113,31 @@ private:
     gman::Owned<GMANPrimitive> getRSPatchMesh(RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap,
                                               GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                               GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv,
-                                            int vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
+    gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax,
+                                            int nv, int vorder, gman::Real vknot[], gman::Real vmin, gman::Real vmax,
                                             GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                             GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+    gman::Owned<GMANPrimitive> getRSSphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                            GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                            GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSCone(RtFloat height, RtFloat radius, RtFloat tmax, GMANParameterList pl,
+    gman::Owned<GMANPrimitive> getRSCone(gman::Real height, gman::Real radius, gman::Real tmax, GMANParameterList pl,
                                          GMANOptions const& opt, GMANAttributes const& attr,
                                          GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+    gman::Owned<GMANPrimitive> getRSCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                              GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                              GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax, GMANParameterList pl,
+    gman::Owned<GMANPrimitive> getRSHyperboloid(RtPoint point1, RtPoint point2, gman::Real tmax, GMANParameterList pl,
                                                 GMANOptions const& opt, GMANAttributes const& attr,
                                                 GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+    gman::Owned<GMANPrimitive> getRSParaboloid(gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                                GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                                GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax, GMANParameterList pl,
+    gman::Owned<GMANPrimitive> getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax, GMANParameterList pl,
                                          GMANOptions const& opt, GMANAttributes const& attr,
                                          GMANTransform const& t) override;
-    gman::Owned<GMANPrimitive> getRSTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax,
-                                          GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
-                                          GMANTransform const& t) override;
+    gman::Owned<GMANPrimitive> getRSTorus(gman::Real majrad, gman::Real minrad, gman::Real phimin, gman::Real phimax,
+                                          gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
+                                          GMANAttributes const& attr, GMANTransform const& t) override;
 
     std::size_t areaLightCount = 0;
 
@@ -150,13 +151,13 @@ private:
 
   // private methods
 
-  inline void setDepth(int x, int y, RtFloat f) { zbuffer[y * width + x] = f; }
+  inline void setDepth(int x, int y, gman::Real f) { zbuffer[y * width + x] = f; }
 
   bool initZBuffer(void);
 
-  void setZBuffer(int x, int y, RtFloat val);
+  void setZBuffer(int x, int y, gman::Real val);
 
-  RtFloat getZBuffer(int x, int y) const;
+  gman::Real getZBuffer(int x, int y) const;
 
 public:
   GMANZBufferRenderer(int w, int h);
@@ -165,11 +166,11 @@ public:
 
   ~GMANZBufferRenderer(); // default destructor
 
-  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
-  inline RtFloat getDepth(int x, int y) const { return zbuffer[y * width + x]; }
+  inline gman::Real getDepth(int x, int y) const { return zbuffer[y * width + x]; }
 
   /*
    * Apply a zbuffer environment to the objects in world

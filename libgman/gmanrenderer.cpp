@@ -29,9 +29,9 @@
 #include <numbers>
 
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANRenderer
@@ -46,14 +46,14 @@ GMANRenderer::~GMANRenderer() = default;
 
 // Test if the apex of the illuminance cone is inside illuminate cone
 // and vice-versa
-bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, GMANPoint pos2, GMANVector axis2,
-                              RtFloat angle2) {
+bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, gman::Real angle1, GMANPoint pos2, GMANVector axis2,
+                              gman::Real angle2) {
   auto p1p2 = GMANVector(pos1, pos2);
   p1p2 = gman::normalized(p1p2).value_or(p1p2);
   auto p2p1 = GMANVector(-p1p2);
 
   axis1 = gman::normalized(axis1).value_or(axis1);
-  RtFloat alpha;
+  gman::Real alpha;
 
   alpha = p1p2.dot(axis1);
   if (cos(angle1) > alpha)
@@ -69,7 +69,7 @@ bool GMANRenderer::lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, 
 
 // test if an illuminance statement can receive light
 // from a solar lightsource.
-bool GMANRenderer::solarBeams(GMANVector axis1, RtFloat angle1, GMANVector axis2, RtFloat angle2) {
+bool GMANRenderer::solarBeams(GMANVector axis1, gman::Real angle1, GMANVector axis2, gman::Real angle2) {
   auto angle = angle1 + angle2;
   if (angle > std::numbers::pi)
     angle = std::numbers::pi;

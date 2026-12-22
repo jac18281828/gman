@@ -37,21 +37,21 @@
 #include "gmanraybvh.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 namespace {
 
 constexpr std::size_t kBinCount = 16;
 
-constexpr RtFloat kMinDirectionLength = (RtFloat)0.5;
+constexpr gman::Real kMinDirectionLength = (gman::Real)0.5;
 
 bool traceable(GMANRay const& ray) {
   auto const& origin = ray.getOrigin();
   auto const& direction = ray.getDirection();
-  RtFloat const components[6] = {origin.getX(),    origin.getY(),    origin.getZ(),
-                                 direction.getX(), direction.getY(), direction.getZ()};
+  gman::Real const components[6] = {origin.getX(),    origin.getY(),    origin.getZ(),
+                                    direction.getX(), direction.getY(), direction.getZ()};
   for (const auto component : components) {
     if (!std::isfinite(component)) {
       return false;
@@ -65,11 +65,11 @@ bool traceable(GMANRay const& ray) {
   return ray.getTMin() <= ray.getTMax();
 }
 
-RtFloat axisValue(GMANPoint const& p, int axis) { return axis == 0 ? p.getX() : axis == 1 ? p.getY() : p.getZ(); }
+gman::Real axisValue(GMANPoint const& p, int axis) { return axis == 0 ? p.getX() : axis == 1 ? p.getY() : p.getZ(); }
 
-std::size_t binOf(RtFloat centroid, RtFloat low, RtFloat extent) {
-  const auto scaled = (centroid - low) / extent * (RtFloat)kBinCount;
-  return (std::size_t)GMANMin(GMANMax(scaled, (RtFloat)0.0), (RtFloat)(kBinCount - 1));
+std::size_t binOf(gman::Real centroid, gman::Real low, gman::Real extent) {
+  const auto scaled = (centroid - low) / extent * (gman::Real)kBinCount;
+  return (std::size_t)GMANMin(GMANMax(scaled, (gman::Real)0.0), (gman::Real)(kBinCount - 1));
 }
 
 struct Bin {
@@ -90,7 +90,7 @@ struct Bin {
     count += other.count;
   }
 
-  RtFloat weightedArea() const { return count == 0 ? (RtFloat)0.0 : bounds.surfaceArea() * (RtFloat)count; }
+  gman::Real weightedArea() const { return count == 0 ? (gman::Real)0.0 : bounds.surfaceArea() * (gman::Real)count; }
 };
 
 } // namespace
@@ -115,9 +115,9 @@ GMANRayBVH::PreparedRay::PreparedRay(GMANRay const& ray)
     : origin{ray.getOrigin().getX(), ray.getOrigin().getY(), ray.getOrigin().getZ()}, inverseDirection{}, parallel{},
       tMin(ray.getTMin()), tMax(ray.getTMax()) {
   auto const& rayDirection = ray.getDirection();
-  RtFloat const direction[3] = {rayDirection.getX(), rayDirection.getY(), rayDirection.getZ()};
+  gman::Real const direction[3] = {rayDirection.getX(), rayDirection.getY(), rayDirection.getZ()};
   for (auto axis = std::size_t{0}; axis < 3; ++axis) {
-    const auto inverse = (RtFloat)1.0 / direction[axis];
+    const auto inverse = (gman::Real)1.0 / direction[axis];
     parallel[axis] = !std::isfinite(inverse);
     if (!parallel[axis]) {
       inverseDirection[axis] = inverse;
@@ -125,7 +125,7 @@ GMANRayBVH::PreparedRay::PreparedRay(GMANRay const& ray)
   }
 }
 
-bool GMANRayBVH::PreparedRay::overlaps(Node const& node, RtFloat limit, RtFloat& entryOut) const {
+bool GMANRayBVH::PreparedRay::overlaps(Node const& node, gman::Real limit, gman::Real& entryOut) const {
   auto entry = tMin;
   auto exit = limit;
   for (auto axis = std::size_t{0}; axis < 3; ++axis) {
@@ -147,9 +147,11 @@ bool GMANRayBVH::PreparedRay::overlaps(Node const& node, RtFloat limit, RtFloat&
   return entry <= exit;
 }
 
-RtFloat GMANRayBVH::Search::limit(PreparedRay const& ray) const { return found ? GMANMin(ray.tMax, hit.t) : ray.tMax; }
+gman::Real GMANRayBVH::Search::limit(PreparedRay const& ray) const {
+  return found ? GMANMin(ray.tMax, hit.t) : ray.tMax;
+}
 
-bool GMANRayBVH::Search::entersBox(PreparedRay const& ray, Node const& node, RtFloat& entry) const {
+bool GMANRayBVH::Search::entersBox(PreparedRay const& ray, Node const& node, gman::Real& entry) const {
   if (boxTests) {
     ++*boxTests;
   }
@@ -225,8 +227,8 @@ int GMANRayBVH::splitAxis(std::size_t start, std::size_t count) const {
   const auto centroids = centroidBounds(start, count);
   const auto centroidMin = centroids.getMin();
   const auto centroidMax = centroids.getMax();
-  RtFloat const extent[3] = {centroidMax.getX() - centroidMin.getX(), centroidMax.getY() - centroidMin.getY(),
-                             centroidMax.getZ() - centroidMin.getZ()};
+  gman::Real const extent[3] = {centroidMax.getX() - centroidMin.getX(), centroidMax.getY() - centroidMin.getY(),
+                                centroidMax.getZ() - centroidMin.getZ()};
   auto axis = 0;
   if (extent[1] > extent[axis])
     axis = 1;
@@ -249,7 +251,7 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
   const auto low = axisValue(centroids.getMin(), axis);
   const auto extent = axisValue(centroids.getMax(), axis) - low;
   auto best = SplitPlane();
-  if (!(extent > (RtFloat)0.0) || !std::isfinite(extent)) {
+  if (!(extent > (gman::Real)0.0) || !std::isfinite(extent)) {
     return best;
   }
   auto bins = std::array<Bin, kBinCount>();
@@ -259,7 +261,7 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
 
   // upperCost[plane] prices the bins above plane, the one between bin
   // plane and bin plane + 1.
-  auto upperCost = std::array<RtFloat, kBinCount - 1>();
+  auto upperCost = std::array<gman::Real, kBinCount - 1>();
   auto upper = Bin();
   for (auto plane = kBinCount - 1; plane-- > 0;) {
     upper.merge(bins[plane + 1]);
@@ -354,7 +356,7 @@ void GMANRayBVH::testLeaf(Node const& node, GMANRay const& ray, Search& search) 
 
 void GMANRayBVH::pushChildren(Node const& node, PreparedRay const& ray, Search const& search,
                               std::array<StackEntry, kMaxStackCapacity>& stack, std::size_t& stackSize) const {
-  RtFloat leftEntry = 0.0, rightEntry = 0.0;
+  gman::Real leftEntry = 0.0, rightEntry = 0.0;
   const auto leftHit = search.entersBox(ray, nodes[(std::size_t)node.left], leftEntry);
   const auto rightHit = search.entersBox(ray, nodes[(std::size_t)node.right], rightEntry);
 
@@ -392,7 +394,7 @@ bool GMANRayBVH::nearestHit(GMANRay const& ray, GMANHit& hit, GMANRayPrimitive c
   search.primitiveTests = primitiveTests;
   search.boxTests = boxTests;
 
-  auto rootEntry = RtFloat{0.0};
+  auto rootEntry = gman::Real{0.0};
   if (!search.entersBox(prepared, nodes[(std::size_t)rootIndex], rootEntry)) {
     return false;
   }

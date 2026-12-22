@@ -38,28 +38,29 @@
 #include "gmanraycylinder.h"
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace {
 
-void cylinderTangents(RtFloat thetamaxRad, RtFloat zSpan, double px, double py, GMANVector& dPdu, GMANVector& dPdv) {
+void cylinderTangents(gman::Real thetamaxRad, gman::Real zSpan, double px, double py, GMANVector& dPdu,
+                      GMANVector& dPdv) {
   const auto alongU = (double)thetamaxRad;
-  dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
+  dPdu = GMANVector((gman::Real)(-alongU * py), (gman::Real)(alongU * px), 0.0);
   dPdv = GMANVector(0.0, 0.0, zSpan);
 }
 
 // The wall's radius is constant across z, so x and y bound in +/-radius; z
 // takes zmin/zmax exactly, the parameters that directly clip the shape.
-GMANBBox cylinderBBox(RtFloat radius, RtFloat zmin, RtFloat zmax, GMANTransform const& transform) {
+GMANBBox cylinderBBox(gman::Real radius, gman::Real zmin, gman::Real zmax, GMANTransform const& transform) {
   return gman::placedRevolutionBBox(transform, radius, zmin, zmax);
 }
 
 } // namespace
 
-GMANRayCylinder::GMANRayCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat thetamax, GMANParameterList pl,
-                                 GMANTransform const& transform)
+GMANRayCylinder::GMANRayCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real thetamax,
+                                 GMANParameterList pl, GMANTransform const& transform)
     : GMANPrimitive(cylinderBBox(radius, zmin, zmax, transform)), GMANCylinder(radius, zmin, zmax, thetamax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
 
@@ -112,19 +113,19 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    const auto z = (RtFloat)root.pz;
+    const auto z = (gman::Real)root.pz;
     if (!(zmin <= z && z <= zmax))
       continue;
 
     const auto theta =
-        GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
     if (!(theta <= thetamaxRad))
       continue;
 
     // The wall's implicit gradient (2x, 2y, 0) points radially outward,
     // matching GMANCylinder::getNormal's (cos theta, sin theta, 0)
     // exactly: both are the same outward radial direction.
-    const auto objNormal = GMANVector((RtFloat)root.px, (RtFloat)root.py, 0.0);
+    const auto objNormal = GMANVector((gman::Real)root.px, (gman::Real)root.py, 0.0);
     auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 

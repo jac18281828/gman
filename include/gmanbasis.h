@@ -28,7 +28,7 @@
 #include "gman/export.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 class GMAN_EXPORT GMANBasis {
 private:
@@ -55,13 +55,15 @@ public:
   GMANBasis(const GMANMatrix4& ubss, int ustp, const GMANMatrix4& vbss, int vstp)
       : uBasis(ubss), uStep(ustp), vBasis(vbss), vStep(vstp) {}
 
-  GMANPoint bicubic(RtFloat u, RtFloat v, RtFloat const* pts) const;
-  GMANPoint bicubicZ(RtFloat u, RtFloat v, RtFloat const* pts) const;
-  GMANPoint bicubicW(RtFloat u, RtFloat v, RtFloat const* pts) const;
+  GMANPoint bicubic(gman::Real u, gman::Real v, gman::Real const* pts) const;
+  GMANPoint bicubicZ(gman::Real u, gman::Real v, gman::Real const* pts) const;
+  GMANPoint bicubicW(gman::Real u, gman::Real v, gman::Real const* pts) const;
 
-  GMANPoint bicubicMesh(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap, RtFloat const* pts) const;
-  GMANPoint bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat const* pts) const;
-  GMANPoint bicubicMeshW(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap, RtFloat const* pts) const;
+  GMANPoint bicubicMesh(gman::Real u, gman::Real v, int nu, bool uwrap, int nv, bool vwrap,
+                        gman::Real const* pts) const;
+  GMANPoint bicubicMeshZ(gman::Real u, gman::Real v, int nu, int nv, gman::Real const* pts) const;
+  GMANPoint bicubicMeshW(gman::Real u, gman::Real v, int nu, bool uwrap, int nv, bool vwrap,
+                         gman::Real const* pts) const;
 
   int getUStep() const { return uStep; }
   int getVStep() const { return vStep; }

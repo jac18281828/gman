@@ -57,6 +57,7 @@
 #include "gmanrayoccluder.h"
 #include "gmanrayprimitive.h"
 #include "gmanraytracerenderer.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanrenderprogress.h"
 #include "gmansamplebuffer.h"
@@ -115,7 +116,8 @@ std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint con
     return std::nullopt;
   }
   const auto toTarget = GMANVector(P, es.shadowTarget);
-  const auto weight = toTarget.dot(toTarget) / (std::numbers::pi_v<RtFloat> * es.pdf * static_cast<RtFloat>(drawCount));
+  const auto weight =
+      toTarget.dot(toTarget) / (std::numbers::pi_v<gman::Real> * es.pdf * static_cast<gman::Real>(drawCount));
   const auto colour = GMANColor(es.Cl.getRed() * weight, es.Cl.getGreen() * weight, es.Cl.getBlue() * weight);
   if (!colorFinite(colour)) {
     return std::nullopt;
@@ -136,7 +138,7 @@ public:
       : deltaOccluder(deltaOccluder), bvh(bvh), cameraToWorld(cameraToWorld), draws(draws) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                         GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override {
+                         GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude) const override {
     if (!isDraw(light)) {
       return deltaOccluder.transmission(light, P, towardLight, Ng, distance, surfaceMagnitude);
     }
@@ -144,7 +146,7 @@ public:
   }
 
   GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                                       GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude,
+                                       GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude,
                                        GMANPrimitive const& origin) const override {
     if (!isDraw(light)) {
       return deltaOccluder.transmissionFromTerminator(light, P, towardLight, Ng, distance, surfaceMagnitude, origin);
@@ -162,7 +164,7 @@ private:
   }
 
   GMANColor walkToDraw(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
-                       RtFloat surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const {
+                       gman::Real surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const {
     const auto origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
     auto const& target = light.getPosition();
     auto toTarget = GMANVector(origin, target);
@@ -203,7 +205,7 @@ std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrim
 }
 
 GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                               RtFloat surfaceMagnitude) const {
+                               gman::Real surfaceMagnitude) const {
   if (depth >= kMaxTraceDepth) {
     // The cheapest possible bound: no ray cast, bvh untouched.
     return background;
@@ -324,7 +326,7 @@ GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray
 }
 
 void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
-                                       GMANColor const& background, RtFloat rasterX, RtFloat rasterY, int sampleX,
+                                       GMANColor const& background, gman::Real rasterX, gman::Real rasterY, int sampleX,
                                        int sampleY, gman::IndirectPass const* indirectPass,
                                        GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample) const {
   const auto ray = viewingSys->cameraRay(rasterX, rasterY);

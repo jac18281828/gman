@@ -26,6 +26,7 @@
 #include "gmandictionary.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
+#include "gmanreal.h"
 #include "gmanviewingsystem.h"
 #include "gmanviewingsysteminputs.h"
 #include "gmanvsorthographic.h"
@@ -39,11 +40,11 @@ ViewingSystemInputs resolveViewingSystemInputs(GMANOptions const& opt, GMANDicti
   vsi.projectionName = opt.getProjection().name;
 
   GMANTokenId const fovTok = dictionary.getTokenId(RI_FOV);
-  RtFloat const* param = (RtFloat const*)opt.getProjection().pl.getPointer(fovTok);
-  vsi.fov = param ? param[0] : (RtFloat)0.0;
-  vsi.fovDefaulted = (vsi.fov == (RtFloat)0.0);
+  Real const* param = (Real const*)opt.getProjection().pl.getPointer(fovTok);
+  vsi.fov = param ? param[0] : (Real)0.0;
+  vsi.fovDefaulted = (vsi.fov == (Real)0.0);
   if (vsi.fovDefaulted) {
-    vsi.fov = (RtFloat)90.0;
+    vsi.fov = (Real)90.0;
   }
 
   vsi.screenWindow = opt.getScreenWindow();

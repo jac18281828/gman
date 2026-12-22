@@ -30,6 +30,7 @@
 #include "gmancolor.h"
 #include "gmanloadable.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
@@ -114,12 +115,12 @@ private:
   GMANVector shadingNormal(GMANSurfaceEnv const& se) const;
   GMANColor baseColor(GMANSurfaceEnv const& se) const;
 
-  RtFloat const ka;
-  RtFloat const kd;
-  RtFloat const ks;
-  RtFloat const roughness;
+  gman::Real const ka;
+  gman::Real const kd;
+  gman::Real const ks;
+  gman::Real const roughness;
   GMANColor const specularcolor;
-  RtFloat const eta;
+  gman::Real const eta;
   std::shared_ptr<gman::Texture const> const baseMap;
   std::shared_ptr<gman::Texture const> const opacityMap;
   std::shared_ptr<gman::Texture const> const normalMap;
@@ -128,11 +129,11 @@ private:
 
 namespace {
 
-constexpr RtFloat kFrameTolerance = 1.0e-4;
+constexpr gman::Real kFrameTolerance = 1.0e-4;
 
 GMANVector withoutComponent(GMANVector const& v, GMANVector const& unitAxis) { return v - unitAxis * v.dot(unitAxis); }
 
-std::optional<GMANVector> unitVector(GMANVector v, RtFloat originalLength) {
+std::optional<GMANVector> unitVector(GMANVector v, gman::Real originalLength) {
   const auto length = gman::magnitude(v);
   if (!(length > kFrameTolerance * originalLength)) {
     return std::nullopt;
@@ -161,9 +162,9 @@ GMANVector paintedplastic::shadingNormal(GMANSurfaceEnv const& se) const {
   }
 
   const auto texel = se.texture(*normalMap, se.s, se.t);
-  const auto alongTangent = (RtFloat)2.0 * texel.getRed() - (RtFloat)1.0;
-  const auto alongGreen = (RtFloat)2.0 * texel.getGreen() - (RtFloat)1.0;
-  const auto alongNormal = (RtFloat)2.0 * texel.getBlue() - (RtFloat)1.0;
+  const auto alongTangent = (gman::Real)2.0 * texel.getRed() - (gman::Real)1.0;
+  const auto alongGreen = (gman::Real)2.0 * texel.getGreen() - (gman::Real)1.0;
+  const auto alongNormal = (gman::Real)2.0 * texel.getBlue() - (gman::Real)1.0;
   const auto alongBitangent = normalgreendown ? alongGreen : -alongGreen;
 
   const auto bent = gman::normalized(*tangent * alongTangent + *bitangent * alongBitangent + n * alongNormal);

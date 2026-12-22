@@ -44,6 +44,7 @@
 #include "gmannormal.h"
 #include "gmanocclude.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanshadingnormal.h"
 #include "gmanslapi.h"
 #include "gmantexture.h"
@@ -73,21 +74,21 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   GMANNormal N;    // surface shading normal
   GMANNormal Ng;   // surface geometric normal
 
-  RtFloat u; // surface parameters
-  RtFloat v; // surface parameters
+  gman::Real u; // surface parameters
+  gman::Real v; // surface parameters
 
-  RtFloat du; // change in surface parameters
-  RtFloat dv; // change in surface parameters
+  gman::Real du; // change in surface parameters
+  gman::Real dv; // change in surface parameters
 
-  RtFloat s; // change in surface texture coordinates
-  RtFloat t; // change in surface texture coordinates
+  gman::Real s; // change in surface texture coordinates
+  gman::Real t; // change in surface texture coordinates
 
   GMANPoint E;  // position of the eye
   GMANVector I; // incident ray direction
 
-  RtFloat ncomps; // Number of color components
-  RtFloat time;   // current shutter time
-  RtFloat dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
   GMANVector dPdtime;
 
   GMANColor Ci; // incident ray color
@@ -122,7 +123,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // gman::SurfacePoint, copied by gman::shade). It is 0 for a shader run with
   // no real surface. occludedContribution and trace() below forward it
   // unchanged to occluder and tracer.
-  RtFloat surfaceMagnitude = 0.0;
+  gman::Real surfaceMagnitude = 0.0;
 
   // The indirect light at this point, from gman::IndirectPass::irradiance. It
   // is null by default. The pointer is never freed through this member and is
@@ -157,23 +158,23 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // A single generator shared by every GMANSurfaceEnv, matching real SL's
   // noise() being a pure function of its argument, not of shader
   // instance. gmannoise.cpp's periodic() is RSL's pnoise().
-  RtFloat noise(RtFloat v) const;
-  RtFloat noise(RtFloat u_, RtFloat v_) const;
-  RtFloat noise(const GMANPoint& p) const;
-  RtFloat noise(const GMANPoint& p, RtFloat t_) const;
+  gman::Real noise(gman::Real v) const;
+  gman::Real noise(gman::Real u_, gman::Real v_) const;
+  gman::Real noise(const GMANPoint& p) const;
+  gman::Real noise(const GMANPoint& p, gman::Real t_) const;
 
-  RtFloat pnoise(RtFloat v, RtFloat pv) const;
-  RtFloat pnoise(const GMANPoint& p, const GMANPoint& pp) const;
+  gman::Real pnoise(gman::Real v, gman::Real pv) const;
+  gman::Real pnoise(const GMANPoint& p, const GMANPoint& pp) const;
 
-  RtFloat cellnoise(RtFloat v) const;
-  RtFloat cellnoise(const GMANPoint& p) const;
+  gman::Real cellnoise(gman::Real v) const;
+  gman::Real cellnoise(const GMANPoint& p) const;
 
   // ---- texture() (gmantexture.cpp), defined in
   // gmanshaderenvironment.cpp ----
   // Samples map at (s, t) with the wrap modes that RiMakeTexture recorded in
   // its file, or clamp when the file records none. A shader holds map from
   // gman::TextureResolver::resolve, called once when the shader is built.
-  GMANColor texture(gman::Texture const& map, RtFloat s, RtFloat t) const;
+  GMANColor texture(gman::Texture const& map, gman::Real s, gman::Real t) const;
 
   // ---- environment() (gmantexture.cpp) and its world-space transform,
   // defined in gmanshaderenvironment.cpp ----
@@ -219,16 +220,18 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // shader reaches every builtin the same way, through env. Named
   // GMANReflect/GMANRefract/GMANFresnel/GMANFaceForward in gmanslapi.cpp. ----
   GMANVector reflect(const GMANVector& i, const GMANVector& n) const { return GMANReflect(i, n); }
-  GMANVector refract(const GMANVector& i, const GMANVector& n, RtFloat eta) const { return GMANRefract(i, n, eta); }
-  void fresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) const {
+  GMANVector refract(const GMANVector& i, const GMANVector& n, gman::Real eta) const { return GMANRefract(i, n, eta); }
+  void fresnel(const GMANVector& i, const GMANVector& n, gman::Real eta, gman::Real& kr, gman::Real& kt) const {
     GMANFresnel(i, n, eta, kr, kt);
   }
   GMANVector faceforward(const GMANVector& n, const GMANVector& i, const GMANVector& nr) const {
     return GMANFaceForward(n, i, nr);
   }
-  RtFloat smoothstep(RtFloat min, RtFloat max, RtFloat value) const { return GMANSmoothStep(min, max, value); }
+  gman::Real smoothstep(gman::Real min, gman::Real max, gman::Real value) const {
+    return GMANSmoothStep(min, max, value);
+  }
 
-  template <class T> T spline(const std::string& basis, RtFloat value, int nvals, T fvals[]) const {
+  template <class T> T spline(const std::string& basis, gman::Real value, int nvals, T fvals[]) const {
     if (basis == "catmull-rom")
       return GMANCatmullSpline<T>(value, nvals, fvals);
     if (basis == "bezier")
@@ -321,7 +324,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
 
   // Black where v has no direction: a point with no view direction has no
   // highlight.
-  GMANColor specular(const GMANVector& n, const GMANVector& v, RtFloat roughness) const {
+  GMANColor specular(const GMANVector& n, const GMANVector& v, gman::Real roughness) const {
     const auto view = gman::normalized(v);
     if (!view) {
       return GMANColor();
@@ -350,8 +353,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
           continue;
         }
         cl = occludedContribution(*lights[i], l, distance, cl);
-        auto exponent = static_cast<RtFloat>((roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON));
-        cl = cl * ((RtFloat)pow(nDotH, exponent) * bump);
+        auto exponent = static_cast<gman::Real>((roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON));
+        cl = cl * ((gman::Real)pow(nDotH, exponent) * bump);
         sum = sum + cl;
       }
     }
@@ -365,13 +368,13 @@ private:
   // RI_INFINITY for a distant light, whose l from sample() has the length of
   // its from-to vector, which is not a distance. Otherwise the magnitude of
   // l, taken before a caller normalizes it.
-  static RtFloat lightDistance(GMANLight const& light, GMANVector const& l) {
+  static gman::Real lightDistance(GMANLight const& light, GMANVector const& l) {
     return light.getType() == GMAN_LIGHT_DISTANT ? RI_INFINITY : gman::magnitude(l);
   }
 
   // cl scaled by this env's occluder, if it has one; cl unchanged
   // otherwise.
-  GMANColor occludedContribution(GMANLight const& light, GMANVector const& towardLight, RtFloat distance,
+  GMANColor occludedContribution(GMANLight const& light, GMANVector const& towardLight, gman::Real distance,
                                  GMANColor cl) const {
     return occluder ? occluded(cl, occluder->transmission(light, P, towardLight, Ng, distance, surfaceMagnitude)) : cl;
   }
@@ -391,21 +394,21 @@ struct GMANLightEnv {
   GMANNormal N;    // surface shading normal
   GMANNormal Ng;   // surface geometric normal
 
-  RtFloat u; // surface parameters
-  RtFloat v; // surface parameters
+  gman::Real u; // surface parameters
+  gman::Real v; // surface parameters
 
-  RtFloat du; // change in surface parameters
-  RtFloat dv; // change in surface parameters
+  gman::Real du; // change in surface parameters
+  gman::Real dv; // change in surface parameters
 
-  RtFloat s; // change in surface texture coordinates
-  RtFloat t; // change in surface texture coordinates
+  gman::Real s; // change in surface texture coordinates
+  gman::Real t; // change in surface texture coordinates
 
   GMANPoint Ps; // Position being illuminated
   GMANPoint E;  // position of the eye
 
-  RtFloat ncomps; // Number of color components
-  RtFloat time;   // current shutter time
-  RtFloat dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
 
   GMANColor Cl; // Outgoing light ray color
   GMANColor Ol; // Outgoing light ray opacity
@@ -420,9 +423,9 @@ struct GMANVolumeEnv {
   GMANColor Ci; // incident ray color
   GMANColor Oi; // incident ray opacity
 
-  RtFloat ncomps; // Number of color components
-  RtFloat time;   // current shutter time
-  RtFloat dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
 };
 
 struct GMANDisplacementEnv {
@@ -434,29 +437,29 @@ struct GMANDisplacementEnv {
 
   GMANPoint E; // position of the eye
 
-  RtFloat u; // surface parameters
-  RtFloat v; // surface parameters
+  gman::Real u; // surface parameters
+  gman::Real v; // surface parameters
 
-  RtFloat du; // change in surface parameters
-  RtFloat dv; // change in surface parameters
+  gman::Real du; // change in surface parameters
+  gman::Real dv; // change in surface parameters
 
-  RtFloat s; // change in surface texture coordinates
-  RtFloat t; // change in surface texture coordinates
+  gman::Real s; // change in surface texture coordinates
+  gman::Real t; // change in surface texture coordinates
 
-  RtFloat ncomps; // Number of color components
-  RtFloat time;   // current shutter time
-  RtFloat dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
   GMANVector dPdtime;
 };
 
 struct GMANImagerEnv {
   GMANPoint P; // Pixel raster position
 
-  GMANColor Ci;  // Pixel color
-  GMANColor Oi;  // Pixel opacity
-  RtFloat alpha; // fractional pixel coverage
+  GMANColor Ci;     // Pixel color
+  GMANColor Oi;     // Pixel opacity
+  gman::Real alpha; // fractional pixel coverage
 
-  RtFloat ncomps; // Number of color components
-  RtFloat time;   // current shutter time
-  RtFloat dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
 };

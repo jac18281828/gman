@@ -36,6 +36,7 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanslapi.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -45,7 +46,7 @@ namespace {
 // Direction from p toward a light at position (p -> position, in l) and
 // the squared distance between them; shared by point and spotlight, whose
 // falloff both start from inverse-square on that distance.
-RtFloat pointToLight(const GMANPoint& position, const GMANPoint& p, GMANVector& l) {
+gman::Real pointToLight(const GMANPoint& position, const GMANPoint& p, GMANVector& l) {
   l = GMANVector(position, p);
   l = GMANVector(-l.getX(), -l.getY(), -l.getZ()); // p -> position
   return l.getX() * l.getX() + l.getY() * l.getY() + l.getZ() * l.getZ();
@@ -75,29 +76,29 @@ void GMANLight::sample(const GMANPoint& p, GMANVector& l, GMANColor& lightCl) co
     break;
 
   case GMAN_LIGHT_POINT: {
-    RtFloat dist2 = pointToLight(position, p, l);
-    RtFloat falloff = (dist2 > RI_EPSILON) ? (1.0 / dist2) : 1.0;
+    gman::Real dist2 = pointToLight(position, p, l);
+    gman::Real falloff = (dist2 > RI_EPSILON) ? (1.0 / dist2) : 1.0;
     lightCl = cl * falloff;
     break;
   }
 
   case GMAN_LIGHT_SPOT: {
-    RtFloat dist2 = pointToLight(position, p, l);
-    RtFloat dist = std::sqrt(dist2);
+    gman::Real dist2 = pointToLight(position, p, l);
+    gman::Real dist = std::sqrt(dist2);
 
     // Cosine of the angle between the cone's axis and the light -> p
     // direction; pow() below needs a nonnegative base to stay defined
     // past 90 degrees for a non-integer beamDistribution.
-    RtFloat cosAngle =
+    gman::Real cosAngle =
         (dist > RI_EPSILON)
             ? -(l.getX() * direction.getX() + l.getY() * direction.getY() + l.getZ() * direction.getZ()) / dist
-            : (RtFloat)1.0;
-    RtFloat axisCos = (cosAngle > 0.0) ? cosAngle : (RtFloat)0.0;
+            : (gman::Real)1.0;
+    gman::Real axisCos = (cosAngle > 0.0) ? cosAngle : (gman::Real)0.0;
 
-    RtFloat atten = std::pow(axisCos, beamDistribution);
+    gman::Real atten = std::pow(axisCos, beamDistribution);
     atten *= GMANSmoothStep(std::cos(coneAngle), std::cos(coneAngle - coneDeltaAngle), cosAngle);
 
-    RtFloat falloff = (dist2 > RI_EPSILON) ? (atten / dist2) : atten;
+    gman::Real falloff = (dist2 > RI_EPSILON) ? (atten / dist2) : atten;
     lightCl = cl * falloff;
     break;
   }

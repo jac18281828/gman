@@ -27,28 +27,28 @@
 
 #include "gmanpoint.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
 inline bool isFiniteHit(GMANHit const& hit) {
-  RtFloat const fields[] = {hit.t,
-                            hit.point.getX(),
-                            hit.point.getY(),
-                            hit.point.getZ(),
-                            hit.normal.getX(),
-                            hit.normal.getY(),
-                            hit.normal.getZ(),
-                            hit.u,
-                            hit.v,
-                            hit.dPdu.getX(),
-                            hit.dPdu.getY(),
-                            hit.dPdu.getZ(),
-                            hit.dPdv.getX(),
-                            hit.dPdv.getY(),
-                            hit.dPdv.getZ()};
-  for (RtFloat const field : fields) {
+  Real const fields[] = {hit.t,
+                         hit.point.getX(),
+                         hit.point.getY(),
+                         hit.point.getZ(),
+                         hit.normal.getX(),
+                         hit.normal.getY(),
+                         hit.normal.getZ(),
+                         hit.u,
+                         hit.v,
+                         hit.dPdu.getX(),
+                         hit.dPdu.getY(),
+                         hit.dPdu.getZ(),
+                         hit.dPdv.getX(),
+                         hit.dPdv.getY(),
+                         hit.dPdv.getZ()};
+  for (Real const field : fields) {
     if (!std::isfinite(field)) {
       return false;
     }

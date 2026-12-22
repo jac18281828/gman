@@ -33,9 +33,9 @@
 #include "gmannormal.h"
 #include "gmanpoint.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 /*
  * The renderer-facing emitter API. It lists what radiates light and offers one
@@ -100,7 +100,7 @@ struct GMANRAY_EXPORT Emitter {
   // the light-choice weight, where any positive weight keeps the estimator
   // unbiased, so an error in power costs variance alone. power is 0 for a
   // shapeless emitter, which has no finite power.
-  RtFloat power;
+  Real power;
 };
 
 // One next-event-estimation draw.
@@ -128,10 +128,10 @@ struct GMANRAY_EXPORT Emitter {
 // zero to an estimate that divides by the number of draws.
 struct GMANRAY_EXPORT EmitterSample {
   GMANVector wi;
-  RtFloat distance;
+  Real distance;
   GMANPoint shadowTarget;
   GMANColor Cl;
-  RtFloat pdf;
+  Real pdf;
   bool isDelta;
 };
 
@@ -145,7 +145,7 @@ struct GMANRAY_EXPORT EmitterPoint {
   GMANPoint point;
   GMANNormal normal;
   GMANColor Le;
-  RtFloat pdf;
+  Real pdf;
   bool isDelta;
 };
 
@@ -225,7 +225,7 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
 // face), a disk seen from on or behind its plane, a sphere seen from on or
 // inside it, a draw rejected outside the sector of a disk or a zone and a draw
 // that is not finite.
-GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, RtFloat u1, RtFloat u2);
+GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, Real u1, Real u2);
 
 // The solid-angle density that sample() reports in EmitterSample::pdf for a
 // freshly drawn point on emitter, evaluated at a point already known: the
@@ -251,8 +251,8 @@ GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, 
 // seen from on or inside it. Precondition: emitter.shape != nullptr (only an
 // area emitter has a surface to place a known point against), checked by
 // assert.
-GMANRAY_EXPORT RtFloat lightSolidAnglePdf(Emitter const& emitter, GMANPoint const& p, GMANPoint const& hitPoint,
-                                          GMANNormal const& hitNormal);
+GMANRAY_EXPORT Real lightSolidAnglePdf(Emitter const& emitter, GMANPoint const& p, GMANPoint const& hitPoint,
+                                       GMANNormal const& hitNormal);
 
 // A shooting-pass draw on emitter. u1 and u2 are unused for a delta emitter.
 // A polygon mesh is drawn uniformly by area, with the plane normal of its face
@@ -260,7 +260,7 @@ GMANRAY_EXPORT RtFloat lightSolidAnglePdf(Emitter const& emitter, GMANPoint cons
 // 1 1 0) or a polygon mesh with no area returns pdf 0, isDelta false and zero
 // point, normal and Le. A dome light returns the same, since it has no point to
 // start a ray from.
-GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFloat u2);
+GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, Real u1, Real u2);
 
 // The weight of emitter in the light choice of next-event estimation at p.
 //
@@ -278,6 +278,6 @@ GMANRAY_EXPORT EmitterPoint samplePoint(Emitter const& emitter, RtFloat u1, RtFl
 // A dome light has the weight pi times the mean radiance of its light, at every
 // p. That is the irradiance of a surface facing the open dome light. The weight
 // is 0 unless that value is finite and positive.
-GMANRAY_EXPORT RtFloat lightChoiceWeight(Emitter const& emitter, GMANPoint const& p);
+GMANRAY_EXPORT Real lightChoiceWeight(Emitter const& emitter, GMANPoint const& p);
 
 } // namespace gman

@@ -25,12 +25,12 @@
 
 #include <limits>
 
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
 // Half an RtFloat ulp at 1.0, the unit of kSelfShadowOffsetScale.
-inline constexpr RtFloat kUnitRoundoff = std::numeric_limits<RtFloat>::epsilon() / (RtFloat)2.0;
+inline constexpr Real kUnitRoundoff = std::numeric_limits<Real>::epsilon() / (Real)2.0;
 
 // The scale of every ray offset, in units of kUnitRoundoff: an offset is this
 // scale times the largest absolute coordinate magnitude at the point it
@@ -38,12 +38,12 @@ inline constexpr RtFloat kUnitRoundoff = std::numeric_limits<RtFloat>::epsilon()
 // power-of-two grid {1, 2, 4, 8, ...} finds no self-hit: a build without fused
 // multiply-add still self-hits at 2 but clears every quadric and the torus, at
 // x1 and x1000, at 4.
-inline constexpr RtFloat kSelfShadowOffsetScale = (RtFloat)16.0 * kUnitRoundoff;
+inline constexpr Real kSelfShadowOffsetScale = (Real)16.0 * kUnitRoundoff;
 
 // The distance beyond the rounding error of a ray walk whose largest absolute
 // coordinate is magnitude: kSelfShadowOffsetScale times magnitude. The
 // distance gman::offsetOrigin displaces a ray origin, without that offset's
 // ceiling or floor.
-constexpr RtFloat offsetDistance(RtFloat magnitude) { return kSelfShadowOffsetScale * magnitude; }
+constexpr Real offsetDistance(Real magnitude) { return kSelfShadowOffsetScale * magnitude; }
 
 } // namespace gman

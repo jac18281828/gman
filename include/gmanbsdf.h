@@ -29,9 +29,9 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * How a surface scatters light at one hit: a closure of lobes a shader
@@ -89,8 +89,8 @@ enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission, coa
 struct GMAN_EXPORT Lobe {
   LobeKind kind;
   GMANColor weight;
-  RtFloat alpha;
-  RtFloat eta;
+  Real alpha;
+  Real eta;
   GMANColor transmitWeight;
 };
 
@@ -105,17 +105,17 @@ struct GMAN_EXPORT Lobe {
 struct GMAN_EXPORT BSDFDraw {
   GMANVector wi;
   GMANColor weight;
-  RtFloat pdf;
+  Real pdf;
   bool isDelta;
   std::size_t lobeIndex;
-  RtFloat etaScale;
+  Real etaScale;
 };
 
 // The result of dielectricFresnel: the reflectance F and the transmitted
 // ray's cosine against the normal.
 struct GMAN_EXPORT FresnelResult {
-  RtFloat reflectance;
-  RtFloat cosThetaT;
+  Real reflectance;
+  Real cosThetaT;
 };
 
 // The unpolarized Fresnel reflectance of a smooth dielectric interface, and
@@ -129,7 +129,7 @@ struct GMAN_EXPORT FresnelResult {
 // reflection. Equal indices reflect exactly 0 at every angle and transmit at
 // the incident cosine. A cosThetaO a rounding error past 1 reads as normal
 // incidence. A NaN cosThetaO yields a NaN reflectance at unequal indices.
-GMAN_EXPORT FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO);
+GMAN_EXPORT FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO);
 
 // A closure holds at most this many lobes.
 inline constexpr std::size_t kMaxLobes = 8;
@@ -140,7 +140,7 @@ inline constexpr std::size_t kMaxLobes = 8;
 struct GMAN_EXPORT Outgoing {
   GMANVector normal;
   GMANVector wo;
-  RtFloat cosThetaO;
+  Real cosThetaO;
   TangentFrame frame;
   GMANVector woLocal;
 };
@@ -149,7 +149,7 @@ struct GMAN_EXPORT Outgoing {
 // draw's f: its Fresnel reflectance there, and the factor, per channel, on its
 // own f, the product of the beneathFactor of every lobe added after it.
 struct GMAN_EXPORT LobeTerms {
-  RtFloat fresnel;
+  Real fresnel;
   GMANColor beneath;
 };
 
@@ -161,20 +161,20 @@ public:
   LobeSelection(std::array<Lobe, kMaxLobes> const& lobes, std::size_t count,
                 std::array<LobeTerms, kMaxLobes> const& terms);
 
-  RtFloat total() const;
+  Real total() const;
 
   // The probability of picking lobe index. Precondition: total() > 0.
-  RtFloat probability(std::size_t index) const;
+  Real probability(std::size_t index) const;
 
   // Picks a lobe by u1 * total against the lobes' shares of [0, total), and
   // remaps u1 into [0, 1) within the chosen lobe's share. Rounding that
   // carries the target past the last share lands on the last lobe with a
   // nonzero share. Precondition: total() > 0.
-  std::pair<std::size_t, RtFloat> pick(RtFloat u1) const;
+  std::pair<std::size_t, Real> pick(Real u1) const;
 
 private:
-  std::array<RtFloat, kMaxLobes> shares{};
-  RtFloat sum{0};
+  std::array<Real, kMaxLobes> shares{};
+  Real sum{0};
   std::size_t size;
 };
 
@@ -195,7 +195,7 @@ public:
 
   // The mixture sum of p_i * pdf_i, p_i being the probability sample() picks
   // lobe i; 0 for an empty or all-black closure.
-  RtFloat pdf(GMANVector const& wi) const;
+  Real pdf(GMANVector const& wi) const;
 
   // Picks lobe i with probability p_i, proportional to the mean of its
   // weight's channels, by u1; a coat's mean is scaled by its F at wo, and a
@@ -228,7 +228,7 @@ public:
   // dielectric lobe whose wo . n_b and wi . n_b differ in sign, eta^2 when
   // wo . n_b is positive and 1 / eta^2 when it is not, eta being the lobe's;
   // 1 for every other draw.
-  BSDFDraw sample(RtFloat u1, RtFloat u2) const;
+  BSDFDraw sample(Real u1, Real u2) const;
 
 private:
   friend class BSDF;
@@ -254,7 +254,7 @@ public:
   static constexpr std::size_t kMaxLobes = gman::kMaxLobes;
   // Below this, GGX is a mirror in effect, the perfect-specular lobe's
   // territory; addGGX raises a lower alpha to it.
-  static constexpr RtFloat kMinGGXAlpha = 0.01f;
+  static constexpr Real kMinGGXAlpha = 0.01f;
 
   // Build a closure: the constructor, then one adder per lobe. A closure
   // holds at most kMaxLobes lobes.
@@ -279,7 +279,7 @@ public:
   // visible normals. reflectance clamps as addLambert's does. alpha bounds
   // to [kMinGGXAlpha, 1], a NaN mapped to kMinGGXAlpha. Past kMaxLobes,
   // throws GMANError(RIE_LIMIT) and leaves the closure unchanged.
-  void addGGX(GMANColor const& reflectance, RtFloat alpha);
+  void addGGX(GMANColor const& reflectance, Real alpha);
 
   // A two-sided perfect mirror reflection, wi = 2(wo . n)n - wo, no
   // Fresnel factor. reflectance clamps as addLambert's does. Past
@@ -301,7 +301,7 @@ public:
   // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
   // as addGGX's and eta as addDielectric's. Past kMaxLobes, throws
   // GMANError(RIE_LIMIT) and the closure is unchanged.
-  void addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta);
+  void addCoat(GMANColor const& tint, Real alpha, Real eta);
 
   // A smooth dielectric interface: the closure's normal faces the side of
   // index 1, eta the relative index of the side behind it. Reflects with
@@ -316,10 +316,10 @@ public:
   // stored as 1, an index-matched interface that transmits straight through.
   // Past kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the closure
   // unchanged.
-  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta);
+  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
 
   // addDielectric(weight, weight, eta): one weight for both branches.
-  void addDielectric(GMANColor const& weight, RtFloat eta);
+  void addDielectric(GMANColor const& weight, Real eta);
 
   // Inspect a closure's normals.
 
@@ -410,11 +410,11 @@ public:
   // unchanged.
   void addLambert(GMANColor const& reflectance);
   void addDiffuseTransmission(GMANColor const& transmittance);
-  void addGGX(GMANColor const& reflectance, RtFloat alpha);
+  void addGGX(GMANColor const& reflectance, Real alpha);
   void addMirror(GMANColor const& reflectance);
-  void addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta);
-  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta);
-  void addDielectric(GMANColor const& weight, RtFloat eta);
+  void addCoat(GMANColor const& tint, Real alpha, Real eta);
+  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
+  void addDielectric(GMANColor const& weight, Real eta);
 
   // The closure of the lobes added so far, in the order added.
   BSDF build() const;

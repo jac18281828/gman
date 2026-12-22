@@ -68,22 +68,22 @@
 #include "gmanmatrix4.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector4.h"
-#include "ri.h"
 
 // MATRIX STORAGE
 GMANMatrixStorage::~GMANMatrixStorage() = default;
 
 // ONE MATRIX
 GMANOneMatrix::GMANOneMatrix(GMANMatrix4 const& m) { mx = m; }
-GMANMatrix4 GMANOneMatrix::interpolate(RtFloat /*tm*/) { return mx; }
+GMANMatrix4 GMANOneMatrix::interpolate(gman::Real /*tm*/) { return mx; }
 int GMANOneMatrix::getSamplesQuantity() { return 1; }
 
 // MOVING MATRIX
-GMANMovingMatrix::GMANMovingMatrix(std::vector<RtFloat> tms) : times(std::move(tms)), storage(times.size()) {}
+GMANMovingMatrix::GMANMovingMatrix(std::vector<gman::Real> tms) : times(std::move(tms)), storage(times.size()) {}
 GMANMatrix4& GMANMovingMatrix::get(int nb) { return storage[nb]; }
-GMANMatrix4 GMANMovingMatrix::interpolate(RtFloat time) {
+GMANMatrix4 GMANMovingMatrix::interpolate(gman::Real time) {
   auto temp = GMANMatrix4();
   auto result = GMANMatrix4();
   if (time <= times[0]) {
@@ -107,7 +107,7 @@ GMANMatrix4 GMANMovingMatrix::interpolate(RtFloat time) {
 }
 int GMANMovingMatrix::getSamplesQuantity() { return (int)times.size(); }
 
-RtFloat GMANMovingMatrix::getTime(int t) { return times[t]; }
+gman::Real GMANMovingMatrix::getTime(int t) { return times[t]; }
 
 // GMAN TRANSFORM ---
 void GMANTransform::copy(GMANTransform const& t) {
@@ -143,7 +143,7 @@ GMANTransform const& GMANTransform::operator=(GMANTransform const& t) {
   }
   return *this;
 }
-GMANMatrix4 GMANTransform::interpolate(RtFloat tm) const { return storage->interpolate(tm); }
+GMANMatrix4 GMANTransform::interpolate(gman::Real tm) const { return storage->interpolate(tm); }
 void GMANTransform::concat(GMANTransform& t) {
   int a, b;
   auto m = GMANMatrix4();
@@ -173,7 +173,7 @@ void GMANTransform::concat(GMANTransform& t) {
     t1 = dynamic_cast<GMANMovingMatrix*>(storage.get());
     t2 = dynamic_cast<GMANMovingMatrix*>(t.storage.get());
 
-    auto tm = std::vector<RtFloat>();
+    auto tm = std::vector<gman::Real>();
     tm.reserve((std::size_t)t1->getSamplesQuantity() + (std::size_t)t2->getSamplesQuantity());
     for (auto i = 0; i < t1->getSamplesQuantity(); i++)
       tm.push_back(t1->getTime(i));
@@ -203,16 +203,16 @@ GMANPoint GMANTransform::apply(const GMANPoint& p) const {
   }
 
   auto matrix = storage->interpolate(0.0);
-  RtFloat src[] = {p.getX(), p.getY(), p.getZ()};
-  RtFloat dest[3];
+  gman::Real src[] = {p.getX(), p.getY(), p.getZ()};
+  gman::Real dest[3];
   matrix.p3m(1, src, dest);
   return GMANPoint(dest[0], dest[1], dest[2]);
 }
 
 GMANVector4 GMANTransform::apply(const GMANVector4& p) const {
   auto matrix = storage->interpolate(0.0);
-  RtFloat src[] = {p.getX(), p.getY(), p.getZ(), p.getW()};
-  RtFloat dest[4];
+  gman::Real src[] = {p.getX(), p.getY(), p.getZ(), p.getW()};
+  gman::Real dest[4];
   matrix.p4m(1, src, dest);
   return GMANVector4(dest[0], dest[1], dest[2], dest[3]);
 }

@@ -31,11 +31,11 @@
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANLoadableRenderer
@@ -59,11 +59,11 @@ public:
 
   ~GMANLoadableRenderer(); // default destructor
 
-  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
-  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
-  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
   /*
    * Default rendering interface.
@@ -79,7 +79,7 @@ public:
   /*
    * Return the depth from the renderer.
    */
-  virtual RtFloat getDepth(int xs, int ys) const;
+  virtual gman::Real getDepth(int xs, int ys) const;
 
   /*
    * Each renderer provides its own primitive factory.

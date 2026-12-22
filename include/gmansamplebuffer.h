@@ -29,6 +29,7 @@
 #include "gman/export.h"
 #include "gmancolor.h"
 #include "gmanframebuffer.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace gman {
@@ -37,14 +38,14 @@ namespace gman {
 // samplesPerPixel samples tile each pixel and origin is the crop offset.
 // The sample buffer owns the sample grid, so this shared geometry lives
 // beside it for every renderer.
-constexpr RtFloat sampleCentre(int origin, int s, int samplesPerPixel) {
-  return static_cast<RtFloat>(origin) + (static_cast<RtFloat>(s) + 0.5f) / static_cast<RtFloat>(samplesPerPixel);
+constexpr Real sampleCentre(int origin, int s, int samplesPerPixel) {
+  return static_cast<Real>(origin) + (static_cast<Real>(s) + 0.5f) / static_cast<Real>(samplesPerPixel);
 }
 
 // Deleted rather than left to implicit conversion: a double crop origin
 // or an int64_t sample index would otherwise truncate to int silently,
 // with no -Wconversion in the gate build to catch it.
-template <class T, class U, class V> RtFloat sampleCentre(T, U, V) = delete;
+template <class T, class U, class V> Real sampleCentre(T, U, V) = delete;
 
 } // namespace gman
 
@@ -87,7 +88,7 @@ public:
   // index), not a single pixel's own samples. It keeps no fragment and
   // touches only its own sample, so calls on distinct samples may run from
   // distinct threads.
-  bool zTestAndSet(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha);
+  bool zTestAndSet(int sx, int sy, gman::Real depth, GMANColor const& color, GMANAlpha const& alpha);
 
   // The per-sample visibility test for a surface that may be partly opaque,
   // addressed as zTestAndSet is. Each channel of alpha is clamped to [0, 1],
@@ -104,7 +105,7 @@ public:
   // one at a time, and a sample's fragments keep the order its calls arrive
   // in. Feed a buffer through addFragment or zTestAndSet, never both: resolve
   // composites exactly the fragments addFragment kept.
-  bool addFragment(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha);
+  bool addFragment(int sx, int sy, gman::Real depth, GMANColor const& color, GMANAlpha const& alpha);
 
   // Filters every pixel's covering samples through filterfunc and writes
   // the result to frameBuffer, alpha filtered by the same weights in the
@@ -126,22 +127,22 @@ public:
   // RiTriangleFilter, RiCatmullRomFilter or RiSincFilter resolves its rows
   // through gman::parallelFor; any other filter resolves them in order on the
   // calling thread, so a filter that holds state needs no lock.
-  void resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth);
+  void resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, gman::Real xwidth, gman::Real ywidth);
 
-  RtFloat getResolvedDepth(int x, int y) const;
+  gman::Real getResolvedDepth(int x, int y) const;
 
 private:
   int width, height;             // output image, pixel resolution
   int xsamples, ysamples;        // samples per pixel, per axis
   int sampleWidth, sampleHeight; // width*xsamples, height*ysamples
 
-  std::vector<GMANColor> sampleColor; // sampleWidth*sampleHeight
-  std::vector<GMANAlpha> sampleAlpha; // sampleWidth*sampleHeight
-  std::vector<RtFloat> sampleDepth;   // sampleWidth*sampleHeight
-  std::vector<RtFloat> resolvedDepth; // width*height, filled by resolve()
+  std::vector<GMANColor> sampleColor;    // sampleWidth*sampleHeight
+  std::vector<GMANAlpha> sampleAlpha;    // sampleWidth*sampleHeight
+  std::vector<gman::Real> sampleDepth;   // sampleWidth*sampleHeight
+  std::vector<gman::Real> resolvedDepth; // width*height, filled by resolve()
 
   struct Fragment {
-    RtFloat depth;
+    gman::Real depth;
     GMANColor colour;
     GMANAlpha alpha;
   };
@@ -149,7 +150,7 @@ private:
   struct Composited {
     GMANColor colour;
     GMANAlpha alpha;
-    RtFloat nearest;
+    gman::Real nearest;
   };
 
   // The partly opaque fragments each sample kept, in a map per sample row

@@ -39,11 +39,11 @@
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmansurfaceshader.h"
 #include "gmantrace.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * The renderer-facing shading API: whatever more than one renderer needs
@@ -118,10 +118,10 @@ struct GMAN_EXPORT SurfacePoint {
   GMANNormal Ng;
   GMANVector I;
   GMANPoint E;
-  RtFloat u = 0.0;
-  RtFloat v = 0.0;
-  RtFloat s = 0.0;
-  RtFloat t = 0.0;
+  Real u = 0.0;
+  Real v = 0.0;
+  Real s = 0.0;
+  Real t = 0.0;
   GMANVector dPdu;
   GMANVector dPdv;
 
@@ -130,7 +130,7 @@ struct GMAN_EXPORT SurfacePoint {
   // P names no real surface -- a renderer's self-shadow offset keys on
   // this alongside |P| itself, so a large primitive near the camera
   // offsets by its own size, not the camera distance alone.
-  RtFloat surfaceMagnitude = 0.0;
+  Real surfaceMagnitude = 0.0;
 
   // The camera-space point on the smooth surface the hit's vertex normals
   // imply (GMANHit::shadowOrigin). A shadow ray into N's hemisphere leaves

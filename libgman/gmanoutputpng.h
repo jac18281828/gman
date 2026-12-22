@@ -30,7 +30,7 @@
 
 #include "gmanfiledrivers.h"
 #include "gmanoutput.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
@@ -53,7 +53,7 @@ public:
 
 protected:
   void writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples, int bitsPerSample,
-                  RtFloat gamma) override;
+                  Real gamma) override;
 
 private:
   int compressionLevel;

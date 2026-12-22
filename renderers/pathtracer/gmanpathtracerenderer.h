@@ -38,6 +38,7 @@
 #include "gmanprimitivefactory.h"
 #include "gmanraybvh.h"
 #include "gmanrayprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmansamplebuffer.h"
 #include "gmanvector.h"
@@ -245,16 +246,16 @@ public:
 
   ~GMANPathtraceRenderer(); // default destructor
 
-  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
-  void solar(int /*i*/, GMANVector const& /*axis*/, RtFloat /*angle*/) {}
+  void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
+  void solar(int /*i*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
 
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       GMANOptions const& options, GMANAttributes const& attributes);
 
   // Camera-space z of the nearest sample at (x, y), RI_INFINITY where no
   // path's camera ray ever hit anything.
-  RtFloat getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
+  gman::Real getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
 
   // The last render() call's count of dropped paths, as getDepth reports
   // its resolved depth.

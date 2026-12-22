@@ -34,7 +34,7 @@
 #include "gmanbbox.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 /*
  * RenderMan API GMANPrimitive
@@ -46,9 +46,9 @@
 
 namespace {
 
-RtFloat stepDown(RtFloat value) { return std::nextafter(value, -std::numeric_limits<RtFloat>::infinity()); }
+gman::Real stepDown(gman::Real value) { return std::nextafter(value, -std::numeric_limits<gman::Real>::infinity()); }
 
-RtFloat stepUp(RtFloat value) { return std::nextafter(value, std::numeric_limits<RtFloat>::infinity()); }
+gman::Real stepUp(gman::Real value) { return std::nextafter(value, std::numeric_limits<gman::Real>::infinity()); }
 
 GMANBBox roundedOutward(GMANBBox const& exactBound) {
   if (!exactBound.isBounded())
@@ -74,4 +74,4 @@ GMANPrimitive::~GMANPrimitive() = default;
 
 const GMANBBox& GMANPrimitive::getBBox() const { return bbox; };
 
-RtFloat GMANPrimitive::getMagnitude() const { return magnitude; };
+gman::Real GMANPrimitive::getMagnitude() const { return magnitude; };

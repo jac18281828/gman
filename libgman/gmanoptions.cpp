@@ -39,6 +39,7 @@
 #include "gmanoptions.h"
 #include "gmanparameterlist.h"
 #include "gmanpixelsamples.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmantexture.h"
 #include "ri.h"
@@ -62,16 +63,16 @@ void bindLoadableShader(std::shared_ptr<GMANLoadableShader>& module, Typed*& typ
   typed = (module.get()->*getter)();
 }
 
-int toRtInt(RtFloat value) {
-  constexpr RtFloat kLargest = 0x1.fffffep30f;
-  constexpr RtFloat kSmallest = -0x1p31f;
+int toRtInt(gman::Real value) {
+  constexpr gman::Real kLargest = 0x1.fffffep30f;
+  constexpr gman::Real kSmallest = -0x1p31f;
   if (std::isnan(value)) {
     return 0;
   }
-  return static_cast<int>(GMANClamp<RtFloat>(value, kSmallest, kLargest));
+  return static_cast<int>(GMANClamp<gman::Real>(value, kSmallest, kLargest));
 }
 
-int toRoundedRtInt(RtFloat value) { return toRtInt(std::round(value)); }
+int toRoundedRtInt(gman::Real value) { return toRtInt(std::round(value)); }
 
 } // namespace
 
@@ -134,7 +135,7 @@ GMANOptions::GMANOptions() : imager(nullptr) {
 GMANOptions::~GMANOptions() = default;
 
 // ******* ******* CAMERA OPTIONS ******* *******
-void GMANOptions::setFormat(int xres, int yres, RtFloat aspect) {
+void GMANOptions::setFormat(int xres, int yres, gman::Real aspect) {
   format.xres = xres;
   format.yres = yres;
   format.pixelAspectRatio = aspect;
@@ -156,9 +157,9 @@ const GMANOptions::FormatStruct GMANOptions::getFormat() const {
   return f;
 }
 
-void GMANOptions::setFrameAspectRatio(RtFloat ar) { frameAspectRatio = ar; }
+void GMANOptions::setFrameAspectRatio(gman::Real ar) { frameAspectRatio = ar; }
 
-RtFloat GMANOptions::getFrameAspectRatio() const {
+gman::Real GMANOptions::getFrameAspectRatio() const {
   if (frameAspectRatio == -1) {
     auto f = getFormat();
     return f.xres * f.pixelAspectRatio / f.yres;
@@ -167,7 +168,7 @@ RtFloat GMANOptions::getFrameAspectRatio() const {
   }
 }
 
-void GMANOptions::setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top) {
+void GMANOptions::setScreenWindow(gman::Real left, gman::Real right, gman::Real bottom, gman::Real top) {
   screenWindowSet = true;
   screenWindow.left = left;
   screenWindow.right = right;
@@ -215,11 +216,11 @@ const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
   return ri;
 }
 
-void GMANOptions::setCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat ymax) {
-  cropWindow.xmin = GMANClamp<RtFloat>(xmin, 0.0, 1.0);
-  cropWindow.xmax = GMANClamp<RtFloat>(xmax, 0.0, 1.0);
-  cropWindow.ymin = GMANClamp<RtFloat>(ymin, 0.0, 1.0);
-  cropWindow.ymax = GMANClamp<RtFloat>(ymax, 0.0, 1.0);
+void GMANOptions::setCropWindow(gman::Real xmin, gman::Real xmax, gman::Real ymin, gman::Real ymax) {
+  cropWindow.xmin = GMANClamp<gman::Real>(xmin, 0.0, 1.0);
+  cropWindow.xmax = GMANClamp<gman::Real>(xmax, 0.0, 1.0);
+  cropWindow.ymin = GMANClamp<gman::Real>(ymin, 0.0, 1.0);
+  cropWindow.ymax = GMANClamp<gman::Real>(ymax, 0.0, 1.0);
 }
 
 void GMANOptions::setProjection(std::string n, GMANParameterList& p) {
@@ -227,18 +228,18 @@ void GMANOptions::setProjection(std::string n, GMANParameterList& p) {
   projection.pl = p;
 }
 
-void GMANOptions::setClipping(RtFloat n, RtFloat f) {
+void GMANOptions::setClipping(gman::Real n, gman::Real f) {
   clipping.nearDist = n;
   clipping.farDist = f;
 }
 
-void GMANOptions::setDepthOfField(RtFloat fs, RtFloat flength, RtFloat fdistance) {
+void GMANOptions::setDepthOfField(gman::Real fs, gman::Real flength, gman::Real fdistance) {
   depthOfField.fstop = fs;
   depthOfField.focallength = flength;
   depthOfField.focaldistance = fdistance;
 }
 
-void GMANOptions::setShutter(RtFloat mn, RtFloat mx) {
+void GMANOptions::setShutter(gman::Real mn, gman::Real mx) {
   shutter.min = mn;
   shutter.max = mx;
 }
@@ -256,20 +257,20 @@ std::shared_ptr<gman::CoordinateSystems const> const& GMANOptions::getCoordinate
 }
 
 // ******* ******* DISPLAY OPTIONS ******* *******
-void GMANOptions::setPixelVariance(RtFloat var) { pixelVariance = var; }
+void GMANOptions::setPixelVariance(gman::Real var) { pixelVariance = var; }
 
-void GMANOptions::setPixelSamples(RtFloat xsamples, RtFloat ysamples) {
-  pixelSamples.xsamples = GMANClamp<RtFloat>(GMANRound(xsamples), 1.0, gman::kMaxPixelSamples);
-  pixelSamples.ysamples = GMANClamp<RtFloat>(GMANRound(ysamples), 1.0, gman::kMaxPixelSamples);
+void GMANOptions::setPixelSamples(gman::Real xsamples, gman::Real ysamples) {
+  pixelSamples.xsamples = GMANClamp<gman::Real>(GMANRound(xsamples), 1.0, gman::kMaxPixelSamples);
+  pixelSamples.ysamples = GMANClamp<gman::Real>(GMANRound(ysamples), 1.0, gman::kMaxPixelSamples);
 }
 
-void GMANOptions::setPixelFilter(RtFilterFunc ff, RtFloat xw, RtFloat yw) {
+void GMANOptions::setPixelFilter(RtFilterFunc ff, gman::Real xw, gman::Real yw) {
   pixelFilter.filterfunc = ff;
   pixelFilter.xwidth = xw;
   pixelFilter.ywidth = yw;
 }
 
-void GMANOptions::setExposure(RtFloat gn, RtFloat gmm) {
+void GMANOptions::setExposure(gman::Real gn, gman::Real gmm) {
   exposure.gain = gn;
   exposure.gamma = gmm;
 }
@@ -279,7 +280,7 @@ void GMANOptions::setImager(std::string name, GMANParameterList const& pl, gman:
                      &GMANLoadableShader::getImager);
 }
 
-void GMANOptions::setColorQuantize(int o, int mn, int mx, RtFloat da) {
+void GMANOptions::setColorQuantize(int o, int mn, int mx, gman::Real da) {
   colorQuantize.one = o;
   colorQuantize.min = mn;
   colorQuantize.max = mx;
@@ -287,7 +288,7 @@ void GMANOptions::setColorQuantize(int o, int mn, int mx, RtFloat da) {
   colorQuantizeSet = true;
 }
 
-void GMANOptions::setDepthQuantize(int o, int mn, int mx, RtFloat da) {
+void GMANOptions::setDepthQuantize(int o, int mn, int mx, gman::Real da) {
   depthQuantize.one = o;
   depthQuantize.min = mn;
   depthQuantize.max = mx;
@@ -307,16 +308,16 @@ void GMANOptions::setHider(std::string nm, GMANParameterList& p) {
   hider.pl = p;
 }
 
-void GMANOptions::setColorSamples(int nb, RtFloat* nr, RtFloat* rn) {
+void GMANOptions::setColorSamples(int nb, gman::Real* nr, gman::Real* rn) {
   auto cs = GMANColorSamples(nb, nr, rn);
   colorSamples = cs;
 }
 
-void GMANOptions::setRelativeDetail(RtFloat rd) { relativeDetail = rd; }
+void GMANOptions::setRelativeDetail(gman::Real rd) { relativeDetail = rd; }
 
 void GMANOptions::setIndirectPass(std::string const& name) { indirectPass = name; }
 
-void GMANOptions::setRadiosityElementSize(RtFloat size) { radiosityElementSize = size; }
+void GMANOptions::setRadiosityElementSize(gman::Real size) { radiosityElementSize = size; }
 
 void GMANOptions::setPathtracerSamples(int samples) { pathtracerSamples = samples; }
 

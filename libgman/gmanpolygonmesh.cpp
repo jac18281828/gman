@@ -35,6 +35,7 @@
 #include "gmanpolygon.h"
 #include "gmanpolygonmesh.h"
 #include "gmanpolygonmeshfactory.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -119,12 +120,12 @@ GMANPolygonMesh::GMANPolygonMesh(GMANParameterList parameterList, std::size_t po
       faceOffsets(std::move(faceOffsets)), loopIndices(std::move(loopIndices)),
       loopOffsets(loopOffsetsFrom(this->faceLoopCounts)) {}
 
-std::span<RtFloat const> GMANPolygonMesh::points() const {
-  RtFloat const* const p = gman::floatArray(parameterList, RI_P);
+std::span<gman::Real const> GMANPolygonMesh::points() const {
+  gman::Real const* const p = gman::floatArray(parameterList, RI_P);
   if (p == nullptr) {
     return {};
   }
-  return std::span<RtFloat const>(p, 3 * pointCount);
+  return std::span<gman::Real const>(p, 3 * pointCount);
 }
 
 std::size_t GMANPolygonMesh::faceCount() const { return faceOffsets.empty() ? 0 : faceOffsets.size() - 1; }

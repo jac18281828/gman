@@ -49,6 +49,7 @@
 #include "gmanoutputtiff.h"
 #include "gmanparameterlist.h"
 #include "gmanquantize.h"
+#include "gmanreal.h"
 #include "ri.h"
 @GMAN_PNG_INCLUDE@
 @GMAN_JPEG_INCLUDE@
@@ -57,7 +58,7 @@
 namespace {
 
 constexpr int kSixteenBitMax = std::numeric_limits<std::uint16_t>::max();
-constexpr RtFloat kSixteenBitDither = 0.5f;
+constexpr gman::Real kSixteenBitDither = 0.5f;
 
 template <typename Driver> bool isOutputOf(GMANOutput const &output) {
   return dynamic_cast<Driver const *>(&output) != nullptr;

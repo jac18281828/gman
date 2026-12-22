@@ -35,8 +35,8 @@
 #include "gmanattributes.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANGraphicState {
 public:
@@ -163,7 +163,7 @@ private:
 
   /* Motion stuff */
   int nbSamples;
-  std::vector<RtFloat> samples;
+  std::vector<gman::Real> samples;
   int motionIndex;
   GMANMovingMatrix mm;
 
@@ -189,7 +189,7 @@ public:
   const GMANTransform& getTransform() const;
 
   void enterMode(CurrentState m);
-  void enterMotion(int n, RtFloat* s);
+  void enterMotion(int n, gman::Real* s);
   void leaveMode(CurrentState m);
 
   // Returns whether the request may run. Issued outside the blocks it is legal

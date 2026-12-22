@@ -33,6 +33,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -99,12 +100,12 @@ protected:
   int ncode;
   std::vector<int> code;
   int nfloat;
-  std::vector<RtFloat> floats;
+  std::vector<gman::Real> floats;
   int nstrings;
   std::vector<std::string> strings;
 
 public:
-  GMANBlobby(int nlf, int ncd, int cd[], int nf, RtFloat f[], int ns, RtString s[], GMANParameterList p);
+  GMANBlobby(int nlf, int ncd, int cd[], int nf, gman::Real f[], int ns, RtString s[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANBlobby>(*this); }
 };
 
@@ -113,12 +114,12 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANCone : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat height;
-  RtFloat radius;
-  RtFloat thetamax;
+  gman::Real height;
+  gman::Real radius;
+  gman::Real thetamax;
 
 public:
-  GMANCone(RtFloat h, RtFloat rad, RtFloat theta, GMANParameterList p)
+  GMANCone(gman::Real h, gman::Real rad, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), height(h), radius(rad), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -146,13 +147,13 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANCylinder : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat radius;
-  RtFloat zmin;
-  RtFloat zmax;
-  RtFloat thetamax;
+  gman::Real radius;
+  gman::Real zmin;
+  gman::Real zmax;
+  gman::Real thetamax;
 
 public:
-  GMANCylinder(RtFloat rad, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
+  GMANCylinder(gman::Real rad, gman::Real zmn, gman::Real zmx, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), radius(rad), zmin(zmn), zmax(zmx), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -165,25 +166,25 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANDisk : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat height;
-  RtFloat radius;
-  RtFloat thetamax;
+  gman::Real height;
+  gman::Real radius;
+  gman::Real thetamax;
 
 public:
-  GMANDisk(RtFloat h, RtFloat rad, RtFloat theta, GMANParameterList p)
+  GMANDisk(gman::Real h, gman::Real rad, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), height(h), radius(rad), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
   gman::ParametricEdges edges() const override;
   gman::Owned<GMANPrimitive> clone() const override;
 
-  RtFloat getHeight() const { return height; }
-  RtFloat getRadius() const { return radius; }
-  RtFloat getThetaMax() const { return thetamax; }
+  gman::Real getHeight() const { return height; }
+  gman::Real getRadius() const { return radius; }
+  gman::Real getThetaMax() const { return thetamax; }
 
   // The sector's area: half the usual disk-sector formula, radius^2 times
   // the swept angle, holding for a full disk or any thetamax partial one.
-  RtFloat area() const;
+  gman::Real area() const;
 
   // A point uniform by area on the thetamax sector, in object space, and
   // its outward normal -- always (0, 0, -1), the disk's own constant one.
@@ -212,10 +213,10 @@ class GMAN_EXPORT GMANHyperboloid : public GMANPrimDatStorage, public GMANParame
 protected:
   GMANPoint point1;
   GMANPoint point2;
-  RtFloat thetamax;
+  gman::Real thetamax;
 
 public:
-  GMANHyperboloid(RtPoint p1, RtPoint p2, RtFloat theta, GMANParameterList p)
+  GMANHyperboloid(RtPoint p1, RtPoint p2, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), point1(p1), point2(p2), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -230,20 +231,20 @@ class GMAN_EXPORT GMANNuPatch : public GMANPrimDatStorage, public GMANParametric
 protected:
   int nu;
   int uorder;
-  std::vector<RtFloat> uknot;
-  RtFloat umin;
-  RtFloat umax;
+  std::vector<gman::Real> uknot;
+  gman::Real umin;
+  gman::Real umax;
   int nv;
   int vorder;
-  std::vector<RtFloat> vknot;
-  RtFloat vmin;
-  RtFloat vmax;
+  std::vector<gman::Real> vknot;
+  gman::Real vmin;
+  gman::Real vmax;
   bool rational;
 
   // nu*nv control points, u-fastest/v-major (GMANPatchMesh::point's own
   // layout). Four floats per point (homogeneous "Pw") when rational,
   // three (cartesian "P") otherwise.
-  std::vector<RtFloat> cpts;
+  std::vector<gman::Real> cpts;
 
   // The surface point and its first partials in knot-space u, v, at the
   // unit-square (u,v) mapped onto [umin,umax] x [vmin,vmax]. Shared by
@@ -251,8 +252,8 @@ protected:
   void evaluate(double u, double v, GMANPoint& S, GMANVector& Su, GMANVector& Sv) const;
 
 public:
-  GMANNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder, RtFloat vknot[],
-              RtFloat vmin, RtFloat vmax, RtFloat* p, bool rational, GMANParameterList pl);
+  GMANNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder,
+              gman::Real vknot[], gman::Real vmin, gman::Real vmax, gman::Real* p, bool rational, GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -265,13 +266,13 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANParaboloid : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat rmax;
-  RtFloat zmin;
-  RtFloat zmax;
-  RtFloat thetamax;
+  gman::Real rmax;
+  gman::Real zmin;
+  gman::Real zmax;
+  gman::Real thetamax;
 
 public:
-  GMANParaboloid(RtFloat rmx, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
+  GMANParaboloid(gman::Real rmx, gman::Real zmn, gman::Real zmx, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), rmax(rmx), zmin(zmn), zmax(zmx), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -292,14 +293,14 @@ protected:
   // array (stride-12-by-row indexing built through a 4-float-per-point
   // constructor); 49 rather than 48 absorbs that read without changing
   // gmanbasis.cpp.
-  RtFloat cpts[49];
+  gman::Real cpts[49];
   GMANBasis basis;
 
 public:
   // Bilinear: four control points, RiSpec order P(0,0) P(1,0) P(0,1) P(1,1).
-  GMANPatch(RtToken pat, RtFloat* p, GMANParameterList pl);
+  GMANPatch(RtToken pat, gman::Real* p, GMANParameterList pl);
   // Bicubic: sixteen control points, u-fastest/v-major, blended with b.
-  GMANPatch(RtToken pat, RtFloat* p, GMANBasis const& b, GMANParameterList pl);
+  GMANPatch(RtToken pat, gman::Real* p, GMANBasis const& b, GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
@@ -323,7 +324,7 @@ protected:
   // nu*nv control points, u-fastest/v-major, sized at construction --
   // unlike GMANPatch's single fixed-size patch, a mesh's point count is
   // not known until then.
-  std::vector<RtFloat> cpts;
+  std::vector<gman::Real> cpts;
 
   // Point (i,j) of the nu-by-nv grid, i in [0,nu), j in [0,nv) -- matches
   // GMANBasis::offset's layout (pntSize*(i+nu*j)).
@@ -332,14 +333,14 @@ protected:
   // The bilinear sub-patch containing (u,v): its four corners and the
   // local parameter within it. Shared by getLocation and getNormal so
   // the two agree about which sub-patch a point falls in.
-  void bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint& p10, GMANPoint& p01, GMANPoint& p11, RtFloat& newU,
-                     RtFloat& newV) const;
+  void bilinearPatch(double u, double v, GMANPoint& p00, GMANPoint& p10, GMANPoint& p01, GMANPoint& p11,
+                     gman::Real& newU, gman::Real& newV) const;
 
 public:
   // Bilinear: nu*nv control points, no basis.
-  GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl);
+  GMANPatchMesh(RtToken pat, gman::Real* p, int u, RtToken uw, int v, RtToken vw, GMANParameterList pl);
   // Bicubic: nu*nv control points, blended with b.
-  GMANPatchMesh(RtToken pat, RtFloat* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
+  GMANPatchMesh(RtToken pat, gman::Real* p, int u, RtToken uw, int v, RtToken vw, GMANBasis const& b,
                 GMANParameterList pl);
 
   GMANPoint getLocation(double u, double v) const override;
@@ -406,28 +407,28 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANSphere : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat radius;
-  RtFloat zmin;
-  RtFloat zmax;
-  RtFloat thetamax;
+  gman::Real radius;
+  gman::Real zmin;
+  gman::Real zmax;
+  gman::Real thetamax;
 
 public:
-  GMANSphere(RtFloat rad, RtFloat zmn, RtFloat zmx, RtFloat theta, GMANParameterList p)
+  GMANSphere(gman::Real rad, gman::Real zmn, gman::Real zmx, gman::Real theta, GMANParameterList p)
       : GMANPrimDatStorage(p), radius(rad), zmin(zmn), zmax(zmx), thetamax(theta) {}
   GMANPoint getLocation(double u, double v) const override;
   GMANVector getNormal(double u, double v) const override;
   gman::ParametricEdges edges() const override;
   gman::Owned<GMANPrimitive> clone() const override;
 
-  RtFloat getRadius() const { return radius; }
-  RtFloat getZMin() const { return zmin; }
-  RtFloat getZMax() const { return zmax; }
-  RtFloat getThetaMax() const { return thetamax; }
+  gman::Real getRadius() const { return radius; }
+  gman::Real getZMin() const { return zmin; }
+  gman::Real getZMax() const { return zmax; }
+  gman::Real getThetaMax() const { return thetamax; }
 
   // The zone's area, Archimedes' theorem: it depends only on height, so
   // this closed form holds for a full sphere or any zmin/zmax/thetamax
   // partial one alike.
-  RtFloat area() const;
+  gman::Real area() const;
 
   // A point uniform by area on the zmin/zmax/thetamax zone, in object
   // space, and its outward normal. Uniform in z is uniform by area on a
@@ -445,16 +446,16 @@ class GMANSubdivisionTag {
 private:
   RtToken tag;
   std::vector<int> intargs;
-  std::vector<RtFloat> floatargs;
+  std::vector<gman::Real> floatargs;
 
-  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs);
+  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, gman::Real* fargs);
 
   friend class GMANSubdivisionMesh;
 
 public:
   RtToken name() const { return tag; }
   std::vector<int> const& intArgs() const { return intargs; }
-  std::vector<RtFloat> const& floatArgs() const { return floatargs; }
+  std::vector<gman::Real> const& floatArgs() const { return floatargs; }
 };
 
 class GMANSubdivisionMesh : public GMANPrimDatStorage {
@@ -470,7 +471,7 @@ protected:
 
 public:
   GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[], int numargs[],
-                      int iargs[], RtFloat fltargs[], GMANParameterList p);
+                      int iargs[], gman::Real fltargs[], GMANParameterList p);
   gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANSubdivisionMesh>(*this); }
 };
 
@@ -479,14 +480,15 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANTorus : public GMANPrimDatStorage, public GMANParametric {
 protected:
-  RtFloat majorradius;
-  RtFloat minorradius;
-  RtFloat phimin;
-  RtFloat phimax;
-  RtFloat thetamax;
+  gman::Real majorradius;
+  gman::Real minorradius;
+  gman::Real phimin;
+  gman::Real phimax;
+  gman::Real thetamax;
 
 public:
-  GMANTorus(RtFloat mjrrad, RtFloat mnrrad, RtFloat phimn, RtFloat phimx, RtFloat theta, GMANParameterList p)
+  GMANTorus(gman::Real mjrrad, gman::Real mnrrad, gman::Real phimn, gman::Real phimx, gman::Real theta,
+            GMANParameterList p)
       : GMANPrimDatStorage(p), majorradius(mjrrad), minorradius(mnrrad), phimin(phimn), phimax(phimx), thetamax(theta) {
   }
   GMANPoint getLocation(double u, double v) const override;

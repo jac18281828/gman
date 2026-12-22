@@ -31,6 +31,7 @@
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -72,8 +73,8 @@ public:
   const GMANOptions::ScreenWindowStruct& getScreenWindow() const { return sw; }
 
   /* LJL February 2001 + project & ray */
-  void screenToRaster(RtFloat& x, RtFloat& y) const;
-  void rasterToScreen(RtFloat& x, RtFloat& y) const;
+  void screenToRaster(gman::Real& x, gman::Real& y) const;
+  void rasterToScreen(gman::Real& x, gman::Real& y) const;
 
   /* Project a point on screen (raster space coords) */
   virtual GMANPoint project(GMANPoint const& p) = 0;
@@ -82,13 +83,13 @@ public:
    * through it -- origin and direction as gman::VSPerspective and
    * gman::VSOrthographic each build them, before any transform.
    */
-  virtual GMANRay cameraRay(RtFloat x, RtFloat y) const = 0;
+  virtual GMANRay cameraRay(gman::Real x, gman::Real y) const = 0;
 
   /* Given an x y coordinate in raster space, return the world-space ray
    * through it: cameraRay carried into world space through
    * getCameraToWorld().
    */
-  GMANRay ray(RtFloat x, RtFloat y) const;
+  GMANRay ray(gman::Real x, gman::Real y) const;
 
   /* Return true if normal faces the camera at position. Both arguments are
    * camera-space. The test is strict: a normal with a positive component

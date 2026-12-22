@@ -30,8 +30,8 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -78,7 +78,7 @@ public:
   // argument on a virtual function binds by the static type, not by the
   // override called.
   virtual GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                                 GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const = 0;
+                                 GMANVector const& Ng, Real distance, Real surfaceMagnitude) const = 0;
 
   // The variant of transmission for a shadow ray that starts inside the
   // facets of its mesh. gman::shade calls it where the shading normal of the
@@ -90,8 +90,8 @@ public:
   // leaving the faceted solid it started in. It still shadows for every other
   // blocker.
   virtual GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,
-                                               GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
-                                               RtFloat surfaceMagnitude, GMANPrimitive const& origin) const;
+                                               GMANVector const& towardLight, GMANVector const& Ng, Real distance,
+                                               Real surfaceMagnitude, GMANPrimitive const& origin) const;
 
   // The number of shadow rays diffuse() casts for each dome light, each
   // through transmission. The default is 0: diffuse() casts no dome light

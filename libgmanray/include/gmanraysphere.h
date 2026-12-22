@@ -34,18 +34,18 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRaySphere : public GMANRayPrimitive, public GMANSphere {
 public:
-  GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl)
+  GMANRaySphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl)
       : GMANSphere(radius, zmin, zmax, tmax, pl) {}
 
   // Placed by transform's shutter-open matrix. A singular matrix (e.g.
   // Scale 1 1 0) cannot invert into an object space to intersect in, so
   // the sphere is built anyway and simply misses.
-  GMANRaySphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl,
+  GMANRaySphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl,
                 GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;

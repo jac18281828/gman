@@ -32,6 +32,7 @@
 #include "gmanloadable.h"
 #include "gmanlog.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
@@ -91,28 +92,28 @@ namespace gmanshader {
 
 namespace {
 
-constexpr RtFloat kDefaultKd = 0.5f;
-constexpr RtFloat kDefaultKt = 0.5f;
-constexpr RtFloat kDefaultKs = 0;
-constexpr RtFloat kDefaultRoughness = 0.1f;
-constexpr RtFloat kDefaultSpecularChannel = 1;
+constexpr gman::Real kDefaultKd = 0.5f;
+constexpr gman::Real kDefaultKt = 0.5f;
+constexpr gman::Real kDefaultKs = 0;
+constexpr gman::Real kDefaultRoughness = 0.1f;
+constexpr gman::Real kDefaultSpecularChannel = 1;
 
-RtFloat coefficient(RtFloat value) {
-  return std::isfinite(value) ? std::clamp(value, RtFloat{0}, RtFloat{1}) : RtFloat{0};
+gman::Real coefficient(gman::Real value) {
+  return std::isfinite(value) ? std::clamp(value, gman::Real{0}, gman::Real{1}) : gman::Real{0};
 }
 
 bool supplied(GMANParameterList const& parameters, std::string_view name) { return !parameters.floats(name).empty(); }
 
-RtFloat limitedToHeadroom(RtFloat kd, RtFloat kt) {
-  if (kd + kt > RtFloat{1}) {
-    return RtFloat{1} - kd;
+gman::Real limitedToHeadroom(gman::Real kd, gman::Real kt) {
+  if (kd + kt > gman::Real{1}) {
+    return gman::Real{1} - kd;
   }
   return kt;
 }
 
 struct Coefficients {
-  RtFloat kd;
-  RtFloat kt;
+  gman::Real kd;
+  gman::Real kt;
 };
 
 Coefficients coefficientsOf(GMANParameterList const& parameters) {
@@ -150,13 +151,13 @@ private:
                           GMANColor(kDefaultSpecularChannel, kDefaultSpecularChannel, kDefaultSpecularChannel))),
         eta(getEtaParam(parameters)) {}
 
-  const RtFloat ka;
-  const RtFloat kd;
-  const RtFloat kt;
-  const RtFloat ks;
-  const RtFloat roughness;
+  const gman::Real ka;
+  const gman::Real kd;
+  const gman::Real kt;
+  const gman::Real ks;
+  const gman::Real roughness;
   const GMANColor specularcolor;
-  const RtFloat eta;
+  const gman::Real eta;
 };
 
 GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
@@ -167,7 +168,7 @@ GMANColor translucent::computeCi(GMANSurfaceEnv const& se) const {
   lit = lit + (se.diffuse(nf) + se.indirectDiffuse()) * kd;
   lit = lit + se.diffuse(-nf) * kt;
   auto highlight = GMANColor();
-  if (ks != RtFloat{0}) {
+  if (ks != gman::Real{0}) {
     highlight = se.specular(nf, vf, roughness) * ks;
   }
   return se.Cs * se.Os * lit + se.Os * specularcolor * highlight;
@@ -181,7 +182,7 @@ gman::BSDF translucent::bsdf(GMANSurfaceEnv const& se) const {
   const auto t = clampAlbedo(se.Cs * kt);
   builder.addLambert(d);
   builder.addDiffuseTransmission(t);
-  if (!(ks > RtFloat{0})) {
+  if (!(ks > gman::Real{0})) {
     return builder.build();
   }
   const auto s = clampAlbedo(specularcolor * ks);

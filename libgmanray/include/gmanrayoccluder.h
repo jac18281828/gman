@@ -35,9 +35,9 @@
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -64,7 +64,7 @@ inline constexpr std::uint32_t kDefaultDomeLightSamples = 16;
 // which scales the offset to the size of the surface, not to the camera
 // distance alone.
 GMANRAY_EXPORT GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVector const& reference,
-                                      RtFloat surfaceMagnitude);
+                                      Real surfaceMagnitude);
 
 // The light a blocker passes a shadow ray. straightThrough passes the closure's
 // straight-through transmittance T alone (BSDF::shadowTransmittance), the light
@@ -137,7 +137,7 @@ struct GMANRAY_EXPORT ShadowWalkResult {
 // the first hit of the walk then passes without compositing when
 // gman::passesTerminatorExit accepts it. cameraToWorld and mode are
 // arguments of gman::blockerTransmittance.
-GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, RtFloat maxDistance,
+GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, Real maxDistance,
                                            bool isDelta, GMANPoint const& shadowTarget,
                                            GMANMatrix4 const& cameraToWorld, GMANPrimitive const* terminatorOrigin,
                                            ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough);
@@ -187,21 +187,21 @@ public:
       : bvh(bvh), cameraToWorld(cameraToWorld), shadesBlockers(true), domeSamples(domeLightSamples) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                         GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude) const override;
+                         GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude) const override;
 
   // transmission, except that the walk's first hit contributes nothing,
   // and the walk continues past it, when gman::passesTerminatorExit passes
   // it for origin.
   GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
-                                       GMANVector const& Ng, RtFloat distance, RtFloat surfaceMagnitude,
+                                       GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude,
                                        GMANPrimitive const& origin) const override;
 
   // The count passed to the constructor.
   std::uint32_t domeLightSamples() const override { return domeSamples; }
 
 private:
-  GMANColor walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng, RtFloat distance,
-                 RtFloat surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const;
+  GMANColor walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng, gman::Real distance,
+                 gman::Real surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const;
 
   GMANColor blockerFactor(GMANRay const& shadowRay, GMANHit const& hit, GMANRayPrimitive const& blocker) const;
 

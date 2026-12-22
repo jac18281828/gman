@@ -33,18 +33,19 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRayCone : public GMANRayPrimitive, public GMANCone {
 public:
-  GMANRayCone(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl)
+  GMANRayCone(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl)
       : GMANCone(height, radius, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the cone is built anyway and simply misses.
-  GMANRayCone(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl, GMANTransform const& transform);
+  GMANRayCone(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl,
+              GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;
 

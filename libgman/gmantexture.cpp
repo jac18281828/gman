@@ -35,16 +35,16 @@
 #include "gmancolor.h"
 #include "gmanlog.h"
 #include "gmanoutputtiff.h"
+#include "gmanreal.h"
 #include "gmantexture.h"
 #include "gmantiff.h"
-#include "ri.h"
 
 namespace gman {
 
 namespace {
 
-constexpr RtFloat kIndexLimit = 0x1p30f;
-constexpr RtFloat kHalf = 0.5f;
+constexpr Real kIndexLimit = 0x1p30f;
+constexpr Real kHalf = 0.5f;
 
 // A single opaque black texel: what a missing, unreadable or unsupported
 // file decodes to.
@@ -81,10 +81,10 @@ int wrapIndex(int i, int dim, TextureWrap wrap, bool& valid) {
 
 struct TexelAxis {
   int index;
-  RtFloat fraction;
+  Real fraction;
 };
 
-RtFloat texelPastIndexRange(RtFloat s, RtFloat x, int dim, TextureWrap wrap) {
+Real texelPastIndexRange(Real s, Real x, int dim, TextureWrap wrap) {
   if (wrap != TEXTURE_PERIODIC) {
     return std::copysign(kIndexLimit, x);
   }
@@ -92,15 +92,15 @@ RtFloat texelPastIndexRange(RtFloat s, RtFloat x, int dim, TextureWrap wrap) {
   if (!std::isfinite(x)) {
     position = static_cast<double>(s) * dim;
   }
-  return static_cast<RtFloat>(std::fmod(position, static_cast<double>(dim)));
+  return static_cast<Real>(std::fmod(position, static_cast<double>(dim)));
 }
 
 // Texel centres sit at (i + 0.5) / dim; solving that for i turns s into a
 // coordinate where an integer means "exactly this texel's centre" and a
 // half-integer means "exactly between two centres" -- what the direct sampler
 // assertions in tests/texture_test.cpp pin.
-TexelAxis texelAxis(RtFloat s, int dim, TextureWrap wrap) {
-  auto x = s * static_cast<RtFloat>(dim) - kHalf;
+TexelAxis texelAxis(Real s, int dim, TextureWrap wrap) {
+  auto x = s * static_cast<Real>(dim) - kHalf;
   if (std::fabs(x) >= kIndexLimit) {
     x = texelPastIndexRange(s, x, dim, wrap);
   }
@@ -275,20 +275,19 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
 
   width = static_cast<int>(w);
   height = static_cast<int>(h);
-  const auto maxSample = static_cast<RtFloat>((1u << bitsPerSample) - 1u);
+  const auto maxSample = static_cast<Real>((1u << bitsPerSample) - 1u);
   texels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
   for (auto i = std::size_t{0}; i < rgb.size(); i += 3) {
-    texels.push_back(GMANColor(static_cast<RtFloat>(rgb[i + 0]) / maxSample,
-                               static_cast<RtFloat>(rgb[i + 1]) / maxSample,
-                               static_cast<RtFloat>(rgb[i + 2]) / maxSample));
+    texels.push_back(GMANColor(static_cast<Real>(rgb[i + 0]) / maxSample, static_cast<Real>(rgb[i + 1]) / maxSample,
+                               static_cast<Real>(rgb[i + 2]) / maxSample));
   }
 }
 
-GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap wrap) const { return sample(s, t, wrap, wrap); }
+GMANColor Texture::sample(Real s, Real t, TextureWrap wrap) const { return sample(s, t, wrap, wrap); }
 
-GMANColor Texture::sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap twrap) const {
+GMANColor Texture::sample(Real s, Real t, TextureWrap swrap, TextureWrap twrap) const {
   if (!std::isfinite(s) || !std::isfinite(t)) {
-    constexpr RtFloat kNaN = std::numeric_limits<RtFloat>::quiet_NaN();
+    constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
     return GMANColor(kNaN, kNaN, kNaN);
   }
   auto const xAxis = texelAxis(s, width, swrap);

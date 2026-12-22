@@ -27,6 +27,7 @@
 
 #include <math.h>
 
+#include "gmanreal.h"
 #include "ri.h"
 
 /*
@@ -62,9 +63,9 @@ extern "C" RtFloat RiTriangleFilter(RtFloat x, RtFloat y, RtFloat xwidth, RtFloa
   return (1.0 - fabs(x) / (xwidth / 2.0)) * (1.0 - fabs(y) / (ywidth / 2.0));
 };
 
-static RtFloat catmullRom1D(RtFloat x) {
+static gman::Real catmullRom1D(gman::Real x) {
   // Catmull-Rom cubic convolution kernel, a = -0.5 (the RISpec's choice).
-  RtFloat ax = fabs(x);
+  gman::Real ax = fabs(x);
   if (ax < 1.0) {
     return (3.0 * ax * ax * ax - 5.0 * ax * ax + 2.0) / 2.0;
   }
@@ -78,11 +79,11 @@ extern "C" RtFloat RiCatmullRomFilter(RtFloat x, RtFloat y, RtFloat /*xwidth*/, 
   return catmullRom1D(x) * catmullRom1D(y);
 };
 
-static RtFloat sinc1D(RtFloat x) {
+static gman::Real sinc1D(gman::Real x) {
   if (fabs(x) < RI_EPSILON) {
     return 1.0;
   }
-  RtFloat px = std::numbers::pi_v<RtFloat> * x;
+  gman::Real px = std::numbers::pi_v<gman::Real> * x;
   return sin(px) / px;
 }
 

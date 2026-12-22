@@ -26,9 +26,9 @@
 #include <cmath>
 
 #include "gmanbsdf.h"
+#include "gmanreal.h"
 #include "gmanslapi.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * RenderMan SL API
@@ -36,7 +36,7 @@
  */
 
 // LJL - February 2001
-RtFloat GMANSmoothStep(RtFloat min, RtFloat max, RtFloat value) {
+gman::Real GMANSmoothStep(gman::Real min, gman::Real max, gman::Real value) {
   if (value < min)
     return 0.0;
   else if (value >= max)
@@ -57,7 +57,7 @@ GMANVector GMANFaceForward(const GMANVector& n, const GMANVector& i, const GMANV
 
 GMANVector GMANReflect(const GMANVector& i, const GMANVector& n) { return GMANVector(i - n * i.dot(n) * 2); }
 
-GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, RtFloat eta) {
+GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, gman::Real eta) {
   auto cphi = i.dot(n);
   auto k = 1 - eta * eta * (1 - cphi * cphi);
   if (k < 0) {
@@ -68,17 +68,17 @@ GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, RtFloat eta) {
 
 // GMANFresnel's eta is RSL's n1/n2, the incident index over the transmitted,
 // the ratio dielectricFresnel's Snell step takes from its two indices.
-void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt) {
-  const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
+void GMANFresnel(const GMANVector& i, const GMANVector& n, gman::Real eta, gman::Real& kr, gman::Real& kt) {
+  const auto fresnel = gman::dielectricFresnel(eta, gman::Real{1}, i.dot(n));
   kr = fresnel.reflectance;
   kt = 1 - kr;
 }
 
 // As the four-argument overload, with r the reflected direction and t the
 // transmitted one: the zero vector under total internal reflection.
-void GMANFresnel(const GMANVector& i, const GMANVector& n, RtFloat eta, RtFloat& kr, RtFloat& kt, GMANVector& r,
-                 GMANVector& t) {
-  const auto fresnel = gman::dielectricFresnel(eta, RtFloat{1}, i.dot(n));
+void GMANFresnel(const GMANVector& i, const GMANVector& n, gman::Real eta, gman::Real& kr, gman::Real& kt,
+                 GMANVector& r, GMANVector& t) {
+  const auto fresnel = gman::dielectricFresnel(eta, gman::Real{1}, i.dot(n));
   kr = fresnel.reflectance;
   kt = 1 - kr;
   r = GMANReflect(i, n);

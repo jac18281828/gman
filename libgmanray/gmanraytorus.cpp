@@ -38,9 +38,9 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayquartic.h"
 #include "gmanraytorus.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace {
 
@@ -95,9 +95,9 @@ void torusTangents(double R, double r, double thetamaxRad, double phiSpanDeg, do
   const auto cosPhi = (radial - R) / r;
   const auto sinPhi = pz / r;
   const auto alongV = phiSpanDeg * DEGTORAD * r;
-  dPdu = GMANVector((RtFloat)(-thetamaxRad * py), (RtFloat)(thetamaxRad * px), 0.0);
-  dPdv = GMANVector((RtFloat)(-alongV * sinPhi * cosTheta), (RtFloat)(-alongV * sinPhi * sinTheta),
-                    (RtFloat)(alongV * cosPhi));
+  dPdu = GMANVector((gman::Real)(-thetamaxRad * py), (gman::Real)(thetamaxRad * px), 0.0);
+  dPdv = GMANVector((gman::Real)(-alongV * sinPhi * cosTheta), (gman::Real)(-alongV * sinPhi * sinTheta),
+                    (gman::Real)(alongV * cosPhi));
 }
 
 // majorradius/minorradius are the shape's own named extrema: x and y
@@ -105,16 +105,16 @@ void torusTangents(double R, double r, double thetamaxRad, double phiSpanDeg, do
 // full revolution. Absolute values keep the box finite and well-ordered
 // even for a majorradius/minorradius pair intersect() itself rejects
 // (the spindle/horn torus, a negative radius).
-GMANBBox torusBBox(RtFloat majorradius, RtFloat minorradius, GMANTransform const& transform) {
-  const auto majorAbs = (RtFloat)std::fabs(majorradius);
-  const auto minorAbs = (RtFloat)std::fabs(minorradius);
+GMANBBox torusBBox(gman::Real majorradius, gman::Real minorradius, GMANTransform const& transform) {
+  const auto majorAbs = (gman::Real)std::fabs(majorradius);
+  const auto minorAbs = (gman::Real)std::fabs(minorradius);
   return gman::placedRevolutionBBox(transform, majorAbs + minorAbs, -minorAbs, minorAbs);
 }
 
 } // namespace
 
-GMANRayTorus::GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phimin, RtFloat phimax, RtFloat thetamax,
-                           GMANParameterList pl, GMANTransform const& transform)
+GMANRayTorus::GMANRayTorus(gman::Real majorradius, gman::Real minorradius, gman::Real phimin, gman::Real phimax,
+                           gman::Real thetamax, GMANParameterList pl, GMANTransform const& transform)
     : GMANPrimitive(torusBBox(majorradius, minorradius, transform)),
       GMANTorus(majorradius, minorradius, phimin, phimax, thetamax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
@@ -207,8 +207,8 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     // sin(theta) == py/radial, cos(phi) == (radial-R)/r, sin(phi) == pz/r
     // -- GMANTorus::getNormal's own formula before its normalization.
     const auto cosPhi = (radial - R) / r;
-    auto objNormal =
-        GMANVector((RtFloat)(cosPhi * root.px / radial), (RtFloat)(cosPhi * root.py / radial), (RtFloat)(root.pz / r));
+    auto objNormal = GMANVector((gman::Real)(cosPhi * root.px / radial), (gman::Real)(cosPhi * root.py / radial),
+                                (gman::Real)(root.pz / r));
     auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
@@ -220,8 +220,8 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = (RtFloat)(rawTheta / thetamaxRad);
-    candidate.v = (RtFloat)v;
+    candidate.u = (gman::Real)(rawTheta / thetamaxRad);
+    candidate.v = (gman::Real)v;
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);
     candidate.primitive = this;

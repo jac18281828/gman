@@ -33,8 +33,8 @@
 #include "gmanpoint.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -46,8 +46,8 @@ namespace gman {
 // no real hit, while the primitive keeps its exact bounds.
 // gmanrayoccluder.cpp's kSelfShadowOffsetCeiling/kSelfShadowOffsetFloor
 // are the precedent for this shape.
-constexpr RtFloat kBBoxPadScale = (RtFloat)3.0e-5;
-constexpr RtFloat kBBoxPadFloor = (RtFloat)1.0e-9;
+constexpr Real kBBoxPadScale = (Real)3.0e-5;
+constexpr Real kBBoxPadFloor = (Real)1.0e-9;
 
 } // namespace gman
 
@@ -123,8 +123,8 @@ private:
   // nodes. bbox is always the union of what the node holds.
   struct Node {
     GMANBBox bbox = GMANBBox::unbounded();
-    std::array<RtFloat, 3> lo = {};
-    std::array<RtFloat, 3> hi = {};
+    std::array<gman::Real, 3> lo = {};
+    std::array<gman::Real, 3> hi = {};
     bool leaf = false;
     int left = -1;
     int right = -1;
@@ -135,11 +135,11 @@ private:
   };
 
   struct PreparedRay {
-    std::array<RtFloat, 3> origin;
-    std::array<RtFloat, 3> inverseDirection;
+    std::array<gman::Real, 3> origin;
+    std::array<gman::Real, 3> inverseDirection;
     std::array<bool, 3> parallel;
-    RtFloat tMin;
-    RtFloat tMax;
+    gman::Real tMin;
+    gman::Real tMax;
 
     explicit PreparedRay(GMANRay const& ray);
 
@@ -152,12 +152,12 @@ private:
     // into 0 * infinity) and instead tests the origin's fixed coordinate
     // against [lo, hi] directly: outside it, the box is missed regardless of
     // the other axes; inside it, the axis imposes no constraint.
-    bool overlaps(Node const& node, RtFloat limit, RtFloat& entry) const;
+    bool overlaps(Node const& node, gman::Real limit, gman::Real& entry) const;
   };
 
   struct StackEntry {
     int node = -1;
-    RtFloat entry = 0.0;
+    gman::Real entry = 0.0;
   };
 
   // nearestHit's own running state, threaded through testLeaf and
@@ -171,8 +171,8 @@ private:
     std::size_t* primitiveTests = nullptr;
     std::size_t* boxTests = nullptr;
 
-    RtFloat limit(PreparedRay const& ray) const;
-    bool entersBox(PreparedRay const& ray, Node const& node, RtFloat& entry) const;
+    gman::Real limit(PreparedRay const& ray) const;
+    bool entersBox(PreparedRay const& ray, Node const& node, gman::Real& entry) const;
   };
 
   // Every leaf holds at most this many primitives -- pinned, not left to
@@ -214,11 +214,11 @@ private:
   // centroid extent [low, low + extent]. An axis of -1 and an infinite cost
   // mean no candidate.
   struct SplitPlane {
-    RtFloat cost = std::numeric_limits<RtFloat>::infinity();
+    gman::Real cost = std::numeric_limits<gman::Real>::infinity();
     int axis = -1;
     std::size_t bin = 0;
-    RtFloat low = 0.0;
-    RtFloat extent = 0.0;
+    gman::Real low = 0.0;
+    gman::Real extent = 0.0;
   };
 
   // Partitions primitives[start, start + count) around the cheapest binned

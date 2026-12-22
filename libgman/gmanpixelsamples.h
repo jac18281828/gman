@@ -20,11 +20,11 @@
 
 #pragma once
 
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
 // The most samples per pixel along an axis.
-inline constexpr RtFloat kMaxPixelSamples = 16.0f;
+inline constexpr Real kMaxPixelSamples = 16.0f;
 
 } // namespace gman

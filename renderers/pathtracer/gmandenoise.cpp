@@ -36,6 +36,7 @@
 #include "gmanerror.h"
 #include "gmannormal.h"
 #include "gmanparallel.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -66,7 +67,7 @@ bool finite(GMANNormal const& n) {
   return std::isfinite(n.getX()) && std::isfinite(n.getY()) && std::isfinite(n.getZ());
 }
 
-bool finitePositive(RtFloat value) { return std::isfinite(value) && value > 0.0f; }
+bool finitePositive(gman::Real value) { return std::isfinite(value) && value > 0.0f; }
 
 Triple triple(GMANColor const& c) {
   return {static_cast<double>(c.getRed()), static_cast<double>(c.getGreen()), static_cast<double>(c.getBlue())};
@@ -77,7 +78,7 @@ Triple triple(GMANNormal const& n) {
 }
 
 GMANColor toColor(Triple const& t) {
-  return GMANColor(static_cast<RtFloat>(t[0]), static_cast<RtFloat>(t[1]), static_cast<RtFloat>(t[2]));
+  return GMANColor(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
 }
 
 double squaredDistance(Triple const& a, Triple const& b) {
@@ -121,7 +122,7 @@ bool usablePixel(gman::GuidedImage const& image, std::size_t index) {
   return finite(image.color[index]) && finite(image.albedo[index]) && finite(image.normal[index]);
 }
 
-RtFloat resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParameters const& parameters) {
+gman::Real resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParameters const& parameters) {
   if (parameters.sigmaColor) {
     return *parameters.sigmaColor;
   }
@@ -141,7 +142,7 @@ RtFloat resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParameter
   }
   auto const lowerMedian = norms.begin() + static_cast<std::ptrdiff_t>((norms.size() - 1) / 2);
   std::nth_element(norms.begin(), lowerMedian, norms.end());
-  return static_cast<RtFloat>(std::min(*lowerMedian, static_cast<double>(std::numeric_limits<RtFloat>::max())));
+  return static_cast<gman::Real>(std::min(*lowerMedian, static_cast<double>(std::numeric_limits<gman::Real>::max())));
 }
 
 Guides makeGuides(gman::GuidedImage const& image) {
@@ -223,7 +224,7 @@ void filterLevel(Guides const& guides, Sigmas const& sigmas, double colorSigma, 
 
 namespace gman {
 
-RtFloat atrousColorSigma(GuidedImage const& image, AtrousParameters const& parameters) {
+Real atrousColorSigma(GuidedImage const& image, AtrousParameters const& parameters) {
   validate(image, parameters);
   return resolvedColorSigma(image, parameters);
 }

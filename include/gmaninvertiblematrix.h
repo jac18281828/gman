@@ -26,7 +26,6 @@
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -108,7 +107,7 @@ inline GMANVector transformDirection(InvertibleMatrix const& m, GMANVector const
 // A normal transforms by the inverse transpose of the point transform. This is
 // n by the transpose of inverse, the inverse of the matrix that moves a point.
 inline GMANVector transformNormalByInverse(GMANMatrix4 const& inverse, GMANVector const& n) {
-  RtFloat const x = n.getX(), y = n.getY(), z = n.getZ();
+  Real const x = n.getX(), y = n.getY(), z = n.getZ();
   return GMANVector(inverse[0][0] * x + inverse[0][1] * y + inverse[0][2] * z,
                     inverse[1][0] * x + inverse[1][1] * y + inverse[1][2] * z,
                     inverse[2][0] * x + inverse[2][1] * y + inverse[2][2] * z);

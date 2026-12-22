@@ -27,48 +27,49 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 /* Some important default values */
 
 /******* ******* CAMERA OPTIONS ******* *******/
-extern GMAN_EXPORT const RtFloat DefaultCropWindowXMIN;
-extern GMAN_EXPORT const RtFloat DefaultCropWindowXMAX;
-extern GMAN_EXPORT const RtFloat DefaultCropWindowYMIN;
-extern GMAN_EXPORT const RtFloat DefaultCropWindowYMAX;
+extern GMAN_EXPORT const gman::Real DefaultCropWindowXMIN;
+extern GMAN_EXPORT const gman::Real DefaultCropWindowXMAX;
+extern GMAN_EXPORT const gman::Real DefaultCropWindowYMIN;
+extern GMAN_EXPORT const gman::Real DefaultCropWindowYMAX;
 
-extern GMAN_EXPORT const RtFloat DefaultClippingNear;
-extern GMAN_EXPORT const RtFloat DefaultClippingFar;
+extern GMAN_EXPORT const gman::Real DefaultClippingNear;
+extern GMAN_EXPORT const gman::Real DefaultClippingFar;
 
-extern GMAN_EXPORT const RtFloat DefaultFStop;
+extern GMAN_EXPORT const gman::Real DefaultFStop;
 
-extern GMAN_EXPORT const RtFloat DefaultShutterOpen;
-extern GMAN_EXPORT const RtFloat DefaultShutterClose;
+extern GMAN_EXPORT const gman::Real DefaultShutterOpen;
+extern GMAN_EXPORT const gman::Real DefaultShutterClose;
 
 /******* ******* DISPLAY OPTIONS ******* *******/
-extern GMAN_EXPORT const RtFloat DefaultPixelSamplesX;
-extern GMAN_EXPORT const RtFloat DefaultPixelSamplesY;
+extern GMAN_EXPORT const gman::Real DefaultPixelSamplesX;
+extern GMAN_EXPORT const gman::Real DefaultPixelSamplesY;
 
 extern GMAN_EXPORT const RtFilterFunc DefaultFilterFunc;
-extern GMAN_EXPORT const RtFloat DefaultFilterXWidth;
-extern GMAN_EXPORT const RtFloat DefaultFilterYWidth;
+extern GMAN_EXPORT const gman::Real DefaultFilterXWidth;
+extern GMAN_EXPORT const gman::Real DefaultFilterYWidth;
 
-extern GMAN_EXPORT const RtFloat DefaultGain;
-extern GMAN_EXPORT const RtFloat DefaultGamma;
+extern GMAN_EXPORT const gman::Real DefaultGain;
+extern GMAN_EXPORT const gman::Real DefaultGamma;
 
 extern GMAN_EXPORT const int DefaultColorQuantizerOne;
 extern GMAN_EXPORT const int DefaultColorQuantizerMin;
 extern GMAN_EXPORT const int DefaultColorQuantizerMax;
-extern GMAN_EXPORT const RtFloat DefaultColorQuantizerDA;
+extern GMAN_EXPORT const gman::Real DefaultColorQuantizerDA;
 
 extern GMAN_EXPORT const int DefaultDepthQuantizerOne;
 
 /******* ******* ADDITIONAL OPTIONS ******* *******/
 extern GMAN_EXPORT const int DefaultColorSamples;
-extern GMAN_EXPORT const RtFloat DefaultCSMatrixNRGB[9];
-extern GMAN_EXPORT const RtFloat DefaultCSMatrixRGBN[9];
+extern GMAN_EXPORT const gman::Real DefaultCSMatrixNRGB[9];
+extern GMAN_EXPORT const gman::Real DefaultCSMatrixRGBN[9];
 
-extern GMAN_EXPORT const RtFloat DefaultRelativeDetail;
+extern GMAN_EXPORT const gman::Real DefaultRelativeDetail;
 
 extern GMAN_EXPORT const GMANColor DefaultBGColor;
 
@@ -76,4 +77,4 @@ extern GMAN_EXPORT const GMANAlpha DefaultAlpha; // opaque
 
 extern GMAN_EXPORT const int GMANDisplayXRES;
 extern GMAN_EXPORT const int GMANDisplayYRES;
-extern GMAN_EXPORT const RtFloat GMANDisplayPAR;
+extern GMAN_EXPORT const gman::Real GMANDisplayPAR;

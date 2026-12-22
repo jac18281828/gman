@@ -55,6 +55,7 @@
 #include "gmanprimitivefactory.h"
 #include "gmanprimitives.h"
 #include "gmanrasterprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmansurface.h"
 #include "gmantransform.h"
@@ -75,7 +76,7 @@ namespace {
 // division carries absolute error near 1e-7; this sits an order above
 // that noise and far below any turn or offset a real polygon intends --
 // 1e-6 radians is 0.00006 degrees.
-const RtFloat kTriangulationTolerance = (RtFloat)1.0e-6;
+const gman::Real kTriangulationTolerance = (gman::Real)1.0e-6;
 
 // buildPolygonObject's own dicing resolution: the most divisions one polygon
 // edge takes. diceCountFor sizes an edge to its own raster-space length and
@@ -99,7 +100,7 @@ const GMANTextureCoordinates kIdentityCorners = {0, 0, 1, 0, 0, 1, 1, 1};
 struct RasterProjection {
   std::unique_ptr<GMANViewingSystem> projector;
   bool perspective;
-  RtFloat shadingRate;
+  gman::Real shadingRate;
 };
 
 // Resolved once per getRSPolygonMesh call, not once per ear-clipped
@@ -122,7 +123,7 @@ RasterProjection rasterProjectionFor(GMANOptions const& opt, GMANAttributes cons
 
 // The raster-space distance between two of project()'s own return points --
 // only their x, y are meaningful (see GMANViewingSystem::project).
-RtFloat rasterDistance(GMANPoint const& a, GMANPoint const& b) {
+gman::Real rasterDistance(GMANPoint const& a, GMANPoint const& b) {
   const auto dx = a.getX() - b.getX();
   const auto dy = a.getY() - b.getY();
   return std::sqrt(dx * dx + dy * dy);
@@ -155,10 +156,10 @@ int diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection const&
   if (sameLocation(a, b)) {
     return 1;
   }
-  if (!dicing.projector || !(dicing.shadingRate > (RtFloat)0.0)) {
+  if (!dicing.projector || !(dicing.shadingRate > (gman::Real)0.0)) {
     return kPolygonDiceN;
   }
-  if (dicing.perspective && (a.getZ() <= (RtFloat)0.0 || b.getZ() <= (RtFloat)0.0)) {
+  if (dicing.perspective && (a.getZ() <= (gman::Real)0.0 || b.getZ() <= (gman::Real)0.0)) {
     return kPolygonDiceN;
   }
 
@@ -178,8 +179,8 @@ int diceCountFor(GMANPoint const& a, GMANPoint const& b, RasterProjection const&
 // The bilinear interpolation RiTextureCoordinates' own corner rule spells
 // out: corner order (0,0), (1,0), (0,1), (1,1), the same order
 // GMANTextureCoordinates' s1..t4 already carry.
-RtFloat bilerpCorner(double u, double v, RtFloat c00, RtFloat c10, RtFloat c01, RtFloat c11) {
-  return (RtFloat)((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11);
+gman::Real bilerpCorner(double u, double v, gman::Real c00, gman::Real c10, gman::Real c01, gman::Real c11) {
+  return (gman::Real)((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11);
 }
 
 // A Polygon/GeneralPolygon vertex's own "Cs" and "Os", empty where the request
@@ -200,10 +201,10 @@ struct PolygonVertexColor {
 // faceNormal turned to N's side, as gman::hitSurfacePoint turns a ray hit's.
 // The point carries own, the vertex's own "Cs" and "Os".
 gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal const& shadingNormal,
-                                      GMANNormal const& faceNormal, RtFloat u, RtFloat v, RtFloat s, RtFloat t,
-                                      PolygonVertexColor const& own) {
+                                      GMANNormal const& faceNormal, gman::Real u, gman::Real v, gman::Real s,
+                                      gman::Real t, PolygonVertexColor const& own) {
   auto const& face = static_cast<GMANVector const&>(faceNormal);
-  const auto geometric = face.dot(shadingNormal) < (RtFloat)0.0 ? -face : face;
+  const auto geometric = face.dot(shadingNormal) < (gman::Real)0.0 ? -face : face;
   auto point = gman::SurfacePoint();
   point.P = location;
   point.N = shadingNormal;
@@ -242,11 +243,11 @@ GMANAlpha vertexAlpha(GMANColor const& oi) {
 // fails every comparison; returning 0 reads instead as the angle a
 // vanishing vector cannot have a turn or a side of, which is what both
 // callers below already treat a zero-length input as.
-RtFloat dimensionlessCross(GMANVector a, GMANVector b, const GMANVector& normal) {
+gman::Real dimensionlessCross(GMANVector a, GMANVector b, const GMANVector& normal) {
   auto lenA = gman::magnitude(a);
   auto lenB = gman::magnitude(b);
-  if (lenA == (RtFloat)0.0 || lenB == (RtFloat)0.0) {
-    return (RtFloat)0.0;
+  if (lenA == (gman::Real)0.0 || lenB == (gman::Real)0.0) {
+    return (gman::Real)0.0;
   }
   return a.cross(b).dot(normal) / (lenA * lenB);
 }
@@ -256,7 +257,8 @@ RtFloat dimensionlessCross(GMANVector a, GMANVector b, const GMANVector& normal)
 // vertex. Testing against this normal, rather than against the ring's own
 // winding, keeps the result correct whichever way the ring winds --
 // normal already followed that winding when Newell's method built it.
-RtFloat turnOrientation(const GMANPoint& prev, const GMANPoint& cur, const GMANPoint& next, const GMANVector& normal) {
+gman::Real turnOrientation(const GMANPoint& prev, const GMANPoint& cur, const GMANPoint& next,
+                           const GMANVector& normal) {
   return dimensionlessCross(GMANVector(prev, cur), GMANVector(cur, next), normal);
 }
 
@@ -268,7 +270,7 @@ RtFloat turnOrientation(const GMANPoint& prev, const GMANPoint& cur, const GMANP
 // diagonal of its own polygon -- gives exactly 0 in exact arithmetic;
 // comparing that against literal 0 instead of a tolerance band lets
 // rounding alone decide which side p falls on.
-RtFloat sideOf(const GMANPoint& from, const GMANPoint& to, const GMANPoint& p, const GMANVector& normal) {
+gman::Real sideOf(const GMANPoint& from, const GMANPoint& to, const GMANPoint& p, const GMANVector& normal) {
   return dimensionlessCross(GMANVector(from, to), GMANVector(from, p), normal);
 }
 
@@ -300,7 +302,7 @@ bool pointInTriangle(const GMANPoint& a, const GMANPoint& b, const GMANPoint& c,
 // standard property of simple polygons -- so each candidate's containment
 // test runs against reflex alone, not every remaining position.
 std::size_t findEar(std::vector<GMANPoint> const& ring, std::vector<int> const& remaining,
-                    std::vector<RtFloat> const& orient, std::vector<int> const& reflex, GMANVector const& normal) {
+                    std::vector<gman::Real> const& orient, std::vector<int> const& reflex, GMANVector const& normal) {
   const auto m = remaining.size();
   auto fallbackAt = std::size_t{0};
   auto fallbackOrient = orient[0];
@@ -355,7 +357,7 @@ std::vector<std::array<int, 3>> triangulateEarClipping(const std::vector<GMANPoi
 
   for (auto m = remaining.size(); m > 3; m = remaining.size()) {
     auto reflex = std::vector<int>();
-    auto orient = std::vector<RtFloat>(m);
+    auto orient = std::vector<gman::Real>(m);
     for (auto i = std::size_t{0}; i < m; i++) {
       const auto iPrev = remaining[(i + m - 1) % m];
       const auto iCur = remaining[i];
@@ -387,7 +389,7 @@ std::vector<std::array<int, 3>> triangulateEarClipping(const std::vector<GMANPoi
 // component. RiTextureCoordinates does not apply to a polygon (RISpec 3.2);
 // getRSPolygonMesh ignores it.
 struct PolygonVertexTexCoord {
-  RtFloat u, v, s, t;
+  gman::Real u, v, s, t;
 };
 
 // p is the vertex's own flat "P" array (3 floats per vertex, object space,
@@ -395,7 +397,7 @@ struct PolygonVertexTexCoord {
 // index i reads the same vertex from every one of them. s and t come from
 // polygonTexCoords, gman's one s/t rule.
 std::vector<PolygonVertexTexCoord> resolvePolygonTextureCoordinates(GMANParameterList const& pl, int nverts,
-                                                                    RtFloat const* p) {
+                                                                    gman::Real const* p) {
   const auto st = gman::polygonTexCoords(pl, p, (std::size_t)nverts);
 
   auto coords = std::vector<PolygonVertexTexCoord>(nverts);
@@ -414,9 +416,9 @@ int dicedGridIndex(int a, int b, int n) { return a * (n + 1) - a * (a - 1) / 2 +
 // with shadingNormal, faceNormal, (u, v, s, t) and own, its own "Cs" and "Os",
 // through vertexSurfacePoint and gman::shade. Stores only the result's Ci and
 // Oi (as a GMANAlpha).
-void shadeVertex(GMANVertex& vertex, GMANNormal const& shadingNormal, GMANNormal const& faceNormal, RtFloat u,
-                 RtFloat v, RtFloat s, RtFloat t, PolygonVertexColor const& own, gman::Appearance const& appearance,
-                 GMANMatrix4 const& cameraToWorld) {
+void shadeVertex(GMANVertex& vertex, GMANNormal const& shadingNormal, GMANNormal const& faceNormal, gman::Real u,
+                 gman::Real v, gman::Real s, gman::Real t, PolygonVertexColor const& own,
+                 gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   const auto point = vertexSurfacePoint(vertex.getLocation(), shadingNormal, faceNormal, u, v, s, t, own);
   const auto shading = gman::shade(appearance, point, cameraToWorld);
   vertex.setColor(shading.Ci);
@@ -425,7 +427,7 @@ void shadeVertex(GMANVertex& vertex, GMANNormal const& shadingNormal, GMANNormal
 
 GMANNormal shadingNormalOf(GMANVector blend, GMANNormal const& faceNormal) {
   const auto magnitude = gman::magnitude(blend);
-  if (!(magnitude > (RtFloat)0.0) || !std::isfinite(magnitude)) {
+  if (!(magnitude > (gman::Real)0.0) || !std::isfinite(magnitude)) {
     return faceNormal;
   }
   const auto unit = blend / magnitude;
@@ -462,8 +464,8 @@ void adoptVertices(GMANObject& object, std::vector<gman::Owned<GMANVertex>>& ver
 }
 
 gman::Owned<GMANVertex> newShadedVertex(GMANPoint const& location, GMANNormal const& shadingNormal,
-                                        GMANNormal const& normal, GMANVector const& normalVec, RtFloat u, RtFloat v,
-                                        RtFloat s, RtFloat t, PolygonVertexColor const& own,
+                                        GMANNormal const& normal, GMANVector const& normalVec, gman::Real u,
+                                        gman::Real v, gman::Real s, gman::Real t, PolygonVertexColor const& own,
                                         gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   auto vertex = gman::make<GMANVertex>();
   vertex->setLocation(location);
@@ -473,7 +475,7 @@ gman::Owned<GMANVertex> newShadedVertex(GMANPoint const& location, GMANNormal co
 }
 
 std::optional<GMANColor> blendedColor(std::optional<GMANColor> const& c0, std::optional<GMANColor> const& c1,
-                                      std::optional<GMANColor> const& c2, RtFloat w0, RtFloat w1, RtFloat w2) {
+                                      std::optional<GMANColor> const& c2, gman::Real w0, gman::Real w1, gman::Real w2) {
   if (!c0 || !c1 || !c2) {
     return std::nullopt;
   }
@@ -481,7 +483,7 @@ std::optional<GMANColor> blendedColor(std::optional<GMANColor> const& c0, std::o
 }
 
 PolygonVertexColor blendedVertexColor(PolygonVertexColor const& c0, PolygonVertexColor const& c1,
-                                      PolygonVertexColor const& c2, RtFloat w0, RtFloat w1, RtFloat w2) {
+                                      PolygonVertexColor const& c2, gman::Real w0, gman::Real w1, gman::Real w2) {
   return {blendedColor(c0.Cs, c1.Cs, c2.Cs, w0, w1, w2), blendedColor(c0.Os, c1.Os, c2.Os, w0, w1, w2)};
 }
 
@@ -494,8 +496,8 @@ PolygonVertexColor blendedVertexColor(PolygonVertexColor const& c0, PolygonVerte
 gman::Owned<GMANVertex>
 dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2, PolygonVertexTexCoord const& tc0,
                 PolygonVertexTexCoord const& tc1, PolygonVertexTexCoord const& tc2, PolygonVertexColor const& vc0,
-                PolygonVertexColor const& vc1, PolygonVertexColor const& vc2, RtFloat w0, RtFloat w1, RtFloat w2,
-                std::optional<std::array<GMANVector, 3>> const& cornerNormals, GMANNormal const& normal,
+                PolygonVertexColor const& vc1, PolygonVertexColor const& vc2, gman::Real w0, gman::Real w1,
+                gman::Real w2, std::optional<std::array<GMANVector, 3>> const& cornerNormals, GMANNormal const& normal,
                 GMANVector const& normalVec, gman::Appearance const& appearance, GMANMatrix4 const& cameraToWorld) {
   const auto u = tc0.u * w0 + tc1.u * w1 + tc2.u * w2;
   const auto v = tc0.v * w0 + tc1.v * w1 + tc2.v * w2;
@@ -509,12 +511,12 @@ dicedGridVertex(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& p2, P
                          blendedVertexColor(vc0, vc1, vc2, w0, w1, w2), appearance, cameraToWorld);
 }
 
-RtFloat edgeBlend(RtFloat lo, RtFloat hi, RtFloat loWeight, RtFloat hiWeight) {
+gman::Real edgeBlend(gman::Real lo, gman::Real hi, gman::Real loWeight, gman::Real hiWeight) {
   return std::fma(hi, hiWeight, lo * loWeight);
 }
 
 std::optional<GMANColor> edgeBlendedColor(std::optional<GMANColor> const& lo, std::optional<GMANColor> const& hi,
-                                          RtFloat loWeight, RtFloat hiWeight) {
+                                          gman::Real loWeight, gman::Real hiWeight) {
   if (!lo || !hi) {
     return std::nullopt;
   }
@@ -537,9 +539,9 @@ gman::Owned<GMANVertex> dicedEdgeVertex(int lo, int hi, int k, int m, std::vecto
                                         std::vector<GMANVector> const& vertexNormals, GMANNormal const& normal,
                                         GMANVector const& normalVec, gman::Appearance const& appearance,
                                         GMANMatrix4 const& cameraToWorld) {
-  const auto hiWeight = (RtFloat)k / (RtFloat)m;
-  const auto loWeight = (RtFloat)(m - k) / (RtFloat)m;
-  const auto blend = [loWeight, hiWeight](RtFloat a, RtFloat b) { return edgeBlend(a, b, loWeight, hiWeight); };
+  const auto hiWeight = (gman::Real)k / (gman::Real)m;
+  const auto loWeight = (gman::Real)(m - k) / (gman::Real)m;
+  const auto blend = [loWeight, hiWeight](gman::Real a, gman::Real b) { return edgeBlend(a, b, loWeight, hiWeight); };
 
   auto const& p0 = vertexLocations[lo];
   auto const& p1 = vertexLocations[hi];
@@ -751,9 +753,9 @@ void dicePolygonTriangle(int i0, int i1, int i2, std::vector<GMANPoint> const& v
   }
 
   const auto interiorVertex = [&](int a, int b, int n) {
-    const auto w1 = (RtFloat)a / (RtFloat)n;
-    const auto w2 = (RtFloat)b / (RtFloat)n;
-    const auto w0 = (RtFloat)1.0 - w1 - w2;
+    const auto w1 = (gman::Real)a / (gman::Real)n;
+    const auto w2 = (gman::Real)b / (gman::Real)n;
+    const auto w0 = (gman::Real)1.0 - w1 - w2;
     vertices.push_back(dicedGridVertex(p0, p1, p2, tc0, tc1, tc2, vc0, vc1, vc2, w0, w1, w2, cornerNormals, normal,
                                        normalVec, appearance, cameraToWorld));
     return vertices.back().get();
@@ -888,8 +890,8 @@ struct PlanarFrame {
   GMANPoint origin;
   GMANVector uDir;
   GMANVector vDir;
-  RtFloat projU(GMANPoint const& pt) const { return GMANVector(origin, pt).dot(uDir); }
-  RtFloat projV(GMANPoint const& pt) const { return GMANVector(origin, pt).dot(vDir); }
+  gman::Real projU(GMANPoint const& pt) const { return GMANVector(origin, pt).dot(uDir); }
+  gman::Real projV(GMANPoint const& pt) const { return GMANVector(origin, pt).dot(vDir); }
 };
 
 // A hole's own points stay in "P" order until it is actually bridged (see
@@ -902,7 +904,7 @@ struct Hole {
   std::vector<int> slots;
   bool reversed;
   int rightmostLocal;
-  RtFloat rightmostU;
+  gman::Real rightmostU;
   int loopIndex;
 };
 
@@ -914,10 +916,10 @@ struct Hole {
 // unreachable once the caller's own degeneracy guard has passed, since
 // that guard already requires a non-negligible area, but cheap insurance
 // against a zero uDir all the same.
-PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& normalVec, RtFloat outerBboxSide) {
+PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& normalVec, gman::Real outerBboxSide) {
   auto uDir = GMANVector();
   auto foundEdge = false;
-  auto longestEdge = (RtFloat)0.0;
+  auto longestEdge = (gman::Real)0.0;
   for (auto i = std::size_t{0}; i < outer.size() && !foundEdge; i++) {
     auto edge = GMANVector(outer[i], outer[(i + 1) % outer.size()]);
     auto len = gman::magnitude(edge);
@@ -929,7 +931,7 @@ PlanarFrame outerFrame(std::vector<GMANPoint> const& outer, GMANVector const& no
       uDir = edge;
     }
   }
-  if (!foundEdge && longestEdge > (RtFloat)0.0) {
+  if (!foundEdge && longestEdge > (gman::Real)0.0) {
     uDir = uDir / longestEdge;
   }
   auto vDir = normalVec.cross(uDir);
@@ -960,7 +962,7 @@ std::vector<Hole> collectHoles(std::vector<std::vector<GMANPoint>> const& loops,
     // A hole wound the same way as the outer loop would add its area
     // instead of removing it; reversing its traversal order in spliceHole
     // is what turns the bridge into a cut.
-    hole.reversed = holeNewell.dot(normalVec) > (RtFloat)0.0;
+    hole.reversed = holeNewell.dot(normalVec) > (gman::Real)0.0;
 
     hole.rightmostLocal = 0;
     hole.rightmostU = frame.projU(loop[0]);
@@ -991,7 +993,7 @@ int nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vecto
   const auto mu = frame.projU(m);
   const auto mv = frame.projV(m);
   auto edgeStart = -1;
-  auto nearestU = RtFloat{0};
+  auto nearestU = gman::Real{0};
   const auto ringSize = (int)ring.size();
   for (auto e = 0; e < ringSize; e++) {
     auto const& a = vertexPositions[ring[e]];
@@ -1026,7 +1028,7 @@ int nearestCrossedEdge(std::vector<GMANPoint> const& vertexPositions, std::vecto
 // end on a tie.
 int chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vector<int> const& ring, int edgeStart,
                        GMANPoint const& m, PlanarFrame const& frame, GMANVector const& normalVec,
-                       RtFloat outerBboxSide) {
+                       gman::Real outerBboxSide) {
   const auto ringSize = (int)ring.size();
   const auto aId = ring[edgeStart];
   const auto bId = ring[(edgeStart + 1) % ringSize];
@@ -1049,8 +1051,8 @@ int chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vecto
 
   auto const& pPoint = vertexPositions[pId];
   auto best = -1;
-  auto bestCos = RtFloat{0};
-  auto bestDist = RtFloat{0};
+  auto bestCos = gman::Real{0};
+  auto bestDist = gman::Real{0};
   for (auto e = 0; e < ringSize; e++) {
     auto vId = ring[e];
     if (vId == aId || vId == bId) {
@@ -1067,7 +1069,7 @@ int chooseBridgeTarget(std::vector<GMANPoint> const& vertexPositions, std::vecto
     }
     auto toV = GMANVector(m, v);
     auto dist = gman::magnitude(toV);
-    if (dist == (RtFloat)0.0) {
+    if (dist == (gman::Real)0.0) {
       continue;
     }
     auto cosAngle = toV.dot(frame.uDir) / dist;
@@ -1172,7 +1174,7 @@ void spliceHole(Hole const& hole, int targetSlot, std::vector<GMANPoint>& vertex
 // loopSlots entry, since bridging commits holes in descending-rightmostU
 // order, not input order.
 void bridgeHoles(const std::vector<std::vector<GMANPoint>>& loops, const std::vector<std::vector<int>>& loopSlots,
-                 const GMANVector& normalVec, RtFloat outerBboxSide, std::vector<GMANPoint>& vertexPositions,
+                 const GMANVector& normalVec, gman::Real outerBboxSide, std::vector<GMANPoint>& vertexPositions,
                  std::vector<int>& vertexSlots, std::vector<int>& ring) {
   auto const& outer = loops[0];
   const auto frame = outerFrame(outer, normalVec, outerBboxSide);
@@ -1471,9 +1473,10 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSPatchMesh(RtToken ty
 // for getRSPatchMesh: a NuPatch's varying values form a (nusegments+1) x
 // (nvsegments+1) grid, which resolveParametricCorners' fixed four-corner
 // shape only fits in the bilinear-equivalent case.
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin,
-                                                                    RtFloat umax, int nv, int vorder, RtFloat vknot[],
-                                                                    RtFloat vmin, RtFloat vmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int uorder, gman::Real uknot[],
+                                                                    gman::Real umin, gman::Real umax, int nv,
+                                                                    int vorder, gman::Real vknot[], gman::Real vmin,
+                                                                    gman::Real vmax, GMANParameterList pl,
                                                                     GMANOptions const& opt, GMANAttributes const& attr,
                                                                     GMANTransform const& t) {
   // "Pw" wins over "P" when both are supplied; "P" alone means w = 1.
@@ -1488,30 +1491,31 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSNuPatch(int nu, int 
   return createParametric(&patch, t, attr, kIdentityCorners, opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax,
-                                                                   RtFloat tmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSSphere(gman::Real radius, gman::Real zmin, gman::Real zmax,
+                                                                   gman::Real tmax, GMANParameterList pl,
                                                                    GMANOptions const& opt, GMANAttributes const& attr,
                                                                    GMANTransform const& t) {
   auto sphere = GMANSphere(radius, zmin, zmax, tmax, pl);
   return createParametric(&sphere, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCone(RtFloat height, RtFloat radius, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
                                                                  GMANParameterList pl, GMANOptions const& opt,
                                                                  GMANAttributes const& attr, GMANTransform const& t) {
   auto cone = GMANCone(height, radius, tmax, pl);
   return createParametric(&cone, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax,
-                                                                     RtFloat tmax, GMANParameterList pl,
-                                                                     GMANOptions const& opt, GMANAttributes const& attr,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCylinder(gman::Real radius, gman::Real zmin,
+                                                                     gman::Real zmax, gman::Real tmax,
+                                                                     GMANParameterList pl, GMANOptions const& opt,
+                                                                     GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
   auto cylinder = GMANCylinder(radius, zmin, zmax, tmax, pl);
   return createParametric(&cylinder, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSHyperboloid(RtPoint point1, RtPoint point2, gman::Real tmax,
                                                                         GMANParameterList pl, GMANOptions const& opt,
                                                                         GMANAttributes const& attr,
                                                                         GMANTransform const& t) {
@@ -1519,32 +1523,32 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSHyperboloid(RtPoint 
   return createParametric(&hyperboloid, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax,
-                                                                       RtFloat tmax, GMANParameterList pl,
-                                                                       GMANOptions const& opt,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSParaboloid(gman::Real rmax, gman::Real zmin,
+                                                                       gman::Real zmax, gman::Real tmax,
+                                                                       GMANParameterList pl, GMANOptions const& opt,
                                                                        GMANAttributes const& attr,
                                                                        GMANTransform const& t) {
   auto paraboloid = GMANParaboloid(rmax, zmin, zmax, tmax, pl);
   return createParametric(&paraboloid, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
                                                                  GMANParameterList pl, GMANOptions const& opt,
                                                                  GMANAttributes const& attr, GMANTransform const& t) {
   auto disk = GMANDisk(height, radius, tmax, pl);
   return createParametric(&disk, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
-gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin,
-                                                                  RtFloat phimax, RtFloat tmax, GMANParameterList pl,
-                                                                  GMANOptions const& opt, GMANAttributes const& attr,
-                                                                  GMANTransform const& t) {
+gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSTorus(gman::Real majrad, gman::Real minrad,
+                                                                  gman::Real phimin, gman::Real phimax, gman::Real tmax,
+                                                                  GMANParameterList pl, GMANOptions const& opt,
+                                                                  GMANAttributes const& attr, GMANTransform const& t) {
   auto torus = GMANTorus(majrad, minrad, phimin, phimax, tmax, pl);
   return createParametric(&torus, t, attr, gman::resolveParametricCorners(pl, attr), opt);
 };
 
 gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSBlobby(
-    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, RtFloat /*flt*/[], int /*nstr*/, RtToken /*str*/[],
+    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, gman::Real /*flt*/[], int /*nstr*/, RtToken /*str*/[],
     GMANParameterList /*pl*/, GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };
@@ -1566,8 +1570,8 @@ gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSCurves(RtToken /*typ
 
 gman::Owned<GMANPrimitive> GMANRasterPrimitiveFactory::getRSSubdivisionMesh(
     RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
-    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
-    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    int /*numargs*/[], int /*intargs*/[], gman::Real /*floatargs*/[], GMANParameterList /*pl*/,
+    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };
 
@@ -1633,7 +1637,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
       auto shadingNormal = GMANNormal(normal.getX(), normal.getY(), normal.getZ());
       auto s = bilerpCorner(u, v, corners.s1, corners.s2, corners.s3, corners.s4);
       auto texT = bilerpCorner(u, v, corners.t1, corners.t2, corners.t3, corners.t4);
-      shadeVertex(*vertex, shadingNormal, shadingNormal, (RtFloat)u, (RtFloat)v, s, texT, PolygonVertexColor(),
+      shadeVertex(*vertex, shadingNormal, shadingNormal, (gman::Real)u, (gman::Real)v, s, texT, PolygonVertexColor(),
                   appearance, cameraToWorld);
     }
   }

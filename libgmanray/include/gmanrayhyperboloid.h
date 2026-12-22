@@ -33,18 +33,19 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "ri.h"
 
 class GMANRAY_EXPORT GMANRayHyperboloid : public GMANRayPrimitive, public GMANHyperboloid {
 public:
-  GMANRayHyperboloid(RtPoint point1, RtPoint point2, RtFloat thetamax, GMANParameterList pl)
+  GMANRayHyperboloid(RtPoint point1, RtPoint point2, gman::Real thetamax, GMANParameterList pl)
       : GMANHyperboloid(point1, point2, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the hyperboloid is built anyway and simply misses.
-  GMANRayHyperboloid(RtPoint point1, RtPoint point2, RtFloat thetamax, GMANParameterList pl,
+  GMANRayHyperboloid(RtPoint point1, RtPoint point2, gman::Real thetamax, GMANParameterList pl,
                      GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;

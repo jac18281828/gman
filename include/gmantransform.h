@@ -29,14 +29,14 @@
 #include "gmanmatrix4.h"
 #include "gmanowned.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector4.h"
-#include "ri.h"
 
 class GMANMatrixStorage {
 public:
   virtual ~GMANMatrixStorage();
 
-  virtual GMANMatrix4 interpolate(RtFloat tm) = 0;
+  virtual GMANMatrix4 interpolate(gman::Real tm) = 0;
   virtual int getSamplesQuantity() = 0;
 };
 
@@ -47,22 +47,22 @@ private:
 public:
   GMANOneMatrix(GMANMatrix4 const& m);
 
-  GMANMatrix4 interpolate(RtFloat tm);
+  GMANMatrix4 interpolate(gman::Real tm);
   int getSamplesQuantity();
 };
 
 class GMANMovingMatrix : public GMANMatrixStorage {
 private:
-  std::vector<RtFloat> times;
+  std::vector<gman::Real> times;
   std::vector<GMANMatrix4> storage;
 
 public:
-  explicit GMANMovingMatrix(std::vector<RtFloat> tms);
+  explicit GMANMovingMatrix(std::vector<gman::Real> tms);
 
-  GMANMatrix4 interpolate(RtFloat tm);
+  GMANMatrix4 interpolate(gman::Real tm);
   int getSamplesQuantity();
   GMANMatrix4& get(int nb);
-  RtFloat getTime(int n);
+  gman::Real getTime(int n);
 };
 
 class GMAN_EXPORT GMANTransform {
@@ -78,7 +78,7 @@ public:
   ~GMANTransform();
   GMANTransform const& operator=(GMANTransform const& t);
 
-  GMANMatrix4 interpolate(RtFloat tm) const;
+  GMANMatrix4 interpolate(gman::Real tm) const;
   void concat(GMANTransform& t);
   bool isMoving() const;
 

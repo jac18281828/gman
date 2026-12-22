@@ -30,6 +30,10 @@
 
 namespace gman {
 
+// gman's real scalar, what its own code computes in. RtFloat belongs to the
+// RenderMan API, and code treats the two as distinct types.
+using Real = RtFloat;
+
 // The real scalar a geometry template instantiates beside RtFloat: double, or
 // float when RtFloat is double. Each template over a real scalar is
 // instantiated for RtFloat and PartnerReal, so a build with any RtFloat

@@ -28,8 +28,8 @@
 #include "gman/export.h"
 #include "gmandictionary.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmantexture.h"
-#include "ri.h"
 
 struct GMANShaderParamInfo {
   char* name;
@@ -37,7 +37,7 @@ struct GMANShaderParamInfo {
   GMANTokenEntry::TokenType type;
   int quantity;
   union {
-    RtFloat* f;
+    gman::Real* f;
     int* i;
     char* c;
   } def;

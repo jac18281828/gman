@@ -32,6 +32,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpolygonmesh.h"
 #include "gmanprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "ri.h"
 
@@ -69,40 +70,42 @@ public:
                                                     GMANParameterList pl, GMANOptions const& opt,
                                                     GMANAttributes const& attr, GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax,
-                                                  int nv, int vorder, RtFloat vknot[], RtFloat vmin, RtFloat vmax,
-                                                  GMANParameterList pl, GMANOptions const& opt,
-                                                  GMANAttributes const& attr, GMANTransform const& t) = 0;
+  virtual gman::Owned<GMANPrimitive> getRSNuPatch(int nu, int uorder, gman::Real uknot[], gman::Real umin,
+                                                  gman::Real umax, int nv, int vorder, gman::Real vknot[],
+                                                  gman::Real vmin, gman::Real vmax, GMANParameterList pl,
+                                                  GMANOptions const& opt, GMANAttributes const& attr,
+                                                  GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+  virtual gman::Owned<GMANPrimitive> getRSSphere(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                                  GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSCone(RtFloat height, RtFloat radius, RtFloat tmax, GMANParameterList pl,
-                                               GMANOptions const& opt, GMANAttributes const& attr,
+  virtual gman::Owned<GMANPrimitive> getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
+                                               GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                                GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+  virtual gman::Owned<GMANPrimitive> getRSCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                                    GMANParameterList pl, GMANOptions const& opt,
                                                    GMANAttributes const& attr, GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax,
+  virtual gman::Owned<GMANPrimitive> getRSHyperboloid(RtPoint point1, RtPoint point2, gman::Real tmax,
                                                       GMANParameterList pl, GMANOptions const& opt,
                                                       GMANAttributes const& attr, GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax,
+  virtual gman::Owned<GMANPrimitive> getRSParaboloid(gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real tmax,
                                                      GMANParameterList pl, GMANOptions const& opt,
                                                      GMANAttributes const& attr, GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax, GMANParameterList pl,
-                                               GMANOptions const& opt, GMANAttributes const& attr,
+  virtual gman::Owned<GMANPrimitive> getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
+                                               GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
                                                GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax,
-                                                RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
-                                                GMANAttributes const& attr, GMANTransform const& t) = 0;
+  virtual gman::Owned<GMANPrimitive> getRSTorus(gman::Real majrad, gman::Real minrad, gman::Real phimin,
+                                                gman::Real phimax, gman::Real tmax, GMANParameterList pl,
+                                                GMANOptions const& opt, GMANAttributes const& attr,
+                                                GMANTransform const& t) = 0;
 
-  virtual gman::Owned<GMANPrimitive> getRSBlobby(int nleaf, int ncode, int code[], int nflt, RtFloat flt[], int nstr,
+  virtual gman::Owned<GMANPrimitive> getRSBlobby(int nleaf, int ncode, int code[], int nflt, gman::Real flt[], int nstr,
                                                  RtToken str[], GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t) = 0;
 
@@ -115,7 +118,7 @@ public:
 
   virtual gman::Owned<GMANPrimitive> getRSSubdivisionMesh(RtToken mask, int nf, int nverts[], int verts[], int ntags,
                                                           RtToken tags[], int numargs[], int intargs[],
-                                                          RtFloat floatargs[], GMANParameterList pl,
+                                                          gman::Real floatargs[], GMANParameterList pl,
                                                           GMANOptions const& opt, GMANAttributes const& attr,
                                                           GMANTransform const& t) = 0;
 };

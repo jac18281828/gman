@@ -249,7 +249,7 @@ template <LengthVector V> std::optional<V> normalized(V const& v) {
 
 } // namespace gman
 
-using GMANVector = gman::Vector<RtFloat>;
+using GMANVector = gman::Vector<gman::Real>;
 
 extern template class gman::Vector<RtFloat>;
 extern template class gman::Vector<gman::PartnerReal>;

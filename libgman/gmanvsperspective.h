@@ -27,6 +27,7 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanviewingsystem.h"
 #include "ri.h"
 
@@ -37,12 +38,12 @@ private:
   GMANMatrix4 mtrx;
 
 public:
-  VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera, RtFloat fov,
-                RtFloat nearDist, RtFloat farDist);
+  VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera, Real fov,
+                Real nearDist, Real farDist);
   ~VSPerspective() = default;
 
   GMANPoint project(GMANPoint const& p);
-  GMANRay cameraRay(RtFloat x, RtFloat y) const;
+  GMANRay cameraRay(Real x, Real y) const;
 
   bool facesCamera(GMANPoint const& position, GMANVector const& normal) const;
 

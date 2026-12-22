@@ -44,6 +44,7 @@
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
 #include "gmanquantize.h"
+#include "gmanreal.h"
 #include "gmantexture.h"
 #include "ri.h"
 
@@ -59,21 +60,21 @@ public:
   struct FormatStruct {
     int xres;
     int yres;
-    RtFloat pixelAspectRatio;
+    gman::Real pixelAspectRatio;
   };
 
   struct ScreenWindowStruct {
-    RtFloat left;
-    RtFloat right;
-    RtFloat bottom;
-    RtFloat top;
+    gman::Real left;
+    gman::Real right;
+    gman::Real bottom;
+    gman::Real top;
   };
 
   struct CropWindowStruct {
-    RtFloat xmin;
-    RtFloat xmax;
-    RtFloat ymin;
-    RtFloat ymax;
+    gman::Real xmin;
+    gman::Real xmax;
+    gman::Real ymin;
+    gman::Real ymax;
   };
 
   struct ProjectionStruct {
@@ -82,35 +83,35 @@ public:
   };
 
   struct ClippingStruct {
-    RtFloat nearDist;
-    RtFloat farDist;
+    gman::Real nearDist;
+    gman::Real farDist;
   };
 
   struct DepthOfFieldStruct {
-    RtFloat fstop;
-    RtFloat focallength;
-    RtFloat focaldistance;
+    gman::Real fstop;
+    gman::Real focallength;
+    gman::Real focaldistance;
   };
 
   struct ShutterStruct {
-    RtFloat min;
-    RtFloat max;
+    gman::Real min;
+    gman::Real max;
   };
 
   struct PixelSamplesStruct {
-    RtFloat xsamples;
-    RtFloat ysamples;
+    gman::Real xsamples;
+    gman::Real ysamples;
   };
 
   struct PixelFilterStruct {
     RtFilterFunc filterfunc;
-    RtFloat xwidth;
-    RtFloat ywidth;
+    gman::Real xwidth;
+    gman::Real ywidth;
   };
 
   struct ExposureStruct {
-    RtFloat gain;
-    RtFloat gamma;
+    gman::Real gain;
+    gman::Real gamma;
   };
 
   using QuantizeStruct = GMANQuantize;
@@ -137,18 +138,18 @@ public:
   struct OutputDefaults {
     int xres;
     int yres;
-    RtFloat par;
+    gman::Real par;
   };
 
   // The value of one Option parameter: floats for float, point, vector,
   // normal, color, matrix and hpoint tokens, ints for integer tokens, strings
   // for string tokens. The vector holds the token's declared length.
-  using NamedOptionValue = std::variant<std::vector<RtFloat>, std::vector<int>, std::vector<std::string>>;
+  using NamedOptionValue = std::variant<std::vector<gman::Real>, std::vector<int>, std::vector<std::string>>;
 
 private:
   /******* CAMERA OPTIONS *******/
   FormatStruct format;
-  RtFloat frameAspectRatio;
+  gman::Real frameAspectRatio;
   ScreenWindowStruct screenWindow;
   CropWindowStruct cropWindow;
   ProjectionStruct projection;
@@ -162,7 +163,7 @@ private:
   GMANMatrix4 cameraToWorld;
 
   /******* DISPLAY OPTIONS *******/
-  RtFloat pixelVariance = 0;
+  gman::Real pixelVariance = 0;
   PixelSamplesStruct pixelSamples;
   PixelFilterStruct pixelFilter;
   ExposureStruct exposure;
@@ -175,7 +176,7 @@ private:
   /******* ADDITIONAL OPTIONS *******/
   HiderStruct hider;
   GMANColorSamples colorSamples;
-  RtFloat relativeDetail;
+  gman::Real relativeDetail;
 
   // the background color
   GMANColor background;
@@ -188,7 +189,7 @@ private:
   // Option "radiosity" "float elementsize" ["<size>"]'s camera-space
   // length, appended after indirectPass so every member above keeps its
   // offset. 0 when unset.
-  RtFloat radiosityElementSize = 0;
+  gman::Real radiosityElementSize = 0;
 
   // Option "pathtracer" "integer samples" ["<n>"]'s path count per slot,
   // appended after radiosityElementSize so every member above keeps its
@@ -212,13 +213,13 @@ public:
   ~GMANOptions(); // default destructor
 
   /******* CAMERA OPTIONS *******/
-  void setFormat(int xres, int yres, RtFloat aspect);
+  void setFormat(int xres, int yres, gman::Real aspect);
   const FormatStruct getFormat() const;
 
-  void setFrameAspectRatio(RtFloat ar);
-  RtFloat getFrameAspectRatio() const;
+  void setFrameAspectRatio(gman::Real ar);
+  gman::Real getFrameAspectRatio() const;
 
-  void setScreenWindow(RtFloat left, RtFloat right, RtFloat bottom, RtFloat top);
+  void setScreenWindow(gman::Real left, gman::Real right, gman::Real bottom, gman::Real top);
 
   const ScreenWindowStruct getScreenWindow() const;
 
@@ -227,23 +228,23 @@ public:
   // range saturates at its end, and a NaN reads as 0.
   const RasterInfo getRasterInfo() const;
 
-  void setCropWindow(RtFloat xmin, RtFloat xmax, RtFloat ymin, RtFloat ymax);
+  void setCropWindow(gman::Real xmin, gman::Real xmax, gman::Real ymin, gman::Real ymax);
 
   const CropWindowStruct& getCropWindow() const { return cropWindow; };
 
   void setProjection(std::string n, GMANParameterList& p);
 
-  const ProjectionStruct& getProjection(RtFloat /*time*/ = 0.0) const { return projection; };
+  const ProjectionStruct& getProjection(gman::Real /*time*/ = 0.0) const { return projection; };
 
-  void setClipping(RtFloat nearDist, RtFloat farDist);
+  void setClipping(gman::Real nearDist, gman::Real farDist);
 
   const ClippingStruct& getClipping() const { return clipping; };
 
-  void setDepthOfField(RtFloat fstop, RtFloat flength, RtFloat fdistance);
+  void setDepthOfField(gman::Real fstop, gman::Real flength, gman::Real fdistance);
 
   DepthOfFieldStruct const getDepthOfField() const { return depthOfField; };
 
-  void setShutter(RtFloat mn, RtFloat mx);
+  void setShutter(gman::Real mn, gman::Real mx);
 
   const ShutterStruct& getShutter() const { return shutter; };
 
@@ -259,26 +260,26 @@ public:
   std::shared_ptr<gman::CoordinateSystems const> const& getCoordinateSystems() const;
 
   /******* DISPLAY OPTIONS *******/
-  void setPixelVariance(RtFloat var);
+  void setPixelVariance(gman::Real var);
   // The allowed error of a pixel's estimate, absolute and in linear output;
   // 0 until RiPixelVariance sets it, which asks for no early stop.
-  RtFloat getPixelVariance() const { return pixelVariance; };
+  gman::Real getPixelVariance() const { return pixelVariance; };
 
   // Stores each count rounded to the nearest integer and held in [1, 16]; a NaN
   // stores 1.
-  void setPixelSamples(RtFloat xsamples, RtFloat ysamples);
+  void setPixelSamples(gman::Real xsamples, gman::Real ysamples);
   const PixelSamplesStruct& getPixelSamples() const { return pixelSamples; };
 
-  void setPixelFilter(RtFilterFunc ff, RtFloat xw, RtFloat yw);
+  void setPixelFilter(RtFilterFunc ff, gman::Real xw, gman::Real yw);
   const PixelFilterStruct& getPixelFilter() const { return pixelFilter; };
 
-  void setExposure(RtFloat gn, RtFloat gmm);
+  void setExposure(gman::Real gn, gman::Real gmm);
   const ExposureStruct& getExposure() const { return exposure; };
 
   void setImager(std::string nm, GMANParameterList const& p, gman::TextureRegistry& textures);
   const GMANImagerShader* getImager() const { return imager; };
 
-  void setColorQuantize(int one, int min, int max, RtFloat da);
+  void setColorQuantize(int one, int min, int max, gman::Real da);
 
   const QuantizeStruct& getColorQuantize() const { return colorQuantize; };
 
@@ -287,7 +288,7 @@ public:
   // this GMANOptions carries it.
   bool isColorQuantizeSet() const { return colorQuantizeSet; };
 
-  void setDepthQuantize(int one, int min, int max, RtFloat da);
+  void setDepthQuantize(int one, int min, int max, gman::Real da);
 
   const QuantizeStruct& getDepthQuantize() const { return depthQuantize; };
 
@@ -299,11 +300,11 @@ public:
   void setHider(std::string nm, GMANParameterList& p);
   const HiderStruct& getHider() const { return hider; };
 
-  void setColorSamples(int nb, RtFloat* nr, RtFloat* rn);
+  void setColorSamples(int nb, gman::Real* nr, gman::Real* rn);
   const GMANColorSamples& getColorSamples() const { return colorSamples; };
 
-  void setRelativeDetail(RtFloat rd);
-  RtFloat getRelativeDetail() const { return relativeDetail; };
+  void setRelativeDetail(gman::Real rd);
+  gman::Real getRelativeDetail() const { return relativeDetail; };
 
   void setBackground(const GMANColor& bgcolor) { background = bgcolor; }
 
@@ -314,8 +315,8 @@ public:
 
   // The camera-space length Option "radiosity" "float elementsize" set,
   // or 0 when no such Option has run yet.
-  void setRadiosityElementSize(RtFloat size);
-  RtFloat getRadiosityElementSize() const { return radiosityElementSize; };
+  void setRadiosityElementSize(gman::Real size);
+  gman::Real getRadiosityElementSize() const { return radiosityElementSize; };
 
   // Paths per slot for the path tracer, Option "pathtracer" "integer samples"
   // ["<n>"]; 4 until such an Option sets it.

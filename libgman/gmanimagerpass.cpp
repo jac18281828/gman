@@ -26,8 +26,8 @@
 #include "gmanimagershader.h"
 #include "gmanoptions.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanshaderenvironment.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -50,8 +50,7 @@ void runImager(GMANBitmap& image, GMANImagerShader const& imager, GMANOptions co
       GMANColor::ColorSampleType const coverage = coverageOf(stored);
 
       GMANImagerEnv env{};
-      env.P =
-          GMANPoint(static_cast<RtFloat>(raster.rxmin + x) + 0.5f, static_cast<RtFloat>(raster.rymin + y) + 0.5f, 0.0f);
+      env.P = GMANPoint(static_cast<Real>(raster.rxmin + x) + 0.5f, static_cast<Real>(raster.rymin + y) + 0.5f, 0.0f);
       env.Ci = gman::finiteChannels(gman::gammaCorrected(image.getPixel(x, y), exposure.gain, exposure.gamma));
       env.Oi = GMANColor(stored.getRed(), stored.getGreen(), stored.getBlue());
       env.alpha = coverage;

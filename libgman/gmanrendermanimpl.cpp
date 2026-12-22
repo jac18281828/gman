@@ -69,6 +69,7 @@
 #include "gmanpoint.h"
 #include "gmanpolygonmesh.h"
 #include "gmanpolygonmeshfactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanrendermanimpl.h"
 #include "gmantexture.h"
@@ -133,7 +134,7 @@ GMANMatrix4 namedCoordinateSystem(char const* name, std::optional<GMANMatrix4> c
 }
 
 // The matrix of Skew's unit axes, or empty when gman::skew throws RIE_MATH for them. Any other error propagates.
-std::optional<GMANMatrix4> skewOrNone(RtFloat angle, GMANVector const& a, GMANVector const& b) {
+std::optional<GMANMatrix4> skewOrNone(gman::Real angle, GMANVector const& a, GMANVector const& b) {
   try {
     return gman::skew(angle, a, b);
   } catch (GMANError const& error) {
@@ -180,7 +181,7 @@ void handleRadiosityOption(GMANDictionary& dictionary, int n, RtToken tokens[], 
   if (!matchOptionToken(dictionary, n, tokens, parms, kElementSizeToken, p)) {
     return;
   }
-  auto const* const value = (RtFloat const*)p.getPointer(dictionary.getTokenId(kElementSizeToken));
+  auto const* const value = (gman::Real const*)p.getPointer(dictionary.getTokenId(kElementSizeToken));
   if (value == nullptr) {
     return;
   }
@@ -256,7 +257,7 @@ GMANOptions::NamedOptionValue copyOptionValue(GMANDictionary& dictionary, GMANTo
   }
   default: {
     auto const* const source = static_cast<RtFloat const*>(parm);
-    return std::vector<RtFloat>(source, source + count);
+    return std::vector<gman::Real>(source, source + count);
   }
   }
 }
@@ -850,9 +851,9 @@ namespace {
 // list doesn't carry. Every light parameter here is optional, so probing
 // for one is routine. The try/catch covers a token the dictionary has not
 // declared at all, which makes getTokenId throw.
-RtFloat* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToken token) {
+gman::Real* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToken token) {
   try {
-    return (RtFloat*)pl.getPointer(dictionary.getTokenId(token));
+    return (gman::Real*)pl.getPointer(dictionary.getTokenId(token));
   } catch (GMANError&) {
     return NULL;
   }
@@ -860,7 +861,7 @@ RtFloat* tryGetPointer(GMANDictionary& dictionary, GMANParameterList& pl, RtToke
 
 // "intensity" (RtFloat) and "lightcolor" (RtColor), the two parameters common
 // to the three built-in light types.
-void readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& intensity, GMANColor& color) {
+void readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, gman::Real& intensity, GMANColor& color) {
   auto* ip = tryGetPointer(dictionary, pl, RI_INTENSITY);
   if (ip) {
     intensity = ip[0];
@@ -874,7 +875,7 @@ void readCommonLightParams(GMANDictionary& dictionary, GMANParameterList& pl, Rt
 // The draw common to RiLightSourceV and RiAreaLightSourceV: lightcolor times
 // intensity, each defaulting to white and 1 where absent.
 GMANColor readLightCl(GMANDictionary& dictionary, GMANParameterList& pl) {
-  auto intensity = RtFloat{1.0};
+  auto intensity = gman::Real{1.0};
   auto color = gman::kWhite;
   readCommonLightParams(dictionary, pl, intensity, color);
   return GMANColor(color.getRed() * intensity, color.getGreen() * intensity, color.getBlue() * intensity);
@@ -896,8 +897,8 @@ void readFromTo(GMANDictionary& dictionary, GMANParameterList& pl, GMANPoint& fr
 
 // "coneangle"/"conedeltaangle"/"beamdistribution" (RtFloat), all optional;
 // the caller passes in the RISpec defaults to fall back on.
-void readSpotConeParams(GMANDictionary& dictionary, GMANParameterList& pl, RtFloat& coneAngle, RtFloat& coneDeltaAngle,
-                        RtFloat& beamDistribution) {
+void readSpotConeParams(GMANDictionary& dictionary, GMANParameterList& pl, gman::Real& coneAngle,
+                        gman::Real& coneDeltaAngle, gman::Real& beamDistribution) {
   auto* cap = tryGetPointer(dictionary, pl, RI_CONEANGLE);
   if (cap) {
     coneAngle = cap[0];
@@ -1476,7 +1477,7 @@ bool nuPatchOrderValid(int n, int order) { return order >= 1 && n >= order; }
 
 // Index of the first knot less than its predecessor, or -1 when the
 // length-(n+order) array is non-decreasing throughout.
-int firstDecreasingKnot(int n, int order, RtFloat const* knot) {
+int firstDecreasingKnot(int n, int order, gman::Real const* knot) {
   for (auto i = 1; i < n + order; i++) {
     if (knot[i] < knot[i - 1]) {
       return i;
@@ -1485,9 +1486,9 @@ int firstDecreasingKnot(int n, int order, RtFloat const* knot) {
   return -1;
 }
 
-bool nuPatchRangeNonEmpty(RtFloat min, RtFloat max) { return min < max; }
-bool nuPatchRangeAboveFloor(RtFloat min, RtFloat const* knot, int order) { return min >= knot[order - 1]; }
-bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, int n) { return max <= knot[n]; }
+bool nuPatchRangeNonEmpty(gman::Real min, gman::Real max) { return min < max; }
+bool nuPatchRangeAboveFloor(gman::Real min, gman::Real const* knot, int order) { return min >= knot[order - 1]; }
+bool nuPatchRangeBelowCeiling(gman::Real max, gman::Real const* knot, int n) { return max <= knot[n]; }
 
 // RiSpec 3.2's RiNuPatch rules, checked once before the parameter list is
 // built: order positive and no greater than its point count, non-decreasing
@@ -1498,8 +1499,8 @@ bool nuPatchRangeBelowCeiling(RtFloat max, RtFloat const* knot, int n) { return 
 // The first violated rule determines the one warning, so the sequence below
 // (order, overflow, knots, range, each axis checked in turn) is part of the
 // contract and may not be reordered.
-bool validateNuPatch(int nu, int uorder, RtFloat const* uknot, RtFloat umin, RtFloat umax, int nv, int vorder,
-                     RtFloat const* vknot, RtFloat vmin, RtFloat vmax) {
+bool validateNuPatch(int nu, int uorder, gman::Real const* uknot, gman::Real umin, gman::Real umax, int nv, int vorder,
+                     gman::Real const* vknot, gman::Real vmin, gman::Real vmax) {
   if (!nuPatchOrderValid(nu, uorder)) {
     warning("NuPatch: nu={} uorder={} violates nu >= uorder >= 1; "
             "ignoring.",
@@ -1595,7 +1596,7 @@ RtVoid GMANRenderManImpl::RiNuPatchV(RtInt nu, RtInt uorder, RtFloat uknot[], Rt
   // division. "Pw" exists only when the parameter list accepted its
   // vertex*4 size, a shorter supplied "Pw" having stopped the file, so this
   // loop is memory-safe.
-  auto* pw = (RtFloat*)paramList.getPointer(dictionary.getTokenId(RI_PW));
+  auto* pw = (gman::Real*)paramList.getPointer(dictionary.getTokenId(RI_PW));
   if (pw) {
     for (auto i = 0; i < vertex; i++) {
       auto w = pw[4 * i + 3];

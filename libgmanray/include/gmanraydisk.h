@@ -33,18 +33,19 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRayDisk : public GMANRayPrimitive, public GMANDisk {
 public:
-  GMANRayDisk(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl)
+  GMANRayDisk(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl)
       : GMANDisk(height, radius, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the disk is built anyway and simply misses.
-  GMANRayDisk(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl, GMANTransform const& transform);
+  GMANRayDisk(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl,
+              GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;
 

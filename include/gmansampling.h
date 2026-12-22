@@ -26,8 +26,8 @@
 #include <cstdint>
 
 #include "gman/export.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * The renderer-facing sampling API: a counter-based sampler and the
@@ -48,14 +48,14 @@ namespace gman {
 
 // One (u1, u2) draw.
 struct GMAN_EXPORT Sample2D {
-  RtFloat u1;
-  RtFloat u2;
+  Real u1;
+  Real u2;
 };
 
 // One point in the plane, either a sample or a warp's output.
 struct GMAN_EXPORT Point2D {
-  RtFloat x;
-  RtFloat y;
+  Real x;
+  Real y;
 };
 
 // Chains seed, pixel (x, y), sampleIndex and dimension through a 32-bit
@@ -69,7 +69,7 @@ GMAN_EXPORT std::uint32_t sampleHash(std::uint32_t seed, int x, int y, std::uint
 // A hash's top 24 bits as a float in [0, 1): (h >> 8) * 2^-24, exactly
 // representable for every h. h * 2^-32 would round to 1.0f for the top
 // 128 hashes; this stays below 1.
-GMAN_EXPORT RtFloat unitFloat(std::uint32_t h);
+GMAN_EXPORT Real unitFloat(std::uint32_t h);
 
 // Sample sampleIndex of pixel (x, y)'s 1-D pattern of sampleCount values
 // at dimension: a hashed permutation of sampleCount jittered strata,
@@ -77,8 +77,8 @@ GMAN_EXPORT RtFloat unitFloat(std::uint32_t h);
 // strata of [0, 1) exactly once. sampleIndex < sampleCount is a
 // precondition, checked by assert; a sampleCount of 0 behaves as 1. A
 // raw, unstratified draw stays reachable as unitFloat(sampleHash(...)).
-GMAN_EXPORT RtFloat sample1D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
-                             std::uint32_t dimension);
+GMAN_EXPORT Real sample1D(std::uint32_t seed, int x, int y, std::uint32_t sampleIndex, std::uint32_t sampleCount,
+                          std::uint32_t dimension);
 
 // Sample sampleIndex of pixel (x, y)'s correlated multi-jittered pattern
 // of sampleCount points at dimension (Kensler, "Correlated
@@ -98,29 +98,29 @@ GMAN_EXPORT Sample2D sample2D(std::uint32_t seed, int x, int y, std::uint32_t sa
 
 // Shirley and Chiu's concentric map: [0, 1)^2 onto the unit disk, uniform
 // by area.
-GMAN_EXPORT Point2D concentricDisk(RtFloat u1, RtFloat u2);
+GMAN_EXPORT Point2D concentricDisk(Real u1, Real u2);
 
 // Malley's method: concentricDisk lifted to the hemisphere by z = sqrt(max(0,
 // 1 - x^2 - y^2)), so a rim point has z = 0. Preserves the disk's
 // stratification.
-GMAN_EXPORT GMANVector cosineHemisphere(RtFloat u1, RtFloat u2);
+GMAN_EXPORT GMANVector cosineHemisphere(Real u1, Real u2);
 
 // Per unit solid angle: cosTheta / pi for cosTheta > 0, 0 otherwise.
-GMAN_EXPORT RtFloat cosineHemispherePdf(RtFloat cosTheta);
+GMAN_EXPORT Real cosineHemispherePdf(Real cosTheta);
 
-GMAN_EXPORT GMANVector uniformHemisphere(RtFloat u1, RtFloat u2);
+GMAN_EXPORT GMANVector uniformHemisphere(Real u1, Real u2);
 // Per unit solid angle: 1 / (2 * pi).
-GMAN_EXPORT RtFloat uniformHemispherePdf();
+GMAN_EXPORT Real uniformHemispherePdf();
 
-GMAN_EXPORT GMANVector uniformSphere(RtFloat u1, RtFloat u2);
+GMAN_EXPORT GMANVector uniformSphere(Real u1, Real u2);
 // Per unit solid angle: 1 / (4 * pi).
-GMAN_EXPORT RtFloat uniformSpherePdf();
+GMAN_EXPORT Real uniformSpherePdf();
 
 // A cone about +z of half-angle acos(cosThetaMax), cosThetaMax in
 // [-1, 1); the returned direction has z >= cosThetaMax.
-GMAN_EXPORT GMANVector uniformCone(RtFloat u1, RtFloat u2, RtFloat cosThetaMax);
+GMAN_EXPORT GMANVector uniformCone(Real u1, Real u2, Real cosThetaMax);
 // Per unit solid angle: 1 / (2 * pi * (1 - cosThetaMax)).
-GMAN_EXPORT RtFloat uniformConePdf(RtFloat cosThetaMax);
+GMAN_EXPORT Real uniformConePdf(Real cosThetaMax);
 
 // Veach's power heuristic (beta = 2) for combining one sample from each of
 // two techniques whose densities at that sample are pdfSelf and pdfOther:
@@ -129,7 +129,7 @@ GMAN_EXPORT RtFloat uniformConePdf(RtFloat cosThetaMax);
 // case, from its own f or pdf, so the convention affects no estimate.
 // Takes no sample counts: every caller here draws at most one sample per
 // technique per vertex.
-GMAN_EXPORT RtFloat powerHeuristic(RtFloat pdfSelf, RtFloat pdfOther);
+GMAN_EXPORT Real powerHeuristic(Real pdfSelf, Real pdfOther);
 
 // An orthonormal basis around a unit normal: t, b and n mutually
 // orthogonal unit vectors with t.cross(b) == n. Built by Duff et al.'s

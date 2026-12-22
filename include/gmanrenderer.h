@@ -35,10 +35,10 @@
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 /*
  * RenderMan API GMANRenderer
@@ -50,18 +50,19 @@
 
 class GMAN_EXPORT GMANRenderer {
 protected:
-  bool lightBeams(GMANPoint pos1, GMANVector axis1, RtFloat angle1, GMANPoint pos2, GMANVector axis2, RtFloat angle2);
-  bool solarBeams(GMANVector axis1, RtFloat angle1, GMANVector axis2, RtFloat angle2);
+  bool lightBeams(GMANPoint pos1, GMANVector axis1, gman::Real angle1, GMANPoint pos2, GMANVector axis2,
+                  gman::Real angle2);
+  bool solarBeams(GMANVector axis1, gman::Real angle1, GMANVector axis2, gman::Real angle2);
 
 public:
   GMANRenderer();          // default constructor
   virtual ~GMANRenderer(); // default destructor
 
-  virtual void illuminance(int i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminance(int i, GMANPoint const& p, GMANVector const& axis, gman::Real angle) = 0;
 
-  virtual void illuminate(int i, GMANPoint const& p, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void illuminate(int i, GMANPoint const& p, GMANVector const& axis, gman::Real angle) = 0;
 
-  virtual void solar(int i, GMANVector const& axis, RtFloat angle) = 0;
+  virtual void solar(int i, GMANVector const& axis, gman::Real angle) = 0;
 
   /**
    * To support output of depth all renderers must
@@ -70,7 +71,7 @@ public:
    * After a call to the 'render' method, this method
    * should return the appropriate depth at xs, ys.
    */
-  virtual RtFloat getDepth(int xs, int ys) const = 0;
+  virtual gman::Real getDepth(int xs, int ys) const = 0;
 
   /*
    * Default rendering interface.

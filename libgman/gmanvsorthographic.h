@@ -27,6 +27,7 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanviewingsystem.h"
 #include "ri.h"
 
@@ -38,11 +39,11 @@ private:
 
 public:
   VSOrthographic(int xres, int yres, GMANOptions::ScreenWindowStruct const& s, GMANMatrix4 const& worldToCamera,
-                 RtFloat nearDist, RtFloat farDist);
+                 Real nearDist, Real farDist);
   ~VSOrthographic() = default;
 
   virtual GMANPoint project(GMANPoint const& p);
-  virtual GMANRay cameraRay(RtFloat x, RtFloat y) const;
+  virtual GMANRay cameraRay(Real x, Real y) const;
 
   virtual bool facesCamera(GMANPoint const& position, GMANVector const& normal) const;
 

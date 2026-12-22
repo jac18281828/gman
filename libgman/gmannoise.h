@@ -27,7 +27,7 @@
 #include <random>
 
 #include "gmanpoint.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 /* CellNoise */
 #define CN 2048
@@ -58,48 +58,48 @@ private:
   int prn1[kN]; /* 0 to kN in random order*/
   int prn2[kN];
   int prn3[kN];
-  RtFloat vect[4 * kN]; /* kN 4D random unit vectors */
+  Real vect[4 * kN]; /* kN 4D random unit vectors */
 
   int* cprn;
   int cprn1[CN];
   int cprn2[CN];
   int cprn3[CN];
-  RtFloat cvect[CN];
+  Real cvect[CN];
 
-  RtFloat rn();
+  Real rn();
 
 public:
   Noise();
 
-  RtFloat noise(RtFloat v);
-  RtFloat noise(RtFloat u, RtFloat v);
-  RtFloat noise(GMANPoint const& p);
-  RtFloat noise(GMANPoint const& p, RtFloat t);
+  Real noise(Real v);
+  Real noise(Real u, Real v);
+  Real noise(GMANPoint const& p);
+  Real noise(GMANPoint const& p, Real t);
 
-  void noise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  void noise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  void noise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
-  void noise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
+  void noise(Real v, Real& a, Real& b, Real& c);
+  void noise(Real u, Real v, Real& a, Real& b, Real& c);
+  void noise(GMANPoint const& p, Real& a, Real& b, Real& c);
+  void noise(GMANPoint const& p, Real t, Real& a, Real& b, Real& c);
 
-  RtFloat periodic(RtFloat v, RtFloat pv);
-  RtFloat periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv);
-  RtFloat periodic(GMANPoint const& p, GMANPoint const& pp);
-  RtFloat periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt);
+  Real periodic(Real v, Real pv);
+  Real periodic(Real u, Real v, Real pu, Real pv);
+  Real periodic(GMANPoint const& p, GMANPoint const& pp);
+  Real periodic(GMANPoint const& p, Real t, GMANPoint const& pp, Real pt);
 
-  void periodic(RtFloat v, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
-  void periodic(RtFloat u, RtFloat v, RtFloat pu, RtFloat pv, RtFloat& a, RtFloat& b, RtFloat& c);
-  void periodic(GMANPoint const& p, GMANPoint const& pp, RtFloat& a, RtFloat& b, RtFloat& c);
-  void periodic(GMANPoint const& p, RtFloat t, GMANPoint const& pp, RtFloat pt, RtFloat& a, RtFloat& b, RtFloat& c);
+  void periodic(Real v, Real pv, Real& a, Real& b, Real& c);
+  void periodic(Real u, Real v, Real pu, Real pv, Real& a, Real& b, Real& c);
+  void periodic(GMANPoint const& p, GMANPoint const& pp, Real& a, Real& b, Real& c);
+  void periodic(GMANPoint const& p, Real t, GMANPoint const& pp, Real pt, Real& a, Real& b, Real& c);
 
-  RtFloat cellnoise(RtFloat v);
-  RtFloat cellnoise(RtFloat u, RtFloat v);
-  RtFloat cellnoise(GMANPoint const& p);
-  RtFloat cellnoise(GMANPoint const& p, RtFloat t);
+  Real cellnoise(Real v);
+  Real cellnoise(Real u, Real v);
+  Real cellnoise(GMANPoint const& p);
+  Real cellnoise(GMANPoint const& p, Real t);
 
-  void cellnoise(RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  void cellnoise(RtFloat u, RtFloat v, RtFloat& a, RtFloat& b, RtFloat& c);
-  void cellnoise(GMANPoint const& p, RtFloat& a, RtFloat& b, RtFloat& c);
-  void cellnoise(GMANPoint const& p, RtFloat t, RtFloat& a, RtFloat& b, RtFloat& c);
+  void cellnoise(Real v, Real& a, Real& b, Real& c);
+  void cellnoise(Real u, Real v, Real& a, Real& b, Real& c);
+  void cellnoise(GMANPoint const& p, Real& a, Real& b, Real& c);
+  void cellnoise(GMANPoint const& p, Real t, Real& a, Real& b, Real& c);
 };
 
 } // namespace gman

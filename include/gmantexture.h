@@ -30,7 +30,7 @@
 
 #include "gman/export.h"
 #include "gmancolor.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
@@ -57,11 +57,11 @@ public:
   // Bilinear sample at (s, t); t=0 is the image's top row. wrap resolves
   // both s and t identically outside [0, 1], at any finite distance. A NaN or
   // infinite s or t answers NaN in every channel.
-  GMANColor sample(RtFloat s, RtFloat t, TextureWrap wrap) const;
+  GMANColor sample(Real s, Real t, TextureWrap wrap) const;
 
   // Per-axis form: wrap resolves s and t independently. The single-wrap
   // overload above forwards here with the same mode on both axes.
-  GMANColor sample(RtFloat s, RtFloat t, TextureWrap swrap, TextureWrap twrap) const;
+  GMANColor sample(Real s, Real t, TextureWrap swrap, TextureWrap twrap) const;
 
   // Read from libtiff's Pixar wrap-modes tag at construction; an absent
   // or unparseable tag leaves both clamp. The texture() and environment()

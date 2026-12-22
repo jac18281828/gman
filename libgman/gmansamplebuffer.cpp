@@ -35,6 +35,7 @@
 #include "gmanframebuffer.h"
 #include "gmanmath.h"
 #include "gmanparallel.h"
+#include "gmanreal.h"
 #include "gmansamplebuffer.h"
 #include "gmantypes.h"
 #include "ri.h"
@@ -56,9 +57,11 @@ namespace {
 // already a mistake -- while still catching one.
 constexpr std::size_t kMaxSamples = std::size_t(1) << 28;
 
-constexpr RtFloat kIndexLimit = 0x1p30f;
+constexpr gman::Real kIndexLimit = 0x1p30f;
 
-int indexBound(RtFloat position) { return static_cast<int>(GMANClamp<RtFloat>(position, -kIndexLimit, kIndexLimit)); }
+int indexBound(gman::Real position) {
+  return static_cast<int>(GMANClamp<gman::Real>(position, -kIndexLimit, kIndexLimit));
+}
 
 GMANColor asColour(GMANAlpha const& alpha) { return GMANColor(alpha.getRed(), alpha.getGreen(), alpha.getBlue()); }
 
@@ -109,7 +112,7 @@ GMANSampleBuffer::GMANSampleBuffer(int w, int h, int xs, int ys, const GMANColor
 
 GMANSampleBuffer::~GMANSampleBuffer() = default;
 
-bool GMANSampleBuffer::zTestAndSet(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha) {
+bool GMANSampleBuffer::zTestAndSet(int sx, int sy, gman::Real depth, GMANColor const& color, GMANAlpha const& alpha) {
   const auto idx = sampleIndex(sx, sy);
   if (depth < sampleDepth[idx]) {
     sampleDepth[idx] = depth;
@@ -120,7 +123,7 @@ bool GMANSampleBuffer::zTestAndSet(int sx, int sy, RtFloat depth, GMANColor cons
   return false;
 }
 
-bool GMANSampleBuffer::addFragment(int sx, int sy, RtFloat depth, GMANColor const& color, GMANAlpha const& alpha) {
+bool GMANSampleBuffer::addFragment(int sx, int sy, gman::Real depth, GMANColor const& color, GMANAlpha const& alpha) {
   const auto idx = sampleIndex(sx, sy);
   if (!(depth < sampleDepth[idx])) {
     return false;
@@ -177,9 +180,10 @@ void GMANSampleBuffer::foldFragmentDepths(std::unordered_map<int, Composited> co
   }
 }
 
-void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, RtFloat xwidth, RtFloat ywidth) {
-  const auto xhalf = static_cast<RtFloat>(xwidth / 2.0);
-  const auto yhalf = static_cast<RtFloat>(ywidth / 2.0);
+void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filterfunc, gman::Real xwidth,
+                               gman::Real ywidth) {
+  const auto xhalf = static_cast<gman::Real>(xwidth / 2.0);
+  const auto yhalf = static_cast<gman::Real>(ywidth / 2.0);
   const auto composited = compositeFragments();
 
   const auto resolveRow = [&](int py) {
@@ -187,8 +191,8 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
 
       // Pixel centre, in continuous pixel-space units (pixel px spans
       // [px, px+1)).
-      const auto cx = static_cast<RtFloat>(px + 0.5);
-      const auto cy = static_cast<RtFloat>(py + 0.5);
+      const auto cx = static_cast<gman::Real>(px + 0.5);
+      const auto cy = static_cast<gman::Real>(py + 0.5);
 
       // The sample-index range that can fall within the support box,
       // clamped to the sample grid that actually exists -- no sample
@@ -206,20 +210,20 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
 
       auto sum = GMANColor();
       auto alphaSum = GMANAlpha();
-      auto weightSum = RtFloat{0.0};
+      auto weightSum = gman::Real{0.0};
 
       for (auto gy = gyMin; gy <= gyMax; gy++) {
         // Sample j of n along an axis sits at (j+0.5)/n within its pixel;
         // gy is that sample's index in the full sample grid, so this is
         // its position in the same continuous pixel-space units as cx/cy
         // above, independent of which pixel it belongs to.
-        const auto sy = static_cast<RtFloat>((gy + 0.5) / (RtFloat)ysamples);
+        const auto sy = static_cast<gman::Real>((gy + 0.5) / (gman::Real)ysamples);
         const auto dy = sy - cy;
         if (dy < -yhalf || dy > yhalf)
           continue;
 
         for (auto gx = gxMin; gx <= gxMax; gx++) {
-          const auto sx = static_cast<RtFloat>((gx + 0.5) / (RtFloat)xsamples);
+          const auto sx = static_cast<gman::Real>((gx + 0.5) / (gman::Real)xsamples);
           const auto dx = sx - cx;
           if (dx < -xhalf || dx > xhalf)
             continue;
@@ -288,4 +292,4 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
   foldFragmentDepths(composited);
 }
 
-RtFloat GMANSampleBuffer::getResolvedDepth(int x, int y) const { return resolvedDepth[pixelIndex(x, y)]; }
+gman::Real GMANSampleBuffer::getResolvedDepth(int x, int y) const { return resolvedDepth[pixelIndex(x, y)]; }

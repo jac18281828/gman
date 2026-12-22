@@ -37,8 +37,8 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -54,7 +54,7 @@ GMANBBox polygonBBox(std::vector<GMANPoint> const& vertices);
 // (resolvePolygonTextureCoordinates). Returns count entries of (0, 0) when
 // pl carries no "P". A GMANRayPolygon's own texCoords and a mesh's shared
 // point pool both resolve through this one function.
-std::vector<std::pair<RtFloat, RtFloat>> resolvePointTexCoords(GMANParameterList const& pl, std::size_t count);
+std::vector<std::pair<Real, Real>> resolvePointTexCoords(GMANParameterList const& pl, std::size_t count);
 
 } // namespace gman
 
@@ -92,8 +92,9 @@ public:
   // with none; a hit then reports their barycentric blend across its fan
   // triangle as GMANHit::Cs and GMANHit::Os, and empty ones leave both empty.
   GMANRayPolygon(std::vector<GMANPoint> outer, std::vector<std::vector<GMANPoint>> holes,
-                 std::vector<std::pair<RtFloat, RtFloat>> outerTexCoords, std::vector<GMANVector> outerNormals = {},
-                 std::vector<GMANColor> outerColors = {}, std::vector<GMANColor> outerOpacities = {});
+                 std::vector<std::pair<gman::Real, gman::Real>> outerTexCoords,
+                 std::vector<GMANVector> outerNormals = {}, std::vector<GMANColor> outerColors = {},
+                 std::vector<GMANColor> outerOpacities = {});
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;
 
@@ -142,7 +143,7 @@ private:
   // rather than per ray. Every entry is (0, 0) when pl carries no "P"
   // (direct construction bypassing the primitive factory). Holes carry no
   // texCoords: a hit lands outside every hole.
-  std::vector<std::pair<RtFloat, RtFloat>> texCoords;
+  std::vector<std::pair<gman::Real, gman::Real>> texCoords;
 
   std::vector<GMANVector> vertexNormals;
   std::vector<GMANColor> vertexColors;

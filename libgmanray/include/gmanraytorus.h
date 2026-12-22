@@ -33,20 +33,20 @@
 #include "gmanprimitives.h"
 #include "gmanray.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
-#include "ri.h"
 
 class GMANRAY_EXPORT GMANRayTorus : public GMANRayPrimitive, public GMANTorus {
 public:
-  GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phimin, RtFloat phimax, RtFloat thetamax,
-               GMANParameterList pl)
+  GMANRayTorus(gman::Real majorradius, gman::Real minorradius, gman::Real phimin, gman::Real phimax,
+               gman::Real thetamax, GMANParameterList pl)
       : GMANTorus(majorradius, minorradius, phimin, phimax, thetamax, pl) {}
 
   // Placed by transform's shutter-open matrix, GMANRaySphere's own pattern:
   // a singular matrix cannot invert into an object space to intersect in,
   // so the torus is built anyway and simply misses.
-  GMANRayTorus(RtFloat majorradius, RtFloat minorradius, RtFloat phimin, RtFloat phimax, RtFloat thetamax,
-               GMANParameterList pl, GMANTransform const& transform);
+  GMANRayTorus(gman::Real majorradius, gman::Real minorradius, gman::Real phimin, gman::Real phimax,
+               gman::Real thetamax, GMANParameterList pl, GMANTransform const& transform);
 
   bool intersect(GMANRay const& ray, GMANHit& hit) const override;
 

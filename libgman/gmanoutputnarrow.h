@@ -29,7 +29,7 @@
 #include "gmancolor.h"
 #include "gmanmath.h"
 #include "gmanquantize.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 namespace gman {
 
@@ -47,7 +47,7 @@ constexpr int quantizedBitsPerSample(int max) { return max > 255 ? 16 : 8; }
 // carried the infinity through. A NaN rounded value, from one 0 with an
 // infinite v or from a non-finite dither amplitude, is min. save is this
 // function's only caller.
-inline std::uint16_t quantizedSample(GMANColor::ColorSampleType v, GMANQuantize const& quantize, RtFloat xi) {
+inline std::uint16_t quantizedSample(GMANColor::ColorSampleType v, GMANQuantize const& quantize, Real xi) {
   static_assert(GMANColor::hasFloatingPointSamples, "quantizing designed for normalized floating point math");
 
   const auto value = std::isnan(v) ? 0.0 : static_cast<double>(v);

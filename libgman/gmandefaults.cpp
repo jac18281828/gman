@@ -24,45 +24,46 @@
  */
 #include "gmancolor.h"
 #include "gmandefaults.h"
+#include "gmanreal.h"
 #include "ri.h"
 
-const RtFloat DefaultCropWindowXMIN = 0.0;
-const RtFloat DefaultCropWindowXMAX = 1.0;
-const RtFloat DefaultCropWindowYMIN = 0.0;
-const RtFloat DefaultCropWindowYMAX = 1.0;
+const gman::Real DefaultCropWindowXMIN = 0.0;
+const gman::Real DefaultCropWindowXMAX = 1.0;
+const gman::Real DefaultCropWindowYMIN = 0.0;
+const gman::Real DefaultCropWindowYMAX = 1.0;
 
-const RtFloat DefaultClippingNear = (RtFloat)RI_EPSILON;
-const RtFloat DefaultClippingFar = (RtFloat)RI_INFINITY;
+const gman::Real DefaultClippingNear = (gman::Real)RI_EPSILON;
+const gman::Real DefaultClippingFar = (gman::Real)RI_INFINITY;
 
-const RtFloat DefaultFStop = RI_INFINITY;
+const gman::Real DefaultFStop = RI_INFINITY;
 
-const RtFloat DefaultShutterOpen = 0;
-const RtFloat DefaultShutterClose = 0;
+const gman::Real DefaultShutterOpen = 0;
+const gman::Real DefaultShutterClose = 0;
 
 /******* ******* DISPLAY OPTIONS ******* *******/
-const RtFloat DefaultPixelSamplesX = 2;
-const RtFloat DefaultPixelSamplesY = 2;
+const gman::Real DefaultPixelSamplesX = 2;
+const gman::Real DefaultPixelSamplesY = 2;
 
 const RtFilterFunc DefaultFilterFunc = RiGaussianFilter;
-const RtFloat DefaultFilterXWidth = 2;
-const RtFloat DefaultFilterYWidth = 2;
+const gman::Real DefaultFilterXWidth = 2;
+const gman::Real DefaultFilterYWidth = 2;
 
-const RtFloat DefaultGain = 1;
-const RtFloat DefaultGamma = 1;
+const gman::Real DefaultGain = 1;
+const gman::Real DefaultGamma = 1;
 
 const int DefaultColorQuantizerOne = 255;
 const int DefaultColorQuantizerMin = 0;
 const int DefaultColorQuantizerMax = 255;
-const RtFloat DefaultColorQuantizerDA = 0.5;
+const gman::Real DefaultColorQuantizerDA = 0.5;
 
 const int DefaultDepthQuantizerOne = 0;
 
 /******* ******* ADDITIONAL OPTIONS ******* *******/
 const int DefaultColorSamples = 3;
-const RtFloat DefaultCSMatrixNRGB[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-const RtFloat DefaultCSMatrixRGBN[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+const gman::Real DefaultCSMatrixNRGB[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+const gman::Real DefaultCSMatrixRGBN[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
-const RtFloat DefaultRelativeDetail = 1.0;
+const gman::Real DefaultRelativeDetail = 1.0;
 
 const GMANColor DefaultBGColor = gman::kBlack;
 
@@ -70,4 +71,4 @@ const GMANAlpha DefaultAlpha(1.0); // opaque
 
 const int GMANDisplayXRES = 100;
 const int GMANDisplayYRES = 100;
-const RtFloat GMANDisplayPAR = 1.0;
+const gman::Real GMANDisplayPAR = 1.0;

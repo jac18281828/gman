@@ -26,6 +26,7 @@
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "gmanviewingsystem.h"
@@ -35,7 +36,7 @@
 namespace gman {
 
 VSPerspective::VSPerspective(int xr, int yr, GMANOptions::ScreenWindowStruct const& s, const GMANMatrix4& worldToCamera,
-                             RtFloat fov, RtFloat nearDist, RtFloat farDist)
+                             Real fov, Real nearDist, Real farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjPersp(fov, nearDist, farDist);
 }
@@ -47,7 +48,7 @@ GMANPoint VSPerspective::project(GMANPoint const& p) {
   screenToRaster(x, y);
   return a.withX(x).withY(y);
 }
-GMANRay VSPerspective::cameraRay(RtFloat x, RtFloat y) const {
+GMANRay VSPerspective::cameraRay(Real x, Real y) const {
   rasterToScreen(x, y);
 
   // project() divides camera-space x/y by z and then by tan(fov/2)
@@ -57,7 +58,7 @@ GMANRay VSPerspective::cameraRay(RtFloat x, RtFloat y) const {
   // The eye sits at the camera-space origin; the screen point at z=1 sets
   // the direction. GMANViewingSystem::ray carries this into world space
   // via the camera-to-world transform captured at RiWorldBegin.
-  const auto tanHalfFov = (RtFloat)1.0 / mtrx[0][0];
+  const auto tanHalfFov = (Real)1.0 / mtrx[0][0];
   return GMANRay(GMANPoint(0, 0, 0), GMANVector(x * tanHalfFov, y * tanHalfFov, 1));
 }
 

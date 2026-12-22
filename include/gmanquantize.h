@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "ri.h"
+#include "gmanreal.h"
 
 /*
  * RenderMan API GMANQuantize
@@ -40,5 +40,5 @@ struct GMANQuantize {
   int one;
   int min;
   int max;
-  RtFloat ditheramplitude;
+  gman::Real ditheramplitude;
 };

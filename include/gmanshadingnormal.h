@@ -25,8 +25,8 @@
 
 #include "gman/export.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 /*
  * The shading-normal corrections a renderer applies around a closure.
@@ -44,7 +44,7 @@ namespace gman {
 // 1, as does a zero-length normal or a w perpendicular to shadingNormal;
 // a baseNormal perpendicular to shadingNormal returns exactly 0. w may lie
 // on either side of the surface.
-GMAN_EXPORT RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w);
+GMAN_EXPORT Real bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w);
 
 // The point a shadow ray toward the light starts from on a polygon with vertex
 // normals. P is the hit, smoothOrigin the hit lifted onto the smooth surface

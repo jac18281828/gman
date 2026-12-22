@@ -28,6 +28,7 @@
 #include "gmancolor.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -42,11 +43,11 @@
 class GMANRay {
   GMANPoint origin;
   GMANVector direction;
-  RtFloat tmin;
-  RtFloat tmax;
+  gman::Real tmin;
+  gman::Real tmax;
 
 public:
-  GMANRay(GMANPoint const& o, GMANVector const& d, RtFloat tMin = RI_EPSILON, RtFloat tMax = RI_INFINITY)
+  GMANRay(GMANPoint const& o, GMANVector const& d, gman::Real tMin = RI_EPSILON, gman::Real tMax = RI_INFINITY)
       : origin(o), direction(d), tmin(tMin), tmax(tMax) {
     // A zero-length direction has no unit vector and stays as given: it
     // survives construction silently rather than being rejected.
@@ -55,11 +56,11 @@ public:
 
   GMANPoint const& getOrigin() const { return origin; }
   GMANVector const& getDirection() const { return direction; }
-  RtFloat getTMin() const { return tmin; }
-  RtFloat getTMax() const { return tmax; }
+  gman::Real getTMin() const { return tmin; }
+  gman::Real getTMax() const { return tmax; }
 
   // The point t units along the ray from its origin.
-  GMANPoint pointAt(RtFloat t) const {
+  GMANPoint pointAt(gman::Real t) const {
     return GMANPoint(origin.getX() + direction.getX() * t, origin.getY() + direction.getY() * t,
                      origin.getZ() + direction.getZ() * t);
   }
@@ -84,11 +85,11 @@ public:
  * hit, so a default-constructed GMANHit -- primitive null -- is a miss.
  */
 struct GMANHit {
-  RtFloat t = 0.0;
+  gman::Real t = 0.0;
   GMANPoint point;
   GMANVector normal;
-  RtFloat u = 0.0;
-  RtFloat v = 0.0;
+  gman::Real u = 0.0;
+  gman::Real v = 0.0;
   GMANVector dPdu;
   GMANVector dPdv;
   std::optional<GMANVector> shadingNormal;

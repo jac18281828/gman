@@ -34,6 +34,7 @@
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
+#include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanshadingnormal.h"
 #include "gmanslapi.h"
@@ -42,10 +43,10 @@
 
 namespace gman {
 
-FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO) {
+FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO) {
   const auto cosine = std::fabs(cosThetaO);
   if (etaO == etaI) {
-    return {RtFloat{0}, cosine};
+    return {Real{0}, cosine};
   }
   const auto sinThetaO2 = std::fmax(0.0f, 1.0f - cosine * cosine);
   const auto ratio = etaO / etaI;
@@ -61,13 +62,13 @@ FresnelResult dielectricFresnel(RtFloat etaO, RtFloat etaI, RtFloat cosThetaO) {
 
 namespace {
 
-constexpr RtFloat kTwoPi = 2.0f * std::numbers::pi_v<RtFloat>;
+constexpr Real kTwoPi = 2.0f * std::numbers::pi_v<Real>;
 
-constexpr RtFloat kMinEta = 0.01f;
-constexpr RtFloat kMaxEta = 100.0f;
+constexpr Real kMinEta = 0.01f;
+constexpr Real kMaxEta = 100.0f;
 
 // A NaN fails both comparisons and maps to 0.
-RtFloat clampToUnit(RtFloat value) {
+Real clampToUnit(Real value) {
   if (!(value > 0.0f)) {
     return 0.0f;
   }
@@ -79,11 +80,11 @@ GMANColor clampColor(GMANColor const& color) {
   return GMANColor(clampToUnit(color.getRed()), clampToUnit(color.getGreen()), clampToUnit(color.getBlue()));
 }
 
-RtFloat channelMean(GMANColor const& color) { return (color.getRed() + color.getGreen() + color.getBlue()) / 3.0f; }
+Real channelMean(GMANColor const& color) { return (color.getRed() + color.getGreen() + color.getBlue()) / 3.0f; }
 
 // A NaN, and anything at or below it, fails the comparison and maps to
 // BSDF::kMinGGXAlpha; anything above 1 maps to 1.
-RtFloat clampAlpha(RtFloat alpha) {
+Real clampAlpha(Real alpha) {
   if (!(alpha > BSDF::kMinGGXAlpha)) {
     return BSDF::kMinGGXAlpha;
   }
@@ -92,7 +93,7 @@ RtFloat clampAlpha(RtFloat alpha) {
 
 // A NaN, zero or negative eta fails the comparison and maps to 1, an
 // index-matched interface; anything else clamps to [kMinEta, kMaxEta].
-RtFloat clampEta(RtFloat eta) {
+Real clampEta(Real eta) {
   if (!(eta > 0.0f)) {
     return 1.0f;
   }
@@ -100,13 +101,13 @@ RtFloat clampEta(RtFloat eta) {
 }
 
 // wo and wi lie strictly on one side of the surface.
-bool sameSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cosThetaI > 0.0f; }
+bool sameSide(Real cosThetaO, Real cosThetaI) { return cosThetaO * cosThetaI > 0.0f; }
 
 // wo and wi lie strictly on opposite sides of the surface.
-bool oppositeSide(RtFloat cosThetaO, RtFloat cosThetaI) { return cosThetaO * cosThetaI < 0.0f; }
+bool oppositeSide(Real cosThetaO, Real cosThetaI) { return cosThetaO * cosThetaI < 0.0f; }
 
 // The side test of a delta kind: true, since its sample() has tested the draw's side.
-bool anySide(RtFloat /*cosThetaO*/, RtFloat /*cosThetaI*/) { return true; }
+bool anySide(Real /*cosThetaO*/, Real /*cosThetaI*/) { return true; }
 
 // shadingNormal flipped to lie on wo's side, so a lobe measures wo's and
 // wi's angles, and builds its tangent frame, against a normal wo is above.
@@ -118,8 +119,8 @@ GMANVector flipToSide(GMANVector const& shadingNormal, GMANVector const& wo) {
 // the normal as built, and both directions in the tangent frame flipped to
 // wo's side.
 struct DirectionPair {
-  RtFloat cosThetaO;
-  RtFloat cosThetaI;
+  Real cosThetaO;
+  Real cosThetaI;
   GMANVector woLocal;
   GMANVector wiLocal;
 };
@@ -148,27 +149,27 @@ void appendLobe(std::array<Lobe, BSDF::kMaxLobes>& lobes, std::size_t& count, Lo
 GMANVector unitOrSelf(GMANVector const& v) { return gman::normalized(v).value_or(v); }
 
 Lobe clampedLambert(GMANColor const& reflectance) {
-  return {LobeKind::lambert, clampColor(reflectance), RtFloat{0}, RtFloat{0}, GMANColor()};
+  return {LobeKind::lambert, clampColor(reflectance), Real{0}, Real{0}, GMANColor()};
 }
 
 Lobe clampedDiffuseTransmission(GMANColor const& transmittance) {
-  return {LobeKind::diffuseTransmission, clampColor(transmittance), RtFloat{0}, RtFloat{0}, GMANColor()};
+  return {LobeKind::diffuseTransmission, clampColor(transmittance), Real{0}, Real{0}, GMANColor()};
 }
 
-Lobe clampedGGX(GMANColor const& reflectance, RtFloat alpha) {
-  return {LobeKind::ggx, clampColor(reflectance), clampAlpha(alpha), RtFloat{0}, GMANColor()};
+Lobe clampedGGX(GMANColor const& reflectance, Real alpha) {
+  return {LobeKind::ggx, clampColor(reflectance), clampAlpha(alpha), Real{0}, GMANColor()};
 }
 
 Lobe clampedMirror(GMANColor const& reflectance) {
-  return {LobeKind::mirror, clampColor(reflectance), RtFloat{0}, RtFloat{0}, GMANColor()};
+  return {LobeKind::mirror, clampColor(reflectance), Real{0}, Real{0}, GMANColor()};
 }
 
-Lobe clampedCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta) {
+Lobe clampedCoat(GMANColor const& tint, Real alpha, Real eta) {
   return {LobeKind::coat, clampColor(tint), clampAlpha(alpha), clampEta(eta), GMANColor()};
 }
 
-Lobe clampedDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
-  return {LobeKind::dielectric, clampColor(reflectWeight), RtFloat{0}, clampEta(eta), clampColor(transmitWeight)};
+Lobe clampedDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) {
+  return {LobeKind::dielectric, clampColor(reflectWeight), Real{0}, clampEta(eta), clampColor(transmitWeight)};
 }
 
 // One draw before the cosine, the terminator factor and the division by pdf: wi
@@ -177,7 +178,7 @@ Lobe clampedDielectric(GMANColor const& reflectWeight, GMANColor const& transmit
 struct BSDFSample {
   GMANVector wi;
   GMANColor f;
-  RtFloat pdf;
+  Real pdf;
   bool isDelta;
   std::size_t lobeIndex;
 };
@@ -192,7 +193,7 @@ struct LobeDraw {
 };
 
 LobeDraw directionDraw(GMANVector const& wi, std::size_t lobeIndex) {
-  return {{wi, kBlack, RtFloat{0}, false, lobeIndex}, true};
+  return {{wi, kBlack, Real{0}, false, lobeIndex}, true};
 }
 
 LobeDraw deltaDraw(BSDFSample const& report) { return {report, false}; }
@@ -203,7 +204,7 @@ LobeDraw deltaDraw(BSDFSample const& report) { return {report, false}; }
 // tangent. At extreme grazing incidence the squared cosine underflows
 // before the cosine itself does, sending Lambda to infinity; the GGX lobe's
 // eval guards the resulting zero G2.
-RtFloat ggxLambda(RtFloat alpha, GMANVector const& local) {
+Real ggxLambda(Real alpha, GMANVector const& local) {
   const auto cosTheta = local.getZ();
   const auto sinTheta2 = local.getX() * local.getX() + local.getY() * local.getY();
   const auto tanTheta2 = sinTheta2 / (cosTheta * cosTheta);
@@ -213,22 +214,22 @@ RtFloat ggxLambda(RtFloat alpha, GMANVector const& local) {
 // D(h) and both directions' Lambda, shared by the GGX lobe's eval and pdf. woLocal
 // and wiLocal are already known to lie strictly above the local horizon.
 struct GGXGeometry {
-  RtFloat d;
-  RtFloat lambdaO;
-  RtFloat lambdaI;
+  Real d;
+  Real lambdaO;
+  Real lambdaI;
 };
 
-GGXGeometry ggxGeometry(RtFloat alpha, GMANVector const& woLocal, GMANVector const& wiLocal) {
+GGXGeometry ggxGeometry(Real alpha, GMANVector const& woLocal, GMANVector const& wiLocal) {
   auto h = woLocal + wiLocal;
   h = gman::normalized(h).value_or(h);
   const auto cosThetaH = h.getZ();
   const auto alpha2 = alpha * alpha;
   const auto denom = cosThetaH * cosThetaH * (alpha2 - 1.0f) + 1.0f;
-  const auto d = alpha2 * std::numbers::inv_pi_v<RtFloat> / (denom * denom);
+  const auto d = alpha2 * std::numbers::inv_pi_v<Real> / (denom * denom);
   return {d, ggxLambda(alpha, woLocal), ggxLambda(alpha, wiLocal)};
 }
 
-RtFloat ggxUnitEval(RtFloat alpha, DirectionPair const& directions) {
+Real ggxUnitEval(Real alpha, DirectionPair const& directions) {
   const auto cosThetaO = directions.woLocal.getZ();
   const auto cosThetaI = directions.wiLocal.getZ();
   if (!(cosThetaO > 0.0f) || !(cosThetaI > 0.0f)) {
@@ -246,7 +247,7 @@ RtFloat ggxUnitEval(RtFloat alpha, DirectionPair const& directions) {
 // GGX Distribution of Visible Normals", JCGT 7(4), 2018), isotropic alpha,
 // entirely in woLocal's own frame: stretch wo into the hemisphere the
 // distribution is uniform on, sample a disk, and unstretch back.
-GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1, RtFloat u2) {
+GMANVector ggxVisibleNormal(GMANVector const& woLocal, Real alpha, Real u1, Real u2) {
   auto vh = GMANVector(alpha * woLocal.getX(), alpha * woLocal.getY(), woLocal.getZ());
   vh = gman::normalized(vh).value_or(vh);
 
@@ -271,18 +272,18 @@ GMANVector ggxVisibleNormal(GMANVector const& woLocal, RtFloat alpha, RtFloat u1
 }
 
 // c / |cosTheta|, the delta draw's f from its branch coefficient c.
-GMANColor overAbsCos(GMANColor const& c, RtFloat cosTheta) { return c * (1.0f / std::fabs(cosTheta)); }
+GMANColor overAbsCos(GMANColor const& c, Real cosTheta) { return c * (1.0f / std::fabs(cosTheta)); }
 
 // The dielectric's per-wo geometry: which side is index 1 and which is
 // eta, the normal oriented onto wo's side, and wo's cosine against it.
 struct DielectricGeometry {
-  RtFloat etaO;
-  RtFloat etaI;
+  Real etaO;
+  Real etaI;
   GMANVector nOriented;
-  RtFloat cosThetaO;
+  Real cosThetaO;
 };
 
-DielectricGeometry dielectricGeometry(GMANVector const& normal, GMANVector const& wo, RtFloat eta) {
+DielectricGeometry dielectricGeometry(GMANVector const& normal, GMANVector const& wo, Real eta) {
   const auto cosWoN = normal.dot(wo);
   const auto entering = cosWoN > 0.0f;
   return {entering ? 1.0f : eta, entering ? eta : 1.0f, entering ? normal : -normal, std::fabs(cosWoN)};
@@ -291,8 +292,8 @@ DielectricGeometry dielectricGeometry(GMANVector const& normal, GMANVector const
 // A delta reflection about the normal: the mirror lobe's whole draw, and the
 // dielectric's reflection branch, share this fail check and this f = c /
 // |cosThetaI| report.
-BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, RtFloat cosThetaO, GMANColor const& c,
-                        RtFloat pdf, std::size_t lobeIndex) {
+BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, Real cosThetaO, GMANColor const& c, Real pdf,
+                        std::size_t lobeIndex) {
   const auto wi = GMANReflect(-wo, normal);
   const auto cosThetaI = normal.dot(wi);
   if (!sameSide(cosThetaO, cosThetaI) || !(std::fabs(cosThetaI) > 0.0f)) {
@@ -303,29 +304,29 @@ BSDFSample deltaReflect(GMANVector const& normal, GMANVector const& wo, RtFloat 
 
 // The weight over pi where onSide is true for wo and wi, else black: the f of a
 // diffuse lobe, which scatters its weight evenly over its side's hemisphere.
-GMANColor weightOverPi(Lobe const& lobe, DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
+GMANColor weightOverPi(Lobe const& lobe, DirectionPair const& directions, bool (*onSide)(Real, Real)) {
   if (!onSide(directions.cosThetaO, directions.cosThetaI)) {
     return kBlack;
   }
-  return GMANColor(lobe.weight.getRed() * std::numbers::inv_pi_v<RtFloat>,
-                   lobe.weight.getGreen() * std::numbers::inv_pi_v<RtFloat>,
-                   lobe.weight.getBlue() * std::numbers::inv_pi_v<RtFloat>);
+  return GMANColor(lobe.weight.getRed() * std::numbers::inv_pi_v<Real>,
+                   lobe.weight.getGreen() * std::numbers::inv_pi_v<Real>,
+                   lobe.weight.getBlue() * std::numbers::inv_pi_v<Real>);
 }
 
 // |cos(theta_i)| over pi where onSide is true for wo and wi, else 0: the
 // density of a cosine-weighted draw onto its side's hemisphere.
-RtFloat cosineOverPi(DirectionPair const& directions, bool (*onSide)(RtFloat, RtFloat)) {
+Real cosineOverPi(DirectionPair const& directions, bool (*onSide)(Real, Real)) {
   if (!onSide(directions.cosThetaO, directions.cosThetaI)) {
     return 0.0f;
   }
-  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<RtFloat>;
+  return std::fabs(directions.cosThetaI) * std::numbers::inv_pi_v<Real>;
 }
 
-GMANColor passesAll(Lobe const& /*lobe*/, RtFloat /*fresnel*/) { return kWhite; }
+GMANColor passesAll(Lobe const& /*lobe*/, Real /*fresnel*/) { return kWhite; }
 
-RtFloat noFresnel(Lobe const& /*lobe*/, RtFloat /*cosThetaO*/) { return 0.0f; }
+Real noFresnel(Lobe const& /*lobe*/, Real /*cosThetaO*/) { return 0.0f; }
 
-RtFloat unitEtaSquared(Lobe const& /*lobe*/) { return RtFloat{1}; }
+Real unitEtaSquared(Lobe const& /*lobe*/) { return Real{1}; }
 
 // A lobe kind's answers to the closure's questions, one function each. A
 // kind with nothing to contribute has black or 0 for each answer. onSide is
@@ -339,31 +340,31 @@ RtFloat unitEtaSquared(Lobe const& /*lobe*/) { return RtFloat{1}; }
 // the normal as built beside the Outgoing, for a kind that draws about the
 // normal rather than about wo's side.
 struct LobeAnswers {
-  GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions, RtFloat fresnel);
-  RtFloat (*pdf)(Lobe const& lobe, DirectionPair const& directions);
-  LobeDraw (*sample)(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& normalFrame, RtFloat pChosen,
-                     std::size_t lobeIndex, RtFloat u1, RtFloat u2);
+  GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions, Real fresnel);
+  Real (*pdf)(Lobe const& lobe, DirectionPair const& directions);
+  LobeDraw (*sample)(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& normalFrame, Real pChosen,
+                     std::size_t lobeIndex, Real u1, Real u2);
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
-  GMANColor (*thinTransmittance)(Lobe const& lobe, RtFloat cosTheta);
+  GMANColor (*thinTransmittance)(Lobe const& lobe, Real cosTheta);
   GMANColor (*diffuseTransmittance)(Lobe const& lobe);
-  RtFloat (*selectionWeight)(Lobe const& lobe, RtFloat fresnel);
-  bool (*onSide)(RtFloat cosThetaO, RtFloat cosThetaI);
-  GMANColor (*beneathFactor)(Lobe const& lobe, RtFloat fresnel) = passesAll;
-  RtFloat (*fresnel)(Lobe const& lobe, RtFloat cosThetaO) = noFresnel;
-  RtFloat (*etaSquared)(Lobe const& lobe) = unitEtaSquared;
+  Real (*selectionWeight)(Lobe const& lobe, Real fresnel);
+  bool (*onSide)(Real cosThetaO, Real cosThetaI);
+  GMANColor (*beneathFactor)(Lobe const& lobe, Real fresnel) = passesAll;
+  Real (*fresnel)(Lobe const& lobe, Real cosThetaO) = noFresnel;
+  Real (*etaSquared)(Lobe const& lobe) = unitEtaSquared;
 };
 
 namespace lambertLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, RtFloat /*fresnel*/) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
   return weightOverPi(lobe, directions, sameSide);
 }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, sameSide); }
+Real pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, sameSide); }
 
 // A cosine-weighted direction about the normal, mirrored to wo's side.
-LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& normalFrame, RtFloat /*pChosen*/,
-                std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& normalFrame, Real /*pChosen*/,
+                std::size_t lobeIndex, Real u1, Real u2) {
   auto local = cosineHemisphere(u1, u2);
   if (outgoing.cosThetaO < 0.0f) {
     local = local.withZ(-local.getZ());
@@ -373,11 +374,11 @@ LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame con
 
 GMANColor diffuseReflectance(Lobe const& lobe) { return lobe.weight; }
 
-GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return kBlack; }
+GMANColor thinTransmittance(Lobe const& /*lobe*/, Real /*cosTheta*/) { return kBlack; }
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) { return channelMean(lobe.weight); }
+Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
@@ -386,14 +387,14 @@ constexpr auto answers = LobeAnswers{
 
 namespace diffuseTransmissionLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, RtFloat /*fresnel*/) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
   return weightOverPi(lobe, directions, oppositeSide);
 }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, oppositeSide); }
+Real pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, oppositeSide); }
 
-LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/,
-                RtFloat /*pChosen*/, std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real /*pChosen*/,
+                std::size_t lobeIndex, Real u1, Real u2) {
   auto local = cosineHemisphere(u1, u2);
   local = local.withZ(-local.getZ());
   return directionDraw(outgoing.frame.toWorld(local), lobeIndex);
@@ -401,11 +402,11 @@ LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame con
 
 GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return kBlack; }
 
-GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return kBlack; }
+GMANColor thinTransmittance(Lobe const& /*lobe*/, Real /*cosTheta*/) { return kBlack; }
 
 GMANColor diffuseTransmittance(Lobe const& lobe) { return lobe.weight; }
 
-RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) { return channelMean(lobe.weight); }
+Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, oppositeSide};
@@ -414,11 +415,11 @@ constexpr auto answers = LobeAnswers{
 
 namespace ggxLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, RtFloat /*fresnel*/) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
   return lobe.weight * ggxUnitEval(lobe.alpha, directions);
 }
 
-RtFloat pdf(Lobe const& lobe, DirectionPair const& directions) {
+Real pdf(Lobe const& lobe, DirectionPair const& directions) {
   const auto cosThetaO = directions.woLocal.getZ();
   const auto cosThetaI = directions.wiLocal.getZ();
   if (!(cosThetaO > 0.0f) || !(cosThetaI > 0.0f)) {
@@ -432,8 +433,8 @@ RtFloat pdf(Lobe const& lobe, DirectionPair const& directions) {
 // wo reflected about a visible-normal draw made in the frame flipped to wo's
 // side, returned in world space; may land below wo's own horizon, which
 // sampleOf's generic side test catches.
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, RtFloat /*pChosen*/,
-                std::size_t lobeIndex, RtFloat u1, RtFloat u2) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real /*pChosen*/,
+                std::size_t lobeIndex, Real u1, Real u2) {
   const auto hLocal = ggxVisibleNormal(outgoing.woLocal, lobe.alpha, u1, u2);
   const auto woDotH = outgoing.woLocal.dot(hLocal);
   const auto wiLocal = hLocal * (2.0f * woDotH) - outgoing.woLocal;
@@ -442,11 +443,11 @@ LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& 
 
 GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return kBlack; }
 
-GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return kBlack; }
+GMANColor thinTransmittance(Lobe const& /*lobe*/, Real /*cosTheta*/) { return kBlack; }
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) { return channelMean(lobe.weight); }
+Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
@@ -455,22 +456,22 @@ constexpr auto answers = LobeAnswers{
 
 namespace coatLobe {
 
-RtFloat fresnelReflectance(Lobe const& lobe, RtFloat cosThetaO) {
+Real fresnelReflectance(Lobe const& lobe, Real cosThetaO) {
   return dielectricFresnel(1.0f, lobe.eta, std::fabs(cosThetaO)).reflectance;
 }
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, RtFloat fresnel) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real fresnel) {
   return lobe.weight * (fresnel * ggxUnitEval(lobe.alpha, directions));
 }
 
-GMANColor beneathFactor(Lobe const& lobe, RtFloat fresnel) {
+GMANColor beneathFactor(Lobe const& lobe, Real fresnel) {
   return GMANColor(1.0f - lobe.weight.getRed() * fresnel, 1.0f - lobe.weight.getGreen() * fresnel,
                    1.0f - lobe.weight.getBlue() * fresnel);
 }
 
 // A coat is picked in proportion to the mean of its tint times F at wo, the
 // share of the light it reflects.
-RtFloat selectionWeight(Lobe const& lobe, RtFloat fresnel) { return ggxLobe::selectionWeight(lobe, fresnel) * fresnel; }
+Real selectionWeight(Lobe const& lobe, Real fresnel) { return ggxLobe::selectionWeight(lobe, fresnel) * fresnel; }
 
 // A coat draws as a GGX lobe of its alpha does, with that lobe's density.
 constexpr auto answers = LobeAnswers{eval,
@@ -489,22 +490,22 @@ constexpr auto answers = LobeAnswers{eval,
 namespace mirrorLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, RtFloat /*fresnel*/) { return kBlack; }
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, Real /*fresnel*/) { return kBlack; }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
+Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, RtFloat pChosen,
-                std::size_t lobeIndex, RtFloat /*u1*/, RtFloat /*u2*/) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real pChosen,
+                std::size_t lobeIndex, Real /*u1*/, Real /*u2*/) {
   return deltaDraw(deltaReflect(outgoing.normal, outgoing.wo, outgoing.cosThetaO, lobe.weight, pChosen, lobeIndex));
 }
 
 GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return kBlack; }
 
-GMANColor thinTransmittance(Lobe const& /*lobe*/, RtFloat /*cosTheta*/) { return kBlack; }
+GMANColor thinTransmittance(Lobe const& /*lobe*/, Real /*cosTheta*/) { return kBlack; }
 
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
-RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) { return channelMean(lobe.weight); }
+Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
 constexpr auto answers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
@@ -514,16 +515,16 @@ constexpr auto answers = LobeAnswers{
 namespace dielectricLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, RtFloat /*fresnel*/) { return kBlack; }
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, Real /*fresnel*/) { return kBlack; }
 
-RtFloat pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
+Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
 // The dielectric's draw: reflects with probability F, sharing deltaReflect,
 // or transmits with probability 1 - F along Snell's law, its coefficient
 // scaled by the radiance factor (etaO / etaI)^2. A branch whose weight is
 // black fails the draw.
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, RtFloat pChosen,
-                std::size_t lobeIndex, RtFloat u1, RtFloat /*u2*/) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real pChosen,
+                std::size_t lobeIndex, Real u1, Real /*u2*/) {
   auto const& normal = outgoing.normal;
   auto const& wo = outgoing.wo;
   const auto geo = dielectricGeometry(normal, wo, lobe.eta);
@@ -553,7 +554,7 @@ LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& 
 GMANColor diffuseReflectance(Lobe const& /*lobe*/) { return kBlack; }
 
 // Fresnel taken as entering from index 1 into the lobe's eta.
-GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
+GMANColor thinTransmittance(Lobe const& lobe, Real cosTheta) {
   const auto fresnel = dielectricFresnel(1.0f, lobe.eta, cosTheta);
   return lobe.transmitWeight * (1.0f - fresnel.reflectance);
 }
@@ -561,12 +562,12 @@ GMANColor thinTransmittance(Lobe const& lobe, RtFloat cosTheta) {
 GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
 // A dielectric is picked in proportion to the mean of its reflection and transmission weights.
-RtFloat selectionWeight(Lobe const& lobe, RtFloat /*fresnel*/) {
+Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) {
   const auto reflect = channelMean(lobe.weight);
   return 0.5f * (reflect + channelMean(lobe.transmitWeight));
 }
 
-RtFloat etaSquared(Lobe const& lobe) { return lobe.eta * lobe.eta; }
+Real etaSquared(Lobe const& lobe) { return lobe.eta * lobe.eta; }
 
 constexpr auto answers = LobeAnswers{
     eval,    pdf,       sample,    diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight,
@@ -619,9 +620,9 @@ GMANColor evalLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t 
   return sum;
 }
 
-RtFloat pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, LobeSelection const& selection,
-                 DirectionPair const& directions) {
-  auto mixture = RtFloat{0};
+Real pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, LobeSelection const& selection,
+              DirectionPair const& directions) {
+  auto mixture = Real{0};
   for (auto i = std::size_t{0}; i < count; ++i) {
     const auto probability = selection.probability(i);
     mixture += probability * answersFor(lobes[i]).pdf(lobes[i], directions);
@@ -631,7 +632,7 @@ RtFloat pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t cou
 
 BSDFSample sampleOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, Outgoing const& outgoing,
                     TangentFrame const& normalFrame, std::array<LobeTerms, BSDF::kMaxLobes> const& terms,
-                    LobeSelection const& selection, RtFloat u1, RtFloat u2) {
+                    LobeSelection const& selection, Real u1, Real u2) {
   if (!(selection.total() > 0.0f) || !(std::fabs(outgoing.cosThetaO) > 0.0f)) {
     return failedSample();
   }
@@ -659,24 +660,22 @@ BSDFSample sampleOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t 
   return {wi, evalLobes(lobes, count, terms, directions), density, false, chosen};
 }
 
-BSDFDraw failedDraw() {
-  return {GMANVector(RtFloat{0}, RtFloat{0}, RtFloat{0}), kBlack, RtFloat{0}, false, 0, RtFloat{1}};
-}
+BSDFDraw failedDraw() { return {GMANVector(Real{0}, Real{0}, Real{0}), kBlack, Real{0}, false, 0, Real{1}}; }
 
-RtFloat etaScaleOf(Lobe const& lobe, bool isDelta, GMANVector const& base, GMANVector const& wo, GMANVector const& wi) {
+Real etaScaleOf(Lobe const& lobe, bool isDelta, GMANVector const& base, GMANVector const& wo, GMANVector const& wi) {
   if (!isDelta) {
-    return RtFloat{1};
+    return Real{1};
   }
   const auto woDotBase = wo.dot(base);
   const auto wiDotBase = wi.dot(base);
-  if ((woDotBase > RtFloat{0}) == (wiDotBase > RtFloat{0})) {
-    return RtFloat{1};
+  if ((woDotBase > Real{0}) == (wiDotBase > Real{0})) {
+    return Real{1};
   }
   const auto etaSquared = answersFor(lobe).etaSquared(lobe);
-  if (woDotBase > RtFloat{0}) {
+  if (woDotBase > Real{0}) {
     return etaSquared;
   }
-  return RtFloat{1} / etaSquared;
+  return Real{1} / etaSquared;
 }
 
 } // namespace
@@ -690,15 +689,15 @@ LobeSelection::LobeSelection(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std
   }
 }
 
-RtFloat LobeSelection::total() const { return sum; }
+Real LobeSelection::total() const { return sum; }
 
-RtFloat LobeSelection::probability(std::size_t index) const { return shares[index] / sum; }
+Real LobeSelection::probability(std::size_t index) const { return shares[index] / sum; }
 
-std::pair<std::size_t, RtFloat> LobeSelection::pick(RtFloat u1) const {
+std::pair<std::size_t, Real> LobeSelection::pick(Real u1) const {
   const auto target = u1 * sum;
   auto chosen = std::size_t{0};
-  auto shareStart = RtFloat{0};
-  auto shareEnd = RtFloat{0};
+  auto shareStart = Real{0};
+  auto shareEnd = Real{0};
   for (auto i = std::size_t{0}; i < size; ++i) {
     const auto share = shares[i];
     if (!(share > 0.0f)) {
@@ -728,7 +727,7 @@ void BSDF::addDiffuseTransmission(GMANColor const& transmittance) {
   appendLobe(lobes, count, clampedDiffuseTransmission(transmittance), "BSDF::addDiffuseTransmission");
 }
 
-void BSDF::addGGX(GMANColor const& reflectance, RtFloat alpha) {
+void BSDF::addGGX(GMANColor const& reflectance, Real alpha) {
   appendLobe(lobes, count, clampedGGX(reflectance, alpha), "BSDF::addGGX");
 }
 
@@ -736,15 +735,15 @@ void BSDF::addMirror(GMANColor const& reflectance) {
   appendLobe(lobes, count, clampedMirror(reflectance), "BSDF::addMirror");
 }
 
-void BSDF::addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta) {
+void BSDF::addCoat(GMANColor const& tint, Real alpha, Real eta) {
   appendLobe(lobes, count, clampedCoat(tint, alpha, eta), "BSDF::addCoat");
 }
 
-void BSDF::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
+void BSDF::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) {
   appendLobe(lobes, count, clampedDielectric(reflectWeight, transmitWeight, eta), "BSDF::addDielectric");
 }
 
-void BSDF::addDielectric(GMANColor const& weight, RtFloat eta) { addDielectric(weight, weight, eta); }
+void BSDF::addDielectric(GMANColor const& weight, Real eta) { addDielectric(weight, weight, eta); }
 
 BSDFBuilder::BSDFBuilder(GMANVector const& shadingNormal) : normal(unitOrSelf(shadingNormal)) {}
 
@@ -756,7 +755,7 @@ void BSDFBuilder::addDiffuseTransmission(GMANColor const& transmittance) {
   appendLobe(lobes, count, clampedDiffuseTransmission(transmittance), "BSDFBuilder::addDiffuseTransmission");
 }
 
-void BSDFBuilder::addGGX(GMANColor const& reflectance, RtFloat alpha) {
+void BSDFBuilder::addGGX(GMANColor const& reflectance, Real alpha) {
   appendLobe(lobes, count, clampedGGX(reflectance, alpha), "BSDFBuilder::addGGX");
 }
 
@@ -764,15 +763,15 @@ void BSDFBuilder::addMirror(GMANColor const& reflectance) {
   appendLobe(lobes, count, clampedMirror(reflectance), "BSDFBuilder::addMirror");
 }
 
-void BSDFBuilder::addCoat(GMANColor const& tint, RtFloat alpha, RtFloat eta) {
+void BSDFBuilder::addCoat(GMANColor const& tint, Real alpha, Real eta) {
   appendLobe(lobes, count, clampedCoat(tint, alpha, eta), "BSDFBuilder::addCoat");
 }
 
-void BSDFBuilder::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, RtFloat eta) {
+void BSDFBuilder::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) {
   appendLobe(lobes, count, clampedDielectric(reflectWeight, transmitWeight, eta), "BSDFBuilder::addDielectric");
 }
 
-void BSDFBuilder::addDielectric(GMANColor const& weight, RtFloat eta) { addDielectric(weight, weight, eta); }
+void BSDFBuilder::addDielectric(GMANColor const& weight, Real eta) { addDielectric(weight, weight, eta); }
 
 BSDF BSDFBuilder::build() const { return BSDF(normal, lobes, count); }
 
@@ -814,16 +813,16 @@ GMANColor BSDFView::eval(GMANVector const& wi) const {
   return (f * bumpShadowing(base, outgoing.normal, wi)) * std::fabs(directions.cosThetaI);
 }
 
-RtFloat BSDFView::pdf(GMANVector const& wi) const {
+Real BSDFView::pdf(GMANVector const& wi) const {
   if (!(selection.total() > 0.0f)) {
     return 0.0f;
   }
   return pdfLobes(lobes, count, selection, directionPair(outgoing, wi));
 }
 
-BSDFDraw BSDFView::sample(RtFloat u1, RtFloat u2) const {
+BSDFDraw BSDFView::sample(Real u1, Real u2) const {
   const auto drawn = sampleOf(lobes, count, outgoing, normalFrame, terms, selection, u1, u2);
-  if (!(drawn.pdf > RtFloat{0})) {
+  if (!(drawn.pdf > Real{0})) {
     return failedDraw();
   }
   const auto cosThetaI = std::fabs(outgoing.normal.dot(drawn.wi));

@@ -26,6 +26,7 @@
 #include "gmanoptions.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "gmanviewingsystem.h"
@@ -35,7 +36,7 @@
 namespace gman {
 
 VSOrthographic::VSOrthographic(int xr, int yr, GMANOptions::ScreenWindowStruct const& s,
-                               const GMANMatrix4& worldToCamera, RtFloat nearDist, RtFloat farDist)
+                               const GMANMatrix4& worldToCamera, Real nearDist, Real farDist)
     : GMANViewingSystem(xr, yr, s, worldToCamera) {
   mtrx = gman::prjOrtho(nearDist, farDist);
 }
@@ -46,7 +47,7 @@ GMANPoint VSOrthographic::project(GMANPoint const& p) {
   screenToRaster(x, y);
   return a.withX(x).withY(y);
 }
-GMANRay VSOrthographic::cameraRay(RtFloat x, RtFloat y) const {
+GMANRay VSOrthographic::cameraRay(Real x, Real y) const {
   rasterToScreen(x, y);
 
   // Every ray points down the view axis; the screen point sets the

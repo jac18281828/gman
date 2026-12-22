@@ -28,7 +28,7 @@
 
 #include "gmancolor.h"
 #include "gmannormal.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 /*
  * The path tracer's post-sampling stage: a filter reads the resolved image
@@ -69,11 +69,11 @@ struct AtrousParameters {
   // the image's finite pixels. The paper's default, the largest norm, lets
   // one bright pixel set a sigma that no shadow edge falls below; the median
   // keeps the edges no guide marks. Finite and positive when given.
-  std::optional<RtFloat> sigmaColor;
+  std::optional<Real> sigmaColor;
   // sigma_n, the normal weight's sigma. Finite and positive.
-  RtFloat sigmaNormal = 0.5f;
+  Real sigmaNormal = 0.5f;
   // sigma_x re-purposed: the albedo weight's sigma. Finite and positive.
-  RtFloat sigmaAlbedo = 0.2f;
+  Real sigmaAlbedo = 0.2f;
 };
 
 // The colour sigma atrousDenoise uses for image under parameters: the given
@@ -82,7 +82,7 @@ struct AtrousParameters {
 // saturating at the largest finite RtFloat. 0 when every finite pixel is
 // black, which makes atrousDenoise return the colour unchanged. Throws what
 // atrousDenoise throws for the same arguments.
-RtFloat atrousColorSigma(GuidedImage const& image, AtrousParameters const& parameters);
+Real atrousColorSigma(GuidedImage const& image, AtrousParameters const& parameters);
 
 // Filters image.color and returns the result, one element per pixel. Each
 // level i = 0 ... iterations - 1 replaces every pixel by the average of its

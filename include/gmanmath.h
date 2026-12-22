@@ -33,22 +33,22 @@
 
 #include <math.h>
 
-#include "ri.h"
+#include "gmanreal.h"
 
 // GMan constants
 inline constexpr double DEGTORAD = std::numbers::pi / 180.0;
 
 // Trigonometric functions - asandro
-constexpr RtFloat GMANRadians(RtFloat degrees) { return (RtFloat)(degrees * DEGTORAD); }
+constexpr gman::Real GMANRadians(gman::Real degrees) { return (gman::Real)(degrees * DEGTORAD); }
 
-inline RtFloat GMANAtan(RtFloat y, RtFloat x) { return (RtFloat)atan2(y, x); }
+inline gman::Real GMANAtan(gman::Real y, gman::Real x) { return (gman::Real)atan2(y, x); }
 
 // Module functions - asandro
-inline RtFloat GMANMod(RtFloat a, RtFloat b) {
+inline gman::Real GMANMod(gman::Real a, gman::Real b) {
   if (a < 0)
-    return b - (RtFloat)fmod(-a, b);
+    return b - (gman::Real)fmod(-a, b);
   else
-    return (RtFloat)fmod(a, b);
+    return (gman::Real)fmod(a, b);
 }
 
 // Comparison functions - asandro
@@ -105,4 +105,4 @@ template <class T> constexpr T GMANClamp(T a, T min, T max) {
 }
 
 // Rounding - asandro
-inline RtFloat GMANRound(RtFloat x) { return (RtFloat)floor(x + .5); }
+inline gman::Real GMANRound(gman::Real x) { return (gman::Real)floor(x + .5); }

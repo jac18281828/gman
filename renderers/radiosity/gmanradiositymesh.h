@@ -35,9 +35,9 @@
 #include "gmanraypolygon.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 // One grid corner, shared by up to four elements. position and normal are
 // camera space. inside is false only for a polygon grid node clipping
@@ -54,7 +54,7 @@ struct GMANRadiosityNode {
 // other triangle's alone. corners follow the grid's own (u, v) winding:
 // (i, j), (i+1, j), (i+1, j+1), (i, j+1).
 struct GMANRadiosityElement {
-  RtFloat area = 0;
+  gman::Real area = 0;
   GMANPoint centre;
   GMANVector normal;
   std::array<std::size_t, 4> corners{};
@@ -66,7 +66,7 @@ struct GMANRadiosityElement {
 struct GMANRadiosityLocation {
   std::size_t element = 0;
   std::array<std::size_t, 4> corners{};
-  std::array<RtFloat, 4> weights{};
+  std::array<gman::Real, 4> weights{};
 };
 
 // surfacePoint()'s own answer, camera space: the true-surface point P,
@@ -75,7 +75,7 @@ struct GMANRadiosityLocation {
 struct GMANRadiositySurfacePoint {
   GMANPoint P;
   GMANVector N;
-  RtFloat density = 0;
+  gman::Real density = 0;
 };
 
 /*
@@ -145,7 +145,7 @@ public:
   GMANRadiosityMesh(GMANRadiosityMesh&&) noexcept;
   GMANRadiosityMesh& operator=(GMANRadiosityMesh&&) noexcept;
 
-  void build(GMANWorld const& world, RtFloat maxEdgeLength);
+  void build(GMANWorld const& world, gman::Real maxEdgeLength);
 
   std::size_t getNodeCount() const { return nodes.size(); }
   std::size_t getElementCount() const { return elements.size(); }
@@ -212,10 +212,10 @@ private:
   // Dices primitive, already known to be one of the nine diceable
   // classes; returns false on the one further way it can still fail (a
   // quadric whose placement will not invert).
-  bool diceOne(GMANPrimitive const* primitive, RtFloat maxEdgeLength);
+  bool diceOne(GMANPrimitive const* primitive, gman::Real maxEdgeLength);
 
   void diceParametric(GMANPrimitive const* primitive, GMANParametric const& parametric,
-                      gman::InvertibleMatrix const& objectToCamera, RtFloat maxEdgeLength);
+                      gman::InvertibleMatrix const& objectToCamera, gman::Real maxEdgeLength);
 
   // Appends a parametric primitive's own nu x nv facet elements over its
   // freshly appended node grid, recording each cell's index in
@@ -223,7 +223,7 @@ private:
   void appendParametricElements(std::size_t nu, std::size_t nv, std::size_t nodeOffset,
                                 std::vector<std::size_t>& cellToElement);
 
-  void dicePolygon(GMANRayPolygon const& polygon, RtFloat maxEdgeLength);
+  void dicePolygon(GMANRayPolygon const& polygon, gman::Real maxEdgeLength);
 
   // Fills mesh with a polygon primitive's own basis, grid and per-cell
   // bookkeeping, ready for appendPolygonElements and finishPrimitiveMesh.
@@ -234,7 +234,7 @@ private:
 
   // Dices each of mesh's own faces as its own GMANRayPolygon, keyed for
   // locate() by that face's own address.
-  void diceMesh(GMANRayPolygonMesh const& mesh, RtFloat maxEdgeLength);
+  void diceMesh(GMANRayPolygonMesh const& mesh, gman::Real maxEdgeLength);
 
   // The polygon branch of surfacePoint: the in-plane point and plane
   // normal, false when the point falls outside the outer loop or inside a

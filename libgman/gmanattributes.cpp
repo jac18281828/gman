@@ -34,6 +34,7 @@
 #include "gmanloadableshader.h"
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
@@ -98,8 +99,8 @@ void GMANAttributes::setOpacity(RtColor o) {
     opacity[i] = o[i];
   }
 }
-void GMANAttributes::setTextureCoordinates(RtFloat sf1, RtFloat tf1, RtFloat sf2, RtFloat tf2, RtFloat sf3, RtFloat tf3,
-                                           RtFloat sf4, RtFloat tf4) {
+void GMANAttributes::setTextureCoordinates(gman::Real sf1, gman::Real tf1, gman::Real sf2, gman::Real tf2,
+                                           gman::Real sf3, gman::Real tf3, gman::Real sf4, gman::Real tf4) {
   textureCoordinates.s1 = sf1;
   textureCoordinates.t1 = tf1;
   textureCoordinates.s2 = sf2;
@@ -160,7 +161,7 @@ void GMANAttributes::setExterior(std::string const& name, GMANParameterList cons
                      &GMANLoadableShader::getVolume);
 }
 
-void GMANAttributes::setShadingRate(RtFloat sz) { shadingRate = sz; }
+void GMANAttributes::setShadingRate(gman::Real sz) { shadingRate = sz; }
 void GMANAttributes::setShadingInterpolation(RtToken si) { shadingInterpolation = si; }
 void GMANAttributes::setMatte(RtBoolean on) {
   if (on == RI_TRUE)
@@ -172,13 +173,13 @@ void GMANAttributes::setMatte(RtBoolean on) {
 // ******* ******* GEOMETRY ATTRIBUTES ******* *******
 void GMANAttributes::setBound(RtBound b) { bound = GMANBBox(b); }
 void GMANAttributes::setDetail(RtBound d) { detail = GMANBBox(d); }
-void GMANAttributes::setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv) {
+void GMANAttributes::setDetailRange(gman::Real minv, gman::Real lt, gman::Real up, gman::Real maxv) {
   detailRange.minVisible = minv;
   detailRange.lowerTransition = lt;
   detailRange.upperTransition = up;
   detailRange.maxVisible = maxv;
 }
-void GMANAttributes::setGeometricApproximation(RtToken ga, RtFloat v) {
+void GMANAttributes::setGeometricApproximation(RtToken ga, gman::Real v) {
   geometricApproximation.type = ga;
   geometricApproximation.value = v;
 }

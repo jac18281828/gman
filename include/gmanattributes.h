@@ -37,6 +37,7 @@
 #include "gmanloadableshader.h"
 #include "gmanmatrix4.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
 #include "gmantransform.h"
@@ -45,20 +46,20 @@
 #include "ri.h"
 
 struct GMANTextureCoordinates {
-  RtFloat s1, t1, s2, t2;
-  RtFloat s3, t3, s4, t4;
+  gman::Real s1, t1, s2, t2;
+  gman::Real s3, t3, s4, t4;
 };
 
 struct GMANDetailRange {
-  RtFloat minVisible;
-  RtFloat lowerTransition;
-  RtFloat upperTransition;
-  RtFloat maxVisible;
+  gman::Real minVisible;
+  gman::Real lowerTransition;
+  gman::Real upperTransition;
+  gman::Real maxVisible;
 };
 
 struct GMANGeometricApproximation {
   RtToken type;
-  RtFloat value;
+  gman::Real value;
 };
 
 class GMAN_EXPORT GMANAttributes {
@@ -108,7 +109,7 @@ private:
   std::shared_ptr<GMANLoadableShader> displacementModule;
   GMANDisplacementShader* displacement;
 
-  RtFloat shadingRate;
+  gman::Real shadingRate;
   RtToken shadingInterpolation;
   bool matte;
 
@@ -134,8 +135,8 @@ public:
   GMANColor getColor() const { return GMANColor(color[0], color[1], color[2]); };
   GMANColor getOpacity() const { return GMANColor(opacity[0], opacity[1], opacity[2]); };
 
-  void setTextureCoordinates(RtFloat s1, RtFloat t1, RtFloat s2, RtFloat t2, RtFloat s3, RtFloat t3, RtFloat s4,
-                             RtFloat t4);
+  void setTextureCoordinates(gman::Real s1, gman::Real t1, gman::Real s2, gman::Real t2, gman::Real s3, gman::Real t3,
+                             gman::Real s4, gman::Real t4);
   GMANTextureCoordinates const getTextureCoordinates() const { return textureCoordinates; };
 
   // RiLightSource
@@ -153,26 +154,26 @@ public:
   // shader space (RISpec 3.2 Sec 15.7).
   void setSurface(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures,
                   GMANTransform const& surfaceTransform);
-  std::shared_ptr<GMANSurfaceShader const> getSurface(RtFloat /*time*/) const { return surface; };
+  std::shared_ptr<GMANSurfaceShader const> getSurface(gman::Real /*time*/) const { return surface; };
 
   // The surface's shader space: the matrix to camera space and its inverse.
   GMANMatrix4 const& getShaderToCamera() const { return shaderToCamera; }
   std::optional<GMANMatrix4> const& getCameraToShader() const { return cameraToShader; }
 
   void setAtmosphere(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
-  const GMANVolumeShader* getAtmosphere(RtFloat /*time*/) const { return atmosphere; };
+  const GMANVolumeShader* getAtmosphere(gman::Real /*time*/) const { return atmosphere; };
 
   void setInterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
-  const GMANVolumeShader* getInterior(RtFloat /*time*/) const { return interior; };
+  const GMANVolumeShader* getInterior(gman::Real /*time*/) const { return interior; };
 
   void setExterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
-  const GMANVolumeShader* getExterior(RtFloat /*time*/) const { return exterior; };
+  const GMANVolumeShader* getExterior(gman::Real /*time*/) const { return exterior; };
 
   void setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
-  const GMANDisplacementShader* getDisplacement(RtFloat /*time*/) const { return displacement; };
+  const GMANDisplacementShader* getDisplacement(gman::Real /*time*/) const { return displacement; };
 
-  void setShadingRate(RtFloat sz);
-  RtFloat getShadingRate() const { return shadingRate; };
+  void setShadingRate(gman::Real sz);
+  gman::Real getShadingRate() const { return shadingRate; };
 
   void setShadingInterpolation(RtToken si);
   RtToken getShadingInterpolation() const { return shadingInterpolation; };
@@ -182,15 +183,15 @@ public:
 
   /* GEOMETRY ATTRIBUTES */
   void setBound(RtBound b);
-  GMANBBox const getBound(RtFloat /*time*/) const { return bound; };
+  GMANBBox const getBound(gman::Real /*time*/) const { return bound; };
 
   void setDetail(RtBound d);
-  GMANBBox const getDetail(RtFloat /*time*/) const { return detail; };
+  GMANBBox const getDetail(gman::Real /*time*/) const { return detail; };
 
-  void setDetailRange(RtFloat minv, RtFloat lt, RtFloat up, RtFloat maxv);
+  void setDetailRange(gman::Real minv, gman::Real lt, gman::Real up, gman::Real maxv);
   GMANDetailRange const getDetailRange() const { return detailRange; };
 
-  void setGeometricApproximation(RtToken ga, RtFloat v);
+  void setGeometricApproximation(RtToken ga, gman::Real v);
   GMANGeometricApproximation const getGeometricApproximation() const { return geometricApproximation; };
 
   void setOrientation(RtToken o);

@@ -43,6 +43,7 @@
 #include "gmanoutputnarrow.h"
 #include "gmanoutputpnm.h"
 #include "gmanquantize.h"
+#include "gmanreal.h"
 #include "gmansampling.h"
 #include "ri.h"
 
@@ -73,7 +74,7 @@ struct QuantizeRefusal {
   std::string (*message)(QuantizeTraits const&, GMANQuantize const&);
 };
 
-bool ditherUnusable(RtFloat dither) { return !(std::isfinite(dither) && dither >= 0); }
+bool ditherUnusable(gman::Real dither) { return !(std::isfinite(dither) && dither >= 0); }
 
 // Evaluated in order; the first row that applies stops the request.
 auto const kQuantizeRefusals = std::to_array<QuantizeRefusal>({
@@ -120,7 +121,7 @@ GMANError unwritableDepthMode(char const* token) {
 
 float floatSample(GMANColor::ColorSampleType v) { return std::isnan(v) ? 0.0f : static_cast<float>(v); }
 
-std::vector<float> floatSamples(GMANBitmap const& image, RtFloat gain, RtFloat gamma) {
+std::vector<float> floatSamples(GMANBitmap const& image, gman::Real gain, gman::Real gamma) {
   auto const width = static_cast<std::size_t>(image.getWidth());
   auto const height = static_cast<std::size_t>(image.getHeight());
   auto floats = std::vector<float>(4 * width * height);
@@ -160,7 +161,7 @@ int GMANOutput::maxBitsPerSample() const { return 8; }
 
 bool GMANOutput::writesFloat() const { return false; }
 
-void GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> const& /*samples*/, RtFloat /*gamma*/) {}
+void GMANOutput::writeFloatImage(DisplayMode /*mode*/, std::vector<float> const& /*samples*/, gman::Real /*gamma*/) {}
 
 namespace gman {
 
@@ -196,7 +197,7 @@ void checkQuantize(GMANOutput const& output, GMANQuantize const& quantize) {
 
 } // namespace gman
 
-void GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantize const& quantize) {
+void GMANOutput::save(DisplayMode mode, gman::Real gain, gman::Real gamma, GMANQuantize const& quantize) {
   gman::displayChannels(mode);
   gman::checkQuantize(*this, quantize);
 
@@ -224,7 +225,7 @@ void GMANOutput::save(DisplayMode mode, RtFloat gain, RtFloat gamma, GMANQuantiz
 
       // One draw per pixel serves R, G, B and alpha: the rule is monotone
       // in v for a fixed draw, so equal channels in stay equal out.
-      auto const xi = RtFloat{2.0f * gman::unitFloat(gman::sampleHash(kDitherSeed, x, y, 0, 0)) - 1.0f};
+      auto const xi = gman::Real{2.0f * gman::unitFloat(gman::sampleHash(kDitherSeed, x, y, 0, 0)) - 1.0f};
 
       auto const idx = 4 * (static_cast<std::size_t>(y) * static_cast<std::size_t>(xres) + static_cast<std::size_t>(x));
       samples[idx + 0] = gman::quantizedSample(color.getRed(), quantize, xi);

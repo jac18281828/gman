@@ -61,6 +61,7 @@
 #include "gmanrayprimitivefactory.h"
 #include "gmanraysphere.h"
 #include "gmanraytorus.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -90,8 +91,8 @@ std::vector<GMANColor> outerLoopColors(gman::PolygonColors const& colors, std::s
 // Rejects a degenerate outer loop exactly as the z-buffer's buildFace does; a
 // hole needs no texCoords, normals or colours, so only the outer loop's are
 // gathered.
-bool buildMeshFace(std::vector<std::vector<int>> const& loopVerts, std::size_t face, RtFloat const* p,
-                   std::vector<std::pair<RtFloat, RtFloat>> const& pointTexCoords,
+bool buildMeshFace(std::vector<std::vector<int>> const& loopVerts, std::size_t face, gman::Real const* p,
+                   std::vector<std::pair<gman::Real, gman::Real>> const& pointTexCoords,
                    std::vector<GMANVector> const& pointNormals, gman::PolygonColors const& pointCs,
                    gman::PolygonColors const& pointOs, GMANTransform const& t,
                    std::unique_ptr<GMANRayPolygon>& outFace) {
@@ -107,7 +108,7 @@ bool buildMeshFace(std::vector<std::vector<int>> const& loopVerts, std::size_t f
     return false;
   }
 
-  auto outerTexCoords = std::vector<std::pair<RtFloat, RtFloat>>(loopVerts[0].size());
+  auto outerTexCoords = std::vector<std::pair<gman::Real, gman::Real>>(loopVerts[0].size());
   for (auto j = std::size_t{0}; j < loopVerts[0].size(); j++) {
     outerTexCoords[j] = pointTexCoords[loopVerts[0][j]];
   }
@@ -129,7 +130,7 @@ bool buildMeshFace(std::vector<std::vector<int>> const& loopVerts, std::size_t f
   return true;
 }
 
-using TexCoord = std::pair<RtFloat, RtFloat>;
+using TexCoord = std::pair<gman::Real, gman::Real>;
 
 struct GridVertex {
   GMANPoint position;
@@ -158,13 +159,13 @@ struct PatchMeshTexture {
   GMANTextureCoordinates corners;
   MeshAxis uAxis;
   MeshAxis vAxis;
-  std::span<RtFloat const> st;
-  std::span<RtFloat const> s;
-  std::span<RtFloat const> t;
+  std::span<gman::Real const> st;
+  std::span<gman::Real const> s;
+  std::span<gman::Real const> t;
 };
 
-RtFloat bilerp(double u, double v, RtFloat c00, RtFloat c10, RtFloat c01, RtFloat c11) {
-  return (RtFloat)((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11);
+gman::Real bilerp(double u, double v, gman::Real c00, gman::Real c10, gman::Real c01, gman::Real c11) {
+  return (gman::Real)((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11);
 }
 
 TexCoord cornerTexCoord(GMANTextureCoordinates const& c, double u, double v) {
@@ -189,8 +190,8 @@ MeshCell locate(MeshAxis const& axis, double parameter) {
   return {start, next, parameter * axis.patches - start};
 }
 
-std::span<RtFloat const> varyingValues(GMANParameterList const& pl, std::string_view name, std::size_t perCorner,
-                                       std::size_t corners) {
+std::span<gman::Real const> varyingValues(GMANParameterList const& pl, std::string_view name, std::size_t perCorner,
+                                          std::size_t corners) {
   const auto storage = pl.storageClass(name);
   if (!storage || *storage != GMANTokenEntry::VARYING) {
     return {};
@@ -214,8 +215,8 @@ PatchMeshTexture patchMeshTexture(GMANParameterList const& pl, GMANAttributes co
           varyingValues(pl, "t", 1, corners)};
 }
 
-RtFloat blendVarying(std::span<RtFloat const> values, std::size_t stride, std::size_t component,
-                     std::array<std::size_t, 4> const& corner, double u, double v) {
+gman::Real blendVarying(std::span<gman::Real const> values, std::size_t stride, std::size_t component,
+                        std::array<std::size_t, 4> const& corner, double u, double v) {
   return bilerp(u, v, values[stride * corner[0] + component], values[stride * corner[1] + component],
                 values[stride * corner[2] + component], values[stride * corner[3] + component]);
 }
@@ -251,22 +252,22 @@ bool isFinite(GMANPoint const& p) {
 
 bool isUsableNormal(GMANVector normal) {
   const auto magnitude = gman::magnitude(normal);
-  return magnitude > (RtFloat)0.0 && std::isfinite(magnitude);
+  return magnitude > (gman::Real)0.0 && std::isfinite(magnitude);
 }
 
-std::optional<std::vector<RtFloat>> controlPoints(std::string_view request, GMANParameterList const& pl,
-                                                  std::size_t floatCount) {
+std::optional<std::vector<gman::Real>> controlPoints(std::string_view request, GMANParameterList const& pl,
+                                                     std::size_t floatCount) {
   const auto p = pl.floats("P");
   if (p.size() < floatCount) {
     warning("{}: \"P\" holds {} floats, {} expected; ignoring.", request, p.size(), floatCount);
     return std::nullopt;
   }
   const auto used = p.first(floatCount);
-  if (!std::ranges::all_of(used, [](RtFloat value) { return std::isfinite(value); })) {
+  if (!std::ranges::all_of(used, [](gman::Real value) { return std::isfinite(value); })) {
     warning("{}: \"P\" holds a non-finite value; ignoring.", request);
     return std::nullopt;
   }
-  return std::vector<RtFloat>(used.begin(), used.end());
+  return std::vector<gman::Real>(used.begin(), used.end());
 }
 
 std::unique_ptr<GMANRayPolygon> triangleFace(GridVertex const& a, GridVertex const& b, GridVertex const& c) {
@@ -503,15 +504,15 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSPatchMesh(RtToken type,
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSNuPatch(
-    int /*nu*/, int /*uorder*/, RtFloat /*uknot*/[], RtFloat /*umin*/, RtFloat /*umax*/, int /*nv*/, int /*vorder*/,
-    RtFloat /*vknot*/[], RtFloat /*vmin*/, RtFloat /*vmax*/, GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
-    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    int /*nu*/, int /*uorder*/, gman::Real /*uknot*/[], gman::Real /*umin*/, gman::Real /*umax*/, int /*nv*/,
+    int /*vorder*/, gman::Real /*vknot*/[], gman::Real /*vmin*/, gman::Real /*vmax*/, GMANParameterList /*pl*/,
+    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   warningOnce("NuPatch: the ray and path tracers cannot render a NuPatch; ignoring.");
   return nullptr;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSphere(RtFloat radius, RtFloat zmin, RtFloat zmax,
-                                                                RtFloat tmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSphere(gman::Real radius, gman::Real zmin, gman::Real zmax,
+                                                                gman::Real tmax, GMANParameterList pl,
                                                                 GMANOptions const& opt, GMANAttributes const& attr,
                                                                 GMANTransform const& t) {
   auto sphere = gman::make<GMANRaySphere>(radius, zmin, zmax, tmax, pl, t);
@@ -519,7 +520,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSphere(RtFloat radius, 
   return sphere;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCone(RtFloat height, RtFloat radius, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
                                                               GMANParameterList pl, GMANOptions const& opt,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto cone = gman::make<GMANRayCone>(height, radius, tmax, pl, t);
@@ -527,8 +528,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCone(RtFloat height, Rt
   return cone;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCylinder(RtFloat radius, RtFloat zmin, RtFloat zmax,
-                                                                  RtFloat tmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCylinder(gman::Real radius, gman::Real zmin, gman::Real zmax,
+                                                                  gman::Real tmax, GMANParameterList pl,
                                                                   GMANOptions const& opt, GMANAttributes const& attr,
                                                                   GMANTransform const& t) {
   auto cylinder = gman::make<GMANRayCylinder>(radius, zmin, zmax, tmax, pl, t);
@@ -536,7 +537,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCylinder(RtFloat radius
   return cylinder;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSHyperboloid(RtPoint point1, RtPoint point2, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSHyperboloid(RtPoint point1, RtPoint point2, gman::Real tmax,
                                                                      GMANParameterList pl, GMANOptions const& opt,
                                                                      GMANAttributes const& attr,
                                                                      GMANTransform const& t) {
@@ -545,8 +546,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSHyperboloid(RtPoint poi
   return hyperboloid;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSParaboloid(RtFloat rmax, RtFloat zmin, RtFloat zmax,
-                                                                    RtFloat tmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSParaboloid(gman::Real rmax, gman::Real zmin, gman::Real zmax,
+                                                                    gman::Real tmax, GMANParameterList pl,
                                                                     GMANOptions const& opt, GMANAttributes const& attr,
                                                                     GMANTransform const& t) {
   auto paraboloid = gman::make<GMANRayParaboloid>(rmax, zmin, zmax, tmax, pl, t);
@@ -554,7 +555,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSParaboloid(RtFloat rmax
   return paraboloid;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
                                                               GMANParameterList pl, GMANOptions const& opt,
                                                               GMANAttributes const& attr, GMANTransform const& t) {
   auto disk = gman::make<GMANRayDisk>(height, radius, tmax, pl, t);
@@ -562,8 +563,8 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSDisk(RtFloat height, Rt
   return disk;
 };
 
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(RtFloat majrad, RtFloat minrad, RtFloat phimin,
-                                                               RtFloat phimax, RtFloat tmax, GMANParameterList pl,
+gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(gman::Real majrad, gman::Real minrad, gman::Real phimin,
+                                                               gman::Real phimax, gman::Real tmax, GMANParameterList pl,
                                                                GMANOptions const& opt, GMANAttributes const& attr,
                                                                GMANTransform const& t) {
   auto torus = gman::make<GMANRayTorus>(majrad, minrad, phimin, phimax, tmax, pl, t);
@@ -572,7 +573,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSTorus(RtFloat majrad, R
 };
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSBlobby(
-    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, RtFloat /*flt*/[], int /*nstr*/, RtToken /*str*/[],
+    int /*nleaf*/, int /*ncode*/, int /*code*/[], int /*nflt*/, gman::Real /*flt*/[], int /*nstr*/, RtToken /*str*/[],
     GMANParameterList /*pl*/, GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };
@@ -594,7 +595,7 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCurves(RtToken /*type*/
 
 gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSubdivisionMesh(
     RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
-    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
-    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
+    int /*numargs*/[], int /*intargs*/[], gman::Real /*floatargs*/[], GMANParameterList /*pl*/,
+    GMANOptions const& /*opt*/, GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
   return nullptr;
 };

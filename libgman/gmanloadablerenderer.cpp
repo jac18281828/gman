@@ -29,6 +29,7 @@
 #include "gmanloadablerenderer.h"
 #include "gmanoptions.h"
 #include "gmanprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -81,4 +82,4 @@ void GMANLoadableRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
 GMANPrimitiveFactory* GMANLoadableRenderer::getPrimitiveFactory() { return renderer->getPrimitiveFactory(); }
 
-RtFloat GMANLoadableRenderer::getDepth(int xs, int ys) const { return renderer->getDepth(xs, ys); }
+gman::Real GMANLoadableRenderer::getDepth(int xs, int ys) const { return renderer->getDepth(xs, ys); }

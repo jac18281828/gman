@@ -42,10 +42,10 @@
 #include "gmanraybbox.h"
 #include "gmanrayoccluder.h"
 #include "gmanrayprimitive.h"
+#include "gmanreal.h"
 #include "gmanrenderprogress.h"
 #include "gmanshading.h"
 #include "gmanworld.h"
-#include "ri.h"
 
 namespace {
 
@@ -60,7 +60,7 @@ constexpr std::size_t kDefaultElementDivisions = 8;
 // world, divided by kDefaultElementDivisions; 0 with no such primitive. The
 // side only sizes a default of about eight elements, which a box one float
 // step loose changes by a rounding error.
-RtFloat defaultElementSize(GMANWorld const& world) {
+gman::Real defaultElementSize(GMANWorld const& world) {
   auto any = false;
   auto boxMin = GMANPoint();
   auto boxMax = GMANPoint();
@@ -86,15 +86,15 @@ RtFloat defaultElementSize(GMANWorld const& world) {
   const auto dy = boxMax.getY() - boxMin.getY();
   const auto dz = boxMax.getZ() - boxMin.getZ();
   const auto largest = GMANMax(dx, dy, dz);
-  return largest / (RtFloat)kDefaultElementDivisions;
+  return largest / (gman::Real)kDefaultElementDivisions;
 }
 
 // options' element size when set, defaultElementSize(world) otherwise --
 // 0 either from an empty world or one whose every primitive has an
 // infinite bbox.
-RtFloat resolveElementSize(GMANWorld const& world, GMANOptions const& options) {
+gman::Real resolveElementSize(GMANWorld const& world, GMANOptions const& options) {
   const auto configured = options.getRadiosityElementSize();
-  return configured > (RtFloat)0 ? configured : defaultElementSize(world);
+  return configured > (gman::Real)0 ? configured : defaultElementSize(world);
 }
 
 // The SurfacePoint the ray tracer would shade at the element's receiver:
@@ -162,7 +162,7 @@ class SetupProgress {
 public:
   explicit SetupProgress(bool enabled) : enabled(enabled) {}
 
-  void meshing(RtFloat elementSize) {
+  void meshing(gman::Real elementSize) {
     if (!enabled) {
       return;
     }
@@ -197,7 +197,7 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
   ready = false;
 
   const auto elementSize = resolveElementSize(world, options);
-  if (elementSize <= (RtFloat)0) {
+  if (elementSize <= (gman::Real)0) {
     return;
   }
 
@@ -245,7 +245,7 @@ GMANColor GMANRadiosityPass::irradiance(GMANHit const& hit, GMANVector const& I)
   // The side is judged against the surface's normal at the hit: a diced
   // facet's chord normal can fall on the other side of I at a silhouette.
   const auto facing = hit.normal.dot(I);
-  const auto side = facing <= (RtFloat)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
+  const auto side = facing <= (gman::Real)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
 
   auto sum = GMANColor();
   for (auto corner = std::size_t{0}; corner < location.corners.size(); ++corner) {

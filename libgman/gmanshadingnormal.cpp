@@ -28,7 +28,6 @@
 #include "gmanreal.h"
 #include "gmanshadingnormal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -36,7 +35,7 @@ namespace {
 
 constexpr double kParallelNormals = 1.0 - 1.0e-6;
 constexpr double kMinReflectionElevation = 0.01;
-constexpr RtFloat kLiftFadeCosine = static_cast<RtFloat>(0.1);
+constexpr Real kLiftFadeCosine = static_cast<Real>(0.1);
 
 struct UnitVector {
   double x;
@@ -62,13 +61,13 @@ double dotOf(UnitVector const& a, GMANVector const& b) {
 
 double dotOf(UnitVector const& a, UnitVector const& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-RtFloat blended(RtFloat from, RtFloat to, WideReal weight) {
-  return static_cast<RtFloat>(from + weight * (static_cast<WideReal>(to) - from));
+Real blended(Real from, Real to, WideReal weight) {
+  return static_cast<Real>(from + weight * (static_cast<WideReal>(to) - from));
 }
 
 } // namespace
 
-RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w) {
+Real bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNormal, GMANVector const& w) {
   const auto base = unitOf(baseNormal);
   const auto shading = unitOf(shadingNormal);
   if (!base.valid || !shading.valid) {
@@ -97,7 +96,7 @@ RtFloat bumpShadowing(GMANVector const& baseNormal, GMANVector const& shadingNor
   if (g >= 1.0) {
     return 1.0f;
   }
-  return static_cast<RtFloat>(-g * g * g + g * g + g);
+  return static_cast<Real>(-g * g * g + g * g + g);
 }
 
 GMANPoint smoothShadowOrigin(GMANPoint const& P, GMANPoint const& smoothOrigin, GMANVector const& Ng,
@@ -155,9 +154,9 @@ GMANVector ensureValidReflection(GMANVector const& Ng, GMANVector const& wo, GMA
 
   const auto alongAcross = shadingSide * std::sin(validBend);
   const auto alongUp = shadingSide * std::cos(validBend);
-  return GMANVector(static_cast<RtFloat>(alongAcross * across.x + alongUp * up.x),
-                    static_cast<RtFloat>(alongAcross * across.y + alongUp * up.y),
-                    static_cast<RtFloat>(alongAcross * across.z + alongUp * up.z));
+  return GMANVector(static_cast<Real>(alongAcross * across.x + alongUp * up.x),
+                    static_cast<Real>(alongAcross * across.y + alongUp * up.y),
+                    static_cast<Real>(alongAcross * across.z + alongUp * up.z));
 }
 
 } // namespace gman

@@ -35,6 +35,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -48,7 +49,7 @@ namespace {
 // cross-product sum and a division carries absolute error near 1e-7; this
 // sits an order above that noise and far below any turn or offset a real
 // polygon intends.
-const RtFloat kDegeneracyTolerance = (RtFloat)1.0e-6;
+const gman::Real kDegeneracyTolerance = (gman::Real)1.0e-6;
 
 std::string_view storageClassName(GMANTokenEntry::TokenClass storage) {
   switch (storage) {
@@ -70,7 +71,7 @@ std::string_view storageClassName(GMANTokenEntry::TokenClass storage) {
 
 namespace gman {
 
-RtFloat boundingBoxExtent(std::vector<GMANPoint> const& ring) {
+Real boundingBoxExtent(std::vector<GMANPoint> const& ring) {
   auto minX = ring[0].getX();
   auto maxX = minX;
   auto minY = ring[0].getY();
@@ -118,7 +119,7 @@ bool isDegeneratePolygon(std::vector<GMANPoint> const& ring) {
     return true;
   }
   const auto extent = boundingBoxExtent(ring);
-  if (extent == (RtFloat)0.0) {
+  if (extent == (Real)0.0) {
     return true; // every vertex identical: degenerate by definition
   }
   auto normal = newellNormal(ring);
@@ -130,13 +131,12 @@ GMANDictionary& standardDictionary() {
   return d;
 }
 
-std::vector<std::pair<RtFloat, RtFloat>> polygonTexCoords(GMANParameterList const& pl, RtFloat const* p,
-                                                          std::size_t count) {
+std::vector<std::pair<Real, Real>> polygonTexCoords(GMANParameterList const& pl, Real const* p, std::size_t count) {
   auto* sArr = gman::floatArray(pl, RI_S);
   auto* tArr = gman::floatArray(pl, RI_T);
   auto* stArr = gman::floatArray(pl, RI_ST);
 
-  auto coords = std::vector<std::pair<RtFloat, RtFloat>>(count);
+  auto coords = std::vector<std::pair<Real, Real>>(count);
   for (auto i = std::size_t{0}; i < count; i++) {
     auto s = p[3 * i];
     auto t = p[3 * i + 1];

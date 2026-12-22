@@ -28,17 +28,17 @@
 #include <vector>
 
 #include "gman/export.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 class GMAN_EXPORT GMANColorSamples {
 private:
   int number;
-  std::vector<RtFloat> nRGB;
-  std::vector<RtFloat> RGBn;
+  std::vector<gman::Real> nRGB;
+  std::vector<gman::Real> RGBn;
 
 public:
   GMANColorSamples();
-  GMANColorSamples(int n, RtFloat* ncolor, RtFloat* colorn);
+  GMANColorSamples(int n, gman::Real* ncolor, gman::Real* colorn);
 
   int getNumber() const { return number; }
 };

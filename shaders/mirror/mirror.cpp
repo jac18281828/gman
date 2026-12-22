@@ -26,6 +26,7 @@
 #include "gmancolor.h"
 #include "gmanloadable.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
@@ -58,7 +59,7 @@ public:
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override;
 
 private:
-  RtFloat const kr;
+  gman::Real const kr;
 };
 
 GMANColor mirror::computeCi(GMANSurfaceEnv const& se) const {

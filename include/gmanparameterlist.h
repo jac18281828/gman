@@ -35,6 +35,7 @@
 
 #include "gman/export.h"
 #include "gmandictionary.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 class GMAN_EXPORT GMANParameterList {
@@ -45,13 +46,13 @@ private:
     std::string name;
     GMANTokenEntry::TokenClass storage;
     int count;
-    std::variant<std::unique_ptr<RtFloat[]>, std::unique_ptr<int[]>, std::unique_ptr<std::string[]>> data;
+    std::variant<std::unique_ptr<gman::Real[]>, std::unique_ptr<int[]>, std::unique_ptr<std::string[]>> data;
   };
 
   // Shared by every copy of this list; the last one to go frees the block.
   std::shared_ptr<std::vector<Entry>> entries;
 
-  void copy_float(int number, RtFloat* source, RtFloat* dest);
+  void copy_float(int number, RtFloat* source, gman::Real* dest);
   void copy_integer(int number, int* source, int* dest);
   void copy_string(int number, char** source, std::string* dest);
 
@@ -95,7 +96,7 @@ public:
   // inline declaration removed: "float ior" answers to "ior". The span is as
   // long as the parameter's allocated element count and stays valid while
   // this list or any copy of it lives.
-  std::span<RtFloat const> floats(std::string_view name) const;
+  std::span<gman::Real const> floats(std::string_view name) const;
   std::span<int const> integers(std::string_view name) const;
   std::span<std::string const> strings(std::string_view name) const;
 

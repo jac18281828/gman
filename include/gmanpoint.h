@@ -39,7 +39,7 @@ template <typename T> class GMAN_EXPORT HPoint;
 
 } // namespace gman
 
-using GMANHPoint = gman::HPoint<RtFloat>;
+using GMANHPoint = gman::HPoint<gman::Real>;
 
 namespace gman {
 
@@ -114,7 +114,7 @@ public:
 
 } // namespace gman
 
-using GMANPoint = gman::Point<RtFloat>;
+using GMANPoint = gman::Point<gman::Real>;
 
 extern template class gman::Point<RtFloat>;
 extern template class gman::Point<gman::PartnerReal>;

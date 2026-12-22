@@ -66,7 +66,7 @@ public:
 
 } // namespace gman
 
-using GMANNormal = gman::Normal<RtFloat>;
+using GMANNormal = gman::Normal<gman::Real>;
 
 extern template class gman::Normal<RtFloat>;
 extern template class gman::Normal<gman::PartnerReal>;

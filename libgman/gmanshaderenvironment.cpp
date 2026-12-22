@@ -40,6 +40,7 @@
 #include "gmannoise.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshadingnormal.h"
@@ -57,7 +58,7 @@ enum class Space { camera, world, object, shader };
 
 // The bits of v as a single-precision value: the exact coordinate that keys
 // the sample pattern of a dome light estimate.
-std::uint32_t coordinateBits(RtFloat v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
+std::uint32_t coordinateBits(gman::Real v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
 
 // One generator for every GMANSurfaceEnv, matching real SL's noise()
 // being a pure function of its argument, not of shader instance. A fresh
@@ -228,25 +229,25 @@ typename Kind::Value convert(GMANSurfaceEnv const& env, std::string_view functio
 
 } // namespace
 
-RtFloat GMANSurfaceEnv::noise(RtFloat v) const { return noiseGenerator().noise(v); }
+gman::Real GMANSurfaceEnv::noise(gman::Real v) const { return noiseGenerator().noise(v); }
 
-RtFloat GMANSurfaceEnv::noise(RtFloat u_, RtFloat v_) const { return noiseGenerator().noise(u_, v_); }
+gman::Real GMANSurfaceEnv::noise(gman::Real u_, gman::Real v_) const { return noiseGenerator().noise(u_, v_); }
 
-RtFloat GMANSurfaceEnv::noise(const GMANPoint& p) const { return noiseGenerator().noise(p); }
+gman::Real GMANSurfaceEnv::noise(const GMANPoint& p) const { return noiseGenerator().noise(p); }
 
-RtFloat GMANSurfaceEnv::noise(const GMANPoint& p, RtFloat t_) const { return noiseGenerator().noise(p, t_); }
+gman::Real GMANSurfaceEnv::noise(const GMANPoint& p, gman::Real t_) const { return noiseGenerator().noise(p, t_); }
 
-RtFloat GMANSurfaceEnv::pnoise(RtFloat v, RtFloat pv) const { return noiseGenerator().periodic(v, pv); }
+gman::Real GMANSurfaceEnv::pnoise(gman::Real v, gman::Real pv) const { return noiseGenerator().periodic(v, pv); }
 
-RtFloat GMANSurfaceEnv::pnoise(const GMANPoint& p, const GMANPoint& pp) const {
+gman::Real GMANSurfaceEnv::pnoise(const GMANPoint& p, const GMANPoint& pp) const {
   return noiseGenerator().periodic(p, pp);
 }
 
-RtFloat GMANSurfaceEnv::cellnoise(RtFloat v) const { return noiseGenerator().cellnoise(v); }
+gman::Real GMANSurfaceEnv::cellnoise(gman::Real v) const { return noiseGenerator().cellnoise(v); }
 
-RtFloat GMANSurfaceEnv::cellnoise(const GMANPoint& p) const { return noiseGenerator().cellnoise(p); }
+gman::Real GMANSurfaceEnv::cellnoise(const GMANPoint& p) const { return noiseGenerator().cellnoise(p); }
 
-GMANColor GMANSurfaceEnv::texture(gman::Texture const& map, RtFloat s, RtFloat t) const {
+GMANColor GMANSurfaceEnv::texture(gman::Texture const& map, gman::Real s, gman::Real t) const {
   return map.sample(s, t, map.swrap, map.twrap);
 }
 
@@ -271,7 +272,7 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
     const auto transmission = occluder->transmission(dome, P, towardDome, Ng, RI_INFINITY, surfaceMagnitude);
     visible = visible + transmission * gman::bumpShadowing(N, *nn, towardDome);
   }
-  return cl * (visible / static_cast<RtFloat>(count));
+  return cl * (visible / static_cast<gman::Real>(count));
 }
 
 GMANColor GMANSurfaceEnv::trace(GMANVector const& R) const {
@@ -324,12 +325,12 @@ GMANColor GMANSurfaceEnv::environment(gman::Texture const& map, GMANVector const
     return gman::kBlack;
   }
 
-  auto lat = (RtFloat)std::asin(unit->getZ());
-  auto lon = (RtFloat)std::atan2(unit->getY(), unit->getX());
+  auto lat = (gman::Real)std::asin(unit->getZ());
+  auto lon = (gman::Real)std::atan2(unit->getY(), unit->getX());
   if (lon < 0) {
-    lon += RtFloat(2.0) * std::numbers::pi_v<RtFloat>;
+    lon += gman::Real(2.0) * std::numbers::pi_v<gman::Real>;
   }
-  auto s = lon / (RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
-  auto t = (std::numbers::pi_v<RtFloat> / RtFloat(2.0) - lat) / std::numbers::pi_v<RtFloat>;
+  auto s = lon / (gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
+  auto t = (std::numbers::pi_v<gman::Real> / gman::Real(2.0) - lat) / std::numbers::pi_v<gman::Real>;
   return texture(map, s, t);
 }

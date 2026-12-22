@@ -30,8 +30,8 @@
 #include "gmandictionary.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
+#include "gmanreal.h"
 #include "gmanviewingsystem.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -42,7 +42,7 @@ namespace gman {
 // renderer's own viewing system does.
 struct ViewingSystemInputs {
   std::string projectionName;
-  RtFloat fov;
+  Real fov;
   bool fovDefaulted; // fov absent or explicitly 0: substituted with 90
   GMANOptions::ScreenWindowStruct screenWindow;
   GMANOptions::ClippingStruct clipping;

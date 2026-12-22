@@ -33,7 +33,7 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanpoint.h"
 #include "gmanrayprimitive.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 /*
  * The path tracer's multiple-importance-sampling weight computation and
@@ -64,16 +64,16 @@ std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::
 // emitter at p equals the probability with which next-event estimation chooses
 // that emitter when it draws from p, under the same scope and excluding the
 // same primitive.
-RtFloat lightChoiceWeights(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
-                           GMANPoint const& p, GMANRayPrimitive const* primitive, std::vector<RtFloat>& lightWeight);
+Real lightChoiceWeights(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope, GMANPoint const& p,
+                        GMANRayPrimitive const* primitive, std::vector<Real>& lightWeight);
 
 // The probability of choosing emitters[index] at p under scope, excluding
 // primitive: its weight divided by the sum of lightChoiceWeights, and 0 when
 // that sum is not positive. lightWeight is the caller's buffer, sized to
 // emitters.size(); its contents are overwritten.
-RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
-                               GMANPoint const& p, GMANRayPrimitive const* primitive, std::size_t index,
-                               std::vector<RtFloat>& lightWeight);
+Real lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vector<bool> const& scope,
+                            GMANPoint const& p, GMANRayPrimitive const* primitive, std::size_t index,
+                            std::vector<Real>& lightWeight);
 
 // The weight of next-event estimation toward a chosen light: 1 for a delta
 // light at any vertex, since no BSDF-sampled ray hits a delta light and no
@@ -82,7 +82,7 @@ RtFloat lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::
 // density of the light (pLight, pChoice(j) times EmitterSample::pdf of the
 // draw) and the density of the departing BSDF toward the same direction
 // (pBsdf).
-RtFloat nextEventWeight(bool lightIsDelta, bool misEnabled, RtFloat pLight, RtFloat pBsdf);
+Real nextEventWeight(bool lightIsDelta, bool misEnabled, Real pLight, Real pBsdf);
 
 // The weight of an emitter hit: 1 whenever no BSDF draw produced the
 // arriving ray, or the most recent one was a delta lobe. That is the one case
@@ -93,7 +93,7 @@ RtFloat nextEventWeight(bool lightIsDelta, bool misEnabled, RtFloat pLight, RtFl
 // density that next-event estimation would have used for this same emitter
 // from that same vertex (pLight). It is 0, not 1, when misEnabled is false,
 // since light-only sampling gives this case no weight.
-RtFloat emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, RtFloat pBsdf, RtFloat pLight);
+Real emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, Real pBsdf, Real pLight);
 
 // The eligibility of an emitter hit, tracked across delta draws since the
 // most recent non-delta departure: eligible (no departure yet, or a delta
@@ -129,8 +129,7 @@ EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, b
 // same direction (pLight), or 0 when misEnabled is false. With multiple
 // importance sampling enabled, this weight and the weight of next-event
 // estimation sum to 1.
-RtFloat escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, RtFloat pBsdf,
-                     RtFloat pLight);
+Real escapeWeight(EmitterHitEligibility eligibility, bool hasScattered, bool misEnabled, Real pBsdf, Real pLight);
 
 // The running mean and sum of squared deviations, in double, of the six
 // channels one slot's pilot paths estimate: the radiance's red, green and blue,
@@ -159,7 +158,7 @@ void addPath(SlotStatistics& stats, GMANColor const& L, GMANColor const& alphaHa
 // non-finite variance and a tolerance that is not positive (zero, negative
 // or NaN) give maxPaths. minPaths <= maxPaths is the caller's
 // precondition.
-std::uint32_t requiredPaths(SlotStatistics const& pilot, RtFloat tolerance, std::uint32_t minPaths,
+std::uint32_t requiredPaths(SlotStatistics const& pilot, Real tolerance, std::uint32_t minPaths,
                             std::uint32_t maxPaths);
 
 } // namespace gman

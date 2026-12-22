@@ -39,6 +39,7 @@
 #include "gmaninlineparse.h"
 #include "gmanlog.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -127,8 +128,8 @@ GMANParameterList::GMANParameterList(GMANDictionary& di, int n, RtToken* tk, RtP
                        [&](int* dest) { copy_integer(size, (int*)dt[i], dest); });
       break;
     default:
-      appendEntry<RtFloat>(*block, tid, std::move(name), storage, token, static_cast<std::size_t>(size),
-                           [&](RtFloat* dest) { copy_float(size, (RtFloat*)dt[i], dest); });
+      appendEntry<gman::Real>(*block, tid, std::move(name), storage, token, static_cast<std::size_t>(size),
+                              [&](gman::Real* dest) { copy_float(size, (RtFloat*)dt[i], dest); });
       break;
     }
   }
@@ -170,7 +171,9 @@ template <typename T> std::span<T const> GMANParameterList::valuesOf(std::string
   return {};
 }
 
-std::span<RtFloat const> GMANParameterList::floats(std::string_view name) const { return valuesOf<RtFloat>(name); }
+std::span<gman::Real const> GMANParameterList::floats(std::string_view name) const {
+  return valuesOf<gman::Real>(name);
+}
 
 std::span<int const> GMANParameterList::integers(std::string_view name) const { return valuesOf<int>(name); }
 
@@ -190,7 +193,7 @@ std::optional<GMANTokenEntry::TokenClass> GMANParameterList::storageClass(std::s
   return std::nullopt;
 }
 
-void GMANParameterList::copy_float(int n, RtFloat* source, RtFloat* dest) {
+void GMANParameterList::copy_float(int n, RtFloat* source, gman::Real* dest) {
   for (int i = 0; i < n; i++)
     dest[i] = source[i];
 }

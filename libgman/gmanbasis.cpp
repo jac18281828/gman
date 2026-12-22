@@ -27,6 +27,7 @@
 
 #include "gmanbasis.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
@@ -66,7 +67,7 @@ GMANBasis::~GMANBasis() = default;
 /*----------------------------------------------------------
  * Bicubic Patch tools
  */
-GMANPoint GMANBasis::bicubic(RtFloat u, RtFloat v, RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubic(gman::Real u, gman::Real v, gman::Real const* pts) const {
   GMANVector4 q[4];
   auto pa = GMANVector4(u * u * u, u * u, u, 1.0);
   auto pb = GMANVector4(v * v * v, v * v, v, 1.0);
@@ -84,7 +85,7 @@ GMANPoint GMANBasis::bicubic(RtFloat u, RtFloat v, RtFloat const* pts) const {
   return (GMANVector)res;
 }
 
-GMANPoint GMANBasis::bicubicZ(RtFloat u, RtFloat v, RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicZ(gman::Real u, gman::Real v, gman::Real const* pts) const {
   GMANVector4 q[4];
   auto pa = GMANVector4(u * u * u, u * u, u, 1.0);
   auto pb = GMANVector4(v * v * v, v * v, v, 1.0);
@@ -102,7 +103,7 @@ GMANPoint GMANBasis::bicubicZ(RtFloat u, RtFloat v, RtFloat const* pts) const {
   return res;
 }
 
-GMANPoint GMANBasis::bicubicW(RtFloat u, RtFloat v, RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicW(gman::Real u, gman::Real v, gman::Real const* pts) const {
   GMANVector4 q[4];
   auto pa = GMANVector4(u * u * u, u * u, u, 1.0);
   auto pb = GMANVector4(v * v * v, v * v, v, 1.0);
@@ -140,8 +141,8 @@ int GMANBasis::offset(int astart, int bstart, int a, int b, int nu, int nv, int 
   return pntSize * (i + nu * j);
 }
 
-GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap,
-                                 RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicMesh(gman::Real u, gman::Real v, int nu, bool uwrap, int nv, bool vwrap,
+                                 gman::Real const* pts) const {
   // number of patchs in u and v direction
   int nbupatch, nbvpatch;
   if (uwrap == true) {
@@ -209,7 +210,7 @@ GMANPoint GMANBasis::bicubicMesh(RtFloat u, RtFloat v, int nu, bool uwrap, int n
   return res;
 }
 
-GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicMeshZ(gman::Real u, gman::Real v, int nu, int nv, gman::Real const* pts) const {
   // number of patchs in u and v direction
   auto nbupatch = 1 + (nu - 4) / uStep;
   auto nbvpatch = 1 + (nv - 4) / vStep;
@@ -229,8 +230,8 @@ GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat 
   pa = pa * uBasis;
   pb = pb * vBasis;
 
-  auto scu = static_cast<RtFloat>(1.0 / (nu - 1));
-  auto scv = static_cast<RtFloat>(1.0 / (nv - 1));
+  auto scu = static_cast<gman::Real>(1.0 / (nu - 1));
+  auto scv = static_cast<gman::Real>(1.0 / (nv - 1));
 
   int ofst;
   for (auto i = 0; i < 4; i++) {
@@ -252,8 +253,8 @@ GMANPoint GMANBasis::bicubicMeshZ(RtFloat u, RtFloat v, int nu, int nv, RtFloat 
   return res;
 }
 
-GMANPoint GMANBasis::bicubicMeshW(RtFloat u, RtFloat v, int nu, bool uwrap, int nv, bool vwrap,
-                                  RtFloat const* pts) const {
+GMANPoint GMANBasis::bicubicMeshW(gman::Real u, gman::Real v, int nu, bool uwrap, int nv, bool vwrap,
+                                  gman::Real const* pts) const {
   // number of patchs in u and v direction
   int nbupatch, nbvpatch;
   if (uwrap == true) {

@@ -34,7 +34,7 @@
 #include "gman/export.h"
 #include "gmanbbox.h"
 #include "gmanowned.h"
-#include "ri.h"
+#include "gmanreal.h"
 
 /*
  * RenderMan API GMANPrimitive
@@ -53,7 +53,7 @@ public:
 
   // The largest absolute coordinate of the exact bound given at construction,
   // 0 when the primitive is unbounded: the scale its float error grows with.
-  RtFloat getMagnitude() const;
+  gman::Real getMagnitude() const;
 
   // A copy of this primitive, of its own dynamic type. The copy owns what the
   // primitive owns and shares only what is immutable: the surface shader, the
@@ -73,5 +73,5 @@ protected:
 
 private:
   const GMANBBox bbox;
-  const RtFloat magnitude;
+  const gman::Real magnitude;
 };

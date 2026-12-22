@@ -140,7 +140,7 @@ std::optional<boxmath::ProjectedBox<R, Proj>> boundsOf(R&& range, Proj proj = {}
 
 } // namespace gman
 
-using GMANBBox = gman::BBox<RtFloat>;
+using GMANBBox = gman::BBox<gman::Real>;
 
 extern template class gman::BBox<RtFloat>;
 extern template class gman::BBox<gman::PartnerReal>;

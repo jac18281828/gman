@@ -148,7 +148,7 @@ std::vector<std::size_t> nodeGroupRoots(GMANRadiosityMesh const& mesh, double la
 // Per node side, the A_i-weighted mean indirect over every element
 // touching the node's group, summed in element order.
 std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vector<std::size_t> const& roots,
-                                         std::vector<RtFloat> const& areas, std::vector<GMANColor> const& indirect) {
+                                         std::vector<gman::Real> const& areas, std::vector<GMANColor> const& indirect) {
   const auto nodeCount = mesh.getNodeCount();
   auto groupElements = std::vector<std::vector<std::size_t>>(nodeCount);
   for (auto element = std::size_t{0}; element < mesh.getElementCount(); ++element) {
@@ -176,7 +176,7 @@ std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vec
       }
       if (weight > 0) {
         means[2 * node + side] =
-            GMANColor((RtFloat)(sum[0] / weight), (RtFloat)(sum[1] / weight), (RtFloat)(sum[2] / weight));
+            GMANColor((gman::Real)(sum[0] / weight), (gman::Real)(sum[1] / weight), (gman::Real)(sum[2] / weight));
       }
     }
   }
@@ -186,7 +186,7 @@ std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vec
 // B = rho * H_d as the starting unshot radiosity of every side, and the
 // scene's total direct power, sum max-channel(rho H_d) A_i.
 double initializeUnshot(std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& direct,
-                        std::vector<RtFloat> const& areas, std::vector<GMANColor>& unshot) {
+                        std::vector<gman::Real> const& areas, std::vector<GMANColor>& unshot) {
   auto directPower = double{0};
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
     unshot[side] = reflectance[side / 2] * direct[side];
@@ -203,7 +203,7 @@ struct RadiosityShooterPick {
   double totalUnshotPower = 0;
 };
 
-RadiosityShooterPick pickShooterSide(std::vector<GMANColor> const& unshot, std::vector<RtFloat> const& areas) {
+RadiosityShooterPick pickShooterSide(std::vector<GMANColor> const& unshot, std::vector<gman::Real> const& areas) {
   auto pick = RadiosityShooterPick();
   auto largest = double{-1};
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
@@ -374,7 +374,7 @@ public:
   }
 
   void fired(std::size_t number, RadiosityShooterPick const& pick, GMANColor const& shot,
-             std::vector<RtFloat> const& areas, gman::WideReal directPower) const {
+             std::vector<gman::Real> const& areas, gman::WideReal directPower) const {
     if (!enabled) {
       return;
     }
@@ -434,7 +434,7 @@ RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t e
   return receiver;
 }
 
-RtFloat radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element, std::size_t samples) {
+Real radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element, std::size_t samples) {
   const auto root = sampleRoot(samples);
   if (isPolygon(mesh.getElementPrimitive(element))) {
     return mesh.getElement(element).area;
@@ -448,10 +448,10 @@ RtFloat radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element,
       }
     }
   }
-  return (RtFloat)(sum / (double)samples);
+  return (Real)(sum / (double)samples);
 }
 
-std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh, std::size_t element, RtFloat area,
+std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh, std::size_t element, Real area,
                                                    std::size_t samples) {
   const auto root = sampleRoot(samples);
   auto placed = std::vector<RadiositySample>();
@@ -474,7 +474,7 @@ std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh
     return {{receiver.P, receiver.N, area}};
   }
   for (auto k = std::size_t{0}; k < placed.size(); ++k) {
-    placed[k].weight = (RtFloat)((double)area * densities[k] / total);
+    placed[k].weight = (Real)((double)area * densities[k] / total);
   }
   return placed;
 }
@@ -531,9 +531,9 @@ bool sampleFormFactorContribution(GMANRayOccluder const& occluder, gman::Radiosi
   const auto clearance =
       std::fmax(kShooterClearance * distance, kClearanceFloor * std::fmax(receiverScale, sampleScale));
   const auto light = GMANLight(GMAN_LIGHT_POINT, gman::kWhite, sample.P, GMANVector());
-  const auto direction = GMANVector((RtFloat)dx, (RtFloat)dy, (RtFloat)dz);
+  const auto direction = GMANVector((gman::Real)dx, (gman::Real)dy, (gman::Real)dz);
   const auto transmission =
-      occluder.transmission(light, receiver.P, direction, receiver.N, (RtFloat)std::fmax(distance - clearance, 0.0),
+      occluder.transmission(light, receiver.P, direction, receiver.N, (gman::Real)std::fmax(distance - clearance, 0.0),
                             receiver.surfaceMagnitude);
 
   const auto weight = double{sample.weight};
@@ -565,8 +565,8 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
     sums[contribution.arrival][2] += contribution.blue;
   }
 
-  return {GMANColor((RtFloat)sums[0][0], (RtFloat)sums[0][1], (RtFloat)sums[0][2]),
-          GMANColor((RtFloat)sums[1][0], (RtFloat)sums[1][1], (RtFloat)sums[1][2])};
+  return {GMANColor((Real)sums[0][0], (Real)sums[0][1], (Real)sums[0][2]),
+          GMANColor((Real)sums[1][0], (Real)sums[1][1], (Real)sums[1][2])};
 }
 
 } // namespace gman

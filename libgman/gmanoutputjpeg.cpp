@@ -39,6 +39,7 @@ extern "C" {
 #include "gmanlog.h"
 #include "gmanoutput.h"
 #include "gmanoutputjpeg.h"
+#include "gmanreal.h"
 #include "ri.h"
 
 namespace gman {
@@ -78,7 +79,7 @@ OutputJPEG::OutputJPEG(char const* path, int width, int height)
 OutputJPEG::~OutputJPEG() = default;
 
 void OutputJPEG::writeImage(GMANOutput::DisplayMode mode, std::vector<std::uint16_t> const& samples,
-                            int /*bitsPerSample*/, RtFloat /*gamma*/) {
+                            int /*bitsPerSample*/, Real /*gamma*/) {
   // Coverage alone is one grey component and colour is three. JPEG has no
   // alpha channel, so colour with coverage writes the colour and names the
   // loss rather than fail a render over a lossy visual proxy.

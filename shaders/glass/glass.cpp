@@ -29,6 +29,7 @@
 #include "gmanloadable.h"
 #include "gmanmath.h"
 #include "gmanparameterlist.h"
+#include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshaderparams.h"
@@ -76,9 +77,9 @@
  */
 namespace gmanshader {
 
-constexpr RtFloat kDefaultEta = 1.5f;
-constexpr RtFloat kMinEta = 0.01f;
-constexpr RtFloat kMaxEta = 100.0f;
+constexpr gman::Real kDefaultEta = 1.5f;
+constexpr gman::Real kMinEta = 0.01f;
+constexpr gman::Real kMaxEta = 100.0f;
 
 class glass : public GMANSurfaceShader {
 public:
@@ -89,21 +90,21 @@ public:
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override;
 
 private:
-  RtFloat const indexOfRefraction;
-  RtFloat const reflectScale;
-  RtFloat const transmitScale;
+  gman::Real const indexOfRefraction;
+  gman::Real const reflectScale;
+  gman::Real const transmitScale;
 };
 
 namespace {
 
-RtFloat sanitizedEta(RtFloat eta) {
+gman::Real sanitizedEta(gman::Real eta) {
   if (!(std::isfinite(eta) && eta > 0.0f)) {
     return kDefaultEta;
   }
   return GMANClamp(eta, kMinEta, kMaxEta);
 }
 
-RtFloat sanitizedScale(RtFloat scale) { return GMANClamp(scale, 0.0f, 1.0f); }
+gman::Real sanitizedScale(gman::Real scale) { return GMANClamp(scale, 0.0f, 1.0f); }
 
 } // namespace
 
@@ -118,13 +119,13 @@ GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
   const auto nf = se.faceforward(n, se.I, se.Ng);
 
   const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  const auto eta = (ng.dot(se.I) < (RtFloat)0.0) ? ((RtFloat)1.0 / indexOfRefraction) : indexOfRefraction;
+  const auto eta = (ng.dot(se.I) < (gman::Real)0.0) ? ((gman::Real)1.0 / indexOfRefraction) : indexOfRefraction;
 
   const auto rr = se.reflect(se.I, nf);
   const auto rt = se.refract(se.I, nf, eta);
 
-  auto kr = RtFloat{0.0};
-  auto kt = RtFloat{0.0};
+  auto kr = gman::Real{0.0};
+  auto kt = gman::Real{0.0};
   se.fresnel(se.I, nf, eta, kr, kt);
   kr *= reflectScale;
   kt *= transmitScale;
@@ -151,7 +152,7 @@ GMANColor glass::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 gman::BSDF glass::bsdf(GMANSurfaceEnv const& se) const {
   const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  auto builder = gman::BSDFBuilder(n.dot(ng) < RtFloat{0} ? -n : n);
+  auto builder = gman::BSDFBuilder(n.dot(ng) < gman::Real{0} ? -n : n);
   builder.addDielectric(GMANColor(reflectScale, reflectScale, reflectScale),
                         GMANColor(transmitScale, transmitScale, transmitScale), indexOfRefraction);
   return builder.build();

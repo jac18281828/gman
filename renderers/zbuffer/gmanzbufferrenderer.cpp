@@ -53,6 +53,7 @@
 #include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanrasterprimitivefactory.h"
+#include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanrenderprogress.h"
 #include "gmansamplebuffer.h"
@@ -113,22 +114,23 @@ gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactor
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSNuPatch(
-    int nu, int uorder, RtFloat uknot[], RtFloat umin, RtFloat umax, int nv, int vorder, RtFloat vknot[], RtFloat vmin,
-    RtFloat vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
+    int nu, int uorder, gman::Real uknot[], gman::Real umin, gman::Real umax, int nv, int vorder, gman::Real vknot[],
+    gman::Real vmin, gman::Real vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
+    GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSNuPatch(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, pl, opt,
                                                   attr, t);
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSSphere(
-    RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
+    gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSSphere(radius, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive>
-GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCone(RtFloat height, RtFloat radius, RtFloat tmax,
+GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
                                                                   GMANParameterList pl, GMANOptions const& opt,
                                                                   GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
@@ -136,28 +138,28 @@ GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCone(RtFloat height
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCylinder(
-    RtFloat radius, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
+    gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSCylinder(radius, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSHyperboloid(
-    RtPoint point1, RtPoint point2, RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
+    RtPoint point1, RtPoint point2, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSHyperboloid(point1, point2, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSParaboloid(
-    RtFloat rmax, RtFloat zmin, RtFloat zmax, RtFloat tmax, GMANParameterList pl, GMANOptions const& opt,
+    gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSParaboloid(rmax, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive>
-GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSDisk(RtFloat height, RtFloat radius, RtFloat tmax,
+GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
                                                                   GMANParameterList pl, GMANOptions const& opt,
                                                                   GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
@@ -165,7 +167,7 @@ GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSDisk(RtFloat height
 }
 
 gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSTorus(
-    RtFloat majrad, RtFloat minrad, RtFloat phimin, RtFloat phimax, RtFloat tmax, GMANParameterList pl,
+    gman::Real majrad, gman::Real minrad, gman::Real phimin, gman::Real phimax, gman::Real tmax, GMANParameterList pl,
     GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
   countIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSTorus(majrad, minrad, phimin, phimax, tmax, pl, opt, attr, t);
@@ -234,8 +236,8 @@ struct ScreenPolygon {
 
 struct ScanInfo // a scan line intersection
 {
-  RtFloat x;       //  x coord
-  RtFloat z;       //  pseudo-depth
+  gman::Real x;    //  x coord
+  gman::Real z;    //  pseudo-depth
   GMANColor color; //  color
   GMANAlpha alpha; //  alpha
 };
@@ -253,7 +255,7 @@ struct EdgeInfo {
 // Per-channel (end - start) / dist: the step scanEdge and drawEdgeList add
 // to a running color or alpha value once per scanline or pixel across a
 // span.
-template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start, RtFloat dist) {
+template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start, gman::Real dist) {
   const auto d = (GMANColorSample)dist;
   return ColorT((end.getRed() - start.getRed()) / d, (end.getGreen() - start.getGreen()) / d,
                 (end.getBlue() - start.getBlue()) / d);
@@ -294,7 +296,7 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
   // itself is a separate concern, already handled per pixel further down
   // (scanEdge/drawEdgeList's own bounds checks) once the position
   // below has been translated into this buffer's local grid.
-  const auto rasterMargin = static_cast<RtFloat>(std::max(grid.fullResX, grid.fullResY));
+  const auto rasterMargin = static_cast<gman::Real>(std::max(grid.fullResX, grid.fullResY));
 
   for (auto i = 0; i < numVerts; i++) {
 
@@ -369,7 +371,7 @@ void scanEdge(ScreenVertex const& sv, ScreenVertex const& ev, int firstRow, int 
   auto ia = sv.alpha;
 
   // determine inverse slopes
-  const auto y_dist = (RtFloat)(ev.row - sv.row);
+  const auto y_dist = (gman::Real)(ev.row - sv.row);
 
   const auto dx = (ev.posn.getX() - ix) / y_dist;
   const auto dz = (ev.posn.getZ() - iz) / y_dist;
@@ -762,6 +764,6 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
 // return its primitive factory
 GMANPrimitiveFactory* GMANZBufferRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }
 
-void GMANZBufferRenderer::setZBuffer(int x, int y, RtFloat val) { zbuffer[y * width + x] = val; }
+void GMANZBufferRenderer::setZBuffer(int x, int y, gman::Real val) { zbuffer[y * width + x] = val; }
 
-RtFloat GMANZBufferRenderer::getZBuffer(int x, int y) const { return zbuffer[y * width + x]; }
+gman::Real GMANZBufferRenderer::getZBuffer(int x, int y) const { return zbuffer[y * width + x]; }

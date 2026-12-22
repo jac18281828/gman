@@ -26,8 +26,8 @@
 #include "gman/export.h"
 #include "gmancolor.h"
 #include "gmanpoint.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace gman {
 
@@ -56,7 +56,7 @@ public:
   // argument on a virtual binds by static type, not the override actually
   // called.
   virtual GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                          RtFloat surfaceMagnitude) const = 0;
+                          Real surfaceMagnitude) const = 0;
 };
 
 } // namespace gman

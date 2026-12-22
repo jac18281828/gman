@@ -38,6 +38,7 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayhyperboloid.h"
 #include "gmanrayquadratic.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -56,10 +57,10 @@ struct Sweep {
   double p2x, p2y, p2z;
   double dxSeg, dySeg, dzSeg;
   double p0sq, pDot, dSq;
-  RtFloat thetamaxRad;
+  gman::Real thetamaxRad;
 };
 
-Sweep sweepOf(GMANPoint const& point1, GMANPoint const& point2, RtFloat thetamax) {
+Sweep sweepOf(GMANPoint const& point1, GMANPoint const& point2, gman::Real thetamax) {
   auto sweep = Sweep();
   sweep.p1x = (double)point1.getX();
   sweep.p1y = (double)point1.getY();
@@ -84,12 +85,12 @@ Sweep sweepOf(GMANPoint const& point1, GMANPoint const& point2, RtFloat thetamax
 // from the x-axis: GMANHyperboloid::getLocation adds theta to phi(v), so
 // recovering it any other way would not round trip. In annulusHit, phi(v)
 // itself moves with v, since a flat sweep traces a spiral sector.
-RtFloat wedgeTheta(Sweep const& sweep, double v, double px, double py) {
-  const auto xv = (RtFloat)(sweep.p1x + v * sweep.dxSeg);
-  const auto yv = (RtFloat)(sweep.p1y + v * sweep.dySeg);
+gman::Real wedgeTheta(Sweep const& sweep, double v, double px, double py) {
+  const auto xv = (gman::Real)(sweep.p1x + v * sweep.dxSeg);
+  const auto yv = (gman::Real)(sweep.p1y + v * sweep.dySeg);
   const auto phi = GMANAtan(yv, xv);
-  const auto pointPhi = GMANAtan((RtFloat)py, (RtFloat)px);
-  return GMANMod(pointPhi - phi, RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+  const auto pointPhi = GMANAtan((gman::Real)py, (gman::Real)px);
+  return GMANMod(pointPhi - phi, gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
 }
 
 // Every surface point satisfies x^2+y^2+z^2 <= r^2 + max(point1.z^2,
@@ -116,18 +117,18 @@ void spanningCoefficients(Sweep const& sweep, gman::ShiftedRay const& shifted, d
 }
 
 struct SweepHit {
-  RtFloat t;
+  gman::Real t;
   GMANPoint point;
   GMANVector objNormal;
-  RtFloat theta;
+  gman::Real theta;
   double v;
   double px, py;
 };
 
 void sweepTangents(Sweep const& sweep, SweepHit const& found, GMANVector& dPdu, GMANVector& dPdv) {
-  const auto xv = (RtFloat)(sweep.p1x + found.v * sweep.dxSeg);
-  const auto yv = (RtFloat)(sweep.p1y + found.v * sweep.dySeg);
-  const auto pointOnAxis = (RtFloat)found.px == 0.0 && (RtFloat)found.py == 0.0;
+  const auto xv = (gman::Real)(sweep.p1x + found.v * sweep.dxSeg);
+  const auto yv = (gman::Real)(sweep.p1y + found.v * sweep.dySeg);
+  const auto pointOnAxis = (gman::Real)found.px == 0.0 && (gman::Real)found.py == 0.0;
   const auto segmentOnAxis = xv == 0.0 && yv == 0.0;
   if (pointOnAxis || segmentOnAxis)
     return;
@@ -135,9 +136,9 @@ void sweepTangents(Sweep const& sweep, SweepHit const& found, GMANVector& dPdu, 
   const auto cosTheta = std::cos((double)found.theta);
   const auto sinTheta = std::sin((double)found.theta);
   const auto alongU = (double)sweep.thetamaxRad;
-  dPdu = GMANVector((RtFloat)(-alongU * found.py), (RtFloat)(alongU * found.px), 0.0);
-  dPdv = GMANVector((RtFloat)(cosTheta * sweep.dxSeg - sinTheta * sweep.dySeg),
-                    (RtFloat)(sinTheta * sweep.dxSeg + cosTheta * sweep.dySeg), (RtFloat)sweep.dzSeg);
+  dPdu = GMANVector((gman::Real)(-alongU * found.py), (gman::Real)(alongU * found.px), 0.0);
+  dPdv = GMANVector((gman::Real)(cosTheta * sweep.dxSeg - sinTheta * sweep.dySeg),
+                    (gman::Real)(sinTheta * sweep.dxSeg + cosTheta * sweep.dySeg), (gman::Real)sweep.dzSeg);
 }
 
 // A segment with point1.z == point2.z sweeps a flat annulus: z is
@@ -151,7 +152,7 @@ bool annulusHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector const
   // A plane solve has no discriminant to cancel, so it runs in double
   // from the unshifted origin: no bounding-sphere shift applies here.
   const auto tLocal = (sweep.p1z - (double)objOrigin.getZ()) / dzPlane;
-  const auto t = (RtFloat)tLocal;
+  const auto t = (gman::Real)tLocal;
   if (!(ray.getTMin() <= t && t <= ray.getTMax()))
     return false;
 
@@ -179,9 +180,9 @@ bool annulusHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector const
       continue;
 
     // The fold, pDot + dSq*v == 0, is measure-zero: the formula and getNormal both vanish there in exact arithmetic.
-    const auto objNormal = GMANVector(0.0, 0.0, (RtFloat)(-(sweep.pDot + sweep.dSq * v)));
+    const auto objNormal = GMANVector(0.0, 0.0, (gman::Real)(-(sweep.pDot + sweep.dSq * v)));
 
-    const auto objPoint = GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)sweep.p1z);
+    const auto objPoint = GMANPoint((gman::Real)x, (gman::Real)y, (gman::Real)sweep.p1z);
 
     found.t = t;
     found.point = gman::transformPoint(placement, objPoint);
@@ -239,8 +240,8 @@ bool spanningHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector cons
     // dropping the common positive factor kt leaves the vector below,
     // which also carries the sign reversal getNormal's own comment
     // documents for a segment descending in z (dzSeg < 0).
-    const auto objNormal = GMANVector((RtFloat)(sweep.dzSeg * root.px), (RtFloat)(sweep.dzSeg * root.py),
-                                      (RtFloat)(-(sweep.pDot + sweep.dSq * v)));
+    const auto objNormal = GMANVector((gman::Real)(sweep.dzSeg * root.px), (gman::Real)(sweep.dzSeg * root.py),
+                                      (gman::Real)(-(sweep.pDot + sweep.dSq * v)));
 
     found.t = root.t;
     found.point = root.point;
@@ -261,15 +262,15 @@ bool spanningHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector cons
 // and y for the full revolution. z takes the segment's own z extent
 // exactly, the parameter that directly clips the shape.
 GMANBBox hyperboloidBBox(RtPoint point1, RtPoint point2, GMANTransform const& transform) {
-  const auto r0 = (RtFloat)std::sqrt((double)(point1[0] * point1[0] + point1[1] * point1[1]));
-  const auto r1 = (RtFloat)std::sqrt((double)(point2[0] * point2[0] + point2[1] * point2[1]));
+  const auto r0 = (gman::Real)std::sqrt((double)(point1[0] * point1[0] + point1[1] * point1[1]));
+  const auto r1 = (gman::Real)std::sqrt((double)(point2[0] * point2[0] + point2[1] * point2[1]));
   const auto r = GMANMax(r0, r1);
   return gman::placedRevolutionBBox(transform, r, point1[2], point2[2]);
 }
 
 } // namespace
 
-GMANRayHyperboloid::GMANRayHyperboloid(RtPoint point1, RtPoint point2, RtFloat thetamax, GMANParameterList pl,
+GMANRayHyperboloid::GMANRayHyperboloid(RtPoint point1, RtPoint point2, gman::Real thetamax, GMANParameterList pl,
                                        GMANTransform const& transform)
     : GMANPrimitive(hyperboloidBBox(point1, point2, transform)), GMANHyperboloid(point1, point2, thetamax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
@@ -309,7 +310,7 @@ bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   candidate.point = found.point;
   candidate.normal = normal;
   candidate.u = found.theta / sweep.thetamaxRad;
-  candidate.v = (RtFloat)found.v;
+  candidate.v = (gman::Real)found.v;
   candidate.dPdu = gman::transformDirection(placement, objDPdu);
   candidate.dPdv = gman::transformDirection(placement, objDPdv);
   candidate.primitive = this;

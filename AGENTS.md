@@ -18,18 +18,25 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - New code declares locals with `auto`: `const auto x = expr;`, `auto const& r`,
   `auto const* p`.
 - A floating-point constant is `constexpr T k = …;`, `T` being the real scalar
-  in scope: `RtFloat` in ordinary code, the template's parameter inside a
+  in scope: `gman::Real` in ordinary code, the template's parameter inside a
   template over a real scalar.
 - A class template over a real scalar is explicitly instantiated for `RtFloat`
   and `gman::PartnerReal` (`double`, or `float` when `RtFloat` is `double`),
   so a build with any `RtFloat` compiles.
 - RenderMan types (`Rt…`) belong to the RenderMan API: `ri.h`, the `Ri…`
   calls and their implementation. gman's own code, internal or public, uses
-  C++ types (`void`, `void*`, `int`, `bool`, `char const*`); `RtFloat` stays
-  its real scalar. New code follows this; existing code converts only where a
-  change already rewrites it.
-- A class template over a real scalar uses its parameter, not `RtFloat`;
-  `RtFloat` appears only in its aliases and explicit instantiations.
+  C++ types (`void`, `void*`, `int`, `bool`, `char const*`). New code follows
+  this; existing code converts only where a change already rewrites it.
+- gman's real scalar is `gman::Real`, an alias of `RtFloat`. `RtFloat` belongs
+  to the RenderMan API, and code that calls the API (the RIB parser and writer,
+  the C binding) is on its side.
+- Never assume a cast between `Real` and `RtFloat` works: they are distinct
+  types. Convert the values; for a pointer or array, convert into storage of
+  the other type. A `void*` holding the caller's data is read as `RtFloat`; one
+  from gman's own storage, such as `GMANParameterList::getPointer`, as `Real`.
+- A class template over a real scalar uses its parameter, not `Real` or
+  `RtFloat`; `Real` appears only in its aliases, `RtFloat` only in its explicit
+  instantiations.
 - Code that needs more precision than `RtFloat` computes in `gman::WideReal`,
   the wider of `RtFloat` and `double`, never a spelled `double`.
 - A value type declares no copy, move or destructor; any other special member

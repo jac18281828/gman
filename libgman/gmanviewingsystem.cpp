@@ -26,19 +26,19 @@
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
+#include "gmanreal.h"
 #include "gmanviewingsystem.h"
-#include "ri.h"
 
-void GMANViewingSystem::screenToRaster(RtFloat& x, RtFloat& y) const {
+void GMANViewingSystem::screenToRaster(gman::Real& x, gman::Real& y) const {
   x = xres * (x - sw.left) / (sw.right - sw.left);
   y = yres - yres * (y - sw.bottom) / (sw.top - sw.bottom);
 }
-void GMANViewingSystem::rasterToScreen(RtFloat& x, RtFloat& y) const {
+void GMANViewingSystem::rasterToScreen(gman::Real& x, gman::Real& y) const {
   x = sw.left + (sw.right - sw.left) * x / xres;
   y = sw.bottom + (sw.top - sw.bottom) * (yres - y) / yres;
 }
 
-GMANRay GMANViewingSystem::ray(RtFloat x, RtFloat y) const {
+GMANRay GMANViewingSystem::ray(gman::Real x, gman::Real y) const {
   GMANRay cam = cameraRay(x, y);
   GMANPoint const origin = cam.getOrigin();
   GMANPoint const through = cam.pointAt(1.0);
@@ -47,9 +47,9 @@ GMANRay GMANViewingSystem::ray(RtFloat x, RtFloat y) const {
   // origin and origin+direction through it as points and taking the
   // difference transforms the direction without picking up that
   // translation.
-  RtFloat srcOrigin[] = {origin.getX(), origin.getY(), origin.getZ()};
-  RtFloat srcThrough[] = {through.getX(), through.getY(), through.getZ()};
-  RtFloat dstOrigin[3], dstThrough[3];
+  gman::Real srcOrigin[] = {origin.getX(), origin.getY(), origin.getZ()};
+  gman::Real srcThrough[] = {through.getX(), through.getY(), through.getZ()};
+  gman::Real dstOrigin[3], dstThrough[3];
   GMANMatrix4 c2w = getCameraToWorld();
   c2w.p3m(1, srcOrigin, dstOrigin);
   c2w.p3m(1, srcThrough, dstThrough);

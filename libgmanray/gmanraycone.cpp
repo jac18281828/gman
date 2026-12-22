@@ -38,33 +38,33 @@
 #include "gmanraycone.h"
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
-#include "ri.h"
 
 namespace {
 
-void coneTangents(RtFloat height, RtFloat radius, RtFloat thetamaxRad, RtFloat theta, double px, double py,
+void coneTangents(gman::Real height, gman::Real radius, gman::Real thetamaxRad, gman::Real theta, double px, double py,
                   GMANVector& dPdu, GMANVector& dPdv) {
   const auto cosTheta = std::cos((double)theta);
   const auto sinTheta = std::sin((double)theta);
   const auto absRadius = std::fabs((double)radius);
   const auto alongU = (double)thetamaxRad;
-  dPdu = GMANVector((RtFloat)(-alongU * py), (RtFloat)(alongU * px), 0.0);
-  dPdv = GMANVector((RtFloat)(-absRadius * cosTheta), (RtFloat)(-absRadius * sinTheta), height);
+  dPdu = GMANVector((gman::Real)(-alongU * py), (gman::Real)(alongU * px), 0.0);
+  dPdv = GMANVector((gman::Real)(-absRadius * cosTheta), (gman::Real)(-absRadius * sinTheta), height);
 }
 
 // r(z) == radius*(1 - z/height) (GMANCone::intersect's own radial factor)
 // is linear from radius at z == 0 to 0 at z == height, so its magnitude
 // over [0, height] is at most |radius|; z spans 0..height exactly, the
 // parameter that directly clips the shape.
-GMANBBox coneBBox(RtFloat height, RtFloat radius, GMANTransform const& transform) {
-  return gman::placedRevolutionBBox(transform, radius, (RtFloat)0.0, height);
+GMANBBox coneBBox(gman::Real height, gman::Real radius, GMANTransform const& transform) {
+  return gman::placedRevolutionBBox(transform, radius, (gman::Real)0.0, height);
 }
 
 } // namespace
 
-GMANRayCone::GMANRayCone(RtFloat height, RtFloat radius, RtFloat thetamax, GMANParameterList pl,
+GMANRayCone::GMANRayCone(gman::Real height, gman::Real radius, gman::Real thetamax, GMANParameterList pl,
                          GMANTransform const& transform)
     : GMANPrimitive(coneBBox(height, radius, transform)), GMANCone(height, radius, thetamax, pl),
       objectToCamera(gman::InvertibleMatrix::of(transform.interpolate(0.0))) {}
@@ -125,24 +125,24 @@ bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    const auto z = (RtFloat)root.pz;
+    const auto z = (gman::Real)root.pz;
     if (!(0.0 <= z && z <= height))
       continue;
 
     const auto theta =
-        GMANMod(GMANAtan((RtFloat)root.py, (RtFloat)root.px), RtFloat(2.0) * std::numbers::pi_v<RtFloat>);
+        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
     if (!(theta <= thetamaxRad))
       continue;
 
     // GMANCone::getNormal's own closed form: independent of the radial
     // coordinate, so well-defined at the apex too.
-    auto objNormal = GMANVector((RtFloat)cos(theta), (RtFloat)sin(theta), radius / height);
+    auto objNormal = GMANVector((gman::Real)cos(theta), (gman::Real)sin(theta), radius / height);
     auto normal = gman::transformNormal(placement, objNormal);
     normal = gman::normalized(normal).value_or(normal);
 
     auto objDPdu = GMANVector();
     auto objDPdv = GMANVector();
-    if ((RtFloat)root.px != 0.0 || (RtFloat)root.py != 0.0)
+    if ((gman::Real)root.px != 0.0 || (gman::Real)root.py != 0.0)
       coneTangents(height, radius, thetamaxRad, theta, root.px, root.py, objDPdu, objDPdv);
 
     auto candidate = GMANHit();

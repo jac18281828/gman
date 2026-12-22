@@ -40,8 +40,8 @@ template <typename T> class GMAN_EXPORT Vector;
 
 } // namespace gman
 
-using GMANPoint = gman::Point<RtFloat>;
-using GMANVector = gman::Vector<RtFloat>;
+using GMANPoint = gman::Point<gman::Real>;
+using GMANVector = gman::Vector<gman::Real>;
 
 namespace gman {
 
@@ -104,7 +104,7 @@ template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjOrtho(T nearOne, T
 
 } // namespace gman
 
-using GMANMatrix4 = gman::Matrix4<RtFloat>;
+using GMANMatrix4 = gman::Matrix4<gman::Real>;
 
 extern template class gman::Matrix4<RtFloat>;
 extern template class gman::Matrix4<gman::PartnerReal>;

@@ -32,6 +32,7 @@
 #include "gmanerror.h"
 #include "gmangraphicstate.h"
 #include "gmanmatrix4.h"
+#include "gmanreal.h"
 #include "gmantransform.h"
 #include "ri.h"
 
@@ -195,7 +196,7 @@ GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeCubeFaceEnvironment =
 
 GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeShadow = {B | F, 0, 0, 0};
 
-GMANGraphicState::GMANGraphicState() : mm(std::vector<RtFloat>{0}) {
+GMANGraphicState::GMANGraphicState() : mm(std::vector<gman::Real>{0}) {
   nest.push(B);
   block = B;
   frame = 0;
@@ -294,7 +295,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     throw error;
   }
 }
-void GMANGraphicState::enterMotion(int n, RtFloat* s) {
+void GMANGraphicState::enterMotion(int n, gman::Real* s) {
   allowed(B | F | W | A | T | S);
   if (motion == 1) {
     error("RiMotionBegin cannot be nested");
