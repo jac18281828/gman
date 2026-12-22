@@ -41,6 +41,7 @@ class GMANClipEdge {
 private:
   GMANClipEdge* next; // next clipper
   GMANVector4 normal;
+  GMANVector4 insideNormal;
   GMANVertex4 first; // first vertex
   GMANVertex4 start; // start vertex
 
@@ -61,6 +62,10 @@ public:
   void add(GMANClipEdge* c) { next = c; };
   void clip(const GMANVertex4& v, GMANOutputPolygon& p);
   void close(GMANOutputPolygon& p);
-  void setNormal(const GMANVector4& n) { normal = n; };
-  bool isInside(GMANVertex4 const& v) const { return normal.dot(v.getCoord()) >= 0.0; };
+  void setNormal(const GMANVector4& n) {
+    normal = n;
+    insideNormal = n;
+  };
+  void setInsideNormal(const GMANVector4& n) { insideNormal = n; };
+  bool isInside(GMANVertex4 const& v) const { return insideNormal.dot(v.getCoord()) >= 0.0; };
 };

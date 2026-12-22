@@ -62,8 +62,8 @@ GMANPolygonClipper::GMANPolygonClipper() {
   clipper[GMANTOP].add(&(clipper[GMANBOTTOM]));
   clipper[GMANBOTTOM].add(NULL);
 
-  // Set plane normals. GMANClipEdge::isInside tests normal.dot(v) >= 0
-  // against the vertex's raw (un-divided) homogeneous coordinate, so
+  // Set plane normals. GMANClipEdge::isInside tests the inside normal's dot
+  // with the vertex's raw (un-divided) homogeneous coordinate against 0, so
   // these are the six w-relative half-spaces of the canonical clip
   // volume (-w<=x<=w, -w<=y<=w, -w<=z<=w under the GL-style z mapping
   // gman::prjPersp and gman::prjOrtho produce) -- each needs a w component
@@ -78,8 +78,12 @@ GMANPolygonClipper::GMANPolygonClipper() {
   vec = GMANVector4(0.0, 0.0, 1.0, 1.0);
   clipper[GMANFRONT].setNormal(gman::normalized(vec).value_or(vec));
 
+  // The yon plane tests inside with its unscaled normal: a product with 1 or
+  // -1 is exact, so a vertex with z == w reads exactly 0 and passes, with or
+  // without fused multiply-add. A crossing keeps the normalized normal.
   vec = GMANVector4(0.0, 0.0, -1.0, 1.0);
   clipper[GMANBACK].setNormal(gman::normalized(vec).value_or(vec));
+  clipper[GMANBACK].setInsideNormal(vec);
 
   vec = GMANVector4(1.0, 0.0, 0.0, 1.0);
   clipper[GMANLEFT].setNormal(gman::normalized(vec).value_or(vec));

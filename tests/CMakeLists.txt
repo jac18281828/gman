@@ -746,6 +746,14 @@ add_test(NAME clipcolor COMMAND gman_clipcolor)
 set_tests_properties(clipcolor PROPERTIES
   LABELS unit)
 
+# A quad that faces the camera clips whole through the yon plane, over
+# distances from 2^-6 to 2^59.
+add_executable(gman_clipfarplane clipfarplane_test.cpp)
+target_link_libraries(gman_clipfarplane PRIVATE gman gman_raster gman_internal_headers)
+add_test(NAME clipfarplane COMMAND gman_clipfarplane)
+set_tests_properties(clipfarplane PROPERTIES
+  LABELS unit)
+
 add_executable(gman_spacechain spacechain_test.cpp)
 target_link_libraries(gman_spacechain PRIVATE gman gman_raster gman_internal_headers)
 add_test(NAME spacechain COMMAND gman_spacechain)
