@@ -1166,7 +1166,7 @@ set_tests_properties(paramoversupply PROPERTIES
   LABELS integration)
 
 # Guards against a declared-integer parameter being stored as RtFloat and
-# read back through an (RtInt*) cast -- float bits reinterpreted as an
+# read back through an (int*) cast -- float bits reinterpreted as an
 # integer, not precision loss. See tests/paramlistdeclaredtype_test.cpp;
 # its own final check drives GMANRIBParse in process (RiBegin dlopens the
 # default renderer by bare name, hence the same

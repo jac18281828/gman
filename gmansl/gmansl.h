@@ -29,8 +29,6 @@
 
 #include <stdio.h>
 
-#include "ri.h"
-
 /* global variables */
 extern int lineNumber;
 extern FILE *outHeaderFile, *outSourceFile, *logFile;

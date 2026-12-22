@@ -44,7 +44,7 @@
 
 class GMAN_EXPORT GMANRIBParse {
 public: // types
-  typedef RtBoolean (GMANRIBParse::*RIBHandler)(RtToken keyword, GMANRIBTokenize& tokenizer);
+  typedef bool (GMANRIBParse::*RIBHandler)(RtToken keyword, GMANRIBTokenize& tokenizer);
 
   typedef std::map<RtToken, RIBHandler> TokenHandlerMap;
   typedef std::map<int, RtLightHandle> LightHandleMap;

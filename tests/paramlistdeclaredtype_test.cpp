@@ -20,7 +20,7 @@
 
 /*
  * GMANParameterList's INTEGER branch reads its buffer through an
- * (RtInt*) cast, so a parameter stored as RtFloat regardless of its
+ * (int*) cast, so a parameter stored as RtFloat regardless of its
  * declared type would come back as its bit pattern reinterpreted as an
  * integer, not its value. GMANRIBParse::parseParameterList resolves a
  * parameter's declared type from the same GMANDictionary the consumer
@@ -77,7 +77,7 @@ public:
     for (RtInt i = 0; i < n; ++i) {
       if (std::string(tokens[i]) == "myint") {
         found = true;
-        capturedInt = *(RtInt*)parms[i];
+        capturedInt = *(int*)parms[i];
       }
     }
     GMANRenderManImpl::RiSurfaceV(name, n, tokens, parms);

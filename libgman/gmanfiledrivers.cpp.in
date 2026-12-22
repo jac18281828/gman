@@ -56,7 +56,7 @@
 
 namespace {
 
-constexpr RtInt kSixteenBitMax = std::numeric_limits<std::uint16_t>::max();
+constexpr int kSixteenBitMax = std::numeric_limits<std::uint16_t>::max();
 constexpr RtFloat kSixteenBitDither = 0.5f;
 
 template <typename Driver> bool isOutputOf(GMANOutput const &output) {

@@ -86,7 +86,7 @@ bool compile(char* shader) {
   yyin = fopen(shader, "r"); // open shader to parse
   if (yyin == NULL) {
     // if we can't open it, give up
-    return RI_FALSE;
+    return false;
   }
 
   slSourceFile = shader;
@@ -131,7 +131,7 @@ bool compile(char* shader) {
     yyerror("Done.");
     fclose(logFile);
   }
-  return RI_TRUE;
+  return true;
 }
 
 void yyerror(char* s) { fprintf(logFile, "%s, %d: %s", slSourceFile, lineNumber, s); }

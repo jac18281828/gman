@@ -275,9 +275,9 @@ bool GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
 
     tokenHandlerMap.insert(TokenHandlerMap::value_type(keyword, handler));
 
-    return RI_TRUE;
+    return true;
   }
-  return RI_FALSE;
+  return false;
 }
 
 void GMANRIBParse::parse() {
@@ -1929,7 +1929,7 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   auto paramMap = ParamMap();
 
   // Stores values in pendingParamValues, through intStorage for RtInt (a
-  // parameter declared INTEGER must reach GMANParameterList's (RtInt*) read
+  // parameter declared INTEGER must reach GMANParameterList's (int*) read
   // as RtInt, not as RtFloat bits reinterpreted) or floatStorage for
   // RtFloat, and returns the pointer RI calls read: moving a vector
   // preserves its buffer, so the pointer stays valid once this struct is in
