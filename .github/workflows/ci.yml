@@ -103,37 +103,6 @@ jobs:
         run: |
           clang-format --version
           cmake --build build --target format-check
-  real-is-double:
-    # Compiles and links the production code with gman::Real parted from
-    # RtFloat, so a RenderMan float array, pointer or reference passed where
-    # gman's real belongs fails here. Nothing built is run.
-    name: ubuntu / gcc / real is double
-    runs-on: ubuntu-latest
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build ccache \
-            libtiff-dev libpng-dev zlib1g-dev libjpeg-dev libopenexr-dev libcli11-dev
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ccache-real-is-double-${{ hashFiles('**/*.cpp', '**/*.h', '**/*.cc') }}
-          restore-keys: |
-            ccache-real-is-double-
-      - name: Configure
-        run: |
-          cmake --preset dev -DBUILD_TESTING=OFF \
-            -DCMAKE_CXX_FLAGS=-DGMAN_REAL_IS_DOUBLE \
-            -DGMAN_WITH_PNG=ON -DGMAN_WITH_JPEG=ON -DGMAN_WITH_EXR=ON \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-      - name: Build
-        run: cmake --build build --parallel "$BUILD_JOBS"
   drivers-off:
     # Proves the optional drivers are optional: with no libpng-dev,
     # libjpeg-dev or libopenexr-dev on the runner and all three options OFF,

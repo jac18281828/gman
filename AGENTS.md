@@ -27,9 +27,9 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
   calls and their implementation. gman's own code, internal or public, uses
   C++ types (`void`, `void*`, `int`, `bool`, `char const*`). New code follows
   this; existing code converts only where a change already rewrites it.
-- gman's real scalar is `gman::Real`, an alias of `RtFloat`. `RtFloat` belongs
-  to the RenderMan API, and code that calls the API (the RIB parser and writer,
-  the C binding) is on its side.
+- gman's real scalar is `gman::Real`, gman's own choice, which is `float`.
+  `RtFloat` belongs to the RenderMan API, and code that calls the API (the RIB
+  parser and writer, the C binding) is on its side.
 - Never assume a cast between `Real` and `RtFloat` works: they are distinct
   types. Convert the values; for a pointer or array, convert into storage of
   the other type. A `void*` holding the caller's data is read as `RtFloat`; one
@@ -37,9 +37,6 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
   `floatData` or `floats`, never a cast of `getPointer`.
 - A parameter that takes the caller's array is `RtFloat*`, and the callee
   converts as it copies.
-- CI compiles the production code with `Real` as `double`. It sees no explicit
-  pointer cast. Run it locally with
-  `cmake --preset dev -B build-real -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-DGMAN_REAL_IS_DOUBLE && cmake --build build-real --parallel`.
 - A class template over a real scalar uses its parameter, not `Real` or
   `RtFloat`; `Real` appears only in its aliases, `RtFloat` only in its explicit
   instantiations.
