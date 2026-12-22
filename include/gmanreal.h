@@ -37,7 +37,7 @@ namespace gman {
 #ifdef GMAN_REAL_IS_DOUBLE
 using Real = double;
 #else
-using Real = RtFloat;
+using Real = float;
 #endif
 
 // A 4x4 matrix of Reals: RtMatrix, for gman's own code.
