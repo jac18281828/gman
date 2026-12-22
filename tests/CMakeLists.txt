@@ -746,6 +746,14 @@ add_test(NAME clipcolor COMMAND gman_clipcolor)
 set_tests_properties(clipcolor PROPERTIES
   LABELS unit)
 
+# Two faces that share an edge clip it to the same vertices, over random quads
+# under both projections with a finite and an unbounded far distance.
+add_executable(gman_clipsharededge clipsharededge_test.cpp)
+target_link_libraries(gman_clipsharededge PRIVATE gman gman_raster gman_internal_headers)
+add_test(NAME clipsharededge COMMAND gman_clipsharededge)
+set_tests_properties(clipsharededge PROPERTIES
+  LABELS unit)
+
 # A quad that faces the camera clips whole through the yon plane and orders by
 # depth when the far distance is unbounded, over distances from 2^-6 to 2^59.
 add_executable(gman_clipfarplane clipfarplane_test.cpp)

@@ -50,7 +50,7 @@ private:
   bool first_flag;   // first vertex seen flag
 
   // private methods
-  GMANVertex4 intersect(const GMANVertex4& s, const GMANVertex4& e);
+  GMANVertex4 intersect(const GMANVertex4& s, const GMANVertex4& e, bool s_inside);
 
   void output(const GMANVertex4& v, GMANOutputPolygon& out);
 

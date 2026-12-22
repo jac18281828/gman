@@ -54,14 +54,16 @@ void GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
     out.addVertex(v);
 }
 
-GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) {
+GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e, bool s_inside) {
+  auto const& inside = s_inside ? s : e;
+  auto const& outside = s_inside ? e : s;
 
-  const auto r = e.getCoord() - s.getCoord();
+  const auto r = outside.getCoord() - inside.getCoord();
   const auto d = normal.dot(r);
 
   auto t = gman::Real{1.0};
   if (fabs(d) > RI_EPSILON)
-    t = -normal.dot(s.getCoord()) / d;
+    t = -normal.dot(inside.getCoord()) / d;
 
   if (t < 0.0)
     t = 0.0;
@@ -70,17 +72,17 @@ GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) 
     t = 1.0;
 
   // the clip-plane intersection point, in homogeneous clip space
-  const auto p = s.getCoord() + r * t;
+  const auto p = inside.getCoord() + r * t;
 
   // interpolate colour and alpha by the crossing's fraction along the edge
   const auto weight = GMANAlpha(t);
 
   auto colorCombine = GMANCombine();
-  const auto color = colorCombine(s.getColor(), e.getColor(), weight);
+  const auto color = colorCombine(inside.getColor(), outside.getColor(), weight);
 
   auto alphaCombine = GMANAlphaCombine();
 
-  const auto alpha = alphaCombine(s.getAlpha(), e.getAlpha(), weight);
+  const auto alpha = alphaCombine(inside.getAlpha(), outside.getAlpha(), weight);
   auto v = GMANVertex4();
   v.set(p, color, alpha);
 
@@ -98,7 +100,7 @@ void GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
   } else {
     // does edge intersect plane?
     if (start_inside ^ curr_inside) {
-      const auto isect = intersect(start, current);
+      const auto isect = intersect(start, current, start_inside);
       output(isect, out);
     }
   }
@@ -113,7 +115,7 @@ void GMANClipEdge::close(GMANOutputPolygon& out) {
   if (first_flag) {
     // does edge intersect plane
     if (start_inside ^ first_inside) {
-      const auto isect = intersect(start, first);
+      const auto isect = intersect(start, first, start_inside);
       output(isect, out);
     }
 
