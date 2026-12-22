@@ -56,18 +56,12 @@ void GMANClipEdge::output(const GMANVertex4& v, GMANOutputPolygon& out) {
 
 GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) {
 
-  gman::Real d, t;
-  GMANColor color;
-  GMANVector4 p, r;
-  GMANVertex4 v;
+  const auto r = e.getCoord() - s.getCoord();
+  const auto d = normal.dot(r);
 
-  r = e.getCoord() - s.getCoord();
-  d = normal.dot(r);
-
+  auto t = gman::Real{1.0};
   if (fabs(d) > RI_EPSILON)
     t = -normal.dot(s.getCoord()) / d;
-  else
-    t = 1.0;
 
   if (t < 0.0)
     t = 0.0;
@@ -76,29 +70,26 @@ GMANVertex4 GMANClipEdge::intersect(const GMANVertex4& s, const GMANVertex4& e) 
     t = 1.0;
 
   // the clip-plane intersection point, in homogeneous clip space
-  p = s.getCoord() + r * t;
+  const auto p = s.getCoord() + r * t;
 
   // interpolate colour and alpha by the crossing's fraction along the edge
-  GMANAlpha const weight(t);
+  const auto weight = GMANAlpha(t);
 
-  GMANCombine colorCombine;
-  color = colorCombine(s.getColor(), e.getColor(), weight);
+  auto colorCombine = GMANCombine();
+  const auto color = colorCombine(s.getColor(), e.getColor(), weight);
 
-  GMANAlphaCombine alphaCombine;
+  auto alphaCombine = GMANAlphaCombine();
 
-  GMANAlpha alpha = alphaCombine(s.getAlpha(), e.getAlpha(), weight);
+  const auto alpha = alphaCombine(s.getAlpha(), e.getAlpha(), weight);
+  auto v = GMANVertex4();
   v.set(p, color, alpha);
 
   return v;
 }
 
 void GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
-  bool curr_inside; // current point inside flag
-
-  GMANVertex4 isect; // intersection vertex
-
   // check visibility
-  curr_inside = isInside(current);
+  const auto curr_inside = isInside(current);
 
   if (first_flag == false) {
     first = current;
@@ -107,7 +98,7 @@ void GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
   } else {
     // does edge intersect plane?
     if (start_inside ^ curr_inside) {
-      isect = intersect(start, current);
+      const auto isect = intersect(start, current);
       output(isect, out);
     }
   }
@@ -119,12 +110,10 @@ void GMANClipEdge::clip(const GMANVertex4& current, GMANOutputPolygon& out) {
 }
 
 void GMANClipEdge::close(GMANOutputPolygon& out) {
-  GMANVertex4 isect; // intersection vertex
-
   if (first_flag) {
     // does edge intersect plane
     if (start_inside ^ first_inside) {
-      isect = intersect(start, first);
+      const auto isect = intersect(start, first);
       output(isect, out);
     }
 
