@@ -23,9 +23,9 @@
  * under "Clipping 0.5 50", a range that encloses it: every visible surface
  * is kept and the nearer of two is in front. Each scene renders at 128 by
  * 128, one sample a pixel, under Translate 0 0 5, once with each range and
- * under both projections. At most 1% of the pixels the finite render covers
- * differ between the two by more than 8 of 255 in any channel, and the
- * finite render covers at least 1,000.
+ * under both projections. A pixel counts as covered when either render
+ * covers it. At least 1,000 are, and at most 1% of them differ between the
+ * two by more than 8 of 255 in any channel.
  *
  * The scenes are an ambient-lit sphere; a flat quad facing the camera; a
  * red sphere in front of a blue one, drawn in each order; two quads that
@@ -150,7 +150,7 @@ void compare(std::string const& gman, Projection const& projection, Scene const&
     }
   }
   check(covered >= minimumCovered,
-        std::format("{}: the finite render covers at least {} pixels ({})", label, minimumCovered, covered));
+        std::format("{}: the two renders cover at least {} pixels ({})", label, minimumCovered, covered));
   check(differing * 100 <= covered * percentAllowed,
         std::format("{}: the default render agrees with the finite one in all but {} of {} covered pixels", label,
                     differing, covered));
