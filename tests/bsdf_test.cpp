@@ -263,7 +263,8 @@ void checkReciprocity() {
                                    kRelTol, kAbsTol * cosineO * cosineI);
     }
     check(ok, std::string("reciprocity, ") + (n == 0 ? "R" : "two-lobe") +
-                  ": eval(wo, wi) equals eval(wi, wo) within 1e-6 relative or 1e-7 absolute");
+                  ": the view's eval at wo times |cos(theta_o)| equals its eval at wi times |cos(theta_i)| within 1e-6 "
+                  "relative or 1e-7 times both cosines absolute");
   }
 }
 
@@ -311,7 +312,7 @@ struct HistogramResult {
 };
 
 // Bins wis 8x8 in (cosTheta, phi) about wo's normal and compares each count
-// with N * mass, mass integrated from bsdf.pdf by a midpoint rule of
+// with N * mass, mass integrated from the view's pdf by a midpoint rule of
 // kMassPoints^2 points per bin.
 HistogramResult histogram(gman::BSDF const& bsdf, GMANVector const& wo, std::vector<GMANVector> const& wis) {
   const auto view = bsdf.toward(wo);

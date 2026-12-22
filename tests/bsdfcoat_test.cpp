@@ -360,8 +360,8 @@ void checkDrawsReportEval() {
                  nearRel(draw.pdf, view.pdf(draw.wi), kDrawTolerance);
     }
     check(reported && drawn > 0,
-          std::format("C4: each of {} successful draws reports f and pdf equal to eval and pdf at its wi {}", drawn,
-                      where(angle)));
+          std::format("C4: each of {} successful draws reports weight * pdf and pdf equal to eval and pdf at its wi {}",
+                      drawn, where(angle)));
   }
 }
 
@@ -716,10 +716,12 @@ void checkAnswersFollowEachCallsWo() {
       reported = reported && colorNearRel(draw.weight * draw.pdf, view.eval(draw.wi), kDrawTolerance) &&
                  nearRel(draw.pdf, view.pdf(draw.wi), kDrawTolerance);
     }
-    check(reported && drawn > 0,
-          std::format("each of {} draws reports f and pdf equal to eval and pdf at its wi, after calls at another wo "
-                      "{}",
-                      drawn, where(visit.degrees)));
+    check(
+        reported && drawn > 0,
+        std::format(
+            "each of {} draws reports weight * pdf and pdf equal to eval and pdf at its wi, after calls at another wo "
+            "{}",
+            drawn, where(visit.degrees)));
   }
   check(sameAnswers(first, last),
         "a coated closure answers a wo bit for bit the same after calls at another wo as before them");

@@ -276,7 +276,8 @@ void checkReciprocity() {
     ok = ok && colorNearRelOrAbs(closure.toward(wo).eval(wi) * cosineO, closure.toward(wi).eval(wo) * cosineI, kRelTol,
                                  kAbsTol * cosineO * cosineI);
   }
-  check(ok, "reciprocity: eval(wo, wi) equals eval(wi, wo) within 1e-6 relative or 1e-7 absolute, two-lobe closure");
+  check(ok, "reciprocity: the view's eval at wo times |cos(theta_o)| equals its eval at wi times |cos(theta_i)| within "
+            "1e-6 relative or 1e-7 times both cosines absolute, two-lobe closure");
 }
 
 // Sides, and a closure built at 2 * N0 answering as one at N0.

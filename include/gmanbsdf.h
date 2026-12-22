@@ -41,7 +41,7 @@
  * BSDF, and an integrator scatters with it through BSDF::toward(wo), which
  * freezes the closure toward one wo as a BSDFView. BSDF's public members,
  * past its two constants, fall under three uses: build a closure, summarize
- * it and inspect it; the view toward() returns scatters. Lobe lists the
+ * it and inspect it; the view that toward() returns scatters. Lobe lists the
  * fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
@@ -60,11 +60,12 @@
  * state a density over solid angle. A view's sample still picks it with
  * probability p_i, the same mixture share a non-delta lobe carries; a draw
  * from it reports isDelta true, pdf equal to the discrete probability of that
- * exact draw and a weight of the draw's coefficient f * |cos(theta_i)| over
- * pdf. isDelta tells an integrator that pdf is a probability, not a density:
- * it must not feed a delta's pdf to MIS's power heuristic, must give a delta
- * bounce weight 1, and finds eval black at a closure of delta lobes alone, so
- * next-event estimation there contributes nothing.
+ * exact draw and a weight of the draw's coefficient f * |cos(theta_i)| times
+ * the terminator factor, over pdf. isDelta tells an integrator that pdf is a
+ * probability, not a density: it must not feed a delta's pdf to MIS's power
+ * heuristic, must give a delta bounce weight 1, and finds eval black at a
+ * closure of delta lobes alone, so next-event estimation there contributes
+ * nothing.
  */
 
 namespace gman {
@@ -211,7 +212,7 @@ public:
   // coefficient over |n_s . wi|. A lone dielectric's reflection branch weighs
   // its reflection weight, not that times F, and its transmission branch
   // weighs transmitWeight * (eta_o / eta_i)^2. See this header's own comment
-  // for what a delta draw asks of an integrator.
+  // for how an integrator treats a delta draw.
   //
   // A coat draws as a GGX lobe of its alpha does, with a selection weight
   // equal to the mean of its tint's channels times its F at wo, and a coat
@@ -319,6 +320,8 @@ public:
 
   // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, RtFloat eta);
+
+  // Inspect a closure's normals.
 
   // The normal every lobe measures its angles against, the constructor's
   // argument normalized. An integrator weights a sample by |wi . n| of this

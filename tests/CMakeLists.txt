@@ -5950,8 +5950,9 @@ set_tests_properties(exposureambientmirror PROPERTIES
   LABELS integration)
 
 # Four glass panes in front of a matte card lit by an ambientlight alone: the
-# path tracer's eta scale keeps a path alive at the roulette cap and scales
-# the card's ambient term. See tests/pathtraceretascale_test.cpp.
+# path tracer's eta scale holds the roulette survival probability at its cap,
+# 0.95, and scales the card's ambient term. See
+# tests/pathtraceretascale_test.cpp.
 add_executable(gman_pathtraceretascale pathtraceretascale_test.cpp)
 target_link_libraries(gman_pathtraceretascale PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)

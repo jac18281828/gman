@@ -23,10 +23,11 @@
  * from its front, in front of a matte card lit by an ambientlight alone. A
  * transmission through a pane multiplies the throughput by 1 / 2.25 and the
  * eta scale by 2.25, so after four panes their product is 1 and Russian
- * roulette, which weighs the throughput by the eta scale, lets a path live at
- * the cap, 0.95. Without the eta scale a path would live at 2.25^-4, about
- * 0.039. The card's ambient term takes the same eta scale as its radiance
- * scale, so a surviving path reads Ka * Cs * L / 0.95 = 0.5 * 0.8 / 0.95.
+ * roulette, which weighs the throughput by the eta scale, keeps a path with
+ * probability equal to the cap, 0.95. Without the eta scale that probability
+ * is 2.25^-4, about 0.039. The card's ambient term takes the same eta scale
+ * as its radiance scale, so a surviving path reads
+ * Ka * Cs * L / 0.95 = 0.5 * 0.8 / 0.95.
  * Kr 0 ends a reflected path, so no path returns.
  *
  * Each pixel takes one path: a pixel is lit, at 0.421053, when its path
