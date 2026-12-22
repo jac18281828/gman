@@ -326,7 +326,7 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
     vert.posn = GMANPoint(x, y, posn.getZ());
 
     // the sample row the vertex falls in
-    vert.row = (int)vert.posn.getY();
+    vert.row = static_cast<int>(std::floor(vert.posn.getY()));
 
     // update y axis limits for polygon -- clamped to the sample grid below,
     // so the scan converters stay inside the rows the grid holds even if a
@@ -453,8 +453,8 @@ void drawEdgeList(int firstRow, int lastRow, EdgeInfo const* edges, int sampleWi
     }
 
     // get scan line x coord
-    const auto sx = (int)ss->x;
-    const auto ex = (int)se->x;
+    const auto sx = static_cast<int>(std::floor(ss->x));
+    const auto ex = static_cast<int>(std::floor(se->x));
 
     if (sx >= ex) {
       continue;

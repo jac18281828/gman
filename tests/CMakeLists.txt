@@ -6904,6 +6904,22 @@ set_tests_properties(defaultclipping PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# A surface outside the frame or the crop paints nothing in it. See
+# tests/frameedge_test.cpp.
+add_executable(gman_frameedge frameedge_test.cpp)
+target_link_libraries(gman_frameedge PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_frameedge gman_zbuffer gman_matte)
+
+set(GMAN_FRAMEEDGE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/frameedge-run")
+file(MAKE_DIRECTORY "${GMAN_FRAMEEDGE_WORKDIR}")
+
+add_test(NAME frameedge
+  COMMAND gman_frameedge $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_FRAMEEDGE_WORKDIR}")
+set_tests_properties(frameedge PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
