@@ -234,9 +234,10 @@ struct GMAN_EXPORT ClosureShading {
 // scales that sum by Oi.
 //
 // Empty for a null shader and for a shader whose definesBSDF() is false, with
-// no other virtual of the shader run and no ray cast: the caller shades such a
-// hit whole through shade. One call fills the env once and calls computeCi,
-// computeOi and bsdf once each. occluder, tracer and indirect are shade's.
+// no other virtual of the shader run and no ray cast. Where definesBSDF() is
+// false the caller shades the hit whole through shade, which needs a shader.
+// One call fills the env once and calls computeCi, computeOi and bsdf once
+// each. occluder, tracer and indirect are shade's.
 GMAN_EXPORT std::optional<ClosureShading> shadeWithClosure(Appearance const& appearance, SurfacePoint const& point,
                                                            GMANMatrix4 const& cameraToWorld,
                                                            Occluder const* occluder = nullptr,

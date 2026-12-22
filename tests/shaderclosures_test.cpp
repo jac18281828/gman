@@ -342,8 +342,7 @@ void checkValues(std::string const& name, Hit const& hit, gman::Appearance const
 void checkRays(std::string const& name, ShaderCase const& shaderCase, Rig const& fillRig, Rig const& referenceRig,
                std::size_t& terminatorDomeRays) {
   check(fillRig.occluder.calls.empty() != shaderCase.castsDomeRays,
-        name + (shaderCase.castsDomeRays ? ": the fill casts dome rays through the occluder"
-                                         : ": the fill casts no occluder ray"));
+        name + ": the fill casts dome rays exactly when the shader gathers dome light");
   check(sameCalls(fillRig.occluder.calls, referenceRig.occluder.calls),
         name + ": the occluder calls equal shade's, in sequence");
   auto lightsWithDirection = std::size_t{0};
@@ -363,8 +362,7 @@ void checkLightsRead(std::string const& name, ShaderCase const& shaderCase, Hit 
   const auto full =
       gman::shade(appearance, hit.point, hit.cameraToWorld, &fullRig.occluder, &fullRig.tracer, &hit.indirect);
   check(sameColor(full.Ci, fill.Ci) == !shaderCase.readsLights,
-        name + (shaderCase.readsLights ? ": shade under every light differs from the fill's Ci"
-                                       : ": shade under every light equals the fill's Ci"));
+        name + ": shade under every light differs from the fill's Ci exactly when the shader reads lights");
 }
 
 void checkMaps(std::string const& name, ShaderCase const& shaderCase, Hit const& hit,
