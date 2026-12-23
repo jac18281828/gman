@@ -36,7 +36,6 @@
 #include "gmanarealightwarning.h"
 #include "gmanattributes.h"
 #include "gmancolor.h"
-#include "gmancomposite.h"
 #include "gmanface.h"
 #include "gmanframebuffer.h"
 #include "gmanlog.h"
@@ -60,7 +59,6 @@
 #include "gmanshading.h"
 #include "gmansurface.h"
 #include "gmantransform.h"
-#include "gmantypes.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
 #include "gmanzbufferrenderer.h"
@@ -203,30 +201,30 @@ bool GMANZBufferRenderer::initZBuffer(void) {
 
 namespace {
 
-// The sample grid a frame rasterizes onto and the raster space that maps onto it.
+// The sample grid of the full frame, the raster space that maps onto it and the crop rectangle's part of the grid,
+// which the frame draws.
 struct SampleGrid {
   GMANViewingSystem const* viewing;
-  int originX; // the crop rectangle's origin in the full raster grid, in pixels
-  int originY;
+  int firstColumn; // the crop rectangle's first column and row of samples
+  int firstRow;
   int fullResX; // the full (uncropped) Format's resolution, in pixels
   int fullResY;
   int xsamples; // samples per pixel along each axis
   int ysamples;
-  int width; // the grid's size, in samples
+  int width; // the crop rectangle's size, in samples
   int height;
 };
 
-// A clipped vertex in sample space, relative to the crop rectangle: posn's x and y count samples and its z is the
-// depth the sample test reads.
+// A clipped vertex in the full frame's sample grid: posn's x and y count samples and its z is the depth the sample test
+// reads.
 struct ScreenVertex {
   GMANPoint posn;
-  int row;         // the sample row posn's y falls in
   GMANColor color; // vertex color
   GMANAlpha alpha; // vertex alpha
 };
 
-// A clipped face ready to scan convert: its vertices in clip order, and the sample rows they span from firstRow to
-// lastRow inclusive, clamped to the grid. numVerts is 0 for a face that draws nothing.
+// A clipped face ready to scan convert: its vertices in clip order, and the rows of the crop rectangle whose centres
+// they span, firstRow to lastRow inclusive. numVerts is 0 for a face that draws nothing.
 struct ScreenPolygon {
   int numVerts = 0;
   int firstRow = 0;
@@ -243,22 +241,19 @@ struct ScanInfo // a scan line intersection
 };
 
 struct EdgeInfo {
-  // How many of isect[] this scanline actually received, not merely
-  // whether it received any. Edges are scan-converted over a half-open
-  // y range, so the bottom scanline of every polygon gets none at all;
-  // drawEdgeList needs both entries to have a span.
+  // How many of isect[] this row received: an even number, as a row crosses a
+  // closed outline an even number of times. drawEdgeList draws them in pairs.
   int nisect;
 
-  ScanInfo isect[2]; // scan line intersection array
+  std::array<ScanInfo, kMaxClippedVerts> isect; // scan line intersection array
 };
 
-// Per-channel (end - start) / dist: the step scanEdge and drawEdgeList add
-// to a running color or alpha value once per scanline or pixel across a
-// span.
-template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start, gman::Real dist) {
-  const auto d = (GMANColorSample)dist;
-  return ColorT((end.getRed() - start.getRed()) / d, (end.getGreen() - start.getGreen()) / d,
-                (end.getBlue() - start.getBlue()) / d);
+// The first sample of a row or column whose centre stands at or after position, in samples.
+int firstSampleAt(gman::Real position) { return static_cast<int>(std::ceil(position - gman::sampleCentre(0, 0, 1))); }
+
+// The value that lies the fraction along of the way from start to end.
+template <class Value> Value between(Value const& start, Value const& end, gman::Real along) {
+  return start + (end - start) * along;
 }
 
 // Fills polygon from the clipped face out. polygon.numVerts stays 0 for a face that draws nothing, among them one with
@@ -268,8 +263,8 @@ template <class ColorT> ColorT colorDelta(ColorT const& end, ColorT const& start
 void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon& polygon) {
 
   // y axis, in samples
-  auto lastRow = 0;
-  auto firstRow = grid.height - 1;
+  auto lastRow = grid.firstRow - 1;
+  auto firstRow = grid.firstRow + grid.height;
 
   auto numVerts = out.getNumVert();
   if (numVerts > kMaxClippedVerts) {
@@ -289,15 +284,12 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
   // unstable case without clipping ordinary geometry short.
   //
   // Both terms here are sized from the full (uncropped) Format, not the
-  // local width/height: this is purely a numerical-sanity test, run
-  // before the crop origin is even subtracted below, so it accepts or
-  // rejects the same near-singular vertex identically no matter how
+  // crop rectangle: this is purely a numerical-sanity test, so it accepts
+  // or rejects the same near-singular vertex identically no matter how
   // tight a crop the caller asked for. Windowing to the crop rectangle
-  // itself is a separate concern, already handled per pixel further down
-  // (scanEdge/drawEdgeList's own bounds checks) once the position
-  // below has been translated into this buffer's local grid. The margin is
-  // at least two pixels, since the clip planes stand one pixel outside the
-  // frame and rounding can carry a crossing past them.
+  // itself is a separate concern, handled by the rows and columns drawn.
+  // The margin is at least two pixels, since the clip planes stand one
+  // pixel outside the frame and rounding can carry a crossing past them.
   const auto rasterMargin = static_cast<gman::Real>(std::max({grid.fullResX, grid.fullResY, 2}));
 
   for (auto i = 0; i < numVerts; i++) {
@@ -316,26 +308,19 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
         y < -rasterMargin || y > grid.fullResY + rasterMargin) {
       return;
     }
-    // Shift from the full Format's raster grid into this (possibly
-    // cropped) buffer's local grid now that the sanity check above has
-    // run on the untranslated, full-frame position, then scale pixel
-    // space up to sample space -- every downstream user of vert.posn
-    // rasterizes at sample resolution.
-    x -= grid.originX;
-    y -= grid.originY;
+    // Scale pixel space up to sample space: every downstream user of
+    // vert.posn rasterizes at sample resolution.
     x *= grid.xsamples;
     y *= grid.ysamples;
     vert.posn = GMANPoint(x, y, posn.getZ());
 
-    // the sample row the vertex falls in
-    vert.row = static_cast<int>(std::floor(vert.posn.getY()));
-
-    // update y axis limits for polygon -- clamped to the sample grid below,
-    // so the scan converters stay inside the rows the grid holds even if a
-    // vertex landed just inside the margin above but still outside the
+    // update y axis limits for polygon -- clamped to the crop rectangle below,
+    // so the scan converters stay inside the rows the sample buffer holds even
+    // if a vertex landed just inside the margin above but still outside the
     // visible frame.
-    firstRow = std::min(firstRow, vert.row);
-    lastRow = std::max(lastRow, vert.row);
+    const auto row = firstSampleAt(vert.posn.getY());
+    firstRow = std::min(firstRow, row);
+    lastRow = std::max(lastRow, row - 1);
 
     // Gouraud color: computeCi already ran once per tessellated vertex,
     // in camera space, with the real inputs a shader needs (P, N, I, the
@@ -350,9 +335,9 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
 
   // Individual vertices can still land just outside the visible frame
   // (an ordinary partially-offscreen polygon); clamp the scan range to the
-  // rows the grid holds.
-  firstRow = std::max(firstRow, 0);
-  lastRow = std::min(lastRow, grid.height - 1);
+  // crop rectangle's rows.
+  firstRow = std::max(firstRow, grid.firstRow);
+  lastRow = std::min(lastRow, grid.firstRow + grid.height - 1);
   if (firstRow > lastRow) {
     return;
   }
@@ -362,52 +347,23 @@ void setUpPolygon(GMANOutputPolygon& out, SampleGrid const& grid, ScreenPolygon&
   polygon.lastRow = lastRow;
 }
 
-// Scan converts the edge from the upper vertex sv to the lower vertex ev into the intersections of rows firstRow
-// to lastRow, held at edges[row - firstRow]. The running x, z, color and alpha step one row at a time from sv's own
-// row, whichever rows the caller keeps, so each kept row holds what scanning the whole polygon gives it.
+// Adds the intersections of the edge from the upper vertex sv to the lower vertex ev to the rows firstRow to lastRow
+// that it owns, those whose centre lies at or below sv and above ev, held at edges[row - firstRow]. Each is taken at
+// the row's centre from the edge's own ends, so a row holds the same values wherever its band starts.
 void scanEdge(ScreenVertex const& sv, ScreenVertex const& ev, int firstRow, int lastRow, EdgeInfo* edges) {
-  // get start info
-  auto ix = sv.posn.getX();
-  auto iz = sv.posn.getZ();
-  auto ic = sv.color;
-  auto ia = sv.alpha;
+  const auto top = sv.posn.getY();
+  const auto bottom = ev.posn.getY();
+  const auto end = std::min(firstSampleAt(bottom), lastRow + 1);
 
-  // determine inverse slopes
-  const auto y_dist = (gman::Real)(ev.row - sv.row);
+  for (auto row = std::max(firstSampleAt(top), firstRow); row < end; row++) {
+    const auto along = (gman::sampleCentre(0, row, 1) - top) / (bottom - top);
 
-  const auto dx = (ev.posn.getX() - ix) / y_dist;
-  const auto dz = (ev.posn.getZ() - iz) / y_dist;
-
-  // linearly interpolate color
-  const auto dc = colorDelta(ev.color, sv.color, y_dist);
-  const auto da = colorDelta(ev.alpha, sv.alpha, y_dist);
-
-  // scan convert edge
-  for (auto j = sv.row; j < ev.row && j <= lastRow; j++) {
-
-    if (j >= firstRow) {
-      auto& edge = edges[j - firstRow];
-
-      // determine intersection info. A third crossing cannot occur for the
-      // convex polygons the clipper emits; overwrite isect[1] rather than run
-      // off the end of the array.
-      auto* scan = &(edge.isect[1]);
-      if (edge.nisect < 2) {
-        scan = &(edge.isect[edge.nisect++]);
-      }
-
-      // insert edge intersection info
-      scan->x = ix;
-      scan->z = iz;
-      scan->color = ic;
-      scan->alpha = ia;
-    }
-
-    // update intersection info
-    ix += dx;
-    iz += dz;
-    ic = ic + dc;
-    ia = ia + da;
+    auto& edge = edges[row - firstRow];
+    auto& scan = edge.isect[edge.nisect++];
+    scan.x = between(sv.posn.getX(), ev.posn.getX(), along);
+    scan.z = between(sv.posn.getZ(), ev.posn.getZ(), along);
+    scan.color = between(sv.color, ev.color, along);
+    scan.alpha = between(sv.alpha, ev.alpha, along);
   }
 }
 
@@ -424,109 +380,52 @@ void scanEdges(ScreenPolygon const& polygon, int firstRow, int lastRow, EdgeInfo
     auto const* sv = &(polygon.verts[i]);
     auto const* ev = &(polygon.verts[(i + 1) % polygon.numVerts]);
 
-    if (sv->row > ev->row) {
+    if (sv->posn.getY() > ev->posn.getY()) {
       std::swap(sv, ev);
-    }
-    if (sv->row == ev->row || ev->row <= firstRow || sv->row > lastRow) {
-      continue;
     }
     scanEdge(*sv, *ev, firstRow, lastRow, edges);
   }
 }
 
-// draw the scanned edges of rows firstRow to lastRow into the sample buffer, sample-testing each column
-void drawEdgeList(int firstRow, int lastRow, EdgeInfo const* edges, int sampleWidth, GMANSampleBuffer& samples) {
-  for (auto y = firstRow; y <= lastRow; y++) {
-    auto const* edge = edges + (y - firstRow);
+// Draws into the sample buffer the columns of row that the span from left to right owns inside the crop rectangle,
+// those whose centre lies at or right of left and left of right, taking depth, color and alpha at each column's centre.
+void drawSpan(ScanInfo const& left, ScanInfo const& right, int row, SampleGrid const& grid, GMANSampleBuffer& samples) {
+  // Polygons are clipped one pixel outside the full frame, so span columns
+  // fall on either side of the crop rectangle.
+  const auto first = std::max(firstSampleAt(left.x), grid.firstColumn);
+  const auto end = std::min(firstSampleAt(right.x), grid.firstColumn + grid.width);
 
-    // Fewer than two intersections is no span. The bottom scanline of a
-    // polygon always lands here, and reading its isect[] before this guard
-    // was the uninitialized read valgrind caught -- one per polygon, which
-    // is what made the rendered image nondeterministic.
-    if (edge->nisect < 2) {
-      continue;
-    }
+  for (auto column = first; column < end; column++) {
+    const auto along = (gman::sampleCentre(0, column, 1) - left.x) / (right.x - left.x);
 
-    auto const* ss = &(edge->isect[0]); // scan line start info
-    auto const* se = &(edge->isect[1]); // scan line end info
+    // The real per-sample visibility test: a closer opaque fragment
+    // overwrites the sample, a farther one is dropped, and a partly
+    // opaque one in front of the sample's opaque surface is kept for
+    // the sample buffer to composite at resolve.
+    samples.addFragment(column - grid.firstColumn, row - grid.firstRow, between(left.z, right.z, along),
+                        between(left.color, right.color, along), between(left.alpha, right.alpha, along));
+  }
+}
 
-    if (ss->x > se->x) {
-      std::swap(ss, se);
-    }
+// draw the scanned edges of rows firstRow to lastRow, a span from each pair of a row's intersections in order of x
+void drawEdgeList(int firstRow, int lastRow, EdgeInfo* edges, SampleGrid const& grid, GMANSampleBuffer& samples) {
+  for (auto row = firstRow; row <= lastRow; row++) {
+    auto& edge = edges[row - firstRow];
+    std::ranges::sort(edge.isect.begin(), edge.isect.begin() + edge.nisect, {}, &ScanInfo::x);
 
-    // get scan line x coord
-    const auto sx = static_cast<int>(std::floor(ss->x));
-    const auto ex = static_cast<int>(std::floor(se->x));
-
-    if (sx >= ex) {
-      continue;
-    }
-
-    auto iz = ss->z; // pixel depth
-    auto ic = ss->color;
-    auto ia = ss->alpha;
-
-    // Determine inverse slopes. sx<ex (integer pixel columns) only
-    // guarantees se->x>ss->x, not that the gap is anywhere near a
-    // whole pixel: values straddling an integer boundary from just
-    // below to just above (e.g. 1.999999 and 2.000001) round to
-    // different columns but leave x_dist near zero, and dividing by
-    // it below produces a huge colour step per sample. Flooring
-    // x_dist at 1 bounds each colour step by the endpoints'
-    // difference. sx/ex already fix the number of pixels this
-    // scanline covers, so a span narrower than one pixel is clamped
-    // to one.
-    auto x_dist = se->x - ss->x;
-    if (x_dist < 1.0)
-      x_dist = 1.0;
-
-    const auto dz = (se->z - iz) / x_dist;
-
-    const auto dc = colorDelta(se->color, ss->color, x_dist);
-    const auto da = colorDelta(se->alpha, ss->alpha, x_dist);
-
-    // Gouraud shade scan line, one sample at a time
-    for (auto x = sx; x <= ex; x++) {
-
-      // Polygons are clipped one pixel outside the full frame, so span columns
-      // fall on either side of the grid, further under a crop window.
-      if (x >= 0 && x < sampleWidth) {
-
-        // Alpha is a coverage fraction, clamped to [0, 1]. Colour
-        // passes unclamped in either direction: above 1 from a bright
-        // shader, and past either bound where the span extrapolates
-        // beyond its far end. The output pipeline clamps colour after
-        // Exposure.
-        auto clampedAlpha = GMANAlpha(GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(ia.getRed(), 1.0), 0.0),
-                                      GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(ia.getGreen(), 1.0), 0.0),
-                                      GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(ia.getBlue(), 1.0), 0.0));
-        // The real per-sample visibility test: a closer opaque fragment
-        // overwrites the sample, a farther one is dropped, and a partly
-        // opaque one in front of the sample's opaque surface is kept for
-        // the sample buffer to composite at resolve. A partly opaque
-        // fragment is not written at the span's closing column ex, so
-        // facets that share an edge write its column once, from the facet
-        // on its right.
-        if (x < ex || !gman::partlyOpaque(clampedAlpha)) {
-          samples.addFragment(x, y, iz, ic, clampedAlpha);
-        }
-      }
-
-      // update pixel info
-      iz += dz;
-      ic = ic + dc;
-      ia = ia + da;
+    for (auto i = 0; i + 1 < edge.nisect; i += 2) {
+      drawSpan(edge.isect[i], edge.isect[i + 1], row, grid, samples);
     }
   }
 }
 
 // Scan converts the polygon's part inside one band of sample rows.
-void drawBand(ScreenPolygon const& polygon, int bandFirstRow, std::array<EdgeInfo, kBandRows>& edges, int sampleWidth,
-              GMANSampleBuffer& samples) {
+void drawBand(ScreenPolygon const& polygon, int bandFirstRow, std::array<EdgeInfo, kBandRows>& edges,
+              SampleGrid const& grid, GMANSampleBuffer& samples) {
   const auto firstRow = std::max(polygon.firstRow, bandFirstRow);
   const auto lastRow = std::min(polygon.lastRow, bandFirstRow + kBandRows - 1);
   scanEdges(polygon, firstRow, lastRow, edges.data());
-  drawEdgeList(firstRow, lastRow, edges.data(), sampleWidth, samples);
+  drawEdgeList(firstRow, lastRow, edges.data(), grid, samples);
 }
 
 // Clips faces and rasterizes them into a sample buffer in batches of at most kBatchFaces. A batch's faces are
@@ -626,7 +525,8 @@ void BandedRasterizer::binPolygons(int count) {
     if (polygon.numVerts == 0) {
       continue;
     }
-    for (auto band = polygon.firstRow / kBandRows; band <= polygon.lastRow / kBandRows; band++) {
+    const auto lastBand = (polygon.lastRow - grid.firstRow) / kBandRows;
+    for (auto band = (polygon.firstRow - grid.firstRow) / kBandRows; band <= lastBand; band++) {
       bins[band].push_back(k);
     }
   }
@@ -636,7 +536,7 @@ void BandedRasterizer::drawBands() {
   gman::parallelFor(bandCount, [&](int band, int worker) {
     auto& edges = workers[worker].edges;
     for (const auto k : bins[band]) {
-      drawBand(polygons[k], band * kBandRows, edges, grid.width, samples);
+      drawBand(polygons[k], grid.firstRow + band * kBandRows, edges, grid, samples);
     }
   });
 }
@@ -692,9 +592,9 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
   height = frameBuffer->getHeight();
 
   // frameBuffer is sized to the CropWindow rectangle, not the full Format;
-  // screenToRaster below still returns positions in the full raster grid,
-  // so setUpPolygon needs this rectangle's own origin to land in this
-  // buffer's local space.
+  // screenToRaster still returns positions in the full raster grid, so the
+  // scan conversion works there and needs this rectangle's own origin to
+  // bound what it draws.
   const auto ri = options.getRasterInfo();
   rasterOriginX = ri.rxmin;
   rasterOriginY = ri.rymin;
@@ -729,8 +629,15 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
 
   // render each object's faces into the sample buffer, a batch at a time; a
   // surface counts as done once the batch holding its last face is drawn
-  const auto grid = SampleGrid{viewingSys, rasterOriginX, rasterOriginY, fullResX,    fullResY,
-                               xsamples,   ysamples,      sampleWidth,   sampleHeight};
+  const auto grid = SampleGrid{viewingSys,
+                               rasterOriginX * xsamples,
+                               rasterOriginY * ysamples,
+                               fullResX,
+                               fullResY,
+                               xsamples,
+                               ysamples,
+                               sampleWidth,
+                               sampleHeight};
   auto rasterizer = BandedRasterizer(grid, *sampleBuffer);
   auto faces = std::vector<GMANFace const*>();
   auto cursor = FaceCursor();

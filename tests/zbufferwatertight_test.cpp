@@ -26,8 +26,8 @@
  * differently, whether an ear-clip diagonal inside one Polygon or the edge two
  * Polygon requests share, would write the samples along it twice (alpha 191) or
  * not at all (alpha 0). Each scene has a 45-degree shared edge between integral
- * raster coordinates, whose exact x sits on an integer at every row, where the
- * rounding of two different divisions decides which facet owns the sample.
+ * raster coordinates, whose exact x sits on a column's centre at every row,
+ * where rounding decides which facet owns the sample.
  */
 
 #include <array>

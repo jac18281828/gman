@@ -23,24 +23,20 @@
  * rectangle's raster bounds, and GMANRenderManImpl sizes the output
  * buffer to it. GMANViewingSystem::screenToRaster maps into the *full*
  * Format's raster grid (correctly -- RiCropWindow selects a sub-window
- * of that grid, it does not redefine it), so
- * GMANZBufferRenderer::getVertexInfo subtracts the crop rectangle's own
- * origin (GMANOptions::RasterInfo::rxmin/rymin) before storing a
- * vertex's local position against the cropped buffer's (width, height).
- * Without that subtraction, a full-grid position would silently drop
- * anything outside [0, width) x [0, height) -- true for all of a
- * non-top-left crop except whatever happened to also fall within the
- * first rows/columns of the full frame, so `CropWindow 0.25 0.75 0.25
- * 0.75` (the centre) and `CropWindow 0.5 1.0 0.5 1.0` (the bottom-right
- * quadrant) would produce byte-identical output, always anchored at the
- * full Format's top-left corner.
+ * of that grid, it does not redefine it), so the z-buffer scan converts
+ * in that grid, draws the rows and columns of the crop rectangle, whose
+ * origin is GMANOptions::RasterInfo::rxmin/rymin, and writes each sample
+ * less that origin into the cropped buffer. Drawing from the full grid's
+ * own origin instead would show, for all of a non-top-left crop, whatever
+ * falls within the first rows and columns of the full frame, so
+ * `CropWindow 0.25 0.75 0.25 0.75` (the centre) and `CropWindow 0.5 1.0
+ * 0.5 1.0` (the bottom-right quadrant) would produce byte-identical
+ * output, always anchored at the full Format's top-left corner.
  *
- * The numerical-stability margin in that function's sanity check, and
- * the check it guards, are sized from the full Format and run before
- * the origin subtraction: sizing either from the (possibly cropped)
- * buffer's width/height instead would let the same near-singular vertex
- * be accepted in one crop and rejected in another, so this keeps the
- * sanity test crop-invariant.
+ * The numerical-stability margin in setUpPolygon's sanity check, and the
+ * check it guards, are sized from the full Format: sizing either from the
+ * (possibly cropped) buffer's width/height would let the same
+ * near-singular vertex be accepted in one crop and rejected in another.
  *
  * Proof, by bounding box (content, not exit status): the reproduction's
  * own sphere, once cropped at the centre, must show a silhouette
@@ -51,24 +47,13 @@
  * (content clipped by the crop boundary), and the two crops must not be
  * byte-identical.
  *
- * A pixel-exact match against the uncropped render is deliberately not
- * asserted here: this sphere's tessellation facets share edges, and the
- * z-buffer's tie-break at a shared edge (which facet's independently
- * rounded scan-conversion claims a boundary pixel) is sensitive to the
- * absolute magnitude of the coordinates involved -- a pre-existing
- * floating-point characteristic of accumulating the edge interpolation
- * with repeated `+=`, confirmed unrelated to this defect by dumping every
- * face's projected vertex position for a cropped and uncropped render of
- * the same scene: every one matched, exactly, modulo the crop's integer
- * origin. A single flat, non-adjacent-facet primitive would sidestep it:
- * Polygon renders, but adopting it here would be a separate, unrelated
- * change; RiPatch still renders no pixels at all
- * (tests/patchnorender_test.cpp pins this).
+ * The silhouettes are compared by their bounding boxes;
+ * tests/frameedge_test.cpp compares a crop's pixels with the full frame's.
  *
- * Revert check: reverting the getVertexInfo origin subtraction alone
- * reproduces the reported symptom exactly -- both sphere crops go back to
- * byte-identical, and the centre crop's silhouette shrinks back to a
- * narrow strip anchored at the Format's own top-left, not the crop's.
+ * Revert check: drawing from the full grid's own origin rather than the
+ * crop rectangle's reproduces the reported symptom -- both sphere crops go
+ * back to byte-identical, and the centre crop's silhouette shrinks back to
+ * a narrow strip anchored at the Format's own top-left, not the crop's.
  */
 
 #include <algorithm>

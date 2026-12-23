@@ -79,10 +79,10 @@ private:
 
   // The frame buffer holds only the CropWindow rectangle, but
   // GMANViewingSystem::screenToRaster (built from the full, uncropped
-  // Format) always returns a position in the *full* raster grid.
-  // setUpPolygon subtracts these -- the crop rectangle's own origin, from
-  // GMANOptions::RasterInfo -- to land in this buffer's local space; the scan
-  // conversion that follows reads positions with that offset applied.
+  // Format) always returns a position in the *full* raster grid. The scan
+  // conversion works in that grid; these -- the crop rectangle's own origin,
+  // from GMANOptions::RasterInfo -- bound the rows and columns it draws and
+  // place each sample in this buffer.
   int rasterOriginX;
   int rasterOriginY;
 

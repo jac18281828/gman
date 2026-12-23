@@ -4108,8 +4108,7 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 
   # The same tests/rib/r5a_polygon.rib fixture, rendered by both
-  # renderers and compared away from the silhouette edge, where the two
-  # renderers' differing sample placement is expected to disagree. See
+  # renderers, which may disagree only along the silhouette edge. See
   # tests/polygonzbuffer_test.cpp.
   add_executable(gman_polygonzbuffer polygonzbuffer_test.cpp)
   target_link_libraries(gman_polygonzbuffer PRIVATE gman TIFF::TIFF)
@@ -6953,6 +6952,22 @@ add_test(NAME pluginversion
   COMMAND gman_pluginversion
   WORKING_DIRECTORY "${GMAN_PLUGINVERSION_WORKDIR}")
 set_tests_properties(pluginversion PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# Under the z-buffer every sample shows what stands at its own centre. See
+# tests/samplecentres_test.cpp.
+add_executable(gman_samplecentres samplecentres_test.cpp)
+target_link_libraries(gman_samplecentres PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_samplecentres gman_zbuffer gman_matte)
+
+set(GMAN_SAMPLECENTRES_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/samplecentres-run")
+file(MAKE_DIRECTORY "${GMAN_SAMPLECENTRES_WORKDIR}")
+
+add_test(NAME samplecentres
+  COMMAND gman_samplecentres $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_SAMPLECENTRES_WORKDIR}")
+set_tests_properties(samplecentres PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

@@ -20,23 +20,21 @@
 
 /*
  * tests/rib/r5a_polygon.rib, a single camera-facing polygon,
- * renders the same shape under both renderers. The two renderers place
- * samples differently (the z-buffer rounds down to integer sample
- * coordinates, the tracer uses gman::sampleCentre), so edge pixels differ
- * by design. Two checks, over two different pixel sets:
+ * renders the same shape under both renderers. Both place their samples at
+ * gman::sampleCentre, so edge pixels differ only where the two renderers'
+ * arithmetic does. Two checks, over two different pixel sets:
  *
  *   1. A pixel whose 5x5 neighbourhood is covered in both renders sits
- *      well inside both silhouettes, past that edge disagreement, and
+ *      well inside both silhouettes, past any edge disagreement, and
  *      has to match exactly (within GOLDEN_CHANNEL_TOL) -- this pins
  *      normal, appearance and lights away from any edge effect. At least
  *      100 such pixels exist.
  *   2. Every pixel in the whole frame -- coverage disagreements included,
  *      not only the interior set above -- where the two renders mismatch
  *      has to sit within 2px of the z-buffer's own covered/uncovered
- *      boundary, where a one-sample placement difference can plausibly
- *      flip a pixel's coverage or shift its antialiased blend. A mismatch
- *      anywhere else would mean the two renderers disagree on the shape
- *      itself, not merely on sample placement.
+ *      boundary, where a difference in arithmetic can plausibly flip a
+ *      pixel's coverage or shift its antialiased blend. A mismatch anywhere
+ *      else would mean the two renderers disagree on the shape itself.
  */
 
 #include <cmath>
