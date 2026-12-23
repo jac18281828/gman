@@ -236,14 +236,13 @@ void testTerminator(const std::string& gman) {
   check(enteredSilhouetteX >= 0, "terminator: the silhouette's centre scanline actually crosses "
                                  "the silhouette");
 
-  // A pixel filter (Gaussian by default, PixelSamples on by default since
-  // 0.7) blends a covered edge pixel with the background for a pixel or
-  // two in from the true silhouette boundary -- coverage antialiasing,
-  // not a shading transition, and the unlit side here reads exactly 0 up
-  // to the real terminator. Requiring several consecutive nonzero columns
-  // tells the sustained N.L ramp apart from that one- or two-pixel
-  // coverage blip.
-  const auto kSustainedLit = uint32_t{3};
+  // The unlit side reads exactly 0 up to the real terminator, except along
+  // the rim: matte turns the normal of a vertex past the horizon toward the
+  // eye, which lights it, and the pixel filter (Gaussian by default) spreads
+  // that to as many as three columns in from the silhouette, the last as low
+  // as 2 of 255. Requiring four consecutive nonzero columns tells the
+  // sustained N.L ramp apart from the rim.
+  const auto kSustainedLit = uint32_t{4};
   auto firstLitX = -1;
   if (enteredSilhouetteX >= 0) {
     for (auto x = (uint32_t)enteredSilhouetteX; x + kSustainedLit <= img.width; ++x) {

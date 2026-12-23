@@ -23,7 +23,7 @@
  *
  * Both proofs render the same fixture: a matte, pure-black rectangle
  * against the default white background, with one hard vertical edge at
- * world x=0.031 -- deliberately off any pixel or sample grid line, so a
+ * world x=0.0235 -- deliberately off any pixel or sample grid line, so a
  * pixel straddling it genuinely gets partial coverage rather than landing
  * exactly on a sample point by construction. Orthographic, with no
  * perspective distortion to reason about.
@@ -104,7 +104,7 @@ std::string edgeRib(const std::string& display, const std::string& filterLine, c
          "Sides 2\n"
          "Color [0.5 0.5 0.5]\n"
          "Surface \"matte\" \"Ka\" [1] \"Kd\" [0]\n"
-         "Polygon \"P\" [ -2 -2 0  0.031 -2 0  0.031 2 0  -2 2 0 ]\n"
+         "Polygon \"P\" [ -2 -2 0  0.0235 -2 0  0.0235 2 0  -2 2 0 ]\n"
          "WorldEnd\n";
 }
 
@@ -159,7 +159,7 @@ void testSupersamplingEdge(const std::string& gman) {
 
   // References taken from the rendered image itself: column 0 sits
   // comfortably inside the polygon (the covered reference), and the last
-  // column sits comfortably beyond its right edge at world x=0.031 (the
+  // column sits comfortably beyond its right edge at world x=0.0235 (the
   // background reference).
   const auto guard = 4; // matches today's spacing from each literal extreme
   const auto coveredR = (int)TIFFGetR(img1.at(0, y));
