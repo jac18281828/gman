@@ -62,7 +62,7 @@ constexpr auto kThisMinor = kThisGman.substr(0, kThisGman.rfind('.') + 1);
 // The error for the plugin at path, whose builtFor names another minor version
 // or no version.
 std::string refusalMessage(char const* path, char const* builtFor) {
-  auto const version = std::regex(R"(^gman \d+\.\d+\.\d+)");
+  const auto version = std::regex(R"(^gman \d+\.\d+\.\d+)");
   if (builtFor != nullptr && std::regex_search(builtFor, version)) {
     return std::format("{} was built for {}, and this is {}; rebuild the plugin", path, builtFor, kThisGman);
   }

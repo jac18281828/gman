@@ -43,8 +43,8 @@ typedef void* GMANLoadableObjectHandle;
 //
 // builtFor stays the first member in every release: gman reads it from a block
 // that any release laid out. Its default stays a string literal in the default
-// argument, which is evaluated in the plugin's own code; a variable holding the
-// literal binds to the copy in libgman.
+// argument, which is evaluated in the plugin's own code; an inline variable
+// holding the literal can bind to the copy in libgman.
 struct GMANLoadableObjectInfo {
   constexpr GMANLoadableObjectInfo(char const* pluginName = nullptr, char const* pluginAuthor = nullptr,
                                    char const* pluginDescription = nullptr,
