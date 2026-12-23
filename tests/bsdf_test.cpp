@@ -476,14 +476,14 @@ void checkClampFailuresCapacity() {
         "addLambert((1.4, 0.2, -0.3)) yields one lambert lobe of weight exactly (1, 0.2, 0)");
 
   const auto empty = gman::BSDFBuilder(n0()).build();
-  check(colorExactly(empty.rhoD(), kBlack), "an empty closure's rhoD is black");
-  check(colorExactly(empty.toward(wo).eval(wo), kBlack), "an empty closure's eval is black");
-  check(empty.toward(wo).pdf(wo) == 0.0f, "an empty closure's pdf is 0");
-  check(everyDrawFails(empty, wo, kDimFailedDraws), "an empty closure's 256 draws all answer pdf 0");
+  check(colorExactly(empty.rhoD(), kBlack), "a BSDF with no lobes has a black rhoD");
+  check(colorExactly(empty.toward(wo).eval(wo), kBlack), "a BSDF with no lobes evaluates to black");
+  check(empty.toward(wo).pdf(wo) == 0.0f, "a BSDF with no lobes has a pdf of 0");
+  check(everyDrawFails(empty, wo, kDimFailedDraws), "256 draws from a BSDF with no lobes all report pdf 0");
 
   const auto zeroWeight = singleLobe(n0(), kBlack);
   check(everyDrawFails(zeroWeight, wo, kDimFailedDraws + 2u),
-        "a closure of one zero-weight lobe answers pdf 0 from 256 draws");
+        "256 draws from a BSDF whose one lobe has weight 0 all report pdf 0");
 
   const auto grazing = singleLobe(kAxisNormal, kR);
   check(everyDrawFails(grazing, kTangentWo, kDimFailedDraws + 4u),
