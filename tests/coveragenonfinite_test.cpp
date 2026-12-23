@@ -22,9 +22,9 @@
  * One rule for coverage in every renderer: a surface whose Oi is NaN or +inf
  * is opaque (a NaN clamped to 0 would read transparent), and one whose
  * Oi is -inf is transparent. The z-buffer reads the vertex opacity before it
- * interpolates, since infinite vertices interpolate to NaN, and its per-sample
- * alpha reads the NaN that interpolating finite vertices of +-3e38 overflows
- * to, as opaque. The plugin
+ * interpolates, since infinite vertices interpolate to NaN, and interpolates
+ * finite vertices of +-3e38 to finite values, which each sample clamps to
+ * [0, 1]. The plugin
  * tests/nonfinitesurface_test_plugin.cpp answers each, with a finite red Ci, over a sphere at the centre of the frame;
  * the centre pixel's alpha and colour read back from the TIFF. A NaN or infinite Ci shades black rather than reaching
  * the pixel.

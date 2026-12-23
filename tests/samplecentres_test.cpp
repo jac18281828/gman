@@ -20,8 +20,8 @@
 
 /*
  * Under gmanzbuffer every sample shows the surface, depth, colour and alpha found at its own centre. The scenes are
- * orthographic, matte under an ambient light, with a 1 by 1 box filter and no quantizer dither, and their geometry is
- * scaled from the raw output of a fixed-seed std::mt19937.
+ * orthographic, matte under an ambient light, with a 1 by 1 box filter and no quantizer dither. The first three checks
+ * scale their geometry from the raw output of a fixed-seed std::mt19937.
  *
  * Triangles: 20 opaque triangles inside a 100 by 80 frame, each above 300 square pixels with a colour at every corner,
  * at 1 and at 3 samples a pixel along each axis. A pixel's alpha is the share of its sample centres inside the
@@ -34,6 +34,11 @@
  * Folded patches: 4 flat half-opaque bilinear patch meshes of 9 by 9 points whose diced quads fold over one another.
  * Each mesh overruns the frame, so an odd number of layers covers every sample: no pixel's alpha lies within 1 of 255
  * of the alpha of 0, 2 or 4 layers.
+ *
+ * Channels far apart: an opaque polygon in an 8 by 8 frame whose left corners carry a "Cs" or an "Os" of 2e38 and whose
+ * right corners carry -2e38, so the ends of a row differ by more than any gman::Real. Its left edge passes through the
+ * centres of column 2, and columns 2 to 5 read 255, 255, 0 and 0, within 1: red, green and blue for "Cs", which is
+ * opaque throughout, and red and alpha for "Os" over a red surface.
  */
 
 #include <algorithm>
@@ -103,6 +108,13 @@ constexpr double kOpacity = 0.5;
 constexpr std::array<int, 3> kEvenLayers = {0, 2, 4};
 constexpr int kMinimumMeshPixels = 160000;
 constexpr int kMinimumFoldedPixels = 1000;
+
+constexpr int kFarFrame = 8;
+constexpr int kFarFirstRow = 1;
+constexpr int kFarLastRow = 6;
+constexpr int kFarFirstColumn = 2;
+constexpr std::array<double, 4> kFarSteps = {kChannelMax, kChannelMax, 0.0, 0.0};
+constexpr double kChannelTolerance = 1.0;
 
 double draw(std::mt19937& engine, double low, double high) {
   const auto unit = static_cast<double>(engine()) / (static_cast<double>(std::mt19937::max()) + 1.0);
@@ -368,6 +380,50 @@ void testFoldedPatches(std::string const& gman) {
         std::format("folded patches: an odd number of layers covers every pixel ({} read an even one)", even));
 }
 
+std::string farApartPolygon(char const* token) {
+  const auto left = std::string("2e38 2e38 2e38 ");
+  const auto right = std::string("-2e38 -2e38 -2e38 ");
+  return std::format("ShadingRate 1e9\n"
+                     "Polygon \"P\" [-0.375 0.75 0  0.5625 0.75 0  0.5625 -0.75 0  -0.375 -0.75 0] \"{}\" [{}{}{}{}]\n",
+                     token, left, right, right, left);
+}
+
+template <class Expected>
+int wrongFarApartPixels(std::string const& gman, std::string const& stem, std::string const& body, Expected expected) {
+  const auto image = render(gman, stem, scene(stem, kFarFrame, kFarFrame, 1, body));
+  if (!image.ok) {
+    return 1;
+  }
+  auto wrong = 0;
+  for (auto py = kFarFirstRow; py <= kFarLastRow; ++py) {
+    for (auto step = std::size_t{0}; step < kFarSteps.size(); ++step) {
+      const auto got = channels(image.at(kFarFirstColumn + step, py));
+      const std::array<double, 4> want = expected(kFarSteps[step]);
+      auto off = false;
+      for (auto channel = std::size_t{0}; channel < want.size(); ++channel) {
+        off = off || std::fabs(got[channel] - want[channel]) > kChannelTolerance;
+      }
+      wrong += off ? 1 : 0;
+    }
+  }
+  return wrong;
+}
+
+void testChannelsFarApart(std::string const& gman) {
+  const auto wrongColour = wrongFarApartPixels(gman, "far_colour", farApartPolygon("Cs"), [](double step) {
+    return std::array<double, 4>{step, step, step, kChannelMax};
+  });
+  check(wrongColour == 0,
+        std::format("channels far apart: \"Cs\" of 2e38 and -2e38 interpolates across a row ({} pixels wrong)",
+                    wrongColour));
+  const auto wrongOpacity =
+      wrongFarApartPixels(gman, "far_opacity", "Color [1 0 0]\n" + farApartPolygon("Os"),
+                          [](double step) { return std::array<double, 4>{step, 0.0, 0.0, step}; });
+  check(wrongOpacity == 0,
+        std::format("channels far apart: \"Os\" of 2e38 and -2e38 interpolates across a row ({} pixels wrong)",
+                    wrongOpacity));
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -379,6 +435,7 @@ int main(int argc, char* argv[]) {
   testTriangles(gman);
   testCrossingPlanes(gman);
   testFoldedPatches(gman);
+  testChannelsFarApart(gman);
 
   return checkSummary("every sample shows what stands at its centre");
 }

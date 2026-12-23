@@ -252,8 +252,22 @@ struct EdgeInfo {
 int firstSampleAt(gman::Real position) { return static_cast<int>(std::ceil(position - gman::sampleCentre(0, 0, 1))); }
 
 // The value that lies the fraction along of the way from start to end.
-template <class Value> Value between(Value const& start, Value const& end, gman::Real along) {
-  return start + (end - start) * along;
+gman::Real between(gman::Real start, gman::Real end, gman::Real along) { return start + (end - start) * along; }
+
+// Color and alpha are unbounded, so each channel is computed in WideReal, where the difference of two finite channels
+// is finite.
+template <GMANColorValue Value> Value between(Value const& start, Value const& end, gman::Real along) {
+  const auto channel = [along](gman::WideReal from, gman::WideReal to) {
+    return static_cast<gman::Real>(from + (to - from) * along);
+  };
+  return Value(channel(start.getRed(), end.getRed()), channel(start.getGreen(), end.getGreen()),
+               channel(start.getBlue(), end.getBlue()));
+}
+
+// x, depth, color and alpha the fraction along of the way from start to end.
+ScanInfo between(ScanInfo const& start, ScanInfo const& end, gman::Real along) {
+  return {between(start.x, end.x, along), between(start.z, end.z, along), between(start.color, end.color, along),
+          between(start.alpha, end.alpha, along)};
 }
 
 // Fills polygon from the clipped face out. polygon.numVerts stays 0 for a face that draws nothing, among them one with
@@ -354,16 +368,14 @@ void scanEdge(ScreenVertex const& sv, ScreenVertex const& ev, int firstRow, int 
   const auto top = sv.posn.getY();
   const auto bottom = ev.posn.getY();
   const auto end = std::min(firstSampleAt(bottom), lastRow + 1);
+  const auto upper = ScanInfo{sv.posn.getX(), sv.posn.getZ(), sv.color, sv.alpha};
+  const auto lower = ScanInfo{ev.posn.getX(), ev.posn.getZ(), ev.color, ev.alpha};
 
   for (auto row = std::max(firstSampleAt(top), firstRow); row < end; row++) {
     const auto along = (gman::sampleCentre(0, row, 1) - top) / (bottom - top);
 
     auto& edge = edges[row - firstRow];
-    auto& scan = edge.isect[edge.nisect++];
-    scan.x = between(sv.posn.getX(), ev.posn.getX(), along);
-    scan.z = between(sv.posn.getZ(), ev.posn.getZ(), along);
-    scan.color = between(sv.color, ev.color, along);
-    scan.alpha = between(sv.alpha, ev.alpha, along);
+    edge.isect[edge.nisect++] = between(upper, lower, along);
   }
 }
 
@@ -389,7 +401,7 @@ void scanEdges(ScreenPolygon const& polygon, int firstRow, int lastRow, EdgeInfo
 
 // Draws into the sample buffer the columns of row that the span from left to right owns inside the crop rectangle,
 // those whose centre lies at or right of left and left of right, taking depth, color and alpha at each column's centre.
-void drawSpan(ScanInfo const& left, ScanInfo const& right, int row, SampleGrid const& grid, GMANSampleBuffer& samples) {
+void drawSpan(ScanInfo left, ScanInfo right, int row, SampleGrid const& grid, GMANSampleBuffer& samples) {
   // Polygons are clipped one pixel outside the full frame, so span columns
   // fall on either side of the crop rectangle.
   const auto first = std::max(firstSampleAt(left.x), grid.firstColumn);
@@ -402,8 +414,8 @@ void drawSpan(ScanInfo const& left, ScanInfo const& right, int row, SampleGrid c
     // overwrites the sample, a farther one is dropped, and a partly
     // opaque one in front of the sample's opaque surface is kept for
     // the sample buffer to composite at resolve.
-    samples.addFragment(column - grid.firstColumn, row - grid.firstRow, between(left.z, right.z, along),
-                        between(left.color, right.color, along), between(left.alpha, right.alpha, along));
+    const auto sample = between(left, right, along);
+    samples.addFragment(column - grid.firstColumn, row - grid.firstRow, sample.z, sample.color, sample.alpha);
   }
 }
 

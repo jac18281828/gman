@@ -22,9 +22,8 @@
  * Test-only surface shader whose Ci and Oi are each either finite (Cs and
  * Os) or a chosen non-finite value, named by its "string ci" and "string oi"
  * parameters: "nan", "inf" or "-inf" in every channel. The opacity also takes
- * "extreme": a finite 3e38 whose sign alternates with u and v, so that a
- * renderer's interpolation between two vertices overflows to infinity and then
- * NaN.
+ * "extreme": a finite 3e38 whose sign alternates with u and v, so that the
+ * opacities of two vertices differ by more than any gman::Real.
  */
 
 #include <cmath>
