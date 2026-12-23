@@ -35,10 +35,10 @@
  * Each mesh overruns the frame, so an odd number of layers covers every sample: no pixel's alpha lies within 1 of 255
  * of the alpha of 0, 2 or 4 layers.
  *
- * Channels far apart: an opaque polygon in an 8 by 8 frame whose left corners carry a "Cs" or an "Os" of 2e38 and whose
- * right corners carry -2e38, so the ends of a row differ by more than any gman::Real. Its left edge passes through the
- * centres of column 2, and columns 2 to 5 read 255, 255, 0 and 0, within 1: red, green and blue for "Cs", which is
- * opaque throughout, and red and alpha for "Os" over a red surface.
+ * Channels far apart: a polygon in an 8 by 8 frame whose left corners carry a "Cs" or an "Os" of 2e38 and whose right
+ * corners carry -2e38, so the ends of a row differ by more than any gman::Real. Its left edge passes through the
+ * centres of column 2, and columns 2 to 5 read 255, 255, 0 and 0, within 1: red, green and blue for "Cs" on an opaque
+ * polygon, and red and alpha for "Os" on a red one.
  */
 
 #include <algorithm>
@@ -398,7 +398,7 @@ int wrongFarApartPixels(std::string const& gman, std::string const& stem, std::s
   for (auto py = kFarFirstRow; py <= kFarLastRow; ++py) {
     for (auto step = std::size_t{0}; step < kFarSteps.size(); ++step) {
       const auto got = channels(image.at(kFarFirstColumn + step, py));
-      const std::array<double, 4> want = expected(kFarSteps[step]);
+      const auto want = expected(kFarSteps[step]);
       auto off = false;
       for (auto channel = std::size_t{0}; channel < want.size(); ++channel) {
         off = off || std::fabs(got[channel] - want[channel]) > kChannelTolerance;
