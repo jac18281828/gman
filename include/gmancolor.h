@@ -85,9 +85,9 @@ public:
 // combine two colors
 template <class ColorObj, class AlphaObj> struct GMANCombineBase {
   ColorObj operator()(const ColorObj& c1, const ColorObj& c2, const AlphaObj& a) {
-    ColorObj res(c1.getRed() + (c2.getRed() - c1.getRed()) * a.getRed(),
-                 c1.getGreen() + (c2.getGreen() - c1.getGreen()) * a.getGreen(),
-                 c1.getBlue() + (c2.getBlue() - c1.getBlue()) * a.getBlue());
+    const auto res = ColorObj(c1.getRed() + (c2.getRed() - c1.getRed()) * a.getRed(),
+                              c1.getGreen() + (c2.getGreen() - c1.getGreen()) * a.getGreen(),
+                              c1.getBlue() + (c2.getBlue() - c1.getBlue()) * a.getBlue());
 
     return res;
   };
