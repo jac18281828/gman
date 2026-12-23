@@ -22,9 +22,9 @@
  * Every loader refuses a plugin built for another minor version of gman, or one
  * that records no version, with one error that names this gman's version and the
  * plugin's where one is recorded, and loads one built for another patch.
- * otherminor and otherpatch are otherversion_test_plugin.cpp, unversioned is
- * unversioned_test_plugin.cpp. Each returns null from every entry point that
- * builds an object, so a loader that reaches one reports that null.
+ * otherminor, otherpatch and nullversion are otherversion_test_plugin.cpp,
+ * unversioned is unversioned_test_plugin.cpp. Each returns null from every entry
+ * point that builds an object, so a loader that reaches one reports that null.
  */
 
 #include <cstdio>
@@ -78,7 +78,7 @@ std::string indirectWarningFor(std::string const& name) {
   setLogFile(logPath.c_str());
   setScreenOutput(false);
 
-  auto const pass = gman::loadIndirectPass(name);
+  const auto pass = gman::loadIndirectPass(name);
 
   setLogFile("/dev/null");
   setScreenOutput(true);
@@ -95,11 +95,11 @@ void checkLoaders(std::string const& name, Report const& shader, Report const& r
   const auto parameters = GMANParameterList();
   auto textures = gman::TextureRegistry();
 
-  checkReport(reportOf([&] { auto const loaded = GMANLoadableShader(path.c_str(), parameters, textures); }), shader,
+  checkReport(reportOf([&] { const auto loaded = GMANLoadableShader(path.c_str(), parameters, textures); }), shader,
               name + " as a shader");
-  checkReport(reportOf([&] { auto const loaded = GMANLoadableRenderer(path.c_str()); }), renderer,
+  checkReport(reportOf([&] { const auto loaded = GMANLoadableRenderer(path.c_str()); }), renderer,
               name + " as a renderer");
-  checkReport(reportOf([&] { auto const loaded = gman::loadRenderMan(path.c_str()); }), renderMan,
+  checkReport(reportOf([&] { const auto loaded = gman::loadRenderMan(path.c_str()); }), renderMan,
               name + " as a RenderMan backend");
 
   const auto warning = indirectWarningFor(name);
@@ -129,6 +129,7 @@ void checkLoaded(std::string const& name) {
 int main() {
   checkRefused("otherminor", OTHERMINOR_BUILT_FOR);
   checkRefused("unversioned", "an older gman that recorded no version");
+  checkRefused("nullversion", "an older gman that recorded no version");
   checkLoaded("otherpatch");
 
   return checkSummary("plugin versions: another minor version or none is refused, another patch loads");

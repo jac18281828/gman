@@ -21,8 +21,8 @@
 /*
  * Test-only plugin of every kind whose info block records PLUGIN_BUILT_FOR, a
  * compile definition, rather than the version of these headers. Every entry
- * point that builds an object returns null. Compiled twice, as otherminor and
- * otherpatch, and dlopened only by the test suite.
+ * point that builds an object returns null. Compiled three times, as otherminor,
+ * otherpatch and nullversion, and dlopened only by the test suite.
  */
 
 #include "gmanindirectpass.h"

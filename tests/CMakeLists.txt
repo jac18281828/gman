@@ -6933,13 +6933,18 @@ target_link_libraries(gman_otherpatch PRIVATE gman_ray)
 target_compile_definitions(gman_otherpatch PRIVATE "PLUGIN_BUILT_FOR=\"${GMAN_OTHERPATCH_BUILT_FOR}\"")
 set_target_properties(gman_otherpatch PROPERTIES OUTPUT_NAME "otherpatch")
 
+gman_add_plugin(gman_nullversion otherversion_test_plugin.cpp)
+target_link_libraries(gman_nullversion PRIVATE gman_ray)
+target_compile_definitions(gman_nullversion PRIVATE PLUGIN_BUILT_FOR=nullptr)
+set_target_properties(gman_nullversion PROPERTIES OUTPUT_NAME "nullversion")
+
 gman_add_plugin(gman_unversioned unversioned_test_plugin.cpp)
 set_target_properties(gman_unversioned PROPERTIES OUTPUT_NAME "unversioned")
 
 add_executable(gman_pluginversion pluginversion_test.cpp)
 target_link_libraries(gman_pluginversion PRIVATE gman gman_ray gman_internal_headers)
 target_compile_definitions(gman_pluginversion PRIVATE "OTHERMINOR_BUILT_FOR=\"${GMAN_OTHERMINOR_BUILT_FOR}\"")
-add_dependencies(gman_pluginversion gman_otherminor gman_otherpatch gman_unversioned)
+add_dependencies(gman_pluginversion gman_otherminor gman_otherpatch gman_nullversion gman_unversioned)
 
 set(GMAN_PLUGINVERSION_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/pluginversion-run")
 file(MAKE_DIRECTORY "${GMAN_PLUGINVERSION_WORKDIR}")

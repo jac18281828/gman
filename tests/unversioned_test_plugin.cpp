@@ -20,9 +20,9 @@
 
 /*
  * Test-only plugin of every kind whose info block records no version: the three
- * members every plugin built without builtFor has. Every entry point that builds
- * an object returns null, so it needs no gman type, and a reference parameter is
- * spelled as the pointer the ABI passes. Dlopened only by the test suite.
+ * members of a block without builtFor. Every entry point that builds an object
+ * returns null, so it needs no gman type, and a reference parameter is spelled
+ * as the pointer the ABI passes. Dlopened only by the test suite.
  */
 
 #include "gman/export.h"
