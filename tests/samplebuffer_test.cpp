@@ -234,7 +234,7 @@ void testSampleCountCeiling(const std::string& gman) {
                                   "PixelSamples 16 16\n"
                                   "WorldBegin\n"
                                   "WorldEnd\n");
-  auto const result = ::runGman(gman, {"sample_ceiling.rib"});
+  const auto result = ::runGman(gman, {"sample_ceiling.rib"});
   // crashed distinguishes a signal-killed child (abort, segv) from a
   // diagnosed, ordinary exit, so a positive exitStatus with crashed false
   // is what tells EXIT_FAILURE (1) apart from a crash.
