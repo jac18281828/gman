@@ -694,7 +694,8 @@ install(EXPORT gmanTargets
   NAMESPACE gman::
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/gman")
 
-# Before 1.0 a minor release breaks ABI.
+# A package serves its own minor version, as a plugin does, and no request for a
+# later patch than its own.
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/gmanConfigVersion.cmake"
   COMPATIBILITY SameMinorVersion)
