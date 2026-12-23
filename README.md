@@ -328,7 +328,9 @@ gives it. The installed package exports no `gman_add_plugin`, but it ships
 `<gman/gmanshaderparams.h>`, whose functions return a parameter by name,
 declared or inline. An out-of-tree shader builds as a `MODULE` library
 linking `gman::gman`, with CMake's default module prefix and suffix, as
-`tests/install/CMakeLists.txt` does.
+`tests/install/CMakeLists.txt` does. gman loads a plugin built for its own
+minor version and refuses any other, so an author rebuilds when the minor
+version changes.
 
 ## Link gman from C
 

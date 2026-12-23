@@ -22,11 +22,17 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
+#include <cstddef>
+#include <format>
 #include <map>
 #include <memory>
+#include <regex>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
+#include "gman/version.h"
 #include "gmanerror.h"
 #include "gmanloadable.h"
 #include "gmanloadablecache.h"
@@ -42,6 +48,28 @@ const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
 
 namespace {
 
+// builtFor is read through a pointer to the block, whatever release laid the
+// block out.
+static_assert(std::is_standard_layout_v<GMANLoadableObjectInfo> && offsetof(GMANLoadableObjectInfo, builtFor) == 0);
+
+// This gman, as a plugin's builtFor spells it.
+constexpr auto kThisGman = std::string_view("gman " GMAN_VERSION);
+
+// What builtFor begins with in a plugin of this major and minor version. The dot
+// keeps minor 9 apart from minor 90.
+constexpr auto kThisMinor = kThisGman.substr(0, kThisGman.rfind('.') + 1);
+
+// The error for the plugin at path, whose builtFor names another minor version
+// or no version.
+std::string refusalMessage(char const* path, char const* builtFor) {
+  auto const version = std::regex(R"(^gman \d+\.\d+\.\d+)");
+  if (builtFor != nullptr && std::regex_search(builtFor, version)) {
+    return std::format("{} was built for {}, and this is {}; rebuild the plugin", path, builtFor, kThisGman);
+  }
+  return std::format("{} was built for an older gman that recorded no version, and this is {}; rebuild the plugin",
+                     path, kThisGman);
+}
+
 // One module opened by path, with the info block its GMANGetLoadableInfo
 // returned.
 struct GMANLoadableCacheEntry {
@@ -53,8 +81,8 @@ struct GMANLoadableCacheEntry {
 // destroyed or gman::releaseLoadableCache drops it. A module closes after the
 // cache and every other holder have released their references. A second
 // GMANLoadable naming an open module reuses its entry instead of opening it
-// again. A module that opens but returns no info has no entry; its reference
-// is kept in rejected.
+// again. A module that opens but returns no info, or was built for another minor
+// version, has no entry; its reference is kept in rejected.
 struct GMANLoadableCache {
   std::map<std::string, GMANLoadableCacheEntry> entries;
   std::vector<std::shared_ptr<void>> rejected;
@@ -113,6 +141,13 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
   if (objInfo == nullptr) {
     cache.rejected.push_back(object);
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing info data."));
+  }
+
+  auto const* const builtFor = *reinterpret_cast<char const* const*>(objInfo);
+  if (builtFor == nullptr || !std::string_view(builtFor).starts_with(kThisMinor)) {
+    cache.rejected.push_back(object);
+    const auto message = refusalMessage(path, builtFor);
+    throw(GMANError(RIE_SYSTEM, RIE_SEVERE, message.c_str()));
   }
 
   cache.entries[path] = {object, objInfo};

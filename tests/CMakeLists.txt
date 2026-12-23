@@ -6916,6 +6916,41 @@ set_tests_properties(frameedge PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# Every loader refuses a plugin built for another minor version of gman, or one
+# that records no version, and loads one built for another patch. otherminor's
+# minor is this one with a 0 appended, which begins with this one's digits. See
+# tests/pluginversion_test.cpp.
+set(GMAN_OTHERMINOR_BUILT_FOR "gman ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}0.0")
+set(GMAN_OTHERPATCH_BUILT_FOR "gman ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.999")
+
+gman_add_plugin(gman_otherminor otherversion_test_plugin.cpp)
+target_link_libraries(gman_otherminor PRIVATE gman_ray)
+target_compile_definitions(gman_otherminor PRIVATE "PLUGIN_BUILT_FOR=\"${GMAN_OTHERMINOR_BUILT_FOR}\"")
+set_target_properties(gman_otherminor PROPERTIES OUTPUT_NAME "otherminor")
+
+gman_add_plugin(gman_otherpatch otherversion_test_plugin.cpp)
+target_link_libraries(gman_otherpatch PRIVATE gman_ray)
+target_compile_definitions(gman_otherpatch PRIVATE "PLUGIN_BUILT_FOR=\"${GMAN_OTHERPATCH_BUILT_FOR}\"")
+set_target_properties(gman_otherpatch PROPERTIES OUTPUT_NAME "otherpatch")
+
+gman_add_plugin(gman_unversioned unversioned_test_plugin.cpp)
+set_target_properties(gman_unversioned PROPERTIES OUTPUT_NAME "unversioned")
+
+add_executable(gman_pluginversion pluginversion_test.cpp)
+target_link_libraries(gman_pluginversion PRIVATE gman gman_ray gman_internal_headers)
+target_compile_definitions(gman_pluginversion PRIVATE "OTHERMINOR_BUILT_FOR=\"${GMAN_OTHERMINOR_BUILT_FOR}\"")
+add_dependencies(gman_pluginversion gman_otherminor gman_otherpatch gman_unversioned)
+
+set(GMAN_PLUGINVERSION_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/pluginversion-run")
+file(MAKE_DIRECTORY "${GMAN_PLUGINVERSION_WORKDIR}")
+
+add_test(NAME pluginversion
+  COMMAND gman_pluginversion
+  WORKING_DIRECTORY "${GMAN_PLUGINVERSION_WORKDIR}")
+set_tests_properties(pluginversion PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)

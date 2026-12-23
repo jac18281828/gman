@@ -30,16 +30,32 @@
 #include <string_view>
 
 #include "gman/export.h"
+#include "gman/version.h"
 
 /* Global loadable object types */
 
 typedef void* GMANLoadableObjectHandle;
 
-typedef struct {
-  const char* name;
-  const char* author;
-  const char* description;
-} GMANLoadableObjectInfo;
+// The block a plugin's GMANGetLoadableInfo returns. A plugin initializes it with
+// its name, author and description. builtFor is "gman " and the version of the
+// headers that compile the plugin, and gman loads the plugin when the major and
+// minor version there are its own.
+//
+// builtFor stays the first member in every release: gman reads it from a block
+// that any release laid out. Its default stays a string literal in the default
+// argument, which is evaluated in the plugin's own code; a variable holding the
+// literal binds to the copy in libgman.
+struct GMANLoadableObjectInfo {
+  constexpr GMANLoadableObjectInfo(char const* pluginName = nullptr, char const* pluginAuthor = nullptr,
+                                   char const* pluginDescription = nullptr,
+                                   char const* pluginBuiltFor = "gman " GMAN_VERSION)
+      : builtFor(pluginBuiltFor), name(pluginName), author(pluginAuthor), description(pluginDescription) {}
+
+  char const* builtFor;
+  char const* name;
+  char const* author;
+  char const* description;
+};
 
 namespace gman {
 

@@ -261,5 +261,12 @@ If a gate stays red after a genuine fix attempt, stop and report the error.
 ## Release
 - The version lives in `CMakeLists.txt`'s `project(gman VERSION X.Y.Z)` and in
   the `CHANGELOG.md` heading.
+- A plugin loads into every gman of its major and minor version and into no
+  other, so a patch release changes nothing a plugin compiles against:
+  `RtFloat`, `gman::Real`, a declaration in an installed header, a structure's
+  layout, a virtual table or what an inline function does. Any such change raises
+  the minor version.
+- The first such change after a tag raises the version in `CMakeLists.txt` in
+  the same pull request.
 - `README.md` names no version: its tarball names read `gman-X.Y.Z-…`, so a
   release leaves it alone.

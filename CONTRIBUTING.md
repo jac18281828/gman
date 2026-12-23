@@ -85,7 +85,9 @@ maintainer edits it to the rules below.
   version and a parenthesis.
 - The first line is the verdict, **Breaking.** or **Incremental.**, and one
   sentence: what a user must change, or what the release brings when nothing
-  needs changing.
+  needs changing. A **Breaking.** release raises the minor version, and a patch
+  release is **Incremental.**: a plugin loads into every gman of its major and
+  minor version and into no other.
 - A change goes under **Breaking changes** when it makes a user rebuild,
   relink, or edit a scene or script, or when it changes by design how an
   existing scene renders something it already rendered. A release with any is
