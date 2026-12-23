@@ -301,6 +301,13 @@ generate_export_header(gman
   EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/include/gman/export.h"
   CUSTOM_CONTENT_FROM_VARIABLE GMAN_EXPORT_CUSTOM_CONTENT)
 
+# gman/version.h, beside gman/export.h: GMAN_VERSION, the version project()
+# declares.
+configure_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/gmanversion.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/include/gman/version.h"
+  @ONLY)
+
 # The installed headers quote-include "gman/export.h" and each other, so an
 # install-interface consumer needs only the include root, not the two
 # source/binary directories the build tree carries; a bare "ri.h" on every
@@ -576,10 +583,8 @@ set_target_properties(gman_cli PROPERTIES OUTPUT_NAME gman)
 target_link_libraries(gman_cli PRIVATE gman gman_commandline_module)
 
 # gman --version reports gman::fileDrivers(), the driver table's own private
-# contract, and PROJECT_VERSION -- neither is part of libgman's public API.
+# contract, which is no part of libgman's public API.
 target_include_directories(gman_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
-target_compile_definitions(gman_cli PRIVATE
-  GMAN_PROJECT_VERSION="${PROJECT_VERSION}")
 
 # RiBegin loads the renderer's plugin by the bare file name
 # gman::pluginFileName composes, so the build tree itself has to be on the
@@ -676,11 +681,12 @@ install(DIRECTORY libgmanray/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/g
   FILES_MATCHING PATTERN "*.h")
 install(DIRECTORY libgmanraster/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/gman"
   FILES_MATCHING PATTERN "*.h")
-# generate_export_header writes export.h, rayexport.h and rasterexport.h into
-# the build tree, so they install apart from the source-tree headers above.
+# export.h, rayexport.h, rasterexport.h and version.h are written into the
+# build tree, so they install apart from the source-tree headers above.
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/include/gman/export.h"
               "${CMAKE_CURRENT_BINARY_DIR}/include/gman/rayexport.h"
               "${CMAKE_CURRENT_BINARY_DIR}/include/gman/rasterexport.h"
+              "${CMAKE_CURRENT_BINARY_DIR}/include/gman/version.h"
   DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/gman")
 
 install(EXPORT gmanTargets

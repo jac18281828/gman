@@ -84,10 +84,8 @@ struct GeneratedHeader {
 };
 
 const std::vector<GeneratedHeader> kGeneratedHeaders = {
-    {"gman/export.h", "core"},
-    {"gman/rayexport.h", "ray"},
-    {"gman/rasterexport.h", "raster"},
-    {"gmanslgrammar.h", "gmansl"},
+    {"gman/export.h", "core"},  {"gman/rayexport.h", "ray"},   {"gman/rasterexport.h", "raster"},
+    {"gman/version.h", "core"}, {"gmanslgrammar.h", "gmansl"},
 };
 
 struct PrivateHeaderException {

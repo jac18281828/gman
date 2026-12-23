@@ -95,3 +95,4 @@ gmanworld.h
 rasterexport.h
 rayexport.h
 ri.h
+version.h

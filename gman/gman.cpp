@@ -34,6 +34,7 @@
 #include <variant>
 #include <vector>
 
+#include "gman/version.h"
 #include "gmancommandline.h"
 #include "gmanerror.h"
 #include "gmanfiledrivers.h"
@@ -56,7 +57,7 @@ std::string logFileNameFor(std::string_view ribPath) {
 }
 
 std::string versionText() {
-  auto text = std::format("gman {}\ndrivers:", GMAN_PROJECT_VERSION);
+  auto text = std::format("gman {}\ndrivers:", GMAN_VERSION);
   for (auto const& name : gman::fileDrivers()) {
     text += std::format(" {}", name);
   }
@@ -134,7 +135,7 @@ int main(int argc, char* argv[]) {
     // info on by default
     logObj.setLogLevel(LOGLVL_INFO);
     // announce the banner
-    info("gman {} -- LGPL-2.1-or-later, see COPYING\n", GMAN_PROJECT_VERSION);
+    info("gman {} -- LGPL-2.1-or-later, see COPYING\n", GMAN_VERSION);
 
     logObj.setLogLevel(commandLine.level);
 
