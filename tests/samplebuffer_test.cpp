@@ -65,7 +65,7 @@ namespace {
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
 void writeFile(const std::string& path, const std::string& contents) {
-  std::ofstream out(path);
+  auto out = std::ofstream(path);
   out << contents;
 }
 
@@ -78,8 +78,8 @@ struct Image {
 };
 
 Image readTIFF(const std::string& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image();
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
@@ -135,8 +135,8 @@ std::string fullFrameRib(std::string const& display, std::string const& filterLi
 // literals, which only worked because the covered and background colours
 // happened to be the two extremes 0 and 255.
 bool isIntermediate(int coveredR, int backgroundR, int guard, int r) {
-  const int lo = std::min(coveredR, backgroundR) + guard;
-  const int hi = std::max(coveredR, backgroundR) - guard;
+  const auto lo = std::min(coveredR, backgroundR) + guard;
+  const auto hi = std::max(coveredR, backgroundR) - guard;
   return r > lo && r < hi;
 }
 
@@ -147,30 +147,30 @@ void testSupersamplingEdge(const std::string& gman) {
   writeFile("edge_4x4.rib", edgeRib("edge_4x4.tif", "PixelFilter \"box\" 1 1\n", "PixelSamples 4 4\n"));
   check(runGman(gman, "edge_4x4.rib") == 0, "4x4 edge scene renders");
 
-  Image img1 = readTIFF("edge_1x1.tif");
-  Image img4 = readTIFF("edge_4x4.tif");
+  auto img1 = readTIFF("edge_1x1.tif");
+  auto img4 = readTIFF("edge_4x4.tif");
   check(img1.ok, "1x1 edge scene: TIFF read back");
   check(img4.ok, "4x4 edge scene: TIFF read back");
   if (!img1.ok || !img4.ok) {
     return;
   }
 
-  const uint32_t y = img1.height / 2;
+  const auto y = img1.height / 2;
 
   // References taken from the rendered image itself: column 0 sits
   // comfortably inside the polygon (the covered reference), and the last
   // column sits comfortably beyond its right edge at world x=0.031 (the
   // background reference).
-  const int guard = 4; // matches today's spacing from each literal extreme
-  const int coveredR = (int)TIFFGetR(img1.at(0, y));
-  const int backgroundR = (int)TIFFGetR(img1.at(img1.width - 1, y));
+  const auto guard = 4; // matches today's spacing from each literal extreme
+  const auto coveredR = (int)TIFFGetR(img1.at(0, y));
+  const auto backgroundR = (int)TIFFGetR(img1.at(img1.width - 1, y));
   check(std::abs(coveredR - backgroundR) > 2 * guard,
         "the covered and background references differ enough to classify an "
         "intermediate value (covered=" +
             std::to_string(coveredR) + ", background=" + std::to_string(backgroundR) + ")");
 
-  bool oneSampleIntermediate = false;
-  for (uint32_t x = 0; x < img1.width; ++x) {
+  auto oneSampleIntermediate = false;
+  for (auto x = uint32_t{0}; x < img1.width; ++x) {
     if (isIntermediate(coveredR, backgroundR, guard, (int)TIFFGetR(img1.at(x, y)))) {
       oneSampleIntermediate = true;
       break;
@@ -179,8 +179,8 @@ void testSupersamplingEdge(const std::string& gman) {
   check(!oneSampleIntermediate, "1x1: the edge's scanline has only fully-covered or "
                                 "fully-uncovered pixels, no intermediate value");
 
-  bool fourSampleIntermediate = false;
-  for (uint32_t x = 0; x < img4.width; ++x) {
+  auto fourSampleIntermediate = false;
+  for (auto x = uint32_t{0}; x < img4.width; ++x) {
     if (isIntermediate(coveredR, backgroundR, guard, (int)TIFFGetR(img4.at(x, y)))) {
       fourSampleIntermediate = true;
       break;
@@ -203,18 +203,18 @@ void testPixelFilterDiffers(const std::string& gman) {
             edgeRib("edge_filter_gaussian.tif", "PixelFilter \"gaussian\" 2 2\n", "PixelSamples 4 4\n"));
   check(runGman(gman, "edge_filter_gaussian.rib") == 0, "gaussian-filter scene renders");
 
-  Image box = readTIFF("edge_filter_box.tif");
-  Image gaussian = readTIFF("edge_filter_gaussian.tif");
+  auto box = readTIFF("edge_filter_box.tif");
+  auto gaussian = readTIFF("edge_filter_gaussian.tif");
   check(box.ok, "box-filter scene: TIFF read back");
   check(gaussian.ok, "gaussian-filter scene: TIFF read back");
   if (!box.ok || !gaussian.ok) {
     return;
   }
 
-  const uint32_t y = box.height / 2;
-  bool differs = false;
-  for (uint32_t x = 0; x < box.width; ++x) {
-    int d = std::abs((int)TIFFGetR(box.at(x, y)) - (int)TIFFGetR(gaussian.at(x, y)));
+  const auto y = box.height / 2;
+  auto differs = false;
+  for (auto x = uint32_t{0}; x < box.width; ++x) {
+    auto d = std::abs((int)TIFFGetR(box.at(x, y)) - (int)TIFFGetR(gaussian.at(x, y)));
     if (d > 4) {
       differs = true;
       break;
@@ -234,7 +234,7 @@ void testSampleCountCeiling(const std::string& gman) {
                                   "PixelSamples 16 16\n"
                                   "WorldBegin\n"
                                   "WorldEnd\n");
-  GMANRunResult const result = ::runGman(gman, {"sample_ceiling.rib"});
+  auto const result = ::runGman(gman, {"sample_ceiling.rib"});
   // crashed distinguishes a signal-killed child (abort, segv) from a
   // diagnosed, ordinary exit, so a positive exitStatus with crashed false
   // is what tells EXIT_FAILURE (1) apart from a crash.
@@ -254,15 +254,15 @@ void testPixelFilterZeroWidthGuard(const std::string& gman) {
             fullFrameRib("full_filter_zero.tif", "PixelFilter \"box\" 0 0\n", "PixelSamples 4 4\n"));
   check(runGman(gman, "full_filter_zero.rib") == 0, "zero-width filter scene renders");
 
-  Image img = readTIFF("full_filter_zero.tif");
+  auto img = readTIFF("full_filter_zero.tif");
   check(img.ok, "zero-width filter scene: TIFF read back");
   if (!img.ok) {
     return;
   }
 
-  const uint32_t y = img.height / 2;
-  int maxRed = 0;
-  for (uint32_t x = 0; x < img.width; ++x) {
+  const auto y = img.height / 2;
+  auto maxRed = 0;
+  for (auto x = uint32_t{0}; x < img.width; ++x) {
     maxRed = std::max(maxRed, (int)TIFFGetR(img.at(x, y)));
   }
   check(maxRed > 200, "a zero-width PixelFilter still resolves the scene's own bright "
@@ -283,15 +283,15 @@ void testPixelFilterSubOneWidthGuard(const std::string& gman) {
             fullFrameRib("full_filter_subone.tif", "PixelFilter \"box\" 0.2 0.2\n", "PixelSamples 4 4\n"));
   check(runGman(gman, "full_filter_subone.rib") == 0, "sub-1.0-width filter scene renders");
 
-  Image img = readTIFF("full_filter_subone.tif");
+  auto img = readTIFF("full_filter_subone.tif");
   check(img.ok, "sub-1.0-width filter scene: TIFF read back");
   if (!img.ok) {
     return;
   }
 
-  const uint32_t y = img.height / 2;
-  int maxRed = 0;
-  for (uint32_t x = 0; x < img.width; ++x) {
+  const auto y = img.height / 2;
+  auto maxRed = 0;
+  for (auto x = uint32_t{0}; x < img.width; ++x) {
     maxRed = std::max(maxRed, (int)TIFFGetR(img.at(x, y)));
   }
   check(maxRed > 200, "a sub-1.0-width PixelFilter still resolves the scene's own bright "
@@ -306,7 +306,7 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
+  const auto gman = std::string(argv[1]);
 
   testSupersamplingEdge(gman);
   testPixelFilterDiffers(gman);

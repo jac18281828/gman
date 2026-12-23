@@ -71,7 +71,7 @@ namespace {
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
 void writeFile(const std::string& path, const std::string& contents) {
-  std::ofstream out(path);
+  auto out = std::ofstream(path);
   out << contents;
 }
 
@@ -84,8 +84,8 @@ struct Image {
 };
 
 Image readTIFF(const std::string& path) {
-  Image img;
-  TIFF* tif = TIFFOpen(path.c_str(), "r");
+  auto img = Image();
+  auto* tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return img;
   }
@@ -116,7 +116,7 @@ void testTerminator(const std::string& gman) {
   // Matte, no ambient: Ci is exactly Kd*(N.L) clamped at 0, so the
   // terminator (where shading crosses from lit to unlit) is exactly
   // where N.L = 0 -- a hard boundary, not a matter of degree.
-  const char* rib = "Display \"lighting_terminator.tif\" \"file\" \"rgba\"\n"
+  auto const* rib = "Display \"lighting_terminator.tif\" \"file\" \"rgba\"\n"
                     "Format 200 200 1\n"
                     "Projection \"perspective\" \"fov\" [45]\n"
                     "Clipping 0.5 50\n"
@@ -129,7 +129,7 @@ void testTerminator(const std::string& gman) {
   writeFile("lighting_terminator.rib", rib);
   check(runGman(gman, "lighting_terminator.rib") == 0, "terminator scene renders");
 
-  Image img = readTIFF("lighting_terminator.tif");
+  auto img = readTIFF("lighting_terminator.tif");
   check(img.ok, "terminator scene: TIFF read back");
   if (!img.ok) {
     return;
@@ -141,16 +141,19 @@ void testTerminator(const std::string& gman) {
   // sphere's own silhouette -- otherwise the background itself, everywhere
   // at the frame's edges, wins trivially. Find the silhouette first, the
   // same way silhouette_test.cpp does.
-  const uint32_t bg = img.at(0, 0);
+  const auto bg = img.at(0, 0);
   auto differsFromBackground = [&](uint32_t p) {
     return std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
            std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8;
   };
 
-  uint32_t silXmin = img.width, silXmax = 0, silYmin = img.height, silYmax = 0;
-  bool silFound = false;
-  for (uint32_t y = 0; y < img.height; ++y) {
-    for (uint32_t x = 0; x < img.width; ++x) {
+  auto silXmin = img.width;
+  auto silXmax = uint32_t{0};
+  auto silYmin = img.height;
+  auto silYmax = uint32_t{0};
+  auto silFound = false;
+  for (auto y = uint32_t{0}; y < img.height; ++y) {
+    for (auto x = uint32_t{0}; x < img.width; ++x) {
       if (differsFromBackground(img.at(x, y))) {
         silFound = true;
         silXmin = std::min(silXmin, x);
@@ -172,16 +175,19 @@ void testTerminator(const std::string& gman) {
   // facet, so a single-pixel maximum is exactly the kind of outlier this
   // averages away. What must hold, robustly, is that the +x side (the
   // light's side) reads brighter overall than the -x side.
-  uint32_t silCentreX = (silXmin + silXmax) / 2;
-  long negSum = 0, negCount = 0, posSum = 0, posCount = 0;
-  int maxVal = -1;
-  for (uint32_t y = silYmin; y <= silYmax; ++y) {
-    for (uint32_t x = silXmin; x <= silXmax; ++x) {
-      uint32_t p = img.at(x, y);
+  auto silCentreX = (silXmin + silXmax) / 2;
+  auto negSum = 0L;
+  auto negCount = 0L;
+  auto posSum = 0L;
+  auto posCount = 0L;
+  auto maxVal = -1;
+  for (auto y = silYmin; y <= silYmax; ++y) {
+    for (auto x = silXmin; x <= silXmax; ++x) {
+      auto p = img.at(x, y);
       if (!differsFromBackground(p)) {
         continue; // background showing through a corner of the bbox
       }
-      int v = (int)TIFFGetR(p);
+      auto v = (int)TIFFGetR(p);
       maxVal = std::max(maxVal, v);
       if (x < silCentreX) {
         negSum += v;
@@ -196,8 +202,8 @@ void testTerminator(const std::string& gman) {
                       "(brightest sample channel > 200/255)");
   check(negCount > 0 && posCount > 0, "terminator: both halves of the silhouette have samples");
   if (negCount > 0 && posCount > 0) {
-    double negAvg = (double)negSum / (double)negCount;
-    double posAvg = (double)posSum / (double)posCount;
+    auto negAvg = (double)negSum / (double)negCount;
+    auto posAvg = (double)posSum / (double)posCount;
     check(posAvg > negAvg, "terminator: the +x (light) side of the silhouette is brighter "
                            "on average than the -x side (" +
                                std::to_string(posAvg) + " vs " + std::to_string(negAvg) + ")");
@@ -219,9 +225,9 @@ void testTerminator(const std::string& gman) {
   // unlit sphere pixel there, so this has to enter the silhouette on this
   // row first (via differsFromBackground's corner-diff), then look for
   // the lit transition from there.
-  uint32_t midY = (silYmin + silYmax) / 2;
-  int enteredSilhouetteX = -1;
-  for (uint32_t x = silXmin; x <= silXmax; ++x) {
+  auto midY = (silYmin + silYmax) / 2;
+  auto enteredSilhouetteX = -1;
+  for (auto x = silXmin; x <= silXmax; ++x) {
     if (differsFromBackground(img.at(x, midY))) {
       enteredSilhouetteX = (int)x;
       break;
@@ -237,12 +243,12 @@ void testTerminator(const std::string& gman) {
   // to the real terminator. Requiring several consecutive nonzero columns
   // tells the sustained N.L ramp apart from that one- or two-pixel
   // coverage blip.
-  const uint32_t kSustainedLit = 3;
-  int firstLitX = -1;
+  const auto kSustainedLit = uint32_t{3};
+  auto firstLitX = -1;
   if (enteredSilhouetteX >= 0) {
-    for (uint32_t x = (uint32_t)enteredSilhouetteX; x + kSustainedLit <= img.width; ++x) {
-      bool allLit = true;
-      for (uint32_t k = 0; k < kSustainedLit; ++k) {
+    for (auto x = (uint32_t)enteredSilhouetteX; x + kSustainedLit <= img.width; ++x) {
+      auto allLit = true;
+      for (auto k = uint32_t{0}; k < kSustainedLit; ++k) {
         if ((int)TIFFGetR(img.at(x + k, midY)) <= 0) {
           allLit = false;
           break;
@@ -256,8 +262,8 @@ void testTerminator(const std::string& gman) {
   }
   check(firstLitX >= 0, "terminator: a lit pixel exists on the silhouette's centre scanline");
   if (firstLitX >= 0) {
-    double silCentre = (silXmin + silXmax) / 2.0;
-    double tol = 10.0; // px, 16x16 tessellation facet width at this scale
+    auto silCentre = (silXmin + silXmax) / 2.0;
+    auto tol = 10.0; // px, 16x16 tessellation facet width at this scale
     check(std::fabs(firstLitX - silCentre) <= tol, "terminator: the lit/unlit boundary on the centre scanline "
                                                    "falls at the silhouette's own centre (N.L = 0), not offset "
                                                    "toward either side");
@@ -273,7 +279,7 @@ void testBackfaceCulling(const std::string& gman) {
   // made this test numerically noisy under -O0). ReverseOrientation makes
   // the whole disk read as backfacing, so RiSides 1 culls it completely
   // and RiSides 2 shows it regardless of winding.
-  const char* sidesOneRib = "Display \"lighting_sides1.tif\" \"file\" \"rgba\"\n"
+  auto const* sidesOneRib = "Display \"lighting_sides1.tif\" \"file\" \"rgba\"\n"
                             "Format 100 100 1\n"
                             "Projection \"perspective\" \"fov\" [45]\n"
                             "Clipping 0.5 50\n"
@@ -287,10 +293,10 @@ void testBackfaceCulling(const std::string& gman) {
   writeFile("lighting_sides1.rib", sidesOneRib);
   check(runGman(gman, "lighting_sides1.rib") == 0, "Sides 1 scene renders");
 
-  Image sides1 = readTIFF("lighting_sides1.tif");
+  auto sides1 = readTIFF("lighting_sides1.tif");
   check(sides1.ok, "Sides 1 scene: TIFF read back");
 
-  const char* sidesTwoRib = "Display \"lighting_sides2.tif\" \"file\" \"rgba\"\n"
+  auto const* sidesTwoRib = "Display \"lighting_sides2.tif\" \"file\" \"rgba\"\n"
                             "Format 100 100 1\n"
                             "Projection \"perspective\" \"fov\" [45]\n"
                             "Clipping 0.5 50\n"
@@ -304,19 +310,19 @@ void testBackfaceCulling(const std::string& gman) {
   writeFile("lighting_sides2.rib", sidesTwoRib);
   check(runGman(gman, "lighting_sides2.rib") == 0, "Sides 2 scene renders");
 
-  Image sides2 = readTIFF("lighting_sides2.tif");
+  auto sides2 = readTIFF("lighting_sides2.tif");
   check(sides2.ok, "Sides 2 scene: TIFF read back");
 
   if (!sides1.ok || !sides2.ok) {
     return;
   }
 
-  const uint32_t bg = sides1.at(0, 0);
+  const auto bg = sides1.at(0, 0);
   auto nonBackgroundFraction = [&](const Image& img) {
-    long count = 0;
-    for (uint32_t y = 0; y < img.height; ++y) {
-      for (uint32_t x = 0; x < img.width; ++x) {
-        uint32_t p = img.at(x, y);
+    auto count = 0L;
+    for (auto y = uint32_t{0}; y < img.height; ++y) {
+      for (auto x = uint32_t{0}; x < img.width; ++x) {
+        auto p = img.at(x, y);
         if (std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
             std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8) {
           ++count;
@@ -337,7 +343,7 @@ void testBackfaceCulling(const std::string& gman) {
 
 // ---- proof item 6: the golden image ----
 void testGoldenImage(const std::string& gman, const std::string& ribDir) {
-  const std::string rib = ribDir + "/lights.rib";
+  const auto rib = ribDir + "/lights.rib";
   check(runGman(gman, rib) == 0, "lights.rib renders");
 
   // Tolerance: see tests/goldenimage.h for the measured provenance. On
@@ -360,18 +366,18 @@ struct SilhouetteStats {
 };
 
 SilhouetteStats silhouetteStats(const Image& img, int litThreshold) {
-  SilhouetteStats stats;
+  auto stats = SilhouetteStats();
   if (!img.ok) {
     return stats;
   }
-  const uint32_t bg = img.at(0, 0);
-  std::vector<int> values;
-  for (uint32_t y = 0; y < img.height; ++y) {
-    for (uint32_t x = 0; x < img.width; ++x) {
-      uint32_t p = img.at(x, y);
+  const auto bg = img.at(0, 0);
+  auto values = std::vector<int>();
+  for (auto y = uint32_t{0}; y < img.height; ++y) {
+    for (auto x = uint32_t{0}; x < img.width; ++x) {
+      auto p = img.at(x, y);
       if (std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
           std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8) {
-        int v = (int)TIFFGetR(p);
+        auto v = (int)TIFFGetR(p);
         values.push_back(v);
         stats.maxR = std::max(stats.maxR, v);
         if (v > litThreshold) {
@@ -385,14 +391,14 @@ SilhouetteStats silhouetteStats(const Image& img, int litThreshold) {
   if (!stats.found) {
     return stats;
   }
-  double sum = 0.0;
-  for (int v : values) {
+  auto sum = 0.0;
+  for (auto v : values) {
     sum += v;
   }
   stats.meanR = sum / (double)values.size();
-  double sqSum = 0.0;
-  for (int v : values) {
-    double d = v - stats.meanR;
+  auto sqSum = 0.0;
+  for (auto v : values) {
+    auto d = v - stats.meanR;
     sqSum += d * d;
   }
   stats.stddevR = std::sqrt(sqSum / (double)values.size());
@@ -412,16 +418,17 @@ std::vector<int> interiorValues(const Image& img, uint32_t bg, int margin) {
     return std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
            std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8;
   };
-  std::vector<int> values;
-  for (int y = 0; y < (int)img.height; ++y) {
-    for (int x = 0; x < (int)img.width; ++x) {
+  auto values = std::vector<int>();
+  for (auto y = 0; y < (int)img.height; ++y) {
+    for (auto x = 0; x < (int)img.width; ++x) {
       if (!differs(img.at(x, y))) {
         continue;
       }
-      bool interior = true;
-      for (int dy = -margin; dy <= margin && interior; ++dy) {
-        for (int dx = -margin; dx <= margin && interior; ++dx) {
-          int nx = x + dx, ny = y + dy;
+      auto interior = true;
+      for (auto dy = -margin; dy <= margin && interior; ++dy) {
+        for (auto dx = -margin; dx <= margin && interior; ++dx) {
+          auto nx = x + dx;
+          auto ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= (int)img.width || ny >= (int)img.height || !differs(img.at(nx, ny))) {
             interior = false;
           }
@@ -436,52 +443,53 @@ std::vector<int> interiorValues(const Image& img, uint32_t bg, int margin) {
 }
 
 double computeInteriorStddevR(const Image& img, uint32_t bg, int margin) {
-  std::vector<int> values = interiorValues(img, bg, margin);
+  auto values = interiorValues(img, bg, margin);
   if (values.empty()) {
     return 0.0;
   }
-  double sum = 0.0;
-  for (int v : values) {
+  auto sum = 0.0;
+  for (auto v : values) {
     sum += v;
   }
-  double mean = sum / (double)values.size();
-  double sqSum = 0.0;
-  for (int v : values) {
-    double d = v - mean;
+  auto mean = sum / (double)values.size();
+  auto sqSum = 0.0;
+  for (auto v : values) {
+    auto d = v - mean;
     sqSum += d * d;
   }
   return std::sqrt(sqSum / (double)values.size());
 }
 
 double interiorMeanR(const Image& img, uint32_t bg, int margin) {
-  std::vector<int> values = interiorValues(img, bg, margin);
+  auto values = interiorValues(img, bg, margin);
   if (values.empty()) {
     return 0.0;
   }
-  double sum = 0.0;
-  for (int v : values) {
+  auto sum = 0.0;
+  for (auto v : values) {
     sum += v;
   }
   return sum / (double)values.size();
 }
 
 bool insideCircle(AnalyticCircle const& c, int x, int y) {
-  const double dx = x - c.centreX, dy = y - c.centreY;
+  const auto dx = x - c.centreX;
+  const auto dy = y - c.centreY;
   return dx * dx + dy * dy <= c.radius * c.radius;
 }
 
 SilhouetteStats analyticSilhouetteStats(Image const& img, int litThreshold, AnalyticCircle const& circle) {
-  SilhouetteStats stats;
+  auto stats = SilhouetteStats();
   if (!img.ok) {
     return stats;
   }
-  std::vector<int> values;
-  for (uint32_t y = 0; y < img.height; ++y) {
-    for (uint32_t x = 0; x < img.width; ++x) {
+  auto values = std::vector<int>();
+  for (auto y = uint32_t{0}; y < img.height; ++y) {
+    for (auto x = uint32_t{0}; x < img.width; ++x) {
       if (!insideCircle(circle, (int)x, (int)y)) {
         continue;
       }
-      const int v = (int)TIFFGetR(img.at(x, y));
+      const auto v = (int)TIFFGetR(img.at(x, y));
       values.push_back(v);
       stats.maxR = std::max(stats.maxR, v);
       if (v > litThreshold) {
@@ -494,14 +502,14 @@ SilhouetteStats analyticSilhouetteStats(Image const& img, int litThreshold, Anal
   if (!stats.found) {
     return stats;
   }
-  double sum = 0.0;
-  for (int v : values) {
+  auto sum = 0.0;
+  for (auto v : values) {
     sum += v;
   }
   stats.meanR = sum / (double)values.size();
-  double sqSum = 0.0;
-  for (int v : values) {
-    double d = v - stats.meanR;
+  auto sqSum = 0.0;
+  for (auto v : values) {
+    auto d = v - stats.meanR;
     sqSum += d * d;
   }
   stats.stddevR = std::sqrt(sqSum / (double)values.size());
@@ -513,10 +521,11 @@ SilhouetteStats analyticSilhouetteStats(Image const& img, int litThreshold, Anal
 // one -- the diff read has the same Ka=0-vs-black-background collision the
 // circle itself exists to avoid.
 double analyticInteriorLitFraction(Image const& img, AnalyticCircle const& circle, int margin, int litThreshold) {
-  const AnalyticCircle eroded{circle.centreX, circle.centreY, circle.radius - margin};
-  long lit = 0, total = 0;
-  for (uint32_t y = 0; y < img.height; ++y) {
-    for (uint32_t x = 0; x < img.width; ++x) {
+  const auto eroded = AnalyticCircle{circle.centreX, circle.centreY, circle.radius - margin};
+  auto lit = 0L;
+  auto total = 0L;
+  for (auto y = uint32_t{0}; y < img.height; ++y) {
+    for (auto x = uint32_t{0}; x < img.width; ++x) {
       if (!insideCircle(eroded, (int)x, (int)y)) {
         continue;
       }
@@ -541,27 +550,27 @@ double analyticInteriorLitFraction(Image const& img, AnalyticCircle const& circl
 // metal.cpp's own code.
 void testMetalKaResponse(const std::string& gman) {
   auto renderKa = [&](double ka, const std::string& name) -> SilhouetteStats {
-    const std::string rib = "Display \"" + name +
-                            ".tif\" \"file\" \"rgba\"\n"
-                            "Format 100 100 1\n"
-                            "Projection \"perspective\" \"fov\" [45]\n"
-                            "Clipping 0.5 50\n"
-                            "Translate 0 0 5\n"
-                            "WorldBegin\n"
-                            "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
-                            "Surface \"metal\" \"Ka\" [" +
-                            std::to_string(ka) +
-                            "] \"Ks\" [0] "
-                            "\"roughness\" [0.1]\n"
-                            "Sphere 1 -1 1 360\n"
-                            "WorldEnd\n";
+    const auto rib = "Display \"" + name +
+                     ".tif\" \"file\" \"rgba\"\n"
+                     "Format 100 100 1\n"
+                     "Projection \"perspective\" \"fov\" [45]\n"
+                     "Clipping 0.5 50\n"
+                     "Translate 0 0 5\n"
+                     "WorldBegin\n"
+                     "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
+                     "Surface \"metal\" \"Ka\" [" +
+                     std::to_string(ka) +
+                     "] \"Ks\" [0] "
+                     "\"roughness\" [0.1]\n"
+                     "Sphere 1 -1 1 360\n"
+                     "WorldEnd\n";
     writeFile(name + ".rib", rib);
     check(runGman(gman, name + ".rib") == 0, name + ": scene renders");
     return silhouetteStats(readTIFF(name + ".tif"), 0);
   };
 
-  SilhouetteStats low = renderKa(0.3, "metal_ka_low");
-  SilhouetteStats high = renderKa(0.6, "metal_ka_high");
+  auto low = renderKa(0.3, "metal_ka_low");
+  auto high = renderKa(0.6, "metal_ka_high");
 
   check(low.found && high.found, "metal Ka: both ambient-only renders found a silhouette");
   if (!low.found || !high.found) {
@@ -572,10 +581,10 @@ void testMetalKaResponse(const std::string& gman) {
   // light), so an ambient-only metal sphere has no direction-dependent
   // shading at all -- every silhouette pixel should read the same value,
   // away from the pixel filter's antialiased edge (computeInteriorStddevR).
-  Image lowImg = readTIFF("metal_ka_low.tif");
-  Image highImg = readTIFF("metal_ka_high.tif");
-  double lowStddev = computeInteriorStddevR(lowImg, lowImg.at(0, 0), 2);
-  double highStddev = computeInteriorStddevR(highImg, highImg.at(0, 0), 2);
+  auto lowImg = readTIFF("metal_ka_low.tif");
+  auto highImg = readTIFF("metal_ka_high.tif");
+  auto lowStddev = computeInteriorStddevR(lowImg, lowImg.at(0, 0), 2);
+  auto highStddev = computeInteriorStddevR(highImg, highImg.at(0, 0), 2);
   check(lowStddev < 4.0 && highStddev < 4.0, "metal Ka: ambient-only shading is flat across the silhouette's "
                                              "interior (stddev " +
                                                  std::to_string(lowStddev) + ", " + std::to_string(highStddev) + ")");
@@ -588,11 +597,11 @@ void testMetalKaResponse(const std::string& gman) {
   // whole-silhouette statistic drifts as the filter widens, the same
   // erosion computeInteriorStddevR guards against above. Restricting to the
   // AA-safe interior keeps this measuring only fully-covered pixels.
-  double lowMeanR = interiorMeanR(lowImg, lowImg.at(0, 0), 2);
-  double highMeanR = interiorMeanR(highImg, highImg.at(0, 0), 2);
-  double expectedLow = 0.3 * 0.5 * 255.0;
-  double expectedHigh = 0.6 * 0.5 * 255.0;
-  const double tol = 20.0; // quantization + tessellation rounding
+  auto lowMeanR = interiorMeanR(lowImg, lowImg.at(0, 0), 2);
+  auto highMeanR = interiorMeanR(highImg, highImg.at(0, 0), 2);
+  auto expectedLow = 0.3 * 0.5 * 255.0;
+  auto expectedHigh = 0.6 * 0.5 * 255.0;
+  const auto tol = 20.0; // quantization + tessellation rounding
   check(std::fabs(lowMeanR - expectedLow) < tol, "metal Ka=0.3: mean brightness matches Ka*ambient (expected ~" +
                                                      std::to_string(expectedLow) + ", got " + std::to_string(lowMeanR) +
                                                      ")");
@@ -611,27 +620,27 @@ void testMetalKaResponse(const std::string& gman) {
 // roughness, or (wrongly) added a diffuse contribution.
 void testMetalSpecularHighlight(const std::string& gman) {
   auto renderSpecular = [&](double roughness, const std::string& name) -> SilhouetteStats {
-    const std::string rib = "Display \"" + name +
-                            ".tif\" \"file\" \"rgba\"\n"
-                            "Format 200 200 1\n"
-                            "Projection \"perspective\" \"fov\" [45]\n"
-                            "Clipping 0.5 50\n"
-                            "Translate 0 0 5\n"
-                            "WorldBegin\n"
-                            "LightSource \"distantlight\" 1 \"intensity\" [1] \"from\" [5 0 0] "
-                            "\"to\" [0 0 0]\n"
-                            "Surface \"metal\" \"Ka\" [0] \"Ks\" [1] \"roughness\" [" +
-                            std::to_string(roughness) +
-                            "] \"specularcolor\" [1 1 1]\n"
-                            "Sphere 1 -1 1 360\n"
-                            "WorldEnd\n";
+    const auto rib = "Display \"" + name +
+                     ".tif\" \"file\" \"rgba\"\n"
+                     "Format 200 200 1\n"
+                     "Projection \"perspective\" \"fov\" [45]\n"
+                     "Clipping 0.5 50\n"
+                     "Translate 0 0 5\n"
+                     "WorldBegin\n"
+                     "LightSource \"distantlight\" 1 \"intensity\" [1] \"from\" [5 0 0] "
+                     "\"to\" [0 0 0]\n"
+                     "Surface \"metal\" \"Ka\" [0] \"Ks\" [1] \"roughness\" [" +
+                     std::to_string(roughness) +
+                     "] \"specularcolor\" [1 1 1]\n"
+                     "Sphere 1 -1 1 360\n"
+                     "WorldEnd\n";
     writeFile(name + ".rib", rib);
     check(runGman(gman, name + ".rib") == 0, name + ": scene renders");
     return analyticSilhouetteStats(readTIFF(name + ".tif"), 15, kMetalSpecularCircle);
   };
 
-  SilhouetteStats tight = renderSpecular(0.05, "metal_spec_tight");
-  SilhouetteStats broad = renderSpecular(0.5, "metal_spec_broad");
+  auto tight = renderSpecular(0.05, "metal_spec_tight");
+  auto broad = renderSpecular(0.5, "metal_spec_broad");
 
   check(tight.found && broad.found, "metal specular: both directional-light renders found a "
                                     "silhouette");
@@ -650,10 +659,10 @@ void testMetalSpecularHighlight(const std::string& gman) {
   // pixels above litThreshold regardless of shading, inflating both
   // fractions as the filter widens -- the same erosion computeInteriorStddevR
   // guards against above.
-  Image tightImg = readTIFF("metal_spec_tight.tif");
-  Image broadImg = readTIFF("metal_spec_broad.tif");
-  double tightFraction = analyticInteriorLitFraction(tightImg, kMetalSpecularCircle, 2, 15);
-  double broadFraction = analyticInteriorLitFraction(broadImg, kMetalSpecularCircle, 2, 15);
+  auto tightImg = readTIFF("metal_spec_tight.tif");
+  auto broadImg = readTIFF("metal_spec_broad.tif");
+  auto tightFraction = analyticInteriorLitFraction(tightImg, kMetalSpecularCircle, 2, 15);
+  auto broadFraction = analyticInteriorLitFraction(broadImg, kMetalSpecularCircle, 2, 15);
   check(tightFraction < 0.25, "metal specular: a tight highlight (roughness=0.05) covers well "
                               "under half the silhouette, not a diffuse-lit hemisphere (" +
                                   std::to_string(tightFraction) + ")");
@@ -674,8 +683,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir>\n", argv[0]);
     return 2;
   }
-  const std::string gman = argv[1];
-  const std::string ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
 
   testTerminator(gman);
   testBackfaceCulling(gman);
