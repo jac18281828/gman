@@ -232,8 +232,8 @@ add_test(NAME shaderparameters COMMAND gman_shaderparameters)
 set_tests_properties(shaderparameters PROPERTIES
   LABELS unit)
 
-# GMANColor's and GMANAlpha's const arithmetic operators. See
-# tests/color_test.cpp.
+# GMANColor's and GMANAlpha's construction from three samples and const
+# arithmetic operators. See tests/color_test.cpp.
 add_executable(gman_color color_test.cpp)
 target_link_libraries(gman_color PRIVATE gman)
 

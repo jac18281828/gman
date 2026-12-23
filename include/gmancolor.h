@@ -93,6 +93,11 @@ template <class ColorObj, class AlphaObj> struct GMANCombineBase {
   };
 };
 
+/// True when any of the three types is unsigned char.
+template <class R, class G, class B>
+concept GMANAnyUnsignedChar =
+    std::is_same_v<R, unsigned char> || std::is_same_v<G, unsigned char> || std::is_same_v<B, unsigned char>;
+
 // default color type
 class GMANColor : public GMANColorBase<GMANColorSample> {
 public:
@@ -107,9 +112,10 @@ public:
   // set each color value with one value
   constexpr GMANColor(GMANColorSample sval) : GMANColorBase<GMANColorSample>(sval) {};
 
-  constexpr GMANColor(GMANByte rval, GMANByte gval, GMANByte bval)
-      : GMANColorBase<GMANColorSample>((GMANColorSample)rval / GMAN_BYTEMAX, (GMANColorSample)gval / GMAN_BYTEMAX,
-                                       (GMANColorSample)bval / GMAN_BYTEMAX) {}
+  /// An unsigned char is not a sample: a caller holding bytes divides each by 255.
+  template <class R, class G, class B>
+    requires GMANAnyUnsignedChar<R, G, B>
+  GMANColor(R, G, B) = delete;
 };
 
 // default alpha type
@@ -126,9 +132,10 @@ public:
   // set each color value with one value
   GMANAlpha(GMANColorSample sval) : GMANColorBase<GMANColorSample>(sval) {};
 
-  GMANAlpha(GMANByte rval, GMANByte gval, GMANByte bval)
-      : GMANColorBase<GMANColorSample>((GMANColorSample)rval / GMAN_BYTEMAX, (GMANColorSample)gval / GMAN_BYTEMAX,
-                                       (GMANColorSample)bval / GMAN_BYTEMAX) {}
+  /// An unsigned char is not a sample: a caller holding bytes divides each by 255.
+  template <class R, class G, class B>
+    requires GMANAnyUnsignedChar<R, G, B>
+  GMANAlpha(R, G, B) = delete;
 };
 
 namespace gman {

@@ -19,13 +19,15 @@
  */
 
 /*
- * GMANColor and GMANAlpha's const arithmetic: the channel-wise sum, difference
- * and product, the scalar product on either side and the scalar quotient, each
- * against hand-computed values on three distinct channels, the operands left
- * unchanged, and the sum of a colour with an alpha rejected at compile time.
- * gman::kBlack and gman::kWhite are usable in constant expressions with
- * channels 0 and 1, and gman::isBlack is true for the first and false for the
- * second.
+ * GMANColor and GMANAlpha's construction and const arithmetic. Three doubles or
+ * three ints are held as the channels, and three arguments of which any is an
+ * unsigned char are rejected at compile time. The channel-wise sum, difference
+ * and product, the scalar product on either side and the scalar quotient are
+ * each checked against hand-computed values on three distinct channels, the
+ * operands left unchanged, and the sum of a colour with an alpha is rejected at
+ * compile time. gman::kBlack and gman::kWhite are usable in constant
+ * expressions with channels 0 and 1, and gman::isBlack is true for the first
+ * and false for the second.
  */
 
 #include <string>
@@ -45,6 +47,18 @@ static_assert(Addable<GMANAlpha, GMANAlpha>);
 static_assert(!Addable<GMANColor, GMANAlpha>);
 static_assert(!Addable<GMANAlpha, GMANColor>);
 
+template <class T, class R, class G, class B> constexpr bool rejects = !std::is_constructible_v<T, R, G, B>;
+
+template <class T>
+constexpr bool rejectsUnsignedChar =
+    rejects<T, unsigned char, unsigned char, unsigned char> &&
+    rejects<T, unsigned char&, unsigned char&, unsigned char&> &&
+    rejects<T, unsigned char const&, unsigned char const&, unsigned char const&> &&
+    rejects<T, unsigned char, int, int> && rejects<T, int, unsigned char, int> && rejects<T, int, int, unsigned char>;
+
+static_assert(rejectsUnsignedChar<GMANColor>);
+static_assert(rejectsUnsignedChar<GMANAlpha>);
+
 static_assert(gman::kBlack.getRed() == 0 && gman::kBlack.getGreen() == 0 && gman::kBlack.getBlue() == 0);
 static_assert(gman::kWhite.getRed() == 1 && gman::kWhite.getGreen() == 1 && gman::kWhite.getBlue() == 1);
 static_assert(gman::isBlack(gman::kBlack));
@@ -54,8 +68,17 @@ static_assert(!gman::isBlack(GMANColor(RtFloat{0}, RtFloat{0}, RtFloat{1})));
 static_assert(!gman::isBlack(GMANColor(RtFloat{0}, RtFloat{1}, RtFloat{0})));
 static_assert(!gman::isBlack(GMANColor(RtFloat{1}, RtFloat{0}, RtFloat{0})));
 
-template <class T> bool channelsAre(T const& c, RtFloat r, RtFloat g, RtFloat b) {
+template <class T> bool channelsAre(T const& c, double r, double g, double b) {
   return c.getRed() == r && c.getGreen() == g && c.getBlue() == b;
+}
+
+template <class T> void checkConstruction(std::string const& name) {
+  constexpr double red = 0.25;
+  constexpr double green = 0.5;
+  constexpr double blue = 0.75;
+
+  check(channelsAre(T(red, green, blue), red, green, blue), name + " holds three doubles as its channels");
+  check(channelsAre(T(255, 1, 0), 255, 1, 0), name + " holds three ints as its channels");
 }
 
 template <class T> void checkArithmetic(std::string const& name) {
@@ -75,6 +98,8 @@ template <class T> void checkArithmetic(std::string const& name) {
 } // namespace
 
 int main() {
+  checkConstruction<GMANColor>("GMANColor");
+  checkConstruction<GMANAlpha>("GMANAlpha");
   checkArithmetic<GMANColor>("GMANColor");
   checkArithmetic<GMANAlpha>("GMANAlpha");
   return checkSummary("color_test: all checks passed");

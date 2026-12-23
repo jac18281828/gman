@@ -27,12 +27,7 @@
 
 #include "gmanreal.h"
 
-/* useful values */
-constexpr auto GMAN_BYTEMAX = 255;
-
 /* type declaration */
-using GMANByte = unsigned char;
-
 using GMANUInt = unsigned int;
 
 using GMANInt = int;
