@@ -129,36 +129,36 @@ double channelOf(GMANColor const& c, int i) {
 GMANColor grey(RtFloat v) { return GMANColor(v, v, v); }
 
 Scene makeScene() {
-  Scene scene;
-  gman::GuidedImage& image = scene.image;
+  auto scene = Scene();
+  auto& image = scene.image;
   image.width = kSceneWidth;
   image.height = kSceneHeight;
-  std::size_t const pixels = static_cast<std::size_t>(kSceneWidth) * static_cast<std::size_t>(kSceneHeight);
+  const auto pixels = static_cast<std::size_t>(kSceneWidth) * static_cast<std::size_t>(kSceneHeight);
   image.color.resize(pixels);
   image.albedo.resize(pixels);
   image.normal.resize(pixels);
   image.coverage.assign(pixels, gman::Real{1});
   scene.truth.resize(pixels);
 
-  std::mt19937 gen(kNoiseSeed);
-  for (int y = 0; y < kSceneHeight; ++y) {
-    for (int x = 0; x < kSceneWidth; ++x) {
-      std::size_t const i = indexOf(kSceneWidth, x, y);
+  auto gen = std::mt19937(kNoiseSeed);
+  for (auto y = 0; y < kSceneHeight; ++y) {
+    for (auto x = 0; x < kSceneWidth; ++x) {
+      const auto i = indexOf(kSceneWidth, x, y);
       image.normal[i] = GMANNormal(0.0f, 0.0f, -1.0f);
       if (x >= kGeometricEdgeX) {
         image.normal[i] = GMANNormal(1.0f, 0.0f, 0.0f);
       }
-      RtFloat const albedo = x < kAlbedoEdgeX ? kLeftAlbedo : kRightAlbedo;
+      const auto albedo = x < kAlbedoEdgeX ? kLeftAlbedo : kRightAlbedo;
       image.albedo[i] = grey(albedo);
-      RtFloat irradiance = 1.0f;
+      auto irradiance = RtFloat{1};
       if (x >= kGeometricEdgeX) {
         irradiance = y < kShadowEdgeY ? kLitIrradiance : kShadowedIrradiance;
       }
-      double const truth = static_cast<double>(albedo) * static_cast<double>(irradiance);
+      const auto truth = static_cast<double>(albedo) * static_cast<double>(irradiance);
       scene.truth[i] = grey(static_cast<RtFloat>(truth));
-      std::array<RtFloat, 3> noisy{};
-      for (RtFloat& channel : noisy) {
-        double const noise = kNoiseAmplitude * (2.0 * (gen() / kNoiseRange) - 1.0);
+      auto noisy = std::array<RtFloat, 3>{};
+      for (auto& channel : noisy) {
+        const auto noise = kNoiseAmplitude * (2.0 * (gen() / kNoiseRange) - 1.0);
         channel = static_cast<RtFloat>(truth + noise);
       }
       image.color[i] = GMANColor(noisy[0], noisy[1], noisy[2]);
@@ -168,10 +168,10 @@ Scene makeScene() {
 }
 
 gman::GuidedImage uniformImage(RtFloat level) {
-  gman::GuidedImage image;
+  auto image = gman::GuidedImage();
   image.width = kUniformSize;
   image.height = kUniformSize;
-  std::size_t const pixels = static_cast<std::size_t>(kUniformSize) * static_cast<std::size_t>(kUniformSize);
+  const auto pixels = static_cast<std::size_t>(kUniformSize) * static_cast<std::size_t>(kUniformSize);
   image.color.assign(pixels, grey(level));
   image.albedo.assign(pixels, grey(kUniformLevel));
   image.normal.assign(pixels, GMANNormal(0.0f, 0.0f, -1.0f));
@@ -180,10 +180,10 @@ gman::GuidedImage uniformImage(RtFloat level) {
 }
 
 gman::GuidedImage impulseImage() {
-  gman::GuidedImage image;
+  auto image = gman::GuidedImage();
   image.width = kImpulseSize;
   image.height = kImpulseSize;
-  std::size_t const pixels = static_cast<std::size_t>(kImpulseSize) * static_cast<std::size_t>(kImpulseSize);
+  const auto pixels = static_cast<std::size_t>(kImpulseSize) * static_cast<std::size_t>(kImpulseSize);
   image.color.assign(pixels, grey(0.0f));
   image.albedo.assign(pixels, grey(kUniformLevel));
   image.normal.assign(pixels, GMANNormal(0.0f, 0.0f, -1.0f));
@@ -193,7 +193,7 @@ gman::GuidedImage impulseImage() {
 }
 
 std::vector<GMANColor> impulseResponse(int iterations) {
-  gman::AtrousParameters parameters;
+  auto parameters = gman::AtrousParameters();
   parameters.iterations = iterations;
   parameters.sigmaColor = kImpulseSigma;
   return gman::atrousDenoise(impulseImage(), parameters, kOneWorker);
@@ -206,13 +206,13 @@ double impulseAt(std::vector<GMANColor> const& response, int dx, int dy) {
 gman::AtrousParameters defaultParameters() { return gman::AtrousParameters(); }
 
 double rms(std::vector<GMANColor> const& image, std::vector<GMANColor> const& truth, int x0, int x1, int y0, int y1) {
-  double sum = 0.0;
-  std::size_t count = 0;
-  for (int y = y0; y < y1; ++y) {
-    for (int x = x0; x < x1; ++x) {
-      std::size_t const i = indexOf(kSceneWidth, x, y);
-      for (int c = 0; c < 3; ++c) {
-        double const difference = channelOf(image[i], c) - channelOf(truth[i], c);
+  auto sum = 0.0;
+  auto count = std::size_t{0};
+  for (auto y = y0; y < y1; ++y) {
+    for (auto x = x0; x < x1; ++x) {
+      const auto i = indexOf(kSceneWidth, x, y);
+      for (auto c = 0; c < 3; ++c) {
+        const auto difference = channelOf(image[i], c) - channelOf(truth[i], c);
         sum += difference * difference;
         ++count;
       }
@@ -223,12 +223,12 @@ double rms(std::vector<GMANColor> const& image, std::vector<GMANColor> const& tr
 
 double meanError(std::vector<GMANColor> const& image, std::vector<GMANColor> const& truth, int x0, int x1, int y0,
                  int y1) {
-  double sum = 0.0;
-  std::size_t count = 0;
-  for (int y = y0; y < y1; ++y) {
-    for (int x = x0; x < x1; ++x) {
-      std::size_t const i = indexOf(kSceneWidth, x, y);
-      for (int c = 0; c < 3; ++c) {
+  auto sum = 0.0;
+  auto count = std::size_t{0};
+  for (auto y = y0; y < y1; ++y) {
+    for (auto x = x0; x < x1; ++x) {
+      const auto i = indexOf(kSceneWidth, x, y);
+      for (auto c = 0; c < 3; ++c) {
         sum += channelOf(image[i], c) - channelOf(truth[i], c);
         ++count;
       }
@@ -241,8 +241,8 @@ bool bitwiseEqual(std::vector<GMANColor> const& a, std::vector<GMANColor> const&
   if (a.size() != b.size()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    for (int c = 0; c < 3; ++c) {
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
+    for (auto c = 0; c < 3; ++c) {
       if (channelOf(a[i], c) != channelOf(b[i], c)) {
         return false;
       }
@@ -252,10 +252,10 @@ bool bitwiseEqual(std::vector<GMANColor> const& a, std::vector<GMANColor> const&
 }
 
 double largestDifference(std::vector<GMANColor> const& a, std::vector<GMANColor> const& b) {
-  double largest = 0.0;
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    for (int c = 0; c < 3; ++c) {
-      double const difference = std::fabs(channelOf(a[i], c) - channelOf(b[i], c));
+  auto largest = 0.0;
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
+    for (auto c = 0; c < 3; ++c) {
+      const auto difference = std::fabs(channelOf(a[i], c) - channelOf(b[i], c));
       if (!std::isfinite(difference)) {
         return std::numeric_limits<double>::infinity();
       }
@@ -266,8 +266,8 @@ double largestDifference(std::vector<GMANColor> const& a, std::vector<GMANColor>
 }
 
 bool allFinite(std::vector<GMANColor> const& image) {
-  for (GMANColor const& pixel : image) {
-    for (int c = 0; c < 3; ++c) {
+  for (auto const& pixel : image) {
+    for (auto c = 0; c < 3; ++c) {
       if (!std::isfinite(channelOf(pixel, c))) {
         return false;
       }
@@ -277,14 +277,14 @@ bool allFinite(std::vector<GMANColor> const& image) {
 }
 
 bool withinInputRange(std::vector<GMANColor> const& output, std::vector<GMANColor> const& input) {
-  for (int c = 0; c < 3; ++c) {
-    double low = std::numeric_limits<double>::infinity();
-    double high = -std::numeric_limits<double>::infinity();
-    for (GMANColor const& pixel : input) {
+  for (auto c = 0; c < 3; ++c) {
+    auto low = std::numeric_limits<double>::infinity();
+    auto high = -std::numeric_limits<double>::infinity();
+    for (auto const& pixel : input) {
       low = std::min(low, channelOf(pixel, c));
       high = std::max(high, channelOf(pixel, c));
     }
-    for (GMANColor const& pixel : output) {
+    for (auto const& pixel : output) {
       if (channelOf(pixel, c) < low || channelOf(pixel, c) > high) {
         return false;
       }
@@ -298,14 +298,14 @@ double noiseRatio(Scene const& scene, std::vector<GMANColor> const& out) {
 }
 
 void checkGuidesOnly(Scene const& scene) {
-  gman::AtrousParameters parameters;
+  auto parameters = gman::AtrousParameters();
   parameters.sigmaColor = kGuidesOnlySigma;
-  std::vector<GMANColor> const out = gman::atrousDenoise(scene.image, parameters, kFourWorkers);
+  const auto out = gman::atrousDenoise(scene.image, parameters, kFourWorkers);
 
-  double const noise = noiseRatio(scene, out);
-  double const geometricBias = std::fabs(meanError(out, scene.truth, kGeometricEdgeX - 1, kGeometricEdgeX, 4, 44));
-  double albedoBias = 0.0;
-  for (int x : {kAlbedoEdgeX - 1, kAlbedoEdgeX}) {
+  const auto noise = noiseRatio(scene, out);
+  const auto geometricBias = std::fabs(meanError(out, scene.truth, kGeometricEdgeX - 1, kGeometricEdgeX, 4, 44));
+  auto albedoBias = 0.0;
+  for (const auto x : {kAlbedoEdgeX - 1, kAlbedoEdgeX}) {
     albedoBias = std::max(albedoBias, std::fabs(meanError(out, scene.truth, x, x + 1, 4, 44)));
   }
 
@@ -317,15 +317,15 @@ void checkGuidesOnly(Scene const& scene) {
 }
 
 void checkDefaults(Scene const& scene) {
-  std::vector<GMANColor> const out = gman::atrousDenoise(scene.image, defaultParameters(), kFourWorkers);
+  const auto out = gman::atrousDenoise(scene.image, defaultParameters(), kFourWorkers);
 
-  double const noise = noiseRatio(scene, out);
-  double const litBias = std::fabs(meanError(out, scene.truth, 40, 60, 4, 20));
-  double shadowBias = 0.0;
-  for (int y : {kShadowEdgeY - 1, kShadowEdgeY}) {
+  const auto noise = noiseRatio(scene, out);
+  const auto litBias = std::fabs(meanError(out, scene.truth, 40, 60, 4, 20));
+  auto shadowBias = 0.0;
+  for (const auto y : {kShadowEdgeY - 1, kShadowEdgeY}) {
     shadowBias = std::max(shadowBias, std::fabs(meanError(out, scene.truth, 40, 60, y, y + 1)));
   }
-  double const sigma = gman::atrousColorSigma(scene.image, defaultParameters());
+  const auto sigma = static_cast<double>(gman::atrousColorSigma(scene.image, defaultParameters()));
 
   std::printf("defaults: colour sigma %.6f, noise ratio %.4f, lit-level bias %.4f, shadow-edge bias %.4f\n", sigma,
               noise, litBias, shadowBias);
@@ -337,19 +337,19 @@ void checkDefaults(Scene const& scene) {
 }
 
 void checkSceneMeasurements() {
-  Scene const scene = makeScene();
+  const auto scene = makeScene();
   checkGuidesOnly(scene);
   checkDefaults(scene);
 }
 
 void checkImpulse() {
   constexpr std::array<double, 5> spline = {1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0};
-  std::vector<GMANColor> const one = impulseResponse(1);
-  bool kernelMatches = true;
-  bool outsideIsZero = true;
-  for (int dy = -kImpulseCentre; dy < kImpulseCentre; ++dy) {
-    for (int dx = -kImpulseCentre; dx < kImpulseCentre; ++dx) {
-      double const value = impulseAt(one, dx, dy);
+  const auto one = impulseResponse(1);
+  auto kernelMatches = true;
+  auto outsideIsZero = true;
+  for (auto dy = -kImpulseCentre; dy < kImpulseCentre; ++dy) {
+    for (auto dx = -kImpulseCentre; dx < kImpulseCentre; ++dx) {
+      const auto value = impulseAt(one, dx, dy);
       if (std::abs(dx) <= 2 && std::abs(dy) <= 2) {
         kernelMatches = kernelMatches && std::fabs(value - spline[dx + 2] * spline[dy + 2]) <= kKernelTolerance;
       } else {
@@ -360,31 +360,31 @@ void checkImpulse() {
   check(kernelMatches, "one level spreads an impulse as the outer product of the B3 spline");
   check(outsideIsZero, "one level leaves every pixel beyond two taps exactly 0");
 
-  std::vector<GMANColor> const two = impulseResponse(2);
+  const auto two = impulseResponse(2);
   constexpr double twoLevelReach = 11.0 / 16384.0;
   check(std::fabs(impulseAt(two, 6, 0) - twoLevelReach) <= 1.0e-9, "two levels weigh the pixel six away 11/16384");
   check(impulseAt(two, 7, 0) == 0.0, "two levels stop exactly six pixels out");
 
-  std::vector<GMANColor> const three = impulseResponse(3);
+  const auto three = impulseResponse(3);
   check(impulseAt(three, 14, 0) > 0.0, "three levels reach fourteen pixels");
   check(impulseAt(three, 15, 0) == 0.0, "three levels stop exactly fourteen pixels out");
 }
 
 void checkFixedPoint() {
-  gman::AtrousParameters parameters;
+  auto parameters = gman::AtrousParameters();
   parameters.iterations = kFixedPointIterations;
-  std::vector<GMANColor> const out = gman::atrousDenoise(uniformImage(kUniformLevel), parameters, kFourWorkers);
-  std::vector<GMANColor> const same(out.size(), grey(kUniformLevel));
+  const auto out = gman::atrousDenoise(uniformImage(kUniformLevel), parameters, kFourWorkers);
+  const auto same = std::vector<GMANColor>(out.size(), grey(kUniformLevel));
   check(largestDifference(out, same) <= kFixedPointTolerance, "a constant image is a fixed point, corners included");
 }
 
 enum class Spoil { colorNaN, colorInfinity, albedoNaN, normalInfinity };
 
 void checkNonFinite(Spoil spoil, char const* name) {
-  gman::GuidedImage image = uniformImage(kUniformLevel);
-  std::size_t const bad = indexOf(kUniformSize, 5, 5);
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  RtFloat const infinity = std::numeric_limits<RtFloat>::infinity();
+  auto image = uniformImage(kUniformLevel);
+  const auto bad = indexOf(kUniformSize, 5, 5);
+  const auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  const auto infinity = std::numeric_limits<RtFloat>::infinity();
   switch (spoil) {
   case Spoil::colorNaN:
     image.color[bad] = grey(nan);
@@ -399,23 +399,23 @@ void checkNonFinite(Spoil spoil, char const* name) {
     image.normal[bad] = GMANNormal(0.0f, -infinity, -1.0f);
     break;
   }
-  std::vector<GMANColor> const out = gman::atrousDenoise(image, defaultParameters(), kOneWorker);
+  const auto out = gman::atrousDenoise(image, defaultParameters(), kOneWorker);
 
-  bool othersHold = true;
-  for (std::size_t i = 0; i < out.size(); ++i) {
+  auto othersHold = true;
+  for (auto i = std::size_t{0}; i < out.size(); ++i) {
     if (i == bad) {
       continue;
     }
-    for (int c = 0; c < 3; ++c) {
+    for (auto c = 0; c < 3; ++c) {
       othersHold = othersHold && std::fabs(channelOf(out[i], c) - kUniformLevel) <= kFixedPointTolerance;
     }
   }
   check(othersHold, std::string("a non-finite pixel disturbs no neighbour: ") + name);
 
-  bool badKeepsInput = true;
-  for (int c = 0; c < 3; ++c) {
-    double const in = channelOf(image.color[bad], c);
-    double const got = channelOf(out[bad], c);
+  auto badKeepsInput = true;
+  for (auto c = 0; c < 3; ++c) {
+    const auto in = channelOf(image.color[bad], c);
+    const auto got = channelOf(out[bad], c);
     if (std::isnan(in)) {
       badKeepsInput = badKeepsInput && std::isnan(got);
     } else {
@@ -426,15 +426,15 @@ void checkNonFinite(Spoil spoil, char const* name) {
 }
 
 void checkBlack() {
-  gman::GuidedImage const image = uniformImage(0.0f);
-  std::vector<GMANColor> const out = gman::atrousDenoise(image, defaultParameters(), kFourWorkers);
+  const auto image = uniformImage(0.0f);
+  const auto out = gman::atrousDenoise(image, defaultParameters(), kFourWorkers);
   check(allFinite(out), "a black image filters to finite values");
   check(largestDifference(out, image.color) == 0.0, "a black image filters to black");
   check(gman::atrousColorSigma(image, defaultParameters()) == 0.0f, "a black image resolves a colour sigma of 0");
 }
 
 gman::GuidedImage rowImage(std::vector<GMANColor> colors) {
-  gman::GuidedImage image;
+  auto image = gman::GuidedImage();
   image.width = static_cast<int>(colors.size());
   image.height = 1;
   image.color = std::move(colors);
@@ -447,19 +447,20 @@ gman::GuidedImage rowImage(std::vector<GMANColor> colors) {
 GMANColor red(RtFloat v) { return GMANColor(v, 0.0f, 0.0f); }
 
 void checkColorSigma() {
-  std::vector<GMANColor> const values = {red(0.0f), red(0.0f), red(0.0f), red(1.0f), red(2.0f), red(3.0f), red(100.0f)};
+  const auto values =
+      std::vector<GMANColor>{red(0.0f), red(0.0f), red(0.0f), red(1.0f), red(2.0f), red(3.0f), red(100.0f)};
   check(gman::atrousColorSigma(rowImage(values), defaultParameters()) == 2.0f,
         "the default colour sigma is the lower median of the positive norms");
 
-  RtFloat const nan = std::numeric_limits<RtFloat>::quiet_NaN();
-  RtFloat const infinity = std::numeric_limits<RtFloat>::infinity();
-  std::vector<GMANColor> widened = values;
+  const auto nan = std::numeric_limits<RtFloat>::quiet_NaN();
+  const auto infinity = std::numeric_limits<RtFloat>::infinity();
+  auto widened = values;
   widened.push_back(red(nan));
   widened.push_back(red(infinity));
   check(gman::atrousColorSigma(rowImage(widened), defaultParameters()) == 2.0f,
         "the default colour sigma ignores a non-finite pixel");
 
-  gman::AtrousParameters given;
+  auto given = gman::AtrousParameters();
   given.sigmaColor = 0.25f;
   check(gman::atrousColorSigma(rowImage(values), given) == 0.25f, "a given colour sigma is the one used");
 }
@@ -550,35 +551,34 @@ void checkPartialCoverage() {
 }
 
 void checkBeyondTheImage() {
-  Scene const scene = makeScene();
-  gman::AtrousParameters six;
+  const auto scene = makeScene();
+  auto six = gman::AtrousParameters();
   six.iterations = kLastDistinctLevels;
-  gman::AtrousParameters many;
+  auto many = gman::AtrousParameters();
   many.iterations = kBeyondTheImage;
-  std::vector<GMANColor> const a = gman::atrousDenoise(scene.image, six, kFourWorkers);
-  std::vector<GMANColor> const b = gman::atrousDenoise(scene.image, many, kFourWorkers);
+  const auto a = gman::atrousDenoise(scene.image, six, kFourWorkers);
+  const auto b = gman::atrousDenoise(scene.image, many, kFourWorkers);
   check(largestDifference(a, b) <= kFixedPointTolerance && allFinite(b), "levels past the image's size change nothing");
 }
 
 void checkWorkers() {
-  Scene const scene = makeScene();
-  std::vector<GMANColor> const one = gman::atrousDenoise(scene.image, defaultParameters(), kOneWorker);
-  std::vector<GMANColor> const four = gman::atrousDenoise(scene.image, defaultParameters(), kFourWorkers);
+  const auto scene = makeScene();
+  const auto one = gman::atrousDenoise(scene.image, defaultParameters(), kOneWorker);
+  const auto four = gman::atrousDenoise(scene.image, defaultParameters(), kFourWorkers);
   check(bitwiseEqual(one, four), "one worker and four workers give the same bits");
 }
 
 void checkTinySigma() {
-  Scene const scene = makeScene();
-  gman::AtrousParameters normal;
+  const auto scene = makeScene();
+  auto normal = gman::AtrousParameters();
   normal.sigmaNormal = kTinySigma;
-  gman::AtrousParameters albedo;
+  auto albedo = gman::AtrousParameters();
   albedo.sigmaAlbedo = kTinySigma;
-  gman::AtrousParameters colour;
+  auto colour = gman::AtrousParameters();
   colour.sigmaColor = kTinySigma;
-  std::array<std::pair<gman::AtrousParameters, char const*>, 3> const runs = {
-      std::pair{normal, "normal"}, std::pair{albedo, "albedo"}, std::pair{colour, "colour"}};
+  const auto runs = std::array{std::pair{normal, "normal"}, std::pair{albedo, "albedo"}, std::pair{colour, "colour"}};
   for (auto const& [parameters, name] : runs) {
-    std::vector<GMANColor> const out = gman::atrousDenoise(scene.image, parameters, kFourWorkers);
+    const auto out = gman::atrousDenoise(scene.image, parameters, kFourWorkers);
     check(allFinite(out), std::string("a sigma of 1e-30 keeps every value finite: ") + name);
     check(withinInputRange(out, scene.image.color),
           std::string("a sigma of 1e-30 keeps every pixel inside the input's range: ") + name);
@@ -597,19 +597,19 @@ template <class F> int thrownCode(F const& call) {
 }
 
 void checkGuards() {
-  gman::GuidedImage const image = uniformImage(kUniformLevel);
+  const auto image = uniformImage(kUniformLevel);
   auto codeFor = [&](gman::GuidedImage const& img, gman::AtrousParameters const& parameters) {
     return thrownCode([&] { gman::atrousDenoise(img, parameters, kOneWorker); });
   };
 
-  gman::AtrousParameters zeroIterations;
+  auto zeroIterations = gman::AtrousParameters();
   zeroIterations.iterations = 0;
   check(codeFor(image, zeroIterations) == RIE_RANGE, "0 iterations throws RIE_RANGE");
 
-  RtFloat const badSigmas[] = {0.0f, -1.0f, std::numeric_limits<RtFloat>::quiet_NaN(),
-                               std::numeric_limits<RtFloat>::infinity()};
-  for (RtFloat const sigma : badSigmas) {
-    gman::AtrousParameters parameters;
+  const auto badSigmas = std::array{RtFloat{0}, RtFloat{-1}, std::numeric_limits<RtFloat>::quiet_NaN(),
+                                    std::numeric_limits<RtFloat>::infinity()};
+  for (const auto sigma : badSigmas) {
+    auto parameters = gman::AtrousParameters();
     parameters.sigmaNormal = sigma;
     check(codeFor(image, parameters) == RIE_RANGE, "a bad normal sigma throws RIE_RANGE");
     parameters = gman::AtrousParameters();
@@ -617,11 +617,11 @@ void checkGuards() {
     check(codeFor(image, parameters) == RIE_RANGE, "a bad albedo sigma throws RIE_RANGE");
   }
 
-  gman::AtrousParameters zeroColor;
+  auto zeroColor = gman::AtrousParameters();
   zeroColor.sigmaColor = 0.0f;
   check(codeFor(image, zeroColor) == RIE_RANGE, "a colour sigma of 0 throws RIE_RANGE");
 
-  gman::GuidedImage shortAlbedo = image;
+  auto shortAlbedo = image;
   shortAlbedo.albedo.pop_back();
   check(codeFor(shortAlbedo, defaultParameters()) == RIE_CONSISTENCY, "a short albedo throws RIE_CONSISTENCY");
 

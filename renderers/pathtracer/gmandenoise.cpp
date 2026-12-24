@@ -42,9 +42,9 @@
 namespace {
 
 constexpr int kTapRadius = 2;
-constexpr std::array<double, 5> kSplineWeights = {1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0};
+constexpr std::array<gman::WideReal, 5> kSplineWeights = {1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0};
 
-using Triple = std::array<double, 3>;
+using Triple = std::array<gman::WideReal, 3>;
 
 struct Guides {
   int width = 0;
@@ -55,8 +55,8 @@ struct Guides {
 };
 
 struct Sigmas {
-  double normal;
-  double albedo;
+  gman::WideReal normal;
+  gman::WideReal albedo;
 };
 
 bool finite(GMANColor const& c) {
@@ -70,11 +70,13 @@ bool finite(GMANNormal const& n) {
 bool finitePositive(gman::Real value) { return std::isfinite(value) && value > 0.0f; }
 
 Triple triple(GMANColor const& c) {
-  return {static_cast<double>(c.getRed()), static_cast<double>(c.getGreen()), static_cast<double>(c.getBlue())};
+  return {static_cast<gman::WideReal>(c.getRed()), static_cast<gman::WideReal>(c.getGreen()),
+          static_cast<gman::WideReal>(c.getBlue())};
 }
 
 Triple triple(GMANNormal const& n) {
-  return {static_cast<double>(n.getX()), static_cast<double>(n.getY()), static_cast<double>(n.getZ())};
+  return {static_cast<gman::WideReal>(n.getX()), static_cast<gman::WideReal>(n.getY()),
+          static_cast<gman::WideReal>(n.getZ())};
 }
 
 GMANColor toColor(Triple const& t) {
@@ -107,16 +109,18 @@ Triple overBackground(Triple const& surface, gman::WideReal coverage, Triple con
   return pixel;
 }
 
-double squaredDistance(Triple const& a, Triple const& b) {
-  double sum = 0.0;
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    double const difference = a[i] - b[i];
+gman::WideReal squaredDistance(Triple const& a, Triple const& b) {
+  auto sum = gman::WideReal{0};
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
+    const auto difference = a[i] - b[i];
     sum += difference * difference;
   }
   return sum;
 }
 
-double gaussian(double distanceSquared, double sigma) { return std::exp(-distanceSquared / (sigma * sigma)); }
+gman::WideReal gaussian(gman::WideReal distanceSquared, gman::WideReal sigma) {
+  return std::exp(-distanceSquared / (sigma * sigma));
+}
 
 void requireRange(bool ok, char const* name, std::string const& requirement) {
   if (!ok) {
@@ -138,7 +142,7 @@ void validate(gman::GuidedImage const& image, gman::AtrousParameters const& para
   requireRange(finitePositive(parameters.sigmaNormal), "sigmaNormal", "finite and positive");
   requireRange(finitePositive(parameters.sigmaAlbedo), "sigmaAlbedo", "finite and positive");
   requireRange(image.width >= 0 && image.height >= 0, "width and height", "not negative");
-  std::size_t const pixels = static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height);
+  const auto pixels = static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height);
   requireSize(image.color.size(), pixels, "color");
   requireSize(image.albedo.size(), pixels, "albedo");
   requireSize(image.normal.size(), pixels, "normal");
@@ -154,13 +158,13 @@ gman::Real resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParame
   if (parameters.sigmaColor) {
     return *parameters.sigmaColor;
   }
-  std::vector<double> norms;
-  for (std::size_t i = 0; i < image.color.size(); ++i) {
+  auto norms = std::vector<gman::WideReal>();
+  for (auto i = std::size_t{0}; i < image.color.size(); ++i) {
     if (!usablePixel(image, i)) {
       continue;
     }
     const auto c = surfaceColor(image, i);
-    double const norm = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    const auto norm = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
     if (norm > 0.0) {
       norms.push_back(norm);
     }
@@ -170,18 +174,19 @@ gman::Real resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParame
   }
   auto const lowerMedian = norms.begin() + static_cast<std::ptrdiff_t>((norms.size() - 1) / 2);
   std::nth_element(norms.begin(), lowerMedian, norms.end());
-  return static_cast<gman::Real>(std::min(*lowerMedian, static_cast<double>(std::numeric_limits<gman::Real>::max())));
+  return static_cast<gman::Real>(
+      std::min(*lowerMedian, static_cast<gman::WideReal>(std::numeric_limits<gman::Real>::max())));
 }
 
 Guides makeGuides(gman::GuidedImage const& image) {
-  Guides guides;
+  auto guides = Guides();
   guides.width = image.width;
   guides.height = image.height;
-  std::size_t const pixels = image.color.size();
+  const auto pixels = image.color.size();
   guides.albedo.resize(pixels);
   guides.normal.resize(pixels);
   guides.usable.resize(pixels);
-  for (std::size_t i = 0; i < pixels; ++i) {
+  for (auto i = std::size_t{0}; i < pixels; ++i) {
     guides.usable[i] = usablePixel(image, i);
     if (guides.usable[i]) {
       const auto coverage = static_cast<gman::WideReal>(image.coverage[i]);
@@ -192,52 +197,52 @@ Guides makeGuides(gman::GuidedImage const& image) {
   return guides;
 }
 
-Triple filteredPixel(Guides const& guides, Sigmas const& sigmas, double colorSigma, std::int64_t step,
+Triple filteredPixel(Guides const& guides, Sigmas const& sigmas, gman::WideReal colorSigma, std::int64_t step,
                      std::vector<Triple> const& source, int x, int y) {
-  std::size_t const centre =
+  const auto centre =
       static_cast<std::size_t>(y) * static_cast<std::size_t>(guides.width) + static_cast<std::size_t>(x);
-  Triple sum = {0.0, 0.0, 0.0};
-  double total = 0.0;
-  for (int dy = -kTapRadius; dy <= kTapRadius; ++dy) {
-    std::int64_t const qy = y + step * dy;
+  auto sum = Triple{0.0, 0.0, 0.0};
+  auto total = gman::WideReal{0};
+  for (auto dy = -kTapRadius; dy <= kTapRadius; ++dy) {
+    const auto qy = y + step * dy;
     if (qy < 0 || qy >= guides.height) {
       continue;
     }
-    for (int dx = -kTapRadius; dx <= kTapRadius; ++dx) {
-      std::int64_t const qx = x + step * dx;
+    for (auto dx = -kTapRadius; dx <= kTapRadius; ++dx) {
+      const auto qx = x + step * dx;
       if (qx < 0 || qx >= guides.width) {
         continue;
       }
-      std::size_t const tap =
+      const auto tap =
           static_cast<std::size_t>(qy) * static_cast<std::size_t>(guides.width) + static_cast<std::size_t>(qx);
       if (!guides.usable[tap]) {
         continue;
       }
-      double const colorWeight = gaussian(squaredDistance(source[centre], source[tap]), colorSigma);
-      double const normalWeight = gaussian(squaredDistance(guides.normal[centre], guides.normal[tap]), sigmas.normal);
-      double const albedoWeight = gaussian(squaredDistance(guides.albedo[centre], guides.albedo[tap]), sigmas.albedo);
-      double const spline = kSplineWeights[static_cast<std::size_t>(dx + kTapRadius)] *
-                            kSplineWeights[static_cast<std::size_t>(dy + kTapRadius)];
-      double const weight = spline * colorWeight * normalWeight * albedoWeight;
-      for (std::size_t c = 0; c < sum.size(); ++c) {
+      const auto colorWeight = gaussian(squaredDistance(source[centre], source[tap]), colorSigma);
+      const auto normalWeight = gaussian(squaredDistance(guides.normal[centre], guides.normal[tap]), sigmas.normal);
+      const auto albedoWeight = gaussian(squaredDistance(guides.albedo[centre], guides.albedo[tap]), sigmas.albedo);
+      const auto spline = kSplineWeights[static_cast<std::size_t>(dx + kTapRadius)] *
+                          kSplineWeights[static_cast<std::size_t>(dy + kTapRadius)];
+      const auto weight = spline * colorWeight * normalWeight * albedoWeight;
+      for (auto c = std::size_t{0}; c < sum.size(); ++c) {
         sum[c] += weight * source[tap][c];
       }
       total += weight;
     }
   }
-  for (double& channel : sum) {
+  for (auto& channel : sum) {
     channel /= total;
   }
   return sum;
 }
 
-void filterLevel(Guides const& guides, Sigmas const& sigmas, double colorSigma, std::int64_t step,
+void filterLevel(Guides const& guides, Sigmas const& sigmas, gman::WideReal colorSigma, std::int64_t step,
                  std::vector<Triple> const& source, std::vector<Triple>& target, int workers) {
   gman::parallelFor(
       guides.height,
       [&](int row, int) {
-        for (int x = 0; x < guides.width; ++x) {
-          std::size_t const index =
+        for (auto x = 0; x < guides.width; ++x) {
+          const auto index =
               static_cast<std::size_t>(row) * static_cast<std::size_t>(guides.width) + static_cast<std::size_t>(x);
           if (guides.usable[index]) {
             target[index] = filteredPixel(guides, sigmas, colorSigma, step, source, x, row);
@@ -260,31 +265,32 @@ Real atrousColorSigma(GuidedImage const& image, AtrousParameters const& paramete
 
 std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters const& parameters, int workers) {
   validate(image, parameters);
-  double const baseColorSigma = static_cast<double>(resolvedColorSigma(image, parameters));
+  const auto baseColorSigma = static_cast<gman::WideReal>(resolvedColorSigma(image, parameters));
   if (baseColorSigma == 0.0) {
     return image.color;
   }
 
-  Guides const guides = makeGuides(image);
-  Sigmas const sigmas{static_cast<double>(parameters.sigmaNormal), static_cast<double>(parameters.sigmaAlbedo)};
-  std::vector<Triple> current(image.color.size());
-  for (std::size_t i = 0; i < current.size(); ++i) {
+  const auto guides = makeGuides(image);
+  const auto sigmas =
+      Sigmas{static_cast<gman::WideReal>(parameters.sigmaNormal), static_cast<gman::WideReal>(parameters.sigmaAlbedo)};
+  auto current = std::vector<Triple>(image.color.size());
+  for (auto i = std::size_t{0}; i < current.size(); ++i) {
     if (guides.usable[i]) {
       current[i] = surfaceColor(image, i);
     }
   }
-  std::vector<Triple> next(current.size());
+  auto next = std::vector<Triple>(current.size());
 
-  std::int64_t const extent = std::max(image.width, image.height);
-  std::int64_t step = 1;
-  for (int level = 0; level < parameters.iterations && step < extent; ++level, step *= 2) {
-    filterLevel(guides, sigmas, baseColorSigma / static_cast<double>(step), step, current, next, workers);
+  const auto extent = std::int64_t{std::max(image.width, image.height)};
+  auto step = std::int64_t{1};
+  for (auto level = 0; level < parameters.iterations && step < extent; ++level, step *= 2) {
+    filterLevel(guides, sigmas, baseColorSigma / static_cast<gman::WideReal>(step), step, current, next, workers);
     current.swap(next);
   }
 
   const auto background = triple(image.background);
-  std::vector<GMANColor> result(image.color.size());
-  for (std::size_t i = 0; i < result.size(); ++i) {
+  auto result = std::vector<GMANColor>(image.color.size());
+  for (auto i = std::size_t{0}; i < result.size(); ++i) {
     if (guides.usable[i]) {
       result[i] = toColor(overBackground(current[i], static_cast<gman::WideReal>(image.coverage[i]), background));
     } else {
