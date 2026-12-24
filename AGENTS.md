@@ -70,6 +70,10 @@ scans the tree.
 - No naked `new` or `delete`: an owner (`std::vector`, `gman::make`,
   `std::make_unique`) allocates and frees; only the plugin ABI's factory and
   destroy functions use them.
+- Ordinary input never forms a NaN or an infinity. Know the machine's limits and
+  build well inside them. Test gman's own boundaries, such as an empty polygon or
+  a zero-length vector, not the edge of `Real`: a value chosen there to force an
+  overflow is not a finding, and code that guards against it is clutter.
 
 ## Naming
 - Semantic, not pattern-based. Avoid `State`, `Context`, `Manager` without a
