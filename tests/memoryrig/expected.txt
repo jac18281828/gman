@@ -174,7 +174,7 @@ rayshadow_cutout.rib                                pathtracer valgrind skip  # 
 rayshadow_cutout_bare.rib                           pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 76 s
 rayshadow_glass.rib                                 pathtracer valgrind skip  # over 60 s: 2.13 CPU-s native, about 322 s
 rayshadow_glass_bare.rib                            pathtracer valgrind skip  # over 60 s: 1.44 CPU-s native, about 218 s
-shaders.rib                                         pathtracer valgrind skip  # over 60 s: 0.50 CPU-s native, about 77 s
+shaders.rib                                         pathtracer valgrind skip  # over 60 s: 2.00 CPU-s native, about 300 s
 shadow.rib                                          pathtracer valgrind skip  # over 60 s: 0.72 CPU-s native, about 110 s
 shadow_noblocker.rib                                pathtracer valgrind skip  # over 60 s: 0.70 CPU-s native, about 107 s
 shadow_nolight.rib                                  pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 99 s
