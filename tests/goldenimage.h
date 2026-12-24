@@ -29,8 +29,9 @@
  * renderer already exercises by default -- picking PNG instead would mean
  * converting a passing golden for no behavioral gain.
  *
- * Tolerance: per-channel, not exact match (RtFloat rasterization differs
- * slightly between compilers and platforms), plus a small allowed fraction
+ * Tolerance: per-channel over red, green, blue and alpha, not exact match
+ * (RtFloat rasterization differs slightly between compilers and
+ * platforms), plus a small allowed fraction
  * of mismatched pixels (a faceted tessellation boundary can shift by a
  * pixel between platforms at identical float precision -- a
  * tessellation-resolution artifact, not a shading regression;
@@ -38,6 +39,18 @@
  * same reason). GOLDEN_CHANNEL_TOL and GOLDEN_MAX_FRACTION below carry
  * values measured for tests/rib/lights.rib, reused tree-wide by every
  * call site.
+ *
+ * Background: a golden pixel is background when its alpha is 0. Where every
+ * golden pixel within BACKGROUND_REACH pixels along either axis is
+ * background, the render must equal the golden in all four channels, with
+ * no allowance: the background resolves from samples of exactly 0, so a
+ * haze or a stray alpha of one level fails. A golden with no background has
+ * nothing to guard. An 8-bit TIFF rounds an alpha of 1e-30 to 0, so no
+ * golden here can show it.
+ *
+ * Framing: give a scene's subject a margin of real background, 5 to 10% of
+ * the frame on each side. The allowance counts the whole frame, so empty
+ * background widens the share of the subject that may be wrong.
  *
  * Regenerating a golden is legitimate only when the change that moved the
  * pixels is itself an intended, reviewed behavior change (a shading,
@@ -49,9 +62,11 @@
 
 #pragma once
 
-#include <cmath>
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <cstdlib>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -81,41 +96,32 @@ inline GmanImage readGmanTIFF(const std::string& path) {
   return img;
 }
 
-// Red where a channel exceeds channelTol, the actual image's own grey
-// luminance elsewhere -- so a failure shows where two images differ, not
-// only that they do.
-inline void writeGoldenDiffTIFF(const std::string& path, const GmanImage& actual, const GmanImage& golden,
-                                int channelTol) {
-  if (!actual.ok || !golden.ok || actual.width != golden.width || actual.height != golden.height) {
-    return;
-  }
-  TIFF* tif = TIFFOpen(path.c_str(), "w");
+// Red where a pixel failed, its grey level elsewhere -- so a failure shows
+// where two images differ, not only that they do.
+inline void writeGoldenDiffTIFF(std::string const& path, uint32_t width, uint32_t height,
+                                std::vector<unsigned char> const& grey, std::vector<bool> const& failed) {
+  auto* tif = TIFFOpen(path.c_str(), "w");
   if (tif == nullptr) {
     return;
   }
-  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, actual.width);
-  TIFFSetField(tif, TIFFTAG_IMAGELENGTH, actual.height);
+  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, width);
+  TIFFSetField(tif, TIFFTAG_IMAGELENGTH, height);
   TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, 3);
   TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
   TIFFSetField(tif, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT);
   TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
   TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
 
-  std::vector<unsigned char> row(actual.width * 3);
-  for (uint32_t y = 0; y < actual.height; ++y) {
-    for (uint32_t x = 0; x < actual.width; ++x) {
-      uint32_t a = actual.at(x, y);
-      uint32_t g = golden.at(x, y);
-      bool differs = std::abs(int(TIFFGetR(a)) - int(TIFFGetR(g))) > channelTol ||
-                     std::abs(int(TIFFGetG(a)) - int(TIFFGetG(g))) > channelTol ||
-                     std::abs(int(TIFFGetB(a)) - int(TIFFGetB(g))) > channelTol;
-      if (differs) {
+  auto row = std::vector<unsigned char>(width * 3);
+  for (auto y = uint32_t{0}; y < height; ++y) {
+    for (auto x = uint32_t{0}; x < width; ++x) {
+      const auto pixel = std::size_t{y} * width + x;
+      if (failed[pixel]) {
         row[x * 3 + 0] = 255;
         row[x * 3 + 1] = 0;
         row[x * 3 + 2] = 0;
       } else {
-        unsigned char grey = (unsigned char)TIFFGetR(a);
-        row[x * 3 + 0] = row[x * 3 + 1] = row[x * 3 + 2] = grey;
+        row[x * 3 + 0] = row[x * 3 + 1] = row[x * 3 + 2] = grey[pixel];
       }
     }
     TIFFWriteScanline(tif, row.data(), y, 0);
@@ -140,20 +146,48 @@ inline void writeGoldenDiffTIFF(const std::string& path, const GmanImage& actual
 // to a single defect.
 constexpr int GOLDEN_CHANNEL_TOL = 24;
 constexpr double GOLDEN_MAX_FRACTION = 0.001;
+constexpr int BACKGROUND_REACH = 2;
 
-// Reads actualPath and goldenPath, asserts matching dimensions and a
-// per-channel comparison within tolerance, and -- on failure -- writes
-// diffPath (in the current working directory, already the CMake test's own
-// build-tree run directory) showing which pixels differed.
+// Flags the pixels with no covered pixel within BACKGROUND_REACH along either
+// axis.
+inline std::vector<bool> farFromCovered(std::vector<bool> const& covered, uint32_t width, uint32_t height) {
+  const auto reach = uint32_t{BACKGROUND_REACH};
+  auto guarded = std::vector<bool>(covered.size(), true);
+  for (auto y = uint32_t{0}; y < height; ++y) {
+    for (auto x = uint32_t{0}; x < width; ++x) {
+      if (!covered[std::size_t{y} * width + x]) {
+        continue;
+      }
+      for (auto ny = y - std::min(y, reach); ny <= std::min(y + reach, height - 1); ++ny) {
+        for (auto nx = x - std::min(x, reach); nx <= std::min(x + reach, width - 1); ++nx) {
+          guarded[std::size_t{ny} * width + nx] = false;
+        }
+      }
+    }
+  }
+  return guarded;
+}
+
+inline bool beyondTolerance(uint32_t a, uint32_t b, int channelTol) {
+  return std::abs(int(TIFFGetR(a)) - int(TIFFGetR(b))) > channelTol ||
+         std::abs(int(TIFFGetG(a)) - int(TIFFGetG(b))) > channelTol ||
+         std::abs(int(TIFFGetB(a)) - int(TIFFGetB(b))) > channelTol ||
+         std::abs(int(TIFFGetA(a)) - int(TIFFGetA(b))) > channelTol;
+}
+
+// Reads actualPath and goldenPath, asserts matching dimensions, a per-channel
+// comparison within tolerance and an exact background, and -- on failure --
+// writes diffPath (in the current working directory, already the CMake test's
+// own build-tree run directory) showing which pixels failed.
 inline void checkGoldenImage(const std::string& actualPath, const std::string& goldenPath, int channelTol,
                              double maxFraction, const std::string& diffPath) {
-  GmanImage actual = readGmanTIFF(actualPath);
+  const auto actual = readGmanTIFF(actualPath);
   check(actual.ok, "golden image: TIFF read back (" + actualPath + ")");
   if (!actual.ok) {
     return;
   }
 
-  GmanImage golden = readGmanTIFF(goldenPath);
+  const auto golden = readGmanTIFF(goldenPath);
   check(golden.ok, "golden image: TIFF read back (" + goldenPath + ")");
   if (!golden.ok) {
     return;
@@ -165,27 +199,44 @@ inline void checkGoldenImage(const std::string& actualPath, const std::string& g
     return;
   }
 
-  long mismatched = 0;
-  const long total = (long)actual.width * (long)actual.height;
-  for (uint32_t y = 0; y < actual.height; ++y) {
-    for (uint32_t x = 0; x < actual.width; ++x) {
-      uint32_t a = actual.at(x, y);
-      uint32_t g = golden.at(x, y);
-      if (std::abs(int(TIFFGetR(a)) - int(TIFFGetR(g))) > channelTol ||
-          std::abs(int(TIFFGetG(a)) - int(TIFFGetG(g))) > channelTol ||
-          std::abs(int(TIFFGetB(a)) - int(TIFFGetB(g))) > channelTol) {
-        ++mismatched;
-      }
-    }
+  const auto total = golden.raster.size();
+  auto covered = std::vector<bool>(total);
+  for (auto i = std::size_t{0}; i < total; ++i) {
+    covered[i] = TIFFGetA(golden.raster[i]) != 0;
   }
-  double fraction = (double)mismatched / (double)total;
-  bool passed = fraction < maxFraction;
-  char pct[32];
-  std::snprintf(pct, sizeof(pct), "%g", maxFraction * 100);
-  check(passed, "golden image: fewer than " + std::string(pct) + "% of pixels differ from " + goldenPath +
-                    " by more than " + std::to_string(channelTol) + "/255 per channel (" + std::to_string(mismatched) +
-                    "/" + std::to_string(total) + " differed)");
-  if (!passed) {
-    writeGoldenDiffTIFF(diffPath, actual, golden, channelTol);
+  const auto guarded = farFromCovered(covered, golden.width, golden.height);
+
+  auto grey = std::vector<unsigned char>(total);
+  auto failed = std::vector<bool>(total);
+  auto mismatched = std::size_t{0};
+  auto background = std::size_t{0};
+  auto changed = std::size_t{0};
+  for (auto i = std::size_t{0}; i < total; ++i) {
+    const auto a = actual.raster[i];
+    const auto g = golden.raster[i];
+    const auto beyond = beyondTolerance(a, g, channelTol);
+    const auto altered = guarded[i] && a != g;
+    if (beyond) {
+      ++mismatched;
+    }
+    if (guarded[i]) {
+      ++background;
+    }
+    if (altered) {
+      ++changed;
+    }
+    grey[i] = static_cast<unsigned char>(TIFFGetR(a));
+    failed[i] = beyond || altered;
+  }
+
+  const auto fraction = static_cast<double>(mismatched) / static_cast<double>(total);
+  const auto passed = fraction < maxFraction;
+  check(passed, std::format("golden image: fewer than {:g}% of pixels differ from {} by more than {}/255 per channel "
+                            "({}/{} differed)",
+                            maxFraction * 100, goldenPath, channelTol, mismatched, total));
+  check(changed == 0, std::format("golden image: the background matches {} exactly ({} of {} pixels differed)",
+                                  goldenPath, changed, background));
+  if (!passed || changed != 0) {
+    writeGoldenDiffTIFF(diffPath, golden.width, golden.height, grey, failed);
   }
 }
