@@ -258,12 +258,14 @@ bool colorNearProduct(GMANColor const& value, GMANColor const& f, double scale, 
   return true;
 }
 
-gman::BSDF lambertUnderCoat() {
-  auto builder = gman::BSDFBuilder(kShadingNormal);
+gman::BSDF coatedLambertOn(GMANVector const& normal) {
+  auto builder = gman::BSDFBuilder(normal);
   builder.addLambert(kRho);
   builder.addCoat(kTint, kAlpha, kEta);
   return builder.build();
 }
+
+gman::BSDF lambertUnderCoat() { return coatedLambertOn(kShadingNormal); }
 
 gman::BSDF ggxPlusDiffuseTransmission() {
   auto builder = gman::BSDFBuilder(kShadingNormal);
@@ -561,13 +563,6 @@ void checkViewOwnsItsLobes() {
             vectorExactly(view.sample(0.3f, 0.6f).wi, reference.sample(0.3f, 0.6f).wi) &&
             view.pdf(wi) == reference.pdf(wi) && copy.pdf(wi) == reference.pdf(wi),
         "a view of a closure that no longer exists, and a copy of it, answer as a view of an equal closure");
-}
-
-gman::BSDF coatedLambertOn(GMANVector const& normal) {
-  auto builder = gman::BSDFBuilder(normal);
-  builder.addLambert(kRho);
-  builder.addCoat(kTint, kAlpha, kEta);
-  return builder.build();
 }
 
 gman::BSDF fourLobesOn(GMANVector const& normal) {
