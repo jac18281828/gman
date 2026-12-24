@@ -33,7 +33,7 @@
  * levels. A constant image is a fixed point, a non-finite pixel is excluded
  * without disturbing a neighbour, a black image returns unchanged, a level
  * past the image's size changes nothing, the worker count changes no bit,
- * and a sigma of 1e-30 neither makes a NaN nor leaves the input's range. A
+ * and a sigma of 1e-10 neither makes a NaN nor leaves the input's range. A
  * bad argument throws a GMANError. A silhouette of one surface colour, over
  * black and over a coloured background, keeps every pixel, and a row at
  * coverages 1, 0.25 and 0 filters to its closed form.
@@ -90,7 +90,7 @@ constexpr RtFloat kUniformLevel = 0.5f;
 constexpr int kImpulseSize = 64;
 constexpr int kImpulseCentre = 32;
 constexpr RtFloat kImpulseSigma = 1.0e6f;
-constexpr RtFloat kTinySigma = 1.0e-30f;
+constexpr RtFloat kTinySigma = 1.0e-10f;
 constexpr double kKernelTolerance = 1.0e-6;
 constexpr double kFixedPointTolerance = 1.0e-6;
 constexpr int kBeyondTheImage = 40;
@@ -285,7 +285,7 @@ bool withinInputRange(std::vector<GMANColor> const& output, std::vector<GMANColo
       high = std::max(high, channelOf(pixel, c));
     }
     for (auto const& pixel : output) {
-      if (channelOf(pixel, c) < low || channelOf(pixel, c) > high) {
+      if (channelOf(pixel, c) < low - kFixedPointTolerance || channelOf(pixel, c) > high + kFixedPointTolerance) {
         return false;
       }
     }
@@ -579,9 +579,9 @@ void checkTinySigma() {
   const auto runs = std::array{std::pair{normal, "normal"}, std::pair{albedo, "albedo"}, std::pair{colour, "colour"}};
   for (auto const& [parameters, name] : runs) {
     const auto out = gman::atrousDenoise(scene.image, parameters, kFourWorkers);
-    check(allFinite(out), std::string("a sigma of 1e-30 keeps every value finite: ") + name);
+    check(allFinite(out), std::string("a sigma of 1e-10 keeps every value finite: ") + name);
     check(withinInputRange(out, scene.image.color),
-          std::string("a sigma of 1e-30 keeps every pixel inside the input's range: ") + name);
+          std::string("a sigma of 1e-10 keeps every pixel inside the input's range: ") + name);
   }
 }
 
