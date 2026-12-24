@@ -26,9 +26,11 @@
  * occluder exactly that start, through transmissionFromTerminator where the
  * start names a primitive and through transmission where it does not, with
  * the geometric normal, the distance and the magnitude it was given; and it
- * answers for the P and Ng the occluder receives, not the point's own. A
- * direction whose dot product with N is NaN, from an infinite component that
- * meets a zero, starts at P.
+ * answers for the P and Ng the occluder receives, not the point's own.
+ * gman::shadowTransmission makes the same call as shade's occluder, with or
+ * without a shadow origin, and returns the occluder's answer. A direction
+ * whose dot product with N is NaN, from an infinite component that meets a
+ * zero, starts at P.
  */
 
 #include <cmath>
@@ -140,14 +142,14 @@ public:
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude) const override {
     calls.push_back({false, &light, P, towardLight, Ng, distance, surfaceMagnitude, nullptr});
-    return GMANColor(1.0f, 1.0f, 1.0f);
+    return colour(0.25, 0.5, 0.75);
   }
 
   GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                                        GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude,
                                        GMANPrimitive const& origin) const override {
     calls.push_back({true, &light, P, towardLight, Ng, distance, surfaceMagnitude, &origin});
-    return GMANColor(1.0f, 1.0f, 1.0f);
+    return colour(0.75, 0.5, 0.25);
   }
 
   mutable std::vector<Call> calls;
@@ -205,6 +207,13 @@ void classify(gman::ShadowStart const& start, gman::SurfacePoint const& point, T
   }
 }
 
+GMANVector directionOnSphere(seededgenerator::Generator& generator) {
+  const auto z = generator.real(-1.0, 1.0);
+  const auto around = generator.real(0.0, kFullCircle);
+  const auto ring = std::sqrt(1.0 - z * z);
+  return vec(ring * std::cos(around), ring * std::sin(around), z);
+}
+
 Tally walkSphere(GMANPoint const& handedP, GMANNormal const& handedNg) {
   const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), vec(0.0, 0.0, -1.0));
   const auto point = facet(nrm(1.0, 0.2, 1.0), nrm(0.0, 0.0, 2.0), true, true);
@@ -216,10 +225,7 @@ Tally walkSphere(GMANPoint const& handedP, GMANNormal const& handedNg) {
   auto generator = seededgenerator::Generator(kSeed);
   auto tally = Tally();
   for (auto i = 0; i < kDirections; ++i) {
-    const auto z = generator.real(-1.0, 1.0);
-    const auto around = generator.real(0.0, kFullCircle);
-    const auto ring = std::sqrt(1.0 - z * z);
-    const auto w = vec(ring * std::cos(around), ring * std::sin(around), z);
+    const auto w = directionOnSphere(generator);
 
     auto appearance = gman::Appearance();
     appearance.shader = std::make_shared<DirectionHandingShader>(light, w, handedP, handedNg);
@@ -262,11 +268,50 @@ void checkShadeAnswersForTheHandedPointAndNormal() {
   checkCoverage(tally, "a moved P and Ng");
 }
 
+bool sameCall(Call const& a, Call const& b) {
+  return a.fromTerminator == b.fromTerminator && a.light == b.light && samePoint(a.P, b.P) &&
+         sameVector(a.towardLight, b.towardLight) && sameVector(a.Ng, b.Ng) && a.distance == b.distance &&
+         a.surfaceMagnitude == b.surfaceMagnitude && a.origin == b.origin;
+}
+
+void checkShadowTransmissionMakesShadesCall(gman::SurfacePoint const& point, std::string const& label) {
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), vec(0.0, 0.0, -1.0));
+  auto generator = seededgenerator::Generator(kSeed);
+  auto mismatches = 0;
+  auto wrongAnswers = 0;
+  for (auto i = 0; i < kDirections; ++i) {
+    const auto w = directionOnSphere(generator);
+
+    auto appearance = gman::Appearance();
+    appearance.shader = std::make_shared<DirectionHandingShader>(light, w, point.P, point.Ng);
+    const auto shaded = RecordingOccluder();
+    gman::shade(appearance, point, GMANMatrix4(), &shaded);
+
+    const auto direct = RecordingOccluder();
+    const auto answer = gman::shadowTransmission(direct, light, point, w, real(kDistance));
+    if (shaded.calls.size() != 1 || direct.calls.size() != 1 || !sameCall(shaded.calls.front(), direct.calls.front())) {
+      ++mismatches;
+      continue;
+    }
+    const auto expected = direct.calls.front().fromTerminator ? colour(0.75, 0.5, 0.25) : colour(0.25, 0.5, 0.75);
+    if (!sameColor(answer, expected)) {
+      ++wrongAnswers;
+    }
+  }
+  check(mismatches == 0, label + ": shadowTransmission makes the call shade's occluder receives, " +
+                             std::to_string(mismatches) + " of " + std::to_string(kDirections) + " directions differ");
+  check(wrongAnswers == 0, label + ": shadowTransmission returns the occluder's answer, " +
+                               std::to_string(wrongAnswers) + " directions differ");
+}
+
 } // namespace
 
 int main() {
   checkRuleCases();
   checkShadeAgrees();
   checkShadeAnswersForTheHandedPointAndNormal();
+  checkShadowTransmissionMakesShadesCall(facet(nrm(1.0, 0.2, 1.0), nrm(0.0, 0.0, 2.0), true, true), "a shadow origin");
+  checkShadowTransmissionMakesShadesCall(facet(nrm(1.0, 0.2, 1.0), nrm(0.0, 0.0, 2.0), false, true),
+                                         "no shadow origin");
   return checkSummary("shadowstart: the rule is exact in each case and shade's occluder receives it");
 }

@@ -214,6 +214,16 @@ ShadowStart startFrom(GMANPoint const& P, GMANPoint const& shadowOrigin, GMANNor
   return {origin};
 }
 
+// occluder's answer for the ray that start starts.
+GMANColor transmissionFrom(ShadowStart const& start, Occluder const& occluder, GMANLight const& light,
+                           GMANVector const& towardLight, GMANVector const& Ng, Real distance, Real surfaceMagnitude) {
+  if (start.terminatorOrigin != nullptr) {
+    return occluder.transmissionFromTerminator(light, start.origin, towardLight, Ng, distance, surfaceMagnitude,
+                                               *start.terminatorOrigin);
+  }
+  return occluder.transmission(light, start.origin, towardLight, Ng, distance, surfaceMagnitude);
+}
+
 class ShadowOriginOccluder : public Occluder {
 public:
   ShadowOriginOccluder(Occluder const* answering, GMANPoint const& shadowOrigin, GMANNormal const& N,
@@ -223,11 +233,7 @@ public:
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, Real distance, Real surfaceMagnitude) const override {
     const auto start = startFrom(P, shadowOrigin, N, Ng, primitive, towardLight);
-    if (start.terminatorOrigin != nullptr) {
-      return answering->transmissionFromTerminator(light, start.origin, towardLight, Ng, distance, surfaceMagnitude,
-                                                   *start.terminatorOrigin);
-    }
-    return answering->transmission(light, start.origin, towardLight, Ng, distance, surfaceMagnitude);
+    return transmissionFrom(start, *answering, light, towardLight, Ng, distance, surfaceMagnitude);
   }
 
   std::uint32_t domeLightSamples() const override { return answering->domeLightSamples(); }
@@ -260,6 +266,12 @@ ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight
     return {point.P};
   }
   return startFrom(point.P, *point.shadowOrigin, point.N, point.Ng, point.primitive, towardLight);
+}
+
+GMANColor shadowTransmission(Occluder const& occluder, GMANLight const& light, SurfacePoint const& point,
+                             GMANVector const& towardLight, Real distance) {
+  return transmissionFrom(shadowStart(point, towardLight), occluder, light, towardLight, point.Ng, distance,
+                          point.surfaceMagnitude);
 }
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,

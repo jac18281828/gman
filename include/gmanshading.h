@@ -189,6 +189,13 @@ struct GMAN_EXPORT ShadowStart {
 // null).
 GMAN_EXPORT ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight);
 
+// occluder's answer for the ray that shadowStart(point, towardLight) starts,
+// with point.Ng and point.surfaceMagnitude: transmissionFromTerminator where
+// the start names a terminatorOrigin, else transmission. towardLight and
+// distance are measured from point.P, as Occluder::transmission states them.
+GMAN_EXPORT GMANColor shadowTransmission(Occluder const& occluder, GMANLight const& light, SurfacePoint const& point,
+                                         GMANVector const& towardLight, Real distance);
+
 // Fills a GMANSurfaceEnv from appearance and point and returns the
 // shader's Ci, a NaN or infinite channel read as 0, and its Oi, unchanged:
 // each renderer reads Oi as coverage where it composites. cameraToWorld is
