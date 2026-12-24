@@ -2,7 +2,7 @@
 
 /*----------------------------------------------------------
   Copyright (C) Lionel Joseph Lacour 2000, 2001
-  2000/08/02  Fisrt release
+  2000/08/02  First release
   2001/02     Added bicubic Patch and PatchMesh tools
   ----------------------------------------------------------
   Handle basis storage.
