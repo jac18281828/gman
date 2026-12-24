@@ -31,6 +31,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <tiffio.h>
 
@@ -75,8 +76,8 @@ FloatImage floatGolden() {
                         .height = kSide,
                         .samplesPerPixel = GOLDEN_FLOAT_CHANNELS,
                         .bitsPerSample = 32,
-                        .sampleFormat = SAMPLEFORMAT_IEEEFP};
-  img.data.resize(kPixels * GOLDEN_FLOAT_CHANNELS);
+                        .sampleFormat = SAMPLEFORMAT_IEEEFP,
+                        .data = std::vector<float>(kPixels * GOLDEN_FLOAT_CHANNELS)};
   for (auto y = kSquareBegin; y < kSquareEnd; ++y) {
     for (auto x = kSquareBegin; x < kSquareEnd; ++x) {
       for (auto c = kRed; c < kAlpha; ++c) {
@@ -94,8 +95,7 @@ FloatImage with(FloatImage img, int x, int y, int channel, float value) {
 }
 
 GmanImage byteGolden() {
-  auto img = GmanImage{.ok = true, .width = kSide, .height = kSide};
-  img.raster.resize(kPixels);
+  auto img = GmanImage{.ok = true, .width = kSide, .height = kSide, .raster = std::vector<uint32_t>(kPixels)};
   for (auto y = 0; y < kSide; ++y) {
     for (auto x = 0; x < kSide; ++x) {
       if (inSquare(x, y)) {
@@ -156,6 +156,8 @@ void checkByteCounts() {
   checkCounts("8-bit, no change", compare(golden), {});
   checkCounts("8-bit, a corner alpha of 1", compare(withCorner(golden, 0x01000000u)), {.changed = 1});
   checkCounts("8-bit, a corner red of 1", compare(withCorner(golden, 0x00000001u)), {.changed = 1});
+  checkCounts("8-bit, a corner red of 24", compare(withCorner(golden, 0x00000018u)), {.changed = 1});
+  checkCounts("8-bit, a corner alpha of 25", compare(withCorner(golden, 0x19000000u)), {.mismatched = 1, .changed = 1});
 }
 
 bool names(std::optional<std::string> const& refusal, std::string const& what) {
