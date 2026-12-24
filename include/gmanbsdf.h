@@ -226,20 +226,22 @@ public:
   // dielectric lobe whose wo . n_b and wi . n_b differ in sign, eta^2 when
   // wo . n_b is positive and 1 / eta^2 when it is not, eta being the lobe's;
   // 1 for every other draw.
+  //
+  // A BSDF with the same lobes and base normal, built on the opposite shading
+  // normal, draws the same, unless it holds a dielectric, whose eta is the
+  // index of the side behind its normal.
   BSDFDraw sample(Real u1, Real u2) const;
 
 private:
   friend class BSDF;
 
   BSDFView(std::array<Lobe, kMaxLobes> const& frozenLobes, std::size_t frozenCount, GMANVector const& frozenBaseNormal,
-           Outgoing const& frozenOutgoing, TangentFrame const& frozenNormalFrame,
-           std::array<LobeTerms, kMaxLobes> const& frozenTerms);
+           Outgoing const& frozenOutgoing, std::array<LobeTerms, kMaxLobes> const& frozenTerms);
 
   std::array<Lobe, kMaxLobes> lobes;
   std::size_t count;
   GMANVector base;
   Outgoing outgoing;
-  TangentFrame normalFrame;
   std::array<LobeTerms, kMaxLobes> terms;
   LobeSelection selection;
 };

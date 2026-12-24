@@ -336,14 +336,11 @@ Real unitEtaSquared(Lobe const& /*lobe*/) { return Real{1}; }
 // picked, given its fresnel. beneathFactor is the factor, per channel, on the f
 // of every lobe added before this one, given the same fresnel; white by default.
 // etaSquared is the square of the lobe's relative index, the radiance scale of
-// a transmission through it; 1 by default. sample takes the tangent frame of
-// the normal as built beside the Outgoing, for a kind that draws about the
-// normal rather than about wo's side.
+// a transmission through it; 1 by default.
 struct LobeAnswers {
   GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions, Real fresnel);
   Real (*pdf)(Lobe const& lobe, DirectionPair const& directions);
-  LobeDraw (*sample)(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& normalFrame, Real pChosen,
-                     std::size_t lobeIndex, Real u1, Real u2);
+  LobeDraw (*sample)(Lobe const& lobe, Outgoing const& outgoing, Real pChosen, std::size_t lobeIndex, Real u1, Real u2);
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
   GMANColor (*thinTransmittance)(Lobe const& lobe, Real cosTheta);
   GMANColor (*diffuseTransmittance)(Lobe const& lobe);
@@ -362,14 +359,10 @@ GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, sameSide); }
 
-// A cosine-weighted direction about the normal, mirrored to wo's side.
-LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& normalFrame, Real /*pChosen*/,
-                std::size_t lobeIndex, Real u1, Real u2) {
-  auto local = cosineHemisphere(u1, u2);
-  if (outgoing.cosThetaO < 0.0f) {
-    local = local.withZ(-local.getZ());
-  }
-  return directionDraw(normalFrame.toWorld(local), lobeIndex);
+// A cosine-weighted direction about the normal flipped to wo's side.
+LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, Real /*pChosen*/, std::size_t lobeIndex, Real u1,
+                Real u2) {
+  return directionDraw(outgoing.frame.toWorld(cosineHemisphere(u1, u2)), lobeIndex);
 }
 
 GMANColor diffuseReflectance(Lobe const& lobe) { return lobe.weight; }
@@ -393,8 +386,8 @@ GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, oppositeSide); }
 
-LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real /*pChosen*/,
-                std::size_t lobeIndex, Real u1, Real u2) {
+LobeDraw sample(Lobe const& /*lobe*/, Outgoing const& outgoing, Real /*pChosen*/, std::size_t lobeIndex, Real u1,
+                Real u2) {
   auto local = cosineHemisphere(u1, u2);
   local = local.withZ(-local.getZ());
   return directionDraw(outgoing.frame.toWorld(local), lobeIndex);
@@ -433,8 +426,7 @@ Real pdf(Lobe const& lobe, DirectionPair const& directions) {
 // wo reflected about a visible-normal draw made in the frame flipped to wo's
 // side, returned in world space; may land below wo's own horizon, which
 // sampleOf's generic side test catches.
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real /*pChosen*/,
-                std::size_t lobeIndex, Real u1, Real u2) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, Real /*pChosen*/, std::size_t lobeIndex, Real u1, Real u2) {
   const auto hLocal = ggxVisibleNormal(outgoing.woLocal, lobe.alpha, u1, u2);
   const auto woDotH = outgoing.woLocal.dot(hLocal);
   const auto wiLocal = hLocal * (2.0f * woDotH) - outgoing.woLocal;
@@ -494,8 +486,8 @@ GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, Real /
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real pChosen,
-                std::size_t lobeIndex, Real /*u1*/, Real /*u2*/) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, Real pChosen, std::size_t lobeIndex, Real /*u1*/,
+                Real /*u2*/) {
   return deltaDraw(deltaReflect(outgoing.normal, outgoing.wo, outgoing.cosThetaO, lobe.weight, pChosen, lobeIndex));
 }
 
@@ -523,8 +515,7 @@ Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0
 // or transmits with probability 1 - F along Snell's law, its coefficient
 // scaled by the radiance factor (etaO / etaI)^2. A branch whose weight is
 // black fails the draw.
-LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, TangentFrame const& /*normalFrame*/, Real pChosen,
-                std::size_t lobeIndex, Real u1, Real /*u2*/) {
+LobeDraw sample(Lobe const& lobe, Outgoing const& outgoing, Real pChosen, std::size_t lobeIndex, Real u1, Real /*u2*/) {
   auto const& normal = outgoing.normal;
   auto const& wo = outgoing.wo;
   const auto geo = dielectricGeometry(normal, wo, lobe.eta);
@@ -631,15 +622,15 @@ Real pdfLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count,
 }
 
 BSDFSample sampleOf(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t count, Outgoing const& outgoing,
-                    TangentFrame const& normalFrame, std::array<LobeTerms, BSDF::kMaxLobes> const& terms,
-                    LobeSelection const& selection, Real u1, Real u2) {
+                    std::array<LobeTerms, BSDF::kMaxLobes> const& terms, LobeSelection const& selection, Real u1,
+                    Real u2) {
   if (!(selection.total() > 0.0f) || !(std::fabs(outgoing.cosThetaO) > 0.0f)) {
     return failedSample();
   }
   auto const [chosen, lobeU1] = selection.pick(u1);
   auto const& lobe = lobes[chosen];
   const auto pChosen = selection.probability(chosen);
-  const auto draw = answersFor(lobe).sample(lobe, outgoing, normalFrame, pChosen, chosen, lobeU1, u2);
+  const auto draw = answersFor(lobe).sample(lobe, outgoing, pChosen, chosen, lobeU1, u2);
   if (!draw.directionOnly) {
     auto report = draw.report;
     report.f = report.f * terms[chosen].beneath;
@@ -798,14 +789,14 @@ GMANColor BSDF::rhoD() const {
 
 BSDFView BSDF::toward(GMANVector const& wo) const {
   const auto outgoing = outgoingOf(normal, wo);
-  return BSDFView(lobes, count, base, outgoing, tangentFrame(normal), lobeTermsOf(lobes, count, outgoing));
+  return BSDFView(lobes, count, base, outgoing, lobeTermsOf(lobes, count, outgoing));
 }
 
 BSDFView::BSDFView(std::array<Lobe, BSDF::kMaxLobes> const& frozenLobes, std::size_t frozenCount,
                    GMANVector const& frozenBaseNormal, Outgoing const& frozenOutgoing,
-                   TangentFrame const& frozenNormalFrame, std::array<LobeTerms, BSDF::kMaxLobes> const& frozenTerms)
-    : lobes(frozenLobes), count(frozenCount), base(frozenBaseNormal), outgoing(frozenOutgoing),
-      normalFrame(frozenNormalFrame), terms(frozenTerms), selection(frozenLobes, frozenCount, frozenTerms) {}
+                   std::array<LobeTerms, BSDF::kMaxLobes> const& frozenTerms)
+    : lobes(frozenLobes), count(frozenCount), base(frozenBaseNormal), outgoing(frozenOutgoing), terms(frozenTerms),
+      selection(frozenLobes, frozenCount, frozenTerms) {}
 
 GMANColor BSDFView::eval(GMANVector const& wi) const {
   const auto directions = directionPair(outgoing, wi);
@@ -821,7 +812,7 @@ Real BSDFView::pdf(GMANVector const& wi) const {
 }
 
 BSDFDraw BSDFView::sample(Real u1, Real u2) const {
-  const auto drawn = sampleOf(lobes, count, outgoing, normalFrame, terms, selection, u1, u2);
+  const auto drawn = sampleOf(lobes, count, outgoing, terms, selection, u1, u2);
   if (!(drawn.pdf > Real{0})) {
     return failedDraw();
   }

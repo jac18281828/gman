@@ -38,9 +38,11 @@
  * weight, its transmission branch weighs its transmission weight times (eta_o
  * / eta_i)^2, and etaScale is eta^2 entering, 1 / eta^2 leaving and 1
  * otherwise, the side judged against the base normal. A view holds no
- * reference to its closure.
+ * reference to its closure. A BSDF with no dielectric draws bit for bit as one
+ * of the same lobes and base normal built on the opposite shading normal.
  */
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -99,6 +101,8 @@ GMANVector const kShadingNormal(0.2f, 0.3f, 0.9f);
 GMANColor const kRho(0.6f, 0.3f, 0.8f);
 GMANColor const kTau(0.2f, 0.5f, 0.1f);
 GMANColor const kGray(0.5f, 0.5f, 0.5f);
+
+GMANVector const kLevelNormal(0.6f, 0.8f, 0.0f);
 
 bool colorExactly(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
@@ -559,6 +563,59 @@ void checkViewOwnsItsLobes() {
         "a view of a closure that no longer exists, and a copy of it, answer as a view of an equal closure");
 }
 
+gman::BSDF coatedLambertOn(GMANVector const& normal) {
+  auto builder = gman::BSDFBuilder(normal);
+  builder.addLambert(kRho);
+  builder.addCoat(kTint, kAlpha, kEta);
+  return builder.build();
+}
+
+gman::BSDF fourLobesOn(GMANVector const& normal) {
+  auto builder = gman::BSDFBuilder(normal);
+  builder.addLambert(kRho);
+  builder.addDiffuseTransmission(kTau);
+  builder.addGGX(kRho, kAlpha);
+  builder.addMirror(kRho);
+  return builder.build();
+}
+
+void checkOppositeNormalDraws(char const* label, gman::BSDF (*bsdfOn)(GMANVector const&), GMANVector const& normal) {
+  auto rng = std::mt19937(kSeed);
+  const auto base = tiltedNormal(normal);
+  const auto built = bsdfOn(normal).withBaseNormal(base);
+  const auto opposed = bsdfOn(-normal).withBaseNormal(base);
+  auto drawn = std::array<std::size_t, gman::kMaxLobes>{};
+  auto same = true;
+  for (auto trial = std::uint32_t{0}; trial < kTrials; ++trial) {
+    const auto wo = randomDirection(rng);
+    const auto u1 = static_cast<gman::Real>(unitFloat(rng));
+    const auto u2 = static_cast<gman::Real>(unitFloat(rng));
+    const auto draw = built.toward(wo).sample(u1, u2);
+    const auto other = opposed.toward(wo).sample(u1, u2);
+    same = same && other.pdf == draw.pdf && colorExactly(other.weight, draw.weight);
+    if (!(draw.pdf > gman::Real{0})) {
+      continue;
+    }
+    ++drawn[draw.lobeIndex];
+    same = same && vectorExactly(other.wi, draw.wi) && other.lobeIndex == draw.lobeIndex &&
+           other.isDelta == draw.isDelta && other.etaScale == draw.etaScale;
+  }
+  check(same, std::format("{}: a BSDF built on the opposite shading normal draws the same bit for bit over {} random "
+                          "(wo, u1, u2)",
+                          label, kTrials));
+  for (auto i = std::size_t{0}; i < built.lobeCount(); ++i) {
+    check(drawn[i] >= kMinimumInteresting,
+          std::format("{}: lobe {} draws {} times, at least {}", label, i, drawn[i], kMinimumInteresting));
+  }
+}
+
+void checkOppositeNormals() {
+  checkOppositeNormalDraws("Lambert under a coat", coatedLambertOn, kShadingNormal);
+  checkOppositeNormalDraws("Lambert under a coat, normal z 0", coatedLambertOn, kLevelNormal);
+  checkOppositeNormalDraws("Lambert, diffuse transmission, GGX and mirror", fourLobesOn, kShadingNormal);
+  checkOppositeNormalDraws("Lambert, diffuse transmission, GGX and mirror, normal z 0", fourLobesOn, kLevelNormal);
+}
+
 } // namespace
 
 int main() {
@@ -570,6 +627,7 @@ int main() {
   checkLoneDielectricClosedForm();
   checkEtaScale();
   checkViewOwnsItsLobes();
+  checkOppositeNormals();
   return checkSummary("a view answers the closure's f with the cosine and the terminator factor, and draws with a "
                       "finished weight");
 }

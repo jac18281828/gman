@@ -4641,7 +4641,8 @@ set_tests_properties(bsdfbuilder PROPERTIES
 # its eval is a closed-form f times |n_s . wi| where no base normal is stamped; its weight groups
 # (f * bumpShadowing) * (|n_s . wi| / pdf) as the path tracer groups it, delta draws included; and
 # its etaScale is eta^2 entering, 1 / eta^2 leaving and 1 otherwise, judged against the base
-# normal. See tests/bsdfview_test.cpp.
+# normal. A BSDF with no dielectric draws bit for bit as one of the same lobes and base normal
+# built on the opposite shading normal. See tests/bsdfview_test.cpp.
 add_executable(gman_bsdfview bsdfview_test.cpp)
 target_link_libraries(gman_bsdfview PRIVATE gman)
 
