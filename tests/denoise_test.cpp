@@ -100,8 +100,8 @@ constexpr int kFixedPointIterations = 5;
 constexpr int kSilhouetteWidth = 9;
 constexpr int kSilhouetteHeight = 16;
 constexpr int kSilhouetteEdgeX = 4;
-constexpr RtFloat kWideSigma = 1.0e6f;
-constexpr RtFloat kNarrowGuideSigma = 0.2f;
+constexpr gman::Real kWideSigma = 1.0e6f;
+constexpr gman::Real kNarrowGuideSigma = 0.2f;
 constexpr gman::Real kRowPartialCoverage = 0.25f;
 constexpr double kRowFirstFiltered = 0.6;
 constexpr double kRowPartialFiltered = 0.4;
@@ -524,7 +524,7 @@ gman::GuidedImage partialRow() {
   return image;
 }
 
-void checkPartialRow(RtFloat guideSigma, std::string const& name) {
+void checkPartialRow(gman::Real guideSigma, std::string const& name) {
   auto parameters = gman::AtrousParameters();
   parameters.iterations = 1;
   parameters.sigmaColor = kWideSigma;

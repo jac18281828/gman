@@ -111,10 +111,10 @@ constexpr RtFloat kFilterWidth = 1.0f;
 constexpr RtFloat kDefaultSigmaNormal = 0.5f;
 constexpr RtFloat kDefaultSigmaAlbedo = 0.2f;
 constexpr int kDefaultIterations = 5;
-constexpr RtFloat kHalfOpacity = 0.5f;
-constexpr RtFloat kSkyRed = 0.2f;
-constexpr RtFloat kSkyGreen = 0.3f;
-constexpr RtFloat kSkyBlue = 0.8f;
+constexpr gman::Real kHalfOpacity = 0.5f;
+constexpr gman::Real kSkyRed = 0.2f;
+constexpr gman::Real kSkyGreen = 0.3f;
+constexpr gman::Real kSkyBlue = 0.8f;
 
 char const* const kRenderLog = "pathtracerdenoise_render.log";
 
@@ -209,7 +209,7 @@ public:
   GMANWorld world;
 
   explicit FloorScene(Lighting lighting, Winding winding = Winding::forward,
-                      std::shared_ptr<GMANSurfaceShader const> shader = nullptr, RtFloat opacity = 1.0f)
+                      std::shared_ptr<GMANSurfaceShader const> shader = nullptr, gman::Real opacity = 1.0f)
       : distantLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantIntensity, kDistantIntensity, kDistantIntensity),
                      GMANPoint(), GMANVector(kDistantDirectionX, kDistantDirectionY, kDistantDirectionZ)),
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
@@ -298,7 +298,7 @@ template <class T> bool bitwiseEqual(std::vector<T> const& a, std::vector<T> con
   if (a.size() != b.size()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.size(); ++i) {
+  for (auto i = std::size_t{0}; i < a.size(); ++i) {
     for (auto c = 0; c < 3; ++c) {
       if (channel(a[i], c) != channel(b[i], c)) {
         return false;
@@ -582,24 +582,35 @@ void checkHorizon() {
   check(skyHolds, "every denoised sky pixel is the background bit for bit");
 }
 
+bool coverageEqualsAlpha(Frame const& frame) {
+  for (auto i = std::size_t{0}; i < frame.guided.coverage.size(); ++i) {
+    if (std::fabs(frame.guided.coverage[i] - channel(frame.alphas[i], 0)) > kGuideTolerance) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void checkCoverage() {
   auto settings = Settings();
   settings.named = atrous();
+  auto adaptive = settings;
+  adaptive.paths = kPilotPaths;
+  adaptive.variance = kPositiveVariance;
   auto opaque = FloorScene(Lighting::distant);
   const auto solid = opaque.render(settings);
+  const auto piloted = opaque.render(adaptive);
   auto halfOpaque = FloorScene(Lighting::distant, Winding::forward, nullptr, kHalfOpacity);
   const auto sheer = halfOpaque.render(settings);
   const auto pixels = static_cast<std::size_t>(kWidth) * static_cast<std::size_t>(kHeight);
-  if (solid.guided.coverage.size() != pixels || sheer.guided.coverage.size() != pixels) {
+  if (solid.guided.coverage.size() != pixels || piloted.guided.coverage.size() != pixels ||
+      sheer.guided.coverage.size() != pixels) {
     check(false, "guidedImage() holds one coverage per pixel");
     return;
   }
 
-  auto equalsAlpha = true;
-  for (auto i = std::size_t{0}; i < pixels; ++i) {
-    equalsAlpha = equalsAlpha && std::fabs(solid.guided.coverage[i] - channel(solid.alphas[i], 0)) <= kGuideTolerance;
-  }
-  check(equalsAlpha, "the coverage of an opaque floor equals its alpha");
+  check(coverageEqualsAlpha(solid), "the coverage of an opaque floor equals its alpha");
+  check(coverageEqualsAlpha(piloted), "a pilot's paths add nothing to the coverage of an opaque floor");
 
   auto covered = true;
   auto translucent = false;
