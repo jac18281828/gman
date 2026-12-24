@@ -583,12 +583,11 @@ void checkHorizon() {
 }
 
 bool coverageEqualsAlpha(Frame const& frame) {
+  auto equal = true;
   for (auto i = std::size_t{0}; i < frame.guided.coverage.size(); ++i) {
-    if (std::fabs(frame.guided.coverage[i] - channel(frame.alphas[i], 0)) > kGuideTolerance) {
-      return false;
-    }
+    equal = equal && std::fabs(frame.guided.coverage[i] - channel(frame.alphas[i], 0)) <= kGuideTolerance;
   }
-  return true;
+  return equal;
 }
 
 void checkCoverage() {
