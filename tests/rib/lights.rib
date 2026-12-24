@@ -1,8 +1,11 @@
+# The golden is 32-bit float: the shading is smooth and the highlight reaches
+# 1.22, above 8-bit white.
 Display "lights.tif" "file" "rgba"
 Format 320 320 1
 Projection "perspective" "fov" [27]
 Clipping 0.5 50
 Translate 0 0 5
+Quantize "rgba" 0 0 0 0
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.1]
 LightSource "distantlight" 2 "intensity" [1.0] "lightcolor" [1 1 1]
