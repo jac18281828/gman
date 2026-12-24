@@ -238,7 +238,7 @@ struct GMAN_EXPORT BSDFShading {
 // shade returns it. The BSDF is gman::bsdf's, with point.N, as given, for its
 // base normal; the shader's bsdf runs with no occluder, tracer or indirect
 // bound, as in gman::bsdf. A caller that sums the lights with a direction
-// through it scales that sum by Oi.
+// through that BSDF scales that sum by Oi.
 //
 // Empty for a null shader and for a shader whose definesBSDF() is false, with
 // no other virtual of the shader run and no ray cast. Where definesBSDF() is

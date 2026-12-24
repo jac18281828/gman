@@ -79,7 +79,7 @@ GMANColor mirror::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 
 // One mirror lobe of Kr*Cs, clamped by addMirror: RSL's mirror() scales
 // trace() by Kr alone, and Os stays out, as computeCi's own Os factor does
-// not reach the path tracer. albedo (the base default's
+// not reach the path tracer's BSDF. albedo (the base default's
 // bsdf(se).rhoD()) is exactly black, since rhoD counts only Lambert lobes.
 gman::BSDF mirror::bsdf(GMANSurfaceEnv const& se) const {
   auto builder = gman::BSDFBuilder(se.N);
