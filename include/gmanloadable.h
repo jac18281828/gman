@@ -46,8 +46,7 @@ typedef void* GMANLoadableObjectHandle;
 // argument, which is evaluated in the plugin's own code; an inline variable
 // holding the literal can bind to the copy in libgman.
 struct GMANLoadableObjectInfo {
-  constexpr GMANLoadableObjectInfo(char const* pluginName = nullptr, char const* pluginAuthor = nullptr,
-                                   char const* pluginDescription = nullptr,
+  constexpr GMANLoadableObjectInfo(char const* pluginName, char const* pluginAuthor, char const* pluginDescription,
                                    char const* pluginBuiltFor = "gman " GMAN_VERSION)
       : builtFor(pluginBuiltFor), name(pluginName), author(pluginAuthor), description(pluginDescription) {}
 

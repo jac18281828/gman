@@ -32,6 +32,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 
 #include "check.h"
 #include "gman/version.h"
@@ -47,6 +48,11 @@
 #include "ri.h"
 
 namespace {
+
+// A plugin states its name, author and description; only builtFor has a default.
+static_assert(std::is_constructible_v<GMANLoadableObjectInfo, char const*, char const*, char const*>);
+static_assert(!std::is_constructible_v<GMANLoadableObjectInfo, char const*, char const*>);
+static_assert(!std::is_default_constructible_v<GMANLoadableObjectInfo>);
 
 struct Report {
   int code;
