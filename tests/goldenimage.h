@@ -41,7 +41,7 @@
  * call site.
  *
  * Background: a golden pixel is background when its alpha is 0. Where every
- * golden pixel within BACKGROUND_REACH pixels along either axis is
+ * golden pixel in the square reaching BACKGROUND_REACH pixels each way is
  * background, the render must equal the golden in all four channels, with
  * no allowance: the background resolves from samples of exactly 0, so a
  * haze or a stray alpha of one level fails. A golden with no background has
@@ -148,8 +148,8 @@ constexpr int GOLDEN_CHANNEL_TOL = 24;
 constexpr double GOLDEN_MAX_FRACTION = 0.001;
 constexpr int BACKGROUND_REACH = 2;
 
-// Flags the pixels with no covered pixel within BACKGROUND_REACH along either
-// axis.
+// Flags the pixels with no covered pixel in the square reaching
+// BACKGROUND_REACH pixels each way.
 inline std::vector<bool> farFromCovered(std::vector<bool> const& covered, uint32_t width, uint32_t height) {
   const auto reach = uint32_t{BACKGROUND_REACH};
   auto guarded = std::vector<bool>(covered.size(), true);
