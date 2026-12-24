@@ -81,6 +81,32 @@ GMANColor toColor(Triple const& t) {
   return GMANColor(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
 }
 
+Triple dividedBy(Triple const& t, gman::WideReal divisor) { return {t[0] / divisor, t[1] / divisor, t[2] / divisor}; }
+
+// The colour of a covered pixel's surface: its colour less the background's
+// share, over its coverage.
+Triple surfaceColor(gman::GuidedImage const& image, std::size_t index) {
+  const auto coverage = static_cast<gman::WideReal>(image.coverage[index]);
+  const auto uncovered = gman::WideReal{1} - coverage;
+  const auto background = triple(image.background);
+  auto surface = triple(image.color[index]);
+  for (auto c = std::size_t{0}; c < surface.size(); ++c) {
+    surface[c] -= uncovered * background[c];
+  }
+  return dividedBy(surface, coverage);
+}
+
+// A pixel of the given coverage by a surface of colour surface, the background
+// taking the rest.
+Triple overBackground(Triple const& surface, gman::WideReal coverage, Triple const& background) {
+  const auto uncovered = gman::WideReal{1} - coverage;
+  auto pixel = Triple{};
+  for (auto c = std::size_t{0}; c < pixel.size(); ++c) {
+    pixel[c] = coverage * surface[c] + uncovered * background[c];
+  }
+  return pixel;
+}
+
 double squaredDistance(Triple const& a, Triple const& b) {
   double sum = 0.0;
   for (std::size_t i = 0; i < a.size(); ++i) {
@@ -116,10 +142,12 @@ void validate(gman::GuidedImage const& image, gman::AtrousParameters const& para
   requireSize(image.color.size(), pixels, "color");
   requireSize(image.albedo.size(), pixels, "albedo");
   requireSize(image.normal.size(), pixels, "normal");
+  requireSize(image.coverage.size(), pixels, "coverage");
 }
 
 bool usablePixel(gman::GuidedImage const& image, std::size_t index) {
-  return finite(image.color[index]) && finite(image.albedo[index]) && finite(image.normal[index]);
+  return image.coverage[index] > gman::Real{0} && finite(image.color[index]) && finite(image.albedo[index]) &&
+         finite(image.normal[index]);
 }
 
 gman::Real resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParameters const& parameters) {
@@ -131,7 +159,7 @@ gman::Real resolvedColorSigma(gman::GuidedImage const& image, gman::AtrousParame
     if (!usablePixel(image, i)) {
       continue;
     }
-    Triple const c = triple(image.color[i]);
+    const auto c = surfaceColor(image, i);
     double const norm = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
     if (norm > 0.0) {
       norms.push_back(norm);
@@ -156,8 +184,9 @@ Guides makeGuides(gman::GuidedImage const& image) {
   for (std::size_t i = 0; i < pixels; ++i) {
     guides.usable[i] = usablePixel(image, i);
     if (guides.usable[i]) {
-      guides.albedo[i] = triple(image.albedo[i]);
-      guides.normal[i] = triple(image.normal[i]);
+      const auto coverage = static_cast<gman::WideReal>(image.coverage[i]);
+      guides.albedo[i] = dividedBy(triple(image.albedo[i]), coverage);
+      guides.normal[i] = dividedBy(triple(image.normal[i]), coverage);
     }
   }
   return guides;
@@ -240,7 +269,9 @@ std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters 
   Sigmas const sigmas{static_cast<double>(parameters.sigmaNormal), static_cast<double>(parameters.sigmaAlbedo)};
   std::vector<Triple> current(image.color.size());
   for (std::size_t i = 0; i < current.size(); ++i) {
-    current[i] = triple(image.color[i]);
+    if (guides.usable[i]) {
+      current[i] = surfaceColor(image, i);
+    }
   }
   std::vector<Triple> next(current.size());
 
@@ -251,10 +282,11 @@ std::vector<GMANColor> atrousDenoise(GuidedImage const& image, AtrousParameters 
     current.swap(next);
   }
 
+  const auto background = triple(image.background);
   std::vector<GMANColor> result(image.color.size());
   for (std::size_t i = 0; i < result.size(); ++i) {
     if (guides.usable[i]) {
-      result[i] = toColor(current[i]);
+      result[i] = toColor(overBackground(current[i], static_cast<gman::WideReal>(image.coverage[i]), background));
     } else {
       result[i] = image.color[i];
     }

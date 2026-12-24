@@ -167,17 +167,23 @@
  * reported in one warning, and the render proceeds without the filter. The
  * first hit of every camera ray supplies two guides: its albedo (from
  * gman::albedo) and its normal (in camera space, facing the camera). Both
- * guides resolve through the pixel filter beside the colour. The paths of a
- * pilot add nothing to either guide.
+ * guides resolve through the pixel filter beside the colour, and so does the
+ * coverage, the fraction of the camera rays that hit a surface. A dropped path
+ * counts as no hit. The paths of a pilot add nothing to a guide or to the
+ * coverage. The filter averages the rays that hit: it filters each covered
+ * pixel's surface colour under its surface guides and lays the result over the
+ * background by the coverage, so a silhouette keeps its colour and a pixel of
+ * coverage 0 is unchanged.
  *
  * Option "pathtracer" "integer denoiseiterations" is the level count, 5 by
  * default and at least 1. "float denoisecolor", "float denoisenormal" and
  * "float denoisealbedo" are the sigmas of the three weights, each finite and
  * positive. The defaults are 0.5 for the normal, 0.2 for the albedo and, for
- * the colour, the lower median of the positive colour norms in the image. An
- * invalid value is reported in one warning, and the default applies. The
- * parameters used by the filter, the colour sigma included, appear in one info
- * line. Alpha and depth are unchanged from the sampling stage.
+ * the colour, the lower median of the positive norms of the surface colour
+ * over the covered pixels. An invalid value is reported in one warning, and
+ * the default applies. The parameters used by the filter, the colour sigma
+ * included, appear in one info line. Alpha and depth are unchanged from the
+ * sampling stage.
  *
  * A plastic, paintedplastic or translucent surface scatters through a coat
  * (gman::BSDF::addCoat): a GGX reflection weighted by the dielectric Fresnel
@@ -232,8 +238,8 @@ private:
   // rows run and each row writes only its slots.
   std::vector<std::uint32_t> slotPaths;
 
-  // The last render() call's resolved colour, albedo and normal when it ran
-  // the denoise stage; empty otherwise.
+  // The last render() call's resolved colour, albedo, normal and coverage and
+  // the background, when it ran the denoise stage; empty otherwise.
   gman::GuidedImage guided;
 
   // Filters guided.color through gman::atrousDenoise, writes the result into
@@ -286,8 +292,9 @@ public:
   std::vector<std::uint32_t> const& slotPathCounts() const { return slotPaths; }
 
   // The last render() call's resolved colour, as it stood before the filter,
-  // with the albedo and normal guides beside it; empty after a render that
-  // ran no denoise stage. Exported as setWorkers is, and for the same tests.
+  // with the albedo and normal guides, the coverage and the background beside
+  // it; empty after a render that ran no denoise stage. Exported as setWorkers
+  // is, and for the same tests.
   gman::GuidedImage const& guidedImage() const { return guided; }
 
   virtual GMANPrimitiveFactory* getPrimitiveFactory(void);

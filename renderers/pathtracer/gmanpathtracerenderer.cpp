@@ -846,8 +846,9 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 // coverage estimate, and the means of the guides, go to the calls of the row
 // to zTestAndSet once it is known whether the camera ray of any averaged path
 // hit anything. A dropped path contributes zero to every sum and is counted.
-// estimatePaths is the number of paths that the sums average, and paths the
-// number the slot traced in all, a pilot's included.
+// estimatePaths is the number of paths that the sums average, hits the number
+// of them whose camera ray hit a surface and that were not dropped, and paths
+// the number the slot traced in all, a pilot's included.
 struct SlotResult {
   GMANColor sumL = gman::kBlack;
   GMANColor sumAlpha = gman::kBlack;
@@ -858,6 +859,7 @@ struct SlotResult {
   std::size_t dropped = 0;
   std::uint32_t paths = 0;
   std::uint32_t estimatePaths = 0;
+  std::uint32_t hits = 0;
 };
 
 // How a slot spends its paths: under a positive pixelVariance a pilot of
@@ -892,7 +894,8 @@ struct SlotTrace {
 };
 
 // The sample buffers the guides accumulate into, both null when the render
-// runs no denoise stage.
+// runs no denoise stage. The alpha of each holds the coverage, the fraction of
+// the camera rays that hit a surface.
 struct GuideSamples {
   GMANSampleBuffer* albedo = nullptr;
   GMANSampleBuffer* normal = nullptr;
@@ -917,6 +920,9 @@ void accumulateEstimate(SlotResult& result, PathResult const& path) {
   if (!path.finite) {
     ++result.dropped;
     return;
+  }
+  if (path.hasFirstHit) {
+    ++result.hits;
   }
   result.sumL = result.sumL + path.L;
   result.sumAlpha = result.sumAlpha + path.alphaHat;
@@ -1053,6 +1059,19 @@ std::vector<GMANColor> readPixels(GMANFrameBuffer const& frameBuffer) {
   return pixels;
 }
 
+std::vector<gman::Real> readCoverage(GMANFrameBuffer const& frameBuffer) {
+  const auto width = frameBuffer.getWidth();
+  const auto height = frameBuffer.getHeight();
+  auto coverage = std::vector<gman::Real>();
+  coverage.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+  for (auto y = 0; y < height; ++y) {
+    for (auto x = 0; x < width; ++x) {
+      coverage.push_back(frameBuffer.getAlpha(x, y).getRed());
+    }
+  }
+  return coverage;
+}
+
 std::vector<GMANColor> resolvePixels(GMANSampleBuffer& samples, GMANFrameBuffer* frameBuffer,
                                      GMANOptions::PixelFilterStruct const& pf) {
   samples.resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
@@ -1061,11 +1080,13 @@ std::vector<GMANColor> resolvePixels(GMANSampleBuffer& samples, GMANFrameBuffer*
 
 gman::GuidedImage resolveGuided(GMANFrameBuffer* frameBuffer, GMANOptions::PixelFilterStruct const& pf,
                                 GMANSampleBuffer& colorSamples, GMANSampleBuffer& albedoSamples,
-                                GMANSampleBuffer& normalSamples) {
+                                GMANSampleBuffer& normalSamples, GMANColor const& background) {
   auto image = gman::GuidedImage();
   image.width = frameBuffer->getWidth();
   image.height = frameBuffer->getHeight();
+  image.background = background;
   image.albedo = resolvePixels(albedoSamples, frameBuffer, pf);
+  image.coverage = readCoverage(*frameBuffer);
   for (auto const& pixel : resolvePixels(normalSamples, frameBuffer, pf)) {
     image.normal.emplace_back(pixel.getRed(), pixel.getGreen(), pixel.getBlue());
   }
@@ -1121,8 +1142,12 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
       const auto alpha = GMANAlpha(meanAlpha.getRed(), meanAlpha.getGreen(), meanAlpha.getBlue());
       sampleBuffer.zTestAndSet(sampleX, sampleY, slot.minZ, meanL, alpha);
       if (guides.albedo != nullptr) {
-        guides.albedo->zTestAndSet(sampleX, sampleY, slot.minZ, slot.sumAlbedo / (gman::Real)slot.estimatePaths, alpha);
-        guides.normal->zTestAndSet(sampleX, sampleY, slot.minZ, slot.sumNormal / (gman::Real)slot.estimatePaths, alpha);
+        const auto coverage =
+            GMANAlpha(static_cast<gman::Real>(slot.hits) / static_cast<gman::Real>(slot.estimatePaths));
+        const auto meanAlbedo = slot.sumAlbedo / (gman::Real)slot.estimatePaths;
+        const auto meanNormal = slot.sumNormal / (gman::Real)slot.estimatePaths;
+        guides.albedo->zTestAndSet(sampleX, sampleY, slot.minZ, meanAlbedo, coverage);
+        guides.normal->zTestAndSet(sampleX, sampleY, slot.minZ, meanNormal, coverage);
       }
     }
   }
@@ -1218,7 +1243,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     return;
   }
 
-  guided = resolveGuided(frameBuffer, pf, *sampleBuffer, *albedoSamples, *normalSamples);
+  guided = resolveGuided(frameBuffer, pf, *sampleBuffer, *albedoSamples, *normalSamples, background);
   denoiseFrame(frameBuffer, atrousParameters(options));
 }
 

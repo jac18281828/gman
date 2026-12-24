@@ -34,7 +34,9 @@
  * without disturbing a neighbour, a black image returns unchanged, a level
  * past the image's size changes nothing, the worker count changes no bit,
  * and a sigma of 1e-30 neither makes a NaN nor leaves the input's range. A
- * bad argument throws a GMANError.
+ * bad argument throws a GMANError. A silhouette of one surface colour, over
+ * black and over a coloured background, keeps every pixel, and a row at
+ * coverages 1, 0.25 and 0 filters to its closed form.
  */
 
 #include <algorithm>
@@ -95,6 +97,16 @@ constexpr int kBeyondTheImage = 40;
 constexpr int kLastDistinctLevels = 6;
 constexpr int kFixedPointIterations = 5;
 
+constexpr int kSilhouetteWidth = 9;
+constexpr int kSilhouetteHeight = 16;
+constexpr int kSilhouetteEdgeX = 4;
+constexpr RtFloat kWideSigma = 1.0e6f;
+constexpr RtFloat kNarrowGuideSigma = 0.2f;
+constexpr gman::Real kRowPartialCoverage = 0.25f;
+constexpr double kRowFirstFiltered = 0.6;
+constexpr double kRowPartialFiltered = 0.4;
+constexpr double kRowBackground = 0.5;
+
 struct Scene {
   gman::GuidedImage image;
   std::vector<GMANColor> truth;
@@ -125,6 +137,7 @@ Scene makeScene() {
   image.color.resize(pixels);
   image.albedo.resize(pixels);
   image.normal.resize(pixels);
+  image.coverage.assign(pixels, gman::Real{1});
   scene.truth.resize(pixels);
 
   std::mt19937 gen(kNoiseSeed);
@@ -162,6 +175,7 @@ gman::GuidedImage uniformImage(RtFloat level) {
   image.color.assign(pixels, grey(level));
   image.albedo.assign(pixels, grey(kUniformLevel));
   image.normal.assign(pixels, GMANNormal(0.0f, 0.0f, -1.0f));
+  image.coverage.assign(pixels, gman::Real{1});
   return image;
 }
 
@@ -173,6 +187,7 @@ gman::GuidedImage impulseImage() {
   image.color.assign(pixels, grey(0.0f));
   image.albedo.assign(pixels, grey(kUniformLevel));
   image.normal.assign(pixels, GMANNormal(0.0f, 0.0f, -1.0f));
+  image.coverage.assign(pixels, gman::Real{1});
   image.color[indexOf(kImpulseSize, kImpulseCentre, kImpulseCentre)] = grey(1.0f);
   return image;
 }
@@ -425,6 +440,7 @@ gman::GuidedImage rowImage(std::vector<GMANColor> colors) {
   image.color = std::move(colors);
   image.albedo.assign(image.color.size(), grey(kUniformLevel));
   image.normal.assign(image.color.size(), GMANNormal(0.0f, 0.0f, -1.0f));
+  image.coverage.assign(image.color.size(), gman::Real{1});
   return image;
 }
 
@@ -446,6 +462,91 @@ void checkColorSigma() {
   gman::AtrousParameters given;
   given.sigmaColor = 0.25f;
   check(gman::atrousColorSigma(rowImage(values), given) == 0.25f, "a given colour sigma is the one used");
+}
+
+GMANColor over(GMANColor const& surface, gman::Real coverage, GMANColor const& background) {
+  return surface * coverage + background * (gman::Real{1} - coverage);
+}
+
+// A covered side, a column whose coverage rises row by row and an empty side,
+// every surface the same colour.
+gman::GuidedImage silhouetteImage(GMANColor const& background) {
+  const auto surface = GMANColor(0.75f, 0.5f, 0.25f);
+  auto image = gman::GuidedImage();
+  image.width = kSilhouetteWidth;
+  image.height = kSilhouetteHeight;
+  image.background = background;
+  for (auto y = 0; y < kSilhouetteHeight; ++y) {
+    for (auto x = 0; x < kSilhouetteWidth; ++x) {
+      auto coverage = x < kSilhouetteEdgeX ? gman::Real{1} : gman::Real{0};
+      if (x == kSilhouetteEdgeX) {
+        coverage = static_cast<gman::Real>(2 * y + 1) / static_cast<gman::Real>(2 * kSilhouetteHeight);
+      }
+      image.coverage.push_back(coverage);
+      image.color.push_back(over(surface, coverage, background));
+      image.albedo.push_back(grey(kUniformLevel * coverage));
+      image.normal.emplace_back(0.0f, 0.0f, -coverage);
+    }
+  }
+  return image;
+}
+
+void checkSilhouette(GMANColor const& background, std::string const& name) {
+  const auto image = silhouetteImage(background);
+  const auto out = gman::atrousDenoise(image, defaultParameters(), kOneWorker);
+  auto coveredHold = true;
+  auto emptyHolds = true;
+  for (auto i = std::size_t{0}; i < out.size(); ++i) {
+    for (auto c = 0; c < 3; ++c) {
+      if (image.coverage[i] > gman::Real{0}) {
+        coveredHold =
+            coveredHold && std::fabs(channelOf(out[i], c) - channelOf(image.color[i], c)) <= kFixedPointTolerance;
+      } else {
+        emptyHolds = emptyHolds && channelOf(out[i], c) == channelOf(image.color[i], c);
+      }
+    }
+  }
+  check(coveredHold, "every covered pixel of a silhouette keeps its colour: " + name);
+  check(emptyHolds, "every empty pixel of a silhouette keeps every bit: " + name);
+}
+
+// Surface reds 1 and 0 at coverages 1 and 0.25 and a pixel no ray hits, over a
+// background of red 0.5.
+gman::GuidedImage partialRow() {
+  auto image = rowImage({red(1.0f), over(red(0.0f), kRowPartialCoverage, red(0.5f)), red(0.5f)});
+  image.background = red(0.5f);
+  image.coverage = {gman::Real{1}, kRowPartialCoverage, gman::Real{0}};
+  for (auto i = std::size_t{0}; i < image.coverage.size(); ++i) {
+    image.albedo[i] = grey(kUniformLevel * image.coverage[i]);
+    image.normal[i] = GMANNormal(0.0f, 0.0f, -image.coverage[i]);
+  }
+  return image;
+}
+
+void checkPartialRow(RtFloat guideSigma, std::string const& name) {
+  auto parameters = gman::AtrousParameters();
+  parameters.iterations = 1;
+  parameters.sigmaColor = kWideSigma;
+  parameters.sigmaNormal = guideSigma;
+  parameters.sigmaAlbedo = guideSigma;
+  const auto out = gman::atrousDenoise(partialRow(), parameters, kOneWorker);
+  const auto partial = kRowPartialCoverage * kRowPartialFiltered + (1.0 - kRowPartialCoverage) * kRowBackground;
+  const auto expected =
+      std::vector<GMANColor>{red(static_cast<RtFloat>(kRowFirstFiltered)), red(static_cast<RtFloat>(partial)),
+                             red(static_cast<RtFloat>(kRowBackground))};
+  check(largestDifference(out, expected) <= kFixedPointTolerance,
+        "a partly covered row averages its surfaces and lays them over the background: " + name);
+}
+
+void checkPartialCoverage() {
+  const auto black = GMANColor(0.0f, 0.0f, 0.0f);
+  const auto coloured = GMANColor(0.25f, 0.5f, 1.0f);
+  checkSilhouette(black, "black background");
+  checkSilhouette(coloured, "coloured background");
+  checkPartialRow(kNarrowGuideSigma, "narrow guide sigmas");
+  checkPartialRow(kWideSigma, "wide guide sigmas");
+  check(gman::atrousColorSigma(partialRow(), defaultParameters()) == 1.0f,
+        "the default colour sigma is the median norm of the covered surface colours");
 }
 
 void checkBeyondTheImage() {
@@ -523,6 +624,10 @@ void checkGuards() {
   gman::GuidedImage shortAlbedo = image;
   shortAlbedo.albedo.pop_back();
   check(codeFor(shortAlbedo, defaultParameters()) == RIE_CONSISTENCY, "a short albedo throws RIE_CONSISTENCY");
+
+  auto shortCoverage = image;
+  shortCoverage.coverage.pop_back();
+  check(codeFor(shortCoverage, defaultParameters()) == RIE_CONSISTENCY, "a short coverage throws RIE_CONSISTENCY");
 }
 
 } // namespace
@@ -537,6 +642,7 @@ int main() {
   checkNonFinite(Spoil::normalInfinity, "normal infinity");
   checkBlack();
   checkColorSigma();
+  checkPartialCoverage();
   checkBeyondTheImage();
   checkWorkers();
   checkTinySigma();

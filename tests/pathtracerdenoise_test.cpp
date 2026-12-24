@@ -37,7 +37,10 @@
  * unchanged. A shader whose albedo throws shows that the guide is computed
  * only when the option asks. The denoised image is bitwise identical at one worker and at
  * three, leaves alpha as the sampling resolved it and holds, in
- * guidedImage(), the colour as it resolved before the filter.
+ * guidedImage(), the colour as it resolved before the filter. Under a distant
+ * light and a coloured background every denoised pixel is the floor's colour
+ * at its coverage over the background, and the coverage equals alpha on an
+ * opaque floor and is 1 on a half-opaque one.
  */
 
 #include <algorithm>
@@ -108,6 +111,10 @@ constexpr RtFloat kFilterWidth = 1.0f;
 constexpr RtFloat kDefaultSigmaNormal = 0.5f;
 constexpr RtFloat kDefaultSigmaAlbedo = 0.2f;
 constexpr int kDefaultIterations = 5;
+constexpr RtFloat kHalfOpacity = 0.5f;
+constexpr RtFloat kSkyRed = 0.2f;
+constexpr RtFloat kSkyGreen = 0.3f;
+constexpr RtFloat kSkyBlue = 0.8f;
 
 char const* const kRenderLog = "pathtracerdenoise_render.log";
 
@@ -182,6 +189,7 @@ struct Settings {
   RtFloat variance = 0.0f;
   int workers = kWorkersMany;
   NamedOptions named;
+  GMANColor background = GMANColor(0.0f, 0.0f, 0.0f);
 };
 
 class ThrowingAlbedoShader : public GMANSurfaceShader {
@@ -201,7 +209,7 @@ public:
   GMANWorld world;
 
   explicit FloorScene(Lighting lighting, Winding winding = Winding::forward,
-                      std::shared_ptr<GMANSurfaceShader const> shader = nullptr)
+                      std::shared_ptr<GMANSurfaceShader const> shader = nullptr, RtFloat opacity = 1.0f)
       : distantLight(GMAN_LIGHT_DISTANT, GMANColor(kDistantIntensity, kDistantIntensity, kDistantIntensity),
                      GMANPoint(), GMANVector(kDistantDirectionX, kDistantDirectionY, kDistantDirectionZ)),
         areaLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector()),
@@ -219,7 +227,7 @@ public:
       appearance.shader = std::move(shader);
     }
     appearance.Cs = GMANColor(kFloorReflectance, kFloorReflectance, kFloorReflectance);
-    appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+    appearance.Os = GMANColor(opacity, opacity, opacity);
     if (lighting == Lighting::distant) {
       appearance.lights = {&distantLight};
     }
@@ -235,7 +243,7 @@ public:
     auto options = GMANOptions();
     options.setFormat(kWidth, kHeight, 1.0f);
     options.setPathtracerSamples(settings.paths);
-    options.setBackground(GMANColor(0.0f, 0.0f, 0.0f));
+    options.setBackground(settings.background);
     options.setPixelFilter(RiBoxFilter, kFilterWidth, kFilterWidth);
     options.setPixelSamples(1.0f, 1.0f);
     options.setPixelVariance(settings.variance);
@@ -302,7 +310,7 @@ template <class T> bool bitwiseEqual(std::vector<T> const& a, std::vector<T> con
 
 bool guideEmpty(gman::GuidedImage const& guided) {
   return guided.width == 0 && guided.height == 0 && guided.color.empty() && guided.albedo.empty() &&
-         guided.normal.empty();
+         guided.normal.empty() && guided.coverage.empty();
 }
 
 int occurrences(Frame const& frame, std::string const& needle) { return countOccurrences(frame.log, needle); }
@@ -333,13 +341,19 @@ bool guidesMatchFloor(FloorScene& scene, Frame const& frame, bool& sawMeasured, 
   return ok;
 }
 
-RtFloat lowerMedianNorm(std::vector<GMANColor> const& colors) {
+RtFloat lowerMedianNorm(gman::GuidedImage const& guided) {
   auto norms = std::vector<double>();
-  for (auto const& pixel : colors) {
-    const auto r = static_cast<double>(pixel.getRed());
-    const auto g = static_cast<double>(pixel.getGreen());
-    const auto b = static_cast<double>(pixel.getBlue());
-    const auto norm = std::sqrt(r * r + g * g + b * b);
+  for (auto i = std::size_t{0}; i < guided.color.size(); ++i) {
+    const auto coverage = static_cast<double>(guided.coverage[i]);
+    if (!(coverage > 0.0)) {
+      continue;
+    }
+    auto sumSquares = 0.0;
+    for (auto c = 0; c < 3; ++c) {
+      const auto surface = (channel(guided.color[i], c) - (1.0 - coverage) * channel(guided.background, c)) / coverage;
+      sumSquares += surface * surface;
+    }
+    const auto norm = std::sqrt(sumSquares);
     if (std::isfinite(norm) && norm > 0.0) {
       norms.push_back(norm);
     }
@@ -471,7 +485,7 @@ void checkInfoLine() {
   auto settings = Settings();
   settings.named = atrous();
   const auto frame = scene.render(settings);
-  const auto sigmaColor = lowerMedianNorm(frame.guided.color);
+  const auto sigmaColor = lowerMedianNorm(frame.guided);
   check(sigmaColor > 0.0f, "the emitting-disk frame is not black");
   check(occurrences(frame, kInfoPrefix) == 1, "a denoised render logs one info line");
   check(occurrences(frame, infoLine(sigmaColor)) == 1,
@@ -492,7 +506,7 @@ void checkParameters() {
   auto scene = FloorScene(Lighting::emittingDisk);
   auto probe = Settings();
   probe.named = atrous();
-  const auto sigmaColor = lowerMedianNorm(scene.render(probe).guided.color);
+  const auto sigmaColor = lowerMedianNorm(scene.render(probe).guided);
 
   struct Case {
     NamedOptions named;
@@ -528,6 +542,80 @@ void checkBlackFrame() {
   check(occurrences(frame, infoLine(0.0f)) == 1, "a black frame reports a colour sigma of 0");
 }
 
+// The radiance of the floor under the distant light and a background of
+// radiance sky: its direct light, and the sky that its bounce escapes to.
+double floorRadiance(double sky) {
+  const auto x = static_cast<double>(kDistantDirectionX);
+  const auto y = static_cast<double>(kDistantDirectionY);
+  const auto z = static_cast<double>(kDistantDirectionZ);
+  const auto cosine = std::fabs(y) / std::sqrt(x * x + y * y + z * z);
+  return kFloorReflectance * (kDistantIntensity * cosine + sky);
+}
+
+void checkHorizon() {
+  auto scene = FloorScene(Lighting::distant);
+  auto settings = Settings();
+  settings.named = atrous();
+  settings.background = GMANColor(kSkyRed, kSkyGreen, kSkyBlue);
+  const auto frame = scene.render(settings);
+
+  auto floorHolds = true;
+  auto skyHolds = true;
+  auto sawPartial = false;
+  auto sawSky = false;
+  for (auto i = std::size_t{0}; i < frame.pixels.size(); ++i) {
+    const auto coverage = channel(frame.alphas[i], 0);
+    sawPartial = sawPartial || (coverage > 0.0 && coverage < 1.0);
+    sawSky = sawSky || coverage == 0.0;
+    for (auto c = 0; c < 3; ++c) {
+      const auto sky = channel(settings.background, c);
+      if (coverage == 0.0) {
+        skyHolds = skyHolds && channel(frame.pixels[i], c) == sky;
+      } else {
+        const auto expected = coverage * floorRadiance(sky) + (1.0 - coverage) * sky;
+        floorHolds = floorHolds && std::fabs(channel(frame.pixels[i], c) - expected) <= kGuideTolerance;
+      }
+    }
+  }
+  check(sawPartial && sawSky, "the horizon frame holds partly covered pixels and sky pixels");
+  check(floorHolds, "every denoised floor pixel is the floor's colour at its coverage over the background");
+  check(skyHolds, "every denoised sky pixel is the background bit for bit");
+}
+
+void checkCoverage() {
+  auto settings = Settings();
+  settings.named = atrous();
+  auto opaque = FloorScene(Lighting::distant);
+  const auto solid = opaque.render(settings);
+  auto halfOpaque = FloorScene(Lighting::distant, Winding::forward, nullptr, kHalfOpacity);
+  const auto sheer = halfOpaque.render(settings);
+  const auto pixels = static_cast<std::size_t>(kWidth) * static_cast<std::size_t>(kHeight);
+  if (solid.guided.coverage.size() != pixels || sheer.guided.coverage.size() != pixels) {
+    check(false, "guidedImage() holds one coverage per pixel");
+    return;
+  }
+
+  auto equalsAlpha = true;
+  for (auto i = std::size_t{0}; i < pixels; ++i) {
+    equalsAlpha = equalsAlpha && std::fabs(solid.guided.coverage[i] - channel(solid.alphas[i], 0)) <= kGuideTolerance;
+  }
+  check(equalsAlpha, "the coverage of an opaque floor equals its alpha");
+
+  auto covered = true;
+  auto translucent = false;
+  for (auto y = 0; y < kHeight; ++y) {
+    for (auto x = 0; x < kWidth; ++x) {
+      if (halfOpaque.measured(x, y)) {
+        const auto i = pixelIndex(x, y);
+        covered = covered && std::fabs(sheer.guided.coverage[i] - 1.0) <= kGuideTolerance;
+        translucent = translucent || channel(sheer.alphas[i], 0) < 1.0;
+      }
+    }
+  }
+  check(translucent, "a half-opaque floor has alpha below 1");
+  check(covered, "a half-opaque floor covers its pixels fully");
+}
+
 void checkWorkers() {
   auto scene = FloorScene(Lighting::emittingDisk);
   auto few = Settings();
@@ -551,6 +639,8 @@ int main() {
   checkInfoLine();
   checkParameters();
   checkBlackFrame();
+  checkHorizon();
+  checkCoverage();
   checkWorkers();
   return checkSummary("pathtracerdenoise ok");
 }
