@@ -47,10 +47,10 @@ warned-and-skipped, not a parse desync. Not third-party.
 
 ## clipping.rib
 
-A cylinder parallel to the camera's z axis, far longer than
-the scene's `[near,far]` `Clipping` range, seen in profile: `GMANPolygonClipper`
-must cut it cleanly at both ends, producing a finite visible band rather than
-the whole tube, a degenerate sliver, or a crash. Not third-party.
+A cylinder far longer than the scene's `[near,far]` `Clipping`
+range, seen in profile by a camera offset in x and turned 8 degrees toward it:
+`GMANPolygonClipper` must cut it cleanly at both ends, producing a finite visible
+band rather than the whole tube, a degenerate sliver, or a crash. Not third-party.
 
 ## shaders.rib
 
@@ -445,11 +445,10 @@ third-party.
 
 ## r4_raytracer.rib
 
-`lights.rib`'s scene (ambient plus distant light,
-`plastic`, a unit sphere at `Translate 0 0 5`, 640x480) under its own
-`Display` name, so `tests/rayrender_test.cpp` can render it under `-r
-gmanraytracer` and again with the default z-buffer without the two runs
-colliding on one output file. Not third-party.
+A `plastic` unit sphere at `Translate 0 0 5` under an ambient light
+and a distant light from +x, 640x480. `tests/rayrender_test.cpp` renders a
+160 x 120 copy under `-r gmanraytracer` and under the default z-buffer.
+Not third-party.
 
 ## shadow.rib, shadow_nolight.rib, shadow_noblocker.rib
 

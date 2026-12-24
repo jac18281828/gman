@@ -2,8 +2,8 @@
 ## in u and [0 0 0 1 2 3 3 3] in v give three spans on each axis. The net is a rippled sheet, so the evaluator
 ## indexes it as i + nu * j on unequal, multi-span axes. Only the z-buffer draws a NuPatch. Not third-party.
 Display "nupatch_bicubic.tif" "file" "rgba"
-Format 128 96 1
-Projection "perspective" "fov" [45]
+Format 116 96 1
+Projection "perspective" "fov" [28]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin

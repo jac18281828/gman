@@ -10,10 +10,10 @@
 ## its unit radius so the silhouette clears both tests' pixel-count floors
 ## at this fixture's own Format.
 Display "r5a_polygon.tif" "file" "rgba"
-Format 320 240 1
-Projection "perspective" "fov" [60]
+Format 240 240 1
+Projection "perspective" "fov" [33]
 Clipping 0.5 50
-Translate 0 0 5
+Translate 0 -0.12 5
 WorldBegin
 ## This vertex order's Newell normal is (0, 0, 1), but matte's shader
 ## (shaders/matte/matte.cpp) faceforwards it against the incident ray before

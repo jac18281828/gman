@@ -1,17 +1,18 @@
 ## Geometry straddling both the near and the far clip plane in one
-## primitive. A cylinder parallel to the camera's z axis but offset in x
-## (so the camera, offset the other way, sees it in profile rather than
-## end-on through its open, uncapped aperture -- the same degenerate view
-## quadrics.rib's Cone/Cylinder/Hyperboloid/Paraboloid columns avoid, and
-## simpler to dodge here since it is the *camera*, not the primitive, that
-## needs to move off axis), far longer than the [near,far] range:
-## GMANPolygonClipper::clip must cut it cleanly at both ends, producing a
-## finite visible band rather than the whole tube, a degenerate sliver, or
-## a crash.
+## primitive. A cylinder offset in x (so the camera, offset the other way,
+## sees it in profile rather than end-on through its open, uncapped aperture
+## -- the same degenerate view quadrics.rib's Cone/Cylinder/Hyperboloid/
+## Paraboloid columns avoid, and simpler to dodge here since it is the
+## *camera*, not the primitive, that needs to move off axis), far longer than
+## the [near,far] range: GMANPolygonClipper::clip must cut it cleanly at both
+## ends, producing a finite visible band rather than the whole tube, a
+## degenerate sliver, or a crash. The camera turns 8 degrees toward the tube,
+## which centres the band in the frame.
 Display "clipping.tif" "file" "rgba"
-Format 400 400 1
-Projection "perspective" "fov" [45]
+Format 200 400 1
+Projection "perspective" "fov" [11.5]
 Clipping 2 6
+Rotate 8 0 1 0
 Translate -0.8 0 4
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.3]

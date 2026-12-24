@@ -2,8 +2,8 @@
 ## the shadowed pixel must read brighter once nothing stands between the
 ## receiver and the light. Not third-party.
 Display "shadow_noblocker.tif" "file" "rgba"
-Format 320 240 1
-Projection "perspective" "fov" [45]
+Format 240 240 1
+Projection "perspective" "fov" [36]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin

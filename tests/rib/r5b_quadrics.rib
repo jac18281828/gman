@@ -1,15 +1,17 @@
 ## The four swept quadrics GMANRayPrimitiveFactory builds --
-## Cylinder, Cone, Paraboloid, Hyperboloid -- side by side under one
+## Cylinder, Cone, Paraboloid, Hyperboloid -- in two rows under one
 ## light. Each is rotated broadside (quadrics.rib's own precedent: Cone,
 ## Cylinder, Hyperboloid and Paraboloid all extend along their own local z
-## axis, so an unrotated one shows only a thin end-on silhouette ring).
+## axis, so an unrotated one shows only a thin end-on silhouette ring); the
+## Cylinder and the Hyperboloid stand 20 degrees off broadside, so an open end
+## of each faces the camera and shows its inside surface.
 ## This fixture overrides two of AGENTS.md's RIB authoring rules --
 ## "Translate 0 0 5" and "one scene, one thing" -- on quadrics.rib's own
 ## precedent; Format and Translate here are this fixture's own, sized so each
 ## primitive covers well clear of GOLDEN_MAX_FRACTION.
 Display "r5b_quadrics.tif" "file" "rgba"
-Format 640 480 1
-Projection "perspective" "fov" [50]
+Format 320 320 1
+Projection "perspective" "fov" [27]
 Clipping 1 35
 Translate 0 0 15
 WorldBegin
@@ -20,26 +22,26 @@ Sides 1
 Surface "matte" "Ka" [0.3] "Kd" [0.9]
 
 AttributeBegin
-	Translate -6.5 0 0
-	Rotate 90 0 1 0
+	Translate -1.6 1.55 0
+	Rotate 70 0 1 0
 	Cylinder 1.3 -1.3 1.3 360
 AttributeEnd
 
 AttributeBegin
-	Translate -2.2 0 0
+	Translate 0.5 1.55 0
 	Rotate 90 0 1 0
 	Cone 2.2 1.3 360
 AttributeEnd
 
 AttributeBegin
-	Translate 2.2 0 0
+	Translate -2.7 -1.55 0
 	Rotate 90 0 1 0
 	Paraboloid 1.3 0 2.2 360
 AttributeEnd
 
 AttributeBegin
-	Translate 6.5 0 0
-	Rotate 90 0 1 0
+	Translate 1.6 -1.55 0
+	Rotate 110 0 1 0
 	Hyperboloid 0.6 0 -1.3  1.4 0 1.3  360
 AttributeEnd
 WorldEnd

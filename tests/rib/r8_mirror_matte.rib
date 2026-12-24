@@ -1,12 +1,12 @@
 Display "r8_mirror_matte.tif" "file" "rgba"
-Format 128 128 1
-Projection "perspective" "fov" [45]
+Format 112 112 1
+Projection "perspective" "fov" [33]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.3]
 LightSource "distantlight" 2 "intensity" [0.8] "lightcolor" [1 1 1]
-	"from" [5 0 0] "to" [0 0 0]
+	"from" [0 0 5] "to" [0 0 0]
 Sides 1
 
 # Same scene as r8_mirror.rib, the mirror sphere replaced by matte: the

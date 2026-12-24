@@ -20,12 +20,11 @@
 
 /*
  * `gman -r gmanraytracer` renders a 160 x 120 copy of tests/rib/r4_raytracer.rib
- * (lights.rib's scene under its own Display) to a round, plastic-shaded sphere
- * matching a checked-in golden image, whose covered-pixel count agrees with
- * the z-buffer's own render of the same scene within 8%, and that differs from
- * the z-buffer's render by more than the golden's own mismatch tolerance --
- * silhouette and specular highlight really differ, not a renderer silently
- * falling back to the other's path.
+ * to a round, plastic-shaded sphere matching a checked-in golden image, whose
+ * covered-pixel count agrees with the z-buffer's own render of the same scene
+ * within 8%, and that differs from the z-buffer's render by more than the
+ * golden's own mismatch tolerance -- silhouette and specular highlight really
+ * differ, not a renderer silently falling back to the other's path.
  *
  * "Covered" is judged against each image's own corner pixel
  * (silhouette_test.cpp's own idiom), not a literal nonzero-channel test:

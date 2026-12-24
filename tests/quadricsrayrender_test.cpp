@@ -20,7 +20,7 @@
 
 /*
  * `gman -r gmanraytracer` renders tests/rib/r5b_quadrics.rib --
- * a matte Cylinder, Cone, Paraboloid and Hyperboloid side by side under an
+ * a matte Cylinder, Cone, Paraboloid and Hyperboloid in two rows under an
  * ambient and a distant light -- matching a checked-in golden image.
  * Reverting any one of GMANRayPrimitiveFactory::getRSCylinder, getRSCone,
  * getRSParaboloid or getRSHyperboloid to `return nullptr;` drops that

@@ -22,7 +22,7 @@
  * `gman -r gmanraytracer` renders
  * tests/rib/shadow.rib -- a small sphere between a distant light and a
  * large receiving sphere, plus an ambient light -- matching a checked-in
- * golden, and pixel (197, 101), inside the cast shadow on the receiver's
+ * golden, and pixel (144, 107), inside the cast shadow on the receiver's
  * lit side, holds two further relations: it reads within 2 counts per
  * channel of shadow_nolight.rib's render at the same pixel (fully
  * occluded reads the same as no distant light at all), and
@@ -47,8 +47,8 @@
 
 namespace {
 
-constexpr int kShadowPixelX = 197;
-constexpr int kShadowPixelY = 101;
+constexpr int kShadowPixelX = 144;
+constexpr int kShadowPixelY = 107;
 
 int runGman(const std::string& gman, const std::string& rib) {
   return ::runGman(gman, {"-r", "gmanraytracer", rib}).exitStatus;

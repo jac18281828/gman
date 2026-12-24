@@ -4,8 +4,8 @@
 ## [0 0 0 1 1 1] in v give one. The vase is tilted toward the camera. Only the z-buffer draws a NuPatch. Not
 ## third-party.
 Display "nupatch_rational.tif" "file" "rgba"
-Format 128 96 1
-Projection "perspective" "fov" [45]
+Format 108 96 1
+Projection "perspective" "fov" [32]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
