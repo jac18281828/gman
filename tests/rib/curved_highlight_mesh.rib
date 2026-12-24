@@ -10,7 +10,7 @@ Clipping 0.5 50
 Option "pathtracer" "integer samples" [1]
 Translate 0 0 5
 WorldBegin
-LightSource "pointlight" 1 "from" [6 0 0] "intensity" [36]
+LightSource "pointlight" 1 "from" [6 0 0] "intensity" [2304]
 Surface "plastic" "Ka" [0] "Kd" [0] "Ks" [1] "roughness" [0.4]
 PointsPolygons
 	[3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3

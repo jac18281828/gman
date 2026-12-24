@@ -10,7 +10,7 @@ Projection "perspective" "fov" [40]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
-LightSource "pointlight" 1 "from" [7.88 0 -1.39] "intensity" [64]
+LightSource "pointlight" 1 "from" [7.88 0 -1.39] "intensity" [4096]
 AttributeBegin
 Sides 2
 Color [1 1 1]

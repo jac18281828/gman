@@ -1615,7 +1615,7 @@ The `AreaLightSource` request is the request under test, and the trailing `Spher
 
 ## curved_highlight_sphere.rib
 
-A unit sphere of plastic (`Ka` 0, `Kd` 0, `Ks` 1, `roughness` 0.4) under one point light at (6, 0, 0) of intensity 36,
+A unit sphere of plastic (`Ka` 0, `Kd` 0, `Ks` 1, `roughness` 0.4) under one point light at (6, 0, 0) of intensity 2304,
 framed on its terminator band: `ScreenWindow 0 0.3 -0.45 0.45` at 96 by 288 pixels, so every pixel lies on the sphere,
 dark on the left and lit on the right. Under `gmanraytracer` and `gmanpathtracer` the highlight falls off smoothly
 toward the terminator. The fixture sets one path-tracer sample per pixel, within one 8-bit level of the render at four.

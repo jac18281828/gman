@@ -37,8 +37,8 @@ namespace gman {
 
 /*
  * What a renderer supplies to the illuminance loop
- * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) as the light
- * that reaches a point. White is unblocked and black fully blocked. The
+ * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) and to
+ * gman::shadowTransmission as the light that reaches a point. White is unblocked and black fully blocked. The
  * colour can carry a semi-transparent occluder's partial transmission, and
  * the light argument can carry a per-light shadow switch (RenderMan's
  * Attribute "light" "shadows") or an area light, both without a further
@@ -72,11 +72,11 @@ public:
   // which reduces a ray tracer's origin offset to none rather than a NaN.
   // distance is RI_INFINITY when light has no distance (a distant light), and
   // otherwise the length of the l that GMANLight::sample returned, before the
-  // illuminance loop normalized it. surfaceMagnitude is the camera-space
-  // magnitude of the surface of P (gman::SurfacePoint::surfaceMagnitude), and
-  // 0 for a caller with no surface. It has no default value: a default
-  // argument on a virtual function binds by the static type, not by the
-  // override called.
+  // illuminance loop or the caller of gman::shadowTransmission normalized it.
+  // surfaceMagnitude is the camera-space magnitude of the surface of P
+  // (gman::SurfacePoint::surfaceMagnitude), and 0 for a caller with no
+  // surface. It has no default value: a default argument on a virtual function
+  // binds by the static type, not by the override called.
   virtual GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                                  GMANVector const& Ng, Real distance, Real surfaceMagnitude) const = 0;
 
@@ -87,9 +87,8 @@ public:
   // lies on. The default returns transmission called with the first six
   // arguments. An override may let the ray pass the first surface it crosses
   // from behind when that surface belongs to the mesh of origin and lies within
-  // the size of origin, since
-  // that crossing is the ray leaving the faceted solid it started in. It still
-  // shadows for every other blocker.
+  // the size of origin, since that crossing is the ray leaving the faceted
+  // solid it started in. It still shadows for every other blocker.
   virtual GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,
                                                GMANVector const& towardLight, GMANVector const& Ng, Real distance,
                                                Real surfaceMagnitude, GMANPrimitive const& origin) const;

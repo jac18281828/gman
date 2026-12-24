@@ -182,8 +182,8 @@ private:
   std::vector<GMANLight> const& draws;
 };
 
-// The light of light that view reflects at point: view.eval(wi) * pi * Cl * T,
-// wi and pi * Cl those of gman::sample and T the transmission of shadowOccluder
+// What view reflects at point of the light that arrives from light:
+// view.eval(wi) * pi * Cl * T, wi and pi * Cl those of gman::sample and T the transmission of shadowOccluder
 // along the shadow ray. Black, with no ray cast, where the view is black toward
 // the light.
 GMANColor reflectedLight(gman::BSDFView const& view, GMANLight const& light, gman::SurfacePoint const& point,
