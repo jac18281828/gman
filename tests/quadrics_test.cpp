@@ -21,15 +21,13 @@
 /*
  * Step 3/4: tests/rib/quadrics.rib renders all seven RenderMan quadric
  * primitives (Sphere, Cone, Cylinder, Hyperboloid, Paraboloid, Torus,
- * Disk) in one scene, each in its own column. Two checks: a horizontal
- * scanline through the row of primitives crosses exactly seven distinct
- * non-background silhouettes -- a primitive that stops tessellating or
- * rasterizing collapses this count without necessarily moving enough
- * pixels to trip the golden-image tolerance -- and the rendered image
- * matches the checked-in golden within tolerance.
+ * Disk) in one scene, in two rows that fill the frame. Two checks: a
+ * scanline through each row crosses exactly four silhouettes, the torus
+ * giving two, one for each side of its hole; and the rendered image matches
+ * the checked-in golden within tolerance.
  *
  * The fixture's own comment records why Cone, Cylinder, Hyperboloid and
- * Paraboloid each declare their own x-offset before their Rotate: GMAN
+ * Paraboloid each declare their own offset before their Rotate: GMAN
  * composes a local transform ahead of everything already accumulated
  * (CTM_new = Local . CTM_old), so declaring the offset first rotates the
  * point about the world origin and then places it, letting the
@@ -53,7 +51,7 @@ namespace {
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
 
 // Number of distinct non-background runs along one horizontal scanline --
-// one run per primitive's silhouette, if all seven still rasterize.
+// one run per silhouette it crosses.
 int countSilhouetteRuns(const GmanImage& img, uint32_t y) {
   if (!img.ok) {
     return -1;
@@ -90,17 +88,12 @@ int main(int argc, char* argv[]) {
 
   GmanImage img = readGmanTIFF("quadrics.tif");
   check(img.ok, "quadrics.rib: TIFF read back");
-  if (img.ok) {
-    // At least one run per primitive: a concave silhouette (the torus's
-    // own hole crosses the centre scanline as two separate runs, one per
-    // rim) means the healthy count is not simply seven, so this only
-    // pins a floor -- a vanished primitive still drops the count below
-    // it, which is what a mutation would do.
-    int runs = countSilhouetteRuns(img, img.height / 2);
-    check(runs >= 7, "quadrics.rib: at least seven silhouettes cross the centre "
-                     "scanline (found " +
-                         std::to_string(runs) + ")");
-  }
+  const auto upperRuns = countSilhouetteRuns(img, img.height / 4);
+  check(upperRuns == 4, "quadrics.rib: the sphere, cone, cylinder and hyperboloid cross the upper row (" +
+                            std::to_string(upperRuns) + " silhouettes)");
+  const auto lowerRuns = countSilhouetteRuns(img, img.height * 3 / 4);
+  check(lowerRuns == 4, "quadrics.rib: the paraboloid, both sides of the torus and the disk cross the lower row (" +
+                            std::to_string(lowerRuns) + " silhouettes)");
 
   checkGoldenImage("quadrics.tif", ribDir + "/quadrics_golden.tif", GOLDEN_CHANNEL_TOL, GOLDEN_MAX_FRACTION,
                    "quadrics_diff.tif");

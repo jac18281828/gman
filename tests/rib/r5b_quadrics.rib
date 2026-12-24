@@ -5,9 +5,8 @@
 ## axis, so an unrotated one shows only a thin end-on silhouette ring).
 ## This fixture overrides two of AGENTS.md's RIB authoring rules --
 ## "Translate 0 0 5" and "one scene, one thing" -- on quadrics.rib's own
-## precedent; Format and Translate here are this fixture's own, not
-## quadrics.rib's 1400x260/16, sized so each primitive covers well clear
-## of GOLDEN_MAX_FRACTION.
+## precedent; Format and Translate here are this fixture's own, sized so each
+## primitive covers well clear of GOLDEN_MAX_FRACTION.
 Display "r5b_quadrics.tif" "file" "rgba"
 Format 640 480 1
 Projection "perspective" "fov" [50]

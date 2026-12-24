@@ -56,10 +56,10 @@ struct Pair {
 };
 
 constexpr Pair kPairs[] = {
-    {"gmanzbuffer", "quadrics", 140, 26},
+    {"gmanzbuffer", "quadrics", 64, 32},
     {"gmanzbuffer", "patch_bicubic", 20, 20},
     {"gmanzbuffer", "pointspolygons_cube", 20, 20},
-    {"gmanraytracer", "quadrics", 140, 26},
+    {"gmanraytracer", "quadrics", 64, 32},
     {"gmanraytracer", "pointspolygons_cube", 20, 20},
     {"gmanraytracer", "rayarealight_panel", 16, 12},
     {"gmanraytracer", "cornellbox", 16, 16},

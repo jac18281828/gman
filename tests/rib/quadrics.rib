@@ -4,22 +4,26 @@
 ## (tessellation, shading, silhouette), not only the isolated
 ## finite-difference proof tests/normals_test.cpp already covers.
 ##
+## The primitives stand in two rows, four above three, and fill the frame.
+## The light shines from the camera's side, so the golden comparison tells
+## each one from the background.
+##
 ## One Clipping for the whole scene since every primitive sits in the same
 ## z range.
 Display "quadrics.tif" "file" "rgba"
-Format 1400 260 1
-Projection "perspective" "fov" [65]
+Format 640 320 1
+Projection "perspective" "fov" [19]
 Clipping 1 40
 Translate 0 0 16
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.2]
 LightSource "distantlight" 2 "intensity" [1.2] "lightcolor" [1 1 1]
-	"from" [10 5 0] "to" [0 0 0]
+	"from" [5 5 -10] "to" [0 0 0]
 Sides 1
 Surface "matte" "Ka" [0.2] "Kd" [0.9]
 
 AttributeBegin
-	Translate -9 0 0
+	Translate -3.9 1.3 0
 	Sphere 1 -1 1 360
 AttributeEnd
 
@@ -33,41 +37,42 @@ AttributeEnd
 ## GMAN composes a local transform ahead of everything already accumulated
 ## (CTM_new = Local . CTM_old under the row-vector convention: a locally
 ## declared transform applies to the point first, then whatever the CTM
-## already carried). Declaring this primitive's own x-offset before its
+## already carried). Declaring this primitive's own offset before its
 ## "Rotate" therefore rotates the point about the world origin and then
-## places it at (x, 0, 0); the pre-WorldBegin "Translate 0 0 16" above
+## places it at (x, y, 0); the pre-WorldBegin "Translate 0 0 16" above
 ## carries that to camera space afterward, same as every other primitive
 ## in this scene -- no cancel-and-restore needed.
 AttributeBegin
-	Translate -6 0 0
+	Translate -1.9 1.3 0
 	Rotate 90 0 1 0
 	Cone 1.5 1 360
 AttributeEnd
 
 AttributeBegin
-	Translate -3 0 0
+	Translate 1.3 1.3 0
 	Rotate 90 0 1 0
 	Cylinder 1 -1 1 360
 AttributeEnd
 
 AttributeBegin
+	Translate 3.9 1.3 0
 	Rotate 90 0 1 0
 	Hyperboloid 0.3 0 -1  0.9 0 1  360
 AttributeEnd
 
 AttributeBegin
-	Translate 3 0 0
+	Translate -3.4 -1.3 0
 	Rotate 90 0 1 0
 	Paraboloid 1 0 1.5 360
 AttributeEnd
 
 AttributeBegin
-	Translate 6 0 0
+	Translate 0 -1.3 0
 	Torus 0.8 0.3 -180 180 360
 AttributeEnd
 
 AttributeBegin
-	Translate 9 0 0
+	Translate 3.2 -1.3 0
 	Disk 0 1 360
 AttributeEnd
 WorldEnd
