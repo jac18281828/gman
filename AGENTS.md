@@ -173,7 +173,9 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
 - Test gman's behavior and contracts, function by function; one API may
   depend on another. gman never tests an operating-system or language feature
   (a clock, a thread, `shared_ptr`, `operator new`, `malloc`), a library it
-  depends on (libjpeg, libpng, zlib, libtiff, OpenEXR) or the test harness.
+  depends on (libjpeg, libpng, zlib, libtiff, OpenEXR) or the test harness,
+  except the golden comparison in `tests/goldenimage.h`, whose false pass no
+  other test would show.
 - Avoid vacuous tests: breaking the target code must fail a test.
 - Hermetic: no network, no files outside the tree.
 - gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak

@@ -4502,6 +4502,15 @@ add_test(NAME quantizedsample COMMAND gman_quantizedsample)
 set_tests_properties(quantizedsample PROPERTIES
   LABELS unit)
 
+# tests/goldenimage.h's comparison of two images held in memory: what it counts
+# for a float and for an 8-bit golden, and the pairs of sample types it refuses.
+add_executable(gman_goldencompare goldencompare_test.cpp)
+target_link_libraries(gman_goldencompare PRIVATE TIFF::TIFF)
+
+add_test(NAME goldencompare COMMAND gman_goldencompare)
+set_tests_properties(goldencompare PROPERTIES
+  LABELS unit)
+
 # gman::quantizedBitsPerSample is 8 for a Quantize max of 255 or below and 16
 # above it. Direct unit test against the header function, no gman binary.
 add_executable(gman_quantizedbits quantizedbits_test.cpp)
