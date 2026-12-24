@@ -58,6 +58,10 @@
  * resolves once, when the shader is built, through the gman::TextureResolver
  * that GMANLoadShader receives, and the shader holds the map for every
  * sample.
+ *
+ * The path tracer samples, and the ray tracer lights through, one GGX lobe of
+ * Ks * Cs, clamped to [0, 1], at the alpha roughness maps to. The specular() of
+ * the listing is the z-buffer's highlight alone.
  */
 namespace gmanshader {
 

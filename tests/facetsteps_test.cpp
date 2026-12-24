@@ -26,12 +26,9 @@
  * largest per-pixel difference between the two renders is taken per row, and
  * the 90th percentile (nearest rank) of the row values is at most
  * kMeshDeparture: a smooth-normal mesh shades like the sphere it samples.
- * Under gmanraytracer the highlight's cut follows each triangle's own
- * N.L = 0 contour, so the mesh's edge steps from triangle to triangle against
- * the sphere's, and the test pins the wanted behaviour with WILL_FAIL until
- * the highlight falls off smoothly (issue #120). gmanpathtracer renders the
- * pair within the bound, and the diffuse pair under gmanraytracer shows the
- * frame, the mesh and the terminator are sound.
+ * gmanraytracer and gmanpathtracer render the pair within the bound, and the
+ * diffuse pair under gmanraytracer shows the frame, the mesh and the
+ * terminator are sound.
  */
 
 #include <algorithm>

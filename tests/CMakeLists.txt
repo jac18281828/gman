@@ -3768,6 +3768,31 @@ set_tests_properties(raytrace PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# GMANRayTracer::shadeHit's direct light: a shader without definesBSDF() shades
+# as gman::shade does, and one that defines its BSDF takes every light with a
+# direction through it. See tests/raytracerdirectlight_test.cpp.
+add_executable(gman_raytracerdirectlight raytracerdirectlight_test.cpp)
+target_link_libraries(gman_raytracerdirectlight PRIVATE gman gman_internal_headers gman_raytracer_objects)
+
+add_test(NAME raytracerdirectlight COMMAND gman_raytracerdirectlight)
+set_tests_properties(raytracerdirectlight PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
+# GMANRayTracer::shadeHit lights plastic and metal by the closed form of their
+# lobes. It loads both plugins, and the path tracer's include directory serves
+# tests/pathtracerscene.h's loader. See tests/raytracerlobes_test.cpp.
+add_executable(gman_raytracerlobes raytracerlobes_test.cpp)
+target_link_libraries(gman_raytracerlobes PRIVATE gman gman_internal_headers gman_raytracer_objects)
+target_include_directories(gman_raytracerlobes PRIVATE
+  $<TARGET_PROPERTY:gman_pathtracer_objects,INTERFACE_INCLUDE_DIRECTORIES>)
+add_dependencies(gman_raytracerlobes gman_metal gman_plastic)
+
+add_test(NAME raytracerlobes COMMAND gman_raytracerlobes)
+set_tests_properties(raytracerlobes PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # R-transparency proof, check 5: the composite's own layer cap and the depth
 # and alpha a composited sample keeps, linked against gman_raytracer_objects,
 # which still compiles GMANRaytraceRenderer itself; carries raydepth's own
@@ -6385,12 +6410,11 @@ set_tests_properties(translucentsheen PROPERTIES
 
 # tests/rib/translucent_sheen_front.rib lights a translucent square with plastic's highlight
 # (Ks 0.5, roughness 0.2, specularcolor 1 0.5 0.25) by one distant light at cos theta 0.8.
-# Under gmanraytracer the centre of the square is Kd * Cs * Cl * cos + Ks * specularcolor *
-# Cl * (N.H)^(1 / roughness), and half that at Opacity 0.5 in
-# tests/rib/translucent_sheen_half_opacity.rib. Under gmanraytracer the square at Ks 0 under a
-# second light of infinite intensity at N.L 0, in tests/rib/translucent_sheen_ks0_grazing_light.rib,
-# is its diffuse term alone. Under gmanpathtracer the centre is the Lambert term
-# scaled by 1 - tint * F plus the coat's tint * F times a unit GGX lobe's eval, each within one
+# Under gmanraytracer and gmanpathtracer the centre of the square is the Lambert term scaled by
+# 1 - tint * F plus the coat's tint * F times a unit GGX lobe's eval, and under gmanraytracer half
+# that at Opacity 0.5 in tests/rib/translucent_sheen_half_opacity.rib. Under gmanraytracer the
+# square at Ks 0 under a second light of infinite intensity at N.L 0, in
+# tests/rib/translucent_sheen_ks0_grazing_light.rib, is its diffuse term alone. Each is within one
 # 8-bit level. One add_test per renderer flag, each in a separate working directory. See
 # tests/translucentsheenhighlight_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
@@ -6657,15 +6681,13 @@ if(GMAN_BUILD_PATHTRACER)
   gman_add_primitivecolor_test(pathtracer gmanpathtracer none)
 endif()
 
-# #120: under gmanraytracer plastic's highlight keeps most of its strength up to the terminator, then
-# drops to 0 within one pixel, where the path tracer's coat falls off smoothly. On a sphere framed on the
+# #120: plastic's highlight falls off smoothly toward the terminator. On a sphere framed on the
 # terminator band (tests/rib/curved_highlight_sphere.rib), the 90th percentile over rows of the largest
-# step between neighbouring pixels stays within a few levels when the highlight falls off, and on a
-# smooth-normal mesh of that sphere (curved_highlight_mesh.rib) the 90th percentile over rows of the
-# largest per-pixel departure from the sphere does too. The ray tracer's two tests pin the wanted
-# behavior; WILL_FAIL until the highlight falls off toward the terminator. The path tracer's two are
-# targets and the diffuse pair under the ray tracer are controls: both pass. One add_test each, in its
-# own working directory. See tests/terminatorfalloff_test.cpp and tests/facetsteps_test.cpp.
+# step between neighbouring pixels stays within a few levels, and on a smooth-normal mesh of that
+# sphere (curved_highlight_mesh.rib) the 90th percentile over rows of the largest per-pixel departure
+# from the sphere does too. The ray tracer and the path tracer each meet both bounds, and the diffuse
+# pair under the ray tracer are controls. One add_test each, in its own working directory. See
+# tests/terminatorfalloff_test.cpp and tests/facetsteps_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_terminatorfalloff terminatorfalloff_test.cpp)
   target_link_libraries(gman_terminatorfalloff PRIVATE gman TIFF::TIFF)
@@ -6693,18 +6715,15 @@ if(GMAN_BUILD_RAYTRACER)
   add_dependencies(gman_facetsteps gman_raytracer)
 
   # The 90th percentile over rows of the largest neighbour step on curved_highlight_sphere is at most 16
-  # levels (#120). Pins the wanted behavior; WILL_FAIL until the highlight falls off toward the terminator.
+  # levels.
   gman_add_curved_test(terminatorfalloff_raytracer gman_terminatorfalloff gmanraytracer curved_highlight_sphere)
-  set_tests_properties(terminatorfalloff_raytracer PROPERTIES WILL_FAIL TRUE)
 
   gman_add_curved_test(terminatorfalloff_diffuse gman_terminatorfalloff gmanraytracer curved_diffuse_sphere)
 
   # The 90th percentile over rows of the largest per-pixel departure of curved_highlight_mesh from
-  # curved_highlight_sphere is at most 16 levels (#120). Pins the wanted behavior; WILL_FAIL until the
-  # highlight falls off toward the terminator.
+  # curved_highlight_sphere is at most 16 levels.
   gman_add_curved_test(facetsteps_raytracer gman_facetsteps gmanraytracer
                        curved_highlight_sphere curved_highlight_mesh)
-  set_tests_properties(facetsteps_raytracer PROPERTIES WILL_FAIL TRUE)
 
   gman_add_curved_test(facetsteps_diffuse gman_facetsteps gmanraytracer
                        curved_diffuse_sphere curved_diffuse_mesh)

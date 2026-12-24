@@ -229,7 +229,8 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
   global scope as `extern "C" GMAN_PLUGIN_EXPORT`, build with `gman_add_plugin`.
   See `shaders/matte/matte.cpp`. A shader may override
   `bsdf(GMANSurfaceEnv const&) const` to return the `gman::BSDF` the path
-  tracer samples, defaulting to a Lambert lobe of `Cs`; a `bsdf` override
+  tracer samples and, where `definesBSDF()` returns true, the ray tracer
+  lights through, defaulting to a Lambert lobe of `Cs`; a `bsdf` override
   must not call the base `albedo`, since the two would recurse. A shader
   may override `albedo(GMANSurfaceEnv const&) const` to report its diffuse
   reflectance, defaulting to its BSDF's `rhoD()` clamped to [0, 1].

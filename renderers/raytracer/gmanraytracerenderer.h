@@ -90,8 +90,10 @@ public:
   // black or whose colour is not finite. A light is at the shadow target of
   // its draw, with colour the radiance of the emitter divided by pi, the
   // solid-angle density of the draw and the draw count, times the squared
-  // distance from P, so the inverse-square falloff of GMANLight::sample gives
-  // a shader's diffuse the irradiance of the emitter over pi.
+  // distance from P. The inverse-square falloff of GMANLight::sample therefore
+  // gives a shader's diffuse() the irradiance of the emitter over pi, and
+  // gman::sample, which multiplies by pi, gives a BSDF the radiance of the draw
+  // over its density and the draw count.
   std::vector<GMANLight> draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive);
 
   std::vector<gman::Emitter> const& emitters() const { return lights.emitters; }
@@ -118,12 +120,16 @@ private:
  * the sources of the plugin directly rather than linking the installed
  * library.
  *
- * Bound to a GMANAreaLightSample, it lights every hit it shades from the area
- * emitters of that sample through the shader of the hit: each draw is one more
- * point light in the illuminance loop of the shader, shadowed through the area
- * walk of the path tracer (gman::shadowWalk), and a hit on an emitter adds the
- * radiance of that emitter to the colour of the hit when the hit faces the
- * ray. Bound to none, it shades through the lights of its hits alone.
+ * A hit of a shader whose definesBSDF() is true takes every light that has a
+ * direction through the shader's BSDF and everything else through computeCi
+ * (gman::shadeWithBSDF). Any other hit shades whole through gman::shade, every
+ * light in the illuminance loop of its shader. Bound to a GMANAreaLightSample,
+ * it also lights every hit it shades from the area emitters of that sample:
+ * each draw is one more point light among the lights of the hit, shadowed
+ * through the area walk of the path tracer (gman::shadowWalk), and a hit on an
+ * emitter adds the radiance of that emitter to the colour of the hit when the
+ * hit faces the ray. Bound to none, it shades through the lights of its hits
+ * alone.
  */
 class GMANRayTracer : public gman::Tracer {
 public:
@@ -138,7 +144,7 @@ public:
 
   // Shades hit, the nearest hit of ray on hitPrimitive, with this tracer as
   // the tracer for the trace() calls of the shader. Returns the Ci of the
-  // shader, plus the radiance of the emitter where hitPrimitive is an area
+  // hit, plus the radiance of the emitter where hitPrimitive is an area
   // emitter whose face is toward the origin of ray, with its Oi unchanged.
   gman::Shading shadeHit(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray, GMANHit const& hit) const;
 
@@ -259,19 +265,21 @@ public:
    * every sample's value depends on the scene alone, so the image is
    * byte-identical at any worker count.
    *
-   * An area light lights every shading point through the illuminance loop of
-   * its shader: each emitter that gman::emitters lists gets Option "raytracer"
-   * "integer lightsamples" draws at a point (default 4), each a point light on
-   * the surface of the emitter whose shadow passes glass and cut-outs as the
-   * shadow of the path tracer does, and a ray that meets an emitter adds its
-   * radiance. A scene with no area emitter shades through its delta lights
+   * An area light lights every shading point as point lights do: each emitter
+   * that gman::emitters lists gets Option "raytracer" "integer lightsamples"
+   * draws at a point (default 4), each a point light on the surface of the
+   * emitter whose shadow passes glass and cut-outs as the shadow of the path
+   * tracer does, and a ray that meets an emitter adds its radiance. A light
+   * with a direction, a draw included, reaches a hit through the BSDF of a
+   * shader whose definesBSDF() is true and through the illuminance loop of any
+   * other shader. A scene with no area emitter shades through its delta lights
    * alone. A warning about an emitter that gman::emitters skips as ineligible
    * or unsupported is logged once.
    *
    * The same option sets the number of shadow rays to each dome light at a
    * point, with a default of 16: a dome light is shaded through the
-   * illuminance loop of its shader too, and the direct light of the radiosity
-   * pass uses the same count. A value below 1 or one that is not an integer
+   * illuminance loop of its shader, and the direct light of the radiosity pass
+   * uses the same count. A value below 1 or one that is not an integer
    * logs one warning and sets both counts to their defaults.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,

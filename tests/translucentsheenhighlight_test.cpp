@@ -22,13 +22,12 @@
  * tests/rib/translucent_sheen_front.rib lights a translucent square (Kd 0.3,
  * Kt 0.6, Ks 0.5, roughness 0.2, specularcolor 1 0.5 0.25, Cs 0.8 0.6 0.4) by
  * one distant light of intensity 1 at cos theta 0.8, in front of the square.
- * The centre of the square, within one 8-bit level, is
- *   gmanraytracer: Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 /
- *                  roughness), the highlight tinted by specularcolor alone;
- *   gmanpathtracer: (1 - tint * F) * Kd * Cs * Cl * cos + pi * Cl * cos *
- *                  tint * F * g, tint being Ks * specularcolor, F the Fresnel
- *                  reflectance ((eta - 1) / (eta + 1))^2 of the coat facing the
- *                  viewer at eta 1.5 and g the f of a GGX lobe of weight 1.
+ * The centre of the square, within one 8-bit level, is under gmanraytracer and
+ * gmanpathtracer alike
+ *   (1 - tint * F) * Kd * Cs * Cl * cos + pi * Cl * cos * tint * F * g,
+ * tint being Ks * specularcolor, F the Fresnel reflectance
+ * ((eta - 1) / (eta + 1))^2 of the coat facing the viewer at eta 1.5 and g the
+ * f of a GGX lobe of weight 1.
  * tests/rib/translucent_sheen_half_opacity.rib is the same square at Opacity
  * 0.5, where the ray tracer's centre is half the front fixture's: Os scales
  * the highlight with the diffuse term.
@@ -53,7 +52,6 @@ namespace {
 
 constexpr double kKd = 0.3;
 constexpr double kKs = 0.5;
-constexpr double kRoughness = 0.2;
 constexpr double kSpecularColor[3] = {1.0, 0.5, 0.25};
 constexpr double kCoatEta = 1.5;
 constexpr double kFacingFresnel = ((kCoatEta - 1.0) / (kCoatEta + 1.0)) * ((kCoatEta - 1.0) / (kCoatEta + 1.0));
@@ -67,12 +65,6 @@ const std::string kFront = "translucent_sheen_front";
 const std::string kHalfOpacity = "translucent_sheen_half_opacity";
 const std::string kGrazingLight = "translucent_sheen_ks0_grazing_light";
 
-double normalDotHalf() {
-  const auto halfY = kLightY;
-  const auto halfZ = kViewZ + kLightZ;
-  return std::fabs(halfZ) / std::hypot(halfY, halfZ);
-}
-
 translucenttest::ChannelMean diffuseMean() {
   const auto scale = kKd * translucenttest::kBacklitCosTheta * translucenttest::kBacklitLightIntensity *
                      translucenttest::kEightBitSteps;
@@ -80,19 +72,11 @@ translucenttest::ChannelMean diffuseMean() {
           scale * translucenttest::kBacklitSurfaceColor[2]};
 }
 
-translucenttest::ChannelMean rayTracerFront() {
-  const auto diffuse = diffuseMean();
-  const auto peak = kKs * translucenttest::kBacklitLightIntensity * std::pow(normalDotHalf(), 1.0 / kRoughness) *
-                    translucenttest::kEightBitSteps;
-  return {diffuse.red + peak * kSpecularColor[0], diffuse.green + peak * kSpecularColor[1],
-          diffuse.blue + peak * kSpecularColor[2]};
-}
-
 translucenttest::ChannelMean scaled(translucenttest::ChannelMean const& mean, double factor) {
   return {mean.red * factor, mean.green * factor, mean.blue * factor};
 }
 
-translucenttest::ChannelMean pathTracerFront() {
+translucenttest::ChannelMean coatedFront() {
   auto unitGgxBuilder = gman::BSDFBuilder(GMANVector(0.0f, 0.0f, static_cast<RtFloat>(kViewZ)));
   unitGgxBuilder.addGGX(GMANColor(1.0f, 1.0f, 1.0f), kGgxAlpha);
   const auto unitGgx = unitGgxBuilder.build();
@@ -132,14 +116,12 @@ int main(int argc, char* argv[]) {
   const auto rendererFlag = std::string(argv[2]);
   const auto ribDir = std::string(argv[3]);
 
+  const auto front = coatedFront();
+  checkCentre(rendererFlag, ribDir, gman, kFront, front, "the lit square with a highlight");
   if (rendererFlag == kRayTracer) {
-    const auto front = rayTracerFront();
-    checkCentre(rendererFlag, ribDir, gman, kFront, front, "the lit square with a highlight");
     checkCentre(rendererFlag, ribDir, gman, kHalfOpacity, scaled(front, kOpacity), "the same square at Opacity 0.5");
     checkCentre(rendererFlag, ribDir, gman, kGrazingLight, diffuseMean(),
                 "the square at Ks 0 under a light of infinite intensity at N.L 0");
-  } else {
-    checkCentre(rendererFlag, ribDir, gman, kFront, pathTracerFront(), "the lit square with a highlight");
   }
 
   return checkSummary(

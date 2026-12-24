@@ -81,12 +81,13 @@ public:
                                  GMANVector const& Ng, Real distance, Real surfaceMagnitude) const = 0;
 
   // The variant of transmission for a shadow ray that starts inside the
-  // facets of its mesh. gman::shade and gman::shadeWithBSDF call it where
-  // the shading normal of the point faces the light and its facet normal Ng
-  // faces away. origin is the primitive that P lies on. The default returns
-  // transmission called with the first six arguments. An override may let the
-  // ray pass the first surface it crosses from behind when that surface
-  // belongs to the mesh of origin and lies within the size of origin, since
+  // facets of its mesh. gman::shade, gman::shadeWithBSDF and
+  // gman::shadowTransmission call it where the shading normal of the point faces
+  // the light and its facet normal Ng faces away. origin is the primitive that P
+  // lies on. The default returns transmission called with the first six
+  // arguments. An override may let the ray pass the first surface it crosses
+  // from behind when that surface belongs to the mesh of origin and lies within
+  // the size of origin, since
   // that crossing is the ray leaving the faceted solid it started in. It still
   // shadows for every other blocker.
   virtual GMANColor transmissionFromTerminator(GMANLight const& light, GMANPoint const& P,

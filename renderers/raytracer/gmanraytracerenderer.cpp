@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "gmanattributes.h"
+#include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanemitter.h"
@@ -125,11 +126,11 @@ std::optional<GMANLight> drawnLight(gman::EmitterSample const& es, GMANPoint con
   return GMANLight(GMAN_LIGHT_POINT, colour, es.shadowTarget, GMANVector());
 }
 
-// The shading occluder of a point that has area draws. A light among draws is
-// shadowed by the area walk, aimed at the position of the light from an origin
-// offset off the point and re-aimed after every blocker, as a target offset
-// off the surface of an emitter requires. Every other light, a delta light or
-// a dome light, goes to deltaOccluder unchanged, which also supplies the ray
+// The shading occluder of a point, which may have area draws. A light among
+// draws is shadowed by the area walk, aimed at the position of the light from an
+// origin offset off the point and re-aimed after every blocker, as a target
+// offset off the surface of an emitter requires. Every other light, a delta light
+// or a dome light, goes to deltaOccluder unchanged, which also supplies the ray
 // count of the dome light. draws outlives the occluder.
 class AreaDrawOccluder : public gman::Occluder {
 public:
@@ -180,6 +181,41 @@ private:
   GMANMatrix4 const& cameraToWorld;
   std::vector<GMANLight> const& draws;
 };
+
+// The light of light that view reflects at point: view.eval(wi) * pi * Cl * T,
+// wi and pi * Cl those of gman::sample and T the transmission of shadowOccluder
+// along the shadow ray. Black, with no ray cast, where the view is black toward
+// the light.
+GMANColor reflectedLight(gman::BSDFView const& view, GMANLight const& light, gman::SurfacePoint const& point,
+                         gman::Occluder const& shadowOccluder) {
+  const auto emitter = gman::Emitter{&light, nullptr, gman::Real{0}};
+  const auto arriving = gman::sample(emitter, point.P, gman::Real{0}, gman::Real{0});
+  const auto response = view.eval(arriving.wi);
+  if (gman::isBlack(response)) {
+    return gman::kBlack;
+  }
+  const auto T = gman::shadowTransmission(shadowOccluder, light, point, arriving.wi, arriving.distance);
+  return response * arriving.Cl * T;
+}
+
+// The hit of a shader that defines its BSDF: parts.Ci plus, scaled by
+// parts.Oi, what parts.bsdf reflects toward the viewer of every light among
+// lights that has a direction and of every draw.
+gman::Shading litThroughBSDF(gman::BSDFShading const& parts, std::vector<GMANLight const*> const& lights,
+                             std::vector<GMANLight> const& draws, gman::SurfacePoint const& point,
+                             gman::Occluder const& shadowOccluder) {
+  const auto view = parts.bsdf.toward(-point.I);
+  auto direct = gman::kBlack;
+  for (auto const* light : lights) {
+    if (light->hasDirection()) {
+      direct = direct + reflectedLight(view, *light, point, shadowOccluder);
+    }
+  }
+  for (auto const& draw : draws) {
+    direct = direct + reflectedLight(view, draw, point, shadowOccluder);
+  }
+  return {parts.Ci + parts.Oi * direct, parts.Oi};
+}
 
 } // namespace
 
@@ -233,6 +269,11 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
   if (areaSample != nullptr) {
     draws = areaSample->draw(point.P, hitPrimitive);
   }
+  const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, draws);
+  const auto parts = gman::shadeWithBSDF(appearance, point, cameraToWorld, &occluder, this, indirect);
+  if (parts) {
+    return litThroughBSDF(*parts, appearance.lights, draws, point, drawOccluder);
+  }
   if (draws.empty()) {
     return gman::shade(appearance, point, cameraToWorld, &occluder, this, indirect);
   }
@@ -241,7 +282,6 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
   for (auto const& draw : draws) {
     lit.lights.push_back(&draw);
   }
-  const auto drawOccluder = AreaDrawOccluder(occluder, bvh, cameraToWorld, draws);
   return gman::shade(lit, point, cameraToWorld, &drawOccluder, this, indirect);
 }
 

@@ -50,10 +50,11 @@
  * a specular highlight tinted by specularcolor (not Cs -- this is what
  * makes plastic look like plastic instead of metal).
  *
- * The path tracer samples one Lambert lobe of Kd * Cs under a coat of tint
- * Ks * specularcolor, each clamped to [0, 1], at the alpha roughness maps to.
- * The coat is a GGX reflection weighted by F, the dielectric Fresnel
- * reflectance of an interface from index 1 into eta, and it scales the
+ * The path tracer samples, and the ray tracer lights through, one Lambert lobe
+ * of Kd * Cs under a coat of tint Ks * specularcolor, each clamped to [0, 1], at
+ * the alpha roughness maps to. The specular() of the listing is the z-buffer's
+ * highlight alone. The coat is a GGX reflection weighted by F, the dielectric
+ * Fresnel reflectance of an interface from index 1 into eta, and it scales the
  * Lambert lobe by 1 - tint * F per channel. eta is a float parameter that a
  * scene declares inline, 1.5 by default and for a value that is not finite or
  * not above 0:

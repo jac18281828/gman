@@ -70,9 +70,10 @@
  * clamped nor warned about. specularcolor tints the highlight and Os scales
  * it; Cs does not tint it.
  *
- * The path tracer samples one Lambert lobe of Kd * Cs, one diffuse
- * transmission lobe of Kt * Cs and, when Ks is above 0, a coat of tint s at
- * the alpha roughness maps to. Here s is Ks * specularcolor clamped to
+ * The path tracer samples, and the ray tracer lights through, one Lambert lobe
+ * of Kd * Cs, one diffuse transmission lobe of Kt * Cs and, when Ks is above 0,
+ * a coat of tint s at the alpha roughness maps to. The specular() of the listing
+ * is the z-buffer's highlight alone. Here s is Ks * specularcolor clamped to
  * [0, 1]. The coat is a GGX reflection weighted by F, the dielectric Fresnel
  * reflectance of an interface from index 1 into eta, and it scales both
  * diffuse lobes by 1 - s * F per channel, so the BSDF reflects and

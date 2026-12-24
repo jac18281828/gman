@@ -24,11 +24,8 @@
  * the largest of its R, G and B in 8-bit levels, the largest difference
  * between horizontal neighbours is taken per row, and the 90th percentile
  * (nearest rank) of the row values is at most kNeighbourStep: a highlight
- * that falls off toward the terminator moves a few levels per pixel. Under
- * gmanraytracer the specular term keeps most of its strength up to the
- * terminator and drops to 0 within one pixel, so the test pins the wanted
- * behaviour with WILL_FAIL until that edge falls off smoothly (issue #120).
- * gmanpathtracer renders the same frame within the bound, and
+ * that falls off toward the terminator moves a few levels per pixel.
+ * gmanraytracer and gmanpathtracer render the frame within the bound, and
  * tests/rib/curved_diffuse_sphere.rib, a diffuse sphere under gmanraytracer,
  * shows the frame and the terminator itself are sound.
  */

@@ -47,6 +47,10 @@
  * The standard RenderMan metal shader: no diffuse term -- a metal's color
  * comes entirely from its (Cs-tinted) specular response, unlike plastic's
  * Cs-tinted diffuse base plus separately-tinted highlight.
+ *
+ * The path tracer samples, and the ray tracer lights through, one GGX lobe of
+ * Ks * specularcolor * Cs, clamped to [0, 1], at the alpha roughness maps to.
+ * The specular() of the listing is the z-buffer's highlight alone.
  */
 namespace gmanshader {
 

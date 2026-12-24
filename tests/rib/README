@@ -1266,19 +1266,17 @@ at `Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurna
 
 ## translucent_sheen_front.rib
 
-The `translucent_backlit_front.rib` square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) in front of one distant light of
-intensity 1 at cos theta 0.8, with `Ks` 0.5, `roughness` 0.2 and `specularcolor` 1 0.5 0.25. At the centre `N.H` is
-`3 / sqrt(10)`. Under `gmanraytracer` the centre of the square is
-`Kd * Cs * Cl * cos + Ks * specularcolor * Cl * (N.H)^(1 / roughness)`: 146.94, 85.71 and 48.97 of 255 at `Exposure 1 1`.
-Under `gmanpathtracer` it is the Lambert term scaled by `1 - tint * F` plus the coat's `tint * F` times a unit GGX
-lobe's `eval`, `tint` being `Ks * specularcolor` and `F` the facing reflectance 0.04 at eta 1.5: 50.38, 37.55 and 24.96.
-Each is within one 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention.
-Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
+The `translucent_backlit_front.rib` square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) in front of one distant light
+of intensity 1 at cos theta 0.8, with `Ks` 0.5, `roughness` 0.2 and `specularcolor` 1 0.5 0.25. Under `gmanraytracer`
+and `gmanpathtracer` the centre of the square is the Lambert term scaled by `1 - tint * F` plus the coat's `tint * F`
+times a unit GGX lobe's `eval`, `tint` being `Ks * specularcolor` and `F` the facing reflectance 0.04 at eta 1.5: 50.38,
+37.55 and 24.96 of 255 at `Exposure 1 1`, each within one 8-bit level. The block ends on a `Sphere` outside the frame,
+which follows the desync convention. Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
 
 ## translucent_sheen_half_opacity.rib
 
 The `translucent_sheen_front.rib` square at `Opacity` 0.5. `Os` scales the diffuse term and the highlight alike, so under
-`gmanraytracer` the centre is half the front fixture's: 73.47, 42.85 and 24.49 of 255, each within one 8-bit level. The
+`gmanraytracer` the centre is half the front fixture's: 25.19, 18.78 and 12.48 of 255, each within one 8-bit level. The
 block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentsheenhighlight_test.cpp`. Not third-party.
 
@@ -1619,10 +1617,9 @@ The `AreaLightSource` request is the request under test, and the trailing `Spher
 
 A unit sphere of plastic (`Ka` 0, `Kd` 0, `Ks` 1, `roughness` 0.4) under one point light at (6, 0, 0) of intensity 36,
 framed on its terminator band: `ScreenWindow 0 0.3 -0.45 0.45` at 96 by 288 pixels, so every pixel lies on the sphere,
-dark on the left and lit on the right. Under `gmanraytracer` the highlight keeps most of its strength up to the
-terminator and drops to 0 within one pixel (#120); under `gmanpathtracer` it falls off smoothly. The fixture sets one
-path-tracer sample per pixel, within one 8-bit level of the render at four. Registered in
-`tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
+dark on the left and lit on the right. Under `gmanraytracer` and `gmanpathtracer` the highlight falls off smoothly
+toward the terminator. The fixture sets one path-tracer sample per pixel, within one 8-bit level of the render at four.
+Registered in `tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
 
 ## curved_highlight_mesh.rib
 
@@ -1631,20 +1628,20 @@ pi * j / 12, j = 0 to 12, from the +y pole, so rings 0 and 12 are 24 coincident 
 ring sits at longitude 2 * pi * (i + 1/2) / 24, measured from +x toward +z. Its 12 bands hold 24 faces each, quads
 between rings and triangles in the two pole bands, and the per-vertex `N` is the unit position. A trailing `Sphere`
 translated 100 units up follows the mesh, outside the frame, so a mis-counted parameter list fails the next parse. Under
-`gmanraytracer` the highlight's cut steps from triangle to triangle (#120). Registered in `tests/facetsteps_test.cpp`.
-Not third-party.
+`gmanraytracer` and `gmanpathtracer` the highlight on the mesh matches the sphere's within a few levels. Registered in
+`tests/facetsteps_test.cpp`. Not third-party.
 
 ## curved_diffuse_sphere.rib
 
 The `curved_highlight_sphere.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator
-of the analytic sphere is smooth, which shows the frame and the ray tracer's own terminator are sound where a pin on the
-highlight fails. Registered in `tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
+of the analytic sphere is smooth, which shows the frame and the ray tracer's own terminator are sound apart from the
+highlight. Registered in `tests/terminatorfalloff_test.cpp` and `tests/facetsteps_test.cpp`. Not third-party.
 
 ## curved_diffuse_mesh.rib
 
 The `curved_highlight_mesh.rib` scene with `Kd` 1 and `Ks` 0, registered under `gmanraytracer` alone. The terminator of
-the mesh matches the sphere's within a few levels, which shows the mesh and its normals are sound where a pin on the
-highlight fails. Registered in `tests/facetsteps_test.cpp`. Not third-party.
+the mesh matches the sphere's within a few levels, which shows the mesh and its normals are sound apart from the
+highlight. Registered in `tests/facetsteps_test.cpp`. Not third-party.
 
 ## corpus/
 

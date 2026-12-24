@@ -76,10 +76,11 @@
  * reflection of the view direction above Ng (gman::ensureValidReflection),
  * so both renderers shade it from the viewer's side.
  *
- * The path tracer samples plastic's lobes over the textured base: one
- * Lambert lobe of Kd * Cs * texture under a coat of tint Ks * specularcolor,
- * with plastic's alpha, its "float eta" parameter and its Fresnel weighting
- * (plastic.cpp). albedo is Kd * Cs * texture.
+ * The path tracer samples, and the ray tracer lights through, plastic's lobes
+ * over the textured base: one Lambert lobe of Kd * Cs * texture under a coat of
+ * tint Ks * specularcolor, with plastic's alpha, its "float eta" parameter and
+ * its Fresnel weighting (plastic.cpp). The specular() of the listing is the
+ * z-buffer's highlight alone. albedo is Kd * Cs * texture.
  */
 namespace gmanshader {
 
