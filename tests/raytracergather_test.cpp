@@ -92,9 +92,9 @@ constexpr int kDrawsPerEmitter = 64;
 constexpr int kGridX = 3;
 constexpr int kGridY = 5;
 constexpr int kCameraSamples = 16;
-// Camera samples enough for the mean of 4 directions each to settle within kSettled of its closed form.
+// Camera samples enough to bring the mean of 4 directions each within kMeanTolerance of its closed form.
 constexpr int kMeanSamples = 1024;
-constexpr double kSettled = 0.01;
+constexpr double kMeanTolerance = 0.01;
 
 // A Lambert lobe, a diffuse transmission lobe and a mirror lobe, each grey and each added only when its weight is
 // above 0. computeCi is black and definesBSDF() true.
@@ -661,7 +661,7 @@ void checkGatherCounts() {
   }
   const auto mean = sum / kMeanSamples;
   const auto expected = 0.5 * lampTimes(kRho * kKt).getGreen();
-  check(four.gathers() && std::fabs(mean - expected) <= kSettled * expected,
+  check(four.gathers() && std::fabs(mean - expected) <= kMeanTolerance * expected,
         std::format("a count of 4 reads the gather's rho * Kt * I / 2 over {} camera samples: {} against {}",
                     kMeanSamples, mean, expected));
 }
