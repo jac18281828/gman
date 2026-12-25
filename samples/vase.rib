@@ -7,8 +7,8 @@
 ## cool distant light fills from above, a soft distant light shines in
 ## through the open front and an ambient light stands for the sky. The vase
 ## and the water carry a partial Opacity, so the ray-traced render shows the
-## table through them. The spilled water is glass, which needs a tracer:
-## the z-buffer draws it black.
+## table through them. The spilled water is glass: a tracer bends light
+## through it, and the z-buffer draws it see-through with a highlight.
 ##
 
 Display "vase.png" "file" "rgba"

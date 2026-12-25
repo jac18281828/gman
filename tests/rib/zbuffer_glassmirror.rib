@@ -1,0 +1,22 @@
+##RenderMan RIB
+# A glass ball, left, and a mirror ball, right, before a matte wall, lit from
+# up and to the left.
+
+Display "zbuffer_glassmirror.tif" "file" "rgba"
+Format 96 48 1
+Quantize "rgba" 255 0 255 0
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [0.3]
+LightSource "distantlight" 2 "intensity" [0.8] "from" [-1 1 -2] "to" [0 0 0]
+Surface "matte"
+Color [0.4 0.6 0.45]
+Polygon "P" [-4 -3 2  4 -3 2  4 3 2  -4 3 2]
+Translate -0.7 0 0
+Surface "glass"
+Sphere 0.55 -0.55 0.55 360
+Translate 1.4 0 0
+Surface "mirror"
+Sphere 0.55 -0.55 0.55 360
+WorldEnd

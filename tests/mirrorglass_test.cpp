@@ -30,6 +30,10 @@
  * calling GMANReflect/GMANRefract/GMANSurfaceEnv::reflect/refract again --
  * so a shared sign bug in both the shader and this test cannot cancel out
  * (see the "swap reflect's sign" mutation below).
+ *
+ * A vertex env, with no tracer, surfaceMagnitude 0 and dPdu zero, is what a
+ * renderer that traces no rays shades: glass shows what stands behind it and
+ * mirror reads as shinymetal.
  */
 
 #include <cmath>
@@ -41,6 +45,7 @@
 #include "check.h"
 #include "gmanbsdf.h"
 #include "gmandictionary.h"
+#include "gmanlightsourcemgr.h"
 #include "gmanloadable.h"
 #include "gmanloadableshader.h"
 #include "gmanparameterlist.h"
@@ -77,6 +82,34 @@ const ClampCase kEtaCases[] = {{0.0f, kGlassIor},      {-2.0f, kGlassIor}, {kNaN
                                {kInfinity, kGlassIor}, {1000.0f, 100.0f},  {0.001f, 0.01f}};
 
 GlassSettings const kDefaultSettings = {kGlassIor, 1.0f, 1.0f};
+
+// The unpolarized Fresnel reflectance from outside a dielectric of index
+// kGlassIor, at degrees of incidence.
+RtFloat handReflectance(RtFloat degrees) {
+  const auto radians = static_cast<double>(degrees) * std::numbers::pi / 180.0;
+  const auto index = static_cast<double>(kGlassIor);
+  const auto cosI = std::cos(radians);
+  const auto sinT = std::sin(radians) / index;
+  const auto cosT = std::sqrt(1.0 - sinT * sinT);
+  const auto perpendicular = (cosI - index * cosT) / (cosI + index * cosT);
+  const auto parallel = (index * cosI - cosT) / (index * cosI + cosT);
+  return static_cast<RtFloat>((perpendicular * perpendicular + parallel * parallel) / 2.0);
+}
+
+// The direction degrees from +z toward +x.
+GMANVector tilted(RtFloat degrees) {
+  const auto radians = degrees * kDegToRad;
+  return GMANVector(std::sin(radians), 0.0f, std::cos(radians));
+}
+
+GMANLight ambientLight(GMANColor const& colour) {
+  return GMANLight(GMAN_LIGHT_AMBIENT, colour, GMANPoint(), GMANVector());
+}
+
+// A distant light arriving from towardLight.
+GMANLight distantLight(GMANVector const& towardLight, GMANColor const& colour) {
+  return GMANLight(GMAN_LIGHT_DISTANT, colour, GMANPoint(), -towardLight);
+}
 
 bool near(RtFloat a, RtFloat b, RtFloat tol) { return std::fabs(a - b) <= tol; }
 
@@ -677,6 +710,167 @@ void checkGlassReentrant(std::string const& glassPath) {
   check(reenteringTracer.callCount() == 2, "D.5 glass: both of the outer call's trace() calls recursed");
 }
 
+// A vertex env with N = Ng = normal, seen along incident, of white Os and Cs.
+GMANSurfaceEnv vertexEnv(GMANVector const& normal, GMANVector const& incident) {
+  auto se = GMANSurfaceEnv();
+  se.Os = GMANColor(1.0f, 1.0f, 1.0f);
+  se.Cs = GMANColor(1.0f, 1.0f, 1.0f);
+  se.P = GMANPoint(0.0f, 0.0f, 0.0f);
+  se.N = GMANNormal(normal.getX(), normal.getY(), normal.getZ());
+  se.Ng = se.N;
+  se.I = incident;
+  return se;
+}
+
+// Without a tracer glass passes Kt * (1 - F) of what stands behind it, F taken
+// from outside on either side of the surface.
+void checkUntracedGlassOpacity(std::string const& glassPath) {
+  auto textures = gman::TextureRegistry();
+  auto plain = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
+  auto const settings = GlassSettings{kGlassIor, 0.5f, 0.6f};
+  auto scaled = GMANLoadableShader(glassPath.c_str(), glassParams(settings), textures);
+  check(near(handReflectance(0.0f), 0.04f, kTol), "untraced: the head-on reflectance at index 1.5 is 0.04");
+
+  for (const auto entering : {true, false}) {
+    for (const auto degrees : {0.0f, 60.0f}) {
+      const auto side = std::string(entering ? "outside" : "inside") + " at " + std::to_string(degrees);
+      const auto reflectance = handReflectance(degrees);
+
+      auto se = glassEnv(degrees, entering);
+      const auto oi = plain.getSurface()->computeOi(se);
+      check(colorNear(oi, GMANColor(reflectance, reflectance, reflectance), kTol),
+            "untraced " + side + ": clear glass's Oi is F");
+
+      se.Os = GMANColor(0.8f, 0.5f, 0.25f);
+      const auto passed = settings.kt * (1.0f - reflectance);
+      check(colorNear(scaled.getSurface()->computeOi(se), se.Os * (1.0f - passed), kTol),
+            "untraced " + side + ": Oi is Os*(1 - Kt*(1 - F))");
+    }
+  }
+}
+
+// Under ambient light alone the colour is Os * Kr * F * ambient, and light of
+// at most 1 leaves it at or below Oi.
+void checkUntracedGlassAmbient(std::string const& glassPath) {
+  const auto white = ambientLight(GMANColor(1.0f, 1.0f, 1.0f));
+  const auto tint = GMANColor(0.9f, 0.6f, 0.3f);
+  const auto tinted = ambientLight(tint);
+  const auto os = GMANColor(0.8f, 0.5f, 0.25f);
+  auto textures = gman::TextureRegistry();
+  auto plain = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
+  auto const settings = GlassSettings{kGlassIor, 0.5f, 0.6f};
+  auto scaled = GMANLoadableShader(glassPath.c_str(), glassParams(settings), textures);
+
+  for (const auto entering : {true, false}) {
+    for (const auto degrees : {0.0f, 30.0f, 60.0f, 80.0f, 89.0f}) {
+      const auto side = std::string(entering ? "outside" : "inside") + " at " + std::to_string(degrees);
+      const auto reflectance = handReflectance(degrees);
+
+      auto se = glassEnv(degrees, entering);
+      se.lights = {&white};
+      const auto ci = plain.getSurface()->computeCi(se);
+      const auto oi = plain.getSurface()->computeOi(se);
+      check(colorNear(ci, GMANColor(reflectance, reflectance, reflectance), kTol),
+            "untraced " + side + ": Ci is F under ambient light of 1");
+      check(ci.getRed() <= oi.getRed() + kTol && ci.getGreen() <= oi.getGreen() + kTol &&
+                ci.getBlue() <= oi.getBlue() + kTol,
+            "untraced " + side + ": Ci stays at or below Oi");
+
+      se.Os = os;
+      se.lights = {&tinted};
+      check(colorNear(scaled.getSurface()->computeCi(se), os * tint * (settings.kr * reflectance), kTol),
+            "untraced " + side + ": Ci is Os*Kr*F*ambient");
+    }
+  }
+}
+
+// Under a distant light the outside face shows Os * Kr * Cl * (N . H)^100, H
+// the bisector of light and view, and the inside face shows nothing.
+void checkUntracedGlassHighlight(std::string const& glassPath) {
+  const auto cl = GMANColor(0.9f, 0.7f, 0.5f);
+  const auto os = GMANColor(0.8f, 0.5f, 0.25f);
+  const auto light = distantLight(tilted(40.0f), cl);
+  const auto incident = GMANVector(0.0f, 0.0f, -1.0f);
+  const auto bisector = RtFloat{20.0f};
+  const auto offPeak = std::pow(std::cos(5.0f * kDegToRad), 100.0f);
+  check(near(offPeak, 0.683f, 1.0e-3f), "untraced: 5 degrees off the peak is 0.683 of it");
+
+  auto textures = gman::TextureRegistry();
+  for (const auto kr : {1.0f, 0.3f}) {
+    auto loader = GMANLoadableShader(glassPath.c_str(), glassParams({kGlassIor, kr, 1.0f}), textures);
+    const auto ciAt = [&](RtFloat degrees) {
+      auto se = vertexEnv(tilted(degrees), incident);
+      se.Os = os;
+      se.lights = {&light};
+      return loader.getSurface()->computeCi(se);
+    };
+    const auto name = "untraced highlight, Kr " + std::to_string(kr);
+    const auto peak = os * cl * kr;
+    check(colorNear(ciAt(bisector), peak, kTol), name + ": Os*Kr*Cl where the normal bisects light and view");
+    check(colorNear(ciAt(bisector - 5.0f), peak * offPeak, kTol), name + ": Os*Kr*Cl*(N.H)^100 to one side");
+    check(colorNear(ciAt(bisector + 5.0f), peak * offPeak, kTol), name + ": Os*Kr*Cl*(N.H)^100 to the other");
+  }
+
+  const auto behind = GMANVector(tilted(40.0f).getX(), 0.0f, -tilted(40.0f).getZ());
+  const auto behindLight = distantLight(behind, cl);
+  auto se = vertexEnv(GMANVector(-tilted(bisector).getX(), 0.0f, tilted(bisector).getZ()), -incident);
+  se.lights = {&behindLight};
+  const auto faced = GMANVector(tilted(bisector).getX(), 0.0f, -tilted(bisector).getZ());
+  check(se.specular(faced, -se.I, 0.01f).getRed() > 0.5f, "untraced: the light bisects at the inside face's normal");
+  auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
+  check(colorExactly(loader.getSurface()->computeCi(se), GMANColor(0.0f, 0.0f, 0.0f)),
+        "untraced highlight: absent where Ng . I > 0");
+}
+
+// Without a tracer mirror is shinymetal without a map, times Kr, and as opaque
+// as Os.
+void checkUntracedMirror(std::string const& mirrorPath, std::string const& shinymetalPath) {
+  const auto ambient = ambientLight(GMANColor(0.2f, 0.3f, 0.4f));
+  const auto distant = distantLight(tilted(45.0f), GMANColor(0.9f, 0.8f, 0.7f));
+  auto textures = gman::TextureRegistry();
+  auto shinymetal = GMANLoadableShader(shinymetalPath.c_str(), GMANParameterList(), textures);
+
+  auto se = vertexEnv(tilted(0.0f), obliqueDirection(25.0f));
+  se.Os = GMANColor(0.8f, 0.5f, 0.25f);
+  se.Cs = GMANColor(0.4f, 0.6f, 0.8f);
+  se.lights = {&ambient, &distant};
+  const auto metal = shinymetal.getSurface()->computeCi(se);
+  check(metal.getRed() > 0.0f && metal.getGreen() > 0.0f && metal.getBlue() > 0.0f, "untraced: shinymetal is lit");
+
+  for (const auto kr : {1.0f, 0.4f}) {
+    auto loader = GMANLoadableShader(mirrorPath.c_str(), krParams(kr), textures);
+    const auto name = "untraced mirror, Kr " + std::to_string(kr);
+    check(colorNear(loader.getSurface()->computeCi(se), metal * kr, kTol), name + ": Ci is Kr times shinymetal's");
+    check(colorExactly(loader.getSurface()->computeOi(se), se.Os), name + ": Oi is Os");
+  }
+}
+
+// A positive surfaceMagnitude, or a nonzero dPdu, marks a ray hit: with no
+// tracer bound both shaders stay black and as opaque as Os.
+void checkHitWithoutTracer(std::string const& mirrorPath, std::string const& glassPath) {
+  const auto ambient = ambientLight(GMANColor(0.2f, 0.3f, 0.4f));
+  const auto distant = distantLight(tilted(45.0f), GMANColor(0.9f, 0.8f, 0.7f));
+  auto textures = gman::TextureRegistry();
+  auto mirrorLoader = GMANLoadableShader(mirrorPath.c_str(), GMANParameterList(), textures);
+  auto glassLoader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
+
+  auto withMagnitude = vertexEnv(tilted(0.0f), obliqueDirection(25.0f));
+  withMagnitude.surfaceMagnitude = 1.0f;
+  auto withDerivative = vertexEnv(tilted(0.0f), obliqueDirection(25.0f));
+  withDerivative.dPdu = GMANVector(1.0f, 0.0f, 0.0f);
+
+  for (auto* se : {&withMagnitude, &withDerivative}) {
+    se->Os = GMANColor(0.8f, 0.5f, 0.25f);
+    se->lights = {&ambient, &distant};
+    const auto name = std::string(se == &withMagnitude ? "a hit with a magnitude" : "a hit with a dPdu");
+    for (auto const* shader : {mirrorLoader.getSurface(), glassLoader.getSurface()}) {
+      const auto label = name + (shader == mirrorLoader.getSurface() ? ", mirror" : ", glass");
+      check(colorExactly(shader->computeCi(*se), GMANColor(0.0f, 0.0f, 0.0f)), label + ": Ci is black");
+      check(colorExactly(shader->computeOi(*se), se->Os), label + ": Oi is Os");
+    }
+  }
+}
+
 } // namespace
 
 int main() {
@@ -692,6 +886,11 @@ int main() {
   checkComputeOiUnchanged(mirrorPath, glassPath);
   checkMirrorReentrant(mirrorPath);
   checkGlassReentrant(glassPath);
+  checkUntracedGlassOpacity(glassPath);
+  checkUntracedGlassAmbient(glassPath);
+  checkUntracedGlassHighlight(glassPath);
+  checkUntracedMirror(mirrorPath, gman::pluginFileName("shinymetal"));
+  checkHitWithoutTracer(mirrorPath, glassPath);
 
   return checkSummary("mirror and glass: Ci matches the hand-computed prediction, computeOi passes Os through, "
                       "and re-entrant shading through their own instances stays correct");

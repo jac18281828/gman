@@ -36,6 +36,7 @@
 #include "gmanshaderparams.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
+#include "gmanuntraced.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -56,6 +57,23 @@
  *
  * Each ray carries as its weight the factor on its colour, Os*kr and Os*kt,
  * with Os clamped as the composite clamps it.
+ *
+ * A surface shaded without rays (gman::untraced), as under the z-buffer,
+ * takes instead:
+ *
+ *   normal Nf = faceforward(normalize(N), I);
+ *   vector V = -normalize(I);
+ *   float F, T;
+ *   fresnel(I, Nf, 1/eta, F, T);
+ *   color highlight = (Ng . I < 0) ? specular(Nf, V, 0.01) : 0;
+ *   Oi = Os * (1 - Kt*(1 - F));
+ *   Ci = Os * Kr * (F*ambient() + highlight);
+ *
+ * What stands behind the glass shows through it, as opaque as the face is to
+ * a shadow ray, and the edge reflects the ambient light, which stands for the
+ * scene around it. Both faces take the ratio 1/eta, and the outside face
+ * alone has a highlight. For ambient light of at most 1, Ci without its
+ * highlight is at most Oi in every channel.
  *
  * The parameters and their defaults are those of BMRT's glass shader: eta
  * is the index of refraction, Kr scales the reflected ray and Kt the
@@ -84,6 +102,7 @@ namespace gmanshader {
 constexpr gman::Real kDefaultEta = 1.5f;
 constexpr gman::Real kMinEta = 0.01f;
 constexpr gman::Real kMaxEta = 100.0f;
+constexpr gman::Real kHighlightRoughness = 0.01f;
 
 class glass : public GMANSurfaceShader {
 public:
@@ -95,6 +114,9 @@ public:
   bool definesBSDF() const override { return true; }
 
 private:
+  gman::Real outsideReflectance(GMANSurfaceEnv const& se, GMANVector const& nf) const;
+  GMANColor untracedCi(GMANSurfaceEnv const& se, GMANVector const& nf, bool outside) const;
+
   gman::Real const indexOfRefraction;
   gman::Real const reflectScale;
   gman::Real const transmitScale;
@@ -111,6 +133,13 @@ gman::Real sanitizedEta(gman::Real eta) {
 
 gman::Real sanitizedScale(gman::Real scale) { return GMANClamp(scale, gman::Real{0}, gman::Real{1}); }
 
+// The unit shading normal, turned against the incident ray.
+GMANVector facedNormal(GMANSurfaceEnv const& se) {
+  auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
+  n = gman::normalized(n).value_or(n);
+  return se.faceforward(n, se.I, se.Ng);
+}
+
 } // namespace
 
 glass::glass(GMANParameterList const& parameters)
@@ -118,13 +147,30 @@ glass::glass(GMANParameterList const& parameters)
       reflectScale(sanitizedScale(getFloatParam(parameters, RI_KR, 1.0f))),
       transmitScale(sanitizedScale(getFloatParam(parameters, "Kt", 1.0f))) {}
 
-GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
-  auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
-  n = gman::normalized(n).value_or(n);
-  const auto nf = se.faceforward(n, se.I, se.Ng);
+// The Fresnel reflectance at se's angle to nf with index eta behind the face.
+gman::Real glass::outsideReflectance(GMANSurfaceEnv const& se, GMANVector const& nf) const {
+  auto kr = gman::Real{0};
+  auto kt = gman::Real{0};
+  se.fresnel(se.I, nf, gman::Real{1} / indexOfRefraction, kr, kt);
+  return kr;
+}
 
+GMANColor glass::untracedCi(GMANSurfaceEnv const& se, GMANVector const& nf, bool outside) const {
+  auto light = se.ambient() * outsideReflectance(se, nf);
+  if (outside) {
+    light = light + se.specular(nf, -se.I, kHighlightRoughness);
+  }
+  return se.Os * light * reflectScale;
+}
+
+GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
+  const auto nf = facedNormal(se);
   const auto ng = GMANVector(se.Ng.getX(), se.Ng.getY(), se.Ng.getZ());
-  const auto eta = (ng.dot(se.I) < (gman::Real)0.0) ? ((gman::Real)1.0 / indexOfRefraction) : indexOfRefraction;
+  const auto outside = ng.dot(se.I) < (gman::Real)0.0;
+  if (gman::untraced(se)) {
+    return untracedCi(se, nf, outside);
+  }
+  const auto eta = outside ? ((gman::Real)1.0 / indexOfRefraction) : indexOfRefraction;
 
   const auto rr = se.reflect(se.I, nf);
   const auto rt = se.refract(se.I, nf, eta);
@@ -146,7 +192,13 @@ GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
                    se.Os.getBlue() * combined.getBlue());
 }
 
-GMANColor glass::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
+GMANColor glass::computeOi(GMANSurfaceEnv const& se) const {
+  if (!gman::untraced(se)) {
+    return se.Os;
+  }
+  const auto passed = transmitScale * (gman::Real{1} - outsideReflectance(se, facedNormal(se)));
+  return se.Os * (gman::Real{1} - passed);
+}
 
 // One dielectric lobe of reflection weight Kr, transmission weight Kt and
 // index eta: glass reads no Cs, so the lobe carries no tint of its own. The

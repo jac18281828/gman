@@ -1704,3 +1704,9 @@ the wall. Registered in `tests/tracedepth_test.cpp`. Not third-party.
 Three clear glass panes, one behind another, before a wall of radiance 1, which pass 0.8 of it. The mean of the middle
 of the frame reads within 3% of that under the ray tracer and within 1% under the path tracer. Registered in
 `tests/tracedepth_test.cpp`. Not third-party.
+
+## zbuffer_glassmirror.rib
+
+A glass ball and a mirror ball before a matte wall, under an ambient light and a distant light from up and to the left.
+The z-buffer, which traces no rays, shows the wall through the glass under a highlight and lights the mirror as metal.
+Registered in `tests/zbufferglassmirror_test.cpp`. Not third-party.

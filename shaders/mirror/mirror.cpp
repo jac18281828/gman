@@ -33,6 +33,7 @@
 #include "gmanshaderparams.h"
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
+#include "gmanuntraced.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -51,8 +52,21 @@
  * A real reflection, through trace() (gmantrace.h), rather than
  * shinymetal's texture environment-map lookup. Kr reuses the existing
  * standard token.
+ *
+ * A surface shaded without rays (gman::untraced), as under the z-buffer,
+ * reflects no scene and reads as polished metal: shinymetal without a map,
+ * times Kr.
+ *
+ *   normal Nf = faceforward(normalize(N), I);
+ *   vector V = -normalize(I);
+ *   Oi = Os;
+ *   Ci = Os * Cs * Kr * (ambient() + specular(Nf, V, 0.1));
+ *
+ * Under no light it is black, as metal is.
  */
 namespace gmanshader {
+
+constexpr gman::Real kHighlightRoughness = 0.1f;
 
 class mirror : public GMANSurfaceShader {
 public:
@@ -71,6 +85,10 @@ GMANColor mirror::computeCi(GMANSurfaceEnv const& se) const {
   auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
   n = gman::normalized(n).value_or(n);
   const auto nf = se.faceforward(n, se.I, se.Ng);
+  if (gman::untraced(se)) {
+    const auto light = se.ambient() + se.specular(nf, -se.I, kHighlightRoughness);
+    return se.Os * se.Cs * light * kr;
+  }
   const auto r = se.reflect(se.I, nf);
   const auto traced = se.trace(r, gman::clampCoverage(se.Os) * se.Cs * kr);
 

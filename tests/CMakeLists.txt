@@ -3227,7 +3227,7 @@ set_tests_properties(dielectricfresnel PROPERTIES
 # runtime through LD_LIBRARY_PATH/DYLD_LIBRARY_PATH.
 add_executable(gman_mirrorglass mirrorglass_test.cpp)
 target_link_libraries(gman_mirrorglass PRIVATE gman)
-add_dependencies(gman_mirrorglass gman_mirror gman_glass)
+add_dependencies(gman_mirrorglass gman_mirror gman_glass gman_shinymetal)
 
 add_test(NAME mirrorglass COMMAND gman_mirrorglass)
 set_tests_properties(mirrorglass PROPERTIES
@@ -7100,6 +7100,23 @@ if(GMAN_BUILD_RAYTRACER)
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
+
+# The z-buffer shows what stands behind glass and lights a mirror. See
+# tests/zbufferglassmirror_test.cpp.
+add_executable(gman_zbufferglassmirror zbufferglassmirror_test.cpp)
+target_link_libraries(gman_zbufferglassmirror PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_zbufferglassmirror gman_zbuffer gman_glass gman_mirror gman_matte)
+
+set(GMAN_ZBUFFERGLASSMIRROR_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/zbufferglassmirror-run")
+file(MAKE_DIRECTORY "${GMAN_ZBUFFERGLASSMIRROR_WORKDIR}")
+
+add_test(NAME zbufferglassmirror
+  COMMAND gman_zbufferglassmirror $<TARGET_FILE:gman_cli>
+                                  "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+  WORKING_DIRECTORY "${GMAN_ZBUFFERGLASSMIRROR_WORKDIR}")
+set_tests_properties(zbufferglassmirror PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
