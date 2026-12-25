@@ -45,7 +45,7 @@ public:
 
 private:
   static GMANColor answer(std::string const& mode, GMANColor const& finite) {
-    RtFloat value;
+    auto value = RtFloat{};
     if (mode == "nan") {
       value = std::numeric_limits<RtFloat>::quiet_NaN();
     } else if (mode == "inf") {

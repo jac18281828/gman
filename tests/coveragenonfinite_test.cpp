@@ -50,18 +50,18 @@ struct Pixel {
 };
 
 Pixel centrePixel(std::string const& path) {
-  Pixel pixel;
-  TIFF* const tif = TIFFOpen(path.c_str(), "r");
+  auto pixel = Pixel{};
+  auto* const tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
     return pixel;
   }
-  std::uint32_t width = 0;
-  std::uint32_t height = 0;
+  auto width = std::uint32_t{0};
+  auto height = std::uint32_t{0};
   TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width);
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
-  std::vector<std::uint32_t> raster(static_cast<std::size_t>(width) * height);
+  auto raster = std::vector<std::uint32_t>(static_cast<std::size_t>(width) * height);
   if (TIFFReadRGBAImageOriented(tif, width, height, raster.data(), ORIENTATION_TOPLEFT, 0)) {
-    std::uint32_t const value = raster[static_cast<std::size_t>(height / 2) * width + width / 2];
+    const auto value = raster[static_cast<std::size_t>(height / 2) * width + width / 2];
     pixel.ok = true;
     pixel.red = static_cast<int>(TIFFGetR(value));
     pixel.green = static_cast<int>(TIFFGetG(value));
@@ -73,9 +73,9 @@ Pixel centrePixel(std::string const& path) {
 }
 
 Pixel render(std::string const& gman, std::string const& renderer, std::string const& ci, std::string const& oi) {
-  std::string const stem = "coverage_" + renderer + "_" + ci + "_" + oi;
-  std::string const tif = stem + ".tif";
-  std::string const rib = stem + ".rib";
+  const auto stem = "coverage_" + renderer + "_" + ci + "_" + oi;
+  const auto tif = stem + ".tif";
+  const auto rib = stem + ".rib";
   std::ofstream(rib) << "Display \"" << tif << "\" \"file\" \"rgba\"\n"
                      << "Format 40 40 1\n"
                      << "Projection \"perspective\" \"fov\" [30]\n"
@@ -86,27 +86,27 @@ Pixel render(std::string const& gman, std::string const& renderer, std::string c
                      << "\"]\n"
                      << "Sphere 1 -1 1 360\n"
                      << "WorldEnd\n";
-  GMANRunResult const result = runGman(gman, {"-r", renderer, rib});
+  const auto result = runGman(gman, {"-r", renderer, rib});
   check(result.exitStatus == 0, renderer + " renders ci " + ci + " oi " + oi);
   return centrePixel(tif);
 }
 
 void testOpacity(std::string const& gman, std::string const& renderer, std::string const& oi, int expectedAlpha) {
-  Pixel const pixel = render(gman, renderer, "finite", oi);
+  const auto pixel = render(gman, renderer, "finite", oi);
   check(pixel.ok && pixel.alpha == expectedAlpha, renderer + ": Oi " + oi + " reads as alpha " +
                                                       std::to_string(expectedAlpha) + ", got " +
                                                       std::to_string(pixel.alpha));
 }
 
 void testRedSurvivesNonFiniteOpacity(std::string const& gman, std::string const& renderer, std::string const& oi) {
-  Pixel const pixel = render(gman, renderer, "finite", oi);
+  const auto pixel = render(gman, renderer, "finite", oi);
   check(pixel.ok && pixel.red > 200 && pixel.green < 50 && pixel.blue < 50,
         renderer + ": a finite red Ci under Oi " + oi + " stays red, got (" + std::to_string(pixel.red) + ", " +
             std::to_string(pixel.green) + ", " + std::to_string(pixel.blue) + ")");
 }
 
 void testNonFiniteColourShadesBlack(std::string const& gman, std::string const& renderer, std::string const& ci) {
-  Pixel const pixel = render(gman, renderer, ci, "finite");
+  const auto pixel = render(gman, renderer, ci, "finite");
   check(pixel.ok && pixel.red == 0 && pixel.green == 0 && pixel.blue == 0 && pixel.alpha == 255,
         renderer + ": Ci " + ci + " shades an opaque black pixel, got (" + std::to_string(pixel.red) + ", " +
             std::to_string(pixel.green) + ", " + std::to_string(pixel.blue) + ", " + std::to_string(pixel.alpha) + ")");
@@ -119,9 +119,9 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <renderer>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const renderer = argv[2];
-  bool const tracesColour = renderer != "gmanpathtracer";
+  const auto gman = std::string(argv[1]);
+  const auto renderer = std::string(argv[2]);
+  const auto tracesColour = renderer != "gmanpathtracer";
 
   testOpacity(gman, renderer, "finite", 255);
   testOpacity(gman, renderer, "nan", 255);
