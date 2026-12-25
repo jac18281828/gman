@@ -68,7 +68,7 @@ inline constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 inline constexpr std::uint32_t kDefaultGatherSamples = 4;
 
 // The share of a pixel below which, in every channel, a ray through glass or
-// off a mirror is not traced.
+// off a mirror is not traced, when no Option names one.
 inline constexpr Real kDefaultWeightCutoff = 0.005f;
 
 // The counts per shading point that the options of the ray tracer set: area,
@@ -85,6 +85,12 @@ struct LightSamples {
 // for either an empty array or a type other than integer, logs one warning and
 // keeps the default.
 LightSamples lightSamples(GMANOptions const& options);
+
+// Option "raytracer" "float cutoff" of options, the share of a pixel below which
+// a ray through glass or off a mirror is not traced. It is above 0 and at most
+// 1: another value, another type or an empty array logs one warning and gives
+// the default.
+Real weightCutoff(GMANOptions const& options);
 
 // Whether some primitive of world passes light diffusely: the BSDF of its
 // appearance, at one point and under a white Cs, has a tauD() that is not
@@ -196,8 +202,9 @@ private:
  * hits of a composite layer also take the transmission left in front of the
  * layer, so that partly opaque layers do not each trace at full weight.
  * trace() returns background, without casting a ray or using bvh, when the
- * product is below gman::kDefaultWeightCutoff in every channel and when depth
- * is past kMaxTraceDepth. At kMaxTraceDepth the ray goes straight on,
+ * product is below the tracer's cutoff in every channel and when depth is past
+ * kMaxTraceDepth. A tracer hands its cutoff to the tracers of the hits it
+ * shades. At kMaxTraceDepth the ray goes straight on,
  * unshaded and unattenuated, through each surface whose BSDF has a
  * shadowTransmittance that is not black along it, and composites the first
  * other surface. It returns background when no other surface follows or after
@@ -257,9 +264,10 @@ public:
 
   GMANRayTracer(GMANRayBVH const& bvh, GMANRayOccluder const& occluder, GMANMatrix4 const& cameraToWorld,
                 GMANColor const& background, int depth, gman::IndirectPass const* indirectPass = nullptr,
-                GMANAreaLightSample* areaSample = nullptr, GMANColor const& weight = gman::kWhite)
+                GMANAreaLightSample* areaSample = nullptr, gman::Real cutoff = gman::kDefaultWeightCutoff,
+                GMANColor const& weight = gman::kWhite)
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
-        indirectPass(indirectPass), areaSample(areaSample), pathWeight(weight) {}
+        indirectPass(indirectPass), areaSample(areaSample), cutoff(cutoff), pathWeight(weight) {}
 
   GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, gman::Real surfaceMagnitude,
                   GMANColor const& weight) const override;
@@ -285,7 +293,7 @@ public:
 private:
   // This tracer at atDepth, its hits reaching the camera ray with reached.
   GMANRayTracer derived(int atDepth, GMANColor const& reached) const {
-    return GMANRayTracer(bvh, occluder, cameraToWorld, background, atDepth, indirectPass, areaSample, reached);
+    return GMANRayTracer(bvh, occluder, cameraToWorld, background, atDepth, indirectPass, areaSample, cutoff, reached);
   }
 
   // Moves ray, hit and primitive, the nearest hit of ray, on past each surface
@@ -391,6 +399,10 @@ private:
   // The tracer does not free it, and the caller keeps it alive.
   GMANAreaLightSample* areaSample;
 
+  // A ray whose weight to the camera ray is below this in every channel is not
+  // cast.
+  gman::Real cutoff;
+
   // The weight this tracer's hits have reached the camera ray with.
   GMANColor pathWeight;
 };
@@ -445,11 +457,11 @@ private:
   // through. The sample writes only its slot of sampleBuffer, so rows shaded
   // on different workers have no state in common. areaSample holds the draws of
   // this sample on the area emitters of the render, which every shading point
-  // the sample reaches draws from.
+  // the sample reaches draws from. cutoff is that of the sample's tracers.
   void shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                    gman::Real rasterX, gman::Real rasterY, int sampleX, int sampleY,
                    gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
-                   GMANAreaLightSample& areaSample) const;
+                   GMANAreaLightSample& areaSample, gman::Real cutoff) const;
 
   // Shades every sample of pixel row py, in raster order, through
   // shadingOccluder: one gman::parallelFor body. Writes only the sample rows
@@ -458,7 +470,7 @@ private:
   void shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                 GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, int py,
                 gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
-                GMANAreaLights const& areaLights) const;
+                GMANAreaLights const& areaLights, gman::Real cutoff) const;
 
 public:
   GMANRaytraceRenderer(); // default constructor
@@ -502,6 +514,11 @@ public:
    * illuminance loop of its shader, and the direct light of the radiosity pass
    * uses the same count. A value below 1 or one that is not an integer
    * logs one warning and sets both counts to their defaults.
+   *
+   * Option "raytracer" "float cutoff" sets the smallest share of a pixel, in
+   * every channel, for which a ray through glass or off a mirror is traced,
+   * 0.005 by default. A value that is not above 0 and at most 1, or is not a
+   * float, logs one warning and sets the default.
    */
   virtual void render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                       const GMANOptions& options, const GMANAttributes& attributes);

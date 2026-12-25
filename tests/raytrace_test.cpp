@@ -23,9 +23,10 @@
  * single hit's shading matches gman::shade called directly; the self-shadow
  * offset applies to a traced ray exactly as it does to a shadow ray
  * (tests/rayoccluder_test.cpp's own model); and a chain of rays ends by its
- * weight below gman::kDefaultWeightCutoff in every channel, which counts the
- * transmission in front of a composite layer, or by its length, going
- * straight on through glass at kMaxTraceDepth. Checks 9 to 13 pin the composite of
+ * weight below the cutoff in every channel, which counts the transmission in
+ * front of a composite layer, or by its length, going straight on through
+ * glass at kMaxTraceDepth. gman::weightCutoff reads the cutoff from the
+ * options. Checks 9 to 13 pin the composite of
  * partly opaque layers along a traced ray: each layer adds its colour through
  * the transmission left, the background shows through what remains, a
  * per-channel opacity passes each channel by its own, the composite stops at
@@ -38,12 +39,14 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "check.h"
 #include "gmanbsdf.h"
 #include "gmanindirectpass.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmath.h"
+#include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -514,7 +517,8 @@ struct MirrorChain {
   GMANColor colour;
 };
 
-MirrorChain traceMirrorSphere(RtFloat factor, int depth, GMANColor const& background) {
+MirrorChain traceMirrorSphere(RtFloat factor, int depth, GMANColor const& background,
+                              gman::Real cutoff = gman::kDefaultWeightCutoff) {
   const auto radius = 5.0f;
   auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(radius, 0.0f, 0.0f, 0.0f);
@@ -530,7 +534,7 @@ MirrorChain traceMirrorSphere(RtFloat factor, int depth, GMANColor const& backgr
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
-  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth, nullptr, nullptr, cutoff);
 
   auto r0 = GMANVector(0.6f, 0.3f, 0.75f);
   r0 = gman::normalized(r0).value_or(r0);
@@ -553,6 +557,36 @@ void checkChainEndsByDepthAndWeight() {
   check(quarter.runs == 4, "check 5: computeCi runs 4 times at a factor of 0.25, got " + std::to_string(quarter.runs));
   const auto none = traceMirrorSphere(0.0f, 0, background);
   check(none.runs == 1, "check 5: computeCi runs once at a factor of 0, got " + std::to_string(none.runs));
+}
+
+// The cutoff of options whose cutoff option holds value.
+gman::Real cutoffOfOption(GMANOptions::NamedOptionValue value) {
+  auto options = GMANOptions();
+  options.setNamedOption("raytracer", "cutoff", std::move(value));
+  return gman::weightCutoff(options);
+}
+
+// Check 5f: the option gives a cutoff above 0 and at most 1 as it is, and the
+// default for anything else; a tracer's cutoff reaches the tracers of the hits
+// it shades.
+void checkCutoffOption() {
+  using Reals = std::vector<gman::Real>;
+  check(gman::weightCutoff(GMANOptions()) == 0.005f, "check 5f: an absent cutoff is 0.005");
+  check(cutoffOfOption(Reals{0.001f}) == 0.001f, "check 5f: a cutoff of 0.001 is taken");
+  check(cutoffOfOption(Reals{1.0f}) == 1.0f, "check 5f: a cutoff of 1 is taken");
+  for (const auto refused : {0.0f, -0.1f, 1.5f}) {
+    check(cutoffOfOption(Reals{refused}) == 0.005f, "check 5f: a cutoff of " + std::to_string(refused) + " is 0.005");
+  }
+  check(cutoffOfOption(std::vector<int>{1}) == 0.005f, "check 5f: an integer cutoff is 0.005");
+  check(cutoffOfOption(Reals{}) == 0.005f, "check 5f: an empty cutoff is 0.005");
+
+  const auto background = GMANColor(1.0f, 1.0f, 0.0f);
+  const auto half = traceMirrorSphere(0.5f, 0, background, 0.001f);
+  check(half.runs == 10,
+        "check 5f: at 0.001 computeCi runs 10 times at a factor of 0.5, got " + std::to_string(half.runs));
+  const auto quarter = traceMirrorSphere(0.25f, 0, background, 0.001f);
+  check(quarter.runs == 5,
+        "check 5f: at 0.001 computeCi runs 5 times at a factor of 0.25, got " + std::to_string(quarter.runs));
 }
 
 // Check 5b: a weight below the cutoff in two channels and not in the third
@@ -1004,6 +1038,7 @@ int main() {
   checkTransmissionWeighsTheRay();
   checkRayAtTheDepthLimitPassesGlass();
   checkMirrorAtTheDepthLimit();
+  checkCutoffOption();
   checkNestedOccluderShadowsBlocker();
   checkLargeSphereRendererPathAppliesMagnitude();
   checkIndirectPassReachesPrimaryHit();

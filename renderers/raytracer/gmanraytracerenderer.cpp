@@ -268,7 +268,6 @@ bool GMANRayTracer::passTransmitters(GMANRay& ray, GMANHit& hit, GMANRayPrimitiv
 GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
                                gman::Real surfaceMagnitude, GMANColor const& weight) const {
   const auto reached = pathWeight * weight;
-  const auto cutoff = gman::kDefaultWeightCutoff;
   // GMANColor's operator< holds only when every channel is below.
   if (reached < GMANColor(cutoff, cutoff, cutoff) || depth > kMaxTraceDepth) {
     return background;
@@ -570,7 +569,8 @@ GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray
 void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                        GMANColor const& background, gman::Real rasterX, gman::Real rasterY, int sampleX,
                                        int sampleY, gman::IndirectPass const* indirectPass,
-                                       GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample) const {
+                                       GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample,
+                                       gman::Real cutoff) const {
   const auto ray = viewingSys->cameraRay(rasterX, rasterY);
   const auto hit = nearestHit(ray);
   if (hit.primitive == nullptr) {
@@ -587,7 +587,8 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   // a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()), passing
   // indirectPass and areaSample on so a reflected or refracted hit has
   // indirect light too and draws on the area emitters of the same sample.
-  const auto tracer = GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, &areaSample);
+  const auto tracer =
+      GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, &areaSample, cutoff);
 
   const auto composited = tracer.compositeLayers(ray, hit.hit, *hit.primitive);
   auto accumulated = composited.colour;
@@ -600,7 +601,8 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
 void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                     GMANColor const& background, GMANOptions::RasterInfo const& raster, int width,
                                     int xsamples, int ysamples, int py, gman::IndirectPass const* indirectPass,
-                                    GMANRayOccluder const& shadingOccluder, GMANAreaLights const& areaLights) const {
+                                    GMANRayOccluder const& shadingOccluder, GMANAreaLights const& areaLights,
+                                    gman::Real cutoff) const {
   for (auto px = 0; px < width; px++) {
     for (auto subY = 0; subY < ysamples; subY++) {
       for (auto subX = 0; subX < xsamples; subX++) {
@@ -616,7 +618,7 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
         auto areaSample =
             GMANAreaLightSample(areaLights, raster.rxmin * xsamples + sampleX, raster.rymin * ysamples + sampleY);
         shadeSample(viewingSys, cameraToWorld, background, rasterX, rasterY, sampleX, sampleY, indirectPass,
-                    shadingOccluder, areaSample);
+                    shadingOccluder, areaSample, cutoff);
       }
     }
   }
@@ -647,6 +649,19 @@ std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named,
     return std::nullopt;
   }
   return static_cast<std::uint32_t>(integers->front());
+}
+
+// The first real of named, when it holds one above 0 and at most 1.
+std::optional<gman::Real> cutoffIn(GMANOptions::NamedOptionValue const& named) {
+  auto const* const reals = std::get_if<std::vector<gman::Real>>(&named);
+  if (reals == nullptr || reals->empty()) {
+    return std::nullopt;
+  }
+  const auto cutoff = reals->front();
+  if (!(cutoff > gman::Real{0} && cutoff <= gman::Real{1})) {
+    return std::nullopt;
+  }
+  return cutoff;
 }
 
 // Logs one warning when options holds the unsupported option that the warning
@@ -699,6 +714,20 @@ LightSamples lightSamples(GMANOptions const& options) {
   samples.area = *count;
   samples.dome = *count;
   return samples;
+}
+
+Real weightCutoff(GMANOptions const& options) {
+  auto const* const named = options.getNamedOption("raytracer", "cutoff");
+  if (named == nullptr) {
+    return kDefaultWeightCutoff;
+  }
+  const auto cutoff = cutoffIn(*named);
+  if (!cutoff) {
+    warning("gmanraytracer: Option \"raytracer\" \"cutoff\" must be a float above 0 and at most 1; using {}.",
+            kDefaultWeightCutoff);
+    return kDefaultWeightCutoff;
+  }
+  return *cutoff;
 }
 
 bool holdsDiffuseTransmitter(GMANWorld const& world, GMANMatrix4 const& cameraToWorld) {
@@ -755,6 +784,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // Gathered once per render() call from the same world bvh was built from,
   // so the emitters name primitives the tree holds.
   const auto samples = gman::lightSamples(options);
+  const auto cutoff = gman::weightCutoff(options);
   auto areaLights = areaLightsOf(world, samples.area);
   areaLights.gatherSamples = samples.gather;
   areaLights.diffuseTransmitters =
@@ -796,7 +826,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   auto const shadeRowAt = [&](int row, int worker) {
     rowWorker[static_cast<std::size_t>(row)] = worker;
     shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, indirectPass,
-             shadingOccluder, areaLights);
+             shadingOccluder, areaLights, cutoff);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanraytracer", "rows", height);
