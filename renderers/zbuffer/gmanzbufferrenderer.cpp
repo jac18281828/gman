@@ -252,16 +252,8 @@ struct EdgeInfo {
 int firstSampleAt(gman::Real position) { return static_cast<int>(std::ceil(position - gman::sampleCentre(0, 0, 1))); }
 
 // The value that lies the fraction along of the way from start to end.
-gman::Real between(gman::Real start, gman::Real end, gman::Real along) { return start + (end - start) * along; }
-
-// Color and alpha are unbounded, so each channel is computed in WideReal, where the difference of two finite channels
-// is finite.
-template <GMANColorValue Value> Value between(Value const& start, Value const& end, gman::Real along) {
-  const auto channel = [along](gman::WideReal from, gman::WideReal to) {
-    return static_cast<gman::Real>(from + (to - from) * along);
-  };
-  return Value(channel(start.getRed(), end.getRed()), channel(start.getGreen(), end.getGreen()),
-               channel(start.getBlue(), end.getBlue()));
+template <class Value> Value between(Value const& start, Value const& end, gman::Real along) {
+  return start + (end - start) * along;
 }
 
 // x, depth, color and alpha the fraction along of the way from start to end.

@@ -2172,7 +2172,7 @@ set_tests_properties(degenerateaxis PROPERTIES
   LABELS unit)
 
 # Test-only surface shader answering a NaN or infinite Ci or Oi on request
-# ("string ci", "string oi"), or an opacity of +-3e38 at its vertices.
+# ("string ci", "string oi").
 gman_add_plugin(gman_nonfinitesurface nonfinitesurface_test_plugin.cpp)
 set_target_properties(gman_nonfinitesurface PROPERTIES OUTPUT_NAME "nonfinitesurface")
 
