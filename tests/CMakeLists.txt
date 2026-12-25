@@ -5393,11 +5393,21 @@ set_tests_properties(pathtracerselfexclusion PROPERTIES
   LABELS integration)
 
 # An area light seen through a glass pane counts once: next-event
-# estimation's own shadow ray already carries it through the dielectric's
-# shadowTransmittance, so a refracting BSDF-sampled bounce that lands on
-# the same light must not add it again. See
+# estimation's shadow ray and the straight walk of the BSDF draw carry it
+# through the dielectric's shadowTransmittance, and a refracting
+# BSDF-sampled bounce that lands on the same light is suppressed. See
 # tests/pathtracerglasscount_test.cpp.
-# The straight walk of a BSDF draw against gman::shadowWalk. See\n# tests/pathtracerstraightwalk_test.cpp.
+add_executable(gman_pathtracerglasscount pathtracerglasscount_test.cpp)
+target_link_libraries(gman_pathtracerglasscount PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+add_dependencies(gman_pathtracerglasscount gman_matte gman_glass)
+
+add_test(NAME pathtracerglasscount COMMAND gman_pathtracerglasscount)
+set_tests_properties(pathtracerglasscount PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# The straight walk of a BSDF draw against gman::shadowWalk. See
+# tests/pathtracerstraightwalk_test.cpp.
 add_executable(gman_pathtracerstraightwalk pathtracerstraightwalk_test.cpp)
 target_link_libraries(gman_pathtracerstraightwalk PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 
@@ -5406,7 +5416,8 @@ set_tests_properties(pathtracerstraightwalk PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
-# An index-matched pane changes neither mean nor noise. See\n# tests/pathtracerinvisiblepane_test.cpp.
+# An index-matched pane keeps the mean and the noise of the floor behind it. See
+# tests/pathtracerinvisiblepane_test.cpp.
 add_executable(gman_pathtracerinvisiblepane pathtracerinvisiblepane_test.cpp)
 target_link_libraries(gman_pathtracerinvisiblepane PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 
@@ -5421,15 +5432,6 @@ target_link_libraries(gman_pathtracerglassmean PRIVATE gman gman_internal_header
 
 add_test(NAME pathtracerglassmean COMMAND gman_pathtracerglassmean)
 set_tests_properties(pathtracerglassmean PROPERTIES
-  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-  LABELS integration)
-
-add_executable(gman_pathtracerglasscount pathtracerglasscount_test.cpp)
-target_link_libraries(gman_pathtracerglasscount PRIVATE gman gman_internal_headers gman_pathtracer_objects)
-add_dependencies(gman_pathtracerglasscount gman_matte gman_glass)
-
-add_test(NAME pathtracerglasscount COMMAND gman_pathtracerglasscount)
-set_tests_properties(pathtracerglasscount PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

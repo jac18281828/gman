@@ -123,5 +123,5 @@ int main() {
     }
   }
 
-  return checkSummary("an index-matched pane changes neither the mean nor the noise of the floor behind it");
+  return checkSummary("an index-matched pane keeps the mean and the noise of the floor behind it");
 }

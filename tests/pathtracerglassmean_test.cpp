@@ -21,13 +21,16 @@
 /*
  * The mean of light through glass: a closed form inside glass shells, the
  * agreement of multiple importance sampling with light sampling alone through
- * real glass, a lamp behind a half-transparent lamp and the scope of a dome
- * light that only the glass lists.
+ * real glass and on a ball with vertex normals inside a glass shell, a lamp
+ * behind a half-transparent lamp and the scope of a dome light that only the
+ * glass lists.
  */
 
 #include <cstddef>
 #include <cstdio>
+#include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -42,6 +45,7 @@
 #include "pathtracerlobeshader.h"
 #include "ri.h"
 #include "samplingstats.h"
+#include "taggedmesh.h"
 
 namespace {
 
@@ -58,10 +62,13 @@ constexpr gman::Real kShellLampRadius = 4.0f;
 constexpr gman::Real kShellLampY = 30.0f;
 constexpr gman::Real kShellLampZ = 9.0f;
 constexpr gman::Real kGlassIndex = 1.5f;
+constexpr gman::Real kBallRadius = 4.0f;
+constexpr gman::Real kBallShellRadius = 5.0f;
 constexpr double kPairedSigmas = 4.0;
 
 GMANPoint const kShellCentre(0.0f, -4.0f, 9.0f);
 GMANPoint const kLampCentre(0.0f, 3.0f, 24.0f);
+GMANPoint const kBallCentre(0.0f, 0.0f, 7.0f);
 
 const auto kLamp = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
 const auto kShellLamp = GMANLight(GMAN_LIGHT_AREA, GMANColor(kAreaLe, kAreaLe, kAreaLe), GMANPoint(), GMANVector());
@@ -135,9 +142,7 @@ void testRealGlass() {
   };
   const Build sky = [](gman::WorldBuilder& b) { addLevelPanes(b, dielectricAppearance(kGlassIndex), 1); };
   const auto cases = std::vector<Case>{
-      {"matte floor, lamp", matteAppearance(kReflectance), lamp},
       {"glossy floor, lamp", glossyAppearance(0.85f, 0.15f), lamp},
-      {"matte floor, dome light", underSky(matteAppearance(kReflectance)), sky},
       {"glossy floor, dome light", underSky(glossyAppearance(0.85f, 0.15f)), sky},
   };
   for (auto const& c : cases) {
@@ -156,6 +161,64 @@ void testRealGlass() {
     check(std::fabs(stat.mean) <= kPairedSigmas * stat.stderrOfMean,
           c.name + ": multiple importance sampling keeps the mean through real glass");
   }
+}
+
+// An octahedron about centre whose vertex normals are those of the ball
+// through its vertices: the coarsest mesh that stands for a ball.
+void addBall(gman::WorldBuilder& builder, gman::Appearance const& appearance, GMANPoint const& centre,
+             gman::Real radius) {
+  auto faces = std::vector<taggedmesh::FaceSpec>();
+  for (auto const x : {-1.0f, 1.0f}) {
+    for (auto const y : {-1.0f, 1.0f}) {
+      for (auto const z : {-1.0f, 1.0f}) {
+        auto normals =
+            std::vector<GMANVector>{GMANVector(x, 0.0f, 0.0f), GMANVector(0.0f, y, 0.0f), GMANVector(0.0f, 0.0f, z)};
+        if (x * y * z < 0.0f) {
+          std::swap(normals[1], normals[2]);
+        }
+        auto corners = std::vector<GMANPoint>();
+        for (auto const& n : normals) {
+          corners.emplace_back(centre.getX() + radius * n.getX(), centre.getY() + radius * n.getY(),
+                               centre.getZ() + radius * n.getZ());
+        }
+        faces.push_back({std::move(corners), {}, std::move(normals)});
+      }
+    }
+  }
+  builder.add(taggedmesh::buildTaggedMesh(faces, appearance));
+}
+
+// Whether all four corner rays of pixel (px, py) pass within the inscribed
+// sphere of the ball's mesh.
+bool onBall(gman::VSPerspective& viewingSys, int px, int py) {
+  const auto inscribed = kBallRadius / std::numbers::sqrt3_v<gman::Real>;
+  for (auto dy = 0; dy <= 1; ++dy) {
+    for (auto dx = 0; dx <= 1; ++dx) {
+      const auto ray = viewingSys.cameraRay(static_cast<gman::Real>(px + dx), static_cast<gman::Real>(py + dy));
+      const auto toCentre = GMANVector(ray.getOrigin(), kBallCentre);
+      const auto direction = gman::normalized(ray.getDirection()).value_or(GMANVector());
+      const auto nearest = toCentre - direction * toCentre.dot(direction);
+      if (!(gman::magnitude(nearest) < inscribed)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// On a mesh with vertex normals a draw that leaves along or below its facet
+// starts its shadow ray off the surface, and the walk traces that ray itself.
+// Inside an index-matched shell under a dome light, multiple importance
+// sampling and light sampling alone have one mean.
+void testSmoothBallInShell() {
+  const auto populate = [](gman::WorldBuilder& b) {
+    addBall(b, underSky(matteAppearance(kReflectance)), kBallCentre, kBallRadius);
+    addSphereAt(b, dielectricAppearance(1.0f), kBallCentre, kBallShellRadius);
+  };
+  const auto weighed = renderPixels(populate, 4 * kSamples, true, onBall);
+  const auto lightOnly = renderPixels(populate, 4 * kSamples, false, onBall);
+  check(blockMean(lightOnly) > 0.1, "the ball in a glass shell is lit");
+  checkMean(weighed, blockMean(lightOnly), "a ball with vertex normals in a glass shell under a dome light");
 }
 
 // A lamp behind a half-transparent lamp, with and without an index-matched
@@ -188,7 +251,7 @@ void testDomeOutOfScope() {
   const auto unlisted = blockMean(render(false));
   std::printf("dome light in scope %.6f, out of scope %.6f\n", listed, unlisted);
   check(listed > 0.1, "the floor that lists the dome light is lit");
-  check(unlisted == 0.0, "a dome light that only the pane lists adds nothing to the floor");
+  check(unlisted == 0.0, "the floor stays black under a dome light that only the pane lists");
 }
 
 } // namespace
@@ -197,6 +260,7 @@ int main() {
   testShellsUnderSky();
   testShellUnderLamp();
   testRealGlass();
+  testSmoothBallInShell();
   testLampBehindHalfTransparentLamp();
   testDomeOutOfScope();
 

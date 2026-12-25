@@ -35,7 +35,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -49,8 +48,6 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
-#include "gmanowned.h"
-#include "gmanparameterlist.h"
 #include "gmanpathtracerweights.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
@@ -59,15 +56,13 @@
 #include "gmanraypolygon.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
-#include "gmanraysphere.h"
 #include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
 #include "gmanstraightwalk.h"
-#include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanworld.h"
-#include "maketransform.h"
+#include "pathtracerglassscene.h"
 #include "pathtracerlobeshader.h"
 #include "ri.h"
 #include "taggedmesh.h"
@@ -99,32 +94,10 @@ const auto kOtherSky = GMANLight(GMAN_LIGHT_DOME, GMANColor(kOtherSkyRadiance, k
 GMANPoint const kReceiverPoint(0.0f, 0.0f, 0.0f);
 GMANPoint const kLampCentre(0.0f, 10.0f, 0.0f);
 
-std::unique_ptr<GMANRayPolygon> quad(std::vector<GMANPoint> const& loop, gman::Appearance const& appearance) {
-  auto polygon = std::make_unique<GMANRayPolygon>(loop, GMANParameterList());
-  polygon->setAppearance(appearance);
-  return polygon;
-}
-
 // A square of half extent half in the plane y, about (x, z).
 std::vector<GMANPoint> level(gman::Real y, gman::Real half = 5.0f, gman::Real x = 0.0f) {
   return {GMANPoint(x - half, y, -half), GMANPoint(x - half, y, half), GMANPoint(x + half, y, half),
           GMANPoint(x + half, y, -half)};
-}
-
-void addSphere(gman::WorldBuilder& builder, GMANPoint const& centre, gman::Real radius,
-               gman::Appearance const& appearance) {
-  auto place = GMANMatrix4();
-  place = place * gman::trans<gman::Real>(centre.getX(), centre.getY(), centre.getZ());
-  auto sphere = gman::make<GMANRaySphere>(radius, -radius, radius, 360.0f, GMANParameterList(), makeTransform(place));
-  sphere->setAppearance(appearance);
-  builder.add(std::move(sphere));
-}
-
-gman::Appearance lampAppearance(gman::Real os = 1.0f) {
-  auto appearance = gman::Appearance();
-  appearance.areaLight = &kLamp;
-  appearance.Os = GMANColor(os, os, os);
-  return appearance;
 }
 
 using Blockers = std::function<void(gman::WorldBuilder&)>;
@@ -152,28 +125,21 @@ struct Scene {
 
     auto receiverAppearance = matteAppearance(0.5f);
     receiverAppearance.lights = {&kSky};
-    auto owned = quad(level(-30.0f, 0.1f), receiverAppearance);
-    receiver = owned.get();
-    builder.add(std::move(owned));
+    receiver = addSquare(builder, receiverAppearance, level(-30.0f, 0.1f));
 
     auto elsewhere = matteAppearance(0.5f);
     elsewhere.lights = {&kOtherSky};
-    builder.add(quad(level(-50.0f, 0.1f, 80.0f), elsewhere));
+    addSquare(builder, elsewhere, level(-50.0f, 0.1f, 80.0f));
 
-    addSphere(builder, GMANPoint(40.0f, 5.0f, 0.0f), 1.0f, lampAppearance());
+    addSphereAt(builder, emitting(kLamp), GMANPoint(40.0f, 5.0f, 0.0f), 1.0f);
 
     GMANRayPrimitive const* lampShape = nullptr;
     if (kind == Lamp::sphere) {
-      auto place = GMANMatrix4();
-      place = place * gman::trans<gman::Real>(kLampCentre.getX(), kLampCentre.getY(), kLampCentre.getZ());
-      auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), makeTransform(place));
-      sphere->setAppearance(lampAppearance());
-      lampShape = sphere.get();
-      builder.add(std::move(sphere));
+      lampShape = addSphereAt(builder, emitting(kLamp), kLampCentre, 1.0f);
     }
     if (kind == Lamp::facingAway) {
       auto mesh =
-          taggedmesh::buildTaggedMesh({taggedmesh::solidFace(level(kLampCentre.getY(), 1.0f))}, lampAppearance());
+          taggedmesh::buildTaggedMesh({taggedmesh::solidFace(level(kLampCentre.getY(), 1.0f))}, emitting(kLamp));
       lampShape = mesh.get();
       builder.add(std::move(mesh));
     }
@@ -313,16 +279,18 @@ struct Tally {
   bool terms = true;
 };
 
-void report(std::string const& name, Reach reach, Tally const& tally) {
+void report(std::string const& name, Reach reach, Tally const& tally, bool checksTerm) {
   check(tally.drawn >= kDraws / 2, name + ": the lamp is drawn");
   if (reach == Reach::whole) {
     check(tally.reached == tally.drawn, name + ": every draw reaches the lamp");
   } else {
-    check(tally.reached == 0, name + ": no draw reaches the lamp");
+    check(tally.reached == 0, name + ": the lamp is blocked on every draw");
   }
   check(tally.walks, name + ": the walk's v and p are the shadow walk's");
-  check(tally.traced, name + ": a first hit the caller traced changes nothing");
-  check(tally.terms, name + ": the walk's light completes the light sample's weight");
+  check(tally.traced, name + ": the walk is the same when the caller traces its first hit");
+  if (checksTerm) {
+    check(tally.terms, name + ": the walk's light completes the light sample's weight");
+  }
 }
 
 // Draws toward the lamp of scene as next-event estimation does from point, and
@@ -348,7 +316,7 @@ void compareToLamp(std::string const& name, Scene const& scene, gman::SurfacePoi
       tally.terms = tally.terms && gap(term(scene, point, es.wi), expected) <= kTolerance * kLampRadiance;
     }
   }
-  report(name, reach, tally);
+  report(name, reach, tally, checksTerm);
 }
 
 std::optional<std::size_t> skyIndex(Scene const& scene) {
@@ -386,7 +354,7 @@ void compareEscape(std::string const& name, Scene const& scene, gman::SurfacePoi
 
 void addPanes(gman::WorldBuilder& builder, int count, gman::Real os = 1.0f) {
   for (auto i = 0; i < count; ++i) {
-    builder.add(quad(level(1.0f + 0.45f * static_cast<gman::Real>(i)), dielectricAppearance(kIndex, 1.0f, os)));
+    addSquare(builder, dielectricAppearance(kIndex, 1.0f, os), level(1.0f + 0.45f * static_cast<gman::Real>(i)));
   }
 }
 
@@ -398,20 +366,21 @@ struct Case {
 
 void testBlockers() {
   const auto cases = std::vector<Case>{
-      {"no blocker", [](gman::WorldBuilder&) {}, Reach::whole},
+      {"a clear path", [](gman::WorldBuilder&) {}, Reach::whole},
       {"one pane", [](gman::WorldBuilder& b) { addPanes(b, 1); }, Reach::whole},
       {"two panes", [](gman::WorldBuilder& b) { addPanes(b, 2); }, Reach::whole},
       {"a pane of Os 0.5", [](gman::WorldBuilder& b) { addPanes(b, 1, 0.5f); }, Reach::whole},
       {"a curved glass sphere",
-       [](gman::WorldBuilder& b) { addSphere(b, GMANPoint(0.0f, 5.0f, 0.0f), 1.5f, dielectricAppearance(kIndex)); },
+       [](gman::WorldBuilder& b) { addSphereAt(b, dielectricAppearance(kIndex), GMANPoint(0.0f, 5.0f, 0.0f), 1.5f); },
        Reach::whole},
-      {"an opaque plate", [](gman::WorldBuilder& b) { b.add(quad(level(3.0f), matteAppearance(0.5f))); },
+      {"an opaque plate", [](gman::WorldBuilder& b) { addSquare(b, matteAppearance(0.5f), level(3.0f)); },
        Reach::blocked},
       {"a translucent sheet",
        [](gman::WorldBuilder& b) {
-         b.add(quad(level(3.0f), lobeAppearance([](gman::BSDFBuilder& builder) {
-                      builder.addDiffuseTransmission(GMANColor(0.5f, 0.5f, 0.5f));
-                    })));
+         addSquare(b, lobeAppearance([](gman::BSDFBuilder& builder) {
+                     builder.addDiffuseTransmission(GMANColor(0.5f, 0.5f, 0.5f));
+                   }),
+                   level(3.0f));
        },
        Reach::blocked},
       {"as many panes as the walks cross", [](gman::WorldBuilder& b) { addPanes(b, gman::kMaxCompositeLayers); },
@@ -430,7 +399,7 @@ void testBlockers() {
 void testLampBehindHalfTransparentLamp() {
   const auto scene = Scene(Lamp::sphere, [](gman::WorldBuilder& b) {
     addPanes(b, 1);
-    addSphere(b, GMANPoint(0.0f, 6.0f, 0.0f), 1.5f, lampAppearance(0.5f));
+    addSphereAt(b, emitting(kLamp, 0.5f), GMANPoint(0.0f, 6.0f, 0.0f), 1.5f);
   });
   compareToLamp("a lamp behind a half-transparent lamp", scene, flatReceiver(scene), Reach::whole, false);
 }
@@ -445,8 +414,9 @@ void testLampFacingAway() {
   const auto past = GMANRay(GMANPoint(0.3f * 0.5f, 5.0f, 0.2f * 0.5f), wi);
   check(scene.bvh.nearestHit(past, hit, primitive) && primitive->getAppearance().areaLight == &kLamp,
         "a lamp facing away: the direction meets it");
-  check(!walk(scene, point, wi, nullptr).atLamp.has_value(), "a lamp facing away: the walk visits no lamp");
-  check(gman::isBlack(term(scene, point, wi)), "a lamp facing away: the walk adds nothing");
+  check(!walk(scene, point, wi, nullptr).atLamp.has_value(),
+        "a lamp facing away: the walk passes the lamp's dark side");
+  check(gman::isBlack(term(scene, point, wi)), "a lamp facing away: the walk's light is black");
 }
 
 // From a departure on the lamp's own surface the lamp's choice probability is
@@ -529,11 +499,11 @@ void testMesh(MeshCase const& c) {
     leaning.add(builder, c.wall);
     for (auto i = 0; i < c.panes; ++i) {
       const auto x = 2.0f + 0.3f * static_cast<gman::Real>(i);
-      builder.add(quad(
-          {GMANPoint(x, -5.0f, -5.0f), GMANPoint(x, -5.0f, 5.0f), GMANPoint(x, 5.0f, 5.0f), GMANPoint(x, 5.0f, -5.0f)},
-          dielectricAppearance(kIndex)));
+      addSquare(
+          builder, dielectricAppearance(kIndex),
+          {GMANPoint(x, -5.0f, -5.0f), GMANPoint(x, -5.0f, 5.0f), GMANPoint(x, 5.0f, 5.0f), GMANPoint(x, 5.0f, -5.0f)});
     }
-    addSphere(builder, centre, 1.0f, lampAppearance());
+    addSphereAt(builder, emitting(kLamp), centre, 1.0f);
   };
   auto scene = Scene(Lamp::none, lampFirst);
   for (auto j = std::size_t{0}; j < scene.emitters.size(); ++j) {
@@ -545,7 +515,7 @@ void testMesh(MeshCase const& c) {
   const auto wi = gman::normalized(GMANVector(10.0f, -2.0f, 0.0f)).value_or(GMANVector());
   const auto start = gman::straightWalkStart(point, wi);
   check(start.terminatorOrigin == point.primitive, c.name + ": the ray starts inside the facets");
-  check(start.leavesSurfacePoint == !c.lifted, c.name + ": the walk's ray is the path's unless lifted");
+  check(start.leavesSurfacePoint == !c.lifted, c.name + ": the lift decides whether the walk takes the path's ray");
   compareToLamp(c.name, scene, point, c.reach, false);
 }
 
