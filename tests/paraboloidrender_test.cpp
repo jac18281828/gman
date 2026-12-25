@@ -25,7 +25,8 @@
  * the silhouette is held to the RenderMan radius r = rmax * sqrt(z / zmax):
  * its width is zmax - zmin, and near each end its height is twice the radius
  * at that z. With a fourth argument of "radiosity" the scene also names the
- * radiosity pass, which must print no warning.
+ * radiosity pass. Ambient light alone lights it, so the pass must print once
+ * that no direct light reaches a reflecting surface, and no other warning.
  */
 
 #include <cmath>
@@ -35,6 +36,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include "check.h"
 #include "goldenimage.h"
@@ -75,7 +77,16 @@ bool withRadiosityOption(std::string const& source, std::string const& destinati
   return static_cast<bool>(out);
 }
 
-bool printsNoRadiosityWarning(std::string const& output) {
+constexpr char const* kNoLightWarning =
+    "Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.";
+
+// The no-light warning stands once in output, and no other radiosity warning does.
+bool printsNoLightWarningAlone(std::string output) {
+  const auto at = output.find(kNoLightWarning);
+  if (at == std::string::npos) {
+    return false;
+  }
+  output.erase(at, std::string_view(kNoLightWarning).size());
   return output.find("Indirect-light pass \"radiosity\"") == std::string::npos &&
          output.find("Radiosity:") == std::string::npos;
 }
@@ -119,7 +130,7 @@ int main(int argc, char* argv[]) {
   const auto run = runGman(gman, {"-r", renderer, rib});
   check(run.exitStatus == 0, renderer + " renders " + kFixture + " (exit " + std::to_string(run.exitStatus) + ")");
   if (radiosity)
-    check(printsNoRadiosityWarning(run.output), "gman prints no radiosity warning");
+    check(printsNoLightWarningAlone(run.output), "gman prints the no-light warning once and no other");
 
   const auto image = readGmanTIFF(kImage);
   check(image.ok, std::string(kImage) + " reads back");

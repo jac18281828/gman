@@ -229,6 +229,9 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
     return;
   }
 
+  if (solution.getShotCount() == 0) {
+    warning("Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.");
+  }
   if (mesh.getSkippedCount() > 0) {
     warning("Radiosity: {} primitive(s) could not be diced and contribute no indirect light.", mesh.getSkippedCount());
   }

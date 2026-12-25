@@ -31,7 +31,9 @@
  * where the box's centre pixel lies, half a pixel right of and below the
  * patch's centre. The z-buffer renders no area light, so it reads no area
  * card. With a third argument of "radiosity" the card renders through a frame
- * file that names the radiosity pass, which must print no warning.
+ * file that names the radiosity pass, which must print no warning, except on a
+ * card lit by ambient light alone, where it prints once that no direct light
+ * reaches a reflecting surface.
  */
 
 #include <algorithm>
@@ -46,6 +48,7 @@
 #include <iterator>
 #include <numbers>
 #include <string>
+#include <string_view>
 
 #include "check.h"
 #include "gmanmath.h"
@@ -137,10 +140,25 @@ constexpr char const* kChannels[] = {"r", "g", "b"};
 constexpr char const* kFrame = "greycard_frame.rib";
 constexpr char const* kRadiosityOption = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
 
+constexpr char const* kNoLightWarning =
+    "Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.";
+
 bool printsNoRadiosityWarning(std::string const& output) {
   return output.find("Indirect-light pass \"radiosity\"") == std::string::npos &&
          output.find("Radiosity:") == std::string::npos;
 }
+
+// The no-light warning stands once in output, and no other radiosity warning does.
+bool printsNoLightWarningAlone(std::string output) {
+  const auto at = output.find(kNoLightWarning);
+  if (at == std::string::npos) {
+    return false;
+  }
+  output.erase(at, std::string_view(kNoLightWarning).size());
+  return printsNoRadiosityWarning(output);
+}
+
+bool litByAmbientAlone(Card const& card) { return card.sun == 0 && card.point == 0 && card.area.shape == Shape::none; }
 
 bool writeRadiosityFrame(std::string const& card) {
   auto out = std::ofstream(kFrame);
@@ -301,7 +319,9 @@ int main(int argc, char* argv[]) {
 
   const auto run = runGman(gman, {"-r", renderer, rib});
   check(run.exitStatus == 0, renderer + " renders " + cardRib + " (exit " + std::to_string(run.exitStatus) + ")");
-  if (radiosity) {
+  if (radiosity && litByAmbientAlone(*card)) {
+    check(printsNoLightWarningAlone(run.output), "gman prints the no-light warning once and no other");
+  } else if (radiosity) {
     check(printsNoRadiosityWarning(run.output), "gman prints no radiosity warning");
   }
 
