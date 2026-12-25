@@ -93,9 +93,11 @@ BlockerTransmittance blockerTransmittance(GMANRay const& shadowRay, GMANHit cons
   auto result = BlockerTransmittance();
   result.coverage = clampCoverage(opacity(appearance, point, cameraToWorld));
   const auto bsdf = gman::bsdf(appearance, point, cameraToWorld);
+  const auto diffuse = bsdf.tauD();
+  result.isDiffuseTransmitter = !isBlack(result.coverage * diffuse);
   auto passed = bsdf.shadowTransmittance(shadowRay.getDirection());
   if (mode == ShadowTransmissionMode::straightAndDiffuse) {
-    passed = passed + bsdf.tauD();
+    passed = passed + diffuse;
   }
   result.transmittance = kWhite - result.coverage;
   result.transmittance = result.transmittance + result.coverage * passed;
@@ -124,7 +126,7 @@ bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive const& hitPrimiti
 
 ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, Real maxDistance, bool isDelta,
                             GMANPoint const& shadowTarget, GMANMatrix4 const& cameraToWorld,
-                            GMANPrimitive const* terminatorOrigin, ShadowTransmissionMode mode) {
+                            GMANPrimitive const* terminatorOrigin, ShadowTransmissionMode mode, bool pastOpaque) {
   auto result = ShadowWalkResult();
   auto remaining = maxDistance;
 
@@ -140,9 +142,12 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
         layer == 0 && terminatorOrigin != nullptr && passesTerminatorExit(hit, *hitPrimitive, wi, *terminatorOrigin);
     if (!passesTerminator) {
       const auto blocker = blockerTransmittance(shadowRay, hit, hitPrimitive->getAppearance(), cameraToWorld, mode);
-      result.v = result.v * blocker.transmittance;
-      result.p = result.p * (kWhite - blocker.coverage);
-      if (isBlack(result.v)) {
+      result.crossedDiffuseTransmitter = result.crossedDiffuseTransmitter || blocker.isDiffuseTransmitter;
+      if (!isBlack(result.v)) {
+        result.v = result.v * blocker.transmittance;
+        result.p = result.p * (kWhite - blocker.coverage);
+      }
+      if (isBlack(result.v) && (!pastOpaque || result.crossedDiffuseTransmitter)) {
         return result;
       }
     }
@@ -166,13 +171,16 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
     wi = toTarget;
   }
 
+  if (isBlack(result.v)) {
+    return result;
+  }
   // A (kMaxCompositeLayers + 1)th blocker reads as opaque rather than as a
   // leak of light through a wall deeper than the cap.
   const auto capRay = GMANRay(origin, wi, RI_EPSILON, remaining);
   auto capHit = GMANHit();
   auto const* capPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   if (bvh.nearestHit(capRay, capHit, capPrimitive)) {
-    return {kBlack, kBlack};
+    return {kBlack, kBlack, result.crossedDiffuseTransmitter};
   }
   return result;
 }
@@ -181,30 +189,33 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
 
 GMANColor GMANRayOccluder::transmission(GMANLight const& /*light*/, GMANPoint const& P, GMANVector const& towardLight,
                                         GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude) const {
-  return walk(P, towardLight, Ng, distance, surfaceMagnitude, nullptr);
+  return walk(P, towardLight, Ng, distance, surfaceMagnitude, nullptr, gman::ShadowTransmissionMode::straightAndDiffuse)
+      .v;
 }
 
 GMANColor GMANRayOccluder::transmissionFromTerminator(GMANLight const& /*light*/, GMANPoint const& P,
                                                       GMANVector const& towardLight, GMANVector const& Ng,
                                                       gman::Real distance, gman::Real surfaceMagnitude,
                                                       GMANPrimitive const& origin) const {
-  return walk(P, towardLight, Ng, distance, surfaceMagnitude, &origin);
+  return walk(P, towardLight, Ng, distance, surfaceMagnitude, &origin, gman::ShadowTransmissionMode::straightAndDiffuse)
+      .v;
 }
 
-GMANColor GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const& hit,
-                                         GMANRayPrimitive const& blocker) const {
+gman::BlockerTransmittance GMANRayOccluder::blockerFactor(GMANRay const& shadowRay, GMANHit const& hit,
+                                                          GMANRayPrimitive const& blocker,
+                                                          gman::ShadowTransmissionMode mode) const {
   if (!shadesBlockers) {
-    return gman::kWhite - blocker.getAppearance().Os;
+    auto const& Os = blocker.getAppearance().Os;
+    return {Os, gman::kWhite - Os};
   }
-  return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld,
-                                    gman::ShadowTransmissionMode::straightAndDiffuse)
-      .transmittance;
+  return gman::blockerTransmittance(shadowRay, hit, blocker.getAppearance(), cameraToWorld, mode);
 }
 
-GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
-                                gman::Real distance, gman::Real surfaceMagnitude,
-                                GMANPrimitive const* terminatorOrigin) const {
-  auto transmission = gman::kWhite;
+gman::ShadowWalkResult GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
+                                             gman::Real distance, gman::Real surfaceMagnitude,
+                                             GMANPrimitive const* terminatorOrigin, gman::ShadowTransmissionMode mode,
+                                             bool pastOpaque) const {
+  auto result = gman::ShadowWalkResult();
   auto origin = gman::offsetOrigin(P, Ng, towardLight, surfaceMagnitude);
   auto remaining = distance;
   // The surface origin currently sits on: the caller's own P until the
@@ -218,8 +229,7 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
   // likewise crosses both shells of a sphere the ray enters. The walk
   // always ends: offsetOrigin advances toward reference whichever surface's
   // own normal produced it. The cap bounds its cost, because a zero-opacity
-  // stack leaves transmission undecayed and would otherwise be walked in
-  // full.
+  // stack leaves v undecayed and would otherwise be walked in full.
   for (auto layer = 0; layer < gman::kMaxCompositeLayers; ++layer) {
     // A light nearer than the offset itself ends the walk, though at this
     // offset's scale that is vanishingly rare.
@@ -235,9 +245,18 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
     const auto passesTerminator = layer == 0 && terminatorOrigin != nullptr &&
                                   gman::passesTerminatorExit(hit, *hitPrimitive, towardLight, *terminatorOrigin);
     if (!passesTerminator) {
-      transmission = transmission * blockerFactor(shadowRay, hit, *hitPrimitive);
-      if (gman::transmissionNegligible(transmission)) {
-        return gman::kBlack;
+      const auto blocker = blockerFactor(shadowRay, hit, *hitPrimitive, mode);
+      result.crossedDiffuseTransmitter = result.crossedDiffuseTransmitter || blocker.isDiffuseTransmitter;
+      if (!gman::isBlack(result.v)) {
+        result.v = result.v * blocker.transmittance;
+        result.p = result.p * (gman::kWhite - blocker.coverage);
+        if (gman::transmissionNegligible(result.v)) {
+          result.v = gman::kBlack;
+          result.p = gman::kBlack;
+        }
+      }
+      if (gman::isBlack(result.v) && (!pastOpaque || result.crossedDiffuseTransmitter)) {
+        return result;
       }
     }
     // The surface this iteration is leaving, not the Ng the caller
@@ -247,5 +266,5 @@ GMANColor GMANRayOccluder::walk(GMANPoint const& P, GMANVector const& towardLigh
     origin = gman::offsetOrigin(hit.point, hit.normal, towardLight, currentMagnitude);
     remaining -= hit.t;
   }
-  return transmission;
+  return result;
 }

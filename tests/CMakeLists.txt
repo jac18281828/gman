@@ -3730,6 +3730,17 @@ set_tests_properties(blockertransmittance PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# The diffuse transmitters that gman::blockerTransmittance, gman::shadowWalk and
+# GMANRayOccluder::walk report across disks and a mesh with in-test shaders. See
+# tests/shadowcrossing_test.cpp.
+add_executable(gman_shadowcrossing shadowcrossing_test.cpp)
+target_link_libraries(gman_shadowcrossing PRIVATE gman gman_ray)
+
+add_test(NAME shadowcrossing COMMAND gman_shadowcrossing)
+set_tests_properties(shadowcrossing PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # The self-shadow sweep -- every ray primitive, at every scale and
 # placement, through its own real intersect() and
 # GMANRayOccluder::transmission, linked against gman_ray, where both

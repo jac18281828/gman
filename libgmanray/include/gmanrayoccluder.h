@@ -74,11 +74,14 @@ GMANRAY_EXPORT GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector cons
 enum class ShadowTransmissionMode { straightThrough, straightAndDiffuse };
 
 // What one blocker does to a shadow ray: coverage is the blocker's opacity
-// at the hit, clamped by clampCoverage, and transmittance the factor the
-// ray's running transmission is multiplied by.
+// at the hit, clamped by clampCoverage, transmittance the factor the ray's
+// running transmission is multiplied by, and isDiffuseTransmitter true when
+// some channel of coverage * D is above 0, D the BSDF's diffuse transmittance
+// (BSDF::tauD), in either mode.
 struct GMANRAY_EXPORT BlockerTransmittance {
   GMANColor coverage;
   GMANColor transmittance;
+  bool isDiffuseTransmitter = false;
 };
 
 // A blocker's factor on a shadow ray: per channel (1 - c) + c * T, c the
@@ -119,28 +122,39 @@ GMANRAY_EXPORT bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive co
 // each blocker is at least its (1 - Os) term, except where
 // gman::blockerTransmittance blocks a non-finite channel: the factor of v is
 // then 0 while that of p stays (1 - Os).
+//
+// crossedDiffuseTransmitter is true when
+// BlockerTransmittance::isDiffuseTransmitter holds for a blocker composited
+// into v, or for one reached past a black v under pastOpaque. A first hit that
+// gman::passesTerminatorExit passes is no blocker.
 struct GMANRAY_EXPORT ShadowWalkResult {
   GMANColor v = kWhite;
   GMANColor p = kWhite;
+  bool crossedDiffuseTransmitter = false;
 };
 
 // A shadow walk with the structure of GMANRayOccluder::transmission, for a
 // caller whose light has a position to aim at. It advances from origin over
 // [0, maxDistance) along wi, compositing the factor of each blocker per
-// channel with no early exit. It returns black past gman::kMaxCompositeLayers
-// blockers. A delta draw keeps a fixed wi and shortens remaining by the hit.t
-// of each blocker. An area draw re-aims at shadowTarget after every blocker,
-// since the offset of a blocker scales with its size and could otherwise push
-// the endpoint of the walk past the target of a small emitter. The walk ends
-// unblocked once shadowTarget lies at or behind its new origin. A non-null
-// terminatorOrigin is the primitive whose facets a shadow ray starts inside:
-// the first hit of the walk then passes without compositing when
-// gman::passesTerminatorExit accepts it. cameraToWorld and mode are
+// channel. A v that is black in every channel ends the walk, unless pastOpaque
+// is true and no diffuse transmitter is crossed yet: the walk then continues
+// with the same geometry, v and p unchanged, to the first diffuse transmitter,
+// to the light or to the layer cap. Past gman::kMaxCompositeLayers blockers, a
+// v that is not black turns black, as does p, and crossedDiffuseTransmitter
+// keeps its value. A delta draw keeps a fixed wi and shortens remaining by the
+// hit.t of each blocker. An area draw re-aims at shadowTarget after every
+// blocker, since the offset of a blocker scales with its size and could
+// otherwise push the endpoint of the walk past the target of a small emitter.
+// The walk ends, v and p as they stand, once shadowTarget lies at or behind its
+// new origin. A non-null terminatorOrigin is the primitive whose facets a shadow
+// ray starts inside: the first hit of the walk then passes without compositing
+// when gman::passesTerminatorExit accepts it. cameraToWorld and mode are
 // arguments of gman::blockerTransmittance.
 GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, Real maxDistance,
                                            bool isDelta, GMANPoint const& shadowTarget,
                                            GMANMatrix4 const& cameraToWorld, GMANPrimitive const* terminatorOrigin,
-                                           ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough);
+                                           ShadowTransmissionMode mode = ShadowTransmissionMode::straightThrough,
+                                           bool pastOpaque = false);
 
 } // namespace gman
 
@@ -148,26 +162,29 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * The occlusion test of the ray tracer. It casts a shadow ray from P toward
  * the light and calls nearestHit of bvh repeatedly. Each hit shortens the
  * remaining interval of the ray and composites the factor of that blocker
- * into the running transmission, until the interval is spent or transmission
- * is negligible. The nearest hit at each step lets the walk advance past
- * exactly one blocker per call. The class is public and standalone so a unit
- * test can call transmission() directly against a GMANRayBVH that the test
- * builds. It is GMANRAY_EXPORT, along with GMANRayBVH, as the API that the
- * path tracer uses.
+ * into the running transmission, until the interval is spent, transmission
+ * is negligible or gman::kMaxCompositeLayers blockers are crossed; walk with
+ * pastOpaque continues past a negligible transmission. The nearest hit at
+ * each step lets the walk advance past exactly one blocker per call. The class
+ * is public and standalone so a unit test can call transmission() and walk()
+ * directly against a GMANRayBVH that the test builds. It is GMANRAY_EXPORT,
+ * along with GMANRayBVH, as the API that the path tracer uses.
  *
  * The two constructors differ in the factor of a blocker. Built on a bvh alone,
  * each blocker contributes 1 - Appearance::Os and its shader is not evaluated,
  * so a clear glass blocker stops the light, an opacity map has no effect and a
  * diffuse sheet passes no light. The occluder is const and re-entrant, the
  * contract stated in the class comment of GMANRayBVH, and the radiosity solver
- * and its indirect pass shoot through it from threads. Built with a camera
- * transform, each blocker contributes the factor of
- * gman::blockerTransmittance in mode straightAndDiffuse, (1 - c) + c * (T + D)
- * per channel, from its shader's opacity, thin transmittance and diffuse
- * transmittance. Light then passes glass by the
- * transmittance of the dielectric and a diffuse sheet by its diffuse
- * transmittance, which lights what lies close behind a lit sheet. A
- * cut-out card shadows by its opacity map, which its shader holds.
+ * and its indirect pass shoot through it from threads. walk then ignores its
+ * mode, answers p equal to v and reports no diffuse transmitter. Built with a
+ * camera transform, each blocker contributes the factor of
+ * gman::blockerTransmittance, from its shader's opacity, thin transmittance
+ * and diffuse transmittance, in the mode passed to walk. transmission and
+ * transmissionFromTerminator pass straightAndDiffuse, (1 - c) + c * (T + D)
+ * per channel. Light then passes glass by the transmittance of the dielectric
+ * and a diffuse sheet by its diffuse transmittance, which lights what lies
+ * close behind a lit sheet. A cut-out card shadows by its opacity map, which
+ * its shader holds.
  *
  * Either constructor also sets domeLightSamples(), the number of shadow rays
  * cast for a dome light at a shading point. It is
@@ -180,8 +197,8 @@ public:
   explicit GMANRayOccluder(GMANRayBVH const& bvh, std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
       : bvh(bvh), shadesBlockers(false), domeSamples(domeLightSamples) {}
 
-  // Blockers contribute gman::blockerTransmittance's factor in mode
-  // straightAndDiffuse. cameraToWorld is copied.
+  // Blockers contribute gman::blockerTransmittance's factor. cameraToWorld is
+  // copied.
   GMANRayOccluder(GMANRayBVH const& bvh, GMANMatrix4 const& cameraToWorld,
                   std::uint32_t domeLightSamples = gman::kDefaultDomeLightSamples)
       : bvh(bvh), cameraToWorld(cameraToWorld), shadesBlockers(true), domeSamples(domeLightSamples) {}
@@ -199,11 +216,20 @@ public:
   // The count passed to the constructor.
   std::uint32_t domeLightSamples() const override { return domeSamples; }
 
-private:
-  GMANColor walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng, gman::Real distance,
-                 gman::Real surfaceMagnitude, GMANPrimitive const* terminatorOrigin) const;
+  // The gman::ShadowWalkResult, under mode, of the shadow ray from P toward
+  // the light over distance, with v and p both black once
+  // gman::transmissionNegligible accepts v. In mode straightAndDiffuse, v is
+  // what transmission returns or, with a terminatorOrigin,
+  // transmissionFromTerminator. terminatorOrigin and pastOpaque are as in
+  // gman::shadowWalk. No blocker past the first gman::kMaxCompositeLayers is
+  // composited, and v and p keep the light left.
+  gman::ShadowWalkResult walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
+                              gman::Real distance, gman::Real surfaceMagnitude, GMANPrimitive const* terminatorOrigin,
+                              gman::ShadowTransmissionMode mode, bool pastOpaque = false) const;
 
-  GMANColor blockerFactor(GMANRay const& shadowRay, GMANHit const& hit, GMANRayPrimitive const& blocker) const;
+private:
+  gman::BlockerTransmittance blockerFactor(GMANRay const& shadowRay, GMANHit const& hit,
+                                           GMANRayPrimitive const& blocker, gman::ShadowTransmissionMode mode) const;
 
   GMANRayBVH const& bvh;
   GMANMatrix4 cameraToWorld;
