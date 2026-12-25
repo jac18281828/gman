@@ -126,45 +126,29 @@ std::array<GMANColor, 2> directIrradiance(gman::RadiosityReceiver const& receive
   return {env.diffuse(receiver.N), env.diffuse(-receiver.N)};
 }
 
-// An element's irradiance from lamps, per side and channel.
-using LampIrradiance = std::array<std::array<gman::WideReal, 3>, 2>;
-
-// Adds to sums the irradiance that one draw on lamp brings to point, Cl |cos| T /
-// (pi pdf), times share, on the side of point that faces the draw. T is
-// occluder's transmission over a walk that ends short of the lamp. A draw with no
-// positive finite pdf, or a black or non-finite Cl, adds nothing.
-void addLampDraw(gman::Emitter const& lamp, gman::Sample2D const& uv, gman::RadiositySample const& point,
-                 gman::Real surfaceMagnitude, GMANRayOccluder const& occluder, gman::WideReal share,
-                 LampIrradiance& sums) {
-  const auto draw = gman::sample(lamp, point.P, uv.u1, uv.u2);
-  if (!(draw.pdf > 0 && std::isfinite(draw.pdf)) || gman::isBlack(draw.Cl) || !isFinite(draw.Cl)) {
-    return;
-  }
-  const auto cosine = gman::WideReal{point.N.dot(draw.wi)};
-  if (cosine == 0) {
-    return;
-  }
-  const auto distance = gman::WideReal{gman::magnitude(GMANVector(point.P, draw.shadowTarget))};
-  const auto clearance =
-      shooterClearance(distance, gman::maxAbsCoordinate(point.P), gman::maxAbsCoordinate(draw.shadowTarget));
-  const auto reach = static_cast<gman::Real>(std::fmax(distance - clearance, gman::WideReal{0}));
-  const auto transmission = occluder.transmission(*lamp.light, point.P, draw.wi, point.N, reach, surfaceMagnitude);
-
-  const auto side = cosine > 0 ? GMANRadiositySide::front : GMANRadiositySide::back;
-  auto& sum = sums[static_cast<std::size_t>(side)];
-  const auto weight = share * std::fabs(cosine) / (std::numbers::pi_v<gman::WideReal> * draw.pdf);
-  sum[0] += weight * draw.Cl.getRed() * transmission.getRed();
-  sum[1] += weight * draw.Cl.getGreen() * transmission.getGreen();
-  sum[2] += weight * draw.Cl.getBlue() * transmission.getBlue();
+// Whether a draw on a lamp yields light: a positive finite pdf and a lit finite Cl.
+bool yieldsLight(gman::EmitterSample const& draw) {
+  return draw.pdf > 0 && std::isfinite(draw.pdf) && !gman::isBlack(draw.Cl) && isFinite(draw.Cl);
 }
 
-// What lamps add to the H_d of each side of element: the mean over points,
-// weighted by their areas, of one draw on each lamp at each point. own, the
-// lamp that element belongs to, adds nothing.
+// The light of a draw on lamp that reaches point: Cl times occluder's
+// transmission over a walk that ends short of the lamp.
+GMANColor arrivingLight(gman::Emitter const& lamp, gman::EmitterSample const& draw, gman::RadiositySample const& point,
+                        gman::Real surfaceMagnitude, GMANRayOccluder const& occluder) {
+  const auto distance = gman::magnitude(GMANVector(point.P, draw.shadowTarget));
+  const auto clearance =
+      shooterClearance(distance, gman::maxAbsCoordinate(point.P), gman::maxAbsCoordinate(draw.shadowTarget));
+  const auto reach = static_cast<gman::Real>(std::fmax(distance - clearance, 0.0));
+  return draw.Cl * occluder.transmission(*lamp.light, point.P, draw.wi, point.N, reach, surfaceMagnitude);
+}
+
+// What lamps add to the H_d of the front and back of element: the mean over
+// points, weighted by their areas, of Cl |cos| T / (pi pdf) for one draw on each
+// lamp at each point. own, the lamp that element belongs to, adds nothing.
 std::array<GMANColor, 2> lampIrradiance(std::vector<gman::Emitter> const& lamps, GMANRayOccluder const& occluder,
-                                        std::vector<gman::RadiositySample> const& points, std::size_t element,
+                                        std::vector<gman::RadiositySample> const& points, int element,
                                         std::optional<std::size_t> own, gman::Real surfaceMagnitude) {
-  auto area = gman::WideReal{0};
+  auto area = gman::Real{0};
   for (auto const& point : points) {
     area += point.weight;
   }
@@ -172,25 +156,27 @@ std::array<GMANColor, 2> lampIrradiance(std::vector<gman::Emitter> const& lamps,
     return {};
   }
 
-  auto sums = LampIrradiance{};
+  auto front = GMANColor();
+  auto back = GMANColor();
   const auto count = static_cast<std::uint32_t>(points.size());
   for (auto lamp = std::size_t{0}; lamp < lamps.size(); ++lamp) {
     if (lamp == own) {
       continue;
     }
     for (auto k = std::uint32_t{0}; k < count; ++k) {
-      const auto uv =
-          gman::sample2D(kLampSeed, static_cast<int>(element), static_cast<int>(lamp), k, count, std::uint32_t{0});
-      addLampDraw(lamps[lamp], uv, points[k], surfaceMagnitude, occluder, points[k].weight / area, sums);
+      auto const& point = points[k];
+      const auto uv = gman::sample2D(kLampSeed, element, static_cast<int>(lamp), k, count, 0u);
+      const auto draw = gman::sample(lamps[lamp], point.P, uv.u1, uv.u2);
+      if (!yieldsLight(draw)) {
+        continue;
+      }
+      const auto cosine = point.N.dot(draw.wi);
+      const auto weight = point.weight / area * std::fabs(cosine) / (std::numbers::pi_v<gman::Real> * draw.pdf);
+      auto& side = cosine > 0 ? front : back;
+      side = side + weight * arrivingLight(lamps[lamp], draw, point, surfaceMagnitude, occluder);
     }
   }
-
-  auto sides = std::array<GMANColor, 2>();
-  for (auto side = std::size_t{0}; side < sides.size(); ++side) {
-    sides[side] = GMANColor(static_cast<gman::Real>(sums[side][0]), static_cast<gman::Real>(sums[side][1]),
-                            static_cast<gman::Real>(sums[side][2]));
-  }
-  return sides;
+  return {front, back};
 }
 
 // Each node's sameNode group root, the lowest node index in its group:
@@ -459,7 +445,7 @@ void addLampLight(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder
         const auto element = static_cast<std::size_t>(index);
         const auto points = gman::placeRadiositySamples(mesh, element, areas[element], samples);
         const auto own = gman::emitterIndex(lamps, mesh.getElementPrimitive(element));
-        const auto lit = lampIrradiance(lamps, occluder, points, element, own, receivers[element].surfaceMagnitude);
+        const auto lit = lampIrradiance(lamps, occluder, points, index, own, receivers[element].surfaceMagnitude);
         for (auto side = std::size_t{0}; side < lit.size(); ++side) {
           direct[2 * element + side] = direct[2 * element + side] + lit[side];
         }
