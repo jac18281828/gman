@@ -338,7 +338,7 @@ Real unitEtaSquared(Lobe const& /*lobe*/) { return Real{1}; }
 // etaSquared is the square of the lobe's relative index, the radiance scale of
 // a transmission through it; 1 by default.
 struct LobeAnswers {
-  GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions, Real fresnel);
+  GMANColor (*eval)(Lobe const& lobe, DirectionPair const& directions);
   Real (*pdf)(Lobe const& lobe, DirectionPair const& directions);
   LobeDraw (*sample)(Lobe const& lobe, Outgoing const& outgoing, Real pChosen, std::size_t lobeIndex, Real u1, Real u2);
   GMANColor (*diffuseReflectance)(Lobe const& lobe);
@@ -353,9 +353,7 @@ struct LobeAnswers {
 
 namespace lambertLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
-  return weightOverPi(lobe, directions, sameSide);
-}
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) { return weightOverPi(lobe, directions, sameSide); }
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& directions) { return cosineOverPi(directions, sameSide); }
 
@@ -380,7 +378,7 @@ constexpr auto answers = LobeAnswers{
 
 namespace diffuseTransmissionLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
   return weightOverPi(lobe, directions, oppositeSide);
 }
 
@@ -408,7 +406,7 @@ constexpr auto answers = LobeAnswers{
 
 namespace ggxLobe {
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real /*fresnel*/) {
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
   return lobe.weight * ggxUnitEval(lobe.alpha, directions);
 }
 
@@ -452,7 +450,10 @@ Real fresnelReflectance(Lobe const& lobe, Real cosThetaO) {
   return dielectricFresnel(1.0f, lobe.eta, std::fabs(cosThetaO)).reflectance;
 }
 
-GMANColor eval(Lobe const& lobe, DirectionPair const& directions, Real fresnel) {
+// F is taken at wo . h, h being the half vector of wo and wi: the normal of the microfacets that reflect wi into wo.
+GMANColor eval(Lobe const& lobe, DirectionPair const& directions) {
+  const auto h = unitOrSelf(directions.woLocal + directions.wiLocal);
+  const auto fresnel = fresnelReflectance(lobe, directions.woLocal.dot(h));
   return lobe.weight * (fresnel * ggxUnitEval(lobe.alpha, directions));
 }
 
@@ -461,8 +462,8 @@ GMANColor beneathFactor(Lobe const& lobe, Real fresnel) {
                    1.0f - lobe.weight.getBlue() * fresnel);
 }
 
-// A coat is picked in proportion to the mean of its tint times F at wo, the
-// share of the light it reflects.
+// A coat is picked in proportion to the mean of its tint times F at wo, taken
+// against the normal, since no wi exists when the lobe is picked.
 Real selectionWeight(Lobe const& lobe, Real fresnel) { return ggxLobe::selectionWeight(lobe, fresnel) * fresnel; }
 
 // A coat draws as a GGX lobe of its alpha does, with that lobe's density.
@@ -482,7 +483,7 @@ constexpr auto answers = LobeAnswers{eval,
 namespace mirrorLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, Real /*fresnel*/) { return kBlack; }
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return kBlack; }
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
@@ -507,7 +508,7 @@ constexpr auto answers = LobeAnswers{
 namespace dielectricLobe {
 
 // A delta lobe has no density: it answers black to eval and 0 to pdf.
-GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/, Real /*fresnel*/) { return kBlack; }
+GMANColor eval(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return kBlack; }
 
 Real pdf(Lobe const& /*lobe*/, DirectionPair const& /*directions*/) { return 0.0f; }
 
@@ -606,7 +607,7 @@ GMANColor evalLobes(std::array<Lobe, BSDF::kMaxLobes> const& lobes, std::size_t 
                     std::array<LobeTerms, BSDF::kMaxLobes> const& terms, DirectionPair const& directions) {
   auto sum = kBlack;
   for (auto i = std::size_t{0}; i < count; ++i) {
-    sum = sum + answersFor(lobes[i]).eval(lobes[i], directions, terms[i].fresnel) * terms[i].beneath;
+    sum = sum + answersFor(lobes[i]).eval(lobes[i], directions) * terms[i].beneath;
   }
   return sum;
 }

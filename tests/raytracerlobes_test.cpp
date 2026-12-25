@@ -21,10 +21,10 @@
 /*
  * GMANRayTracer::shadeHit on a disk under one point light, with the plastic
  * and metal shaders, against the closed form of their lobes computed here in
- * double. With E = intensity / d^2 * cos(theta_i), F the unpolarized Fresnel
- * reflectance from index 1 into 1.5 at cos(theta_o) and g the f of a GGX lobe
- * of weight 1,
- *   plastic: (1 - Ks * F) * Kd * Cs * E + pi * E * Ks * F * g
+ * double. With E = intensity / d^2 * cos(theta_i), F(c) the unpolarized
+ * Fresnel reflectance from index 1 into 1.5 at the cosine c, h the half vector
+ * of wo and wi and g the f of a GGX lobe of weight 1,
+ *   plastic: (1 - Ks * F(cosO)) * Kd * Cs * E + pi * E * Ks * F(wo . h) * g
  *   metal:   pi * E * Ks * Cs * g
  *   g = D * G2 / (4 * cosO * cosI),
  *   D = alpha^2 / (pi * (cosH^2 * (alpha^2 - 1) + 1)^2),
@@ -105,6 +105,7 @@ struct Terms {
   double cosI;
   double irradiance;
   double fresnel;
+  double halfFresnel;
   double g;
 };
 
@@ -129,12 +130,17 @@ Terms termsOf(Vector const& normal, Vector const& wo, Vector const& wi, double d
   const auto denominator = cosH * cosH * (alpha * alpha - 1.0) + 1.0;
   const auto d = alpha * alpha / (std::numbers::pi * denominator * denominator);
   const auto g2 = 1.0 / (1.0 + lambda(alpha, cosO) + lambda(alpha, cosI));
-  return {cosO, cosI, kIntensity / (distance * distance) * cosI, fresnelAt(cosO), d * g2 / (4.0 * cosO * cosI)};
+  return {cosO,
+          cosI,
+          kIntensity / (distance * distance) * cosI,
+          fresnelAt(cosO),
+          fresnelAt(dot(wo, h)),
+          d * g2 / (4.0 * cosO * cosI)};
 }
 
 double plasticChannel(Terms const& t, double surfaceColor) {
   return (1.0 - kKs * t.fresnel) * kKd * surfaceColor * t.irradiance +
-         std::numbers::pi * t.irradiance * kKs * t.fresnel * t.g;
+         std::numbers::pi * t.irradiance * kKs * t.halfFresnel * t.g;
 }
 
 double metalChannel(Terms const& t, double surfaceColor) {

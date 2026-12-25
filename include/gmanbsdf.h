@@ -187,8 +187,8 @@ public:
   // f(wo, wi) * |n_s . wi| * gman::bumpShadowing(n_b, n_s, wi), n_s the
   // BSDF's shadingNormal() and n_b its baseNormal(): the cosine and the
   // terminator factor included. f is the sum of every lobe's f at (wo, wi),
-  // each lobe's scaled by 1 - tint * F of every coat added after it. Exactly 0
-  // where that product is 0.
+  // each lobe's scaled by 1 - tint * F(|wo . n_s|) of every coat added after
+  // it. Exactly 0 where that product is 0.
   GMANColor eval(GMANVector const& wi) const;
 
   // The mixture sum of p_i * pdf_i, p_i being the probability sample() picks
@@ -371,15 +371,16 @@ public:
 
   // A glossy coat over every lobe added before it: a two-sided GGX
   // reflection of width alpha weighted by F, the unpolarized Fresnel
-  // reflectance of an interface from index 1 into eta at |wo . n|, n the
-  // shadingNormal. f is tint * F * g, g being the f of a GGX lobe of weight 1
-  // at the same wo, wi and alpha. At eta 1.5, F is 0.04 facing the surface and
-  // 1 at grazing incidence. The coat reflects at most tint * F of the light
-  // and lets the rest through to the lobes added before it, so it scales
-  // their f by 1 - tint * F per channel in a view's eval and in every draw its
-  // sample reports, a delta draw's included. Lobes added after the coat are not
-  // scaled. A BSDF whose lobes beneath the coat reflect and transmit at
-  // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
+  // reflectance of an interface from index 1 into eta. The coat's f is
+  // tint * F(|wo . h|) * g, h being the half vector of wo and wi and g the f of
+  // a GGX lobe of weight 1 at the same wo, wi and alpha. The coat scales the f
+  // of every lobe added before it by 1 - tint * F(|wo . n|) per channel, n the
+  // shadingNormal, in a view's eval and in every draw its sample reports, a
+  // delta draw's included. Lobes added after the coat are not scaled. At eta
+  // 1.5, F is 0.04 at a cosine of 1 and 1 at a cosine of 0. The coat loses
+  // energy at grazing views. For eta from 1 to 3, a BSDF whose lobes beneath
+  // the coat reflect and transmit at most 1 returns at most 1.001; outside
+  // that range of eta the bound fails. A coat does not enter rhoD, tauD or
   // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
   // as addGGX's and eta as addDielectric's.
   void addCoat(GMANColor const& tint, Real alpha, Real eta);

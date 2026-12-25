@@ -4693,11 +4693,11 @@ add_test(NAME bsdfggxstats COMMAND gman_bsdfggxstats)
 set_tests_properties(bsdfggxstats PROPERTIES
   LABELS unit)
 
-# gman::BSDF's coat lobe: f as the dielectric Fresnel reflectance times a unit GGX lobe, the
-# 1 - tint * F scaling of the lobes beneath it and no lobe above it, the directional albedo at
-# most 1, a view's sample against its eval and pdf, the clamps and the lobe limit, the summaries
-# without the coat and the draws of a black coat against a black GGX lobe. See
-# tests/bsdfcoat_test.cpp.
+# gman::BSDF's coat lobe: f as the dielectric Fresnel reflectance at the half vector times a unit
+# GGX lobe, its reciprocity, the 1 - tint * F scaling at the view of the lobes beneath it and no
+# lobe above it, the directional albedo at most 1.001, a view's sample against its eval and pdf,
+# the clamps and the lobe limit, the summaries without the coat and the draws of a black coat
+# against a black GGX lobe. See tests/bsdfcoat_test.cpp.
 add_executable(gman_bsdfcoat bsdfcoat_test.cpp)
 target_link_libraries(gman_bsdfcoat PRIVATE gman)
 
@@ -6521,11 +6521,11 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere (Kd 0.3, Kt 0.5,
-# Ks 0.5) in a dome light of intensity 0.5. Under gmanpathtracer the coat reflects at most
-# 0.5 F of the light and scales both diffuse lobes by 1 - 0.5 F, so the centre of the sphere is
-# at most the dome light plus one 8-bit level, and within one level of
-# tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same at Ks 0. See
-# tests/translucentsheenfurnace_test.cpp.
+# Ks 0.5) in a dome light of intensity 0.5. Under gmanpathtracer the closure reflects and
+# transmits at most 1.001 times the light that arrives, so the centre of the sphere is at most the
+# dome light plus one 8-bit level. It reads the solution of the radiance inside the sphere, as
+# tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same at Ks 0, reads its own, each
+# within one level. See tests/translucentsheenfurnace_test.cpp.
 if(GMAN_BUILD_PATHTRACER)
   add_executable(gman_translucentsheenfurnace translucentsheenfurnace_test.cpp)
   target_link_libraries(gman_translucentsheenfurnace PRIVATE gman TIFF::TIFF)
@@ -7060,6 +7060,46 @@ add_test(NAME samplecentres
 set_tests_properties(samplecentres PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
+
+# tests/rib/coatlimb.rib lights a plastic sphere of Kd 0 by one point light, so every pixel is the
+# coat alone, pi * I / r^2 * cos(theta_i) * tint * F(wo . h) * g. Under gmanraytracer every lit
+# pixel reads that closed form at its centre, and under gmanpathtracer the mean over the limb's
+# pixels reads it averaged over their area, within 5%.
+# One add_test per renderer flag, each in a separate working directory. See
+# tests/coatlimb_test.cpp.
+if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
+  add_executable(gman_coatlimb coatlimb_test.cpp)
+  target_link_libraries(gman_coatlimb PRIVATE TIFF::TIFF)
+  add_dependencies(gman_coatlimb gman_plastic)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_coatlimb gman_pathtracer)
+
+  set(GMAN_COATLIMB_PATHTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coatlimb-pathtracer-run")
+  file(MAKE_DIRECTORY "${GMAN_COATLIMB_PATHTRACER_WORKDIR}")
+
+  add_test(NAME coatlimb_pathtracer
+    COMMAND gman_coatlimb $<TARGET_FILE:gman_cli> gmanpathtracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_COATLIMB_PATHTRACER_WORKDIR}")
+  set_tests_properties(coatlimb_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_coatlimb gman_raytracer)
+
+  set(GMAN_COATLIMB_RAYTRACER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/coatlimb-raytracer-run")
+  file(MAKE_DIRECTORY "${GMAN_COATLIMB_RAYTRACER_WORKDIR}")
+
+  add_test(NAME coatlimb_raytracer
+    COMMAND gman_coatlimb $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_COATLIMB_RAYTRACER_WORKDIR}")
+  set_tests_properties(coatlimb_raytracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
 
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.

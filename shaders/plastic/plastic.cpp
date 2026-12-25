@@ -54,10 +54,11 @@
  * of Kd * Cs under a coat of tint Ks * specularcolor, each clamped to [0, 1], at
  * the alpha roughness maps to. The specular() of the listing is the z-buffer's
  * highlight alone. The coat is a GGX reflection weighted by F, the dielectric
- * Fresnel reflectance of an interface from index 1 into eta, and it scales the
- * Lambert lobe by 1 - tint * F per channel. eta is a float parameter that a
- * scene declares inline, 1.5 by default and for a value that is not finite or
- * not above 0:
+ * Fresnel reflectance of an interface from index 1 into eta, taken at the half
+ * vector of the view and light directions. The coat scales the Lambert lobe by
+ * 1 - tint * F per channel, F there taken at the view. eta is a float
+ * parameter that a scene declares inline, 1.5 by default and for a value that
+ * is not finite or not above 0:
  *
  *   Surface "plastic" "float eta" [1.33]
  *
@@ -122,9 +123,9 @@ GMANColor plastic::computeCi(GMANSurfaceEnv const& se) const {
 GMANColor plastic::computeOi(GMANSurfaceEnv const& se) const { return se.Os; }
 
 // A Lambert lobe of Kd*Cs under a coat of Ks*specularcolor: the coat scales
-// the Lambert lobe by 1 - tint * F, so the two reflect at most the light that
-// arrives. albedo (the base default's bsdf(se).rhoD()) is Kd*Cs exactly, as
-// the coat does not enter rhoD.
+// the Lambert lobe by 1 - tint * F, F taken at the view, so for eta from 1 to 3
+// the two reflect at most 1.001 times the light that arrives. albedo (the base
+// default's bsdf(se).rhoD()) is Kd*Cs exactly, as the coat does not enter rhoD.
 gman::BSDF plastic::bsdf(GMANSurfaceEnv const& se) const {
   auto builder = gman::BSDFBuilder(se.N);
   const auto d = clampAlbedo(GMANColor(kd * se.Cs.getRed(), kd * se.Cs.getGreen(), kd * se.Cs.getBlue()));

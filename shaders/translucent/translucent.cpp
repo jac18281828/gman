@@ -75,11 +75,12 @@
  * a coat of tint s at the alpha roughness maps to. The specular() of the listing
  * is the z-buffer's highlight alone. Here s is Ks * specularcolor clamped to
  * [0, 1]. The coat is a GGX reflection weighted by F, the dielectric Fresnel
- * reflectance of an interface from index 1 into eta, and it scales both
- * diffuse lobes by 1 - s * F per channel, so the BSDF reflects and
- * transmits at most the light that arrives. eta is a float parameter that a
- * scene declares inline, 1.5 by default and for a value that is not finite or
- * not above 0:
+ * reflectance of an interface from index 1 into eta, taken at the half vector
+ * of the view and light directions. The coat scales both diffuse lobes by
+ * 1 - s * F per channel, F there taken at the view, so for eta from 1 to 3 the
+ * BSDF reflects and transmits at most 1.001 times the light that arrives. eta
+ * is a float parameter that a scene declares inline, 1.5 by default and for a
+ * value that is not finite or not above 0:
  *
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
  *           "float eta" [1.33]

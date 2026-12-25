@@ -20,17 +20,25 @@
 
 /*
  * tests/rib/translucent_sheen_furnace.rib puts a white translucent sphere
- * (Kd 0.3, Kt 0.5, Ks 0.5, Ka 0) in a dome light of intensity 0.5. The coat of
- * tint 0.5 reflects at most 0.5 F of the light and scales both diffuse lobes
- * by 1 - 0.5 F, so the closure reflects and transmits at most the light that
- * arrives: under gmanpathtracer the centre of the sphere is at most the dome
- * light's intensity plus one 8-bit level. Facing the viewer the coat adds
- * 0.5 F E of the dome light and removes 0.5 F of the diffuse reading, nearly
- * equal. E is the head-on albedo of a unit GGX lobe. Inside the sphere the
- * coat scales the light that the back wall transmits by 1 - 0.5 F at each
- * interior angle, F about 0.09 on average. The centre therefore lies below
- * that of tests/rib/translucent_sheen_furnace_ks0.rib's sphere, the same
- * sphere at Ks 0, by 0.66 level in closed form, within one level.
+ * (Kd 0.3, Kt 0.5, Ks 0.5, Ka 0) in a dome light of intensity 0.5. The closure
+ * reflects and transmits at most 1.001 times the light that arrives: under
+ * gmanpathtracer the centre of the sphere is at most the dome light's intensity
+ * plus one 8-bit level, and reads 82.27 of 255 within one level.
+ *
+ * That reading solves the radiance inside the sphere. Under a dome of radiance
+ * 1, L(mu) is the radiance that leaves the inner wall at the cosine mu. A chord
+ * meets the wall at one angle at both ends, so the radiance arriving at the
+ * cosine mu' is L(mu'). With F the Fresnel reflectance from index 1 into 1.5 and
+ * f_coat(mu, w') = F(wo . h) * g the coat's f at tint 1, g the f of a unit GGX
+ * lobe,
+ *   L(mu) = (1 - Ks * F(mu)) * (Kd * E + Kt)
+ *           + Ks * integral f_coat(mu, w') L(mu') mu' dw'
+ *   E = 2 * integral L(mu) mu dmu
+ *   centre = (1 - Ks * F(1)) * (Kd + Kt * E)
+ *            + Ks * integral f_coat(1, w') mu' dw'
+ * and the centre reads 127.5 times that. At Ks 0, L = E = Kt / (1 - Kd), so the
+ * same sphere in tests/rib/translucent_sheen_furnace_ks0.rib reads
+ * 127.5 * (Kd + Kt * E) = 83.79.
  */
 
 #include <cstdio>
@@ -42,9 +50,11 @@
 namespace {
 
 constexpr double kDomeIntensity = 0.5;
+constexpr double kSheenCentre = 82.27;
+constexpr double kTwinCentre = 83.79;
 const std::string kRenderer = "gmanpathtracer";
 constexpr char const* kSummary =
-    "a translucent sphere's coat conserves energy and lies near the Ks 0 sphere under gmanpathtracer";
+    "a translucent sphere reads its closed form with a coat and without one under gmanpathtracer";
 
 } // namespace
 
@@ -64,13 +74,17 @@ int main(int argc, char* argv[]) {
   const auto level = kDomeIntensity * translucenttest::kEightBitSteps;
   const auto actual = translucenttest::centreMean(sheen.image);
   const auto reference = translucenttest::centreMean(twin.image);
+  const auto expected = translucenttest::ChannelMean{kSheenCentre, kSheenCentre, kSheenCentre};
+  const auto twinExpected = translucenttest::ChannelMean{kTwinCentre, kTwinCentre, kTwinCentre};
   const auto limit = level + translucenttest::kOneLevel;
   check(actual.red <= limit && actual.green <= limit && actual.blue <= limit,
         "the sphere is " + translucenttest::describe(actual) + ", at most the dome light level of " +
             translucenttest::describe({level, level, level}) + " plus one level");
-  check(translucenttest::nearTo(actual, reference), "the sphere is " + translucenttest::describe(actual) +
-                                                        ", within one level of the Ks 0 sphere's " +
-                                                        translucenttest::describe(reference));
+  check(translucenttest::nearTo(actual, expected), "the sphere is " + translucenttest::describe(actual) +
+                                                       ", within one level of " + translucenttest::describe(expected));
+  check(translucenttest::nearTo(reference, twinExpected), "the Ks 0 sphere is " + translucenttest::describe(reference) +
+                                                              ", within one level of " +
+                                                              translucenttest::describe(twinExpected));
 
   return checkSummary(kSummary);
 }

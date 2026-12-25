@@ -1,0 +1,20 @@
+## A plastic sphere of Ka 0, Kd 0, Ks 1 and roughness 0.05 under one point light of intensity 40 above and to the
+## left of the camera. With no diffuse base every pixel is the coat alone, so the limb reads the coat's closed form. The
+## Surface request is the request under test, and the Sphere follows it. Registered in `tests/coatlimb_test.cpp`. Not
+## third-party.
+Display "coatlimb.tif" "file" "rgba"
+Format 64 64 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Option "pathtracer" "integer samples" [64]
+Exposure 1 1
+Quantize "rgba" 0 0 0 0
+Clipping 0.5 50
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [-4 3 -3] "intensity" [40]
+Color [1 1 1]
+Surface "plastic" "Ka" [0] "Kd" [0] "Ks" [1] "roughness" [0.05]
+Sphere 1 -1 1 360
+WorldEnd

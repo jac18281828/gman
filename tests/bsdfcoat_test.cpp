@@ -19,14 +19,15 @@
  */
 
 /*
- * gman::BSDF's coat lobe. A coat evaluates tint * F * g, F the unpolarized
- * Fresnel reflectance of an interface from index 1 into eta at |wo . n|, and
- * g the f of a unit GGX lobe. It scales every lobe added before it by
- * 1 - tint * F per channel and no lobe added after it, so a closure that
- * reflects and transmits at most 1 beneath a coat returns at most 1. A coat
+ * gman::BSDF's coat lobe. A coat evaluates tint * F(wo . h) * g, F the
+ * unpolarized Fresnel reflectance of an interface from index 1 into eta, h the
+ * half vector of wo and wi and g the f of a unit GGX lobe, so its f is
+ * reciprocal. It scales every lobe added before it by 1 - tint * F(wo . n) per
+ * channel and no lobe added after it. For eta from 1 to 3 a closure that
+ * reflects and transmits at most 1 beneath a coat returns at most 1.001. A coat
  * does not enter the summaries.
- * sample() picks a coat with probability proportional to mean(tint) * F at wo,
- * and pdf mixes the lobes with that same probability.
+ * sample() picks a coat with probability proportional to mean(tint) *
+ * F(wo . n), and pdf mixes the lobes with that same probability.
  *
  * Each oracle is a closed form computed here: F by Snell's law and the exact
  * Fresnel equations, ((eta - 1) / (eta + 1))^2 head-on. Every statistical
@@ -49,6 +50,7 @@
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
+#include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -68,6 +70,8 @@ constexpr double kDrawTolerance = 1e-6;
 constexpr double kEtaOneTolerance = 1e-6;
 constexpr double kSigmaBound = 5.0;
 constexpr double kAlbedoFloor = 1e-4;
+constexpr double kReciprocityTolerance = 2e-5;
+constexpr double kAlbedoCeiling = 1.001;
 constexpr double kDegreesPerHalfTurn = 180.0;
 
 constexpr double kAnglesDegrees[] = {0.0, 45.0, 75.0, 89.0};
@@ -80,6 +84,12 @@ constexpr RtFloat kReuseU1[] = {0.1f, 0.99f};
 constexpr RtFloat kReuseU2[] = {0.3f, 0.7f};
 constexpr double kGrazingDegrees = 89.0;
 constexpr double kHeadOnDegrees = 0.0;
+constexpr double kReciprocityCosines[] = {0.03, 0.1, 0.35, 0.7, 1.0};
+constexpr double kReciprocityAzimuths[] = {0.0, 70.0, 180.0};
+// The eta, alpha and view cosine of the largest excess over 1 for eta from 1 to 3.
+constexpr gman::Real kExcessEta = 1.33f;
+constexpr gman::Real kExcessAlpha = 0.1f;
+constexpr double kExcessCosine = 0.68;
 
 constexpr std::uint32_t kDimCoatedAlbedo = 0u;
 constexpr std::uint32_t kDimUnitGgxAlbedo = 100u;
@@ -88,6 +98,7 @@ constexpr std::uint32_t kDimReports = 300u;
 constexpr std::uint32_t kDimDeltaReports = 400u;
 constexpr std::uint32_t kDimPaired = 500u;
 constexpr std::uint32_t kDimSelection = 600u;
+constexpr std::uint32_t kDimExcessAlbedo = 700u;
 
 GMANColor const kBlack(0.0f, 0.0f, 0.0f);
 GMANColor const kWhite(1.0f, 1.0f, 1.0f);
@@ -136,6 +147,14 @@ double cosAgainstNormal(GMANVector const& w) {
 }
 
 RtFloat absCosine(gman::BSDF const& closure, GMANVector const& w) { return std::fabs(closure.shadingNormal().dot(w)); }
+
+// The cosine of wo against the half vector of wo and wi.
+double cosAgainstHalfVector(GMANVector const& wo, GMANVector const& wi) {
+  const auto x = static_cast<double>(wo.getX()) + wi.getX();
+  const auto y = static_cast<double>(wo.getY()) + wi.getY();
+  const auto z = static_cast<double>(wo.getZ()) + wi.getZ();
+  return (wo.getX() * x + wo.getY() * y + wo.getZ() * z) / std::sqrt(x * x + y * y + z * z);
+}
 
 bool nearRel(double value, double expected, double rel) {
   return std::fabs(value - expected) <= rel * std::max(std::fabs(value), std::fabs(expected));
@@ -194,24 +213,50 @@ void checkEvalIsFresnelTimesGgx() {
       const auto wo = direction(angle, 0.0);
       const auto coat = coatOnly(kWhite, kCoatAlpha, eta).toward(wo);
       const auto ggx = unitGgx(kCoatAlpha).toward(wo);
-      const auto fresnel = fresnelBySnell(eta, cosAgainstNormal(wo));
       auto matches = true;
       for (auto const& polar : samplePolars(angle)) {
         const auto wi = direction(polar);
+        const auto fresnel = fresnelBySnell(eta, cosAgainstHalfVector(wo, wi));
         const auto expected = ggx.eval(wi) * static_cast<RtFloat>(fresnel);
-        matches = matches && colorNearRel(coat.eval(wi), expected, kEvalTolerance);
+        matches = matches && expected.getRed() > 0.0f && colorNearRel(coat.eval(wi), expected, kEvalTolerance);
       }
-      check(matches, std::format("C1: a coat of tint 1 at eta {} evaluates F {:.6f} times a unit GGX lobe {}", eta,
-                                 fresnel, where(angle)));
+      check(matches, std::format("C1: a coat of tint 1 at eta {} evaluates F(wo . h) times a unit GGX lobe {}", eta,
+                                 where(angle)));
     }
-    const auto wo = direction(0.0, 0.0);
-    const auto wi = direction(20.0, 0.0);
-    const auto ratio = static_cast<double>(coatOnly(kWhite, kCoatAlpha, eta).toward(wo).eval(wi).getRed()) /
-                       static_cast<double>(unitGgx(kCoatAlpha).toward(wo).eval(wi).getRed());
+    const auto n = direction(0.0, 0.0);
+    const auto ratio = static_cast<double>(coatOnly(kWhite, kCoatAlpha, eta).toward(n).eval(n).getRed()) /
+                       static_cast<double>(unitGgx(kCoatAlpha).toward(n).eval(n).getRed());
     check(nearRel(ratio, fresnelFacing(eta), kEvalTolerance),
-          std::format("C1: the ratio of a coat to a unit GGX lobe facing the surface is ((eta - 1) / (eta + 1))^2 at "
+          std::format("C1: the ratio of a coat to a unit GGX lobe at wi = wo = n is ((eta - 1) / (eta + 1))^2 at "
                       "eta {}",
                       eta));
+  }
+}
+
+std::vector<GMANVector> reciprocityDirections(double phi) {
+  auto directions = std::vector<GMANVector>();
+  for (const auto cosine : kReciprocityCosines) {
+    directions.push_back(direction(std::acos(cosine) * kDegreesPerHalfTurn / std::numbers::pi, phi));
+  }
+  return directions;
+}
+
+void checkReciprocity() {
+  for (const auto eta : kEtas) {
+    const auto closure = coatOnly(kTint, kCoatAlpha, eta);
+    for (const auto phi : kReciprocityAzimuths) {
+      auto reciprocal = true;
+      for (auto const& wo : reciprocityDirections(0.0)) {
+        for (auto const& wi : reciprocityDirections(phi)) {
+          const auto forward = closure.toward(wo).eval(wi) * absCosine(closure, wo);
+          const auto backward = closure.toward(wi).eval(wo) * absCosine(closure, wi);
+          reciprocal = reciprocal && forward.getRed() > 0.0f && colorNearRel(forward, backward, kReciprocityTolerance);
+        }
+      }
+      check(reciprocal, std::format("C1: a coat at eta {} has f(wo, wi) equal to f(wi, wo) with wi {} degrees of "
+                                    "azimuth from wo",
+                                    eta, static_cast<int>(phi)));
+    }
   }
 }
 
@@ -298,7 +343,30 @@ Albedo albedoBySampling(gman::BSDF const& closure, GMANVector const& wo, std::ui
   return {stats.mean, stats.stderrOfMean};
 }
 
-bool atMostOne(Albedo const& albedo) { return albedo.mean <= 1.0 + std::max(kSigmaBound * albedo.error, kAlbedoFloor); }
+// The mean of weight * F(wo . h) over a unit GGX lobe's draws at wo, a failed draw counting 0.
+Albedo fresnelWeightedGgxAlbedo(gman::Real alpha, gman::Real eta, GMANVector const& wo, std::uint32_t dimension) {
+  const auto closure = unitGgx(alpha);
+  const auto view = closure.toward(wo);
+  auto values = std::vector<double>(kAlbedoDraws);
+  for (auto i = std::uint32_t{0}; i < kAlbedoDraws; ++i) {
+    const auto draw = view.sample(uniform(i, dimension), uniform(i, dimension + 1u));
+    if (!(draw.pdf > 0.0f)) {
+      continue;
+    }
+    values[i] = draw.weight.getRed() * fresnelBySnell(eta, cosAgainstHalfVector(wo, draw.wi));
+  }
+  const auto stats = meanStderr(values);
+  return {stats.mean, stats.stderrOfMean};
+}
+
+bool atMostCeiling(Albedo const& albedo) { return albedo.mean <= kAlbedoCeiling + kSigmaBound * albedo.error; }
+
+gman::BSDF whiteUnderWhiteCoat(gman::Real alpha, gman::Real eta) {
+  auto builder = gman::BSDFBuilder(kNormal);
+  builder.addLambert(kWhite);
+  builder.addCoat(kWhite, alpha, eta);
+  return builder.build();
+}
 
 void checkAlbedo() {
   auto alphaIndex = std::uint32_t{0};
@@ -310,19 +378,17 @@ void checkAlbedo() {
       const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
       const auto label = std::format("alpha {} {}", alpha, where(angle));
 
-      auto coatedBuilder = gman::BSDFBuilder(kNormal);
-      coatedBuilder.addLambert(kWhite);
-      coatedBuilder.addCoat(kWhite, alpha, kCoatEta);
-      const auto coated = coatedBuilder.build();
-      const auto coatedAlbedo = albedoBySampling(coated, wo, kDimCoatedAlbedo + slot);
-      const auto ggxAlbedo = albedoBySampling(unitGgx(alpha), wo, kDimUnitGgxAlbedo + slot);
-      check(atMostOne(coatedAlbedo),
-            std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1 within 5 sigma, {}", coatedAlbedo.mean,
-                        label));
-      const auto expected = fresnel * ggxAlbedo.mean + (1.0 - fresnel);
-      const auto sigma = std::hypot(coatedAlbedo.error, fresnel * ggxAlbedo.error);
+      const auto coatedAlbedo = albedoBySampling(whiteUnderWhiteCoat(alpha, kCoatEta), wo, kDimCoatedAlbedo + slot);
+      const auto reflected = fresnelWeightedGgxAlbedo(alpha, kCoatEta, wo, kDimUnitGgxAlbedo + slot);
+      check(atMostCeiling(coatedAlbedo),
+            std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, {}",
+                        coatedAlbedo.mean, label));
+      const auto expected = (1.0 - fresnel) + reflected.mean;
+      const auto sigma = std::hypot(coatedAlbedo.error, reflected.error);
       checkNear(coatedAlbedo.mean, expected, sigma, kAlbedoFloor,
-                std::format("C3: Lambert(1) under coat(1) returns F * E + (1 - F) = {:.4f}, {}", expected, label));
+                std::format("C3: Lambert(1) under coat(1) returns 1 - F(wo . n) plus the mean of weight * F(wo . h) = "
+                            "{:.4f}, {}",
+                            expected, label));
 
       auto layeredBuilder = gman::BSDFBuilder(kNormal);
       layeredBuilder.addLambert(kHalf);
@@ -330,14 +396,20 @@ void checkAlbedo() {
       layeredBuilder.addCoat(kWhite, alpha, kCoatEta);
       const auto layered = layeredBuilder.build();
       const auto layeredAlbedo = albedoBySampling(layered, wo, kDimLayeredAlbedo + slot);
-      check(atMostOne(layeredAlbedo),
-            std::format("C3: Lambert(0.5) and diffuse transmission(0.5) under coat(1) return {:.4f}, at most 1 within "
-                        "5 sigma, {}",
+      check(atMostCeiling(layeredAlbedo),
+            std::format("C3: Lambert(0.5) and diffuse transmission(0.5) under coat(1) return {:.4f}, at most 1.001 "
+                        "within 5 sigma, {}",
                         layeredAlbedo.mean, label));
       ++angleIndex;
     }
     ++alphaIndex;
   }
+  const auto wo = direction(std::acos(kExcessCosine) * kDegreesPerHalfTurn / std::numbers::pi, 0.0);
+  const auto excess = albedoBySampling(whiteUnderWhiteCoat(kExcessAlpha, kExcessEta), wo, kDimExcessAlbedo);
+  check(atMostCeiling(excess),
+        std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
+                    "and a cosine of {}",
+                    excess.mean, kExcessEta, kExcessAlpha, kExcessCosine));
 }
 
 void checkDrawsReportEval() {
@@ -695,8 +767,9 @@ void checkAnswersFollowEachCallsWo() {
     const auto ggxView = ggx.toward(wo);
     const auto fresnel = fresnelBySnell(kCoatEta, cosAgainstNormal(wo));
     const auto beneath = 1.0 - channelMean(kHalf) * fresnel;
+    const auto reflectance = fresnelBySnell(kCoatEta, cosAgainstHalfVector(wo, wi));
     const auto expectedEval = beneath * static_cast<double>(lambertView.eval(wi).getRed()) +
-                              channelMean(kHalf) * fresnel * static_cast<double>(ggxView.eval(wi).getRed());
+                              channelMean(kHalf) * reflectance * static_cast<double>(ggxView.eval(wi).getRed());
     check(nearRel(visit.answers.eval.getRed(), expectedEval, kEvalTolerance),
           "a coated closure evaluates F and the beneath factor of the call's own wo " + where(visit.degrees));
 
@@ -731,6 +804,7 @@ void checkAnswersFollowEachCallsWo() {
 
 int main() {
   checkEvalIsFresnelTimesGgx();
+  checkReciprocity();
   checkTwoSided();
   checkLayering();
   checkAlbedo();
@@ -745,5 +819,5 @@ int main() {
   checkSampleDrawsLambertAtFresnelWeight();
   checkDeltaDrawReportsFresnelWeightedProbability();
   checkAnswersFollowEachCallsWo();
-  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it and conserves energy");
+  return checkSummary("a coat reflects through Fresnel, scales the lobes beneath it and returns at most 1.001");
 }
