@@ -24,7 +24,10 @@
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, bitwise identity
  * across worker counts, a solve that stops at the shot cap and the fit
- * that predicts a solve's shots from its unshot power.
+ * that predicts a solve's shots from its unshot power. Area lamps: a
+ * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
+ * polygon lamp, a lamp behind a plate, worker identity and the progress
+ * lines.
  */
 
 #include <algorithm>
@@ -44,6 +47,7 @@
 
 #include "check.h"
 #include "gmancolor.h"
+#include "gmanemitter.h"
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
@@ -57,8 +61,10 @@
 #include "gmanradiositypass.h"
 #include "gmanradiositysolver.h"
 #include "gmanraybvh.h"
+#include "gmanraydisk.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
+#include "gmanraypolygonmesh.h"
 #include "gmanraysphere.h"
 #include "gmanreal.h"
 #include "gmanshading.h"
@@ -188,6 +194,41 @@ constexpr gman::WideReal kTraceTolerance = 1e-9;
 
 // The worker counts compared against one worker.
 constexpr int kIdentityWorkers[] = {3};
+
+// ---- Area lamps ----
+
+// A sphere lamp of that radius and radiance at the centre of the closed sphere, the walls' and the
+// lamp's own reflectances solved for.
+constexpr double kLampRadius = 0.3;
+constexpr double kLampRadiance = 2.0;
+constexpr double kLampWallReflectances[] = {0.5, 0.8};
+constexpr double kLampOwnReflectances[] = {0.0, 0.6};
+
+// The mean H_d, and the mean H - H_d, against their closed forms.
+constexpr double kLampDirectTolerance = 0.005;
+constexpr double kLampIndirectTolerance = 0.03;
+
+// A disk lamp of radiance 1 above the middle of a square floor.
+constexpr double kDiskRadius = 0.5;
+constexpr double kDiskHeight = 1.0;
+constexpr double kDiskDepth = 4.0;
+constexpr double kFloorHalfEdge = 2.0;
+constexpr RtFloat kOneElementEdge = 8.0f;
+constexpr RtFloat kUnitElementEdge = 1.0f;
+
+// The floor's mean H_d against L times the mean form factor: 16 draws a lamp resolve a near lamp
+// only roughly on one element of 4 x 4, and closely on elements of edge 1.
+constexpr double kOneElementTolerance = 0.25;
+constexpr double kUnitElementTolerance = 0.03;
+constexpr std::size_t kQuadratureSteps = 400;
+
+// A unit square lamp of radiance 1, turned by this angle about x and then about y, over a floor.
+constexpr double kLampTilt = 0.7;
+constexpr RtFloat kTiltedEdge = 0.5f;
+
+// A lamp's direct light through a plate of opacity 0.5 against half of that through a clear one:
+// the same draws, scaled exactly, so float rounding only.
+constexpr double kPlateTolerance = 1e-5;
 
 // ---- The shots-to-converge fit ----
 
@@ -1161,6 +1202,303 @@ bool hasNonzeroIndirect(GMANRadiositySolution const& solution) {
   return false;
 }
 
+GMANLight areaLight(double radiance) {
+  auto const channel = (RtFloat)radiance;
+  return GMANLight(GMAN_LIGHT_AREA, GMANColor(channel, channel, channel), GMANPoint(), GMANVector());
+}
+
+gman::Appearance lampAppearance(GMANLight const& light) {
+  auto appearance = opaqueAppearance({});
+  appearance.areaLight = &light;
+  return appearance;
+}
+
+gman::Owned<GMANRaySphere> sphereAt(double radius, double z, gman::Appearance const& appearance) {
+  auto sphere = gman::make<GMANRaySphere>((RtFloat)radius, (RtFloat)-radius, (RtFloat)radius, 360.0f,
+                                          GMANParameterList(), translation(0, 0, z));
+  sphere->setAppearance(appearance);
+  return sphere;
+}
+
+// A one-face polygon mesh, as a RIB Polygon is, with appearance on the face and the mesh.
+struct OneFaceMesh {
+  gman::Owned<GMANRayPolygonMesh> mesh;
+  GMANRayPolygon const* face = nullptr;
+};
+
+OneFaceMesh oneFaceMesh(std::vector<GMANPoint> vertices, gman::Appearance const& appearance) {
+  auto face = polygon(std::move(vertices), appearance);
+  auto const* const faceAddress = face.get();
+  auto faces = std::vector<gman::Owned<GMANRayPolygon>>();
+  faces.push_back(std::move(face));
+  auto mesh = gman::make<GMANRayPolygonMesh>(std::move(faces));
+  mesh->setAppearance(appearance);
+  return {std::move(mesh), faceAddress};
+}
+
+// A world, its BVH, its radiosity mesh and its area lamps.
+class LampWorld {
+public:
+  LampWorld(gman::WorldBuilder builder, RtFloat elementSize) : world(std::move(builder).freeze()) {
+    bvh.build(world);
+    mesh.build(world, elementSize);
+    lamps = gman::emitters(world);
+  }
+
+  GMANRadiosityMesh const& getMesh() const { return mesh; }
+
+  std::vector<gman::Emitter> const& getLamps() const { return lamps; }
+
+  GMANRadiositySolution solve(std::vector<GMANColor> const& reflectance, int workers = 0, bool progress = false,
+                              std::chrono::duration<gman::WideReal> heartbeat = kQuietHeartbeat) const {
+    const auto occluder = GMANRayOccluder(bvh);
+    const auto black = std::vector<GMANColor>(mesh.getElementCount());
+    return GMANRadiositySolver().solve(mesh, occluder, reflectance, black, lamps, GMANRadiositySolver::kDefaultSamples,
+                                       workers, progress, heartbeat);
+  }
+
+private:
+  GMANWorld world;
+  GMANRayBVH bvh;
+  GMANRadiosityMesh mesh;
+  std::vector<gman::Emitter> lamps;
+};
+
+bool isBlackColor(GMANColor const& c) { return c.getRed() == 0 && c.getGreen() == 0 && c.getBlue() == 0; }
+
+// H_d of each element in [begin, end) on both sides is black.
+bool directIsBlack(GMANRadiositySolution const& solution, std::size_t begin, std::size_t end) {
+  auto black = true;
+  for (auto e = begin; e < end; ++e) {
+    black = black && isBlackColor(solution.getDirect(e, GMANRadiositySide::front)) &&
+            isBlackColor(solution.getDirect(e, GMANRadiositySide::back));
+  }
+  return black;
+}
+
+// A sphere lamp at the centre of a sphere of radius R, whose inner sides see it under
+// f = (r / R)^2: H_d = L f and H = H_d / (1 - rho (1 - f) - rho rho_l f), rho_l the lamp's own
+// reflectance.
+void testLampInClosedSphere() {
+  const auto light = areaLight(kLampRadiance);
+  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
+  auto builder = gman::WorldBuilder();
+  auto wallOwner = sphereAt(kSphereRadius, kSphereCentreZ, opaqueAppearance({}));
+  auto const* const wall = wallOwner.get();
+  builder.add(std::move(wallOwner));
+  builder.add(sphereAt(kLampRadius, kSphereCentreZ, lampAppearance(light)));
+  const auto scene = LampWorld(std::move(builder), kSphereMaxEdge);
+  auto const& mesh = scene.getMesh();
+  const auto wallEnd = runEnd(mesh, 0, wall);
+  const auto count = mesh.getElementCount();
+  check(scene.getLamps().size() == 1 && wallEnd >= 100 && count > wallEnd,
+        "lamp sphere: one lamp inside a wall of at least 100 elements");
+
+  const auto f = (kLampRadius / kSphereRadius) * (kLampRadius / kSphereRadius);
+  const auto expectedDirect = kLampRadiance * f;
+  for (const auto rho : kLampWallReflectances) {
+    for (const auto rhoLamp : kLampOwnReflectances) {
+      auto reflectance = uniformReflectance(count, rho);
+      for (auto e = wallEnd; e < count; ++e) {
+        reflectance[e] = GMANColor((RtFloat)rhoLamp, (RtFloat)rhoLamp, (RtFloat)rhoLamp);
+      }
+      const auto solution = scene.solve(reflectance);
+      const auto direct = areaMean(solution, 0, wallEnd, [&](std::size_t e) {
+                            return solution.getDirect(e, sideFacing(mesh, e, centre));
+                          }).getRed();
+      const auto indirect = areaMean(solution, 0, wallEnd, [&](std::size_t e) {
+                              return solution.getIndirect(e, sideFacing(mesh, e, centre));
+                            }).getRed();
+      const auto expectedIndirect = expectedDirect / (1 - rho * (1 - f) - rho * rhoLamp * f) - expectedDirect;
+      const auto label =
+          "lamp sphere rho=" + std::to_string(rho).substr(0, 3) + " rho_l=" + std::to_string(rhoLamp).substr(0, 3);
+      std::printf("%s: H_d=%.6f expected %.6f, H-H_d=%.6f expected %.6f\n", label.c_str(), direct, expectedDirect,
+                  indirect, expectedIndirect);
+      check(relativeError(direct, expectedDirect) < kLampDirectTolerance, label + ": mean H_d is L f within 0.5%");
+      check(relativeError(indirect, expectedIndirect) < kLampIndirectTolerance,
+            label + ": mean H - H_d matches the closed form within 3%");
+      check(directIsBlack(solution, wallEnd, count), label + ": the lamp's own H_d is 0");
+    }
+  }
+}
+
+// The point-to-disk form factor at distance a from the axis of a disk of radius r at height h.
+gman::WideReal diskFormFactor(gman::WideReal a, gman::WideReal r, gman::WideReal h) {
+  const auto sum = a * a + h * h + r * r;
+  return (1 - (a * a + h * h - r * r) / std::sqrt(sum * sum - 4 * a * a * r * r)) / 2;
+}
+
+// The mean of diskFormFactor over the floor, by the midpoint rule.
+gman::WideReal meanFloorFormFactor() {
+  auto total = gman::WideReal{0};
+  const auto step = 2 * kFloorHalfEdge / kQuadratureSteps;
+  for (auto i = std::size_t{0}; i < kQuadratureSteps; ++i) {
+    for (auto j = std::size_t{0}; j < kQuadratureSteps; ++j) {
+      const auto x = -kFloorHalfEdge + (i + 0.5) * step;
+      const auto y = -kFloorHalfEdge + (j + 0.5) * step;
+      total += diskFormFactor(std::hypot(x, y), kDiskRadius, kDiskHeight);
+    }
+  }
+  return total / (kQuadratureSteps * kQuadratureSteps);
+}
+
+// A floor at z = kDiskDepth + kDiskHeight under a disk lamp at z = kDiskDepth facing it, with an
+// opacity-plateOs plate midway when plate is true.
+struct LampFloor {
+  LampWorld scene;
+  std::size_t floorElements = 0;
+  GMANPoint lampCentre;
+
+  // The floor's mean H_d on the side facing the lamp.
+  GMANColor meanDirect() const {
+    const auto solution = scene.solve(uniformReflectance(scene.getMesh().getElementCount(), 0.0));
+    return areaMean(solution, 0, floorElements,
+                    [&](std::size_t e) { return solution.getDirect(e, sideFacing(scene.getMesh(), e, lampCentre)); });
+  }
+};
+
+LampFloor lampFloor(GMANLight const& light, RtFloat elementSize, std::optional<double> plateOs) {
+  const auto floorZ = kDiskDepth + kDiskHeight;
+  auto builder = gman::WorldBuilder();
+  auto floorOwner =
+      polygon(squareXY(-kFloorHalfEdge, kFloorHalfEdge, -kFloorHalfEdge, kFloorHalfEdge, floorZ), opaqueAppearance({}));
+  auto const* const floor = floorOwner.get();
+  builder.add(std::move(floorOwner));
+  // A disk emits toward its object -z, so a half turn about x faces it at the floor.
+  const auto facingFloor = makeTransform(GMANMatrix4(gman::rot<RtFloat>(std::numbers::pi_v<RtFloat>, 1.0, 0.0, 0.0) *
+                                                     gman::trans<RtFloat>(0.0, 0.0, (RtFloat)kDiskDepth)));
+  auto disk = gman::make<GMANRayDisk>(0.0f, (RtFloat)kDiskRadius, 360.0f, GMANParameterList(), facingFloor);
+  disk->setAppearance(lampAppearance(light));
+  builder.add(std::move(disk));
+  if (plateOs) {
+    auto plate = opaqueAppearance({});
+    plate.Os = GMANColor((RtFloat)*plateOs, (RtFloat)*plateOs, (RtFloat)*plateOs);
+    builder.add(polygon(squareXY(-2 * kFloorHalfEdge, 2 * kFloorHalfEdge, -2 * kFloorHalfEdge, 2 * kFloorHalfEdge,
+                                 kDiskDepth + kDiskHeight / 2),
+                        plate));
+  }
+  auto scene = LampWorld(std::move(builder), elementSize);
+  const auto floorElements = runEnd(scene.getMesh(), 0, floor);
+  return {std::move(scene), floorElements, GMANPoint(0.0f, 0.0f, (RtFloat)kDiskDepth)};
+}
+
+void testLampNearFloor() {
+  const auto light = areaLight(1.0);
+  const auto expected = meanFloorFormFactor();
+  const auto one = lampFloor(light, kOneElementEdge, std::nullopt);
+  const auto unit = lampFloor(light, kUnitElementEdge, std::nullopt);
+  const auto oneMean = one.meanDirect().getRed();
+  const auto unitMean = unit.meanDirect().getRed();
+  std::printf("lamp floor: mean form factor %.6f; one element %.6f; elements of edge 1 %.6f\n", expected, oneMean,
+              unitMean);
+  check(one.floorElements == 1 && unit.floorElements == 16, "lamp floor: the floor meshes to 1 and 16 elements");
+  check(relativeError(oneMean, expected) < kOneElementTolerance,
+        "lamp floor: one element's H_d is L times the mean form factor within 25%");
+  check(relativeError(unitMean, expected) < kUnitElementTolerance,
+        "lamp floor: elements of edge 1 give L times the mean form factor within 3%");
+}
+
+// A lamp behind a plate that covers every line between lamp and floor.
+void testLampShadow() {
+  const auto light = areaLight(1.0);
+  const auto clear = lampFloor(light, kUnitElementEdge, 0.0).meanDirect().getRed();
+  const auto half = lampFloor(light, kUnitElementEdge, 0.5).meanDirect().getRed();
+  const auto opaque = lampFloor(light, kUnitElementEdge, 1.0).meanDirect();
+  std::printf("lamp shadow: clear %.6f, opacity 0.5 %.6f, opaque %.6f\n", clear, half, opaque.getRed());
+  check(clear > 0, "lamp shadow: a clear plate passes the lamp's light");
+  check(relativeError(half, 0.5 * clear) < kPlateTolerance, "lamp shadow: a plate of opacity 0.5 halves it");
+  check(isBlackColor(opaque), "lamp shadow: an opaque plate leaves the floor's H_d 0");
+}
+
+// point turned by kLampTilt about x, then about y, then moved by offset.
+GMANPoint tilted(GMANPoint const& point, GMANPoint const& offset) {
+  const auto c = std::cos(kLampTilt);
+  const auto s = std::sin(kLampTilt);
+  const auto x = gman::WideReal{point.getX()};
+  const auto y = c * point.getY() - s * point.getZ();
+  const auto z = s * point.getY() + c * point.getZ();
+  return GMANPoint((RtFloat)(c * x + s * z + offset.getX()), (RtFloat)(y + offset.getY()),
+                   (RtFloat)(-s * x + c * z + offset.getZ()));
+}
+
+// A tilted square lamp over a floor: the lamp takes no light from itself, though each of its
+// elements names a face of the mesh that is the lamp.
+void testTiltedPolygonLamp() {
+  const auto light = areaLight(1.0);
+  const auto offset = GMANPoint(1.0f, 2.0f, 6.0f);
+  auto lamp = oneFaceMesh({tilted(GMANPoint(0.5f, 0.0f, -0.5f), offset), tilted(GMANPoint(0.5f, 0.0f, 0.5f), offset),
+                           tilted(GMANPoint(-0.5f, 0.0f, 0.5f), offset), tilted(GMANPoint(-0.5f, 0.0f, -0.5f), offset)},
+                          lampAppearance(light));
+  auto floor = oneFaceMesh({GMANPoint(-1.0f, 0.0f, 4.0f), GMANPoint(-1.0f, 0.0f, 8.0f), GMANPoint(3.0f, 0.0f, 8.0f),
+                            GMANPoint(3.0f, 0.0f, 4.0f)},
+                           opaqueAppearance({}));
+  auto const* const lampFace = lamp.face;
+  auto const* const floorFace = floor.face;
+  auto builder = gman::WorldBuilder();
+  builder.add(std::move(lamp.mesh));
+  builder.add(std::move(floor.mesh));
+  const auto scene = LampWorld(std::move(builder), kTiltedEdge);
+  auto const& mesh = scene.getMesh();
+  const auto lampEnd = runEnd(mesh, 0, lampFace);
+  const auto floorEnd = runEnd(mesh, lampEnd, floorFace);
+  const auto solution = scene.solve(uniformReflectance(mesh.getElementCount(), 0.0));
+  const auto lit = areaMean(solution, lampEnd, floorEnd, [&](std::size_t e) {
+                     return solution.getDirect(e, sideFacing(mesh, e, offset));
+                   }).getRed();
+  auto worstSelf = gman::WideReal{0};
+  for (auto e = std::size_t{0}; e < lampEnd; ++e) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+      worstSelf = GMANMax(worstSelf, (gman::WideReal)solution.getDirect(e, side).getRed());
+    }
+  }
+  std::printf("tilted lamp: lamp elements %zu, worst own H_d %.6f, floor mean H_d %.6f\n", lampEnd, worstSelf, lit);
+  check(lampEnd > 1 && floorEnd == mesh.getElementCount(), "tilted lamp: the lamp and the floor mesh to elements");
+  check(directIsBlack(solution, 0, lampEnd), "tilted lamp: each of the lamp's elements has H_d 0 on both sides");
+  check(lit > 0, "tilted lamp: the floor's side facing the lamp is lit");
+}
+
+void testLampWorkerIdentity() {
+  const auto light = areaLight(kLampRadiance);
+  auto builder = gman::WorldBuilder();
+  builder.add(sphereAt(kSphereRadius, kSphereCentreZ, opaqueAppearance({})));
+  builder.add(sphereAt(kLampRadius, kSphereCentreZ, lampAppearance(light)));
+  const auto scene = LampWorld(std::move(builder), kSphereMaxEdge);
+  const auto reflectance = uniformReflectance(scene.getMesh().getElementCount(), 0.5);
+  const auto serial = scene.solve(reflectance, 1);
+  for (const auto workers : kIdentityWorkers) {
+    check(solutionsBitwiseEqual(serial, scene.solve(reflectance, workers)),
+          "lamp worker identity: " + std::to_string(workers) + " workers match one bit for bit");
+  }
+}
+
+// With lamps, the direct-light heartbeats cover the lamps' light too, and the line that has every
+// element follows it.
+void testLampProgressLines() {
+  const auto light = areaLight(1.0);
+  const auto floor = lampFloor(light, kUnitElementEdge, std::nullopt);
+  auto const& scene = floor.scene;
+  const auto count = scene.getMesh().getElementCount();
+  const auto reflectance = uniformReflectance(count, 0.5);
+  const auto lines = radiosityLinesDuring([&] { scene.solve(reflectance, 2, true, kEveryTime); });
+
+  const auto partial = linesContaining(lines, " of " + std::to_string(count) + " elements, ");
+  const auto finished = "direct light at " + std::to_string(count) + " elements in ";
+  auto lastPartial = std::size_t{0};
+  auto finishedAt = lines.size();
+  for (auto i = std::size_t{0}; i < lines.size(); ++i) {
+    if (lines[i].starts_with("direct light at ") && lines[i].find(" of ") != std::string::npos) {
+      lastPartial = i;
+    }
+    if (lines[i].starts_with(finished)) {
+      finishedAt = i;
+    }
+  }
+  check(partial.size() == 2 * count,
+        "lamp progress: a heartbeat line for each element's lights and again for its lamps");
+  check(finishedAt < lines.size() && lastPartial < finishedAt,
+        "lamp progress: the line that has every element follows the lamps' light");
+}
+
 void testShotCap() {
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
   const auto light = pointLight(centre, kSphereIntensity);
@@ -1223,6 +1561,12 @@ int main() {
   testRejectsBadInput();
   testShotCap();
   testWorkerCountIdentity();
+  testLampInClosedSphere();
+  testLampNearFloor();
+  testLampShadow();
+  testTiltedPolygonLamp();
+  testLampWorkerIdentity();
+  testLampProgressLines();
 
   return checkSummary("GMANRadiositySolver matches its analytic fixtures");
 }

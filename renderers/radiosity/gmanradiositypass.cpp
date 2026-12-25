@@ -29,6 +29,7 @@
 #include "gmanbbox.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmanemitter.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
 #include "gmanmath.h"
@@ -157,6 +158,15 @@ std::string elapsedSince(std::chrono::steady_clock::time_point start) {
       std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start));
 }
 
+// world's area emitters: every emitter gman::emitters lists that has a shape.
+// A point, spot, distant or dome light reaches an element through its
+// primitive's own lights.
+std::vector<gman::Emitter> areaLamps(GMANWorld const& world) {
+  auto lamps = gman::emitters(world);
+  std::erase_if(lamps, [](gman::Emitter const& emitter) { return emitter.shape == nullptr; });
+  return lamps;
+}
+
 // Logs the pass's setup phases when enabled, each with the seconds it took.
 class SetupProgress {
 public:
@@ -212,7 +222,7 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
     setup.reflected(coefficients.reflectance.size());
 
     solution = GMANRadiositySolver().solve(mesh, occluder, coefficients.reflectance, coefficients.transmittance,
-                                           GMANRadiositySolver::kDefaultSamples, 0, progress);
+                                           areaLamps(world), GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
     warning("Radiosity: {}; the frame renders with no indirect light.", error.getMessage());

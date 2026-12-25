@@ -202,7 +202,7 @@ AttributeEnd
 - **Surfaces.** `matte`, `translucent`, `plastic`, `metal`, `shinymetal`, `glass`, `mirror` and
   `paintedplastic`, which takes texture, opacity and normal maps.
 - **Lights.** Ambient, distant, point, spot and area lights; a sphere, disk or polygon emits under
-  both tracers.
+  both tracers, and the radiosity pass bounces its light.
 - **Imager.** `background`, which fills each pixel's uncovered part.
 - **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
   or `Option "render" "string indirect" ["radiosity"]` in the RIB. The radiosity pass gathers no

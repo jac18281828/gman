@@ -3668,6 +3668,26 @@ if(GMAN_BUILD_RADIOSITY)
     LABELS integration)
 endif()
 
+# `gman -r gmanraytracer` renders tests/rib/radiositylamp.rib, a box lit by one
+# disk lamp, with the radiosity pass and reads it within 6% of the path tracer.
+# See tests/radiositylamp_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RADIOSITY)
+  add_executable(gman_radiositylamp radiositylamp_test.cpp)
+  target_link_libraries(gman_radiositylamp PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_radiositylamp gman_raytracer gman_pathtracer gman_radiosity gman_matte)
+
+  set(GMAN_RADIOSITYLAMP_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/radiositylamp-run")
+  file(MAKE_DIRECTORY "${GMAN_RADIOSITYLAMP_WORKDIR}")
+
+  add_test(NAME radiositylamp
+    COMMAND gman_radiositylamp $<TARGET_FILE:gman_cli>
+                               "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_RADIOSITYLAMP_WORKDIR}")
+  set_tests_properties(radiositylamp PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # R5c deferral: the spindle and horn torus (minorradius >= majorradius), a
 # second inverse mapping no fixture in this tree needs yet. Pins the wanted
 # behavior; WILL_FAIL until the second inverse mapping is implemented.

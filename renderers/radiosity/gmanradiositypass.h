@@ -47,12 +47,13 @@
  * point the ray tracer would shade its receiver, or, failing that, its
  * first form-factor sample that hits, or a synthetic hit at the receiver
  * with u = v = 0. One GMANRadiositySolver::solve, at its default sample
- * count, then answers every element side's H_ind. A GMANError anywhere in
- * this -- the build, an albedo or the solve -- logs one warning naming
- * the cause and leaves this pass answering black; the mesh's
- * skipped-primitive count, its capped-primitive count and a
- * shot-capped solve each log a warning but keep their answer. A second
- * prepare() replaces the first's. Under gman::progressRequested, prepare()
+ * count, given the area emitters of gman::emitters(world) as its lamps, then
+ * answers every element side's H_ind. A GMANError anywhere in this -- the
+ * build, an albedo or the solve -- logs one warning naming the cause and
+ * leaves this pass answering black. The mesh's skipped-primitive count, its
+ * capped-primitive count and a shot-capped solve each log a warning but keep
+ * their answer, as does gman::emitters for an area-light primitive it skips. A
+ * second prepare() replaces the first's. Under gman::progressRequested, prepare()
  * logs the meshing, its element count and time, and the reflectance's, and
  * the solve logs the rest.
  *
@@ -61,8 +62,9 @@
  * side's node H_ind -- black before prepare(), after a failed one, or where
  * locate() finds nothing. const and re-entrant: it reads only what
  * prepare() built, and holds no mutable member. The clock prepare() reads
- * feeds only the progress lines it logs; no clock, random number or address
- * order reaches an answer, so two renders of one scene answer byte-identical.
+ * feeds only the progress lines it logs. The draws on lamps are hashed from a
+ * fixed seed; no clock, worker or address order reaches an answer, so two
+ * renders of one scene answer byte-identical.
  */
 class GMANRadiosityPass : public gman::IndirectPass {
 public:

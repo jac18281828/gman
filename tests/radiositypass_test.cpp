@@ -22,7 +22,8 @@
  * GMANRadiosityPass against a reference built from the same public
  * functions it uses internally: a right-triangle floor with a small hole
  * and a square wall meeting one of its legs, plus a sphere, lit by one
- * point light in front of the wall.
+ * point light in front of the wall. Two facing squares prove that the pass
+ * bounces the light of a disk lamp.
  */
 
 #include <cmath>
@@ -54,6 +55,7 @@
 #include "gmanraybbox.h"
 #include "gmanraybvh.h"
 #include "gmanraycylinder.h"
+#include "gmanraydisk.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
@@ -119,6 +121,16 @@ constexpr RtFloat kThinPolygonLength = 200.0f;
 constexpr RtFloat kThinPolygonWidth = 0.01f;
 constexpr RtFloat kWideCylinderRadius = 25.0f;
 constexpr RtFloat kWideCylinderHeight = 0.5f;
+
+// ---- Two facing squares under a disk lamp ----
+
+constexpr RtFloat kNearDepth = 5.0f;
+constexpr RtFloat kFarDepth = 6.0f;
+constexpr RtFloat kLampDepth = 5.5f;
+constexpr RtFloat kLampRadius = 0.2f;
+constexpr RtFloat kLampRadiance = 10.0f;
+constexpr RtFloat kPairAlbedo = 0.5f;
+constexpr RtFloat kPairElementSize = 0.5f;
 
 // ---- The rim fixture: a sphere resting on a lit floor ----
 
@@ -874,6 +886,56 @@ void testSilhouetteSideFollowsHitNormal() {
   check(blackAnswers == 0, "silhouette: no such hit answers black");
 }
 
+// The indirect answer of a ray that hits the farther of two squares, with a disk lamp between them
+// emitting toward the nearer one.
+GMANColor pairAnswer(GMANLight const* lamp) {
+  const auto shader = ConstantAlbedoShader(kPairAlbedo);
+  const auto lampShader = ConstantAlbedoShader(0.0f);
+  auto builder = gman::WorldBuilder();
+  for (const auto depth : {kNearDepth, kFarDepth}) {
+    auto square =
+        gman::make<GMANRayPolygon>(std::vector<GMANPoint>{GMANPoint(0.0f, 0.0f, depth), GMANPoint(1.0f, 0.0f, depth),
+                                                          GMANPoint(1.0f, 1.0f, depth), GMANPoint(0.0f, 1.0f, depth)},
+                                   GMANParameterList());
+    auto appearance = gman::Appearance();
+    appearance.shader = asAppearanceShader(shader);
+    appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+    square->setAppearance(appearance);
+    builder.add(std::move(square));
+  }
+  auto disk = gman::make<GMANRayDisk>(0.0f, kLampRadius, 360.0f, GMANParameterList(),
+                                      translationTransform(0.5f, 0.5f, kLampDepth));
+  auto appearance = gman::Appearance();
+  appearance.shader = asAppearanceShader(lampShader);
+  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+  appearance.areaLight = lamp;
+  disk->setAppearance(appearance);
+  builder.add(std::move(disk));
+
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto pass = GMANRadiosityPass();
+  auto options = GMANOptions();
+  options.setRadiosityElementSize(kPairElementSize);
+  pass.prepare(world, occluder, options);
+
+  const auto ray = GMANRay(GMANPoint(0.9f, 0.9f, kLampDepth), GMANVector(0.0f, 0.0f, 1.0f));
+  auto hit = GMANHit();
+  auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
+  check(bvh.nearestHit(ray, hit, hitPrimitive), "pair: the ray hits the farther square");
+  return pass.irradiance(hit, ray.getDirection());
+}
+
+// ---- check 10: the pass bounces a lamp's light ----
+void testLamp() {
+  const auto lamp =
+      GMANLight(GMAN_LIGHT_AREA, GMANColor(kLampRadiance, kLampRadiance, kLampRadiance), GMANPoint(), GMANVector());
+  const auto lit = pairAnswer(&lamp);
+  check(lit.getRed() > 0, "lamp: the farther square gathers the bounce of the lamp's light");
+}
+
 // ---- check 9: the mesh's two cap paths, each reached alone, each log
 // exactly one warning naming elementsize; the size-set fixture logs none
 // ----
@@ -994,12 +1056,13 @@ int main() {
   testLoneSphereAnswersExactlyBlack();
   testSilhouetteSideFollowsHitNormal();
   testCapWarnings(*fixture);
+  testLamp();
 
   return checkSummary("GMANRadiosityPass matches a reference built from the same public functions, interpolates "
                       "bilinearly across an element's four corners, answers each side of a two-sided wall "
                       "correctly, matches the reference at the world's default element size, answers black for an "
                       "unknown primitive, changes nothing during prepare(), answers black after an out-of-range "
                       "albedo, answers exactly black for a lone convex sphere, answers the front side at a sphere's "
-                      "silhouette whenever the hit's own normal faces the ray, and logs the mesh's cap warning "
-                      "exactly once per prepare()");
+                      "silhouette whenever the hit's own normal faces the ray, logs the mesh's cap warning "
+                      "exactly once per prepare() and bounces a disk lamp's light");
 }

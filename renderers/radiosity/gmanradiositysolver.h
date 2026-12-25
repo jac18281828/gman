@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "gmancolor.h"
+#include "gmanemitter.h"
 #include "gmanpoint.h"
 #include "gmanradiositymesh.h"
 #include "gmanrayoccluder.h"
@@ -159,11 +160,20 @@ private:
  * H = H_d / (1 - rho).
  *
  * Every element is two-sided: front along its normal, back against it,
- * each with its own H_d, H, B and unshot radiosity. A side's H_d is
- * diffuse(+N) or diffuse(-N) at its receiver point, through the element
- * primitive's own lights and the occluder, exactly the direct term the
- * ray tracer computes there. Receiver points and form-factor samples lie
- * on the true surface, not on a curved primitive's facet.
+ * each with its own H_d, H, B and unshot radiosity. A side's H_d is the sum
+ * of two parts. The first is diffuse(+N) or diffuse(-N) at its receiver
+ * point, through the element primitive's own lights and the occluder, exactly
+ * the direct term the ray tracer computes there. The second is the light of
+ * the lamps, the area emitters the solve is given: the mean over the element's
+ * form-factor samples, weighted by their areas, of one draw on each lamp by
+ * gman::sample, adding Cl |cos| T / (pi pdf) to the side that faces the draw.
+ * The draws come from gman::sample2D with a fixed seed, the element's index,
+ * the lamp's index and the sample's index, so they depend on no worker or
+ * schedule. T is the occluder's transmission along a walk that stops short of
+ * the lamp by the clearance of a form-factor walk. A lamp adds nothing to its
+ * own elements, so the faces of a concave mesh lamp do not light each other and
+ * the bounce of that light is missing. Receiver points and form-factor samples
+ * lie on the true surface, not on a curved primitive's facet.
  *
  * F(receiver <- shooter) sums, over the shooter's samples, a_k |cos_r|
  * |cos_s| T / (pi r^2 + a_k) (Wallace, Elmquist & Haines 1989, the disc
@@ -205,11 +215,13 @@ private:
  *
  * Shots run in sequence and each shot's receivers run in parallel through
  * gman::parallelFor. A receiver's body writes only its own two sides' H
- * and unshot, once per shot, and sums its samples in a fixed order, so the
- * solution depends only on the mesh's element and node order, and is the
- * same at any worker count. GMANError on a reflectance or transmittance count
- * other than the mesh's element count, on a channel of either outside [0, 1]
- * or on a sample count that is not a perfect square with an even root.
+ * and unshot, once per shot, and sums its samples in a fixed order. The
+ * lamps' light is found in parallel the same way, each body writing its own
+ * element's H_d, so the solution depends only on the mesh's element and node
+ * order and the lamps' order, and is the same at any worker count. GMANError
+ * on a reflectance or transmittance count other than the mesh's element count,
+ * on a channel of either outside [0, 1] or on a sample count that is not a
+ * perfect square with an even root.
  */
 class GMANRadiositySolver {
 public:
@@ -219,15 +231,16 @@ public:
   static constexpr double kConvergence = 1e-3;
   static constexpr std::size_t kMaxShotsPerSide = 64;
 
-  // workers is gman::parallelFor's worker count for each shot's receivers;
-  // 0, the default, means the hardware's concurrency.
+  // workers is gman::parallelFor's worker count for each shot's receivers and
+  // for the lamps' light; 0, the default, means the hardware's concurrency.
   //
   // With progress on, the solve logs at LOGLVL_INFO: the elements whose direct
-  // light it has found, once per heartbeat, and a line when it has all of
-  // them; a line before it shoots (elements, sides, shot cap); a line, once
-  // shots begin, on each new whole percent of the way from the direct power
-  // to kConvergence of it, measured on a log scale and clamped to [0, 100%],
-  // and again whenever heartbeat has passed since the last line, so a live
+  // light it has found, once per heartbeat, first from their lights and then,
+  // given lamps, from the lamps, and a line when it has all of them; a line
+  // before it shoots (elements, sides, shot cap); a line, once shots begin, on
+  // each new whole percent of the way from the direct power to kConvergence of
+  // it, measured on a log scale and clamped to [0, 100%], and again whenever
+  // heartbeat has passed since the last line, so a live
   // solve is never silent for longer; a line when it stops, converged or at
   // the shot cap; and a line when its node averages are done. Each shooting
   // line gives the shots fired, the seconds a shot has cost on average, the
@@ -255,6 +268,14 @@ public:
                               std::size_t samples = kDefaultSamples, int workers = 0, bool progress = false,
                               std::chrono::duration<gman::Real> heartbeat = kHeartbeat) const;
 
+  // The solve with transmittance and lamps, whose light adds to H_d. Each lamp
+  // is an area emitter, one with a shape, such as gman::emitters lists.
+  GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                              std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
+                              std::vector<gman::Emitter> const& lamps, std::size_t samples = kDefaultSamples,
+                              int workers = 0, bool progress = false,
+                              std::chrono::duration<gman::Real> heartbeat = kHeartbeat) const;
+
 private:
   static constexpr std::chrono::duration<gman::Real> kHeartbeat{60};
 
@@ -263,11 +284,12 @@ private:
   static GMANRadiositySolution makeEmptySolution(std::size_t elementCount, std::size_t nodeCount);
 
   // Every element's receiver point, area and self-shoot flag, and each
-  // side's direct irradiance from the ray tracer's own diffuse(). Tracks
-  // the largest surfaceMagnitude seen, for the node-grouping search's own
-  // coordinate extent. With progress on, logs the elements done once per
-  // heartbeat, and the whole count when finished.
-  static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std::size_t samples,
+  // side's direct irradiance, from the ray tracer's own diffuse() and then
+  // from lamps. Tracks the largest surfaceMagnitude seen, for the
+  // node-grouping search's own coordinate extent. With progress on, logs the
+  // elements done once per heartbeat, and the whole count when finished.
+  static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                                  std::vector<gman::Emitter> const& lamps, std::size_t samples, int workers,
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
                                   std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
                                   std::chrono::duration<gman::Real> heartbeat);

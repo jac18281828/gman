@@ -471,6 +471,12 @@ scene's own symmetry makes the two sides comparable directly.
 asymmetry disappears. Dimensions are this fixture's own, not the
 published Cornell Box's. Not third-party.
 
+## radiositylamp.rib
+
+The box of `cornellbox.rib` lit by one black disk lamp near the ceiling in place of the point light, naming the
+radiosity pass. `tests/radiositylamp_test.cpp` renders it with finer counts and reads four blocks within 6% of the
+path tracer. Not third-party.
+
 ## radiositywindow.rib, radiositywindow_opaque.rib, radiositywindow_direct.rib
 
 A closed room whose one glazed wall is four opaque polygon sections

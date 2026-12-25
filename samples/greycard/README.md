@@ -91,9 +91,9 @@ as on `greycard_sun.rib`. Each card sets `Option "raytracer" "integer lightsampl
 | `greycard_polygon_far.rib` | square, side 0.2 at z −5.1, x −0.1…0.1, y −0.1…0.1 | 2044 | 57 / 117 / 233 |
 
 The z-buffer renders no area light: it logs that an `AreaLightSource` has no effect, and every area card reads black
-under it. Only the ray tracer, the radiosity frame and the path tracer read these cards. The radiosity pass gathers every
-light except an area light, so it adds no indirect light from an area emitter, and the frame reads the ray tracer's direct
-value.
+under it. Only the ray tracer, the radiosity frame and the path tracer read these cards. The radiosity pass bounces an
+area emitter's light, but the patches lie in one plane and reach each other only by way of the emitter's surface, so the
+frame reads the ray tracer's direct value within 0.1 of a level.
 
 ## The path tracer's ambient term
 
