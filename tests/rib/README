@@ -445,10 +445,10 @@ third-party.
 
 ## r4_raytracer.rib
 
-A `plastic` unit sphere at `Translate 0 0 5` under an ambient light
-and a distant light from +x, 640x480. `tests/rayrender_test.cpp` renders a
-160 x 120 copy under `-r gmanraytracer` and under the default z-buffer.
-Not third-party.
+A `plastic` unit sphere at `Translate 0 0 5` under a bright ambient
+light and a distant light from the upper right, 160x160.
+`tests/rayrender_test.cpp` renders it under `-r gmanraytracer` and under
+the default z-buffer. Not third-party.
 
 ## shadow.rib, shadow_nolight.rib, shadow_noblocker.rib
 

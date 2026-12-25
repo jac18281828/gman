@@ -19,18 +19,16 @@
  */
 
 /*
- * `gman -r gmanraytracer` renders a 160 x 120 copy of tests/rib/r4_raytracer.rib
- * to a round, plastic-shaded sphere matching a checked-in golden image, whose
+ * `gman -r gmanraytracer` renders tests/rib/r4_raytracer.rib to a round,
+ * plastic-shaded sphere matching a checked-in golden image, whose
  * covered-pixel count agrees with the z-buffer's own render of the same scene
  * within 8%, and that differs from the z-buffer's render by more than the
  * golden's own mismatch tolerance -- silhouette and specular highlight really
  * differ, not a renderer silently falling back to the other's path.
  *
  * "Covered" is judged against each image's own corner pixel
- * (silhouette_test.cpp's own idiom), not a literal nonzero-channel test:
- * gman's DefaultBGColor is black (0,0,0), matching the sphere's own
- * unlit-black regions exactly. A literal nonzero-channel test would read
- * those regions as uncovered background.
+ * (silhouette_test.cpp's own idiom), not a literal nonzero-channel test, so
+ * the count follows the background the renderer wrote, whatever its color.
  *
  * Both renders write r4_raytracer.tif; each is moved aside before the next
  * overwrites it. Any r4_raytracer_raytraced.tif/r4_raytracer_zbuffer.tif left
@@ -42,33 +40,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <fstream>
 #include <string>
 
 #include <tiffio.h>
 
 #include "check.h"
-#include "cropwindow.h"
 #include "goldenimage.h"
 #include "rungman.h"
 
 namespace {
-
-constexpr char const* kFixtureFormat = "Format 640 480 1";
-constexpr char const* kSmallFormat = "Format 160 120 1";
-
-bool writeSmallFrameRib(std::string const& sourcePath, std::string const& copyPath) {
-  auto text = readTextFile(sourcePath);
-  const auto format = text.find(kFixtureFormat);
-  if (format == std::string::npos) {
-    return false;
-  }
-  text.replace(format, std::strlen(kFixtureFormat), kSmallFormat);
-  auto file = std::ofstream(copyPath, std::ios::binary | std::ios::trunc);
-  file << text;
-  return file.good();
-}
 
 int runGman(std::string const& gman, std::string const& rib, std::string const& rendererFlag = "") {
   if (rendererFlag.empty()) {
@@ -105,15 +85,13 @@ int main(int argc, char* argv[]) {
   }
   std::string const gman = argv[1];
   std::string const ribDir = argv[2];
-  const auto rib = std::string("r4_raytracer_small.rib");
+  const auto rib = ribDir + "/r4_raytracer.rib";
 
   // Remove any output a prior run left, so a render that fails to write
   // r4_raytracer.tif cannot leave this run's rename silently reusing that
   // prior output instead of failing.
   std::remove("r4_raytracer_raytraced.tif");
   std::remove("r4_raytracer_zbuffer.tif");
-
-  check(writeSmallFrameRib(ribDir + "/r4_raytracer.rib", rib), "r4_raytracer.rib writes at 160 x 120");
 
   check(runGman(gman, rib, "gmanraytracer") == 0, "r4_raytracer.rib renders under -r gmanraytracer");
   check(std::rename("r4_raytracer.tif", "r4_raytracer_raytraced.tif") == 0,

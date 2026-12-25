@@ -1,14 +1,17 @@
+## One plastic unit sphere under an ambient light and a distant light from the upper right. The ambient light is
+## bright, so the unlit side stands clear of the black background. The roughness is low, so the highlight is tight
+## enough to rise above the lit surface around it. Not third-party.
 Display "r4_raytracer.tif" "file" "rgba"
-Format 640 480 1
-Projection "perspective" "fov" [45]
+Format 160 160 1
+Projection "perspective" "fov" [27.5]
 Clipping 0.5 50
 Translate 0 0 5
 WorldBegin
-LightSource "ambientlight" 1 "intensity" [0.1]
+LightSource "ambientlight" 1 "intensity" [0.6]
 LightSource "distantlight" 2 "intensity" [1.0] "lightcolor" [1 1 1]
-	"from" [5 0 0] "to" [0 0 0]
+	"from" [5 3 -5] "to" [0 0 0]
 Sides 1
-Surface "plastic" "Ka" [0.2] "Kd" [0.7] "Ks" [0.6] "roughness" [0.08]
+Surface "plastic" "Ka" [0.2] "Kd" [0.7] "Ks" [0.6] "roughness" [0.02]
 	"specularcolor" [1 1 1]
 Sphere 1 -1 1 360
 WorldEnd

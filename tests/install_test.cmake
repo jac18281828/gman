@@ -236,7 +236,7 @@ if(GMAN_HAS_RAYTRACER)
   gman_run_or_fail("step 2 (render): rendering r4_raytracer.rib under -r gmanraytracer"
     COMMAND "${GMAN_INSTALLED_EXE}" -r gmanraytracer "${GMAN_SOURCE_DIR}/tests/rib/r4_raytracer.rib"
     WORKING_DIRECTORY "${GMAN_RENDER_DIR}")
-  gman_check_image("step 2 (render): r4_raytracer.rib" "${GMAN_RENDER_DIR}/r4_raytracer.tif" 640 480)
+  gman_check_image("step 2 (render): r4_raytracer.rib" "${GMAN_RENDER_DIR}/r4_raytracer.tif" 160 160)
 endif()
 
 # Renders tests/rib/<rib_name> under -r <renderer> from the prefix and checks
