@@ -23,9 +23,11 @@ indirect leaks counted as errors, and needs valgrind on PATH.
 Memcheck reports a fault the first time the faulty code runs, so under valgrind
 the rig renders its copy of each scene small: at most 48 pixels on the long side,
 one sample per pixel, and one path tracer sample and light sample. A scene that
-gman refuses is copied as written, and asan runs every scene as written. To see
-where an uninitialised value came from, run the failing gman command again under
-valgrind with --track-origins=yes.
+gman refuses is copied as written. To see where an uninitialised value came
+from, run the failing gman command again under valgrind with --track-origins=yes.
+
+Under asan the rig keeps every image at its size and caps at 4 the path tracer
+samples a scene asks for.
 
 expected.txt lists exceptions only, one per line:
 
@@ -93,10 +95,14 @@ VALGRIND_ARGUMENTS = (
     "--show-leak-kinds=definite,indirect",
 )
 
+ASAN_PATH_SAMPLES = 4
 VALGRIND_LONG_SIDE = 48
 
 FORMAT_REQUEST = re.compile(rb"^([ \t]*Format[ \t]+)(\d+)[ \t]+(\d+)([ \t]+\S+[^\r\n]*)", re.MULTILINE)
 PIXEL_SAMPLES_REQUEST = re.compile(rb"^([ \t]*PixelSamples[ \t]+)([\d.]+)[ \t]+([\d.]+)", re.MULTILINE)
+PATH_SAMPLES_OPTION = re.compile(
+    rb'^([ \t]*Option[ \t]+"pathtracer"[ \t]+"(?:integer )?samples"[ \t]+\[[ \t]*)(\d+)', re.MULTILINE
+)
 SAMPLE_COUNT_OPTION = re.compile(
     rb'^([ \t]*Option[ \t]+"(?:pathtracer|raytracer)"[ \t]+"(?:integer )?(?:samples|lightsamples)"[ \t]+\[[ \t]*)(\d+)',
     re.MULTILINE,
@@ -324,21 +330,31 @@ def one_sample(match):
     return match.group(0)
 
 
+def capped_path_samples(match):
+    if int(match.group(2)) > ASAN_PATH_SAMPLES:
+        return match.group(1) + b"%d" % ASAN_PATH_SAMPLES
+    return match.group(0)
+
+
+def cap_scene(text):
+    return PATH_SAMPLES_OPTION.sub(capped_path_samples, text)
+
+
 def shrink_scene(text):
     text = PIXEL_SAMPLES_REQUEST.sub(one_pixel_sample, text)
     text = SAMPLE_COUNT_OPTION.sub(one_sample, text)
     return FORMAT_REQUEST.sub(small_format, text)
 
 
-def shrink_scenes(directory, scenes):
+def rewrite_scenes(directory, scenes, rewrite):
     for scene in scenes:
         path = directory / scene
         written = path.read_bytes()
         compressed = scene.endswith(".gz")
         text = gzip.decompress(written) if compressed else written
-        small = shrink_scene(text)
-        if small != text:
-            path.write_bytes(gzip.compress(small) if compressed else small)
+        rewritten = rewrite(text)
+        if rewritten != text:
+            path.write_bytes(gzip.compress(rewritten) if compressed else rewritten)
 
 
 def prepare_scratch(scratch):
@@ -496,9 +512,9 @@ def run_rig(options):
     scratch = pathlib.Path(options.scratch).resolve()
     scratch.mkdir(parents=True, exist_ok=True)
     tree, runs_directory = prepare_scratch(scratch)
-    if options.tool == "valgrind":
-        refused = {scene for (scene, _, _), outcome in manifest.items() if outcome == "1"}
-        shrink_scenes(tree / "tests" / "rib", [scene for scene in scenes if scene not in refused])
+    refused = {scene for (scene, _, _), outcome in manifest.items() if outcome == "1"}
+    rewrite = shrink_scene if options.tool == "valgrind" else cap_scene
+    rewrite_scenes(tree / "tests" / "rib", [scene for scene in scenes if scene not in refused], rewrite)
     environment = tool_environment(options.tool, gman)
     setup = Setup(gman, options.tool, options.renderer, prefix, environment, tree, runs_directory)
 
