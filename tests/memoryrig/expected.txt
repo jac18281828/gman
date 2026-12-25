@@ -118,7 +118,7 @@ corpus/bike.rib                                     radiosity * skip  # over 200
 tessellated_mesh.rib.gz                             radiosity * skip  # 152 CPU-s native; tessellated_mesh_radiosity.rib covers radiosity
 
 # Over 60 s under valgrind, predicted as 2 s plus 150 times the native CPU seconds (user + sys) of the dev build on
-# the scene as the rig copies it for valgrind. A radiosity time is for the scene as written.
+# the scene as the rig copies it for valgrind.
 corpus/bike.rib                                     zbuffer valgrind skip  # over 60 s: 0.54 CPU-s native, about 83 s
 corpus/bike.rib                                     raytracer valgrind skip  # over 60 s: 4.22 CPU-s native, about 635 s
 radiosity_rim.rib                                   raytracer valgrind skip  # over 60 s: 0.66 CPU-s native, about 101 s
@@ -126,18 +126,11 @@ tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # o
 translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
 translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 2.24 CPU-s native, about 338 s
 corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 4.26 CPU-s native, about 641 s
-arealight_sphere.rib                                radiosity valgrind skip  # over 60 s: 0.67 CPU-s native, about 103 s
-patch_bicubic.rib                                   radiosity valgrind skip  # over 60 s: 0.53 CPU-s native, about 82 s
-patch_bicubic_curved.rib                            radiosity valgrind skip  # over 60 s: 0.51 CPU-s native, about 79 s
-patch_bilinear_twin.rib                             radiosity valgrind skip  # over 60 s: 1.58 CPU-s native, about 239 s
-r5b_quadrics.rib                                    radiosity valgrind skip  # over 60 s: 1.75 CPU-s native, about 265 s
-radiosity_box_off.rib                               radiosity valgrind skip  # over 60 s: 5.02 CPU-s native, about 754 s
-radiosity_rim.rib                                   radiosity valgrind skip  # over 60 s: 1.06 CPU-s native, about 161 s
-rayarealight_disk.rib                               radiosity valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
-rayarealight_glass.rib                              radiosity valgrind skip  # over 60 s: 1.19 CPU-s native, about 181 s
-rayarealight_panel.rib                              radiosity valgrind skip  # over 60 s: 0.80 CPU-s native, about 122 s
-tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 1.13 CPU-s native, about 172 s
-translucent_indirect.rib                            radiosity valgrind skip  # over 60 s: 3.42 CPU-s native, about 515 s
-translucent_indirect_matte.rib                      radiosity valgrind skip  # over 60 s: 3.38 CPU-s native, about 510 s
-transparencyshadow_two.rib                          radiosity valgrind skip  # over 60 s: 0.52 CPU-s native, about 80 s
-vase_small.rib                                      radiosity valgrind skip  # over 60 s: 4.99 CPU-s native, about 750 s
+patch_bilinear_twin.rib                             radiosity valgrind skip  # over 60 s: 1.23 CPU-s native, about 187 s
+r5b_quadrics.rib                                    radiosity valgrind skip  # over 60 s: 1.09 CPU-s native, about 166 s
+radiosity_box_off.rib                               radiosity valgrind skip  # over 60 s: 3.50 CPU-s native, about 527 s
+radiosity_rim.rib                                   radiosity valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s
+tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 0.68 CPU-s native, about 104 s
+translucent_indirect.rib                            radiosity valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
+translucent_indirect_matte.rib                      radiosity valgrind skip  # over 60 s: 2.30 CPU-s native, about 347 s
+vase_small.rib                                      radiosity valgrind skip  # over 60 s: 3.74 CPU-s native, about 563 s
