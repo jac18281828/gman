@@ -6,9 +6,6 @@ on:
   pull_request:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 # Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4

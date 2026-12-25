@@ -7,9 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   clang-tidy:
     # Pinned, not ubuntu-latest: the libstdc++ clang-tidy parses against
