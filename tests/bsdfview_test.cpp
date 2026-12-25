@@ -39,7 +39,10 @@
  * / eta_i)^2, and etaScale is eta^2 entering, 1 / eta^2 leaving and 1
  * otherwise, the side judged against the base normal. A view holds no
  * reference to its closure. A BSDF with no dielectric draws bit for bit as one
- * of the same lobes and base normal built on the opposite shading normal.
+ * of the same lobes and base normal built on the opposite shading normal. A
+ * non-delta draw stands only on its lobe's side of the shading normal, a GGX
+ * reflection's on wo's and a diffuse transmission's on the far one, from
+ * grazing wo to steep.
  */
 
 #include <array>
@@ -84,6 +87,8 @@ constexpr RtFloat kEta = 1.5f;
 
 constexpr std::uint32_t kSeed = 20261220u;
 constexpr std::uint32_t kTrials = 12000u;
+constexpr std::uint32_t kTrialsPerView = 1000u;
+constexpr double kViewCosines[] = {0.02, 0.05, 0.15, 0.4, 0.7, 0.95};
 constexpr std::size_t kMinimumInteresting = 100;
 constexpr double kRelativeTolerance = 1e-5;
 constexpr double kEtaScaleTolerance = 1e-6;
@@ -481,6 +486,37 @@ GMANVector directionAt(GMANVector const& normal, double cosine) {
   return unit(unit(normal) * static_cast<RtFloat>(cosine) + frame.t * static_cast<RtFloat>(sine));
 }
 
+void checkDrawsKeepTheirLobesSide() {
+  const auto closure = ggxPlusDiffuseTransmission();
+  auto const& shading = closure.shadingNormal();
+  auto rng = std::mt19937(kSeed);
+  auto drawn = std::array<std::size_t, 2>{};
+  auto keepsItsSide = true;
+  for (auto const cosine : kViewCosines) {
+    for (auto const& normal : {shading, -shading}) {
+      const auto wo = directionAt(normal, cosine);
+      const auto view = closure.toward(wo);
+      for (auto trial = std::uint32_t{0}; trial < kTrialsPerView; ++trial) {
+        const auto u1 = unitFloat(rng);
+        const auto u2 = unitFloat(rng);
+        const auto draw = view.sample(u1, u2);
+        if (!(draw.pdf > 0.0f)) {
+          continue;
+        }
+        ++drawn[draw.lobeIndex];
+        const auto side = shading.dot(wo) * shading.dot(draw.wi);
+        const auto reflects = draw.lobeIndex == 0;
+        keepsItsSide = keepsItsSide && (reflects ? side > 0.0f : side < 0.0f);
+      }
+    }
+  }
+  check(keepsItsSide, "every successful GGX draw lies on wo's side of the shading normal, and every successful diffuse "
+                      "transmission draw on the far side");
+  check(drawn[0] >= kMinimumInteresting && drawn[1] >= kMinimumInteresting,
+        std::format("GGX draws {} times and diffuse transmission {} times, each at least {}", drawn[0], drawn[1],
+                    kMinimumInteresting));
+}
+
 struct Branches {
   gman::BSDFDraw reflection;
   gman::BSDFDraw transmission;
@@ -619,6 +655,7 @@ int main() {
   checkBsdfStampsTheHitNormal();
   checkTiltIsLargeEnough();
   checkViewsAgainstTheClosure();
+  checkDrawsKeepTheirLobesSide();
   checkLoneDielectricClosedForm();
   checkEtaScale();
   checkViewOwnsItsLobes();

@@ -4673,7 +4673,8 @@ set_tests_properties(bsdfbuilder PROPERTIES
 # (f * bumpShadowing) * (|n_s . wi| / pdf) as the path tracer groups it, delta draws included; and
 # its etaScale is eta^2 entering, 1 / eta^2 leaving and 1 otherwise, judged against the base
 # normal. A BSDF with no dielectric draws bit for bit as one of the same lobes and base normal
-# built on the opposite shading normal. See tests/bsdfview_test.cpp.
+# built on the opposite shading normal. A non-delta draw stands only on its lobe's side of the
+# shading normal. See tests/bsdfview_test.cpp.
 add_executable(gman_bsdfview bsdfview_test.cpp)
 target_link_libraries(gman_bsdfview PRIVATE gman)
 
