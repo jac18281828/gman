@@ -24,8 +24,9 @@
  * transmittance Kt, reads rho * Kt * I from a sheet that fills its hemisphere.
  * Only the light that arrives on the far side of a sheet the light lights is
  * gathered, at the sheet's coverage, and only for a shader that defines its
- * BSDF. A gather draws patterns of its own, which move no draw of an area
- * light.
+ * BSDF. A surface in front of a sheet passes the sheet's glow as it passes a
+ * shadow ray. A gather draws patterns of its own, which move no draw of an
+ * area light.
  */
 
 #include <algorithm>
@@ -73,6 +74,8 @@ constexpr double kKt = 0.5;
 constexpr double kReceiverZ = 5.0;
 constexpr double kReceiverRadius = 2.0;
 constexpr double kSheetZ = -1.0;
+// Between the sheet and the camera ray's origin, which the ray to the receiver does not meet.
+constexpr double kCardZ = -0.5;
 // A thousand times wider than the 6 units between the sheet and the receiver.
 constexpr double kWideRadius = 3000.0;
 // Covers half the receiver's cosine-weighted hemisphere.
@@ -295,6 +298,34 @@ void checkSheetOfHalfCoverage() {
   }
 }
 
+void checkCardBeforeTheSheet() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto black = std::make_shared<LobeShader>(0.0, 0.0);
+  const auto card = [&black](double opacity) {
+    return Surface{black, pt(0.0, 0.0, kCardZ), kWideRadius, {}, 0.0, opacity};
+  };
+  const auto clear = Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit), card(0.0)});
+  const auto half = Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit), card(0.5)});
+  if (!clear.hasHit() || !half.hasHit()) {
+    return;
+  }
+  checkColour("behind a card of Os 0 and a wide sheet, rho * Kt * I", clear.shadeHit().Ci, lampTimes(kRho * kKt));
+  checkColour("behind a card of Os 0.5 and a wide sheet, half of it", half.shadeHit().Ci, lampTimes(0.5 * kRho * kKt));
+}
+
+// The straight shadow ray passes a quarter of rho * I, and the gather adds c * Kt * (1 - c) * I from each sheet.
+void checkTwoSheetsOfHalfCoverage() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto farther = Surface{sheetShader(), pt(0.0, 0.0, kSheetZ - 1.0), kWideRadius, lit, 0.0, 0.5};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit, 0.5), farther});
+  if (scene.hasHit()) {
+    checkColour("behind two wide sheets of Os 0.5, rho * I * ((1 - Os)^2 + 2 * (1 - Os) * Os * Kt)",
+                scene.shadeHit().Ci, lampTimes(kRho * (0.25 + 0.5 * kKt)));
+  }
+}
+
 void checkOpaqueBehindTheSheet() {
   const auto lamps = Lamps();
   const auto lit = std::vector<GMANLight const*>{&lamps.distant};
@@ -482,6 +513,8 @@ void checkTraceLeavesTheHitItsDraws() {
 int main() {
   checkWideSheet();
   checkSheetOfHalfCoverage();
+  checkCardBeforeTheSheet();
+  checkTwoSheetsOfHalfCoverage();
   checkOpaqueBehindTheSheet();
   checkSheetWithoutTheLight();
   checkLitSideAddsNothing();

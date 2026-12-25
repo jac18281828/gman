@@ -3777,8 +3777,8 @@ set_tests_properties(raytracerdirectlight PROPERTIES
   LABELS unit)
 
 # GMANRayTracer::shadeHit gathers the glow of a diffuse transmitter for a hit of a shader that
-# defines its BSDF, as its closed form, from the far side of the sheet alone and at the sheet's
-# coverage. See tests/raytracergather_test.cpp.
+# defines its BSDF, as its closed form, from the far side of the sheet alone, at the sheet's
+# coverage and through the surfaces before it. See tests/raytracergather_test.cpp.
 add_executable(gman_raytracergather raytracergather_test.cpp)
 target_link_libraries(gman_raytracergather PRIVATE gman gman_internal_headers gman_raytracer_objects)
 

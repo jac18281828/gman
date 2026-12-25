@@ -283,32 +283,24 @@ gman::ShadowWalkResult GMANRayTracer::walkToArea(gman::SurfacePoint const& point
                       start.terminatorOrigin, gman::ShadowTransmissionMode::straightThrough, pastOpaque);
 }
 
-GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
-                                     gman::Sample2D const& uv) const {
-  const auto origin = gman::offsetOrigin(point.P, point.Ng, wi, point.surfaceMagnitude);
-  const auto ray = GMANRay(origin, wi, RI_EPSILON, RI_INFINITY);
-  auto hit = GMANHit();
-  auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
-  if (!bvh.nearestHit(ray, hit, primitive) || primitive == light.shape) {
-    return gman::kBlack;
-  }
-  auto const& appearance = primitive->getAppearance();
-  if (light.shape == nullptr && std::ranges::find(appearance.lights, light.light) == appearance.lights.end()) {
+GMANColor GMANRayTracer::passedThrough(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
+                                       GMANColor const& coverage, gman::Emitter const& light,
+                                       gman::Sample2D const& uv) const {
+  auto const& appearance = primitive.getAppearance();
+  if (&primitive == light.shape ||
+      (light.shape == nullptr && std::ranges::find(appearance.lights, light.light) == appearance.lights.end())) {
     return gman::kBlack;
   }
 
   const auto surface = gman::hitSurfacePoint(ray, hit);
   const auto bsdf = gman::bsdf(appearance, surface, cameraToWorld);
-  if (gman::isBlack(bsdf.tauD())) {
-    return gman::kBlack;
-  }
   const auto arriving = gman::sample(light, surface.P, uv.u1, uv.u2);
+  const auto back = -ray.getDirection();
   auto const& normal = bsdf.shadingNormal();
-  if (!(arriving.pdf > gman::Real{0}) || !(normal.dot(-wi) * normal.dot(arriving.wi) < gman::Real{0})) {
+  if (!(arriving.pdf > gman::Real{0}) || !(normal.dot(back) * normal.dot(arriving.wi) < gman::Real{0})) {
     return gman::kBlack;
   }
-  const auto coverage = gman::clampCoverage(gman::opacity(appearance, surface, cameraToWorld));
-  const auto response = coverage * bsdf.toward(-wi).eval(arriving.wi);
+  const auto response = coverage * bsdf.toward(back).eval(arriving.wi);
   if (gman::isBlack(response)) {
     return gman::kBlack;
   }
@@ -320,6 +312,28 @@ GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector
     shadow = walkToArea(surface, arriving.wi, arriving.shadowTarget, false);
   }
   return response * arriving.Cl * shadow.v / arriving.pdf;
+}
+
+GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
+                                     gman::Sample2D const& uv) const {
+  auto origin = gman::offsetOrigin(point.P, point.Ng, wi, point.surfaceMagnitude);
+  auto running = gman::kWhite;
+  auto sum = gman::kBlack;
+  for (auto layer = 0; layer < gman::kMaxCompositeLayers && !gman::transmissionNegligible(running); ++layer) {
+    const auto ray = GMANRay(origin, wi, RI_EPSILON, RI_INFINITY);
+    auto hit = GMANHit();
+    auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
+    if (!bvh.nearestHit(ray, hit, primitive)) {
+      break;
+    }
+    const auto blocker = gman::blockerTransmittance(ray, hit, primitive->getAppearance(), cameraToWorld);
+    if (blocker.isDiffuseTransmitter) {
+      sum = sum + running * passedThrough(ray, hit, *primitive, blocker.coverage, light, uv);
+    }
+    running = running * blocker.transmittance;
+    origin = gman::offsetOrigin(hit.point, hit.normal, wi, primitive->getMagnitude());
+  }
+  return sum;
 }
 
 GMANColor GMANRayTracer::gather(gman::BSDFView const& view, gman::SurfacePoint const& point,

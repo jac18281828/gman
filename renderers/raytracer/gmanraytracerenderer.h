@@ -170,13 +170,14 @@ private:
  * blocker whose BSDF passes light diffusely. A light whose walk crosses one,
  * and an area emitter any of whose draws does, is also gathered: the BSDF of
  * the hit, frozen toward the viewer, draws as many directions as an area
- * emitter has draws, and each adds what the diffuse transmitter it first
- * meets passes toward the hit of that light, when the light arrives on the
- * far side of that surface and, for a light without a shape, is among its
- * lights. A tracer bound to no GMANAreaLightSample has no draw count and
- * gathers nothing. A hit of a shader without definesBSDF() takes a diffuse
- * transmitter's light along the shadow ray instead, as does every dome
- * light's ray.
+ * emitter has draws. Each direction passes clear coverage and glass as the
+ * shadow ray does, and adds what every diffuse transmitter along it passes
+ * toward the hit of that light, when the light arrives on the far side of that
+ * surface and, for a light without a shape, is among its lights. Light through
+ * two opaque sheets in series is dropped. A tracer bound to no
+ * GMANAreaLightSample has no draw count and gathers nothing. A hit of a shader
+ * without definesBSDF() takes a diffuse transmitter's light along the shadow
+ * ray instead, as does every dome light's ray.
  */
 class GMANRayTracer : public gman::Tracer {
 public:
@@ -228,12 +229,21 @@ private:
   // Black with no GMANAreaLightSample.
   GMANColor gather(gman::BSDFView const& view, gman::SurfacePoint const& point, gman::Emitter const& light) const;
 
-  // The radiance that the surface first met from point along wi passes
-  // toward point of light, over the density of light's draw at that surface,
-  // which uv picks: black unless it is a diffuse transmitter lit from its far
-  // side.
+  // The radiance that the diffuse transmitters met from point along wi pass
+  // toward point of light, over the density of light's draws at them, which uv
+  // picks. Each passes through the straight-through transmittance of the
+  // surfaces before it. The walk ends at a miss, at a negligible transmittance
+  // or after gman::kMaxCompositeLayers surfaces.
   GMANColor passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
                         gman::Sample2D const& uv) const;
+
+  // The radiance that the diffuse transmitter of coverage coverage at hit, the
+  // nearest hit of ray on primitive, passes back along ray of light, over the
+  // density of light's draw at it, which uv picks: black on light's own shape,
+  // where light does not arrive on the far side of the surface and, for a
+  // light without a shape, where it is not among the surface's lights.
+  GMANColor passedThrough(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
+                          GMANColor const& coverage, gman::Emitter const& light, gman::Sample2D const& uv) const;
 
   // The straight-through shadow walk from point toward a light without a
   // shape, along arriving. pastOpaque is as in gman::shadowWalk.
@@ -361,8 +371,9 @@ public:
    *
    * A diffuse transmitter such as a translucent sheet lights a BSDF-lit hit
    * with its glow, gathered over the directions of the hit's BSDF wherever the
-   * shadow ray of a light crosses it, and the option sets the number of those
-   * directions too. Any other hit takes that light along the shadow ray.
+   * shadow ray of a light crosses it, through any clear coverage and glass
+   * before it, and the option sets the number of those directions too. Any
+   * other hit takes that light along the shadow ray.
    *
    * The same option sets the number of shadow rays to each dome light at a
    * point, with a default of 16: a dome light is shaded through the
