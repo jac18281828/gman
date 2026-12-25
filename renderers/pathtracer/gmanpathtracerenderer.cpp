@@ -54,7 +54,6 @@
 #include "gmanpathtracerenderer.h"
 #include "gmanpathtracerweights.h"
 #include "gmanpoint.h"
-#include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanray.h"
 #include "gmanraybvh.h"
