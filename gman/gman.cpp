@@ -97,6 +97,17 @@ void handleReport(int code, int severity, char const* message) {
   }
 }
 
+void applyCommandLine(GMANRenderManImpl& renderMan, gman::CommandLine const& commandLine) {
+  renderMan.RiErrorHandler(handleReport);
+  if (commandLine.bitDepth) {
+    renderMan.setBitDepth(bitDepthOf(*commandLine.bitDepth));
+  }
+  if (commandLine.radiosity) {
+    renderMan.setDefaultIndirectPass("radiosity");
+  }
+  renderMan.setDefaultProgress(commandLine.progress);
+}
+
 // Prints an error the parser threw, naming the file and line it carries.
 void printThrown(GMANError const& error) {
   auto const scope = gman::LocationScope(error.getLocation());
@@ -119,17 +130,6 @@ int main(int argc, char* argv[]) {
   auto rc = EXIT_SUCCESS;
   try {
     // artificial log object for log settings
-    static auto renderMan = GMANRenderManImpl();
-
-    renderMan.RiErrorHandler(handleReport);
-    if (commandLine.bitDepth) {
-      renderMan.setBitDepth(bitDepthOf(*commandLine.bitDepth));
-    }
-    if (commandLine.radiosity) {
-      renderMan.setDefaultIndirectPass("radiosity");
-    }
-    renderMan.setDefaultProgress(commandLine.progress);
-
     auto logObj = GMANLog();
 
     // info on by default
@@ -140,6 +140,8 @@ int main(int argc, char* argv[]) {
     logObj.setLogLevel(commandLine.level);
 
     for (auto const& ribFile : commandLine.files) {
+      auto renderMan = GMANRenderManImpl();
+      applyCommandLine(renderMan, commandLine);
       try {
         info("Parsing {}", ribFile);
 

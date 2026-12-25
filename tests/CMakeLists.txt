@@ -7147,6 +7147,19 @@ set_tests_properties(zbufferglassmirror PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+add_executable(gman_scenefiles scenefiles_test.cpp)
+add_dependencies(gman_scenefiles gman_zbuffer gman_matte gman_paintedplastic)
+
+set(GMAN_SCENEFILES_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/scenefiles-run")
+file(MAKE_DIRECTORY "${GMAN_SCENEFILES_WORKDIR}")
+
+add_test(NAME scenefiles
+  COMMAND gman_scenefiles $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_SCENEFILES_WORKDIR}")
+set_tests_properties(scenefiles PROPERTIES
+  ENVIRONMENT "${GMAN_PHASE2_ENV}"
+  LABELS integration)
+
 # A developer's GMAN_RADIOSITY must not change a result: every test above runs with it unset,
 # and a test that wants it sets it in process.
 get_directory_property(GMAN_REGISTERED_TESTS TESTS)
