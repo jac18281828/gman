@@ -6370,7 +6370,9 @@ endif()
 # tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
 # receiver and a square area light. Under gmanraytracer the receiver reads the sheet's glow
 # integrated over the sheet, and the receiver of translucent_area_bare.rib, which has the sheet
-# removed, checks the emitter's form factor. See tests/translucentareashadow_test.cpp.
+# removed, checks the emitter's form factor. translucent_area_umbra.rib holds a soft shadow that a
+# sheet to one side fills: no dark ring stands around its umbra. See
+# tests/translucentareashadow_test.cpp.
 if(GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentareashadow translucentareashadow_test.cpp)
   target_link_libraries(gman_translucentareashadow PRIVATE gman TIFF::TIFF)

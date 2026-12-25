@@ -271,11 +271,17 @@ gman::ShadowTransmissionMode GMANRayTracer::walkMode() const {
   return gatherOff() ? gman::ShadowTransmissionMode::straightAndDiffuse : gman::ShadowTransmissionMode::straightThrough;
 }
 
-bool GMANRayTracer::gathers(bool crossed, bool black) const {
+gman::Real GMANRayTracer::gatherShare(bool crossed, std::uint32_t black, std::uint32_t cast) const {
   if (areaSample == nullptr || gatherOff()) {
-    return false;
+    return gman::Real{0};
   }
-  return crossed || (black && areaSample->holdsDiffuseTransmitters());
+  if (crossed) {
+    return gman::Real{1};
+  }
+  if (black == 0 || !areaSample->holdsDiffuseTransmitters()) {
+    return gman::Real{0};
+  }
+  return static_cast<gman::Real>(black) / static_cast<gman::Real>(cast);
 }
 
 gman::ShadowWalkResult GMANRayTracer::walkToLight(gman::SurfacePoint const& point, gman::EmitterSample const& arriving,
@@ -362,6 +368,40 @@ GMANColor GMANRayTracer::gather(gman::BSDFView const& view, gman::SurfacePoint c
   return sum;
 }
 
+GMANColor GMANRayTracer::withGather(GMANColor const& direct, gman::Real share, gman::BSDFView const& view,
+                                    gman::SurfacePoint const& point, gman::Emitter const& light) const {
+  if (share == gman::Real{0}) {
+    return direct;
+  }
+  return direct + gather(view, point, light) * share;
+}
+
+GMANRayTracer::EmitterDraws GMANRayTracer::withDraws(GMANColor direct, gman::BSDFView const& view,
+                                                     gman::SurfacePoint const& point, std::uint32_t site,
+                                                     std::uint32_t emitter) const {
+  auto crossed = false;
+  auto black = std::uint32_t{0};
+  auto cast = std::uint32_t{0};
+  for (auto i = std::uint32_t{0}; i < areaSample->drawsPerEmitter(); ++i) {
+    const auto draw = areaSample->drawOn(point.P, site, emitter, i);
+    if (!draw) {
+      continue;
+    }
+    const auto lit = litDirection(view, *draw, point.P);
+    if (!lit) {
+      continue;
+    }
+    const auto shadow = walkToArea(point, lit->arriving.wi, draw->getPosition(), !gatherOff());
+    direct = direct + lit->response * lit->arriving.Cl * shadow.v;
+    crossed = crossed || shadow.crossedDiffuseTransmitter;
+    ++cast;
+    if (gman::isBlack(shadow.v)) {
+      ++black;
+    }
+  }
+  return {direct, gatherShare(crossed, black, cast)};
+}
+
 GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& view,
                                         GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
                                         std::uint32_t site) const {
@@ -370,27 +410,8 @@ GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& 
     if (emitters[e].shape == &hitPrimitive) {
       continue;
     }
-    auto crossed = false;
-    auto responded = false;
-    auto reached = false;
-    for (auto i = std::uint32_t{0}; i < areaSample->drawsPerEmitter(); ++i) {
-      const auto draw = areaSample->drawOn(point.P, site, e, i);
-      if (!draw) {
-        continue;
-      }
-      const auto lit = litDirection(view, *draw, point.P);
-      if (!lit) {
-        continue;
-      }
-      const auto shadow = walkToArea(point, lit->arriving.wi, draw->getPosition(), !gatherOff());
-      direct = direct + lit->response * lit->arriving.Cl * shadow.v;
-      crossed = crossed || shadow.crossedDiffuseTransmitter;
-      responded = true;
-      reached = reached || !gman::isBlack(shadow.v);
-    }
-    if (gathers(crossed, responded && !reached)) {
-      direct = direct + gather(view, point, emitters[e]);
-    }
+    const auto drawn = withDraws(direct, view, point, site, e);
+    direct = withGather(drawn.direct, drawn.gatherShare, view, point, emitters[e]);
   }
   return direct;
 }
@@ -409,9 +430,9 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
     }
     const auto shadow = walkToLight(point, lit->arriving, !gatherOff());
     direct = direct + lit->response * lit->arriving.Cl * shadow.v;
-    if (gathers(shadow.crossedDiffuseTransmitter, gman::isBlack(shadow.v))) {
-      direct = direct + gather(view, point, gman::Emitter{light, nullptr, gman::Real{0}});
-    }
+    const auto black = gman::isBlack(shadow.v) ? 1U : 0U;
+    const auto share = gatherShare(shadow.crossedDiffuseTransmitter, black, 1U);
+    direct = withGather(direct, share, view, point, gman::Emitter{light, nullptr, gman::Real{0}});
   }
   if (areaSample != nullptr) {
     direct = withAreaLights(direct, view, hitPrimitive, point, site);

@@ -1,0 +1,37 @@
+## A white matte wall lit by a square area light past an opaque black square, which casts a soft shadow with an umbra of
+## half width 0.5, and a translucent sheet (Kt 1) to one side, from x = 0.8, that no shadow ray to the wall crosses. The
+## sheet's glow fills the umbra and blends out through the penumbra. The crop window keeps the middle 8 rows. Registered
+## in `tests/translucentareashadow_test.cpp`. Not third-party.
+Display "translucent_area_umbra.tif" "file" "rgb"
+Format 128 128 1
+CropWindow 0 1 0.46875 0.53125
+PixelSamples 4 4
+Exposure 1 1
+Option "raytracer" "integer lightsamples" [16]
+Option "raytracer" "integer gathersamples" [16]
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [0]
+AreaLightSource "arealight" 1 "intensity" [60]
+Color [0 0 0]
+Polygon "P" [-0.5 -0.5 -10  0.5 -0.5 -10  0.5 0.5 -10  -0.5 0.5 -10]
+AttributeEnd
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [1 1 1]
+Polygon "P" [-3 -3 0  -3 3 0  3 3 0  3 -3 0]
+AttributeEnd
+AttributeBegin
+Surface "matte" "Ka" [0] "Kd" [0]
+Polygon "P" [-0.5 -0.5 -6  -0.5 0.5 -6  0.5 0.5 -6  0.5 -0.5 -6]
+AttributeEnd
+AttributeBegin
+Surface "translucent" "Ka" [0] "Kd" [0] "float Kt" [1]
+Color [1 1 1]
+Polygon "P" [0.8 -10 -8  0.8 10 -8  12 10 -8  12 -10 -8]
+AttributeEnd
+Translate 20 0 0
+Sphere 1 -1 1 360
+WorldEnd

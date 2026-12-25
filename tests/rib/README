@@ -1227,6 +1227,14 @@ emitter's form factor at each sheet point against the receiver's cosine kernel: 
 one 8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
 `tests/translucentareashadow_test.cpp`. Not third-party.
 
+## translucent_area_umbra.rib
+
+A white matte wall lit by a square area light past an opaque black square, which casts a soft shadow with an umbra of
+half width 0.5, and a translucent sheet (`"float Kt"` 1) to one side, from x = 0.8, that no shadow ray to the wall
+crosses. The sheet's glow fills the umbra and blends out through the penumbra, so under `gmanraytracer` no dark ring
+stands around the umbra and no step at its edge. The crop window keeps the middle 8 rows. Registered in
+`tests/translucentareashadow_test.cpp`. Not third-party.
+
 ## translucent_area_bare.rib
 
 The area fixture with the sheet removed: the unshadowed value of the receiver, 207.12 of 255, which checks the

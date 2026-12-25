@@ -25,10 +25,11 @@
  * Only the light that arrives on the far side of a sheet the light lights is
  * gathered, at the sheet's coverage, and only for a shader that defines its
  * BSDF. A surface in front of a sheet passes the sheet's glow as it passes a
- * shadow ray. Each light's gather is of that light. A light gathers where its
- * shadow ray crosses a sheet, past an opaque blocker too, an area light where
- * the ray of any of its draws does, and, in a scene that holds a sheet, where
- * the shadow ray ends black, an area light where every ray does. Light through
+ * shadow ray. Each light's gather is of that light. A light's whole gather is
+ * added where its shadow ray crosses a sheet, past an opaque blocker too, for
+ * an area light where the ray of any of its draws does. Otherwise, in a scene
+ * that holds a sheet, the share of the shadow rays that end black is added, for
+ * an area light those of the draws that the receiver reflects. Light through
  * two opaque sheets in series is dropped. A gather draws patterns of its own,
  * which move no draw of an area light. Option "raytracer" "integer
  * gathersamples" sets its directions, 4 by default, apart from the draws that
@@ -41,6 +42,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -92,6 +94,10 @@ constexpr int kDrawsPerEmitter = 64;
 constexpr int kGridX = 3;
 constexpr int kGridY = 5;
 constexpr int kCameraSamples = 16;
+// A sheet this faint is crossed and adds no glow that kRelative resolves.
+constexpr double kFaintKt = 1.0e-6;
+// Radians that leave part of an emitter on the z axis behind the receiver.
+constexpr double kTilt = 75.0 * std::numbers::pi / 180.0;
 // Camera samples enough to bring the mean of 4 directions each within kMeanTolerance of its closed form.
 constexpr int kMeanSamples = 1024;
 constexpr double kMeanTolerance = 0.01;
@@ -557,29 +563,6 @@ Surface sideSheet(std::vector<GMANLight const*> const& lights) {
   return {sheetShader(), pt(14.0, 0.0, kSheetZ), 8.0, lights};
 }
 
-// The card hides the emitter's half behind the sheet, and the other half lights the receiver past the sheet, so the
-// draws that cross the sheet do so past an opaque blocker.
-void checkAreaDrawsLookPastAnOpaqueBlocker() {
-  const auto what = std::string("an area light whose half behind a sheet is hidden");
-  const auto emitting = Emitting();
-  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
-  const auto open = Scene({receiverWith(lambertShader(), {}), emitter});
-  const auto wall = Scene({receiverWith(lambertShader(), {}), halfCard(),
-                           halfPlane(std::make_shared<LobeShader>(0.5, 0.0), kSheetZ), emitter});
-  const auto sheet = Scene({receiverWith(lambertShader(), {}), halfCard(), halfPlane(sheetShader(), kSheetZ), emitter});
-  if (!open.hasHit() || !wall.hasHit() || !sheet.hasHit()) {
-    return;
-  }
-  for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
-    const auto direct = wall.shadeHit(gridX).Ci;
-    const auto Ci = sheet.shadeHit(gridX).Ci;
-    check(!gman::isBlack(direct) && direct.getGreen() < 0.75f * open.shadeHit(gridX).Ci.getGreen(),
-          what + ": the card hides half of the emitter");
-    check(Ci.getGreen() > direct.getGreen(), std::format("{}: camera sample {} adds the sheet's glow: {} against {}",
-                                                         what, gridX, describe(Ci), describe(direct)));
-  }
-}
-
 void checkBlockedLampGathers() {
   const auto what = std::string("a lamp whose shadow ray ends black");
   const auto lamps = Lamps();
@@ -616,17 +599,96 @@ void checkBlockedEmitterGathers() {
         what + " casts no gather ray in a scene that holds no diffuse transmitter");
 }
 
-void checkHalfBlockedEmitterGathersNothing() {
-  const auto what = std::string("an area light with only some shadow rays black");
+// A sheet of kFaintKt over the emitter's half x < 0: the draws there cross it and end black, and its own glow is
+// negligible. The side sheet gives the glow. Where any draw crosses, the gather is whole.
+void checkCrossedDrawsAddTheWholeGather(std::string const& what, std::vector<Surface> const& inFront) {
   const auto emitting = Emitting();
   const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
-  const auto alone = Scene({receiverWith(lambertShader(), {}), halfCard(), emitter});
-  const auto with = Scene({receiverWith(lambertShader(), {}), halfCard(), sideSheet({}), emitter});
-  if (!alone.hasHit() || !with.hasHit()) {
+  const auto receiver = receiverWith(lambertShader(), {});
+  auto direct = std::vector<Surface>{receiver, halfPlane(std::make_shared<LobeShader>(0.5, 0.0), kSheetZ), emitter};
+  auto crossed = std::vector<Surface>{receiver, halfPlane(std::make_shared<LobeShader>(0.0, kFaintKt), kSheetZ),
+                                      sideSheet({}), emitter};
+  direct.insert(direct.end(), inFront.begin(), inFront.end());
+  crossed.insert(crossed.end(), inFront.begin(), inFront.end());
+  const auto without = Scene(direct);
+  const auto with = Scene(crossed);
+  const auto whole = Scene({receiver, sideSheet({}), blocker(), emitter});
+  if (!without.hasHit() || !with.hasHit() || !whole.hasHit()) {
     return;
   }
   for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
-    check(!with.gathers() && sameColor(with.shadeHit(gridX).Ci, alone.shadeHit(gridX).Ci), what + " gathers nothing");
+    const auto lit = without.shadeHit(gridX).Ci;
+    const auto gathered = whole.shadeHit(gridX).Ci;
+    check(!gman::isBlack(lit) && !gman::isBlack(gathered), what + ": direct light and a glow to add");
+    checkColour(std::format("{}: camera sample {} adds the whole gather", what, gridX), with.shadeHit(gridX).Ci,
+                lit + gathered);
+  }
+}
+
+// The draws of the hit that the receiver reflects, and those of them that a card in the plane z = kCardZ hides.
+struct Cast {
+  int responding = 0;
+  int black = 0;
+};
+
+Cast castOf(Scene const& scene, int gridX, std::function<bool(double x, double y)> const& hidden) {
+  const auto point = scene.point();
+  const auto view = gman::bsdf(scene.receiver().getAppearance(), point, GMANMatrix4()).toward(-point.I);
+  auto own = scene.sample(gridX);
+  auto cast = Cast();
+  for (auto const& draw : own.draw(point.P, scene.receiver())) {
+    auto const& target = draw.getPosition();
+    const auto toward = gman::normalized(GMANVector(point.P, target)).value_or(GMANVector());
+    if (gman::isBlack(view.eval(toward))) {
+      continue;
+    }
+    ++cast.responding;
+    const auto along = (kReceiverZ - kCardZ) / (kReceiverZ - target.getZ());
+    if (hidden(along * target.getX(), along * target.getY())) {
+      ++cast.black;
+    }
+  }
+  return cast;
+}
+
+// No shadow ray crosses the side sheet, so its glow is added by the share of the responding draws that the card
+// hides. The receiver is tilted until part of the emitter lies behind it, where the draws are not reflected.
+void checkGatherSharesTheBlackDraws(double sweep, std::function<bool(double x, double y)> const& hidden) {
+  const auto what = std::format("an area light behind a card of {} degrees", sweep);
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  auto receiver = receiverWith(lambertShader(), {});
+  receiver.turn = -kTilt;
+  auto card = Surface{std::make_shared<LobeShader>(0.5, 0.0), pt(0.0, 0.0, kCardZ), 3.5, {}};
+  card.sweep = sweep;
+  const auto alone = Scene({receiver, card, emitter});
+  const auto with = Scene({receiver, card, sideSheet({}), emitter});
+  // Some draws cross the faint sheet behind the blocker, so this gather is whole whatever the black draws number.
+  const auto whole = Scene(
+      {receiver, sideSheet({}), blocker(), halfPlane(std::make_shared<LobeShader>(0.0, kFaintKt), kSheetZ), emitter});
+  if (!alone.hasHit() || !with.hasHit() || !whole.hasHit()) {
+    return;
+  }
+  for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
+    const auto cast = castOf(alone, gridX, hidden);
+    check(cast.responding < kDrawsPerEmitter && cast.black > 0 && cast.black < cast.responding,
+          std::format("{}: {} of {} draws respond and {} are hidden", what, cast.responding, kDrawsPerEmitter,
+                      cast.black));
+    const auto share = real(static_cast<double>(cast.black) / cast.responding);
+    const auto gathered = whole.shadeHit(gridX).Ci;
+    check(!gman::isBlack(gathered), what + ": a glow to add");
+    checkColour(
+        std::format("{}: camera sample {} adds {} of {} of the gather", what, gridX, cast.black, cast.responding),
+        with.shadeHit(gridX).Ci, alone.shadeHit(gridX).Ci + gathered * share);
+  }
+}
+
+void checkUnblockedEmitterGathersNothing() {
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sideSheet({}), emitter});
+  if (scene.hasHit()) {
+    check(!scene.gathers(), "an area light with no shadow ray black or crossing casts no gather ray");
   }
 }
 
@@ -655,6 +717,15 @@ void checkGatherCounts() {
   check(!off.gathers(), "a count of 0 casts no gather ray");
   checkColour("a count of 0 passes the sheet's light straight on, rho * Kt * I", off.shadeHit().Ci,
               lampTimes(kRho * kKt));
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  const auto bare = Scene({receiverWith(lambertShader(), {}), emitter}, 0);
+  const auto behind = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}), emitter}, 0);
+  if (!bare.hasHit() || !behind.hasHit()) {
+    return;
+  }
+  checkColour("a count of 0 passes an area light through a sheet, Kt times the bare receiver", behind.shadeHit().Ci,
+              bare.shadeHit().Ci * real(kKt));
   auto sum = 0.0;
   for (auto gridX = 0; gridX < kMeanSamples; ++gridX) {
     sum += four.shadeHit(gridX).Ci.getGreen();
@@ -698,27 +769,6 @@ void checkDiffuseTransmitterProbe() {
   check(sheet.holdsDiffuseTransmitter(), "a scene with a sheet holds a diffuse transmitter");
   check(!opaque.holdsDiffuseTransmitter(), "a scene of Lambert lobes holds none");
   check(tinted.holdsDiffuseTransmitter(), "a sheet tinted by a black Cs, which a primitive's Cs can replace, is found");
-}
-
-// A sheet over one half of the emitter. Its opaque twin passes the same direct light and no glow, and some draws of
-// each camera sample cross the sheet while others pass it.
-void checkAreaLightHalfBehindASheet() {
-  const auto what = std::string("an area light half behind a sheet");
-  const auto emitting = Emitting();
-  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
-  const auto sheet = Scene({receiverWith(lambertShader(), {}), halfPlane(sheetShader(), kSheetZ), emitter});
-  const auto wall =
-      Scene({receiverWith(lambertShader(), {}), halfPlane(std::make_shared<LobeShader>(0.5, 0.0), kSheetZ), emitter});
-  if (!sheet.hasHit() || !wall.hasHit()) {
-    return;
-  }
-  for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
-    const auto direct = wall.shadeHit(gridX).Ci;
-    const auto Ci = sheet.shadeHit(gridX).Ci;
-    check(!gman::isBlack(direct), what + ": half the emitter lights the receiver");
-    check(Ci.getGreen() > direct.getGreen(), std::format("{}: camera sample {} adds the sheet's glow: {} against {}",
-                                                         what, gridX, describe(Ci), describe(direct)));
-  }
 }
 
 bool sameDraws(std::vector<GMANLight> const& a, std::vector<GMANLight> const& b) {
@@ -789,11 +839,13 @@ int main() {
   checkGathersDrawDistinctPatterns();
   checkGatherMovesNoAreaDraw();
   checkEachEmitterGathersItsOwnLight();
-  checkAreaDrawsLookPastAnOpaqueBlocker();
-  checkAreaLightHalfBehindASheet();
+  checkCrossedDrawsAddTheWholeGather("an area light half behind a sheet", {});
+  checkCrossedDrawsAddTheWholeGather("an area light whose half behind a sheet is hidden", {halfCard()});
   checkBlockedLampGathers();
   checkBlockedEmitterGathers();
-  checkHalfBlockedEmitterGathersNothing();
+  checkGatherSharesTheBlackDraws(180.0, [](double /*x*/, double y) { return y > 0.0; });
+  checkGatherSharesTheBlackDraws(90.0, [](double x, double y) { return x > 0.0 && y > 0.0; });
+  checkUnblockedEmitterGathersNothing();
   checkCrossingPastAnOpaqueBlocker();
   checkGatherCounts();
   checkOptionCounts();
