@@ -58,6 +58,8 @@ char const* const kImage = "paraboloidradius.tif";
 char const* const kRadiosityFixture = "paraboloidradius_radiosity.rib";
 char const* const kWorldBegin = "WorldBegin";
 char const* const kRadiosityOption = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
+constexpr char const* kNoLightWarning =
+    "Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.";
 
 std::string slurp(std::string const& path) {
   std::ifstream in(path);
@@ -76,9 +78,6 @@ bool withRadiosityOption(std::string const& source, std::string const& destinati
   out << text;
   return static_cast<bool>(out);
 }
-
-constexpr char const* kNoLightWarning =
-    "Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.";
 
 // The no-light warning stands once in output, and no other radiosity warning does.
 bool printsNoLightWarningAlone(std::string output) {
