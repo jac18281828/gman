@@ -6542,6 +6542,8 @@ if(GMAN_BUILD_RAYTRACER)
     MADE texture_frames.tex)
   gman_add_scene_golden_test(translucent_demo translucent_demo.rib gmanraytracer
     IMAGES translucent_demo.tif)
+  gman_add_scene_golden_test(translucent_skirt translucent_skirt.rib gmanraytracer
+    IMAGES translucent_skirt.tif)
   gman_add_scene_golden_test(tessellated_mesh tessellated_mesh.rib.gz gmanraytracer
     IMAGES tessellated_mesh.tif
     TEXTURES diffuse_checker.tif)

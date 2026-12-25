@@ -133,4 +133,5 @@ radiosity_rim.rib                                   radiosity valgrind skip  # o
 tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 0.68 CPU-s native, about 104 s
 translucent_indirect.rib                            radiosity valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
 translucent_indirect_matte.rib                      radiosity valgrind skip  # over 60 s: 2.30 CPU-s native, about 347 s
+translucent_skirt.rib                               radiosity valgrind skip  # over 60 s: 0.86 CPU-s native, about 131 s
 vase_small.rib                                      radiosity valgrind skip  # over 60 s: 3.74 CPU-s native, about 563 s
