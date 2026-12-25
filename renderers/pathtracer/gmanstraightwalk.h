@@ -51,6 +51,10 @@
  */
 namespace gman {
 
+// Receives an area emitter that the walk meets on its emitting side: its index
+// in emitters, the hit on it and v and p of the crossings before it.
+using LampVisit = std::function<void(std::size_t emitter, GMANHit const& hit, ShadowWalkResult const& crossed)>;
+
 // Where the straight walk of a draw along wi from point starts: the origin
 // and terminator origin of the shadow ray from point toward wi.
 // leavesSurfacePoint is true when gman::shadowStart does not lift the origin,
@@ -73,10 +77,6 @@ struct TracedHit {
   GMANColor const& coverage;
   BSDF const& bsdf;
 };
-
-// Receives an area emitter that the walk meets on its emitting side: its index
-// in emitters, the hit on it and v and p of the crossings before it.
-using LampVisit = std::function<void(std::size_t emitter, GMANHit const& hit, ShadowWalkResult const& crossed)>;
 
 // Walks from origin along the unit direction wi, visiting each lamp met. Every
 // surface, a lamp included, is crossed with the factor that

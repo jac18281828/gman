@@ -65,6 +65,9 @@ inline constexpr int kGlassRes = 41;
 
 using Build = std::function<void(gman::WorldBuilder&)>;
 
+// Whether a render reads pixel (px, py).
+using PixelTest = std::function<bool(gman::VSPerspective&, int, int)>;
+
 inline gman::Appearance emitting(GMANLight const& light, gman::Real os = 1.0f) {
   auto appearance = gman::Appearance();
   appearance.areaLight = &light;
@@ -148,9 +151,6 @@ struct FloorRender {
 inline gman::VSPerspective glassCamera() {
   return gman::VSPerspective(kGlassRes, kGlassRes, squareScreenWindow(), GMANMatrix4(), 90.0f, 0.5f, 50.0f);
 }
-
-// Whether a render reads pixel (px, py).
-using PixelTest = std::function<bool(gman::VSPerspective&, int, int)>;
 
 // The red channel of every pixel that measured accepts, of the world that
 // populate builds, seen by glassCamera.

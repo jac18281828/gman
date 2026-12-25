@@ -71,6 +71,8 @@ namespace {
 
 using namespace glasstest;
 
+using Blockers = std::function<void(gman::WorldBuilder&)>;
+
 // The walks differ in direction by the offset of the origin over the distance
 // to the lamp, and shadowWalk re-aims after each crossing: v, p and the term
 // agree within this.
@@ -81,6 +83,8 @@ constexpr gman::Real kLampRadiance = (gman::Real)4.0;
 constexpr gman::Real kSkyRadiance = (gman::Real)2.0;
 constexpr gman::Real kOtherSkyRadiance = (gman::Real)7.0;
 constexpr gman::Real kAlpha = (gman::Real)0.05;
+// The lift of the shadow origin, small beside the lamp's radius.
+constexpr gman::Real kLift = (gman::Real)2.0e-3;
 constexpr auto kThrough = gman::ShadowTransmissionMode::straightThrough;
 
 const auto kCamera = GMANMatrix4();
@@ -99,8 +103,6 @@ std::vector<GMANPoint> level(gman::Real y, gman::Real half = 5.0f, gman::Real x 
   return {GMANPoint(x - half, y, -half), GMANPoint(x - half, y, half), GMANPoint(x + half, y, half),
           GMANPoint(x + half, y, -half)};
 }
-
-using Blockers = std::function<void(gman::WorldBuilder&)>;
 
 enum class Lamp { sphere, facingAway, none };
 
@@ -478,9 +480,6 @@ gman::SurfacePoint leaningPoint(Leaning const& leaning, GMANPoint const& shadowO
   point.surfaceMagnitude = leaning.mesh->getFace(0).getMagnitude();
   return point;
 }
-
-// The lift of the shadow origin, small beside the lamp's radius.
-constexpr gman::Real kLift = (gman::Real)2.0e-3;
 
 // A sphere lamp below and beyond the leaning face, seen through panes across
 // x, and the leaning mesh.
