@@ -392,6 +392,14 @@ Real positiveDensity(WideReal density) {
   return (std::isfinite(rounded) && rounded > 0.0f) ? rounded : 0.0f;
 }
 
+// The density of a draw uniform over solidAngle, 0 where that is not positive.
+Real uniformDensity(WideReal solidAngle) {
+  if (!(solidAngle > 0.0)) {
+    return 0.0f;
+  }
+  return positiveDensity(1.0 / solidAngle);
+}
+
 // The area of triangle (a, b, c) along normal, negative when it winds against
 // normal.
 WideReal signedTriangleArea(GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, GMANVector const& normal) {
@@ -1242,13 +1250,13 @@ Real diskPdf(Emitter const& emitter, GMANRayDisk const& disk, GMANPoint const& p
   if (strategy == DiskStrategy::area) {
     return areaPdf(emitter, hitNormal, distance, cosTheta);
   }
-  return positiveDensity(1.0 / rectangleSolidAngle(rectangleCorners(disk, *placement), widePoint(p)));
+  return uniformDensity(rectangleSolidAngle(rectangleCorners(disk, *placement), widePoint(p)));
 }
 
 // lightSolidAnglePdf() for a polygon mesh: the density of its draw by solid
 // angle, 0 where the draw is empty.
 Real meshPdf(GMANRayPolygonMesh const& mesh, GMANPoint const& p) {
-  return positiveDensity(1.0 / meshSolidAngle(mesh, widePoint(p)));
+  return uniformDensity(meshSolidAngle(mesh, widePoint(p)));
 }
 
 // lightSolidAnglePdf() for a sphere, by the strategy that sphereStrategy
