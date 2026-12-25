@@ -61,7 +61,7 @@ AttributeBegin
 		"specularcolor" [1 1 1]
 	Color [0.42 0.26 0.14]
 	Translate 0.22 0.05 0.43
-	Rotate 11 0 1 0
+	Rotate 16 0 1 0
 	Rotate -6 1 0 0
 
 	# tabletop
@@ -191,7 +191,7 @@ AttributeBegin
 	# the puddle on the tabletop
 	AttributeBegin
 		Translate 0.22 0.05 0.43
-		Rotate 11 0 1 0
+		Rotate 16 0 1 0
 		Rotate -6 1 0 0
 		Translate 0.72 0.3 0.81
 		Scale 1.5 1 0.3
@@ -239,7 +239,7 @@ AttributeEnd
 AttributeBegin
 	Surface "plastic" "Ka" [0.25] "Kd" [0.6] "Ks" [1] "roughness" [0.1]
 		"specularcolor" [1 1 1]
-	Translate -1.12 0.15 0.29
+	Translate -1.03 0.15 0.29
 	Rotate -90 0 0 1
 	Rotate 8 1 0 0
 
