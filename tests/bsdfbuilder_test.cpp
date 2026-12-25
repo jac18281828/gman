@@ -95,6 +95,7 @@ static_assert(!TakesPlasticLobes<gman::BSDF> && TakesPlasticLobes<gman::BSDFBuil
 constexpr gman::Real kNotANumber = std::numeric_limits<gman::Real>::quiet_NaN();
 constexpr gman::Real kInfinity = std::numeric_limits<gman::Real>::infinity();
 constexpr gman::Real kNormalTolerance = 1e-6f;
+constexpr gman::Real kSlotRedStep = 1.0f / 16.0f;
 
 struct ShadingNormal {
   GMANVector given;
@@ -118,6 +119,9 @@ ClampedColor const kBadColors[] = {
     {GMANColor(0.4f, -0.3f, 0.9f), GMANColor(0.4f, 0.0f, 0.9f)},
     {GMANColor(0.4f, 0.2f, kNotANumber), GMANColor(0.4f, 0.2f, 0.0f)},
     {GMANColor(kInfinity, -kInfinity, 0.5f), GMANColor(1.0f, 0.0f, 0.5f)},
+    {GMANColor(-0.3f, 1.4f, 0.9f), GMANColor(0.0f, 1.0f, 0.9f)},
+    {GMANColor(kNotANumber, 0.2f, 1.4f), GMANColor(0.0f, 0.2f, 1.0f)},
+    {GMANColor(0.4f, kNotANumber, -0.3f), GMANColor(0.4f, 0.0f, 0.0f)},
 };
 
 struct ClampedReal {
@@ -159,6 +163,12 @@ using Recipe = std::vector<Case>;
 Call callOf(Adder adder) { return {adder, kInRange, kOtherInRange, kInRangeAlpha, kInRangeEta}; }
 
 Case inRangeCaseOf(Adder adder) { return {callOf(adder), callOf(adder)}; }
+
+Case caseAtSlot(Adder adder, std::size_t slot) {
+  auto call = callOf(adder);
+  call.weight = GMANColor(static_cast<gman::Real>(slot + 1) * kSlotRedStep, 0.3f, 0.8f);
+  return {call, call};
+}
 
 gman::Lobe lobeOf(Call const& stored) {
   const auto black = GMANColor();
@@ -273,7 +283,7 @@ void checkRecipe(std::string const& label, Recipe const& recipe) {
 Recipe everyAdder() {
   auto recipe = Recipe{};
   for (const auto adder : kAdders) {
-    recipe.push_back(inRangeCaseOf(adder));
+    recipe.push_back(caseAtSlot(adder, recipe.size()));
   }
   return recipe;
 }
@@ -331,7 +341,7 @@ void checkEmptyBuilder() {
 Recipe fullClosure() {
   auto recipe = Recipe{};
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {
-    recipe.push_back(inRangeCaseOf(Adder::lambert));
+    recipe.push_back(caseAtSlot(Adder::lambert, i));
   }
   return recipe;
 }
@@ -339,7 +349,7 @@ Recipe fullClosure() {
 void checkLobeLimit() {
   auto builder = builderOf(kBentNormal.given, fullClosure());
   const auto before = builder.build();
-  check(before.lobeCount() == gman::BSDF::kMaxLobes, "a builder holds kMaxLobes lobes");
+  check(holdsLobes(before, fullClosure()), "a builder holds kMaxLobes lobes, each in the order added");
   for (const auto adder : kAdders) {
     auto threwLimit = false;
     try {
