@@ -736,14 +736,25 @@ void completeWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emi
   state.pendingWalk.reset();
 }
 
+// Starts the straight walk of a non-delta draw along wi from point: run here
+// when gman::shadowStart lifts its origin and left pending otherwise.
+void startWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+               GMANMatrix4 const& cameraToWorld, gman::SurfacePoint const& point, GMANVector const& wi) {
+  const auto start = gman::straightWalkStart(point, wi);
+  if (start.leavesSurfacePoint) {
+    state.pendingWalk = PendingWalk{state.beta, start.terminatorOrigin};
+    return;
+  }
+  addWalk(state, bvh, emitters, cameraToWorld, state.beta, start.origin, wi, start.terminatorOrigin, nullptr);
+}
+
 // The work of one vertex, once a hit is found: the ambient composite along the
 // straight run that this hit starts, when one is due, then the Le of an
 // eligible emitter hit, then the pass-through of coverage or scattering with
 // next-event estimation, drawn from the emitters that the light list of the
 // hit primitive includes, then a BSDF-sampled bounce. Either branch first
 // completes the pending walk of the last draw. A non-delta bounce starts its
-// straight walk, run here when gman::shadowStart lifts its origin and left
-// pending otherwise. Updates state in place and returns false to end the path
+// straight walk. Updates state in place and returns false to end the path
 // here.
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
@@ -806,12 +817,7 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
   state.ray = GMANRay(origin, draw->wi);
   if (state.walksDraws && !draw->isDelta) {
-    const auto start = gman::straightWalkStart(point, draw->wi);
-    if (start.leavesSurfacePoint) {
-      state.pendingWalk = PendingWalk{state.beta, start.terminatorOrigin};
-    } else {
-      addWalk(state, bvh, emitters, cameraToWorld, state.beta, start.origin, draw->wi, start.terminatorOrigin, nullptr);
-    }
+    startWalk(state, bvh, emitters, cameraToWorld, point, draw->wi);
   }
   return true;
 }
