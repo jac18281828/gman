@@ -171,7 +171,8 @@ Then change one thing at a time and render again. Each picture starts from the f
 | <img src="samples/poke/light.png" width="320" alt="the sphere lit from the right"><br>**Move the light.** `"from" [3 1 -3]` swings the light to the right and low: the shadow lengthens to the left and climbs the wall. | <img src="samples/poke/area.png" width="320" alt="the sphere under a disk area light"><br>**An area light.** Replace the distant light with the disk below, and the shadow goes soft. |
 
 An area light has size, so its shadow has a penumbra. `lightsamples` sets the shadow rays per shading point for
-area lights and dome lights (4 for an area light by default): more rays mean less grain.
+area lights and dome lights (4 for an area light by default): more rays mean less grain. It also sets the
+directions that gather a translucent sheet's glow.
 
 ```
 Option "raytracer" "integer lightsamples" [32]
