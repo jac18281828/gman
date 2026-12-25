@@ -345,7 +345,8 @@ private:
 // BSDF already built never changes, whatever the builder adds afterward.
 class GMAN_EXPORT BSDFBuilder {
 public:
-  // Normalizes shadingNormal; every lobe measures its angles against it.
+  // Normalizes shadingNormal, and keeps a zero one as given; every lobe
+  // measures its angles against it.
   explicit BSDFBuilder(GMANVector const& shadingNormal);
 
   // A two-sided Lambert lobe: reflectance / pi wherever wo and wi lie
