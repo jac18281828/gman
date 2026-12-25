@@ -1,5 +1,5 @@
-# One group per line, scenes in order. Each group runs as one gman process over its scenes, so a world, a plugin and a
-# texture carry from one file to the next.
+# One group per line, scenes in order. Each group runs as one gman process over its scenes, so its plugins and lights
+# carry from one file to the next.
 
 # Plugins, textures and lights across worlds.
 texture_frames.rib texture_shared.rib paintedplastic_maps.rib shinymetal_env.rib translucent_demo.rib imagerbackground.rib ribshaderrequests_displacement_loaded.rib ribshaderrequests_atmosphere_loaded.rib ribshaderrequests_imager_loaded.rib domelight.rib arealight_farcard.rib pathtracer_denoise.rib

@@ -21,8 +21,8 @@
 /*
  * Each file of one gman command renders the picture it renders alone, pixel for
  * pixel, whatever the file before it set, declared, read or left open and
- * however it ended. The command line's --bit-depth and --progress hold for
- * every file.
+ * however it ended. The command line's --bit-depth, --progress and --radiosity
+ * hold for every file.
  */
 
 #include <cstddef>
@@ -57,6 +57,8 @@ constexpr auto kFinished = std::string_view{"gmanzbuffer: 100%"};
 constexpr auto kStepBack = std::string_view{"Translate 0 0 5\n"};
 constexpr auto kBall = std::string_view{"Sphere 1 -1 1 360\n"};
 constexpr auto kWall = std::string_view{"Sphere 3 -3 3 360\n"};
+constexpr auto kFloor = std::string_view{"Polygon \"P\" [-3 -1 -3  3 -1 -3  3 -1 3  -3 -1 3]\n"};
+constexpr auto kLamp = std::string_view{"LightSource \"pointlight\" 2 \"intensity\" [8] \"from\" [2 3 -2]\n"};
 constexpr auto kAmbient = std::string_view{"LightSource \"ambientlight\" 1\n"};
 
 struct Scenes {
@@ -107,8 +109,7 @@ void writeScenes(std::filesystem::path const& directory, Scenes const& scenes) {
 
 GMANRunResult render(std::string const& gman, std::filesystem::path const& directory, Flags const& flags,
                      Flags const& ribs) {
-  auto arguments = Flags{"-r", "gmanzbuffer"};
-  arguments.insert(arguments.end(), flags.begin(), flags.end());
+  auto arguments = flags;
   arguments.insert(arguments.end(), ribs.begin(), ribs.end());
   auto options = GMANRunOptions{};
   options.timeoutSeconds = kTimeoutSeconds;
@@ -212,6 +213,17 @@ void checkCommandLine(std::string const& gman) {
   check(occurrences(renders.pair.output, kFinished) == 2, label + "each file logs its progress");
 }
 
+void checkRadiosity(std::string const& gman) {
+  const auto label = std::string{"--radiosity: "};
+  const auto first = sceneLeavingNoCamera(kFirstPicture, kBall);
+  const auto lit = std::format("{}Color [1 0.2 0.2]\n{}Color [1 1 1]\n{}", kLamp, kFloor, kBall);
+  const auto scenes = Scenes{std::nullopt, first, secondScene(kStepBack, lit)};
+  const auto bounced = renderBothWays(gman, label, "radiosity", scenes, {"--radiosity"});
+  checkSucceeds(label, bounced);
+  const auto direct = renderBothWays(gman, label, "direct", scenes, {"-r", "gmanraytracer"});
+  check(bounced.alone != direct.alone, label + "bounce light changes the second picture");
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -227,6 +239,7 @@ int main(int argc, char* argv[]) {
   checkFailedFile(gman);
   checkOpenBlocks(gman);
   checkCommandLine(gman);
+  checkRadiosity(gman);
 
   return checkSummary("scenefiles holds");
 }
