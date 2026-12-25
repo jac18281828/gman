@@ -24,17 +24,15 @@
  * transmission through a pane multiplies the throughput by 1 / 2.25 and the
  * eta scale by 2.25, so after four panes their product is 1 and Russian
  * roulette, which weighs the throughput by the eta scale, keeps a path with
- * probability equal to the cap, 0.95. Without the eta scale that probability
- * is 2.25^-4, about 0.039. The card's ambient term takes the same eta scale
- * as its radiance scale, so a surviving path reads
- * Ka * Cs * L / 0.95 = 0.5 * 0.8 / 0.95.
+ * probability 1. Without the eta scale that probability is 2.25^-4, about
+ * 0.039. The card's ambient term takes the same eta scale as its radiance
+ * scale, so a surviving path reads Ka * Cs * L = 0.5 * 0.8.
  * Kr 0 ends a reflected path, so no path returns.
  *
- * Each pixel takes one path: a pixel is lit, at 0.421053, when its path
- * transmits through every pane and survives the roulette, and black when it
- * does not. A pane transmits with probability 1 - F = 0.96, F the Fresnel
- * reflectance at normal incidence, so the share of lit pixels is
- * 0.96^4 * 0.95.
+ * Each pixel takes one path: a pixel is lit, at 0.4, when its path transmits
+ * through every pane, and black when it does not. A pane transmits with
+ * probability 1 - F = 0.96, F the Fresnel reflectance at normal incidence, so
+ * the share of lit pixels is 0.96^4.
  */
 
 #include <cmath>
@@ -61,12 +59,9 @@ constexpr RtFloat kCardKa = 1.0f;
 constexpr RtFloat kCardKd = 0.0f;
 constexpr RtFloat kCardCs = 0.5f;
 
-constexpr double kRouletteCap = 0.95;
-constexpr double kCardAmbient = 0.5 * 0.8;
-constexpr double kLitValue = kCardAmbient / kRouletteCap;
+constexpr double kLitValue = 0.5 * 0.8;
 constexpr double kPaneTransmission = 0.96;
-constexpr double kLitShare =
-    kPaneTransmission * kPaneTransmission * kPaneTransmission * kPaneTransmission * kRouletteCap;
+constexpr double kLitShare = kPaneTransmission * kPaneTransmission * kPaneTransmission * kPaneTransmission;
 constexpr double kShareSigmas = 5.0;
 
 // Surface "glass" "Kr" [0]'s own parameter list: a pane that transmits and
@@ -145,15 +140,15 @@ int main() {
 
   check(dropped == 0, "the path tracer drops no path");
   check(std::fabs(share - kLitShare) <= kShareSigmas * sigma,
-        std::format("the share of lit pixels is within 5 sigma of 0.96^4 * 0.95 = {:.5f}", kLitShare));
+        std::format("the share of lit pixels is within 5 sigma of 0.96^4 = {:.5f}", kLitShare));
   for (auto c = 0; c < 3; ++c) {
     const auto error = largestRelativeError(litPixels.values[c], kLitValue);
     std::printf("info: %s: wanted %.6f, worst lit pixel error %.3g over %zu pixels\n", channelName(c), kLitValue, error,
                 litPixels.values[c].size());
     check(!litPixels.values[c].empty() && error <= kFloatTolerance,
-          std::format("every lit pixel's {} channel reads Ka * Cs * L / 0.95 = 0.421053", channelName(c)));
+          std::format("every lit pixel's {} channel reads Ka * Cs * L = 0.4", channelName(c)));
   }
 
-  return checkSummary("four glass panes leave the survival probability of a path at the roulette cap, and its "
-                      "ambient radiance at Ka * Cs * L over the cap");
+  return checkSummary("four glass panes leave the survival probability of a path at 1, and its ambient radiance "
+                      "at Ka * Cs * L");
 }

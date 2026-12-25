@@ -64,7 +64,10 @@
  * emitter, chosen with probability proportional to gman::lightChoiceWeight
  * (see gmanemitter.h). It then samples the BSDF of the surface
  * (gman::bsdf) for the next direction, with Russian roulette from the fourth
- * vertex on. An escaped ray ends the path and adds beta times the background.
+ * vertex on: a path survives with the probability of its largest throughput
+ * channel, at most 1 up to the 64th vertex and at most 0.99 beyond
+ * (gman::rouletteSurvival). An escaped ray ends the path and adds beta times
+ * the background.
  * Once the path has scattered, an escaped ray also adds the dome light term
  * described below.
  *

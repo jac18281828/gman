@@ -70,6 +70,19 @@
 #include "gmanworld.h"
 #include "ri.h"
 
+namespace {
+
+// Russian roulette plays from this vertex on, counted from 0.
+constexpr std::uint32_t kRouletteFirstVertex = 3;
+
+// The survival cap of Russian roulette from kRouletteCapVertex on: every path
+// ends with probability 1. Before that vertex a path that has lost no light
+// always survives, so it keeps its exact radiance.
+constexpr std::uint32_t kRouletteCapVertex = 64;
+constexpr gman::Real kRouletteCap = (gman::Real)0.99;
+
+} // namespace
+
 namespace gman {
 
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters,
@@ -107,6 +120,17 @@ Real nextEventWeight(bool lightIsDelta, bool misEnabled, Real pLight, Real pBsdf
     return 1.0f;
   }
   return gman::powerHeuristic(pLight, pBsdf);
+}
+
+Real rouletteSurvival(Real throughput, std::uint32_t k) {
+  if (k < kRouletteFirstVertex) {
+    return Real{1};
+  }
+  auto cap = Real{1};
+  if (k >= kRouletteCapVertex) {
+    cap = kRouletteCap;
+  }
+  return GMANMin(cap, throughput);
 }
 
 Real emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, Real pBsdf, Real pLight) {
@@ -177,9 +201,6 @@ constexpr std::uint32_t kSeed = 0x9e3779b9u;
 
 // Seeds the pattern of the fresh batch, a hash stream independent of kSeed's.
 constexpr std::uint32_t kFreshSeed = 0x7f4a7c15u;
-
-// The survival cap of Russian roulette: every path ends with probability 1.
-constexpr gman::Real kRouletteCap = (gman::Real)0.95;
 
 constexpr char const* kDenoiseAtrous = "atrous";
 constexpr char const* kDenoiseNone = "none";
@@ -532,9 +553,10 @@ struct BSDFStepDraw {
 
 // The BSDF step: draws a direction from view and multiplies beta by the weight
 // of the draw, which carries the cosine and the terminator factor, and etaScale
-// by the eta scale of the draw; then, from the fourth vertex on, Russian
-// roulette. Returns nullopt, ending the path, on a pdf of 0 or a lost roulette
-// draw. A non-finite beta likewise ends the path and clears finite.
+// by the eta scale of the draw; then Russian roulette, which keeps the path
+// with the gman::rouletteSurvival of the largest channel of beta * etaScale and
+// divides beta by it. Returns nullopt, ending the path, on a pdf of 0 or a lost
+// roulette draw. A non-finite beta likewise ends the path and clears finite.
 std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDFView const& view, GMANVector const& wo,
                                                 gman::SurfacePoint const& point, std::uint32_t seed, int sx, int sy,
                                                 std::uint32_t i, std::uint32_t N, std::uint32_t k, GMANColor& beta,
@@ -553,14 +575,12 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDFView const& view, GMAN
 
   etaScale = etaScale * sample.etaScale;
 
-  if (k >= 3) {
-    const auto q = GMANMin(kRouletteCap, maxChannel(beta * etaScale));
-    const auto rouletteU = gman::sample1D(seed, sx, sy, i, N, 5u + 5u * k);
-    if (!(rouletteU < q)) {
-      return std::nullopt;
-    }
-    beta = beta / q;
+  const auto q = gman::rouletteSurvival(maxChannel(beta * etaScale), k);
+  const auto rouletteU = gman::sample1D(seed, sx, sy, i, N, 5u + 5u * k);
+  if (!(rouletteU < q)) {
+    return std::nullopt;
   }
+  beta = beta / q;
 
   // The geometric normal, not the shading normal: the emitter-hit chain rule
   // tests whether a crossing leaves the geometric side of the surface, not

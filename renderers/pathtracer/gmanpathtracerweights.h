@@ -36,9 +36,9 @@
 #include "gmanreal.h"
 
 /*
- * The path tracer's multiple-importance-sampling weight computation and
- * its adaptive sizing of a slot's fresh batch from a pilot, defined in
- * gmanpathtracerenderer.cpp. Private to
+ * The path tracer's multiple-importance-sampling weight computation, its
+ * Russian roulette survival probability and its adaptive sizing of a slot's
+ * fresh batch from a pilot, defined in gmanpathtracerenderer.cpp. Private to
  * renderers/pathtracer: not installed and not exported, so tests reach
  * them through the gman_pathtracer_objects include directory and call them
  * without rendering a frame.
@@ -83,6 +83,13 @@ Real lightChoiceProbability(std::vector<gman::Emitter> const& emitters, std::vec
 // draw) and the density of the departing BSDF toward the same direction
 // (pBsdf).
 Real nextEventWeight(bool lightIsDelta, bool misEnabled, Real pLight, Real pBsdf);
+
+// The probability that Russian roulette keeps a path at vertex k, counted from
+// 0, whose largest channel of beta * etaScale is throughput: 1 before vertex 3,
+// then min(1, throughput) up to vertex 63 and min(0.99, throughput) from vertex
+// 64. A path that has lost no light therefore keeps its exact radiance to
+// vertex 64, and every path ends with probability 1.
+Real rouletteSurvival(Real throughput, std::uint32_t k);
 
 // The weight of an emitter hit: 1 whenever no BSDF draw produced the
 // arriving ray, or the most recent one was a delta lobe. That is the one case

@@ -2455,8 +2455,9 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
-# Under the ray tracer clear glass keeps the light behind it: every pixel behind a glass case and down two slabs
-# seen edge on reads within 6% of its wall, and three panes read their closed form, as they do under the path tracer.
+# Clear glass keeps the light behind it. Behind a glass case and down two slabs seen edge on, every pixel reads
+# within 6% of its wall under the ray tracer and reads the wall under the path tracer, but for the few paths the
+# thinner slab guides past vertex 64. Three panes read their closed form under both.
 # Needs both renderers. See tests/tracedepth_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_tracedepth tracedepth_test.cpp)
@@ -5288,6 +5289,16 @@ add_test(NAME pathtracermisweight COMMAND gman_pathtracermisweight)
 set_tests_properties(pathtracermisweight PROPERTIES
   LABELS unit)
 
+# The renderer's Russian roulette survival probability, called directly: a
+# lossless path's throughput, a gaining path's, a losing path's and the
+# vertices before roulette. See tests/pathtracerroulette_test.cpp.
+add_executable(gman_pathtracerroulette pathtracerroulette_test.cpp)
+target_link_libraries(gman_pathtracerroulette PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtracerroulette COMMAND gman_pathtracerroulette)
+set_tests_properties(pathtracerroulette PROPERTIES
+  LABELS unit)
+
 # The test evaluates escapeWeight for every eligibility, path state and multiple
 # importance sampling (MIS) setting. It checks that escapeWeight and the weight
 # of next-event estimation sum to 1. It also checks the probability that a dome
@@ -6086,9 +6097,8 @@ set_tests_properties(exposureambientmirror PROPERTIES
   LABELS integration)
 
 # Four glass panes in front of a matte card lit by an ambientlight alone: the
-# path tracer's eta scale holds the roulette survival probability at its cap,
-# 0.95, and scales the card's ambient term. See
-# tests/pathtraceretascale_test.cpp.
+# path tracer's eta scale holds the roulette survival probability at 1 and
+# scales the card's ambient term. See tests/pathtraceretascale_test.cpp.
 add_executable(gman_pathtraceretascale pathtraceretascale_test.cpp)
 target_link_libraries(gman_pathtraceretascale PRIVATE gman gman_internal_headers
   gman_raytracer_objects gman_pathtracer_objects)

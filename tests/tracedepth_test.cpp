@@ -19,15 +19,20 @@
  */
 
 /*
- * The ray tracer keeps the light that reaches the camera through clear glass.
- * tests/rib/tracedepth_glass and tracedepth_slab stand glass inside a box of
- * radiance 0.8, so every pixel reads that radiance whatever its rays cross.
- * tracedepth_panes stands three panes before a wall of radiance 1, which pass
- * 0.8 of it, under the ray tracer and under the path tracer. Option "raytracer"
- * "float cutoff" brings the panes nearer their closed form, and a cutoff of 0
- * is refused.
+ * The ray tracer and the path tracer keep the light that reaches the camera
+ * through clear glass. tests/rib/tracedepth_glass and tracedepth_slab stand
+ * glass inside a box of radiance 0.8, so every pixel reads that radiance
+ * whatever its rays cross. The ray tracer reads each pixel within 6% of it.
+ * The path tracer reads it at every pixel of the glass scene and of the thicker
+ * slab, in columns 32 on. The thinner slab guides some paths past vertex 64,
+ * where Russian roulette caps their survival, so the whole slab frame is held
+ * to an rms error and a brightest pixel. tracedepth_panes stands three panes
+ * before a wall of radiance 1, which pass 0.8 of it, under the ray tracer and
+ * under the path tracer. Option "raytracer" "float cutoff" brings the panes
+ * nearer their closed form, and a cutoff of 0 is refused.
  */
 
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <format>
@@ -46,6 +51,11 @@ constexpr double kMostShare = 1.001;
 constexpr double kRayPanesTolerance = 0.03;
 constexpr double kPathPanesTolerance = 0.01;
 constexpr double kFineCutoffTolerance = 0.005;
+constexpr double kLosslessTolerance = 1e-5;
+constexpr double kSlabRmsError = 0.02;
+constexpr double kSlabBrightest = 1.2;
+
+constexpr int kThickSlabColumn = 32;
 
 constexpr int kColourChannels = 3;
 constexpr int kMiddle = 8;
@@ -130,6 +140,53 @@ void checkEveryPixel(std::string const& gman, std::string const& ribDir, std::st
                                   kLeastShare, kMostShare, kWall, outside));
 }
 
+// Every channel of every pixel of image from column left on reads kWall.
+void checkKeepsLight(std::string const& what, FloatImage const& image, int left) {
+  auto outside = std::size_t{0};
+  for (auto y = 0; y < image.height; ++y) {
+    for (auto x = left; x < image.width; ++x) {
+      for (auto channel = 0; channel < kColourChannels; ++channel) {
+        const auto inside = std::fabs(image.at(x, y, channel) - kWall) <= kLosslessTolerance * kWall;
+        outside += inside ? 0 : 1;
+      }
+    }
+  }
+  check(outside == 0, std::format("{}: every channel reads {} within {} relative ({} outside)", what, kWall,
+                                  kLosslessTolerance, outside));
+}
+
+// The rms error of image against kWall and its greatest channel.
+void checkFrameError(std::string const& what, FloatImage const& image) {
+  auto squares = 0.0;
+  auto brightest = 0.0;
+  for (auto y = 0; y < image.height; ++y) {
+    for (auto x = 0; x < image.width; ++x) {
+      for (auto channel = 0; channel < kColourChannels; ++channel) {
+        const auto value = static_cast<double>(image.at(x, y, channel));
+        squares += (value - kWall) * (value - kWall);
+        brightest = value > brightest ? value : brightest;
+      }
+    }
+  }
+  const auto rms = std::sqrt(squares / (image.width * image.height * kColourChannels));
+  std::printf("%s: rms error %.4f, brightest %.4f\n", what.c_str(), rms, brightest);
+  check(rms <= kSlabRmsError, std::format("{}: the rms error {} is at most {}", what, rms, kSlabRmsError));
+  check(brightest <= kSlabBrightest,
+        std::format("{}: the brightest channel {} is at most {}", what, brightest, kSlabBrightest));
+}
+
+void checkPathTracedGlass(std::string const& gman, std::string const& ribDir) {
+  const auto glass = render(gman, ribDir, kPathTracer, "tracedepth_glass");
+  if (glass.ok) {
+    checkKeepsLight("tracedepth_glass, path traced", glass, 0);
+  }
+  const auto slab = render(gman, ribDir, kPathTracer, "tracedepth_slab");
+  if (slab.ok) {
+    checkKeepsLight("tracedepth_slab, path traced, columns 32 on", slab, kThickSlabColumn);
+    checkFrameError("tracedepth_slab, path traced", slab);
+  }
+}
+
 // The mean of the middle kMiddle by kMiddle pixels of image.
 double middleMean(FloatImage const& image) {
   const auto left = (image.width - kMiddle) / 2;
@@ -179,6 +236,7 @@ int main(int argc, char* argv[]) {
 
   checkEveryPixel(gman, ribDir, "tracedepth_glass");
   checkEveryPixel(gman, ribDir, "tracedepth_slab");
+  checkPathTracedGlass(gman, ribDir);
   checkMean("tracedepth_panes, ray traced", render(gman, ribDir, kRayTracer, "tracedepth_panes"), kRayPanesTolerance);
   checkMean("tracedepth_panes, path traced", render(gman, ribDir, kPathTracer, "tracedepth_panes"),
             kPathPanesTolerance);
