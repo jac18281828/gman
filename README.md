@@ -94,8 +94,9 @@ gman -r gmanpathtracer samples/vase.rib
 
 That overwrites `vase.png` with a grainier version of the picture at the top. Sixty-four paths
 through each of the four subpixels follow the light as it bounces off the walls, floor and table.
-The path tracer renders rows on every core, about 40 seconds on a modern machine, where the ray
-tracer takes two. The picture at the top traces 2,048 paths a subpixel, about half an hour.
+The path tracer renders rows on every core: about 40 seconds on a 64-core machine and one to two
+minutes on a laptop, where the ray tracer takes a few seconds. The picture at the top traces 512
+paths a subpixel, about five minutes on those 64 cores.
 
 ## Light it with area lights
 
