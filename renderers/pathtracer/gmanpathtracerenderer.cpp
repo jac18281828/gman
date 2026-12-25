@@ -714,11 +714,11 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
 }
 
 // Adds beta times the light of the straight walk from origin along wi, the
-// direction of the draw at the departure that state holds. first, when not
-// null, is the walk's first hit, already traced and shaded.
+// direction of the draw at the departure that state holds. first, when it
+// holds one, is the walk's first hit, already found and shaded.
 void addWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
              GMANMatrix4 const& cameraToWorld, GMANColor const& beta, GMANPoint const& origin, GMANVector const& wi,
-             GMANPrimitive const* terminatorOrigin, gman::TracedHit const* first) {
+             GMANPrimitive const* terminatorOrigin, std::optional<gman::ShadedHit> const& first) {
   const auto departure =
       gman::Departure{state.departureP, state.departurePrimitive, state.departureScope, state.departurePdf};
   state.result.L = state.result.L + beta * gman::straightWalkLight(bvh, emitters, cameraToWorld, departure, origin, wi,
@@ -730,9 +730,9 @@ void addWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter>
 void completeWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                   GMANMatrix4 const& cameraToWorld, GMANHit const& hit, GMANRayPrimitive const& hitPrimitive,
                   GMANColor const& coverage, gman::BSDF const& bsdf) {
-  const auto first = gman::TracedHit{hit, hitPrimitive, coverage, bsdf};
+  const auto first = gman::ShadedHit{hit, hitPrimitive, coverage, bsdf};
   addWalk(state, bvh, emitters, cameraToWorld, state.pendingWalk->beta, state.ray.getOrigin(), state.ray.getDirection(),
-          state.pendingWalk->terminatorOrigin, &first);
+          state.pendingWalk->terminatorOrigin, first);
   state.pendingWalk.reset();
 }
 
@@ -745,7 +745,7 @@ void startWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitte
     state.pendingWalk = PendingWalk{state.beta, start.terminatorOrigin};
     return;
   }
-  addWalk(state, bvh, emitters, cameraToWorld, state.beta, start.origin, wi, start.terminatorOrigin, nullptr);
+  addWalk(state, bvh, emitters, cameraToWorld, state.beta, start.origin, wi, start.terminatorOrigin, std::nullopt);
 }
 
 // The work of one vertex, once a hit is found: the ambient composite along the
@@ -1229,23 +1229,23 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
 }
 
 // gman::blockerTransmittance in mode straightThrough for hit on primitive.
-// Where traced is not null, the factor comes from its coverage and BSDF and the
-// hit is not shaded again.
+// Where shaded holds that hit, the factor comes from its coverage and BSDF, and
+// the hit is not shaded again.
 gman::BlockerTransmittance crossingTransmittance(GMANRay const& ray, GMANHit const& hit,
                                                  GMANRayPrimitive const& primitive, GMANMatrix4 const& cameraToWorld,
-                                                 gman::TracedHit const* traced) {
-  if (traced == nullptr) {
+                                                 std::optional<gman::ShadedHit> const& shaded) {
+  if (!shaded) {
     return gman::blockerTransmittance(ray, hit, primitive.getAppearance(), cameraToWorld);
   }
-  auto factor = gman::kWhite - traced->coverage;
-  factor = factor + traced->coverage * traced->bsdf.shadowTransmittance(ray.getDirection());
+  auto factor = gman::kWhite - shaded->coverage;
+  factor = factor + shaded->coverage * shaded->bsdf.shadowTransmittance(ray.getDirection());
   const auto finite = [](GMANColor::ColorSampleType v) {
     if (!std::isfinite(v)) {
       return GMANColor::ColorSampleType{0};
     }
     return v;
   };
-  return {traced->coverage, GMANColor(finite(factor.getRed()), finite(factor.getGreen()), finite(factor.getBlue()))};
+  return {shaded->coverage, GMANColor(finite(factor.getRed()), finite(factor.getGreen()), finite(factor.getBlue()))};
 }
 
 } // namespace
@@ -1260,17 +1260,17 @@ StraightWalkStart straightWalkStart(SurfacePoint const& point, GMANVector const&
 
 std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
                                              GMANMatrix4 const& cameraToWorld, GMANPoint origin, GMANVector const& wi,
-                                             GMANPrimitive const* terminatorOrigin, TracedHit const* first,
-                                             LampVisit const& visit) {
+                                             GMANPrimitive const* terminatorOrigin,
+                                             std::optional<ShadedHit> const& first, LampVisit const& visit) {
   auto crossed = ShadowWalkResult();
   for (auto crossing = 0;; ++crossing) {
-    auto const* const traced = crossing == 0 ? first : nullptr;
+    const auto shaded = crossing == 0 ? first : std::nullopt;
     const auto ray = GMANRay(origin, wi);
     auto hit = GMANHit();
     auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
-    if (traced != nullptr) {
-      hit = traced->hit;
-      primitive = &traced->primitive;
+    if (shaded) {
+      hit = shaded->hit;
+      primitive = &shaded->primitive;
     } else if (!bvh.nearestHit(ray, hit, primitive)) {
       return crossed;
     }
@@ -1287,7 +1287,7 @@ std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<
     const auto exits =
         crossing == 0 && terminatorOrigin != nullptr && passesTerminatorExit(hit, *primitive, wi, *terminatorOrigin);
     if (!exits) {
-      const auto blocker = crossingTransmittance(ray, hit, *primitive, cameraToWorld, traced);
+      const auto blocker = crossingTransmittance(ray, hit, *primitive, cameraToWorld, shaded);
       crossed.v = crossed.v * blocker.transmittance;
       crossed.p = crossed.p * (kWhite - blocker.coverage);
       if (isBlack(crossed.v)) {
@@ -1300,8 +1300,8 @@ std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<
 
 GMANColor straightWalkLight(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
                             GMANMatrix4 const& cameraToWorld, Departure const& departure, GMANPoint const& origin,
-                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin, TracedHit const* first,
-                            std::vector<Real>& lightWeight) {
+                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin,
+                            std::optional<ShadedHit> const& first, std::vector<Real>& lightWeight) {
   auto light = kBlack;
   const auto add = [&](std::size_t j, GMANColor const& share, Real solidAnglePdf) {
     const auto pLight =

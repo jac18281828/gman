@@ -68,10 +68,10 @@ struct StraightWalkStart {
 
 StraightWalkStart straightWalkStart(SurfacePoint const& point, GMANVector const& wi);
 
-// The first hit of a walk where the caller has traced and shaded it: coverage
+// The first hit of a walk where the caller has found and shaded it: coverage
 // is gman::clampCoverage of gman::opacity at the hit and bsdf is gman::bsdf
 // there.
-struct TracedHit {
+struct ShadedHit {
   GMANHit const& hit;
   GMANRayPrimitive const& primitive;
   GMANColor const& coverage;
@@ -84,12 +84,12 @@ struct TracedHit {
 // passes free where gman::passesTerminatorExit lets it pass from
 // terminatorOrigin, which may be null. The walk ends where v is black or at the
 // surface after gman::kMaxCompositeLayers crossings, and then returns empty.
-// Otherwise it escapes and returns v and p of every crossing. first, when not
-// null, is the first hit, which is then neither traced nor shaded again.
+// Otherwise it escapes and returns v and p of every crossing. first, when it
+// holds one, is the first hit, and the walk neither traces nor shades it again.
 std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
                                              GMANMatrix4 const& cameraToWorld, GMANPoint origin, GMANVector const& wi,
-                                             GMANPrimitive const* terminatorOrigin, TracedHit const* first,
-                                             LampVisit const& visit);
+                                             GMANPrimitive const* terminatorOrigin,
+                                             std::optional<ShadedHit> const& first, LampVisit const& visit);
 
 // The scattering vertex that a non-delta draw leaves: the point, primitive and
 // emitterScope from which next-event estimation chose its light there, and the
@@ -109,7 +109,7 @@ struct Departure {
 // its contents are overwritten.
 GMANColor straightWalkLight(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
                             GMANMatrix4 const& cameraToWorld, Departure const& departure, GMANPoint const& origin,
-                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin, TracedHit const* first,
-                            std::vector<Real>& lightWeight);
+                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin,
+                            std::optional<ShadedHit> const& first, std::vector<Real>& lightWeight);
 
 } // namespace gman

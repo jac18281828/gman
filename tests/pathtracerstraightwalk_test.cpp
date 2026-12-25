@@ -198,7 +198,8 @@ struct Walked {
   std::optional<gman::ShadowWalkResult> escape;
 };
 
-Walked walk(Scene const& scene, gman::SurfacePoint const& point, GMANVector const& wi, gman::TracedHit const* first) {
+Walked walk(Scene const& scene, gman::SurfacePoint const& point, GMANVector const& wi,
+            std::optional<gman::ShadedHit> const& first) {
   const auto start = gman::straightWalkStart(point, wi);
   auto walked = Walked();
   walked.escape = gman::straightWalk(scene.bvh, scene.emitters, kCamera, start.origin, wi, start.terminatorOrigin,
@@ -230,9 +231,9 @@ bool sameWalk(std::optional<gman::ShadowWalkResult> const& a, std::optional<gman
   return gap(a->v, b->v) == 0.0f && gap(a->p, b->p) == 0.0f;
 }
 
-// The walk given its first hit, traced and shaded by the caller, is the walk
+// The walk given its first hit, found and shaded by the caller, is the walk
 // that traces it, bit for bit.
-bool tracedHitAgrees(Scene const& scene, gman::SurfacePoint const& point, GMANVector const& wi) {
+bool shadedHitAgrees(Scene const& scene, gman::SurfacePoint const& point, GMANVector const& wi) {
   const auto start = gman::straightWalkStart(point, wi);
   const auto ray = GMANRay(start.origin, wi);
   auto hit = GMANHit();
@@ -243,10 +244,10 @@ bool tracedHitAgrees(Scene const& scene, gman::SurfacePoint const& point, GMANVe
   const auto at = gman::hitSurfacePoint(ray, hit);
   const auto coverage = gman::clampCoverage(gman::opacity(primitive->getAppearance(), at, kCamera));
   const auto bsdf = gman::bsdf(primitive->getAppearance(), at, kCamera);
-  const auto first = gman::TracedHit{hit, *primitive, coverage, bsdf};
-  const auto traced = walk(scene, point, wi, &first);
-  const auto untraced = walk(scene, point, wi, nullptr);
-  return sameWalk(traced.atLamp, untraced.atLamp) && sameWalk(traced.escape, untraced.escape);
+  const auto first = gman::ShadedHit{hit, *primitive, coverage, bsdf};
+  const auto given = walk(scene, point, wi, first);
+  const auto found = walk(scene, point, wi, std::nullopt);
+  return sameWalk(given.atLamp, found.atLamp) && sameWalk(given.escape, found.escape);
 }
 
 GMANColor term(Scene const& scene, gman::SurfacePoint const& point, GMANVector const& wi) {
@@ -254,7 +255,7 @@ GMANColor term(Scene const& scene, gman::SurfacePoint const& point, GMANVector c
   auto lightWeight = std::vector<gman::Real>(scene.emitters.size());
   const auto departure = gman::Departure{point.P, scene.receiver, &scene.scope, bsdfPdf(wi)};
   return gman::straightWalkLight(scene.bvh, scene.emitters, kCamera, departure, start.origin, wi,
-                                 start.terminatorOrigin, nullptr, lightWeight);
+                                 start.terminatorOrigin, std::nullopt, lightWeight);
 }
 
 // Cl (v - p) times what the weight of next-event estimation leaves of 1, for
@@ -277,7 +278,7 @@ struct Tally {
   std::uint32_t drawn = 0;
   std::uint32_t reached = 0;
   bool walks = true;
-  bool traced = true;
+  bool shaded = true;
   bool terms = true;
 };
 
@@ -289,7 +290,7 @@ void report(std::string const& name, Reach reach, Tally const& tally, bool check
     check(tally.reached == 0, name + ": the lamp is blocked on every draw");
   }
   check(tally.walks, name + ": the walk's v and p are the shadow walk's");
-  check(tally.traced, name + ": the walk is the same when the caller traces its first hit");
+  check(tally.shaded, name + ": the walk is the same when the caller gives its first hit");
   if (checksTerm) {
     check(tally.terms, name + ": the walk's light completes the light sample's weight");
   }
@@ -309,10 +310,10 @@ void compareToLamp(std::string const& name, Scene const& scene, gman::SurfacePoi
     }
     ++tally.drawn;
     const auto shadow = shadowToward(scene, point, es.wi, es.shadowTarget);
-    const auto walked = walk(scene, point, es.wi, nullptr);
+    const auto walked = walk(scene, point, es.wi, std::nullopt);
     tally.reached += walked.atLamp ? 1u : 0u;
     tally.walks = tally.walks && agrees(walked.atLamp, shadow);
-    tally.traced = tally.traced && tracedHitAgrees(scene, point, es.wi);
+    tally.shaded = tally.shaded && shadedHitAgrees(scene, point, es.wi);
     if (checksTerm) {
       const auto expected = complement(scene, point, *scene.lamp, es.pdf, es.wi, shadow);
       tally.terms = tally.terms && gap(term(scene, point, es.wi), expected) <= kTolerance * kLampRadiance;
@@ -346,7 +347,7 @@ void compareEscape(std::string const& name, Scene const& scene, gman::SurfacePoi
     auto wi = GMANVector((uv.u1 - 0.5f) * 0.1f, 1.0f, (uv.u2 - 0.5f) * 0.1f);
     wi = gman::normalized(wi).value_or(wi);
     const auto shadow = shadowToward(scene, point, wi, std::nullopt);
-    walks = walks && agrees(walk(scene, point, wi, nullptr).escape, shadow);
+    walks = walks && agrees(walk(scene, point, wi, std::nullopt).escape, shadow);
     const auto expected = complement(scene, point, *sky, gman::uniformSpherePdf(), wi, shadow);
     terms = terms && gap(term(scene, point, wi), expected) <= kTolerance * kSkyRadiance;
   }
@@ -416,7 +417,7 @@ void testLampFacingAway() {
   const auto past = GMANRay(GMANPoint(0.3f * 0.5f, 5.0f, 0.2f * 0.5f), wi);
   check(scene.bvh.nearestHit(past, hit, primitive) && primitive->getAppearance().areaLight == &kLamp,
         "a lamp facing away: the direction meets it");
-  check(!walk(scene, point, wi, nullptr).atLamp.has_value(),
+  check(!walk(scene, point, wi, std::nullopt).atLamp.has_value(),
         "a lamp facing away: the walk passes the lamp's dark side");
   check(gman::isBlack(term(scene, point, wi)), "a lamp facing away: the walk's light is black");
 }
@@ -440,7 +441,7 @@ void testOwnLampDeparture() {
   const auto departure = gman::Departure{kReceiverPoint, lampShape, &scene.scope, bsdfPdf(wi)};
   const auto start = gman::straightWalkStart(point, wi);
   const auto added = gman::straightWalkLight(scene.bvh, scene.emitters, kCamera, departure, start.origin, wi,
-                                             start.terminatorOrigin, nullptr, lightWeight);
+                                             start.terminatorOrigin, std::nullopt, lightWeight);
   const auto shadow = shadowToward(scene, point, wi, GMANPoint(0.0f, 8.9f, 0.0f));
   check(!gman::isBlack(shadow.v - shadow.p), "own lamp: the pane passes light");
   check(gap(added, kLamp.getCl() * (shadow.v - shadow.p)) <= kTolerance * kLampRadiance,
