@@ -20,9 +20,10 @@
 
 /*
  * An area light seen through a glass pane must count once: next-event
- * estimation's own shadow ray already carries it through the dielectric's
- * shadowTransmittance, so a BSDF-sampled bounce that refracts through the
- * same pane and lands on the light must not add it again.
+ * estimation's shadow ray and the straight walk of the BSDF draw carry it
+ * through the dielectric's shadowTransmittance with weights that sum to 1, so
+ * a BSDF-sampled bounce that refracts through the same pane and lands on the
+ * light must not add it again.
  */
 
 #include <cmath>

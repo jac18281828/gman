@@ -108,8 +108,8 @@ Real emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, Real pBsdf
 // through), weighted (the immediate next hit after a non-delta departure,
 // weighted against it by multiple importance sampling (MIS)) or suppressed
 // (every draw since a non-delta departure was a delta transmission, so the
-// shadow ray of that departure already carried the light through those
-// surfaces and the hit adds nothing).
+// shadow ray and the straight walk of that departure carry the light through
+// those surfaces and the hit adds nothing).
 enum class EmitterHitEligibility { eligible, weighted, suppressed };
 
 // current is the eligibility before this draw. isDelta and isTransmission
@@ -127,8 +127,8 @@ EmitterHitEligibility nextEmitterHitEligibility(EmitterHitEligibility current, b
 // (hasScattered false), because a camera ray that escapes before any bounce
 // returns the background. It is 0 when eligibility is suppressed. Every draw
 // since the last non-delta departure was then a delta transmission, and the
-// shadow ray of that departure already includes the dome light transmitted
-// through those surfaces.
+// shadow ray and the straight walk of that departure include the dome light
+// transmitted through those surfaces.
 //
 // Otherwise it is the value of emitterHitWeight. For eligible that is 1. For
 // weighted it is the power heuristic between the density of the departing draw

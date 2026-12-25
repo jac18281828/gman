@@ -116,11 +116,11 @@ GMANRAY_EXPORT bool passesTerminatorExit(GMANHit const& hit, GMANRayPrimitive co
 // of (1 - Os) alone over the blockers. p is the pure coverage pass-through
 // part, which a BSDF-sampled bounce also reaches through the passThrough of
 // coverage. v - p is the dielectric shadowTransmittance part of every
-// blocker, which the weight of a next-event estimate credits at weight 1,
-// since a suppressed emitter hit adds none of it. In mode straightAndDiffuse
-// v multiplies (1 - Os) + Os * (T + D) per blocker, and v - p then also
-// carries the diffuse transmittance D, which a renderer that samples no
-// bounce through a diffuse sheet uses. p <= v, since the factor of
+// blocker, which no emitter hit after a delta transmission adds: multiple
+// importance sampling of that part takes a straight walk along the BSDF draw.
+// In mode straightAndDiffuse v multiplies (1 - Os) + Os * (T + D) per blocker,
+// and v - p then also carries the diffuse transmittance D, which a renderer
+// that samples no bounce through a diffuse sheet uses. p <= v, since the factor of
 // each blocker is at least its (1 - Os) term, except where
 // gman::blockerTransmittance blocks a non-finite channel: the factor of v is
 // then 0 while that of p stays (1 - Os).

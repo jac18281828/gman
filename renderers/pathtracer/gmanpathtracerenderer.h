@@ -66,10 +66,12 @@
  * (gman::bsdf) for the next direction, with Russian roulette from the fourth
  * vertex on: a path survives with the probability of the largest channel of its
  * throughput times its eta scale, at most 1 up to the 64th vertex and at most
- * 0.99 beyond (gman::rouletteSurvival). An escaped ray ends the path and adds
- * beta times the background.
- * Once the path has scattered, an escaped ray also adds the dome light term
- * described below.
+ * 0.99 beyond (gman::rouletteSurvival). After a non-delta draw, a straight walk
+ * along that direction, through the surfaces that a shadow ray crosses, adds the
+ * light of each area light and dome light beyond them, weighted against
+ * next-event estimation. An escaped ray ends the path and adds beta times the
+ * background. Once the path has scattered, an escaped ray also adds the dome
+ * light term described below.
  *
  * The emitter set is gman::emitters(world), built once at the top of render().
  * An ambientlight is not an emitter. A surface receives direct light only from
@@ -107,17 +109,19 @@
  *
  * A path that escapes straight after a non-delta bounce adds the dome light
  * term with the complementary weight. The two weights sum to 1, so the
- * contribution of the dome light enters the estimate once. After a delta chain
- * (a mirror or glass reflecting the dome light), the escape adds the dome light
- * with weight 1 where the light list of the last delta vertex includes it.
+ * contribution of the dome light enters the estimate once. Through glass, the
+ * straight walk of the bounce adds the dome light in place of the path. After a
+ * delta chain (a mirror or glass reflecting the dome light), the escape adds
+ * the dome light with weight 1 where the light list of the last delta vertex
+ * includes it.
  *
  * The dome light term is 0 where the light list of the last scattering vertex
  * excludes the dome light. It is also 0 after one or more delta transmissions
- * that come immediately after a non-delta bounce, because the shadow ray of
- * that bounce already includes the contribution of the dome light through the
- * transmitting surfaces. A camera ray that escapes before its path scatters
- * returns the background with coverage 1 - beta, so Option "background" sets
- * the backdrop. The escape term uses no random number.
+ * that come immediately after a non-delta bounce, because the shadow ray and
+ * the straight walk of that bounce include the contribution of the dome light
+ * through the transmitting surfaces. A camera ray that escapes before its path
+ * scatters returns the background with coverage 1 - beta, so Option
+ * "background" sets the backdrop. The escape term uses no random number.
  *
  * Option "pathtracer" "integer samples" is the pattern size of each slot and
  * its maximum path count. With PixelVariance 0 every slot traces that many

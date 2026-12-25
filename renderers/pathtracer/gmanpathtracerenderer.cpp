@@ -54,6 +54,7 @@
 #include "gmanpathtracerenderer.h"
 #include "gmanpathtracerweights.h"
 #include "gmanpoint.h"
+#include "gmanprimitive.h"
 #include "gmanprimitivefactory.h"
 #include "gmanray.h"
 #include "gmanraybvh.h"
@@ -65,6 +66,7 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
+#include "gmanstraightwalk.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -213,10 +215,6 @@ bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
 }
 
-bool colorsBitwiseEqual(GMANColor const& a, GMANColor const& b) {
-  return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
-}
-
 // Orders light lists by their contents, so a vertex finds the scope of the
 // list of its primitive without a primitive pointer.
 struct LightListOrder {
@@ -289,6 +287,8 @@ bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor 
 bool isAmbient(GMANLight const* light) { return light->getType() == GMAN_LIGHT_AMBIENT; }
 
 bool isDome(gman::Emitter const& emitter) { return emitter.light->getType() == GMAN_LIGHT_DOME; }
+
+bool isAreaOrDome(gman::Emitter const& emitter) { return emitter.shape != nullptr || isDome(emitter); }
 
 // What the ambient lights in the light list of appearance add to the Ci of the
 // shader: gman::shade under those lights alone less gman::shade under none, so
@@ -421,25 +421,14 @@ ShadowWalkStart shadowWalkStart(GMANPoint const& origin, gman::EmitterSample con
 
 // One light sample's shadowed contribution: betaResponse (throughput times the
 // response of the view, which includes the cosine and the terminator factor)
-// scaled by 1 / pLight, the Cl of the light and the transmittance of the walk,
-// weighted. The pass-through part p of the walk, which the passThrough of
-// coverage can also reach, is multiplied by weight. The remainder v - p, every
-// crossing of the shadowTransmittance of a dielectric, is multiplied by 1,
-// since an emitter hit through a delta-transmission chain adds nothing. When
-// weight is 1, or the walk has no dielectric crossing (v equal to p bitwise),
-// weight multiplies the whole transmittance v at once.
+// scaled by weight / pLight, the Cl of the light and the transmittance v of the
+// shadow walk. The weight multiplies all of v, its dielectric part included,
+// which the straight walk of a BSDF draw adds with the complementary weight.
 GMANColor weightedShadowedTerm(GMANColor const& betaResponse, gman::Real pLight, gman::Real weight, GMANColor const& cl,
-                               gman::ShadowWalkResult const& walk) {
-  if (weight == 1.0f || colorsBitwiseEqual(walk.v, walk.p)) {
-    auto term = betaResponse * (weight / pLight);
-    term = term * cl;
-    return term * walk.v;
-  }
-
-  const auto term = betaResponse / pLight * cl;
-  auto combined = walk.v - walk.p;
-  combined = combined + walk.p * weight;
-  return term * combined;
+                               GMANColor const& v) {
+  auto term = betaResponse * (weight / pLight);
+  term = term * cl;
+  return term * v;
 }
 
 // One light drawn for a shading point: the emitter that chooseLight selected,
@@ -515,7 +504,8 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
 // ray cannot reach it. It is also 1 when misEnabled is false. Otherwise the
 // emitter is an area emitter or a dome light, and the weight is
 // nextEventWeight: the power heuristic between the density of the draw and the
-// density of the view toward the same direction.
+// density of the view toward the same direction. It multiplies the whole
+// transmittance of the shadow walk.
 GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
                               std::vector<bool> const& scope, GMANRayPrimitive const* hitPrimitive,
                               gman::SurfacePoint const& point, gman::BSDFView const& view, GMANColor const& beta,
@@ -535,7 +525,7 @@ GMANColor nextEventEstimation(GMANRayBVH const& bvh, std::vector<gman::Emitter> 
   const auto pBsdf = view.pdf(es.wi);
   const auto weight = gman::nextEventWeight(es.isDelta, misEnabled, light->pdf, pBsdf);
   const auto walk = walkToLight(bvh, point, *light, cameraToWorld);
-  return weightedShadowedTerm(beta * response, light->pdf, weight, es.Cl, walk);
+  return weightedShadowedTerm(beta * response, light->pdf, weight, es.Cl, walk.v);
 }
 
 // The BSDF draw that carries a path onward: its direction, its solid-angle
@@ -596,7 +586,7 @@ std::optional<BSDFStepDraw> bsdfStepAndRoulette(gman::BSDFView const& view, GMAN
 // present in emitters, which already filters both, and a face of a polygon
 // mesh matches the emitter that names its mesh. Eligibility is suppressed
 // after a straight delta-transmission chain back to a non-delta departure,
-// whose shadow ray already carried this light through those surfaces.
+// whose shadow ray and straight walk carry this light through those surfaces.
 // Eligibility eligible gives weight 1: the one case with no competing
 // technique, or the one where the next-event estimation term at the departing
 // vertex is already black, so the hit duplicates no light that next-event
@@ -640,6 +630,13 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
   return emitters[j].light->getCl() * weight;
 }
 
+// A straight walk whose first hit is the next hit of the path: the throughput
+// of the draw that it follows and the terminator origin of its start.
+struct PendingWalk {
+  GMANColor beta;
+  GMANPrimitive const* terminatorOrigin;
+};
+
 // The mutable state of one path as it walks its vertices.
 //
 // result accumulates the radiance and coverage of the path. beta and etaScale
@@ -653,6 +650,11 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // that departure. They are used only when eligibility is weighted. lastScope is
 // the emitter scope of the last scattering vertex, delta or not. It is null
 // until the path scatters.
+//
+// walksDraws holds when multiple importance sampling is on and an emitter is an
+// area or dome light: each non-delta draw then adds the light of its straight
+// walk. pendingWalk holds the walk of the last draw from its vertex until the
+// next hit of the path, which is the first hit of the walk.
 //
 // lightWeight is the chooseLight scratch buffer, sized once to emitters.size()
 // and reused at every vertex. guided is true when the path records the guides
@@ -679,6 +681,8 @@ struct PathState {
   std::vector<bool> const* departureScope = nullptr;
   gman::Real departurePdf = 0.0f;
   std::vector<bool> const* lastScope = nullptr;
+  bool walksDraws = false;
+  std::optional<PendingWalk> pendingWalk;
   int passThroughRun = 0;
   GMANRay ray;
   std::vector<gman::Real> lightWeight;
@@ -709,12 +713,38 @@ void followEyeChain(PathState& state, bool bounceIsDelta) {
   state.ambientDue = state.onEyeChain && state.ambientPresent;
 }
 
+// Adds beta times the light of the straight walk from origin along wi, the
+// direction of the draw at the departure that state holds. first, when not
+// null, is the walk's first hit, already traced and shaded.
+void addWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+             GMANMatrix4 const& cameraToWorld, GMANColor const& beta, GMANPoint const& origin, GMANVector const& wi,
+             GMANPrimitive const* terminatorOrigin, gman::TracedHit const* first) {
+  const auto departure =
+      gman::Departure{state.departureP, state.departurePrimitive, state.departureScope, state.departurePdf};
+  state.result.L = state.result.L + beta * gman::straightWalkLight(bvh, emitters, cameraToWorld, departure, origin, wi,
+                                                                   terminatorOrigin, first, state.lightWeight);
+}
+
+// Completes the pending walk at hit, the hit of the path's ray, from the
+// coverage and BSDF of that hit.
+void completeWalk(PathState& state, GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters,
+                  GMANMatrix4 const& cameraToWorld, GMANHit const& hit, GMANRayPrimitive const& hitPrimitive,
+                  GMANColor const& coverage, gman::BSDF const& bsdf) {
+  const auto first = gman::TracedHit{hit, hitPrimitive, coverage, bsdf};
+  addWalk(state, bvh, emitters, cameraToWorld, state.pendingWalk->beta, state.ray.getOrigin(), state.ray.getDirection(),
+          state.pendingWalk->terminatorOrigin, &first);
+  state.pendingWalk.reset();
+}
+
 // The work of one vertex, once a hit is found: the ambient composite along the
 // straight run that this hit starts, when one is due, then the Le of an
 // eligible emitter hit, then the pass-through of coverage or scattering with
 // next-event estimation, drawn from the emitters that the light list of the
-// hit primitive includes, then a BSDF-sampled bounce. Updates state in place
-// and returns false to end the path here.
+// hit primitive includes, then a BSDF-sampled bounce. Either branch first
+// completes the pending walk of the last draw. A non-delta bounce starts its
+// straight walk, run here when gman::shadowStart lifts its origin and left
+// pending otherwise. Updates state in place and returns false to end the path
+// here.
 bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANHit const& hit, GMANRayPrimitive const* hitPrimitive,
                      std::uint32_t seed, int sx, int sy, std::uint32_t i, std::uint32_t N, std::uint32_t k,
@@ -738,6 +768,10 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto qPass = meanChannel(gman::kWhite - os);
   const auto coverageU = gman::sample1D(seed, sx, sy, i, N, 1u + 5u * k);
   if (coverageU < qPass) {
+    if (state.pendingWalk) {
+      completeWalk(state, bvh, emitters, cameraToWorld, hit, *hitPrimitive, os,
+                   gman::bsdf(appearance, point, cameraToWorld));
+    }
     return passThrough(hit, point, os, qPass, surfaceMagnitude, state.beta, state.passThroughRun, state.ray);
   }
 
@@ -746,7 +780,11 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.hasScattered = true;
   state.beta = state.beta * (os / ((gman::Real)1.0 - qPass));
   const auto wo = -point.I;
-  const auto view = gman::bsdf(appearance, point, cameraToWorld).toward(wo);
+  const auto bsdf = gman::bsdf(appearance, point, cameraToWorld);
+  if (state.pendingWalk) {
+    completeWalk(state, bvh, emitters, cameraToWorld, hit, *hitPrimitive, os, bsdf);
+  }
+  const auto view = bsdf.toward(wo);
   auto const& scope = scopes.at(appearance.lights);
   state.lastScope = &scope;
   state.result.L =
@@ -767,6 +805,14 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   }
   const auto origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
   state.ray = GMANRay(origin, draw->wi);
+  if (state.walksDraws && !draw->isDelta) {
+    const auto start = gman::straightWalkStart(point, draw->wi);
+    if (start.leavesSurfacePoint) {
+      state.pendingWalk = PendingWalk{state.beta, start.terminatorOrigin};
+    } else {
+      addWalk(state, bvh, emitters, cameraToWorld, state.beta, start.origin, draw->wi, start.terminatorOrigin, nullptr);
+    }
+  }
   return true;
 }
 
@@ -785,9 +831,10 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
 // to 1.
 //
 // After a delta chain, the scope of the last delta vertex applies with weight
-// 1, because no competing technique exists there. A suppressed chain adds 0. A
-// dome light that the scope excludes also adds 0, because next-event estimation
-// never samples it.
+// 1, because no competing technique exists there. A suppressed chain adds 0,
+// since the shadow ray and the straight walk of its departure carry the dome
+// light through those surfaces. A dome light that the scope excludes also adds
+// 0, because next-event estimation never samples it.
 GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& state, bool misEnabled) {
   if (!state.hasScattered) {
     return gman::kBlack;
@@ -818,7 +865,8 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 // emitter hit, weighted by gman::emitterHitWeight. The path then either passes
 // straight through (coverage) or scatters. A scattering vertex evaluates
 // next-event estimation with one emitter chosen from those that its scope
-// includes. It then samples a BSDF bounce, with Russian roulette.
+// includes. It then samples a BSDF bounce, with Russian roulette, and a
+// non-delta bounce adds the light of its straight walk.
 //
 // The path ends when it escapes, is rouletted out, fails a BSDF draw or runs
 // past the composite-layer cap on a straight run of pass-throughs. An escape
@@ -833,6 +881,7 @@ PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
                      std::uint32_t seed, int sx, int sy, std::uint32_t i, std::uint32_t N, bool misEnabled, bool guided,
                      bool ambientPresent) {
   auto state = PathState(cameraRay, emitters.size(), guided, ambientPresent);
+  state.walksDraws = misEnabled && std::ranges::any_of(emitters, isAreaOrDome);
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
     auto hit = GMANHit();
@@ -1173,7 +1222,108 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
   }
 }
 
+// gman::blockerTransmittance in mode straightThrough for hit on primitive.
+// Where traced is not null, the factor comes from its coverage and BSDF and the
+// hit is not shaded again.
+gman::BlockerTransmittance crossingTransmittance(GMANRay const& ray, GMANHit const& hit,
+                                                 GMANRayPrimitive const& primitive, GMANMatrix4 const& cameraToWorld,
+                                                 gman::TracedHit const* traced) {
+  if (traced == nullptr) {
+    return gman::blockerTransmittance(ray, hit, primitive.getAppearance(), cameraToWorld);
+  }
+  auto factor = gman::kWhite - traced->coverage;
+  factor = factor + traced->coverage * traced->bsdf.shadowTransmittance(ray.getDirection());
+  const auto finite = [](GMANColor::ColorSampleType v) {
+    if (!std::isfinite(v)) {
+      return GMANColor::ColorSampleType{0};
+    }
+    return v;
+  };
+  return {traced->coverage, GMANColor(finite(factor.getRed()), finite(factor.getGreen()), finite(factor.getBlue()))};
+}
+
 } // namespace
+
+namespace gman {
+
+StraightWalkStart straightWalkStart(SurfacePoint const& point, GMANVector const& wi) {
+  const auto start = shadowStart(point, wi);
+  return {offsetOrigin(start.origin, point.Ng, wi, point.surfaceMagnitude), start.terminatorOrigin,
+          start.origin == point.P};
+}
+
+std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
+                                             GMANMatrix4 const& cameraToWorld, GMANPoint origin, GMANVector const& wi,
+                                             GMANPrimitive const* terminatorOrigin, TracedHit const* first,
+                                             LampVisit const& visit) {
+  auto crossed = ShadowWalkResult();
+  for (auto crossing = 0;; ++crossing) {
+    auto const* const traced = crossing == 0 ? first : nullptr;
+    const auto ray = GMANRay(origin, wi);
+    auto hit = GMANHit();
+    auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
+    if (traced != nullptr) {
+      hit = traced->hit;
+      primitive = &traced->primitive;
+    } else if (!bvh.nearestHit(ray, hit, primitive)) {
+      return crossed;
+    }
+
+    if (primitive->getAppearance().areaLight != nullptr && hit.normal.dot(-wi) > 0.0f) {
+      if (const auto lamp = emitterIndex(emitters, primitive)) {
+        visit(*lamp, hit, crossed);
+      }
+    }
+    if (crossing == kMaxCompositeLayers) {
+      return std::nullopt;
+    }
+
+    const auto exits =
+        crossing == 0 && terminatorOrigin != nullptr && passesTerminatorExit(hit, *primitive, wi, *terminatorOrigin);
+    if (!exits) {
+      const auto blocker = crossingTransmittance(ray, hit, *primitive, cameraToWorld, traced);
+      crossed.v = crossed.v * blocker.transmittance;
+      crossed.p = crossed.p * (kWhite - blocker.coverage);
+      if (isBlack(crossed.v)) {
+        return std::nullopt;
+      }
+    }
+    origin = offsetOrigin(hit.point, hit.normal, wi, primitive->getMagnitude());
+  }
+}
+
+GMANColor straightWalkLight(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
+                            GMANMatrix4 const& cameraToWorld, Departure const& departure, GMANPoint const& origin,
+                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin, TracedHit const* first,
+                            std::vector<Real>& lightWeight) {
+  auto light = kBlack;
+  const auto add = [&](std::size_t j, GMANColor const& share, Real solidAnglePdf) {
+    const auto pLight =
+        lightChoiceProbability(emitters, *departure.scope, departure.point, departure.primitive, j, lightWeight) *
+        solidAnglePdf;
+    light = light + emitters[j].light->getCl() * share * emitterHitWeight(false, true, departure.pdf, pLight);
+  };
+  const auto addLamp = [&](std::size_t j, GMANHit const& hit, ShadowWalkResult const& crossed) {
+    const auto share = crossed.v - crossed.p;
+    if (!isBlack(share)) {
+      const auto normal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
+      add(j, share, lightSolidAnglePdf(emitters[j], departure.point, hit.point, normal));
+    }
+  };
+  const auto escape =
+      straightWalk(bvh, emitters, cameraToWorld, origin, wi, terminatorOrigin, first, std::ref(addLamp));
+  if (!escape || isBlack(escape->v - escape->p)) {
+    return light;
+  }
+  for (auto j = std::size_t{0}; j < emitters.size(); ++j) {
+    if (isDome(emitters[j]) && (*departure.scope)[j]) {
+      add(j, escape->v - escape->p, uniformSpherePdf());
+    }
+  }
+  return light;
+}
+
+} // namespace gman
 
 GMANPathtraceRenderer::GMANPathtraceRenderer() : GMANRenderer() {};
 

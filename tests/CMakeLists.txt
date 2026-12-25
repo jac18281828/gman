@@ -5397,6 +5397,33 @@ set_tests_properties(pathtracerselfexclusion PROPERTIES
 # shadowTransmittance, so a refracting BSDF-sampled bounce that lands on
 # the same light must not add it again. See
 # tests/pathtracerglasscount_test.cpp.
+# The straight walk of a BSDF draw against gman::shadowWalk. See\n# tests/pathtracerstraightwalk_test.cpp.
+add_executable(gman_pathtracerstraightwalk pathtracerstraightwalk_test.cpp)
+target_link_libraries(gman_pathtracerstraightwalk PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtracerstraightwalk COMMAND gman_pathtracerstraightwalk)
+set_tests_properties(pathtracerstraightwalk PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
+# An index-matched pane changes neither mean nor noise. See\n# tests/pathtracerinvisiblepane_test.cpp.
+add_executable(gman_pathtracerinvisiblepane pathtracerinvisiblepane_test.cpp)
+target_link_libraries(gman_pathtracerinvisiblepane PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtracerinvisiblepane COMMAND gman_pathtracerinvisiblepane)
+set_tests_properties(pathtracerinvisiblepane PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# The mean of light through glass. See tests/pathtracerglassmean_test.cpp.
+add_executable(gman_pathtracerglassmean pathtracerglassmean_test.cpp)
+target_link_libraries(gman_pathtracerglassmean PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtracerglassmean COMMAND gman_pathtracerglassmean)
+set_tests_properties(pathtracerglassmean PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 add_executable(gman_pathtracerglasscount pathtracerglasscount_test.cpp)
 target_link_libraries(gman_pathtracerglasscount PRIVATE gman gman_internal_headers gman_pathtracer_objects)
 add_dependencies(gman_pathtracerglasscount gman_matte gman_glass)
