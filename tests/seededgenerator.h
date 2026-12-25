@@ -19,9 +19,9 @@
  */
 
 /*
- * The seeded linear congruential generator the planeSide and emitter
- * precision tests share. A seed fixes every draw, so a run is deterministic and
- * a failing case reprints from its seed.
+ * The seeded linear congruential generator the emitter precision and shadow
+ * start tests share. A seed fixes every draw, so a run is deterministic and a
+ * failing case reprints from its seed.
  */
 
 #pragma once
@@ -41,13 +41,6 @@ constexpr int kUnitBits = 53;
 class Generator {
 public:
   explicit Generator(std::uint64_t seed) : state(seed) {}
-
-  // An integer from low to high, both included.
-  std::int64_t integer(std::int64_t low, std::int64_t high) {
-    advance();
-    const auto span = static_cast<std::uint64_t>(high - low) + 1;
-    return low + static_cast<std::int64_t>((state >> kDiscardedBits) % span);
-  }
 
   // A real from low to high.
   gman::WideReal real(gman::WideReal low, gman::WideReal high) {

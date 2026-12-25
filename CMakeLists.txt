@@ -371,7 +371,6 @@ target_sources(gman PRIVATE
 add_library(gman_ray SHARED
   libgmanray/gmanemitter.cpp
   libgmanray/gmanindirectpass.cpp
-  libgmanray/gmanplaneside.cpp
   libgmanray/gmanraybvh.cpp
   libgmanray/gmanraycone.cpp
   libgmanray/gmanraycylinder.cpp
@@ -387,25 +386,6 @@ add_library(gman_ray SHARED
   libgmanray/gmanraysphere.cpp
   libgmanray/gmanraytorus.cpp)
 
-# gman::planeSide's expansion arithmetic needs each operation rounded as
-# written, so the file compiles with GMAN_NO_CONTRACT_OPTION, which governs that
-# file alone; exactSide stays out of line for that reason. A filter that a
-# compiler fuses anyway stays sound: a fusion only removes a rounding.
-# GMAN_NO_CONTRACT_OPTION is -ffp-contract=off for gcc and clang, /fp:precise
-# for cl and /clang:-ffp-contract=off for clang-cl, which passes a clang option
-# through /clang:.
-if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    set(GMAN_NO_CONTRACT_OPTION "/clang:-ffp-contract=off")
-  else()
-    set(GMAN_NO_CONTRACT_OPTION "/fp:precise")
-  endif()
-else()
-  set(GMAN_NO_CONTRACT_OPTION "-ffp-contract=off")
-endif()
-set_source_files_properties(libgmanray/gmanplaneside.cpp PROPERTIES
-  COMPILE_OPTIONS "${GMAN_NO_CONTRACT_OPTION}")
-
 # GMANRAY_EXPORT tags what the ray headers declare; the plugin entry points
 # use GMAN_PLUGIN_EXPORT. Beside gman/export.h, so libgman's public include
 # directories reach it.
@@ -413,11 +393,10 @@ generate_export_header(gman_ray
   BASE_NAME GMANRAY
   EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/include/gman/rayexport.h")
 
-# Ray's public headers sit in libgmanray/include; gmanplaneside.h,
-# gmanrayquadratic.h and gmanrayquartic.h are private headers beside the
-# sources. The installed headers land flat beside core's, so the install
-# interface needs no entry of its own: libgman's install include root, which
-# this link carries, serves them.
+# Ray's public headers sit in libgmanray/include; gmanrayquadratic.h and
+# gmanrayquartic.h are private headers beside the sources. The installed headers
+# land flat beside core's, so the install interface needs no entry of its own:
+# libgman's install include root, which this link carries, serves them.
 target_link_libraries(gman_ray PUBLIC gman)
 target_include_directories(gman_ray PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/libgmanray/include>")

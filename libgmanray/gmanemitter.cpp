@@ -42,7 +42,6 @@
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
-#include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanraydisk.h"
 #include "gmanrayoffset.h"
@@ -494,15 +493,23 @@ void meshCentreAndRadius(GMANRayPolygonMesh const& mesh, GMANPoint& centre, Real
   radius = gman::magnitude(diagonal) / (Real)2.0;
 }
 
+// 1 where p lies on the side of the plane through a, b and c that the winding
+// a, b, c faces, -1 on the other side and 0 in the plane, up to WideReal
+// rounding when the plane is tilted.
+int planeSide(WideVector const& a, WideVector const& b, WideVector const& c, WideVector const& p) {
+  const auto side = (b - a).cross(c - a).dot(p - a);
+  return (side > 0) - (side < 0);
+}
+
 // The solid angle from p of face's fan triangle (v0, v[i], v[i + 1]): 0
 // unless its area is positive, p lies strictly in front of the face's float
 // plane and of the plane of the triangle and that solid angle is finite and
 // positive; empty where triangleSolidAngle is. The float plane rejects a
-// receiver behind the face: the exact cross of a sliver can point against the
-// normal of the face despite a positive float area, so the side of that cross
-// alone does not determine the side of the face. planeSide rejects, exactly, a
-// receiver in the plane of the triangle, where float arithmetic gives either
-// side.
+// receiver behind the face: the cross of a sliver can point against the normal
+// of the face despite a positive float area, so the side of that cross alone
+// does not determine the side of the face. planeSide rejects, up to WideReal
+// rounding, a receiver in the plane of the triangle, which the float plane can
+// read as in front.
 std::optional<WideReal> fanTriangleSolidAngle(GMANRayPolygon const& face, std::size_t i, WideVector const& p) {
   if (!(fanTriangleArea(face, i) > 0.0)) {
     return 0.0;
@@ -678,8 +685,8 @@ std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMa
 
 // How a disk draws from a receiving point: nothing from on or behind its
 // plane, which its object-space normal (0, 0, -1) faces away from, the side
-// that planeSide determines exactly against three corners of its placed
-// bounding rectangle; through that rectangle by solid angle, with rejection,
+// that planeSide reads against three corners of its placed bounding
+// rectangle; through that rectangle by solid angle, with rejection,
 // nearer it than kDiskNearField times the radius of a full disk of its
 // sector's area; by area beyond.
 enum class DiskStrategy { none, rectangle, area };

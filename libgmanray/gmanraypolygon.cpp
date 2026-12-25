@@ -26,7 +26,6 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -34,7 +33,6 @@
 #include "gmancolor.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
-#include "gmanplaneside.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
 #include "gmanprimitive.h"
@@ -270,15 +268,9 @@ RaySpacePoint placeInRaySpace(RaySpace const& space, GMANPoint const& vertex) {
           vertex[space.ky] - space.origin[space.ky] - space.sy * depth};
 }
 
-using WideVector = gman::Vector<gman::WideReal>;
-
 int edgeSide(RaySpacePoint const& from, RaySpacePoint const& to) {
-  if constexpr (std::is_same_v<gman::WideReal, gman::Real>) {
-    return gman::planeSide(WideVector(), WideVector(from.x, from.y, 0), WideVector(to.x, to.y, 0), WideVector(0, 0, 1));
-  } else {
-    const auto side = gman::WideReal{from.x} * to.y - gman::WideReal{from.y} * to.x;
-    return (side > 0) - (side < 0);
-  }
+  const auto side = gman::WideReal{from.x} * to.y - gman::WideReal{from.y} * to.x;
+  return (side > 0) - (side < 0);
 }
 
 enum class EdgeCrossing { none, toggles, onRay };
