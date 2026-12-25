@@ -382,7 +382,7 @@ public:
     }
     const auto share = maxChannel(shot) * areas[pick.side / 2] / pick.totalUnshotPower;
     debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", number, pick.side, share,
-          pick.totalUnshotPower / directPower, secondsSince(start).count());
+          static_cast<gman::Real>(pick.totalUnshotPower) / directPower, secondsSince(start).count());
   }
 
 private:

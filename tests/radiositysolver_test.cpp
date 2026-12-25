@@ -27,6 +27,7 @@
  * that predicts a solve's shots from its unshot power.
  */
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -177,6 +178,10 @@ constexpr RtFloat kLoggingMaxEdge = 4.0f;
 constexpr std::chrono::duration<gman::WideReal> kQuietHeartbeat{3600};
 constexpr std::chrono::duration<gman::WideReal> kEveryTime{0};
 constexpr RtFloat kPassElementSize = 0.5f;
+
+// A line's whole percent against its fraction's: the truncation, and the three digits the fraction
+// prints.
+constexpr double kPercentTolerance = 1.1;
 
 // The first shot's unshot fraction against 1: the same sum in the same order, so rounding only.
 constexpr gman::WideReal kTraceTolerance = 1e-9;
@@ -751,6 +756,8 @@ void testPredictedShots() {
   const auto converged = unshotCurve(50, [](gman::WideReal k) { return std::pow(k, -3); });
   const auto atTarget = gman::predictedShotsToConverge(converged, target);
   check(atTarget && *atTarget == 50, "predicted shots: a curve already at the target returns its shot count");
+  const auto oneShot = gman::predictedShotsToConverge(unshotCurve(1, [](gman::WideReal) { return target; }), target);
+  check(oneShot && *oneShot == 1, "predicted shots: a first shot reaching the target needs no fit");
 }
 
 const std::string kProgressLog = "radiosityprogress.log";
@@ -976,6 +983,21 @@ bool percentsNeverFall(std::vector<std::string> const& shootingLines) {
   return true;
 }
 
+// The percent every shooting line leads with is how far the least unshot fraction so far has come
+// toward kConvergence, on a log scale.
+bool percentsMeasureUnshot(std::vector<std::string> const& shootingLines) {
+  constexpr auto mark = std::string_view(" s/shot, ");
+  auto travelled = 0.0;
+  for (auto const& line : shootingLines) {
+    const auto unshot = std::stod(line.substr(line.find(mark) + mark.size()));
+    travelled = std::max(travelled, std::log(unshot) / std::log(GMANRadiositySolver::kConvergence));
+    if (std::fabs(std::stoi(line) - 100 * std::min(travelled, 1.0)) > kPercentTolerance) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void testShootingProgressLines() {
   const auto enclosure = Enclosure(kLoggingMaxEdge);
   auto shots = std::size_t{0};
@@ -989,6 +1011,8 @@ void testShootingProgressLines() {
   check(!percentLines.empty() && percentLines.size() < shots,
         "shooting progress: with no heartbeat due, a line logs only on a new percent, so some shots log none");
   check(percentsNeverFall(everyShotLines), "shooting progress: the percent never falls between lines");
+  check(percentsMeasureUnshot(everyShotLines),
+        "shooting progress: the percent is the unshot fraction's way to kConvergence on a log scale");
 
   check(!everyShot.empty() && everyShot.front().starts_with("direct light at 1 of "),
         "shooting progress: the first line is the first element's direct light");
