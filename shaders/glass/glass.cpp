@@ -26,6 +26,7 @@
 #include "gman/export.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmancomposite.h"
 #include "gmanloadable.h"
 #include "gmanmath.h"
 #include "gmanparameterlist.h"
@@ -52,6 +53,9 @@
  *   Oi = Os;
  *   Ci = Os * (kr*trace(P, Rr) + kt*trace(P, Rt));
  * }
+ *
+ * Each ray carries as its weight the factor on its colour, Os*kr and Os*kt,
+ * with Os clamped as the composite clamps it.
  *
  * The parameters and their defaults are those of BMRT's glass shader: eta
  * is the index of refraction, Kr scales the reflected ray and Kt the
@@ -131,8 +135,9 @@ GMANColor glass::computeCi(GMANSurfaceEnv const& se) const {
   kr *= reflectScale;
   kt *= transmitScale;
 
-  const auto tracedR = se.trace(rr);
-  const auto tracedT = se.trace(rt);
+  const auto coverage = gman::clampCoverage(se.Os);
+  const auto tracedR = se.trace(rr, coverage * kr);
+  const auto tracedT = se.trace(rt, coverage * kt);
 
   const auto combined =
       GMANColor(kr * tracedR.getRed() + kt * tracedT.getRed(), kr * tracedR.getGreen() + kt * tracedT.getGreen(),

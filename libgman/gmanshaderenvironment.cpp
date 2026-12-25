@@ -275,8 +275,8 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
   return cl * (visible / static_cast<gman::Real>(count));
 }
 
-GMANColor GMANSurfaceEnv::trace(GMANVector const& R) const {
-  return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude) : gman::kBlack;
+GMANColor GMANSurfaceEnv::trace(GMANVector const& R, GMANColor const& weight) const {
+  return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude, weight) : gman::kBlack;
 }
 
 GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {

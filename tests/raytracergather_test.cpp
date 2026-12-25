@@ -139,7 +139,7 @@ class TracingShader : public LobeShader {
 public:
   explicit TracingShader(GMANVector const& direction) : LobeShader(kRho, 0.0), direction(direction) {}
 
-  GMANColor computeCi(GMANSurfaceEnv const& se) const override { return se.trace(direction); }
+  GMANColor computeCi(GMANSurfaceEnv const& se) const override { return se.trace(direction, gman::kWhite); }
 
 private:
   GMANVector direction;

@@ -49,14 +49,20 @@ public:
   virtual ~Tracer();
 
   // R need not be unit length -- GMANRay's constructor normalizes. Returns
-  // whatever colour the cast ray finds: a shaded hit, a renderer's own
-  // background on a miss or at its own recursion limit. surfaceMagnitude
-  // is P's own surface's camera-space magnitude (gman::SurfacePoint's own
-  // field), 0 for a caller with no surface -- no default: a default
-  // argument on a virtual binds by static type, not the override actually
-  // called.
-  virtual GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                          Real surfaceMagnitude) const = 0;
+  // whatever colour the cast ray finds: a shaded hit, or a renderer's own
+  // background on a miss or where the renderer ends the chain of rays.
+  // surfaceMagnitude is P's own surface's camera-space magnitude
+  // (gman::SurfacePoint's own field), 0 for a caller with no surface.
+  //
+  // weight is the factor by which the caller multiplies the colour that comes
+  // back, channel by channel, and by which a renderer may end a chain. Pass
+  // the factor the shader applies: a shader of two rays that passes white for
+  // both makes up to 2^32 rays a hit.
+  //
+  // No parameter has a default: a default argument on a virtual binds by
+  // static type, not the override actually called.
+  virtual GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, Real surfaceMagnitude,
+                          GMANColor const& weight) const = 0;
 };
 
 } // namespace gman

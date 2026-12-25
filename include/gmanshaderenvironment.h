@@ -115,8 +115,8 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // The renderer's tracer, which supplies trace(). It is null by default. Null
   // means trace() returns black, so a shader's Kr * trace(...) term is zero,
   // the same degradation as shinymetal with an empty texturename. For a bound
-  // Tracer, a cast ray that escapes the scene, or whose recursion depth is
-  // exhausted, returns the renderer's background colour instead.
+  // Tracer, a ray that escapes the scene, or whose chain of rays the renderer
+  // ends, returns the renderer's background colour instead.
   gman::Tracer const* tracer = nullptr;
 
   // The camera-space magnitude of this surface (the field of
@@ -151,9 +151,10 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   gman::CoordinateSystems const* coordinateSystems = nullptr;
 
   // RSL's trace(P, R): the colour along R from the point P of this surface.
-  // Ng is passed for the renderer's self-shadow offset (see gmantrace.h).
-  // Black when no tracer is bound.
-  GMANColor trace(GMANVector const& R) const;
+  // weight is the factor by which the shader multiplies that colour, and Ng is
+  // passed for the renderer's self-shadow offset (see gmantrace.h). Black when
+  // no tracer is bound.
+  GMANColor trace(GMANVector const& R, GMANColor const& weight) const;
 
   // ---- noise family (gmannoise.cpp), defined in
   // gmanshaderenvironment.cpp ----

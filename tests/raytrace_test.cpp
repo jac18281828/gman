@@ -165,7 +165,7 @@ public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     ++computeCiCallCount;
     const auto reflected = se.reflect(se.I, se.N);
-    return se.trace(reflected);
+    return se.trace(reflected, gman::kWhite);
   }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
@@ -177,7 +177,7 @@ class PerfectMirrorShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     const auto reflected = se.reflect(se.I, se.N);
-    return se.trace(reflected);
+    return se.trace(reflected, gman::kWhite);
   }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
@@ -292,7 +292,7 @@ public:
     const auto occluder = GMANRayOccluder(bvh);
     const auto cameraToWorld = GMANMatrix4();
     const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
-    return tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f);
+    return tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f, gman::kWhite);
   }
 
 private:
@@ -330,7 +330,8 @@ void checkDepthLimitTermination() {
   const auto background = GMANColor(0.2f, 0.2f, 0.8f);
   const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 4);
 
-  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f);
+  const auto result =
+      tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f, gman::kWhite);
   check(colorExactly(result, background), "check 1: depth == kMaxTraceDepth returns exactly background");
 }
 
@@ -355,7 +356,8 @@ void checkEscapeReturnsBackground() {
   const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
   // Away from the sphere entirely (it sits at +z).
-  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, -1.0f), GMANVector(), 0.0f);
+  const auto result =
+      tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, -1.0f), GMANVector(), 0.0f, gman::kWhite);
   check(colorExactly(result, background), "check 2: a direction clearing every primitive returns exactly background");
   check(!(result.getRed() == 0.0f && result.getGreen() == 0.0f && result.getBlue() == 0.0f),
         "check 2: a miss does not return black");
@@ -379,7 +381,7 @@ void checkRealHitMatchesDirectShade() {
 
   const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
   const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
+  const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
 
   const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
@@ -462,7 +464,7 @@ void checkSelfShadowSweepAppliesOffset() {
       }
 
       const auto magnitude = sphere->getMagnitude();
-      const auto result = tracer.trace(hit.point, grazeR, ng, magnitude);
+      const auto result = tracer.trace(hit.point, grazeR, ng, magnitude, gman::kWhite);
       if (!colorNear(result, background, kTol)) {
         ++selfHitCount;
       }
@@ -503,7 +505,7 @@ void checkDepthCountsCorrectly() {
 
   auto r0 = GMANVector(0.6f, 0.3f, 0.75f);
   r0 = gman::normalized(r0).value_or(r0);
-  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), r0, GMANVector(), 0.0f);
+  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), r0, GMANVector(), 0.0f, gman::kWhite);
 
   check(shader.computeCiCallCount == 4,
         "check 5: computeCi runs exactly 4 times (depths 0-3), got " + std::to_string(shader.computeCiCallCount));
@@ -545,7 +547,7 @@ void checkNestedOccluderShadowsBlocker() {
 
   const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
   const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
+  const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
 
   const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
@@ -636,7 +638,7 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
 
       // Ng == zero: p0 is a free camera-space point, not on any surface
       // (GMANRayTracer::trace's own contract), so this offsets nothing.
-      const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f);
+      const auto traced = tracer.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
 
       const auto point = surfacePointFromHit(hit, r0, p0);
       const auto withoutOccluder = gman::shade(sphere->getAppearance(), point, cameraToWorld, nullptr, nullptr);
@@ -683,8 +685,8 @@ void checkIndirectPassReachesPrimaryHit() {
 
   const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
   const auto r0 = GMANVector(0.0f, 0.0f, 1.0f);
-  const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
-  const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
+  const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
+  const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
 
   const auto delta = boundResult - unboundResult;
   check(colorNear(delta, c, kIndirectPassTol),
@@ -749,8 +751,8 @@ void checkIndirectPassReachesChildTracer() {
   const auto unbound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
   const auto bound = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0, &pass);
 
-  const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f);
-  const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f);
+  const auto unboundResult = unbound.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
+  const auto boundResult = bound.trace(p0, r0, GMANVector(), 0.0f, gman::kWhite);
 
   const auto delta = boundResult - unboundResult;
   check(colorNear(delta, c, kIndirectPassTol),

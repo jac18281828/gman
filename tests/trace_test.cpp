@@ -47,19 +47,20 @@ bool vectorNear(GMANVector const& a, GMANVector const& b, RtFloat tol) {
          std::fabs(a.getZ() - b.getZ()) <= tol;
 }
 
-// Records its own P/R/Ng arguments and always returns a fixed colour, so
+// Records its own P/R/Ng and weight and always returns a fixed colour, so
 // a caller can confirm both that it ran and what it was asked.
 class RecordingTracer : public gman::Tracer {
 public:
   explicit RecordingTracer(GMANColor answer) : answer_(answer) {}
 
-  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  RtFloat surfaceMagnitude) const override {
+  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, RtFloat surfaceMagnitude,
+                  GMANColor const& weight) const override {
     ++callCount_;
     lastP_ = P;
     lastR_ = R;
     lastNg_ = Ng;
     lastSurfaceMagnitude_ = surfaceMagnitude;
+    lastWeight_ = weight;
     return answer_;
   }
 
@@ -68,6 +69,7 @@ public:
   GMANVector const& lastR() const { return lastR_; }
   GMANVector const& lastNg() const { return lastNg_; }
   RtFloat lastSurfaceMagnitude() const { return lastSurfaceMagnitude_; }
+  GMANColor const& lastWeight() const { return lastWeight_; }
 
 private:
   GMANColor answer_;
@@ -76,6 +78,7 @@ private:
   mutable GMANVector lastR_;
   mutable GMANVector lastNg_;
   mutable RtFloat lastSurfaceMagnitude_ = 0.0;
+  mutable GMANColor lastWeight_;
 };
 
 // Wraps a stack-owned shader for Appearance::shader, which owns whatever
@@ -90,7 +93,9 @@ std::shared_ptr<GMANSurfaceShader const> asAppearanceShader(GMANSurfaceShader co
 // observe trace()'s own plumbing through gman::shade.
 class TraceProbeShader : public GMANSurfaceShader {
 public:
-  GMANColor computeCi(GMANSurfaceEnv const& se) const override { return se.trace(GMANVector(0.0f, 0.0f, -1.0f)); }
+  GMANColor computeCi(GMANSurfaceEnv const& se) const override {
+    return se.trace(GMANVector(0.0f, 0.0f, -1.0f), gman::kWhite);
+  }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
 
@@ -122,7 +127,7 @@ class MagnitudeProbeShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     GMANVector const n(se.N.getX(), se.N.getY(), se.N.getZ());
-    GMANColor const traced = se.trace(GMANVector(0.0f, 0.0f, -1.0f));
+    GMANColor const traced = se.trace(GMANVector(0.0f, 0.0f, -1.0f), gman::kWhite);
     GMANColor const lit = se.diffuse(n);
     return GMANColor(traced.getRed() + lit.getRed(), traced.getGreen() + lit.getGreen(),
                      traced.getBlue() + lit.getBlue());
@@ -139,7 +144,7 @@ void checkDefaultTraceIsBlack() {
       GMANVector(0.3f, -0.6f, 0.8f),
   };
   for (GMANVector const& r : directions) {
-    GMANColor const got = env.trace(r);
+    GMANColor const got = env.trace(r, gman::kWhite);
     check(got.getRed() == black.getRed() && got.getGreen() == black.getGreen() && got.getBlue() == black.getBlue(),
           "a default-constructed GMANSurfaceEnv's trace() returns black");
   }
@@ -155,7 +160,8 @@ void checkRecordingTracerReceivesEnvArguments() {
   env.tracer = &tracer;
 
   GMANVector const r(0.5f, -0.5f, 0.7071f);
-  GMANColor const got = env.trace(r);
+  const auto weight = GMANColor(0.5f, 0.25f, 0.125f);
+  GMANColor const got = env.trace(r, weight);
 
   check(tracer.callCount() == 1, "env.trace() calls a bound tracer exactly once");
   check(got.getRed() == answer.getRed() && got.getGreen() == answer.getGreen() && got.getBlue() == answer.getBlue(),
@@ -167,6 +173,10 @@ void checkRecordingTracerReceivesEnvArguments() {
   check(vectorNear(tracer.lastR(), r, kTol), "the tracer receives the given R unchanged");
   GMANVector const ng(env.Ng.getX(), env.Ng.getY(), env.Ng.getZ());
   check(vectorNear(tracer.lastNg(), ng, kTol), "the tracer receives env.Ng unchanged");
+  const auto received = tracer.lastWeight();
+  check(received.getRed() == weight.getRed() && received.getGreen() == weight.getGreen() &&
+            received.getBlue() == weight.getBlue(),
+        "the tracer receives the given weight unchanged");
 }
 
 void checkShadeForwardsItsOwnTracer() {

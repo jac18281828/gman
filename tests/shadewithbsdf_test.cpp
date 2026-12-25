@@ -102,7 +102,7 @@ public:
 
 class RecordingTracer : public gman::Tracer {
 public:
-  GMANColor trace(GMANPoint const&, GMANVector const&, GMANVector const&, gman::Real) const override {
+  GMANColor trace(GMANPoint const&, GMANVector const&, GMANVector const&, gman::Real, GMANColor const&) const override {
     ++calls;
     return colour(0.25, 0.5, 0.75);
   }
@@ -137,7 +137,7 @@ public:
     if (se.occluder != nullptr) {
       se.occluder->transmission(*rayLight, se.P, vec(0.0, 0.0, 1.0), se.Ng, real(1.0), se.surfaceMagnitude);
     }
-    se.trace(vec(0.0, 0.0, 1.0));
+    se.trace(vec(0.0, 0.0, 1.0), gman::kWhite);
     return ciAnswer;
   }
 

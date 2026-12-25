@@ -132,8 +132,8 @@ struct TracerCall {
 
 class VaryingTracer : public gman::Tracer {
 public:
-  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  gman::Real surfaceMagnitude) const override {
+  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, gman::Real surfaceMagnitude,
+                  GMANColor const& /*weight*/) const override {
     calls.push_back({P, R, Ng, surfaceMagnitude});
     return varyingWith(R);
   }

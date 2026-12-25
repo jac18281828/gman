@@ -246,7 +246,7 @@ gman::Sample2D GMANAreaLightSample::gatherPoint(std::uint32_t dimension, std::ui
 }
 
 GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                               gman::Real surfaceMagnitude) const {
+                               gman::Real surfaceMagnitude, GMANColor const& /*weight*/) const {
   if (depth >= kMaxTraceDepth) {
     // The cheapest possible bound: no ray cast, bvh untouched.
     return background;

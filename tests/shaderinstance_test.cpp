@@ -81,7 +81,9 @@ int countingShaderLiveCount() {
 class FixedAnswerTracer : public gman::Tracer {
 public:
   explicit FixedAnswerTracer(GMANColor answer) : answer_(answer) {}
-  GMANColor trace(GMANPoint const&, GMANVector const&, GMANVector const&, RtFloat) const override { return answer_; }
+  GMANColor trace(GMANPoint const&, GMANVector const&, GMANVector const&, RtFloat, GMANColor const&) const override {
+    return answer_;
+  }
 
 private:
   GMANColor answer_;

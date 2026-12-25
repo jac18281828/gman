@@ -139,20 +139,22 @@ GMANParameterList glassParams(GlassSettings const& settings) {
   return GMANParameterList(dictionary, 3, tokens, parms);
 }
 
-// Records its own last P/R/Ng and always returns a fixed colour.
+// Records its own last P/R/Ng and weight and always returns a fixed colour.
 class FixedAnswerTracer : public gman::Tracer {
 public:
   explicit FixedAnswerTracer(GMANColor answer) : answer_(answer) {}
-  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  RtFloat /*surfaceMagnitude*/) const override {
+  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, RtFloat /*surfaceMagnitude*/,
+                  GMANColor const& weight) const override {
     lastP_ = P;
     lastR_ = R;
     lastNg_ = Ng;
+    lastWeight_ = weight;
     ++callCount_;
     return answer_;
   }
   int callCount() const { return callCount_; }
   GMANVector const& lastR() const { return lastR_; }
+  GMANColor const& lastWeight() const { return lastWeight_; }
 
 private:
   GMANColor answer_;
@@ -160,9 +162,10 @@ private:
   mutable GMANPoint lastP_;
   mutable GMANVector lastR_;
   mutable GMANVector lastNg_;
+  mutable GMANColor lastWeight_;
 };
 
-// Records two distinct calls' own P/R/Ng and answers a distinct fixed
+// Records two distinct calls' own P/R/Ng and weight and answers a distinct fixed
 // colour for each, by call order -- glass's own trace(Rr) then trace(Rt).
 class TwoAnswerTracer : public gman::Tracer {
 public:
@@ -170,16 +173,18 @@ public:
     GMANPoint P;
     GMANVector R;
     GMANVector Ng;
+    GMANColor weight;
   };
 
   TwoAnswerTracer(GMANColor first, GMANColor second) : first_(first), second_(second) {}
 
-  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  RtFloat /*surfaceMagnitude*/) const override {
+  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, RtFloat /*surfaceMagnitude*/,
+                  GMANColor const& weight) const override {
     auto& record = (callCount_ == 0) ? recordFirst_ : recordSecond_;
     record.P = P;
     record.R = R;
     record.Ng = Ng;
+    record.weight = weight;
     const auto answer = (callCount_ == 0) ? first_ : second_;
     ++callCount_;
     return answer;
@@ -209,7 +214,7 @@ public:
         terminatingTracer_(terminatingTracer) {}
 
   GMANColor trace(GMANPoint const& /*P*/, GMANVector const& /*R*/, GMANVector const& /*Ng*/,
-                  RtFloat /*surfaceMagnitude*/) const override {
+                  RtFloat /*surfaceMagnitude*/, GMANColor const& /*weight*/) const override {
     const auto inner = gman::shade(innerAppearance_, innerPoint_, cameraToWorld_, nullptr, &terminatingTracer_);
     return inner.Ci;
   }
@@ -233,7 +238,7 @@ public:
         innerPointB_(innerPointB), terminatingB_(terminatingB), cameraToWorld_(cameraToWorld) {}
 
   GMANColor trace(GMANPoint const& /*P*/, GMANVector const& /*R*/, GMANVector const& /*Ng*/,
-                  RtFloat /*surfaceMagnitude*/) const override {
+                  RtFloat /*surfaceMagnitude*/, GMANColor const& /*weight*/) const override {
     if (callCount_ == 0) {
       ++callCount_;
       return gman::shade(innerAppearance_, innerPointA_, cameraToWorld_, nullptr, &terminatingA_).Ci;
@@ -379,6 +384,40 @@ GMANSurfaceEnv glassEnv(RtFloat degrees, bool entering) {
   const auto radians = degrees * kDegToRad;
   se.I = GMANVector(std::sin(radians), 0.0f, std::cos(radians));
   return se;
+}
+
+// Check D.1b: each ray's weight is the factor on its colour, with Os clamped to
+// [0, 1], channel by channel: Os*Cs*Kr for mirror, Os*Kr*kr and Os*Kt*kt for
+// glass's reflected and refracted rays.
+void checkTraceWeights(std::string const& mirrorPath, std::string const& glassPath) {
+  const auto os = GMANColor(2.0f, 0.6f, 0.3f);
+  const auto clamped = GMANColor(1.0f, 0.6f, 0.3f);
+  const auto cs = GMANColor(0.4f, 0.6f, 0.8f);
+  const auto mirrorKr = RtFloat{0.4f};
+  auto textures = gman::TextureRegistry();
+
+  auto se = glassEnv(20.0f, true);
+  se.Os = os;
+  se.Cs = cs;
+  auto mirrorTracer = FixedAnswerTracer(GMANColor(0.2f, 0.3f, 0.4f));
+  se.tracer = &mirrorTracer;
+  auto mirrorLoader = GMANLoadableShader(mirrorPath.c_str(), krParams(mirrorKr), textures);
+  mirrorLoader.getSurface()->computeCi(se);
+  check(colorNear(mirrorTracer.lastWeight(), clamped * cs * mirrorKr, kTol), "D.1b: mirror's ray weighs Os*Cs*Kr");
+
+  const auto settings = GlassSettings{kGlassIor, 0.3f, 0.6f};
+  auto glassTracer = TwoAnswerTracer(GMANColor(0.3f, 0.4f, 0.5f), GMANColor(0.6f, 0.1f, 0.2f));
+  se.tracer = &glassTracer;
+  auto kr = RtFloat{0};
+  auto kt = RtFloat{0};
+  const auto nf = GMANVector(0.0f, 0.0f, 1.0f);
+  se.fresnel(se.I, nf, 1.0f / kGlassIor, kr, kt);
+  auto glassLoader = GMANLoadableShader(glassPath.c_str(), glassParams(settings), textures);
+  glassLoader.getSurface()->computeCi(se);
+  check(colorNear(glassTracer.recordFirst().weight, clamped * (settings.kr * kr), kTol),
+        "D.1b: glass's reflected ray weighs Os*Kr*kr");
+  check(colorNear(glassTracer.recordSecond().weight, clamped * (settings.kt * kt), kTol),
+        "D.1b: glass's refracted ray weighs Os*Kt*kt");
 }
 
 // Check D.2b: glass loaded with given computes Ci as
@@ -642,6 +681,7 @@ int main() {
   const auto glassPath = gman::pluginFileName("glass");
 
   checkMirrorCi(mirrorPath);
+  checkTraceWeights(mirrorPath, glassPath);
   checkGlassCi(glassPath);
   checkGlassParameters(glassPath);
   checkGlassTIR(glassPath);

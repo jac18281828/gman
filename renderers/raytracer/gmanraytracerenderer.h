@@ -238,8 +238,8 @@ public:
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
         indirectPass(indirectPass), areaSample(areaSample) {}
 
-  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                  gman::Real surfaceMagnitude) const override;
+  GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, gman::Real surfaceMagnitude,
+                  GMANColor const& weight) const override;
 
   // Shades hit, the nearest hit of ray on hitPrimitive, with this tracer as
   // the tracer for the trace() calls of the shader. Returns the Ci of the

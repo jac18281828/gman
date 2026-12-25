@@ -24,6 +24,7 @@
 #include "gman/export.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmancomposite.h"
 #include "gmanloadable.h"
 #include "gmanparameterlist.h"
 #include "gmanreal.h"
@@ -43,6 +44,9 @@
  *   Oi = Os;
  *   Ci = Os * Cs * Kr * trace(P, R);
  * }
+ *
+ * The ray carries as its weight the factor on its colour, Os*Cs*Kr, with Os
+ * clamped as the composite clamps it.
  *
  * A real reflection, through trace() (gmantrace.h), rather than
  * shinymetal's texture environment-map lookup. Kr reuses the existing
@@ -68,7 +72,7 @@ GMANColor mirror::computeCi(GMANSurfaceEnv const& se) const {
   n = gman::normalized(n).value_or(n);
   const auto nf = se.faceforward(n, se.I, se.Ng);
   const auto r = se.reflect(se.I, nf);
-  const auto traced = se.trace(r);
+  const auto traced = se.trace(r, gman::clampCoverage(se.Os) * se.Cs * kr);
 
   return GMANColor(se.Os.getRed() * se.Cs.getRed() * kr * traced.getRed(),
                    se.Os.getGreen() * se.Cs.getGreen() * kr * traced.getGreen(),
