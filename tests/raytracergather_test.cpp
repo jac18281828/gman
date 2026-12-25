@@ -626,7 +626,7 @@ void checkCrossedDrawsAddTheWholeGather(std::string const& what, std::vector<Sur
   }
 }
 
-// The draws of the hit that the receiver reflects, and those of them that a card in the plane z = kCardZ hides.
+// The draws on one emitter that the receiver reflects, and those of them that a card in the plane z = kCardZ hides.
 struct Cast {
   int responding = 0;
   int black = 0;
