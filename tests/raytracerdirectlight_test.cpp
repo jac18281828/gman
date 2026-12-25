@@ -25,7 +25,8 @@
  * BSDF takes every light with a direction through that BSDF and everything
  * else from computeCi, both scaled by Oi once: a point light reads its Lambert
  * lobe, an area light the sum of the view's eval over the draws and a point
- * light at the hit itself, which has no direction there, nothing.
+ * light at the hit itself, which has no direction there, nothing. A mirror or a
+ * dielectric lobe beside the Lambert one leaves an area light's share as it is.
  */
 
 #include <cmath>
@@ -97,6 +98,28 @@ public:
   }
 
   bool definesBSDF() const override { return true; }
+};
+
+// RedLobeShader with a clear dielectric lobe beside the Lambert one.
+class RedLobeAndDielectricShader : public RedLobeShader {
+public:
+  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+    auto builder = gman::BSDFBuilder(se.N);
+    builder.addLambert(colour(kRed, 0.0, 0.0));
+    builder.addDielectric(gman::kWhite, real(1.5));
+    return builder.build();
+  }
+};
+
+// RedLobeShader with a mirror lobe beside the Lambert one.
+class RedLobeAndMirrorShader : public RedLobeShader {
+public:
+  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+    auto builder = gman::BSDFBuilder(se.N);
+    builder.addLambert(colour(kRed, 0.0, 0.0));
+    builder.addMirror(gman::kWhite);
+    return builder.build();
+  }
 };
 
 // A disk of the given radius about (x, y, z) in a plane of constant z, turned
@@ -265,6 +288,17 @@ void checkRedLobeUnderAreaLight() {
   checkColour(what + ", the sum of the view's eval over the draws", shading.Ci, colour(sum, 0.0, 0.0));
 }
 
+void checkDeltaLobeBesideLambert(std::string const& what, std::shared_ptr<GMANSurfaceShader const> const& shader) {
+  const auto with = Scene(shader, {}, gman::kWhite, true);
+  const auto alone = Scene(std::make_shared<RedLobeShader>(), {}, gman::kWhite, true);
+  if (!with.hasHit() || !alone.hasHit()) {
+    return;
+  }
+  const auto expected = alone.shadeHit().Ci;
+  check(!gman::isBlack(expected), what + ": the area light lights the Lambert lobe");
+  checkColour(what + " takes the light of the Lambert lobe alone", with.shadeHit().Ci, expected);
+}
+
 void checkLightAtTheHitAddsNothing() {
   const auto what = std::string("a point light at the hit");
   const auto lamps = Lamps();
@@ -291,6 +325,8 @@ int main() {
   checkRedLobeUnderDeltaLights("a point light and an ambient light on a red lobe", gman::kWhite);
   checkRedLobeUnderDeltaLights("an Os that differs by channel", colour(0.5, 0.75, 0.25));
   checkRedLobeUnderAreaLight();
+  checkDeltaLobeBesideLambert("a Lambert and a dielectric lobe", std::make_shared<RedLobeAndDielectricShader>());
+  checkDeltaLobeBesideLambert("a Lambert and a mirror lobe", std::make_shared<RedLobeAndMirrorShader>());
   checkLightAtTheHitAddsNothing();
   return checkSummary("raytracerdirectlight: the BSDF lights what has a direction and computeCi the rest");
 }

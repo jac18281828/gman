@@ -122,7 +122,9 @@ struct GMANAreaLights {
  * The draws of one camera sample on the area emitters of a render. Each
  * shading point the sample reaches, a composite layer or a hit that the
  * trace() of a shader shades, has drawsPerEmitter points on every emitter but
- * the one it lies on, drawn as one stratified pattern per shading point. The
+ * the one it lies on, drawn as one stratified pattern per shading point. A hit
+ * whose BSDF holds only mirror and dielectric lobes takes its place in the
+ * order of shading and draws none. The
  * pattern is a pure function of the absolute sample-grid coordinate of the
  * camera sample, the emitter and the place of the shading point in the order
  * of the shading of that sample, so no worker count or row order changes a
@@ -224,8 +226,9 @@ private:
  * each draw is one more point light among the lights of the hit, shadowed
  * through the area walk of the path tracer (gman::shadowWalk), and a hit on an
  * emitter adds the radiance of that emitter to the colour of the hit when the
- * hit faces the ray. Bound to none, it shades through the lights of its hits
- * alone.
+ * hit faces the ray. A BSDF-lit hit whose lobes are all mirror or dielectric
+ * reflects nothing of a draw, so none is made on it. Bound to none, it shades
+ * through the lights of its hits alone.
  *
  * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
  * blocker as the path tracer's does, by its straight-through transmittance

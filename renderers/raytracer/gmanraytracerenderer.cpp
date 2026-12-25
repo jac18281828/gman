@@ -207,6 +207,19 @@ std::optional<LitDirection> litDirection(gman::BSDFView const& view, GMANLight c
   return LitDirection{arriving, response};
 }
 
+// Whether every lobe of bsdf is a mirror or a dielectric. Such a BSDF
+// evaluates to black in every direction, so a draw on an area emitter adds
+// nothing to what it reflects.
+bool holdsOnlyDeltaLobes(gman::BSDF const& bsdf) {
+  for (auto i = std::size_t{0}; i < bsdf.lobeCount(); ++i) {
+    const auto kind = bsdf.lobe(i).kind;
+    if (kind != gman::LobeKind::mirror && kind != gman::LobeKind::dielectric) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // ray carried on past hit, which lies on it. The origin is offset along the
 // normal of the surface rather than along the ray: an offset along the
 // direction gives a perpendicular clearance of offset * |Ng . D|, which
@@ -458,7 +471,7 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
     const auto share = gatherShare(shadow.crossedDiffuseTransmitter, black, 1U);
     direct = withGather(direct, share, view, point, gman::Emitter{light, nullptr, gman::Real{0}});
   }
-  if (areaSample != nullptr) {
+  if (areaSample != nullptr && !holdsOnlyDeltaLobes(parts.bsdf)) {
     direct = withAreaLights(direct, view, hitPrimitive, point, site);
   }
   return {parts.Ci + parts.Oi * direct, parts.Oi};
