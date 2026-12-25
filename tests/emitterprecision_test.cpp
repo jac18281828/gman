@@ -53,17 +53,29 @@
  *    A fixed pentagon, whose receiver behind it a fan triangle's side alone
  *    admits, is checked first. A failing case prints its seed, corners and
  *    receiver as hexadecimal floats.
+ * tilted lamps: a triangle, a quad and a pentagon with a vertex on an edge,
+ *    each with a copy of itself two units in front, facing it, in the same
+ *    mesh. Their corners come from a random placement rounded to float, are
+ *    typed in steps of 0.1 or lie exactly on a 1/64 lattice. The mesh subtends
+ *    what its two faces subtend alone, in every draw and in
+ *    lightSolidAnglePdf. From one unit in front of the lamp it sees both faces.
+ *    From one unit behind, from a corner and, on the lattice, from anywhere
+ *    else in the lamp's plane (the vertex on an edge, its edges' midpoints and
+ *    quarter points, inside it and outside it) it sees the facing copy alone.
+ *    Rounding puts those other points of the remaining lamps on either side of
+ *    the lamp, and the mesh reads as its faces do. A failing case prints its
+ *    seed, corners and receiver.
  * degenerate: a receiver at a triangle's vertex, on its edge, in its plane
  *    outside it and behind it, over a mesh of equal vertices and of collinear
  *    ones, in a disk's plane and behind it, and at a sphere's centre and on
  *    its surface, sees no solid angle: sample answers zero in every field and
  *    lightSolidAnglePdf answers 0 for a hit on the emitter whose normal
  *    points at the receiver.
- * plane sides: a disk of radius 1, placed by the rows [1 0 0.5 0],
- *    [0 1 0.25 0], [0 0 s 0] and [0 0 0 1], lies in the plane z = 0.5 x +
- *    0.25 y and emits toward lower z for s = 1 and toward higher z for the
- *    mirrored s = -1. A receiver one unit in front of its centre draws and one
- *    a unit behind draws nothing.
+ * plane sides: a tilted disk of radius 1 placed as the lamps' corners are,
+ *    plain and mirrored. A receiver 0.25 and 1 in front of its centre draws and
+ *    one behind draws nothing. A receiver in its plane, inside, on its rim and
+ *    outside, draws nothing where the placement is exact; where rounding puts
+ *    it on either side, it subtends nothing or at most a hemisphere.
  */
 
 #include <algorithm>
@@ -115,6 +127,13 @@ constexpr RtFloat kTinyTriangle = 1.0e-6f;
 constexpr RtFloat kSquareHalfSide = 0.5f;
 constexpr std::size_t kSliverFaces = 300;
 constexpr std::uint64_t kSliverSeed = 11;
+constexpr std::uint64_t kLampSeed = 12;
+constexpr std::uint64_t kDiskSeed = 13;
+constexpr std::size_t kPlacements = 8;
+constexpr WideReal kHemispherePdf = (1 - kEdgeTolerance) / kTwoPi;
+enum class Corners { rounded, typed, exact };
+constexpr std::array<std::pair<Corners, char const*>, 3> kCornerKinds = {
+    std::pair{Corners::rounded, "rounded"}, std::pair{Corners::typed, "typed"}, std::pair{Corners::exact, "exact"}};
 constexpr std::size_t kReportedFailures = 2;
 const GMANColor kRadiance(1.0f, 2.0f, 3.0f);
 
@@ -548,6 +567,143 @@ void testSliverFans() {
   check(frontSilent == 0, "pentagons with a vertex on an edge: a receiver one unit in front of each draws");
 }
 
+// A plane's frame: the point at (s, t) is (origin + s alongS + t alongT) / steps.
+struct Frame {
+  Triple origin;
+  Triple alongS;
+  Triple alongT;
+  WideReal steps;
+
+  GMANPoint at(WideReal s, WideReal t) const {
+    const auto component = [&](std::size_t axis) {
+      return static_cast<RtFloat>((origin[axis] + s * alongS[axis] + t * alongT[axis]) / steps);
+    };
+    return GMANPoint(component(0), component(1), component(2));
+  }
+};
+
+Triple offsetOf(GMANPoint const& from, GMANPoint const& to) {
+  return {static_cast<WideReal>(to.getX()) - from.getX(), static_cast<WideReal>(to.getY()) - from.getY(),
+          static_cast<WideReal>(to.getZ()) - from.getZ()};
+}
+
+Frame randomFrame(Generator& generator, Corners corners) {
+  if (corners == Corners::rounded) {
+    const auto placement = randomPlacement(generator);
+    const auto origin = placed(placement, {0, 0});
+    return {offsetOf(GMANPoint(0.0f, 0.0f, 0.0f), origin), offsetOf(origin, placed(placement, {1, 0})),
+            offsetOf(origin, placed(placement, {0, 1})), 1};
+  }
+  const auto steps = corners == Corners::typed ? WideReal{10} : WideReal{64};
+  const auto draw = [&generator, reach = 2 * steps]() {
+    return Triple{std::round(generator.real(-reach, reach)), std::round(generator.real(-reach, reach)),
+                  std::round(generator.real(-reach, reach))};
+  };
+  return {draw(), draw(), draw(), steps};
+}
+
+// inPlane: in the lamp's plane exactly, so only the facing face is seen.
+// nearPlane: in its plane up to rounding, so either side.
+enum class Sight { inPlane, nearPlane, front, behind };
+
+struct Receiver {
+  GMANPoint at;
+  Sight sight;
+};
+
+GMANPoint between(GMANPoint const& from, GMANPoint const& to, WideReal fraction) {
+  const auto step = offsetOf(from, to);
+  return GMANPoint(static_cast<RtFloat>(from.getX() + fraction * step[0]),
+                   static_cast<RtFloat>(from.getY() + fraction * step[1]),
+                   static_cast<RtFloat>(from.getZ() + fraction * step[2]));
+}
+
+std::vector<Receiver> receiversAbout(Frame const& frame, std::vector<Planar> const& shape,
+                                     std::vector<GMANPoint> const& loop, GMANVector const& normal, Sight planar) {
+  auto receivers = std::vector<Receiver>();
+  for (auto i = std::size_t{0}; i < loop.size(); ++i) {
+    auto const& next = loop[(i + 1) % loop.size()];
+    // Rounding puts a vertex on an edge off the other fan triangles' planes.
+    const auto onEdge = shape[i][0] == 0.5;
+    receivers.push_back({loop[i], onEdge ? planar : Sight::inPlane});
+    receivers.push_back({between(loop[i], next, 0.5), planar});
+    receivers.push_back({between(loop[i], next, 0.25), planar});
+  }
+  for (auto const& q : {Planar{0.25, 0.25}, Planar{0.25, 0.5}, Planar{2, 0.5}, Planar{2, 0}, Planar{-0.5, -0.5}}) {
+    receivers.push_back({frame.at(q[0], q[1]), planar});
+  }
+  receivers.push_back({offsetAlong(meanOf(loop), normal, 1.0f), Sight::front});
+  receivers.push_back({offsetAlong(meanOf(loop), normal, -1.0f), Sight::behind});
+  return receivers;
+}
+
+bool answersAs(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, WideReal pdfReference) {
+  const auto draws = gridDraws(emitter, p);
+  const auto reading = readAgainst(draws, pdfReference);
+  const auto pdf = gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit));
+  return allFinite(draws) && reading.accepted == draws.size() && reading.worst <= kEdgeTolerance &&
+         relativeError(pdf, pdfReference) <= kEdgeTolerance;
+}
+
+struct FacingPair {
+  MeshEmitter lamp;
+  MeshEmitter facing;
+  MeshEmitter both;
+  GMANPoint lampHit;
+  GMANPoint facingHit;
+
+  bool readsRight(Receiver const& receiver) const {
+    auto const& p = receiver.at;
+    const auto own = gman::lightSolidAnglePdf(lamp.emitter(), p, lampHit, normalPointingAt(p, lampHit));
+    const auto other = gman::lightSolidAnglePdf(facing.emitter(), p, facingHit, normalPointingAt(p, facingHit));
+    if (!(other > 0.0f) || (receiver.sight == Sight::front && !(own > 0.0f)) ||
+        (receiver.sight == Sight::behind && own != 0.0f)) {
+      return false;
+    }
+    auto solidAngle = 1 / static_cast<WideReal>(other);
+    if (receiver.sight != Sight::inPlane && own > 0.0f) {
+      solidAngle += 1 / static_cast<WideReal>(own);
+    }
+    return answersAs(both.emitter(), p, facingHit, 1 / solidAngle);
+  }
+};
+
+void testTiltedLamps() {
+  const auto shapes = std::array<std::pair<std::vector<Planar>, char const*>, 3>{
+      std::pair{std::vector<Planar>{{0, 0}, {1, 0}, {0, 1}}, "triangle"},
+      std::pair{std::vector<Planar>{{0, 0}, {1, 0}, {1, 1}, {0, 1}}, "quad"},
+      std::pair{std::vector<Planar>{{0, 0}, {0.5, 0}, {1, 0}, {1, 1}, {0, 1}}, "pentagon"}};
+  auto generator = Generator(kLampSeed);
+  for (auto const& [corners, cornersName] : kCornerKinds) {
+    const auto planar = corners == Corners::exact ? Sight::inPlane : Sight::nearPlane;
+    for (auto const& [shape, shapeName] : shapes) {
+      const auto label = std::format("tilted {} with {} corners, beside a face that faces it", shapeName, cornersName);
+      auto failures = FailureLog{kLampSeed};
+      for (auto i = std::size_t{0}; i < kPlacements; ++i) {
+        const auto frame = randomFrame(generator, corners);
+        auto loop = std::vector<GMANPoint>();
+        for (auto const& q : shape) {
+          loop.push_back(frame.at(q[0], q[1]));
+        }
+        const auto normal = MeshEmitter({loop}).mesh->getFace(0).getPlaneNormal();
+        auto copy = loop;
+        std::ranges::reverse(copy);
+        for (auto& q : copy) {
+          q = offsetAlong(q, normal, 2.0f);
+        }
+        const auto pair =
+            FacingPair{MeshEmitter({loop}), MeshEmitter({copy}), MeshEmitter({loop, copy}), meanOf(loop), meanOf(copy)};
+        for (auto const& receiver : receiversAbout(frame, shape, loop, normal, planar)) {
+          if (!pair.readsRight(receiver)) {
+            failures.print(label, loop, receiver.at);
+          }
+        }
+      }
+      check(failures.printed == 0, label + ": the mesh reads as its faces do from every receiver");
+    }
+  }
+}
+
 void testDegenerateReceivers() {
   const auto triangle = MeshEmitter({triangleLoop(1.0f)});
   const auto centroid = GMANPoint(0.0f, 0.0f, -1.0f / 3.0f);
@@ -584,17 +740,49 @@ void testDegenerateReceivers() {
                   "sphere, receiver on its surface");
 }
 
+bool atMostHemisphere(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit) {
+  const auto bounded = [](RtFloat pdf) { return std::isfinite(pdf) && (pdf == 0.0f || pdf >= kHemispherePdf); };
+  const auto draws = gridDraws(emitter, p);
+  return allFinite(draws) && std::ranges::all_of(draws, bounded, &gman::EmitterSample::pdf) &&
+         bounded(gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit)));
+}
+
+void checkPlaneSides(Frame const& frame, RtFloat mirror, bool exact, std::string const& label) {
+  const auto origin = frame.at(0, 0);
+  const auto x = GMANVector(origin, frame.at(1, 0));
+  const auto y = GMANVector(origin, frame.at(0, 1));
+  const auto z = x.cross(y) * mirror;
+  const RtMatrix rows = {{x.getX(), x.getY(), x.getZ(), 0},
+                         {y.getX(), y.getY(), y.getZ(), 0},
+                         {z.getX(), z.getY(), z.getZ(), 0},
+                         {origin.getX(), origin.getY(), origin.getZ(), 1}};
+  const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4(rows));
+  const auto front = gman::normalized(z).value_or(z) * -1.0f;
+  for (const auto distance : {0.25f, 1.0f}) {
+    check(drawsFrom(disk.emitter(), offsetAlong(origin, front, distance), origin), label + ": in front draws");
+    check(silentFrom(disk.emitter(), offsetAlong(origin, front, -distance), origin), label + ": behind draws nothing");
+  }
+  for (auto const& q : {Planar{0.25, 0.5}, Planar{1, 0}, Planar{2, 0.5}}) {
+    const auto p = frame.at(q[0], q[1]);
+    if (exact) {
+      check(silentFrom(disk.emitter(), p, origin), label + ": in its plane draws nothing");
+    } else {
+      check(atMostHemisphere(disk.emitter(), p, origin), label + ": near its plane, at most a hemisphere");
+    }
+  }
+}
+
 void testPlaneSides() {
-  const auto hit = GMANPoint(0.0f, 0.0f, 0.0f);
-  auto normal = GMANVector(0.5f, 0.25f, -1.0f);
-  normal = gman::normalized(normal).value_or(normal);
-  for (const auto scale : {1.0f, -1.0f}) {
-    const RtMatrix rows = {{1, 0, 0.5f, 0}, {0, 1, 0.25f, 0}, {0, 0, scale, 0}, {0, 0, 0, 1}};
-    const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4(rows));
-    const auto label = std::format("tilted disk, s = {}", scale);
-    check(drawsFrom(disk.emitter(), offsetAlong(hit, normal, scale), hit), label + ": a receiver in front draws");
-    check(silentFrom(disk.emitter(), offsetAlong(hit, normal, -scale), hit),
-          label + ": a receiver behind draws nothing");
+  auto generator = Generator(kDiskSeed);
+  for (auto const& [corners, cornersName] : kCornerKinds) {
+    for (auto i = std::size_t{0}; i < kPlacements; ++i) {
+      const auto frame = randomFrame(generator, corners);
+      for (const auto mirror : {1.0f, -1.0f}) {
+        checkPlaneSides(frame, mirror, corners == Corners::exact,
+                        std::format("tilted disk with {} placement, seed {}, case {}, mirror {}", cornersName,
+                                    kDiskSeed, i, mirror));
+      }
+    }
   }
 }
 
@@ -606,6 +794,7 @@ int main() {
   testFarReceivers();
   testTiltedFacePlane();
   testSliverFans();
+  testTiltedLamps();
   testDegenerateReceivers();
   testPlaneSides();
 
