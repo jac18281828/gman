@@ -2,6 +2,58 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.9.0 (2026-12-25)
+
+**Breaking.** Rebuild every plugin and program that links gman, port shaders to `gman::BSDFBuilder` and expect ray-traced scenes to look different: the ray tracer lights a surface through the same material model as the path tracer, keeps stacked glass clear, turns a light behind cloth into a soft glow and renders glass and mirrors under area lights faster.
+
+**Breaking changes**
+
+* Under the ray tracer, as under the path tracer, `plastic`, `paintedplastic` and `translucent` take their highlight from a Fresnel coat of index `eta`, which reflects about 4% of the light head-on, and `Ks` scales the coat: a low `Ks` looks matte, and `"Ks" [1] "roughness" [0.02]` gives a bright, tight highlight; the z-buffer still adds a highlight of brightness `Ks`, so one scene shines there and looks matte under the tracers (#155)
+* Under the ray tracer, as under the path tracer, `metal` and `shinymetal` take a normalized GGX highlight, which brightens as `roughness` falls and dims as it rises; its peak was the same at every roughness
+* Direct light under the ray tracer stops where a mesh's interpolated normal turns away from the viewer, so a coarse mesh can show a thin dark band at its outline, as under the path tracer
+* Under the ray tracer, point, spot, distant and area light that passes through a `translucent` sheet arrives as a soft glow from the whole sheet, so an object between the sheet and what it lights throws no hard silhouette; `Option "raytracer" "integer gathersamples" [0]` sends the light straight on, as before (#121)
+* Under the ray tracer a `translucent` sheet passes on no point, spot or distant light that its own light list leaves off, so a light that shines through the sheet must be on for the sheet too
+* A `Surface` request reads the textures it names, so `MakeTexture` and `MakeLatLongEnvironment` must come before the `Surface` that uses their file; a surface declared first warns and reads black, or keeps the file an earlier run left
+* `Option "pathtracer" "integer fresnel"` sets nothing and warns once; Fresnel weights every coat
+* gman loads a plugin only when it was built for gman's own major and minor version, and refuses any other with an error such as `libmatte.so was built for gman 1.10.0, and this is gman 1.9.0; rebuild the plugin`
+* The plugin interface changes, and every shader and renderer plugin rebuilds:
+  * `GMANLoadableObjectInfo` takes a plugin's name, author and description as required arguments; a block that leaves one out, or that uses designated initializers, fails to compile
+  * `GMANLoadShader` takes `(GMANParameterList const&, gman::TextureResolver const&)`; a shader calls `resolve(name)` once in its constructor for each texture it names, keeps the `std::shared_ptr<gman::Texture const>` and passes that texture, not its name, to `GMANSurfaceEnv::texture` and `environment`
+  * One `gman::TextureRegistry` holds a scene's textures: `gman::TextureCache` is gone, `gman::shade`, `albedo`, `bsdf`, `opacity`, `blockerTransmittance`, `shadowWalk` and `GMANRayOccluder` take no cache, and the shader setters of `GMANAttributes` and `GMANOptions` take the registry
+  * `gman::BSDF` has no public constructor and no adders; `gman::BSDFBuilder` takes the shading normal, has the same adders and returns the `BSDF` from `build()`, and `gmanshader::addPlasticLobes` takes the builder
+  * `gman::BSDF::eval`, `pdf` and `sample` and `gman::BSDFSample` are gone; `bsdf.toward(wo)` returns a `gman::BSDFView`, whose `eval(wi)` includes the cosine and whose `sample(u1, u2)` returns a `weight` in place of `f`
+  * `gman::BSDF::withFlatCoats` and `gmanshader::ggxHeadroom` are gone
+  * `GMANSurfaceEnv::trace` and `gman::Tracer::trace` take a required `weight`, the factor by which the shader multiplies the colour that comes back; the ray tracer ends a chain of rays by it
+  * `gman::PartnerReal` is gone, and `gman::WideReal`, which is `double`, takes its place; `gmanreal.h` no longer includes `<limits>` and `<type_traits>`, and `gmanloadable.h`, `gmanlog.h` and `gmanparallel.h` no longer bring in `ri.h`
+  * `GMANColor` and `GMANAlpha` reject an `unsigned char` among three samples, and `GMANByte` and `GMAN_BYTEMAX` are gone; divide each byte by 255
+
+**New**
+
+* `Option "raytracer" "float cutoff" [c]` sets the smallest share of a pixel for which a ray through glass or off a mirror is traced, above 0 and at most 1, 0.005 by default; five stacked panes read 6% dark at the default and within 0.3% at 0.0005, which takes about twice the time
+* `Option "raytracer" "integer gathersamples" [n]` sets the directions that gather a `translucent` sheet's glow at each point, 4 by default; more directions mean less grain, and 0 turns the gather off, which takes about a fifth less time in a scene of cloth
+* A ray-traced hit on glass or a mirror samples no area light, whose light arrives there along the reflected and refracted rays alone: `samples/materials.rib` takes 12% less CPU time and the teapot project's museum scene 44% less, longer chains of rays included
+* The z-buffer clips and rasterizes on every core, and every renderer filters its samples on every core under a built-in `PixelFilter`: on 16 cores a dense mesh at 2400 × 2400 takes 40% less time under the z-buffer and 21% less under the ray tracer
+* The path tracer samples the coat of `plastic`, `paintedplastic` and `translucent` in proportion to the light it reflects, so they render with less noise at the same sample count
+* `CoordinateSystem` names the current transformation and `CoordSysTransform` places what follows in a named system, in `"camera"` or in `"world"`; a name the scene has not declared stops the file with `RIE_BADTOKEN`
+* `GMANSurfaceEnv::transform`, `vtransform` and `ntransform` convert a point, a vector and a normal between `"current"`, `"camera"`, `"world"`, `"object"`, `"shader"` and each space that `CoordinateSystem` names, under every renderer, so a solid texture follows its object (#123)
+* `GMANSurfaceShader::definesBSDF()` is false by default, and a shader outside the tree then keeps its look under the ray tracer; a shader whose `bsdf()` is its whole response to every light with a direction returns true, and the ray tracer lights it through that BSDF
+* `gman::shadeWithBSDF`, `gman::shadowStart` and `GMANLight::hasDirection()` let a renderer outside the tree light a hit through its BSDF, as the ray tracer does
+* `gman::dielectricFresnel` in `gmanbsdf.h` returns the reflectance and the transmitted cosine of a smooth dielectric interface
+* The installed headers spell gman's own scalar `gman::Real` and keep `RtFloat` for the RenderMan API; both are `float`, so code that spells `RtFloat` compiles as before
+* `<gman/version.h>` defines `GMAN_VERSION`, the version of the installed headers
+
+**Fixed**
+
+* The ray tracer follows a chain of glass and mirror rays until its share of the pixel falls below `cutoff`, where it stopped after four rays: three stacked panes no longer render black, and the thin edge of a glass slab shows what lies behind it
+* A ray-traced highlight fades out toward the terminator, where it ended in a hard edge (#120)
+* The z-buffer reads each surface at its sample centres: a silhouette draws at its true size, where it was too large, and a partly opaque mesh shows no specks (#36)
+* The z-buffer draws a surface that the frame edge cuts once at every sample, and a surface that ends left of or above a crop window no longer paints the crop's first column or row
+* The z-buffer renders a scene with no `Clipping` request as it does one whose range encloses the scene: a near surface hides a far one, and a flat surface facing the camera no longer vanishes (#144)
+* `Option "pathtracer" "string denoise" ["atrous"]` keeps a surface's colour at its silhouette, where it left a grey rim against an empty background
+* The tracers hold one copy of each texture, not one per core: a render with one 2048 × 2048 texture peaks at 110 MB on 16 cores, down from 1.7 GB
+* `GMANColor` and `GMANAlpha` build from three `double`s or three `int`s, which did not compile
+* `gmanface.h`, `gmansurface.h` and `gmanobject.h` drop `intersects`, which never found a hit, and `gmansurface.h` drops `getUnsentFlux`, which always threw
+
 1.8.1 (2026-12-19)
 
 **Incremental.** The ray tracer and z-buffer drop highlights from lights behind a surface, and each display mode writes its own channels.

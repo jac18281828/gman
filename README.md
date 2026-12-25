@@ -180,6 +180,8 @@ must be above 0, because rays between panes would otherwise go on without end.
 
 ```
 Option "raytracer" "integer lightsamples" [32]
+Option "raytracer" "integer gathersamples" [16]
+Option "raytracer" "float cutoff" [0.0005]
 WorldBegin
 LightSource "ambientlight" 1 "intensity" [0.2]
 AttributeBegin
@@ -202,7 +204,9 @@ AttributeEnd
   both tracers.
 - **Imager.** `background`, which fills each pixel's uncovered part.
 - **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
-  or `Option "render" "string indirect" ["radiosity"]` in the RIB.
+  or `Option "render" "string indirect" ["radiosity"]` in the RIB. The radiosity pass gathers no
+  light from area lights, so a scene lit by them alone gets no bounce light from it; render that
+  scene with the path tracer.
 - **Denoising.** `Option "pathtracer" "string denoise" ["atrous"]` smooths a path-traced image with
   an edge-avoiding filter.
 - **Antialiasing.** `PixelSamples` through a box, triangle, Gaussian, Catmull-Rom or sinc filter.
