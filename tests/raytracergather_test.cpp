@@ -124,11 +124,12 @@ private:
   GMANVector direction;
 };
 
-// The light of the illuminance loop. definesBSDF() is false.
+// A quarter of the light of the illuminance loop, which the default Lambert lobe of Cs does not reflect.
+// definesBSDF() is false.
 class LoopShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
-    return se.Os * se.diffuse(se.faceforward(se.N, se.I, se.Ng));
+    return se.Os * se.diffuse(se.faceforward(se.N, se.I, se.Ng)) * real(0.25);
   }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
