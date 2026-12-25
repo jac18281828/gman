@@ -38,6 +38,9 @@ names tool *. Outcome skip means the rig does not run it. Text after # is a
 comment. The rig refuses a line whose scene does not exist, an unknown renderer,
 tool or outcome, and two lines that match one run.
 
+A scene that gman refuses under every renderer runs under the zbuffer alone;
+the other renderers neither run it nor list it as skipped.
+
 groups.txt holds one group per line, its scenes in order.
 
 Exit status: 0 when every run passes, 1 when a run fails, 2 on a usage or
@@ -82,6 +85,7 @@ RENDERER_ARGUMENTS = {
     "pathtracer": ("-r", "gmanpathtracer"),
     "radiosity": ("-r", "gmanraytracer", "--radiosity"),
 }
+REFUSAL_RENDERER = "zbuffer"
 OUTCOMES = ("1", "skip")
 ANY = "*"
 
@@ -258,8 +262,12 @@ def plan_runs(scenes, groups, manifest, renderer, tool, patterns):
             continue
         expected = 1 if any(outcome(scene) == "1" for scene in live) else 0
         runs.append(Run(len(runs), name, live, expected, True))
+
+    def refused_by_all(scene):
+        return all(manifest.get((scene, each, tool)) == "1" for each in RENDERER_ARGUMENTS)
+
     for scene in scenes:
-        if not wanted(scene):
+        if not wanted(scene) or (renderer != REFUSAL_RENDERER and refused_by_all(scene)):
             continue
         if outcome(scene) == "skip":
             skipped.append(scene)

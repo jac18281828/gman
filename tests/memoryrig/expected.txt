@@ -2,7 +2,8 @@
 # <scene> <renderer|*> <asan|valgrind|*> <1|skip>
 # 1: gman refuses the scene and exits 1. skip: the rig does not run it. A skip ends with its reason and time.
 
-# Refused under every renderer; the comment names the first RenderMan error.
+# Refusals: refused under every renderer, so the rig runs each under the z-buffer alone. The comment names the first
+# RenderMan error.
 archive/selfinclude.rib                             * * 1  # RIE_LIMIT
 bitdepth_refuse_pnm_negative.rib                    * * 1  # RIE_RANGE
 colorcount_1.rib                                    * * 1  # RIE_UNIMPLEMENT
