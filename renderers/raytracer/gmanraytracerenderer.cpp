@@ -639,8 +639,8 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
 
 namespace {
 
-// Loads the pass that options names and prepares it over world, or returns an
-// empty pointer when no Option names one. The caller's BVH must
+// Loads the indirect pass that options holds and prepares it over world, or
+// returns an empty pointer when options holds none. The caller's BVH must
 // already be built into occluder: prepare() may query transmission
 // through it.
 gman::Owned<gman::IndirectPass, gman::Unload<gman::IndirectPass>>

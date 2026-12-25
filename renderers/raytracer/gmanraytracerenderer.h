@@ -61,14 +61,14 @@
 
 namespace gman {
 
-// The draws on each area emitter at a shading point when no Option names a count.
+// The default of lightsamples for an area light: the draws on each at a shading point.
 inline constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 
-// The directions of each gather when no Option names a count.
+// The default of gathersamples: the directions of each gather.
 inline constexpr std::uint32_t kDefaultGatherSamples = 16;
 
-// The share of a pixel below which, in every channel, a ray through glass or
-// off a mirror is not traced, when no Option names one.
+// The default of cutoff: the share of a pixel below which, in every channel, a
+// ray through glass or off a mirror is not traced.
 inline constexpr Real kDefaultWeightCutoff = 0.005f;
 
 // The counts per shading point that the options of the ray tracer set: area,
@@ -390,7 +390,7 @@ private:
   GMANColor background;
   int depth;
 
-  // Null when no Option named a pass, in which case every hit this tracer
+  // Null when the scene sets no indirect pass, in which case every hit this tracer
   // shades passes null indirect light to gman::shade. Carried into every
   // child GMANRayTracer trace() builds, so a reflected or refracted hit
   // gets indirect light too.
@@ -455,7 +455,7 @@ private:
   // Traces, shades and stores one sample: the per-sample body of render().
   // background is the seed colour of the sample buffer (the corner pixel of
   // frameBuffer), the colour that remains after the transmission of every
-  // layer composites over. indirectPass is null when no Option names one.
+  // layer composites over. indirectPass is null when the scene sets none.
   // shadingOccluder is the occluder every shadow ray of the sample goes
   // through. The sample writes only its slot of sampleBuffer, so rows shaded
   // on different workers have no state in common. areaSample holds the draws of
