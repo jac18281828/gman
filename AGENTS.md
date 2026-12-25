@@ -180,7 +180,7 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
   one runtime switch, such as an environment variable read once, and build it with
   `cmake --build build --parallel -- -k`, which reports every compile error. Run
   the tests with the switch off, where all pass, then once for each break. A
-  `constexpr` break takes a build of its own. Never commit the switch.
+  `constexpr` break takes a build of its own.
 - Hermetic: no network, no files outside the tree.
 - gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak
   checker and valgrind detect leaks, so no test balances allocations against
