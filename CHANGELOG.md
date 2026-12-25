@@ -2,6 +2,23 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.9.1 (2026-12-25)
+
+**Incremental.** Glass, mirrors and glossy surfaces render with far fewer stray bright specks, area lamps light a radiosity render and the z-buffer draws glass and mirrors.
+
+**New**
+
+* `gman --radiosity` bounces the light of area lamps, as it does the light of point, spot and distant lights, and warns when no direct light reaches a diffuse surface; set a lamp a little below a near-white ceiling, since one flush with it reads too bright
+* `samples/vase.rib` shows metal, clear coats and spilled water in one file, and `samples/vasewater.rib` is gone
+
+**Fixed**
+
+* The path tracer renders a glossy surface lit through glass without the white specks that its light samples made; a scene under area or dome lights takes up to 14% longer, and one of many partly transparent surfaces about 40% longer (#180)
+* The path tracer keeps the light of a long path through clear glass at its true value, so glass and mirrors show far fewer bright specks; a closed white scene takes longer (#180)
+* The coat of `plastic`, `paintedplastic` and `translucent` takes its Fresnel reflectance at the half vector of the view and light directions, so under the tracers a dark surface shows no bright outline at grazing views (#180)
+* The ray tracer gathers a `translucent` sheet's glow over 16 directions by default in place of 4, so cloth shows far fewer specks and a picture full of it takes about 25% longer; `Option "raytracer" "integer gathersamples" [4]` gives the former render (#180)
+* The z-buffer shows what stands behind `glass`, with a highlight, and draws `mirror` as polished metal, where it drew both solid black (#178)
+
 1.9.0 (2026-12-25)
 
 **Breaking.** Rebuild every plugin and program that links gman, port shaders to `gman::BSDFBuilder` and expect ray-traced scenes to look different: the ray tracer lights a surface through the same material model as the path tracer, keeps stacked glass clear, turns a light behind cloth into a soft glow and renders glass and mirrors under area lights faster.
