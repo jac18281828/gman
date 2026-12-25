@@ -186,9 +186,9 @@
  * sampling stage.
  *
  * A plastic, paintedplastic or translucent surface scatters through a coat
- * (gman::BSDF::addCoat): a GGX reflection weighted by the dielectric Fresnel
- * reflectance F of the surface's "float eta", which scales the lobes beneath
- * it by 1 - tint * F. At eta 1.5, F is 0.04 facing the viewer and 1 at
+ * (gman::BSDFBuilder::addCoat): a GGX reflection weighted by the dielectric
+ * Fresnel reflectance F of the surface's "float eta", which scales the lobes
+ * beneath it by 1 - tint * F. At eta 1.5, F is 0.04 facing the viewer and 1 at
  * grazing incidence. Option "pathtracer" "integer fresnel" is removed. One
  * warning that names the option is logged when a scene sets it, and the scene
  * renders as if the option were absent.

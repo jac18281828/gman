@@ -19,8 +19,8 @@
  */
 
 /*
- * A closure's base normal and the BSDFView toward one wo. The constructor and
- * BSDFBuilder::build() set the base normal to the shading normal,
+ * A closure's base normal and the BSDFView toward one wo.
+ * BSDFBuilder::build() sets the base normal to the shading normal,
  * withBaseNormal stores its argument bit for bit and leaves its source
  * unchanged, and gman::bsdf stamps the hit's N on the closure of a null
  * shader and of a shader that builds at another normal.
@@ -142,9 +142,6 @@ gman::BSDF layeredClosure(GMANVector const& normal) {
 
 void checkBaseNormalOfABuiltClosure() {
   for (auto const& normal : kNormals) {
-    const auto byConstructor = gman::BSDF(normal);
-    check(vectorExactly(byConstructor.baseNormal(), byConstructor.shadingNormal()),
-          "a closure from the constructor has its base normal equal to its shading normal exactly");
     const auto byBuilder = layeredClosure(normal);
     check(vectorExactly(byBuilder.baseNormal(), byBuilder.shadingNormal()),
           "a closure from BSDFBuilder::build() has its base normal equal to its shading normal exactly");

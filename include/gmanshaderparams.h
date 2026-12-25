@@ -89,21 +89,17 @@ inline gman::Real alphaFromRoughness(gman::Real roughness) {
 }
 
 // plastic's and paintedplastic's lobes: a Lambert lobe of d under a coat of
-// tint s (gman::BSDF::addCoat) at roughness's alpha and the index eta. d and s
-// are each already clamped to [0, 1]. The coat scales the Lambert lobe by
+// tint s (gman::BSDFBuilder::addCoat) at roughness's alpha and the index eta. d
+// and s are each already clamped to [0, 1]. The coat scales the Lambert lobe by
 // 1 - s * F per channel, so the two reflect at most the light that arrives.
-inline void addPlasticLobes(gman::BSDF& bsdf, GMANColor const& d, GMANColor const& s, gman::Real roughness,
-                            gman::Real eta) {
-  bsdf.addLambert(d);
-  bsdf.addCoat(s, alphaFromRoughness(roughness), eta);
-}
-
-// The same lobes added to a BSDFBuilder: a Lambert lobe of d, then a coat of
-// tint s (gman::BSDFBuilder::addCoat) at roughness's alpha and the index eta.
 inline void addPlasticLobes(gman::BSDFBuilder& builder, GMANColor const& d, GMANColor const& s, gman::Real roughness,
                             gman::Real eta) {
   builder.addLambert(d);
   builder.addCoat(s, alphaFromRoughness(roughness), eta);
 }
+
+// Add the lobes to a gman::BSDFBuilder.
+void addPlasticLobes(gman::BSDF& bsdf, GMANColor const& d, GMANColor const& s, gman::Real roughness,
+                     gman::Real eta) = delete;
 
 } // namespace gmanshader

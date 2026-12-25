@@ -1498,10 +1498,11 @@ warning names the option, and the image equals `plasticcoat_default.rib`'s byte 
 A coat card: the exposure standards of `samples/greycard/` applied to the Fresnel coat. A plastic sphere of `Kd` 0, `Ks`
 1, `Ka` 0, `roughness` 0 and `"float eta"` 1.5 sits in a dome light of intensity 1, path traced with 2 x 2 samples per
 pixel at 256 paths per sample, through a box pixel filter. A `Kd` of 0 makes the Lambert weight 0, and a `Ks` of 1 with
-the default `specularcolor` sets the coat tint to 1. A `roughness` of 0 maps to GGX alpha 0, which `gman::BSDF::addCoat`
-raises to its smallest, 0.01. With no base lobe, a pixel returns F(θ) times the dome light L, θ being the angle between
-the sphere's normal and the direction to the camera at that pixel, and F the exact unpolarized dielectric Fresnel
-reflectance from index 1 into eta (Snell's law and the full s and p equations, not Schlick's approximation):
+the default `specularcolor` sets the coat tint to 1. A `roughness` of 0 maps to GGX alpha 0, which
+`gman::BSDFBuilder::addCoat` raises to its smallest, 0.01. With no base lobe, a pixel returns F(θ) times the dome
+light L, θ being the angle between the sphere's normal and the direction to the camera at that pixel, and F the exact
+unpolarized dielectric Fresnel reflectance from index 1 into eta (Snell's law and the full s and p equations, not
+Schlick's approximation):
 
 ```
 cos θt = sqrt(1 - sin²θ / eta²)

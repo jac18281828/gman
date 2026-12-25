@@ -4653,10 +4653,10 @@ add_test(NAME bsdfcoat COMMAND gman_bsdfcoat)
 set_tests_properties(bsdfcoat PROPERTIES
   LABELS unit)
 
-# gman::BSDFBuilder against BSDF's adders: build() returns the adder-built closure, lobe for lobe
-# and shading normal for shading normal, over in-range arguments and every clamped one; an adder
-# past kMaxLobes throws RIE_LIMIT and leaves the builder as it was; and a reused builder leaves the
-# closure it built unchanged. See tests/bsdfbuilder_test.cpp.
+# gman::BSDFBuilder against the contract gmanbsdf.h states: build() holds one lobe per adder call,
+# over in-range arguments and every clamped one, at the normalized shading normal; an adder past
+# kMaxLobes throws RIE_LIMIT and leaves the builder as it was; a reused builder leaves the closure
+# it built unchanged; and gman::BSDF takes no lobe of its own. See tests/bsdfbuilder_test.cpp.
 add_executable(gman_bsdfbuilder bsdfbuilder_test.cpp)
 target_link_libraries(gman_bsdfbuilder PRIVATE gman)
 
@@ -4664,17 +4664,16 @@ add_test(NAME bsdfbuilder COMMAND gman_bsdfbuilder)
 set_tests_properties(bsdfbuilder PROPERTIES
   LABELS unit)
 
-# gman::BSDF's base normal and gman::BSDFView: the constructor and BSDFBuilder::build() set the
-# base normal to the shading normal, withBaseNormal stores its argument bit for bit and leaves its
-# source unchanged, and gman::bsdf stamps the hit's N on a null shader's closure and on a
-# shader's. A view's eval and sample weight are those of the closure restamped with its own shading
-# normal times bumpShadowing, and its pdf, wi, isDelta, lobeIndex and failures are that closure's;
-# its eval is a closed-form f times |n_s . wi| where no base normal is stamped; its weight groups
-# (f * bumpShadowing) * (|n_s . wi| / pdf) as the path tracer groups it, delta draws included; and
-# its etaScale is eta^2 entering, 1 / eta^2 leaving and 1 otherwise, judged against the base
-# normal. A BSDF with no dielectric draws bit for bit as one of the same lobes and base normal
-# built on the opposite shading normal. A non-delta draw stands only on its lobe's side of the
-# shading normal. See tests/bsdfview_test.cpp.
+# gman::BSDF's base normal and gman::BSDFView: BSDFBuilder::build() sets the base normal to the
+# shading normal, withBaseNormal stores its argument bit for bit and leaves its source unchanged,
+# and gman::bsdf stamps the hit's N on a null shader's closure and on a shader's. A view's eval and
+# sample weight are those of the closure restamped with its own shading normal times bumpShadowing,
+# and its pdf, wi, isDelta, lobeIndex and failures are that closure's; its eval is a closed-form f
+# times |n_s . wi| where no base normal is stamped; its weight groups (f * bumpShadowing) * (|n_s .
+# wi| / pdf) as the path tracer groups it, delta draws included; and its etaScale is eta^2 entering,
+# 1 / eta^2 leaving and 1 otherwise, judged against the base normal. A BSDF with no dielectric draws
+# bit for bit as one of the same lobes and base normal built on the opposite shading normal. A
+# non-delta draw stands only on its lobe's side of the shading normal. See tests/bsdfview_test.cpp.
 add_executable(gman_bsdfview bsdfview_test.cpp)
 target_link_libraries(gman_bsdfview PRIVATE gman)
 

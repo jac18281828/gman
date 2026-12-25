@@ -40,8 +40,8 @@
  * A shader builds a BSDF through BSDFBuilder::build(), and an integrator
  * scatters with it through BSDF::toward(wo), which freezes it toward one wo
  * as a BSDFView. BSDF's public members, past its two constants, fall under
- * three uses: build, summarize and inspect; the view that toward() returns
- * scatters. Lobe lists the fields each lobe kind reads.
+ * two uses: summarize and inspect; the view that toward() returns scatters.
+ * Lobe lists the fields each lobe kind reads.
  *
  * Directions wo and wi are unit vectors pointing away from the surface, in
  * the space of the normal the BSDF was built with (camera space for a
@@ -83,8 +83,8 @@ enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission, coa
 //   diffuseTransmission  weight, its transmittance
 //   coat                 weight, its tint; alpha, its width; eta, the index of
 //                        the interface it sits on
-// The adders store 0 in alpha and eta, and black in transmitWeight, for each
-// kind that does not read them.
+// BSDFBuilder's adders store 0 in alpha and eta, and black in transmitWeight,
+// for each kind that does not read them.
 struct GMAN_EXPORT Lobe {
   LobeKind kind;
   GMANColor weight;
@@ -246,94 +246,38 @@ private:
   LobeSelection selection;
 };
 
-// The lobes at one hit and the normals they are measured against. toward()
-// freezes them toward one wo as a BSDFView, which scatters. The constructor
-// and adders below build one in place, as BSDFBuilder does.
+// The lobes at one hit and the normals they are measured against, built by
+// BSDFBuilder. toward() freezes them toward one wo as a BSDFView, which
+// scatters.
 class GMAN_EXPORT BSDF {
 public:
   static constexpr std::size_t kMaxLobes = gman::kMaxLobes;
   // Below this, GGX is a mirror in effect, the perfect-specular lobe's
-  // territory; addGGX raises a lower alpha to it.
+  // territory; BSDFBuilder::addGGX raises a lower alpha to it.
   static constexpr Real kMinGGXAlpha = 0.01f;
 
-  // Build: the constructor, then one adder per lobe, at most kMaxLobes of
-  // them.
-
-  // Normalizes shadingNormal; every lobe measures its angles against it.
-  explicit BSDF(GMANVector const& shadingNormal);
-
-  // A two-sided Lambert lobe: reflectance / pi wherever wo and wi lie
-  // strictly on one side of the normal. Each channel of reflectance clamps
-  // to [0, 1], a NaN channel to 0, so the lobe creates no energy. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF unchanged.
-  void addLambert(GMANColor const& reflectance);
-
-  // A diffuse transmission lobe: f = transmittance / pi wherever wo and wi
-  // lie strictly on opposite sides of the normal, 0 elsewhere, sampled by
-  // cosine on the side opposite wo. Each channel of transmittance clamps to
-  // [0, 1], a NaN channel to 0, as addLambert's reflectance does. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and the BSDF is unchanged.
-  void addDiffuseTransmission(GMANColor const& transmittance);
-
-  // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
-  // visible normals. reflectance clamps as addLambert's does. alpha bounds
-  // to [kMinGGXAlpha, 1], a NaN mapped to kMinGGXAlpha. Past kMaxLobes,
-  // throws GMANError(RIE_LIMIT) and leaves the BSDF unchanged.
-  void addGGX(GMANColor const& reflectance, Real alpha);
-
-  // A two-sided perfect mirror reflection, wi = 2(wo . n)n - wo, no
-  // Fresnel factor. reflectance clamps as addLambert's does. Past
-  // kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF
-  // unchanged.
-  void addMirror(GMANColor const& reflectance);
-
-  // A glossy coat over every lobe added before it: a two-sided GGX
-  // reflection of width alpha weighted by F, the unpolarized Fresnel
-  // reflectance of an interface from index 1 into eta at |wo . n|, n the
-  // shadingNormal. f is tint * F * g, g being the f of a GGX lobe of weight 1
-  // at the same wo, wi and alpha. At eta 1.5, F is 0.04 facing the surface and
-  // 1 at grazing incidence. The coat reflects at most tint * F of the light
-  // and lets the rest through to the lobes added before it, so it scales
-  // their f by 1 - tint * F per channel in a view's eval and in every draw its
-  // sample reports, a delta draw's included. Lobes added after the coat are not
-  // scaled. A BSDF whose lobes beneath the coat reflect and transmit at
-  // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
-  // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
-  // as addGGX's and eta as addDielectric's. Past kMaxLobes, throws
-  // GMANError(RIE_LIMIT) and the BSDF is unchanged.
-  void addCoat(GMANColor const& tint, Real alpha, Real eta);
-
-  // A smooth dielectric interface: the BSDF's normal faces the side of
-  // index 1, eta the relative index of the side behind it. Reflects with
-  // Fresnel probability F and transmits with 1 - F, both delta branches.
-  // reflectWeight scales the reflection branch, a draw's coefficient
-  // reflectWeight * F, and transmitWeight the transmission branch, a draw's
-  // coefficient transmitWeight * (1 - F) * (eta_o / eta_i)^2, eta_o the
-  // index on wo's side and eta_i the index on wi's side, so f * |cos(theta_i)|
-  // can exceed transmitWeight: leaving a glass interface of index 1.5 at
-  // transmitWeight 1, it reaches 2.16. Each weight clamps as addLambert's
-  // reflectance does; eta clamps to [0.01, 100], a NaN, zero or negative eta
-  // stored as 1, an index-matched interface that transmits straight through.
-  // Past kMaxLobes, throws GMANError(RIE_LIMIT) and leaves the BSDF
-  // unchanged.
-  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
-
-  // addDielectric(weight, weight, eta): one weight for both branches.
-  void addDielectric(GMANColor const& weight, Real eta);
+  // Build through BSDFBuilder.
+  explicit BSDF(GMANVector const& shadingNormal) = delete;
+  void addLambert(GMANColor const& reflectance) = delete;
+  void addDiffuseTransmission(GMANColor const& transmittance) = delete;
+  void addGGX(GMANColor const& reflectance, Real alpha) = delete;
+  void addMirror(GMANColor const& reflectance) = delete;
+  void addCoat(GMANColor const& tint, Real alpha, Real eta) = delete;
+  void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) = delete;
+  void addDielectric(GMANColor const& weight, Real eta) = delete;
 
   // Inspect the normals.
 
-  // The normal every lobe measures its angles against, the constructor's
-  // argument normalized. An integrator weights a sample by |wi . n| of this
-  // normal, not of the geometry's.
+  // The normal every lobe measures its angles against, the argument of
+  // BSDFBuilder's constructor normalized. An integrator weights a sample by
+  // |wi . n| of this normal, not of the geometry's.
   GMANVector const& shadingNormal() const { return normal; }
 
   // The surface's own normal at the hit, which a bent shadingNormal() is
   // judged against: gman::bumpShadowing's terminator factor and the side a
-  // transmission leaves on measure it. The constructor and
-  // BSDFBuilder::build() set it to shadingNormal(), so a BSDF built by
-  // hand has a terminator factor of exactly 1; gman::bsdf sets it to the hit's
-  // normal, as given.
+  // transmission leaves on measure it. BSDFBuilder::build() sets it to
+  // shadingNormal(), so a built BSDF has a terminator factor of exactly 1;
+  // gman::bsdf sets it to the hit's normal, as given.
   GMANVector const& baseNormal() const { return base; }
 
   // Summarize with answers that need no sampling: the diffuse reflectance a
@@ -367,7 +311,7 @@ public:
   // shadowTransmittance and D this query.
   GMANColor tauD() const;
 
-  // Inspect the lobes, in the order the adders added them.
+  // Inspect the lobes, in the order BSDFBuilder's adders added them.
 
   std::size_t lobeCount() const;
   // index < lobeCount() is a precondition, checked by assert.
@@ -395,24 +339,64 @@ private:
 };
 
 // Builds a BSDF: the constructor takes the shading normal, each adder
-// stores one lobe and build() returns the result. The adders clamp their
-// arguments, and refuse a lobe past BSDF::kMaxLobes, exactly as BSDF's own
-// adders do. build() is const, so a builder can be reused: a BSDF already
-// built never changes, whatever the builder adds afterward.
+// stores one lobe and build() returns the result. A BSDF holds at most
+// BSDF::kMaxLobes lobes: past that, an adder throws GMANError(RIE_LIMIT) and
+// leaves the builder unchanged. build() is const, so a builder can be reused: a
+// BSDF already built never changes, whatever the builder adds afterward.
 class GMAN_EXPORT BSDFBuilder {
 public:
   // Normalizes shadingNormal; every lobe measures its angles against it.
   explicit BSDFBuilder(GMANVector const& shadingNormal);
 
-  // Each adder answers as the BSDF adder of its name: the same lobe, the same
-  // clamps and, past BSDF::kMaxLobes, GMANError(RIE_LIMIT) with the builder
-  // unchanged.
+  // A two-sided Lambert lobe: reflectance / pi wherever wo and wi lie
+  // strictly on one side of the normal. Each channel of reflectance clamps
+  // to [0, 1], a NaN channel to 0, so the lobe creates no energy.
   void addLambert(GMANColor const& reflectance);
+
+  // A diffuse transmission lobe: f = transmittance / pi wherever wo and wi
+  // lie strictly on opposite sides of the normal, 0 elsewhere, sampled by
+  // cosine on the side opposite wo. Each channel of transmittance clamps to
+  // [0, 1], a NaN channel to 0, as addLambert's reflectance does.
   void addDiffuseTransmission(GMANColor const& transmittance);
+
+  // A two-sided, height-correlated Smith GGX reflection lobe, sampled by
+  // visible normals. reflectance clamps as addLambert's does. alpha bounds
+  // to [BSDF::kMinGGXAlpha, 1], a NaN mapped to BSDF::kMinGGXAlpha.
   void addGGX(GMANColor const& reflectance, Real alpha);
+
+  // A two-sided perfect mirror reflection, wi = 2(wo . n)n - wo, no
+  // Fresnel factor. reflectance clamps as addLambert's does.
   void addMirror(GMANColor const& reflectance);
+
+  // A glossy coat over every lobe added before it: a two-sided GGX
+  // reflection of width alpha weighted by F, the unpolarized Fresnel
+  // reflectance of an interface from index 1 into eta at |wo . n|, n the
+  // shadingNormal. f is tint * F * g, g being the f of a GGX lobe of weight 1
+  // at the same wo, wi and alpha. At eta 1.5, F is 0.04 facing the surface and
+  // 1 at grazing incidence. The coat reflects at most tint * F of the light
+  // and lets the rest through to the lobes added before it, so it scales
+  // their f by 1 - tint * F per channel in a view's eval and in every draw its
+  // sample reports, a delta draw's included. Lobes added after the coat are not
+  // scaled. A BSDF whose lobes beneath the coat reflect and transmit at
+  // most 1 therefore returns at most 1. A coat does not enter rhoD, tauD or
+  // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
+  // as addGGX's and eta as addDielectric's.
   void addCoat(GMANColor const& tint, Real alpha, Real eta);
+
+  // A smooth dielectric interface: the BSDF's normal faces the side of
+  // index 1, eta the relative index of the side behind it. Reflects with
+  // Fresnel probability F and transmits with 1 - F, both delta branches.
+  // reflectWeight scales the reflection branch, a draw's coefficient
+  // reflectWeight * F, and transmitWeight the transmission branch, a draw's
+  // coefficient transmitWeight * (1 - F) * (eta_o / eta_i)^2, eta_o the
+  // index on wo's side and eta_i the index on wi's side, so f * |cos(theta_i)|
+  // can exceed transmitWeight: leaving a glass interface of index 1.5 at
+  // transmitWeight 1, it reaches 2.16. Each weight clamps as addLambert's
+  // reflectance does; eta clamps to [0.01, 100], a NaN, zero or negative eta
+  // stored as 1, an index-matched interface that transmits straight through.
   void addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta);
+
+  // addDielectric(weight, weight, eta): one weight for both branches.
   void addDielectric(GMANColor const& weight, Real eta);
 
   // The BSDF of the lobes added so far, in the order added.

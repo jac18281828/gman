@@ -705,36 +705,8 @@ std::pair<std::size_t, Real> LobeSelection::pick(Real u1) const {
   return {chosen, std::fmin(std::fmax(remapped, 0.0f), std::nextafter(1.0f, 0.0f))};
 }
 
-BSDF::BSDF(GMANVector const& shadingNormal) : normal(unitOrSelf(shadingNormal)), base(normal) {}
-
 BSDF::BSDF(GMANVector const& unitNormal, std::array<Lobe, kMaxLobes> const& built, std::size_t builtCount)
     : normal(unitNormal), base(unitNormal), lobes(built), count(builtCount) {}
-
-void BSDF::addLambert(GMANColor const& reflectance) {
-  appendLobe(lobes, count, clampedLambert(reflectance), "BSDF::addLambert");
-}
-
-void BSDF::addDiffuseTransmission(GMANColor const& transmittance) {
-  appendLobe(lobes, count, clampedDiffuseTransmission(transmittance), "BSDF::addDiffuseTransmission");
-}
-
-void BSDF::addGGX(GMANColor const& reflectance, Real alpha) {
-  appendLobe(lobes, count, clampedGGX(reflectance, alpha), "BSDF::addGGX");
-}
-
-void BSDF::addMirror(GMANColor const& reflectance) {
-  appendLobe(lobes, count, clampedMirror(reflectance), "BSDF::addMirror");
-}
-
-void BSDF::addCoat(GMANColor const& tint, Real alpha, Real eta) {
-  appendLobe(lobes, count, clampedCoat(tint, alpha, eta), "BSDF::addCoat");
-}
-
-void BSDF::addDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) {
-  appendLobe(lobes, count, clampedDielectric(reflectWeight, transmitWeight, eta), "BSDF::addDielectric");
-}
-
-void BSDF::addDielectric(GMANColor const& weight, Real eta) { addDielectric(weight, weight, eta); }
 
 BSDFBuilder::BSDFBuilder(GMANVector const& shadingNormal) : normal(unitOrSelf(shadingNormal)) {}
 
