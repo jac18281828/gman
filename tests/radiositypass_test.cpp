@@ -947,7 +947,7 @@ PairAnswer pairAnswer(std::vector<GMANLight const*> const& lights, GMANLight con
   return {readFile(logPath), pass.irradiance(hit, ray.getDirection())};
 }
 
-// ---- check 10: the pass bounces a lamp's light, and warns once when no light reaches a surface ----
+// ---- check 10: the pass bounces a lamp's light, and warns once when light misses every diffuse surface ----
 void testLampAndNoLight() {
   const auto lamp =
       GMANLight(GMAN_LIGHT_AREA, GMANColor(kLampRadiance, kLampRadiance, kLampRadiance), GMANPoint(), GMANVector());
