@@ -1449,9 +1449,8 @@ a clay wall, lit by two area lights. Four lines differ from the source:
 | `PixelSamples 2 2` | `PixelSamples 1 1` |
 | `Option "pathtracer" "integer samples" [64]` | `Option "pathtracer" "integer samples" [16]` |
 
-Area lights glow only under the path tracer, so the image is noisy path-traced light and has no golden. A run costs
-under 0.7 CPU seconds under each of the four renderer configurations on a `RelWithDebInfo` build. The copy is gman's
-work, not third-party.
+The image has no golden. A run costs under 0.7 CPU seconds under each of the four renderer configurations on a
+`RelWithDebInfo` build. The copy is gman's work, not third-party.
 
 ## vase_small.rib
 

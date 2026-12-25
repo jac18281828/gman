@@ -205,9 +205,8 @@ AttributeEnd
   both tracers, and the radiosity pass bounces its light.
 - **Imager.** `background`, which fills each pixel's uncovered part.
 - **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
-  or `Option "render" "string indirect" ["radiosity"]` in the RIB. The radiosity pass gathers no
-  light from area lights, so a scene lit by them alone gets no bounce light from it; render that
-  scene with the path tracer.
+  or `Option "render" "string indirect" ["radiosity"]` in the RIB. Light thrown by glass, mirrors
+  and metal needs the path tracer.
 - **Denoising.** `Option "pathtracer" "string denoise" ["atrous"]` smooths a path-traced image with
   an edge-avoiding filter.
 - **Antialiasing.** `PixelSamples` through a box, triangle, Gaussian, Catmull-Rom or sinc filter.
