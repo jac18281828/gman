@@ -77,10 +77,11 @@ inline bool pixelShadowed(gman::VSPerspective& viewingSys, int px, int py) {
   if (!pixelMeasured(viewingSys, px, py)) {
     return false;
   }
-  for (int dy = 0; dy <= 1; ++dy) {
-    for (int dx = 0; dx <= 1; ++dx) {
+  for (auto dy = 0; dy <= 1; ++dy) {
+    for (auto dx = 0; dx <= 1; ++dx) {
       const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-      double x, z;
+      auto x = 0.0;
+      auto z = 0.0;
       if (!intersectFloorPlane(corner, x, z) ||
           !withinRect(x, z, kShadowedXMin, kShadowedXMax, kShadowedZMin, kShadowedZMax, 0.05)) {
         return false;
@@ -133,7 +134,7 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
   floor->setAppearance(floorAppearance);
   builder.add(std::move(floor));
 
-  for (std::size_t i = 0; i < blockerVerts.size(); ++i) {
+  for (auto i = std::size_t{0}; i < blockerVerts.size(); ++i) {
     auto blocker = gman::make<GMANRayPolygon>(blockerVerts[i], GMANParameterList());
     auto appearance = blockerAppearances[i];
     appearance.lights = {&light};

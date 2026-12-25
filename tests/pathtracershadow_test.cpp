@@ -70,12 +70,13 @@ bool pixelClearSide(gman::VSPerspective& viewingSys, int px, int py) {
   if (!pixelMeasured(viewingSys, px, py)) {
     return false;
   }
-  bool allFar = true;
-  bool allNear = true;
-  for (int dy = 0; dy <= 1; ++dy) {
-    for (int dx = 0; dx <= 1; ++dx) {
-      GMANRay const corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-      double x, z;
+  auto allFar = true;
+  auto allNear = true;
+  for (auto dy = 0; dy <= 1; ++dy) {
+    for (auto dx = 0; dx <= 1; ++dx) {
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      auto x = 0.0;
+      auto z = 0.0;
       if (!intersectFloorPlane(corner, x, z)) {
         return false;
       }
@@ -96,13 +97,13 @@ void selectPixels(gman::VSPerspective& viewingSys, GMANFrameBuffer& frameBuffer,
                   bool (*select)(gman::VSPerspective&, int, int), std::vector<double> valuesByChannel[3],
                   std::size_t& selectedCount) {
   selectedCount = 0;
-  for (int py = 0; py < kRes; ++py) {
-    for (int px = 0; px < kRes; ++px) {
+  for (auto py = 0; py < kRes; ++py) {
+    for (auto px = 0; px < kRes; ++px) {
       if (!select(viewingSys, px, py)) {
         continue;
       }
       ++selectedCount;
-      GMANColor const p = frameBuffer.getPixel(px, py);
+      const auto p = frameBuffer.getPixel(px, py);
       valuesByChannel[0].push_back(p.getRed());
       valuesByChannel[1].push_back(p.getGreen());
       valuesByChannel[2].push_back(p.getBlue());
@@ -113,8 +114,8 @@ void selectPixels(gman::VSPerspective& viewingSys, GMANFrameBuffer& frameBuffer,
 void checkAgainstConstant(std::vector<double> values[3], double expected, double relativeFloor,
                           std::string const& label) {
   char const* const channelName[3] = {"red", "green", "blue"};
-  for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const stat = meanStderr(values[c]);
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(values[c]);
     std::printf("%s %s: mean %.6f, expected %.6f\n", label.c_str(), channelName[c], stat.mean, expected);
     checkNear(stat.mean, expected, stat.stderrOfMean, relativeFloor * expected,
               label + ": the " + channelName[c] + " channel's mean is within 5 sigma of " + std::to_string(expected));
@@ -124,29 +125,29 @@ void checkAgainstConstant(std::vector<double> values[3], double expected, double
 // The pane: two opposite-wound glass polygons, Os 1, rendered once; the
 // shadowed and clear-side pixel sets both come from that one render.
 void testGlassPane() {
-  gman::Appearance glassAppearance;
+  auto glassAppearance = gman::Appearance();
   glassAppearance.shader = loadShader("glass", GMANParameterList());
   glassAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
-  std::vector<gman::Appearance> const appearances = {glassAppearance, glassAppearance};
-  std::vector<std::vector<GMANPoint>> const verts = {rectAt(kBlockerY, false), rectAt(kBlockerY + 0.02f, true)};
+  const auto appearances = std::vector<gman::Appearance>{glassAppearance, glassAppearance};
+  const auto verts = std::vector<std::vector<GMANPoint>>{rectAt(kBlockerY, false), rectAt(kBlockerY + 0.02f, true)};
 
-  std::unique_ptr<GMANFrameBuffer> frameBuffer;
-  std::unique_ptr<gman::VSPerspective> viewingSys;
-  std::size_t dropped = 0;
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
   renderScene(appearances, verts, frameBuffer, viewingSys, dropped);
   check(dropped == 0, "glass pane: droppedPathCount() is 0");
 
   std::vector<double> shadowed[3];
-  std::size_t shadowedCount = 0;
+  auto shadowedCount = std::size_t{0};
   selectPixels(*viewingSys, *frameBuffer, pixelShadowed, shadowed, shadowedCount);
   check(shadowedCount >= kMinShadowedPixels, "glass pane: at least 100 shadowed pixels");
 
-  double const expected = kExpectedLit * (1.0 - kFresnelNormal) * (1.0 - kFresnelNormal);
+  const auto expected = kExpectedLit * (1.0 - kFresnelNormal) * (1.0 - kFresnelNormal);
   checkAgainstConstant(shadowed, expected, 2e-3, "glass pane, shadowed");
 
   std::vector<double> clear[3];
-  std::size_t clearCount = 0;
+  auto clearCount = std::size_t{0};
   selectPixels(*viewingSys, *frameBuffer, pixelClearSide, clear, clearCount);
   check(clearCount >= 1, "glass pane: at least one clear-side pixel measured");
   checkAgainstConstant(clear, kExpectedLit, 2e-3, "glass pane, clear side");
@@ -154,52 +155,52 @@ void testGlassPane() {
 
 // A half-opaque blocker: matte, Cs 0, Os 0.25.
 void testHalfOpaqueBlocker() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(0.25f, 0.25f, 0.25f);
 
-  std::vector<gman::Appearance> const appearances = {appearance};
-  std::vector<std::vector<GMANPoint>> const verts = {rectAt(kBlockerY, false)};
+  const auto appearances = std::vector<gman::Appearance>{appearance};
+  const auto verts = std::vector<std::vector<GMANPoint>>{rectAt(kBlockerY, false)};
 
-  std::unique_ptr<GMANFrameBuffer> frameBuffer;
-  std::unique_ptr<gman::VSPerspective> viewingSys;
-  std::size_t dropped = 0;
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
   renderScene(appearances, verts, frameBuffer, viewingSys, dropped);
   check(dropped == 0, "half-opaque blocker: droppedPathCount() is 0");
 
   std::vector<double> shadowed[3];
-  std::size_t shadowedCount = 0;
+  auto shadowedCount = std::size_t{0};
   selectPixels(*viewingSys, *frameBuffer, pixelShadowed, shadowed, shadowedCount);
   check(shadowedCount >= kMinShadowedPixels, "half-opaque blocker: at least 100 shadowed pixels");
 
-  double const expected = kExpectedLit * 0.75;
+  const auto expected = kExpectedLit * 0.75;
   checkAgainstConstant(shadowed, expected, 1e-4, "half-opaque blocker");
 }
 
 // An opaque blocker: the same at Os 1.
 void testOpaqueBlocker() {
-  gman::Appearance appearance;
+  auto appearance = gman::Appearance();
   appearance.shader = loadShader("matte", matteParams(1.0f));
   appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
-  std::vector<gman::Appearance> const appearances = {appearance};
-  std::vector<std::vector<GMANPoint>> const verts = {rectAt(kBlockerY, false)};
+  const auto appearances = std::vector<gman::Appearance>{appearance};
+  const auto verts = std::vector<std::vector<GMANPoint>>{rectAt(kBlockerY, false)};
 
-  std::unique_ptr<GMANFrameBuffer> frameBuffer;
-  std::unique_ptr<gman::VSPerspective> viewingSys;
-  std::size_t dropped = 0;
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
   renderScene(appearances, verts, frameBuffer, viewingSys, dropped);
   check(dropped == 0, "opaque blocker: droppedPathCount() is 0");
 
   std::vector<double> shadowed[3];
-  std::size_t shadowedCount = 0;
+  auto shadowedCount = std::size_t{0};
   selectPixels(*viewingSys, *frameBuffer, pixelShadowed, shadowed, shadowedCount);
   check(shadowedCount >= kMinShadowedPixels, "opaque blocker: at least 100 shadowed pixels");
 
-  for (int c = 0; c < 3; ++c) {
-    GmanMeanStderr const stat = meanStderr(shadowed[c]);
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(shadowed[c]);
     std::printf("opaque blocker channel %d: mean %.8f\n", c, stat.mean);
     check(std::fabs(stat.mean) <= 1e-6, "opaque blocker: shadowed pixels read 0 within 1e-6");
   }
@@ -234,7 +235,8 @@ bool pixelLifted(gman::VSPerspective& viewingSys, int px, int py) {
   for (auto dy = 0; dy <= 1; ++dy) {
     for (auto dx = 0; dx <= 1; ++dx) {
       const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-      double x, z;
+      auto x = 0.0;
+      auto z = 0.0;
       if (!intersectFloorPlane(corner, x, z) ||
           !withinRect(x, z, kLiftedXMin, kLiftedXMax, kLiftedZMin, kLiftedZMax, 0.0)) {
         return false;
@@ -274,7 +276,8 @@ void testLowWallClearedFromTheLiftedOrigin() {
       if (!pixelLifted(*viewingSys, px, py)) {
         continue;
       }
-      double x, z;
+      auto x = 0.0;
+      auto z = 0.0;
       const auto centre = viewingSys->cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
       if (!intersectFloorPlane(centre, x, z)) {
         continue;
