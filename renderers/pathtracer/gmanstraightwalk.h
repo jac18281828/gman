@@ -28,12 +28,10 @@
 #include <optional>
 #include <vector>
 
-#include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanemitter.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "gmanprimitive.h"
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
@@ -55,41 +53,17 @@ namespace gman {
 // in emitters, the hit on it and v and p of the crossings before it.
 using LampVisit = std::function<void(std::size_t emitter, GMANHit const& hit, ShadowWalkResult const& crossed)>;
 
-// Where the straight walk of a draw along wi from point starts: the origin
-// and terminator origin of the shadow ray from point toward wi.
-// leavesSurfacePoint is true when gman::shadowStart does not lift the origin,
-// so the walk's ray is the path's own ray and the path's next hit is the
-// walk's first.
-struct StraightWalkStart {
-  GMANPoint origin;
-  GMANPrimitive const* terminatorOrigin;
-  bool leavesSurfacePoint;
-};
-
-StraightWalkStart straightWalkStart(SurfacePoint const& point, GMANVector const& wi);
-
-// The first hit of a walk where the caller has found and shaded it: coverage
-// is gman::clampCoverage of gman::opacity at the hit and bsdf is gman::bsdf
-// there.
-struct ShadedHit {
-  GMANHit const& hit;
-  GMANRayPrimitive const& primitive;
-  GMANColor const& coverage;
-  BSDF const& bsdf;
-};
-
-// Walks from origin along the unit direction wi, visiting each lamp met. Every
-// surface, a lamp included, is crossed with the factor that
+// Walks from point along the unit direction wi, visiting each lamp met. The walk
+// starts where gman::shadowStart starts a shadow ray, offset off the surface.
+// Every surface, a lamp included, is crossed with the factor that
 // gman::blockerTransmittance gives in mode straightThrough. The first hit
-// passes free where gman::passesTerminatorExit lets it pass from
-// terminatorOrigin, which may be null. The walk ends where v is black or at the
-// surface after gman::kMaxCompositeLayers crossings, and then returns empty.
-// Otherwise it escapes and returns v and p of every crossing. first, when it
-// holds one, is the first hit, and the walk neither traces nor shades it again.
+// passes free where gman::passesTerminatorExit lets it pass from the start's
+// terminatorOrigin. The walk ends where v is black or at the surface after
+// gman::kMaxCompositeLayers crossings, and then returns empty. Otherwise it
+// escapes and returns v and p of every crossing.
 std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
-                                             GMANMatrix4 const& cameraToWorld, GMANPoint origin, GMANVector const& wi,
-                                             GMANPrimitive const* terminatorOrigin,
-                                             std::optional<ShadedHit> const& first, LampVisit const& visit);
+                                             GMANMatrix4 const& cameraToWorld, SurfacePoint const& point,
+                                             GMANVector const& wi, LampVisit const& visit);
 
 // The scattering vertex that a non-delta draw leaves: the point, primitive and
 // emitterScope from which next-event estimation chose its light there, and the
@@ -108,8 +82,7 @@ struct Departure {
 // the departure. lightWeight is the caller's buffer, sized to emitters.size();
 // its contents are overwritten.
 GMANColor straightWalkLight(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
-                            GMANMatrix4 const& cameraToWorld, Departure const& departure, GMANPoint const& origin,
-                            GMANVector const& wi, GMANPrimitive const* terminatorOrigin,
-                            std::optional<ShadedHit> const& first, std::vector<Real>& lightWeight);
+                            GMANMatrix4 const& cameraToWorld, Departure const& departure, SurfacePoint const& point,
+                            GMANVector const& wi, std::vector<Real>& lightWeight);
 
 } // namespace gman
