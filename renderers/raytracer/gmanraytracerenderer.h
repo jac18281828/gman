@@ -65,7 +65,7 @@ namespace gman {
 inline constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 
 // The directions of each gather when no Option names a count.
-inline constexpr std::uint32_t kDefaultGatherSamples = 4;
+inline constexpr std::uint32_t kDefaultGatherSamples = 16;
 
 // The share of a pixel below which, in every channel, a ray through glass or
 // off a mirror is not traced, when no Option names one.
@@ -507,7 +507,7 @@ public:
    * shadow ray of a light crosses it or ends black, through any clear coverage
    * and glass before it. An area light none of whose rays crosses it adds that
    * glow by the share of its rays that end black. Option "raytracer" "integer
-   * gathersamples" sets the number of those directions, with a default of 4. At
+   * gathersamples" sets the number of those directions, with a default of 16. At
    * 0 nothing is gathered and the shadow ray passes the sheet's light straight
    * on, as it does at any count for any other hit. A negative value or one that
    * is not an integer logs one warning and sets the default.

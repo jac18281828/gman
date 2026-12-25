@@ -32,7 +32,7 @@
  * an area light those of the draws that the receiver reflects. Light through
  * two opaque sheets in series is dropped. A gather draws patterns of its own,
  * which move no draw of an area light. Option "raytracer" "integer
- * gathersamples" sets its directions, 4 by default, apart from the draws that
+ * gathersamples" sets its directions, 16 by default, apart from the draws that
  * lightsamples sets, and at 0 the shadow ray passes the sheet's light straight
  * on.
  */
@@ -90,6 +90,7 @@ constexpr double kCardZ = -0.5;
 constexpr double kWideRadius = 3000.0;
 // Covers half the receiver's cosine-weighted hemisphere.
 constexpr double kFiniteRadius = 6.0;
+constexpr double kFifthCoverageRadius = 3.0;
 constexpr int kDrawsPerEmitter = 64;
 constexpr int kGridX = 3;
 constexpr int kGridY = 5;
@@ -102,6 +103,8 @@ constexpr double kCardRoll = 20.0 * std::numbers::pi / 180.0;
 // Camera samples enough to bring the mean of 4 directions each within kMeanTolerance of its closed form.
 constexpr int kMeanSamples = 1024;
 constexpr double kMeanTolerance = 0.01;
+constexpr double kMaxRelativeDeviation = 0.3;
+constexpr double kMaxBlackShare = 0.01;
 
 // A Lambert lobe, a diffuse transmission lobe and a mirror lobe, each grey and each added only when its weight is
 // above 0. computeCi is black and definesBSDF() true.
@@ -784,6 +787,36 @@ void checkGatherCounts() {
                     kMeanSamples, mean, expected));
 }
 
+void checkDefaultGatherNoise() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sheetOf(kFifthCoverageRadius, lit)},
+                           gman::lightSamples(GMANOptions()).gather);
+  if (!scene.hasHit()) {
+    return;
+  }
+  auto sum = 0.0;
+  auto sumOfSquares = 0.0;
+  auto black = 0;
+  for (auto gridX = 0; gridX < kMeanSamples; ++gridX) {
+    const auto Ci = scene.shadeHit(gridX).Ci;
+    const auto green = static_cast<double>(Ci.getGreen());
+    sum += green;
+    sumOfSquares += green * green;
+    if (gman::isBlack(Ci)) {
+      ++black;
+    }
+  }
+  const auto mean = sum / kMeanSamples;
+  const auto deviation = std::sqrt(std::max(sumOfSquares / kMeanSamples - mean * mean, 0.0));
+  check(deviation <= kMaxRelativeDeviation * mean,
+        std::format("the default count holds the relative standard deviation to {}: deviation {} of mean {}",
+                    kMaxRelativeDeviation, deviation, mean));
+  check(black <= kMaxBlackShare * kMeanSamples,
+        std::format("the default count gathers nothing at no more than {} of the camera samples: {} of {}",
+                    kMaxBlackShare, black, kMeanSamples));
+}
+
 void checkCountOfZeroPassesAnAreaLight() {
   const auto emitting = Emitting();
   const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
@@ -804,14 +837,14 @@ GMANOptions optionsWith(char const* name, int value) {
 
 void checkOptionCounts() {
   const auto absent = gman::lightSamples(GMANOptions());
-  check(absent.gather == 4 && GMANAreaLights().gatherSamples == 4, "the default is 4 directions a gather");
+  check(absent.gather == 16 && GMANAreaLights().gatherSamples == 16, "the default is 16 directions a gather");
   const auto draws = gman::lightSamples(optionsWith("lightsamples", 32));
-  check(draws.area == 32 && draws.gather == 4, "lightsamples does not move the gather's count");
+  check(draws.area == 32 && draws.gather == 16, "lightsamples does not move the gather's count");
   const auto directions = gman::lightSamples(optionsWith("gathersamples", 32));
   check(directions.gather == 32 && directions.area == 4 && directions.dome == absent.dome,
         "gathersamples moves neither the area draws nor the dome rays");
   check(gman::lightSamples(optionsWith("gathersamples", 0)).gather == 0, "gathersamples 0 is a count of 0");
-  check(gman::lightSamples(optionsWith("gathersamples", -1)).gather == 4, "a negative gathersamples gives 4");
+  check(gman::lightSamples(optionsWith("gathersamples", -1)).gather == 16, "a negative gathersamples gives 16");
 }
 
 void checkDiffuseTransmitterProbe() {
@@ -909,6 +942,7 @@ int main() {
   checkUnblockedEmitterGathersNothing();
   checkCrossingPastAnOpaqueBlocker();
   checkGatherCounts();
+  checkDefaultGatherNoise();
   checkCountOfZeroPassesAnAreaLight();
   checkOptionCounts();
   checkDiffuseTransmitterProbe();

@@ -44,9 +44,9 @@
  *
  * Under gmanraytracer, Option "raytracer" "integer gathersamples" also sets the
  * disc's reading: at 0 the shadow ray passes the sheet's light straight on and
- * the receiver reads the single-point credit, 102.00; at 4 it reads the closed
+ * the receiver reads the single-point credit, 102.00; at 16 it reads the closed
  * form, and renders as an absent option does. A negative count logs one warning
- * and renders as 4 does.
+ * and renders as 16 does.
  */
 
 #include <cmath>
@@ -101,7 +101,7 @@ double pointLevel() {
 }
 
 // translucentglow_disc.rib of ribDir with its gathersamples request replaced by one of count, or removed where count
-// is empty, cropped to its middle at the most samples a pixel, which settles the noise of 4 directions, written to the
+// is empty, cropped to its middle at the most samples a pixel, which settles the noise of 16 directions, written to the
 // working directory as name.rib and rendered under gmanraytracer to name.tif.
 translucenttest::Render renderDiscAt(std::string const& gman, std::string const& ribDir, std::string const& name,
                                      std::optional<int> count) {
@@ -128,7 +128,7 @@ translucenttest::Render renderDiscAt(std::string const& gman, std::string const&
 }
 
 std::size_t warningsNaming(std::string const& output) {
-  const auto needle = std::string("\"gathersamples\" must be an integer of at least 0; using 4.");
+  const auto needle = std::string("\"gathersamples\" must be an integer of at least 0; using 16.");
   auto count = std::size_t{0};
   for (auto at = output.find(needle); at != std::string::npos; at = output.find(needle, at + 1)) {
     ++count;
@@ -146,21 +146,21 @@ void checkDiscLevel(translucenttest::Render const& render, double level, std::st
 
 void checkGatherCounts(std::string const& gman, std::string const& ribDir) {
   const auto off = renderDiscAt(gman, ribDir, "translucentglow_disc_off", 0);
-  const auto four = renderDiscAt(gman, ribDir, "translucentglow_disc_four", 4);
+  const auto sixteen = renderDiscAt(gman, ribDir, "translucentglow_disc_sixteen", 16);
   const auto absent = renderDiscAt(gman, ribDir, "translucentglow_disc_absent", std::nullopt);
   const auto negative = renderDiscAt(gman, ribDir, "translucentglow_disc_negative", -1);
-  if (!off.image.ok || !four.image.ok || !absent.image.ok || !negative.image.ok) {
+  if (!off.image.ok || !sixteen.image.ok || !absent.image.ok || !negative.image.ok) {
     return;
   }
   const auto credit =
       translucenttest::kSheetKt * translucenttest::kSheetLightIntensity * translucenttest::kEightBitSteps;
   checkDiscLevel(off, credit, "the disc at gathersamples 0, the single-point credit");
-  checkDiscLevel(four, discLevel(), "the disc at gathersamples 4");
-  check(absent.image.raster == four.image.raster, "an absent gathersamples renders as 4 does");
-  check(negative.image.raster == four.image.raster, "a negative gathersamples renders as 4 does");
+  checkDiscLevel(sixteen, discLevel(), "the disc at gathersamples 16");
+  check(absent.image.raster == sixteen.image.raster, "an absent gathersamples renders as 16 does");
+  check(negative.image.raster == sixteen.image.raster, "a negative gathersamples renders as 16 does");
   check(warningsNaming(negative.run.output) == 1, "a negative gathersamples logs one warning");
-  check(warningsNaming(four.run.output) == 0 && warningsNaming(off.run.output) == 0,
-        "0 and 4 log no gathersamples warning");
+  check(warningsNaming(sixteen.run.output) == 0 && warningsNaming(off.run.output) == 0,
+        "0 and 16 log no gathersamples warning");
 }
 
 void checkReading(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
