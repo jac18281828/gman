@@ -193,13 +193,13 @@ constexpr std::size_t kPowerLawShots = 60;
 constexpr gman::WideReal kPowerLawExponent = 1.5;
 constexpr std::size_t kExponentialShots = 400;
 constexpr gman::WideReal kExponentialScale = 100;
-constexpr gman::WideReal kFitTolerance = 1e-6;
+constexpr double kFitTolerance = 1e-5;
 constexpr gman::WideReal kExponentialOverrunLimit = 3;
 
-// A power law this shallow needs more shots than a double holds, so the fit
+// A power law this shallow needs more shots than a Real holds, so the fit
 // predicts infinity; a caller's shot cap then stands for it.
 constexpr gman::WideReal kShallowExponent = 1e-3;
-constexpr gman::WideReal kShotCap = 1000;
+constexpr gman::Real kShotCap = 1000;
 
 double relativeError(double measured, double expected) { return std::fabs(measured - expected) / std::fabs(expected); }
 
@@ -707,16 +707,16 @@ void testLitFromOutside() {
 }
 
 // unshot[k] for k = 0..shots, unshot[0] being 1.
-template <class Curve> std::vector<gman::WideReal> unshotCurve(std::size_t shots, Curve curve) {
-  auto unshot = std::vector<gman::WideReal>(shots + 1, 1);
+template <class Curve> std::vector<gman::Real> unshotCurve(std::size_t shots, Curve curve) {
+  auto unshot = std::vector<gman::Real>(shots + 1, 1);
   for (auto k = std::size_t{1}; k <= shots; ++k) {
-    unshot[k] = curve(static_cast<gman::WideReal>(k));
+    unshot[k] = static_cast<gman::Real>(curve(static_cast<gman::WideReal>(k)));
   }
   return unshot;
 }
 
 void testPredictedShots() {
-  constexpr auto target = gman::WideReal{GMANRadiositySolver::kConvergence};
+  constexpr auto target = gman::Real{GMANRadiositySolver::kConvergence};
 
   const auto powerLaw = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kPowerLawExponent); });
   const auto powerLawPrediction = gman::predictedShotsToConverge(powerLaw, target);

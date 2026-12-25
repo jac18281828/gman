@@ -92,7 +92,7 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
 // with fewer than 3 fitted points or an alpha that is not positive and
 // finite. A curve whose alpha is small enough predicts infinity. The
 // caller clamps the result to its shot cap.
-std::optional<WideReal> predictedShotsToConverge(std::span<WideReal const> unshotAfter, WideReal target);
+std::optional<Real> predictedShotsToConverge(std::span<Real const> unshotAfter, Real target);
 
 } // namespace gman
 
@@ -245,16 +245,16 @@ public:
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::size_t samples = kDefaultSamples,
                               int workers = 0, bool progress = false,
-                              std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
+                              std::chrono::duration<gman::Real> heartbeat = kHeartbeat) const;
 
   // The solve with transmittance, each element's tau, one per element.
   GMANRadiositySolution solve(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                               std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
                               std::size_t samples = kDefaultSamples, int workers = 0, bool progress = false,
-                              std::chrono::duration<gman::WideReal> heartbeat = kHeartbeat) const;
+                              std::chrono::duration<gman::Real> heartbeat = kHeartbeat) const;
 
 private:
-  static constexpr std::chrono::duration<gman::WideReal> kHeartbeat{60};
+  static constexpr std::chrono::duration<gman::Real> kHeartbeat{60};
 
   // A fresh result sized for elementCount elements and nodeCount nodes,
   // every accumulator zeroed.
@@ -268,7 +268,7 @@ private:
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std::size_t samples,
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
                                   std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
-                                  std::chrono::duration<gman::WideReal> heartbeat);
+                                  std::chrono::duration<gman::Real> heartbeat);
 
   // Fires shooterSide's shot at every receiver element (the shooter itself
   // included when it shoots to itself), adding dH to each receiver side's
