@@ -62,11 +62,11 @@ int runGman(std::string const& gman, std::string const& rib, std::string const& 
 // comment on why this, not a literal nonzero-channel test, is what
 // "covered" has to mean here.
 long coveredPixelCount(GmanImage const& img) {
-  uint32_t const bg = img.at(0, 0);
-  long count = 0;
-  for (uint32_t y = 0; y < img.height; ++y) {
-    for (uint32_t x = 0; x < img.width; ++x) {
-      uint32_t const p = img.at(x, y);
+  const auto bg = img.at(0, 0);
+  auto count = 0L;
+  for (auto y = uint32_t{0}; y < img.height; ++y) {
+    for (auto x = uint32_t{0}; x < img.width; ++x) {
+      const auto p = img.at(x, y);
       if (std::abs(int(TIFFGetR(p)) - int(TIFFGetR(bg))) > 8 || std::abs(int(TIFFGetG(p)) - int(TIFFGetG(bg))) > 8 ||
           std::abs(int(TIFFGetB(p)) - int(TIFFGetB(bg))) > 8) {
         ++count;
@@ -83,8 +83,8 @@ int main(int argc, char* argv[]) {
     std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir>\n", argv[0]);
     return 2;
   }
-  std::string const gman = argv[1];
-  std::string const ribDir = argv[2];
+  const auto gman = std::string(argv[1]);
+  const auto ribDir = std::string(argv[2]);
   const auto rib = ribDir + "/r4_raytracer.rib";
 
   // Remove any output a prior run left, so a render that fails to write
@@ -107,17 +107,17 @@ int main(int argc, char* argv[]) {
   checkGoldenImage("r4_raytracer_raytraced.tif", ribDir + "/r4_raytracer_golden.tif", GOLDEN_CHANNEL_TOL,
                    GOLDEN_MAX_FRACTION, "r4_raytracer_diff.tif");
 
-  GmanImage raytraced = readGmanTIFF("r4_raytracer_raytraced.tif");
-  GmanImage zbuffer = readGmanTIFF("r4_raytracer_zbuffer.tif");
+  const auto raytraced = readGmanTIFF("r4_raytracer_raytraced.tif");
+  const auto zbuffer = readGmanTIFF("r4_raytracer_zbuffer.tif");
   check(raytraced.ok && zbuffer.ok, "both renders read back");
   check(raytraced.width == zbuffer.width && raytraced.height == zbuffer.height, "both renders share one Format");
   if (!raytraced.ok || !zbuffer.ok || raytraced.width != zbuffer.width || raytraced.height != zbuffer.height) {
     return checkSummary("R4's render loop");
   }
 
-  long const raytracedCovered = coveredPixelCount(raytraced);
-  long const zbufferCovered = coveredPixelCount(zbuffer);
-  double const ratio = zbufferCovered > 0 ? (double)raytracedCovered / (double)zbufferCovered : 0.0;
+  const auto raytracedCovered = coveredPixelCount(raytraced);
+  const auto zbufferCovered = coveredPixelCount(zbuffer);
+  const auto ratio = zbufferCovered > 0 ? (double)raytracedCovered / (double)zbufferCovered : 0.0;
   std::printf("covered pixels: ray-traced %ld, z-buffer %ld, ratio %g\n", raytracedCovered, zbufferCovered, ratio);
 
   // 2. Against the z-buffer: covered-pixel counts agree within 8% of the
@@ -130,12 +130,12 @@ int main(int argc, char* argv[]) {
   // tolerance, exceeds GOLDEN_MAX_FRACTION -- the round silhouette and
   // per-sample specular highlight differ from the 16-gon, Gouraud-shaded
   // one by far more than rendering noise.
-  long mismatched = 0;
-  long const total = (long)raytraced.width * (long)raytraced.height;
-  for (uint32_t y = 0; y < raytraced.height; ++y) {
-    for (uint32_t x = 0; x < raytraced.width; ++x) {
-      uint32_t const a = raytraced.at(x, y);
-      uint32_t const b = zbuffer.at(x, y);
+  auto mismatched = 0L;
+  const auto total = (long)raytraced.width * (long)raytraced.height;
+  for (auto y = uint32_t{0}; y < raytraced.height; ++y) {
+    for (auto x = uint32_t{0}; x < raytraced.width; ++x) {
+      const auto a = raytraced.at(x, y);
+      const auto b = zbuffer.at(x, y);
       if (std::abs(int(TIFFGetR(a)) - int(TIFFGetR(b))) > GOLDEN_CHANNEL_TOL ||
           std::abs(int(TIFFGetG(a)) - int(TIFFGetG(b))) > GOLDEN_CHANNEL_TOL ||
           std::abs(int(TIFFGetB(a)) - int(TIFFGetB(b))) > GOLDEN_CHANNEL_TOL) {
@@ -143,7 +143,7 @@ int main(int argc, char* argv[]) {
       }
     }
   }
-  double const mismatchFraction = (double)mismatched / (double)total;
+  const auto mismatchFraction = (double)mismatched / (double)total;
   std::printf("mismatch fraction vs z-buffer: %g (%ld/%ld)\n", mismatchFraction, mismatched, total);
   check(mismatchFraction > GOLDEN_MAX_FRACTION,
         "not the z-buffer: the mismatch fraction against the z-buffer's own render (" +
