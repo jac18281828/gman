@@ -26,7 +26,9 @@
  * pass. The renderer reports which worker rendered each row. A wall lit by one
  * disk emitter and shadowed by a sphere renders byte-identically from one,
  * three and eight workers, with every area-light draw a function of its camera
- * sample alone. A disk emitter whose radiance holds a NaN adds nothing to a
+ * sample alone. So does a floor, wall and mirror lit by the glow of a
+ * translucent sheet, every gather draw a function of its camera sample alone. A
+ * disk emitter whose radiance holds a NaN adds nothing to a
  * scene that a point light lights, not even on the pixels of the disk, and
  * every pixel stays finite.
  */
@@ -150,6 +152,11 @@ constexpr RtFloat kEmitterRadius = 1.0f;
 GMANPoint const kEmitterBlockerCentre(0.0f, 3.0f, 12.0f);
 constexpr RtFloat kEmitterBlockerRadius = 0.8f;
 GMANColor const kEmitterBlack(0.0f, 0.0f, 0.0f);
+// A sheet behind the camera, between the lights behind it and everything in view.
+std::array<GMANPoint, 4> const kSheet = {GMANPoint(-10.0f, -10.0f, -1.0f), GMANPoint(-10.0f, 10.0f, -1.0f),
+                                         GMANPoint(10.0f, 10.0f, -1.0f), GMANPoint(10.0f, -10.0f, -1.0f)};
+GMANPoint const kLightBehindSheet(-1.0f, 1.0f, -4.0f);
+GMANPoint const kEmitterBehindSheet(1.0f, 1.0f, -4.0f);
 GMANColor const kNaNRadiance(std::numeric_limits<RtFloat>::quiet_NaN(), kEmitterRadianceValue, kEmitterRadianceValue);
 
 GMANOptions::ScreenWindowStruct squareScreenWindow() {
@@ -293,8 +300,9 @@ struct EmitterScene : TracedScene {
   GMANLight const emitted;
   bool const pointLit;
 
-  EmitterScene(GMANColor const& radiance, bool pointLit, RtFloat pointIntensity)
-      : TracedScene(kEmitterSize, kDirectPixelSamples, kDirectFov, kDirectNear, kDirectFar, kDirectLight,
+  EmitterScene(GMANColor const& radiance, bool pointLit, RtFloat pointIntensity,
+               GMANPoint const& lightPosition = kDirectLight)
+      : TracedScene(kEmitterSize, kDirectPixelSamples, kDirectFov, kDirectNear, kDirectFar, lightPosition,
                     pointIntensity),
         emitted(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector()), pointLit(pointLit) {
     options.setNamedOption("raytracer", "lightsamples", std::vector<int>{kEmitterSamples});
@@ -348,6 +356,23 @@ std::unique_ptr<EmitterScene> viewedEmitterScene(GMANColor const& radiance, bool
   if (disk) {
     scene->addDisk(kViewedEmitterCentre, kEmitterFacesCamera, emitting);
   }
+  return scene;
+}
+
+// The direct scene's floor, wall and mirror sphere behind a sheet that hides a
+// point light and a disk emitter from them. The sheet is translucent, or opaque
+// matte, which passes no glow.
+std::unique_ptr<EmitterScene> sheetScene(bool translucent) {
+  auto scene =
+      std::make_unique<EmitterScene>(GMANColor(kEmitterRadianceValue), true, kDirectIntensity, kLightBehindSheet);
+  auto const matte = loadShader("matte", matteParams(1.0f, 1.0f));
+  auto const sheet = translucent ? loadShader("translucent", GMANParameterList()) : matte;
+  scene->addPolygon(kFloor, scene->surface(matte, kFloorColor));
+  scene->addPolygon(kWall, scene->surface(matte, kWallColor));
+  scene->addSphere(kMirrorCentre, kMirrorRadius,
+                   scene->surface(loadShader("mirror", GMANParameterList()), kMirrorColor));
+  scene->addPolygon(kSheet, scene->surface(sheet, kWallColor));
+  scene->addDisk(kEmitterBehindSheet, kEmitterFacesWall, true);
   return scene;
 }
 
@@ -497,6 +522,30 @@ void checkAreaLightWorkers() {
   }
 }
 
+// Pixels black in dark and not in lit.
+std::size_t pixelsLitFromBlack(Snapshot const& dark, Snapshot const& lit) {
+  auto count = std::size_t{0};
+  for (auto i = std::size_t{0}; i < dark.pixels.size(); ++i) {
+    auto const& was = dark.pixels[i];
+    auto const& now = lit.pixels[i];
+    if (was[0] == 0.0f && was[1] == 0.0f && was[2] == 0.0f && (now[0] > 0.0f || now[1] > 0.0f || now[2] > 0.0f)) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+void checkGatherWorkers() {
+  const auto serial = renderAt(*sheetScene(true), kEmitterSize, kSerialWorkers);
+  const auto opaque = renderAt(*sheetScene(false), kEmitterSize, kSerialWorkers);
+  check(pixelsLitFromBlack(opaque, serial) > 0, "H setup: the sheet's glow lights what an opaque sheet leaves black");
+
+  for (auto workers : {kThreeWorkers, kParallelWorkers}) {
+    const auto other = renderAt(*sheetScene(true), kEmitterSize, workers);
+    checkMatchesSerial(serial, other, workers, "sheet");
+  }
+}
+
 bool everyChannelFinite(Snapshot const& snapshot) {
   for (auto const& pixel : snapshot.pixels) {
     for (auto channel = std::size_t{0}; channel < kDepthChannel; ++channel) {
@@ -525,11 +574,12 @@ int runChecks() {
   checkDirectScene();
   checkIndirectScene();
   checkAreaLightWorkers();
+  checkGatherWorkers();
   checkNonFiniteEmitter();
 
   return checkSummary("the ray tracer's rows render through gman::parallelFor: the image and its worker ids hold at "
-                      "every worker count, area-light draws hold at every worker count and a non-finite emitter adds "
-                      "nothing");
+                      "every worker count, area-light and gather draws hold at every worker count and a non-finite "
+                      "emitter adds nothing");
 }
 
 } // namespace

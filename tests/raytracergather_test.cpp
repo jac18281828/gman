@@ -25,8 +25,10 @@
  * Only the light that arrives on the far side of a sheet the light lights is
  * gathered, at the sheet's coverage, and only for a shader that defines its
  * BSDF. A surface in front of a sheet passes the sheet's glow as it passes a
- * shadow ray. A gather draws patterns of its own, which move no draw of an
- * area light.
+ * shadow ray. Each light's gather is of that light, and an area light gathers
+ * where any of its draws crosses a sheet, past an opaque blocker too. Light
+ * through two opaque sheets in series is dropped. A gather draws patterns of
+ * its own, which move no draw of an area light.
  */
 
 #include <algorithm>
@@ -83,6 +85,7 @@ constexpr double kFiniteRadius = 6.0;
 constexpr int kDrawsPerEmitter = 64;
 constexpr int kGridX = 3;
 constexpr int kGridY = 5;
+constexpr int kCameraSamples = 16;
 
 // A Lambert lobe, a diffuse transmission lobe and a mirror lobe, each grey and each added only when its weight is
 // above 0. computeCi is black and definesBSDF() true.
@@ -183,16 +186,16 @@ public:
     check(found, "setup: the ray hits the receiver");
   }
 
-  GMANAreaLightSample sample() const { return GMANAreaLightSample(areaLights, kGridX, kGridY); }
+  GMANAreaLightSample sample(int gridX = kGridX) const { return GMANAreaLightSample(areaLights, gridX, kGridY); }
 
   gman::Shading shadeHit(GMANAreaLightSample* bound) const {
     const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, nullptr, bound);
     return tracer.shadeHit(*primitive, ray, hit);
   }
 
-  // The hit of a camera sample.
-  gman::Shading shadeHit() const {
-    auto own = sample();
+  // The hit of the camera sample in column gridX of the sample grid.
+  gman::Shading shadeHit(int gridX = kGridX) const {
+    auto own = sample(gridX);
     return shadeHit(&own);
   }
 
@@ -394,6 +397,28 @@ void checkSheetBesideTheShadowRayAddsNothing() {
   check(sameColor(with.shadeHit().Ci, alone.shadeHit().Ci), what + " adds nothing");
 }
 
+void checkTwoOpaqueSheetsInSeries() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto farther = Surface{sheetShader(), pt(0.0, 0.0, kSheetZ - 1.0), kWideRadius, lit};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit), farther});
+  if (scene.hasHit()) {
+    const auto Ci = scene.shadeHit().Ci;
+    check(gman::isBlack(Ci), "two opaque sheets in series leave black: " + describe(Ci));
+  }
+}
+
+void checkEachLampGathersItsOwnLight() {
+  const auto lamps = Lamps();
+  const auto other = GMANLight(GMAN_LIGHT_DISTANT, colour(0.5, 1.0, 2.0), GMANPoint(), vec(0.0, 0.0, 1.0));
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant, &other};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit)});
+  if (scene.hasHit()) {
+    checkColour("behind a wide sheet under two distant lights, rho * Kt * (I1 + I2)", scene.shadeHit().Ci,
+                lampTimes(kRho * kKt) + colour(0.5, 1.0, 2.0) * real(kRho * kKt));
+  }
+}
+
 void checkShaderWithoutBSDF() {
   const auto what = std::string("a shader without definesBSDF() behind a sheet");
   const auto lamps = Lamps();
@@ -449,7 +474,8 @@ void checkGathersDrawDistinctPatterns() {
 }
 
 struct Emitting {
-  GMANLight light = GMANLight(GMAN_LIGHT_AREA, colour(5.0, 5.0, 5.0), GMANPoint(), GMANVector());
+  GMANColor radiance = colour(5.0, 5.0, 5.0);
+  GMANLight light = GMANLight(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector());
 
   Surface surface(GMANPoint const& centre, double radius) const {
     // Half a turn, so that the disk emits toward +z.
@@ -458,6 +484,58 @@ struct Emitting {
     return disk;
   }
 };
+
+void checkEachEmitterGathersItsOwnLight() {
+  const auto what = std::string("a red and a green area light behind a wide sheet");
+  const auto red = Emitting{colour(5.0, 0.0, 0.0)};
+  const auto green = Emitting{colour(0.0, 5.0, 0.0)};
+  const auto scene =
+      Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}),
+             red.surface(pt(-2.0, 0.0, kSheetZ - 2.0), 1.5), green.surface(pt(2.0, 0.0, kSheetZ - 2.0), 1.5)});
+  if (scene.hasHit()) {
+    const auto Ci = scene.shadeHit().Ci;
+    check(Ci.getRed() > 0.0f && Ci.getGreen() > 0.0f, what + " light both channels: " + describe(Ci));
+  }
+}
+
+// The disk hides the whole emitter from the receiver, whose gather directions pass around it to the sheet.
+void checkAreaDrawsLookPastAnOpaqueDisk() {
+  const auto what = std::string("an opaque disk between the receiver and a sheet under an area light");
+  const auto emitting = Emitting();
+  const auto disk = Surface{std::make_shared<LobeShader>(0.5, 0.0), pt(0.0, 0.0, kCardZ), 3.5, {}};
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  const auto bare = Scene({receiverWith(lambertShader(), {}), disk, emitter});
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}), disk, emitter});
+  if (!bare.hasHit() || !scene.hasHit()) {
+    return;
+  }
+  check(gman::isBlack(bare.shadeHit().Ci), what + ": the disk hides the emitter");
+  const auto Ci = scene.shadeHit().Ci;
+  check(!gman::isBlack(Ci), what + " leaves the sheet's glow: " + describe(Ci));
+}
+
+// A sheet over one half of the emitter. Its opaque twin passes the same direct light and no glow, and some draws of
+// each camera sample cross the sheet while others pass it.
+void checkAreaLightHalfBehindASheet() {
+  const auto what = std::string("an area light half behind a sheet");
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  const auto half = [](std::shared_ptr<GMANSurfaceShader const> const& shader) {
+    return Surface{shader, pt(-kWideRadius, 0.0, kSheetZ), kWideRadius, {}};
+  };
+  const auto sheet = Scene({receiverWith(lambertShader(), {}), half(sheetShader()), emitter});
+  const auto wall = Scene({receiverWith(lambertShader(), {}), half(std::make_shared<LobeShader>(0.5, 0.0)), emitter});
+  if (!sheet.hasHit() || !wall.hasHit()) {
+    return;
+  }
+  for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
+    const auto direct = wall.shadeHit(gridX).Ci;
+    const auto Ci = sheet.shadeHit(gridX).Ci;
+    check(!gman::isBlack(direct), what + ": half the emitter lights the receiver");
+    check(Ci.getGreen() > direct.getGreen(), std::format("{}: camera sample {} adds the sheet's glow: {} against {}",
+                                                         what, gridX, describe(Ci), describe(direct)));
+  }
+}
 
 bool sameDraws(std::vector<GMANLight> const& a, std::vector<GMANLight> const& b) {
   return std::ranges::equal(a, b, [](GMANLight const& x, GMANLight const& y) {
@@ -516,6 +594,8 @@ int main() {
   checkCardBeforeTheSheet();
   checkTwoSheetsOfHalfCoverage();
   checkOpaqueBehindTheSheet();
+  checkTwoOpaqueSheetsInSeries();
+  checkEachLampGathersItsOwnLight();
   checkSheetWithoutTheLight();
   checkLitSideAddsNothing();
   checkSheetBesideTheShadowRayAddsNothing();
@@ -524,6 +604,9 @@ int main() {
   checkMirrorDrawsGatherNothing();
   checkGathersDrawDistinctPatterns();
   checkGatherMovesNoAreaDraw();
+  checkEachEmitterGathersItsOwnLight();
+  checkAreaDrawsLookPastAnOpaqueDisk();
+  checkAreaLightHalfBehindASheet();
   checkTraceLeavesTheHitItsDraws();
   return checkSummary("raytracergather: a diffuse transmitter's glow lights a BSDF-lit receiver");
 }
