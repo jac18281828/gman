@@ -175,8 +175,8 @@ area lights and dome lights (4 for an area light by default): more rays mean les
 directions that gather a translucent sheet's glow (4 by default). At 0 the render is faster, and what stands between a
 lamp and cloth throws a hard shadow on it. `cutoff` sets the smallest share of a pixel for which a ray through glass or
 off a mirror is still traced, 0.005 by default. At the default three stacked panes read 2% dark and five 6%; at 0.0005
-both read true to 0.3%, and glass takes about twice the time. The value must be above 0, because rays between panes
-would otherwise go on without end.
+both read true to 0.3%, faint reflections of bright lamps are kept too, and glass takes about twice the time. The value
+must be above 0, because rays between panes would otherwise go on without end.
 
 ```
 Option "raytracer" "integer lightsamples" [32]

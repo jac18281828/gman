@@ -57,7 +57,8 @@ public:
   // weight is the factor by which the caller multiplies the colour that comes
   // back, channel by channel, and by which a renderer may end a chain. Pass
   // the factor the shader applies: a shader of two rays that passes white for
-  // both makes up to 2^32 rays a hit.
+  // both makes up to 2^32 rays a hit. A weight is a magnitude, so pass the
+  // magnitude of a negative factor.
   //
   // No parameter has a default: a default argument on a virtual binds by
   // static type, not the override actually called.

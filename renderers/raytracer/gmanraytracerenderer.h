@@ -124,12 +124,12 @@ struct GMANAreaLights {
  * trace() of a shader shades, has drawsPerEmitter points on every emitter but
  * the one it lies on, drawn as one stratified pattern per shading point. A hit
  * whose BSDF holds only mirror and dielectric lobes takes its place in the
- * order of shading and draws none. The
- * pattern is a pure function of the absolute sample-grid coordinate of the
- * camera sample, the emitter and the place of the shading point in the order
- * of the shading of that sample, so no worker count or row order changes a
- * draw. The patterns of the sample's gathers come from a seed and a count of
- * their own, so a gather moves no draw. Only one thread works on a sample.
+ * order of shading and draws none. The pattern is a pure function of the
+ * absolute sample-grid coordinate of the camera sample, the emitter and the
+ * place of the shading point in the order of the shading of that sample, so no
+ * worker count or row order changes a draw. The patterns of the sample's
+ * gathers come from a seed and a count of their own, so a gather moves no draw.
+ * Only one thread works on a sample.
  */
 class GMANAreaLightSample {
 public:
@@ -206,11 +206,11 @@ private:
  * trace() returns background, without casting a ray or using bvh, when the
  * product is below the tracer's cutoff in every channel and when depth is past
  * kMaxTraceDepth. A tracer hands its cutoff to the tracers of the hits it
- * shades. At kMaxTraceDepth the ray goes straight on,
- * unshaded and unattenuated, through each surface whose BSDF has a
- * shadowTransmittance that is not black along it, and composites the first
- * other surface. It returns background when no other surface follows or after
- * gman::kMaxCompositeLayers such surfaces.
+ * shades. At kMaxTraceDepth the ray goes straight on, unshaded and
+ * unattenuated, through each surface whose BSDF has a shadowTransmittance that
+ * is not black along it, and composites the first other surface. It returns
+ * background when no other surface follows or after gman::kMaxCompositeLayers
+ * such surfaces.
  *
  * A public, standalone class so a unit test can
  * build one directly, against a GMANRayBVH and GMANRayOccluder that the test
