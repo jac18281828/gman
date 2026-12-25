@@ -682,8 +682,8 @@ std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMa
 
 // How a disk draws from a receiving point: nothing from on or behind its
 // plane, which its object-space normal (0, 0, -1) faces away from, the side
-// that planeSide reads against its placed centre and two points of its placed
-// rim; through its placed bounding rectangle by solid angle, with rejection,
+// that planeSide reads against its placed centre and two points on its placed
+// circle; through its placed bounding rectangle by solid angle, with rejection,
 // nearer it than kDiskNearField times the radius of a full disk of its
 // sector's area; by area beyond.
 enum class DiskStrategy { none, rectangle, area };

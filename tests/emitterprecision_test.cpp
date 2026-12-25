@@ -67,16 +67,17 @@
  *    seed, corners and receiver.
  * degenerate: a receiver at a triangle's vertex, on its edge, in its plane
  *    outside it and behind it, over a mesh of equal vertices and of collinear
- *    ones, in a disk's plane and behind it, at the centre of a tilted disk, and
- *    at a sphere's centre and on its surface, sees no solid angle: sample
- *    answers zero in every field and lightSolidAnglePdf answers 0 for a hit on
- *    the emitter whose normal points at the receiver.
+ *    ones, in a disk's plane and behind it, at the centre of a disk turned
+ *    about y, at the centre of a smaller one turned about x and then y, and at
+ *    a sphere's centre and on its surface, sees no solid angle: sample answers
+ *    zero in every field and lightSolidAnglePdf answers 0 for a hit on the
+ *    emitter whose normal points at the receiver.
  * plane sides: a tilted disk of radius 1 placed as the lamps' corners are,
  *    plain and mirrored. A receiver 0.25 and 1 in front of its centre draws,
  *    and one behind it or at it draws nothing. A receiver elsewhere in its
  *    plane, inside, on its rim and outside, draws nothing where the placement
  *    is exact; where rounding puts it on either side, it subtends nothing or at
- *    most a hemisphere.
+ *    most a hemisphere. A receiver in front of a raised disk draws.
  */
 
 #include <algorithm>
@@ -201,8 +202,8 @@ struct DiskEmitter {
   GMANLight light{GMAN_LIGHT_AREA, kRadiance, GMANPoint(), GMANVector()};
   GMANRayDisk disk;
 
-  DiskEmitter(RtFloat radius, RtFloat thetamax, GMANMatrix4 const& placement)
-      : disk(0.0f, radius, thetamax, GMANParameterList(), makeTransform(placement)) {}
+  DiskEmitter(RtFloat radius, RtFloat thetamax, GMANMatrix4 const& placement, RtFloat height = 0.0f)
+      : disk(height, radius, thetamax, GMANParameterList(), makeTransform(placement)) {}
 
   gman::Emitter emitter() const { return {&light, &disk, 1.0f}; }
 };
@@ -705,6 +706,13 @@ void testTiltedLamps() {
   }
 }
 
+void checkDiskCentre(RtFloat radius, RtMatrix const& rows, std::string const& label) {
+  const auto disk = DiskEmitter(radius, 360.0f, GMANMatrix4(rows));
+  const auto centre = GMANPoint(rows[3][0], rows[3][1], rows[3][2]);
+  const auto hit = offsetAlong(centre, GMANVector(rows[0][0], rows[0][1], rows[0][2]), 0.5f * radius);
+  checkDegenerate(disk.emitter(), centre, hit, label);
+}
+
 void testDegenerateReceivers() {
   const auto triangle = MeshEmitter({triangleLoop(1.0f)});
   const auto centroid = GMANPoint(0.0f, 0.0f, -1.0f / 3.0f);
@@ -738,10 +746,14 @@ void testDegenerateReceivers() {
   const auto c = static_cast<RtFloat>(std::cos(kTurn));
   const auto s = static_cast<RtFloat>(std::sin(kTurn));
   const RtMatrix turned = {{c, 0, -s, 0}, {0, 1, 0, 0}, {s, 0, c, 0}, {1.2f, 0.7f, 5, 1}};
-  const auto turnedDisk = DiskEmitter(0.7f, 360.0f, GMANMatrix4(turned));
-  checkDegenerate(turnedDisk.emitter(), GMANPoint(1.2f, 0.7f, 5.0f),
-                  GMANPoint(1.2f + 0.35f * c, 0.7f, 5.0f - 0.35f * s),
-                  "disk turned 80 degrees about y, receiver at its centre");
+  checkDiskCentre(0.7f, turned, "disk turned 80 degrees about y, receiver at its centre");
+
+  constexpr double kTilt = 60 * std::numbers::pi / 180;
+  const auto ct = static_cast<RtFloat>(std::cos(kTilt));
+  const auto st = static_cast<RtFloat>(std::sin(kTilt));
+  const RtMatrix twiceTurned = {
+      {ct, 0, -st, 0}, {st * st, ct, st * ct, 0}, {ct * st, -st, ct * ct, 0}, {1.2f, 0.7f, 5, 1}};
+  checkDiskCentre(0.3f, twiceTurned, "disk turned 60 degrees about x and then y, receiver at its centre");
 
   const auto sphere = SphereEmitter(1.0f, -1.0f, 1.0f, 360.0f, GMANMatrix4());
   checkDegenerate(sphere.emitter(), GMANPoint(0.0f, 0.0f, 0.0f), GMANPoint(0.0f, 0.0f, -1.0f),
@@ -784,6 +796,10 @@ void checkPlaneSides(Frame const& frame, RtFloat mirror, bool exact, std::string
 }
 
 void testPlaneSides() {
+  const auto raised = DiskEmitter(1.0f, 360.0f, GMANMatrix4(), 2.0f);
+  check(drawsFrom(raised.emitter(), GMANPoint(0.0f, 0.0f, 1.0f), GMANPoint(0.0f, 0.0f, 2.0f)),
+        "disk raised to height 2, receiver in front of it draws");
+
   auto generator = Generator(kDiskSeed);
   for (auto const& [corners, cornersName] : kCornerKinds) {
     for (auto i = std::size_t{0}; i < kPlacements; ++i) {
