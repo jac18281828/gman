@@ -11,7 +11,7 @@ Format 64 64 1
 PixelSamples 4 4
 Exposure 1 1
 Option "pathtracer" "integer samples" [64]
-Option "raytracer" "integer lightsamples" [64]
+Option "raytracer" "integer gathersamples" [64]
 Clipping 0.5 50
 Projection "perspective" "fov" [30]
 Translate 0 0 5

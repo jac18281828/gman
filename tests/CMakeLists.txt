@@ -6357,7 +6357,8 @@ if(GMAN_BUILD_RAYTRACER)
   file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")
 
   # A receiver behind a translucent sheet reads the sheet's glow integrated over the sheet, within one
-  # level of 51.00 behind the disc, 29.88 behind the bar and 61.99 behind the point light's sheet.
+  # level of 51.00 behind the disc, 29.88 behind the bar and 61.99 behind the point light's sheet. The
+  # disc reads 102.00 at gathersamples 0.
   add_test(NAME translucentglow_raytracer
     COMMAND gman_translucentglow $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")

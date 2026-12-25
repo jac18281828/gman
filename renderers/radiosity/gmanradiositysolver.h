@@ -188,8 +188,9 @@ private:
  * side. The initial unshot is rho * H_d alone: the direct pass shadows
  * through 1 - Os and evaluates no shader, and the ray tracer's direct light
  * already delivers what a diffuse sheet passes, by the gather of its glow
- * where a shader defines its BSDF and by the shadow ray elsewhere, so seeding
- * tau * H_d would add that light twice. The solve stops once total unshot
+ * where a shader defines its BSDF, unless Option "raytracer" "integer
+ * gathersamples" is 0, and by the shadow ray elsewhere, so seeding tau * H_d
+ * would add that light twice. The solve stops once total unshot
  * power falls to kConvergence of the total direct power, sum
  * max-channel(rho H_d) A_i, which in a closed enclosure bounds the
  * relative error left in H_ind; or after kMaxShotsPerSide shots per side

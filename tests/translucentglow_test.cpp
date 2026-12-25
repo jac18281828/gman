@@ -41,11 +41,21 @@
  *   Kt * I * a * b^2 * integral of du / ((a^2 + u)^(3/2) * (b^2 + u)^2) over
  *   u from 0 to infinity = 61.99; a single-point credit is
  *   Kt * I / (a + b)^2 = 42.46.
+ *
+ * Under gmanraytracer, Option "raytracer" "integer gathersamples" also sets the
+ * disc's reading: at 0 the shadow ray passes the sheet's light straight on and
+ * the receiver reads the single-point credit, 102.00; at 4 it reads the closed
+ * form, and renders as an absent option does. A negative count logs one warning
+ * and renders as 4 does.
  */
 
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <format>
+#include <fstream>
+#include <optional>
+#include <sstream>
 #include <string>
 
 #include "centremean.h"
@@ -90,6 +100,69 @@ double pointLevel() {
          translucenttest::kEightBitSteps;
 }
 
+// translucentglow_disc.rib of ribDir with its gathersamples request replaced by one of count, or removed where count
+// is empty, cropped to its middle at the most samples a pixel, which settles the noise of 4 directions, written to the
+// working directory as name.rib and rendered under gmanraytracer to name.tif.
+translucenttest::Render renderDiscAt(std::string const& gman, std::string const& ribDir, std::string const& name,
+                                     std::optional<int> count) {
+  auto in = std::ifstream(ribDir + "/translucentglow_disc.rib");
+  auto text = std::ostringstream();
+  auto replaced = false;
+  for (auto line = std::string(); std::getline(in, line);) {
+    if (line.starts_with("Display ")) {
+      text << "Display \"" << name << ".tif\" \"file\" \"rgb\"\n";
+    } else if (line.starts_with("PixelSamples ")) {
+      text << "PixelSamples 16 16\nCropWindow 0.4 0.6 0.4 0.6\n";
+    } else if (line.find("\"integer gathersamples\"") != std::string::npos) {
+      replaced = true;
+      if (count) {
+        text << "Option \"raytracer\" \"integer gathersamples\" [" << *count << "]\n";
+      }
+    } else {
+      text << line << '\n';
+    }
+  }
+  check(replaced, name + ": the fixture names gathersamples");
+  std::ofstream(name + ".rib") << text.str();
+  return translucenttest::renderFixture(gman, "gmanraytracer", ".", name);
+}
+
+std::size_t warningsNaming(std::string const& output) {
+  const auto needle = std::string("\"gathersamples\" must be an integer of at least 0; using 4.");
+  auto count = std::size_t{0};
+  for (auto at = output.find(needle); at != std::string::npos; at = output.find(needle, at + 1)) {
+    ++count;
+  }
+  return count;
+}
+
+void checkDiscLevel(translucenttest::Render const& render, double level, std::string const& what) {
+  const auto actual = translucenttest::centreMean(render.image);
+  const auto expected = translucenttest::ChannelMean{level, level, level};
+  check(translucenttest::nearTo(actual, expected),
+        std::format("{} is {}, expected {}", what, translucenttest::describe(actual),
+                    translucenttest::describe(expected)));
+}
+
+void checkGatherCounts(std::string const& gman, std::string const& ribDir) {
+  const auto off = renderDiscAt(gman, ribDir, "translucentglow_disc_off", 0);
+  const auto four = renderDiscAt(gman, ribDir, "translucentglow_disc_four", 4);
+  const auto absent = renderDiscAt(gman, ribDir, "translucentglow_disc_absent", std::nullopt);
+  const auto negative = renderDiscAt(gman, ribDir, "translucentglow_disc_negative", -1);
+  if (!off.image.ok || !four.image.ok || !absent.image.ok || !negative.image.ok) {
+    return;
+  }
+  const auto credit =
+      translucenttest::kSheetKt * translucenttest::kSheetLightIntensity * translucenttest::kEightBitSteps;
+  checkDiscLevel(off, credit, "the disc at gathersamples 0, the single-point credit");
+  checkDiscLevel(four, discLevel(), "the disc at gathersamples 4");
+  check(absent.image.raster == four.image.raster, "an absent gathersamples renders as 4 does");
+  check(negative.image.raster == four.image.raster, "a negative gathersamples renders as 4 does");
+  check(warningsNaming(negative.run.output) == 1, "a negative gathersamples logs one warning");
+  check(warningsNaming(four.run.output) == 0 && warningsNaming(off.run.output) == 0,
+        "0 and 4 log no gathersamples warning");
+}
+
 void checkReading(std::string const& gman, std::string const& rendererFlag, std::string const& ribDir,
                   std::string const& name, double level, std::string const& what) {
   const auto render = translucenttest::renderFixture(gman, rendererFlag, ribDir, name);
@@ -120,6 +193,9 @@ int main(int argc, char* argv[]) {
                "a receiver behind a sheet and an opaque bar (Kt * E * (1 - sin(theta)))");
   checkReading(gman, rendererFlag, ribDir, "translucentglow_point", pointLevel(),
                "a receiver behind a sheet lit by a near point light (Kt * I * a * b^2 * integral)");
+  if (rendererFlag == "gmanraytracer") {
+    checkGatherCounts(gman, ribDir);
+  }
 
   return checkSummary(
       ("a translucent sheet's glow reaches a receiver behind it as its closed form under " + rendererFlag).c_str());

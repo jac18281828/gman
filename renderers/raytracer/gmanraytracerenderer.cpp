@@ -47,6 +47,7 @@
 #include "gmanlog.h"
 #include "gmanmath.h"
 #include "gmanmatrix4.h"
+#include "gmannormal.h"
 #include "gmanocclude.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -78,9 +79,6 @@
 constexpr int kMaxTraceDepth = 4;
 
 namespace {
-
-// The draws per emitter and shading point when no Option names a count.
-constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 
 // Seeds every area-light draw of this renderer. Changing it changes every
 // image with an area emitter in it.
@@ -244,7 +242,7 @@ std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrim
 }
 
 gman::Sample2D GMANAreaLightSample::gatherPoint(std::uint32_t dimension, std::uint32_t index) const {
-  return gman::sample2D(kGatherSeed, gridX, gridY, index, lights.drawsPerEmitter, dimension);
+  return gman::sample2D(kGatherSeed, gridX, gridY, index, lights.gatherSamples, dimension);
 }
 
 GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
@@ -269,18 +267,29 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
   return result;
 }
 
+gman::ShadowTransmissionMode GMANRayTracer::walkMode() const {
+  return gatherOff() ? gman::ShadowTransmissionMode::straightAndDiffuse : gman::ShadowTransmissionMode::straightThrough;
+}
+
+bool GMANRayTracer::gathers(bool crossed, bool black) const {
+  if (areaSample == nullptr || gatherOff()) {
+    return false;
+  }
+  return crossed || (black && areaSample->holdsDiffuseTransmitters());
+}
+
 gman::ShadowWalkResult GMANRayTracer::walkToLight(gman::SurfacePoint const& point, gman::EmitterSample const& arriving,
                                                   bool pastOpaque) const {
   const auto start = gman::shadowStart(point, arriving.wi);
   return occluder.walk(start.origin, arriving.wi, point.Ng, arriving.distance, point.surfaceMagnitude,
-                       start.terminatorOrigin, gman::ShadowTransmissionMode::straightThrough, pastOpaque);
+                       start.terminatorOrigin, walkMode(), pastOpaque);
 }
 
 gman::ShadowWalkResult GMANRayTracer::walkToArea(gman::SurfacePoint const& point, GMANVector const& towardLight,
                                                  GMANPoint const& target, bool pastOpaque) const {
   const auto start = gman::shadowStart(point, towardLight);
   return walkToTarget(bvh, start.origin, towardLight, point.Ng, point.surfaceMagnitude, target, cameraToWorld,
-                      start.terminatorOrigin, gman::ShadowTransmissionMode::straightThrough, pastOpaque);
+                      start.terminatorOrigin, walkMode(), pastOpaque);
 }
 
 GMANColor GMANRayTracer::passedThrough(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
@@ -339,10 +348,7 @@ GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector
 GMANColor GMANRayTracer::gather(gman::BSDFView const& view, gman::SurfacePoint const& point,
                                 gman::Emitter const& light) const {
   auto sum = gman::kBlack;
-  if (areaSample == nullptr) {
-    return sum;
-  }
-  const auto count = areaSample->drawsPerEmitter();
+  const auto count = areaSample->gatherSamples();
   const auto dimension = areaSample->claimGather();
   for (auto i = std::uint32_t{0}; i < count; ++i) {
     const auto uv = areaSample->gatherPoint(dimension, i);
@@ -365,6 +371,8 @@ GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& 
       continue;
     }
     auto crossed = false;
+    auto responded = false;
+    auto reached = false;
     for (auto i = std::uint32_t{0}; i < areaSample->drawsPerEmitter(); ++i) {
       const auto draw = areaSample->drawOn(point.P, site, e, i);
       if (!draw) {
@@ -374,11 +382,13 @@ GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& 
       if (!lit) {
         continue;
       }
-      const auto shadow = walkToArea(point, lit->arriving.wi, draw->getPosition(), true);
+      const auto shadow = walkToArea(point, lit->arriving.wi, draw->getPosition(), !gatherOff());
       direct = direct + lit->response * lit->arriving.Cl * shadow.v;
       crossed = crossed || shadow.crossedDiffuseTransmitter;
+      responded = true;
+      reached = reached || !gman::isBlack(shadow.v);
     }
-    if (crossed) {
+    if (gathers(crossed, responded && !reached)) {
       direct = direct + gather(view, point, emitters[e]);
     }
   }
@@ -397,9 +407,9 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
     if (!lit) {
       continue;
     }
-    const auto shadow = walkToLight(point, lit->arriving, true);
+    const auto shadow = walkToLight(point, lit->arriving, !gatherOff());
     direct = direct + lit->response * lit->arriving.Cl * shadow.v;
-    if (shadow.crossedDiffuseTransmitter) {
+    if (gathers(shadow.crossedDiffuseTransmitter, gman::isBlack(shadow.v))) {
       direct = direct + gather(view, point, gman::Emitter{light, nullptr, gman::Real{0}});
     }
   }
@@ -591,17 +601,10 @@ loadAndPrepareIndirectPass(GMANOptions const& options, GMANWorld const& world, G
   return pass;
 }
 
-// The number of shadow rays per shading point for every light with extent:
-// the draws on each area emitter and the rays to each dome light.
-struct LightSamples {
-  std::uint32_t area = kDefaultAreaLightSamples;
-  std::uint32_t dome = gman::kDefaultDomeLightSamples;
-};
-
-// The first integer of named, when it holds one of at least 1.
-std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named) {
+// The first integer of named, when it holds one of at least least, which is not negative.
+std::optional<std::uint32_t> countOf(GMANOptions::NamedOptionValue const& named, int least) {
   auto const* const integers = std::get_if<std::vector<int>>(&named);
-  if (integers == nullptr || integers->empty() || integers->front() < 1) {
+  if (integers == nullptr || integers->empty() || integers->front() < least) {
     return std::nullopt;
   }
   return static_cast<std::uint32_t>(integers->front());
@@ -616,28 +619,63 @@ void warnOfUnsupportedOption(GMANOptions const& options) {
   warning("gmanraytracer: Option \"raytracer\" \"arealightsamples\" is no longer supported; use \"lightsamples\".");
 }
 
-// The area light and dome light counts for options. Option "raytracer" "integer
-// lightsamples", at least 1, sets both, and the area count is also the number of
-// directions of a gather. A value below 1, an empty array or another type logs
-// one warning and sets both counts to their defaults.
+// The directions of each gather for options: Option "raytracer" "integer
+// gathersamples", at least 0. A negative value, an empty array or another type
+// logs one warning and sets the default.
+std::uint32_t gatherSamplesOf(GMANOptions const& options) {
+  auto const* const named = options.getNamedOption("raytracer", "gathersamples");
+  if (named == nullptr) {
+    return gman::kDefaultGatherSamples;
+  }
+  const auto count = countOf(*named, 0);
+  if (!count) {
+    warning("gmanraytracer: Option \"raytracer\" \"gathersamples\" must be an integer of at least 0; using {}.",
+            gman::kDefaultGatherSamples);
+    return gman::kDefaultGatherSamples;
+  }
+  return *count;
+}
+
+} // namespace
+
+namespace gman {
+
+// Option "raytracer" "integer lightsamples", at least 1, sets the area and the
+// dome light counts.
 LightSamples lightSamples(GMANOptions const& options) {
   auto samples = LightSamples();
+  samples.gather = gatherSamplesOf(options);
   warnOfUnsupportedOption(options);
   auto const* const named = options.getNamedOption("raytracer", "lightsamples");
   if (named == nullptr) {
     return samples;
   }
-  const auto count = countOf(*named);
+  const auto count = countOf(*named, 1);
   if (!count) {
     warning("gmanraytracer: Option \"raytracer\" \"lightsamples\" must be an integer of at least 1; using {} for area "
             "lights and {} for the dome.",
-            kDefaultAreaLightSamples, gman::kDefaultDomeLightSamples);
+            kDefaultAreaLightSamples, kDefaultDomeLightSamples);
     return samples;
   }
   samples.area = *count;
   samples.dome = *count;
   return samples;
 }
+
+bool holdsDiffuseTransmitter(GMANWorld const& world, GMANMatrix4 const& cameraToWorld) {
+  auto point = SurfacePoint();
+  point.N = GMANNormal(0, 0, -1);
+  point.Ng = point.N;
+  point.I = GMANVector(0, 0, 1);
+  point.Cs = kWhite;
+  return std::ranges::any_of(world.ofType<GMANRayPrimitive>(), [&](GMANRayPrimitive const& primitive) {
+    return !isBlack(bsdf(primitive.getAppearance(), point, cameraToWorld).tauD());
+  });
+}
+
+} // namespace gman
+
+namespace {
 
 // world's area emitters, with drawsPerEmitter draws on each: every emitter
 // gman::emitters enumerates that has a shape. Warns once, through
@@ -677,8 +715,11 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   // Gathered once per render() call from the same world bvh was built from,
   // so the emitters name primitives the tree holds.
-  const auto samples = lightSamples(options);
-  const auto areaLights = areaLightsOf(world, samples.area);
+  const auto samples = gman::lightSamples(options);
+  auto areaLights = areaLightsOf(world, samples.area);
+  areaLights.gatherSamples = samples.gather;
+  areaLights.diffuseTransmitters =
+      samples.gather > 0 && gman::holdsDiffuseTransmitter(world, options.getCameraToWorld());
   verbose("gmanraytracer: lightsamples area {}, dome {}", samples.area, samples.dome);
 
   // Loaded, prepared and released here, once per render() call: a pass kept

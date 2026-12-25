@@ -59,17 +59,53 @@
 #include "gmanworld.h"
 #include "ri.h"
 
+namespace gman {
+
+// The draws on each area emitter at a shading point when no Option names a count.
+inline constexpr std::uint32_t kDefaultAreaLightSamples = 4;
+
+// The directions of each gather when no Option names a count.
+inline constexpr std::uint32_t kDefaultGatherSamples = 4;
+
+// The counts per shading point that the options of the ray tracer set: area,
+// the draws on each area emitter, and dome, the shadow rays to each dome light,
+// both from Option "raytracer" "integer lightsamples", and gather, the
+// directions of each gather, from Option "raytracer" "integer gathersamples".
+struct LightSamples {
+  std::uint32_t area = kDefaultAreaLightSamples;
+  std::uint32_t dome = kDefaultDomeLightSamples;
+  std::uint32_t gather = kDefaultGatherSamples;
+};
+
+// The counts of options. A lightsamples below 1, a gathersamples below 0, and
+// for either an empty array or a type other than integer, logs one warning and
+// keeps the default.
+LightSamples lightSamples(GMANOptions const& options);
+
+// Whether some primitive of world passes light diffusely: the BSDF of its
+// appearance, at one point and under a white Cs, has a tauD() that is not
+// black. A shader whose diffuse transmission vanishes at that point is not
+// found.
+bool holdsDiffuseTransmitter(GMANWorld const& world, GMANMatrix4 const& cameraToWorld);
+
+} // namespace gman
+
 /*
- * The area emitters a render lights every shading point from, and the draws
- * on each emitter at a point. The draw count is Option "raytracer" "integer
- * lightsamples", with a default of 4, which is also the number of directions
- * a gather of GMANRayTracer draws. A value below 1 or one that is not an
- * integer logs one warning and sets the count to the default. emitters holds
- * area emitters only.
+ * The area emitters a render lights every shading point from, the draws on
+ * each emitter at a point and what its gathers take. The draw count is Option
+ * "raytracer" "integer lightsamples", with a default of 4. A value below 1 or
+ * one that is not an integer logs one warning and sets the count to the
+ * default. emitters holds area emitters only.
  */
 struct GMANAreaLights {
   std::vector<gman::Emitter> emitters;
   std::uint32_t drawsPerEmitter = 0;
+  // The directions of each gather; 0 turns the gather off.
+  std::uint32_t gatherSamples = gman::kDefaultGatherSamples;
+  // Whether a surface of the scene passes light diffusely, as
+  // gman::holdsDiffuseTransmitter answers. A light whose shadow walk ends black
+  // gathers only then.
+  bool diffuseTransmitters = true;
 };
 
 /*
@@ -124,8 +160,12 @@ public:
     return first;
   }
 
-  // Point index of the stratified pattern of drawsPerEmitter() points at
-  // dimension, one that claimGather() claimed. index < drawsPerEmitter().
+  std::uint32_t gatherSamples() const { return lights.gatherSamples; }
+
+  bool holdsDiffuseTransmitters() const { return lights.diffuseTransmitters; }
+
+  // Point index of the stratified pattern of gatherSamples() points at
+  // dimension, one that claimGather() claimed. index < gatherSamples().
   gman::Sample2D gatherPoint(std::uint32_t dimension, std::uint32_t index) const;
 
   std::vector<gman::Emitter> const& emitters() const { return lights.emitters; }
@@ -167,17 +207,23 @@ private:
  * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
  * blocker as the path tracer's does, by its straight-through transmittance
  * alone, and looks past an opaque blocker for a diffuse transmitter, a
- * blocker whose BSDF passes light diffusely. A light whose walk crosses one,
- * and an area emitter any of whose draws does, is also gathered: the BSDF of
- * the hit, frozen toward the viewer, draws as many directions as an area
- * emitter has draws. Each direction passes clear coverage and glass as the
- * shadow ray does, and adds what every diffuse transmitter along it passes
- * toward the hit of that light, when the light arrives on the far side of that
- * surface and, for a light without a shape, is among its lights. Light through
- * two opaque sheets in series is dropped. A tracer bound to no
- * GMANAreaLightSample has no draw count and gathers nothing. A hit of a shader
+ * blocker whose BSDF passes light diffusely. A light is also gathered when its
+ * shadow ray crosses one, for an area emitter the ray of any of its draws, and,
+ * in a scene that holds one, when the shadow ray ends black, for an area
+ * emitter the ray of every draw that the hit reflects. The BSDF of the hit,
+ * frozen toward the viewer, then draws as many directions as the sample's
+ * gatherSamples(). Each direction passes clear coverage and glass as the shadow
+ * ray does, and adds what every diffuse transmitter along it passes toward the
+ * hit of that light, when the light arrives on the far side of that surface
+ * and, for a light without a shape, is among its lights. Light through two
+ * opaque sheets in series is dropped, and the glow steps at the rim of a
+ * sheet's straight shadow where the receiver is lit.
+ *
+ * Where gatherSamples() is 0 nothing is gathered: the shadow ray also passes a
+ * diffuse transmitter's diffuse transmittance, straight on. A tracer bound to
+ * no GMANAreaLightSample has no count and gathers nothing. A hit of a shader
  * without definesBSDF() takes a diffuse transmitter's light along the shadow
- * ray instead, as does every dome light's ray.
+ * ray at any count, as does every dome light's ray.
  */
 class GMANRayTracer : public gman::Tracer {
 public:
@@ -219,14 +265,24 @@ private:
                                gman::SurfacePoint const& point, std::uint32_t site) const;
 
   // direct plus what view reflects of the area draws of the shading point at
-  // place site, and of the gather of each emitter any of whose draws crosses a
-  // diffuse transmitter.
+  // place site, and of the gather of each emitter that gathers() accepts.
   GMANColor withAreaLights(GMANColor direct, gman::BSDFView const& view, GMANRayPrimitive const& hitPrimitive,
                            gman::SurfacePoint const& point, std::uint32_t site) const;
 
+  // Whether a light is gathered, crossed true where its shadow walk crosses a
+  // diffuse transmitter and black true where it ends black.
+  bool gathers(bool crossed, bool black) const;
+
+  // Whether a count of 0 turned the gather off.
+  bool gatherOff() const { return areaSample != nullptr && areaSample->gatherSamples() == 0; }
+
+  // The transmission mode of the shadow walks: straightThrough, and
+  // straightAndDiffuse where gatherOff().
+  gman::ShadowTransmissionMode walkMode() const;
+
   // What view reflects at point of the light that the diffuse transmitters
   // about point pass it from light, a mean over the directions view draws.
-  // Black with no GMANAreaLightSample.
+  // Requires gathers().
   GMANColor gather(gman::BSDFView const& view, gman::SurfacePoint const& point, gman::Emitter const& light) const;
 
   // The radiance that the diffuse transmitters met from point along wi pass
@@ -245,12 +301,12 @@ private:
   GMANColor passedThrough(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
                           GMANColor const& coverage, gman::Emitter const& light, gman::Sample2D const& uv) const;
 
-  // The straight-through shadow walk from point toward a light without a
-  // shape, along arriving. pastOpaque is as in gman::shadowWalk.
+  // The shadow walk, in walkMode(), from point toward a light without a shape,
+  // along arriving. pastOpaque is as in gman::shadowWalk.
   gman::ShadowWalkResult walkToLight(gman::SurfacePoint const& point, gman::EmitterSample const& arriving,
                                      bool pastOpaque) const;
 
-  // The straight-through shadow walk from point along towardLight to target, a
+  // The shadow walk, in walkMode(), from point along towardLight to target, a
   // point on an area emitter. pastOpaque is as in gman::shadowWalk.
   gman::ShadowWalkResult walkToArea(gman::SurfacePoint const& point, GMANVector const& towardLight,
                                     GMANPoint const& target, bool pastOpaque) const;
@@ -370,12 +426,15 @@ public:
    * or unsupported is logged once.
    *
    * A diffuse transmitter such as a translucent sheet lights a BSDF-lit hit
-   * with its glow, gathered over the directions of the hit's BSDF wherever the
-   * shadow ray of a light crosses it, through any clear coverage and glass
-   * before it, and the option sets the number of those directions too. Any
-   * other hit takes that light along the shadow ray.
+   * with its glow, gathered over the directions of the hit's BSDF where the
+   * shadow ray of a light crosses it or ends black, through any clear coverage
+   * and glass before it. Option "raytracer" "integer gathersamples" sets the
+   * number of those directions, with a default of 4. At 0 nothing is gathered
+   * and the shadow ray passes the sheet's light straight on, as it does at any
+   * count for any other hit. A negative value or one that is not an integer
+   * logs one warning and sets the default.
    *
-   * The same option sets the number of shadow rays to each dome light at a
+   * The lightsamples option also sets the number of shadow rays to each dome light at a
    * point, with a default of 16: a dome light is shaded through the
    * illuminance loop of its shader, and the direct light of the radiosity pass
    * uses the same count. A value below 1 or one that is not an integer

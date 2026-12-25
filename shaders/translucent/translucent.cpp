@@ -86,10 +86,11 @@
  *
  * A lit sheet lights what lies behind it. For a hit of a shader whose
  * definesBSDF() is true, the ray tracer gathers the sheet's glow over the
- * directions of that hit's BSDF. For any other hit, and for a dome light, it
- * attenuates the shadow ray crossing the sheet by Kt * Cs at Os 1 and by
- * (1 - Os) + Os * Kt * Cs in general. The highlight does not enter the shadow
- * ray, the radiosity pass or albedo.
+ * directions of that hit's BSDF. For any other hit, for a dome light and at
+ * Option "raytracer" "integer gathersamples" 0, it attenuates the shadow ray
+ * crossing the sheet by Kt * Cs at Os 1 and by (1 - Os) + Os * Kt * Cs in
+ * general. The highlight does not enter the shadow ray, the radiosity pass or
+ * albedo.
  */
 namespace gmanshader {
 

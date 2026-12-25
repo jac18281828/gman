@@ -1381,10 +1381,10 @@ halves the glow. `Kd` and `Kt` sum to less than 1, so the shader clamps neither.
 ## translucent_skirt.rib
 
 A translucent cone (`Kd` 0.3, `"float Kt"` 0.5), open at both ends, with two opaque matte legs inside it, lit from
-behind by one distant light of intensity 8. Below the white band at the top, the front of the skirt is one smooth glow
-with no leg in it. The band is direct light through the open top, and the legs' notches in it are real shadows. The
-8-bit golden catches a leg's silhouette returning, and the closed-form `translucentglow_*` tests hold the glow's
-brightness. Registered as `scenegolden_translucent_skirt`, against `translucent_skirt_golden.tif`. Not third-party.
+behind by one distant light of intensity 8. Below the white band at the top, the front of the skirt is one glow with no
+leg in it. The band is direct light through the open top. The legs' notches in it are shadows of that light and hold the
+glow alone. The 8-bit golden catches a leg's silhouette or a black notch returning, and the closed-form
+`translucentglow_*` tests hold the glow's brightness. Registered as `scenegolden_translucent_skirt`, against `translucent_skirt_golden.tif`. Not third-party.
 
 ## tessellated_mesh.rib.gz
 
