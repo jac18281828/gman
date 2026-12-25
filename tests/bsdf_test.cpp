@@ -632,6 +632,12 @@ void checkBumpParallel() {
         "bumpShadowing: the unclamped ratio of that pair at the grazing direction falls below 1");
   check(gman::bumpShadowing(v, twiceNormalized, grazing) == 1.0f,
         "bumpShadowing: a base and its twice-normalized shading normal give 1 at a grazing direction");
+
+  const auto leaning = Vec3{0.003, 0.0, 1.0};
+  const auto low = Vec3{1.0, 0.0, 0.003};
+  const auto faded = chiangTerm(unclampedRatio(kBumpBase, leaning, low));
+  check(std::fabs(gman::bumpShadowing(toVector(kBumpBase), toVector(leaning), toVector(low)) - faded) <= kBumpTol,
+        "bumpShadowing: a shading normal 0.17 degrees off the base still fades");
 }
 
 void checkBumpBeyondHorizon() {
@@ -656,6 +662,9 @@ void checkBumpFade() {
   const auto gotScaled =
       static_cast<double>(gman::bumpShadowing(toVector(kBumpBase), toVector(shading), toVector(scaledW)));
   check(std::fabs(gotScaled - got) <= kBumpTol, "bumpShadowing: a w of any length gives the same term");
+
+  const auto turned = gman::bumpShadowing(toVector(scaled3(kBumpBase, -1.0)), toVector(shading), toVector(w));
+  check(std::fabs(turned - got) <= kBumpTol, "bumpShadowing: a base turned opposite gives the same term");
 }
 
 void checkBumpTiltedAway() {
@@ -689,6 +698,8 @@ void checkBumpDegenerate() {
   check(gman::bumpShadowing(tilted, zero, w) == 1.0f, "bumpShadowing: a zero shading normal is 1");
   check(gman::bumpShadowing(tilted, kAxisNormal, GMANVector(1.0f, 0.0f, 0.0f)) == 1.0f,
         "bumpShadowing: a w perpendicular to the shading normal is 1");
+  check(gman::bumpShadowing(tilted, kAxisNormal, GMANVector(-1.0f, 0.0f, 0.0f)) == 1.0f,
+        "bumpShadowing: a w perpendicular to the shading normal and behind the base is 1");
   check(gman::bumpShadowing(GMANVector(1.0f, 0.0f, 0.0f), kAxisNormal, GMANVector(0.2f, 0.0f, 0.9f)) == 0.0f,
         "bumpShadowing: a base perpendicular to the shading normal is 0");
 }
@@ -714,6 +725,12 @@ void checkValidReflectionUnchanged() {
   const auto unnormalized = n * 3.0f;
   check(sameVector(gman::ensureValidReflection(toVector(up) * 2.0f, toVector(wo) * 5.0f, unnormalized), unnormalized),
         "ensureValidReflection: a valid normal of any length comes back bit-identical");
+
+  const auto skimming = GMANVector(-0.5f, -0.3f, 1e-5f);
+  check(sameVector(gman::ensureValidReflection(kN0Unnormalized, skimming, kN0Unnormalized), kN0Unnormalized),
+        "ensureValidReflection: N equal to Ng at a grazing wo comes back bit-identical");
+  check(sameVector(gman::ensureValidReflection(kN0Unnormalized, skimming, -kN0Unnormalized), -kN0Unnormalized),
+        "ensureValidReflection: N opposite Ng at a grazing wo comes back bit-identical");
 }
 
 void checkValidReflectionBent() {
@@ -810,6 +827,22 @@ void checkValidReflectionNearParallel() {
   check(liesAlong(got, diagonal), "ensureValidReflection: a normal parallel to Ng stays along Ng");
 }
 
+void checkValidReflectionRightAngles() {
+  const auto up = Vec3{0.0, 0.0, 1.0};
+  const auto away = GMANVector(0.5f, 0.0f, 1.0f);
+  const auto lifted = toVec3(gman::ensureValidReflection(kAxisNormal, -kTangentWo, away));
+  check(std::fabs(lifted.x) <= kPlaneTol && std::fabs(lifted.z - 1.0) <= kPlaneTol,
+        "ensureValidReflection: a wo in Ng's plane turns a normal leaning away onto Ng");
+
+  const auto wo = Vec3{-0.6, 0.0, 0.8};
+  const auto result = toVec3(gman::ensureValidReflection(kAxisNormal, toVector(wo), kTangentWo));
+  check(std::fabs(dot3(result, result) - 1.0) <= kPlaneTol,
+        "ensureValidReflection: a normal perpendicular to Ng bends to unit length");
+  check(dot3(result, wo) > 0.0, "ensureValidReflection: a normal perpendicular to Ng bends to face wo");
+  check(std::fabs(dot3(reflected(wo, result), up) - kReflectionFloor) <= 1e-5,
+        "ensureValidReflection: a normal perpendicular to Ng puts the reflection at the floor above Ng");
+}
+
 } // namespace
 
 int main() {
@@ -831,6 +864,7 @@ int main() {
   checkValidReflectionGrazing();
   checkValidReflectionSides();
   checkValidReflectionNearParallel();
+  checkValidReflectionRightAngles();
 
   return checkSummary("gman::BSDF's Lambert closure conserves energy, is reciprocal and samples its own pdf");
 }
