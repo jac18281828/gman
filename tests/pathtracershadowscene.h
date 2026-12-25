@@ -108,7 +108,9 @@ inline std::vector<GMANPoint> rectAt(RtFloat y, bool reversedWinding = false) {
 inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
                         std::vector<std::vector<GMANPoint>> const& blockerVerts,
                         std::unique_ptr<GMANFrameBuffer>& frameBufferOut,
-                        std::unique_ptr<gman::VSPerspective>& viewingSysOut, std::size_t& droppedOut) {
+                        std::unique_ptr<gman::VSPerspective>& viewingSysOut, std::size_t& droppedOut,
+                        gman::Owned<GMANRayPolygon> floor = buildFloor(),
+                        GMANVector const& lightDirection = GMANVector(0.0f, -1.0f, 0.0f)) {
   auto options = GMANOptions();
   options.setFormat(kRes, kRes, 1.0f);
   options.setPixelSamples(1.0f, 1.0f);
@@ -119,11 +121,10 @@ inline void renderScene(std::vector<gman::Appearance> const& blockerAppearances,
   viewingSysOut.reset(new gman::VSPerspective(kRes, kRes, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f));
 
   const auto light = GMANLight(GMAN_LIGHT_DISTANT, GMANColor(kLightIntensity, kLightIntensity, kLightIntensity),
-                               GMANPoint(), GMANVector(0.0f, -1.0f, 0.0f));
+                               GMANPoint(), lightDirection);
 
   auto renderer = GMANPathtraceRenderer();
   auto builder = gman::WorldBuilder();
-  auto floor = buildFloor();
   auto floorAppearance = gman::Appearance();
   floorAppearance.shader = loadShader("matte", matteParams(1.0f));
   floorAppearance.Cs = GMANColor(kReflectance, kReflectance, kReflectance);

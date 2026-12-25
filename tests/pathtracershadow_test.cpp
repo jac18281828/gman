@@ -21,21 +21,30 @@
 /*
  * The path tracer's own shadow walk under a distant light: a two-face
  * glass pane passes (1 - F)^2, a half-opaque matte blocker passes
- * Os * (1 - Os is thin), and an opaque blocker passes nothing. The
+ * Os * (1 - Os is thin), and an opaque blocker passes nothing. On a floor
+ * with vertex normals under a grazing light, the walk starts from the lifted
+ * origin of the smooth surface: it clears a low wall that the ray from the
+ * facet would strike, and a tall wall still shadows the floor. The
  * composite-layer cap is tests/pathtracershadowcap_test.cpp's own.
  */
 
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
 #include "gmanattributes.h"
 #include "gmanframebuffer.h"
+#include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
+#include "gmanraypolygon.h"
+#include "gmanreal.h"
+#include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "pathtracershadowscene.h"
 #include "ri.h"
@@ -44,6 +53,16 @@
 namespace {
 
 constexpr double kFresnelNormal = 0.04; // exact Fresnel at normal incidence, index 1 -> 1.5
+
+constexpr gman::Real kSplay = 0.2f;
+constexpr gman::Real kGrazingSine = 0.05f;
+constexpr gman::Real kWallX = 9.0f;
+constexpr gman::Real kLowWallHeight = 0.6f;
+constexpr gman::Real kTallWallHeight = 3.0f;
+constexpr double kLiftedXMin = 1.0;
+constexpr double kLiftedXMax = 4.0;
+constexpr double kLiftedZMin = 4.5;
+constexpr double kLiftedZMax = 9.0;
 
 // Every measured pixel on the far side (x >= 3 on every corner) or near
 // side (x <= -3 on every corner): unshadowed, reading the lit value.
@@ -186,13 +205,127 @@ void testOpaqueBlocker() {
   }
 }
 
+gman::Owned<GMANRayPolygon> smoothFloor() {
+  const auto corners =
+      std::vector<GMANPoint>{GMANPoint(kFloorXMin, kFloorY, kFloorZMin), GMANPoint(kFloorXMin, kFloorY, kFloorZMax),
+                             GMANPoint(kFloorXMax, kFloorY, kFloorZMax), GMANPoint(kFloorXMax, kFloorY, kFloorZMin)};
+  const auto left = gman::normalized(GMANVector(-kSplay, 1.0f, 0.0f)).value_or(GMANVector());
+  const auto right = gman::normalized(GMANVector(kSplay, 1.0f, 0.0f)).value_or(GMANVector());
+  return gman::make<GMANRayPolygon>(corners, std::vector<std::vector<GMANPoint>>(),
+                                    std::vector<std::pair<gman::Real, gman::Real>>(corners.size()),
+                                    std::vector<GMANVector>{left, left, right, right});
+}
+
+std::vector<GMANPoint> wallOfHeight(gman::Real height) {
+  return {GMANPoint(kWallX, kFloorY, kFloorZMin), GMANPoint(kWallX, kFloorY + height, kFloorZMin),
+          GMANPoint(kWallX, kFloorY + height, kFloorZMax), GMANPoint(kWallX, kFloorY, kFloorZMax)};
+}
+
+double grazingCosine() { return std::sqrt(1.0 - kGrazingSine * kGrazingSine); }
+
+GMANVector grazingLightDirection() {
+  return GMANVector(static_cast<gman::Real>(-grazingCosine()), -kGrazingSine, 0.0f);
+}
+
+bool pixelLifted(gman::VSPerspective& viewingSys, int px, int py) {
+  if (!pixelMeasured(viewingSys, px, py)) {
+    return false;
+  }
+  for (auto dy = 0; dy <= 1; ++dy) {
+    for (auto dx = 0; dx <= 1; ++dx) {
+      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      double x, z;
+      if (!intersectFloorPlane(corner, x, z) ||
+          !withinRect(x, z, kLiftedXMin, kLiftedXMax, kLiftedZMin, kLiftedZMax, 0.0)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+double litSmoothFloor(double x) {
+  const auto slope = kSplay * x / kFloorXMax;
+  return kExpectedLit * (slope * grazingCosine() + kGrazingSine) / std::sqrt(1.0 + slope * slope);
+}
+
+void renderBehindWall(gman::Real height, std::unique_ptr<GMANFrameBuffer>& frameBuffer,
+                      std::unique_ptr<gman::VSPerspective>& viewingSys, std::size_t& dropped) {
+  auto appearance = gman::Appearance();
+  appearance.shader = loadShader("matte", matteParams(1.0f));
+  appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
+  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+
+  renderScene({appearance}, {wallOfHeight(height)}, frameBuffer, viewingSys, dropped, smoothFloor(),
+              grazingLightDirection());
+}
+
+void testLowWallClearedFromTheLiftedOrigin() {
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
+  renderBehindWall(kLowWallHeight, frameBuffer, viewingSys, dropped);
+  check(dropped == 0, "low wall: droppedPathCount() is 0");
+
+  std::vector<double> residuals[3];
+  auto expected = std::vector<double>();
+  for (auto py = 0; py < kRes; ++py) {
+    for (auto px = 0; px < kRes; ++px) {
+      if (!pixelLifted(*viewingSys, px, py)) {
+        continue;
+      }
+      double x, z;
+      const auto centre = viewingSys->cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
+      if (!intersectFloorPlane(centre, x, z)) {
+        continue;
+      }
+      expected.push_back(litSmoothFloor(x));
+      for (auto c = 0; c < 3; ++c) {
+        residuals[c].push_back(channel(frameBuffer->getPixel(px, py), c) - expected.back());
+      }
+    }
+  }
+  check(expected.size() >= kMinShadowedPixels, "low wall: at least 100 pixels measured");
+
+  const auto floorAbs = 1e-2 * meanStderr(expected).mean;
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(residuals[c]);
+    std::printf("low wall channel %d: residual mean %.6f, expected mean %.6f\n", c, stat.mean,
+                meanStderr(expected).mean);
+    checkNear(stat.mean, 0.0, stat.stderrOfMean, floorAbs,
+              "low wall: the floor reads lit past a wall that the ray from the facet would strike");
+  }
+}
+
+void testTallWallShadows() {
+  auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
+  auto viewingSys = std::unique_ptr<gman::VSPerspective>();
+  auto dropped = std::size_t{0};
+  renderBehindWall(kTallWallHeight, frameBuffer, viewingSys, dropped);
+  check(dropped == 0, "tall wall: droppedPathCount() is 0");
+
+  std::vector<double> shadowed[3];
+  auto shadowedCount = std::size_t{0};
+  selectPixels(*viewingSys, *frameBuffer, pixelLifted, shadowed, shadowedCount);
+  check(shadowedCount >= kMinShadowedPixels, "tall wall: at least 100 pixels measured");
+
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(shadowed[c]);
+    std::printf("tall wall channel %d: mean %.8f\n", c, stat.mean);
+    check(std::fabs(stat.mean) <= 1e-6, "tall wall: the floor reads 0 within 1e-6");
+  }
+}
+
 } // namespace
 
 int main() {
   testGlassPane();
   testHalfOpaqueBlocker();
   testOpaqueBlocker();
+  testLowWallClearedFromTheLiftedOrigin();
+  testTallWallShadows();
 
   return checkSummary("the path tracer's own shadow walk: a glass pane passes (1 - F)^2, a half-opaque blocker "
-                      "passes Os, and an opaque blocker passes nothing");
+                      "passes Os, an opaque blocker passes nothing, and a smooth floor's shadow ray starts from its "
+                      "lifted origin");
 }
