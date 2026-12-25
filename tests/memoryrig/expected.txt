@@ -126,6 +126,7 @@ tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # o
 translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
 translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 2.24 CPU-s native, about 338 s
 corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 4.26 CPU-s native, about 641 s
+gzip/misnamed.rib                                   pathtracer valgrind skip  # over 60 s: 0.41 CPU-s native, 70 s in CI
 arealight_polygon.rib                               radiosity valgrind skip  # over 60 s: 58.6 CPU-s native, about 8786 s
 arealight_sphere.rib                                radiosity valgrind skip  # over 60 s: 100.6 CPU-s native, about 15085 s
 patch_bilinear_twin.rib                             radiosity valgrind skip  # over 60 s: 1.23 CPU-s native, about 187 s
