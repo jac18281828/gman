@@ -20,8 +20,8 @@
 
 /*
  * Under gmanzbuffer every sample shows the surface, depth, colour and alpha found at its own centre. The scenes are
- * orthographic, matte under an ambient light, with a 1 by 1 box filter and no quantizer dither, and their geometry is
- * scaled from the raw output of a fixed-seed std::mt19937.
+ * orthographic, matte under an ambient light, with a 1 by 1 box filter and no quantizer dither. The first three checks
+ * scale their geometry from the raw output of a fixed-seed std::mt19937.
  *
  * Triangles: 20 opaque triangles inside a 100 by 80 frame, each above 300 square pixels with a colour at every corner,
  * at 1 and at 3 samples a pixel along each axis. A pixel's alpha is the share of its sample centres inside the
@@ -34,6 +34,9 @@
  * Folded patches: 4 flat half-opaque bilinear patch meshes of 9 by 9 points whose diced quads fold over one another.
  * Each mesh overruns the frame, so an odd number of layers covers every sample: no pixel's alpha lies within 1 of 255
  * of the alpha of 0, 2 or 4 layers.
+ *
+ * Opacity ramp: a square filling an 8 by 8 frame, its "Os" falling from 1 at the left edge to 0 at the right. Each
+ * pixel's alpha is the opacity at its centre, within 1 of 255.
  */
 
 #include <algorithm>
@@ -103,6 +106,8 @@ constexpr double kOpacity = 0.5;
 constexpr std::array<int, 3> kEvenLayers = {0, 2, 4};
 constexpr int kMinimumMeshPixels = 160000;
 constexpr int kMinimumFoldedPixels = 1000;
+
+constexpr int kRampFrame = 8;
 
 double draw(std::mt19937& engine, double low, double high) {
   const auto unit = static_cast<double>(engine()) / (static_cast<double>(std::mt19937::max()) + 1.0);
@@ -368,6 +373,22 @@ void testFoldedPatches(std::string const& gman) {
         std::format("folded patches: an odd number of layers covers every pixel ({} read an even one)", even));
 }
 
+void testOpacityRamp(std::string const& gman) {
+  const auto body = std::string("Polygon \"P\" [-1 1 0  1 1 0  1 -1 0  -1 -1 0] \"Os\" [1 1 1  0 0 0  0 0 0  1 1 1]\n");
+  const auto image = render(gman, "ramp", scene("ramp", kRampFrame, kRampFrame, 1, body));
+  if (!image.ok) {
+    return;
+  }
+  auto wrong = 0;
+  for (auto py = 0; py < kRampFrame; ++py) {
+    for (auto px = 0; px < kRampFrame; ++px) {
+      const auto alpha = kChannelMax * (1.0 - (px + 0.5) / kRampFrame);
+      wrong += std::fabs(channels(image.at(px, py))[3] - alpha) > kAlphaTolerance ? 1 : 0;
+    }
+  }
+  check(wrong == 0, std::format("opacity ramp: every pixel has the alpha at its centre ({} do not)", wrong));
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -379,6 +400,7 @@ int main(int argc, char* argv[]) {
   testTriangles(gman);
   testCrossingPlanes(gman);
   testFoldedPatches(gman);
+  testOpacityRamp(gman);
 
   return checkSummary("every sample shows what stands at its centre");
 }
