@@ -65,7 +65,7 @@ constexpr Block kBlocks[] = {
 constexpr char const* kChannelNames[] = {"red", "green", "blue"};
 
 constexpr char const* kImage = "radiositylamp.tif";
-constexpr char const* kPassOption = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
+constexpr char const* kPassOption = "Option \"render\" \"string indirect\" [\"radiosity\"]";
 
 // A 16-bit RGBA image, its samples row by row.
 struct Picture {
