@@ -176,6 +176,11 @@ one ctest label naming its kind, and CI runs both kinds on every pull request.
   except the golden comparison in `tests/goldenimage.h`, whose false pass no
   other test would show.
 - Avoid vacuous tests: breaking the target code must fail a test.
+- Prove several breaks from one build. In a throwaway copy, put each break behind
+  one runtime switch, such as an environment variable read once, and build it with
+  `cmake --build build --parallel -- -k`, which reports every compile error. Run
+  the tests with the switch off, where all pass, then once for each break. A
+  `constexpr` break takes a build of its own. Never commit the switch.
 - Hermetic: no network, no files outside the tree.
 - gman handles `bad_alloc`: inject no allocation failure in a test. ASan's leak
   checker and valgrind detect leaks, so no test balances allocations against
