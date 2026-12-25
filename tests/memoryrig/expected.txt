@@ -117,99 +117,15 @@ matrixlength_controls.rib                           zbuffer * 1
 corpus/bike.rib                                     radiosity * skip  # over 200 s and 5.4 GB natively; 5,216 bicubic patches
 tessellated_mesh.rib.gz                             radiosity * skip  # 152 CPU-s native; tessellated_mesh_radiosity.rib covers radiosity
 
-# Over 60 s under valgrind, predicted as 2 s plus 150 times the native CPU seconds (user + sys) of the dev build.
-corpus/bike.rib                                     zbuffer valgrind skip  # over 60 s: 0.99 CPU-s native, about 151 s
-clipframe_wide.rib                                  raytracer valgrind skip  # over 60 s: 0.34 CPU-s native, 65 s in CI
-corpus/bike.rib                                     raytracer valgrind skip  # over 60 s: 10.35 CPU-s native, about 1555 s
-radiosity_rim.rib                                   raytracer valgrind skip  # over 60 s: 1.08 CPU-s native, about 165 s
-rayarealight_disk.rib                               raytracer valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
-rayarealight_glass.rib                              raytracer valgrind skip  # over 60 s: 1.18 CPU-s native, about 179 s
-rayarealight_panel.rib                              raytracer valgrind skip  # over 60 s: 0.78 CPU-s native, about 120 s
-tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # over 60 s: 1.24 CPU-s native, about 188 s
-translucent_area_sheet.rib                          raytracer valgrind skip  # over 60 s: 0.35 CPU-s native, 73 s in CI
-translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 3.85 CPU-s native, about 580 s
-translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 3.88 CPU-s native, about 583 s
-arealight_farcard.rib                               pathtracer valgrind skip  # over 60 s: 0.37 CPU-s native, 63 s in CI
-arealight_farcard_blocked.rib                       pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
-clipframe_narrow.rib                                pathtracer valgrind skip  # over 60 s: 2.10 CPU-s native, about 318 s
-clipframe_wide.rib                                  pathtracer valgrind skip  # over 60 s: 4.22 CPU-s native, about 635 s
-clipping.rib                                        pathtracer valgrind skip  # over 60 s: 1.37 CPU-s native, about 208 s
-coatcard.rib                                        pathtracer valgrind skip  # over 60 s: 1.49 CPU-s native, about 225 s
-contactshadow.rib                                   pathtracer valgrind skip  # over 60 s: 2.80 CPU-s native, about 423 s
-contactshadow_noblocker.rib                         pathtracer valgrind skip  # over 60 s: 2.45 CPU-s native, about 369 s
-corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 18.84 CPU-s native, about 2828 s
-curved_diffuse_mesh.rib                             pathtracer valgrind skip  # over 60 s: 0.58 CPU-s native, about 89 s
-curved_diffuse_sphere.rib                           pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 70 s
-glassparams_pane.rib                                pathtracer valgrind skip  # over 60 s: 15.46 CPU-s native, about 2322 s
-glassparams_shadow.rib                              pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 61 s
-glassparams_sphere.rib                              pathtracer valgrind skip  # over 60 s: 2.37 CPU-s native, about 358 s
-indirectkd.rib                                      pathtracer valgrind skip  # over 60 s: 0.43 CPU-s native, about 66 s
-indirectkdka.rib                                    pathtracer valgrind skip  # over 60 s: 0.51 CPU-s native, about 78 s
-lights.rib                                          pathtracer valgrind skip  # over 60 s: 1.55 CPU-s native, about 235 s
-materials_small.rib                                 pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 99 s
-paintedplastic_maps.rib                             pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 69 s
-partial_sphere.rib                                  pathtracer valgrind skip  # over 60 s: 0.40 CPU-s native, about 62 s
-patch_bicubic_curved.rib                            pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 75 s
-plasticcoat_default.rib                             pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
-plasticcoat_fresnel_option.rib                      pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
-plasticcoat_white.rib                               pathtracer valgrind skip  # over 60 s: 0.57 CPU-s native, about 87 s
-pointspolygons_cube.rib                             pathtracer valgrind skip  # over 60 s: 0.69 CPU-s native, about 105 s
-polygons_cube.rib                                   pathtracer valgrind skip  # over 60 s: 0.65 CPU-s native, about 100 s
-quadrics.rib                                        pathtracer valgrind skip  # over 60 s: 3.51 CPU-s native, about 530 s
-r4_raytracer.rib                                    pathtracer valgrind skip  # over 60 s: 0.62 CPU-s native, about 95 s
-r5a_disk.rib                                        pathtracer valgrind skip  # over 60 s: 0.82 CPU-s native, about 125 s
-r5a_polygon.rib                                     pathtracer valgrind skip  # over 60 s: 0.79 CPU-s native, about 121 s
-r5b_quadrics.rib                                    pathtracer valgrind skip  # over 60 s: 1.58 CPU-s native, about 239 s
-r8_glass.rib                                        pathtracer valgrind skip  # over 60 s: 1.19 CPU-s native, about 181 s
-rayarealight_disk.rib                               pathtracer valgrind skip  # over 60 s: 1.06 CPU-s native, about 160 s
-rayarealight_glass.rib                              pathtracer valgrind skip  # over 60 s: 1.78 CPU-s native, about 269 s
-rayarealight_panel.rib                              pathtracer valgrind skip  # over 60 s: 1.35 CPU-s native, about 204 s
-rayarealight_sphere.rib                             pathtracer valgrind skip  # over 60 s: 0.78 CPU-s native, about 118 s
-raycomposite_glass.rib                              pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
-raycomposite_glass_bare.rib                         pathtracer valgrind skip  # over 60 s: 1.09 CPU-s native, about 165 s
-raycomposite_mirror.rib                             pathtracer valgrind skip  # over 60 s: 0.62 CPU-s native, about 94 s
-raycomposite_mirror_bare.rib                        pathtracer valgrind skip  # over 60 s: 0.66 CPU-s native, about 100 s
-raypolygonseam.rib                                  pathtracer valgrind skip  # over 60 s: 1.91 CPU-s native, about 289 s
-rayshadow_cutout.rib                                pathtracer valgrind skip  # over 60 s: 0.54 CPU-s native, about 83 s
-rayshadow_cutout_bare.rib                           pathtracer valgrind skip  # over 60 s: 0.49 CPU-s native, about 76 s
-rayshadow_glass.rib                                 pathtracer valgrind skip  # over 60 s: 2.13 CPU-s native, about 322 s
-rayshadow_glass_bare.rib                            pathtracer valgrind skip  # over 60 s: 1.44 CPU-s native, about 218 s
-shaders.rib                                         pathtracer valgrind skip  # over 60 s: 2.00 CPU-s native, about 300 s
-shadow.rib                                          pathtracer valgrind skip  # over 60 s: 0.98 CPU-s native, about 149 s
-shadow_noblocker.rib                                pathtracer valgrind skip  # over 60 s: 0.96 CPU-s native, about 146 s
-shadow_nolight.rib                                  pathtracer valgrind skip  # over 60 s: 1.05 CPU-s native, about 160 s
-shadowlift.rib                                      pathtracer valgrind skip  # over 60 s: 4.40 CPU-s native, no exit in 600 s in CI
-shadowlift_open.rib                                 pathtracer valgrind skip  # over 60 s: 4.30 CPU-s native, no exit in 600 s in CI
-sphere.rib                                          pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
-sphere_ambient.rib                                  pathtracer valgrind skip  # over 60 s: 2.02 CPU-s native, about 306 s
-tessellated_mesh_radiosity.rib                      pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
-texture_frames.rib                                  pathtracer valgrind skip  # over 60 s: 0.60 CPU-s native, about 91 s
-textureopacity_cutout.rib                           pathtracer valgrind skip  # over 60 s: 0.61 CPU-s native, about 94 s
-textureopacity_nomap.rib                            pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
-textureopacity_shadow.rib                           pathtracer valgrind skip  # over 60 s: 0.55 CPU-s native, about 85 s
-textureopacity_shadow_nocard.rib                    pathtracer valgrind skip  # over 60 s: 0.48 CPU-s native, about 75 s
-textureopacity_shadow_nomap.rib                     pathtracer valgrind skip  # over 60 s: 0.56 CPU-s native, about 86 s
-translucent_furnace.rib                             pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 154 s
-translucent_sheen_furnace.rib                       pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
-translucent_sheen_furnace_ks0.rib                   pathtracer valgrind skip  # over 60 s: 1.02 CPU-s native, about 155 s
-translucent_sheet.rib                               pathtracer valgrind skip  # over 60 s: 0.41 CPU-s native, about 63 s
-translucent_sheet_kt0.rib                           pathtracer valgrind skip  # over 60 s: 0.38 CPU-s native, 65 s in CI
-translucent_sheet_lit_panel.rib                     pathtracer valgrind skip  # over 60 s: 0.47 CPU-s native, about 72 s
-translucent_sheet_os05.rib                          pathtracer valgrind skip  # over 60 s: 0.39 CPU-s native, about 60 s
-translucentglow_bar.rib                             pathtracer valgrind skip  # over 60 s: 7.26 CPU-s native, about 1091 s
-translucentglow_disc.rib                            pathtracer valgrind skip  # over 60 s: 6.47 CPU-s native, about 972 s
-translucentglow_point.rib                           pathtracer valgrind skip  # over 60 s: 29.30 CPU-s native, about 4397 s
-transparency_back_alone.rib                         pathtracer valgrind skip  # over 60 s: 1.04 CPU-s native, about 158 s
-transparency_composite.rib                          pathtracer valgrind skip  # over 60 s: 1.17 CPU-s native, about 178 s
-transparencyshadow_none.rib                         pathtracer valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s
-transparencyshadow_one.rib                          pathtracer valgrind skip  # over 60 s: 0.72 CPU-s native, about 109 s
-transparencyshadow_opaque.rib                       pathtracer valgrind skip  # over 60 s: 0.81 CPU-s native, about 123 s
-transparencyshadow_two.rib                          pathtracer valgrind skip  # over 60 s: 1.19 CPU-s native, about 180 s
-vase_small.rib                                      pathtracer valgrind skip  # over 60 s: 0.98 CPU-s native, about 150 s
-wideframe.rib                                       pathtracer valgrind skip  # over 60 s: 1.61 CPU-s native, about 244 s
-zbufferbands_batches.rib                            pathtracer valgrind skip  # over 60 s: 1.57 CPU-s native, about 238 s
-zbufferbands_cards.rib                              pathtracer valgrind skip  # over 60 s: 0.45 CPU-s native, about 70 s
-zbufferbands_cover.rib                              pathtracer valgrind skip  # over 60 s: 1.96 CPU-s native, about 296 s
+# Over 60 s under valgrind, predicted as 2 s plus 150 times the native CPU seconds (user + sys) of the dev build on
+# the scene as the rig copies it for valgrind. A radiosity time is for the scene as written.
+corpus/bike.rib                                     zbuffer valgrind skip  # over 60 s: 0.54 CPU-s native, about 83 s
+corpus/bike.rib                                     raytracer valgrind skip  # over 60 s: 4.22 CPU-s native, about 635 s
+radiosity_rim.rib                                   raytracer valgrind skip  # over 60 s: 0.66 CPU-s native, about 101 s
+tessellated_mesh_radiosity.rib                      raytracer valgrind skip  # over 60 s: 0.69 CPU-s native, about 106 s
+translucent_indirect.rib                            raytracer valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
+translucent_indirect_matte.rib                      raytracer valgrind skip  # over 60 s: 2.24 CPU-s native, about 338 s
+corpus/bike.rib                                     pathtracer valgrind skip  # over 60 s: 4.26 CPU-s native, about 641 s
 arealight_sphere.rib                                radiosity valgrind skip  # over 60 s: 0.67 CPU-s native, about 103 s
 patch_bicubic.rib                                   radiosity valgrind skip  # over 60 s: 0.53 CPU-s native, about 82 s
 patch_bicubic_curved.rib                            radiosity valgrind skip  # over 60 s: 0.51 CPU-s native, about 79 s

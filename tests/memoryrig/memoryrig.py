@@ -20,6 +20,13 @@ with halt_on_error and exit status 99 for both sanitizers, and with leak
 detection on Linux. --tool valgrind runs gman under memcheck with definite and
 indirect leaks counted as errors, and needs valgrind on PATH.
 
+Memcheck reports a fault the first time the faulty code runs, so under valgrind
+the rig renders its copy of each scene small: at most 48 pixels on the long side,
+one sample per pixel, and one path tracer sample and light sample. A scene that
+gman refuses is copied as written, and asan runs every scene as written. To see
+where an uninitialised value came from, run the failing gman command again under
+valgrind with --track-origins=yes.
+
 expected.txt lists exceptions only, one per line:
 
     <scene> <renderer|*> <asan|valgrind|*> <1|skip>
@@ -45,6 +52,7 @@ import argparse
 import concurrent.futures
 import dataclasses
 import fnmatch
+import gzip
 import os
 import pathlib
 import re
@@ -80,10 +88,23 @@ ASAN_OPTIONS = f"halt_on_error=1:abort_on_error=0:exitcode={REPORT_EXIT_STATUS}"
 UBSAN_OPTIONS = f"halt_on_error=1:abort_on_error=0:print_stacktrace=1:exitcode={REPORT_EXIT_STATUS}"
 VALGRIND_ARGUMENTS = (
     f"--error-exitcode={REPORT_EXIT_STATUS}",
-    "--track-origins=yes",
     "--leak-check=full",
     "--errors-for-leak-kinds=definite,indirect",
     "--show-leak-kinds=definite,indirect",
+)
+
+VALGRIND_LONG_SIDE = 48
+
+FORMAT_REQUEST = re.compile(rb"^([ \t]*Format[ \t]+)(\d+)[ \t]+(\d+)([ \t]+\S+[^\r\n]*)", re.MULTILINE)
+PIXEL_SAMPLES_REQUEST = re.compile(rb"^([ \t]*PixelSamples[ \t]+)([\d.]+)[ \t]+([\d.]+)", re.MULTILINE)
+SAMPLE_COUNT_OPTION = re.compile(
+    rb'^([ \t]*Option[ \t]+"(?:pathtracer|raytracer)"[ \t]+"(?:integer )?(?:samples|lightsamples)"[ \t]+\[[ \t]*)(\d+)',
+    re.MULTILINE,
+)
+ONE_SAMPLE_REQUESTS = (
+    b"PixelSamples 1 1",
+    b'Option "pathtracer" "integer samples" [1]',
+    b'Option "raytracer" "integer lightsamples" [1]',
 )
 
 REPORT_MARKERS = ("ERROR: AddressSanitizer", "ERROR: LeakSanitizer", "runtime error:")
@@ -281,6 +302,45 @@ def tool_prefix(tool, gman):
     return ()
 
 
+def small_format(match):
+    width, height = int(match.group(2)), int(match.group(3))
+    longest = max(width, height)
+    if min(width, height) > 0 and longest > VALGRIND_LONG_SIDE:
+        width = max(1, round(width * VALGRIND_LONG_SIDE / longest))
+        height = max(1, round(height * VALGRIND_LONG_SIDE / longest))
+    head = match.group(1) + b"%d %d" % (width, height) + match.group(4)
+    return b"\n".join((head, *ONE_SAMPLE_REQUESTS))
+
+
+def one_pixel_sample(match):
+    if float(match.group(2)) > 1 or float(match.group(3)) > 1:
+        return match.group(1) + b"1 1"
+    return match.group(0)
+
+
+def one_sample(match):
+    if int(match.group(2)) > 1:
+        return match.group(1) + b"1"
+    return match.group(0)
+
+
+def shrink_scene(text):
+    text = PIXEL_SAMPLES_REQUEST.sub(one_pixel_sample, text)
+    text = SAMPLE_COUNT_OPTION.sub(one_sample, text)
+    return FORMAT_REQUEST.sub(small_format, text)
+
+
+def shrink_scenes(directory, scenes):
+    for scene in scenes:
+        path = directory / scene
+        written = path.read_bytes()
+        compressed = scene.endswith(".gz")
+        text = gzip.decompress(written) if compressed else written
+        small = shrink_scene(text)
+        if small != text:
+            path.write_bytes(gzip.compress(small) if compressed else small)
+
+
 def prepare_scratch(scratch):
     tree = scratch / "tree"
     runs = scratch / "runs"
@@ -436,6 +496,9 @@ def run_rig(options):
     scratch = pathlib.Path(options.scratch).resolve()
     scratch.mkdir(parents=True, exist_ok=True)
     tree, runs_directory = prepare_scratch(scratch)
+    if options.tool == "valgrind":
+        refused = {scene for (scene, _, _), outcome in manifest.items() if outcome == "1"}
+        shrink_scenes(tree / "tests" / "rib", [scene for scene in scenes if scene not in refused])
     environment = tool_environment(options.tool, gman)
     setup = Setup(gman, options.tool, options.renderer, prefix, environment, tree, runs_directory)
 
