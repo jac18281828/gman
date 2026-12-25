@@ -186,8 +186,9 @@ private:
  * and tau * U * F to the unshot of its opposite side, so a diffuse
  * transmitting element passes the indirect light it receives on to the far
  * side. The initial unshot is rho * H_d alone: the direct pass shadows
- * through 1 - Os and evaluates no shader, and the ray tracer's shadow ray
- * already delivers the direct light a diffuse sheet passes, so seeding
+ * through 1 - Os and evaluates no shader, and the ray tracer's direct light
+ * already delivers what a diffuse sheet passes, by the gather of its glow
+ * where a shader defines its BSDF and by the shadow ray elsewhere, so seeding
  * tau * H_d would add that light twice. The solve stops once total unshot
  * power falls to kConvergence of the total direct power, sum
  * max-channel(rho H_d) A_i, which in a closed enclosure bounds the

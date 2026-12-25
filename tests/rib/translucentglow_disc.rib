@@ -2,8 +2,8 @@
 ## distance 5.5 behind a white matte receiver at world z = 0. A distant light of intensity 0.8 shines along +z, onto
 ## the sheet's far face. With Kd 0 the sheet reflects no light back to the receiver.
 ## The receiver is Kt * E * F = 0.5 * 0.8 * 0.5 = 51.00 of 255 at Exposure 1 1, F = r^2 / (r^2 + d^2) being the
-## fraction of its hemisphere the disc covers. A ray tracer that credits the light at the point where each shadow ray
-## crosses the sheet reads the sheet's full glow, 102.00.
+## fraction of its hemisphere the disc covers. Light credited at the point where each shadow ray crosses the sheet
+## would be the sheet's full glow, 102.00.
 ## The Disk is the request under test. The Sphere follows the block, outside the frame, so a mis-counted parameter
 ## list fails the next parse. Registered in `tests/translucentglow_test.cpp`. Not third-party.
 Display "translucentglow_disc.tif" "file" "rgb"

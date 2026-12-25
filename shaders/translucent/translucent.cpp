@@ -84,10 +84,12 @@
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
  *           "float eta" [1.33]
  *
- * The ray tracer attenuates a shadow ray crossing the sheet by Kt * Cs at Os 1
- * and by (1 - Os) + Os * Kt * Cs in general, so a lit sheet lights what lies
- * behind it. The highlight does not enter the shadow ray, the radiosity pass
- * or albedo.
+ * A lit sheet lights what lies behind it. For a hit of a shader whose
+ * definesBSDF() is true, the ray tracer gathers the sheet's glow over the
+ * directions of that hit's BSDF. For any other hit, and for a dome light, it
+ * attenuates the shadow ray crossing the sheet by Kt * Cs at Os 1 and by
+ * (1 - Os) + Os * Kt * Cs in general. The highlight does not enter the shadow
+ * ray, the radiosity pass or albedo.
  */
 namespace gmanshader {
 

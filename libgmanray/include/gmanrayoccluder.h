@@ -69,8 +69,9 @@ GMANRAY_EXPORT GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector cons
 // The light a blocker passes a shadow ray. straightThrough passes the BSDF's
 // straight-through transmittance T alone (BSDF::shadowTransmittance), the light
 // a path that continues in the ray's direction carries. straightAndDiffuse also
-// passes its diffuse transmittance D (BSDF::tauD), for a renderer that samples
-// no bounce through a diffuse sheet and credits that light in the shadow ray.
+// passes its diffuse transmittance D (BSDF::tauD), for a hit that takes no
+// bounce through a diffuse sheet and credits that light in the shadow ray: in
+// the ray tracer, a hit of a shader without definesBSDF() and every dome light.
 enum class ShadowTransmissionMode { straightThrough, straightAndDiffuse };
 
 // What one blocker does to a shadow ray: coverage is the blocker's opacity
@@ -182,9 +183,10 @@ GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint orig
  * and diffuse transmittance, in the mode passed to walk. transmission and
  * transmissionFromTerminator pass straightAndDiffuse, (1 - c) + c * (T + D)
  * per channel. Light then passes glass by the transmittance of the dielectric
- * and a diffuse sheet by its diffuse transmittance, which lights what lies
- * close behind a lit sheet. A cut-out card shadows by its opacity map, which
- * its shader holds.
+ * and a diffuse sheet by its diffuse transmittance, a straight credit that
+ * serves shaders without definesBSDF() and dome lights. The ray tracer walks
+ * straightThrough for a BSDF-lit hit and gathers the sheet's glow instead. A
+ * cut-out card shadows by its opacity map, which its shader holds.
  *
  * Either constructor also sets domeLightSamples(), the number of shadow rays
  * cast for a dome light at a shading point. It is

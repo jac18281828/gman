@@ -32,6 +32,7 @@
 
 #include "gman/export.h"
 #include "gmanattributes.h"
+#include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanemitter.h"
@@ -50,6 +51,7 @@
 #include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmansamplebuffer.h"
+#include "gmansampling.h"
 #include "gmanshading.h"
 #include "gmantrace.h"
 #include "gmanvector.h"
@@ -60,7 +62,8 @@
 /*
  * The area emitters a render lights every shading point from, and the draws
  * on each emitter at a point. The draw count is Option "raytracer" "integer
- * lightsamples", with a default of 4. A value below 1 or one that is not an
+ * lightsamples", with a default of 4, which is also the number of directions
+ * a gather of GMANRayTracer draws. A value below 1 or one that is not an
  * integer logs one warning and sets the count to the default. emitters holds
  * area emitters only.
  */
@@ -77,7 +80,8 @@ struct GMANAreaLights {
  * pattern is a pure function of the absolute sample-grid coordinate of the
  * camera sample, the emitter and the place of the shading point in the order
  * of the shading of that sample, so no worker count or row order changes a
- * draw. Only one thread works on a sample.
+ * draw. The patterns of the sample's gathers come from a seed and a count of
+ * their own, so a gather moves no draw. Only one thread works on a sample.
  */
 class GMANAreaLightSample {
 public:
@@ -94,7 +98,35 @@ public:
   // gives a shader's diffuse() the irradiance of the emitter over pi, and
   // gman::sample, which multiplies by pi, gives a BSDF the radiance of the draw
   // over its density and the draw count.
-  std::vector<GMANLight> draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive);
+  std::vector<GMANLight> draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive) {
+    return draw(P, hitPrimitive, claimShadingPoint());
+  }
+
+  // The same lights for the shading point at place site.
+  std::vector<GMANLight> draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive, std::uint32_t site) const;
+
+  // The place of this sample's next shading point in the order of shading.
+  std::uint32_t claimShadingPoint() { return nextSite++; }
+
+  // Draw index, below drawsPerEmitter(), on emitters()[emitter] at P for the
+  // shading point at place site: one light of draw(), empty where the draw
+  // gives none.
+  std::optional<GMANLight> drawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
+                                  std::uint32_t index) const;
+
+  std::uint32_t drawsPerEmitter() const { return lights.drawsPerEmitter; }
+
+  // The first of the two dimensions of this sample's next gather: its
+  // directions take that one and its draws on an area emitter the next.
+  std::uint32_t claimGather() {
+    const auto first = nextGatherDimension;
+    nextGatherDimension += 2;
+    return first;
+  }
+
+  // Point index of the stratified pattern of drawsPerEmitter() points at
+  // dimension, one that claimGather() claimed. index < drawsPerEmitter().
+  gman::Sample2D gatherPoint(std::uint32_t dimension, std::uint32_t index) const;
 
   std::vector<gman::Emitter> const& emitters() const { return lights.emitters; }
 
@@ -103,6 +135,7 @@ private:
   int gridX;
   int gridY;
   std::uint32_t nextSite = 0;
+  std::uint32_t nextGatherDimension = 0;
 };
 
 /*
@@ -130,6 +163,20 @@ private:
  * emitter adds the radiance of that emitter to the colour of the hit when the
  * hit faces the ray. Bound to none, it shades through the lights of its hits
  * alone.
+ *
+ * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
+ * blocker as the path tracer's does, by its straight-through transmittance
+ * alone, and looks past an opaque blocker for a diffuse transmitter, a
+ * blocker whose BSDF passes light diffusely. A light whose walk crosses one,
+ * and an area emitter any of whose draws does, is also gathered: the BSDF of
+ * the hit, frozen toward the viewer, draws as many directions as an area
+ * emitter has draws, and each adds what the diffuse transmitter it first
+ * meets passes toward the hit of that light, when the light arrives on the
+ * far side of that surface and, for a light without a shape, is among its
+ * lights. A tracer bound to no GMANAreaLightSample has no draw count and
+ * gathers nothing. A hit of a shader without definesBSDF() takes a diffuse
+ * transmitter's light along the shadow ray instead, as does every dome
+ * light's ray.
  */
 class GMANRayTracer : public gman::Tracer {
 public:
@@ -162,6 +209,42 @@ public:
 private:
   gman::Shading shadeLit(GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
                          GMANColor const* indirect) const;
+
+  // The hit of a shader that defines its BSDF: parts.Ci plus, scaled by
+  // parts.Oi, what parts.bsdf reflects toward the viewer of every light of
+  // hitPrimitive that has a direction and of every area draw of the shading
+  // point at place site, together with what each gathered light adds.
+  gman::Shading litThroughBSDF(gman::BSDFShading const& parts, GMANRayPrimitive const& hitPrimitive,
+                               gman::SurfacePoint const& point, std::uint32_t site) const;
+
+  // direct plus what view reflects of the area draws of the shading point at
+  // place site, and of the gather of each emitter any of whose draws crosses a
+  // diffuse transmitter.
+  GMANColor withAreaLights(GMANColor direct, gman::BSDFView const& view, GMANRayPrimitive const& hitPrimitive,
+                           gman::SurfacePoint const& point, std::uint32_t site) const;
+
+  // What view reflects at point of the light that the diffuse transmitters
+  // about point pass it from light, a mean over the directions view draws.
+  // Black with no GMANAreaLightSample.
+  GMANColor gather(gman::BSDFView const& view, gman::SurfacePoint const& point, gman::Emitter const& light) const;
+
+  // The radiance that the surface first met from point along wi passes
+  // toward point of light, over the density of light's draw at that surface,
+  // which uv picks: black unless it is a diffuse transmitter lit from its far
+  // side.
+  GMANColor passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
+                        gman::Sample2D const& uv) const;
+
+  // The straight-through shadow walk from point toward a light without a
+  // shape, along arriving. pastOpaque is as in gman::shadowWalk.
+  gman::ShadowWalkResult walkToLight(gman::SurfacePoint const& point, gman::EmitterSample const& arriving,
+                                     bool pastOpaque) const;
+
+  // The straight-through shadow walk from point along towardLight to target, a
+  // point on an area emitter. pastOpaque is as in gman::shadowWalk.
+  gman::ShadowWalkResult walkToArea(gman::SurfacePoint const& point, GMANVector const& towardLight,
+                                    GMANPoint const& target, bool pastOpaque) const;
+
   std::optional<GMANColor> emitterRadiance(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray,
                                            GMANHit const& hit) const;
 
@@ -275,6 +358,11 @@ public:
    * other shader. A scene with no area emitter shades through its delta lights
    * alone. A warning about an emitter that gman::emitters skips as ineligible
    * or unsupported is logged once.
+   *
+   * A diffuse transmitter such as a translucent sheet lights a BSDF-lit hit
+   * with its glow, gathered over the directions of the hit's BSDF wherever the
+   * shadow ray of a light crosses it, and the option sets the number of those
+   * directions too. Any other hit takes that light along the shadow ray.
    *
    * The same option sets the number of shadow rays to each dome light at a
    * point, with a default of 16: a dome light is shaded through the

@@ -1,9 +1,11 @@
 ## A white matte receiver at world z = 0 faces the camera. A translucent sheet (Kd 0, Kt 0.5, Cs 1), 400 units square,
 ## sits at z = -5.5, half a unit behind the camera, and a square area light 30 units across at z = -8, wound to emit
-## toward the receiver, lies behind the sheet. Every ray from the receiver to the emitter crosses the sheet, so the
-## receiver is Kt times the receiver of translucent_area_bare.rib, which has the sheet removed. The Surface request is
-## the request under test. The Sphere follows the block, outside the frame, so a mis-counted parameter list fails the
-## next parse. Registered in `tests/translucentareashadow_test.cpp`. Not third-party.
+## toward the receiver, lies behind the sheet. Every ray from the receiver to the emitter crosses the sheet, and the
+## receiver is the sheet's glow integrated over the sheet: Kt times the integral of the emitter's form factor at each
+## sheet point against the receiver's cosine kernel, 110.73 of 255 at Exposure 1 1. translucent_area_bare.rib, with
+## the sheet removed, checks the form factor. The Surface request is the request under test. The Sphere follows the
+## block, outside the frame, so a mis-counted parameter list fails the next parse. Registered in
+## `tests/translucentareashadow_test.cpp`. Not third-party.
 Display "translucent_area_sheet.tif" "file" "rgb"
 Format 32 32 1
 PixelSamples 2 2

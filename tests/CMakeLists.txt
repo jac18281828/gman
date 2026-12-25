@@ -3776,6 +3776,17 @@ set_tests_properties(raytracerdirectlight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# GMANRayTracer::shadeHit gathers the glow of a diffuse transmitter for a hit of a shader that
+# defines its BSDF, as its closed form, from the far side of the sheet alone and at the sheet's
+# coverage. See tests/raytracergather_test.cpp.
+add_executable(gman_raytracergather raytracergather_test.cpp)
+target_link_libraries(gman_raytracergather PRIVATE gman gman_internal_headers gman_raytracer_objects)
+
+add_test(NAME raytracergather COMMAND gman_raytracergather)
+set_tests_properties(raytracergather PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # GMANRayTracer::shadeHit lights plastic and metal by the closed form of their
 # lobes. It loads both plugins, and the path tracer's include directory serves
 # tests/pathtracerscene.h's loader. See tests/raytracerlobes_test.cpp.
@@ -6316,9 +6327,8 @@ endif()
 # tests/rib/translucentglow_*.rib put a translucent sheet where a credit taken at the single
 # point a shadow ray crosses it reads its glow wrongly: a disc that covers half the receiver's
 # view, an opaque bar between a lit sheet and the receiver and a near point light behind a large
-# sheet. Under gmanpathtracer the receiver reads each closed form; gmanraytracer does not yet.
-# One add_test per renderer flag, each in a separate working directory. See
-# tests/translucentglow_test.cpp.
+# sheet. Under gmanpathtracer and gmanraytracer the receiver reads each closed form. One add_test
+# per renderer flag, each in a separate working directory. See tests/translucentglow_test.cpp.
 if(GMAN_BUILD_PATHTRACER OR GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentglow translucentglow_test.cpp)
   target_link_libraries(gman_translucentglow PRIVATE gman TIFF::TIFF)
@@ -6346,21 +6356,19 @@ if(GMAN_BUILD_RAYTRACER)
   file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")
 
   # A receiver behind a translucent sheet reads the sheet's glow integrated over the sheet, within one
-  # level of 51.00 behind the disc, 29.88 behind the bar and 61.99 behind the point light's sheet (#121).
-  # Pins the wanted behavior; WILL_FAIL until the ray tracer gathers a translucent sheet's glow.
+  # level of 51.00 behind the disc, 29.88 behind the bar and 61.99 behind the point light's sheet.
   add_test(NAME translucentglow_raytracer
     COMMAND gman_translucentglow $<TARGET_FILE:gman_cli> gmanraytracer "${CMAKE_CURRENT_SOURCE_DIR}/rib"
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTGLOW_RAYTRACER_WORKDIR}")
   set_tests_properties(translucentglow_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
-    LABELS integration
-    WILL_FAIL TRUE)
+    LABELS integration)
 endif()
 
 # tests/rib/translucent_area_sheet.rib puts a translucent sheet between a white matte
-# receiver and a square area light. Under gmanraytracer the receiver is Kt times the
-# receiver of translucent_area_bare.rib, which has the sheet removed. See
-# tests/translucentareashadow_test.cpp.
+# receiver and a square area light. Under gmanraytracer the receiver reads the sheet's glow
+# integrated over the sheet, and the receiver of translucent_area_bare.rib, which has the sheet
+# removed, checks the emitter's form factor. See tests/translucentareashadow_test.cpp.
 if(GMAN_BUILD_RAYTRACER)
   add_executable(gman_translucentareashadow translucentareashadow_test.cpp)
   target_link_libraries(gman_translucentareashadow PRIVATE gman TIFF::TIFF)

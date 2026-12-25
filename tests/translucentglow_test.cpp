@@ -20,25 +20,26 @@
 
 /*
  * A translucent sheet (Kd 0, Kt 0.5) glows with the light it passes, and the
- * receiver behind it reads that glow integrated over the sheet. Each fixture
- * isolates one way a credit taken at the single point where a shadow ray
- * crosses the sheet reads it wrongly. Each closed form is in 8-bit levels.
+ * receiver behind it reads that glow integrated over the sheet, under
+ * gmanpathtracer and gmanraytracer. Each fixture isolates one way a credit
+ * taken at the single point where a shadow ray crosses the sheet would differ
+ * from the integral. Each closed form is in 8-bit levels.
  *
  *   translucentglow_disc: a Disk of radius r at distance d covers half the
  *   receiver's hemisphere under a distant light of irradiance E. The receiver
- *   is Kt * E * r^2 / (r^2 + d^2) = 51.00; the single-point credit reads the
+ *   is Kt * E * r^2 / (r^2 + d^2) = 51.00; a single-point credit is the
  *   sheet's full Kt * E = 102.00.
  *
  *   translucentglow_bar: an opaque bar of half width w at height h lies between
  *   a lit sheet and the receiver. The receiver is Kt * E * (1 - sin(theta)),
- *   theta = atan(w / h), for a sheet and a bar of infinite extent = 29.88; the
- *   single-point credit reads 0.00, every shadow ray crossing the bar first.
+ *   theta = atan(w / h), for a sheet and a bar of infinite extent = 29.88; a
+ *   single-point credit is 0.00, every shadow ray crossing the bar first.
  *
  *   translucentglow_point: a point light of intensity I at distance a behind a
  *   sheet that lies at distance b from the receiver. With u the squared radius
  *   on the sheet, the receiver is
  *   Kt * I * a * b^2 * integral of du / ((a^2 + u)^(3/2) * (b^2 + u)^2) over
- *   u from 0 to infinity = 61.99; the single-point credit reads
+ *   u from 0 to infinity = 61.99; a single-point credit is
  *   Kt * I / (a + b)^2 = 42.46.
  */
 
