@@ -24,7 +24,7 @@
  * identity, inverse() swaps the halves, and a default pair is the identity.
  * `of` is also empty when the determinant of forward() or of backward() is
  * exactly 0 or non-finite, and determinant() holds forward()'s determinant in
- * WideReal, taken once when the pair is built.
+ * double, taken once when the pair is built.
  * Its transformPoint and transformDirection equal the GMANMatrix4 forms on
  * forward(). Its transformNormal applies forward()'s inverse transpose: for
  * tangents t1 and t2 and n = t1 x t2, det(M) * transformNormal(M, n) equals
@@ -38,7 +38,6 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "check.h"
@@ -47,7 +46,6 @@
 #include "gmanmatrix.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 
 namespace {
@@ -165,15 +163,13 @@ void checkDeterminantIsHeldWide() {
     return;
   }
 
-  const auto wideForward = gman::Matrix<gman::WideReal, 4>(input).determinant();
-  const auto wideBackward = gman::Matrix<gman::WideReal, 4>(placement->backward()).determinant();
-  if constexpr (!std::is_same_v<RtFloat, gman::WideReal>) {
-    check(static_cast<gman::WideReal>(input.determinant()) != wideForward,
-          "determinant: composition's RtFloat and WideReal determinants differ");
-  }
-  check(placement->determinant() == wideForward, "determinant: the pair holds forward's WideReal determinant");
+  const auto wideForward = gman::Matrix<double, 4>(input).determinant();
+  const auto wideBackward = gman::Matrix<double, 4>(placement->backward()).determinant();
+  check(static_cast<double>(input.determinant()) != wideForward,
+        "determinant: composition's RtFloat and double determinants differ");
+  check(placement->determinant() == wideForward, "determinant: the pair holds forward's double determinant");
   check(placement->inverse().determinant() == wideBackward,
-        "determinant: inverse() holds backward's WideReal determinant");
+        "determinant: inverse() holds backward's double determinant");
   check(gman::InvertibleMatrix().determinant() == 1, "determinant: the default pair's is 1");
   check(!gman::InvertibleMatrix::of(geometrycheck::sequentialMatrix<RtFloat>()).has_value(),
         "of: a rank-2 matrix is empty");

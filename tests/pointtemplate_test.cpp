@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::Point<T> for RtFloat and gman::PartnerReal, one named check per
+ * gman::Point<T> for RtFloat and double, one named check per
  * member and instance: constructors, copies and copies through std::move,
  * accessors, the const indexing, equality, addition, scaling and the matrix
  * transform. A failure names the member, the instance, the component, and the
@@ -36,7 +36,6 @@
 #include "gmanhpoint.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -61,10 +60,10 @@ template <typename T> void testPointerConstructorFromRtFloat() {
   expectExact(label<T>("Point(RtFloat const*)"), v, {4.5, 5.25, 6.125});
 }
 
-template <typename T> void testPointerConstructorFromPartnerReal() {
-  constexpr gman::PartnerReal parts[3] = {4.5, 5.25, 6.125};
+template <typename T> void testPointerConstructorFromDouble() {
+  constexpr double parts[3] = {4.5, 5.25, 6.125};
   const auto v = gman::Point<T>(parts);
-  expectExact(label<T>("Point(PartnerReal const*)"), v, {4.5, 5.25, 6.125});
+  expectExact(label<T>("Point(double const*)"), v, {4.5, 5.25, 6.125});
 }
 
 template <typename T> void testConvertingConstructor() {
@@ -231,7 +230,7 @@ template <typename T> void runAll() {
   testDefaultConstructor<T>();
   testComponentConstructor<T>();
   testPointerConstructorFromRtFloat<T>();
-  testPointerConstructorFromPartnerReal<T>();
+  testPointerConstructorFromDouble<T>();
   testConvertingConstructor<T>();
   testConstructFromHPoint<T>();
   testCopyConstruct<T>();
@@ -262,6 +261,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<double>();
   return checkSummary("pointtemplate: all checks passed");
 }

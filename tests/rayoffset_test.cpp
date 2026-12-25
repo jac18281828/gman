@@ -34,7 +34,6 @@
 
 #include "check.h"
 #include "gmanrayoffset.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -46,16 +45,16 @@ constexpr double kMinimumUlps = 8.0;
 static_assert(gman::offsetDistance(1) == gman::kSelfShadowOffsetScale);
 static_assert(gman::offsetDistance(4) == 4 * gman::kSelfShadowOffsetScale);
 
-gman::WideReal ulpAbove(RtFloat magnitude) {
+double ulpAbove(RtFloat magnitude) {
   const auto next = std::nextafter(magnitude, std::numeric_limits<RtFloat>::infinity());
-  return static_cast<gman::WideReal>(next) - static_cast<gman::WideReal>(magnitude);
+  return static_cast<double>(next) - static_cast<double>(magnitude);
 }
 
-gman::WideReal ulpsBeyond(RtFloat magnitude) {
+double ulpsBeyond(RtFloat magnitude) {
   const RtFloat above = magnitude + gman::offsetDistance(magnitude);
   const RtFloat below = -magnitude - gman::offsetDistance(magnitude);
-  const auto aboveGap = static_cast<gman::WideReal>(above) - static_cast<gman::WideReal>(magnitude);
-  const auto belowGap = static_cast<gman::WideReal>(-magnitude) - static_cast<gman::WideReal>(below);
+  const auto aboveGap = static_cast<double>(above) - static_cast<double>(magnitude);
+  const auto belowGap = static_cast<double>(-magnitude) - static_cast<double>(below);
   return std::fmin(aboveGap, belowGap) / ulpAbove(magnitude);
 }
 

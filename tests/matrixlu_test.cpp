@@ -20,7 +20,7 @@
 
 /*
  * lu::factor, determinant, invert and allFinite called directly, for
- * RtFloat and gman::PartnerReal at N of 3 and 4. A factorization that swaps
+ * RtFloat and double at N of 3 and 4. A factorization that swaps
  * rows reports the sign and the row order of the swaps. An exactly zero pivot
  * is singular, with determinant exactly 0 and no inverse. A NaN entry gives a
  * NaN determinant; an infinite entry gives the infinity elimination produces
@@ -42,7 +42,6 @@
 #include "check.h"
 #include "geometrycheck.h"
 #include "gmanmatrixlu.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -330,7 +329,7 @@ template <typename T, std::size_t N> void runAll() {
 int main() {
   runAll<RtFloat, 3>();
   runAll<RtFloat, 4>();
-  runAll<gman::PartnerReal, 3>();
-  runAll<gman::PartnerReal, 4>();
+  runAll<double, 3>();
+  runAll<double, 4>();
   return checkSummary("matrixlu: all checks passed");
 }

@@ -26,7 +26,6 @@
 #include "check.h"
 #include "geometrycheck.h"
 #include "gmanhpoint.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -43,6 +42,6 @@ template <typename T> void testScaleYieldsTheScaledComponents() {
 
 int main() {
   testScaleYieldsTheScaledComponents<RtFloat>();
-  testScaleYieldsTheScaledComponents<gman::PartnerReal>();
+  testScaleYieldsTheScaledComponents<double>();
   return checkSummary("hpointscale: all checks passed");
 }

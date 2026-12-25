@@ -69,9 +69,9 @@ public:
 using GMANNormal = gman::Normal<gman::Real>;
 
 extern template class gman::Normal<RtFloat>;
-extern template class gman::Normal<gman::PartnerReal>;
+extern template class gman::Normal<double>;
 
 static_assert(std::is_trivially_copyable_v<GMANNormal>);
 static_assert(std::is_nothrow_move_constructible_v<GMANNormal>);
-static_assert(std::is_trivially_copyable_v<gman::Normal<gman::PartnerReal>>);
-static_assert(std::is_nothrow_move_constructible_v<gman::Normal<gman::PartnerReal>>);
+static_assert(std::is_trivially_copyable_v<gman::Normal<double>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Normal<double>>);

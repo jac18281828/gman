@@ -269,7 +269,7 @@ RaySpacePoint placeInRaySpace(RaySpace const& space, GMANPoint const& vertex) {
 }
 
 int edgeSide(RaySpacePoint const& from, RaySpacePoint const& to) {
-  const auto side = gman::WideReal{from.x} * to.y - gman::WideReal{from.y} * to.x;
+  const auto side = double{from.x} * to.y - double{from.y} * to.x;
   return (side > 0) - (side < 0);
 }
 

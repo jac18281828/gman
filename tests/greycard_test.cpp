@@ -49,7 +49,6 @@
 
 #include "check.h"
 #include "gmanmath.h"
-#include "gmanreal.h"
 #include "goldenimage.h"
 #include "ri.h"
 #include "rungman.h"
@@ -149,13 +148,13 @@ bool writeRadiosityFrame(std::string const& card) {
 }
 
 struct Point {
-  gman::WideReal x;
-  gman::WideReal y;
+  double x;
+  double y;
 };
 
-gman::WideReal square(gman::WideReal value) { return value * value; }
+double square(double value) { return value * value; }
 
-gman::WideReal pixelsPerUnit() {
+double pixelsPerUnit() {
   const auto halfFov = GMANRadians(kFovDegrees / 2);
   return (kHeight / 2) / (kCameraDistance * std::tan(halfFov));
 }
@@ -166,12 +165,12 @@ std::uint32_t patchColumn(RtFloat x) {
 
 Point readPoint(RtFloat patchX) {
   const auto scale = pixelsPerUnit();
-  const auto column = static_cast<gman::WideReal>(patchColumn(patchX));
-  const auto row = static_cast<gman::WideReal>(kReadRow);
+  const auto column = static_cast<double>(patchColumn(patchX));
+  const auto row = static_cast<double>(kReadRow);
   return {(column + kHalfPixel - kWidth / 2) / scale, (kHeight / 2 - (row + kHalfPixel)) / scale};
 }
 
-gman::WideReal diskFormFactor(Emitter const& emitter, Point const& at) {
+double diskFormFactor(Emitter const& emitter, Point const& at) {
   const auto offsetSquared = square(at.x - emitter.centreX) + square(at.y - emitter.centreY);
   const auto heightSquared = square(emitter.distance);
   const auto radiusSquared = square(emitter.radius);
@@ -180,19 +179,19 @@ gman::WideReal diskFormFactor(Emitter const& emitter, Point const& at) {
   return (1 - (offsetSquared + heightSquared - radiusSquared) / reach) / 2;
 }
 
-gman::WideReal sphereFormFactor(Emitter const& emitter, Point const& at) {
+double sphereFormFactor(Emitter const& emitter, Point const& at) {
   const auto distance =
       std::sqrt(square(at.x - emitter.centreX) + square(at.y - emitter.centreY) + square(emitter.distance));
   return square(emitter.radius / distance) * emitter.distance / distance;
 }
 
-gman::WideReal rectangleCorner(gman::WideReal x, gman::WideReal y) {
+double rectangleCorner(double x, double y) {
   const auto xRoot = std::sqrt(1 + square(x));
   const auto yRoot = std::sqrt(1 + square(y));
   return x / xRoot * std::atan(y / xRoot) + y / yRoot * std::atan(x / yRoot);
 }
 
-gman::WideReal rectangleFormFactor(Emitter const& emitter, Point const& at) {
+double rectangleFormFactor(Emitter const& emitter, Point const& at) {
   const auto x0 = (emitter.centreX - emitter.halfWidth - at.x) / emitter.distance;
   const auto x1 = (emitter.centreX + emitter.halfWidth - at.x) / emitter.distance;
   const auto y0 = (emitter.centreY - emitter.halfHeight - at.y) / emitter.distance;
@@ -202,7 +201,7 @@ gman::WideReal rectangleFormFactor(Emitter const& emitter, Point const& at) {
   return corners / (2 * std::numbers::pi);
 }
 
-gman::WideReal formFactor(Emitter const& emitter, Point const& at) {
+double formFactor(Emitter const& emitter, Point const& at) {
   switch (emitter.shape) {
   case Shape::disk:
     return diskFormFactor(emitter, at);
@@ -216,7 +215,7 @@ gman::WideReal formFactor(Emitter const& emitter, Point const& at) {
   return 0;
 }
 
-gman::WideReal linearValue(Card const& card, std::size_t patch, Point const& at) {
+double linearValue(Card const& card, std::size_t patch, Point const& at) {
   const auto distance = std::sqrt(square(at.x) + square(at.y) + square(kPointDepth));
   const auto pointCosine = kPointDepth / distance;
   const auto point = card.point * pointCosine / square(distance);
@@ -225,7 +224,7 @@ gman::WideReal linearValue(Card const& card, std::size_t patch, Point const& at)
   return card.reflectance[patch] * (card.ka * card.ambient + card.kd * (sun + point + area));
 }
 
-gman::WideReal expectedLevel(gman::WideReal linear) { return std::round(kLevels * std::pow(linear, 1 / kGamma)); }
+double expectedLevel(double linear) { return std::round(kLevels * std::pow(linear, 1 / kGamma)); }
 
 struct Reading {
   RtFloat channel[3];

@@ -45,7 +45,6 @@
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
@@ -239,6 +238,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<double>();
   return checkSummary("geometryvalues: all checks passed");
 }

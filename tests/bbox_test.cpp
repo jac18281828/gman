@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::BBox<T> for RtFloat (GMANBBox) and gman::PartnerReal: its constructors,
+ * gman::BBox<T> for RtFloat (GMANBBox) and double: its constructors,
  * the unbounded() box, its getMin()/getMax() accessors, each helper it owns --
  * centroid, surfaceArea, hasNaN, isBounded, magnitude and padded -- the free
  * functions unionOf and boundsOf, the six-value pointer constructor for float
@@ -46,15 +46,14 @@
 namespace {
 
 using Real = RtFloat;
-using Partner = gman::PartnerReal;
 
 static_assert(std::is_same_v<GMANBBox, gman::BBox<Real>>);
-static_assert(std::is_constructible_v<gman::BBox<Partner>, gman::BBox<Real> const&>);
-static_assert(std::is_constructible_v<gman::BBox<Real>, gman::BBox<Partner> const&>);
-static_assert(!std::is_convertible_v<gman::BBox<Partner>, gman::BBox<Real>>);
-static_assert(!std::is_convertible_v<gman::BBox<Real>, gman::BBox<Partner>>);
+static_assert(std::is_constructible_v<gman::BBox<double>, gman::BBox<Real> const&>);
+static_assert(std::is_constructible_v<gman::BBox<Real>, gman::BBox<double> const&>);
+static_assert(!std::is_convertible_v<gman::BBox<double>, gman::BBox<Real>>);
+static_assert(!std::is_convertible_v<gman::BBox<Real>, gman::BBox<double>>);
 static_assert(!std::is_default_constructible_v<GMANBBox>);
-static_assert(!std::is_default_constructible_v<gman::BBox<Partner>>);
+static_assert(!std::is_default_constructible_v<gman::BBox<double>>);
 
 template <typename T> constexpr const char* scalarName() { return std::is_same_v<T, float> ? "float" : "double"; }
 
@@ -414,11 +413,11 @@ template <typename T> void runChecks() {
 
 int main() {
   runChecks<Real>();
-  runChecks<Partner>();
+  runChecks<double>();
   testRtBoundConstructor();
   testAliasAndInfinity();
-  testConversion<Real, Partner>();
-  testConversion<Partner, Real>();
+  testConversion<Real, double>();
+  testConversion<double, Real>();
 
   return checkSummary("gman::BBox: its constructors, accessors, helpers and conversions");
 }

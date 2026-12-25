@@ -23,9 +23,6 @@
 
 #pragma once
 
-#include <limits>
-#include <type_traits>
-
 #include "ri.h"
 
 namespace gman {
@@ -36,18 +33,6 @@ using Real = float;
 
 // A 4x4 matrix of Reals: RtMatrix, for gman's own code.
 using RealMatrix = Real[4][4];
-
-// The real scalar a geometry template instantiates beside RtFloat: double, or
-// float when RtFloat is double. Each template over a real scalar is
-// instantiated for RtFloat and PartnerReal, so a build with RtFloat as float or
-// double compiles and no type is instantiated twice.
-using PartnerReal = std::conditional_t<std::is_same_v<RtFloat, double>, float, double>;
-
-// The wider of Real and double. Code that needs more precision than Real
-// computes in WideReal, never in a spelled double, so its need for precision
-// is named.
-using WideReal =
-    std::conditional_t<(std::numeric_limits<Real>::digits >= std::numeric_limits<double>::digits), Real, double>;
 
 // The RenderMan infinity as a T: RI_INFINITY converted to T, so every instance
 // of a template over a real scalar agrees on one value. A box that is unbounded

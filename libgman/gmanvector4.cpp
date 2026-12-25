@@ -25,7 +25,6 @@
 
 #include "gman/export.h"
 #include "gmanmatrix4.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
@@ -50,4 +49,4 @@ template <typename T> Vector4<T> Vector4<T>::operator*(Matrix4<T> const& m) cons
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::Vector4<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::Vector4<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Vector4<double>;

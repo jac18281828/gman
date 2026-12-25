@@ -143,9 +143,9 @@ std::optional<boxmath::ProjectedBox<R, Proj>> boundsOf(R&& range, Proj proj = {}
 using GMANBBox = gman::BBox<gman::Real>;
 
 extern template class gman::BBox<RtFloat>;
-extern template class gman::BBox<gman::PartnerReal>;
+extern template class gman::BBox<double>;
 
 static_assert(std::is_trivially_copyable_v<GMANBBox>);
 static_assert(std::is_nothrow_move_constructible_v<GMANBBox>);
-static_assert(std::is_trivially_copyable_v<gman::BBox<gman::PartnerReal>>);
-static_assert(std::is_nothrow_move_constructible_v<gman::BBox<gman::PartnerReal>>);
+static_assert(std::is_trivially_copyable_v<gman::BBox<double>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::BBox<double>>);

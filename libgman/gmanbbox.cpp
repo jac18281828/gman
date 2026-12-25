@@ -114,4 +114,4 @@ template <typename T> BBox<T> BBox<T>::padded(T scale, T floorPad) const {
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::BBox<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::BBox<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::BBox<double>;

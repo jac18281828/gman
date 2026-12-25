@@ -138,9 +138,9 @@ public:
 using GMANVector4 = gman::Vector4<gman::Real>;
 
 extern template class gman::Vector4<RtFloat>;
-extern template class gman::Vector4<gman::PartnerReal>;
+extern template class gman::Vector4<double>;
 
 static_assert(std::is_trivially_copyable_v<GMANVector4>);
 static_assert(std::is_nothrow_move_constructible_v<GMANVector4>);
-static_assert(std::is_trivially_copyable_v<gman::Vector4<gman::PartnerReal>>);
-static_assert(std::is_nothrow_move_constructible_v<gman::Vector4<gman::PartnerReal>>);
+static_assert(std::is_trivially_copyable_v<gman::Vector4<double>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Vector4<double>>);

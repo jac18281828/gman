@@ -252,9 +252,9 @@ template <LengthVector V> std::optional<V> normalized(V const& v) {
 using GMANVector = gman::Vector<gman::Real>;
 
 extern template class gman::Vector<RtFloat>;
-extern template class gman::Vector<gman::PartnerReal>;
+extern template class gman::Vector<double>;
 
 static_assert(std::is_trivially_copyable_v<GMANVector>);
 static_assert(std::is_nothrow_move_constructible_v<GMANVector>);
-static_assert(std::is_trivially_copyable_v<gman::Vector<gman::PartnerReal>>);
-static_assert(std::is_nothrow_move_constructible_v<gman::Vector<gman::PartnerReal>>);
+static_assert(std::is_trivially_copyable_v<gman::Vector<double>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Vector<double>>);

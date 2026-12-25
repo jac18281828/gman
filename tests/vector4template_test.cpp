@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::Vector4<T> for RtFloat and gman::PartnerReal, one named check per
+ * gman::Vector4<T> for RtFloat and double, one named check per
  * member and instance: constructors, copies and copies through std::move, w,
  * the Vector members it inherits, arithmetic over all four components,
  * gman::magnitude, gman::normalized, dot, the matrix product, the perspective
@@ -38,7 +38,6 @@
 #include "gmanhpoint.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
@@ -67,10 +66,10 @@ template <typename T> void testPointerConstructorFromRtFloat() {
   expectExact(label<T>("Vector4(RtFloat const*)"), v, {4.5, 5.25, 6.125, 7.0625});
 }
 
-template <typename T> void testPointerConstructorFromPartnerReal() {
-  constexpr gman::PartnerReal parts[4] = {4.5, 5.25, 6.125, 7.0625};
+template <typename T> void testPointerConstructorFromDouble() {
+  constexpr double parts[4] = {4.5, 5.25, 6.125, 7.0625};
   const auto v = gman::Vector4<T>(parts);
-  expectExact(label<T>("Vector4(PartnerReal const*)"), v, {4.5, 5.25, 6.125, 7.0625});
+  expectExact(label<T>("Vector4(double const*)"), v, {4.5, 5.25, 6.125, 7.0625});
 }
 
 template <typename T> void testHPointConstructor() {
@@ -305,7 +304,7 @@ template <typename T> void runAll() {
   testDefaultConstructorZeroesTheVectorPart<T>();
   testComponentConstructor<T>();
   testPointerConstructorFromRtFloat<T>();
-  testPointerConstructorFromPartnerReal<T>();
+  testPointerConstructorFromDouble<T>();
   testHPointConstructor<T>();
   testConvertingConstructor<T>();
   testCopyConstruct<T>();
@@ -348,6 +347,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<double>();
   return checkSummary("vector4template: all checks passed");
 }

@@ -29,7 +29,6 @@
 #include "geometrycheck.h"
 #include "gmanhpoint.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -46,6 +45,6 @@ template <typename T> void testPointFromHPointLeavesItsArgument() {
 
 int main() {
   testPointFromHPointLeavesItsArgument<RtFloat>();
-  testPointFromHPointLeavesItsArgument<gman::PartnerReal>();
+  testPointFromHPointLeavesItsArgument<double>();
   return checkSummary("pointfromhpoint: all checks passed");
 }

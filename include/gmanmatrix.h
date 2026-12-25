@@ -24,7 +24,6 @@
 #include <type_traits>
 
 #include "gman/export.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace gman {
@@ -89,5 +88,5 @@ public:
 
 extern template class gman::Matrix<RtFloat, 3>;
 extern template class gman::Matrix<RtFloat, 4>;
-extern template class gman::Matrix<gman::PartnerReal, 3>;
-extern template class gman::Matrix<gman::PartnerReal, 4>;
+extern template class gman::Matrix<double, 3>;
+extern template class gman::Matrix<double, 4>;

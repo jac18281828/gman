@@ -19,18 +19,16 @@
  */
 
 /*
- * The six geometry templates, each instantiated for RtFloat and
- * gman::PartnerReal: the two precision aliases, the precision the wider
- * instance buys, the explicit conversions between instances, copies,
- * indexing, the protected components, the pointer and array bridge that
- * both instances carry for any arithmetic scalar, and the out-of-line
- * members of both instances.
+ * The six geometry templates, each instantiated for RtFloat and double: the
+ * precision the wider instance buys, the explicit conversions between
+ * instances, copies, indexing, the protected components, the pointer and array
+ * bridge that both instances carry for any arithmetic scalar, and the
+ * out-of-line members of both instances.
  *
- * Revert check: deleting a gman::PartnerReal explicit instantiation from a
- * libgman source leaves an out-of-line member of that type undefined, so the
- * link of this test fails; dropping `explicit` from a converting constructor
- * fails the is_convertible assertions; defining gman::WideReal as RtFloat
- * fails the alias assertions.
+ * Revert check: deleting a double explicit instantiation from a libgman source
+ * leaves an out-of-line member of that type undefined, so the link of this test
+ * fails; dropping `explicit` from a converting constructor fails the
+ * is_convertible assertions.
  */
 
 #include <cmath>
@@ -49,34 +47,13 @@
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
 #include "ri.h"
 
 namespace {
 
-template <typename R> using StandInPartnerReal = std::conditional_t<std::is_same_v<R, double>, float, double>;
-
-template <typename R>
-using StandInWideReal =
-    std::conditional_t<(std::numeric_limits<R>::digits >= std::numeric_limits<double>::digits), R, double>;
-
-static_assert(std::is_same_v<StandInPartnerReal<float>, double>);
-static_assert(std::is_same_v<StandInPartnerReal<double>, float>);
-static_assert(std::is_same_v<StandInWideReal<float>, double>);
-static_assert(std::is_same_v<StandInWideReal<double>, double>);
-
-static_assert(std::is_same_v<gman::PartnerReal, StandInPartnerReal<RtFloat>>);
-static_assert(std::is_same_v<gman::WideReal, StandInWideReal<gman::Real>>);
-static_assert(!std::is_same_v<RtFloat, gman::PartnerReal>);
-static_assert(std::is_same_v<gman::WideReal, RtFloat> || std::is_same_v<gman::WideReal, gman::PartnerReal>);
-
 using Real = RtFloat;
-using Partner = gman::PartnerReal;
-constexpr bool partnerIsWider = std::numeric_limits<Partner>::digits > std::numeric_limits<Real>::digits;
-using Narrow = std::conditional_t<partnerIsWider, Real, Partner>;
-using Wide = std::conditional_t<partnerIsWider, Partner, Real>;
 
 template <typename V>
 concept HasX = requires(V v) { v.x; };
@@ -164,9 +141,9 @@ template <typename T> void checkPrecision(std::string const& scalar) {
     return;
   }
   if (std::numeric_limits<T>::digits >= 53) {
-    const auto measured = static_cast<gman::WideReal>(defect);
-    const auto error = std::abs(measured - gman::WideReal(5e-9));
-    check(error < gman::WideReal(1e-10),
+    const auto measured = static_cast<double>(defect);
+    const auto error = std::abs(measured - 5e-9);
+    check(error < 1e-10,
           std::format("{}: the sphere-cone quantity 1 - cos is within 1e-10 of 5e-9, measured {}", scalar, defect));
   }
 }
@@ -198,38 +175,38 @@ template <typename T> void checkNormalizedKeepsItsScalarWidth(std::string const&
 }
 
 template <typename Kind> void checkConversions(std::string const& kind) {
-  using NarrowType = typename Kind::template Type<Narrow>;
-  using WideType = typename Kind::template Type<Wide>;
+  using NarrowType = typename Kind::template Type<Real>;
+  using WideType = typename Kind::template Type<double>;
   static_assert(std::is_constructible_v<NarrowType, WideType const&>);
   static_assert(std::is_constructible_v<WideType, NarrowType const&>);
   static_assert(!std::is_convertible_v<WideType const&, NarrowType>);
   static_assert(!std::is_convertible_v<NarrowType const&, WideType>);
 
-  const auto narrow = Kind::template make<Narrow>(static_cast<Narrow>(0.1), static_cast<Narrow>(0.3),
-                                                  static_cast<Narrow>(-0.7), static_cast<Narrow>(1.9));
+  const auto narrow = Kind::template make<Real>(static_cast<Real>(0.1), static_cast<Real>(0.3), static_cast<Real>(-0.7),
+                                                static_cast<Real>(1.9));
   const auto widened = WideType(narrow);
   const auto roundTrip = NarrowType(widened);
-  const auto original = Kind::template parts<Narrow>(narrow);
-  const auto widenedParts = Kind::template parts<Wide>(widened);
-  const auto roundTripParts = Kind::template parts<Narrow>(roundTrip);
+  const auto original = Kind::template parts<Real>(narrow);
+  const auto widenedParts = Kind::template parts<double>(widened);
+  const auto roundTripParts = Kind::template parts<Real>(roundTrip);
   auto widenedExact = widenedParts.size() == original.size();
   auto roundTripExact = roundTripParts.size() == original.size();
   for (auto i = std::size_t{0}; widenedExact && roundTripExact && i < original.size(); ++i) {
-    widenedExact = widenedExact && widenedParts[i] == static_cast<Wide>(original[i]);
+    widenedExact = widenedExact && widenedParts[i] == static_cast<double>(original[i]);
     roundTripExact = roundTripExact && roundTripParts[i] == original[i];
   }
   check(widenedExact, kind + ": the narrower instance widens exactly");
   check(roundTripExact, kind + ": the narrower instance converted to the wider and back keeps every component");
 
-  const auto wide = Kind::template make<Wide>(Wide(1) / 3, Wide(2) / 7, Wide(-5) / 11, Wide(13) / 17);
+  const auto wide = Kind::template make<double>(1.0 / 3, 2.0 / 7, -5.0 / 11, 13.0 / 17);
   const auto narrowed = NarrowType(wide);
-  const auto wideParts = Kind::template parts<Wide>(wide);
-  const auto narrowedParts = Kind::template parts<Narrow>(narrowed);
+  const auto wideParts = Kind::template parts<double>(wide);
+  const auto narrowedParts = Kind::template parts<Real>(narrowed);
   auto narrowedExact = narrowedParts.size() == wideParts.size();
   auto narrowingLoses = false;
   for (auto i = std::size_t{0}; narrowedExact && i < wideParts.size(); ++i) {
-    narrowedExact = narrowedParts[i] == static_cast<Narrow>(wideParts[i]);
-    narrowingLoses = narrowingLoses || static_cast<Wide>(narrowedParts[i]) != wideParts[i];
+    narrowedExact = narrowedParts[i] == static_cast<Real>(wideParts[i]);
+    narrowingLoses = narrowingLoses || static_cast<double>(narrowedParts[i]) != wideParts[i];
   }
   check(narrowedExact, kind + ": the wider instance narrows to each component's static_cast");
   check(narrowingLoses, kind + ": the sample loses precision when narrowed");
@@ -252,9 +229,9 @@ template <typename Kind, typename T> void checkCopies(std::string const& name) {
 template <typename Kind> void checkKind(std::string const& name) {
   checkConversions<Kind>(name);
   checkCopies<Kind, Real>(name + "<RtFloat>");
-  checkCopies<Kind, Partner>(name + "<PartnerReal>");
+  checkCopies<Kind, double>(name + "<double>");
   assertComponentsProtected<typename Kind::template Type<Real>>();
-  assertComponentsProtected<typename Kind::template Type<Partner>>();
+  assertComponentsProtected<typename Kind::template Type<double>>();
 }
 
 template <typename T> void checkIndexing(std::string const& scalar) {
@@ -333,21 +310,21 @@ template <typename T> void checkOutOfLineMembers(std::string const& scalar) {
 template <template <typename> class Type, typename T> void assertPointerBridge() {
   static_assert(std::is_constructible_v<Type<T>, RtFloat const*>);
   static_assert(std::is_constructible_v<Type<T>, RtFloat*>);
-  static_assert(std::is_constructible_v<Type<T>, gman::PartnerReal const*>);
-  static_assert(std::is_constructible_v<Type<T>, gman::PartnerReal*>);
+  static_assert(std::is_constructible_v<Type<T>, double const*>);
+  static_assert(std::is_constructible_v<Type<T>, double*>);
   static_assert(!std::is_constructible_v<Type<T>, std::string const*>);
   static_assert(!std::is_convertible_v<RtFloat const*, Type<T>>);
-  static_assert(!std::is_convertible_v<gman::PartnerReal const*, Type<T>>);
+  static_assert(!std::is_convertible_v<double const*, Type<T>>);
 }
 
 template <typename T> void assertArrayBridge() {
   static_assert(std::is_constructible_v<gman::Matrix4<T>, RtFloat const(*)[4]>);
   static_assert(std::is_constructible_v<gman::Matrix4<T>, RtFloat(*)[4]>);
   static_assert(std::is_constructible_v<gman::Matrix4<T>, RtMatrix>);
-  static_assert(std::is_constructible_v<gman::Matrix4<T>, gman::PartnerReal const(*)[4]>);
+  static_assert(std::is_constructible_v<gman::Matrix4<T>, double const(*)[4]>);
   static_assert(!std::is_constructible_v<gman::Matrix4<T>, std::string const(*)[4]>);
   static_assert(!std::is_convertible_v<RtFloat const(*)[4], gman::Matrix4<T>>);
-  static_assert(!std::is_convertible_v<gman::PartnerReal const(*)[4], gman::Matrix4<T>>);
+  static_assert(!std::is_convertible_v<double const(*)[4], gman::Matrix4<T>>);
 }
 
 template <typename T> void assertNormalTakesNoMatrix() {
@@ -369,7 +346,7 @@ void checkBridge() {
   static_assert(sizeof(gman::Matrix4<RtFloat>) == sizeof(RtMatrix));
 
   assertBridge<RtFloat>();
-  assertBridge<gman::PartnerReal>();
+  assertBridge<double>();
 
   const RtFloat parts[4] = {1, 2, 3, 4};
   const auto four = gman::Vector4<RtFloat>(parts);
@@ -385,11 +362,11 @@ int main() {
   checkBridge();
 
   checkPrecision<Real>("RtFloat");
-  checkPrecision<Partner>("PartnerReal");
+  checkPrecision<double>("double");
   checkDotKeepsItsScalarWidth<Real>("RtFloat");
-  checkDotKeepsItsScalarWidth<Partner>("PartnerReal");
+  checkDotKeepsItsScalarWidth<double>("double");
   checkNormalizedKeepsItsScalarWidth<Real>("RtFloat");
-  checkNormalizedKeepsItsScalarWidth<Partner>("PartnerReal");
+  checkNormalizedKeepsItsScalarWidth<double>("double");
 
   checkKind<VectorKind>("Vector");
   checkKind<PointKind>("Point");
@@ -399,10 +376,10 @@ int main() {
   checkKind<Matrix4Kind>("Matrix4");
 
   checkIndexing<Real>("RtFloat");
-  checkIndexing<Partner>("PartnerReal");
+  checkIndexing<double>("double");
 
   checkOutOfLineMembers<Real>("RtFloat");
-  checkOutOfLineMembers<Partner>("PartnerReal");
+  checkOutOfLineMembers<double>("double");
 
   return checkSummary("geometrytemplates ok");
 }

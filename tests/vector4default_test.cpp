@@ -33,7 +33,6 @@
 
 #include "check.h"
 #include "geometrycheck.h"
-#include "gmanreal.h"
 #include "gmanvector4.h"
 #include "ri.h"
 
@@ -56,6 +55,6 @@ template <typename T> void testDefaultConstructorZeroes() {
 
 int main() {
   testDefaultConstructorZeroes<RtFloat>();
-  testDefaultConstructorZeroes<gman::PartnerReal>();
+  testDefaultConstructorZeroes<double>();
   return checkSummary("vector4default: all checks passed");
 }

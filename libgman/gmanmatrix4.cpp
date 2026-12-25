@@ -194,7 +194,7 @@ GMANVector transformDirection(GMANMatrix4 const& m, GMANVector const& v) { retur
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::Matrix4<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::Matrix4<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Matrix4<double>;
 
 template gman::Matrix4<RtFloat> gman::persp<RtFloat>(RtFloat);
 template gman::Matrix4<RtFloat> gman::trans<RtFloat>(RtFloat, RtFloat, RtFloat);
@@ -205,16 +205,10 @@ template gman::Matrix4<RtFloat> gman::skew<RtFloat>(RtFloat, gman::Vector<RtFloa
 template gman::Matrix4<RtFloat> gman::prjPersp<RtFloat>(RtFloat, RtFloat, RtFloat);
 template gman::Matrix4<RtFloat> gman::prjOrtho<RtFloat>(RtFloat, RtFloat);
 
-template gman::Matrix4<gman::PartnerReal> gman::persp<gman::PartnerReal>(gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal> gman::trans<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
-                                                                         gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal> gman::rot<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
-                                                                       gman::PartnerReal, gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal> gman::scale<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
-                                                                         gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal> gman::skew<gman::PartnerReal>(gman::PartnerReal,
-                                                                        gman::Vector<gman::PartnerReal> const&,
-                                                                        gman::Vector<gman::PartnerReal> const&);
-template gman::Matrix4<gman::PartnerReal> gman::prjPersp<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal,
-                                                                            gman::PartnerReal);
-template gman::Matrix4<gman::PartnerReal> gman::prjOrtho<gman::PartnerReal>(gman::PartnerReal, gman::PartnerReal);
+template gman::Matrix4<double> gman::persp<double>(double);
+template gman::Matrix4<double> gman::trans<double>(double, double, double);
+template gman::Matrix4<double> gman::rot<double>(double, double, double, double);
+template gman::Matrix4<double> gman::scale<double>(double, double, double);
+template gman::Matrix4<double> gman::skew<double>(double, gman::Vector<double> const&, gman::Vector<double> const&);
+template gman::Matrix4<double> gman::prjPersp<double>(double, double, double);
+template gman::Matrix4<double> gman::prjOrtho<double>(double, double);

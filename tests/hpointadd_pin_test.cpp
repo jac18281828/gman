@@ -26,7 +26,6 @@
 #include "check.h"
 #include "geometrycheck.h"
 #include "gmanhpoint.h"
-#include "gmanreal.h"
 #include "ri.h"
 
 namespace {
@@ -44,6 +43,6 @@ template <typename T> void testAddYieldsTheComponentSum() {
 
 int main() {
   testAddYieldsTheComponentSum<RtFloat>();
-  testAddYieldsTheComponentSum<gman::PartnerReal>();
+  testAddYieldsTheComponentSum<double>();
   return checkSummary("hpointadd: all checks passed");
 }

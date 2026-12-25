@@ -26,7 +26,6 @@
 #include "gmanhpoint.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
-#include "gmanreal.h"
 #include "gmanvector4.h"
 #include "ri.h"
 
@@ -54,4 +53,4 @@ template <typename T> HPoint<T> HPoint<T>::operator*(Matrix4<T> const& m) const 
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::HPoint<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::HPoint<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::HPoint<double>;

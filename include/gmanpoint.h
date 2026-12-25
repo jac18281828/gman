@@ -117,9 +117,9 @@ public:
 using GMANPoint = gman::Point<gman::Real>;
 
 extern template class gman::Point<RtFloat>;
-extern template class gman::Point<gman::PartnerReal>;
+extern template class gman::Point<double>;
 
 static_assert(std::is_trivially_copyable_v<GMANPoint>);
 static_assert(std::is_nothrow_move_constructible_v<GMANPoint>);
-static_assert(std::is_trivially_copyable_v<gman::Point<gman::PartnerReal>>);
-static_assert(std::is_nothrow_move_constructible_v<gman::Point<gman::PartnerReal>>);
+static_assert(std::is_trivially_copyable_v<gman::Point<double>>);
+static_assert(std::is_nothrow_move_constructible_v<gman::Point<double>>);

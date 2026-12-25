@@ -29,8 +29,6 @@
 #include <cmath>
 #include <cstdint>
 
-#include "gmanreal.h"
-
 namespace seededgenerator {
 
 constexpr std::uint64_t kMultiplier = 6364136223846793005ULL;
@@ -43,9 +41,9 @@ public:
   explicit Generator(std::uint64_t seed) : state(seed) {}
 
   // A real from low to high.
-  gman::WideReal real(gman::WideReal low, gman::WideReal high) {
+  double real(double low, double high) {
     advance();
-    return low + (high - low) * std::ldexp(static_cast<gman::WideReal>(state >> kDiscardedBits), -kUnitBits);
+    return low + (high - low) * std::ldexp(static_cast<double>(state >> kDiscardedBits), -kUnitBits);
   }
 
 private:

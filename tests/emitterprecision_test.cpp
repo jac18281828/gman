@@ -25,7 +25,7 @@
  * (u1, u2) and reads every result as RtFloat fields, each finite.
  *
  * accuracy: at least one draw is accepted and every accepted draw reports 1
- *    over a closed-form solid angle, computed in gman::WideReal. A disk of
+ *    over a closed-form solid angle, computed in double. A disk of
  *    radius 1 seen from 1e-6 above its centre draws through its bounding
  *    square, whose solid angle on its axis is 4 asin(1 / (1 + h^2)); a
  *    triangle with s = 1e-6, its corners (-s, 0, -s), (0, 0, s) and (s, 0, -s),
@@ -104,7 +104,6 @@
 #include "gmanraydisk.h"
 #include "gmanraypolygonmesh.h"
 #include "gmanraysphere.h"
-#include "gmanreal.h"
 #include "gmanvector.h"
 #include "maketransform.h"
 #include "ri.h"
@@ -113,18 +112,17 @@
 
 namespace {
 
-using gman::WideReal;
 using seededgenerator::Generator;
 using namespace taggedmesh;
 
 constexpr std::size_t kGridSide = 8;
 constexpr RtFloat kGridStep = 0.125f;
-constexpr WideReal kTwoPi = 2 * std::numbers::pi_v<WideReal>;
-constexpr WideReal kDiskTolerance = 3.0e-7;
-constexpr WideReal kTriangleTolerance = 5.0e-4;
-constexpr WideReal kNearPlaneTolerance = 1.0e-4;
-constexpr WideReal kFarTolerance = 1.0e-5;
-constexpr WideReal kEdgeTolerance = 1.0e-6;
+constexpr double kTwoPi = 2 * std::numbers::pi;
+constexpr double kDiskTolerance = 3.0e-7;
+constexpr double kTriangleTolerance = 5.0e-4;
+constexpr double kNearPlaneTolerance = 1.0e-4;
+constexpr double kFarTolerance = 1.0e-5;
+constexpr double kEdgeTolerance = 1.0e-6;
 constexpr RtFloat kTinyTriangle = 1.0e-6f;
 constexpr RtFloat kSquareHalfSide = 0.5f;
 constexpr std::size_t kSliverFaces = 300;
@@ -132,7 +130,7 @@ constexpr std::uint64_t kSliverSeed = 11;
 constexpr std::uint64_t kLampSeed = 12;
 constexpr std::uint64_t kDiskSeed = 13;
 constexpr std::size_t kPlacements = 8;
-constexpr WideReal kHemispherePdf = (1 - kEdgeTolerance) / kTwoPi;
+constexpr double kHemispherePdf = (1 - kEdgeTolerance) / kTwoPi;
 enum class Corners { rounded, typed, exact };
 constexpr std::array<std::pair<Corners, char const*>, 3> kCornerKinds = {
     std::pair{Corners::rounded, "rounded"}, std::pair{Corners::typed, "typed"}, std::pair{Corners::exact, "exact"}};
@@ -173,16 +171,16 @@ bool allFinite(std::vector<gman::EmitterSample> const& draws) {
   return true;
 }
 
-WideReal relativeError(RtFloat value, WideReal reference) {
-  return std::fabs(static_cast<WideReal>(value) - reference) / reference;
+double relativeError(RtFloat value, double reference) {
+  return std::fabs(static_cast<double>(value) - reference) / reference;
 }
 
 // The unit normal at hit that points at p: the emitter's own faces a receiver in
 // its plane edge-on, which lightSolidAnglePdf rejects before the emitter answers.
 GMANNormal normalPointingAt(GMANPoint const& p, GMANPoint const& hit) {
-  auto toReceiver = gman::Vector<WideReal>(static_cast<WideReal>(p.getX()) - static_cast<WideReal>(hit.getX()),
-                                           static_cast<WideReal>(p.getY()) - static_cast<WideReal>(hit.getY()),
-                                           static_cast<WideReal>(p.getZ()) - static_cast<WideReal>(hit.getZ()));
+  auto toReceiver = gman::Vector<double>(static_cast<double>(p.getX()) - static_cast<double>(hit.getX()),
+                                         static_cast<double>(p.getY()) - static_cast<double>(hit.getY()),
+                                         static_cast<double>(p.getZ()) - static_cast<double>(hit.getZ()));
   toReceiver = gman::normalized(toReceiver).value_or(toReceiver);
   return GMANNormal(static_cast<RtFloat>(toReceiver.getX()), static_cast<RtFloat>(toReceiver.getY()),
                     static_cast<RtFloat>(toReceiver.getZ()));
@@ -227,14 +225,14 @@ std::vector<GMANPoint> triangleLoop(RtFloat s) {
 // The solid angle of the square of half-side 1 seen on its axis from h: 4 asin(1
 // / (1 + h^2)), written as 2 pi less 4 atan(h sqrt(2 + h^2)), which keeps its
 // digits for a small h.
-WideReal squareAxisSolidAngle(WideReal h) { return kTwoPi - 4 * std::atan(h * std::sqrt(2 + h * h)); }
+double squareAxisSolidAngle(double h) { return kTwoPi - 4 * std::atan(h * std::sqrt(2 + h * h)); }
 
 struct Reading {
   std::size_t accepted = 0;
-  WideReal worst = 0;
+  double worst = 0;
 };
 
-Reading readAgainst(std::vector<gman::EmitterSample> const& draws, WideReal pdfReference) {
+Reading readAgainst(std::vector<gman::EmitterSample> const& draws, double pdfReference) {
   auto reading = Reading{};
   for (auto const& draw : draws) {
     if (!(draw.pdf > 0.0f)) {
@@ -246,13 +244,13 @@ Reading readAgainst(std::vector<gman::EmitterSample> const& draws, WideReal pdfR
   return reading;
 }
 
-void report(std::string const& label, Reading const& reading, WideReal pdfError) {
+void report(std::string const& label, Reading const& reading, double pdfError) {
   std::printf("  %s: %zu accepted, worst relative error %.3e, lightSolidAnglePdf relative error %.3e\n", label.c_str(),
               reading.accepted, static_cast<double>(reading.worst), static_cast<double>(pdfError));
 }
 
-void checkSolidAngle(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, WideReal solidAngle,
-                     WideReal tolerance, std::string const& label) {
+void checkSolidAngle(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, double solidAngle,
+                     double tolerance, std::string const& label) {
   const auto reference = 1 / solidAngle;
   const auto draws = gridDraws(emitter, p);
   const auto reading = readAgainst(draws, reference);
@@ -266,10 +264,10 @@ void checkSolidAngle(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint
         label + ": lightSolidAnglePdf reports 1 over the solid angle within tolerance");
 }
 
-WideReal firstAcceptedPdf(std::vector<gman::EmitterSample> const& draws) {
+double firstAcceptedPdf(std::vector<gman::EmitterSample> const& draws) {
   for (auto const& draw : draws) {
     if (draw.pdf > 0.0f) {
-      return static_cast<WideReal>(draw.pdf);
+      return static_cast<double>(draw.pdf);
     }
   }
   return 0;
@@ -285,9 +283,9 @@ void checkTriangleTerm(gman::Emitter const& mesh, gman::Emitter const& square, G
     return;
   }
   const auto reading = readAgainst(draws, reference);
-  const auto expected = reading.accepted == 0 ? WideReal{0} : reference;
+  const auto expected = reading.accepted == 0 ? 0.0 : reference;
   const auto pdf = gman::lightSolidAnglePdf(mesh, p, hit, normalPointingAt(p, hit));
-  const auto pdfError = std::fabs(static_cast<WideReal>(pdf) - expected) / reference;
+  const auto pdfError = std::fabs(static_cast<double>(pdf) - expected) / reference;
   report(label, reading, pdfError);
   check(reading.worst <= kEdgeTolerance, label + ": every accepted draw reports the pdf the square alone gives");
   check(pdfError <= kEdgeTolerance,
@@ -305,7 +303,7 @@ void checkSquareAlone(gman::Emitter const& mesh, gman::Emitter const& square, GM
   }
   const auto reading = readAgainst(draws, reference);
   const auto pdf = gman::lightSolidAnglePdf(mesh, p, hit, normalPointingAt(p, hit));
-  const auto pdfError = std::fabs(static_cast<WideReal>(pdf) - reference) / reference;
+  const auto pdfError = std::fabs(static_cast<double>(pdf) - reference) / reference;
   report(label, reading, pdfError);
   check(reading.accepted > 0, label + ": at least one draw is accepted");
   check(reading.worst <= kEdgeTolerance, label + ": every accepted draw reports the pdf the square alone gives");
@@ -326,11 +324,10 @@ void testAccuracy() {
   const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4());
   constexpr RtFloat h = 1.0e-6f;
   checkSolidAngle(disk.emitter(), GMANPoint(0.0f, 0.0f, -h), GMANPoint(0.5f, 0.25f, 0.0f),
-                  squareAxisSolidAngle(static_cast<WideReal>(h)), kDiskTolerance,
-                  "disk, receiver 1e-6 above its centre");
+                  squareAxisSolidAngle(static_cast<double>(h)), kDiskTolerance, "disk, receiver 1e-6 above its centre");
 
   const auto triangle = MeshEmitter({triangleLoop(kTinyTriangle)});
-  const auto s = static_cast<WideReal>(kTinyTriangle);
+  const auto s = static_cast<double>(kTinyTriangle);
   checkSolidAngle(triangle.emitter(), GMANPoint(0.0f, 1.0f, 0.0f), GMANPoint(0.0f, 0.0f, -kTinyTriangle / 3.0f),
                   2 * s * s, kTriangleTolerance, "triangle with s of 1e-6 seen from 1 away");
 }
@@ -351,7 +348,7 @@ void testNearPlane() {
 
 // 4 asin(a^2 / (a^2 + d^2)), the solid angle of the square of half-side a seen
 // on its axis from d.
-WideReal distantSquareSolidAngle(WideReal a, WideReal d) { return 4 * std::asin(a * a / (a * a + d * d)); }
+double distantSquareSolidAngle(double a, double d) { return 4 * std::asin(a * a / (a * a + d * d)); }
 
 void testFarReceivers() {
   const auto a = kSquareHalfSide;
@@ -360,7 +357,7 @@ void testFarReceivers() {
                                            GMANPoint(a, 0.0f, a), GMANPoint(a, 0.0f, -a)}});
   constexpr RtFloat d = 1000.0f;
   checkSolidAngle(nearDuplicate.emitter(), GMANPoint(0.0f, d, 0.0f), GMANPoint(0.25f, 0.0f, 0.25f),
-                  distantSquareSolidAngle(a, static_cast<WideReal>(d)), kFarTolerance,
+                  distantSquareSolidAngle(a, static_cast<double>(d)), kFarTolerance,
                   "square with a near-duplicate vertex, receiver 1000 away");
 }
 
@@ -395,12 +392,12 @@ void testTiltedFacePlane() {
   }
 }
 
-using Planar = std::array<WideReal, 2>;
-using Triple = std::array<WideReal, 3>;
+using Planar = std::array<double, 2>;
+using Triple = std::array<double, 3>;
 
 struct Placement {
   Triple axis;
-  WideReal angle;
+  double angle;
   Triple shift;
 };
 
@@ -426,7 +423,7 @@ GMANPoint placed(Placement const& placement, Planar const& q) {
   return GMANPoint(static_cast<RtFloat>(at(0)), static_cast<RtFloat>(at(1)), static_cast<RtFloat>(at(2)));
 }
 
-Planar onSegment(Planar const& from, Planar const& to, WideReal t) {
+Planar onSegment(Planar const& from, Planar const& to, double t) {
   return {from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1])};
 }
 
@@ -470,7 +467,7 @@ GMANPoint meanOf(std::vector<GMANPoint> const& loop) {
     sum[1] += q.getY();
     sum[2] += q.getZ();
   }
-  const auto count = static_cast<WideReal>(loop.size());
+  const auto count = static_cast<double>(loop.size());
   return GMANPoint(static_cast<RtFloat>(sum[0] / count), static_cast<RtFloat>(sum[1] / count),
                    static_cast<RtFloat>(sum[2] / count));
 }
@@ -574,9 +571,9 @@ struct Frame {
   Triple origin;
   Triple alongS;
   Triple alongT;
-  WideReal steps;
+  double steps;
 
-  GMANPoint at(WideReal s, WideReal t) const {
+  GMANPoint at(double s, double t) const {
     const auto component = [&](std::size_t axis) {
       return static_cast<RtFloat>((origin[axis] + s * alongS[axis] + t * alongT[axis]) / steps);
     };
@@ -585,8 +582,8 @@ struct Frame {
 };
 
 Triple offsetOf(GMANPoint const& from, GMANPoint const& to) {
-  return {static_cast<WideReal>(to.getX()) - from.getX(), static_cast<WideReal>(to.getY()) - from.getY(),
-          static_cast<WideReal>(to.getZ()) - from.getZ()};
+  return {static_cast<double>(to.getX()) - from.getX(), static_cast<double>(to.getY()) - from.getY(),
+          static_cast<double>(to.getZ()) - from.getZ()};
 }
 
 Frame randomFrame(Generator& generator, Corners corners) {
@@ -596,7 +593,7 @@ Frame randomFrame(Generator& generator, Corners corners) {
     return {offsetOf(GMANPoint(0.0f, 0.0f, 0.0f), origin), offsetOf(origin, placed(placement, {1, 0})),
             offsetOf(origin, placed(placement, {0, 1})), 1};
   }
-  const auto steps = corners == Corners::typed ? WideReal{10} : WideReal{64};
+  const auto steps = corners == Corners::typed ? 10.0 : 64.0;
   const auto draw = [&generator, reach = 2 * steps]() {
     return Triple{std::round(generator.real(-reach, reach)), std::round(generator.real(-reach, reach)),
                   std::round(generator.real(-reach, reach))};
@@ -613,7 +610,7 @@ struct Receiver {
   Sight sight;
 };
 
-GMANPoint between(GMANPoint const& from, GMANPoint const& to, WideReal fraction) {
+GMANPoint between(GMANPoint const& from, GMANPoint const& to, double fraction) {
   const auto step = offsetOf(from, to);
   return GMANPoint(static_cast<RtFloat>(from.getX() + fraction * step[0]),
                    static_cast<RtFloat>(from.getY() + fraction * step[1]),
@@ -639,7 +636,7 @@ std::vector<Receiver> receiversAbout(Frame const& frame, std::vector<Planar> con
   return receivers;
 }
 
-bool answersAs(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, WideReal pdfReference) {
+bool answersAs(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint const& hit, double pdfReference) {
   const auto draws = gridDraws(emitter, p);
   const auto reading = readAgainst(draws, pdfReference);
   const auto pdf = gman::lightSolidAnglePdf(emitter, p, hit, normalPointingAt(p, hit));
@@ -662,9 +659,9 @@ struct FacingPair {
         (receiver.sight == Sight::behind && own != 0.0f)) {
       return false;
     }
-    auto solidAngle = 1 / static_cast<WideReal>(other);
+    auto solidAngle = 1 / static_cast<double>(other);
     if (receiver.sight != Sight::inPlane && own > 0.0f) {
-      solidAngle += 1 / static_cast<WideReal>(own);
+      solidAngle += 1 / static_cast<double>(own);
     }
     return answersAs(both.emitter(), p, facingHit, 1 / solidAngle);
   }
@@ -742,7 +739,7 @@ void testDegenerateReceivers() {
                   "disk, receiver in its plane");
   checkDegenerate(disk.emitter(), GMANPoint(0.0f, 0.0f, 1.0f), GMANPoint(0.5f, 0.0f, 0.0f), "disk, receiver behind it");
 
-  constexpr WideReal kTurn = 80 * std::numbers::pi_v<WideReal> / 180;
+  constexpr double kTurn = 80 * std::numbers::pi / 180;
   const auto c = static_cast<RtFloat>(std::cos(kTurn));
   const auto s = static_cast<RtFloat>(std::sin(kTurn));
   const RtMatrix turned = {{c, 0, -s, 0}, {0, 1, 0, 0}, {s, 0, c, 0}, {1.2f, 0.7f, 5, 1}};
