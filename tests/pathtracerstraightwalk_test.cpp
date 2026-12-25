@@ -43,7 +43,6 @@
 #include "check.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
-#include "gmancomposite.h"
 #include "gmanemitter.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
