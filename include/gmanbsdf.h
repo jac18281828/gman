@@ -144,9 +144,10 @@ struct GMAN_EXPORT Outgoing {
   GMANVector woLocal;
 };
 
-// One lobe's terms at wo, read by a view's eval and by the scaling of a delta
-// draw's f: its Fresnel reflectance there, and the factor, per channel, on its
-// own f, the product of the beneathFactor of every lobe added after it.
+// One lobe's terms at wo: its Fresnel reflectance there, read by its selection
+// share and its beneathFactor, and the factor, per channel, on its own f, read
+// by a view's eval and by the scaling of a delta draw's f. That factor is the
+// product of the beneathFactor of every lobe added after it.
 struct GMAN_EXPORT LobeTerms {
   Real fresnel;
   GMANColor beneath;
@@ -380,7 +381,7 @@ public:
   // 1.5, F is 0.04 at a cosine of 1 and 1 at a cosine of 0. The coat loses
   // energy at grazing views. For eta from 1 to 3, a BSDF whose lobes beneath
   // the coat reflect and transmit at most 1 returns at most 1.001; outside
-  // that range of eta the bound fails. A coat does not enter rhoD, tauD or
+  // that range of eta it can return more. A coat does not enter rhoD, tauD or
   // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
   // as addGGX's and eta as addDielectric's.
   void addCoat(GMANColor const& tint, Real alpha, Real eta);

@@ -1284,10 +1284,11 @@ at `Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurna
 
 The `translucent_backlit_front.rib` square (`Kd` 0.3, `"float Kt"` 0.6, `Cs` 0.8 0.6 0.4) in front of one distant light
 of intensity 1 at cos theta 0.8, with `Ks` 0.5, `roughness` 0.2 and `specularcolor` 1 0.5 0.25. Under `gmanraytracer`
-and `gmanpathtracer` the centre of the square is the Lambert term scaled by `1 - tint * F` plus the coat's `tint * F`
-times a unit GGX lobe's `eval`, `tint` being `Ks * specularcolor` and `F` the facing reflectance 0.04 at eta 1.5: 50.38,
-37.55 and 24.96 of 255 at `Exposure 1 1`, each within one 8-bit level. The block ends on a `Sphere` outside the frame,
-which follows the desync convention. Registered in `tests/translucentsheenhighlight_test.cpp`. Not third-party.
+and `gmanpathtracer` the centre of the square is the Lambert term scaled by `1 - tint * F` plus the coat's `tint * Fh`
+times a unit GGX lobe's `eval`, `tint` being `Ks * specularcolor`, `F` the facing reflectance 0.04 at eta 1.5 and `Fh`
+the reflectance at the half vector, 0.04 here too: 50.38, 37.55 and 24.96 of 255 at `Exposure 1 1`, each within one
+8-bit level. The block ends on a `Sphere` outside the frame, which follows the desync convention. Registered in
+`tests/translucentsheenhighlight_test.cpp`. Not third-party.
 
 ## translucent_sheen_half_opacity.rib
 

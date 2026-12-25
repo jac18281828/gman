@@ -24,10 +24,11 @@
  * one distant light of intensity 1 at cos theta 0.8, in front of the square.
  * The centre of the square, within one 8-bit level, is under gmanraytracer and
  * gmanpathtracer alike
- *   (1 - tint * F) * Kd * Cs * Cl * cos + pi * Cl * cos * tint * F * g,
+ *   (1 - tint * F) * Kd * Cs * Cl * cos + pi * Cl * cos * tint * Fh * g,
  * tint being Ks * specularcolor, F the Fresnel reflectance
- * ((eta - 1) / (eta + 1))^2 of the coat facing the viewer at eta 1.5 and g the
- * f of a GGX lobe of weight 1.
+ * ((eta - 1) / (eta + 1))^2 of the coat facing the viewer at eta 1.5, Fh the
+ * reflectance at the half vector, which equals F to 0.011 of an 8-bit level
+ * here, and g the f of a GGX lobe of weight 1.
  * tests/rib/translucent_sheen_half_opacity.rib is the same square at Opacity
  * 0.5, where the ray tracer's centre is half the front fixture's: Os scales
  * the highlight with the diffuse term.
