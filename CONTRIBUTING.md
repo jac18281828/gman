@@ -119,8 +119,9 @@ scene.
 
 ## Working with an AI agent
 
-`AGENTS.md` is the brief for AI agents working in this repo: the conventions
-at length, and the coordinate-space traps that are expensive to rediscover.
+`AGENTS.md` is the brief for AI agents working in this repo: the principles a
+change is judged by, and the coordinate-space traps that are expensive to
+rediscover.
 Point your agent at it.
 
 ## License
