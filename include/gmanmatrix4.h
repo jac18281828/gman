@@ -107,7 +107,7 @@ template <typename T> [[nodiscard]] GMAN_EXPORT Matrix4<T> prjOrtho(T nearOne, T
 using GMANMatrix4 = gman::Matrix4<gman::Real>;
 
 extern template class gman::Matrix4<RtFloat>;
-extern template class gman::Matrix4<gman::PartnerReal>;
+extern template class gman::Matrix4<gman::WideReal>;
 
 namespace gman {
 

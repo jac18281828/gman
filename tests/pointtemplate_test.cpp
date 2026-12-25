@@ -19,13 +19,12 @@
  */
 
 /*
- * gman::Point<T> for RtFloat and gman::PartnerReal, one named check per
- * member and instance: constructors, copies and copies through std::move,
- * accessors, the const indexing, equality, addition, scaling and the matrix
- * transform. A failure names the member, the instance, the component, and the
- * expected and actual values. The constructor from an HPoint is checked for its
- * value here; pointfromhpoint_pin_test.cpp checks that it leaves its argument
- * unchanged.
+ * gman::Point<T> for RtFloat and gman::WideReal, one named check per member and
+ * instance: constructors, copies and copies through std::move, accessors, the
+ * const indexing, equality, addition, scaling and the matrix transform. A
+ * failure names the member, the instance, the component, and the expected and
+ * actual values. The constructor from an HPoint is checked for its value here;
+ * pointfromhpoint_pin_test.cpp checks that it leaves its argument unchanged.
  */
 
 #include <string>
@@ -61,10 +60,10 @@ template <typename T> void testPointerConstructorFromRtFloat() {
   expectExact(label<T>("Point(RtFloat const*)"), v, {4.5, 5.25, 6.125});
 }
 
-template <typename T> void testPointerConstructorFromPartnerReal() {
-  constexpr gman::PartnerReal parts[3] = {4.5, 5.25, 6.125};
+template <typename T> void testPointerConstructorFromWideReal() {
+  constexpr gman::WideReal parts[3] = {4.5, 5.25, 6.125};
   const auto v = gman::Point<T>(parts);
-  expectExact(label<T>("Point(PartnerReal const*)"), v, {4.5, 5.25, 6.125});
+  expectExact(label<T>("Point(WideReal const*)"), v, {4.5, 5.25, 6.125});
 }
 
 template <typename T> void testConvertingConstructor() {
@@ -231,7 +230,7 @@ template <typename T> void runAll() {
   testDefaultConstructor<T>();
   testComponentConstructor<T>();
   testPointerConstructorFromRtFloat<T>();
-  testPointerConstructorFromPartnerReal<T>();
+  testPointerConstructorFromWideReal<T>();
   testConvertingConstructor<T>();
   testConstructFromHPoint<T>();
   testCopyConstruct<T>();
@@ -262,6 +261,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<gman::WideReal>();
   return checkSummary("pointtemplate: all checks passed");
 }

@@ -43,6 +43,6 @@ template <typename T> void testScaleYieldsTheScaledComponents() {
 
 int main() {
   testScaleYieldsTheScaledComponents<RtFloat>();
-  testScaleYieldsTheScaledComponents<gman::PartnerReal>();
+  testScaleYieldsTheScaledComponents<gman::WideReal>();
   return checkSummary("hpointscale: all checks passed");
 }

@@ -239,6 +239,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<gman::WideReal>();
   return checkSummary("geometryvalues: all checks passed");
 }

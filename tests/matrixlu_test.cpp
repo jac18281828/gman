@@ -20,14 +20,13 @@
 
 /*
  * lu::factor, determinant, invert and allFinite called directly, for
- * RtFloat and gman::PartnerReal at N of 3 and 4. A factorization that swaps
- * rows reports the sign and the row order of the swaps. An exactly zero pivot
- * is singular, with determinant exactly 0 and no inverse. A NaN entry gives a
- * NaN determinant; an infinite entry gives the infinity elimination produces
- * or NaN, never a finite value, also beside a zero column; neither has an
- * inverse. An inverse that overflows is refused and leaves the caller's matrix
- * as it was. An integer matrix's determinant and inverse match the exact
- * fractions.
+ * RtFloat and gman::WideReal at N of 3 and 4. A factorization that swaps rows
+ * reports the sign and the row order of the swaps. An exactly zero pivot is
+ * singular, with determinant exactly 0 and no inverse. A NaN entry gives a NaN
+ * determinant; an infinite entry gives the infinity elimination produces or
+ * NaN, never a finite value, also beside a zero column; neither has an inverse.
+ * An inverse that overflows is refused and leaves the caller's matrix as it
+ * was. An integer matrix's determinant and inverse match the exact fractions.
  */
 
 #include <algorithm>
@@ -330,7 +329,7 @@ template <typename T, std::size_t N> void runAll() {
 int main() {
   runAll<RtFloat, 3>();
   runAll<RtFloat, 4>();
-  runAll<gman::PartnerReal, 3>();
-  runAll<gman::PartnerReal, 4>();
+  runAll<gman::WideReal, 3>();
+  runAll<gman::WideReal, 4>();
   return checkSummary("matrixlu: all checks passed");
 }

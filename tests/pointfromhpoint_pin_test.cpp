@@ -46,6 +46,6 @@ template <typename T> void testPointFromHPointLeavesItsArgument() {
 
 int main() {
   testPointFromHPointLeavesItsArgument<RtFloat>();
-  testPointFromHPointLeavesItsArgument<gman::PartnerReal>();
+  testPointFromHPointLeavesItsArgument<gman::WideReal>();
   return checkSummary("pointfromhpoint: all checks passed");
 }

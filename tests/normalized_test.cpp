@@ -20,7 +20,7 @@
 
 /*
  * gman::normalized and gman::magnitude over Vector, Normal and Vector4, for
- * RtFloat and gman::PartnerReal: each returns the argument's own type or its
+ * RtFloat and gman::WideReal: each returns the argument's own type or its
  * component type, refuses a Point, gives an empty optional exactly for a vector
  * with no direction, and holds a unit vector from the smallest subnormal to the
  * largest finite value, lengths that overflow included.
@@ -246,8 +246,8 @@ int main() {
   runAll<gman::Vector<RtFloat>>();
   runAll<gman::Normal<RtFloat>>();
   runAll<gman::Vector4<RtFloat>>();
-  runAll<gman::Vector<gman::PartnerReal>>();
-  runAll<gman::Normal<gman::PartnerReal>>();
-  runAll<gman::Vector4<gman::PartnerReal>>();
+  runAll<gman::Vector<gman::WideReal>>();
+  runAll<gman::Normal<gman::WideReal>>();
+  runAll<gman::Vector4<gman::WideReal>>();
   return checkSummary("normalized tests passed");
 }

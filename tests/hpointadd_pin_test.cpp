@@ -44,6 +44,6 @@ template <typename T> void testAddYieldsTheComponentSum() {
 
 int main() {
   testAddYieldsTheComponentSum<RtFloat>();
-  testAddYieldsTheComponentSum<gman::PartnerReal>();
+  testAddYieldsTheComponentSum<gman::WideReal>();
   return checkSummary("hpointadd: all checks passed");
 }

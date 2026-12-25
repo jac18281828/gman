@@ -20,7 +20,7 @@
 
 /*
  * gman::normalized and gman::magnitude of gman::Vector<T> and gman::Vector4<T>
- * at every scale, for RtFloat and gman::PartnerReal. A finite nonzero vector
+ * at every scale, for RtFloat and gman::WideReal. A finite nonzero vector
  * normalizes to a unit vector from the smallest subnormal to the largest
  * finite value, vectors whose true length overflows included; a zero vector
  * and a vector with a non-finite component have no unit vector; magnitude is
@@ -303,8 +303,8 @@ void testRayConstructor() {
 int main() {
   runAll<gman::Vector<RtFloat>>();
   runAll<gman::Vector4<RtFloat>>();
-  runAll<gman::Vector<gman::PartnerReal>>();
-  runAll<gman::Vector4<gman::PartnerReal>>();
+  runAll<gman::Vector<gman::WideReal>>();
+  runAll<gman::Vector4<gman::WideReal>>();
   testRayConstructor();
   return checkSummary("normalizescale tests passed");
 }

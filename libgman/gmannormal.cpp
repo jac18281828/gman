@@ -50,4 +50,4 @@ template <typename T> Normal<T>::Normal(Point<T> const& p) : Vector<T>(p) {}
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::Normal<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::Normal<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Normal<gman::WideReal>;

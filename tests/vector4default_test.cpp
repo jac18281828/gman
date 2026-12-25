@@ -56,6 +56,6 @@ template <typename T> void testDefaultConstructorZeroes() {
 
 int main() {
   testDefaultConstructorZeroes<RtFloat>();
-  testDefaultConstructorZeroes<gman::PartnerReal>();
+  testDefaultConstructorZeroes<gman::WideReal>();
   return checkSummary("vector4default: all checks passed");
 }

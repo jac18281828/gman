@@ -19,13 +19,13 @@
  */
 
 /*
- * gman::Matrix4<T> for RtFloat and gman::PartnerReal, one named check per
- * member and instance: constructors, copies and copies through std::move,
- * the transform builders and their composition, determinant and inverse, p3m
- * and p4m, the scalar and matrix operators, indexing and get(). A
- * failure names the member, the instance, the matrix entry, and the expected
- * and actual values. gman::transformPoint and gman::transformDirection, which
- * exist for RtFloat alone, are checked at the end.
+ * gman::Matrix4<T> for RtFloat and gman::WideReal, one named check per member
+ * and instance: constructors, copies and copies through std::move, the
+ * transform builders and their composition, determinant and inverse, p3m and
+ * p4m, the scalar and matrix operators, indexing and get(). A failure names the
+ * member, the instance, the matrix entry, and the expected and actual values.
+ * gman::transformPoint and gman::transformDirection, which exist for RtFloat
+ * alone, are checked at the end.
  */
 
 #include <cmath>
@@ -105,10 +105,10 @@ template <typename T> void testArrayConstructorFromRtFloat() {
               {0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8});
 }
 
-template <typename T> void testArrayConstructorFromPartnerReal() {
-  const gman::PartnerReal source[4][4] = {{0.5, 1, 1.5, 2}, {2.5, 3, 3.5, 4}, {4.5, 5, 5.5, 6}, {6.5, 7, 7.5, 8}};
+template <typename T> void testArrayConstructorFromWideReal() {
+  const gman::WideReal source[4][4] = {{0.5, 1, 1.5, 2}, {2.5, 3, 3.5, 4}, {4.5, 5, 5.5, 6}, {6.5, 7, 7.5, 8}};
   const auto m = gman::Matrix4<T>(source);
-  expectExact(label<T>("Matrix4(PartnerReal const (*)[4])"), m,
+  expectExact(label<T>("Matrix4(WideReal const (*)[4])"), m,
               {0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8});
 }
 
@@ -565,7 +565,7 @@ template <typename T> void testMultiplyScalarRoundsAtItsOwnPrecision() {
 template <typename T> void runAll() {
   testDefaultConstructorIsTheIdentity<T>();
   testArrayConstructorFromRtFloat<T>();
-  testArrayConstructorFromPartnerReal<T>();
+  testArrayConstructorFromWideReal<T>();
   testConvertingConstructor<T>();
   testCopyConstruct<T>();
   testCopyConstructIsIndependent<T>();
@@ -629,7 +629,7 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<gman::WideReal>();
   testTransformPoint();
   testTransformDirection();
   testTransformDirectionIgnoresTheTranslationRow();

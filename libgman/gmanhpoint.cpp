@@ -54,4 +54,4 @@ template <typename T> HPoint<T> HPoint<T>::operator*(Matrix4<T> const& m) const 
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::HPoint<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::HPoint<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::HPoint<gman::WideReal>;

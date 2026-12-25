@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::BBox<T> for RtFloat (GMANBBox) and gman::PartnerReal: its constructors,
+ * gman::BBox<T> for RtFloat (GMANBBox) and gman::WideReal: its constructors,
  * the unbounded() box, its getMin()/getMax() accessors, each helper it owns --
  * centroid, surfaceArea, hasNaN, isBounded, magnitude and padded -- the free
  * functions unionOf and boundsOf, the six-value pointer constructor for float
@@ -46,7 +46,7 @@
 namespace {
 
 using Real = RtFloat;
-using Partner = gman::PartnerReal;
+using Partner = gman::WideReal;
 
 static_assert(std::is_same_v<GMANBBox, gman::BBox<Real>>);
 static_assert(std::is_constructible_v<gman::BBox<Partner>, gman::BBox<Real> const&>);

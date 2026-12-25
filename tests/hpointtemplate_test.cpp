@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::HPoint<T> for RtFloat and gman::PartnerReal, one named check per member
+ * gman::HPoint<T> for RtFloat and gman::WideReal, one named check per member
  * and instance: constructors, copies and copies through std::move, w, the Point
  * members it inherits, wToOne and the matrix product. A failure names the
  * member, the instance, the component, and the expected and actual values. The
@@ -59,10 +59,10 @@ template <typename T> void testPointerConstructorFromRtFloat() {
   expectExact(label<T>("HPoint(RtFloat const*)"), v, {4.5, 5.25, 6.125, 7.0625});
 }
 
-template <typename T> void testPointerConstructorFromPartnerReal() {
-  constexpr gman::PartnerReal parts[4] = {4.5, 5.25, 6.125, 7.0625};
+template <typename T> void testPointerConstructorFromWideReal() {
+  constexpr gman::WideReal parts[4] = {4.5, 5.25, 6.125, 7.0625};
   const auto v = gman::HPoint<T>(parts);
-  expectExact(label<T>("HPoint(PartnerReal const*)"), v, {4.5, 5.25, 6.125, 7.0625});
+  expectExact(label<T>("HPoint(WideReal const*)"), v, {4.5, 5.25, 6.125, 7.0625});
 }
 
 template <typename T> void testConvertingConstructor() {
@@ -182,7 +182,7 @@ template <typename T> void runAll() {
   testDefaultConstructor<T>();
   testComponentConstructor<T>();
   testPointerConstructorFromRtFloat<T>();
-  testPointerConstructorFromPartnerReal<T>();
+  testPointerConstructorFromWideReal<T>();
   testConvertingConstructor<T>();
   testCopyConstruct<T>();
   testCopyAssign<T>();
@@ -207,6 +207,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<gman::WideReal>();
   return checkSummary("hpointtemplate: all checks passed");
 }

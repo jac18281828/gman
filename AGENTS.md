@@ -21,8 +21,7 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
   in scope: `gman::Real` in ordinary code, the template's parameter inside a
   template over a real scalar.
 - A class template over a real scalar is explicitly instantiated for `RtFloat`
-  and `gman::PartnerReal` (`double`, or `float` when `RtFloat` is `double`),
-  so a build with `RtFloat` as `float` or `double` compiles.
+  and `gman::WideReal`.
 - RenderMan types (`Rt…`) belong to the RenderMan API: `ri.h`, the `Ri…`
   calls and their implementation. gman's own code, internal or public, uses
   C++ types (`void`, `void*`, `int`, `bool`, `char const*`). New code follows
@@ -41,8 +40,8 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - A class template over a real scalar uses its parameter, not `Real` or
   `RtFloat`; `Real` appears only in its aliases, `RtFloat` only in its explicit
   instantiations.
-- Code that needs more precision than `Real` computes in `gman::WideReal`, the
-  wider of `Real` and `double`, never a spelled `double`.
+- Code that needs more precision than `Real` computes in `gman::WideReal`,
+  which is `double`, never a spelled `double`, so that its need is named.
 - A value type declares no copy, move or destructor; any other special member
   that does nothing is `= default`.
 - A spelled type keeps `const` east of a pointer or reference, west of a value.

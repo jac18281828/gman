@@ -89,5 +89,5 @@ public:
 
 extern template class gman::Matrix<RtFloat, 3>;
 extern template class gman::Matrix<RtFloat, 4>;
-extern template class gman::Matrix<gman::PartnerReal, 3>;
-extern template class gman::Matrix<gman::PartnerReal, 4>;
+extern template class gman::Matrix<gman::WideReal, 3>;
+extern template class gman::Matrix<gman::WideReal, 4>;

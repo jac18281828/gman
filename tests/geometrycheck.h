@@ -21,7 +21,7 @@
 /*
  * Comparisons for the geometry template tests, built on check.h. One call
  * issues one check. A failing check names the member under test, the instance
- * (RtFloat or gman::PartnerReal), the first component that differs, and the
+ * (RtFloat or gman::WideReal), the first component that differs, and the
  * expected and actual values, as in
  *
  *   Vector<RtFloat>::operator+(Vector) : x: expected 5, got 4
@@ -64,7 +64,7 @@ template <typename T> std::string instanceName() {
   if constexpr (std::is_same_v<T, RtFloat>) {
     return "RtFloat";
   } else {
-    return "gman::PartnerReal";
+    return "gman::WideReal";
   }
 }
 
@@ -94,7 +94,7 @@ template <typename T, std::size_t N> std::vector<T> partsOf(gman::Matrix<T, N> c
   return all;
 }
 
-template <typename T> using OtherInstance = std::conditional_t<std::is_same_v<T, RtFloat>, gman::PartnerReal, RtFloat>;
+template <typename T> using OtherInstance = std::conditional_t<std::is_same_v<T, RtFloat>, gman::WideReal, RtFloat>;
 
 template <typename T> gman::Matrix4<T> sequentialMatrix() {
   T entries[4][4];

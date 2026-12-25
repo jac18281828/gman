@@ -43,4 +43,4 @@ template <typename T> Vector<T> Vector<T>::operator*(Matrix4<T> const& m) const 
 } // namespace gman
 
 template class GMAN_TEMPLATE_EXPORT gman::Vector<RtFloat>;
-template class GMAN_TEMPLATE_EXPORT gman::Vector<gman::PartnerReal>;
+template class GMAN_TEMPLATE_EXPORT gman::Vector<gman::WideReal>;

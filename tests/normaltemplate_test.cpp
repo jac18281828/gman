@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::Normal<T> for RtFloat and gman::PartnerReal, one named check per member
+ * gman::Normal<T> for RtFloat and gman::WideReal, one named check per member
  * and instance: its own constructors, copies and copies through std::move, and
  * the Vector members it inherits: accessors, indexing, arithmetic, dot, cross,
  * gman::magnitude and gman::normalized. A failure names the member, the
@@ -210,6 +210,6 @@ template <typename T> void runAll() {
 
 int main() {
   runAll<RtFloat>();
-  runAll<gman::PartnerReal>();
+  runAll<gman::WideReal>();
   return checkSummary("normaltemplate: all checks passed");
 }

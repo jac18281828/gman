@@ -19,7 +19,7 @@
  */
 
 /*
- * gman::Matrix<T, N> for RtFloat and gman::PartnerReal at N of 3 and 4: the
+ * gman::Matrix<T, N> for RtFloat and gman::WideReal at N of 3 and 4: the
  * identity, the determinant and inverse of an integer matrix against the exact
  * fractions, transposed and rowProduct, and the singularity contract. A matrix
  * with an exactly zero row or column has determinant exactly 0 and no inverse;
@@ -264,7 +264,7 @@ template <typename T, std::size_t N> void runAll() {
 int main() {
   runAll<RtFloat, 3>();
   runAll<RtFloat, 4>();
-  runAll<gman::PartnerReal, 3>();
-  runAll<gman::PartnerReal, 4>();
+  runAll<gman::WideReal, 3>();
+  runAll<gman::WideReal, 4>();
   return checkSummary("matrixgeneric: all checks passed");
 }
