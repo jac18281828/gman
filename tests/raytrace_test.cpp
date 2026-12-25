@@ -590,7 +590,7 @@ void checkCutoffOption() {
 }
 
 // Check 5b: a weight below the cutoff in two channels and not in the third
-// still casts its ray.
+// still casts its ray, whichever the third.
 void checkOneChannelCasts() {
   const auto wallColor = GMANColor(0.2f, 0.4f, 0.6f);
   auto shader = FixedColorShader(wallColor);
@@ -610,30 +610,39 @@ void checkOneChannelCasts() {
   const auto background = GMANColor(0.1f, 0.1f, 0.1f);
   const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
-  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f,
-                                   GMANColor(1.0f, 0.0f, 0.0f));
-  check(colorNear(result, wallColor, kTol), "check 5b: a weight of (1, 0, 0) casts its ray");
+  const auto castsAt = [&](GMANColor const& weight, std::string const& name) {
+    const auto result =
+        tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f, weight);
+    check(colorNear(result, wallColor, kTol), "check 5b: a weight of " + name + " casts its ray");
+  };
+  castsAt(GMANColor(1.0f, 0.0f, 0.0f), "(1, 0, 0)");
+  castsAt(GMANColor(0.0f, 1.0f, 0.0f), "(0, 1, 0)");
+  castsAt(GMANColor(0.0f, 0.0f, 1.0f), "(0, 0, 1)");
 }
 
 // Check 5c: the weight of a layer's ray takes the transmission in front of the
-// layer. An opaque layer tracing at a weight of 0.3 behind a layer of Os 0.99
-// casts nothing, and behind a layer of Os 0.9 it casts.
+// layer, channel by channel. An opaque layer tracing at a weight of 0.3 behind a
+// layer of Os 0.99 casts nothing, and behind a layer of Os 0.9, in every channel
+// or in green alone at (0.99, 0.9, 0.99), it casts.
 void checkTransmissionWeighsTheRay() {
   auto frontShader = FixedColorShader(GMANColor(0.3f, 0.2f, 0.1f));
   auto tracing = TracingShader(0.3f);
-  const auto runsBehind = [&](RtFloat opacity) {
+  const auto runsBehind = [&](GMANColor const& opacity) {
     auto met = CountingColorShader(GMANColor(0.2f, 0.4f, 0.6f));
     auto stack = LayerStack();
-    stack.addLayer(kFirstLayerZ, frontShader, GMANColor(opacity, opacity, opacity));
+    stack.addLayer(kFirstLayerZ, frontShader, opacity);
     stack.addLayer(kFirstLayerZ + kLayerSpacing, tracing, GMANColor(1.0f, 1.0f, 1.0f));
     stack.addLayer(kFirstLayerZ + 2.0f * kLayerSpacing, met, GMANColor(1.0f, 1.0f, 1.0f));
     stack.trace(GMANColor(0.1f, 0.1f, 0.1f));
     return met.computeCiCallCount;
   };
-  const auto behindThick = runsBehind(0.99f);
+  const auto behindThick = runsBehind(GMANColor(0.99f, 0.99f, 0.99f));
   check(behindThick == 0, "check 5c: behind an Os of 0.99 the ray is not cast, got " + std::to_string(behindThick));
-  const auto behindThin = runsBehind(0.9f);
+  const auto behindThin = runsBehind(GMANColor(0.9f, 0.9f, 0.9f));
   check(behindThin == 1, "check 5c: behind an Os of 0.9 the ray is cast, got " + std::to_string(behindThin));
+  const auto behindTinted = runsBehind(GMANColor(0.99f, 0.9f, 0.99f));
+  check(behindTinted == 1,
+        "check 5c: behind an Os of (0.99, 0.9, 0.99) the ray is cast, got " + std::to_string(behindTinted));
 }
 
 // Check 5d: at kMaxTraceDepth a ray passes two clear dielectrics unshaded and

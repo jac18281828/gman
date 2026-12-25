@@ -68,6 +68,7 @@ using namespace shadingtest;
 constexpr double kRelative = 1.0e-5;
 constexpr double kRed = 0.75;
 constexpr double kRoughness = 0.1;
+constexpr double kGlossAlpha = 0.5;
 constexpr double kDiskZ = 5.0;
 constexpr int kDrawsPerEmitter = 4;
 constexpr int kGridX = 3;
@@ -100,13 +101,13 @@ public:
   bool definesBSDF() const override { return true; }
 };
 
-// RedLobeShader with a clear dielectric lobe beside the Lambert one.
+// RedLobeShader with a clear dielectric lobe before the Lambert one.
 class RedLobeAndDielectricShader : public RedLobeShader {
 public:
   gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
     auto builder = gman::BSDFBuilder(se.N);
-    builder.addLambert(colour(kRed, 0.0, 0.0));
     builder.addDielectric(gman::kWhite, real(1.5));
+    builder.addLambert(colour(kRed, 0.0, 0.0));
     return builder.build();
   }
 };
@@ -118,6 +119,16 @@ public:
     auto builder = gman::BSDFBuilder(se.N);
     builder.addLambert(colour(kRed, 0.0, 0.0));
     builder.addMirror(gman::kWhite);
+    return builder.build();
+  }
+};
+
+// The same computeCi, with a red GGX lobe as its BSDF.
+class RedGlossShader : public RedLobeShader {
+public:
+  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+    auto builder = gman::BSDFBuilder(se.N);
+    builder.addGGX(colour(kRed, 0.0, 0.0), real(kGlossAlpha));
     return builder.build();
   }
 };
@@ -263,9 +274,8 @@ void checkRedLobeUnderDeltaLights(std::string const& what, GMANColor const& os) 
   check(sameColor(shading.Oi, os), what + ": Oi is computeOi's answer");
 }
 
-void checkRedLobeUnderAreaLight() {
-  const auto what = std::string("a red lobe under an area light");
-  const auto scene = Scene(std::make_shared<RedLobeShader>(), {}, gman::kWhite, true);
+void checkLobeUnderAreaLight(std::string const& what, std::shared_ptr<GMANSurfaceShader const> const& shader) {
+  const auto scene = Scene(shader, {}, gman::kWhite, true);
   if (!scene.hasHit()) {
     return;
   }
@@ -274,18 +284,23 @@ void checkRedLobeUnderAreaLight() {
 
   const auto point = scene.point();
   const auto view = gman::bsdf(scene.appearance, point, GMANMatrix4()).toward(-point.I);
-  auto sum = 0.0;
+  auto red = 0.0;
+  auto green = 0.0;
+  auto blue = 0.0;
   for (auto const& draw : draws) {
     auto l = GMANVector();
     auto cl = GMANColor();
     draw.sample(point.P, l, cl);
     l = gman::normalized(l).value_or(l);
-    sum += static_cast<double>(view.eval(l).getRed()) * std::numbers::pi * cl.getRed();
+    const auto response = view.eval(l);
+    red += static_cast<double>(response.getRed()) * std::numbers::pi * cl.getRed();
+    green += static_cast<double>(response.getGreen()) * std::numbers::pi * cl.getGreen();
+    blue += static_cast<double>(response.getBlue()) * std::numbers::pi * cl.getBlue();
   }
 
   const auto shading = scene.shadeHit();
-  check(sum > 0.0, what + ": the draws light the hit");
-  checkColour(what + ", the sum of the view's eval over the draws", shading.Ci, colour(sum, 0.0, 0.0));
+  check(red > 0.0, what + ": the draws light the hit");
+  checkColour(what + ", the sum of the view's eval over the draws", shading.Ci, colour(red, green, blue));
 }
 
 void checkDeltaLobeBesideLambert(std::string const& what, std::shared_ptr<GMANSurfaceShader const> const& shader) {
@@ -324,7 +339,8 @@ int main() {
   checkLoopShaderShadesAsShade(true);
   checkRedLobeUnderDeltaLights("a point light and an ambient light on a red lobe", gman::kWhite);
   checkRedLobeUnderDeltaLights("an Os that differs by channel", colour(0.5, 0.75, 0.25));
-  checkRedLobeUnderAreaLight();
+  checkLobeUnderAreaLight("a red lobe under an area light", std::make_shared<RedLobeShader>());
+  checkLobeUnderAreaLight("a red GGX lobe under an area light", std::make_shared<RedGlossShader>());
   checkDeltaLobeBesideLambert("a Lambert and a dielectric lobe", std::make_shared<RedLobeAndDielectricShader>());
   checkDeltaLobeBesideLambert("a Lambert and a mirror lobe", std::make_shared<RedLobeAndMirrorShader>());
   checkLightAtTheHitAddsNothing();
