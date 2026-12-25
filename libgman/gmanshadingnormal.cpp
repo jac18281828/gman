@@ -125,7 +125,7 @@ GMANVector ensureValidReflection(GMANVector const& Ng, GMANVector const& wo, GMA
 
   const auto alongAcross = shadingSide * std::sin(validBend);
   const auto alongUp = shadingSide * std::cos(validBend);
-  return *across * alongAcross + up * alongUp;
+  return normalized(*across * alongAcross + up * alongUp).value_or(N);
 }
 
 } // namespace gman

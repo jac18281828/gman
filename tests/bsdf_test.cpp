@@ -787,6 +787,29 @@ void checkValidReflectionSides() {
         "ensureValidReflection: a zero N returns N");
 }
 
+bool liesAlong(Vec3 const& v, Vec3 const& axis) {
+  const auto across = cross3(unit3(v), unit3(axis));
+  return dot3(v, axis) > 0.0 && std::sqrt(dot3(across, across)) <= 1e-5;
+}
+
+void checkValidReflectionNearParallel() {
+  const auto up = Vec3{1.0, 2.0, 2.0};
+  const auto skimming = Vec3{-2.0, 1.0, 1e-5};
+  const auto near = Vec3{1.000002, 2.0, 2.0};
+  const auto result = toVec3(gman::ensureValidReflection(toVector(up), toVector(skimming), toVector(near)));
+  check(std::fabs(dot3(result, result) - 1.0) <= kPlaneTol,
+        "ensureValidReflection: a normal near Ng bends to unit length");
+  check(liesAlong(result, up), "ensureValidReflection: a normal near Ng bends to lie along Ng");
+
+  const auto diagonal = Vec3{1.0, -1.0, -1.0};
+  const auto n = GMANVector(3.0f, -3.0f, -3.0f);
+  const auto parallel = gman::ensureValidReflection(toVector(diagonal), GMANVector(-3.0f, -3.0f, 0.0f), n);
+  const auto got = toVec3(parallel);
+  check(sameVector(parallel, n) || std::fabs(dot3(got, got) - 1.0) <= kPlaneTol,
+        "ensureValidReflection: a normal parallel to Ng comes back unchanged or at unit length");
+  check(liesAlong(got, diagonal), "ensureValidReflection: a normal parallel to Ng stays along Ng");
+}
+
 } // namespace
 
 int main() {
@@ -807,6 +830,7 @@ int main() {
   checkValidReflectionBent();
   checkValidReflectionGrazing();
   checkValidReflectionSides();
+  checkValidReflectionNearParallel();
 
   return checkSummary("gman::BSDF's Lambert closure conserves energy, is reciprocal and samples its own pdf");
 }
