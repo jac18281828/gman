@@ -592,7 +592,7 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   innerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
   auto terminatingTracer = FixedAnswerTracer(terminatingAnswer);
-  auto const cameraToWorld = GMANMatrix4();
+  const auto cameraToWorld = GMANMatrix4();
   auto reenteringTracer = ReenteringMirrorTracer(innerAppearance, point, cameraToWorld, terminatingTracer);
 
   const auto outer = gman::shade(outerAppearance, point, cameraToWorld, nullptr, &reenteringTracer);
@@ -649,7 +649,7 @@ void checkGlassReentrant(std::string const& glassPath) {
 
   auto terminatingA = FixedAnswerTracer(answerA);
   auto terminatingB = FixedAnswerTracer(answerB);
-  auto const cameraToWorld = GMANMatrix4();
+  const auto cameraToWorld = GMANMatrix4();
   auto reenteringTracer =
       ReenteringGlassTracer(innerAppearance, innerPointA, terminatingA, innerPointB, terminatingB, cameraToWorld);
 

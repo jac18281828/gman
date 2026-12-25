@@ -127,9 +127,9 @@ private:
 class MagnitudeProbeShader : public GMANSurfaceShader {
 public:
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
-    auto const n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
-    auto const traced = se.trace(GMANVector(0.0f, 0.0f, -1.0f), gman::kWhite);
-    auto const lit = se.diffuse(n);
+    const auto n = GMANVector(se.N.getX(), se.N.getY(), se.N.getZ());
+    const auto traced = se.trace(GMANVector(0.0f, 0.0f, -1.0f), gman::kWhite);
+    const auto lit = se.diffuse(n);
     return GMANColor(traced.getRed() + lit.getRed(), traced.getGreen() + lit.getGreen(),
                      traced.getBlue() + lit.getBlue());
   }
@@ -138,21 +138,21 @@ public:
 
 void checkDefaultTraceIsBlack() {
   auto env = GMANSurfaceEnv();
-  auto const black = GMANColor(0.0f, 0.0f, 0.0f);
-  auto const directions = {
+  const auto black = GMANColor(0.0f, 0.0f, 0.0f);
+  const auto directions = {
       GMANVector(1.0f, 0.0f, 0.0f),
       GMANVector(0.0f, 1.0f, 0.0f),
       GMANVector(0.3f, -0.6f, 0.8f),
   };
   for (auto const& r : directions) {
-    auto const got = env.trace(r, gman::kWhite);
+    const auto got = env.trace(r, gman::kWhite);
     check(got.getRed() == black.getRed() && got.getGreen() == black.getGreen() && got.getBlue() == black.getBlue(),
           "a default-constructed GMANSurfaceEnv's trace() returns black");
   }
 }
 
 void checkRecordingTracerReceivesEnvArguments() {
-  auto const answer = GMANColor(0.25f, 0.5f, 0.75f);
+  const auto answer = GMANColor(0.25f, 0.5f, 0.75f);
   auto tracer = RecordingTracer(answer);
 
   auto env = GMANSurfaceEnv();
@@ -160,19 +160,19 @@ void checkRecordingTracerReceivesEnvArguments() {
   env.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
   env.tracer = &tracer;
 
-  auto const r = GMANVector(0.5f, -0.5f, 0.7071f);
+  const auto r = GMANVector(0.5f, -0.5f, 0.7071f);
   const auto weight = GMANColor(0.5f, 0.25f, 0.125f);
-  auto const got = env.trace(r, weight);
+  const auto got = env.trace(r, weight);
 
   check(tracer.callCount() == 1, "env.trace() calls a bound tracer exactly once");
   check(got.getRed() == answer.getRed() && got.getGreen() == answer.getGreen() && got.getBlue() == answer.getBlue(),
         "env.trace() returns the tracer's own answer");
 
-  auto const p = GMANVector(env.P.getX(), env.P.getY(), env.P.getZ());
-  auto const lastP = GMANVector(tracer.lastP().getX(), tracer.lastP().getY(), tracer.lastP().getZ());
+  const auto p = GMANVector(env.P.getX(), env.P.getY(), env.P.getZ());
+  const auto lastP = GMANVector(tracer.lastP().getX(), tracer.lastP().getY(), tracer.lastP().getZ());
   check(vectorNear(lastP, p, kTol), "the tracer receives env.P unchanged");
   check(vectorNear(tracer.lastR(), r, kTol), "the tracer receives the given R unchanged");
-  auto const ng = GMANVector(env.Ng.getX(), env.Ng.getY(), env.Ng.getZ());
+  const auto ng = GMANVector(env.Ng.getX(), env.Ng.getY(), env.Ng.getZ());
   check(vectorNear(tracer.lastNg(), ng, kTol), "the tracer receives env.Ng unchanged");
   const auto received = tracer.lastWeight();
   check(received.getRed() == weight.getRed() && received.getGreen() == weight.getGreen() &&
@@ -181,7 +181,7 @@ void checkRecordingTracerReceivesEnvArguments() {
 }
 
 void checkShadeForwardsItsOwnTracer() {
-  auto const answer = GMANColor(0.1f, 0.2f, 0.3f);
+  const auto answer = GMANColor(0.1f, 0.2f, 0.3f);
   auto tracer = RecordingTracer(answer);
 
   auto shader = TraceProbeShader();
@@ -197,8 +197,8 @@ void checkShadeForwardsItsOwnTracer() {
   point.I = GMANVector(0.0f, 0.0f, -1.0f);
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
 
-  auto const cameraToWorld = GMANMatrix4();
-  auto const shading = gman::shade(appearance, point, cameraToWorld, /*occluder=*/nullptr, &tracer);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto shading = gman::shade(appearance, point, cameraToWorld, /*occluder=*/nullptr, &tracer);
 
   check(tracer.callCount() == 1, "gman::shade reaches the shader's own se.trace() call exactly once");
   check(shading.Ci.getRed() == answer.getRed() && shading.Ci.getGreen() == answer.getGreen() &&
@@ -211,7 +211,7 @@ void checkShadeForwardsItsOwnTracer() {
 // -- checkShadeForwardsItsOwnTracer's own model, since a check on a
 // hand-built env bypasses gman::shade.
 void checkShadeForwardsSurfaceMagnitude() {
-  auto const magnitude = RtFloat{42.5f};
+  const auto magnitude = RtFloat{42.5f};
 
   auto tracer = RecordingTracer(GMANColor(0.1f, 0.1f, 0.1f));
   auto occluder = RecordingOccluder();
@@ -222,7 +222,7 @@ void checkShadeForwardsSurfaceMagnitude() {
   appearance.Cs = GMANColor(1.0f, 1.0f, 1.0f);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
-  auto const light =
+  const auto light =
       GMANLight(GMAN_LIGHT_DISTANT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(), GMANVector(0.0f, 0.0f, -1.0f));
   appearance.lights = {&light};
 
@@ -234,7 +234,7 @@ void checkShadeForwardsSurfaceMagnitude() {
   point.E = GMANPoint(0.0f, 0.0f, 5.0f);
   point.surfaceMagnitude = magnitude;
 
-  auto const cameraToWorld = GMANMatrix4();
+  const auto cameraToWorld = GMANMatrix4();
   gman::shade(appearance, point, cameraToWorld, &occluder, &tracer);
 
   check(tracer.callCount() == 1,
