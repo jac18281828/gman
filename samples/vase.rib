@@ -7,7 +7,8 @@
 ## cool distant light fills from above, a soft distant light shines in
 ## through the open front and an ambient light stands for the sky. The vase
 ## and the water carry a partial Opacity, so the ray-traced render shows the
-## table through them.
+## table through them. The spilled drops are glass, which needs a tracer: the
+## z-buffer draws them black.
 ##
 
 Display "vase.png" "file" "rgba"
@@ -106,7 +107,7 @@ AttributeEnd
 
 ## Vase: tipped well past the table's own tilt, base lifted clear of the top
 AttributeBegin
-	Surface "plastic" "Ka" [0.25] "Kd" [0.55] "Ks" [0.4] "roughness" [0.1]
+	Surface "plastic" "Ka" [0.25] "Kd" [0.55] "Ks" [1] "roughness" [0.03]
 		"specularcolor" [1 1 1]
 	Color [0.15 0.5 0.55]
 	Opacity [0.55 0.55 0.55]
@@ -121,22 +122,20 @@ AttributeBegin
 
 	# water filling the vase to a level surface while it leans
 	AttributeBegin
-		Surface "plastic" "Ka" [0.2] "Kd" [0.45] "Ks" [0.6] "roughness" [0.06]
+		Surface "plastic" "Ka" [0.2] "Kd" [0.6] "Ks" [1] "roughness" [0.01] "float eta" [1.33]
 			"specularcolor" [1 1 1]
-		Color [0.2 0.5 0.9]
-		Opacity [0.5 0.5 0.5]
+		Color [0.48 0.75 0.92]
+		Opacity [0.25 0.25 0.25]
 		Translate 0 0 0.26
 		Rotate -40 0 1 0
 		ReadArchive "samples/vasewater.rib"
 	AttributeEnd
 AttributeEnd
 
-## Water that got out: drops flung clear of the lip, a blob on the tabletop
+## Water that got out: drops flung clear of the lip, a blob on the tabletop.
+## Each is clear glass at water's index inside a thin film of faint blue.
 AttributeBegin
-	Surface "plastic" "Ka" [0.2] "Kd" [0.45] "Ks" [0.6] "roughness" [0.06]
-		"specularcolor" [1 1 1]
-	Color [0.2 0.5 0.9]
-	Opacity [0.7 0.7 0.7]
+	Surface "glass" "float eta" [1.33]
 	# flung clear of the lip, stretched along its flight and twisting
 	AttributeBegin
 		Translate 1.42 0.02 1.74
@@ -144,6 +143,10 @@ AttributeBegin
 		Rotate 14 1 0 0
 		Scale 0.75 1.05 2.6
 		Sphere 0.06 -0.06 0.06 360
+		Surface "plastic" "Ka" [0.3] "Kd" [0.8] "Ks" [0]
+		Color [0.35 0.55 0.75]
+		Opacity [0.1 0.06 0.05]
+		Sphere 0.0612 -0.0612 0.0612 360
 	AttributeEnd
 	AttributeBegin
 		Translate 1.27 0.05 1.66
@@ -151,12 +154,20 @@ AttributeBegin
 		Rotate -20 1 0 0
 		Scale 0.7 0.9 2.2
 		Sphere 0.035 -0.035 0.035 360
+		Surface "plastic" "Ka" [0.3] "Kd" [0.8] "Ks" [0]
+		Color [0.35 0.55 0.75]
+		Opacity [0.1 0.06 0.05]
+		Sphere 0.0357 -0.0357 0.0357 360
 	AttributeEnd
 	AttributeBegin
 		Translate 1.64 -0.02 1.83
 		Rotate 70 0 1 0
 		Scale 0.8 0.8 1.8
 		Sphere 0.025 -0.025 0.025 360
+		Surface "plastic" "Ka" [0.3] "Kd" [0.8] "Ks" [0]
+		Color [0.35 0.55 0.75]
+		Opacity [0.1 0.06 0.05]
+		Sphere 0.0255 -0.0255 0.0255 360
 	AttributeEnd
 	AttributeBegin
 		Translate 0.22 0.05 0.43
@@ -165,6 +176,10 @@ AttributeBegin
 		Translate 0.72 0.3 0.81
 		Scale 1.5 1 0.3
 		Sphere 0.12 -0.12 0.12 360
+		Surface "plastic" "Ka" [0.3] "Kd" [0.8] "Ks" [0]
+		Color [0.35 0.55 0.75]
+		Opacity [0.1 0.06 0.05]
+		Sphere 0.1224 -0.1224 0.1224 360
 	AttributeEnd
 AttributeEnd
 
@@ -206,7 +221,7 @@ AttributeEnd
 ## with its left hand braced on the tabletop's edge. Built upright facing
 ## local +y, then yawed to its driving direction and pitched back.
 AttributeBegin
-	Surface "plastic" "Ka" [0.25] "Kd" [0.6] "Ks" [0.3] "roughness" [0.15]
+	Surface "plastic" "Ka" [0.25] "Kd" [0.6] "Ks" [1] "roughness" [0.1]
 		"specularcolor" [1 1 1]
 	Translate -1.12 0.15 0.29
 	Rotate -90 0 0 1
@@ -222,7 +237,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -234,7 +250,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -246,7 +263,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -258,7 +276,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -270,7 +289,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -282,7 +302,8 @@ AttributeBegin
 			Disk -0.05 0.13 360
 			Disk 0.05 0.13 360
 			AttributeBegin
-				Color [0.95 0.8 0.15]
+				Surface "metal" "Ka" [0.3] "roughness" [0.05]
+				Color [1 0.78 0.34]
 				Disk -0.051 0.05 360
 				Disk 0.051 0.05 360
 			AttributeEnd
@@ -311,23 +332,24 @@ AttributeBegin
 
 	# neck
 	AttributeBegin
-		Color [0.85 0.85 0.82]
+		Surface "metal" "Ka" [0.3] "roughness" [0.05]
+		Color [0.91 0.92 0.92]
 		Translate 0 0 0.844
 		Cylinder 0.09 0 0.1 360
 	AttributeEnd
 
 	# head dome
 	AttributeBegin
-		Surface "plastic" "Ka" [0.2] "Kd" [0.5] "Ks" [0.5] "roughness" [0.08]
-			"specularcolor" [1 1 1]
-		Color [0.55 0.8 0.92]
+		Surface "metal" "Ka" [0.3] "roughness" [0.2]
+		Color [0.62 0.88 1]
 		Translate 0 0 0.944
 		Sphere 0.24 -0.08 0.24 360
 	AttributeEnd
 
 	# collar
 	AttributeBegin
-		Color [0.3 0.3 0.32]
+		Surface "metal" "Ka" [0.3] "roughness" [0.05]
+		Color [0.56 0.57 0.58]
 		Translate 0 0 0.88
 		Torus 0.22 0.03 -180 180 360
 	AttributeEnd
@@ -346,12 +368,13 @@ AttributeBegin
 
 	# antenna, bent for whimsy
 	AttributeBegin
-		Color [0.85 0.85 0.82]
+		Surface "metal" "Ka" [0.3] "roughness" [0.05]
+		Color [0.91 0.92 0.92]
 		Translate 0.05 0 1.184
 		Rotate 20 1 0.3 0
 		Cylinder 0.02 0 0.16 360
 		Translate 0 0 0.16
-		Color [0.95 0.8 0.15]
+		Color [1 0.78 0.34]
 		Sphere 0.05 -0.05 0.05 360
 	AttributeEnd
 
@@ -367,7 +390,8 @@ AttributeBegin
 		Rotate 55 1 0 0
 		Cylinder 0.045 0 0.42 360
 		Translate 0 0 0.42
-		Color [0.75 0.75 0.78]
+		Surface "metal" "Ka" [0.3] "roughness" [0.05]
+		Color [0.91 0.92 0.92]
 		Sphere 0.065 -0.065 0.065 360
 	AttributeEnd
 
@@ -383,7 +407,8 @@ AttributeBegin
 		Rotate -53 1 0 0
 		Cylinder 0.045 0 0.38 360
 		Translate 0 0 0.38
-		Color [0.75 0.75 0.78]
+		Surface "metal" "Ka" [0.3] "roughness" [0.05]
+		Color [0.91 0.92 0.92]
 		Sphere 0.065 -0.065 0.065 360
 	AttributeEnd
 AttributeEnd
