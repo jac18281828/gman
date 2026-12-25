@@ -204,7 +204,8 @@ struct BoxOffRender {
 // is checked for the pass's failure and shot-cap warnings alone.
 bool printsNoPassFailure(std::string const& output) {
   return output.find("Indirect-light pass \"radiosity\"") == std::string::npos &&
-         output.find("no indirect light") == std::string::npos && output.find("before converging") == std::string::npos;
+         output.find("matches a plain ray trace") == std::string::npos &&
+         output.find("before converging") == std::string::npos;
 }
 
 BoxOffRender renderBoxOff(std::string const& gman, std::vector<std::string> const& arguments, std::string const& name,

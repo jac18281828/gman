@@ -32,8 +32,8 @@
  * patch's centre. The z-buffer renders no area light, so it reads no area
  * card. With a third argument of "radiosity" the card renders through a frame
  * file that names the radiosity pass, which must print no warning, except on a
- * card lit by ambient light alone, where it prints once that no direct light
- * reaches a reflecting surface.
+ * card lit by ambient light alone, where it prints once that direct light
+ * misses every diffuse surface.
  */
 
 #include <algorithm>
@@ -141,7 +141,7 @@ constexpr char const* kFrame = "greycard_frame.rib";
 constexpr char const* kRadiosityOption = "Option \"render\" \"string indirect\" [\"radiosity\"]\n";
 
 constexpr char const* kNoLightWarning =
-    "Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.";
+    "Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.";
 
 bool printsNoRadiosityWarning(std::string const& output) {
   return output.find("Indirect-light pass \"radiosity\"") == std::string::npos &&

@@ -50,8 +50,8 @@
  * count, given the area emitters of gman::emitters(world) as its lamps, then
  * answers every element side's H_ind. A GMANError anywhere in this -- the
  * build, an albedo or the solve -- logs one warning naming the cause and
- * leaves this pass answering black. A solve that fires no shot, because no
- * direct light reaches a reflecting surface, the mesh's skipped-primitive
+ * leaves this pass answering black. A solve that ends before its first shot,
+ * because direct light misses every diffuse surface, the mesh's skipped-primitive
  * count, its capped-primitive count and a shot-capped solve each log a warning
  * but keep their answer, as does gman::emitters for an area-light primitive it
  * skips. A second

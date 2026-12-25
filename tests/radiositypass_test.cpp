@@ -23,8 +23,8 @@
  * functions it uses internally: a right-triangle floor with a small hole
  * and a square wall meeting one of its legs, plus a sphere, lit by one
  * point light in front of the wall. Two facing squares prove that the pass
- * bounces the light of a disk lamp and warns when no light reaches a
- * reflecting surface.
+ * bounces the light of a disk lamp and warns when light misses every
+ * diffuse surface.
  */
 
 #include <cmath>
@@ -126,7 +126,7 @@ constexpr RtFloat kWideCylinderHeight = 0.5f;
 // ---- Two facing squares: lit by a lamp, or not lit at all ----
 
 constexpr char const* kNoLightWarning =
-    "Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.";
+    "Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.";
 constexpr RtFloat kNearDepth = 5.0f;
 constexpr RtFloat kFarDepth = 6.0f;
 constexpr RtFloat kLampDepth = 5.5f;
@@ -1093,6 +1093,6 @@ int main() {
                       "unknown primitive, changes nothing during prepare(), answers black after an out-of-range "
                       "albedo, answers exactly black for a lone convex sphere, answers the front side at a sphere's "
                       "silhouette whenever the hit's own normal faces the ray, logs the mesh's cap warning "
-                      "exactly once per prepare(), bounces a disk lamp's light and warns once when no light "
-                      "reaches a reflecting surface");
+                      "exactly once per prepare(), bounces a disk lamp's light and warns once when light "
+                      "misses every diffuse surface");
 }

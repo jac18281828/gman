@@ -859,7 +859,7 @@ void testNoDirectPower() {
   });
   check(progressLines.size() == 2 &&
             progressLines.front().starts_with("direct light at " + std::to_string(count) + " elements in ") &&
-            progressLines.back().find("no direct light") != std::string::npos,
+            progressLines.back().find("direct light misses every diffuse surface") != std::string::npos,
         "no direct power: a solve with progress on logs its direct light, then one line saying there is none");
 
   const auto lit = sideFacing(mesh, 0, lightPosition);

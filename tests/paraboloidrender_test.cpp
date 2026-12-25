@@ -26,7 +26,7 @@
  * its width is zmax - zmin, and near each end its height is twice the radius
  * at that z. With a fourth argument of "radiosity" the scene also names the
  * radiosity pass. Ambient light alone lights it, so the pass must print once
- * that no direct light reaches a reflecting surface, and no other warning.
+ * that direct light misses every diffuse surface, and print that warning alone.
  */
 
 #include <cmath>
@@ -78,7 +78,7 @@ bool withRadiosityOption(std::string const& source, std::string const& destinati
 }
 
 constexpr char const* kNoLightWarning =
-    "Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.";
+    "Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.";
 
 // The no-light warning stands once in output, and no other radiosity warning does.
 bool printsNoLightWarningAlone(std::string output) {

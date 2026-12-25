@@ -225,15 +225,15 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
                                            areaLamps(world), GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
-    warning("Radiosity: {}; the frame renders with no indirect light.", error.getMessage());
+    warning("Radiosity: {}; this frame matches a plain ray trace.", error.getMessage());
     return;
   }
 
   if (solution.getShotCount() == 0) {
-    warning("Radiosity: no direct light reaches a reflecting surface; the frame renders with no indirect light.");
+    warning("Radiosity: direct light misses every diffuse surface, so this frame matches a plain ray trace.");
   }
   if (mesh.getSkippedCount() > 0) {
-    warning("Radiosity: {} primitive(s) could not be diced and contribute no indirect light.", mesh.getSkippedCount());
+    warning("Radiosity: {} primitive(s) could not be diced, so their bounce light is missing.", mesh.getSkippedCount());
   }
   if (mesh.getCappedCount() > 0) {
     warning("Radiosity: Option \"radiosity\" \"float elementsize\" reached the mesh's division cap for {} "

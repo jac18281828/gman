@@ -342,7 +342,7 @@ public:
 
   void noDirectPower() const {
     if (enabled) {
-      info("Radiosity: no direct light reaches a reflecting surface; nothing to solve");
+      info("Radiosity: direct light misses every diffuse surface; skipping the solve");
     }
   }
 
