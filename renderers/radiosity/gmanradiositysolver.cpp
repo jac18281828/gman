@@ -144,7 +144,8 @@ GMANColor arrivingLight(gman::Emitter const& lamp, gman::EmitterSample const& dr
 
 // What lamps add to the H_d of the front and back of element: the mean over
 // points, weighted by their areas, of Cl |cos| T / (pi pdf) for one draw on each
-// lamp at each point. own, the lamp that element belongs to, adds nothing.
+// lamp at each point, on the side of the point that faces the draw. own, the lamp
+// that element belongs to, adds nothing.
 std::array<GMANColor, 2> lampIrradiance(std::vector<gman::Emitter> const& lamps, GMANRayOccluder const& occluder,
                                         std::vector<gman::RadiositySample> const& points, int element,
                                         std::optional<std::size_t> own, gman::Real surfaceMagnitude) {
