@@ -26,8 +26,8 @@
  * across worker counts, a solve that stops at the shot cap and the fit
  * that predicts a solve's shots from its unshot power. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
- * polygon lamp, a lamp behind a plate, worker identity and the progress
- * lines.
+ * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
+ * light, worker identity and the progress lines.
  */
 
 #include <algorithm>
@@ -229,6 +229,16 @@ constexpr RtFloat kTiltedEdge = 0.5f;
 // A lamp's direct light through a plate of opacity 0.5 against half of that through a clear one:
 // the same draws, scaled exactly, so float rounding only.
 constexpr double kPlateTolerance = 1e-5;
+
+// A warm and a cool disk lamp, this far either side of the floor's axis, and a white point light this
+// far above the floor.
+constexpr double kLampSpread = 0.8;
+constexpr double kPointLightHeight = 0.5;
+constexpr GMANColor kWarmLamp(2.0f, 1.0f, 0.5f);
+constexpr GMANColor kCoolLamp(0.5f, 1.0f, 2.0f);
+
+// Every solve of the three lights makes the same draws and walks, so float rounding only.
+constexpr double kLightSumTolerance = 1e-5;
 
 // ---- The shots-to-converge fit ----
 
@@ -1243,6 +1253,7 @@ public:
     bvh.build(world);
     mesh.build(world, elementSize);
     lamps = gman::emitters(world);
+    std::erase_if(lamps, [](gman::Emitter const& emitter) { return emitter.shape == nullptr; });
   }
 
   GMANRadiosityMesh const& getMesh() const { return mesh; }
@@ -1357,6 +1368,16 @@ struct LampFloor {
   }
 };
 
+// A disk lamp at (x, 0, kDiskDepth) facing +z.
+gman::Owned<GMANRayDisk> lampDisk(double x, GMANLight const& light) {
+  // A disk emits toward its object -z, so a half turn about x faces it at the floor.
+  const auto facingFloor = makeTransform(GMANMatrix4(gman::rot<RtFloat>(std::numbers::pi_v<RtFloat>, 1.0, 0.0, 0.0) *
+                                                     gman::trans<RtFloat>((RtFloat)x, 0.0, (RtFloat)kDiskDepth)));
+  auto disk = gman::make<GMANRayDisk>(0.0f, (RtFloat)kDiskRadius, 360.0f, GMANParameterList(), facingFloor);
+  disk->setAppearance(lampAppearance(light));
+  return disk;
+}
+
 LampFloor lampFloor(GMANLight const& light, RtFloat elementSize, std::optional<double> plateOs) {
   const auto floorZ = kDiskDepth + kDiskHeight;
   auto builder = gman::WorldBuilder();
@@ -1364,12 +1385,7 @@ LampFloor lampFloor(GMANLight const& light, RtFloat elementSize, std::optional<d
       polygon(squareXY(-kFloorHalfEdge, kFloorHalfEdge, -kFloorHalfEdge, kFloorHalfEdge, floorZ), opaqueAppearance({}));
   auto const* const floor = floorOwner.get();
   builder.add(std::move(floorOwner));
-  // A disk emits toward its object -z, so a half turn about x faces it at the floor.
-  const auto facingFloor = makeTransform(GMANMatrix4(gman::rot<RtFloat>(std::numbers::pi_v<RtFloat>, 1.0, 0.0, 0.0) *
-                                                     gman::trans<RtFloat>(0.0, 0.0, (RtFloat)kDiskDepth)));
-  auto disk = gman::make<GMANRayDisk>(0.0f, (RtFloat)kDiskRadius, 360.0f, GMANParameterList(), facingFloor);
-  disk->setAppearance(lampAppearance(light));
-  builder.add(std::move(disk));
+  builder.add(lampDisk(0, light));
   if (plateOs) {
     auto plate = opaqueAppearance({});
     plate.Os = GMANColor((RtFloat)*plateOs, (RtFloat)*plateOs, (RtFloat)*plateOs);
@@ -1408,6 +1424,63 @@ void testLampShadow() {
   check(clear > 0, "lamp shadow: a clear plate passes the lamp's light");
   check(relativeError(half, 0.5 * clear) < kPlateTolerance, "lamp shadow: a plate of opacity 0.5 halves it");
   check(isBlackColor(opaque), "lamp shadow: an opaque plate leaves the floor's H_d 0");
+}
+
+// The floor's mean H_d under a warm lamp, a cool lamp and a point light of these colours. A black light
+// adds nothing and leaves the others' draws as they are.
+GMANColor threeLightDirect(GMANColor const& warm, GMANColor const& cool, GMANColor const& point) {
+  const auto floorZ = kDiskDepth + kDiskHeight;
+  const auto pointPosition = GMANPoint(0.0f, 0.0f, (RtFloat)(floorZ - kPointLightHeight));
+  const auto warmLight = GMANLight(GMAN_LIGHT_AREA, warm, GMANPoint(), GMANVector());
+  const auto coolLight = GMANLight(GMAN_LIGHT_AREA, cool, GMANPoint(), GMANVector());
+  const auto pointSource = GMANLight(GMAN_LIGHT_POINT, point, pointPosition, GMANVector());
+
+  auto builder = gman::WorldBuilder();
+  auto floorOwner = polygon(squareXY(-kFloorHalfEdge, kFloorHalfEdge, -kFloorHalfEdge, kFloorHalfEdge, floorZ),
+                            opaqueAppearance({&pointSource}));
+  auto const* const floor = floorOwner.get();
+  builder.add(std::move(floorOwner));
+  builder.add(lampDisk(-kLampSpread, warmLight));
+  builder.add(lampDisk(kLampSpread, coolLight));
+  const auto scene = LampWorld(std::move(builder), kUnitElementEdge);
+
+  auto const& mesh = scene.getMesh();
+  const auto solution = scene.solve(uniformReflectance(mesh.getElementCount(), 0.0));
+  return areaMean(solution, 0, runEnd(mesh, 0, floor),
+                  [&](std::size_t e) { return solution.getDirect(e, sideFacing(mesh, e, pointPosition)); });
+}
+
+// Whether value is color scaled by one positive factor, every channel of color being positive.
+bool inColorOf(GMANColor const& value, GMANColor const& color) {
+  const auto red = double{value.getRed()} / color.getRed();
+  const auto green = double{value.getGreen()} / color.getGreen();
+  const auto blue = double{value.getBlue()} / color.getBlue();
+  return red > 0 && std::fabs(green - red) <= kLightSumTolerance * red &&
+         std::fabs(blue - red) <= kLightSumTolerance * red;
+}
+
+bool isSum(double total, double first, double second, double third) {
+  const auto sum = first + second + third;
+  return std::fabs(total - sum) <= kLightSumTolerance * sum;
+}
+
+// Two lamps of different colours beside a point light: each lights the floor in its own colour, and
+// together they give the sum of each alone.
+void testLampsBesideAPointLight() {
+  const auto warm = threeLightDirect(kWarmLamp, gman::kBlack, gman::kBlack);
+  const auto cool = threeLightDirect(gman::kBlack, kCoolLamp, gman::kBlack);
+  const auto point = threeLightDirect(gman::kBlack, gman::kBlack, gman::kWhite);
+  const auto all = threeLightDirect(kWarmLamp, kCoolLamp, gman::kWhite);
+  std::printf("three lights: warm %.6f %.6f %.6f, cool %.6f %.6f %.6f, point %.6f, all %.6f %.6f %.6f\n", warm.getRed(),
+              warm.getGreen(), warm.getBlue(), cool.getRed(), cool.getGreen(), cool.getBlue(), point.getRed(),
+              all.getRed(), all.getGreen(), all.getBlue());
+  check(inColorOf(warm, kWarmLamp), "three lights: the warm lamp alone lights the floor in its colour");
+  check(inColorOf(cool, kCoolLamp), "three lights: the cool lamp alone lights the floor in its colour");
+  check(inColorOf(point, gman::kWhite), "three lights: the point light alone lights the floor");
+  check(isSum(all.getRed(), warm.getRed(), cool.getRed(), point.getRed()) &&
+            isSum(all.getGreen(), warm.getGreen(), cool.getGreen(), point.getGreen()) &&
+            isSum(all.getBlue(), warm.getBlue(), cool.getBlue(), point.getBlue()),
+        "three lights: together they give the sum of each alone");
 }
 
 // point turned by kLampTilt about x, then about y, then moved by offset.
@@ -1564,6 +1637,7 @@ int main() {
   testLampInClosedSphere();
   testLampNearFloor();
   testLampShadow();
+  testLampsBesideAPointLight();
   testTiltedPolygonLamp();
   testLampWorkerIdentity();
   testLampProgressLines();
