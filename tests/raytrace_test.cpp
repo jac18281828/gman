@@ -416,7 +416,7 @@ void checkRealHitMatchesDirectShade() {
 
   const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
-  GMANRayPrimitive const* hitPrimitive = nullptr;
+  auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   const auto gotHit = fixture.bvh.nearestHit(ray, hit, hitPrimitive);
   check(gotHit, "check 3 setup: the hand-built ray hits the sphere");
   if (!gotHit) {
@@ -463,8 +463,8 @@ void checkSelfShadowSweepAppliesOffset() {
   const auto background = GMANColor(1.0f, 1.0f, 1.0f); // white, distinct from the sphere's dim ambient Ci
   const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
-  constexpr int kThetaSteps = 72;
-  constexpr int kPhiSteps = 36;
+  constexpr auto kThetaSteps = 72;
+  constexpr auto kPhiSteps = 36;
   const auto grazingAngle = (RtFloat)1.0e-3; // radians: Ng.dot(R) = sin(grazingAngle), small and positive
   auto sampleCount = 0;
   auto selfHitCount = 0;
@@ -711,7 +711,7 @@ void checkNestedOccluderShadowsBlocker() {
 
   const auto ray = GMANRay(p0, r0, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
-  GMANRayPrimitive const* hitPrimitive = nullptr;
+  auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   const auto gotHit = fixture.bvh.nearestHit(ray, hit, hitPrimitive);
   check(gotHit, "check 6 setup: the hand-built ray hits the sphere, not the blocker");
   if (!gotHit) {
@@ -776,8 +776,8 @@ void checkLargeSphereRendererPathAppliesMagnitude() {
   const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
 
   const auto p0 = GMANPoint(0.0f, 0.0f, 0.0f);
-  constexpr int kThetaSteps = 36;
-  constexpr int kConeSteps = 12;
+  constexpr auto kThetaSteps = 36;
+  constexpr auto kConeSteps = 12;
   // Keeps every sampled hit's own max|P| close to 5, the large-primitive
   // row's own reasoning.
   constexpr RtFloat kMaxConeAngle = (RtFloat)0.05;

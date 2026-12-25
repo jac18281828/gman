@@ -122,7 +122,7 @@ GMANVector handFaceforward(GMANVector const& n, GMANVector const& i, GMANVector 
 }
 
 GMANParameterList krParams(RtFloat kr) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_KR};
   RtPointer parms[1] = {&kr};
   return GMANParameterList(dictionary, 1, tokens, parms);
@@ -130,7 +130,7 @@ GMANParameterList krParams(RtFloat kr) {
 
 // Surface "glass" "float eta" [eta] "Kr" [kr] "float Kt" [kt]'s own parameter list.
 GMANParameterList glassParams(GlassSettings const& settings) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   auto eta = settings.eta;
   auto kr = settings.kr;
   auto kt = settings.kt;
@@ -264,7 +264,7 @@ private:
 // direction, at Kr's default (1) and at a non-default value -- two
 // instances, one per Kr, since Kr binds once, at construction.
 void checkMirrorCi(std::string const& mirrorPath) {
-  GMANSurfaceEnv se;
+  auto se = GMANSurfaceEnv();
   se.Os = GMANColor(1.0f, 1.0f, 1.0f);
   se.Cs = GMANColor(0.4f, 0.6f, 0.8f);
   se.P = GMANPoint(0.0f, 0.0f, 0.0f);
@@ -314,7 +314,7 @@ void checkGlassCi(std::string const& glassPath) {
 
   // ---- entering: Ng . I < 0, eta = 1/ior, Nf == N ----
   {
-    GMANSurfaceEnv se;
+    auto se = GMANSurfaceEnv();
     se.Os = GMANColor(1.0f, 1.0f, 1.0f);
     se.P = GMANPoint(0.0f, 0.0f, 0.0f);
     se.N = N;
@@ -328,7 +328,8 @@ void checkGlassCi(std::string const& glassPath) {
     const auto nf = handFaceforward(n, se.I, ng);
     const auto rr = handReflect(se.I, nf);
     const auto rt = handRefract(se.I, nf, eta);
-    RtFloat kr = 0.0f, kt = 0.0f;
+    auto kr = RtFloat{0};
+    auto kt = RtFloat{0};
     se.fresnel(se.I, nf, eta, kr, kt);
 
     const auto ci = glassShader->computeCi(se);
@@ -342,7 +343,7 @@ void checkGlassCi(std::string const& glassPath) {
   // ---- exiting: Ng . I >= 0, eta = ior, Nf == -N -- catches a shader
   // that always uses raw N, or one that always uses eta = 1/ior ----
   {
-    GMANSurfaceEnv se;
+    auto se = GMANSurfaceEnv();
     se.Os = GMANColor(1.0f, 1.0f, 1.0f);
     se.P = GMANPoint(0.0f, 0.0f, 0.0f);
     se.N = N;
@@ -357,7 +358,8 @@ void checkGlassCi(std::string const& glassPath) {
     const auto nf = handFaceforward(n, se.I, ng); // == -n here
     const auto rr = handReflect(se.I, nf);
     const auto rt = handRefract(se.I, nf, eta);
-    RtFloat kr = 0.0f, kt = 0.0f;
+    auto kr = RtFloat{0};
+    auto kt = RtFloat{0};
     se.fresnel(se.I, nf, eta, kr, kt);
 
     const auto ci = glassShader->computeCi(se);
@@ -372,7 +374,7 @@ void checkGlassCi(std::string const& glassPath) {
 // A surface point with N = Ng = +z and a ray degrees off Ng, entering
 // (Ng . I < 0) or exiting, for the parameter checks below.
 GMANSurfaceEnv glassEnv(RtFloat degrees, bool entering) {
-  GMANSurfaceEnv se;
+  auto se = GMANSurfaceEnv();
   se.Os = GMANColor(1.0f, 1.0f, 1.0f);
   se.P = GMANPoint(0.0f, 0.0f, 0.0f);
   se.N = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -441,7 +443,8 @@ void checkGlassSettings(std::string const& glassPath, GlassSettings const& given
   const auto eta = entering ? enteringEta : wanted.eta;
   const auto rr = handReflect(se.I, nf);
   const auto rt = handRefract(se.I, nf, eta);
-  RtFloat kr = 0.0f, kt = 0.0f;
+  auto kr = RtFloat{0};
+  auto kt = RtFloat{0};
   se.fresnel(se.I, nf, eta, kr, kt);
 
   const auto ci = glassShader->computeCi(se);
@@ -525,7 +528,7 @@ void checkGlassTIR(std::string const& glassPath) {
   auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   auto const* glassShader = loader.getSurface();
 
-  GMANSurfaceEnv se;
+  auto se = GMANSurfaceEnv();
   se.Os = GMANColor(1.0f, 1.0f, 1.0f);
   se.P = GMANPoint(0.0f, 0.0f, 0.0f);
   se.N = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -545,7 +548,7 @@ void checkGlassTIR(std::string const& glassPath) {
 
 // Check D.4: both shaders' computeOi returns Os unchanged.
 void checkComputeOiUnchanged(std::string const& mirrorPath, std::string const& glassPath) {
-  GMANSurfaceEnv se;
+  auto se = GMANSurfaceEnv();
   se.Os = GMANColor(0.3f, 0.6f, 0.9f);
 
   auto textures = gman::TextureRegistry();
@@ -567,7 +570,7 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   const auto innerCs = GMANColor(0.25f, 0.5f, 0.125f);
   const auto terminatingAnswer = GMANColor(0.5f, 0.25f, 0.5f);
 
-  gman::SurfacePoint point;
+  auto point = gman::SurfacePoint();
   point.P = GMANPoint(0.0f, 0.0f, 0.0f);
   point.N = GMANNormal(0.0f, 0.0f, 1.0f);
   point.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -578,18 +581,18 @@ void checkMirrorReentrant(std::string const& mirrorPath) {
   const auto outerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(1.0f), textures);
   const auto innerLoader = std::make_shared<GMANLoadableShader>(mirrorPath.c_str(), krParams(0.25f), textures);
 
-  gman::Appearance outerAppearance;
+  auto outerAppearance = gman::Appearance();
   outerAppearance.shader = std::shared_ptr<GMANSurfaceShader const>(outerLoader, outerLoader->getSurface());
   outerAppearance.Cs = outerCs;
   outerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
-  gman::Appearance innerAppearance;
+  auto innerAppearance = gman::Appearance();
   innerAppearance.shader = std::shared_ptr<GMANSurfaceShader const>(innerLoader, innerLoader->getSurface());
   innerAppearance.Cs = innerCs;
   innerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
   auto terminatingTracer = FixedAnswerTracer(terminatingAnswer);
-  GMANMatrix4 const cameraToWorld;
+  auto const cameraToWorld = GMANMatrix4();
   auto reenteringTracer = ReenteringMirrorTracer(innerAppearance, point, cameraToWorld, terminatingTracer);
 
   const auto outer = gman::shade(outerAppearance, point, cameraToWorld, nullptr, &reenteringTracer);
@@ -627,7 +630,7 @@ void checkGlassReentrant(std::string const& glassPath) {
   const auto answerA = GMANColor(0.5f, 0.25f, 0.75f);     // branch A: Rr
   const auto answerB = GMANColor(0.125f, 0.625f, 0.375f); // branch B: Rt
 
-  gman::SurfacePoint innerPointA;
+  auto innerPointA = gman::SurfacePoint();
   innerPointA.P = GMANPoint(0.0f, 0.0f, 0.0f);
   innerPointA.N = GMANNormal(0.0f, 0.0f, 1.0f);
   innerPointA.Ng = GMANNormal(0.0f, 0.0f, 1.0f);
@@ -640,21 +643,21 @@ void checkGlassReentrant(std::string const& glassPath) {
   const auto loader = std::make_shared<GMANLoadableShader>(glassPath.c_str(), GMANParameterList(), textures);
   const auto glassShader = std::shared_ptr<GMANSurfaceShader const>(loader, loader->getSurface());
 
-  gman::Appearance innerAppearance;
+  auto innerAppearance = gman::Appearance();
   innerAppearance.shader = glassShader;
   innerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
   auto terminatingA = FixedAnswerTracer(answerA);
   auto terminatingB = FixedAnswerTracer(answerB);
-  GMANMatrix4 const cameraToWorld;
+  auto const cameraToWorld = GMANMatrix4();
   auto reenteringTracer =
       ReenteringGlassTracer(innerAppearance, innerPointA, terminatingA, innerPointB, terminatingB, cameraToWorld);
 
-  gman::Appearance outerAppearance;
+  auto outerAppearance = gman::Appearance();
   outerAppearance.shader = glassShader;
   outerAppearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
 
-  gman::SurfacePoint outerPoint;
+  auto outerPoint = gman::SurfacePoint();
   outerPoint.P = GMANPoint(0.0f, 0.0f, 0.0f);
   outerPoint.N = GMANNormal(0.0f, 0.0f, 1.0f);
   outerPoint.Ng = GMANNormal(0.0f, 0.0f, 1.0f);

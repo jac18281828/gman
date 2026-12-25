@@ -208,7 +208,7 @@ bool writeMaps() {
 }
 
 GMANParameterList stringParams(std::vector<std::pair<RtToken, std::string>> const& named) {
-  static GMANDictionary dictionary;
+  static auto dictionary = GMANDictionary();
   auto tokens = std::vector<RtToken>();
   auto text = named;
   auto pointers = std::vector<char*>(text.size());
