@@ -37,8 +37,8 @@ namespace gman {
 
 /*
  * What a renderer supplies to the illuminance loop
- * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) and to
- * gman::shadowTransmission as the light that reaches a point. White is unblocked and black fully blocked. The
+ * (GMANSurfaceEnv::diffuse/specular, gmanshaderenvironment.h) as the light
+ * that reaches a point. White is unblocked and black fully blocked. The
  * colour can carry a semi-transparent occluder's partial transmission, and
  * the light argument can carry a per-light shadow switch (RenderMan's
  * Attribute "light" "shadows") or an area light, both without a further
@@ -71,8 +71,8 @@ public:
   // on. A caller shading a point with no surface passes a zero vector for Ng,
   // which reduces a ray tracer's origin offset to none rather than a NaN.
   // distance is RI_INFINITY when light has no distance (a distant light), and
-  // otherwise the length of the l that GMANLight::sample returned, before the
-  // illuminance loop or the caller of gman::shadowTransmission normalized it.
+  // otherwise the length of the l that GMANLight::sample returned, before it
+  // was normalized.
   // surfaceMagnitude is the camera-space magnitude of the surface of P
   // (gman::SurfacePoint::surfaceMagnitude), and 0 for a caller with no
   // surface. It has no default value: a default argument on a virtual function
@@ -81,9 +81,9 @@ public:
                                  GMANVector const& Ng, Real distance, Real surfaceMagnitude) const = 0;
 
   // The variant of transmission for a shadow ray that starts inside the
-  // facets of its mesh. gman::shade, gman::shadeWithBSDF and
-  // gman::shadowTransmission call it where the shading normal of the point faces
-  // the light and its facet normal Ng faces away. origin is the primitive that P
+  // facets of its mesh. gman::shade and gman::shadeWithBSDF call it where the
+  // shading normal of the point faces the light and its facet normal Ng faces
+  // away. origin is the primitive that P
   // lies on. The default returns transmission called with the first six
   // arguments. An override may let the ray pass the first surface it crosses
   // from behind when that surface belongs to the mesh of origin and lies within

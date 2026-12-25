@@ -2058,8 +2058,8 @@ set_tests_properties(shadingnonfinite PROPERTIES
   LABELS unit)
 
 # gman::shadowStart, the rule for where a shadow ray leaves a surface point,
-# exact in each of its cases, the start gman::shade hands its occluder and the
-# same call from gman::shadowTransmission. See tests/shadowstart_test.cpp.
+# exact in each of its cases, and the start gman::shade hands its occluder,
+# whose answer it returns. See tests/shadowstart_test.cpp.
 add_executable(gman_shadowstart shadowstart_test.cpp)
 target_link_libraries(gman_shadowstart PRIVATE gman gman_internal_headers)
 

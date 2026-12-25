@@ -268,12 +268,6 @@ ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight
   return startFrom(point.P, *point.shadowOrigin, point.N, point.Ng, point.primitive, towardLight);
 }
 
-GMANColor shadowTransmission(Occluder const& occluder, GMANLight const& light, SurfacePoint const& point,
-                             GMANVector const& towardLight, Real distance) {
-  return transmissionFrom(shadowStart(point, towardLight), occluder, light, towardLight, point.Ng, distance,
-                          point.surfaceMagnitude);
-}
-
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
               Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
   auto env = fillEnv(appearance, point, cameraToWorld);
