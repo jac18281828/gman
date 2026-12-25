@@ -98,6 +98,7 @@ constexpr int kCameraSamples = 16;
 constexpr double kFaintKt = 1.0e-6;
 // Radians that leave part of an emitter on the z axis behind the receiver.
 constexpr double kTilt = 75.0 * std::numbers::pi / 180.0;
+constexpr double kCardRoll = 20.0 * std::numbers::pi / 180.0;
 // Camera samples enough to bring the mean of 4 directions each within kMeanTolerance of its closed form.
 constexpr int kMeanSamples = 1024;
 constexpr double kMeanTolerance = 0.01;
@@ -631,13 +632,19 @@ struct Cast {
   int black = 0;
 };
 
-Cast castOf(Scene const& scene, int gridX, std::function<bool(double x, double y)> const& hidden) {
+Cast castOf(Scene const& scene, int gridX, std::uint32_t emitter,
+            std::function<bool(double x, double y)> const& hidden) {
   const auto point = scene.point();
   const auto view = gman::bsdf(scene.receiver().getAppearance(), point, GMANMatrix4()).toward(-point.I);
   auto own = scene.sample(gridX);
+  const auto site = own.claimShadingPoint();
   auto cast = Cast();
-  for (auto const& draw : own.draw(point.P, scene.receiver())) {
-    auto const& target = draw.getPosition();
+  for (auto i = std::uint32_t{0}; i < kDrawsPerEmitter; ++i) {
+    const auto draw = own.drawOn(point.P, site, emitter, i);
+    if (!draw) {
+      continue;
+    }
+    auto const& target = draw->getPosition();
     const auto toward = gman::normalized(GMANVector(point.P, target)).value_or(GMANVector());
     if (gman::isBlack(view.eval(toward))) {
       continue;
@@ -670,7 +677,7 @@ void checkGatherSharesTheBlackDraws(double sweep, std::function<bool(double x, d
     return;
   }
   for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
-    const auto cast = castOf(alone, gridX, hidden);
+    const auto cast = castOf(alone, gridX, 0, hidden);
     check(cast.responding < kDrawsPerEmitter && cast.black > 0 && cast.black < cast.responding,
           std::format("{}: {} of {} draws respond and {} are hidden", what, cast.responding, kDrawsPerEmitter,
                       cast.black));
@@ -681,6 +688,55 @@ void checkGatherSharesTheBlackDraws(double sweep, std::function<bool(double x, d
         std::format("{}: camera sample {} adds {} of {} of the gather", what, gridX, cast.black, cast.responding),
         with.shadeHit(gridX).Ci, alone.shadeHit(gridX).Ci + gathered * share);
   }
+}
+
+void checkEachEmitterSharesItsOwnBlackDraws() {
+  const auto what = std::string("a red and a green area light behind a rolled half card");
+  const auto red = Emitting{colour(5.0, 0.0, 0.0)};
+  const auto green = Emitting{colour(0.0, 5.0, 0.0)};
+  const auto redDisk = red.surface(pt(-2.0, 0.0, kSheetZ - 2.0), 1.5);
+  const auto greenDisk = green.surface(pt(2.0, 0.0, kSheetZ - 2.0), 1.5);
+  const auto receiver = receiverWith(lambertShader(), {});
+  auto card = halfCard();
+  card.roll = kCardRoll;
+  const auto faint = Surface{std::make_shared<LobeShader>(0.0, kFaintKt), pt(0.0, 0.0, kSheetZ), 3.5, {}};
+  const auto alone = Scene({receiver, card, redDisk, greenDisk});
+  const auto with = Scene({receiver, card, sideSheet({}), redDisk, greenDisk});
+  const auto whole = Scene({receiver, sideSheet({}), blocker(), faint, redDisk, greenDisk});
+  if (!alone.hasHit() || !with.hasHit() || !whole.hasHit()) {
+    return;
+  }
+  const auto hidden = [](double x, double y) { return y * std::cos(kCardRoll) > x * std::sin(kCardRoll); };
+  for (auto gridX = 0; gridX < kCameraSamples; ++gridX) {
+    const auto redCast = castOf(alone, gridX, 0, hidden);
+    const auto greenCast = castOf(alone, gridX, 1, hidden);
+    check(redCast.black > 0 && redCast.black < redCast.responding && greenCast.black > 0 &&
+              greenCast.black < greenCast.responding &&
+              redCast.black * greenCast.responding != greenCast.black * redCast.responding,
+          std::format("{}: {} of {} red and {} of {} green draws are hidden", what, redCast.black, redCast.responding,
+                      greenCast.black, greenCast.responding));
+    const auto shares = colour(static_cast<double>(redCast.black) / redCast.responding,
+                               static_cast<double>(greenCast.black) / greenCast.responding, 0.0);
+    const auto gathered = whole.shadeHit(gridX).Ci;
+    check(gathered.getRed() > 0.0f && gathered.getGreen() > 0.0f, what + ": a glow of each light to add");
+    checkColour(std::format("{}: camera sample {} adds each light's share of its glow", what, gridX),
+                with.shadeHit(gridX).Ci, alone.shadeHit(gridX).Ci + gathered * shares);
+  }
+}
+
+void checkAttenuatedDrawsAddNothing() {
+  const auto what = std::string("an area light behind a card of Os 0.5");
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  auto card = blocker();
+  card.opacity = 0.5;
+  const auto bare = Scene({receiverWith(lambertShader(), {}), emitter});
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sideSheet({}), card, emitter});
+  if (!bare.hasHit() || !scene.hasHit()) {
+    return;
+  }
+  checkColour(what + ": every draw arrives at half", scene.shadeHit().Ci, bare.shadeHit().Ci * real(0.5));
+  check(!scene.gathers(), what + " casts no gather ray");
 }
 
 void checkUnblockedEmitterGathersNothing() {
@@ -717,15 +773,6 @@ void checkGatherCounts() {
   check(!off.gathers(), "a count of 0 casts no gather ray");
   checkColour("a count of 0 passes the sheet's light straight on, rho * Kt * I", off.shadeHit().Ci,
               lampTimes(kRho * kKt));
-  const auto emitting = Emitting();
-  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
-  const auto bare = Scene({receiverWith(lambertShader(), {}), emitter}, 0);
-  const auto behind = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}), emitter}, 0);
-  if (!bare.hasHit() || !behind.hasHit()) {
-    return;
-  }
-  checkColour("a count of 0 passes an area light through a sheet, Kt times the bare receiver", behind.shadeHit().Ci,
-              bare.shadeHit().Ci * real(kKt));
   auto sum = 0.0;
   for (auto gridX = 0; gridX < kMeanSamples; ++gridX) {
     sum += four.shadeHit(gridX).Ci.getGreen();
@@ -735,6 +782,18 @@ void checkGatherCounts() {
   check(four.gathers() && std::fabs(mean - expected) <= kMeanTolerance * expected,
         std::format("a count of 4 reads the gather's rho * Kt * I / 2 over {} camera samples: {} against {}",
                     kMeanSamples, mean, expected));
+}
+
+void checkCountOfZeroPassesAnAreaLight() {
+  const auto emitting = Emitting();
+  const auto emitter = emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0);
+  const auto bare = Scene({receiverWith(lambertShader(), {}), emitter}, 0);
+  const auto behind = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}), emitter}, 0);
+  if (!bare.hasHit() || !behind.hasHit()) {
+    return;
+  }
+  checkColour("a count of 0 passes an area light through a sheet, Kt times the bare receiver", behind.shadeHit().Ci,
+              bare.shadeHit().Ci * real(kKt));
 }
 
 GMANOptions optionsWith(char const* name, int value) {
@@ -845,9 +904,12 @@ int main() {
   checkBlockedEmitterGathers();
   checkGatherSharesTheBlackDraws(180.0, [](double /*x*/, double y) { return y > 0.0; });
   checkGatherSharesTheBlackDraws(90.0, [](double x, double y) { return x > 0.0 && y > 0.0; });
+  checkEachEmitterSharesItsOwnBlackDraws();
+  checkAttenuatedDrawsAddNothing();
   checkUnblockedEmitterGathersNothing();
   checkCrossingPastAnOpaqueBlocker();
   checkGatherCounts();
+  checkCountOfZeroPassesAnAreaLight();
   checkOptionCounts();
   checkDiffuseTransmitterProbe();
   checkTraceLeavesTheHitItsDraws();
