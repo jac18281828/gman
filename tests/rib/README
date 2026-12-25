@@ -1449,18 +1449,13 @@ work, not third-party.
 
 ## vase_small.rib
 
-A copy of `samples/vase.rib`: a room with a table, a vase of flowers in water and a small robot on six wheels. The
-floor carries `samples/floor16.tif`, a 16-bit TIFF, and the water comes from `ReadArchive "samples/vasewater.rib"`.
-Three lines differ from the source:
-
-| Source line | This file |
-|---|---|
-| `Display "vase.png" "file" "rgba"` | `Display "vase_small.png" "file" "rgba"` |
-| `Format 1280 800 1` | `Format 320 200 1` |
-| `PixelSamples 2 2` | `PixelSamples 1 1` |
+The scene of gman 1.9.0's `samples/vase.rib` at 320 by 200 and one sample a pixel: a room with a table, a vase of
+flowers in water and a small robot on six wheels. The floor carries `samples/floor16.tif`, a 16-bit TIFF, and the water
+comes from `ReadArchive "tests/rib/archive/vasewater.rib"`. The sample has since changed its materials and its water,
+and reads no archive.
 
 Repository-root paths name the texture and the archive, so a run starts at the repository root or in a directory
-containing `samples/`. The scene writes PNG and `tests/goldenimage.h` compares only TIFF, so it has no golden. On a
+containing `samples/` and `tests/`. The scene writes PNG and `tests/goldenimage.h` compares only TIFF, so it has no golden. On a
 `RelWithDebInfo` build a run costs 0.04, 0.18 and 0.96 CPU seconds under the z-buffer, the ray tracer and the path
 tracer. It costs 4.8 under `-r gmanraytracer --radiosity`. The copy is gman's work, not third-party.
 

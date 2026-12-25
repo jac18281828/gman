@@ -127,7 +127,7 @@ AttributeBegin
 		Opacity [0.5 0.5 0.5]
 		Translate 0 0 0.26
 		Rotate -40 0 1 0
-		ReadArchive "samples/vasewater.rib"
+		ReadArchive "tests/rib/archive/vasewater.rib"
 	AttributeEnd
 AttributeEnd
 

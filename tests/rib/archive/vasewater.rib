@@ -1,5 +1,6 @@
 ##
-## vasewater.rib -- the water standing in samples/vase.rib's vase, as polygons.
+## vasewater.rib -- the water standing in tests/rib/vase_small.rib's vase, as
+## polygons. Read by itself it opens no world, so gman ignores each request.
 ## The vase's profile, drawn 0.012 inside the glass and 0.008 above its base,
 ## cut by the level plane z = 0 that the vase's water block rotates into place:
 ## the wall below the waterline, the base, and the flat surface.

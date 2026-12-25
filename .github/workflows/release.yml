@@ -149,7 +149,6 @@ jobs:
           install -m 644 samples/vase.rib "$stage/samples/vase.rib"
           install -m 644 samples/materials.rib "$stage/samples/materials.rib"
           install -m 644 samples/floor16.tif "$stage/samples/floor16.tif"
-          install -m 644 samples/vasewater.rib "$stage/samples/vasewater.rib"
       # The staged gman must find its own plugins from wherever it is
       # extracted -- that is what the relative INSTALL_RPATH buys, and
       # a tarball that cannot render is not worth publishing. The
@@ -275,7 +274,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "cmake --install exited $LASTEXITCODE" }
           $samples = Join-Path $stage 'samples'
           New-Item -ItemType Directory -Path $samples | Out-Null
-          foreach ($sample in 'vase.rib', 'materials.rib', 'floor16.tif', 'vasewater.rib') {
+          foreach ($sample in 'vase.rib', 'materials.rib', 'floor16.tif') {
             Copy-Item -LiteralPath (Join-Path 'samples' $sample) -Destination $samples
           }
           $licenses = Join-Path $stage 'licenses'
