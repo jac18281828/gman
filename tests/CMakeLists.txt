@@ -4854,7 +4854,7 @@ set_tests_properties(pathtracerambientterm PROPERTIES
   LABELS integration)
 
 # The path tracer's own shadow walk: a two-face glass pane passes
-# (1 - F)^2, a half-opaque matte blocker passes Os, an opaque blocker
+# (1 - F)^2, a half-opaque matte blocker passes 1 - Os, an opaque blocker
 # passes nothing, and a smooth floor under a grazing light starts its walk
 # from the lifted origin. Linked against gman_pathtracer_objects, which still
 # compiles GMANPathtraceRenderer itself. See tests/pathtracershadow_test.cpp.

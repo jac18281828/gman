@@ -42,6 +42,7 @@
 #include "gmanpathtracerenderer.h"
 #include "gmanpoint.h"
 #include "gmanraypolygon.h"
+#include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
@@ -71,24 +72,28 @@ inline bool withinRect(double x, double z, double xmin, double xmax, double zmin
   return x >= xmin + margin && x <= xmax - margin && z >= zmin + margin && z <= zmax - margin;
 }
 
-// A shadowed pixel: measured, and its four corner hits lie within the
-// shadowed rectangle, clear of its own edge.
-inline bool pixelShadowed(gman::VSPerspective& viewingSys, int px, int py) {
+inline bool pixelWithin(gman::VSPerspective& viewingSys, int px, int py, double xmin, double xmax, double zmin,
+                        double zmax, double margin) {
   if (!pixelMeasured(viewingSys, px, py)) {
     return false;
   }
   for (auto dy = 0; dy <= 1; ++dy) {
     for (auto dx = 0; dx <= 1; ++dx) {
-      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
+      const auto corner = viewingSys.cameraRay(static_cast<gman::Real>(px + dx), static_cast<gman::Real>(py + dy));
       auto x = 0.0;
       auto z = 0.0;
-      if (!intersectFloorPlane(corner, x, z) ||
-          !withinRect(x, z, kShadowedXMin, kShadowedXMax, kShadowedZMin, kShadowedZMax, 0.05)) {
+      if (!intersectFloorPlane(corner, x, z) || !withinRect(x, z, xmin, xmax, zmin, zmax, margin)) {
         return false;
       }
     }
   }
   return true;
+}
+
+// A shadowed pixel: measured, and its four corner hits lie within the
+// shadowed rectangle, clear of its own edge.
+inline bool pixelShadowed(gman::VSPerspective& viewingSys, int px, int py) {
+  return pixelWithin(viewingSys, px, py, kShadowedXMin, kShadowedXMax, kShadowedZMin, kShadowedZMax, 0.05);
 }
 
 // The blocker rectangle at height y, reversed winding for the pane's far

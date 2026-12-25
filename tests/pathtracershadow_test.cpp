@@ -21,7 +21,7 @@
 /*
  * The path tracer's own shadow walk under a distant light: a two-face
  * glass pane passes (1 - F)^2, a half-opaque matte blocker passes
- * Os * (1 - Os is thin), and an opaque blocker passes nothing. On a floor
+ * 1 - Os, and an opaque blocker passes nothing. On a floor
  * with vertex normals under a grazing light, the walk starts from the lifted
  * origin of the smooth surface: it clears a low wall that the ray from the
  * facet would strike, and a tall wall still shadows the floor. The
@@ -37,13 +37,13 @@
 #include <vector>
 
 #include "check.h"
-#include "gmanattributes.h"
 #include "gmanframebuffer.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanraypolygon.h"
 #include "gmanreal.h"
+#include "gmanshading.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "pathtracershadowscene.h"
@@ -122,6 +122,22 @@ void checkAgainstConstant(std::vector<double> values[3], double expected, double
   }
 }
 
+gman::Appearance opaqueBlack() {
+  auto appearance = gman::Appearance();
+  appearance.shader = loadShader("matte", matteParams(1.0f));
+  appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
+  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+  return appearance;
+}
+
+void checkReadsBlack(std::vector<double> values[3], std::string const& label) {
+  for (auto c = 0; c < 3; ++c) {
+    const auto stat = meanStderr(values[c]);
+    std::printf("%s channel %d: mean %.8f\n", label.c_str(), c, stat.mean);
+    check(std::fabs(stat.mean) <= 1e-6, label + ": shadowed pixels read 0 within 1e-6");
+  }
+}
+
 // The pane: two opposite-wound glass polygons, Os 1, rendered once; the
 // shadowed and clear-side pixel sets both come from that one render.
 void testGlassPane() {
@@ -180,12 +196,7 @@ void testHalfOpaqueBlocker() {
 
 // An opaque blocker: the same at Os 1.
 void testOpaqueBlocker() {
-  auto appearance = gman::Appearance();
-  appearance.shader = loadShader("matte", matteParams(1.0f));
-  appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
-  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
-
-  const auto appearances = std::vector<gman::Appearance>{appearance};
+  const auto appearances = std::vector<gman::Appearance>{opaqueBlack()};
   const auto verts = std::vector<std::vector<GMANPoint>>{rectAt(kBlockerY, false)};
 
   auto frameBuffer = std::unique_ptr<GMANFrameBuffer>();
@@ -199,11 +210,7 @@ void testOpaqueBlocker() {
   selectPixels(*viewingSys, *frameBuffer, pixelShadowed, shadowed, shadowedCount);
   check(shadowedCount >= kMinShadowedPixels, "opaque blocker: at least 100 shadowed pixels");
 
-  for (auto c = 0; c < 3; ++c) {
-    const auto stat = meanStderr(shadowed[c]);
-    std::printf("opaque blocker channel %d: mean %.8f\n", c, stat.mean);
-    check(std::fabs(stat.mean) <= 1e-6, "opaque blocker: shadowed pixels read 0 within 1e-6");
-  }
+  checkReadsBlack(shadowed, "opaque blocker");
 }
 
 gman::Owned<GMANRayPolygon> smoothFloor() {
@@ -229,21 +236,7 @@ GMANVector grazingLightDirection() {
 }
 
 bool pixelLifted(gman::VSPerspective& viewingSys, int px, int py) {
-  if (!pixelMeasured(viewingSys, px, py)) {
-    return false;
-  }
-  for (auto dy = 0; dy <= 1; ++dy) {
-    for (auto dx = 0; dx <= 1; ++dx) {
-      const auto corner = viewingSys.cameraRay((RtFloat)(px + dx), (RtFloat)(py + dy));
-      auto x = 0.0;
-      auto z = 0.0;
-      if (!intersectFloorPlane(corner, x, z) ||
-          !withinRect(x, z, kLiftedXMin, kLiftedXMax, kLiftedZMin, kLiftedZMax, 0.0)) {
-        return false;
-      }
-    }
-  }
-  return true;
+  return pixelWithin(viewingSys, px, py, kLiftedXMin, kLiftedXMax, kLiftedZMin, kLiftedZMax, 0.0);
 }
 
 double litSmoothFloor(double x) {
@@ -253,12 +246,7 @@ double litSmoothFloor(double x) {
 
 void renderBehindWall(gman::Real height, std::unique_ptr<GMANFrameBuffer>& frameBuffer,
                       std::unique_ptr<gman::VSPerspective>& viewingSys, std::size_t& dropped) {
-  auto appearance = gman::Appearance();
-  appearance.shader = loadShader("matte", matteParams(1.0f));
-  appearance.Cs = GMANColor(0.0f, 0.0f, 0.0f);
-  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
-
-  renderScene({appearance}, {wallOfHeight(height)}, frameBuffer, viewingSys, dropped, smoothFloor(),
+  renderScene({opaqueBlack()}, {wallOfHeight(height)}, frameBuffer, viewingSys, dropped, smoothFloor(),
               grazingLightDirection());
 }
 
@@ -278,7 +266,7 @@ void testLowWallClearedFromTheLiftedOrigin() {
       }
       auto x = 0.0;
       auto z = 0.0;
-      const auto centre = viewingSys->cameraRay((RtFloat)px + 0.5f, (RtFloat)py + 0.5f);
+      const auto centre = viewingSys->cameraRay(static_cast<gman::Real>(px) + 0.5f, static_cast<gman::Real>(py) + 0.5f);
       if (!intersectFloorPlane(centre, x, z)) {
         continue;
       }
@@ -312,11 +300,7 @@ void testTallWallShadows() {
   selectPixels(*viewingSys, *frameBuffer, pixelLifted, shadowed, shadowedCount);
   check(shadowedCount >= kMinShadowedPixels, "tall wall: at least 100 pixels measured");
 
-  for (auto c = 0; c < 3; ++c) {
-    const auto stat = meanStderr(shadowed[c]);
-    std::printf("tall wall channel %d: mean %.8f\n", c, stat.mean);
-    check(std::fabs(stat.mean) <= 1e-6, "tall wall: the floor reads 0 within 1e-6");
-  }
+  checkReadsBlack(shadowed, "tall wall");
 }
 
 } // namespace
@@ -328,7 +312,8 @@ int main() {
   testLowWallClearedFromTheLiftedOrigin();
   testTallWallShadows();
 
-  return checkSummary("the path tracer's own shadow walk: a glass pane passes (1 - F)^2, a half-opaque blocker "
-                      "passes Os, an opaque blocker passes nothing, and a smooth floor's shadow ray starts from its "
-                      "lifted origin");
+  return checkSummary(
+      "the path tracer's own shadow walk: a glass pane passes (1 - F)^2, a half-opaque blocker "
+      "passes 1 - Os, an opaque blocker passes nothing, and a smooth floor's shadow ray starts from its "
+      "lifted origin");
 }
