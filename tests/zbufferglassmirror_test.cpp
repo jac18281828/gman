@@ -20,9 +20,9 @@
 
 /*
  * The z-buffer's glass and mirror, from tests/rib/zbuffer_glassmirror.rib:
- * glass shows the wall behind it under a highlight toward the light, and the
- * mirror is lit where the light cannot reach its highlight. Without the wall,
- * the alpha at a ball's centre is the ball's own coverage.
+ * glass shows the wall behind it under a highlight toward the light, and ambient
+ * light shows on the mirror's dark side. Without the wall, the alpha at a ball's
+ * centre is the ball's own coverage.
  */
 
 #include <cmath>

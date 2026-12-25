@@ -579,7 +579,8 @@ void checkGlassTIR(std::string const& glassPath) {
         "D.3: glass at TIR produces no NaN or Inf in Ci");
 }
 
-// Check D.4: both shaders' computeOi returns Os unchanged.
+// Check D.4: both shaders' computeOi returns Os. The env's I and N are zero, so
+// the untraced glass reads a grazing view, where F is 1 and Oi is Os.
 void checkComputeOiUnchanged(std::string const& mirrorPath, std::string const& glassPath) {
   auto se = GMANSurfaceEnv();
   se.Os = GMANColor(0.3f, 0.6f, 0.9f);
@@ -819,7 +820,7 @@ void checkUntracedGlassHighlight(std::string const& glassPath) {
   check(se.specular(faced, -se.I, 0.01f).getRed() > 0.5f, "untraced: the light bisects at the inside face's normal");
   auto loader = GMANLoadableShader(glassPath.c_str(), GMANParameterList(), textures);
   check(colorExactly(loader.getSurface()->computeCi(se), GMANColor(0.0f, 0.0f, 0.0f)),
-        "untraced highlight: absent where Ng . I > 0");
+        "untraced highlight: black where Ng . I > 0");
 }
 
 // Without a tracer mirror is shinymetal without a map, times Kr, and as opaque
@@ -892,6 +893,6 @@ int main() {
   checkUntracedMirror(mirrorPath, gman::pluginFileName("shinymetal"));
   checkHitWithoutTracer(mirrorPath, glassPath);
 
-  return checkSummary("mirror and glass: Ci matches the hand-computed prediction, computeOi passes Os through, "
+  return checkSummary("mirror and glass: Ci and Oi match the hand-computed predictions "
                       "and re-entrant shading through their own instances stays correct");
 }
