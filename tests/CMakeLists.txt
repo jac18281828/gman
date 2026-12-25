@@ -3895,7 +3895,7 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 
   # `gman -r gmanraytracer` renders tests/rib/r5b_quadrics.rib,
-  # a cylinder, cone, paraboloid and hyperboloid side by side, matching a
+  # a cylinder, cone, paraboloid and hyperboloid in two rows, matching a
   # checked-in golden image. See tests/quadricsrayrender_test.cpp.
   add_executable(gman_quadricsrayrender quadricsrayrender_test.cpp)
   target_link_libraries(gman_quadricsrayrender PRIVATE gman TIFF::TIFF)
