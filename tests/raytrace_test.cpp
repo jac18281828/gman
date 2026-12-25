@@ -19,14 +19,13 @@
  */
 
 /*
- * GMANRayTracer. Depth 4 (kMaxTraceDepth,
- * asserted here as the literal 4 since the constant is file-scope in
- * gmanraytracerenderer.cpp, invisible to this translation unit) is the
- * cheapest possible bound; a miss or the depth limit answers background; a
- * single hit's shading matches gman::shade called
- * directly; the self-shadow offset applies to a traced ray exactly as it
- * does to a shadow ray (tests/rayoccluder_test.cpp's own model); and
- * recursion depth is counted correctly. Checks 9 to 13 pin the composite of
+ * GMANRayTracer. A ray past kMaxTraceDepth and a miss answer background; a
+ * single hit's shading matches gman::shade called directly; the self-shadow
+ * offset applies to a traced ray exactly as it does to a shadow ray
+ * (tests/rayoccluder_test.cpp's own model); and a chain of rays ends by its
+ * weight below gman::kDefaultWeightCutoff in every channel, which counts the
+ * transmission in front of a composite layer, or by its length, going
+ * straight on through glass at kMaxTraceDepth. Checks 9 to 13 pin the composite of
  * partly opaque layers along a traced ray: each layer adds its colour through
  * the transmission left, the background shows through what remains, a
  * per-channel opacity passes each channel by its own, the composite stops at
@@ -41,6 +40,7 @@
 #include <utility>
 
 #include "check.h"
+#include "gmanbsdf.h"
 #include "gmanindirectpass.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmath.h"
@@ -155,19 +155,35 @@ public:
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
 };
 
-// Reflects I about N and recurses unconditionally, counting its own
-// computeCi invocations -- the minimum shader that lets check 5 observe
-// GMANRayTracer's own recursion depth from outside.
-class RecursionCountingMirror : public GMANSurfaceShader {
+// Returns factor times the trace along the reflection of I about N, which it
+// traces at a weight of factor, counting its own computeCi invocations.
+class CountingMirror : public GMANSurfaceShader {
 public:
+  explicit CountingMirror(RtFloat factor) : factor_(factor) {}
   mutable int computeCiCallCount = 0;
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override {
     ++computeCiCallCount;
-    const auto reflected = se.reflect(se.I, se.N);
-    return se.trace(reflected, gman::kWhite);
+    const auto scale = GMANColor(factor_, factor_, factor_);
+    return scale * se.trace(se.reflect(se.I, se.N), scale);
   }
   GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
+
+private:
+  RtFloat factor_;
+};
+
+// Traces down +z at a weight of weight.
+class TracingShader : public GMANSurfaceShader {
+public:
+  explicit TracingShader(RtFloat weight) : weight_(weight) {}
+  GMANColor computeCi(GMANSurfaceEnv const& se) const override {
+    return se.trace(GMANVector(0.0f, 0.0f, 1.0f), GMANColor(weight_, weight_, weight_));
+  }
+  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
+
+private:
+  RtFloat weight_;
 };
 
 // Kr = 1, perfect reflection: Ci is the traced colour along the real
@@ -197,6 +213,18 @@ public:
 
 private:
   GMANColor color_;
+};
+
+// A CountingColorShader whose BSDF is a clear dielectric.
+class CountingGlass : public CountingColorShader {
+public:
+  using CountingColorShader::CountingColorShader;
+
+  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+    auto builder = gman::BSDFBuilder(GMANVector(se.N.getX(), se.N.getY(), se.N.getZ()));
+    builder.addDielectric(gman::kWhite, 1.5f);
+    return builder.build();
+  }
 };
 
 // Answers c unconditionally: proves the indirect-light wiring itself,
@@ -283,7 +311,7 @@ public:
     builder_.add(std::move(disk));
   }
 
-  GMANColor trace(GMANColor const& background) {
+  GMANColor trace(GMANColor const& background, int depth = 0) {
     auto bvh = GMANRayBVH();
     if (!world_) {
       world_ = std::move(builder_).freeze();
@@ -291,7 +319,7 @@ public:
     bvh.build(*world_);
     const auto occluder = GMANRayOccluder(bvh);
     const auto cameraToWorld = GMANMatrix4();
-    const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
+    const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth);
     return tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f, gman::kWhite);
   }
 
@@ -308,7 +336,7 @@ GMANColor sum(GMANColor const& a, GMANColor const& b) {
   return GMANColor(a.getRed() + b.getRed(), a.getGreen() + b.getGreen(), a.getBlue() + b.getBlue());
 }
 
-// Check 1: a GMANRayTracer built at depth == kMaxTraceDepth (4), trace()ing
+// Check 1: a GMANRayTracer built at a depth past kMaxTraceDepth, trace()ing
 // toward a primitive that would be hit, returns exactly background --
 // without touching the sentinel shader at all: a mutated depth guard
 // would reach it and return the sentinel colour instead.
@@ -328,11 +356,11 @@ void checkDepthLimitTermination() {
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
   const auto background = GMANColor(0.2f, 0.2f, 0.8f);
-  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 4);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, GMANRayTracer::kMaxTraceDepth + 1);
 
   const auto result =
       tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f, gman::kWhite);
-  check(colorExactly(result, background), "check 1: depth == kMaxTraceDepth returns exactly background");
+  check(colorExactly(result, background), "check 1: a depth past kMaxTraceDepth returns exactly background");
 }
 
 // Check 2: a GMANRayTracer at depth == 0, trace()ing a direction that
@@ -477,18 +505,20 @@ void checkSelfShadowSweepAppliesOffset() {
                                std::to_string(selfHitCount) + "/" + std::to_string(sampleCount) + " self-hit)");
 }
 
-// Check 5: a depth-0 GMANRayTracer.trace() call toward a mirror-shaded
-// sphere, starting at its own centre -- every direction from dead centre
-// hits the sphere at exactly normal incidence, so reflect() sends the
-// ray straight back along the diameter it came in on, bouncing between
-// two antipodal points forever (a closed scene: every trace() call is
-// guaranteed to hit something). computeCi must run exactly 4 times
-// (depths 0-3) before the depth-4 trace() call short-circuits.
-void checkDepthCountsCorrectly() {
+// The computeCi runs and the colour of a ray traced from the centre of a closed
+// sphere of CountingMirror(factor) by a tracer at depth. Every direction from
+// dead centre meets the sphere at normal incidence, so the reflection runs back
+// and forth along one diameter and every ray traced meets the sphere.
+struct MirrorChain {
+  int runs;
+  GMANColor colour;
+};
+
+MirrorChain traceMirrorSphere(RtFloat factor, int depth, GMANColor const& background) {
   const auto radius = 5.0f;
   auto builder = gman::WorldBuilder();
   auto sphere = sphereAt(radius, 0.0f, 0.0f, 0.0f);
-  auto shader = RecursionCountingMirror();
+  auto shader = CountingMirror(factor);
   auto appearance = gman::Appearance();
   appearance.shader = asAppearanceShader(shader);
   appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
@@ -500,16 +530,112 @@ void checkDepthCountsCorrectly() {
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   const auto cameraToWorld = GMANMatrix4();
-  const auto background = GMANColor(1.0f, 1.0f, 0.0f);
-  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth);
 
   auto r0 = GMANVector(0.6f, 0.3f, 0.75f);
   r0 = gman::normalized(r0).value_or(r0);
   const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), r0, GMANVector(), 0.0f, gman::kWhite);
+  return {shader.computeCiCallCount, result};
+}
 
-  check(shader.computeCiCallCount == 4,
-        "check 5: computeCi runs exactly 4 times (depths 0-3), got " + std::to_string(shader.computeCiCallCount));
-  check(colorExactly(result, background), "check 5: the fully-bottomed-out chain resolves to exactly background");
+// Check 5: a chain from depth 0 runs computeCi once per ray it casts. At a
+// factor of 1 it casts from depths 0 to 31, the ray at depth 32 composites the
+// sphere at depth 33, and that hit's ray returns the background. At a factor
+// below 1 it ends once the product of the factors is below the cutoff.
+void checkChainEndsByDepthAndWeight() {
+  const auto background = GMANColor(1.0f, 1.0f, 0.0f);
+  const auto whole = traceMirrorSphere(1.0f, 0, background);
+  check(whole.runs == 33, "check 5: computeCi runs 33 times at a factor of 1, got " + std::to_string(whole.runs));
+  check(colorExactly(whole.colour, background), "check 5: the chain ended by depth returns exactly background");
+  const auto half = traceMirrorSphere(0.5f, 0, background);
+  check(half.runs == 8, "check 5: computeCi runs 8 times at a factor of 0.5, got " + std::to_string(half.runs));
+  const auto quarter = traceMirrorSphere(0.25f, 0, background);
+  check(quarter.runs == 4, "check 5: computeCi runs 4 times at a factor of 0.25, got " + std::to_string(quarter.runs));
+  const auto none = traceMirrorSphere(0.0f, 0, background);
+  check(none.runs == 1, "check 5: computeCi runs once at a factor of 0, got " + std::to_string(none.runs));
+}
+
+// Check 5b: a weight below the cutoff in two channels and not in the third
+// still casts its ray.
+void checkOneChannelCasts() {
+  const auto wallColor = GMANColor(0.2f, 0.4f, 0.6f);
+  auto shader = FixedColorShader(wallColor);
+  auto builder = gman::WorldBuilder();
+  auto sphere = sphereAt(1.0f, 0.0f, 0.0f, 5.0f);
+  auto appearance = gman::Appearance();
+  appearance.shader = asAppearanceShader(shader);
+  appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);
+  sphere->setAppearance(appearance);
+  builder.add(std::move(sphere));
+
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  const auto cameraToWorld = GMANMatrix4();
+  const auto background = GMANColor(0.1f, 0.1f, 0.1f);
+  const auto tracer = GMANRayTracer(bvh, occluder, cameraToWorld, background, 0);
+
+  const auto result = tracer.trace(GMANPoint(0.0f, 0.0f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f), GMANVector(), 0.0f,
+                                   GMANColor(1.0f, 0.0f, 0.0f));
+  check(colorNear(result, wallColor, kTol), "check 5b: a weight of (1, 0, 0) casts its ray");
+}
+
+// Check 5c: the weight of a layer's ray takes the transmission in front of the
+// layer. An opaque layer tracing at a weight of 0.3 behind a layer of Os 0.99
+// casts nothing, and behind a layer of Os 0.9 it casts.
+void checkTransmissionWeighsTheRay() {
+  auto frontShader = FixedColorShader(GMANColor(0.3f, 0.2f, 0.1f));
+  auto tracing = TracingShader(0.3f);
+  const auto runsBehind = [&](RtFloat opacity) {
+    auto met = CountingColorShader(GMANColor(0.2f, 0.4f, 0.6f));
+    auto stack = LayerStack();
+    stack.addLayer(kFirstLayerZ, frontShader, GMANColor(opacity, opacity, opacity));
+    stack.addLayer(kFirstLayerZ + kLayerSpacing, tracing, GMANColor(1.0f, 1.0f, 1.0f));
+    stack.addLayer(kFirstLayerZ + 2.0f * kLayerSpacing, met, GMANColor(1.0f, 1.0f, 1.0f));
+    stack.trace(GMANColor(0.1f, 0.1f, 0.1f));
+    return met.computeCiCallCount;
+  };
+  const auto behindThick = runsBehind(0.99f);
+  check(behindThick == 0, "check 5c: behind an Os of 0.99 the ray is not cast, got " + std::to_string(behindThick));
+  const auto behindThin = runsBehind(0.9f);
+  check(behindThin == 1, "check 5c: behind an Os of 0.9 the ray is cast, got " + std::to_string(behindThin));
+}
+
+// Check 5d: at kMaxTraceDepth a ray passes two clear dielectrics unshaded and
+// returns the colour of the opaque surface behind them, or the background when
+// nothing lies behind them.
+void checkRayAtTheDepthLimitPassesGlass() {
+  const auto wallColor = GMANColor(0.2f, 0.4f, 0.6f);
+  const auto background = GMANColor(0.1f, 0.5f, 0.9f);
+  auto wallShader = FixedColorShader(wallColor);
+  for (const auto walled : {true, false}) {
+    auto glass = CountingGlass(GMANColor(0.9f, 0.9f, 0.9f));
+    auto stack = LayerStack();
+    stack.addLayer(kFirstLayerZ, glass, GMANColor(1.0f, 1.0f, 1.0f));
+    stack.addLayer(kFirstLayerZ + kLayerSpacing, glass, GMANColor(1.0f, 1.0f, 1.0f));
+    if (walled) {
+      stack.addLayer(kFirstLayerZ + 2.0f * kLayerSpacing, wallShader, GMANColor(1.0f, 1.0f, 1.0f));
+    }
+    const auto traced = stack.trace(background, GMANRayTracer::kMaxTraceDepth);
+    if (walled) {
+      check(colorNear(traced, wallColor, kTol), "check 5d: the ray returns the wall behind the glass");
+    } else {
+      check(colorExactly(traced, background), "check 5d: the ray returns the background behind the glass");
+    }
+    check(glass.computeCiCallCount == 0,
+          "check 5d: the glass is not shaded, got " + std::to_string(glass.computeCiCallCount));
+  }
+}
+
+// Check 5e: at kMaxTraceDepth a mirror is composited, and its own ray returns
+// the background.
+void checkMirrorAtTheDepthLimit() {
+  const auto background = GMANColor(1.0f, 1.0f, 0.5f);
+  const auto chain = traceMirrorSphere(0.5f, GMANRayTracer::kMaxTraceDepth, background);
+  check(chain.runs == 1, "check 5e: the mirror is shaded once, got " + std::to_string(chain.runs));
+  check(colorNear(chain.colour, GMANColor(0.5f, 0.5f, 0.25f), kTol),
+        "check 5e: the mirror returns its factor times the background");
 }
 
 // Check 6: trace()'s own nested shade() call threads the occluder
@@ -873,7 +999,11 @@ int main() {
   checkEscapeReturnsBackground();
   checkRealHitMatchesDirectShade();
   checkSelfShadowSweepAppliesOffset();
-  checkDepthCountsCorrectly();
+  checkChainEndsByDepthAndWeight();
+  checkOneChannelCasts();
+  checkTransmissionWeighsTheRay();
+  checkRayAtTheDepthLimitPassesGlass();
+  checkMirrorAtTheDepthLimit();
   checkNestedOccluderShadowsBlocker();
   checkLargeSphereRendererPathAppliesMagnitude();
   checkIndirectPassReachesPrimaryHit();
@@ -886,7 +1016,7 @@ int main() {
   checkOpaqueLayerStopsTheComposite();
 
   return checkSummary("GMANRayTracer: depth-limit termination, background on miss, single-hit shading matches "
-                      "gman::shade, self-shadow swept clean, recursion depth counted correctly, the nested "
+                      "gman::shade, self-shadow swept clean, chains ended by weight and depth, the nested "
                       "shade() call applies the occluder, a bound indirect-light pass reaches both a primary "
                       "hit and a child tracer's own reflected hit, and partly opaque layers composite front to "
                       "back over the background up to the layer cap");

@@ -71,13 +71,6 @@
 #include "gmanworld.h"
 #include "ri.h"
 
-// The recursion bound of GMANRayTracer::trace(), independent of
-// gman::kMaxCompositeLayers (gmanrayoccluder.h), which bounds
-// semi-transparent layers along the path of one ray, not recursion
-// branching. A primary ray shades at depth 0, and each trace() call that the
-// shader of a hit makes recurses at depth + 1.
-constexpr int kMaxTraceDepth = 4;
-
 namespace {
 
 // Seeds every area-light draw of this renderer. Changing it changes every
@@ -214,6 +207,17 @@ std::optional<LitDirection> litDirection(gman::BSDFView const& view, GMANLight c
   return LitDirection{arriving, response};
 }
 
+// ray carried on past hit, which lies on it. The origin is offset along the
+// normal of the surface rather than along the ray: an offset along the
+// direction gives a perpendicular clearance of offset * |Ng . D|, which
+// vanishes at a grazing hit and lets a silhouette-grazing surface be met
+// repeatedly. The magnitude is that of the surface hit, which differs from
+// layer to layer.
+GMANRay rayBeyond(GMANRay const& ray, GMANHit const& hit) {
+  const auto origin = gman::offsetOrigin(hit.point, hit.normal, ray.getDirection(), hit.primitive->getMagnitude());
+  return GMANRay(origin, ray.getDirection(), RI_EPSILON, RI_INFINITY);
+}
+
 } // namespace
 
 std::optional<GMANLight> GMANAreaLightSample::drawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
@@ -245,22 +249,43 @@ gman::Sample2D GMANAreaLightSample::gatherPoint(std::uint32_t dimension, std::ui
   return gman::sample2D(kGatherSeed, gridX, gridY, index, lights.gatherSamples, dimension);
 }
 
+bool GMANRayTracer::passTransmitters(GMANRay& ray, GMANHit& hit, GMANRayPrimitive const*& primitive) const {
+  for (auto passed = 0; passed < gman::kMaxCompositeLayers; ++passed) {
+    const auto surface = gman::bsdf(primitive->getAppearance(), gman::hitSurfacePoint(ray, hit), cameraToWorld);
+    if (gman::isBlack(surface.shadowTransmittance(ray.getDirection()))) {
+      return true;
+    }
+    ray = rayBeyond(ray, hit);
+    hit = GMANHit();
+    primitive = nullptr;
+    if (!bvh.nearestHit(ray, hit, primitive)) {
+      return false;
+    }
+  }
+  return false;
+}
+
 GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng,
-                               gman::Real surfaceMagnitude, GMANColor const& /*weight*/) const {
-  if (depth >= kMaxTraceDepth) {
-    // The cheapest possible bound: no ray cast, bvh untouched.
+                               gman::Real surfaceMagnitude, GMANColor const& weight) const {
+  const auto reached = pathWeight * weight;
+  const auto cutoff = gman::kDefaultWeightCutoff;
+  // GMANColor's operator< holds only when every channel is below.
+  if (reached < GMANColor(cutoff, cutoff, cutoff) || depth > kMaxTraceDepth) {
     return background;
   }
 
   const auto origin = gman::offsetOrigin(P, Ng, R, surfaceMagnitude);
-  const auto ray = GMANRay(origin, R, RI_EPSILON, RI_INFINITY);
+  auto ray = GMANRay(origin, R, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
   auto hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
     return background;
   }
+  if (depth == kMaxTraceDepth && !passTransmitters(ray, hit, hitPrimitive)) {
+    return background;
+  }
 
-  const auto child = GMANRayTracer(bvh, occluder, cameraToWorld, background, depth + 1, indirectPass, areaSample);
+  const auto child = derived(depth + 1, reached);
   const auto composited = child.compositeLayers(ray, hit, *hitPrimitive);
   auto result = composited.colour;
   result = result + composited.transmission * background;
@@ -505,21 +530,14 @@ gman::Composite GMANRayTracer::compositeLayers(GMANRay const& ray, GMANHit const
   auto const* layerPrimitive = &hitPrimitive;
 
   for (auto layer = 0; layer < gman::kMaxCompositeLayers && layerPrimitive != nullptr; ++layer) {
-    const auto shading = shadeHit(*layerPrimitive, layerRay, layerHit);
+    const auto layerTracer = derived(depth, pathWeight * running.transmission);
+    const auto shading = layerTracer.shadeHit(*layerPrimitive, layerRay, layerHit);
     running = gman::composeBehind(running, shading.Ci, shading.Oi);
     if (gman::transmissionNegligible(running.transmission)) {
       break;
     }
 
-    // Offset along Ng rather than the ray direction: offsetting along the
-    // direction gives a perpendicular clearance of offset * |Ng . D|,
-    // which vanishes at a grazing hit and lets a silhouette-grazing
-    // surface composite itself repeatedly. The M of the hit primitive, not that
-    // of the previous layer: each layer composited here can be a different
-    // surface.
-    const auto magnitude = layerHit.primitive->getMagnitude();
-    const auto origin = gman::offsetOrigin(layerHit.point, layerHit.normal, layerRay.getDirection(), magnitude);
-    layerRay = GMANRay(origin, layerRay.getDirection(), RI_EPSILON, RI_INFINITY);
+    layerRay = rayBeyond(layerRay, layerHit);
     layerHit = GMANHit();
     layerPrimitive = nullptr;
     if (!bvh.nearestHit(layerRay, layerHit, layerPrimitive)) {

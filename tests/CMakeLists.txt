@@ -2455,6 +2455,26 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# Under the ray tracer clear glass keeps the light behind it: every pixel behind a glass case and down two slabs
+# seen edge on reads within 6% of its wall, and three panes read their closed form, as they do under the path tracer.
+# Needs both renderers. See tests/tracedepth_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
+  add_executable(gman_tracedepth tracedepth_test.cpp)
+  target_link_libraries(gman_tracedepth PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_tracedepth gman_raytracer gman_pathtracer gman_matte gman_glass)
+
+  set(GMAN_TRACEDEPTH_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/tracedepth-run")
+  file(MAKE_DIRECTORY "${GMAN_TRACEDEPTH_WORKDIR}")
+
+  add_test(NAME tracedepth
+    COMMAND gman_tracedepth $<TARGET_FILE:gman_cli>
+                            "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_TRACEDEPTH_WORKDIR}")
+  set_tests_properties(tracedepth PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # A smooth fold's terminator renders lit under both renderers, while every other blocker still shadows.
 add_executable(gman_creasestreak creasestreak_test.cpp)
 target_link_libraries(gman_creasestreak PRIVATE gman TIFF::TIFF)
@@ -3752,12 +3772,11 @@ set_tests_properties(contactgap PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
-# GMANRayTracer -- depth-limit termination, background on a miss or at
-# the depth limit, single-hit shading matching gman::shade directly,
-# the self-shadow offset applied to a traced ray and recursion depth
-# counted correctly, and partly opaque layers along a traced ray composited
-# front to back. Linked and carries the ENVIRONMENT rayoccluder above does, for
-# the same reasons.
+# GMANRayTracer -- background on a miss, single-hit shading matching
+# gman::shade directly, the self-shadow offset applied to a traced ray, chains
+# of rays ended by their weight and their depth, and partly opaque layers along
+# a traced ray composited front to back. Linked and carries the ENVIRONMENT
+# rayoccluder above does, for the same reasons.
 add_executable(gman_raytrace raytrace_test.cpp)
 target_link_libraries(gman_raytrace PRIVATE gman gman_internal_headers gman_raytracer_objects)
 

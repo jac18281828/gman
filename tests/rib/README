@@ -1675,3 +1675,21 @@ hermetic (no network at test time).
 Checked in as gzip'd/plain exactly as fetched; `bikeData.rib.gz` is not
 decompressed in-tree so the gzip-transparency test has a real gzip'd file to
 exercise, not a synthetic one.
+
+## tracedepth_glass.rib
+
+A glass pane before two glass spheres, inside a closed matte box whose every wall has radiance 0.8. Clear glass takes
+no light away, so the ray tracer's render reads within 6% of the wall at every pixel, whatever its rays cross. A sight
+line crosses six faces. The background is black. Registered in `tests/tracedepth_test.cpp`. Not third-party.
+
+## tracedepth_slab.rib
+
+Two thin glass slabs seen edge on, inside the same box. A ray that enters a front edge reflects from side to side down
+the slab, more than 32 times in the thinner one, and every pixel of the ray tracer's render still reads within 6% of
+the wall. Registered in `tests/tracedepth_test.cpp`. Not third-party.
+
+## tracedepth_panes.rib
+
+Three clear glass panes, one behind another, before a wall of radiance 1, which pass 0.8 of it. The mean of the middle
+of the frame reads within 3% of that under the ray tracer and within 1% under the path tracer. Registered in
+`tests/tracedepth_test.cpp`. Not third-party.

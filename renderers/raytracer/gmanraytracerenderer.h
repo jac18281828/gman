@@ -67,6 +67,10 @@ inline constexpr std::uint32_t kDefaultAreaLightSamples = 4;
 // The directions of each gather when no Option names a count.
 inline constexpr std::uint32_t kDefaultGatherSamples = 4;
 
+// The share of a pixel below which, in every channel, a ray through glass or
+// off a mirror is not traced.
+inline constexpr Real kDefaultWeightCutoff = 0.005f;
+
 // The counts per shading point that the options of the ray tracer set: area,
 // the draws on each area emitter, and dome, the shadow rays to each dome light,
 // both from Option "raytracer" "integer lightsamples", and gather, the
@@ -185,9 +189,21 @@ private:
  * depth + 1, and returns that colour plus background through the transmission
  * left, the colour that a miss returns. A ray that crosses partly opaque
  * surfaces and leaves the scene therefore composites them over the same
- * background as a camera ray. Returns background alone on a miss or once depth
- * reaches kMaxTraceDepth (gmanraytracerenderer.cpp), without casting a ray or
- * using bvh in that last case. A public, standalone class so a unit test can
+ * background as a camera ray.
+ *
+ * A tracer holds the weight its hits have reached the camera ray with, and
+ * trace() multiplies it by the weight of the call, channel by channel. The
+ * hits of a composite layer also take the transmission left in front of the
+ * layer, so that partly opaque layers do not each trace at full weight.
+ * trace() returns background, without casting a ray or using bvh, when the
+ * product is below gman::kDefaultWeightCutoff in every channel and when depth
+ * is past kMaxTraceDepth. At kMaxTraceDepth the ray goes straight on,
+ * unshaded and unattenuated, through each surface whose BSDF has a
+ * shadowTransmittance that is not black along it, and composites the first
+ * other surface. It returns background when no other surface follows or after
+ * gman::kMaxCompositeLayers such surfaces.
+ *
+ * A public, standalone class so a unit test can
  * build one directly, against a GMANRayBVH and GMANRayOccluder that the test
  * builds. Not GMAN_EXPORT: only tests of this plugin use it, and they compile
  * the sources of the plugin directly rather than linking the installed
@@ -232,11 +248,18 @@ private:
  */
 class GMANRayTracer : public gman::Tracer {
 public:
+  // The depth from which a ray goes straight on through glass instead of
+  // bending and reflecting. A primary ray shades at depth 0, and each trace()
+  // call that the shader of a hit makes recurses at depth + 1. Each level takes
+  // stack, of which a macOS worker thread has 512 KB. Independent of
+  // gman::kMaxCompositeLayers, which bounds the layers along one ray.
+  static constexpr int kMaxTraceDepth = 32;
+
   GMANRayTracer(GMANRayBVH const& bvh, GMANRayOccluder const& occluder, GMANMatrix4 const& cameraToWorld,
                 GMANColor const& background, int depth, gman::IndirectPass const* indirectPass = nullptr,
-                GMANAreaLightSample* areaSample = nullptr)
+                GMANAreaLightSample* areaSample = nullptr, GMANColor const& weight = gman::kWhite)
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
-        indirectPass(indirectPass), areaSample(areaSample) {}
+        indirectPass(indirectPass), areaSample(areaSample), pathWeight(weight) {}
 
   GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, gman::Real surfaceMagnitude,
                   GMANColor const& weight) const override;
@@ -253,12 +276,23 @@ public:
   // opacity. The Ci of every shipped shader already carries its Os factor, so
   // no second Oi multiplies the running colour. Stops once the transmission is
   // negligible, so an opaque layer casts no further ray, or after
-  // gman::kMaxCompositeLayers layers. Every layer shades through this tracer,
-  // so a layer adds no depth. The background is in neither result: the caller
-  // adds it through the transmission left.
+  // gman::kMaxCompositeLayers layers. Every layer shades through a tracer of
+  // this depth, so a layer adds no depth, and of this weight times the
+  // transmission left in front of it. The background is in neither result: the
+  // caller adds it through the transmission left.
   gman::Composite compositeLayers(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& hitPrimitive) const;
 
 private:
+  // This tracer at atDepth, its hits reaching the camera ray with reached.
+  GMANRayTracer derived(int atDepth, GMANColor const& reached) const {
+    return GMANRayTracer(bvh, occluder, cameraToWorld, background, atDepth, indirectPass, areaSample, reached);
+  }
+
+  // Moves ray, hit and primitive, the nearest hit of ray, on past each surface
+  // whose BSDF passes light straight through along ray. False when no other
+  // surface follows, or after gman::kMaxCompositeLayers such surfaces.
+  bool passTransmitters(GMANRay& ray, GMANHit& hit, GMANRayPrimitive const*& primitive) const;
+
   gman::Shading shadeLit(GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
                          GMANColor const* indirect) const;
 
@@ -356,6 +390,9 @@ private:
   // so the draws of a reflected or refracted hit come from the same sample.
   // The tracer does not free it, and the caller keeps it alive.
   GMANAreaLightSample* areaSample;
+
+  // The weight this tracer's hits have reached the camera ray with.
+  GMANColor pathWeight;
 };
 
 /*

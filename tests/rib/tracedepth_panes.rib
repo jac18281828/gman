@@ -1,0 +1,23 @@
+## Three clear glass panes, one behind another, before a wall of radiance 1, with nothing behind the camera. At
+## normal incidence each of the six faces reflects R = 0.04, and the stack passes (1 - R) / (1 + 5 R) = 0.8 of the
+## wall, every reflection between the faces included. Not third-party.
+Display "tracedepth_panes.tif" "file" "rgba"
+Quantize "rgba" 0 0 0 0
+Format 16 16 1
+PixelSamples 2 2
+Option "pathtracer" "integer samples" [64]
+Projection "perspective" "fov" [4]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+Surface "matte" "Ka" [1] "Kd" [0]
+Polygon "P" [-9 -9 9  -9 9 9  9 9 9  9 -9 9]
+Surface "glass"
+Polygon "P" [-9 -9 -1  -9 9 -1  9 9 -1  9 -9 -1]
+Polygon "P" [-9 -9 -0.9  9 -9 -0.9  9 9 -0.9  -9 9 -0.9]
+Polygon "P" [-9 -9 -0.5  -9 9 -0.5  9 9 -0.5  9 -9 -0.5]
+Polygon "P" [-9 -9 -0.4  9 -9 -0.4  9 9 -0.4  -9 9 -0.4]
+Polygon "P" [-9 -9 0  -9 9 0  9 9 0  9 -9 0]
+Polygon "P" [-9 -9 0.1  9 -9 0.1  9 9 0.1  -9 9 0.1]
+WorldEnd

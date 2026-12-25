@@ -1,0 +1,37 @@
+## Two thin glass slabs seen edge on, inside a closed matte box whose every wall has radiance 0.8. A ray that
+## enters a front edge reflects from side to side down the slab, more than 32 times in the thinner one, so
+## every pixel reads 0.8 only when such a ray keeps its light. The background is black. Not third-party.
+Display "tracedepth_slab.tif" "file" "rgba"
+Quantize "rgba" 0 0 0 0
+Format 64 48 1
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Option "pathtracer" "integer samples" [4]
+Projection "perspective" "fov" [40]
+Clipping 0.1 80
+Translate 0 0 5
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+Color [0.8 0.8 0.8]
+Surface "matte" "Ka" [1] "Kd" [0]
+Polygon "P" [-20 -20 -20  -20 20 -20  20 20 -20  20 -20 -20]
+Polygon "P" [-20 -20 20  20 -20 20  20 20 20  -20 20 20]
+Polygon "P" [-20 -20 -20  -20 -20 20  -20 20 20  -20 20 -20]
+Polygon "P" [20 -20 -20  20 20 -20  20 20 20  20 -20 20]
+Polygon "P" [-20 -20 -20  20 -20 -20  20 -20 20  -20 -20 20]
+Polygon "P" [-20 20 -20  -20 20 20  20 20 20  20 20 -20]
+Color [1 1 1]
+Surface "glass"
+Polygon "P" [-1.7 -1.2 -1  -1.7 1.2 -1  -1.64 1.2 -1  -1.64 -1.2 -1]
+Polygon "P" [-1.7 -1.2 13  -1.64 -1.2 13  -1.64 1.2 13  -1.7 1.2 13]
+Polygon "P" [-1.7 -1.2 -1  -1.7 -1.2 13  -1.7 1.2 13  -1.7 1.2 -1]
+Polygon "P" [-1.64 -1.2 -1  -1.64 1.2 -1  -1.64 1.2 13  -1.64 -1.2 13]
+Polygon "P" [-1.7 -1.2 -1  -1.64 -1.2 -1  -1.64 -1.2 13  -1.7 -1.2 13]
+Polygon "P" [-1.7 1.2 -1  -1.7 1.2 13  -1.64 1.2 13  -1.64 1.2 -1]
+Polygon "P" [0.6 -1.2 -1  0.6 1.2 -1  0.8 1.2 -1  0.8 -1.2 -1]
+Polygon "P" [0.6 -1.2 13  0.8 -1.2 13  0.8 1.2 13  0.6 1.2 13]
+Polygon "P" [0.6 -1.2 -1  0.6 -1.2 13  0.6 1.2 13  0.6 1.2 -1]
+Polygon "P" [0.8 -1.2 -1  0.8 1.2 -1  0.8 1.2 13  0.8 -1.2 13]
+Polygon "P" [0.6 -1.2 -1  0.8 -1.2 -1  0.8 -1.2 13  0.6 -1.2 13]
+Polygon "P" [0.6 1.2 -1  0.6 1.2 13  0.8 1.2 13  0.8 1.2 -1]
+WorldEnd
