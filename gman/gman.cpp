@@ -24,6 +24,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cstdlib>
 #include <format>
 #include <iostream>
@@ -108,10 +109,12 @@ void applyCommandLine(GMANRenderManImpl& renderMan, gman::CommandLine const& com
   renderMan.setDefaultProgress(commandLine.progress);
 }
 
-// Prints an error the parser threw, naming the file and line it carries.
+// Prints an error the parser threw, naming the file and line it carries. A
+// throw ends the file, so it reads as an error whatever severity it carries.
 void printThrown(GMANError const& error) {
   auto const scope = gman::LocationScope(error.getLocation());
-  RiErrorPrint(error.getCode(), error.getSeverity(), error.getMessage());
+  const auto severity = std::max(error.getSeverity(), RIE_ERROR);
+  RiErrorPrint(error.getCode(), severity, error.getMessage());
 }
 
 } // namespace

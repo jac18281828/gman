@@ -844,7 +844,7 @@ pixels; ignored, it leaves them exact, under one `RIE_ILLSTATE` warning. The
 ## outofmode_block.rib
 
 An `AttributeBegin` inside `ObjectBegin`, which `enterMode(A)` excludes. A block
-request out of place still stops the file: one `WARNING: RIE_ILLSTATE`, exit 1, no
+request out of place still stops the file: one `ERROR: RIE_ILLSTATE`, exit 1, no
 image. Registered in `tests/outofmode_test.cpp`. Not third-party.
 
 ## arealight_panel.rib

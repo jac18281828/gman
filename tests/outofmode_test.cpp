@@ -42,6 +42,7 @@
 namespace {
 
 std::string const warningLine = "WARNING: RIE_ILLSTATE";
+std::string const errorLine = "ERROR: RIE_ILLSTATE";
 std::string const ignoredMessage = "Invalid mode for procedure; the request is ignored.";
 
 struct Rendered {
@@ -91,7 +92,7 @@ void checkBlockStops(std::string const& gman, std::string const& renderer, std::
 
   check(rendered.result.exitStatus == 1, "outofmode_block: exits 1");
   check(!rendered.image.ok, "outofmode_block: writes no TIFF");
-  check(countOccurrences(output, warningLine) == 1, "outofmode_block: reports WARNING: RIE_ILLSTATE exactly once");
+  check(countOccurrences(output, errorLine) == 1, "outofmode_block: reports ERROR: RIE_ILLSTATE exactly once");
   check(output.find("Invalid mode for procedure") != std::string::npos, "outofmode_block: names the invalid mode");
   check(output.find(ignoredMessage) == std::string::npos, "outofmode_block: does not call the request ignored");
 }

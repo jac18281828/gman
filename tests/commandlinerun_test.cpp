@@ -94,6 +94,7 @@ bool writeTinyFrameRib(std::string const& sourcePath, std::string const& copyPat
 
 constexpr char const* kRadiosityVariable = "GMAN_RADIOSITY";
 const std::string kMissingRib = "missing.rib";
+const std::string kStrayCharacterRib = "straycharacter.rib";
 
 void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arguments, std::string const& name) {
   checkMatchesModule(gmanPath, arguments, name);
@@ -104,11 +105,14 @@ void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arg
 }
 
 void checkQuietRunPrintsErrors(std::string const& gmanPath, std::string const& rib) {
-  const auto quiet = run(gmanPath, {"-q", kMissingRib, rib}, Capture::combined);
-  check(quiet.exitStatus != 0, "a quiet run with a missing file exits nonzero");
-  check(quiet.output.find("ERROR: ") != std::string::npos && quiet.output.find(kMissingRib) != std::string::npos,
+  std::ofstream(kStrayCharacterRib) << "@\n";
+  const auto quiet = run(gmanPath, {"-q", kMissingRib, kStrayCharacterRib, rib}, Capture::combined);
+  check(quiet.exitStatus != 0, "a quiet run with two faulty files exits nonzero");
+  check(quiet.output.find("cannot open \"" + kMissingRib) != std::string::npos,
         "a quiet run prints the error that names the missing file");
-  check(std::ranges::count(quiet.output, '\n') == 2, "a quiet run prints the banner and the error alone");
+  check(quiet.output.find(kStrayCharacterRib + ":1: ERROR: RIE_BADFILE") != std::string::npos,
+        "a quiet run prints the error that names the file with a stray character");
+  check(std::ranges::count(quiet.output, '\n') == 3, "a quiet run prints the banner and the two errors alone");
 }
 
 void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
