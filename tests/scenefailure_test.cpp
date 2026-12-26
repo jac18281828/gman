@@ -19,8 +19,9 @@
  */
 
 /*
- * A scene file that ends inside its world block exits EXIT_FAILURE and prints one
- * error naming the file and line, even under -q. An archive may open a world block that the file reading it closes,
+ * A scene file that ends inside its world block, or makes a texture gman cannot
+ * write, exits EXIT_FAILURE and prints one error naming the file and line, even
+ * under -q. An archive may open a world block that the file reading it closes,
  * and a frame block may stay open once its picture is written.
  */
 
@@ -96,6 +97,18 @@ void checkWorldBlocks(std::string const& gman) {
   checkFails(gman, "openarchive.rib", "opensworld.rib:1: " + std::string(kUnclosedWorld));
 }
 
+void checkUnwritableTextures(std::string const& gman) {
+  std::filesystem::copy_file(kPicture, "source.tif", std::filesystem::copy_options::overwrite_existing);
+  writeRib("texture.rib", "MakeTexture \"source.tif\" \"nosuchdirectory/made.tex\" \"clamp\" \"clamp\" \"box\" 1 1\n");
+  writeRib("environment.rib", "MakeLatLongEnvironment \"source.tif\" \"nosuchdirectory/made.env\" \"box\" 1 1\n");
+
+  checkFails(gman, "texture.rib",
+             "texture.rib:1: ERROR: RIE_SYSTEM -- MakeTexture \"nosuchdirectory/made.tex\": failed to write");
+  checkFails(
+      gman, "environment.rib",
+      "environment.rib:1: ERROR: RIE_SYSTEM -- MakeLatLongEnvironment \"nosuchdirectory/made.env\": failed to write");
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -105,5 +118,7 @@ int main(int argc, char* argv[]) {
   }
   const auto gman = std::string(argv[1]);
   checkWorldBlocks(gman);
+  checkRenders(gman, "closed.rib");
+  checkUnwritableTextures(gman);
   return checkSummary("a scene file that fails says so and exits EXIT_FAILURE");
 }

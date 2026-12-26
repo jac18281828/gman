@@ -137,10 +137,11 @@ private:
 // RiMakeTexture's implementation: decodes picture the way Texture does
 // and writes texture as a single-level RGB TIFF carrying swrap and twrap in
 // libtiff's Pixar wrap-modes tag. The texture keeps the picture's depth, 8
-// or 16 bits. Returns false without throwing, warns once naming texture and
-// the cause, and leaves no file at texture on a null or empty name, an
-// unknown wrap name, a picture that cannot be opened or decoded, or an output
-// that cannot be opened or fully written. A successful write forgets texture
+// or 16 bits. Warns once naming texture and the cause, returns false and
+// leaves no file at texture on a null or empty name, an unknown wrap name or a
+// picture that cannot be opened or decoded. An output that cannot be opened or
+// fully written does the same, but reports RIE_SYSTEM at RIE_ERROR through
+// GMANHandleError in place of the warning. A successful write forgets texture
 // from textures, so the next resolve() of it reads what was just written; a
 // handle already issued keeps the texture it resolved.
 bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
@@ -152,11 +153,10 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
 // without a seam; latitude clamps at the poles) and "LatLong Environment"
 // in the Pixar texture-format tag, RenderMan tools' value for this format.
 // The texture keeps the picture's depth, 8 or 16 bits.
-// Same failure shape as makeTexture: returns false without throwing, warns
-// once naming texture and the cause, and leaves no file at texture on a null
-// or empty name, a picture that cannot be opened or decoded, or an output
-// that cannot be opened or fully written. A successful write forgets texture
-// from textures, as makeTexture does.
+// Fails as makeTexture does: a null or empty name or a picture that cannot be
+// opened or decoded warns, an output that cannot be opened or fully written
+// reports an error, and each returns false and leaves no file at texture. A
+// successful write forgets texture from textures, as makeTexture does.
 bool makeLatLongEnvironment(char const* picture, char const* texture, TextureRegistry& textures);
 
 } // namespace gman

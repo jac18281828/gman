@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <map>
 #include <memory>
@@ -33,11 +34,13 @@
 
 #include "gmanasciicase.h"
 #include "gmancolor.h"
+#include "gmanerror.h"
 #include "gmanlog.h"
 #include "gmanoutputtiff.h"
 #include "gmanreal.h"
 #include "gmantexture.h"
 #include "gmantiff.h"
+#include "ri.h"
 
 namespace gman {
 
@@ -211,6 +214,11 @@ bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t
   return written;
 }
 
+void reportUnwritten(char const* who, std::string const& textureName) {
+  auto error = GMANError(RIE_SYSTEM, RIE_ERROR, std::format("{} \"{}\": failed to write", who, textureName).c_str());
+  GMANHandleError(error);
+}
+
 // Opens pictureName and decodes it into w/h/bitsPerSample/rgb, the shape
 // makeTexture and makeLatLongEnvironment share. who names the caller
 // ("MakeTexture", "MakeLatLongEnvironment") in a warning; each keeps its own
@@ -368,7 +376,7 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
   }
 
   if (!writeTexture(textureName, w, h, bitsPerSample, rgb, sw, tw, "Plain Texture")) {
-    warning("MakeTexture \"{}\": failed to write", textureName.c_str());
+    reportUnwritten("MakeTexture", textureName);
     return false;
   }
 
@@ -395,7 +403,7 @@ bool makeLatLongEnvironment(char const* picture, char const* texture, TextureReg
   // RISpec 3.2 Sec 7.1.2: periodic in s so longitude 0 and 360 meet
   // without a seam, clamp in t so the poles hold their edge row/texel.
   if (!writeTexture(textureName, w, h, bitsPerSample, rgb, TEXTURE_PERIODIC, TEXTURE_CLAMP, "LatLong Environment")) {
-    warning("MakeLatLongEnvironment \"{}\": failed to write", textureName.c_str());
+    reportUnwritten("MakeLatLongEnvironment", textureName);
     return false;
   }
 
