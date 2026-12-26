@@ -53,6 +53,9 @@ endforeach()
 set(GMAN_SMOKE_WIDTH 40)
 set(GMAN_SMOKE_HEIGHT 30)
 
+# Caps the consumer build: a bare `--parallel` runs an unbounded `make -j`.
+set(GMAN_CONSUMER_BUILD_JOBS 4)
+
 # A multi-config generator installs and builds the configuration `--config`
 # names, and writes the consumer's programs and plugins to a folder named for
 # it; a single-config generator takes no configuration and writes them to the
@@ -385,7 +388,8 @@ if(NOT GMAN_STEP3_ACTUAL_DIR STREQUAL GMAN_STEP3_EXPECTED_DIR)
 endif()
 
 gman_run_or_fail("step 3 (consumer): build"
-  COMMAND "${CMAKE_COMMAND}" --build "${GMAN_CONSUMER_BUILD_DIR}" ${GMAN_CONFIG_ARGUMENTS})
+  COMMAND "${CMAKE_COMMAND}" --build "${GMAN_CONSUMER_BUILD_DIR}" ${GMAN_CONFIG_ARGUMENTS}
+          --parallel ${GMAN_CONSUMER_BUILD_JOBS})
 
 gman_run_consumer(consumer)
 gman_run_consumer(consumer_ray)
