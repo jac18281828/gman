@@ -3537,6 +3537,15 @@ add_test(NAME raypolygonwatertight COMMAND gman_raypolygonwatertight)
 set_tests_properties(raypolygonwatertight PROPERTIES
   LABELS unit)
 
+# A polygon face's hit is the same at every scale of its scene. See
+# tests/raypolygonscale_test.cpp.
+add_executable(gman_raypolygonscale raypolygonscale_test.cpp)
+target_link_libraries(gman_raypolygonscale PRIVATE gman gman_ray)
+
+add_test(NAME raypolygonscale COMMAND gman_raypolygonscale)
+set_tests_properties(raypolygonscale PROPERTIES
+  LABELS unit)
+
 # A degenerate Polygon (collinear points) yields no primitive: the factory
 # returns an empty owner. See tests/raypolygondegenerate_test.cpp.
 add_executable(gman_raypolygondegenerate raypolygondegenerate_test.cpp)
