@@ -37,7 +37,7 @@ namespace gman {
 /// which wind opposite ways along it, and the faces around each vertex form one ring.
 ///
 /// Values, such as points or colours, are flat lists of `width` Reals per vertex, held apart from the topology, so one
-/// level refines every list.
+/// level refines every list. Every list must hold exactly width * vertexCount() Reals; no call checks it.
 class SubdivisionLevel {
 public:
   /// The level of vertexCount vertices whose face i takes the next faceSizes[i] indices of faceVertices. Empty when
@@ -54,8 +54,8 @@ public:
 
   /// The next level, all quads. Its vertices are this level's, then one per edge in the order a walk of the faces
   /// first meets them, then one per face. The children of face f follow those of face f - 1, and child k runs from
-  /// corner k to the edge point after it, the face point and the edge point before it. Empty when a vertex index would
-  /// pass int.
+  /// corner k to the edge point after it, the face point and the edge point before it. Empty when it would have more
+  /// vertices than an int can count.
   std::optional<SubdivisionLevel> refined() const;
 
   /// The Catmull-Clark values of the vertices of refined(). A vertex that no face uses keeps its value.
