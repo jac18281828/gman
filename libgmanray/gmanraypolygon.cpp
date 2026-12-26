@@ -56,6 +56,12 @@ constexpr gman::Real kParallelTolerance = (gman::Real)1.0e-6;
 
 constexpr double kCollapseTolerance = 1.0e-6;
 
+// A pure number: doubled area over extent squared. It lies under 1/sqrt(3) of
+// isDegeneratePolygon's tolerance, the least share of a face's area that
+// projection along the dominant axis keeps, so every triangle that test
+// admits has weights.
+constexpr auto kFanAreaTolerance = gman::Real{5.0e-7};
+
 constexpr auto kAxes = std::size_t{GMANVector::NCOORDS};
 
 // The axis the normal's own largest component names: projecting the ring
@@ -91,13 +97,16 @@ void project(GMANPoint const& p, int axis, gman::Real& a, gman::Real& b) {
 // Barycentric weights of (px, py) in the 2D triangle (a, b, c); not
 // clamped, so a point outside the triangle still returns a well-defined
 // extrapolation rather than a failure. Returns false, leaving wa/wb/wc
-// untouched, when the triangle's own area is too close to zero to divide
-// by -- a's own fan vertex collinear with this pair -- so a degenerate
+// untouched, when the triangle's area is too small beside its own extent to
+// divide by -- a's own fan vertex collinear with this pair -- so a degenerate
 // triangle's leftover weights cannot pass for containment.
 bool barycentric2D(gman::Real px, gman::Real py, gman::Real ax, gman::Real ay, gman::Real bx, gman::Real by,
                    gman::Real cx, gman::Real cy, gman::Real& wa, gman::Real& wb, gman::Real& wc) {
   const auto d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-  if (!((gman::Real)fabs(d) >= kParallelTolerance)) {
+  const auto [minX, maxX] = std::minmax({ax, bx, cx});
+  const auto [minY, maxY] = std::minmax({ay, by, cy});
+  const auto extent = std::max(maxX - minX, maxY - minY);
+  if (!(std::fabs(d) > kFanAreaTolerance * extent * extent)) {
     return false;
   }
   wa = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d;
