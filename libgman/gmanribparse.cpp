@@ -307,6 +307,18 @@ void GMANRIBParse::parse() {
     }
     warning("RIB: unrecognized requests skipped: {}", list.c_str());
   }
+
+  requireClosedWorld();
+}
+
+void GMANRIBParse::requireClosedWorld() const {
+  if (!openWorld) {
+    return;
+  }
+  auto error =
+      GMANError(RIE_NESTING, RIE_ERROR, "The file ends inside this world block; add WorldEnd to render the picture.");
+  error.setLocation(*openWorld);
+  throw error;
 }
 
 void GMANRIBParse::parseStream() {
@@ -446,10 +458,12 @@ void GMANRIBParse::parseStatements() {
       break;
     case GMANToken::RI_WORLD_BEGIN:
       renderMan.RiWorldBegin();
+      openWorld = gman::publishedLocation();
       break;
     case GMANToken::RI_WORLD_END:
       debug("Keyword token: WorldEnd");
       renderMan.RiWorldEnd();
+      openWorld.reset();
       break;
     case GMANToken::RI_ATTRIBUTE_BEGIN:
       debug("Keyword token: AttributeBegin");

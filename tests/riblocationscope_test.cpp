@@ -65,7 +65,7 @@ int main() {
   GMANErrorHandler = silentErrorHandler;
 
   {
-    writeFile("locationscopeclean.rib", "WorldBegin\nSphere 1 -1 1 360\n");
+    writeFile("locationscopeclean.rib", "WorldBegin\nSphere 1 -1 1 360\nWorldEnd\n");
     auto renderMan = LocationRecordingRenderMan();
     auto threw = false;
     try {

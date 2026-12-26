@@ -1707,6 +1707,19 @@ set_tests_properties(commandlinerun PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS integration)
 
+add_executable(gman_scenefailure scenefailure_test.cpp)
+add_dependencies(gman_scenefailure gman_zbuffer)
+
+set(GMAN_SCENEFAILURE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/scenefailure-run")
+file(MAKE_DIRECTORY "${GMAN_SCENEFAILURE_WORKDIR}")
+
+add_test(NAME scenefailure
+  COMMAND gman_scenefailure $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_SCENEFAILURE_WORKDIR}")
+set_tests_properties(scenefailure PROPERTIES
+  ENVIRONMENT "${GMAN_PHASE2_ENV}"
+  LABELS integration)
+
 # A known but disabled driver's extension must fail loudly (RIE_BADFILE,
 # naming the missing library), not silently. Registered unconditionally
 # and always compiled -- it reads which drivers exist from gman --version

@@ -28,11 +28,13 @@
 #include <istream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "gman/export.h"
+#include "gmanerror.h"
 #include "gmanrenderman.h"
 #include "gmanribtokenize.h"
 #include "ri.h"
@@ -94,6 +96,9 @@ private:
   // detection: a RIB that reads itself, directly or through a chain of
   // archives, errors cleanly instead of hanging
   std::vector<std::string> openArchives;
+
+  // where the world block now open began, in the RIB or in an archive it reads
+  std::optional<gman::SourceLocation> openWorld;
 
   // request names skipped by skipUnknownRequest, reported once at end of
   // parse rather than once per occurrence
@@ -167,6 +172,9 @@ public:
    *
    * parse searches the rib input stream for rib keyword tokens and then
    * searches for a registered rib token handler
+   *
+   * Throws GMANError RIE_NESTING at RIE_ERROR, located at the WorldBegin, when
+   * the RIB ends inside its world block: only WorldEnd renders the picture.
    */
   void parse();
 
@@ -205,6 +213,8 @@ private:
   // numeric type or a number for a string, or fewer values than one element
   // of the type. The storage already read is released with the request's.
   ParsedParameterList parseParameterList(std::string const& request);
+
+  void requireClosedWorld() const;
 
   // the token-dispatch loop, run once for the top-level file and once more,
   // re-entrantly, for each nested ReadArchive
