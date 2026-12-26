@@ -3596,6 +3596,15 @@ add_test(NAME polygonmesh COMMAND gman_polygonmesh)
 set_tests_properties(polygonmesh PROPERTIES
   LABELS integration)
 
+# SubdivisionLevel: the Catmull-Clark step, limit points and normals against
+# closed forms and the cages it refuses. See tests/subdivision_test.cpp.
+add_executable(gman_subdivision subdivision_test.cpp)
+target_link_libraries(gman_subdivision PRIVATE gman gman_internal_headers)
+
+add_test(NAME subdivision COMMAND gman_subdivision)
+set_tests_properties(subdivision PROPERTIES
+  LABELS unit)
+
 # GMANRadiosityMesh: area (analytic and by convergence) and locate()'s own
 # round trip. Linked against gman_radiosity_objects alone, with no
 # gman_internal_headers: every header it includes is public, proving the
