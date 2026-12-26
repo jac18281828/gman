@@ -53,7 +53,7 @@ constexpr std::array<LevelFlag, 6> levelFlags{{
     {"-i", "--info", LOGLVL_INFO},
     {"-w", "--warning", LOGLVL_WARNING},
     {"-e", "--error", LOGLVL_ERROR},
-    {"-q", "--quiet", LOGLVL_DISASTER},
+    {"-q", "--quiet", LOGLVL_ERROR},
 }};
 
 constexpr bool noLog = false;
@@ -137,7 +137,7 @@ void checkLevels() {
     }
   }
   expectRun({"-q", "-d", "a.rib"}, LOGLVL_DEBUG, noLog, noRenderer, {"a.rib"});
-  expectRun({"-d", "-q", "a.rib"}, LOGLVL_DISASTER, noLog, noRenderer, {"a.rib"});
+  expectRun({"-d", "-q", "a.rib"}, LOGLVL_ERROR, noLog, noRenderer, {"a.rib"});
   expectRun({"--quiet", "--debug", "a.rib"}, LOGLVL_DEBUG, noLog, noRenderer, {"a.rib"});
 }
 
@@ -148,8 +148,8 @@ void checkLog() {
 }
 
 void checkFlagsAfterFiles() {
-  expectRun({"a.rib", "-q"}, LOGLVL_DISASTER, noLog, noRenderer, {"a.rib"});
-  expectRun({"a.rib", "-q", "b.rib"}, LOGLVL_DISASTER, noLog, noRenderer, {"a.rib", "b.rib"});
+  expectRun({"a.rib", "-q"}, LOGLVL_ERROR, noLog, noRenderer, {"a.rib"});
+  expectRun({"a.rib", "-q", "b.rib"}, LOGLVL_ERROR, noLog, noRenderer, {"a.rib", "b.rib"});
 }
 
 void checkRenderer() {
@@ -166,7 +166,7 @@ void checkBitDepth() {
   expectBitDepth({"--bit-depth=8", "a.rib"}, 8);
   expectBitDepth({"a.rib", "--bit-depth", "16"}, 16);
   expectBitDepth({"--bit-depth", "8", "--bit-depth", "16", "a.rib"}, 16);
-  expectRun({"-q", "--bit-depth", "16", "-r", "gmanraytracer", "a.rib"}, LOGLVL_DISASTER, noLog, "gmanraytracer",
+  expectRun({"-q", "--bit-depth", "16", "-r", "gmanraytracer", "a.rib"}, LOGLVL_ERROR, noLog, "gmanraytracer",
             {"a.rib"});
 }
 

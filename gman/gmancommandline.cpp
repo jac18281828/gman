@@ -75,8 +75,7 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
                    "Log the scene and settings a render uses, and information and above");
   declareLevelFlag(app, into, "-i,--info", LOGLVL_INFO, "Log information and above (the default)");
   declareLevelFlag(app, into, "-w,--warning", LOGLVL_WARNING, "Log warnings and above");
-  declareLevelFlag(app, into, "-e,--error", LOGLVL_ERROR, "Log errors and above");
-  declareLevelFlag(app, into, "-q,--quiet", LOGLVL_DISASTER, "Log disasters only");
+  declareLevelFlag(app, into, "-e,--error,-q,--quiet", LOGLVL_ERROR, "Log errors only");
   app.add_flag("-l,--log-file", into.writeLog, "Also write a log named after each RIB file")->group(loggingGroup);
 
   app.add_option("-r,--renderer", into.renderer, "Renderer plugin to load (default: gmanzbuffer)")

@@ -103,6 +103,14 @@ void checkRefusedBeforeParsing(std::string const& gmanPath, Arguments const& arg
   check(combined.output.find("gmanraytracer") != std::string::npos, name + " names the one renderer that hosts it");
 }
 
+void checkQuietRunPrintsErrors(std::string const& gmanPath, std::string const& rib) {
+  const auto quiet = run(gmanPath, {"-q", kMissingRib, rib}, Capture::combined);
+  check(quiet.exitStatus != 0, "a quiet run with a missing file exits nonzero");
+  check(quiet.output.find("ERROR: ") != std::string::npos && quiet.output.find(kMissingRib) != std::string::npos,
+        "a quiet run prints the error that names the missing file");
+  check(std::ranges::count(quiet.output, '\n') == 2, "a quiet run prints the banner and the error alone");
+}
+
 void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
   unsetEnvironment(kRadiosityVariable);
   const auto control = run(gmanPath, {kMissingRib}, Capture::combined);
@@ -160,6 +168,7 @@ int main(int argc, char* argv[]) {
   check(quiet.output == firstLine(render.output) + "\n",
         "a flag after the file applies: a quiet run prints the banner alone");
 
+  checkQuietRunPrintsErrors(gmanPath, rib);
   checkRadiosityNeedsTheRayTracer(gmanPath);
 
   return checkSummary("gman's command-line streams, exit status and files are as the module describes");
