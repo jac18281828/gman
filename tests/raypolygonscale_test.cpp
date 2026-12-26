@@ -163,18 +163,17 @@ Shape tiltedQuad() {
           {{{0, 1, 2}, {0.25, 0.5, 0.25}}, {{0, 2, 3}, {0.25, 0.25, 0.5}}}};
 }
 
-// Corners 0, 1 and 2 lie on one tilted line and the ray strikes that line. In
-// float the three miss it by a rounding residue, so the weights of the fan
-// triangle they form are noise.
-Shape pentagonWithThreeCornersOnALine() {
+// Corner 1 stands off the line through corners 0 and 2 by 2.0e-7 of its
+// length, less than the bound on a fan triangle, and the ray strikes inside
+// the thin triangle the three form. The hit blends corners 0, 2 and 3 alone.
+Shape pentagonWithThreeCornersNearALine() {
   return {"pentagon",
-          {GMANPoint(-0.8, -0.9, 4.375), GMANPoint(-0.32, -0.6, 4.69), GMANPoint(0.8, 0.1, 5.425),
-           GMANPoint(0.8, 1, 5.65), GMANPoint(-0.8, 1, 4.85)},
+          {GMANPoint(0, 0, 0), GMANPoint(0.5, -2.0e-7, 0), GMANPoint(1, 0, 0), GMANPoint(1, 1, 0), GMANPoint(0, 1, 0)},
           {{0, 0}, {0.5, 0.5}, {1, 0}, {0, 1}, {1, 1}},
-          GMANPoint(0.25, 0.5, 0),
-          GMANVector(1.6, 1, 1.05),
-          GMANVector(1.6, 1.9, 1.275),
-          {{{0, 2, 3}, {0.75, 0.25, 0}}}};
+          GMANPoint(0.25, -5.0e-8, -5),
+          GMANVector(1, 0, 0),
+          GMANVector(1, 1, 0),
+          {{{0, 2, 3}, {0.75, 0.25, -5.0e-8}}}};
 }
 
 // The long side runs from corner 0 and the height is 1.2e-6 of it, just
@@ -194,7 +193,7 @@ Shape sliver() {
 int main() {
   checkShape(tiltedTriangle());
   checkShape(tiltedQuad());
-  checkShape(pentagonWithThreeCornersOnALine());
+  checkShape(pentagonWithThreeCornersNearALine());
   checkShape(sliver());
 
   return checkSummary("a polygon face shades the same at every scale");

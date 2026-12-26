@@ -56,6 +56,10 @@ constexpr gman::Real kParallelTolerance = (gman::Real)1.0e-6;
 
 constexpr double kCollapseTolerance = 1.0e-6;
 
+// A pure number: doubled area over extent squared. It lies under 1/sqrt(3) of
+// isDegeneratePolygon's tolerance, the least share of a face's area that
+// projection along the dominant axis keeps, so every triangle that test
+// admits has weights.
 constexpr auto kFanAreaTolerance = gman::Real{5.0e-7};
 
 constexpr auto kAxes = std::size_t{GMANVector::NCOORDS};
