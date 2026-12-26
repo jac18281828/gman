@@ -140,10 +140,11 @@ private:
 // or 16 bits. Warns once naming texture and the cause, returns false and
 // leaves no file at texture on a null or empty name, an unknown wrap name or a
 // picture that cannot be opened or decoded. An output that cannot be opened or
-// fully written does the same, but reports RIE_SYSTEM at RIE_ERROR through
-// GMANHandleError in place of the warning. A successful write forgets texture
-// from textures, so the next resolve() of it reads what was just written; a
-// handle already issued keeps the texture it resolved.
+// fully written reports RIE_SYSTEM at RIE_ERROR through GMANHandleError in place
+// of the warning, then returns false; an exception from the error handler passes
+// to the caller. A successful write forgets texture from textures, so the next
+// resolve() of it reads what was just written; a handle already issued keeps the
+// texture it resolved.
 bool makeTexture(char const* picture, char const* texture, char const* swrap, char const* twrap,
                  TextureRegistry& textures);
 
@@ -154,9 +155,9 @@ bool makeTexture(char const* picture, char const* texture, char const* swrap, ch
 // in the Pixar texture-format tag, RenderMan tools' value for this format.
 // The texture keeps the picture's depth, 8 or 16 bits.
 // Fails as makeTexture does: a null or empty name or a picture that cannot be
-// opened or decoded warns, an output that cannot be opened or fully written
-// reports an error, and each returns false and leaves no file at texture. A
-// successful write forgets texture from textures, as makeTexture does.
+// opened or decoded warns, and an output that cannot be opened or fully written
+// reports an error. A successful write forgets texture from textures, as
+// makeTexture does.
 bool makeLatLongEnvironment(char const* picture, char const* texture, TextureRegistry& textures);
 
 } // namespace gman

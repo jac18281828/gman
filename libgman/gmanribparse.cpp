@@ -315,8 +315,8 @@ void GMANRIBParse::requireClosedWorld() const {
   if (!openWorld) {
     return;
   }
-  auto error =
-      GMANError(RIE_NESTING, RIE_ERROR, "The file ends inside this world block; add WorldEnd to render the picture.");
+  const auto message = std::format("{} ends inside this world block; add WorldEnd to render the picture.", ribPath);
+  auto error = GMANError(RIE_NESTING, RIE_ERROR, message.c_str());
   error.setLocation(*openWorld);
   throw error;
 }

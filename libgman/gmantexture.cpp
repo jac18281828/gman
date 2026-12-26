@@ -215,7 +215,8 @@ bool writeTexture(const std::string& name, uint32_t w, uint32_t h, std::uint16_t
 }
 
 void reportUnwritten(char const* who, std::string const& textureName) {
-  auto error = GMANError(RIE_SYSTEM, RIE_ERROR, std::format("{} \"{}\": failed to write", who, textureName).c_str());
+  const auto message = std::format("{} could not write \"{}\"; no texture was made.", who, textureName);
+  auto error = GMANError(RIE_SYSTEM, RIE_ERROR, message.c_str());
   GMANHandleError(error);
 }
 

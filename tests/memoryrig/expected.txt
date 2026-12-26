@@ -82,9 +82,11 @@ malformed/pointspolygons_short_verts.rib            * * 1  # RIE_CONSISTENCY
 malformed/polygon_short_n.rib                       * * 1  # RIE_CONSISTENCY
 malformed/sides_overflow.rib                        * * 1  # RIE_RANGE
 malformed/sphere_short_n.rib                        * * 1  # RIE_CONSISTENCY
+malformed/string_trailing_backslash.rib             * * 1  # RIE_NESTING
 malformed/stringarray.rib                           * * 1  # RIE_SYNTAX
 malformed/torus_short_n.rib                         * * 1  # RIE_CONSISTENCY
 malformed/unbalanced_bracket.rib                    * * 1  # RIE_SYNTAX
+malformed/unterminated_string.rib                   * * 1  # RIE_NESTING
 outofmode_block.rib                                 * * 1  # RIE_ILLSTATE
 quantizerefuse_jpeg_float.rib                       * * 1  # RIE_INCAPABLE
 quantizerefuse_jpeg_max.rib                         * * 1  # RIE_INCAPABLE
