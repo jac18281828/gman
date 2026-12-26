@@ -123,6 +123,9 @@ std::optional<SubdivisionLevel> SubdivisionLevel::of(std::size_t vertexCount, st
 }
 
 bool SubdivisionLevel::addFaces(std::span<int const> faceSizes, std::span<int const> indices) {
+  corners.reserve(indices.size());
+  faceVertices.reserve(indices.size());
+  faceStarts.reserve(faceSizes.size() + 1);
   for (auto const size : faceSizes) {
     auto const first = faceVertices.size();
     if (size < kMinimumCorners || std::cmp_greater(size, indices.size() - first)) {
@@ -148,7 +151,8 @@ void SubdivisionLevel::addFace(std::span<int const> indices) {
   allQuads = allQuads && size == kQuadCorners;
 }
 
-// Every half edge needs exactly one that runs back along it and none that runs the same way.
+// Every half edge needs one that runs back along it. Half edges that run the same way get the same twin, so two corners
+// at their far end turn to one corner and isOneRing is false there.
 bool SubdivisionLevel::joinTwins() {
   auto halves = std::vector<HalfEdge>();
   halves.reserve(corners.size());
@@ -156,9 +160,6 @@ bool SubdivisionLevel::joinTwins() {
     halves.push_back({{faceVertices[c], faceVertices[corners[c].next]}, c});
   }
   std::ranges::sort(halves, {}, &HalfEdge::ends);
-  if (std::ranges::adjacent_find(halves, {}, &HalfEdge::ends) != halves.end()) {
-    return false;
-  }
   for (auto const& half : halves) {
     auto const back = std::pair(half.ends.second, half.ends.first);
     auto const found = std::ranges::lower_bound(halves, back, {}, &HalfEdge::ends);
@@ -337,6 +338,7 @@ std::vector<std::optional<GMANVector>> SubdivisionLevel::limitNormals(std::span<
     }
     auto const centre = pointAt(source, v);
     auto spokes = std::vector<Spoke>();
+    spokes.reserve(fans[v]->faces);
     for (auto const& at : ring(*fans[v])) {
       spokes.push_back({pointAt(source, at.edge) - centre, pointAt(source, at.diagonal) - centre});
     }
