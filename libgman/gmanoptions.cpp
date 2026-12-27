@@ -84,6 +84,13 @@ gman::Real storedSampleCount(gman::Real requested) {
   return std::clamp<gman::Real>(GMANRound(requested), 1.0, gman::kMaxPixelSamples);
 }
 
+gman::Real storedCropFraction(gman::Real requested) {
+  if (std::isnan(requested)) {
+    return 0.0;
+  }
+  return std::clamp<gman::Real>(requested, 0.0, 1.0);
+}
+
 } // namespace
 
 GMANOptions::OutputDefaults GMANOptions::outputDefaults = {GMANDisplayXRES, GMANDisplayYRES, GMANDisplayPAR};
@@ -229,10 +236,10 @@ const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
 }
 
 void GMANOptions::setCropWindow(gman::Real xmin, gman::Real xmax, gman::Real ymin, gman::Real ymax) {
-  cropWindow.xmin = std::clamp<gman::Real>(xmin, 0.0, 1.0);
-  cropWindow.xmax = std::clamp<gman::Real>(xmax, 0.0, 1.0);
-  cropWindow.ymin = std::clamp<gman::Real>(ymin, 0.0, 1.0);
-  cropWindow.ymax = std::clamp<gman::Real>(ymax, 0.0, 1.0);
+  cropWindow.xmin = storedCropFraction(xmin);
+  cropWindow.xmax = storedCropFraction(xmax);
+  cropWindow.ymin = storedCropFraction(ymin);
+  cropWindow.ymax = storedCropFraction(ymax);
 }
 
 void GMANOptions::setProjection(std::string n, GMANParameterList& p) {

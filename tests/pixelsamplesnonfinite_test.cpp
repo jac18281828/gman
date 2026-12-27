@@ -22,7 +22,8 @@
  * GMANOptions::setPixelSamples stores a count rounded to the nearest integer
  * and held in [1, 16], a NaN as 1, so every renderer's conversion to int
  * reads a finite count whichever way the count arrived: through RiPixelSamples
- * or straight into the setter.
+ * or straight into the setter. GMANOptions::setCropWindow holds each bound in
+ * [0, 1], a NaN as 0.
  */
 
 #include <limits>
@@ -82,11 +83,25 @@ void testRiPixelSamplesStillStoresTheSameCounts() {
   checkStored(impl.options(), 1.0f, 1.0f, "RiPixelSamples(0, -inf)");
 }
 
+void testCropWindowStoresAFiniteFraction() {
+  GMANOptions options;
+  options.setCropWindow(kNaN, kNaN, kNaN, kNaN);
+  auto const& nans = options.getCropWindow();
+  check(nans.xmin == 0.0f && nans.xmax == 0.0f && nans.ymin == 0.0f && nans.ymax == 0.0f,
+        "setCropWindow stores a NaN bound as 0");
+
+  options.setCropWindow(-kInfinity, kInfinity, 0.25f, 2.0f);
+  auto const& clamped = options.getCropWindow();
+  check(clamped.xmin == 0.0f && clamped.xmax == 1.0f && clamped.ymin == 0.25f && clamped.ymax == 1.0f,
+        "setCropWindow holds each bound in [0, 1]");
+}
+
 } // namespace
 
 int main() {
   testSetterStoresAFiniteCount();
   testSetterRoundsAndClamps();
   testRiPixelSamplesStillStoresTheSameCounts();
+  testCropWindowStoresAFiniteFraction();
   return checkSummary("pixelsamplesnonfinite: all checks passed");
 }
