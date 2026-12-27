@@ -460,12 +460,24 @@ void addTriangles(std::span<std::size_t const> quad, std::size_t cageFace, Layou
   layout.cageFaces.insert(layout.cageFaces.end(), kQuadTriangles.size() / kTriangleCorners, cageFace);
 }
 
+// Room for the triangles of the drawn faces and for their points, one to a corner or one to a side.
+void reserveRows(SubdivisionLevel const& level, bool byCorner, Layout& layout) {
+  auto const quadCount = drawnFaceCount(level);
+  auto const pointCount = byCorner ? Quad().size() * quadCount : level.sideCount();
+  layout.triangles.reserve(kQuadTriangles.size() * quadCount);
+  layout.cageFaces.reserve(kQuadTriangles.size() / kTriangleCorners * quadCount);
+  layout.vertices.reserve(pointCount);
+  layout.sides.reserve(pointCount);
+  layout.corners.reserve(byCorner ? pointCount : 0);
+}
+
 // The drawn faces of surface. A facevarying value gives each of their corners a point, face by face. Without one each
 // side is a point.
 Layout layoutOf(Surface const& surface) {
   auto const& level = surface.level;
   auto const byCorner = hasFaceVarying(surface.values);
   auto layout = Layout();
+  reserveRows(level, byCorner, layout);
   if (!byCorner) {
     addSidePoints(level, layout);
   }
@@ -474,7 +486,8 @@ Layout layoutOf(Surface const& surface) {
       continue;
     }
     if (byCorner) {
-      addTriangles(addCornerPoints(level, f, layout), surface.cageFaces[f], layout);
+      auto const quad = addCornerPoints(level, f, layout);
+      addTriangles(quad, surface.cageFaces[f], layout);
     } else {
       addTriangles(level.faceSides(f), surface.cageFaces[f], layout);
     }
