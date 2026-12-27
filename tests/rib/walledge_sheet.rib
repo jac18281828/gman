@@ -1,0 +1,20 @@
+## A matte wall under an opaque matte ceiling, with a translucent sheet above the ceiling lit by a point light above
+## the sheet. The ceiling hides the light and the sheet from everything in view, so every pixel is black. Camera samples
+## on the image diagonal land on the edge itself, and the ray tracer gathers the sheet's glow from there: a gather ray
+## that starts past the ceiling lights the pixel. Registered in tests/walledgerender_test.cpp. Not third-party.
+Display "walledge_sheet.tif" "file" "rgba"
+Format 120 120 1
+PixelSamples 2 2
+Option "raytracer" "integer gathersamples" [16]
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "pointlight" 1 "from" [0 8 0] "intensity" [2000]
+Color [0.75 0.75 0.75]
+Surface "matte" "Ka" [0] "Kd" [1]
+Polygon "P" [-3 -3 -6  -3 -3 4  -3 3 4  -3 3 -6]
+Polygon "P" [-3 3 -6  -3 3 4  3 3 4  3 3 -6]
+Surface "translucent" "Ka" [0] "Kd" [0] "float Kt" [0.5]
+Polygon "P" [-3 5 -6  -3 5 4  3 5 4  3 5 -6]
+WorldEnd

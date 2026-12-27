@@ -58,6 +58,7 @@
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
+#include "gmanrayoffset.h"
 #include "gmanrayprimitive.h"
 #include "gmanreal.h"
 #include "gmanrenderer.h"
@@ -772,7 +773,8 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
     state.departureScope = &scope;
     state.departurePdf = draw->pdf;
   }
-  const auto origin = gman::offsetOrigin(hit.point, point.Ng, draw->wi, surfaceMagnitude);
+  const auto start = gman::rayStart({point.P, point.E, point.I, point.Ng, surfaceMagnitude}, point.P, draw->wi);
+  const auto origin = gman::offsetOrigin(start, point.Ng, draw->wi, surfaceMagnitude);
   state.ray = GMANRay(origin, draw->wi);
   if (state.walksDraws && !draw->isDelta) {
     addWalk(state, bvh, emitters, cameraToWorld, point, draw->wi);

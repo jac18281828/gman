@@ -42,6 +42,7 @@
 #include "gmanocclude.h"
 #include "gmanprimitive.h"
 #include "gmanray.h"
+#include "gmanrayoffset.h"
 #include "gmanreal.h"
 #include "gmanshaderenvironment.h"
 #include "gmanshading.h"
@@ -199,7 +200,7 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
 }
 
 // The start of a shadow ray toward towardLight from P: the one rule behind
-// shadowStart and ShadowOriginOccluder. N is the shading normal and Ng the
+// shadowStart and ShadowStartOccluder. N is the shading normal and Ng the
 // geometric normal that the rule reads.
 ShadowStart startFrom(GMANPoint const& P, GMANPoint const& shadowOrigin, GMANNormal const& N, GMANVector const& Ng,
                       GMANPrimitive const* primitive, GMANVector const& towardLight) {
@@ -223,15 +224,23 @@ GMANColor transmissionFrom(ShadowStart const& start, Occluder const& occluder, G
   return occluder.transmission(light, start.origin, towardLight, Ng, distance, surfaceMagnitude);
 }
 
-class ShadowOriginOccluder : public Occluder {
+// The start of a shadow ray toward towardLight from P on the surface of point.
+ShadowStart startOn(SurfacePoint const& point, GMANPoint const& P, GMANVector const& Ng, Real surfaceMagnitude,
+                    GMANVector const& towardLight) {
+  auto start = point.shadowOrigin ? startFrom(P, *point.shadowOrigin, point.N, Ng, point.primitive, towardLight)
+                                  : ShadowStart{P};
+  start.origin = rayStart({P, point.E, point.I, Ng, surfaceMagnitude}, start.origin, towardLight);
+  return start;
+}
+
+// Starts each shadow ray of a shading call where shadowStart does.
+class ShadowStartOccluder : public Occluder {
 public:
-  ShadowOriginOccluder(Occluder const* answering, GMANPoint const& shadowOrigin, GMANNormal const& N,
-                       GMANPrimitive const* primitive)
-      : answering(answering), shadowOrigin(shadowOrigin), N(N), primitive(primitive) {}
+  ShadowStartOccluder(Occluder const* answering, SurfacePoint const& point) : answering(answering), point(point) {}
 
   GMANColor transmission(GMANLight const& light, GMANPoint const& P, GMANVector const& towardLight,
                          GMANVector const& Ng, Real distance, Real surfaceMagnitude) const override {
-    const auto start = startFrom(P, shadowOrigin, N, Ng, primitive, towardLight);
+    const auto start = startOn(point, P, Ng, surfaceMagnitude, towardLight);
     return transmissionFrom(start, *answering, light, towardLight, Ng, distance, surfaceMagnitude);
   }
 
@@ -239,19 +248,17 @@ public:
 
 private:
   Occluder const* answering;
-  GMANPoint shadowOrigin;
-  GMANNormal N;
-  GMANPrimitive const* primitive;
+  SurfacePoint const& point;
 };
 
 // Binds the rays of a shading call to env: the occluder, behind a
-// ShadowOriginOccluder held in holder where the point carries a shadowOrigin,
-// the tracer and the indirect light. holder outlives env's use.
-void bindRays(GMANSurfaceEnv& env, std::optional<ShadowOriginOccluder>& holder, SurfacePoint const& point,
+// ShadowStartOccluder held in holder, the tracer and the indirect light. holder
+// and point outlive env's use.
+void bindRays(GMANSurfaceEnv& env, std::optional<ShadowStartOccluder>& holder, SurfacePoint const& point,
               Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
   env.occluder = occluder;
-  if (occluder != nullptr && point.shadowOrigin) {
-    holder.emplace(occluder, *point.shadowOrigin, point.N, point.primitive);
+  if (occluder != nullptr) {
+    holder.emplace(occluder, point);
     env.occluder = &*holder;
   }
   env.tracer = tracer;
@@ -261,17 +268,14 @@ void bindRays(GMANSurfaceEnv& env, std::optional<ShadowOriginOccluder>& holder, 
 } // namespace
 
 ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight) {
-  if (!point.shadowOrigin) {
-    return {point.P};
-  }
-  return startFrom(point.P, *point.shadowOrigin, point.N, point.Ng, point.primitive, towardLight);
+  return startOn(point, point.P, point.Ng, point.surfaceMagnitude, towardLight);
 }
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,
               Occluder const* occluder, Tracer const* tracer, GMANColor const* indirect) {
   auto env = fillEnv(appearance, point, cameraToWorld);
-  auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
-  bindRays(env, shadowOriginOccluder, point, occluder, tracer, indirect);
+  auto shadowStartOccluder = std::optional<ShadowStartOccluder>();
+  bindRays(env, shadowStartOccluder, point, occluder, tracer, indirect);
 
   auto shading = Shading();
   shading.Ci = finiteChannels(appearance.shader->computeCi(env));
@@ -288,8 +292,8 @@ std::optional<BSDFShading> shadeWithBSDF(Appearance const& appearance, SurfacePo
   auto env = fillEnvWithoutLights(appearance, point, cameraToWorld);
   std::ranges::copy_if(appearance.lights, std::back_inserter(env.lights),
                        [](GMANLight const* light) { return !light->hasDirection(); });
-  auto shadowOriginOccluder = std::optional<ShadowOriginOccluder>();
-  bindRays(env, shadowOriginOccluder, point, occluder, tracer, indirect);
+  auto shadowStartOccluder = std::optional<ShadowStartOccluder>();
+  bindRays(env, shadowStartOccluder, point, occluder, tracer, indirect);
 
   const auto Ci = finiteChannels(appearance.shader->computeCi(env));
   const auto Oi = appearance.shader->computeOi(env);

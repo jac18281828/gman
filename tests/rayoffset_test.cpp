@@ -26,6 +26,11 @@
  * least 8 ulps of the magnitude beyond it, on either side of zero: 8 ulps at
  * the bottom of a binade, about 16 at the top. The function is a constant
  * expression.
+ *
+ * gman::rayStart, the point a ray leaves a surface from. Toward the viewer's
+ * side it lies on the surface, nearer the viewer by the tangent of the viewing
+ * angle in offsets, 8 at most and never past half the way to the eye; toward the
+ * other side it is the point given.
  */
 
 #include <cmath>
@@ -33,8 +38,10 @@
 #include <limits>
 
 #include "check.h"
+#include "gmanpoint.h"
 #include "gmanrayoffset.h"
 #include "gmanreal.h"
+#include "gmanvector.h"
 #include "ri.h"
 
 namespace {
@@ -66,9 +73,49 @@ void checkClearance(RtFloat magnitude, int exponent, char const* end) {
                     static_cast<double>(magnitude), static_cast<double>(ulps), kMinimumUlps));
 }
 
+constexpr auto kMostSlideOffsets = 8.0;
+constexpr auto kSlideTolerance = 0.02;
+
+const auto kUp = GMANVector(0, 0, 1);
+
+// How far a ray up from the origin of the surface z = 0 starts
+// toward an eye at distance, angle radians off the normal.
+gman::WideReal slideOf(gman::Real angle, gman::Real distance) {
+  const auto eye = GMANPoint(distance * std::sin(angle), 0, distance * std::cos(angle));
+  const auto P = GMANPoint(0, 0, 0);
+  const auto I = gman::normalized(GMANVector(eye, P)).value_or(GMANVector());
+  const auto start = gman::rayStart({P, eye, I, kUp, 0}, P, kUp);
+  check(start.getY() == 0 && start.getZ() == 0, std::format("at {} radians the start stays on the surface", angle));
+  return start.getX();
+}
+
+void checkRayStart() {
+  const auto offset = gman::WideReal{gman::selfShadowOffset(GMANPoint(0, 0, 0), 0)};
+  check(slideOf(0, 5) == 0, "a surface seen head-on starts its rays at the point");
+  for (const auto angle : {gman::Real{0.5f}, gman::Real{1}, gman::Real{1.4f}}) {
+    const auto offsets = slideOf(angle, 5) / offset;
+    check(std::fabs(offsets / std::tan(angle) - 1) <= kSlideTolerance,
+          std::format("at {} radians a ray starts {} offsets nearer the viewer", angle, offsets));
+  }
+  const auto grazing = slideOf(gman::Real{1.57f}, 5) / offset;
+  check(std::fabs(grazing / kMostSlideOffsets - 1) <= kSlideTolerance,
+        std::format("a grazing ray starts {} offsets nearer the viewer", grazing));
+
+  const auto near = static_cast<gman::Real>(offset);
+  check(slideOf(gman::Real{1.4f}, near) <= offset * (0.5 + kSlideTolerance),
+        "a start stops half way to an eye nearer than the slide");
+
+  const auto P = GMANPoint(1, 2, 3);
+  const auto I = gman::normalized(GMANVector(-1, 0, -1)).value_or(GMANVector());
+  const auto beyond = gman::rayStart({P, GMANPoint(6, 2, 8), I, kUp, 0}, P, -kUp);
+  check(beyond.getX() == P.getX() && beyond.getY() == P.getY() && beyond.getZ() == P.getZ(),
+        "a ray to the far side starts at the point");
+}
+
 } // namespace
 
 int main() {
+  checkRayStart();
   check(gman::offsetDistance(0) == 0, "offsetDistance(0) is 0");
 
   for (auto exponent = kLowestExponent; exponent <= kHighestExponent; ++exponent) {
@@ -84,5 +131,5 @@ int main() {
           std::format("offsetDistance(2^{}) doubles to offsetDistance(2^{})", exponent, exponent + 1));
   }
 
-  return checkSummary("offsetDistance is zero at zero, linear and at least 8 ulps from every normal magnitude");
+  return checkSummary("offsetDistance clears every normal magnitude and rayStart keeps to the viewer's side");
 }

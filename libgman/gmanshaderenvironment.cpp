@@ -40,6 +40,7 @@
 #include "gmannoise.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
+#include "gmanrayoffset.h"
 #include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanshaderenvironment.h"
@@ -276,7 +277,11 @@ GMANColor GMANSurfaceEnv::domeContribution(GMANLight const& dome, GMANVector con
 }
 
 GMANColor GMANSurfaceEnv::trace(GMANVector const& R, GMANColor const& weight) const {
-  return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude, weight) : gman::kBlack;
+  if (tracer == nullptr) {
+    return gman::kBlack;
+  }
+  const auto start = gman::rayStart({P, E, I, Ng, surfaceMagnitude}, P, R);
+  return tracer->trace(start, R, Ng, surfaceMagnitude, weight);
 }
 
 GMANVector GMANShaderEnv::toWorld(GMANVector const& v) const {

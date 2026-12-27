@@ -825,6 +825,21 @@ points at x = (i - 8) * 0.04, y = (j - 8) * 0.04 and z = 0.0075 * (x^2 + y^2),
 each cell split into two triangles, each coordinate written to six significant
 digits. Not third-party.
 
+## walledge_sheet.rib
+
+A `matte` wall under an opaque ceiling, with a lit `translucent` sheet above the
+ceiling. Every pixel must be black under the ray tracer
+(`tests/walledgerender_test.cpp`): camera samples on the image diagonal land on
+the edge, and a ray gathering the sheet's glow from there must not start past
+the ceiling. Not third-party.
+
+## walledge_lamp.rib
+
+The edge of a `matte` wall and ceiling, turned off every axis and framed from
+100 units so that most camera rays land within a rounding error of it, with an
+area lamp above the ceiling. Every pixel must be black under the path tracer
+(`tests/walledgerender_test.cpp`). Not third-party.
+
 ## normalmap_card.rib
 
 A `paintedplastic` card facing the camera under one distant light tilted along

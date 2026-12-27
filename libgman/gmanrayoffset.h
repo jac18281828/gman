@@ -25,10 +25,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 
 #include "gmanpoint.h"
 #include "gmanreal.h"
+#include "gmanvector.h"
 
 namespace gman {
 
@@ -68,6 +70,55 @@ inline Real selfShadowOffset(GMANPoint const& hitPoint, Real surfaceMagnitude) {
   const auto maxP = std::max({std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ())});
   const auto scaled = std::min(kSelfShadowOffsetCeiling * maxP, offsetDistance(std::max(maxP, surfaceMagnitude)));
   return std::max(kSelfShadowOffsetFloor, scaled);
+}
+
+// The least cosine between a viewing ray and a normal that lengthens a slide,
+// so a ray start moves at most 1 / kLeastSlideCosine offsets.
+inline constexpr auto kLeastSlideCosine = Real{0.125};
+
+// value + step as a Real, no nearer value than the exact sum: rounding never
+// gives back what the step gained.
+inline Real stepped(Real value, WideReal step) {
+  const auto exact = value + step;
+  const auto nearest = static_cast<Real>(exact);
+  if (step > 0 && nearest < exact) {
+    return std::nextafter(nearest, std::numeric_limits<Real>::infinity());
+  }
+  if (step < 0 && nearest > exact) {
+    return std::nextafter(nearest, -std::numeric_limits<Real>::infinity());
+  }
+  return nearest;
+}
+
+// A surface at P with geometric normal Ng and camera-space extent
+// surfaceMagnitude, seen from E along the unit direction I.
+struct SeenSurface {
+  GMANPoint const& P;
+  GMANPoint const& E;
+  GMANVector const& I;
+  GMANVector const& Ng;
+  Real surfaceMagnitude;
+};
+
+// Where a ray toward w starts when it leaves the surface from start, which is P
+// or a point lifted off it. A P on the edge where two surfaces meet rounds onto
+// or past the neighbour, and a ray from there never meets the neighbour. The
+// viewing ray crossed no other surface, so its side is clear: a w on that side
+// starts from start slid along the surface toward E until the origin that
+// offsetOrigin raises lies on the viewing ray. The viewing ray proves nothing of
+// the other side, so a w that crosses to it starts from start itself.
+inline GMANPoint rayStart(SeenSurface const& seen, GMANPoint const& start, GMANVector const& w) {
+  auto const& I = seen.I;
+  auto const& Ng = seen.Ng;
+  if (!(I.dot(Ng) * w.dot(Ng) < Real{0})) {
+    return start;
+  }
+  const auto along = WideReal{I[0]} * Ng[0] + WideReal{I[1]} * Ng[1] + WideReal{I[2]} * Ng[2];
+  const auto cosine = std::max(std::fabs(along), WideReal{kLeastSlideCosine});
+  const auto reach = WideReal{gman::magnitude(GMANVector(seen.E, seen.P))} / 2;
+  const auto distance = std::min(selfShadowOffset(seen.P, seen.surfaceMagnitude) / cosine, reach);
+  const auto slid = [&](std::size_t axis) { return stepped(start[axis], distance * (along * Ng[axis] - I[axis])); };
+  return GMANPoint(slid(0), slid(1), slid(2));
 }
 
 } // namespace gman

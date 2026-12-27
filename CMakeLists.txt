@@ -475,7 +475,8 @@ if(GMAN_BUILD_RAYTRACER OR BUILD_TESTING)
     renderers/raytracer/gmanraytracerenderer.cpp)
   target_link_libraries(gman_raytracer_objects PUBLIC gman gman_ray)
   target_include_directories(gman_raytracer_objects PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/renderers/raytracer")
+    "${CMAKE_CURRENT_SOURCE_DIR}/renderers/raytracer"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
   # OBJECT libraries do not get PIC automatically the way SHARED and MODULE
   # targets do; without it, linking these objects into gman_raytracer (a
   # MODULE) fails or silently succeeds only on some platforms.
@@ -499,7 +500,8 @@ if(GMAN_BUILD_PATHTRACER OR BUILD_TESTING)
     renderers/pathtracer/gmanpathtracerenderer.cpp)
   target_link_libraries(gman_pathtracer_objects PUBLIC gman gman_ray)
   target_include_directories(gman_pathtracer_objects PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/renderers/pathtracer")
+    "${CMAKE_CURRENT_SOURCE_DIR}/renderers/pathtracer"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
   set_target_properties(gman_pathtracer_objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON)
 endif()

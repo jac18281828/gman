@@ -88,26 +88,30 @@ public:
   GMANColor transmission(GMANLight const&, GMANPoint const& P, GMANVector const& towardLight, GMANVector const&,
                          gman::Real, gman::Real) const override {
     calls.push_back({false, P, towardLight});
-    return colour(1.0, 1.0, 1.0);
+    return answer;
   }
 
   GMANColor transmissionFromTerminator(GMANLight const&, GMANPoint const& P, GMANVector const& towardLight,
                                        GMANVector const&, gman::Real, gman::Real, GMANPrimitive const&) const override {
     calls.push_back({true, P, towardLight});
-    return colour(1.0, 1.0, 1.0);
+    return answer;
   }
 
+  GMANColor answer = colour(0.5, 0.25, 0.75);
   mutable std::vector<OccluderCall> calls;
 };
 
 class RecordingTracer : public gman::Tracer {
 public:
-  GMANColor trace(GMANPoint const&, GMANVector const&, GMANVector const&, gman::Real, GMANColor const&) const override {
+  GMANColor trace(GMANPoint const& P, GMANVector const&, GMANVector const&, gman::Real,
+                  GMANColor const&) const override {
     ++calls;
+    from = P;
     return colour(0.25, 0.5, 0.75);
   }
 
   mutable int calls = 0;
+  mutable GMANPoint from;
 };
 
 struct Seen {
@@ -121,6 +125,7 @@ struct Probe {
   int ciCalls = 0;
   int oiCalls = 0;
   int bsdfCalls = 0;
+  GMANColor transmitted;
   Seen ci;
   Seen oi;
   Seen bsdf;
@@ -135,7 +140,8 @@ public:
     ++probe->ciCalls;
     probe->ci = seenOf(se);
     if (se.occluder != nullptr) {
-      se.occluder->transmission(*rayLight, se.P, vec(0.0, 0.0, 1.0), se.Ng, real(1.0), se.surfaceMagnitude);
+      probe->transmitted =
+          se.occluder->transmission(*rayLight, se.P, vec(0.0, 0.0, 1.0), se.Ng, real(1.0), se.surfaceMagnitude);
     }
     se.trace(vec(0.0, 0.0, 1.0), gman::kWhite);
     return ciAnswer;
@@ -287,17 +293,33 @@ void checkBindings() {
   auto scene = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
   scene.point.shadowOrigin = std::nullopt;
   scene.fill();
-  check(scene.probe.ci.env.occluder == &scene.occluder, "computeCi has the caller's occluder");
+  check(sameColor(scene.probe.transmitted, scene.occluder.answer),
+        "computeCi's light is occluded as the caller's occluder says");
   check(scene.probe.ci.env.tracer == &scene.tracer, "computeCi has the caller's tracer");
   check(scene.probe.ci.env.indirect == &scene.indirect, "computeCi has the caller's indirect light");
-  check(scene.probe.oi.env.occluder == &scene.occluder && scene.probe.oi.env.tracer == &scene.tracer &&
+  check(scene.probe.oi.env.occluder != nullptr && scene.probe.oi.env.tracer == &scene.tracer &&
             scene.probe.oi.env.indirect == &scene.indirect,
-        "computeOi has the caller's occluder, tracer and indirect light");
+        "computeOi has an occluder and the caller's tracer and indirect light");
   check(scene.probe.bsdf.env.occluder == nullptr, "bsdf has no occluder");
   check(scene.probe.bsdf.env.tracer == nullptr, "bsdf has no tracer");
   check(scene.probe.bsdf.env.indirect == nullptr, "bsdf has no indirect light");
   check(scene.occluder.calls.size() == 1, "computeCi's ray reaches the caller's occluder once");
   check(scene.tracer.calls == 1, "computeCi's trace reaches the caller's tracer once");
+}
+
+// A point seen at 45 degrees, so that a ray toward the viewer's side starts
+// away from P.
+void checkRayStarts() {
+  auto scene = Scene(true, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
+  scene.point.shadowOrigin = std::nullopt;
+  scene.point.E = pt(1.0, 7.0, 8.0);
+  scene.point.I = gman::normalized(vec(0.0, -1.0, -1.0)).value_or(GMANVector());
+  scene.fill();
+  const auto expected = gman::shadowStart(scene.point, vec(0.0, 0.0, 1.0));
+  check(!samePoint(expected.origin, scene.point.P), "a shadow ray on the viewer's side starts away from P");
+  check(scene.occluder.calls.size() == 1 && samePoint(scene.occluder.calls.front().P, expected.origin),
+        "the caller's occluder receives shadowStart's origin without a shadow origin");
+  check(samePoint(scene.tracer.from, expected.origin), "a trace starts where a shadow ray of its direction does");
 }
 
 void checkShadowOriginOccluder() {
@@ -387,6 +409,7 @@ int main() {
   checkOneCallPerVirtual();
   checkKeptLights();
   checkBindings();
+  checkRayStarts();
   checkShadowOriginOccluder();
   checkEnvFields();
   checkAnswers();

@@ -3573,6 +3573,15 @@ add_test(NAME raypolygonwatertight COMMAND gman_raypolygonwatertight)
 set_tests_properties(raypolygonwatertight PROPERTIES
   LABELS unit)
 
+# No light leaks through the edge where two walls meet. See
+# tests/walledge_test.cpp.
+add_executable(gman_walledge walledge_test.cpp)
+target_link_libraries(gman_walledge PRIVATE gman gman_ray)
+
+add_test(NAME walledge COMMAND gman_walledge)
+set_tests_properties(walledge PROPERTIES
+  LABELS unit)
+
 # A polygon face's hit is the same at every scale of its scene. See
 # tests/raypolygonscale_test.cpp.
 add_executable(gman_raypolygonscale raypolygonscale_test.cpp)
@@ -4582,6 +4591,45 @@ if(GMAN_BUILD_PATHTRACER)
                                  gmanpathtracer
     WORKING_DIRECTORY "${GMAN_WATERTIGHTSHEET_PATHTRACER_WORKDIR}")
   set_tests_properties(watertightsheet_pathtracer PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+# A light behind the ceiling lights no pixel of the edge where a wall meets it:
+# the ray tracer's gather rays, and the path tracer's shadow rays and bounces.
+# See tests/walledgerender_test.cpp.
+add_executable(gman_walledgerender walledgerender_test.cpp)
+target_link_libraries(gman_walledgerender PRIVATE gman TIFF::TIFF)
+add_dependencies(gman_walledgerender gman_matte gman_translucent)
+
+if(GMAN_BUILD_RAYTRACER)
+  add_dependencies(gman_walledgerender gman_raytracer)
+
+  set(GMAN_WALLEDGE_SHEET_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/walledge-sheet-run")
+  file(MAKE_DIRECTORY "${GMAN_WALLEDGE_SHEET_WORKDIR}")
+
+  add_test(NAME walledge_sheet
+    COMMAND gman_walledgerender $<TARGET_FILE:gman_cli>
+                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                walledge_sheet gmanraytracer
+    WORKING_DIRECTORY "${GMAN_WALLEDGE_SHEET_WORKDIR}")
+  set_tests_properties(walledge_sheet PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_walledgerender gman_pathtracer)
+
+  set(GMAN_WALLEDGE_LAMP_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/walledge-lamp-run")
+  file(MAKE_DIRECTORY "${GMAN_WALLEDGE_LAMP_WORKDIR}")
+
+  add_test(NAME walledge_lamp
+    COMMAND gman_walledgerender $<TARGET_FILE:gman_cli>
+                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                walledge_lamp gmanpathtracer
+    WORKING_DIRECTORY "${GMAN_WALLEDGE_LAMP_WORKDIR}")
+  set_tests_properties(walledge_lamp PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
