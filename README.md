@@ -117,8 +117,9 @@ The materials scene grew into its own example,
 
 [![gman's path-traced still life: a gold-leaf ball, a glass ball, a potted cactus, a mirror ball and a blue torus on a marble floor](https://raw.githubusercontent.com/jac18281828/still-life-material/main/images/still-life.png)](https://github.com/jac18281828/still-life-material)
 
-The picture is that repository's own, from its `make shot=hq`. `still-life-material` also
-demonstrates a custom shader for the gold leaf.
+This rendering demonstrates a custom shader for gold leaf, reflection in the mirror ball, refraction
+that turns the cactus upside down in the glass ball and a cactus skin made from a 16-bit texture and
+a normal map.
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 log one line per whole percent finished, with the time elapsed and an estimate of the time left.
