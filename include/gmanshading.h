@@ -270,10 +270,10 @@ GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& p
 GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's opacity where shade would shade point: fills a
-// GMANSurfaceEnv from appearance and point exactly as bsdf does, lights
-// included or left out alike, and returns appearance.shader->computeOi(env).
-// A null shader answers point.Os, else appearance.Os, the opacity the default
-// surface, matte, answers.
+// GMANSurfaceEnv from appearance and point exactly as gman::bsdf does, lights
+// included, and returns appearance.shader->computeOi(env). A null shader
+// answers point.Os, else appearance.Os, the opacity the default surface,
+// matte, answers.
 GMAN_EXPORT GMANColor opacity(Appearance const& appearance, SurfacePoint const& point,
                               GMANMatrix4 const& cameraToWorld);
 

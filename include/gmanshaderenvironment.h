@@ -226,7 +226,8 @@ struct GMAN_EXPORT GMANSurfaceEnv : GMANShaderEnv {
   // pointers refer into the storage of gmanLightSourceMgr() and are never
   // freed through this member. gman::shade and gman::albedo fill them all,
   // gman::shadeWithBSDF those without a direction, and gman::bsdf and
-  // gman::opacity none for a shader whose definesBSDF() is true.
+  // gman::opacity none for a shader whose definesBSDF() is true and all of
+  // them for any other.
   std::vector<const GMANLight*> lights;
 
   // The renderer's occluder (gmanocclude.h), which reports whether light
