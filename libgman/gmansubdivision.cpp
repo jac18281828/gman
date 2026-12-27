@@ -48,6 +48,9 @@ constexpr std::size_t kMinimumNormalFaces = 3;
 constexpr std::size_t kPointWidth = 3;
 constexpr auto kSharpnessFall = Real{1};
 constexpr auto kInfiniteSharpness = Real{10};
+// An edge or a vertex is sharp on a level above kSharpNow and stays sharp on the next above kSharpNextLevel.
+constexpr auto kSharpNow = Real{0};
+constexpr auto kSharpNextLevel = kSharpnessFall;
 // A crease vertex is (w V + X + Y) / (w + 2). The limit takes w = 4 with the far ends of the sharp edges as X and Y.
 // A step takes w = 2 with their midpoints, which is (6V + E + E') / 8 in the far ends E and E'.
 constexpr auto kCreaseStepWeight = Real{2};
@@ -57,13 +60,6 @@ constexpr auto kLimitEdgeWeight = Real{4};
 struct HalfEdge {
   std::pair<int, int> ends; // the lower vertex first
   std::size_t corner = 0;
-};
-
-// A face of a side, relative to the vertex: the far ends of its two edges and the corner opposite.
-struct Spoke {
-  GMANVector edge;
-  GMANVector diagonal;
-  GMANVector back;
 };
 
 bool isIndex(int i, std::size_t count) { return i >= 0 && std::cmp_less(i, count); }
@@ -119,7 +115,7 @@ Real tangentWeight(Real turn) {
 
 // A limit tangent of a ring of n faces: the sum over i of A c_i E_i + (c_i + c_(i+1)) D_i, with c_i = cos(2 pi i / n).
 // A phase of -1 turns the weights one step round the ring and gives the second tangent.
-GMANVector ringTangent(std::span<Spoke const> spokes, Real phase) {
+GMANVector ringTangent(std::span<SubdivisionSpoke const> spokes, Real phase) {
   auto const step = 2 * std::numbers::pi_v<Real> / static_cast<Real>(spokes.size());
   auto const edgeWeight = tangentWeight(step);
   auto sum = GMANVector();
@@ -132,7 +128,7 @@ GMANVector ringTangent(std::span<Spoke const> spokes, Real phase) {
   return sum;
 }
 
-std::optional<GMANVector> smoothNormal(std::span<Spoke const> spokes) {
+std::optional<GMANVector> smoothNormal(std::span<SubdivisionSpoke const> spokes) {
   if (spokes.size() < kMinimumNormalFaces) {
     return std::nullopt;
   }
@@ -141,7 +137,7 @@ std::optional<GMANVector> smoothNormal(std::span<Spoke const> spokes) {
 
 // The tangent into a side of k >= 2 faces between two sharp edges, with t = pi / k and R = (1 + cos t) / sin t:
 // B (E_0 + E_k) + A sum sin(i t) E_i + sum (sin(i t) + sin((i + 1) t)) D_i, B = (sin t (A + 4) - 2R (A + 2)) / A.
-GMANVector creaseTangent(std::span<Spoke const> spokes) {
+GMANVector creaseTangent(std::span<SubdivisionSpoke const> spokes) {
   auto const step = std::numbers::pi_v<Real> / static_cast<Real>(spokes.size());
   auto const edgeWeight = tangentWeight(step);
   auto const ratio = (1 + std::cos(step)) / std::sin(step);
@@ -156,17 +152,17 @@ GMANVector creaseTangent(std::span<Spoke const> spokes) {
   return sum;
 }
 
-std::optional<GMANVector> creaseNormal(std::span<Spoke const> spokes) {
+std::optional<GMANVector> creaseNormal(std::span<SubdivisionSpoke const> spokes) {
   auto const along = spokes.front().edge - spokes.back().back;
   return normalized(along.cross(creaseTangent(spokes)));
 }
 
 // The face's own normal, from its diagonals, which cross even where the two edges run in a straight line.
-std::optional<GMANVector> oneFaceNormal(Spoke const& spoke) {
+std::optional<GMANVector> oneFaceNormal(SubdivisionSpoke const& spoke) {
   return normalized((spoke.edge - spoke.back).cross(spoke.diagonal));
 }
 
-std::optional<GMANVector> cornerNormal(std::span<Spoke const> spokes) {
+std::optional<GMANVector> cornerNormal(std::span<SubdivisionSpoke const> spokes) {
   auto sum = GMANVector();
   for (auto const& spoke : spokes) {
     sum = sum + spoke.edge.cross(spoke.back);
@@ -187,6 +183,7 @@ std::optional<SubdivisionLevel> SubdivisionLevel::of(std::size_t vertexCount, st
   level.sharpen(tags);
   level.hideFaces(tags);
   level.gatherSides();
+  level.chooseRules();
   return level;
 }
 
@@ -227,7 +224,6 @@ bool SubdivisionLevel::tagsInRange(SubdivisionTags const& tags) const {
          std::ranges::all_of(tags.holes, [this](int f) { return isIndex(f, faceCount()); });
 }
 
-// Until the edges are numbered, a corner's edge names the first corner on it.
 void SubdivisionLevel::joinEdges() {
   auto halves = std::vector<HalfEdge>();
   halves.reserve(corners.size());
@@ -235,19 +231,20 @@ void SubdivisionLevel::joinEdges() {
     halves.push_back({std::minmax(faceVertices[c], faceVertices[corners[c].next]), c});
   }
   std::ranges::sort(halves, {}, [](HalfEdge const& half) { return std::tie(half.ends, half.corner); });
+  auto firstCorners = std::vector<std::size_t>(corners.size()); // the first corner on each corner's edge
   auto count = std::size_t{0};
   for (auto first = halves.begin(); first != halves.end(); ++count) {
     auto const ends = first->ends;
     auto const last = std::ranges::find_if(first, halves.end(), [ends](auto const& half) { return half.ends != ends; });
     for (auto const& half : std::span(first, last)) {
-      corners[half.corner].edge = first->corner;
+      firstCorners[half.corner] = first->corner;
     }
     if (last - first == 2) {
       join(first->corner, first[1].corner);
     }
     first = last;
   }
-  numberEdges(count);
+  numberEdges(firstCorners, count);
 }
 
 void SubdivisionLevel::join(std::size_t one, std::size_t other) {
@@ -257,10 +254,10 @@ void SubdivisionLevel::join(std::size_t one, std::size_t other) {
   }
 }
 
-void SubdivisionLevel::numberEdges(std::size_t count) {
+void SubdivisionLevel::numberEdges(std::span<std::size_t const> firstCorners, std::size_t count) {
   edges.reserve(count);
   for (auto c = std::size_t{0}; c < corners.size(); ++c) {
-    auto const first = corners[c].edge;
+    auto const first = firstCorners[c];
     if (first == c) {
       corners[c].edge = edges.size();
       edges.push_back({.corner = c, .sharpness = corners[c].twin ? Real{0} : kInfiniteSharpness});
@@ -315,14 +312,14 @@ void SubdivisionLevel::hideFaces(SubdivisionTags const& tags) {
   }
 }
 
-// Child face c runs from corner c of the parent, so its first and last edges are halves of the two edges there.
+// Child face c runs from corner c of the parent and its first edge takes the sharpness of the half edge there. The
+// twin's child does the same for the other half of a joined edge. An edge that joins no faces is infinite already.
 void SubdivisionLevel::inherit(SubdivisionLevel const& parent) {
   drawn.reserve(faceCount());
   for (auto c = std::size_t{0}; c < parent.corners.size(); ++c) {
     auto const& corner = parent.corners[c];
     auto const first = kQuadCorners * c;
     edges[corners[first].edge].sharpness = fallen(parent.edges[corner.edge].sharpness);
-    edges[corners[first + kQuadCorners - 1].edge].sharpness = fallen(parent.edges[parent.backEdge(c)].sharpness);
     drawn.push_back(parent.drawn[corner.face]);
   }
   for (auto v = std::size_t{0}; v < parent.vertexCount(); ++v) {
@@ -350,19 +347,25 @@ void SubdivisionLevel::gatherSides() {
     if (met[c]) {
       continue;
     }
+    // Fills vertexSides up to this vertex, so it and each unused vertex before it start at the next side. A vertex
+    // already entered keeps its first side.
     vertexSides.resize(vertexOf(c) + 1, sideCount());
     auto const first = ringCorners.size();
-    appendSide(sideStart(c), Real{0}, ringCorners);
+    appendSide(sideStart(c), kSharpNow, ringCorners);
     for (auto const corner : std::span(ringCorners).subspan(first)) {
       met[corner] = true;
       cornerSides[corner] = sideCount();
     }
     sideStarts.push_back(ringCorners.size());
   }
+  // The end of the last vertex's sides and an empty range for each unused vertex after it.
   vertexSides.resize(vertexCount() + 1, sideCount());
+}
+
+void SubdivisionLevel::chooseRules() {
   for (auto v = std::size_t{0}; v < vertexCount(); ++v) {
     if (!cornersAt(v).empty()) {
-      vertices[v].rule = ruleAt(v, Real{0});
+      vertices[v].rule = ruleAt(v, kSharpNow);
     }
   }
 }
@@ -370,7 +373,7 @@ void SubdivisionLevel::gatherSides() {
 // The first corner in ring order of the side that holds corner: back across smooth edges as far as they go.
 std::size_t SubdivisionLevel::sideStart(std::size_t corner) const {
   auto start = corner;
-  while (!isSharp(corners[start].edge, Real{0})) {
+  while (!isSharp(corners[start].edge, kSharpNow)) {
     start = corners[*corners[start].twin].next;
     if (start == corner) {
       break;
@@ -460,12 +463,12 @@ SubdivisionLevel::Rule SubdivisionLevel::ruleAt(std::size_t v, Real floor) const
 std::optional<Real> SubdivisionLevel::fallingSharpness(std::size_t v) const {
   auto falling = std::vector<Real>();
   auto const take = [&falling](Real sharpness) {
-    if (sharpness > 0 && sharpness <= kSharpnessFall) {
+    if (sharpness > kSharpNow && sharpness <= kSharpNextLevel) {
       falling.push_back(sharpness);
     }
   };
   take(vertices[v].sharpness);
-  for (auto const e : sharpEdges(v, Real{0})) {
+  for (auto const e : sharpEdges(v, kSharpNow)) {
     take(edges[e].sharpness);
   }
   if (falling.empty()) {
@@ -535,6 +538,7 @@ std::optional<SubdivisionLevel> SubdivisionLevel::refined() const {
   next.joinEdges();
   next.inherit(*this);
   next.gatherSides();
+  next.chooseRules();
   return next;
 }
 
@@ -574,7 +578,7 @@ void SubdivisionLevel::moveVertex(std::size_t v, std::span<Real> point, std::spa
     return;
   }
   auto later = std::vector<Real>(point.begin(), point.end());
-  applyRule(later, v, ruleAt(v, kSharpnessFall), next);
+  applyRule(later, v, ruleAt(v, kSharpNextLevel), next);
   applyRule(point, v, vertices[v].rule, next);
   scale(point, *weight);
   addScaled(point, later, 1 - *weight);
@@ -681,28 +685,36 @@ std::vector<std::optional<GMANVector>> SubdivisionLevel::limitNormals(std::span<
   auto const source = maskValues(points, kPointWidth);
   auto normals = std::vector<std::optional<GMANVector>>();
   normals.reserve(sideCount());
-  auto spokes = std::vector<Spoke>();
+  auto spokes = std::vector<SubdivisionSpoke>();
   for (auto side = std::size_t{0}; side < sideCount(); ++side) {
-    auto const v = sideVertex(side);
-    auto const centre = pointAt(source, v);
+    auto const centre = pointAt(source, sideVertex(side));
     spokes.clear();
     for (auto const corner : sideCorners(side)) {
       auto const at = neighbours(corner);
       spokes.push_back({pointAt(source, at.edge) - centre, pointAt(source, at.diagonal) - centre,
                         pointAt(source, at.back) - centre});
     }
-    auto const kind = vertices[v].rule.kind;
-    if (kind == Rule::Kind::Smooth) {
-      normals.push_back(smoothNormal(spokes));
-    } else if (spokes.size() == 1) {
-      normals.push_back(oneFaceNormal(spokes.front()));
-    } else if (kind == Rule::Kind::Crease) {
-      normals.push_back(creaseNormal(spokes));
-    } else {
-      normals.push_back(isTwoFaceRing(side) ? std::nullopt : cornerNormal(spokes));
-    }
+    normals.push_back(sideNormal(side, spokes));
   }
   return normals;
+}
+
+std::optional<GMANVector> SubdivisionLevel::sideNormal(std::size_t side,
+                                                       std::span<SubdivisionSpoke const> spokes) const {
+  auto const kind = vertices[sideVertex(side)].rule.kind;
+  if (kind == Rule::Kind::Smooth) {
+    return smoothNormal(spokes);
+  }
+  if (spokes.size() == 1) {
+    return oneFaceNormal(spokes.front());
+  }
+  if (kind == Rule::Kind::Crease) {
+    return creaseNormal(spokes);
+  }
+  if (isTwoFaceRing(side)) {
+    return std::nullopt;
+  }
+  return cornerNormal(spokes);
 }
 
 // The two products of a ring of two faces cancel. Their sum is zero by this test, where fused multiply-adds would leave

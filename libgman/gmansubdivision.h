@@ -51,6 +51,13 @@ struct SubdivisionTags {
   bool interpolateBoundary = false; // draws the faces that touch a boundary edge
 };
 
+// A face of a side, relative to the side's vertex: the far ends of its two edges and the corner opposite.
+struct SubdivisionSpoke {
+  GMANVector edge;
+  GMANVector diagonal;
+  GMANVector back;
+};
+
 /// The topology of one level of a Catmull-Clark cage with its creases, corners, holes and boundaries.
 ///
 /// Two faces join across an edge when they wind opposite ways along it. Every other edge is an infinite crease: a
@@ -153,7 +160,7 @@ private:
   // infinite crease.
   void joinEdges();
   void join(std::size_t one, std::size_t other);
-  void numberEdges(std::size_t count);
+  void numberEdges(std::span<std::size_t const> firstCorners, std::size_t count);
 
   void sharpen(SubdivisionTags const& tags);
   void sharpenEdges(std::vector<SubdivisionTags::SharpEdge> creases);
@@ -162,6 +169,7 @@ private:
   void harden();
 
   void gatherSides();
+  void chooseRules();
   std::size_t sideStart(std::size_t corner) const;
   void appendSide(std::size_t start, Real floor, std::vector<std::size_t>& run) const;
   std::span<std::size_t const> sideCorners(std::size_t side) const;
@@ -200,6 +208,7 @@ private:
   std::vector<Real> maskValues(std::span<Real const> values, std::size_t width) const;
   Neighbours neighbours(std::size_t corner) const;
   std::size_t farRow(std::size_t edge, std::size_t v) const;
+  std::optional<GMANVector> sideNormal(std::size_t side, std::span<SubdivisionSpoke const> spokes) const;
   bool isTwoFaceRing(std::size_t side) const;
 
   std::vector<std::size_t> faceStarts{0}; // face i holds corners faceStarts[i] to faceStarts[i + 1]
