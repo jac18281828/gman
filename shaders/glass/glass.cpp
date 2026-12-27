@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 
 #include "gman/export.h"
@@ -28,7 +29,6 @@
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanloadable.h"
-#include "gmanmath.h"
 #include "gmanparameterlist.h"
 #include "gmanreal.h"
 #include "gmanshader.h"
@@ -128,14 +128,14 @@ gman::Real sanitizedEta(gman::Real eta) {
   if (!(std::isfinite(eta) && eta > 0.0f)) {
     return kDefaultEta;
   }
-  return GMANClamp(eta, kMinEta, kMaxEta);
+  return std::clamp(eta, kMinEta, kMaxEta);
 }
 
 gman::Real sanitizedScale(gman::Real scale) {
   if (std::isnan(scale)) {
     return gman::Real{0};
   }
-  return GMANClamp(scale, gman::Real{0}, gman::Real{1});
+  return std::clamp(scale, gman::Real{0}, gman::Real{1});
 }
 
 // The unit shading normal, turned against the incident ray.

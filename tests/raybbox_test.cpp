@@ -42,12 +42,14 @@
  * faces') and an unbounded primitive's (0).
  */
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "gmanmath.h"
 #include "gmanowned.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -100,7 +102,7 @@ GMANMatrix4 unrotatedPlacement() {
 
 // A per-axis tolerance scaled to the coordinate's own magnitude, rather than
 // a fixed absolute one: sampled points go through the transform in float.
-RtFloat tolerance(RtFloat coord) { return kRelTolerance * GMANMax((RtFloat)1.0, (RtFloat)std::fabs(coord)); }
+RtFloat tolerance(RtFloat coord) { return kRelTolerance * std::max((RtFloat)1.0, (RtFloat)std::fabs(coord)); }
 
 // Samples a primitive's own object-space getLocation across an (n+1)x(n+1)
 // (u, v) grid, transforms every sample through matrix, and asserts
@@ -134,10 +136,10 @@ void checkContainmentAndTightness(char const* name, Primitive& primitive, GMANMa
         sampledMax = p;
         first = false;
       } else {
-        sampledMin = GMANPoint(GMANMin(sampledMin.getX(), p.getX()), GMANMin(sampledMin.getY(), p.getY()),
-                               GMANMin(sampledMin.getZ(), p.getZ()));
-        sampledMax = GMANPoint(GMANMax(sampledMax.getX(), p.getX()), GMANMax(sampledMax.getY(), p.getY()),
-                               GMANMax(sampledMax.getZ(), p.getZ()));
+        sampledMin = GMANPoint(std::min(sampledMin.getX(), p.getX()), std::min(sampledMin.getY(), p.getY()),
+                               std::min(sampledMin.getZ(), p.getZ()));
+        sampledMax = GMANPoint(std::max(sampledMax.getX(), p.getX()), std::max(sampledMax.getY(), p.getY()),
+                               std::max(sampledMax.getZ(), p.getZ()));
       }
     }
   }

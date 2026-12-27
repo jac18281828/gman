@@ -25,6 +25,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -69,7 +70,7 @@ int toRtInt(gman::Real value) {
   if (std::isnan(value)) {
     return 0;
   }
-  return static_cast<int>(GMANClamp<gman::Real>(value, kSmallest, kLargest));
+  return static_cast<int>(std::clamp<gman::Real>(value, kSmallest, kLargest));
 }
 
 // The raster side that a frame aspect ratio sets, to the nearest pixel: at least one, so an extreme ratio still has an
@@ -80,7 +81,7 @@ gman::Real storedSampleCount(gman::Real requested) {
   if (std::isnan(requested)) {
     return 1.0;
   }
-  return GMANClamp<gman::Real>(GMANRound(requested), 1.0, gman::kMaxPixelSamples);
+  return std::clamp<gman::Real>(GMANRound(requested), 1.0, gman::kMaxPixelSamples);
 }
 
 } // namespace
@@ -228,10 +229,10 @@ const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
 }
 
 void GMANOptions::setCropWindow(gman::Real xmin, gman::Real xmax, gman::Real ymin, gman::Real ymax) {
-  cropWindow.xmin = GMANClamp<gman::Real>(xmin, 0.0, 1.0);
-  cropWindow.xmax = GMANClamp<gman::Real>(xmax, 0.0, 1.0);
-  cropWindow.ymin = GMANClamp<gman::Real>(ymin, 0.0, 1.0);
-  cropWindow.ymax = GMANClamp<gman::Real>(ymax, 0.0, 1.0);
+  cropWindow.xmin = std::clamp<gman::Real>(xmin, 0.0, 1.0);
+  cropWindow.xmax = std::clamp<gman::Real>(xmax, 0.0, 1.0);
+  cropWindow.ymin = std::clamp<gman::Real>(ymin, 0.0, 1.0);
+  cropWindow.ymax = std::clamp<gman::Real>(ymax, 0.0, 1.0);
 }
 
 void GMANOptions::setProjection(std::string n, GMANParameterList& p) {

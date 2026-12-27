@@ -24,6 +24,7 @@
  * reconstruction, weight validity, seams and absent primitives.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -144,7 +145,7 @@ void checkEdgeLengths(GMANRadiosityMesh const& mesh, RtFloat maxEdgeLength, std:
       const auto d = pointDistance(a, b);
       if (d > limit) {
         ok = false;
-        worst = GMANMax(worst, d);
+        worst = std::max(worst, d);
       }
     }
   }
@@ -547,8 +548,8 @@ void checkQuadricLookup(char const* name, RayPrimitive& primitive, GMANRadiosity
     const auto hit = castAt(primitive, objectToCamera, scale, sample.u, sample.v);
 
     if (sample.checkAgreement) {
-      maxUError = GMANMax(maxUError, (RtFloat)std::fabs(hit.u - (RtFloat)sample.u));
-      maxVError = GMANMax(maxVError, (RtFloat)std::fabs(hit.v - (RtFloat)sample.v));
+      maxUError = std::max(maxUError, (RtFloat)std::fabs(hit.u - (RtFloat)sample.u));
+      maxVError = std::max(maxVError, (RtFloat)std::fabs(hit.v - (RtFloat)sample.v));
     }
 
     auto location = GMANRadiosityLocation();
@@ -574,7 +575,7 @@ void checkQuadricLookup(char const* name, RayPrimitive& primitive, GMANRadiosity
       auto const& corner = mesh.getNode(location.corners[k]).position;
       blended = blended + corner * location.weights[k];
     }
-    maxPositionError = GMANMax(maxPositionError, pointDistance(blended, hit.point));
+    maxPositionError = std::max(maxPositionError, pointDistance(blended, hit.point));
   }
 
   std::printf("agreement: %s maxDu=%.6g maxDv=%.6g\n", name, maxUError, maxVError);
@@ -701,7 +702,7 @@ void testParaboloidNodesLieOnTheSurface() {
     auto const& position = mesh.getNode(i).position;
     const auto residual = std::fabs(position.getX() * position.getX() + position.getY() * position.getY() -
                                     rmax * rmax / zmax * position.getZ());
-    worstResidual = GMANMax(worstResidual, residual);
+    worstResidual = std::max(worstResidual, residual);
   }
   std::printf("paraboloid nodes: count=%zu worstResidual=%.6g\n", mesh.getNodeCount(), worstResidual);
   check(mesh.getNodeCount() > 0, "paraboloid: the mesh has nodes");
@@ -785,7 +786,7 @@ void testPolygonLookup() {
       auto const& corner = mesh.getNode(location.corners[k]).position;
       blended = blended + corner * location.weights[k];
     }
-    maxPositionError = GMANMax(maxPositionError, pointDistance(blended, hitPoint));
+    maxPositionError = std::max(maxPositionError, pointDistance(blended, hitPoint));
   }
 
   check(allElementsFound, "polygon: every interior hit locates an element");
@@ -851,7 +852,7 @@ void testPolygonEdgesAndVertices() {
       auto const& corner = mesh.getNode(location.corners[k]).position;
       blended = blended + corner * location.weights[k];
     }
-    maxPositionError = GMANMax(maxPositionError, pointDistance(blended, point));
+    maxPositionError = std::max(maxPositionError, pointDistance(blended, point));
   }
 
   check(allFound, "polygon: every vertex and edge-midpoint hit locates an element");

@@ -23,12 +23,12 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <vector>
 
-#include "gmanmath.h"
 #include "gmanpoint.h"
 
 // Point coincidence and grouping: a sweep-friendly projection, a point's
@@ -50,7 +50,7 @@ inline double nodeGroupSweepProjection(GMANPoint const& p) {
 }
 
 inline double maxAbsCoordinate(GMANPoint const& p) {
-  return GMANMax(std::fabs((double)p.getX()), std::fabs((double)p.getY()), std::fabs((double)p.getZ()));
+  return std::max({std::fabs((double)p.getX()), std::fabs((double)p.getY()), std::fabs((double)p.getZ())});
 }
 
 // The root of index's union-find set, compressing the path walked.

@@ -22,6 +22,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -35,7 +36,6 @@
 
 #include "gmanbasis.h"
 #include "gmanerror.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
@@ -61,7 +61,7 @@ double clampedSine(gman::Real z, gman::Real radius) {
   if (radius == 0.0) {
     return -1.0;
   }
-  return GMANClamp<double>(z / radius, -1.0, 1.0);
+  return std::clamp<double>(z / radius, -1.0, 1.0);
 }
 
 int total(std::vector<int> const& counts) { return std::accumulate(counts.begin(), counts.end(), int{0}); }
@@ -308,13 +308,13 @@ gman::Owned<GMANPrimitive> GMANDisk::clone() const { return gman::make<GMANDisk>
 gman::ParametricEdges GMANDisk::edges() const { return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = true}; }
 
 gman::Real GMANDisk::area() const {
-  const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
+  const auto clampedThetaMax = std::min(std::max((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   return (gman::Real)(0.5 * (double)radius * (double)radius * thetaMaxRadians);
 }
 
 GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const {
-  const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
+  const auto clampedThetaMax = std::min(std::max((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   const auto r = (double)radius * sqrt(u1);
   const auto theta = u2 * thetaMaxRadians;
@@ -865,17 +865,17 @@ gman::ParametricEdges GMANSphere::edges() const {
 }
 
 gman::Real GMANSphere::area() const {
-  const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
+  const auto clampedThetaMax = std::min(std::max((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   return (gman::Real)((double)radius * ((double)zmax - (double)zmin) * thetaMaxRadians);
 }
 
 GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) const {
-  const auto clampedThetaMax = GMANMin(GMANMax((double)thetamax, 0.0), 360.0);
+  const auto clampedThetaMax = std::min(std::max((double)thetamax, 0.0), 360.0);
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   const auto z = (double)zmin + u1 * ((double)zmax - (double)zmin);
   const auto theta = u2 * thetaMaxRadians;
-  const auto r = sqrt(GMANMax(0.0, (double)radius * (double)radius - z * z));
+  const auto r = sqrt(std::max(0.0, (double)radius * (double)radius - z * z));
 
   const auto point = GMANPoint((gman::Real)(r * cos(theta)), (gman::Real)(r * sin(theta)), (gman::Real)z);
   normal = GMANVector(point.getX(), point.getY(), point.getZ());

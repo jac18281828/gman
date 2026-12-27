@@ -35,6 +35,7 @@
  * expectation, the way raybbox_test.cpp's own literal expected pads do.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -112,7 +113,7 @@ void checkSmallReceiver() {
 
   auto receiver = sphereAt(maxP, 0.0f);
   const auto M = receiver->getBBox().getMax().getZ();
-  const auto magnitude = GMANMax(maxP, M);
+  const auto magnitude = std::max(maxP, M);
 
   // Window: 4*c*u*max(max|P|,M) <= g <= 0.5*kCeiling*max|P|.
   const auto windowLow = 4.0f * kDerivedC * kUnitRoundoff * magnitude;
@@ -123,7 +124,7 @@ void checkSmallReceiver() {
   const auto oldOffset = kCeiling * maxP;
   check(g < oldOffset, "small receiver setup: g is a gap the unkeyed old offset would have carried past");
 
-  const auto newOffset = GMANMin(kCeiling * maxP, kScale * magnitude);
+  const auto newOffset = std::min(kCeiling * maxP, kScale * magnitude);
   std::printf("small receiver: max|P|=%.6g M=%.6g g=%.6g old-offset=%.6g new-offset=%.6g Ng.L=%.6g\n", (double)maxP,
               (double)M, (double)g, (double)oldOffset, (double)newOffset, (double)Ng.dot(towardLight));
 
@@ -181,12 +182,12 @@ void checkLargeReceiver() {
 
   auto receiver = sphereAt(radius, centreZ);
   const auto M = receiver->getBBox().getMax().getZ(); // ~ centreZ + radius, ~2005
-  const auto magnitude = GMANMax(maxP, M);
+  const auto magnitude = std::max(maxP, M);
 
   const auto g = 4.0f * kCeiling * maxP;
   const auto oldOffset = kCeiling * maxP;
   const auto uncappedOffset = kScale * magnitude;
-  const auto newOffset = GMANMin(oldOffset, uncappedOffset);
+  const auto newOffset = std::min(oldOffset, uncappedOffset);
   check(uncappedOffset > g, "large receiver setup: without the ceiling, kScale*M would exceed g");
   check(newOffset < g, "large receiver setup: the ceiling keeps the offset under g");
 

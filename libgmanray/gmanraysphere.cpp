@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -102,7 +103,7 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
   // Every surface point satisfies x^2+y^2+z^2 <= radius^2 + max(zmin^2,
   // zmax^2), gmanraybbox.h's revolutionBBox's own r, z0, z1 bound
   // (radius, zmin, zmax here).
-  const auto boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
+  const auto boundingRadius = std::sqrt((double)radius * radius + std::max((double)zmin * zmin, (double)zmax * zmax));
 
   auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))
@@ -123,8 +124,8 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   double const roots[2] = {t0, t1};
-  const auto phimin = (gman::Real)asin(GMANClamp<double>(zmin / radius, -1.0, 1.0));
-  const auto phimax = (gman::Real)asin(GMANClamp<double>(zmax / radius, -1.0, 1.0));
+  const auto phimin = (gman::Real)asin(std::clamp<double>(zmin / radius, -1.0, 1.0));
+  const auto phimax = (gman::Real)asin(std::clamp<double>(zmax / radius, -1.0, 1.0));
   const auto thetamaxRad = GMANRadians(thetamax);
 
   // Test the near root first and fall through to the far one rather than
@@ -146,7 +147,7 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(theta <= thetamaxRad))
       continue;
 
-    const auto phi = (gman::Real)asin(GMANClamp<double>(root.pz / radius, -1.0, 1.0));
+    const auto phi = (gman::Real)asin(std::clamp<double>(root.pz / radius, -1.0, 1.0));
 
     // The sphere is centred at the object-space origin, so the outward
     // normal is the point itself, normalized: valid for either sign of

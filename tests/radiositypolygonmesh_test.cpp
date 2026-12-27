@@ -25,6 +25,7 @@
  * locate() against hits a GMANRayBVH reports on a mesh face.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <optional>
@@ -453,7 +454,7 @@ void testMeshLookupThroughBVH() {
           blended = blended + corner * location.weights[k];
         }
         const auto error = pointDistance(blended, hit.point);
-        maxPositionError = GMANMax(maxPositionError, error);
+        maxPositionError = std::max(maxPositionError, error);
         if (error >= kRoundTripTolerance) {
           everyRoundTripOk = false;
         }

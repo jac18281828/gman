@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <string>
@@ -32,7 +33,6 @@
 #include "gmanemitter.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanpoint.h"
@@ -86,7 +86,7 @@ gman::Real defaultElementSize(GMANWorld const& world) {
   const auto dx = boxMax.getX() - boxMin.getX();
   const auto dy = boxMax.getY() - boxMin.getY();
   const auto dz = boxMax.getZ() - boxMin.getZ();
-  const auto largest = GMANMax(dx, dy, dz);
+  const auto largest = std::max({dx, dy, dz});
   return largest / (gman::Real)kDefaultElementDivisions;
 }
 

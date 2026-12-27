@@ -33,7 +33,6 @@
 #include "gmanerror.h"
 #include "gmanfinitecolor.h"
 #include "gmanframebuffer.h"
-#include "gmanmath.h"
 #include "gmanparallel.h"
 #include "gmanreal.h"
 #include "gmansamplebuffer.h"
@@ -60,7 +59,7 @@ constexpr std::size_t kMaxSamples = std::size_t(1) << 28;
 constexpr gman::Real kIndexLimit = 0x1p30f;
 
 int indexBound(gman::Real position) {
-  return static_cast<int>(GMANClamp<gman::Real>(position, -kIndexLimit, kIndexLimit));
+  return static_cast<int>(std::clamp<gman::Real>(position, -kIndexLimit, kIndexLimit));
 }
 
 GMANColor asColour(GMANAlpha const& alpha) { return GMANColor(alpha.getRed(), alpha.getGreen(), alpha.getBlue()); }
@@ -176,7 +175,7 @@ std::unordered_map<int, GMANSampleBuffer::Composited> GMANSampleBuffer::composit
 void GMANSampleBuffer::foldFragmentDepths(std::unordered_map<int, Composited> const& composited) {
   for (auto const& [idx, sample] : composited) {
     auto& depth = resolvedDepth[pixelIndex((idx % sampleWidth) / xsamples, (idx / sampleWidth) / ysamples)];
-    depth = GMANMin(depth, sample.nearest);
+    depth = std::min(depth, sample.nearest);
   }
 }
 
@@ -199,14 +198,14 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
       // exists past the frame edge, so the weighted sum below
       // renormalizes over whatever support survives there rather than
       // assuming a full box every filter width implies.
-      auto gxMin = indexBound(floor((cx - xhalf) * xsamples));
-      auto gxMax = indexBound(ceil((cx + xhalf) * xsamples)) - 1;
-      auto gyMin = indexBound(floor((cy - yhalf) * ysamples));
-      auto gyMax = indexBound(ceil((cy + yhalf) * ysamples)) - 1;
-      gxMin = GMANMax(gxMin, 0);
-      gxMax = GMANMin(gxMax, sampleWidth - 1);
-      gyMin = GMANMax(gyMin, 0);
-      gyMax = GMANMin(gyMax, sampleHeight - 1);
+      auto gxMin = indexBound(std::floor((cx - xhalf) * xsamples));
+      auto gxMax = indexBound(std::ceil((cx + xhalf) * xsamples)) - 1;
+      auto gyMin = indexBound(std::floor((cy - yhalf) * ysamples));
+      auto gyMax = indexBound(std::ceil((cy + yhalf) * ysamples)) - 1;
+      gxMin = std::max(gxMin, 0);
+      gxMax = std::min(gxMax, sampleWidth - 1);
+      gyMin = std::max(gyMin, 0);
+      gyMax = std::min(gyMax, sampleHeight - 1);
 
       auto sum = GMANColor();
       auto alphaSum = GMANAlpha();
@@ -271,7 +270,7 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
         for (auto i = 0; i < xsamples; i++) {
           const auto sxIdx = px * xsamples + i;
           const auto syIdx = py * ysamples + j;
-          pixelMinDepth = GMANMin(pixelMinDepth, sampleDepth[sampleIndex(sxIdx, syIdx)]);
+          pixelMinDepth = std::min(pixelMinDepth, sampleDepth[sampleIndex(sxIdx, syIdx)]);
         }
       }
       resolvedDepth[pixelIndex(px, py)] = pixelMinDepth;

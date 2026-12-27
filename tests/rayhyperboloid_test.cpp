@@ -35,6 +35,7 @@
 
 #include "check.h"
 #include "gmaninvertiblematrix.h"
+#include "gmanmath.h"
 #include "gmanray.h"
 #include "gmanrayhyperboloid.h"
 #include "maketransform.h"

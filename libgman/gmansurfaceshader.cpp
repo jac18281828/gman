@@ -25,9 +25,10 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
+
 #include "gmanbsdf.h"
 #include "gmancolor.h"
-#include "gmanmath.h"
 #include "gmanreal.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
@@ -49,9 +50,9 @@ void GMANSurfaceShader::illuminance(int i, GMANVector L, GMANColor Cl, GMANColor
 
 GMANColor GMANSurfaceShader::albedo(GMANSurfaceEnv const& se) const {
   GMANColor const rho = bsdf(se).rhoD();
-  return GMANColor(GMANClamp(rho.getRed(), gman::Real(0.0), gman::Real(1.0)),
-                   GMANClamp(rho.getGreen(), gman::Real(0.0), gman::Real(1.0)),
-                   GMANClamp(rho.getBlue(), gman::Real(0.0), gman::Real(1.0)));
+  return GMANColor(std::clamp(rho.getRed(), gman::Real(0.0), gman::Real(1.0)),
+                   std::clamp(rho.getGreen(), gman::Real(0.0), gman::Real(1.0)),
+                   std::clamp(rho.getBlue(), gman::Real(0.0), gman::Real(1.0)));
 }
 
 gman::BSDF GMANSurfaceShader::bsdf(GMANSurfaceEnv const& se) const {

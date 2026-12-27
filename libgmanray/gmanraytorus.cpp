@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -175,8 +176,8 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   const auto thetamaxRad = thetamax / 360.0 * 2.0 * std::numbers::pi;
-  const auto loBound = GMANMin<double>(phimin, phimax);
-  const auto hiBound = GMANMax<double>(phimin, phimax);
+  const auto loBound = std::min<double>(phimin, phimax);
+  const auto hiBound = std::max<double>(phimin, phimax);
 
   // Roots nearest first, falling through on a wedge, band or interval
   // miss: a root can fail any of the three while a later one is still the

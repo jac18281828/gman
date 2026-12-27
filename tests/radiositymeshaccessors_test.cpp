@@ -26,6 +26,7 @@
  * two faces of one mesh.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -159,8 +160,8 @@ void checkPlanarContainment(char const* name, std::vector<GMANPoint> const& oute
           continue;
         }
         ++onSurface;
-        worstPoint = GMANMax(worstPoint, pointDistance(point.P, expected));
-        worstDensity = GMANMax(worstDensity, std::fabs((double)point.density - area) / area);
+        worstPoint = std::max(worstPoint, pointDistance(point.P, expected));
+        worstDensity = std::max(worstDensity, std::fabs((double)point.density - area) / area);
         if (1.0 - (double)point.N.dot(mesh.getElement(e).normal) > kRadialDotTolerance) {
           normalsAgree = false;
         }
@@ -246,16 +247,16 @@ void testSphereDensity() {
         const auto phi = -std::numbers::pi / 2 + std::numbers::pi * ((double)j + st[1]) / (double)grid.nv;
         const auto analytic = radius * radius * (2 * std::numbers::pi / (double)grid.nu) *
                               (std::numbers::pi / (double)grid.nv) * std::cos(phi);
-        worstDensity = GMANMax(worstDensity, std::fabs((double)point.density - analytic) / analytic);
-        worstRadius = GMANMax(worstRadius, std::fabs(pointDistance(point.P, centre) - radius) / radius);
+        worstDensity = std::max(worstDensity, std::fabs((double)point.density - analytic) / analytic);
+        worstRadius = std::max(worstRadius, std::fabs(pointDistance(point.P, centre) - radius) / radius);
 
         auto radial = GMANVector(centre, point.P);
         radial = gman::normalized(radial).value_or(radial);
-        worstRadial = GMANMax(worstRadial, 1.0 - (double)radial.dot(point.N));
+        worstRadial = std::max(worstRadial, 1.0 - (double)radial.dot(point.N));
         ++checked;
       }
       deepestFacetCentre =
-          GMANMax(deepestFacetCentre, (radius - pointDistance(mesh.getElement(e).centre, centre)) / radius);
+          std::max(deepestFacetCentre, (radius - pointDistance(mesh.getElement(e).centre, centre)) / radius);
     }
   }
 

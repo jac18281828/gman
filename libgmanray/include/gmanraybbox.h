@@ -23,11 +23,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
@@ -39,11 +39,11 @@ namespace gman {
 // The componentwise min, or max, of two points -- every axis taken
 // independently, so neither point need be ordered against the other's.
 inline GMANPoint pointMin(GMANPoint const& a, GMANPoint const& b) {
-  return GMANPoint(GMANMin(a.getX(), b.getX()), GMANMin(a.getY(), b.getY()), GMANMin(a.getZ(), b.getZ()));
+  return GMANPoint(std::min(a.getX(), b.getX()), std::min(a.getY(), b.getY()), std::min(a.getZ(), b.getZ()));
 }
 
 inline GMANPoint pointMax(GMANPoint const& a, GMANPoint const& b) {
-  return GMANPoint(GMANMax(a.getX(), b.getX()), GMANMax(a.getY(), b.getY()), GMANMax(a.getZ(), b.getZ()));
+  return GMANPoint(std::max(a.getX(), b.getX()), std::max(a.getY(), b.getY()), std::max(a.getZ(), b.getZ()));
 }
 
 // Refits an object-space box's eight corners through objectToCamera: the
@@ -89,8 +89,8 @@ inline GMANBBox cameraSpaceBBox(GMANMatrix4 const& objectToCamera, GMANPoint con
 // disk passes height for both z0 and z1.
 inline GMANBBox revolutionBBox(GMANMatrix4 const& objectToCamera, Real r, Real z0, Real z1) {
   const auto absR = (Real)std::fabs(r);
-  const auto objMin = GMANPoint(-absR, -absR, GMANMin(z0, z1));
-  const auto objMax = GMANPoint(absR, absR, GMANMax(z0, z1));
+  const auto objMin = GMANPoint(-absR, -absR, std::min(z0, z1));
+  const auto objMax = GMANPoint(absR, absR, std::max(z0, z1));
   return cameraSpaceBBox(objectToCamera, objMin, objMax);
 }
 

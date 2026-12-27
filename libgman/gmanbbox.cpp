@@ -29,7 +29,6 @@
 
 #include "gman/export.h"
 #include "gmanbbox.h"
-#include "gmanmath.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "ri.h"
@@ -56,8 +55,8 @@ template <typename T> BBox<T> BBox<T>::unbounded() {
 
 template <typename T>
 BBox<T>::BBox(Point<T> const& min, Point<T> const& max)
-    : lo(GMANMin(min.getX(), max.getX()), GMANMin(min.getY(), max.getY()), GMANMin(min.getZ(), max.getZ())),
-      hi(GMANMax(min.getX(), max.getX()), GMANMax(min.getY(), max.getY()), GMANMax(min.getZ(), max.getZ())) {}
+    : lo(std::min(min.getX(), max.getX()), std::min(min.getY(), max.getY()), std::min(min.getZ(), max.getZ())),
+      hi(std::max(min.getX(), max.getX()), std::max(min.getY(), max.getY()), std::max(min.getZ(), max.getZ())) {}
 
 template <typename T> std::array<T, 6> BBox<T>::coordinates() const {
   return {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
@@ -92,7 +91,7 @@ template <typename T> T BBox<T>::magnitude() const {
     if (std::fabs(value) >= kRiInfinity<T>) {
       return 0;
     }
-    largest = GMANMax(largest, static_cast<T>(std::fabs(value)));
+    largest = std::max(largest, static_cast<T>(std::fabs(value)));
   }
   return largest;
 }
@@ -100,13 +99,13 @@ template <typename T> T BBox<T>::magnitude() const {
 template <typename T> T BBox<T>::largestAbsolute() const {
   auto largest = T{0};
   for (const auto value : coordinates()) {
-    largest = GMANMax(largest, static_cast<T>(std::fabs(value)));
+    largest = std::max(largest, static_cast<T>(std::fabs(value)));
   }
   return largest;
 }
 
 template <typename T> BBox<T> BBox<T>::padded(T scale, T floorPad) const {
-  const auto pad = GMANMax(scale * largestAbsolute(), floorPad);
+  const auto pad = std::max(scale * largestAbsolute(), floorPad);
   return BBox(Point<T>(lo.getX() - pad, lo.getY() - pad, lo.getZ() - pad),
               Point<T>(hi.getX() + pad, hi.getY() + pad, hi.getZ() + pad));
 }

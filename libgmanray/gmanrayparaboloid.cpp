@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -93,8 +94,8 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   // Every surface point satisfies x^2+y^2+z^2 <= r^2 + max(zmin^2,
   // zmax^2), r == |rmax| * sqrt(max(1, zmin/zmax)): the radius at the end
   // of the z band farther from the apex.
-  const auto rParaboloid = std::fabs((double)rmax) * std::sqrt(GMANMax(1.0, (double)zmin / zmax));
-  const auto boundingRadius = std::sqrt(rParaboloid * rParaboloid + GMANMax((double)zmin * zmin, (double)zmax * zmax));
+  const auto rParaboloid = std::fabs((double)rmax) * std::sqrt(std::max(1.0, (double)zmin / zmax));
+  const auto boundingRadius = std::sqrt(rParaboloid * rParaboloid + std::max((double)zmin * zmin, (double)zmax * zmax));
 
   auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))

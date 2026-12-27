@@ -30,6 +30,7 @@
 
 #include "check.h"
 #include "gmanattributes.h"
+#include "gmanmath.h"
 #include "gmanowned.h"
 #include "gmanray.h"
 #include "gmanrayprimitivefactory.h"

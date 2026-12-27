@@ -38,7 +38,6 @@
 #include "gmanlightsourcemgr.h"
 #include "gmanloadable.h"
 #include "gmanloadableshader.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanocclude.h"
 #include "gmanprimitive.h"
@@ -303,8 +302,8 @@ std::optional<BSDFShading> shadeWithBSDF(Appearance const& appearance, SurfacePo
 GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
   if (!appearance.shader) {
     const auto Cs = point.Cs.value_or(appearance.Cs);
-    return GMANColor(GMANClamp(Cs.getRed(), Real(0.0), Real(1.0)), GMANClamp(Cs.getGreen(), Real(0.0), Real(1.0)),
-                     GMANClamp(Cs.getBlue(), Real(0.0), Real(1.0)));
+    return GMANColor(std::clamp(Cs.getRed(), Real(0.0), Real(1.0)), std::clamp(Cs.getGreen(), Real(0.0), Real(1.0)),
+                     std::clamp(Cs.getBlue(), Real(0.0), Real(1.0)));
   }
   const auto env = fillEnv(appearance, point, cameraToWorld);
   return finiteChannels(appearance.shader->albedo(env));

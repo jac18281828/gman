@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -30,7 +31,6 @@
 
 #include "gmanbsdf.h"
 #include "gmancolor.h"
-#include "gmanmath.h"
 #include "gmanparameterlist.h"
 #include "gmanreal.h"
 
@@ -70,11 +70,12 @@ inline gman::Real getEtaParam(GMANParameterList const& pl) {
 }
 
 // Clamps an albedo() answer's channels to [0, 1], the range every override
-// answers in; a NaN channel maps to 0.
+// answers in. A NaN channel stays NaN, which gman::BSDFBuilder and
+// gman::albedo read as 0.
 inline GMANColor clampAlbedo(GMANColor const& c) {
-  return GMANColor(GMANClamp(c.getRed(), gman::Real(0.0), gman::Real(1.0)),
-                   GMANClamp(c.getGreen(), gman::Real(0.0), gman::Real(1.0)),
-                   GMANClamp(c.getBlue(), gman::Real(0.0), gman::Real(1.0)));
+  return GMANColor(std::clamp(c.getRed(), gman::Real(0.0), gman::Real(1.0)),
+                   std::clamp(c.getGreen(), gman::Real(0.0), gman::Real(1.0)),
+                   std::clamp(c.getBlue(), gman::Real(0.0), gman::Real(1.0)));
 }
 
 // GGX's alpha whose D falls to half where specular()'s Blinn-Phong

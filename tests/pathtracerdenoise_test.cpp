@@ -65,6 +65,7 @@
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
+#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanoptions.h"

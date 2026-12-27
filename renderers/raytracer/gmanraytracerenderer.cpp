@@ -817,11 +817,11 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   const auto raster = options.getRasterInfo();
 
   // GMANRenderManImpl::RiPixelSamples already rounds to an integer count
-  // and clamps to [1,16]; GMANMax here is the floor that this renderer uses
-  // for a default-constructed GMANOptions.
+  // and clamps to [1,16]; the floor of 1 here serves a default-constructed
+  // GMANOptions.
   auto const& ps = options.getPixelSamples();
-  const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
-  const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
+  const auto xsamples = std::max(1, (int)GMANRound(ps.xsamples));
+  const auto ysamples = std::max(1, (int)GMANRound(ps.ysamples));
 
   // Every sample starts at the frame's background colour and infinite
   // depth, so an uncovered sample resolves to background rather than to

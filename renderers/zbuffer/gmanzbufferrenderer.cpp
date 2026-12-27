@@ -606,11 +606,11 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
   fullResY = ri.yres;
 
   // GMANRenderManImpl::RiPixelSamples already rounds to an integer count
-  // and clamps to [1,16]; GMANMax here is just the floor this renderer
-  // itself relies on for a default-constructed GMANOptions.
+  // and clamps to [1,16]; the floor of 1 here is one this renderer itself
+  // relies on for a default-constructed GMANOptions.
   auto const& ps = options.getPixelSamples();
-  xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
-  ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
+  xsamples = std::max(1, (int)GMANRound(ps.xsamples));
+  ysamples = std::max(1, (int)GMANRound(ps.ysamples));
   sampleWidth = width * xsamples;
   sampleHeight = height * ysamples;
 

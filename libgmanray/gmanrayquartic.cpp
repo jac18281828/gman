@@ -25,7 +25,6 @@
 #include <cmath>
 #include <numbers>
 
-#include "gmanmath.h"
 #include "gmanrayquadratic.h"
 #include "gmanrayquartic.h"
 
@@ -53,7 +52,7 @@ double largestRealCubicRoot(double aa, double bb) {
     return 0.0;
 
   const auto radius = 2.0 * std::sqrt(-aa / 3.0);
-  const auto arg = GMANClamp((3.0 * bb) / (2.0 * aa) * std::sqrt(-3.0 / aa), -1.0, 1.0);
+  const auto arg = std::clamp((3.0 * bb) / (2.0 * aa) * std::sqrt(-3.0 / aa), -1.0, 1.0);
   const auto theta = std::acos(arg) / 3.0;
 
   auto largest = -radius; // a lower bound: every root has magnitude <= radius.
@@ -174,7 +173,7 @@ namespace gman {
 
 int quarticScaleExponent(double bb, double cc, double dd, double ee) {
   const auto scale =
-      GMANMax(std::abs(bb), std::sqrt(std::abs(cc)), std::cbrt(std::abs(dd)), std::sqrt(std::sqrt(std::abs(ee))));
+      std::max({std::abs(bb), std::sqrt(std::abs(cc)), std::cbrt(std::abs(dd)), std::sqrt(std::sqrt(std::abs(ee)))});
   if (!(scale > 0.0 && scale < kTinyQuarticScale))
     return 0;
   auto exponent = 0;

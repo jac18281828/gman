@@ -41,7 +41,6 @@
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmannormal.h"
 #include "gmanparallel.h"
 #include "gmanradiositygrouping.h"
@@ -96,7 +95,9 @@ std::size_t sampleRoot(std::size_t samples) {
   return root;
 }
 
-double maxChannel(GMANColor const& c) { return GMANMax((double)c.getRed(), (double)c.getGreen(), (double)c.getBlue()); }
+double maxChannel(GMANColor const& c) {
+  return std::fmax(std::fmax((double)c.getRed(), (double)c.getGreen()), (double)c.getBlue());
+}
 
 bool isPolygon(GMANRayPrimitive const* primitive) { return dynamic_cast<GMANRayPolygon const*>(primitive) != nullptr; }
 
@@ -187,7 +188,7 @@ std::vector<std::size_t> nodeGroupRoots(GMANRadiosityMesh const& mesh, double la
   const auto count = mesh.getNodeCount();
   auto extent = largestMagnitude;
   for (auto node = std::size_t{0}; node < count; ++node) {
-    extent = GMANMax(extent, gman::maxAbsCoordinate(mesh.getNode(node).position));
+    extent = std::max(extent, gman::maxAbsCoordinate(mesh.getNode(node).position));
   }
   const auto window = kNodeSearchScale * extent;
 
@@ -755,7 +756,7 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
     receivers[element] = gman::radiosityReceiver(mesh, element);
     solution.areas[element] = gman::radiosityElementArea(mesh, element, samples);
     shootsItself[element] = !isPolygon(primitive);
-    largestMagnitude = GMANMax(largestMagnitude, (double)receivers[element].surfaceMagnitude);
+    largestMagnitude = std::max(largestMagnitude, (double)receivers[element].surfaceMagnitude);
 
     const auto direct = directIrradiance(receivers[element], primitive->getAppearance().lights, occluder);
     solution.direct[sideIndex(element, GMANRadiositySide::front)] = direct[0];

@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -100,7 +101,7 @@ gman::Real wedgeTheta(Sweep const& sweep, double v, double px, double py) {
 double boundingRadius(Sweep const& sweep) {
   const auto r0 = std::sqrt(sweep.p1x * sweep.p1x + sweep.p1y * sweep.p1y);
   const auto r1 = std::sqrt(sweep.p2x * sweep.p2x + sweep.p2y * sweep.p2y);
-  return std::sqrt(GMANMax(r0, r1) * GMANMax(r0, r1) + GMANMax(sweep.p1z * sweep.p1z, sweep.p2z * sweep.p2z));
+  return std::sqrt(std::max(r0, r1) * std::max(r0, r1) + std::max(sweep.p1z * sweep.p1z, sweep.p2z * sweep.p2z));
 }
 
 void spanningCoefficients(Sweep const& sweep, gman::ShiftedRay const& shifted, double& a, double& b, double& c) {
@@ -264,7 +265,7 @@ bool spanningHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector cons
 GMANBBox hyperboloidBBox(RtPoint point1, RtPoint point2, GMANTransform const& transform) {
   const auto r0 = (gman::Real)std::sqrt((double)(point1[0] * point1[0] + point1[1] * point1[1]));
   const auto r1 = (gman::Real)std::sqrt((double)(point2[0] * point2[0] + point2[1] * point2[1]));
-  const auto r = GMANMax(r0, r1);
+  const auto r = std::max(r0, r1);
   return gman::placedRevolutionBBox(transform, r, point1[2], point2[2]);
 }
 

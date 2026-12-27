@@ -51,7 +51,6 @@
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -383,7 +382,7 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
     const auto inner = sideFacing(mesh, e, centre);
     const auto direct = static_cast<double>(solution.getDirect(e, inner).getRed());
     const auto indirect = static_cast<double>(solution.getIndirect(e, inner).getRed());
-    worstElement = GMANMax(worstElement, relativeError(indirect, rho * direct / (1 - rho)));
+    worstElement = std::max(worstElement, relativeError(indirect, rho * direct / (1 - rho)));
     weightedSum += solution.getArea(e) * indirect;
     areaSum += solution.getArea(e);
 
@@ -396,7 +395,7 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
   const auto inner = sideFacing(mesh, 0, centre);
   auto worstNode = double{0};
   for (auto n = std::size_t{0}; n < mesh.getNodeCount(); ++n) {
-    worstNode = GMANMax(worstNode, relativeError(solution.getNodeIndirect(n, inner).getRed(), expectedIndirect));
+    worstNode = std::max(worstNode, relativeError(solution.getNodeIndirect(n, inner).getRed(), expectedIndirect));
   }
 
   std::printf("%s: expected H_ind=%.6f mean=%.6f meanError=%.4g worstElement=%.4g worstNode=%.4g\n", label.c_str(),
@@ -434,7 +433,7 @@ void testClosedSphere() {
   for (auto e = std::size_t{0}; e < elementCount; ++e) {
     areaSum += half.getArea(e);
     const auto inner = sideFacing(mesh, e, centre);
-    worstDirect = GMANMax(worstDirect, relativeError(half.getDirect(e, inner).getRed(), expectedDirect));
+    worstDirect = std::max(worstDirect, relativeError(half.getDirect(e, inner).getRed(), expectedDirect));
   }
   const auto analyticArea = 4 * std::numbers::pi * kSphereRadius * kSphereRadius;
   const auto areaError = relativeError(areaSum, analyticArea);
@@ -494,9 +493,9 @@ void testCubeClosure() {
       const auto factors = gman::radiosityFormFactors(occluder, receiver, shooters[s], inner[s]);
       closure += factors[static_cast<std::size_t>(inner[r])].getRed();
     }
-    worst = GMANMax(worst, std::fabs(closure - 1));
-    lowest = GMANMin(lowest, closure);
-    highest = GMANMax(highest, closure);
+    worst = std::max(worst, std::fabs(closure - 1));
+    lowest = std::min(lowest, closure);
+    highest = std::max(highest, closure);
   }
   std::printf("cube closure: elements=%zu K=%zu lowest=%.5f highest=%.5f worst=%.4g\n", count, samples, lowest, highest,
               worst);
@@ -717,7 +716,7 @@ void testLitFromOutside() {
     ++facing;
     const auto expected = kOutsideIntensity * cosTheta / (d * d);
     const auto outer = sideFacing(mesh, e, lightPosition);
-    worstDirect = GMANMax(worstDirect, relativeError(solution.getDirect(e, outer).getRed(), expected));
+    worstDirect = std::max(worstDirect, relativeError(solution.getDirect(e, outer).getRed(), expected));
   }
 
   const auto above = GMANPoint(0.0f, 0.0f, 5.0f);
@@ -743,11 +742,11 @@ void testLitFromOutside() {
     const auto outer = otherSide(sideFacing(mesh, leftElement, centre));
     const auto a = static_cast<double>(solution.getNodeIndirect(seamStart, outer).getRed());
     const auto b = static_cast<double>(solution.getNodeIndirect(seamEnd, outer).getRed());
-    worstSeamNode = GMANMax(worstSeamNode, relativeError(a, b));
+    worstSeamNode = std::max(worstSeamNode, relativeError(a, b));
 
     const auto left = static_cast<double>(solution.getIndirect(leftElement, outer).getRed());
     const auto right = static_cast<double>(solution.getIndirect(rightElement, outer).getRed());
-    leastSeamElement = GMANMin(leastSeamElement, relativeError(left, right));
+    leastSeamElement = std::min(leastSeamElement, relativeError(left, right));
   }
 
   std::printf("lit from outside: elements=%zu sphere nu=%zu nv=%zu facing=%d worstDirect=%.3g floor H_ind=%.6g "
@@ -867,7 +866,7 @@ void testNoDirectPower() {
   auto everyHEqualsHd = true;
   auto everyIndirectZero = true;
   for (auto e = std::size_t{0}; e < count; ++e) {
-    litDirect = GMANMax(litDirect, (double)solution.getDirect(e, lit).getRed());
+    litDirect = std::max(litDirect, (double)solution.getDirect(e, lit).getRed());
     for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       everyHEqualsHd = everyHEqualsHd && bitwiseEqual(solution.getDirect(e, side), solution.getIrradiance(e, side));
       auto const& indirect = solution.getIndirect(e, side);
@@ -1521,7 +1520,7 @@ void testTiltedPolygonLamp() {
   auto worstSelf = gman::WideReal{0};
   for (auto e = std::size_t{0}; e < lampEnd; ++e) {
     for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
-      worstSelf = GMANMax(worstSelf, (gman::WideReal)solution.getDirect(e, side).getRed());
+      worstSelf = std::max(worstSelf, (gman::WideReal)solution.getDirect(e, side).getRed());
     }
   }
   std::printf("tilted lamp: lamp elements %zu, worst own H_d %.6f, floor mean H_d %.6f\n", lampEnd, worstSelf, lit);

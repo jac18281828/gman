@@ -59,7 +59,6 @@
 #include "check.h"
 #include "checkertexture.h"
 #include "cropwindow.h"
-#include "gmanmath.h"
 #include "gmanparameterlist.h"
 #include "gmanprimitives.h"
 #include "goldenimage.h"
@@ -90,7 +89,7 @@ double hullExtent(std::vector<GMANPoint> const& points) {
     minZ = std::min(minZ, (double)p.getZ());
     maxZ = std::max(maxZ, (double)p.getZ());
   }
-  return GMANMax(maxX - minX, maxY - minY, maxZ - minZ);
+  return std::max({maxX - minX, maxY - minY, maxZ - minZ});
 }
 
 bool pointsNear(GMANPoint const& a, GMANPoint const& b, double tol) {

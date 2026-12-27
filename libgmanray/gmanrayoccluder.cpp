@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 
 #include "gmanbbox.h"
@@ -28,7 +29,6 @@
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanlightsourcemgr.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
@@ -65,10 +65,10 @@ constexpr gman::Real kSelfShadowOffsetFloor = (gman::Real)1.0e-9;
 // surfaceMagnitude is the hit primitive's own M (0 for a free point, no
 // surface known), so max|P| alone applies there.
 gman::Real selfShadowOffsetMagnitude(GMANPoint const& hitPoint, gman::Real surfaceMagnitude) {
-  const auto maxP = GMANMax(std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ()));
-  const auto keyMagnitude = GMANMax(maxP, surfaceMagnitude);
-  const auto scaled = GMANMin(kSelfShadowOffsetCeiling * maxP, gman::offsetDistance(keyMagnitude));
-  return GMANMax(kSelfShadowOffsetFloor, scaled);
+  const auto maxP = std::max({std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ())});
+  const auto keyMagnitude = std::max(maxP, surfaceMagnitude);
+  const auto scaled = std::min(kSelfShadowOffsetCeiling * maxP, gman::offsetDistance(keyMagnitude));
+  return std::max(kSelfShadowOffsetFloor, scaled);
 }
 
 GMANColor::ColorSampleType blockedIfNotFinite(GMANColor::ColorSampleType v) {

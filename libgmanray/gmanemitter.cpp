@@ -39,7 +39,6 @@
 #include "gmaninvertiblematrix.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
@@ -341,7 +340,7 @@ std::optional<WideVector> sphericalTriangleDirection(SphericalTriangle const& tr
   if (!awayFromB) {
     return std::nullopt;
   }
-  const auto sinZ = std::sqrt(GMANMax(oneMinusZ * (2.0 - oneMinusZ), WideReal{0.0}));
+  const auto sinZ = std::sqrt(std::max(oneMinusZ * (2.0 - oneMinusZ), WideReal{0.0}));
   return triangle.b * (1.0 - oneMinusZ) + *awayFromB * sinZ;
 }
 
@@ -634,7 +633,7 @@ WideVector placedPoint(Matrix4<WideReal> const& objectToCamera, WideVector const
 // thetamax in degrees clamped to [0, 360], as GMANDisk::area and
 // GMANDisk::samplePoint clamp it.
 WideReal clampedDegrees(Real thetamax) {
-  return GMANMin(GMANMax(static_cast<WideReal>(thetamax), WideReal{0.0}), WideReal{360.0});
+  return std::min(std::max(static_cast<WideReal>(thetamax), WideReal{0.0}), WideReal{360.0});
 }
 
 WideReal turnRadians(WideReal degrees) { return degrees / 360.0 * 2.0 * std::numbers::pi_v<WideReal>; }
@@ -885,7 +884,7 @@ WideVector conePoint(SphereCone const& cone, WideReal radius, WideReal u1, WideR
   const auto oneMinusCosTheta = u1 * cone.oneMinusCos;
   const auto cosTheta = 1.0 - oneMinusCosTheta;
   const auto sinSquared = oneMinusCosTheta * (2.0 - oneMinusCosTheta);
-  const auto reach = std::sqrt(GMANMax(radius * radius - cone.distance * cone.distance * sinSquared, WideReal{0.0}));
+  const auto reach = std::sqrt(std::max(radius * radius - cone.distance * cone.distance * sinSquared, WideReal{0.0}));
   const auto cosAlpha = std::clamp((cone.distance * sinSquared + cosTheta * reach) / radius, -1.0, 1.0);
   const auto sinAlpha = std::sqrt((1.0 - cosAlpha) * (1.0 + cosAlpha));
   auto const& e = cone.outward;
@@ -1064,7 +1063,7 @@ std::optional<EmitterDraw> drawEmitterPoint(Emitter const& emitter, Real u1, Rea
 
 // The largest absolute coordinate of a.
 Real largestCoordinate(GMANPoint const& a) {
-  return GMANMax(std::fabs(a.getX()), std::fabs(a.getY()), std::fabs(a.getZ()));
+  return std::max({std::fabs(a.getX()), std::fabs(a.getY()), std::fabs(a.getZ())});
 }
 
 // The end point of an area draw's shadow walk: drawPoint displaced along
@@ -1074,7 +1073,7 @@ Real largestCoordinate(GMANPoint const& a) {
 // clearance exceeds it. toP is the unit direction from drawPoint to p.
 GMANPoint clearedShadowTarget(Emitter const& emitter, GMANPoint const& p, GMANPoint const& drawPoint,
                               GMANVector const& drawNormal, GMANVector const& toP) {
-  const auto magnitude = GMANMax(largestCoordinate(p), largestCoordinate(drawPoint), emitter.shape->getMagnitude());
+  const auto magnitude = std::max({largestCoordinate(p), largestCoordinate(drawPoint), emitter.shape->getMagnitude()});
   const auto clearance = gman::offsetDistance(magnitude);
   const auto offset = (drawNormal.dot(toP) < (Real)0.0) ? -clearance : clearance;
   return GMANPoint(drawPoint.getX() + drawNormal.getX() * offset, drawPoint.getY() + drawNormal.getY() * offset,
@@ -1514,7 +1513,7 @@ Real lightChoiceWeight(Emitter const& emitter, GMANPoint const& p) {
   }
   const auto toCentre = GMANVector(p, centre);
   const auto dSquared = toCentre.dot(toCentre);
-  const auto w = emitter.power / ((Real)4.0 * GMANMax(dSquared, radius * radius));
+  const auto w = emitter.power / ((Real)4.0 * std::max(dSquared, radius * radius));
   return (std::isfinite(w) && w > 0.0f) ? w : 0.0f;
 }
 

@@ -44,7 +44,6 @@
 #include "check.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
-#include "gmanmath.h"
 #include "gmanoptions.h"
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
@@ -184,7 +183,7 @@ double extentOf(std::vector<RtFloat> const& p) {
       hi[axis] = std::max(hi[axis], (double)p[i + axis]);
     }
   }
-  return GMANMax(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+  return std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
 }
 
 void setBasis(GMANAttributes& attr, BasisDef const& u, BasisDef const& v) {

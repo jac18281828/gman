@@ -27,6 +27,7 @@
  * diffuse surface.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -42,7 +43,6 @@
 #include "gmanerror.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -173,7 +173,7 @@ bool appearanceUnchanged(gman::Appearance const& before, gman::Appearance const&
 }
 
 double relativeDeviation(double actual, double expected) {
-  const auto denom = GMANMax(std::fabs(expected), kAbsoluteFloor / kRelativeTol);
+  const auto denom = std::max(std::fabs(expected), kAbsoluteFloor / kRelativeTol);
   return std::fabs(actual - expected) / denom;
 }
 
@@ -181,13 +181,13 @@ bool colorWithinTolerance(GMANColor const& actual, GMANColor const& expected, do
   const auto dr = relativeDeviation(actual.getRed(), expected.getRed());
   const auto dg = relativeDeviation(actual.getGreen(), expected.getGreen());
   const auto db = relativeDeviation(actual.getBlue(), expected.getBlue());
-  worstOut = GMANMax(worstOut, dr, dg, db);
+  worstOut = std::max({worstOut, dr, dg, db});
   const auto okR = std::fabs((double)actual.getRed() - (double)expected.getRed()) <=
-                   GMANMax(kRelativeTol * std::fabs((double)expected.getRed()), kAbsoluteFloor);
+                   std::max(kRelativeTol * std::fabs((double)expected.getRed()), kAbsoluteFloor);
   const auto okG = std::fabs((double)actual.getGreen() - (double)expected.getGreen()) <=
-                   GMANMax(kRelativeTol * std::fabs((double)expected.getGreen()), kAbsoluteFloor);
+                   std::max(kRelativeTol * std::fabs((double)expected.getGreen()), kAbsoluteFloor);
   const auto okB = std::fabs((double)actual.getBlue() - (double)expected.getBlue()) <=
-                   GMANMax(kRelativeTol * std::fabs((double)expected.getBlue()), kAbsoluteFloor);
+                   std::max(kRelativeTol * std::fabs((double)expected.getBlue()), kAbsoluteFloor);
   return okR && okG && okB;
 }
 
@@ -636,7 +636,7 @@ void testDefaultSizeMatchesReference(MainFixture& fixture) {
       const auto dx = boxMax.getX() - boxMin.getX();
       const auto dy = boxMax.getY() - boxMin.getY();
       const auto dz = boxMax.getZ() - boxMin.getZ();
-      expectedDefault = GMANMax(dx, dy, dz) / (RtFloat)8;
+      expectedDefault = std::max({dx, dy, dz}) / (RtFloat)8;
     }
   }
 

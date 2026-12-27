@@ -27,6 +27,7 @@
 #include <cmath>
 
 #include "check.h"
+#include "gmanmath.h"
 #include "gmanray.h"
 #include "gmanraydisk.h"
 #include "maketransform.h"

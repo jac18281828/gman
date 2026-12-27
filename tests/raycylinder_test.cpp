@@ -29,6 +29,7 @@
 #include <numbers>
 
 #include "check.h"
+#include "gmanmath.h"
 #include "gmanray.h"
 #include "gmanraycylinder.h"
 #include "maketransform.h"

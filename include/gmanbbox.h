@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <functional>
@@ -33,7 +34,6 @@
 #include <type_traits>
 
 #include "gman/export.h"
-#include "gmanmath.h"
 #include "gmanpoint.h"
 #include "gmanreal.h"
 #include "ri.h"
@@ -100,10 +100,11 @@ private:
 
 /// The box holding both a and b: the componentwise min of the mins and max of the maxes.
 template <typename T> BBox<T> unionOf(BBox<T> const& a, BBox<T> const& b) {
-  return BBox<T>(Point<T>(GMANMin(a.getMin().getX(), b.getMin().getX()), GMANMin(a.getMin().getY(), b.getMin().getY()),
-                          GMANMin(a.getMin().getZ(), b.getMin().getZ())),
-                 Point<T>(GMANMax(a.getMax().getX(), b.getMax().getX()), GMANMax(a.getMax().getY(), b.getMax().getY()),
-                          GMANMax(a.getMax().getZ(), b.getMax().getZ())));
+  return BBox<T>(
+      Point<T>(std::min(a.getMin().getX(), b.getMin().getX()), std::min(a.getMin().getY(), b.getMin().getY()),
+               std::min(a.getMin().getZ(), b.getMin().getZ())),
+      Point<T>(std::max(a.getMax().getX(), b.getMax().getX()), std::max(a.getMax().getY(), b.getMax().getY()),
+               std::max(a.getMax().getZ(), b.getMax().getZ())));
 }
 
 namespace boxmath {

@@ -30,7 +30,6 @@
 
 #include "gmanbbox.h"
 #include "gmanlog.h"
-#include "gmanmath.h"
 #include "gmanpoint.h"
 #include "gmanray.h"
 #include "gmanraybbox.h"
@@ -69,7 +68,7 @@ gman::Real axisValue(GMANPoint const& p, int axis) { return axis == 0 ? p.getX()
 
 std::size_t binOf(gman::Real centroid, gman::Real low, gman::Real extent) {
   const auto scaled = (centroid - low) / extent * (gman::Real)kBinCount;
-  return (std::size_t)GMANMin(GMANMax(scaled, (gman::Real)0.0), (gman::Real)(kBinCount - 1));
+  return (std::size_t)std::min(std::max(scaled, (gman::Real)0.0), (gman::Real)(kBinCount - 1));
 }
 
 struct Bin {
@@ -140,15 +139,15 @@ bool GMANRayBVH::PreparedRay::overlaps(Node const& node, gman::Real limit, gman:
     auto t1 = (node.hi[axis] - origin[axis]) * inverseDirection[axis];
     if (t0 > t1)
       std::swap(t0, t1);
-    entry = GMANMax(entry, t0);
-    exit = GMANMin(exit, t1);
+    entry = std::max(entry, t0);
+    exit = std::min(exit, t1);
   }
   entryOut = entry;
   return entry <= exit;
 }
 
 gman::Real GMANRayBVH::Search::limit(PreparedRay const& ray) const {
-  return found ? GMANMin(ray.tMax, hit.t) : ray.tMax;
+  return found ? std::min(ray.tMax, hit.t) : ray.tMax;
 }
 
 bool GMANRayBVH::Search::entersBox(PreparedRay const& ray, Node const& node, gman::Real& entry) const {
@@ -272,7 +271,7 @@ GMANRayBVH::SplitPlane GMANRayBVH::cheapestPlane(int axis, GMANBBox const& centr
   for (auto plane = std::size_t{0}; plane + 1 < kBinCount; ++plane) {
     lower.merge(bins[plane]);
     const auto upperCount = count - lower.count;
-    if (lower.count == 0 || upperCount == 0 || GMANMax(lower.count, upperCount) > capacity) {
+    if (lower.count == 0 || upperCount == 0 || std::max(lower.count, upperCount) > capacity) {
       continue;
     }
     const auto cost = lower.weightedArea() + upperCost[plane];

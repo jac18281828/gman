@@ -21,6 +21,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -83,7 +84,7 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
   // Every surface point satisfies x^2+y^2+z^2 <= radius^2 + max(zmin^2,
   // zmax^2), gmanraybbox.h's revolutionBBox's own r, z0, z1 bound
   // (radius, zmin, zmax here).
-  const auto boundingRadius = std::sqrt((double)radius * radius + GMANMax((double)zmin * zmin, (double)zmax * zmax));
+  const auto boundingRadius = std::sqrt((double)radius * radius + std::max((double)zmin * zmin, (double)zmax * zmax));
 
   auto shifted = gman::ShiftedRay();
   if (!gman::shiftIntoBoundingSphere(objOrigin, objDirection, boundingRadius, shifted))

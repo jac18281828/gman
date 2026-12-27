@@ -29,7 +29,6 @@
 #include <cmath>
 
 #include "gman/export.h"
-#include "gmanmath.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
@@ -46,7 +45,7 @@ GMAN_EXPORT gman::Real GMANSmoothStep(gman::Real min, gman::Real max, gman::Real
 
 inline gman::Real GMANSplineSegment(gman::Real value, int nbSeg, int& ptr) {
   const auto known = std::isnan(value) ? gman::Real{0} : value;
-  const auto position = GMANClamp(known, gman::Real(0.0), gman::Real(1.0)) * nbSeg;
+  const auto position = std::clamp(known, gman::Real(0.0), gman::Real(1.0)) * nbSeg;
   ptr = std::min((int)position, nbSeg - 1);
   return position - ptr;
 }

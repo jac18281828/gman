@@ -23,9 +23,8 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
-
-#include "gmanmath.h"
 
 namespace gman {
 
@@ -66,8 +65,8 @@ inline int solveRayQuadratic(double a, double b, double c, double& t0, double& t
 
   double const r0 = q / a;
   double const r1 = c / q;
-  t0 = GMANMin(r0, r1);
-  t1 = GMANMax(r0, r1);
+  t0 = std::min(r0, r1);
+  t1 = std::max(r0, r1);
   return 2;
 }
 

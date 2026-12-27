@@ -27,6 +27,7 @@
  * residual variance must fall well below light-only's.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -40,7 +41,6 @@
 #include "gmancolor.h"
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -257,7 +257,7 @@ void testVeachPlatesMisReducesVariance() {
   reflected = gman::normalized(reflected).value_or(reflected);
   auto toLight = GMANVector(hit, lightCentre1);
   toLight = gman::normalized(toLight).value_or(toLight);
-  const auto cosAngle = static_cast<double>(GMANMax((RtFloat)-1.0, GMANMin((RtFloat)1.0, reflected.dot(toLight))));
+  const auto cosAngle = static_cast<double>(std::max((RtFloat)-1.0, std::min((RtFloat)1.0, reflected.dot(toLight))));
   const auto angleDegrees = std::acos(cosAngle) * 180.0 / std::numbers::pi;
   std::printf("Veach's plates: alignment angle %.4f degrees\n", angleDegrees);
   check(angleDegrees <= kMaxAlignmentDegrees,

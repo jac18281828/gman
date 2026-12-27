@@ -30,6 +30,7 @@
 
 #include "check.h"
 #include "gmaninvertiblematrix.h"
+#include "gmanmath.h"
 #include "gmanray.h"
 #include "gmanrayparaboloid.h"
 #include "maketransform.h"

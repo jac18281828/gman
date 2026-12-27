@@ -131,7 +131,7 @@ Real rouletteSurvival(Real throughput, std::uint32_t k) {
   if (k >= kRouletteCapVertex) {
     cap = kRouletteCap;
   }
-  return GMANMin(cap, throughput);
+  return std::min(cap, throughput);
 }
 
 Real emitterHitWeight(bool rayEligibleForEmitterHit, bool misEnabled, Real pBsdf, Real pLight) {
@@ -190,7 +190,7 @@ std::uint32_t requiredPaths(SlotStatistics const& pilot, Real tolerance, std::ui
   }
   const auto squaredTolerance = static_cast<double>(tolerance) * static_cast<double>(tolerance);
   const auto required = std::floor(variance / squaredTolerance) + 1.0;
-  return static_cast<std::uint32_t>(GMANClamp(required, static_cast<double>(minPaths), static_cast<double>(maxPaths)));
+  return static_cast<std::uint32_t>(std::clamp(required, static_cast<double>(minPaths), static_cast<double>(maxPaths)));
 }
 
 } // namespace gman
@@ -208,7 +208,7 @@ constexpr char const* kDenoiseNone = "none";
 
 gman::Real meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.getBlue()) / (gman::Real)3.0; }
 
-gman::Real maxChannel(GMANColor const& c) { return GMANMax(c.getRed(), c.getGreen(), c.getBlue()); }
+gman::Real maxChannel(GMANColor const& c) { return std::max({c.getRed(), c.getGreen(), c.getBlue()}); }
 
 bool colorFinite(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
@@ -988,7 +988,7 @@ std::uint32_t defaultPilotSize(std::uint32_t N) {
   while (static_cast<std::uint64_t>(root) * root < N) {
     ++root;
   }
-  return GMANMax(root, 2u);
+  return std::max(root, 2u);
 }
 
 std::uint32_t pilotSize(GMANOptions const& options, std::uint32_t N) {
@@ -1284,9 +1284,9 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
 
   const auto raster = options.getRasterInfo();
   auto const& ps = options.getPixelSamples();
-  const auto xsamples = GMANMax(1, (int)GMANRound(ps.xsamples));
-  const auto ysamples = GMANMax(1, (int)GMANRound(ps.ysamples));
-  const auto N = (std::uint32_t)GMANMax(1, options.getPathtracerSamples());
+  const auto xsamples = std::max(1, (int)GMANRound(ps.xsamples));
+  const auto ysamples = std::max(1, (int)GMANRound(ps.ysamples));
+  const auto N = (std::uint32_t)std::max(1, options.getPathtracerSamples());
   const auto pixelVariance = options.getPixelVariance();
   const auto plan = SamplingPlan{pixelVariance, pilotSize(options, N)};
   verbose("gmanpathtracer: samples {}, minsamples {}, denoise {}", N, plan.pilotSize,

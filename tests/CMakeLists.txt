@@ -4572,16 +4572,6 @@ add_test(NAME outputnarrowing
 set_tests_properties(outputnarrowing PROPERTIES
   LABELS integration)
 
-# gman::quantizedSample of a NaN rounded value is the request's min: one 0
-# with an infinite v, and a dither amplitude that is NaN or is infinite with
-# a draw of 0. Direct unit test against the header function, no gman binary.
-add_executable(gman_quantizedsample quantizedsample_test.cpp)
-target_link_libraries(gman_quantizedsample PRIVATE gman gman_internal_headers)
-
-add_test(NAME quantizedsample COMMAND gman_quantizedsample)
-set_tests_properties(quantizedsample PROPERTIES
-  LABELS unit)
-
 # tests/goldenimage.h's comparison of two images held in memory: what it counts
 # for a float and for an 8-bit golden, and the pairs of sample types it refuses.
 add_executable(gman_goldencompare goldencompare_test.cpp)

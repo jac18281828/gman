@@ -30,7 +30,6 @@
 #include <vector>
 
 #include "gmaninvertiblematrix.h"
-#include "gmanmath.h"
 #include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
@@ -134,7 +133,7 @@ ParametricGrid buildParametricGrid(GMANParametric const& parametric, GMANMatrix4
 gman::Real effectiveEdgeLength(GMANPoint const& p0, GMANPoint const& p1, GMANPoint const& mid) {
   const auto halfA = pointDistance(p0, mid);
   const auto halfB = pointDistance(mid, p1);
-  return GMANMax(pointDistance(p0, p1), GMANMax(halfA, halfB) * (gman::Real)2.0);
+  return std::max(pointDistance(p0, p1), std::max(halfA, halfB) * (gman::Real)2.0);
 }
 
 void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& objectToCamera, ParametricGrid const& grid,
@@ -149,7 +148,7 @@ void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& obj
     for (auto i = std::size_t{0}; i < nu; ++i) {
       const auto uMid = ((double)i + 0.5) / (double)nu;
       const auto mid = gman::transformPoint(objectToCamera, parametric.getLocation(uMid, v));
-      maxU = GMANMax(maxU, effectiveEdgeLength(at(i, j), at(i + 1, j), mid));
+      maxU = std::max(maxU, effectiveEdgeLength(at(i, j), at(i + 1, j), mid));
     }
   }
 
@@ -159,7 +158,7 @@ void maxGridEdgeLengths(GMANParametric const& parametric, GMANMatrix4 const& obj
     for (auto j = std::size_t{0}; j < nv; ++j) {
       const auto vMid = ((double)j + 0.5) / (double)nv;
       const auto mid = gman::transformPoint(objectToCamera, parametric.getLocation(u, vMid));
-      maxV = GMANMax(maxV, effectiveEdgeLength(at(i, j), at(i, j + 1), mid));
+      maxV = std::max(maxV, effectiveEdgeLength(at(i, j), at(i, j + 1), mid));
     }
   }
 }
@@ -335,10 +334,10 @@ PolygonExtent projectPolygonExtent(std::vector<GMANPoint> const& loop, PolygonBa
       extent.sMin = extent.sMax = s;
       extent.tMin = extent.tMax = t;
     } else {
-      extent.sMin = GMANMin(extent.sMin, s);
-      extent.sMax = GMANMax(extent.sMax, s);
-      extent.tMin = GMANMin(extent.tMin, t);
-      extent.tMax = GMANMax(extent.tMax, t);
+      extent.sMin = std::min(extent.sMin, s);
+      extent.sMax = std::max(extent.sMax, s);
+      extent.tMin = std::min(extent.tMin, t);
+      extent.tMax = std::max(extent.tMax, t);
     }
   }
   return extent;
@@ -497,8 +496,8 @@ ClippedMoments clipCellMoments(std::vector<Point2> const& loopST, double sLo, do
 
 PolygonGrid choosePolygonGrid(PolygonExtent const& extent, gman::Real maxEdgeLength) {
   auto grid = PolygonGrid();
-  const auto extentU = GMANMax(extent.sMax - extent.sMin, 0.0);
-  const auto extentV = GMANMax(extent.tMax - extent.tMin, 0.0);
+  const auto extentU = std::max(extent.sMax - extent.sMin, 0.0);
+  const auto extentV = std::max(extent.tMax - extent.tMin, 0.0);
   grid.nu = resolutionFromExtent((gman::Real)extentU, maxEdgeLength);
   grid.nv = resolutionFromExtent((gman::Real)extentV, maxEdgeLength);
   grid.duStep = extentU / (double)grid.nu;
@@ -885,8 +884,8 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
     stepU = mesh.duStep;
     stepV = mesh.dvStep;
   } else {
-    s = (double)GMANClamp(hit.u, (gman::Real)0, (gman::Real)1);
-    t = (double)GMANClamp(hit.v, (gman::Real)0, (gman::Real)1);
+    s = (double)std::clamp(hit.u, (gman::Real)0, (gman::Real)1);
+    t = (double)std::clamp(hit.v, (gman::Real)0, (gman::Real)1);
     originU = 0;
     originV = 0;
     stepU = 1.0 / (double)mesh.nu;
@@ -904,8 +903,8 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
     return false;
   }
 
-  const auto localU = GMANClamp((gman::Real)(fu - (double)i), (gman::Real)0, (gman::Real)1);
-  const auto localV = GMANClamp((gman::Real)(fv - (double)j), (gman::Real)0, (gman::Real)1);
+  const auto localU = std::clamp((gman::Real)(fu - (double)i), (gman::Real)0, (gman::Real)1);
+  const auto localV = std::clamp((gman::Real)(fv - (double)j), (gman::Real)0, (gman::Real)1);
 
   auto const& element = elements[elementIndex];
   location.element = elementIndex;
@@ -956,10 +955,10 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 
   // The stencil stays inside the primitive's own [0, 1]^2, one-sided at
   // its border.
-  const auto uLo = GMANMax(u - kDensityStep / nu, 0.0);
-  const auto uHi = GMANMin(u + kDensityStep / nu, 1.0);
-  const auto vLo = GMANMax(v - kDensityStep / nv, 0.0);
-  const auto vHi = GMANMin(v + kDensityStep / nv, 1.0);
+  const auto uLo = std::max(u - kDensityStep / nu, 0.0);
+  const auto uHi = std::min(u + kDensityStep / nu, 1.0);
+  const auto vLo = std::max(v - kDensityStep / nv, 0.0);
+  const auto vHi = std::min(v + kDensityStep / nv, 1.0);
   const auto dPdu = pointDifference(location(uHi, v), location(uLo, v), uHi - uLo);
   const auto dPdv = pointDifference(location(u, vHi), location(u, vLo), vHi - vLo);
   found.density = (gman::Real)(crossMagnitude(dPdu, dPdv) / (nu * nv));
@@ -1018,7 +1017,7 @@ void GMANRadiosityMesh::groupCoincidentNodes() {
   const auto tolerance = kSameNodeScale * magnitude;
   auto extent = 0.0;
   for (auto local = std::size_t{0}; local < count; ++local) {
-    extent = GMANMax(extent, gman::maxAbsCoordinate(nodes[begin + local].position));
+    extent = std::max(extent, gman::maxAbsCoordinate(nodes[begin + local].position));
   }
   const auto window = tolerance + kSweepSlack * extent;
 
