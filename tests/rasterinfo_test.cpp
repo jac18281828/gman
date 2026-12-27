@@ -98,6 +98,7 @@ void testPixelAspectDoesNotResizeTheFormat() {
 void testExplicitRatioRoundsTheComputedSide() {
   checkSize(ratioRaster(13, 11, 1.0f, 13.0f / 11.0f), {13, 11}, "Format 13 11 1 with FrameAspectRatio 13/11");
   checkSize(ratioRaster(11, 13, 1.0f, 11.0f / 13.0f), {11, 13}, "Format 11 13 1 with FrameAspectRatio 11/13");
+  checkSize(ratioRaster(640, 480, 1.0f, 1.5f), {640, 427}, "Format 640 480 1 with FrameAspectRatio 1.5");
 }
 
 void testExplicitRatioKeepsTheFixedSide() {
@@ -116,6 +117,7 @@ void testExplicitRatioFitsInsideTheFormat() {
   checkSize(ratioRaster(480, 640, 1.0f, 0.5f), {320, 640}, "Format 480 640 1 with FrameAspectRatio 0.5");
   checkSize(ratioRaster(480, 640, 1.0f, 2.0f), {480, 240}, "Format 480 640 1 with FrameAspectRatio 2");
   checkSize(ratioRaster(640, 480, 0.5f, 1.0f), {640, 320}, "Format 640 480 0.5 with FrameAspectRatio 1");
+  checkSize(ratioRaster(640, 480, 0.5f, 0.5f), {480, 480}, "Format 640 480 0.5 with FrameAspectRatio 0.5");
 }
 
 void testCropWindowIsAFractionOfTheFrame() {
@@ -132,6 +134,20 @@ void testCropWindowIsAFractionOfTheFrame() {
         "CropWindow 0.5 1 0.5 1 is the lower right quarter of the 640 x 320 frame");
 }
 
+void testCropColumnsFollowANarrowedFrame() {
+  OptionReadingRenderMan impl;
+  impl.RiFormat(640, 480, 1.0f);
+  impl.RiFrameAspectRatio(0.5f);
+  const auto whole = impl.options().getRasterInfo();
+  check(whole.rxmin == 0 && whole.rxmax == 239 && whole.rymin == 0 && whole.rymax == 479,
+        "the default CropWindow covers the 240 x 480 frame");
+
+  impl.RiCropWindow(0.5f, 1.0f, 0.0f, 1.0f);
+  const auto rightHalf = impl.options().getRasterInfo();
+  check(rightHalf.rxmin == 120 && rightHalf.rxmax == 239,
+        "CropWindow 0.5 1 0 1 is the right half of the 240 x 480 frame");
+}
+
 } // namespace
 
 int main() {
@@ -144,5 +160,6 @@ int main() {
   testExplicitPortraitRatioKeepsThePixelAspect();
   testExplicitRatioFitsInsideTheFormat();
   testCropWindowIsAFractionOfTheFrame();
+  testCropColumnsFollowANarrowedFrame();
   return checkSummary("rasterinfo: all checks passed");
 }
