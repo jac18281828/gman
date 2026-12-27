@@ -21,8 +21,9 @@
 /*
  * A displacement shader reads a texture, noise and every space through its env
  * and answers a point and an optional normal. RiDisplacement records the
- * transformation current at the request as the displacement's shader space,
- * apart from the surface's and scoped by the attribute blocks. Driven through a
+ * transformation current at the request, at shutter time 0, as the
+ * displacement's shader space, apart from the surface's. An attribute block
+ * inherits the displacement and restores it at its end. Driven through a
  * GMANRenderManImpl, calling displace on the loaded shader with an env filled
  * by hand.
  */
@@ -76,28 +77,20 @@ constexpr Triple kPoint = {0.75, -0.5, 1.25};
 constexpr Triple kVector = {0.5, 1.0, -0.75};
 constexpr Triple kNormal = {0.25, -1.0, 0.5};
 
-GMANPoint pointOf(Triple const& t) {
-  return GMANPoint(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
-}
-
-GMANVector vectorOf(Triple const& t) {
-  return GMANVector(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
-}
-
-GMANNormal normalOf(Triple const& t) {
-  return GMANNormal(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
+template <typename Value> Value tripleAs(Triple const& t) {
+  return Value(static_cast<gman::Real>(t[0]), static_cast<gman::Real>(t[1]), static_cast<gman::Real>(t[2]));
 }
 
 GMANMatrix4 toCameraOf(Placement const& space) {
-  const auto scale = vectorOf(space.scale);
-  const auto shift = vectorOf(space.shift);
+  const auto scale = tripleAs<GMANVector>(space.scale);
+  const auto shift = tripleAs<GMANVector>(space.shift);
   return gman::scale<gman::Real>(scale.getX(), scale.getY(), scale.getZ()) *
          gman::trans<gman::Real>(shift.getX(), shift.getY(), shift.getZ());
 }
 
 GMANMatrix4 fromCameraOf(Placement const& space) {
-  const auto scale = vectorOf(space.scale);
-  const auto shift = vectorOf(space.shift);
+  const auto scale = tripleAs<GMANVector>(space.scale);
+  const auto shift = tripleAs<GMANVector>(space.shift);
   return gman::trans<gman::Real>(-shift.getX(), -shift.getY(), -shift.getZ()) *
          gman::scale<gman::Real>(1 / scale.getX(), 1 / scale.getY(), 1 / scale.getZ());
 }
@@ -169,7 +162,7 @@ SpacePair displacementPair(GMANAttributes const& attributes) {
 class ReadingRenderMan : public GMANRenderManImpl {
 public:
   GMANAttributes& attributes() { return getAttributes(); }
-  GMANMatrix4 current() { return getTransform().interpolate(0.0); }
+  GMANMatrix4 current(gman::Real time = 0) { return getTransform().interpolate(time); }
 };
 
 struct Probe {
@@ -223,9 +216,9 @@ int thrownCode(ReadingRenderMan& renderMan, Probe const& probe, GMANDisplacement
 
 GMANDisplacementEnv spacesEnv(gman::CoordinateSystems const& named) {
   auto env = GMANDisplacementEnv();
-  env.P = pointOf(kPoint);
-  env.dPdu = vectorOf(kVector);
-  env.N = normalOf(kNormal);
+  env.P = tripleAs<GMANPoint>(kPoint);
+  env.dPdu = tripleAs<GMANVector>(kVector);
+  env.N = tripleAs<GMANNormal>(kNormal);
   env.cameraToWorld = fromCameraOf(kWorld);
   env.objectToCamera = toCameraOf(kObject);
   env.cameraToObject = fromCameraOf(kObject);
@@ -346,8 +339,8 @@ void testErrors() {
 
 void testAnswer() {
   auto env = GMANDisplacementEnv();
-  env.P = pointOf(kPoint);
-  env.N = normalOf(kNormal);
+  env.P = tripleAs<GMANPoint>(kPoint);
+  env.N = tripleAs<GMANNormal>(kNormal);
   auto renderMan = ReadingRenderMan();
 
   auto answer = probed(renderMan, {.function = "point"}, env);
@@ -360,8 +353,8 @@ void testAnswer() {
 void testShaderSpace() {
   auto renderMan = ReadingRenderMan();
   auto& attributes = renderMan.attributes();
-  const auto shift = vectorOf(kShader.shift);
-  const auto scale = vectorOf(kShader.scale);
+  const auto shift = tripleAs<GMANVector>(kShader.shift);
+  const auto scale = tripleAs<GMANVector>(kShader.scale);
   renderMan.RiTranslate(shift.getX(), shift.getY(), shift.getZ());
   renderMan.RiScale(scale.getX(), scale.getY(), scale.getZ());
   const auto atRequest = renderMan.current();
@@ -373,7 +366,7 @@ void testShaderSpace() {
         "shader space: the recorded matrix is the transformation current at the request");
 
   auto env = GMANDisplacementEnv();
-  env.P = pointOf(kPoint);
+  env.P = tripleAs<GMANPoint>(kPoint);
   env.shaderToCamera = attributes.getDisplacementToCamera();
   env.cameraToShader = attributes.getCameraToDisplacement();
   const auto answer = answerOf(renderMan, env);
@@ -413,6 +406,8 @@ void testBlocks() {
   check(outer != nullptr, "plumbing: the outer shader loads");
 
   renderMan.RiAttributeBegin();
+  check(renderMan.attributes().getDisplacement(0.0) == outer, "blocks: a block inherits the shader");
+  check(same(displacementPair(renderMan.attributes()), outerSpace), "blocks: a block inherits the space");
   renderMan.RiTranslate(0.0f, 2.0f, 0.0f);
   const auto innerSpace = pairOf(renderMan.current());
   displacement(renderMan, {.function = "normal"});
@@ -438,6 +433,20 @@ void testFlatTransform() {
   displacement(renderMan, {.function = "point"});
   check(same(attributes.getDisplacementToCamera(), flat), "flat: a flat transformation keeps its matrix");
   check(!attributes.getCameraToDisplacement().has_value(), "flat: a flat transformation has an empty inverse");
+}
+
+void testMovingTransform() {
+  auto renderMan = ReadingRenderMan();
+  RtFloat times[] = {0.0f, 1.0f};
+  renderMan.RiMotionBeginV(2, times);
+  renderMan.RiTranslate(1.0f, 0.0f, 0.0f);
+  renderMan.RiTranslate(5.0f, 0.0f, 0.0f);
+  renderMan.RiMotionEnd();
+  displacement(renderMan, {.function = "point"});
+
+  check(!same(renderMan.current(1), renderMan.current()), "plumbing: the transformation moves over the shutter");
+  check(same(displacementPair(renderMan.attributes()), pairOf(gman::trans<gman::Real>(1, 0, 0))),
+        "motion: the recorded space is the one at shutter time 0");
 }
 
 void testDefaults() {
@@ -467,6 +476,7 @@ int main() {
   testApartFromTheSurface();
   testBlocks();
   testFlatTransform();
+  testMovingTransform();
   testDefaults();
   return checkSummary("a displacement shader reads its env and answers a point and an optional normal");
 }
