@@ -40,7 +40,9 @@
  * passes of the pass's irradiance on its far side. In a scene that holds a
  * sheet, at a count above 0, a hit under a pass gathers once for every light:
  * each sheet's own lights and every area emitter, whatever the hit's lights,
- * facing and shadow rays.
+ * facing and shadow rays. Each sheet's glow passes through the coverage of the
+ * sheets before it, and a hit that trace() reaches reads as the same hit shaded
+ * directly.
  */
 
 #include <algorithm>
@@ -285,6 +287,13 @@ public:
   gman::Shading shadeUnder(gman::IndirectPass const& pass, GMANAreaLightSample* bound) const {
     const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, &pass, bound);
     return tracer.shadeHit(*primitive, ray, hit);
+  }
+
+  // The colour that trace() gives the hit under pass, along the camera ray.
+  GMANColor traceUnder(gman::IndirectPass const& pass) const {
+    auto own = sample();
+    const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, &pass, &own);
+    return tracer.trace(ray.getOrigin(), ray.getDirection(), vec(0.0, 0.0, 1.0), gman::Real{0}, gman::kWhite);
   }
 
   // Whether the hit's shading under pass casts a gather ray.
@@ -1109,6 +1118,68 @@ void checkAreaLightThroughASheetUnderAPass() {
   checkColour(what, scene.shadeUnder(pass).Ci, without);
 }
 
+// Each of two wide sheets of coverage c passes c * Kt of the light that the other leaves it, 1 - c.
+void checkTwoSheetsOfHalfCoverageUnderAPass() {
+  constexpr auto coverage = 0.5;
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto farther = Surface{sheetShader(), pt(0.0, 0.0, kSheetZ - 1.0), kWideRadius, lit, 0.0, coverage};
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, lit, coverage), farther});
+  checkUnderPassAndWithout("two wide sheets of Os 0.5 and no light on the receiver", scene,
+                           lampTimes(2.0 * kRho * coverage * kKt * (1.0 - coverage)), gman::kBlack);
+}
+
+// One gather under a pass takes the draws that each emitter's gather takes where it is the only emitter.
+void checkTwoEmittersThroughASheetUnderAPass() {
+  const auto what = std::string("a red and a green area light behind a wide sheet, under a pass");
+  const auto red = Emitting{colour(5.0, 0.0, 0.0)};
+  const auto green = Emitting{colour(0.0, 5.0, 0.0)};
+  const auto redDisk = red.surface(pt(-2.0, 0.0, kSheetZ - 2.0), 1.5);
+  const auto greenDisk = green.surface(pt(2.0, 0.0, kSheetZ - 2.0), 1.5);
+  const auto receiver = receiverWith(lambertShader(), {});
+  const auto sheet = sheetOf(kWideRadius, {});
+  const auto both = Scene({receiver, sheet, redDisk, greenDisk});
+  const auto redAlone = Scene({receiver, sheet, redDisk});
+  const auto greenAlone = Scene({receiver, sheet, greenDisk});
+  if (!both.hasHit() || !redAlone.hasHit() || !greenAlone.hasHit()) {
+    return;
+  }
+  const auto redGlow = redAlone.shadeHit().Ci;
+  const auto greenGlow = greenAlone.shadeHit().Ci;
+  check(redGlow.getRed() > 0.0f && greenGlow.getGreen() > 0.0f, what + ": each emitter alone lights the receiver");
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  checkColour(what + " reads the sum of each alone with no pass", both.shadeUnder(pass).Ci, redGlow + greenGlow);
+}
+
+void checkTracedHitShowsTheGlow() {
+  const auto what = std::string("a receiver behind a wide sheet, reached through trace()");
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, lit)});
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  const auto direct = scene.shadeUnder(pass).Ci;
+  checkColour(what + ": shaded directly, rho * Kt * I", direct, lampTimes(kRho * kKt));
+  checkColour(what + " reads as shaded directly", scene.traceUnder(pass), direct);
+}
+
+void checkTracedSheetShowsTheLightBehindIt() {
+  const auto what = std::string("a sheet with light behind it, reached through trace()");
+  const auto behind = colour(3.0, 2.0, 1.0);
+  const auto pass = SidedPass(colour(7.0, 11.0, 13.0), behind);
+  constexpr auto opacity = 0.5;
+  const auto scene =
+      Scene({Surface{std::make_shared<TintedSheet>(), pt(0.0, 0.0, kReceiverZ), kReceiverRadius, {}, 0.0, opacity}});
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto direct = scene.shadeUnder(pass).Ci;
+  checkColour(what + ": shaded directly, Os * Kt times the light behind", direct, behind * real(opacity * kKt));
+  checkColour(what + " reads as shaded directly", scene.traceUnder(pass), direct);
+}
+
 } // namespace
 
 int main() {
@@ -1152,5 +1223,9 @@ int main() {
   checkSheetBesideTheShadowRayUnderAPass();
   checkReceiverFacingAwayUnderAPass();
   checkAreaLightThroughASheetUnderAPass();
+  checkTwoSheetsOfHalfCoverageUnderAPass();
+  checkTwoEmittersThroughASheetUnderAPass();
+  checkTracedHitShowsTheGlow();
+  checkTracedSheetShowsTheLightBehindIt();
   return checkSummary("raytracergather: a diffuse transmitter's glow lights a BSDF-lit receiver");
 }

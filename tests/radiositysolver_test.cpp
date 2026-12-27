@@ -28,7 +28,8 @@
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
- * transmitting globe in a closed sphere, lit from its centre.
+ * transmitting globe in a closed sphere, lit from its centre, light through two
+ * diffuse transmitters in series and an area lamp's light through one.
  */
 
 #include <algorithm>
@@ -1290,6 +1291,13 @@ public:
 
   std::vector<gman::Emitter> const& getLamps() const { return lamps; }
 
+  // The solve of black surfaces that pass transmittance diffusely.
+  GMANRadiositySolution solveTransmitting(std::vector<GMANColor> const& transmittance) const {
+    const auto occluder = GMANRayOccluder(bvh);
+    const auto black = std::vector<GMANColor>(mesh.getElementCount());
+    return GMANRadiositySolver().solve(mesh, occluder, black, transmittance, lamps);
+  }
+
   GMANRadiositySolution solve(std::vector<GMANColor> const& reflectance, int workers = 0, bool progress = false,
                               std::chrono::duration<gman::WideReal> heartbeat = kQuietHeartbeat) const {
     const auto occluder = GMANRayOccluder(bvh);
@@ -1769,6 +1777,97 @@ void testWorkerCountIdentity() {
   }
 }
 
+// The mean H_ind of the square C (z = 7) past two black sheets. A point light below lights the first
+// (z = 5), which transmits all of it and shadows the second (z = 6), of transmittance secondTau, and C.
+GMANColor indirectPastTwoSheets(RtFloat secondTau) {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 4.5f), 1.0);
+  auto builder = gman::WorldBuilder();
+  auto firstOwner = polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light}));
+  auto const* const first = firstOwner.get();
+  builder.add(std::move(firstOwner));
+  auto secondOwner = polygon(squareXY(-0.5, 1.5, -0.5, 1.5, 6), opaqueAppearance({&light}));
+  auto const* const second = secondOwner.get();
+  builder.add(std::move(secondOwner));
+  builder.add(polygon(squareXY(0, 1, 0, 1, 7), opaqueAppearance({&light})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kSquareMaxEdge);
+
+  const auto endFirst = runEnd(mesh, 0, first);
+  const auto endSecond = runEnd(mesh, endFirst, second);
+  const auto count = mesh.getElementCount();
+  auto transmittance = uniformReflectance(count, 0.0);
+  for (auto e = std::size_t{0}; e < endFirst; ++e) {
+    transmittance[e] = GMANColor(1.0f, 1.0f, 1.0f);
+  }
+  for (auto e = endFirst; e < endSecond; ++e) {
+    transmittance[e] = GMANColor(secondTau, secondTau, secondTau);
+  }
+  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), transmittance);
+
+  const auto facingSheets = GMANPoint(0.5f, 0.5f, 6.0f);
+  return areaMean(solution, endSecond, count,
+                  [&](std::size_t e) { return solution.getIndirect(e, sideFacing(mesh, e, facingSheets)); });
+}
+
+void testLightThroughTwoSheets() {
+  const auto full = static_cast<double>(indirectPastTwoSheets(1.0f).getRed());
+  const auto half = static_cast<double>(indirectPastTwoSheets(kPanelHalfTau).getRed());
+  std::printf("two sheets in series: H_ind %.6g, with the second at half tau %.6g\n", full, half);
+  check(full > 0, "two sheets in series: the square past both gains H_ind");
+  check(std::fabs(half - kPanelHalfTau * full) <= kPanelTolerance * full,
+        "two sheets in series: that H_ind is in proportion to the second sheet's tau");
+}
+
+struct GlowPastSheet {
+  double glow = 0;
+  bool directDark = false;
+};
+
+// A disk lamp under a sheet of transmittance tau, which shadows a square above it from the lamp: the
+// square's mean glow, and whether its H_d is black.
+GlowPastSheet glowPastSheet(RtFloat tau) {
+  const auto light = areaLight(1.0);
+  const auto sheetZ = kDiskDepth + kDiskHeight;
+  auto builder = gman::WorldBuilder();
+  auto sheetOwner =
+      polygon(squareXY(-kFloorHalfEdge, kFloorHalfEdge, -kFloorHalfEdge, kFloorHalfEdge, sheetZ), opaqueAppearance({}));
+  auto const* const sheet = sheetOwner.get();
+  builder.add(std::move(sheetOwner));
+  auto squareOwner = polygon(squareXY(-kDiskRadius, kDiskRadius, -kDiskRadius, kDiskRadius, sheetZ + kDiskHeight),
+                             opaqueAppearance({}));
+  auto const* const square = squareOwner.get();
+  builder.add(std::move(squareOwner));
+  builder.add(lampDisk(0, light));
+  const auto scene = LampWorld(std::move(builder), kUnitElementEdge);
+  auto const& mesh = scene.getMesh();
+
+  const auto sheetEnd = runEnd(mesh, 0, sheet);
+  const auto squareEnd = runEnd(mesh, sheetEnd, square);
+  auto transmittance = uniformReflectance(mesh.getElementCount(), 0.0);
+  for (auto e = std::size_t{0}; e < sheetEnd; ++e) {
+    transmittance[e] = GMANColor(tau, tau, tau);
+  }
+  const auto solution = scene.solveTransmitting(transmittance);
+
+  const auto facingSheet = GMANPoint(0.0f, 0.0f, (RtFloat)sheetZ);
+  const auto glow = areaMean(solution, sheetEnd, squareEnd,
+                             [&](std::size_t e) { return solution.getGlow(e, sideFacing(mesh, e, facingSheet)); });
+  return {glow.getRed(), squareEnd > sheetEnd && directIsBlack(solution, sheetEnd, squareEnd)};
+}
+
+void testAreaLampThroughASheet() {
+  const auto full = glowPastSheet(1.0f);
+  const auto half = glowPastSheet(kPanelHalfTau);
+  std::printf("area lamp through a sheet: glow %.6g, at half tau %.6g\n", full.glow, half.glow);
+  check(full.directDark && full.glow > 0, "area lamp through a sheet: the shadowed square gains a glow");
+  check(std::fabs(half.glow - kPanelHalfTau * full.glow) <= kPanelTolerance * full.glow,
+        "area lamp through a sheet: the glow is in proportion to the sheet's tau");
+}
+
 } // namespace
 
 int main() {
@@ -1794,6 +1893,8 @@ int main() {
   testTiltedPolygonLamp();
   testLampWorkerIdentity();
   testLampProgressLines();
+  testLightThroughTwoSheets();
+  testAreaLampThroughASheet();
 
   return checkSummary("GMANRadiositySolver matches its analytic fixtures");
 }
