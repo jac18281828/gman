@@ -25,7 +25,10 @@
  * at (u + h, v) and at P + h*dPdu to first order, and likewise for dPdv, so
  * no derivative formula is repeated here. The tangents are perpendicular to
  * the normal, zero where u is undefined or the parameterization is singular,
- * and reach a shader through gman::hitSurfacePoint and gman::shade.
+ * and reach a shader through gman::hitSurfacePoint and gman::shade. A quadric
+ * of either sweep reports the u, v and normal of its own getLocation and
+ * getNormal, and two sweeps that turn opposite ways from +x split its full
+ * turn between them.
  */
 
 #include <algorithm>
@@ -67,6 +70,13 @@ constexpr double kStep = 1.0e-3;
 constexpr double kStepTolerance = 0.05;
 constexpr double kTangentTolerance = 1.0e-4;
 constexpr double kThetamax = 270.0;
+constexpr double kRoundTripTolerance = 1.0e-4;
+constexpr double kNormalTolerance = 1.0e-5;
+constexpr RtFloat kFullTurn = 360.0f;
+constexpr RtFloat kForwardWedge = 90.0f;
+constexpr RtFloat kBackwardWedge = -270.0f;
+constexpr RtFloat kCrossingReach = 0.02f;
+constexpr double kWedgeHeight = 0.5;
 
 struct WorstError {
   double along = 0.0;
@@ -155,9 +165,9 @@ void checkTangency(std::string const& name, GMANHit const& hit) {
   check(tangentV <= kTangentTolerance, name + ": dPdv is perpendicular to the normal");
 
   const auto cross = hit.dPdu.cross(hit.dPdv);
-  const auto alignment = std::fabs(dotOf(cross, normal)) / lengthOf(cross);
+  const auto alignment = dotOf(cross, normal) / lengthOf(cross);
   worst.parallel = std::fmax(worst.parallel, 1.0 - alignment);
-  check(1.0 - alignment <= kTangentTolerance, name + ": dPdu x dPdv is parallel to the normal");
+  check(1.0 - alignment <= kTangentTolerance, name + ": dPdu x dPdv points along the normal");
 }
 
 void checkSurface(std::string const& name, GMANRayPrimitive const& primitive, GMANPoint const& aim) {
@@ -172,37 +182,130 @@ void checkSurface(std::string const& name, GMANRayPrimitive const& primitive, GM
   checkStep(name, primitive, hit, hit.dPdv, false);
 }
 
-void checkQuadrics() {
+// Calls visit(name, make, aim) for each quadric, make(thetamax) building it
+// under the placement and aim a camera-space point of its surface.
+template <class Visit> void forEachQuadric(Visit const& visit) {
   const auto transform = placement();
   const auto none = GMANParameterList();
-
-  const auto sphere = GMANRaySphere(1.0f, -0.8f, 0.9f, kThetamax, none, transform);
-  checkSurface("sphere", sphere, cameraPoint(-0.17f, 0.96f, 0.2f));
-
-  const auto cylinder = GMANRayCylinder(1.0f, -0.5f, 1.5f, kThetamax, none, transform);
-  checkSurface("cylinder", cylinder, cameraPoint(-0.17f, 0.98f, 0.4f));
-
-  const auto cone = GMANRayCone(1.5f, 1.0f, kThetamax, none, transform);
-  checkSurface("cone", cone, cameraPoint(-0.1f, 0.55f, 0.5f));
-
-  const auto disk = GMANRayDisk(0.3f, 1.0f, kThetamax, none, transform);
-  checkSurface("disk", disk, cameraPoint(-0.2f, 0.6f, 0.3f));
-
   RtPoint spanningStart = {1.0f, 0.0f, -0.5f};
   RtPoint spanningEnd = {0.6f, 0.4f, 1.0f};
-  const auto spanning = GMANRayHyperboloid(spanningStart, spanningEnd, kThetamax, none, transform);
-  checkSurface("hyperboloid spanning", spanning, cameraPoint(-0.3f, 0.85f, 0.3f));
-
   RtPoint annulusStart = {0.4f, 0.0f, 0.3f};
   RtPoint annulusEnd = {1.2f, 0.3f, 0.3f};
-  const auto annulus = GMANRayHyperboloid(annulusStart, annulusEnd, kThetamax, none, transform);
-  checkSurface("hyperboloid annulus", annulus, cameraPoint(-0.2f, 0.7f, 0.3f));
 
-  const auto paraboloid = GMANRayParaboloid(2.0f, 0.5f, 1.0f, kThetamax, none, transform);
-  checkSurface("paraboloid", paraboloid, cameraPoint(-0.4f, 1.45f, 0.6f));
+  visit(
+      "sphere", [&](RtFloat sweep) { return GMANRaySphere(1.0f, -0.8f, 0.9f, sweep, none, transform); },
+      cameraPoint(-0.17f, 0.96f, 0.2f));
+  visit(
+      "cylinder", [&](RtFloat sweep) { return GMANRayCylinder(1.0f, -0.5f, 1.5f, sweep, none, transform); },
+      cameraPoint(-0.17f, 0.98f, 0.4f));
+  visit(
+      "cone", [&](RtFloat sweep) { return GMANRayCone(1.5f, 1.0f, sweep, none, transform); },
+      cameraPoint(-0.1f, 0.55f, 0.5f));
+  visit(
+      "disk", [&](RtFloat sweep) { return GMANRayDisk(0.3f, 1.0f, sweep, none, transform); },
+      cameraPoint(-0.2f, 0.6f, 0.3f));
+  visit(
+      "hyperboloid spanning",
+      [&](RtFloat sweep) { return GMANRayHyperboloid(spanningStart, spanningEnd, sweep, none, transform); },
+      cameraPoint(-0.3f, 0.85f, 0.3f));
+  visit(
+      "hyperboloid annulus",
+      [&](RtFloat sweep) { return GMANRayHyperboloid(annulusStart, annulusEnd, sweep, none, transform); },
+      cameraPoint(-0.2f, 0.7f, 0.3f));
+  visit(
+      "paraboloid", [&](RtFloat sweep) { return GMANRayParaboloid(2.0f, 0.5f, 1.0f, sweep, none, transform); },
+      cameraPoint(-0.4f, 1.45f, 0.6f));
+  visit(
+      "torus", [&](RtFloat sweep) { return GMANRayTorus(1.0f, 0.3f, -120.0f, 160.0f, sweep, none, transform); },
+      cameraPoint(-0.2f, 1.2f, 0.1f));
+}
 
-  const auto torus = GMANRayTorus(1.0f, 0.3f, -120.0f, 160.0f, kThetamax, none, transform);
-  checkSurface("torus", torus, cameraPoint(-0.2f, 1.2f, 0.1f));
+// A hit's u and v lead back to its point through getLocation, and its normal is
+// getNormal(u, v), both placed.
+template <class Quadric> void checkRoundTrip(std::string const& name, Quadric const& quadric, GMANPoint const& aim) {
+  auto hit = GMANHit();
+  if (!quadric.intersect(rayTo(aim), hit)) {
+    return;
+  }
+  auto const& placed = *quadric.getObjectToCamera();
+  const auto location = gman::transformPoint(placed, quadric.getLocation(hit.u, hit.v));
+  check(lengthOf(GMANVector(location, hit.point)) <= kRoundTripTolerance,
+        name + ": the hit's u and v lead back to its point");
+  auto normal = gman::transformNormal(placed, quadric.getNormal(hit.u, hit.v));
+  normal = gman::normalized(normal).value_or(normal);
+  check(1.0 - dotOf(normal, hit.normal) <= kNormalTolerance, name + ": the hit's normal is getNormal(u, v)");
+}
+
+void checkQuadrics(double thetamax) {
+  forEachQuadric([thetamax](std::string const& name, auto const& make, GMANPoint const& aim) {
+    const auto quadric = make((RtFloat)thetamax);
+    const auto label = name + " at " + std::to_string((int)thetamax);
+    checkSurface(label, quadric, aim);
+    checkRoundTrip(label, quadric, aim);
+  });
+}
+
+GMANPoint offsetBy(GMANPoint const& p, GMANVector const& n, RtFloat distance) {
+  return GMANPoint(p.getX() + distance * n.getX(), p.getY() + distance * n.getY(), p.getZ() + distance * n.getZ());
+}
+
+// A short ray through the point of full that lies turn degrees around, along
+// the normal there, so it meets full once.
+template <class Quadric> GMANRay crossingRay(Quadric const& full, double turn) {
+  const auto u = turn / kFullTurn;
+  const auto point = full.getLocation(u, kWedgeHeight);
+  const auto normal = full.getNormal(u, kWedgeHeight);
+  auto const& placed = *full.getObjectToCamera();
+  const auto start = gman::transformPoint(placed, offsetBy(point, normal, kCrossingReach));
+  const auto end = gman::transformPoint(placed, offsetBy(point, normal, -kCrossingReach));
+  auto direction = GMANVector(start, end);
+  const auto reach = gman::magnitude(direction);
+  return GMANRay(start, direction, RI_EPSILON, reach);
+}
+
+void checkWedges() {
+  forEachQuadric([](std::string const& name, auto const& make, GMANPoint const&) {
+    const auto full = make(kFullTurn);
+    const auto forward = make(kForwardWedge);
+    const auto backward = make(kBackwardWedge);
+    for (const auto turn : {45.0, 135.0, 225.0, 315.0}) {
+      const auto ray = crossingRay(full, turn);
+      auto hit = GMANHit();
+      const auto label = name + " at " + std::to_string((int)turn) + " degrees";
+      check(full.intersect(ray, hit), label + ": the ray meets the full shape");
+      const auto inForward = turn < kForwardWedge;
+      check(forward.intersect(ray, hit) == inForward, label + ": the sweep of 90 meets it below 90 degrees only");
+      check(backward.intersect(ray, hit) != inForward, label + ": the sweep of -270 meets it past 90 degrees only");
+    }
+  });
+}
+
+// The RISpec's closed hemisphere, Sphere 1 0 1 360 on Disk 0 1 -360: the disk
+// faces down and the sphere away from the centre.
+void checkClosedHemisphere() {
+  const auto transform = translation();
+  const auto none = GMANParameterList();
+  const auto dome = GMANRaySphere(1.0f, 0.0f, 1.0f, 360.0f, none, transform);
+  const auto floor = GMANRayDisk(0.0f, 1.0f, -360.0f, none, transform);
+  const auto centre = GMANPoint(0.0f, 0.0f, 5.0f);
+
+  const auto upward = GMANRay(GMANPoint(0.2f, 0.1f, 0.0f), GMANVector(0.0f, 0.0f, 1.0f));
+  auto domeHit = GMANHit();
+  auto floorHit = GMANHit();
+  const auto meetsDome = dome.intersect(upward, domeHit);
+  const auto meetsFloor = floor.intersect(upward, floorHit);
+  check(meetsDome && meetsFloor && floorHit.t < domeHit.t, "hemisphere: a ray from below meets the disk first");
+  check(meetsFloor && floorHit.normal.getX() == 0.0f && floorHit.normal.getY() == 0.0f &&
+            floorHit.normal.getZ() == -1.0f,
+        "hemisphere: the disk's normal is (0, 0, -1)");
+
+  const auto downward = GMANRay(GMANPoint(0.2f, 0.1f, 10.0f), GMANVector(0.0f, 0.0f, -1.0f));
+  const auto meetsDomeAbove = dome.intersect(downward, domeHit);
+  const auto meetsFloorAbove = floor.intersect(downward, floorHit);
+  check(meetsDomeAbove && meetsFloorAbove && domeHit.t < floorHit.t,
+        "hemisphere: a ray from above meets the sphere first");
+  check(meetsDomeAbove && domeHit.normal.dot(GMANVector(centre, domeHit.point)) > 0.0f,
+        "hemisphere: the sphere's normal points away from the centre");
 }
 
 std::vector<GMANPoint> quadAt(GMANPoint const& corner, GMANVector const& edgeA, GMANVector const& edgeB, RtFloat size) {
@@ -379,7 +482,10 @@ void checkShaderSeesTangents() {
 } // namespace
 
 int main() {
-  checkQuadrics();
+  checkQuadrics(kThetamax);
+  checkQuadrics(-kThetamax);
+  checkWedges();
+  checkClosedHemisphere();
   checkPolygons();
   checkUndefinedAxisPoints();
   checkShaderSeesTangents();

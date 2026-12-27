@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -39,6 +38,7 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayparaboloid.h"
 #include "gmanrayquadratic.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -56,10 +56,9 @@ void paraboloidTangents(gman::Real zSpan, gman::Real thetamaxRad, gman::Real the
 }
 
 // x^2 + y^2 == rmax^2 * z / zmax, so the radius peaks at |rmax| where
-// z == zmax and |rmax| bounds x and y for the full revolution. A
-// negative zmax is the sphere's own open question (intersect()'s own
-// guard already rejects zmax == 0): leave the unbounded box rather than
-// compute one.
+// z == zmax and |rmax| bounds x and y for the full revolution. What a
+// negative zmax draws is an open question (intersect()'s own guard already
+// rejects zmax == 0): leave the unbounded box rather than compute one.
 GMANBBox paraboloidBBox(gman::Real rmax, gman::Real zmin, gman::Real zmax, GMANTransform const& transform) {
   if (zmax <= 0.0)
     return GMANBBox::unbounded();
@@ -83,8 +82,7 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
 
   // A null wedge, a null z-band, a zero rmax or a zero zmax leaves no
   // surface to hit, the sphere's own guard against a NaN-filled hit: zmax
-  // divides into k below. Its open question about negative thetamax and
-  // negative radius stands unchanged here.
+  // divides into k below. What a negative rmax draws is an open question.
   if (thetamax == 0.0 || rmax == 0.0 || zmax == 0.0 || zmin == zmax)
     return false;
 
@@ -132,9 +130,8 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(zmin <= z && z <= zmax))
       continue;
 
-    const auto theta =
-        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
-    if (!(theta <= thetamaxRad))
+    const auto swept = gman::sweepPosition(GMANAtan((gman::Real)root.py, (gman::Real)root.px), thetamaxRad);
+    if (!swept)
       continue;
 
     // The implicit surface's gradient (2x, 2y, -k) points along
@@ -143,21 +140,21 @@ bool GMANRayParaboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
     // theta, sin theta) that (2x, 2y, -k) carries -- so no division by r
     // is needed, and the apex (r == 0) is not a special case here.
     const auto objNormal = GMANVector((gman::Real)(2.0 * root.px), (gman::Real)(2.0 * root.py), (gman::Real)(-k));
-    auto normal = gman::transformNormal(placement, objNormal);
+    auto normal = gman::transformNormal(placement, gman::sweptNormal(objNormal, thetamax));
     normal = gman::normalized(normal).value_or(normal);
 
     const auto v = (z - zmin) / (zmax - zmin);
     auto objDPdu = GMANVector();
     auto objDPdv = GMANVector();
     if (((gman::Real)root.px != 0.0 || (gman::Real)root.py != 0.0) && z != 0.0)
-      paraboloidTangents(zmax - zmin, thetamaxRad, theta, root.px, root.py,
+      paraboloidTangents(zmax - zmin, thetamaxRad, swept->theta, root.px, root.py,
                          std::sqrt(root.px * root.px + root.py * root.py), z, objDPdu, objDPdv);
 
     auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = theta / thetamaxRad;
+    candidate.u = swept->u;
     candidate.v = v;
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);

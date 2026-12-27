@@ -22,7 +22,6 @@
  */
 
 #include <cmath>
-#include <numbers>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -37,6 +36,7 @@
 #include "gmanraybbox.h"
 #include "gmanraydisk.h"
 #include "gmanrayfinitehit.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -73,15 +73,12 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   auto const& placement = *objectToCamera;
 
   // A null wedge or a zero radius leaves no surface to hit; without this
-  // guard, u's theta/thetamaxRad division below fills the hit with NaN
-  // instead of reporting a miss.
+  // guard, v's r/radius division below fills the hit with NaN instead of
+  // reporting a miss.
   //
-  // Open question, the same one GMANRaySphere's own intersect leaves open:
-  // a negative thetamax hits nothing here (thetamaxRad goes negative, and
-  // theta -- always in [0, 2*pi) -- exceeds it), and a negative radius
-  // likewise hits nothing (r is non-negative, so r > radius always holds),
-  // while GMANDisk::getLocation sweeps or mirrors a real shape for either.
-  // Which behavior is right is undecided.
+  // Open question: a negative radius hits nothing here (r is non-negative, so
+  // r > radius always holds), while GMANDisk::getLocation mirrors a real shape
+  // for one. Which behavior is right is undecided.
   if (thetamax == 0.0 || radius == 0.0)
     return false;
 
@@ -114,11 +111,11 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   const auto thetamaxRad = GMANRadians(thetamax);
-  const auto theta = GMANMod(GMANAtan((gman::Real)y, (gman::Real)x), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
-  if (!(theta <= thetamaxRad))
+  const auto swept = gman::sweepPosition(GMANAtan((gman::Real)y, (gman::Real)x), thetamaxRad);
+  if (!swept)
     return false;
 
-  const auto u = theta / thetamaxRad;
+  const auto u = swept->u;
   const auto v = (gman::Real)(1.0 - r / (double)radius);
   auto normal = gman::transformNormal(placement, getNormal(u, v));
   normal = gman::normalized(normal).value_or(normal);
@@ -128,7 +125,7 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   auto objDPdu = GMANVector();
   auto objDPdv = GMANVector();
   if ((gman::Real)x != 0.0 || (gman::Real)y != 0.0)
-    diskTangents(radius, thetamaxRad, theta, x, y, objDPdu, objDPdv);
+    diskTangents(radius, thetamaxRad, swept->theta, x, y, objDPdu, objDPdv);
 
   auto candidate = GMANHit();
   candidate.t = t;

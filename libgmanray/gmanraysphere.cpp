@@ -25,7 +25,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -41,6 +40,7 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
 #include "gmanraysphere.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -84,12 +84,8 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
   auto const& placement = *objectToCamera;
 
   // A null z-band, a null wedge or a zero radius leaves no surface to hit;
-  // without this guard, phi's z/radius division and u's theta/thetamaxRad
-  // division below fill the hit with NaN instead of reporting a miss.
-  //
-  // Open question: a negative thetamax hits nothing here, while
-  // GMANSphere::getLocation sweeps a real clockwise wedge for one. Which
-  // behavior is right is undecided.
+  // without this guard, phi's z/radius division below fills the hit with NaN
+  // instead of reporting a miss.
   if (zmin == zmax || thetamax == 0.0 || radius == 0.0)
     return false;
 
@@ -142,9 +138,8 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(zmin <= z && z <= zmax))
       continue;
 
-    const auto theta =
-        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
-    if (!(theta <= thetamaxRad))
+    const auto swept = gman::sweepPosition(GMANAtan((gman::Real)root.py, (gman::Real)root.px), thetamaxRad);
+    if (!swept)
       continue;
 
     const auto phi = (gman::Real)asin(std::clamp<double>(root.pz / radius, -1.0, 1.0));
@@ -156,19 +151,19 @@ bool GMANRaySphere::intersect(GMANRay const& ray, GMANHit& hit) const {
     auto objNormal = GMANVector((gman::Real)root.px, (gman::Real)root.py, (gman::Real)root.pz);
     objNormal = gman::normalized(objNormal).value_or(objNormal);
 
-    auto normal = gman::transformNormal(placement, objNormal);
+    auto normal = gman::transformNormal(placement, gman::sweptNormal(objNormal, thetamax));
     normal = gman::normalized(normal).value_or(normal);
 
     auto objDPdu = GMANVector();
     auto objDPdv = GMANVector();
     if ((gman::Real)root.px != 0.0 || (gman::Real)root.py != 0.0)
-      sphereTangents(radius, thetamaxRad, phimax - phimin, theta, phi, root.px, root.py, objDPdu, objDPdv);
+      sphereTangents(radius, thetamaxRad, phimax - phimin, swept->theta, phi, root.px, root.py, objDPdu, objDPdv);
 
     auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = theta / thetamaxRad;
+    candidate.u = swept->u;
     candidate.v = (phi - phimin) / (phimax - phimin);
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);

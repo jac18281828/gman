@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -39,6 +38,7 @@
 #include "gmanraycylinder.h"
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -73,8 +73,8 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
   auto const& placement = *objectToCamera;
 
   // A null z-band, a null wedge or a zero radius leaves no surface to hit,
-  // the sphere's own guard against a NaN-filled hit. Its open question
-  // about negative thetamax and negative radius stands unchanged here.
+  // the sphere's own guard against a NaN-filled hit. What a negative radius
+  // draws is an open question.
   if (zmin == zmax || thetamax == 0.0 || radius == 0.0)
     return false;
 
@@ -118,16 +118,15 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(zmin <= z && z <= zmax))
       continue;
 
-    const auto theta =
-        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
-    if (!(theta <= thetamaxRad))
+    const auto swept = gman::sweepPosition(GMANAtan((gman::Real)root.py, (gman::Real)root.px), thetamaxRad);
+    if (!swept)
       continue;
 
-    // The wall's implicit gradient (2x, 2y, 0) points radially outward,
-    // matching GMANCylinder::getNormal's (cos theta, sin theta, 0)
-    // exactly: both are the same outward radial direction.
+    // The wall's implicit gradient (2x, 2y, 0) points radially outward, as
+    // GMANCylinder::getNormal's (cos theta, sin theta, 0) does before the
+    // sweep's sign turns both.
     const auto objNormal = GMANVector((gman::Real)root.px, (gman::Real)root.py, 0.0);
-    auto normal = gman::transformNormal(placement, objNormal);
+    auto normal = gman::transformNormal(placement, gman::sweptNormal(objNormal, thetamax));
     normal = gman::normalized(normal).value_or(normal);
 
     auto objDPdu = GMANVector();
@@ -138,7 +137,7 @@ bool GMANRayCylinder::intersect(GMANRay const& ray, GMANHit& hit) const {
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = theta / thetamaxRad;
+    candidate.u = swept->u;
     candidate.v = (z - zmin) / (zmax - zmin);
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);

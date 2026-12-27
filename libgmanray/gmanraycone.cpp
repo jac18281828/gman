@@ -22,7 +22,6 @@
  */
 
 #include <cmath>
-#include <numbers>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -38,6 +37,7 @@
 #include "gmanraycone.h"
 #include "gmanrayfinitehit.h"
 #include "gmanrayquadratic.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -78,9 +78,8 @@ bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
 
   // A null wedge, a zero radius or a zero height leaves no surface to hit,
   // the sphere's own guard against a NaN-filled hit: height also divides
-  // into A and B below. Its open question about negative thetamax and
-  // negative radius stands unchanged here, and a negative height belongs
-  // to the same question.
+  // into A and B below. What a negative radius or height draws is an open
+  // question.
   if (thetamax == 0.0 || radius == 0.0 || height == 0.0)
     return false;
 
@@ -129,27 +128,26 @@ bool GMANRayCone::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(0.0 <= z && z <= height))
       continue;
 
-    const auto theta =
-        GMANMod(GMANAtan((gman::Real)root.py, (gman::Real)root.px), gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
-    if (!(theta <= thetamaxRad))
+    const auto swept = gman::sweepPosition(GMANAtan((gman::Real)root.py, (gman::Real)root.px), thetamaxRad);
+    if (!swept)
       continue;
 
     // GMANCone::getNormal's own closed form: independent of the radial
     // coordinate, so well-defined at the apex too.
-    auto objNormal = GMANVector((gman::Real)cos(theta), (gman::Real)sin(theta), radius / height);
-    auto normal = gman::transformNormal(placement, objNormal);
+    const auto objNormal = GMANVector((gman::Real)cos(swept->theta), (gman::Real)sin(swept->theta), radius / height);
+    auto normal = gman::transformNormal(placement, gman::sweptNormal(objNormal, thetamax));
     normal = gman::normalized(normal).value_or(normal);
 
     auto objDPdu = GMANVector();
     auto objDPdv = GMANVector();
     if ((gman::Real)root.px != 0.0 || (gman::Real)root.py != 0.0)
-      coneTangents(height, radius, thetamaxRad, theta, root.px, root.py, objDPdu, objDPdv);
+      coneTangents(height, radius, thetamaxRad, swept->theta, root.px, root.py, objDPdu, objDPdv);
 
     auto candidate = GMANHit();
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = theta / thetamaxRad;
+    candidate.u = swept->u;
     candidate.v = z / height;
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);

@@ -23,7 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
+#include <optional>
 
 #include "gmanbbox.h"
 #include "gmaninvertiblematrix.h"
@@ -39,6 +39,7 @@
 #include "gmanrayfinitehit.h"
 #include "gmanrayhyperboloid.h"
 #include "gmanrayquadratic.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -86,12 +87,12 @@ Sweep sweepOf(GMANPoint const& point1, GMANPoint const& point2, gman::Real theta
 // from the x-axis: GMANHyperboloid::getLocation adds theta to phi(v), so
 // recovering it any other way would not round trip. In annulusHit, phi(v)
 // itself moves with v, since a flat sweep traces a spiral sector.
-gman::Real wedgeTheta(Sweep const& sweep, double v, double px, double py) {
+std::optional<gman::SweepPosition<gman::Real>> wedgePosition(Sweep const& sweep, double v, double px, double py) {
   const auto xv = (gman::Real)(sweep.p1x + v * sweep.dxSeg);
   const auto yv = (gman::Real)(sweep.p1y + v * sweep.dySeg);
   const auto phi = GMANAtan(yv, xv);
   const auto pointPhi = GMANAtan((gman::Real)py, (gman::Real)px);
-  return GMANMod(pointPhi - phi, gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
+  return gman::sweepPosition(pointPhi - phi, sweep.thetamaxRad);
 }
 
 // Every surface point satisfies x^2+y^2+z^2 <= r^2 + max(point1.z^2,
@@ -121,7 +122,7 @@ struct SweepHit {
   gman::Real t;
   GMANPoint point;
   GMANVector objNormal;
-  gman::Real theta;
+  gman::SweepPosition<gman::Real> swept;
   double v;
   double px, py;
 };
@@ -134,8 +135,8 @@ void sweepTangents(Sweep const& sweep, SweepHit const& found, GMANVector& dPdu, 
   if (pointOnAxis || segmentOnAxis)
     return;
 
-  const auto cosTheta = std::cos((double)found.theta);
-  const auto sinTheta = std::sin((double)found.theta);
+  const auto cosTheta = std::cos((double)found.swept.theta);
+  const auto sinTheta = std::sin((double)found.swept.theta);
   const auto alongU = (double)sweep.thetamaxRad;
   dPdu = GMANVector((gman::Real)(-alongU * found.py), (gman::Real)(alongU * found.px), 0.0);
   dPdv = GMANVector((gman::Real)(cosTheta * sweep.dxSeg - sinTheta * sweep.dySeg),
@@ -176,8 +177,8 @@ bool annulusHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector const
     if (!(v >= 0.0 && v <= 1.0))
       continue;
 
-    const auto theta = wedgeTheta(sweep, v, x, y);
-    if (!(theta <= sweep.thetamaxRad))
+    const auto swept = wedgePosition(sweep, v, x, y);
+    if (!swept)
       continue;
 
     // The fold, pDot + dSq*v == 0, is measure-zero: the formula and getNormal both vanish there in exact arithmetic.
@@ -188,7 +189,7 @@ bool annulusHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector const
     found.t = t;
     found.point = gman::transformPoint(placement, objPoint);
     found.objNormal = objNormal;
-    found.theta = theta;
+    found.swept = *swept;
     found.v = v;
     found.px = x;
     found.py = y;
@@ -232,22 +233,23 @@ bool spanningHit(Sweep const& sweep, GMANPoint const& objOrigin, GMANVector cons
     if (!(0.0 <= v && v <= 1.0))
       continue;
 
-    const auto theta = wedgeTheta(sweep, v, root.px, root.py);
-    if (!(theta <= sweep.thetamaxRad))
+    const auto swept = wedgePosition(sweep, v, root.px, root.py);
+    if (!swept)
       continue;
 
     // GMANHyperboloid::getNormal's cross product dPdu x dPdv reduces to
-    // (kt*dzSeg*x, kt*dzSeg*y, -kt*(Pdot + Dsq*v)), kt == thetamaxRad > 0:
-    // dropping the common positive factor kt leaves the vector below,
-    // which also carries the sign reversal getNormal's own comment
-    // documents for a segment descending in z (dzSeg < 0).
+    // (kt*dzSeg*x, kt*dzSeg*y, -kt*(Pdot + Dsq*v)), kt == thetamaxRad:
+    // dropping the common factor |kt| leaves the vector below for a positive
+    // kt, which intersect turns over for a negative one. It also carries the
+    // sign reversal getNormal's own comment documents for a segment
+    // descending in z (dzSeg < 0).
     const auto objNormal = GMANVector((gman::Real)(sweep.dzSeg * root.px), (gman::Real)(sweep.dzSeg * root.py),
                                       (gman::Real)(-(sweep.pDot + sweep.dSq * v)));
 
     found.t = root.t;
     found.point = root.point;
     found.objNormal = objNormal;
-    found.theta = theta;
+    found.swept = *swept;
     found.v = v;
     found.px = root.px;
     found.py = root.py;
@@ -299,7 +301,7 @@ bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!isHit)
     return false;
 
-  auto normal = gman::transformNormal(placement, found.objNormal);
+  auto normal = gman::transformNormal(placement, gman::sweptNormal(found.objNormal, thetamax));
   normal = gman::normalized(normal).value_or(normal);
 
   auto objDPdu = GMANVector();
@@ -310,7 +312,7 @@ bool GMANRayHyperboloid::intersect(GMANRay const& ray, GMANHit& hit) const {
   candidate.t = found.t;
   candidate.point = found.point;
   candidate.normal = normal;
-  candidate.u = found.theta / sweep.thetamaxRad;
+  candidate.u = found.swept.u;
   candidate.v = (gman::Real)found.v;
   candidate.dPdu = gman::transformDirection(placement, objDPdu);
   candidate.dPdv = gman::transformDirection(placement, objDPdv);

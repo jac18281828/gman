@@ -38,6 +38,7 @@
 #include "gmanraybbox.h"
 #include "gmanrayfinitehit.h"
 #include "gmanrayquartic.h"
+#include "gmanraysweep.h"
 #include "gmanraytorus.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
@@ -129,8 +130,8 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
 
   // Degenerate parameters leave no surface to hit; without this guard,
   // dividing by them below fills the hit with NaN instead of reporting a
-  // miss: (phimax - phimin) in the band's v formula, r in the normal's
-  // cosPhi and pz/r, and thetamaxRad in u's theta/thetamaxRad.
+  // miss: (phimax - phimin) in the band's v formula and r in the normal's
+  // cosPhi and pz/r.
   if (minorradius == 0.0 || thetamax == 0.0 || phimin == phimax)
     return false;
 
@@ -148,10 +149,6 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
   // mapping is unimplemented.
   if (minorradius >= majorradius)
     return false;
-
-  // Open question, matching gmanraysphere.cpp's own: a negative thetamax
-  // hits nothing here, while GMANTorus::getLocation sweeps a real
-  // clockwise wedge for one. Which behavior is right is undecided.
 
   const auto objOrigin = gman::transformPoint(placement.backward(), ray.getOrigin());
   const auto objDirection = gman::transformDirection(placement.backward(), ray.getDirection());
@@ -188,10 +185,8 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     if (!(ray.getTMin() <= root.t && root.t <= ray.getTMax()))
       continue;
 
-    auto rawTheta = std::atan2(root.py, root.px);
-    if (rawTheta < 0.0)
-      rawTheta += 2.0 * std::numbers::pi;
-    if (!(rawTheta <= thetamaxRad))
+    const auto swept = gman::sweepPosition(std::atan2(root.py, root.px), thetamaxRad);
+    if (!swept)
       continue;
 
     const auto radial =
@@ -210,7 +205,7 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     const auto cosPhi = (radial - R) / r;
     auto objNormal = GMANVector((gman::Real)(cosPhi * root.px / radial), (gman::Real)(cosPhi * root.py / radial),
                                 (gman::Real)(root.pz / r));
-    auto normal = gman::transformNormal(placement, objNormal);
+    auto normal = gman::transformNormal(placement, gman::sweptNormal(objNormal, thetamax));
     normal = gman::normalized(normal).value_or(normal);
 
     auto objDPdu = GMANVector();
@@ -221,7 +216,7 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     candidate.t = root.t;
     candidate.point = root.point;
     candidate.normal = normal;
-    candidate.u = (gman::Real)(rawTheta / thetamaxRad);
+    candidate.u = (gman::Real)swept->u;
     candidate.v = (gman::Real)v;
     candidate.dPdu = gman::transformDirection(placement, objDPdu);
     candidate.dPdv = gman::transformDirection(placement, objDPdv);
