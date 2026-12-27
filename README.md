@@ -147,6 +147,14 @@ The tracers count rows, the z-buffer counts surfaces and the radiosity solve cou
 unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
 a minute while it shoots, and estimates its time left from the shots it has fired.
 
+Next, try a subdivision surface, which turns a coarse cage of flat faces into a smooth shape. The mug
+sample sets a cage beside its smooth surface, and the dice sample wraps a texture around two dice:
+
+```sh
+gman -r gmanraytracer samples/mug.rib
+gman -r gmanraytracer samples/dice.rib
+```
+
 ## Poke it
 
 A scene is a text file, and one changed line changes the picture. Save this as `first.rib`, a red
