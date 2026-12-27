@@ -23,7 +23,8 @@
  * set gives its own xres by yres, portrait or landscape, whatever its pixel
  * aspect ratio. An explicit FrameAspectRatio gives the largest frame of that
  * ratio that fits inside the Format, its shortened side rounded to the nearest
- * pixel, and a CropWindow selects a fraction of that frame. RIB cannot set a
+ * pixel, and a CropWindow selects a fraction of that frame. A nonpositive
+ * Format value takes its own default and leaves the others. RIB cannot set a
  * FrameAspectRatio that differs from the Format's, so this test reads the
  * options through the interface.
  */
@@ -31,6 +32,7 @@
 #include <string>
 
 #include "check.h"
+#include "gmandefaults.h"
 #include "gmanrendermanimpl.h"
 #include "ri.h"
 
@@ -73,6 +75,14 @@ void testFormatIsTheRaster() {
   checkSize(formatRaster(400, 400, 1.0f), {400, 400}, "Format 400 400 1");
   checkSize(formatRaster(1080, 1920, 1.0f), {1080, 1920}, "Format 1080 1920 1");
   checkSize(formatRaster(1920, 1080, 1.0f), {1920, 1080}, "Format 1920 1080 1");
+}
+
+void testNonpositiveFormatValueTakesItsOwnDefault() {
+  checkSize(formatRaster(160, -5, 1.0f), {160, GMANDisplayYRES}, "Format 160 -5 1");
+  checkSize(formatRaster(160, 0, 1.0f), {160, GMANDisplayYRES}, "Format 160 0 1");
+  checkSize(formatRaster(-5, 200, 1.0f), {GMANDisplayXRES, 200}, "Format -5 200 1");
+  checkSize(formatRaster(-1, -1, -1.0f), {GMANDisplayXRES, GMANDisplayYRES}, "Format -1 -1 -1");
+  checkSize(ratioRaster(160, -5, 1.0f, 0.5f), {50, 100}, "Format 160 -5 1 with FrameAspectRatio 0.5");
 }
 
 void testFormatIsNotRoundedThroughFloat() {
@@ -126,6 +136,7 @@ void testCropWindowIsAFractionOfTheFrame() {
 
 int main() {
   testFormatIsTheRaster();
+  testNonpositiveFormatValueTakesItsOwnDefault();
   testFormatIsNotRoundedThroughFloat();
   testPixelAspectDoesNotResizeTheFormat();
   testExplicitRatioRoundsTheComputedSide();

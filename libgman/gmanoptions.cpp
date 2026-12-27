@@ -157,19 +157,18 @@ void GMANOptions::setFormat(int xres, int yres, gman::Real aspect) {
   format.yres = yres;
   format.pixelAspectRatio = aspect;
 }
+// The Format as set, each nonpositive value replaced by its own default.
 const GMANOptions::FormatStruct GMANOptions::getFormat() const {
-  if (format.xres > 0 && format.pixelAspectRatio > 0)
-    return format;
-
+  const auto& defaults = getOutputDefaults();
   auto f = format;
-  auto const& d = getOutputDefaults();
-
-  if (format.xres <= 0) {
-    f.xres = d.xres;
-    f.yres = d.yres;
+  if (f.xres <= 0) {
+    f.xres = defaults.xres;
   }
-  if (format.pixelAspectRatio <= 0) {
-    f.pixelAspectRatio = d.par;
+  if (f.yres <= 0) {
+    f.yres = defaults.yres;
+  }
+  if (f.pixelAspectRatio <= 0) {
+    f.pixelAspectRatio = defaults.par;
   }
   return f;
 }
