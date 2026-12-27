@@ -3601,12 +3601,23 @@ set_tests_properties(polygonmesh PROPERTIES
 
 # SubdivisionLevel: the Catmull-Clark step with creases, corners, holes and
 # boundaries, limit points and side normals against closed forms and the input
-# it refuses. See tests/subdivision_test.cpp.
+# it refuses, and the arcs of drawn edges against its own limit. See
+# tests/subdivision_test.cpp.
 add_executable(gman_subdivision subdivision_test.cpp)
 target_link_libraries(gman_subdivision PRIVATE gman gman_internal_headers)
 
 add_test(NAME subdivision COMMAND gman_subdivision)
 set_tests_properties(subdivision PROPERTIES
+  LABELS unit)
+
+# PixelScale and isSmoothOnScreen: the measure against edges built by hand and
+# the level at which known cages are smooth. See
+# tests/subdivisionscreen_test.cpp.
+add_executable(gman_subdivisionscreen subdivisionscreen_test.cpp)
+target_link_libraries(gman_subdivisionscreen PRIVATE gman gman_internal_headers)
+
+add_test(NAME subdivisionscreen COMMAND gman_subdivisionscreen)
+set_tests_properties(subdivisionscreen PROPERTIES
   LABELS unit)
 
 # GMANRadiosityMesh: area (analytic and by convergence) and locate()'s own

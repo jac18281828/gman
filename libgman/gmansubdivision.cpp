@@ -56,6 +56,10 @@ constexpr auto kSharpNextLevel = kSharpnessFall;
 constexpr auto kCreaseStepWeight = Real{2};
 constexpr auto kCreaseLimitWeight = Real{4};
 constexpr auto kLimitEdgeWeight = Real{4};
+// The smooth limit of an edge point V, whose four faces give it the edge ends A and B, the face points F1 and F2 and
+// the edge points E1 to E4 beside them: (16V + 4(A + B + F1 + F2) + E1 + E2 + E3 + E4) / 36.
+constexpr auto kEdgeLimitWeight = Real{16};
+constexpr auto kEdgeLimitDivisor = Real{36};
 
 struct HalfEdge {
   std::pair<int, int> ends; // the lower vertex first
@@ -748,6 +752,56 @@ std::optional<GMANVector> SubdivisionLevel::sideNormal(std::size_t side,
 bool SubdivisionLevel::isTwoFaceRing(std::size_t side) const {
   auto const faces = sideCorners(side);
   return faces.size() == 2 && backEdge(faces.back()) == corners[faces.front()].edge;
+}
+
+std::vector<SubdivisionArc> SubdivisionLevel::drawnArcs(std::span<Real const> points) const {
+  auto const ends = limit(points, kPointWidth);
+  auto const next = refineVertex(points, kPointWidth);
+  auto const onSurface = drawnEdges();
+  auto arcs = std::vector<SubdivisionArc>();
+  arcs.reserve(edges.size());
+  for (auto e = std::size_t{0}; e < edges.size(); ++e) {
+    if (!onSurface[e]) {
+      continue;
+    }
+    auto const first = edges[e].corner;
+    auto const start = pointAt(ends, vertexOf(first));
+    auto const end = pointAt(ends, vertexOf(corners[first].next));
+    arcs.push_back({start, arcMiddle(e, next), end});
+  }
+  return arcs;
+}
+
+std::vector<bool> SubdivisionLevel::drawnEdges() const {
+  auto onSurface = std::vector<bool>(edges.size());
+  for (auto const& corner : corners) {
+    if (drawn[corner.face]) {
+      onSurface[corner.edge] = true;
+    }
+  }
+  return onSurface;
+}
+
+// An infinite crease runs on through its edge point, whose limit is (4V + A + B) / 6. Any other edge joins two faces
+// and is smooth once its sharpness has ended.
+GMANVector SubdivisionLevel::arcMiddle(std::size_t edge, std::span<Real const> next) const {
+  auto const first = edges[edge].corner;
+  auto const centre = pointAt(next, edgeRow(edge));
+  auto const ends = pointAt(next, vertexOf(first)) + pointAt(next, vertexOf(corners[first].next));
+  if (edges[edge].sharpness >= kInfiniteSharpness) {
+    return (centre * kCreaseLimitWeight + ends) / (kCreaseLimitWeight + 2);
+  }
+  auto const second = *corners[first].twin;
+  auto const faces = pointAt(next, facePoint(first)) + pointAt(next, facePoint(second));
+  auto const beside = adjacentEdgePoints(first, next) + adjacentEdgePoints(second, next);
+  return (centre * kEdgeLimitWeight + (ends + faces) * kLimitEdgeWeight + beside) / kEdgeLimitDivisor;
+}
+
+// The edge points before and after the corner's edge round its face.
+GMANVector SubdivisionLevel::adjacentEdgePoints(std::size_t corner, std::span<Real const> next) const {
+  auto const before = edgePoint(corners[corner].previous);
+  auto const after = edgePoint(corners[corner].next);
+  return pointAt(next, before) + pointAt(next, after);
 }
 
 } // namespace gman

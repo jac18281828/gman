@@ -58,6 +58,14 @@ struct SubdivisionSpoke {
   GMANVector back;
 };
 
+// An edge of a level: the limit points of its two ends, and the point the surface passes midway if every finite crease
+// ends on this level.
+struct SubdivisionArc {
+  GMANVector start;
+  GMANVector middle;
+  GMANVector end;
+};
+
 /// The topology of one level of a Catmull-Clark cage with its creases, corners, holes and boundaries.
 ///
 /// Two faces join across an edge when they wind opposite ways along it. Every other edge is an infinite crease: a
@@ -128,6 +136,10 @@ public:
   /// point on a side of several faces takes the sum of theirs. Empty where a smooth vertex has fewer than three faces
   /// or the normal is zero. points holds three Reals per vertex.
   std::vector<std::optional<GMANVector>> limitNormals(std::span<Real const> points) const;
+
+  /// An arc for each edge of a drawn face, in the order refined() numbers the edge points. points holds three Reals per
+  /// vertex.
+  std::vector<SubdivisionArc> drawnArcs(std::span<Real const> points) const;
 
 private:
   // A corner of a face and the half edge from it to the next corner.
@@ -225,6 +237,11 @@ private:
   std::size_t farRow(std::size_t edge, std::size_t v) const;
   std::optional<GMANVector> sideNormal(std::size_t side, std::span<SubdivisionSpoke const> spokes) const;
   bool isTwoFaceRing(std::size_t side) const;
+
+  std::vector<bool> drawnEdges() const; // one per edge
+  // The middle of an edge's arc, from the values of the vertices of refined().
+  GMANVector arcMiddle(std::size_t edge, std::span<Real const> next) const;
+  GMANVector adjacentEdgePoints(std::size_t corner, std::span<Real const> next) const;
 
   std::vector<std::size_t> faceStarts{0}; // face i holds corners faceStarts[i] to faceStarts[i + 1]
   std::vector<int> faceVertices;          // the vertex of each corner

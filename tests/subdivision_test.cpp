@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <map>
 #include <numbers>
 #include <numeric>
 #include <optional>
@@ -50,6 +51,7 @@
 namespace {
 
 using gman::Real;
+using gman::SubdivisionArc;
 using gman::SubdivisionLevel;
 using gman::SubdivisionTags;
 using Faces = std::vector<std::vector<int>>;
@@ -1429,6 +1431,118 @@ void checkBrokenTags() {
   }
 }
 
+// A level's edge, by the ends of the first half edge on it.
+struct LevelEdge {
+  int start;
+  int end;
+  bool drawn;
+};
+
+// The edges of a level by the vertex refined() gives each.
+std::map<int, LevelEdge> edgesByPoint(SubdivisionLevel const& level, SubdivisionLevel const& next) {
+  auto edges = std::map<int, LevelEdge>();
+  auto child = std::size_t{0};
+  for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
+    auto const face = level.face(f);
+    for (auto k = std::size_t{0}; k < face.size(); ++k) {
+      auto const point = next.face(child++)[1];
+      auto& edge = edges.try_emplace(point, LevelEdge{face[k], face[(k + 1) % face.size()], false}).first->second;
+      edge.drawn = edge.drawn || level.isDrawn(f);
+    }
+  }
+  return edges;
+}
+
+// The limit points of the next level's vertices once every finite crease has ended. finite says that every tag of the
+// cage is finite, and otherwise each is infinite.
+std::vector<Real> endedLimit(SubdivisionLevel const& next, std::span<Real const> points, bool finite) {
+  if (!finite) {
+    return next.limit(points, 3);
+  }
+  auto const bare = levelOf(next.vertexCount(), facesOf(next));
+  return bare ? bare->limit(points, 3) : std::vector<Real>(points.size());
+}
+
+void checkArcsOfLevel(SubdivisionLevel const& level, SubdivisionLevel const& next, std::span<Real const> points,
+                      bool finite, std::string const& what) {
+  auto const arcs = level.drawnArcs(points);
+  auto const ends = level.limit(points, 3);
+  auto const middles = endedLimit(next, level.refineVertex(points, 3), finite);
+  auto count = std::size_t{0};
+  auto endsMatch = true;
+  auto middlesMatch = true;
+  for (auto const& [point, edge] : edgesByPoint(level, next)) {
+    if (!edge.drawn) {
+      continue;
+    }
+    if (count < arcs.size()) {
+      auto const& arc = arcs[count];
+      endsMatch = endsMatch && near(arc.start, vectorAt(ends, static_cast<std::size_t>(edge.start)), kTolerance) &&
+                  near(arc.end, vectorAt(ends, static_cast<std::size_t>(edge.end)), kTolerance);
+      middlesMatch = middlesMatch && near(arc.middle, vectorAt(middles, static_cast<std::size_t>(point)), kTolerance);
+    }
+    ++count;
+  }
+  check(arcs.size() == count, what + ": an arc for each edge of a drawn face");
+  check(endsMatch, what + ": each arc ends at the limit points");
+  check(middlesMatch, what + ": each arc's middle is on the surface");
+}
+
+struct ArcCage {
+  std::string name;
+  Cage cage;
+  SubdivisionTags tags;
+  bool finite = false;
+};
+
+void checkArcsOfCage(ArcCage const& arcCage) {
+  auto level = levelOf(arcCage.cage, arcCage.tags);
+  auto points = arcCage.cage.points;
+  for (auto step = 0; level && step <= 2; ++step) {
+    auto const what = arcCage.name + " level " + std::to_string(step);
+    auto next = level->refined();
+    check(next.has_value(), what + ": refines");
+    if (!next) {
+      return;
+    }
+    checkArcsOfLevel(*level, *next, points, arcCage.finite, what);
+    points = level->refineVertex(points, 3);
+    level = std::move(next);
+  }
+  check(level.has_value(), arcCage.name + ": the cage builds");
+}
+
+// A pentagonal prism with one wall cut into two triangles.
+Cage splitWallPrism() {
+  auto cage = prism(5);
+  cage.faces[2] = {0, 1, 6};
+  cage.faces.push_back({0, 6, 5});
+  return {perturbed(cage.points, kPerturbation, 23), cage.faces};
+}
+
+void checkArcs() {
+  auto const box = Cage{perturbed(cube().points, kPerturbation, 29), cube().faces};
+  auto fading = cornered(6, Real{3});
+  fading.creases = {{{0, 1}, Real{0.5}}, {{1, 3}, Real{3}}, {{3, 2}, Real{7}}};
+  auto holes = SubdivisionTags();
+  holes.holes = {0, 2};
+  auto open = SubdivisionTags();
+  open.interpolateBoundary = true;
+  auto const cages = std::array{
+      ArcCage{"arcs of a split wall prism", splitWallPrism(), {}},
+      ArcCage{"arcs of a cube with fading tags", box, fading, true},
+      ArcCage{"arcs of a cube with infinite creases", box, creased({{0, 1}, {1, 3}}, kInfinite)},
+      ArcCage{"arcs of an open grid", grid(4, 4), {}},
+      ArcCage{"arcs of three strips on a line", strips(), open},
+      ArcCage{"arcs of a cube with two holes", box, holes},
+  };
+  for (auto const& arcCage : cages) {
+    checkArcsOfCage(arcCage);
+  }
+  auto const holed = levelOf(box, holes);
+  check(holed && holed->drawnArcs(box.points).size() == 11, "two holes side by side: their shared edge gives no arc");
+}
+
 } // namespace
 
 int main() {
@@ -1472,5 +1586,6 @@ int main() {
   checkBackToBack();
   checkBrokenFaces();
   checkBrokenTags();
+  checkArcs();
   return checkSummary("subdivision: all assertions passed");
 }
