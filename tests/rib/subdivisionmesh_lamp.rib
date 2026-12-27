@@ -1,0 +1,14 @@
+Display "subdivisionmesh_lamp.tif" "file" "rgba"
+Format 32 32 1
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+# a lit lamp of 8 triangles and, with the light turned off, one of 16
+AttributeBegin
+  AreaLightSource "arealight" 1 "intensity" [2]
+  SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+  Illuminate 1 0
+  SubdivisionMesh "catmull-clark" [4 4] [0 1 2 3 1 4 5 2] ["interpolateboundary"] [0 0] [] [] "P" [0 -1 0 1 -1 0 1 0 0 0 0 0 2 -1 0 2 0 0]
+AttributeEnd
+Sphere 0.2 -0.2 0.2 360
+WorldEnd

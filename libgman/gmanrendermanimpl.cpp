@@ -72,6 +72,8 @@
 #include "gmanreal.h"
 #include "gmanrenderer.h"
 #include "gmanrendermanimpl.h"
+#include "gmanshading.h"
+#include "gmansubdivisionmesh.h"
 #include "gmantexture.h"
 #include "gmantrimcurve.h"
 #include "gmanvector.h"
@@ -1774,13 +1776,38 @@ RtVoid GMANRenderManImpl::RiCurvesV(RtToken /*type*/, RtInt /*ncurves*/, RtInt /
     return;
   }
 }
-RtVoid GMANRenderManImpl::RiSubdivisionMeshV(RtToken /*mask*/, RtInt /*nf*/, RtInt /*nverts*/[], RtInt /*verts*/[],
-                                             RtInt /*ntags*/, RtToken /*tags*/[], RtInt /*numargs*/[],
-                                             RtInt /*intargs*/[], RtFloat /*floatargs*/[], RtInt /*n*/,
-                                             RtToken /*tokens*/[], RtPointer /*parms*/[]) {
+RtVoid GMANRenderManImpl::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags,
+                                             RtToken tags[], RtInt numargs[], RtInt intargs[], RtFloat floatargs[],
+                                             RtInt n, RtToken tokens[], RtPointer parms[]) {
+  RiSubdivisionMeshV(mask, nf, nverts, verts, ntags, tags, numargs, intargs, floatargs, n, tokens, parms, NULL);
+}
+RtVoid GMANRenderManImpl::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags,
+                                             RtToken tags[], RtInt numargs[], RtInt intargs[], RtFloat floatargs[],
+                                             RtInt n, RtToken tokens[], RtPointer parms[], RtInt const* counts) {
   if (!allowed(cmdSubdivisionMesh)) {
     return;
   }
+  if (!renderer) {
+    reportNoRendererOnce();
+    return;
+  }
+
+  const auto request = gman::SubdivisionRequest{mask,    nf,        nverts, verts,  ntags, tags,  numargs,
+                                                intargs, floatargs, n,      tokens, parms, counts};
+  const auto camera = gman::resolveViewingSystemInputs(getOptions(), dictionary);
+  auto transform = GMANTransform(getTransform());
+
+  const auto mesh = gman::subdivisionMesh(request, dictionary, camera, transform);
+  if (!mesh) {
+    return;
+  }
+  if (gman::appearanceOf(getAttributes()).areaLight != nullptr) {
+    warning("SubdivisionMesh: this lamp has {} triangles. The ray tracer and the path tracer read them all for each "
+            "light sample, so its light is slow there.",
+            mesh->faceCount());
+  }
+
+  currentWorld.add(primitiveFactory->getRSPolygonMesh(*mesh, getOptions(), getAttributes(), transform));
 }
 
 RtVoid GMANRenderManImpl::RiProcedural(RtPointer /*data*/, RtBound /*bound*/,

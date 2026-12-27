@@ -291,6 +291,7 @@ private:
   void parsePoints();
   void parsePointsPolygons();
   void parsePointsGeneralPolygons();
+  void parseSubdivisionMesh();
   void parsePatch();
   void parseNuPatch();
   void parsePatchMesh();
@@ -312,7 +313,6 @@ private:
   // after it desyncs.
   void parseCurves();
   void parseBlobby();
-  void parseSubdivisionMesh();
   void parseProcedural();
   void parseSolidBegin();
   void parseSolidEnd();

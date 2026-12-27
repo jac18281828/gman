@@ -521,6 +521,36 @@ The 14 requests `GMANRIBParse` dispatches counts-aware on a
 fallback overload each receives. `Polygon` carries a 9-float `"P"`. A
 trailing `Sphere` follows the desync convention. Not third-party.
 
+## subdivisionmesh_cage.rib, subdivisionmesh_patch.rib
+
+A 4 by 4 `SubdivisionMesh` cage without a tag and the bicubic B-spline `Patch` on
+its 16 points: the cage draws its middle face alone, as the patch does.
+`tests/subdivisionrender_test.cpp` compares their pictures under each renderer.
+Not third-party.
+
+## subdivisionmesh_cube.rib, subdivisionmesh_polygons.rib
+
+A cube with every edge creased and a colour per face, as a `SubdivisionMesh` and
+as `PointsPolygons`. `tests/subdivisionrender_test.cpp` compares their pictures.
+Not third-party.
+
+## subdivisionmesh_warnings.rib, subdivisionmesh_lamp.rib
+
+One mesh for each warning a `SubdivisionMesh` prints and a lit area light beside
+one that `Illuminate` turned off (`tests/subdivisionrender_test.cpp`). Not
+third-party.
+
+## subdivisionmesh_rispec.rib
+
+The RISpec's `interpolateboundary` form, whose `nargs` of `[0 0]` asks for none
+of the `[0]` arrays that follow. Not third-party.
+
+## malformed/subdivisionmesh_*.rib
+
+A `vertices` array that does not match the sum of `nvertices`, `nargs`,
+`intargs` or `floatargs` short of what they should hold and a `"P"` short of the
+largest index (`tests/subdivisionrender_test.cpp`). Not third-party.
+
 ## malformed/
 
 Hand-written fixtures for malformed RIB input. `gman` is expected to fail on

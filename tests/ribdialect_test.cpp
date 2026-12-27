@@ -63,8 +63,9 @@ int main(int argc, char* argv[]) {
   const auto gman = std::string(argv[1]);
   const auto ribDir = std::string(argv[2]);
 
-  // The rows are requests parsed with no effect, polygon requests whose
-  // array lengths a miscount would desync and requests no other scene names.
+  // The rows are requests parsed with no effect, polygon and subdivision
+  // requests whose array lengths a miscount would desync and requests no other
+  // scene names.
   // Each row runs three checks: gman exits 0, the Sphere after the request
   // parses and the tokenizer recognizes the request. ifelse.rib and solid.rib
   // each cover a pair of requests that only mean anything together

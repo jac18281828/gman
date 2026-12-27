@@ -1,0 +1,34 @@
+Display "subdivisionmesh_warnings.tif" "file" "rgba"
+Format 32 32 1
+Projection "perspective" "fov" [30]
+Translate 0 0 5
+WorldBegin
+# facevarying values, in two meshes
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0] "facevarying float[2] st" [0 0 1 0 1 1 0 1]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0] "facevarying float[2] st" [0 0 1 0 1 1 0 1]
+# normals, in two meshes
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0] "N" [0 0 -1 0 0 -1 0 0 -1 0 0 -1]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0] "N" [0 0 -1 0 0 -1 0 0 -1 0 0 -1]
+# a list of the wrong length
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0] "varying float Cs" [1 1 1 1]
+# tags that are dropped, numbered from the first
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [0 0 2 1] [0 9] [10] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [0 0 2 1] [0 2] [10] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "bogus"] [0 0 0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "corner"] [0 0 2 3] [0 1] [1 2 3] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "hole"] [0 0 1 0] [7] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+# a tag with a negative count
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [0 0 -1 1] [] [10] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+# no P and a P of the wrong length
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "Cs" [1 1 1 1 1 1 1 1 1 1 1 1]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary"] [0 0] [] [] "varying float P" [0 1 2 3]
+# a face with two corners
+SubdivisionMesh "catmull-clark" [2] [0 1] [] [] [] [] "P" [0 0 0 1 0 0]
+# another scheme
+SubdivisionMesh "loop" [3] [0 1 2] [] [] [] [] "P" [0 0 0 1 0 0 1 1 0]
+# every face a hole
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "hole"] [0 0 1 0] [0] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+# an open face without interpolateboundary
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] [] [] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+Sphere 0.2 -0.2 0.2 360
+WorldEnd

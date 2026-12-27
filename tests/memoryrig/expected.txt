@@ -84,6 +84,11 @@ malformed/sides_overflow.rib                        * * 1  # RIE_RANGE
 malformed/sphere_short_n.rib                        * * 1  # RIE_CONSISTENCY
 malformed/string_trailing_backslash.rib             * * 1  # RIE_NESTING
 malformed/stringarray.rib                           * * 1  # RIE_SYNTAX
+malformed/subdivisionmesh_short_floatargs.rib       * * 1  # RIE_CONSISTENCY
+malformed/subdivisionmesh_short_intargs.rib         * * 1  # RIE_CONSISTENCY
+malformed/subdivisionmesh_short_nargs.rib           * * 1  # RIE_CONSISTENCY
+malformed/subdivisionmesh_short_p.rib               * * 1  # RIE_CONSISTENCY
+malformed/subdivisionmesh_short_vertices.rib        * * 1  # RIE_CONSISTENCY
 malformed/torus_short_n.rib                         * * 1  # RIE_CONSISTENCY
 malformed/unbalanced_bracket.rib                    * * 1  # RIE_SYNTAX
 malformed/unterminated_string.rib                   * * 1  # RIE_NESTING

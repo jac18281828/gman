@@ -256,6 +256,7 @@ add_library(gman SHARED
   libgman/gmanshadingnormal.cpp
   libgman/gmanslapi.cpp
   libgman/gmansubdivision.cpp
+  libgman/gmansubdivisionmesh.cpp
   libgman/gmansubdivisionscreen.cpp
   libgman/gmansurfaceshader.cpp
   libgman/gmantexture.cpp

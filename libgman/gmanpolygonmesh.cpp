@@ -74,8 +74,12 @@ std::optional<long long> validateNvertsSum(char const* request, int count, int c
   return total;
 }
 
-// PointsPolygons and PointsGeneralPolygons' shared rules, applied to
-// nverts[0, nvertsLen) and the verts it indexes: the first negative
+} // namespace
+
+namespace gman {
+
+// PointsPolygons, PointsGeneralPolygons and SubdivisionMesh's shared rules,
+// applied to nverts[0, nvertsLen) and the verts it indexes: the first negative
 // nverts[i], an nverts sum above INT_MAX / 3, the first negative verts[i],
 // then a vertex count (1 + max(verts)) whose triple overflows RtInt. On
 // success, sets facevarying (sum nverts) and vertex and returns true; on
@@ -111,7 +115,7 @@ bool validatePointsIndices(char const* request, int nvertsLen, int const* nverts
   return true;
 }
 
-} // namespace
+} // namespace gman
 
 GMANPolygonMesh::GMANPolygonMesh(GMANParameterList parameterList, std::size_t pointCount,
                                  std::vector<int> faceLoopCounts, std::vector<std::size_t> faceOffsets,

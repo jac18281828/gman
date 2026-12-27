@@ -30,9 +30,9 @@
 #include "ri.h"
 
 // The only way to build a GMANPolygonMesh: internal to libgman, not
-// installed and not GMAN_EXPORT, since only the RI layer's four polygon
-// requests -- this library's own production code -- call it. Not exported
-// because a tests-on build already exports every symbol for
+// installed and not GMAN_EXPORT, since only the RI layer's polygon and
+// subdivision requests -- this library's own production code -- call it. Not
+// exported because a tests-on build already exports every symbol for
 // gman_internal_headers to reach.
 //
 // Each function runs the same four stages: validate its request's indices,
@@ -40,6 +40,12 @@
 // parameter list; require "P", returning std::nullopt with no warning when
 // absent; then normalise the request into the mesh's faces and loops.
 namespace gman {
+
+// PointsPolygons' rules for its indices, under request's name. On success sets
+// facevarying to the sum of nverts and vertex to one more than the largest index
+// and returns true; otherwise warns once naming request and returns false.
+bool validatePointsIndices(char const* request, int nvertsLen, int const* nverts, int const* verts, int& facevarying,
+                           int& vertex);
 
 // Polygon's own two rules, applied to its one loop.
 std::optional<GMANPolygonMesh> polygonMesh(int nverts, GMANDictionary& dictionary, int n, RtToken tokens[],

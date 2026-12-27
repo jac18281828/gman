@@ -1,0 +1,17 @@
+Display "subdivisionmesh_polygons.tif" "file" "rgba"
+Format 160 160 1
+PixelSamples 2 2
+Projection "perspective" "fov" [30]
+Translate 0 0 7
+Rotate -30 1 0 0
+Rotate 35 0 1 0
+WorldBegin
+Sides 2
+LightSource "ambientlight" 1 "intensity" [0.3]
+LightSource "distantlight" 2 "intensity" [0.8] "from" [-2 3 -4] "to" [0 0 0]
+Surface "matte"
+PointsPolygons [4 4 4 4 4 4]
+  [0 3 2 1  4 5 6 7  0 1 5 4  3 7 6 2  0 4 7 3  1 2 6 5]
+  "P" [-1 -1 -1  1 -1 -1  1 1 -1  -1 1 -1  -1 -1 1  1 -1 1  1 1 1  -1 1 1]
+  "uniform color Cs" [1 0.2 0.1  0.2 1 0.1  0.1 0.3 1  1 0.9 0.1  0.1 0.9 0.9  0.9 0.2 0.9]
+WorldEnd

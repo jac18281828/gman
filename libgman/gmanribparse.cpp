@@ -23,6 +23,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -177,6 +178,49 @@ void requireFiniteColorSamples(std::vector<RtFloat> const& matrix, char const* n
       throw GMANError(RIE_RANGE, RIE_ERROR, std::format("ColorSamples: {} element {} is not finite", name, i).c_str());
     }
   }
+}
+
+// What every other entry of nargs asks for, from first. A negative count asks for none.
+std::int64_t tagArgumentsAsked(std::vector<int> const& nargs, std::size_t tagCount, std::size_t first) {
+  auto asked = std::int64_t{0};
+  for (auto i = std::size_t{0}; i < tagCount; ++i) {
+    asked += std::max(nargs[2 * i + first], 0);
+  }
+  return asked;
+}
+
+void requireAtLeast(char const* array, std::size_t length, std::int64_t asked) {
+  if (std::cmp_less(length, asked)) {
+    throw GMANError(
+        RIE_CONSISTENCY, RIE_ERROR,
+        std::format("SubdivisionMesh: {} length {} is short of the {} its counts ask for.", array, length, asked)
+            .c_str());
+  }
+}
+
+std::int64_t cornersAsked(std::vector<int> const& nvertices) {
+  auto asked = std::int64_t{0};
+  for (auto const size : nvertices) {
+    asked += std::max(size, 0);
+  }
+  return asked;
+}
+
+void requireSubdivisionCorners(std::vector<int> const& nvertices, std::size_t length) {
+  auto const asked = cornersAsked(nvertices);
+  if (std::cmp_not_equal(length, asked)) {
+    throw GMANError(
+        RIE_CONSISTENCY, RIE_ERROR,
+        std::format("SubdivisionMesh: vertices length {} does not match nvertices sum {}.", length, asked).c_str());
+  }
+}
+
+// nargs holds the integer and float counts of each tag in turn.
+void requireTagArguments(std::size_t tagCount, std::vector<int> const& nargs, std::size_t integers,
+                         std::size_t floats) {
+  requireAtLeast("nargs", nargs.size(), static_cast<std::int64_t>(2 * tagCount));
+  requireAtLeast("intargs", integers, tagArgumentsAsked(nargs, tagCount, 0));
+  requireAtLeast("floatargs", floats, tagArgumentsAsked(nargs, tagCount, 1));
 }
 
 // An error that belongs to the token that caused it rather than to the
@@ -662,7 +706,7 @@ void GMANRIBParse::parseStatements() {
       parseBlobby();
       break;
     case GMANToken::RI_SUBDIVISION_MESH:
-      debug("Keyword token: SubdivisionMesh (parse-only)");
+      debug("Keyword token: SubdivisionMesh");
       parseSubdivisionMesh();
       break;
     case GMANToken::RI_PROCEDURAL:
@@ -1377,6 +1421,34 @@ void GMANRIBParse::parsePointsGeneralPolygons() {
   });
 }
 
+void GMANRIBParse::parseSubdivisionMesh() {
+  // SubdivisionMesh scheme nvertices[] vertices[] tags[] nargs[] intargs[] floatargs[] paramlist
+  const auto scheme = copyStringToken();
+  auto nvertices = parseArray().toRtIntVector();
+  auto vertices = parseArray().toRtIntVector();
+  auto tags = parseArray().toStringVector();
+  auto nargs = parseArray().toRtIntVector();
+  auto intargs = parseArray().toRtIntVector();
+  auto floatargs = parseArray().toRtFloatVector();
+
+  auto [n, tokens, parms, counts] = parseParameterList("SubdivisionMesh");
+
+  requireSubdivisionCorners(nvertices, vertices.size());
+  requireTagArguments(tags.size(), nargs, intargs.size(), floatargs.size());
+
+  auto tagTokens = std::vector<RtToken>();
+  for (auto const& tag : tags) {
+    tagTokens.push_back(tag.c_str());
+  }
+  const auto nf = static_cast<int>(nvertices.size());
+  const auto ntags = static_cast<int>(tags.size());
+
+  dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
+    target.RiSubdivisionMeshV(scheme.c_str(), nf, nvertices.data(), vertices.data(), ntags, tagTokens.data(),
+                              nargs.data(), intargs.data(), floatargs.data(), n, tokens, parms, supplied...);
+  });
+}
+
 void GMANRIBParse::parsePatch() {
 
   const auto type = copyStringToken();
@@ -1668,19 +1740,6 @@ void GMANRIBParse::parseBlobby() {
   auto strs = parseArray();
 
   parseParameterList("Blobby");
-}
-
-void GMANRIBParse::parseSubdivisionMesh() {
-  // SubdivisionMesh scheme nvertices[] vertices[] tags[] nargs[] intargs[] floatargs[] paramlist
-  (void)copyStringToken(); // scheme
-  auto nvertices = parseArray();
-  auto vertices = parseArray();
-  auto tags = parseArray();
-  auto nargs = parseArray();
-  auto intargs = parseArray();
-  auto floatargs = parseArray();
-
-  parseParameterList("SubdivisionMesh");
 }
 
 void GMANRIBParse::parseProcedural() {
