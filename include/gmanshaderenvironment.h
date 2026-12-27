@@ -188,9 +188,9 @@ struct GMAN_EXPORT GMANShaderEnv {
  * shading-language VM would target the same interface, since a C++ shader and
  * an SL-compiled shader need the same inputs and the same builtins. Every
  * point, vector and normal field is in camera space. The spaces and the
- * builtins that read no light come from GMANShaderEnv. The field order is the
- * binary interface within a release; a plugin rebuilds against each release
- * that changes it.
+ * builtins that read no light and no surface field come from GMANShaderEnv. The
+ * field order is the binary interface within a release; a plugin rebuilds
+ * against each release that changes it.
  */
 struct GMAN_EXPORT GMANSurfaceEnv : GMANShaderEnv {
   GMANColor Cs;    // surface color
