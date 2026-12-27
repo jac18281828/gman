@@ -66,8 +66,9 @@ struct SubdivisionSpoke {
 /// A side is the faces at a vertex that join across its smooth edges. A crease splits them, so a point has one normal
 /// for each side and one position.
 ///
-/// Values, such as points or colours, are flat lists of `width` Reals per vertex, held apart from the topology, so one
-/// level refines every list. Every list must hold exactly width * vertexCount() Reals; no call checks it.
+/// Values, such as points or colours, are flat lists of `width` Reals per vertex or, for refineFaceVarying, per face
+/// corner, held apart from the topology, so one level refines every list. Every list must hold exactly `width` Reals
+/// for each of the vertexCount() vertices or cornerCount() corners; no call checks it.
 class SubdivisionLevel {
 public:
   /// The level of vertexCount vertices whose face i takes the next faceSizes[i] indices of faceVertices. Empty when a
@@ -91,6 +92,11 @@ public:
   std::size_t sideVertex(std::size_t side) const;
   std::span<std::size_t const> faceSides(std::size_t i) const; // the side at each corner of face(i)
 
+  /// Corners are numbered through the faces in order: corner k of face(i) is firstCorner(i) + k, i < faceCount(). On
+  /// the level of() builds this is the order of its faceVertices, which a facevarying parameter follows.
+  std::size_t cornerCount() const;
+  std::size_t firstCorner(std::size_t i) const;
+
   /// The next level, all quads. Its vertices are this level's, then one per edge in the order a walk of the faces
   /// first meets them, then one per face. The children of face f follow those of face f - 1, and child k runs from
   /// corner k to the edge point after it, the face point and the edge point before it. A child is drawn when its parent
@@ -103,6 +109,14 @@ public:
   /// The linear values of the vertices of refined(): corners stay, an edge gets the mean of its ends and a face the
   /// mean of its corners.
   std::vector<Real> refineVarying(std::span<Real const> values, std::size_t width) const;
+
+  /// The linear values of the corners of refined(). values holds `width` Reals per corner of this level and the result
+  /// holds them per corner of refined(). A corner keeps its value, an edge point gets the mean of the edge's two ends
+  /// and a face point the mean of the face's corners, all read from that one face. Faces that are not drawn hold values
+  /// too. Two faces may hold different values at one vertex, which moves no point and splits no side. A value is final
+  /// at any level and needs no limit. Each Real is averaged on its own, so a caller that passes normals normalizes what
+  /// it reads.
+  std::vector<Real> refineFaceVarying(std::span<Real const> values, std::size_t width) const;
 
   /// The value of each vertex on the limit surface, where sharpness left on the level counts as infinite. A vertex that
   /// no face uses keeps its value.

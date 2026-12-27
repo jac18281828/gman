@@ -499,6 +499,10 @@ std::span<std::size_t const> SubdivisionLevel::faceSides(std::size_t i) const {
   return std::span(cornerSides).subspan(faceStarts[i], faceStarts[i + 1] - faceStarts[i]);
 }
 
+std::size_t SubdivisionLevel::cornerCount() const { return corners.size(); }
+
+std::size_t SubdivisionLevel::firstCorner(std::size_t i) const { return faceStarts[i]; }
+
 std::size_t SubdivisionLevel::vertexOf(std::size_t corner) const {
   return static_cast<std::size_t>(faceVertices[corner]);
 }
@@ -554,6 +558,28 @@ std::vector<Real> SubdivisionLevel::refineVarying(std::span<Real const> values, 
   for (auto c = std::size_t{0}; c < corners.size(); ++c) {
     addScaled(row(next, facePoint(c), width), row(values, vertexOf(c), width),
               Real{1} / static_cast<Real>(face(corners[c].face).size()));
+  }
+  return next;
+}
+
+std::vector<Real> SubdivisionLevel::refineFaceVarying(std::span<Real const> values, std::size_t width) const {
+  auto means = std::vector<Real>(faceCount() * width);
+  for (auto c = std::size_t{0}; c < corners.size(); ++c) {
+    addScaled(row(means, corners[c].face, width), row(values, c, width),
+              Real{1} / static_cast<Real>(face(corners[c].face).size()));
+  }
+  auto next = std::vector<Real>(kQuadCorners * corners.size() * width);
+  for (auto c = std::size_t{0}; c < corners.size(); ++c) {
+    auto const first = kQuadCorners * c;
+    auto const own = row(values, c, width);
+    std::ranges::copy(own, row(next, first, width).begin());
+    for (auto const end : {own, row(values, corners[c].next, width)}) {
+      addScaled(row(next, first + 1, width), end, Real{0.5});
+    }
+    std::ranges::copy(row(means, corners[c].face, width), row(next, first + 2, width).begin());
+    for (auto const end : {own, row(values, corners[c].previous, width)}) {
+      addScaled(row(next, first + 3, width), end, Real{0.5});
+    }
   }
   return next;
 }

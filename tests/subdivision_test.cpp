@@ -21,7 +21,8 @@
 /*
  * SubdivisionLevel against closed forms: the topology and order of the
  * Catmull-Clark step with its creases, corners, holes and boundaries, its
- * limit points, the normal of each side and the input it refuses.
+ * limit points, the normal of each side, the linear step of values on face
+ * corners and the input it refuses.
  */
 
 #include <algorithm>
@@ -30,6 +31,7 @@
 #include <cstddef>
 #include <iterator>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <random>
 #include <set>
@@ -1151,6 +1153,205 @@ void checkVaryingEdges() {
   check(means, "varying on three strips: edge means");
 }
 
+// One step of refineFaceVarying against the rule written out, with a different value at each corner.
+void checkFaceVaryingStep(Cage const& cage, std::string const& what) {
+  auto const level = levelOf(cage);
+  auto const next = level ? level->refined() : std::nullopt;
+  check(next.has_value(), what + ": the cage builds");
+  if (!next) {
+    return;
+  }
+  auto const count = indicesOf(cage.faces).size();
+  check(level->cornerCount() == count && next->cornerCount() == 4 * count, what + ": corner counts");
+  auto const values = perturbed(std::vector<Real>(count), Real{1}, 23);
+  auto const result = level->refineFaceVarying(values, 1);
+  check(result.size() == 4 * count, what + ": a value per corner of the next level");
+  if (result.size() != 4 * count) {
+    return;
+  }
+  auto first = std::size_t{0};
+  for (auto f = std::size_t{0}; f < cage.faces.size(); ++f) {
+    auto const size = cage.faces[f].size();
+    auto const face = what + ": face " + std::to_string(f);
+    check(level->firstCorner(f) == first, face + " first corner");
+    auto const own = std::span(values).subspan(first, size);
+    auto const mean = std::reduce(own.begin(), own.end()) / static_cast<Real>(size);
+    for (auto k = std::size_t{0}; k < size; ++k) {
+      auto const after = (own[k] + own[(k + 1) % size]) / 2;
+      auto const before = (own[k] + own[(k + size - 1) % size]) / 2;
+      auto const expected = std::array{own[k], after, mean, before};
+      auto const child = std::span(result).subspan(4 * (first + k), 4);
+      check(near(child, expected, kTolerance), face + " child " + std::to_string(k));
+    }
+    first += size;
+  }
+}
+
+void checkFaceVaryingSteps() {
+  checkFaceVaryingStep(cube(), "facevarying cube");
+  checkFaceVaryingStep(prism(5), "facevarying pentagonal prism");
+  checkFaceVaryingStep(doublePyramid(7), "facevarying heptagonal double pyramid");
+  checkFaceVaryingStep(strips(), "facevarying three strips");
+}
+
+// The value of each corner's vertex, in corner order.
+std::vector<Real> atCorners(SubdivisionLevel const& level, std::span<Real const> values) {
+  auto result = std::vector<Real>();
+  for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
+    for (auto const v : level.face(f)) {
+      result.push_back(values[static_cast<std::size_t>(v)]);
+    }
+  }
+  return result;
+}
+
+void checkSeamless(Cage const& cage, std::string const& what) {
+  auto level = levelOf(cage);
+  check(level.has_value(), what + ": the cage builds");
+  if (!level) {
+    return;
+  }
+  auto atVertices = perturbed(std::vector<Real>(level->vertexCount()), Real{1}, 29);
+  auto values = atCorners(*level, atVertices);
+  for (auto step = 1; level && step <= kRefinements; ++step) {
+    atVertices = level->refineVarying(atVertices, 1);
+    values = level->refineFaceVarying(values, 1);
+    level = level->refined();
+    check(level && near(values, atCorners(*level, atVertices), kTolerance),
+          what + ": no seam at step " + std::to_string(step));
+  }
+}
+
+void checkSeamlessCages() {
+  checkSeamless(cube(), "seamless cube");
+  checkSeamless(prism(5), "seamless pentagonal prism");
+  checkSeamless(doublePyramid(7), "seamless heptagonal double pyramid");
+  checkSeamless(strips(), "seamless three strips");
+  checkSeamless(grid(4, 4), "seamless open grid");
+}
+
+void checkSeamOnSmoothCube() {
+  auto level = levelOf(cube());
+  check(level.has_value(), "smooth seam: the cage builds");
+  if (!level) {
+    return;
+  }
+  auto cornersPerCageFace = std::size_t{4};
+  auto values = std::vector<Real>();
+  for (auto c = std::size_t{0}; c < level->cornerCount(); ++c) {
+    values.push_back(static_cast<Real>(c / cornersPerCageFace));
+  }
+  for (auto step = 1; level && step <= kRefinements; ++step) {
+    values = level->refineFaceVarying(values, 1);
+    level = level->refined();
+    cornersPerCageFace *= 4;
+    auto const what = "smooth seam step " + std::to_string(step) + ":";
+    auto kept = level && values.size() == level->cornerCount();
+    for (auto c = std::size_t{0}; kept && c < values.size(); ++c) {
+      auto const cageFace = static_cast<Real>(c / cornersPerCageFace);
+      kept = std::abs(values[c] - cageFace) <= kTolerance;
+    }
+    check(kept, what + " each corner holds its cage face's number");
+    check(level && std::ranges::count(sidesPerVertex(*level), 1) == std::ssize(sidesPerVertex(*level)),
+          what + " one side per vertex");
+  }
+}
+
+// The st of point p under the affine map of cage face f, whose offset keeps it apart from the other faces' maps.
+std::array<Real, 2> faceMap(std::size_t f, GMANVector const& p) {
+  auto const maps = perturbed(std::vector<Real>(6 * 6), Real{0.25}, 31);
+  auto const rows = std::span(maps).subspan(6 * f, 6);
+  auto const offset = 2 * static_cast<Real>(f);
+  return {offset + rows[0] * p.getX() + rows[1] * p.getY() + rows[2] * p.getZ(),
+          offset + rows[3] * p.getX() + rows[4] * p.getY() + rows[5] * p.getZ()};
+}
+
+// With every edge an infinite crease, points and values take the same blend of a cage face's corners.
+void checkExactMap(Cage const& cage, std::string const& what) {
+  auto level = levelOf(cage, creased(edgesOf(cage.faces), kInfinite));
+  check(level.has_value(), what + ": the cage builds");
+  if (!level) {
+    return;
+  }
+  auto values = std::vector<Real>();
+  for (auto f = std::size_t{0}; f < cage.faces.size(); ++f) {
+    for (auto const v : cage.faces[f]) {
+      auto const st = faceMap(f, vectorAt(cage.points, static_cast<std::size_t>(v)));
+      values.insert(values.end(), st.begin(), st.end());
+    }
+  }
+  auto points = cage.points;
+  auto facesPerCageFace = std::size_t{1};
+  for (auto step = 1; step <= kRefinements; ++step) {
+    values = level->refineFaceVarying(values, 2);
+    check(advance(level, points), what + ": refinement " + std::to_string(step) + " builds");
+    if (!level || values.size() != 2 * level->cornerCount()) {
+      check(false, what + ": two Reals per corner at step " + std::to_string(step));
+      return;
+    }
+    facesPerCageFace *= 4;
+    auto const limit = level->limit(points, 3);
+    auto mapped = true;
+    for (auto f = std::size_t{0}; f < level->faceCount(); ++f) {
+      auto const face = level->face(f);
+      for (auto k = std::size_t{0}; k < face.size(); ++k) {
+        auto const st = faceMap(f / facesPerCageFace, vectorAt(limit, static_cast<std::size_t>(face[k])));
+        auto const value = std::span(values).subspan(2 * (level->firstCorner(f) + k), 2);
+        mapped = mapped && near(value, st, kTolerance);
+      }
+    }
+    check(mapped, what + ": the map of the limit at step " + std::to_string(step));
+  }
+}
+
+void checkExactMaps() {
+  checkExactMap(cube(), "exact map");
+  checkExactMap({perturbed(cube().points, kPerturbation, 37), cube().faces}, "exact map of a perturbed cube");
+}
+
+// Tags shape points alone and a face that is not drawn refines as one that is.
+void checkFaceVaryingTags() {
+  auto tags = creased({{0, 1}}, Real{0.5});
+  tags.corners.push_back({2, kInfinite});
+  tags.holes = {3};
+  auto const tagged = levelOf(cube(), tags);
+  auto const plain = levelOf(cube());
+  check(tagged && plain, "facevarying tags: the cages build");
+  if (!tagged || !plain) {
+    return;
+  }
+  auto const values = perturbed(std::vector<Real>(plain->cornerCount()), Real{1}, 41);
+  check(near(tagged->refineFaceVarying(values, 1), plain->refineFaceVarying(values, 1), kTolerance),
+        "facevarying tags: a crease, a corner and a hole leave the values");
+  auto const open = levelOf(grid(4, 4));
+  check(open && drawnCount(*open) == 1, "facevarying open grid: one face is drawn");
+  checkFaceVaryingStep(grid(4, 4), "facevarying open grid");
+}
+
+std::vector<Real> channelOf(std::span<Real const> values, std::size_t channel, std::size_t width) {
+  auto result = std::vector<Real>();
+  for (auto i = channel; i < values.size(); i += width) {
+    result.push_back(values[i]);
+  }
+  return result;
+}
+
+void checkFaceVaryingWidth() {
+  constexpr auto kWidth = std::size_t{5};
+  auto const level = levelOf(prism(5));
+  check(level.has_value(), "facevarying width: the cage builds");
+  if (!level) {
+    return;
+  }
+  auto const values = perturbed(std::vector<Real>(kWidth * level->cornerCount()), Real{1}, 43);
+  auto const result = level->refineFaceVarying(values, kWidth);
+  for (auto channel = std::size_t{0}; channel < kWidth; ++channel) {
+    auto const alone = level->refineFaceVarying(channelOf(values, channel, kWidth), 1);
+    check(near(channelOf(result, channel, kWidth), alone, kTolerance),
+          "facevarying width 5: Real " + std::to_string(channel));
+  }
+}
+
 // A crease that ends at a vertex leaves the vertex to the smooth rule.
 void checkDart() {
   auto const smooth = GMANVector(Real{-5} / 9, Real{-5} / 9, Real{-5} / 9);
@@ -1236,6 +1437,12 @@ int main() {
   checkWidths();
   checkVarying();
   checkVaryingEdges();
+  checkFaceVaryingSteps();
+  checkSeamlessCages();
+  checkSeamOnSmoothCube();
+  checkExactMaps();
+  checkFaceVaryingTags();
+  checkFaceVaryingWidth();
   checkCreasedCube();
   checkCreasedPrism();
   checkOpenGrid();
