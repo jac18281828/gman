@@ -91,7 +91,8 @@
  * Option "raytracer" "integer gathersamples" 0, it attenuates the shadow ray
  * crossing the sheet by Kt * Cs at Os 1 and by (1 - Os) + Os * Kt * Cs in
  * general. The highlight does not enter the shadow ray, the radiosity pass or
- * albedo.
+ * albedo. Under the radiosity pass the ray tracer also adds Kt * Cs times the
+ * pass's light on the far side of the sheet.
  */
 namespace gmanshader {
 

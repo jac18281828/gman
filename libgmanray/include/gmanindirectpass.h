@@ -43,10 +43,12 @@ namespace gman {
  * so a host loads a fresh one per render() rather than keeping one across
  * calls.
  *
- * irradiance() reports indirect light alone, since the host computes
- * direct light itself, in the shading units GMANSurfaceEnv::diffuse
- * returns -- the units a GMANRadiositySolver reports H_ind in. It is
- * const and safe to call concurrently once prepare() has returned.
+ * irradiance() reports indirect light alone, in the shading units
+ * GMANSurfaceEnv::diffuse returns -- the units a GMANRadiositySolver
+ * reports H_ind in. A pass answers neither direct light nor glow, the light
+ * that goes from a lamp through one diffuse transmitter and straight on,
+ * because the host adds both. irradiance() is const and safe to call
+ * concurrently once prepare() has returned.
  */
 class GMANRAY_EXPORT IndirectPass {
 public:
@@ -62,7 +64,9 @@ public:
 
   // Indirect light reaching hit from the side I arrives on -- the side
   // facing -I, since a two-sided element can face either way and hit
-  // alone does not say which side a ray struck.
+  // alone does not say which side a ray struck. irradiance(hit, -I) is
+  // that of the far side, which a host adds through a diffuse
+  // transmitter.
   virtual GMANColor irradiance(GMANHit const& hit, GMANVector const& I) const = 0;
 };
 

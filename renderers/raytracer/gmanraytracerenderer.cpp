@@ -453,8 +453,17 @@ GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& 
   return direct;
 }
 
+GMANColor GMANRayTracer::lightBehind(gman::BSDF const& bsdf, GMANHit const& hit, GMANVector const& I) const {
+  const auto transmittance = bsdf.tauD();
+  if (indirectPass == nullptr || gman::isBlack(transmittance)) {
+    return gman::kBlack;
+  }
+  return transmittance * indirectPass->irradiance(hit, -I);
+}
+
 gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMANRayPrimitive const& hitPrimitive,
-                                            gman::SurfacePoint const& point, std::uint32_t site) const {
+                                            GMANHit const& hit, gman::SurfacePoint const& point,
+                                            std::uint32_t site) const {
   const auto view = parts.bsdf.toward(-point.I);
   auto direct = gman::kBlack;
   for (auto const* light : hitPrimitive.getAppearance().lights) {
@@ -474,11 +483,12 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
   if (areaSample != nullptr && !holdsOnlyDeltaLobes(parts.bsdf)) {
     direct = withAreaLights(direct, view, hitPrimitive, point, site);
   }
-  return {parts.Ci + parts.Oi * direct, parts.Oi};
+  const auto behind = lightBehind(parts.bsdf, hit, point.I);
+  return {parts.Ci + parts.Oi * (direct + behind), parts.Oi};
 }
 
-gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
-                                      GMANColor const* indirect) const {
+gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, GMANHit const& hit,
+                                      gman::SurfacePoint const& point, GMANColor const* indirect) const {
   auto const& appearance = hitPrimitive.getAppearance();
   // Claimed before the shader runs, whose trace() calls shade further points.
   auto site = std::uint32_t{0};
@@ -487,7 +497,7 @@ gman::Shading GMANRayTracer::shadeLit(GMANRayPrimitive const& hitPrimitive, gman
   }
   const auto parts = gman::shadeWithBSDF(appearance, point, cameraToWorld, &occluder, this, indirect);
   if (parts) {
-    return litThroughBSDF(*parts, hitPrimitive, point, site);
+    return litThroughBSDF(*parts, hitPrimitive, hit, point, site);
   }
 
   auto draws = std::vector<GMANLight>();
@@ -526,7 +536,7 @@ std::optional<GMANColor> GMANRayTracer::emitterRadiance(GMANRayPrimitive const& 
 gman::Shading GMANRayTracer::shadeHit(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray,
                                       GMANHit const& hit) const {
   const auto indirect = PassIrradiance(indirectPass, hit, ray.getDirection());
-  auto shading = shadeLit(hitPrimitive, gman::hitSurfacePoint(ray, hit), indirect.ptr);
+  auto shading = shadeLit(hitPrimitive, hit, gman::hitSurfacePoint(ray, hit), indirect.ptr);
   const auto radiance = emitterRadiance(hitPrimitive, ray, hit);
   if (radiance) {
     shading.Ci = shading.Ci + *radiance;

@@ -35,6 +35,9 @@
  * gathersamples" sets its directions, 16 by default, apart from the draws that
  * lightsamples sets, and at 0 the shadow ray passes the sheet's light straight
  * on.
+ *
+ * Under an indirect pass, a hit whose BSDF passes light diffusely adds what it
+ * passes of the pass's irradiance on its far side.
  */
 
 #include <algorithm>
@@ -53,6 +56,7 @@
 #include "gmanbsdf.h"
 #include "gmancolor.h"
 #include "gmanemitter.h"
+#include "gmanindirectpass.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
@@ -171,6 +175,31 @@ public:
   }
 };
 
+// Answers front to a query along the camera ray, toward I, and behind to one against it, toward -I, and counts the
+// latter.
+class SidedPass : public gman::IndirectPass {
+public:
+  SidedPass(GMANColor const& front, GMANColor const& behind) : front(front), behind(behind) {}
+
+  void prepare(GMANWorld const& /*world*/, GMANRayOccluder const& /*occluder*/,
+               GMANOptions const& /*options*/) override {}
+
+  GMANColor irradiance(GMANHit const& /*hit*/, GMANVector const& I) const override {
+    if (I.getZ() > 0.0f) {
+      return front;
+    }
+    ++farQueries;
+    return behind;
+  }
+
+  int farSideQueries() const { return farQueries; }
+
+private:
+  GMANColor front;
+  GMANColor behind;
+  mutable int farQueries = 0;
+};
+
 // A disk about centre, or its first sweep degrees, rolled by roll radians about its z axis and then turned by turn
 // radians about its y axis.
 struct Surface {
@@ -236,6 +265,13 @@ public:
   gman::Shading shadeHit(int gridX = kGridX) const {
     auto own = sample(gridX);
     return shadeHit(&own);
+  }
+
+  // The same hit under pass.
+  gman::Shading shadeUnder(gman::IndirectPass const& pass, int gridX = kGridX) const {
+    auto own = sample(gridX);
+    const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, &pass, &own);
+    return tracer.shadeHit(*primitive, ray, hit);
   }
 
   // gman::shade's answer at the hit, with the occluder the tracer shades through.
@@ -912,6 +948,31 @@ void checkTraceLeavesTheHitItsDraws() {
         what + " leaves the hit its draws: " + describe(Ci) + " against " + describe(expected));
 }
 
+void checkLightBehindASheet() {
+  const auto front = colour(7.0, 11.0, 13.0);
+  const auto behind = colour(3.0, 2.0, 1.0);
+  const auto pass = SidedPass(front, behind);
+  constexpr auto opacity = 0.5;
+  constexpr auto tint = 0.8;
+  auto sheet = Surface{std::make_shared<TintedSheet>(), pt(0.0, 0.0, kReceiverZ), kReceiverRadius, {}, 0.0, opacity};
+  sheet.tint = tint;
+  const auto scene = Scene({sheet});
+  if (scene.hasHit()) {
+    checkColour("a sheet under no light, Os * Kt * Cs times the pass's light behind it", scene.shadeUnder(pass).Ci,
+                behind * real(opacity * kKt * tint));
+  }
+}
+
+void checkOpaqueSurfaceAsksForNoFarSide() {
+  const auto pass = SidedPass(colour(7.0, 11.0, 13.0), colour(3.0, 2.0, 1.0));
+  const auto scene = Scene({receiverWith(lambertShader(), {})});
+  if (scene.hasHit()) {
+    const auto Ci = scene.shadeUnder(pass).Ci;
+    check(gman::isBlack(Ci) && pass.farSideQueries() == 0,
+          "an opaque Lambert surface asks the pass for no far side: " + describe(Ci));
+  }
+}
+
 } // namespace
 
 int main() {
@@ -947,5 +1008,7 @@ int main() {
   checkOptionCounts();
   checkDiffuseTransmitterProbe();
   checkTraceLeavesTheHitItsDraws();
+  checkLightBehindASheet();
+  checkOpaqueSurfaceAsksForNoFarSide();
   return checkSummary("raytracergather: a diffuse transmitter's glow lights a BSDF-lit receiver");
 }

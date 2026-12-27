@@ -230,6 +230,10 @@ private:
  * reflects nothing of a draw, so none is made on it. Bound to none, it shades
  * through the lights of its hits alone.
  *
+ * Bound to an indirect pass, every hit hands its shader the pass's irradiance
+ * on the side of the ray. A BSDF-lit hit also gains Oi times tauD() of its BSDF
+ * times the pass's irradiance on the far side, irradiance(hit, -I).
+ *
  * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
  * blocker as the path tracer's does, by its straight-through transmittance
  * alone, and looks past an opaque blocker for a diffuse transmitter, a
@@ -304,15 +308,20 @@ private:
   // surface follows, or after gman::kMaxCompositeLayers such surfaces.
   bool passTransmitters(GMANRay& ray, GMANHit& hit, GMANRayPrimitive const*& primitive) const;
 
-  gman::Shading shadeLit(GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
+  gman::Shading shadeLit(GMANRayPrimitive const& hitPrimitive, GMANHit const& hit, gman::SurfacePoint const& point,
                          GMANColor const* indirect) const;
 
   // The hit of a shader that defines its BSDF: parts.Ci plus, scaled by
   // parts.Oi, what parts.bsdf reflects toward the viewer of every light of
   // hitPrimitive that has a direction and of every area draw of the shading
-  // point at place site, together with what each gathered light adds.
-  gman::Shading litThroughBSDF(gman::BSDFShading const& parts, GMANRayPrimitive const& hitPrimitive,
+  // point at place site, together with what each gathered light adds and the
+  // pass's light behind hit.
+  gman::Shading litThroughBSDF(gman::BSDFShading const& parts, GMANRayPrimitive const& hitPrimitive, GMANHit const& hit,
                                gman::SurfacePoint const& point, std::uint32_t site) const;
+
+  // What bsdf passes of the indirect pass's irradiance on the side of hit that
+  // faces away from a ray along I: black with no pass and where tauD() is black.
+  GMANColor lightBehind(gman::BSDF const& bsdf, GMANHit const& hit, GMANVector const& I) const;
 
   // direct plus what view reflects of the area draws of the shading point at
   // place site, and of each emitter's share of its gather.
@@ -511,6 +520,9 @@ public:
    * 0 nothing is gathered and the shadow ray passes the sheet's light straight
    * on, as it does at any count for any other hit. A negative value or one that
    * is not an integer logs one warning and sets the default.
+   *
+   * Under an indirect pass such as radiosity, a BSDF-lit hit also shows the
+   * pass's light that reaches its far side and passes diffusely through it.
    *
    * The lightsamples option also sets the number of shadow rays to each dome light at a
    * point, with a default of 16: a dome light is shaded through the
