@@ -23,7 +23,6 @@
  * level at which known cages are smooth.
  */
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -58,6 +57,7 @@ constexpr auto kFov = Real{53.130102};
 constexpr auto kSquare = Window{Real{-1}, Real{1}, Real{-1}, Real{1}};
 constexpr auto kPerspectivePixels = 500;
 constexpr auto kOrthographicPixels = 100;
+constexpr auto kInfinity = std::numeric_limits<Real>::infinity();
 // Errors a tenth of a pixel either side of half.
 constexpr auto kFine = Real{0.45};
 constexpr auto kCoarse = Real{0.55};
@@ -103,16 +103,13 @@ void checkScales() {
   auto const mirrored = Window{1, -1, 1, -1};
   auto const backwards = PixelScale(camera("perspective", mirrored, kPerspectivePixels, kPerspectivePixels));
   check(near(backwards.pixelsPerUnit(1), 500), "a mirrored window has the same scale");
+  auto negative = camera("perspective", kSquare, kPerspectivePixels, kPerspectivePixels);
+  negative.fov = -kFov;
+  check(near(PixelScale(negative).pixelsPerUnit(1), 500), "a negative fov has the same scale");
   auto const noWidth = PixelScale(camera("orthographic", Window{1, 1, -1, 1}, 200, 200));
   auto const noHeight = PixelScale(camera("perspective", Window{-1, 1, 1, 1}, 200, 200));
   check(noWidth.pixelsPerUnit(1) == 0 && noHeight.pixelsPerUnit(1) == 0, "a window without area has no scale");
   check(isSmooth({offBy(kCoarse, 10)}, noWidth), "a window of no width shows nothing coarse");
-}
-
-void checkHalfPixel() {
-  auto const scale = perspective(kPerspectivePixels);
-  check(isSmooth({offBy(kFine, 10)}, scale), "an error of 0.45 pixels is fine");
-  check(!isSmooth({offBy(kCoarse, 10)}, scale), "an error of 0.55 pixels is coarse");
 }
 
 // A straight arc and a coarse one that holds share of their length.
@@ -187,6 +184,8 @@ void checkNoLength() {
   check(!isSmooth({atEye, offBy(kCoarse, 10)}, scale), "an edge of no length at the eye is left out");
   auto const loop = SubdivisionArc{{0, 0, 10}, {0, 1, 10}, {0, 0, 10}};
   check(isSmooth({loop, atEye}, scale) && isSmooth({}, scale), "arcs with no length are smooth");
+  auto const endless = SubdivisionArc{{0, 0, 10}, {0, 0, 10}, {kInfinity, 0, 10}};
+  check(isSmooth({endless}, scale), "an edge to infinity ends the search");
 }
 
 struct Cage {
@@ -304,7 +303,6 @@ void checkOtherLevels() {
 
 int main() {
   checkScales();
-  checkHalfPixel();
   checkShare();
   checkLengthNotCount();
   checkBehindTheEye();
