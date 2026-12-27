@@ -26,7 +26,6 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
-#include <optional>
 #include <span>
 #include <vector>
 
@@ -93,16 +92,9 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
                                               std::vector<RadiositySample> const& shooter,
                                               GMANRadiositySide shootingSide);
 
-// The total shots a solve needs for its unshot fraction to reach target,
-// fitted to unshotAfter[k], the fraction after k shots, k = 0..n. The fit is
-// the power law ln u = c - alpha ln k, least squares over every k in the
-// trailing half, [ceil(n/2), n] with k >= 1, extrapolated to target. An
-// exponential tail's log-log slope steepens as k grows, so the estimate errs
-// long. Returns n when unshotAfter[n] is at or below target, and no value
-// with fewer than 3 fitted points or an alpha that is not positive and
-// finite. A curve whose alpha is small enough predicts infinity. The
-// caller clamps the result to its shot cap.
-std::optional<Real> predictedShotsToConverge(std::span<Real const> unshotAfter, Real target);
+// The mean change a shot of after[k], a value read after k shots, over the
+// latest half of them: k from n / 2 to n. after holds at least two values.
+Real latestHalfSlope(std::span<Real const> after);
 
 } // namespace gman
 
@@ -171,9 +163,9 @@ private:
  * H = H_d / (1 - rho).
  *
  * Every element is two-sided: front along its normal, back against it,
- * each with its own H_d, H_ind, glow and unshot radiosity. A side's H_d is the mean
- * over the element's form-factor samples, weighted by their areas, of what the
- * side receives at each. That is the ray tracer's own diffuse(+N) or
+ * each with its own H_d, H_ind, glow and unshot radiosity. A side's H_d is the
+ * mean over the element's form-factor samples, weighted by their areas, of what
+ * the side receives at each. That is the ray tracer's own diffuse(+N) or
  * diffuse(-N) there, through the element primitive's own lights and the
  * occluder, and the light of the lamps, the area emitters the solve is given:
  * one draw on each lamp by gman::sample, which adds Cl |cos| T / (pi pdf) to
@@ -236,10 +228,9 @@ private:
  * writes only its own two sides' H_ind, glow and unshot, once per shot, and
  * sums its samples in a fixed order. So the solution depends only on the mesh's
  * element and node order and the lamps' order, and is the same at any worker
- * count. GMANError
- * on a reflectance or transmittance count other than the mesh's element count,
- * on a channel of either outside [0, 1] or on a sample count that is not a
- * perfect square with an even root.
+ * count. GMANError on a reflectance or transmittance count other than the mesh's
+ * element count, on a channel of either outside [0, 1] or on a sample count that
+ * is not a perfect square with an even root.
  */
 class GMANRadiositySolver {
 public:
@@ -256,20 +247,23 @@ public:
   // and for each shot's receivers; 0, the default, means the hardware's
   // concurrency.
   //
-  // With progress on, the solve writes progress lines at every log level: the elements whose direct
-  // light it has found, once per heartbeat, and a line when it has all of them; a line
-  // before it shoots (elements, sides, shot cap); a line, once shots begin, on
+  // With progress on, the solve writes progress lines at every log level: the
+  // elements whose direct light it has found, once per heartbeat, and a line
+  // when it has all of them; a line before it shoots (elements, sides, shot cap); a line, once shots begin, on
   // each new whole percent of the progress, and again whenever heartbeat has
   // passed since the last line, so a live solve is never silent for longer; a
   // line when it stops, converged or at the shot cap; and a line when its node
   // averages are done. Progress is the unshot power over the amount that stops
   // the solve, and its percent is how far the logarithm of the lowest progress
   // so far has gone from its first value to 0, clamped to [0, 100%]. Each
-  // shooting line gives the shots fired, the seconds a shot has cost on
-  // average, the unshot fraction, the time elapsed and, from
-  // gman::predictedShotsToConverge over the progress so far and clamped to the
-  // shot cap, the shots and time left, or says it is still estimating. A solve
-  // with no direct power logs, after its direct light, one line saying so.
+  // shooting line gives the shots fired, the seconds a shot took over the latest
+  // half of them, the unshot fraction and the time elapsed. It ends with the
+  // time and the shots left to convergence; with the time left until the shot
+  // cap, where that ends the solve first; or, where the progress has not fallen
+  // over the latest half, saying it is still estimating. Both rates are
+  // gman::latestHalfSlope's, of the logarithm of the progress and of the
+  // seconds elapsed. A solve with no direct power logs, after its direct light,
+  // one line saying so.
   //
   // At LOGLVL_DEBUG, with or without progress, it logs one line per shot,
   // beginning "Radiosity: trace:": the shot's number, the shooter's side index,

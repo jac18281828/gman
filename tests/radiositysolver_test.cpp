@@ -22,9 +22,10 @@
  * GMANRadiositySolver against analytic answers: a closed sphere lit from
  * inside, form-factor closure in a cube, transmission through a
  * translucent square, diffuse transmission through a panel, two-sided
- * squares, a sphere lit from outside beside a floor, bitwise identity
- * across worker counts, a solve that stops at the shot cap and the fit
- * that predicts a solve's shots from its unshot power. Area lamps: a
+ * squares, a sphere lit from outside beside a floor, a thin tube, direct light
+ * over an element's area, a faint bounce beside strong direct light, the stop
+ * with and without absorption, the time left and the shot cap, and bitwise
+ * identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -207,11 +208,10 @@ constexpr RtFloat kNoDirectPowerMaxEdge = 0.5f;
 
 // ---- The shot cap ----
 
-// A closed sphere meshed coarsely, reflecting almost everything: each shot
-// returns nearly all the power it takes, so the solve cannot converge within
-// kMaxShotsPerSide shots per side.
-constexpr RtFloat kShotCapMaxEdge = 1.2f;
+// A closed cube of one element a face, reflecting almost everything: each shot returns nearly all
+// the power it takes, so the solve cannot converge within kMaxShotsPerSide shots per side.
 constexpr double kShotCapReflectance = 0.999;
+constexpr std::size_t kShotCapShots = 768;
 
 // ---- Worker-count identity ----
 
@@ -311,22 +311,10 @@ constexpr GMANColor kCoolLamp(0.5f, 1.0f, 2.0f);
 // Every solve of the three lights makes the same draws and walks, so float rounding only.
 constexpr double kLightSumTolerance = 1e-5;
 
-// ---- The shots-to-converge fit ----
+// ---- The latest half's slope ----
 
-// The synthetic curves the fit runs on: a power law of that exponent, which
-// the fit recovers exactly, and an exponential of that scale, which it
-// extrapolates long.
-constexpr std::size_t kPowerLawShots = 60;
-constexpr gman::WideReal kPowerLawExponent = 1.5;
-constexpr std::size_t kExponentialShots = 400;
-constexpr gman::WideReal kExponentialScale = 100;
-constexpr double kFitTolerance = 1e-5;
-constexpr gman::WideReal kExponentialOverrunLimit = 3;
-
-// A power law this shallow needs more shots than a Real holds, so the fit
-// predicts infinity; a caller's shot cap then stands for it.
-constexpr gman::WideReal kShallowExponent = 1e-3;
-constexpr gman::Real kShotCap = 1000;
+// A line falls by 1 a shot up to this shot and by 3 a shot from there to twice as many.
+constexpr std::size_t kTurnShot = 10;
 
 double relativeError(double measured, double expected) { return std::fabs(measured - expected) / std::fabs(expected); }
 
@@ -378,6 +366,17 @@ std::vector<GMANPoint> squareXY(double x0, double x1, double y0, double y1, doub
     return {corners[3], corners[2], corners[1], corners[0]};
   }
   return corners;
+}
+
+// The six faces of a cube of half edge h centred at depth cz.
+void addCube(gman::WorldBuilder& builder, double h, double cz, gman::Appearance const& appearance) {
+  auto const at = [&](double x, double y, double z) { return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(cz + z)); };
+  builder.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, appearance));
+  builder.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, appearance));
+  builder.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, appearance));
+  builder.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, appearance));
+  builder.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, appearance));
+  builder.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, appearance));
 }
 
 // The A_i-weighted mean of one side's value over elements [begin, end).
@@ -546,16 +545,9 @@ void testCubeClosure() {
   const auto h = kCubeEdge / 2;
   const auto cz = 5.0;
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)cz);
-  const auto opaque = opaqueAppearance({});
-  auto const at = [&](double x, double y, double z) { return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(cz + z)); };
 
   auto builder = gman::WorldBuilder();
-  builder.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, opaque));
-  builder.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, opaque));
-  builder.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, opaque));
-  builder.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, opaque));
-  builder.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, opaque));
-  builder.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, opaque));
+  addCube(builder, h, cz, opaqueAppearance({}));
   auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
@@ -984,53 +976,15 @@ void testFaintBounce() {
         "faint bounce: strong direct light on the black square leaves its H_ind as it was");
 }
 
-// unshot[k] for k = 0..shots, unshot[0] being 1.
-template <class Curve> std::vector<gman::Real> unshotCurve(std::size_t shots, Curve curve) {
-  auto unshot = std::vector<gman::Real>(shots + 1, 1);
-  for (auto k = std::size_t{1}; k <= shots; ++k) {
-    unshot[k] = static_cast<gman::Real>(curve(static_cast<gman::WideReal>(k)));
+void testLatestHalfSlope() {
+  auto turning = std::vector<gman::Real>{0};
+  for (auto shot = std::size_t{1}; shot <= 2 * kTurnShot; ++shot) {
+    const auto fall = shot <= kTurnShot ? gman::Real{1} : gman::Real{3};
+    turning.push_back(turning.back() - fall);
   }
-  return unshot;
-}
-
-void testPredictedShots() {
-  constexpr auto target = gman::Real{GMANRadiositySolver::kConvergence};
-
-  const auto powerLaw = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kPowerLawExponent); });
-  const auto powerLawPrediction = gman::predictedShotsToConverge(powerLaw, target);
-  const auto powerLawExpected = std::pow(target, -1 / kPowerLawExponent);
-  check(powerLawPrediction && relativeError((double)*powerLawPrediction, (double)powerLawExpected) < kFitTolerance,
-        "predicted shots: u = k^-1.5 reaches the target at target^(-1/1.5) shots");
-
-  const auto exponential =
-      unshotCurve(kExponentialShots, [](gman::WideReal k) { return std::exp(-k / kExponentialScale); });
-  const auto exponentialPrediction = gman::predictedShotsToConverge(exponential, target);
-  const auto exponentialTrue = kExponentialScale * std::log(1 / target);
-  std::printf("predicted shots: exponential true=%.1f predicted=%.1f\n", (double)exponentialTrue,
-              (double)exponentialPrediction.value_or(-1));
-  check(exponentialPrediction && *exponentialPrediction >= exponentialTrue &&
-            *exponentialPrediction <= kExponentialOverrunLimit * exponentialTrue,
-        "predicted shots: an exponential tail's shots are predicted long, within 3x");
-
-  const auto shallow = unshotCurve(kPowerLawShots, [](gman::WideReal k) { return std::pow(k, -kShallowExponent); });
-  const auto shallowPrediction = gman::predictedShotsToConverge(shallow, target);
-  check(shallowPrediction && std::min(*shallowPrediction, kShotCap) == kShotCap,
-        "predicted shots: a curve falling too slowly to reach the target predicts the shot cap, not no value");
-
-  check(!gman::predictedShotsToConverge(unshotCurve(2, [](gman::WideReal k) { return 1 / k; }), target),
-        "predicted shots: two shots leave fewer than 3 points to fit");
-  check(!gman::predictedShotsToConverge(unshotCurve(3, [](gman::WideReal k) { return 1 / k; }), target),
-        "predicted shots: a trailing half of two points is too few to fit");
-  check(!gman::predictedShotsToConverge(unshotCurve(100, [](gman::WideReal) { return gman::WideReal{0.5}; }), target),
-        "predicted shots: a flat curve predicts nothing");
-  check(!gman::predictedShotsToConverge(unshotCurve(100, [](gman::WideReal k) { return 1 + k / 100; }), target),
-        "predicted shots: a rising curve predicts nothing");
-
-  const auto converged = unshotCurve(50, [](gman::WideReal k) { return std::pow(k, -3); });
-  const auto atTarget = gman::predictedShotsToConverge(converged, target);
-  check(atTarget && *atTarget == 50, "predicted shots: a curve already at the target returns its shot count");
-  const auto oneShot = gman::predictedShotsToConverge(unshotCurve(1, [](gman::WideReal) { return target; }), target);
-  check(oneShot && *oneShot == 1, "predicted shots: a first shot reaching the target needs no fit");
+  check(gman::latestHalfSlope(turning) == -3, "latest half slope: a line that turns halfway gives its later slope");
+  check(gman::latestHalfSlope(std::vector<gman::Real>{5, 3}) == -2,
+        "latest half slope: two values give their difference");
 }
 
 const std::string kProgressLog = "radiosityprogress.log";
@@ -1293,11 +1247,9 @@ void testShootingProgressLines() {
   check(shooting.size() == 1 && !everyShotLines.empty() &&
             everyShotLines.front().find("(1 shots at ") != std::string::npos,
         "shooting progress: the first shooting line follows the first shot");
-  check(everyShotLines.front().ends_with("estimating time left"),
-        "shooting progress: a line before a fit has points says it is estimating");
-  const auto fitted = linesContaining(everyShot, " left for ~");
-  check(!fitted.empty() && fitted.back().ends_with(" more shots"),
-        "shooting progress: a line with a fit gives the time and the shots left");
+  const auto estimates = linesContaining(everyShotLines, " left for ~");
+  check(!estimates.empty() && estimates.front() == everyShotLines.front() && estimates.back().ends_with(" more shots"),
+        "shooting progress: from the first shot a line gives the time and the shots left");
 }
 
 struct ShotTrace {
@@ -1983,25 +1935,32 @@ void testLampProgressLines() {
 
 void testShotCap() {
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
-  const auto light = pointLight(centre, kSphereIntensity);
-
+  const auto light = pointLight(centre, 1.0);
   auto builder = gman::WorldBuilder();
-  auto sphere = gman::make<GMANRaySphere>((RtFloat)kSphereRadius, (RtFloat)-kSphereRadius, (RtFloat)kSphereRadius,
-                                          360.0f, GMANParameterList(), translation(0, 0, kSphereCentreZ));
-  sphere->setAppearance(opaqueAppearance({&light}));
-  builder.add(std::move(sphere));
+  addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
   auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
-  mesh.build(world, kShotCapMaxEdge);
+  mesh.build(world, kOneElementEdge);
 
   const auto count = mesh.getElementCount();
-  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, kShotCapReflectance));
-  std::printf("shot cap: elements=%zu shots=%zu\n", count, solution.getShotCount());
+  auto shots = std::size_t{0};
+  auto capped = false;
+  const auto lines = radiosityLinesDuring([&] {
+    const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, kShotCapReflectance),
+                                                      GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime);
+    shots = solution.getShotCount();
+    capped = solution.reachedShotCap();
+  });
+  std::printf("shot cap: elements=%zu shots=%zu\n", count, shots);
+  check(capped && shots == kShotCapShots, "shot cap: a closed cube at rho 0.999 stops at the shot cap");
 
-  check(solution.reachedShotCap(), "shot cap: a closed sphere at rho 0.999 stops at the shot cap");
+  const auto shootingLines = linesContaining(lines, " shots at ");
+  const auto endingAtCap = linesContaining(shootingLines, "left until the shot cap ends the solve at this rate");
+  check(shootingLines.size() == shots && endingAtCap.size() == shots,
+        "shot cap: every shooting line gives the time left until the cap");
 }
 
 void testWorkerCountIdentity() {
@@ -2131,7 +2090,7 @@ int main() {
   testPointLightOverFloor();
   testHalfShadedElement();
   testFaintBounce();
-  testPredictedShots();
+  testLatestHalfSlope();
   testNoDirectPower();
   testShootingProgressLines();
   testSetupPhaseLines();

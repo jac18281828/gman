@@ -29,7 +29,6 @@
 #include <cstdint>
 #include <format>
 #include <numbers>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -73,9 +72,6 @@ constexpr double kClearanceFloor = 3e-5;
 constexpr double kNodeSearchScale = 1e-5;
 
 constexpr gman::Real kPercentWhole = 100;
-
-// The fewest points a log-log line is fitted through.
-constexpr std::size_t kMinFitPoints = 3;
 
 // The sample2D seed of every draw on a lamp.
 constexpr std::uint32_t kLampSeed = 0x8d3a51c7u;
@@ -340,9 +336,9 @@ private:
 // new whole-percent high-water mark of how far the logarithm of the progress
 // has travelled from its first value to 0, since unshot power can rise between
 // shots, and whenever the heartbeat is due. Progress is the unshot power over
-// the amount that stops the solve, falling to 1. The time left is the shots
-// left, from gman::predictedShotsToConverge over the progress after every
-// shot, at the mean seconds a shot has cost.
+// the amount that stops the solve, falling to 1. The shots left and the seconds
+// a shot takes are gman::latestHalfSlope's, of the logarithm of the progress and
+// of the seconds elapsed.
 class ShootingProgress {
 public:
   ShootingProgress(bool enabled, gman::Real directPower, std::chrono::duration<gman::Real> heartbeat)
@@ -369,12 +365,13 @@ public:
     if (!enabled) {
       return;
     }
-    progressAfter.push_back(progress);
+    logProgressAfter.push_back(std::log(std::max(progress, gman::Real{1})));
+    secondsAfter.push_back(secondsSince(start).count());
     if (shots == 0) {
       return;
     }
-    const auto logRatio = std::log(std::max(progress, gman::Real{1})) / std::log(progressAfter.front());
-    const auto travelled = std::clamp(1 - logRatio, gman::Real{0}, gman::Real{1});
+    const auto travelled =
+        std::clamp(1 - logProgressAfter.back() / logProgressAfter.front(), gman::Real{0}, gman::Real{1});
     const auto percent = static_cast<int>(travelled * kPercentWhole);
     if (percent <= highWater && !beat.due()) {
       return;
@@ -402,20 +399,29 @@ public:
 private:
   void logShooting(std::size_t shots, gman::Real unshotFraction) const {
     const auto elapsed = secondsSince(start);
-    const auto perShot = elapsed.count() / static_cast<gman::Real>(shots);
-    const auto head =
-        std::format("{}% ({} shots at {:.3g} s/shot, {:.3g} of the direct power unshot), {} elapsed", highWater, shots,
-                    perShot, unshotFraction, gman::formatDuration(wholeSeconds(elapsed)));
-    const auto predicted = gman::predictedShotsToConverge(progressAfter, 1);
-    if (!predicted) {
-      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: {}, estimating time left", head));
-      return;
+    const auto perShot = gman::latestHalfSlope(secondsAfter);
+    logWrite(
+        LOGLVL_VERBOSE,
+        std::format("Radiosity: {}% ({} shots at {:.3g} s/shot, {:.3g} of the direct power unshot), {} elapsed, {}",
+                    highWater, shots, perShot, unshotFraction, gman::formatDuration(wholeSeconds(elapsed)),
+                    timeLeft(shots, perShot)));
+  }
+
+  // How a shooting line ends: the time left to whichever comes first of
+  // convergence and the shot cap.
+  std::string timeLeft(std::size_t shots, gman::Real perShot) const {
+    const auto fall = -gman::latestHalfSlope(logProgressAfter);
+    if (!(fall > 0)) {
+      return "estimating time left";
     }
-    const auto total = std::min(*predicted, static_cast<gman::Real>(shotCap));
-    const auto remaining = std::max(total - static_cast<gman::Real>(shots), gman::Real{0});
+    const auto toConverge = logProgressAfter.back() / fall;
+    const auto toCap = static_cast<gman::Real>(shotCap - shots);
+    const auto remaining = std::min(toConverge, toCap);
     const auto left = std::chrono::seconds{static_cast<std::int64_t>(remaining * perShot)};
-    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: {}, ~{} left for ~{} more shots", head, gman::formatDuration(left),
-                                         std::llround(remaining)));
+    if (toConverge > toCap) {
+      return std::format("~{} left until the shot cap ends the solve at this rate", gman::formatDuration(left));
+    }
+    return std::format("~{} left for ~{} more shots", gman::formatDuration(left), std::llround(remaining));
   }
 
   bool enabled;
@@ -423,7 +429,8 @@ private:
   Heartbeat beat;
   int highWater = 0;
   std::size_t shotCap = 0;
-  std::vector<gman::Real> progressAfter;
+  std::vector<gman::Real> logProgressAfter;
+  std::vector<gman::Real> secondsAfter;
   std::chrono::steady_clock::time_point start;
 };
 
@@ -654,74 +661,10 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
           GMANColor((Real)sums[1][0], (Real)sums[1][1], (Real)sums[1][2])};
 }
 
-} // namespace gman
-
-namespace {
-
-// A least-squares line through (ln k, ln u - origin) over the trailing half
-// of the unshot fractions, origin being the first point's ln u so that a flat
-// curve fits a slope of exactly 0. Holds the means of the points it ran
-// through and its slope.
-struct LogLogFit {
-  gman::Real origin = 0;
-  gman::Real meanX = 0;
-  gman::Real meanY = 0;
-  gman::Real slope = 0;
-};
-
-std::optional<LogLogFit> fitTrailingHalf(std::span<gman::Real const> unshotAfter) {
-  const auto shots = unshotAfter.size() - 1;
-  auto fit = LogLogFit();
-  auto xs = std::vector<gman::Real>();
-  auto ys = std::vector<gman::Real>();
-  for (auto k = std::max(std::size_t{1}, (shots + 1) / 2); k <= shots; ++k) {
-    if (!(unshotAfter[k] > 0) || !std::isfinite(unshotAfter[k])) {
-      continue;
-    }
-    if (xs.empty()) {
-      fit.origin = std::log(unshotAfter[k]);
-    }
-    xs.push_back(std::log(static_cast<gman::Real>(k)));
-    ys.push_back(std::log(unshotAfter[k]) - fit.origin);
-  }
-  if (xs.size() < kMinFitPoints) {
-    return std::nullopt;
-  }
-
-  const auto count = static_cast<gman::Real>(xs.size());
-  for (auto i = std::size_t{0}; i < xs.size(); ++i) {
-    fit.meanX += xs[i] / count;
-    fit.meanY += ys[i] / count;
-  }
-  auto sumXY = gman::Real{0};
-  auto sumXX = gman::Real{0};
-  for (auto i = std::size_t{0}; i < xs.size(); ++i) {
-    sumXY += (xs[i] - fit.meanX) * (ys[i] - fit.meanY);
-    sumXX += (xs[i] - fit.meanX) * (xs[i] - fit.meanX);
-  }
-  fit.slope = sumXY / sumXX;
-  return fit;
-}
-
-} // namespace
-
-namespace gman {
-
-std::optional<Real> predictedShotsToConverge(std::span<Real const> unshotAfter, Real target) {
-  if (unshotAfter.empty()) {
-    return std::nullopt;
-  }
-  const auto shots = static_cast<Real>(unshotAfter.size() - 1);
-  if (unshotAfter.back() <= target) {
-    return shots;
-  }
-
-  const auto fit = fitTrailingHalf(unshotAfter);
-  if (!fit || !(fit->slope < 0) || !std::isfinite(fit->slope)) {
-    return std::nullopt;
-  }
-  const auto logShots = fit->meanX + (std::log(target) - fit->origin - fit->meanY) / fit->slope;
-  return std::max(std::exp(logShots), shots);
+Real latestHalfSlope(std::span<Real const> after) {
+  const auto last = after.size() - 1;
+  const auto first = last / 2;
+  return (after[last] - after[first]) / static_cast<Real>(last - first);
 }
 
 } // namespace gman

@@ -145,7 +145,8 @@ print to stderr one line per whole percent finished, with the time elapsed and a
 time left.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
 unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
-a minute while it shoots, and estimates its time left from the shots it has fired.
+a minute while it shoots, and estimates its time left from its latest shots. A solve which will
+reach its shot cap first says so.
 
 Next, try a subdivision surface, which turns a coarse cage of flat faces into a smooth shape. The mug
 sample sets a cage beside its smooth surface, and the dice sample wraps a texture around two dice:
