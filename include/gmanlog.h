@@ -40,7 +40,7 @@
 
 // supported logging levels; a level shows its own messages and those of every level after it in this list
 typedef enum {
-  LOGLVL_DEBUG = 0,   // everything, on stderr; gman -d
+  LOGLVL_DEBUG = 0,   // debug output, on stderr; gman -d
   LOGLVL_VERBOSE = 1, // the version, each RIB file and the scene settings, on stderr; gman -vv
   LOGLVL_INFO = 2,    // a line for each image written, on stdout; gman -v
   LOGLVL_WARNING = 3, // possible problems, on stderr; the default

@@ -123,7 +123,7 @@ and the glass ball bends light as a real lens does, so the cactus behind it appe
 gold leaf comes from a custom shader.
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
-print one line per whole percent finished to stderr, with the time elapsed and an estimate of the
+print to stderr one line per whole percent finished, with the time elapsed and an estimate of the
 time left.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
 unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
@@ -406,8 +406,7 @@ cmake --build build
 ./build/sphere
 ```
 
-This writes `sphere.tif` in the current directory. The program gets gman's errors and warnings on
-stderr.
+This writes `sphere.tif` in the current directory. gman prints its errors and warnings to stderr.
 
 ## The GMAN project
 
