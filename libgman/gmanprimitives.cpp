@@ -318,7 +318,7 @@ GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const 
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   const auto r = (double)radius * sqrt(u1);
   const auto theta = u2 * thetaMaxRadians;
-  normal = getNormal(u1, u2);
+  normal = getNormal(0.0, 0.0);
   return GMANPoint((gman::Real)(r * cos(theta)), (gman::Real)(r * sin(theta)), height);
 }
 
