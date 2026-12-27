@@ -199,6 +199,15 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   return env;
 }
 
+// The fill of a material or opacity query. A shader whose definesBSDF() is true
+// reads no lights there.
+GMANSurfaceEnv fillQueryEnv(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld) {
+  if (appearance.shader->definesBSDF()) {
+    return fillEnvWithoutLights(appearance, point, cameraToWorld);
+  }
+  return fillEnv(appearance, point, cameraToWorld);
+}
+
 // occluder's answer for the ray that start starts.
 GMANColor transmissionFrom(ShadowStart const& start, Occluder const& occluder, GMANLight const& light,
                            GMANVector const& towardLight, GMANVector const& Ng, Real distance, Real surfaceMagnitude) {
@@ -312,7 +321,7 @@ BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 c
     builder.addLambert(point.Cs.value_or(appearance.Cs));
     return builder.build().withBaseNormal(point.N);
   }
-  const auto env = fillEnv(appearance, point, cameraToWorld);
+  const auto env = fillQueryEnv(appearance, point, cameraToWorld);
   return appearance.shader->bsdf(env).withBaseNormal(point.N);
 }
 
@@ -320,7 +329,7 @@ GMANColor opacity(Appearance const& appearance, SurfacePoint const& point, GMANM
   if (!appearance.shader) {
     return point.Os.value_or(appearance.Os);
   }
-  const auto env = fillEnv(appearance, point, cameraToWorld);
+  const auto env = fillQueryEnv(appearance, point, cameraToWorld);
   return appearance.shader->computeOi(env);
 }
 

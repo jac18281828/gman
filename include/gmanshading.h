@@ -260,20 +260,20 @@ GMAN_EXPORT std::optional<BSDFShading> shadeWithBSDF(Appearance const& appearanc
 GMAN_EXPORT GMANColor albedo(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's BSDF where shade would shade point: fills a GMANSurfaceEnv
-// from appearance and point exactly as shade and albedo do, through the
-// same fill, with no occluder, tracer or indirect bound, and returns
-// appearance.shader->bsdf(env). A null shader answers one Lambert lobe of
-// point.Cs, else appearance.Cs, at point.N, the base default's own answer.
-// The BSDF returned carries point.N as its base normal (BSDF::baseNormal),
-// as given, whatever normal the shader built it at.
+// from appearance and point as shade and albedo do, with no occluder, tracer
+// or indirect bound, and returns appearance.shader->bsdf(env). env.lights is
+// empty where the shader's definesBSDF() is true and holds appearance.lights
+// otherwise. A null shader answers one Lambert lobe of point.Cs, else
+// appearance.Cs, at point.N, the base default's own answer. The BSDF returned
+// carries point.N as its base normal (BSDF::baseNormal), as given, whatever
+// normal the shader built it at.
 GMAN_EXPORT BSDF bsdf(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld);
 
 // A surface's opacity where shade would shade point: fills a
-// GMANSurfaceEnv from appearance and point exactly as shade, albedo and
-// bsdf do, through the same fill, with no occluder, tracer or indirect
-// bound, and returns appearance.shader->computeOi(env). A null shader
-// answers point.Os, else appearance.Os, the opacity the default surface,
-// matte, answers.
+// GMANSurfaceEnv from appearance and point exactly as bsdf does, lights
+// included or left out alike, and returns appearance.shader->computeOi(env).
+// A null shader answers point.Os, else appearance.Os, the opacity the default
+// surface, matte, answers.
 GMAN_EXPORT GMANColor opacity(Appearance const& appearance, SurfacePoint const& point,
                               GMANMatrix4 const& cameraToWorld);
 

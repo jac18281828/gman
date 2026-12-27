@@ -224,7 +224,9 @@ struct GMAN_EXPORT GMANSurfaceEnv : GMANShaderEnv {
   // Lights active in the attribute scope that this surface is declared in
   // (RiIlluminate), resolved from handle to light at shading time. The
   // pointers refer into the storage of gmanLightSourceMgr() and are never
-  // freed through this member.
+  // freed through this member. gman::shade and gman::albedo fill them all,
+  // gman::shadeWithBSDF those without a direction, and gman::bsdf and
+  // gman::opacity none for a shader whose definesBSDF() is true.
   std::vector<const GMANLight*> lights;
 
   // The renderer's occluder (gmanocclude.h), which reports whether light

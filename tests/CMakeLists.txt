@@ -2082,7 +2082,8 @@ set_tests_properties(shadowstart PROPERTIES
   LABELS unit)
 
 # gman::shadeWithBSDF fills one env, runs computeCi, computeOi and bsdf once
-# each, and answers nothing for a shader that does not define its BSDF. See
+# each, and answers nothing for a shader that does not define its BSDF; such a
+# shader alone gets the lights from gman::bsdf and gman::opacity. See
 # tests/shadewithbsdf_test.cpp.
 add_executable(gman_shadewithbsdf shadewithbsdf_test.cpp)
 target_link_libraries(gman_shadewithbsdf PRIVATE gman gman_internal_headers)

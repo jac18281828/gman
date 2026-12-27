@@ -85,6 +85,9 @@ public:
   // colour also carries the surface's opacity Os, which bsdf() leaves out;
   // every renderer reads coverage from computeOi.
   virtual GMANColor computeCi(GMANSurfaceEnv const& se) const = 0;
+
+  // The opacity at a hit. Where definesBSDF() is true, gman::opacity gives se
+  // no lights.
   virtual GMANColor computeOi(GMANSurfaceEnv const& se) const = 0;
 
   // The diffuse reflectance, specular and Os excluded, each channel in
@@ -105,11 +108,12 @@ public:
   // ambient and dome lights alone, returns everything else: ambient, dome and
   // indirect light, trace(), an environment map and a constant. True also
   // promises that bsdf() reads the surface alone, never the env's lights,
-  // occluder, tracer or indirect, and that the surface is lit at the point's
-  // own P: a shader that shades a displaced copy of its env returns false. A
-  // renderer may then take direct light from bsdf() and the rest from
-  // computeCi (gman::shadeWithBSDF), as the ray tracer does. The default is
-  // false, which leaves the whole look to computeCi. A shader that overrides
-  // bsdf() checks these four and returns true.
+  // occluder, tracer or indirect, that computeOi() answers the same without the
+  // env's lights, which gman::opacity leaves out, and that the surface is lit
+  // at the point's own P: a shader that shades a displaced copy of its env
+  // returns false. A renderer may then take direct light from bsdf() and the
+  // rest from computeCi (gman::shadeWithBSDF), as the ray tracer does. The
+  // default is false, which leaves the whole look to computeCi. A shader that
+  // overrides bsdf() checks each of these and returns true.
   virtual bool definesBSDF() const { return false; }
 };

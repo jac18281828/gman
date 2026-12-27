@@ -26,13 +26,16 @@
  * non-finite channel as 0, Oi is computeOi's answer unclamped, and the BSDF
  * carries the point's N as its base normal. A null shader and a shader whose
  * definesBSDF is false give an empty answer with no virtual run and no ray
- * cast. The shaders here are written in the test.
+ * cast. gman::bsdf and gman::opacity give a shader whose definesBSDF is true
+ * no lights, and any other all of them, as gman::shade and gman::albedo give
+ * every shader. The shaders here are written in the test.
  */
 
 #include <cstddef>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "check.h"
@@ -403,6 +406,25 @@ void checkEmptyAnswers() {
         "a null shader runs nothing");
 }
 
+void checkQueryLights() {
+  for (const auto defines : {true, false}) {
+    auto scene = Scene(defines, colour(0.5, 0.25, 0.125), colour(1.0, 1.0, 1.0));
+    scene.appearance.lights = {&scene.lights.spot, &scene.lights.ambient};
+    const auto queried = defines ? std::size_t{0} : std::size_t{2};
+    const auto kind = std::string(defines ? "a defining shader" : "a shader that leaves definesBSDF alone");
+
+    gman::bsdf(scene.appearance, scene.point, scene.cameraToWorld);
+    check(scene.probe.bsdf.env.lights.size() == queried, "gman::bsdf's lights for " + kind);
+    gman::opacity(scene.appearance, scene.point, scene.cameraToWorld);
+    check(scene.probe.oi.env.lights.size() == queried, "gman::opacity's lights for " + kind);
+    gman::shade(scene.appearance, scene.point, scene.cameraToWorld);
+    check(scene.probe.ci.env.lights.size() == 2 && scene.probe.oi.env.lights.size() == 2,
+          "gman::shade's lights for " + kind);
+    gman::albedo(scene.appearance, scene.point, scene.cameraToWorld);
+    check(scene.probe.bsdf.env.lights.size() == 2, "gman::albedo's lights for " + kind);
+  }
+}
+
 } // namespace
 
 int main() {
@@ -414,5 +436,7 @@ int main() {
   checkEnvFields();
   checkAnswers();
   checkEmptyAnswers();
-  return checkSummary("shadewithbsdf: one fill, the lights without a direction, the bindings and the empty answers");
+  checkQueryLights();
+  return checkSummary(
+      "shadewithbsdf: one fill, the lights without a direction, the bindings, the empty answers and the query lights");
 }
