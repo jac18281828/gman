@@ -414,9 +414,11 @@ void checkQueryLights() {
     const auto kind = std::string(defines ? "a defining shader" : "a shader that leaves definesBSDF alone");
 
     gman::bsdf(scene.appearance, scene.point, scene.cameraToWorld);
-    check(scene.probe.bsdf.env.lights.size() == queried, "gman::bsdf's lights for " + kind);
+    check(scene.probe.bsdf.env.lights.size() == queried && (!defines || scene.probe.bsdf.lightCapacity == 0),
+          "gman::bsdf's lights for " + kind);
     gman::opacity(scene.appearance, scene.point, scene.cameraToWorld);
-    check(scene.probe.oi.env.lights.size() == queried, "gman::opacity's lights for " + kind);
+    check(scene.probe.oi.env.lights.size() == queried && (!defines || scene.probe.oi.lightCapacity == 0),
+          "gman::opacity's lights for " + kind);
     gman::shade(scene.appearance, scene.point, scene.cameraToWorld);
     check(scene.probe.ci.env.lights.size() == 2 && scene.probe.oi.env.lights.size() == 2,
           "gman::shade's lights for " + kind);
