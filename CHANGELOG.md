@@ -2,6 +2,47 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.10.0 (2026-12-27)
+
+**Breaking.** Rebuild every plugin and program that links gman, turn each `Disk` lamp round and read messages from stderr: this release draws subdivision surfaces in every renderer, faces a disk the way the RenderMan specification does and prints only errors and warnings unless asked for more.
+
+**Breaking changes**
+
+* A `Disk` faces +z, and -z for a negative `thetamax`, with `v` 0 at the rim and 1 at the centre, as the RenderMan specification has it. A disk lamp now shines the other way: add `Rotate 180 0 1 0` just before its `Disk 0 r 360`, and negate a height that is not 0. A disk that caps a glass solid, stands under `Sides 1` or carries a texture changes too (#197)
+* `gman` prints errors and warnings alone by default. `-v` adds a line for each image written, `-vv` adds the version, each RIB file and the scene settings, `-q` prints errors alone and `-d` prints everything; `-i`, `--info`, `-w`, `--warning`, `-e` and `--error` are gone
+* The lines that name the images written go to stdout, and every other message goes to stderr, so a script that read messages from stdout reads stderr
+* Under `--radiosity`, every surface but `mirror` and `glass` gathers the glow of `translucent` cloth in the scene, so a surface lit through cloth is brighter and a directly lit one shows some grain; `Option "raytracer" "integer gathersamples"` trades that grain for time
+* A scene file that holds the word `NaN` where a number belongs stops with an error, as `nan` and `inf` do
+* The plugin interface changes, and every shader and renderer plugin rebuilds:
+  * `gmanmath.h` no longer declares `GMANMin`, `GMANMax` and `GMANClamp`; use `std::min`, `std::max` and `std::clamp`, or `std::fmin` and `std::fmax` to ignore a NaN
+  * `gmanbbox.h`, `gmanocclude.h`, `gmanprimitive.h`, `gmanprimitives.h`, `gmanray.h`, `gmanraybbox.h`, `gmanshaderparams.h` and `gmanworld.h` no longer include `gmanmath.h`; a file that uses `GMANRadians`, `GMANMod`, `GMANRound` or a bare `abs`, `sqrt` or `pow` includes it, or `gmanslapi.h`, which every shader base class brings
+  * A displacement shader overrides `GMANDisplacementShader::displace(GMANDisplacementEnv const&) const`, which returns a `GMANDisplaced`, the moved point and an optional normal, in place of `computeP` and `computeN`
+  * `GMANAttributes::setDisplacement` takes the `GMANTransform` current at the request as its fourth argument
+  * `GMANPrimitiveFactory::getRSSubdivisionMesh`, `GMANSubdivisionMesh` and `GMANSubdivisionTag` are gone; a renderer plugin that overrides the method deletes its override
+* A program that links gman gets errors and warnings on stderr by default and nothing on stdout; `info()` in `gmanlog.h` names the images written, and a plugin logs its settings through `verbose()`
+
+**New**
+
+* `SubdivisionMesh "catmull-clark"` draws in the z-buffer, the ray tracer and the path tracer, refined until it is smooth on screen, with the `hole`, `crease`, `corner` and `interpolateboundary` tags; `samples/mug.rib` shows a mug beside its cage
+* A `SubdivisionMesh` takes `facevarying` `st`, `s`, `t`, `Cs` and `Os`, so a texture cut and unwrapped around a model follows its cuts; `samples/dice.rib` wraps one around two dice
+* `gman --radiosity` bounces the light that a lamp sends through `translucent` cloth and shows bounce light through the cloth, so a room lit only through a cloth window is lit
+* `samples/desk.rib` shows what bounce light adds to a desk by lamplight
+* `GMANDisplacementEnv` has the `texture`, `noise`, `transform` and other built-in functions of `GMANSurfaceEnv` that need no light; no renderer moves a surface by its `Displacement` shader yet
+
+**Fixed**
+
+* Each file that one `gman` command renders starts from the default state: the camera, options, attributes, declarations, textures and open blocks of one file no longer carry into the next, and a file that fails no longer stops the next from rendering
+* A scene file that ends inside its world block stops with an error that names the line of its `WorldBegin`, where `gman` wrote no picture and exited 0
+* A fault that stops a scene file prints as an error, where some printed as warnings
+* `MakeTexture` and `MakeLatLongEnvironment` report a file they cannot write as an error, where `gman` warned, rendered without the map and exited 0
+* A log file that cannot be opened gives a warning, and each log holds the `Parsing` line of its own file
+* A `FrameAspectRatio` that differs from the `Format`'s gives the largest frame of that ratio that fits inside the `Format`, where the image could lose part of the picture (#196)
+* A `Format` width or height of 0 or below takes its default on its own and leaves the other value alone
+* The ray and path tracers draw a quadric with a negative `thetamax`, which they left out, and in every renderer its normal turns over with the sweep
+* The ray and path tracers keep the `Cs`, `Os`, smooth `N` and `s` and `t` of a small polygon face, so a finely faceted model of small size renders in its own colour with a smooth surface
+* Under `--radiosity`, a partly transparent surface reflects light in proportion to its `Opacity`, where it reflected all of it and passed the rest as well
+* On arm64, gman rounds its arithmetic as on x86-64, so parallel vectors have an exact zero cross product; renders there change by rounding alone
+
 1.9.1 (2026-12-25)
 
 **Incremental.** Glass, mirrors and glossy surfaces render with far fewer stray bright specks, area lamps light a radiosity render and the z-buffer draws glass and mirrors.
