@@ -27,7 +27,7 @@
  * the bottom of a binade, about 16 at the top. The function is a constant
  * expression.
  *
- * gman::rayStart, the point a ray leaves a surface from. Toward the viewer's
+ * gman::startNearViewer, the point a ray leaves a surface from. Toward the viewer's
  * side it lies on the surface, nearer the viewer by the tangent of the viewing
  * angle in offsets, 8 at most and never past half the way to the eye; toward the
  * other side it is the point given.
@@ -83,12 +83,12 @@ gman::WideReal slideOf(gman::Real angle, gman::Real distance) {
   const auto eye = GMANPoint(distance * std::sin(angle), 0, distance * std::cos(angle));
   const auto P = GMANPoint(0, 0, 0);
   const auto I = gman::normalized(GMANVector(eye, P)).value_or(GMANVector());
-  const auto start = gman::rayStart({P, eye, I, kUp, 0}, P, kUp);
+  const auto start = gman::startNearViewer({P, eye, I, kUp, 0}, P, kUp);
   check(start.getY() == 0 && start.getZ() == 0, std::format("at {} radians the start stays on the surface", angle));
   return start.getX();
 }
 
-void checkRayStart() {
+void checkStartNearViewer() {
   const auto offset = gman::WideReal{gman::selfShadowOffset(GMANPoint(0, 0, 0), 0)};
   check(slideOf(0, 5) == 0, "a surface seen head-on starts its rays at the point");
   for (const auto angle : {gman::Real{0.5f}, gman::Real{1}, gman::Real{1.4f}}) {
@@ -106,7 +106,7 @@ void checkRayStart() {
 
   const auto P = GMANPoint(1, 2, 3);
   const auto I = gman::normalized(GMANVector(-1, 0, -1)).value_or(GMANVector());
-  const auto beyond = gman::rayStart({P, GMANPoint(6, 2, 8), I, kUp, 0}, P, -kUp);
+  const auto beyond = gman::startNearViewer({P, GMANPoint(6, 2, 8), I, kUp, 0}, P, -kUp);
   check(beyond.getX() == P.getX() && beyond.getY() == P.getY() && beyond.getZ() == P.getZ(),
         "a ray to the far side starts at the point");
 }
@@ -114,7 +114,7 @@ void checkRayStart() {
 } // namespace
 
 int main() {
-  checkRayStart();
+  checkStartNearViewer();
   check(gman::offsetDistance(0) == 0, "offsetDistance(0) is 0");
 
   for (auto exponent = kLowestExponent; exponent <= kHighestExponent; ++exponent) {
@@ -130,5 +130,5 @@ int main() {
           std::format("offsetDistance(2^{}) doubles to offsetDistance(2^{})", exponent, exponent + 1));
   }
 
-  return checkSummary("offsetDistance clears every normal magnitude and rayStart keeps to the viewer's side");
+  return checkSummary("offsetDistance clears every normal magnitude and a ray starts on the viewer's side");
 }

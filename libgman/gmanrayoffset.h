@@ -109,13 +109,13 @@ struct SeenSurface {
 // 1 / kLeastSlideCosine offsets, and half way to E, since a second hit can lie
 // nearer its E than the slide is long. The viewing ray proves nothing of the
 // other side, so a w that crosses to it starts from start itself.
-inline GMANPoint rayStart(SeenSurface const& seen, GMANPoint const& start, GMANVector const& w) {
+inline GMANPoint startNearViewer(SeenSurface const& seen, GMANPoint const& start, GMANVector const& w) {
   auto const& I = seen.I;
   auto const& Ng = seen.Ng;
-  if (!(I.dot(Ng) * w.dot(Ng) < Real{0})) {
+  const auto along = WideReal{I[0]} * Ng[0] + WideReal{I[1]} * Ng[1] + WideReal{I[2]} * Ng[2];
+  if (along * w.dot(Ng) >= 0) {
     return start;
   }
-  const auto along = WideReal{I[0]} * Ng[0] + WideReal{I[1]} * Ng[1] + WideReal{I[2]} * Ng[2];
   const auto cosine = std::max(std::fabs(along), WideReal{kLeastSlideCosine});
   const auto halfWay = WideReal{gman::magnitude(GMANVector(seen.E, seen.P))} / 2;
   const auto distance = std::min(selfShadowOffset(seen.P, seen.surfaceMagnitude) / cosine, halfWay);

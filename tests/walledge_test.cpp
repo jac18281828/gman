@@ -36,7 +36,7 @@
  *
  * Each cell aims at least 4 eyes at 61 points of the edge, so no single
  * rounding decides it; a square corner along the axes adds 2 eyes almost level
- * with a face. Without the slide of gman::rayStart every cell fails.
+ * with a face. Without the slide of gman::shadowStart every cell fails.
  * The test prints the wrong answers per corner.
  */
 

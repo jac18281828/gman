@@ -218,7 +218,7 @@ ShadowStart startOn(SurfacePoint const& point, GMANPoint const& P, GMANVector co
     start.origin = smoothShadowOrigin(P, *point.shadowOrigin, Ng, towardLight);
     start.terminatorOrigin = towardLight.dot(Ng) < Real{0} ? point.primitive : nullptr;
   }
-  start.origin = rayStart({P, point.E, point.I, Ng, surfaceMagnitude}, start.origin, towardLight);
+  start.origin = startNearViewer({P, point.E, point.I, Ng, surfaceMagnitude}, start.origin, towardLight);
   return start;
 }
 
@@ -261,7 +261,7 @@ ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight
 }
 
 GMANPoint rayStart(SurfacePoint const& point, GMANVector const& w) {
-  return rayStart({point.P, point.E, point.I, point.Ng, point.surfaceMagnitude}, point.P, w);
+  return startNearViewer({point.P, point.E, point.I, point.Ng, point.surfaceMagnitude}, point.P, w);
 }
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,

@@ -280,7 +280,7 @@ GMANColor GMANSurfaceEnv::trace(GMANVector const& R, GMANColor const& weight) co
   if (tracer == nullptr) {
     return gman::kBlack;
   }
-  const auto start = gman::rayStart({P, E, I, Ng, surfaceMagnitude}, P, R);
+  const auto start = gman::startNearViewer({P, E, I, Ng, surfaceMagnitude}, P, R);
   return tracer->trace(start, R, Ng, surfaceMagnitude, weight);
 }
 
