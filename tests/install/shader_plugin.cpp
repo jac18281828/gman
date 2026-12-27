@@ -22,9 +22,12 @@
  * A surface shader built outside the gman tree from the installed headers
  * alone, linking gman::gman and nothing else. It reads Kd through the
  * installed parameter helpers, overrides computeCi and bsdf, builds a Lambert
- * lobe and exports the three entry points a shader plugin defines. The module
- * is built and linked only.
+ * lobe and exports the three entry points a shader plugin defines. The surface
+ * shader header also brings it GMANRadians and the float overloads of abs and
+ * sqrt. The module is built and linked only.
  */
+
+#include <type_traits>
 
 #include <gman/gmanbsdf.h>
 #include <gman/gmanloadable.h>
@@ -32,6 +35,10 @@
 #include <gman/gmanshaderparams.h>
 #include <gman/gmansurfaceshader.h>
 #include <gman/gmantexture.h>
+
+static_assert(GMANRadians(180.0f) > 3.14f);
+static_assert(std::is_same_v<decltype(abs(0.75f)), float>);
+static_assert(std::is_same_v<decltype(sqrt(0.75f)), float>);
 
 namespace gmanshader {
 

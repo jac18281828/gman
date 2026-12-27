@@ -29,6 +29,7 @@
 #include <cmath>
 
 #include "gman/export.h"
+#include "gmanmath.h" // IWYU pragma: export
 #include "gmanreal.h"
 #include "gmanvector.h"
 #include "ri.h"
