@@ -76,18 +76,13 @@ inline Real selfShadowOffset(GMANPoint const& hitPoint, Real surfaceMagnitude) {
   return std::max(kSelfShadowOffsetFloor, scaled);
 }
 
-// value + step as a Real, no nearer value than the exact sum: rounding never
-// gives back what the step gained.
+// value + step as a Real, no nearer value than the exact sum. The sum leans
+// kUnitRoundoff of itself the way step goes, half an ulp or more, so rounding
+// never gives back what the step gained.
 inline Real stepped(Real value, WideReal step) {
   const auto exact = value + step;
-  const auto nearest = static_cast<Real>(exact);
-  if (step > 0 && nearest < exact) {
-    return std::nextafter(nearest, std::numeric_limits<Real>::infinity());
-  }
-  if (step < 0 && nearest > exact) {
-    return std::nextafter(nearest, -std::numeric_limits<Real>::infinity());
-  }
-  return nearest;
+  const auto lean = std::copysign(exact * kUnitRoundoff, step);
+  return static_cast<Real>(exact + lean);
 }
 
 // A surface at P with geometric normal Ng and camera-space extent

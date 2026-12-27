@@ -27,6 +27,11 @@
  * the bottom of a binade, about 16 at the top. The function is a constant
  * expression.
  *
+ * gman::stepped, a value moved by a step. The Real it answers lies no nearer the
+ * value than the exact sum and at most one and a half ulps beyond it, whichever
+ * of the value and the step is the larger: the lean is at most one ulp, and
+ * rounding adds half of one.
+ *
  * gman::startNearViewer, the point a ray leaves a surface from. Toward the viewer's
  * side it lies on the surface, nearer the viewer by the tangent of the viewing
  * angle in offsets, 8 at most and never past half the way to the eye; toward the
@@ -51,6 +56,9 @@ constexpr int kHighestExponent = 24;
 constexpr double kMinimumUlps = 8.0;
 constexpr auto kMostSlideOffsets = 8.0;
 constexpr auto kSlideTolerance = 0.02;
+constexpr auto kMostUlpsBeyond = 1.5;
+constexpr auto kSmallestStepExponent = -40;
+constexpr auto kStepMantissa = 1.37;
 
 const auto kUp = GMANVector(0, 0, 1);
 
@@ -75,6 +83,28 @@ void checkClearance(RtFloat magnitude, int exponent, char const* end) {
   check(ulps >= kMinimumUlps,
         std::format("2^{} {}: offsetDistance({}) displaces {} ulps beyond the magnitude, at least {}", exponent, end,
                     static_cast<double>(magnitude), static_cast<double>(ulps), kMinimumUlps));
+}
+
+void checkStepped(gman::Real value, gman::WideReal step) {
+  const auto exact = value + step;
+  const auto result = gman::stepped(value, step);
+  const auto beyond = (result - exact) * std::copysign(1.0, step);
+  const auto size = std::fabs(result);
+  const auto ulp = std::nextafter(size, std::numeric_limits<gman::Real>::infinity()) - gman::WideReal{size};
+  check(beyond >= 0 && beyond <= kMostUlpsBeyond * ulp,
+        std::format("{} stepped by {} lies {} beyond the exact sum", value, step, beyond));
+}
+
+// Values and steps of both signs, from a step far below the value's ulp to one
+// far above the value.
+void checkEveryStep() {
+  for (const auto value : {0.0f, 1.0f, -1.0f, 1.3f, -2.9999998f, 4.0f, 4.7e-6f, -3.1e-6f}) {
+    for (auto exponent = kSmallestStepExponent; exponent <= 0; ++exponent) {
+      const auto step = std::ldexp(kStepMantissa, exponent);
+      checkStepped(value, step);
+      checkStepped(value, -step);
+    }
+  }
 }
 
 // How far a ray up from the origin of the surface z = 0 starts
@@ -114,6 +144,7 @@ void checkStartNearViewer() {
 } // namespace
 
 int main() {
+  checkEveryStep();
   checkStartNearViewer();
   check(gman::offsetDistance(0) == 0, "offsetDistance(0) is 0");
 
