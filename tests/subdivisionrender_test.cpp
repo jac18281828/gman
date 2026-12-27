@@ -25,7 +25,7 @@
  * its background, leaves the lighting and the outline as they are and draws as
  * the same values per point or on polygons do. Each warning and each stop
  * prints what it says, the RISpec's example draws without one and
- * samples/mug.rib without a message.
+ * samples/mug.rib and samples/die.rib without a message.
  */
 
 #include <algorithm>
@@ -53,8 +53,21 @@ constexpr double kSameMaxFraction = 16.0 / 16384;
 constexpr int kGreenExcess = 40;
 
 constexpr auto kScene = std::string_view{"subdivisionmesh_"};
-constexpr auto kEmptyScene = "Display \"mug.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
-                             "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\n";
+
+// samples/<name>.rib, which draws <name>.tif, and the empty scene of as many frames that draws the same pictures.
+struct Sample {
+  char const* name;
+  char const* empty;
+};
+
+constexpr auto kSamples = std::array<Sample, 2>{{
+    {"mug", "Display \"mug.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
+            "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\n"},
+    {"die", "FrameBegin 1\nDisplay \"die_net.tif\" \"file\" \"rgb\"\nFormat 48 36 1\n"
+            "Projection \"orthographic\" \"fov\" [90]\nWorldBegin\nWorldEnd\nFrameEnd\n"
+            "FrameBegin 2\nDisplay \"die.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
+            "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\nFrameEnd\n"},
+}};
 
 struct Message {
   char const* text;
@@ -232,23 +245,27 @@ void checkExample(Renderer const& renderer) {
         "the RISpec's example draws without a warning");
 }
 
-// The sample prints what an empty scene of its name prints: no message about the scene.
-void checkSample(Renderer const& renderer, std::string const& sample) {
-  auto const small = std::string("mug_small.rib");
-  std::ofstream(small) << kEmptyScene;
-  auto const empty = renderer.run(small);
-  std::remove("mug.tif");
-  check(writeSmallRibCopy(sample, small), "sample: copies at the small size");
-  auto const result = renderer.run(small);
-  check(result.exitStatus == 0 && coveredPixels("mug.tif") > 0, "sample: draws");
-  check(result.output == empty.output, "sample: draws without a message");
+// Each sample prints what its empty scene prints: no message about the scene.
+void checkSamples(Renderer const& renderer, std::string const& directory) {
+  for (auto const& [name, emptyScene] : kSamples) {
+    auto const sample = std::string(name);
+    auto const small = sample + "_small.rib";
+    std::ofstream(small) << emptyScene;
+    auto const empty = renderer.run(small);
+    auto const picture = sample + ".tif";
+    std::remove(picture.c_str());
+    check(writeSmallRibCopy(directory + "/" + sample + ".rib", small), sample + ": copies at the small size");
+    auto const result = renderer.run(small);
+    check(result.exitStatus == 0 && coveredPixels(picture) > 0, sample + ": draws");
+    check(result.output == empty.output, sample + ": draws without a message");
+  }
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
   if (argc < 5) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir> <mug.rib> <renderer>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir> <samples-dir> <renderer>\n", argv[0]);
     return 2;
   }
   auto const renderer = Renderer(argv[1], argv[2], argv[4]);
@@ -260,6 +277,6 @@ int main(int argc, char* argv[]) {
   checkLamp(renderer);
   checkStops(renderer);
   checkExample(renderer);
-  checkSample(renderer, argv[3]);
+  checkSamples(renderer, argv[3]);
   return checkSummary("SubdivisionMesh draws from a RIB");
 }

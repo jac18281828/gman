@@ -1,0 +1,152 @@
+##
+## die.rib -- a texture cut and wrapped, in one look: a die with rounded edges
+## and, beside it, the flat sheet it was wrapped in. The first frame paints the
+## sheet, a cross of six squares with their dots. MakeTexture turns it into a
+## texture, and the second frame wraps that round a SubdivisionMesh of six
+## faces, creased at 2.4 so the edges stay round.
+##
+## "facevarying float[2] st" gives s and t at each corner of each face, in the
+## order of the face's vertices. s runs right across the sheet and t down it. A
+## point on a cut has a value for each face that meets there, so the die's eight
+## points carry twenty-four. The paint runs a little past each cut, as a
+## printer's does: a lookup beside a cut then blends ivory with ivory.
+##
+##   gman samples/die.rib
+##   gman -r gmanraytracer samples/die.rib
+##   gman -r gmanpathtracer samples/die.rib
+##
+## It writes die_net.tif, die_net.tex and die.tif in the working directory.
+##
+
+# The sheet, seen square on: one unit is one face of the die.
+FrameBegin 1
+Display "die_net.tif" "file" "rgb"
+Format 1024 768 1
+PixelSamples 4 4
+Projection "orthographic" "fov" [90]
+ScreenWindow 0 4 0 3
+WorldBegin
+Sides 2
+LightSource "ambientlight" 1 "intensity" [1]
+Surface "matte" "Ka" [1] "Kd" [0]
+Color [0.35 0.55 0.5]
+Polygon "P" [0 0 6  4 0 6  4 3 6  0 3 6]
+
+# Ivory: the six squares, each a little larger than its face.
+Color [0.93 0.9 0.82]
+Polygon "P" [ 0.96  1.96 5  2.04  1.96 5  2.04 3.04 5   0.96 3.04 5]
+Polygon "P" [-0.04  0.96 5  1.04  0.96 5  1.04 2.04 5  -0.04 2.04 5]
+Polygon "P" [ 0.96  0.96 5  2.04  0.96 5  2.04 2.04 5   0.96 2.04 5]
+Polygon "P" [ 1.96  0.96 5  3.04  0.96 5  3.04 2.04 5   1.96 2.04 5]
+Polygon "P" [ 2.96  0.96 5  4.04  0.96 5  4.04 2.04 5   2.96 2.04 5]
+Polygon "P" [ 0.96 -0.04 5  2.04 -0.04 5  2.04 1.04 5   0.96 1.04 5]
+
+# One, the top of the cross.
+Color [0.75 0.12 0.1]
+AttributeBegin Translate 1.5 2.5 4 Disk 0 0.15 360 AttributeEnd
+
+Color [0.1 0.12 0.2]
+# Four, two, three and five across the middle.
+AttributeBegin Translate 0.26 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 0.74 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 0.26 1.74 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 0.74 1.74 4 Disk 0 0.09 360 AttributeEnd
+
+AttributeBegin Translate 1.26 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.74 1.74 4 Disk 0 0.09 360 AttributeEnd
+
+AttributeBegin Translate 2.26 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 2.5 1.5 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 2.74 1.74 4 Disk 0 0.09 360 AttributeEnd
+
+AttributeBegin Translate 3.26 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 3.74 1.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 3.5 1.5 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 3.26 1.74 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 3.74 1.74 4 Disk 0 0.09 360 AttributeEnd
+
+# Six, the foot of the cross.
+AttributeBegin Translate 1.26 0.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.74 0.26 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.26 0.5 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.74 0.5 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.26 0.74 4 Disk 0 0.09 360 AttributeEnd
+AttributeBegin Translate 1.74 0.74 4 Disk 0 0.09 360 AttributeEnd
+WorldEnd
+FrameEnd
+
+MakeTexture "die_net.tif" "die_net.tex" "clamp" "clamp" "box" 1 1
+
+FrameBegin 2
+Display "die.tif" "file" "rgba"
+Format 720 480 1
+PixelSamples 4 4
+Projection "perspective" "fov" [27]
+Clipping 0.5 60
+Translate 0 0.3 11
+Rotate -32 1 0 0
+WorldBegin
+Sides 2
+LightSource "ambientlight" 1 "intensity" [0.3]
+LightSource "distantlight" 2 "intensity" [0.85] "from" [-4 5 -5] "to" [0 0 0]
+LightSource "distantlight" 3 "intensity" [0.3] "lightcolor" [0.65 0.8 1]
+  "from" [4 3 -2] "to" [0 0 0]
+
+Surface "matte" "Ka" [1] "Kd" [0.8]
+Color [0.42 0.44 0.5]
+Polygon "P" [-14 -1 -5  -14 -1 34  14 -1 34  14 -1 -5]
+
+Surface "paintedplastic" "Ka" [1] "Kd" [0.8] "Ks" [0.25] "roughness" [0.08]
+  "texturename" ["die_net.tex"]
+Color [1 1 1]
+
+# The sheet on the table, uncut, so "st" has one value at each point. It is a
+# mesh of twelve faces, which the z-buffer draws sharper than one polygon.
+AttributeBegin
+  Translate -1.9 -0.99 -0.2
+  Rotate 14 0 1 0
+  SubdivisionMesh "catmull-clark"
+    [4 4 4 4  4 4 4 4  4 4 4 4]
+    [ 0  1  6  5    1  2  7  6    2  3  8  7    3  4  9  8
+      5  6 11 10    6  7 12 11    7  8 13 12    8  9 14 13
+     10 11 16 15   11 12 17 16   12 13 18 17   13 14 19 18]
+    ["interpolateboundary"] [0 0] [] []
+    "P" [-1.9 0 -1.425  -0.95 0 -1.425  0 0 -1.425  0.95 0 -1.425  1.9 0 -1.425
+         -1.9 0 -0.475  -0.95 0 -0.475  0 0 -0.475  0.95 0 -0.475  1.9 0 -0.475
+         -1.9 0  0.475  -0.95 0  0.475  0 0  0.475  0.95 0  0.475  1.9 0  0.475
+         -1.9 0  1.425  -0.95 0  1.425  0 0  1.425  0.95 0  1.425  1.9 0  1.425]
+    "st" [0 1          0.25 1          0.5 1          0.75 1          1 1
+          0 0.6666667  0.25 0.6666667  0.5 0.6666667  0.75 0.6666667  1 0.6666667
+          0 0.3333333  0.25 0.3333333  0.5 0.3333333  0.75 0.3333333  1 0.3333333
+          0 0          0.25 0          0.5 0          0.75 0          1 0]
+AttributeEnd
+
+# The die. Opposite faces add up to seven.
+AttributeBegin
+  Translate 1.95 0 0
+  Rotate -28 0 1 0
+  SubdivisionMesh "catmull-clark"
+    [4 4 4 4 4 4]
+    [0 3 2 1  4 5 6 7  0 1 5 4  3 7 6 2  0 4 7 3  1 2 6 5]
+    ["crease" "crease" "crease" "crease" "crease" "crease"]
+    [5 1  5 1  2 1  2 1  2 1  2 1]
+    [0 1 2 3 0  4 5 6 7 4  0 4  1 5  2 6  3 7]
+    [2.4 2.4 2.4 2.4 2.4 2.4]
+    "P" [-1 -1 -1  1 -1 -1  1 1 -1  -1 1 -1  -1 -1 1  1 -1 1  1 1 1  -1 1 1]
+    "facevarying float[2] st" [
+      # front, two
+      0.25 0.6666667  0.25 0.3333333  0.5 0.3333333  0.5 0.6666667
+      # back, five
+      1 0.6666667  0.75 0.6666667  0.75 0.3333333  1 0.3333333
+      # bottom, six
+      0.25 0.6666667  0.5 0.6666667  0.5 1  0.25 1
+      # top, one
+      0.25 0.3333333  0.25 0  0.5 0  0.5 0.3333333
+      # left, four
+      0.25 0.6666667  0 0.6666667  0 0.3333333  0.25 0.3333333
+      # right, three
+      0.5 0.6666667  0.5 0.3333333  0.75 0.3333333  0.75 0.6666667
+    ]
+AttributeEnd
+WorldEnd
+FrameEnd
