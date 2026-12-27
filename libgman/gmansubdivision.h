@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -33,18 +34,40 @@
 
 namespace gman {
 
-/// The topology of one level of a closed Catmull-Clark cage. A cage is closed when every edge has exactly two faces,
-/// which wind opposite ways along it, and the faces around each vertex form one ring.
+/// The RISpec tags of a Catmull-Clark cage. A sharpness of zero or less is smooth, one of 10 or more is infinite and
+/// any other falls by 1 at each level. Where tags name an edge or a vertex twice, the sharpest wins.
+struct SubdivisionTags {
+  struct SharpEdge {
+    std::array<int, 2> ends; // in either order
+    Real sharpness;
+  };
+  struct SharpVertex {
+    int vertex;
+    Real sharpness;
+  };
+  std::vector<SharpEdge> creases; // a pair with no edge between them has no effect
+  std::vector<SharpVertex> corners;
+  std::vector<int> holes;           // faces
+  bool interpolateBoundary = false; // draws the faces that touch a boundary edge
+};
+
+/// The topology of one level of a Catmull-Clark cage with its creases, corners, holes and boundaries.
+///
+/// Two faces join across an edge when they wind opposite ways along it. Every other edge is an infinite crease: a
+/// boundary, an edge of three or more faces and an edge of two faces that wind alike.
+///
+/// A side is the faces at a vertex that join across its smooth edges. A crease splits them, so a point has one normal
+/// for each side and one position.
 ///
 /// Values, such as points or colours, are flat lists of `width` Reals per vertex, held apart from the topology, so one
 /// level refines every list. Every list must hold exactly width * vertexCount() Reals; no call checks it.
 class SubdivisionLevel {
 public:
-  /// The level of vertexCount vertices whose face i takes the next faceSizes[i] indices of faceVertices. Empty when
-  /// the cage is not closed, a face has fewer than three corners, the sizes do not sum to the count of faceVertices or
-  /// an index is out of range or repeats within a face.
+  /// The level of vertexCount vertices whose face i takes the next faceSizes[i] indices of faceVertices. Empty when a
+  /// face has fewer than three corners, the sizes do not sum to the count of faceVertices or an index, in the faces or
+  /// the tags, is out of range or repeats within a face.
   static std::optional<SubdivisionLevel> of(std::size_t vertexCount, std::span<int const> faceSizes,
-                                            std::span<int const> faceVertices);
+                                            std::span<int const> faceVertices, SubdivisionTags const& tags = {});
 
   std::size_t vertexCount() const;
   std::size_t faceCount() const;
@@ -52,10 +75,19 @@ public:
   /// The vertices of face i in winding order, i < faceCount().
   std::span<int const> face(std::size_t i) const;
 
+  /// Whether face i is part of the surface. A hole is not and, without interpolateBoundary, neither is a face with a
+  /// vertex on a boundary edge. A face that is not still shapes its neighbours.
+  bool isDrawn(std::size_t i) const;
+
+  /// Sides are numbered by vertex, then in the order a walk of the faces first meets them.
+  std::size_t sideCount() const;
+  std::size_t sideVertex(std::size_t side) const;
+  std::span<std::size_t const> faceSides(std::size_t i) const; // the side at each corner of face(i)
+
   /// The next level, all quads. Its vertices are this level's, then one per edge in the order a walk of the faces
   /// first meets them, then one per face. The children of face f follow those of face f - 1, and child k runs from
-  /// corner k to the edge point after it, the face point and the edge point before it. Empty when it would have more
-  /// vertices than an int can count.
+  /// corner k to the edge point after it, the face point and the edge point before it. A child is drawn when its parent
+  /// is. Empty when it would have more vertices than an int can count.
   std::optional<SubdivisionLevel> refined() const;
 
   /// The Catmull-Clark values of the vertices of refined(). A vertex that no face uses keeps its value.
@@ -65,11 +97,14 @@ public:
   /// mean of its corners.
   std::vector<Real> refineVarying(std::span<Real const> values, std::size_t width) const;
 
-  /// The value of each vertex on the limit surface. A vertex that no face uses keeps its value.
+  /// The value of each vertex on the limit surface, where sharpness left on the level counts as infinite. A vertex that
+  /// no face uses keeps its value.
   std::vector<Real> limit(std::span<Real const> values, std::size_t width) const;
 
-  /// The unit normal of the limit surface at each vertex, on the side that newellNormal gives for the faces around it.
-  /// Empty where a vertex has fewer than three faces or the normal vanishes. points holds three Reals per vertex.
+  /// One unit normal of the limit surface per side, pointing as newellNormal does for the side's faces. Sharpness left
+  /// on the level counts as infinite. A side of one face at a crease or a corner takes that face's normal and a sharp
+  /// point on a side of several faces takes the sum of theirs. Empty where a smooth vertex has fewer than three faces
+  /// or the normal is zero. points holds three Reals per vertex.
   std::vector<std::optional<GMANVector>> limitNormals(std::span<Real const> points) const;
 
 private:
@@ -78,54 +113,104 @@ private:
     std::size_t face = 0;
     std::size_t previous = 0;
     std::size_t next = 0;
-    std::size_t twin = 0; // the corner whose half edge runs back along this one
+    std::optional<std::size_t> twin; // the corner whose half edge runs back along this one, where two faces join
     std::size_t edge = 0;
   };
 
-  // The corners at one vertex: how many there are and one of them.
-  struct Fan {
+  struct Edge {
+    std::size_t corner = 0; // the first whose half edge lies on it
     std::size_t faces = 0;
-    std::size_t corner = 0;
+    Real sharpness = 0;
   };
 
-  // A vertex's two neighbours in one face of its ring, as rows of maskValues().
+  // How a vertex is placed. A crease also holds its two sharp edges.
+  struct Rule {
+    enum class Kind { Smooth, Crease, Corner };
+    Kind kind = Kind::Smooth;
+    std::array<std::size_t, 2> edges{};
+  };
+
+  struct Vertex {
+    Real sharpness = 0;
+    Rule rule;
+  };
+
+  // The rows of maskValues() around a corner: the far ends of its two edges and the point opposite it.
   struct Neighbours {
     std::size_t edge = 0;
     std::size_t diagonal = 0;
+    std::size_t back = 0;
   };
 
   SubdivisionLevel() = default;
 
   bool addFaces(std::span<int const> faceSizes, std::span<int const> indices);
   void addFace(std::span<int const> indices);
-  bool joinTwins();
-  void numberEdges();
-  void gatherFans();
-  bool isOneRing(Fan const& fan) const;
+  bool tagsInRange(SubdivisionTags const& tags) const;
 
-  // The two passes of refineVertex over the linear values, the vertex pass first as it takes the edge midpoints.
-  void smoothVertices(std::vector<Real>& next, std::size_t width) const;
-  void smoothEdges(std::vector<Real>& next, std::size_t width) const;
+  // Numbers the edges and makes twins of the two half edges on an edge that run opposite ways. Every other edge is an
+  // infinite crease.
+  void joinEdges();
+  void join(std::size_t one, std::size_t other);
+  void numberEdges(std::size_t count);
 
-  // The corner at the same vertex in the next face of its ring.
-  std::size_t turned(std::size_t corner) const;
+  void sharpen(SubdivisionTags const& tags);
+  void sharpenEdges(std::vector<SubdivisionTags::SharpEdge> creases);
+  void hideFaces(SubdivisionTags const& tags);
+  void inherit(SubdivisionLevel const& parent);
+  void harden();
+
+  void gatherSides();
+  std::size_t sideStart(std::size_t corner) const;
+  void appendSide(std::size_t start, Real floor, std::vector<std::size_t>& run) const;
+  std::span<std::size_t const> sideCorners(std::size_t side) const;
+  std::span<std::size_t const> cornersAt(std::size_t v) const;
+
+  // An edge is sharp above a floor of 0 on this level and above one of 1 on the next, as sharpness falls by 1.
+  bool isSharp(std::size_t edge, Real floor) const;
+  std::vector<std::size_t> sharpEdges(std::size_t v, Real floor) const;
+  bool isOneRing(std::size_t v) const;
+  bool runsBetweenCreases(std::size_t v, Real floor) const;
+  Rule ruleAt(std::size_t v, Real floor) const;
+  std::optional<Real> fallingSharpness(std::size_t v) const;
+
+  // The vertex and edge passes of refineVertex over the linear values, the vertex pass first as it takes the edge
+  // midpoints.
+  void moveVertex(std::size_t v, std::span<Real> point, std::span<Real const> next) const;
+  void applyRule(std::span<Real> point, std::size_t v, Rule const& rule, std::span<Real const> next) const;
+  void smoothPoint(std::span<Real> point, std::size_t v, std::span<Real const> next) const;
+  void moveEdges(std::vector<Real>& next, std::size_t width) const;
+
+  void smoothLimit(std::span<Real> point, std::size_t v, std::span<Real const> source) const;
+
+  // The corner at the same vertex in the next face of its ring, where the edge between them joins.
+  std::optional<std::size_t> turned(std::size_t corner) const;
 
   std::size_t vertexOf(std::size_t corner) const;
+  std::size_t backEdge(std::size_t corner) const;
 
-  // The vertices of refined() on a corner's edge and in its face.
+  // The vertices of refined() on an edge, on a corner's edge and in its face.
+  std::size_t edgeRow(std::size_t edge) const;
   std::size_t edgePoint(std::size_t corner) const;
   std::size_t facePoint(std::size_t corner) const;
   std::size_t refinedVertexCount() const;
   std::vector<int> childFaces() const;
 
   std::vector<Real> maskValues(std::span<Real const> values, std::size_t width) const;
-  std::vector<Neighbours> ring(Fan const& fan) const;
+  Neighbours neighbours(std::size_t corner) const;
+  std::size_t farRow(std::size_t edge, std::size_t v) const;
+  bool isTwoFaceRing(std::size_t side) const;
 
   std::vector<std::size_t> faceStarts{0}; // face i holds corners faceStarts[i] to faceStarts[i + 1]
   std::vector<int> faceVertices;          // the vertex of each corner
   std::vector<Corner> corners;
-  std::vector<std::optional<Fan>> fans; // one per vertex, empty where no face uses it
-  std::size_t edgeCount = 0;
+  std::vector<Edge> edges;
+  std::vector<Vertex> vertices;
+  std::vector<bool> drawn;                // one per face
+  std::vector<std::size_t> ringCorners;   // every corner, by side and in ring order within one
+  std::vector<std::size_t> sideStarts{0}; // side s holds ringCorners sideStarts[s] to sideStarts[s + 1]
+  std::vector<std::size_t> vertexSides;   // vertex v has sides vertexSides[v] to vertexSides[v + 1]
+  std::vector<std::size_t> cornerSides;   // the side of each corner
   bool allQuads = true;
 };
 

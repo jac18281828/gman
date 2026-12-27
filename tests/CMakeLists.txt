@@ -3605,8 +3605,9 @@ add_test(NAME polygonmesh COMMAND gman_polygonmesh)
 set_tests_properties(polygonmesh PROPERTIES
   LABELS integration)
 
-# SubdivisionLevel: the Catmull-Clark step, limit points and normals against
-# closed forms and the cages it refuses. See tests/subdivision_test.cpp.
+# SubdivisionLevel: the Catmull-Clark step with creases, corners, holes and
+# boundaries, limit points and side normals against closed forms and the input
+# it refuses. See tests/subdivision_test.cpp.
 add_executable(gman_subdivision subdivision_test.cpp)
 target_link_libraries(gman_subdivision PRIVATE gman gman_internal_headers)
 
