@@ -44,6 +44,7 @@
 #include "environment.h"
 #include "gmancommandline.h"
 #include "imageline.h"
+#include "rungman.h"
 
 namespace {
 

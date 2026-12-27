@@ -39,6 +39,7 @@
 
 #include "check.h"
 #include "imageline.h"
+#include "rungman.h"
 
 namespace {
 
