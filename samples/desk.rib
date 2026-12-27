@@ -1,8 +1,8 @@
 ##
-## desk.rib -- strong tea in the evening: a red mug on a bamboo desk, beside
-## a lamp with a cloth shade and a copy of Hamlet. The lamp is the only light
-## and it stands behind the mug, so the side with the letters is lit by what
-## the desk and the walls bounce back:
+## desk.rib -- Yorkshire tea in the evening: a red mug on a bamboo desk,
+## beside a lamp with a cloth shade and a copy of Hamlet. The lamp is the only
+## light and it stands behind the mug, so the side with the letters is lit by
+## what the desk and the walls bounce back:
 ##
 ##   gman -r gmanraytracer samples/desk.rib     no bounce light: a dark mug
 ##   gman --radiosity samples/desk.rib          bounce light, in a few minutes
@@ -113,7 +113,7 @@ AttributeBegin
   Color [0.93 0.92 0.88]
   ReadArchive "samples/desk/letters.rib"
 
-  ## Three minutes' brew, no milk: a lower Opacity makes weaker tea
+  ## Yorkshire tea, brewed three minutes, no milk: a lower Opacity makes it weaker
   AttributeBegin
     Color [0.4 0.12 0.018]
     Opacity [0.27 0.62 0.9]
