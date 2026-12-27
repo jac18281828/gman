@@ -107,7 +107,9 @@ public:
   // A_i, the element's true area.
   gman::Real getArea(std::size_t element) const { return areas[element]; }
 
-  // H_d, H and H_ind = H - H_d.
+  // H_d, H, the glow and H_ind = H - H_d - glow. The glow of a side is what
+  // reaches it of the light that goes from a lamp through one diffuse
+  // transmitting element and straight on.
   GMANColor const& getDirect(std::size_t element, GMANRadiositySide side) const {
     return direct[sideIndex(element, side)];
   }
@@ -117,6 +119,7 @@ public:
   GMANColor const& getIndirect(std::size_t element, GMANRadiositySide side) const {
     return indirect[sideIndex(element, side)];
   }
+  GMANColor const& getGlow(std::size_t element, GMANRadiositySide side) const { return glow[sideIndex(element, side)]; }
 
   // The A_i-weighted mean H_ind of that side over every element touching
   // any node in the node's sameNode group.
@@ -139,6 +142,7 @@ private:
   std::vector<gman::Real> areas;
   std::vector<GMANColor> direct;
   std::vector<GMANColor> irradiance;
+  std::vector<GMANColor> glow;
   std::vector<GMANColor> indirect;
   std::vector<GMANColor> nodeIndirect;
   std::size_t shotCount = 0;
@@ -148,7 +152,9 @@ private:
 /*
  * Diffuse interreflection over a GMANRadiosityMesh by progressive
  * refinement (Cohen, Chen, Wallace & Greenberg 1988), reporting only the
- * indirect light, since the ray tracer computes direct light itself.
+ * indirect light H_ind, since the ray tracer computes direct light and the
+ * glow itself. The glow is the light that goes from a lamp through one
+ * diffuse transmitting element and straight on.
  *
  * Units are the ray tracer's shading units. H, a side's incident shading
  * irradiance, is what GMANSurfaceEnv::diffuse returns and a shader scales
@@ -194,28 +200,29 @@ private:
  * A_i, ties to the lowest element and then front, zeroes its unshot and
  * adds U * F to every receiver side's H, rho * U * F to its B and unshot,
  * and tau * U * F to the unshot of its opposite side, so a diffuse
- * transmitting element passes the indirect light it receives on to the far
- * side. The initial unshot is rho * H_d alone: the direct pass shadows
- * through 1 - Os and evaluates no shader, and the ray tracer's direct light
- * already delivers what a diffuse sheet passes, by the gather of its glow
- * where a shader defines its BSDF, unless Option "raytracer" "integer
- * gathersamples" is 0, and by the shadow ray elsewhere, so seeding tau * H_d
- * would add that light twice. The solve stops once total unshot
- * power falls to kConvergence of the total direct power, sum
- * max-channel(rho H_d) A_i, which in a closed enclosure bounds the
+ * transmitting element passes the light it receives on to the far side.
+ * The initial unshot of a side is rho * H_d of that side plus tau * H_d of
+ * the opposite side. A side sends the second part with its first shot, and
+ * what arrives from it is each receiver side's glow. The glow is part of H,
+ * and bounces on as any other light does, but H_ind leaves it out: the ray
+ * tracer draws its first arrival, by the gather where a shader defines its
+ * BSDF and by the shadow ray elsewhere. The solve stops once total unshot
+ * power falls to kConvergence of the total direct power, the sum of
+ * max-channel(initial unshot) A_i, which in a closed enclosure bounds the
  * relative error left in H_ind; or after kMaxShotsPerSide shots per side
  * in total, reported by reachedShotCap. With no direct power it shoots
- * nothing, and every H_ind is 0.
+ * nothing, and every glow and H_ind is 0.
  *
- * The result, a GMANRadiositySolution, holds each element's A_i, H_d, H
- * and H_ind = H - H_d per side, and each node's H_ind per side: the
+ * The result, a GMANRadiositySolution, holds each element's A_i, H_d, H,
+ * glow and H_ind = H - H_d - glow per side, a negative left by rounding
+ * being 0, and each node's H_ind per side: the
  * A_i-weighted mean over every element touching the node's sameNode
  * group, so a closed quadric's seam and poles carry one value while
  * separate primitives, and separate faces of one mesh, keep their own.
  *
  * Shots run in sequence and each shot's receivers run in parallel through
- * gman::parallelFor. A receiver's body writes only its own two sides' H
- * and unshot, once per shot, and sums its samples in a fixed order. The
+ * gman::parallelFor. A receiver's body writes only its own two sides' H,
+ * glow and unshot, once per shot, and sums its samples in a fixed order. The
  * lamps' light is found in parallel the same way, each body writing its own
  * element's H_d, so the solution depends only on the mesh's element and node
  * order and the lamps' order, and is the same at any worker count. GMANError
@@ -294,17 +301,23 @@ private:
                                   std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
                                   std::chrono::duration<gman::Real> heartbeat);
 
+  // The radiosity one shot sends, and the part of it whose arrival is glow.
+  struct Shot {
+    GMANColor radiosity;
+    GMANColor glow;
+  };
+
   // Fires shooterSide's shot at every receiver element (the shooter itself
   // included when it shoots to itself), adding dH to each receiver side's
   // irradiance, rho * dH to its unshot and tau * dH to the unshot of the
-  // opposite side.
+  // opposite side, and to its glow what the shot's glow adds.
   static void fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                        std::vector<gman::RadiosityReceiver> const& receivers, std::vector<bool> const& shootsItself,
                        std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
-                       std::size_t samples, std::size_t shooterSide, GMANColor const& shot,
-                       GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, int workers);
+                       std::size_t samples, std::size_t shooterSide, Shot const& shot, GMANRadiositySolution& solution,
+                       std::vector<GMANColor>& unshot, int workers);
 
-  // H_ind = H - H_d per side, and each node side's A_i-weighted mean
+  // H_ind = H - H_d - glow per side, and each node side's A_i-weighted mean
   // H_ind, once the solve is complete.
   static void finalizeIndirect(GMANRadiosityMesh const& mesh, double largestMagnitude, GMANRadiositySolution& solution);
 };

@@ -26,8 +26,8 @@
  * 8-bit level, and is lit. tests/rib/translucent_sheet_lit_panel.rib, which
  * puts a translucent sheet between a distant light and a receiver and gives
  * the pass direct power to solve, is the same under the pass as without it:
- * the pass transmits indirect light only, so the light the sheet passes from
- * the lamp arrives once.
+ * the pass answers no direct light and no glow, so the light the sheet passes
+ * from the lamp arrives once.
  */
 
 #include <cstdio>

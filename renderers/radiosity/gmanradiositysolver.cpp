@@ -256,13 +256,27 @@ std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vec
   return means;
 }
 
-// B = rho * H_d as the starting unshot radiosity of every side, and the
-// scene's total direct power, sum max-channel(rho H_d) A_i.
+std::size_t oppositeSide(std::size_t side) { return side ^ std::size_t{1}; }
+
+// The glow that each side has to shoot: tau times the H_d of its opposite side.
+std::vector<GMANColor> transmittedDirect(std::vector<GMANColor> const& transmittance,
+                                         std::vector<GMANColor> const& direct) {
+  auto transmitted = std::vector<GMANColor>(direct.size());
+  for (auto side = std::size_t{0}; side < transmitted.size(); ++side) {
+    transmitted[side] = transmittance[side / 2] * direct[oppositeSide(side)];
+  }
+  return transmitted;
+}
+
+// B = rho * H_d plus the transmitted direct light as the starting unshot
+// radiosity of every side, and the scene's total direct power, the sum of
+// max-channel(B) A_i.
 double initializeUnshot(std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& direct,
-                        std::vector<gman::Real> const& areas, std::vector<GMANColor>& unshot) {
+                        std::vector<GMANColor> const& transmitted, std::vector<gman::Real> const& areas,
+                        std::vector<GMANColor>& unshot) {
   auto directPower = double{0};
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
-    unshot[side] = reflectance[side / 2] * direct[side];
+    unshot[side] = reflectance[side / 2] * direct[side] + transmitted[side];
     directPower += maxChannel(unshot[side]) * areas[side / 2];
   }
   return directPower;
@@ -484,11 +498,17 @@ private:
   std::chrono::steady_clock::time_point start;
 };
 
-// H_ind = H - H_d per side.
-std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance, std::vector<GMANColor> const& direct) {
+GMANColor nonNegative(GMANColor const& c) {
+  const auto zero = gman::Real{0};
+  return GMANColor(std::max(c.getRed(), zero), std::max(c.getGreen(), zero), std::max(c.getBlue(), zero));
+}
+
+// H_ind = H - H_d - glow per side.
+std::vector<GMANColor> computeIndirect(std::vector<GMANColor> const& irradiance, std::vector<GMANColor> const& direct,
+                                       std::vector<GMANColor> const& glow) {
   auto indirect = std::vector<GMANColor>(irradiance.size());
   for (auto side = std::size_t{0}; side < indirect.size(); ++side) {
-    indirect[side] = irradiance[side] - direct[side];
+    indirect[side] = nonNegative(irradiance[side] - direct[side] - glow[side]);
   }
   return indirect;
 }
@@ -739,6 +759,7 @@ GMANRadiositySolution GMANRadiositySolver::makeEmptySolution(std::size_t element
   auto solution = GMANRadiositySolution();
   solution.areas.resize(elementCount);
   solution.direct.resize(2 * elementCount);
+  solution.glow.assign(2 * elementCount, GMANColor());
   solution.indirect.assign(2 * elementCount, GMANColor());
   solution.nodeIndirect.assign(2 * nodeCount, GMANColor());
   return solution;
@@ -772,7 +793,7 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
                                    std::vector<gman::RadiosityReceiver> const& receivers,
                                    std::vector<bool> const& shootsItself, std::vector<GMANColor> const& reflectance,
                                    std::vector<GMANColor> const& transmittance, std::size_t samples,
-                                   std::size_t shooterSide, GMANColor const& shot, GMANRadiositySolution& solution,
+                                   std::size_t shooterSide, Shot const& shot, GMANRadiositySolution& solution,
                                    std::vector<GMANColor>& unshot, int workers) {
   const auto element = shooterSide / 2;
   auto const shootingSide = static_cast<GMANRadiositySide>(shooterSide % 2);
@@ -786,8 +807,9 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
         }
         const auto factors = gman::radiosityFormFactors(occluder, receivers[receiver], shooterSamples, shootingSide);
         for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
-          const auto gained = shot * factors[arrival];
+          const auto gained = shot.radiosity * factors[arrival];
           solution.irradiance[2 * receiver + arrival] = solution.irradiance[2 * receiver + arrival] + gained;
+          solution.glow[2 * receiver + arrival] = solution.glow[2 * receiver + arrival] + shot.glow * factors[arrival];
           unshot[2 * receiver + arrival] = unshot[2 * receiver + arrival] + reflectance[receiver] * gained;
           const auto opposite = 1 - arrival;
           unshot[2 * receiver + opposite] = unshot[2 * receiver + opposite] + transmittance[receiver] * gained;
@@ -798,7 +820,7 @@ void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOcclude
 
 void GMANRadiositySolver::finalizeIndirect(GMANRadiosityMesh const& mesh, double largestMagnitude,
                                            GMANRadiositySolution& solution) {
-  solution.indirect = computeIndirect(solution.irradiance, solution.direct);
+  solution.indirect = computeIndirect(solution.irradiance, solution.direct, solution.glow);
   solution.nodeIndirect =
       nodeIndirectMeans(mesh, nodeGroupRoots(mesh, largestMagnitude), solution.areas, solution.indirect);
 }
@@ -842,7 +864,8 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
 
   solution.irradiance = solution.direct;
   auto unshot = std::vector<GMANColor>(sideCount);
-  const auto directPower = initializeUnshot(reflectance, solution.direct, solution.areas, unshot);
+  auto unshotGlow = transmittedDirect(transmittance, solution.direct);
+  const auto directPower = initializeUnshot(reflectance, solution.direct, unshotGlow, solution.areas, unshot);
   auto shooting = ShootingProgress(progress, static_cast<gman::Real>(directPower), heartbeat);
   if (directPower <= 0) {
     shooting.noDirectPower();
@@ -863,13 +886,14 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
       break;
     }
 
-    const auto shot = unshot[pick.side];
+    const auto shot = Shot{unshot[pick.side], unshotGlow[pick.side]};
     trace.begin();
     unshot[pick.side] = GMANColor();
+    unshotGlow[pick.side] = GMANColor();
     fireShot(mesh, occluder, receivers, shootsItself, reflectance, transmittance, samples, pick.side, shot, solution,
              unshot, workers);
     ++solution.shotCount;
-    trace.fired(solution.shotCount, pick, shot, solution.areas, static_cast<gman::Real>(directPower));
+    trace.fired(solution.shotCount, pick, shot.radiosity, solution.areas, static_cast<gman::Real>(directPower));
   }
 
   shooting.stopped(solution.shotCount, solution.shotCapReached);

@@ -27,7 +27,8 @@
  * that predicts a solve's shots from its unshot power. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
- * light, worker identity and the progress lines.
+ * light, worker identity and the progress lines. Cloth: a diffuse
+ * transmitting globe in a closed sphere, lit from its centre.
  */
 
 #include <algorithm>
@@ -132,6 +133,23 @@ constexpr RtFloat kPanelHalfTau = 0.5f;
 constexpr RtFloat kPanelTintRed = 0.25f;
 constexpr RtFloat kPanelTintGreen = 0.5f;
 constexpr RtFloat kPanelTintBlue = 1.0f;
+
+// ---- A cloth globe in a closed sphere ----
+
+// A globe of that radius at the centre of the closed sphere, lit from its centre by a point light of
+// that intensity, which reaches the inside of the globe alone.
+constexpr double kGlobeRadius = 0.5;
+constexpr double kGlobeIntensity = 1.0;
+
+// The mean glow on the wall and the mean H_ind of each of the three surfaces against their closed
+// forms. The disc approximation reads low, so no mean may exceed its closed form by more than
+// kGlobeExcess.
+constexpr double kGlowTolerance = 0.02;
+constexpr double kGlobeIndirectTolerance = 0.04;
+constexpr double kLosslessIndirectTolerance = 0.08;
+constexpr double kGlobeExcess = 0.005;
+// The rounding allowed where a closed form is 0.
+constexpr double kGlobeDark = 1e-6;
 
 // ---- Two sides ----
 
@@ -354,6 +372,7 @@ bool solutionsBitwiseEqual(GMANRadiositySolution const& a, GMANRadiositySolution
     for (auto e = std::size_t{0}; e < a.getElementCount(); ++e) {
       if (!bitwiseEqual(a.getDirect(e, side), b.getDirect(e, side)) ||
           !bitwiseEqual(a.getIrradiance(e, side), b.getIrradiance(e, side)) ||
+          !bitwiseEqual(a.getGlow(e, side), b.getGlow(e, side)) ||
           !bitwiseEqual(a.getIndirect(e, side), b.getIndirect(e, side))) {
         return false;
       }
@@ -559,6 +578,17 @@ void testTransmission() {
         "transmission: Os (0.25, 0.5, 1) scales each channel by 1 - Os");
 }
 
+bool hasNoGlow(GMANRadiositySolution const& solution) {
+  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+      if (!gman::isBlack(solution.getGlow(e, side))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 struct PanelSolve {
   GMANRadiositySolution solution;
   GMANColor receiverIndirect;
@@ -628,6 +658,7 @@ void testDiffuseTransmission() {
         "panel: with tau 0 receiver C gains no irradiance");
   check(solutionsBitwiseEqual(omitted.solution, none.solution),
         "panel: a solve given no transmittance is bitwise a solve given black");
+  check(hasNoGlow(none.solution), "panel: without a diffuse transmitter every glow is exactly 0");
 }
 
 struct LitSquare {
@@ -1332,6 +1363,130 @@ void testLampInClosedSphere() {
   }
 }
 
+struct ClothCase {
+  double wallRho;
+  double globeRho;
+  GMANColor globeTau;
+  double indirectTolerance;
+};
+
+// The closed forms of one channel: the light on the inside and the outside of the globe and on the
+// wall, and the glow on the wall.
+struct GlobeLight {
+  double inside;
+  double outside;
+  double wall;
+  double wallGlow;
+};
+
+// With f = r^2 of the globe's radius r under a wall of radius 1 and D = 1 / r^2,
+// H_i = D + rho_g H_i + tau_g H_o, H_o = rho_w H_w and
+// H_w = f (rho_g H_o + tau_g H_i) + (1 - f) rho_w H_w.
+GlobeLight globeLight(double rhoW, double rhoG, double tauG) {
+  const auto f = kGlobeRadius * kGlobeRadius;
+  const auto direct = kGlobeIntensity / f;
+  const auto glow = f * tauG * direct;
+  const auto wall = glow / (1 - rhoG) / (1 - f * rhoG * rhoW - (1 - f) * rhoW - f * tauG * tauG * rhoW / (1 - rhoG));
+  const auto outside = rhoW * wall;
+  return {(direct + tauG * outside) / (1 - rhoG), outside, wall, glow};
+}
+
+// A diffuse transmitting globe of radius kGlobeRadius at the centre of the closed sphere's wall,
+// lit by a point light at their common centre.
+class Globe {
+public:
+  Globe() : centre(0.0f, 0.0f, (RtFloat)kSphereCentreZ), light(pointLight(centre, kGlobeIntensity)), occluder(bvh) {
+    auto builder = gman::WorldBuilder();
+    auto wallOwner = sphereAt(kSphereRadius, kSphereCentreZ, opaqueAppearance({&light}));
+    auto const* const wall = wallOwner.get();
+    builder.add(std::move(wallOwner));
+    builder.add(sphereAt(kGlobeRadius, kSphereCentreZ, opaqueAppearance({&light})));
+    world = std::move(builder).freeze();
+    bvh.build(world);
+    mesh.build(world, kSphereMaxEdge);
+    wallEnd = runEnd(mesh, 0, wall);
+  }
+
+  GMANRadiositySolution solve(ClothCase const& cloth, int workers) const {
+    const auto count = mesh.getElementCount();
+    auto reflectance = uniformReflectance(count, cloth.wallRho);
+    auto transmittance = uniformReflectance(count, 0.0);
+    for (auto e = wallEnd; e < count; ++e) {
+      reflectance[e] = GMANColor((RtFloat)cloth.globeRho, (RtFloat)cloth.globeRho, (RtFloat)cloth.globeRho);
+      transmittance[e] = cloth.globeTau;
+    }
+    return GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance, GMANRadiositySolver::kDefaultSamples,
+                                       workers);
+  }
+
+  GMANRadiosityMesh const& getMesh() const { return mesh; }
+  std::size_t getWallEnd() const { return wallEnd; }
+  GMANPoint const& getCentre() const { return centre; }
+
+private:
+  GMANPoint centre;
+  GMANLight light;
+  GMANWorld world;
+  GMANRayBVH bvh;
+  GMANRayOccluder occluder;
+  GMANRadiosityMesh mesh;
+  std::size_t wallEnd = 0;
+};
+
+std::array<double, 3> channels(GMANColor const& c) { return {c.getRed(), c.getGreen(), c.getBlue()}; }
+
+// Whether measured is within tolerance of expected, and no more than kGlobeExcess above it.
+void checkGlobeMean(std::string const& what, double measured, double expected, double tolerance) {
+  std::printf("%s: %.5f, expected %.5f\n", what.c_str(), measured, expected);
+  check(std::fabs(measured - expected) <= tolerance * expected + kGlobeDark,
+        what + " is within tolerance of its closed form");
+  check(measured <= (1 + kGlobeExcess) * expected + kGlobeDark, what + " is not above its closed form");
+}
+
+void checkGlobeCase(Globe const& globe, ClothCase const& cloth, std::string const& label) {
+  auto const& mesh = globe.getMesh();
+  const auto solution = globe.solve(cloth, 1);
+  const auto wallEnd = globe.getWallEnd();
+  const auto count = mesh.getElementCount();
+  const auto inner = [&](std::size_t e) { return sideFacing(mesh, e, globe.getCentre()); };
+
+  const auto insideMean =
+      areaMean(solution, wallEnd, count, [&](std::size_t e) { return solution.getIndirect(e, inner(e)); });
+  const auto outsideMean =
+      areaMean(solution, wallEnd, count, [&](std::size_t e) { return solution.getIndirect(e, otherSide(inner(e))); });
+  const auto wallMean =
+      areaMean(solution, 0, wallEnd, [&](std::size_t e) { return solution.getIndirect(e, inner(e)); });
+  const auto glowMean = areaMean(solution, 0, wallEnd, [&](std::size_t e) { return solution.getGlow(e, inner(e)); });
+
+  const auto taus = channels(cloth.globeTau);
+  const auto inside = channels(insideMean);
+  const auto outside = channels(outsideMean);
+  const auto wall = channels(wallMean);
+  const auto glow = channels(glowMean);
+  const auto directInside = kGlobeIntensity / (kGlobeRadius * kGlobeRadius);
+  for (auto i = std::size_t{0}; i < taus.size(); ++i) {
+    const auto expected = globeLight(cloth.wallRho, cloth.globeRho, taus[i]);
+    const auto name = label + " channel " + std::to_string(i);
+    checkGlobeMean(name + " glow on the wall", glow[i], expected.wallGlow, kGlowTolerance);
+    checkGlobeMean(name + " H_ind inside the globe", inside[i], expected.inside - directInside,
+                   cloth.indirectTolerance);
+    checkGlobeMean(name + " H_ind outside the globe", outside[i], expected.outside, cloth.indirectTolerance);
+    checkGlobeMean(name + " H_ind on the wall", wall[i], expected.wall - expected.wallGlow, cloth.indirectTolerance);
+  }
+}
+
+void testClothGlobe() {
+  const auto globe = Globe();
+  const auto tinted = ClothCase{0.5, 0.3, GMANColor(0.5f, 0.25f, 0.1f), kGlobeIndirectTolerance};
+  const auto half = ClothCase{0.5, 0.3, GMANColor(0.5f, 0.5f, 0.5f), kGlobeIndirectTolerance};
+  checkGlobeCase(globe, half, "cloth globe (0.5, 0.3, 0.5)");
+  checkGlobeCase(globe, tinted, "cloth globe (0.5, 0.3, tinted)");
+  checkGlobeCase(globe, {0.0, 0.3, GMANColor(0.5f, 0.5f, 0.5f), kGlobeIndirectTolerance}, "cloth globe (0, 0.3, 0.5)");
+  checkGlobeCase(globe, {0.8, 0.0, GMANColor(1.0f, 1.0f, 1.0f), kLosslessIndirectTolerance}, "cloth globe (0.8, 0, 1)");
+  check(solutionsBitwiseEqual(globe.solve(half, 1), globe.solve(half, kIdentityWorkers[0])),
+        "cloth globe: a solve with cloth gives the same bits with 1 worker and with 3");
+}
+
 // The point-to-disk form factor at distance a from the axis of a disk of radius r at height h.
 gman::WideReal diskFormFactor(gman::WideReal a, gman::WideReal r, gman::WideReal h) {
   const auto sum = a * a + h * h + r * r;
@@ -1621,6 +1776,7 @@ int main() {
   testCubeClosure();
   testTransmission();
   testDiffuseTransmission();
+  testClothGlobe();
   testTwoSides();
   testLitFromOutside();
   testPredictedShots();
