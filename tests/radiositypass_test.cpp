@@ -24,7 +24,8 @@
  * and a square wall meeting one of its legs, plus a sphere, lit by one
  * point light in front of the wall. Two facing squares prove that the pass
  * bounces the light of a disk lamp and warns when light misses every
- * diffuse surface.
+ * diffuse surface, and a closed sphere that the pass scales a surface's
+ * albedo by its Opacity.
  */
 
 #include <algorithm>
@@ -134,6 +135,14 @@ constexpr RtFloat kLampRadius = 0.2f;
 constexpr RtFloat kLampRadiance = 10.0f;
 constexpr RtFloat kPairAlbedo = 0.5f;
 constexpr RtFloat kPairElementSize = 0.5f;
+
+// ---- A closed sphere of partial coverage ----
+
+constexpr RtFloat kOpacityAlbedo = 0.8f;
+constexpr RtFloat kOpacities[] = {0.5f, 0.25f};
+constexpr RtFloat kOpacitySphereDepth = 5.0f;
+constexpr RtFloat kOpacityElementSize = 0.42f;
+constexpr double kOpacityTolerance = 0.03;
 
 // ---- The rim fixture: a sphere resting on a lit floor ----
 
@@ -967,6 +976,62 @@ void testLampAndNoLight() {
         "no light: a world lit by ambient light alone logs the warning once");
 }
 
+// ---- check 11: a surface reflects at most what its Opacity covers ----
+
+// The indirect light on the inside of a closed sphere of radius 1 with a point light of
+// intensity 1 at its centre: c * rho / (1 - c * rho), its coverage being c and albedo rho.
+double closedSphereIndirect(RtFloat opacity) {
+  const auto shader = ConstantAlbedoShader(kOpacityAlbedo);
+  const auto light = makePointLight(GMANPoint(0.0f, 0.0f, kOpacitySphereDepth), 1.0f);
+  auto builder = gman::WorldBuilder();
+  auto sphere = gman::make<GMANRaySphere>(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(),
+                                          translationTransform(0.0f, 0.0f, kOpacitySphereDepth));
+  auto appearance = gman::Appearance();
+  appearance.shader = asAppearanceShader(shader);
+  appearance.Os = GMANColor(opacity, opacity, opacity);
+  appearance.lights = {&light};
+  sphere->setAppearance(appearance);
+  builder.add(std::move(sphere));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+
+  auto pass = GMANRadiosityPass();
+  auto options = GMANOptions();
+  options.setRadiosityElementSize(kOpacityElementSize);
+  pass.prepare(world, occluder, options);
+
+  auto sum = double{0};
+  auto hits = 0;
+  for (auto thetaDeg = 0; thetaDeg < 360; thetaDeg += 30) {
+    for (auto phiDeg = 30; phiDeg < 180; phiDeg += 30) {
+      const auto ray = GMANRay(GMANPoint(0.0f, 0.0f, kOpacitySphereDepth), directionAt(thetaDeg, phiDeg));
+      auto hit = GMANHit();
+      auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
+      if (!bvh.nearestHit(ray, hit, hitPrimitive)) {
+        continue;
+      }
+      sum += pass.irradiance(hit, ray.getDirection()).getRed();
+      ++hits;
+    }
+  }
+  check(hits > 40, "opacity: enough rays from the centre hit the sphere");
+  return sum / hits;
+}
+
+void testOpacityScalesReflectance() {
+  for (const auto opacity : kOpacities) {
+    const auto reflected = static_cast<double>(opacity) * kOpacityAlbedo;
+    const auto expected = reflected / (1 - reflected);
+    const auto actual = closedSphereIndirect(opacity);
+    std::printf("radiositypass: closed sphere of Opacity %.2f: H_ind %.4f, expected %.4f\n",
+                static_cast<double>(opacity), actual, expected);
+    check(relativeDeviation(actual, expected) < kOpacityTolerance,
+          "opacity: a closed sphere reflects its albedo scaled by its Opacity, within 3%");
+  }
+}
+
 // ---- check 9: the mesh's two cap paths, each reached alone, each log
 // exactly one warning naming elementsize; the size-set fixture logs none
 // ----
@@ -1088,6 +1153,7 @@ int main() {
   testSilhouetteSideFollowsHitNormal();
   testCapWarnings(*fixture);
   testLampAndNoLight();
+  testOpacityScalesReflectance();
 
   return checkSummary("GMANRadiosityPass matches a reference built from the same public functions, interpolates "
                       "bilinearly across an element's four corners, answers each side of a two-sided wall "
@@ -1095,6 +1161,6 @@ int main() {
                       "unknown primitive, changes nothing during prepare(), answers black after an out-of-range "
                       "albedo, answers exactly black for a lone convex sphere, answers the front side at a sphere's "
                       "silhouette whenever the hit's own normal faces the ray, logs the mesh's cap warning "
-                      "exactly once per prepare(), bounces a disk lamp's light and warns once when light "
-                      "misses every diffuse surface");
+                      "exactly once per prepare(), bounces a disk lamp's light, warns once when light "
+                      "misses every diffuse surface and reflects no more than a surface's Opacity covers");
 }

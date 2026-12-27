@@ -30,6 +30,7 @@
 #include "gmanbbox.h"
 #include "gmanbsdf.h"
 #include "gmancolor.h"
+#include "gmancomposite.h"
 #include "gmanemitter.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
@@ -138,16 +139,18 @@ struct ElementCoefficients {
 };
 
 // Every element's reflectance, gman::albedo, and diffuse transmittance, gman::bsdf's tauD, each at
-// elementSurfacePoint through the element primitive's appearance and unclamped. A shader that breaks
-// either bound fails GMANRadiositySolver::solve's checks rather than being silently clipped here.
+// elementSurfacePoint through the element primitive's appearance and scaled by the coverage of its
+// Opacity, which is what the shadow walk does not pass. Neither shader answer is clamped: one that
+// breaks either bound fails GMANRadiositySolver::solve's checks rather than being silently clipped here.
 ElementCoefficients elementCoefficients(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
   auto coefficients = ElementCoefficients{std::vector<GMANColor>(mesh.getElementCount()),
                                           std::vector<GMANColor>(mesh.getElementCount())};
   for (auto element = std::size_t{0}; element < mesh.getElementCount(); ++element) {
     auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
     const auto point = elementSurfacePoint(mesh, element);
-    coefficients.reflectance[element] = gman::albedo(appearance, point, cameraToWorld);
-    coefficients.transmittance[element] = gman::bsdf(appearance, point, cameraToWorld).tauD();
+    const auto coverage = gman::clampCoverage(appearance.Os);
+    coefficients.reflectance[element] = coverage * gman::albedo(appearance, point, cameraToWorld);
+    coefficients.transmittance[element] = coverage * gman::bsdf(appearance, point, cameraToWorld).tauD();
   }
   return coefficients;
 }

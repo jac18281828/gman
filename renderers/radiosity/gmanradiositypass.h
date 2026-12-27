@@ -46,7 +46,10 @@
  * hit answers black. Each element's reflectance is gman::albedo at the
  * point the ray tracer would shade its receiver, or, failing that, its
  * first form-factor sample that hits, or a synthetic hit at the receiver
- * with u = v = 0. One GMANRadiositySolver::solve, at its default sample
+ * with u = v = 0. Its transmittance is the tauD() of gman::bsdf there, and
+ * both are scaled by gman::clampCoverage of its primitive's Opacity, so a
+ * surface sends on at most what arrives. One
+ * GMANRadiositySolver::solve, at its default sample
  * count, given the area emitters of gman::emitters(world) as its lamps, then
  * answers every element side's H_ind. A GMANError anywhere in this -- the
  * build, an albedo or the solve -- logs one warning naming the cause and
