@@ -165,6 +165,10 @@ constexpr double kWindingTolerance = 1e-5;
 constexpr RtFloat kOutsideSphereMaxEdge = 0.7f;
 constexpr double kOutsideIntensity = 10.0;
 
+// The sum of A_i H_d over the sphere's outer sides against I times the solid angle of the sphere at
+// the light.
+constexpr double kOutsidePowerTolerance = 0.005;
+
 // Nodes sameNode joins across the u seam carry equal H_ind to this
 // relative tolerance.
 constexpr double kSeamTolerance = 1e-5;
@@ -176,6 +180,18 @@ constexpr double kTubeRadius = 0.5;
 constexpr double kTubeHalfLength = 5.0;
 constexpr double kTubeDepth = 8.0;
 constexpr RtFloat kTubeMaxEdge = 2.5f;
+
+// ---- A point light close over a floor ----
+
+// The floor's mean H_d against I times the solid angle it subtends at the light, over its area.
+constexpr double kPointFloorTolerance = 0.01;
+
+// ---- An element half in shade ----
+
+// A card covers the element up to each of these x in turn, one either side of its centre, and H_d
+// against half of the light.
+constexpr double kCardEdges[] = {0.45, 0.55};
+constexpr double kHalfShadeTolerance = 0.1;
 
 // ---- No direct power ----
 
@@ -755,22 +771,15 @@ void testLitFromOutside() {
   report("lit from outside", solution);
 
   const auto sphereEnd = runEnd(mesh, 0, sphere);
-  auto worstDirect = double{0};
-  auto facing = 0;
+  auto power = gman::WideReal{0};
   for (auto e = std::size_t{0}; e < sphereEnd; ++e) {
-    const auto receiver = gman::radiosityReceiver(mesh, e);
-    auto toLight = GMANVector(receiver.P, lightPosition);
-    const auto d = static_cast<double>(gman::magnitude(toLight));
-    toLight = gman::normalized(toLight).value_or(toLight);
-    const auto cosTheta = static_cast<double>(receiver.N.dot(toLight));
-    if (cosTheta <= 0) {
-      continue;
-    }
-    ++facing;
-    const auto expected = kOutsideIntensity * cosTheta / (d * d);
-    const auto outer = sideFacing(mesh, e, lightPosition);
-    worstDirect = std::max(worstDirect, relativeError(solution.getDirect(e, outer).getRed(), expected));
+    const auto outer = otherSide(sideFacing(mesh, e, centre));
+    power += solution.getArea(e) * solution.getDirect(e, outer).getRed();
   }
+  const auto toLight = GMANVector(centre, lightPosition);
+  const auto distanceSquared = gman::WideReal{toLight.dot(toLight)};
+  const auto solidAngle = 2 * std::numbers::pi * (1 - std::sqrt(1 - 1 / distanceSquared));
+  const auto expectedPower = kOutsideIntensity * solidAngle;
 
   const auto above = GMANPoint(0.0f, 0.0f, 5.0f);
   const auto floorIndirect = static_cast<double>(areaMean(solution, sphereEnd, count, [&](std::size_t e) {
@@ -802,11 +811,11 @@ void testLitFromOutside() {
     leastSeamElement = std::min(leastSeamElement, relativeError(left, right));
   }
 
-  std::printf("lit from outside: elements=%zu sphere nu=%zu nv=%zu facing=%d worstDirect=%.3g floor H_ind=%.6g "
+  std::printf("lit from outside: elements=%zu sphere nu=%zu nv=%zu power=%.6g expected %.6g floor H_ind=%.6g "
               "worstSeamNode=%.3g leastSeamElement=%.3g\n",
-              count, nu, nv, facing, worstDirect, floorIndirect, worstSeamNode, leastSeamElement);
-  check(facing > 0, "lit from outside: receivers face the light");
-  check(worstDirect < kDirectTolerance, "lit from outside: every facing receiver's H_d is I cos(theta) / d^2");
+              count, nu, nv, power, expectedPower, floorIndirect, worstSeamNode, leastSeamElement);
+  check(relativeError(power, expectedPower) < kOutsidePowerTolerance,
+        "lit from outside: the outer sides take the light of the sphere's solid angle");
   check(floorIndirect > 0, "lit from outside: the floor's facing side gains H_ind from the sphere");
   check(joined, "lit from outside: sameNode joins each seam row's u = 0 and u = 1 nodes");
   check(worstSeamNode < kSeamTolerance, "lit from outside: joined seam nodes carry equal outer H_ind");
@@ -842,6 +851,63 @@ void testTubeSides() {
   std::printf("tube: elements=%zu front=%.6g back=%.6g\n", count, front, back);
   check(front > 0, "tube: the front sides hold the light");
   check(back == 0, "tube: the back sides hold none");
+}
+
+// A point light close over the middle of a floor: the floor's mean H_d is the light's flux through it
+// over its area.
+void testPointLightOverFloor() {
+  const auto floorZ = kDiskDepth + kDiskHeight;
+  const auto lightPosition = GMANPoint(0.0f, 0.0f, (RtFloat)(floorZ - kPointLightHeight));
+  const auto light = pointLight(lightPosition, 1.0);
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(-kFloorHalfEdge, kFloorHalfEdge, -kFloorHalfEdge, kFloorHalfEdge, floorZ),
+                      opaqueAppearance({&light})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kUnitElementEdge);
+
+  const auto count = mesh.getElementCount();
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.0));
+  const auto mean = areaMean(solution, 0, count, [&](std::size_t e) {
+                      return solution.getDirect(e, sideFacing(mesh, e, lightPosition));
+                    }).getRed();
+
+  const auto square = kFloorHalfEdge * kFloorHalfEdge;
+  const auto solidAngle = 4 * std::asin(square / (square + kPointLightHeight * kPointLightHeight));
+  const auto expected = solidAngle / (4 * square);
+  std::printf("point light over a floor: elements=%zu mean H_d=%.6g expected %.6g\n", count, mean, expected);
+  check(relativeError(mean, expected) < kPointFloorTolerance,
+        "point light over a floor: the mean H_d is I times the floor's solid angle over its area");
+}
+
+// H_d of a square of one element under a distant light, a card over it up to x = cardEdge.
+double halfShadedDirect(double cardEdge) {
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  builder.add(polygon(squareXY(-1, cardEdge, -1, 2, 4), opaqueAppearance({})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kUnitElementEdge);
+
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), 0.0));
+  const auto facingLight = GMANPoint(0.5f, 0.5f, 4.0f);
+  return solution.getDirect(0, sideFacing(mesh, 0, facingLight)).getRed();
+}
+
+void testHalfShadedElement() {
+  for (const auto cardEdge : kCardEdges) {
+    const auto direct = halfShadedDirect(cardEdge);
+    std::printf("half shaded element: card to x = %.2f, H_d=%.6g\n", cardEdge, direct);
+    check(std::fabs(direct - 0.5) <= kHalfShadeTolerance,
+          "half shaded element: with the card to x = " + std::to_string(cardEdge).substr(0, 4) + ", H_d is 0.5");
+  }
 }
 
 // unshot[k] for k = 0..shots, unshot[0] being 1.
@@ -1756,8 +1822,8 @@ void testLampWorkerIdentity() {
   }
 }
 
-// With lamps, the direct-light heartbeats cover the lamps' light too, and the line that has every
-// element follows it.
+// With lamps, one direct-light heartbeat an element covers its lights and its lamps, and the line that
+// has every element follows them.
 void testLampProgressLines() {
   const auto light = areaLight(1.0);
   const auto floor = lampFloor(light, kUnitElementEdge, std::nullopt);
@@ -1778,10 +1844,9 @@ void testLampProgressLines() {
       finishedAt = i;
     }
   }
-  check(partial.size() == 2 * count,
-        "lamp progress: a heartbeat line for each element's lights and again for its lamps");
+  check(partial.size() == count, "lamp progress: one heartbeat line for each element's lights and lamps");
   check(finishedAt < lines.size() && lastPartial < finishedAt,
-        "lamp progress: the line that has every element follows the lamps' light");
+        "lamp progress: the line that has every element follows the heartbeats");
 }
 
 void testShotCap() {
@@ -1931,6 +1996,8 @@ int main() {
   testTwoSides();
   testLitFromOutside();
   testTubeSides();
+  testPointLightOverFloor();
+  testHalfShadedElement();
   testPredictedShots();
   testNoDirectPower();
   testShootingProgressLines();

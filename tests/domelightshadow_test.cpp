@@ -613,13 +613,13 @@ void checkRadiositySolver() {
       up[static_cast<std::size_t>(c)].push_back(
           readingOf(channel(above, c), domeChannel(c) * visible, domeChannel(c), visible, kProbeRays));
     }
-    openBelow = openBelow && sameColor(solution.getDirect(element, downSide), radiance());
+    openBelow = openBelow && colorNear(solution.getDirect(element, downSide), radiance(), kFloatTolerance);
   }
   check(floorElements >= kLeastProbes, "radiosity setup: the floor meshes into at least 16 elements");
   for (auto c = 0; c < 3; ++c) {
     checkReadings(std::string("radiosity direct, up-facing side, ") + channelName(c), up[static_cast<std::size_t>(c)]);
   }
-  check(openBelow, "radiosity direct: the open back side of every floor element is L exactly");
+  check(openBelow, "radiosity direct: the open back side of every floor element is L");
 }
 
 GMANWorld floorAndWall(gman::Appearance const& look, GMANLight const* emitter) {

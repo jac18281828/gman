@@ -166,13 +166,13 @@ private:
  * H = H_d / (1 - rho).
  *
  * Every element is two-sided: front along its normal, back against it,
- * each with its own H_d, H, B and unshot radiosity. A side's H_d is the sum
- * of two parts. The first is diffuse(+N) or diffuse(-N) at its receiver
- * point, through the element primitive's own lights and the occluder, exactly
- * the direct term the ray tracer computes there. The second is the light of
- * the lamps, the area emitters the solve is given: the mean over the element's
- * form-factor samples, weighted by their areas, of one draw on each lamp by
- * gman::sample, adding Cl |cos| T / (pi pdf) to the side that faces the draw.
+ * each with its own H_d, H, B and unshot radiosity. A side's H_d is the mean
+ * over the element's form-factor samples, weighted by their areas, of what the
+ * side receives at each. That is the ray tracer's own diffuse(+N) or
+ * diffuse(-N) there, through the element primitive's own lights and the
+ * occluder, and the light of the lamps, the area emitters the solve is given:
+ * one draw on each lamp by gman::sample, which adds Cl |cos| T / (pi pdf) to
+ * the side that faces it. A dome light casts its own rays at every sample.
  * The draws come from gman::sample2D with a fixed seed, the element's index,
  * the lamp's index and the sample's index, so they depend on no worker or
  * schedule. T is the occluder's transmission along a walk that stops short of
@@ -220,12 +220,13 @@ private:
  * carry one value while separate primitives, and separate faces of one mesh,
  * keep their own.
  *
- * Shots run in sequence and each shot's receivers run in parallel through
- * gman::parallelFor. A receiver's body writes only its own two sides' H,
- * glow and unshot, once per shot, and sums its samples in a fixed order. The
- * lamps' light is found in parallel the same way, each body writing its own
- * element's H_d, so the solution depends only on the mesh's element and node
- * order and the lamps' order, and is the same at any worker count. GMANError
+ * The elements' direct light runs in parallel through gman::parallelFor, each
+ * body writing its own element's receiver, area and H_d. Shots run in sequence
+ * and each shot's receivers run in parallel the same way. A receiver's body
+ * writes only its own two sides' H, glow and unshot, once per shot, and sums
+ * its samples in a fixed order. So the solution depends only on the mesh's
+ * element and node order and the lamps' order, and is the same at any worker
+ * count. GMANError
  * on a reflectance or transmittance count other than the mesh's element count,
  * on a channel of either outside [0, 1] or on a sample count that is not a
  * perfect square with an even root.
@@ -238,12 +239,12 @@ public:
   static constexpr double kConvergence = 1e-3;
   static constexpr std::size_t kMaxShotsPerSide = 64;
 
-  // workers is gman::parallelFor's worker count for each shot's receivers and
-  // for the lamps' light; 0, the default, means the hardware's concurrency.
+  // workers is gman::parallelFor's worker count for the elements' direct light
+  // and for each shot's receivers; 0, the default, means the hardware's
+  // concurrency.
   //
   // With progress on, the solve writes progress lines at every log level: the elements whose direct
-  // light it has found, once per heartbeat, first from their lights and then,
-  // given lamps, from the lamps, and a line when it has all of them; a line
+  // light it has found, once per heartbeat, and a line when it has all of them; a line
   // before it shoots (elements, sides, shot cap); a line, once shots begin, on
   // each new whole percent of the way from the direct power to kConvergence of
   // it, measured on a log scale and clamped to [0, 100%], and again whenever
@@ -290,16 +291,14 @@ private:
   // every accumulator zeroed.
   static GMANRadiositySolution makeEmptySolution(std::size_t elementCount, std::size_t nodeCount);
 
-  // Every element's receiver point, area and self-shoot flag, and each
-  // side's direct irradiance, from the ray tracer's own diffuse() and then
-  // from lamps. Tracks the largest surfaceMagnitude seen, for the
-  // node-grouping search's own coordinate extent. With progress on, logs the
-  // elements done once per heartbeat, and the whole count when finished.
+  // Every element's receiver point and area, and each side's direct
+  // irradiance, element by element through gman::parallelFor. With progress
+  // on, logs the elements done once per heartbeat, and the whole count when
+  // finished.
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                   std::vector<gman::Emitter> const& lamps, std::size_t samples, int workers,
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
-                                  std::vector<bool>& shootsItself, double& largestMagnitude, bool progress,
-                                  std::chrono::duration<gman::Real> heartbeat);
+                                  bool progress, std::chrono::duration<gman::Real> heartbeat);
 
   // The radiosity one shot sends, and the part of it whose arrival is glow.
   struct Shot {
@@ -312,12 +311,11 @@ private:
   // irradiance, rho * dH to its unshot and tau * dH to the unshot of the
   // opposite side, and to its glow what the shot's glow adds.
   static void fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                       std::vector<gman::RadiosityReceiver> const& receivers, std::vector<bool> const& shootsItself,
-                       std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
-                       std::size_t samples, std::size_t shooterSide, Shot const& shot, GMANRadiositySolution& solution,
-                       std::vector<GMANColor>& unshot, int workers);
+                       std::vector<gman::RadiosityReceiver> const& receivers, std::vector<GMANColor> const& reflectance,
+                       std::vector<GMANColor> const& transmittance, std::size_t samples, std::size_t shooterSide,
+                       Shot const& shot, GMANRadiositySolution& solution, std::vector<GMANColor>& unshot, int workers);
 
   // H_ind = H - H_d - glow per side, and each node side's A_i-weighted mean
   // H_ind, once the solve is complete.
-  static void finalizeIndirect(GMANRadiosityMesh const& mesh, double largestMagnitude, GMANRadiositySolution& solution);
+  static void finalizeIndirect(GMANRadiosityMesh const& mesh, GMANRadiositySolution& solution);
 };
