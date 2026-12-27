@@ -114,10 +114,4 @@ public:
   virtual gman::Owned<GMANPrimitive> getRSCurves(RtToken type, int ncurves, int nvertices[], RtToken wrap,
                                                  GMANParameterList pl, GMANOptions const& opt,
                                                  GMANAttributes const& attr, GMANTransform const& t) = 0;
-
-  virtual gman::Owned<GMANPrimitive> getRSSubdivisionMesh(RtToken mask, int nf, int nverts[], int verts[], int ntags,
-                                                          RtToken tags[], int numargs[], int intargs[],
-                                                          RtFloat floatargs[], GMANParameterList pl,
-                                                          GMANOptions const& opt, GMANAttributes const& attr,
-                                                          GMANTransform const& t) = 0;
 };

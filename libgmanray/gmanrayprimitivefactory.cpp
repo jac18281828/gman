@@ -592,10 +592,3 @@ gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSCurves(RtToken /*type*/
                                                                 GMANTransform const& /*t*/) {
   return nullptr;
 };
-
-gman::Owned<GMANPrimitive> GMANRayPrimitiveFactory::getRSSubdivisionMesh(
-    RtToken /*mask*/, int /*nf*/, int /*nverts*/[], int /*verts*/[], int /*ntags*/, RtToken /*tags*/[],
-    int /*numargs*/[], int /*intargs*/[], RtFloat /*floatargs*/[], GMANParameterList /*pl*/, GMANOptions const& /*opt*/,
-    GMANAttributes const& /*attr*/, GMANTransform const& /*t*/) {
-  return nullptr;
-};

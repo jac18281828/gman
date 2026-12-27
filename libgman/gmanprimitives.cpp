@@ -883,32 +883,6 @@ GMANPoint GMANSphere::samplePoint(double u1, double u2, GMANVector& normal) cons
   return point;
 }
 
-///////////////////////////////////////////////////////////////////////////////////////////////
-////  GMAN_SUBDIVISIONMESH.CPP
-///////////////////////////////////////////////////////////////////////////////////////////////
-GMANSubdivisionTag::GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs)
-    : tag(t), intargs(iargs, iargs + isize), floatargs(fargs, fargs + fsize) {}
-
-GMANSubdivisionMesh::GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[],
-                                         int numargs[], int iargs[], RtFloat fargs[], GMANParameterList p)
-    : GMANPrimDatStorage(p) {
-  scheme = schm;
-  nfaces = nf;
-  nvertices.assign(nverts, nverts + nfaces);
-  const auto total = std::accumulate(nvertices.begin(), nvertices.end(), int{0});
-  vertices.assign(verts, verts + total);
-
-  ntags = ntgs;
-  tags.reserve(static_cast<std::size_t>(ntags));
-  auto j = 0;
-  auto k = 0;
-  for (auto i = 0; i < ntags; i++) {
-    tags.push_back(GMANSubdivisionTag(tgs[i], numargs[i * 2], numargs[i * 2 + 1], &iargs[j], &fargs[k]));
-    j += numargs[i * 2];
-    k += numargs[i * 2 + 1];
-  }
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 ////  GMAN_TORUS.CPP
 ///////////////////////////////////////////////////////////////////////////////

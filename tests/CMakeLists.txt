@@ -717,12 +717,6 @@ add_test(NAME matrix4template COMMAND gman_matrix4template)
 set_tests_properties(matrix4template PROPERTIES
   LABELS unit)
 
-add_executable(gman_subdivisiontag subdivisiontag_test.cpp)
-target_link_libraries(gman_subdivisiontag PRIVATE gman)
-add_test(NAME subdivisiontag COMMAND gman_subdivisiontag)
-set_tests_properties(subdivisiontag PROPERTIES
-  LABELS unit)
-
 add_executable(gman_noisedeterminism noisedeterminism_test.cpp)
 target_link_libraries(gman_noisedeterminism PRIVATE gman gman_internal_headers)
 add_test(NAME noisedeterminism COMMAND gman_noisedeterminism)

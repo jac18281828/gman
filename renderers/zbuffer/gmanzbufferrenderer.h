@@ -102,8 +102,8 @@ private:
   // Counting a pending area light here, before tessellation discards it,
   // is this renderer's only chance to see one, so every geometry request
   // that can carry one is overridden; GMANRasterPrimitiveFactory's own
-  // getRSBlobby/getRSPoints/getRSCurves/getRSSubdivisionMesh already
-  // return an empty owner, rendering no geometry to count.
+  // getRSBlobby/getRSPoints/getRSCurves already return an empty owner,
+  // rendering no geometry to count.
   class AreaLightCountingPrimitiveFactory : public GMANRasterPrimitiveFactory {
   public:
     gman::Owned<GMANPrimitive> getRSPolygonMesh(GMANPolygonMesh const& mesh, GMANOptions const& opt,

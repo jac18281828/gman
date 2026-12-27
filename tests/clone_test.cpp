@@ -24,8 +24,7 @@
  * it. A GMANObject clone holds a copy of every body, surface, face and
  * vertex, each face borrowing the clone's own vertices. A GMANRayPolygonMesh
  * clone holds copies of its faces, each pointing at the clone, and a face
- * cloned alone belongs to no mesh. A GMANBlobby or GMANSubdivisionMesh copy
- * keeps arrays of its own.
+ * cloned alone belongs to no mesh. A GMANBlobby copy keeps arrays of its own.
  */
 
 #include <array>
@@ -584,18 +583,6 @@ public:
   std::vector<std::string> const& stringValues() const { return strings; }
 };
 
-class TestSubdivisionMesh : public GMANSubdivisionMesh {
-public:
-  using GMANSubdivisionMesh::GMANSubdivisionMesh;
-
-  RtToken schemeName() const { return scheme; }
-  int faceCount() const { return nfaces; }
-  int tagCount() const { return ntags; }
-  std::vector<int> const& faceSizes() const { return nvertices; }
-  std::vector<int> const& faceVertices() const { return vertices; }
-  std::vector<GMANSubdivisionTag> const& tagList() const { return tags; }
-};
-
 void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
   const auto expectedCode = std::vector<int>{1001, 0, 1001, 1, 1002, 2, 0, 1};
   const auto expectedFloats = std::vector<RtFloat>{RtFloat{0.5}, RtFloat{2.5}, RtFloat{-1.25}};
@@ -607,31 +594,6 @@ void checkBlobbyHolds(TestBlobby const& blobby, std::string const& label) {
   check(blobby.floatValues() == expectedFloats, label + ": floats");
   check(blobby.stringCount() == 2, label + ": string count");
   check(blobby.stringValues() == expectedStrings, label + ": strings");
-}
-
-void checkMeshHolds(TestSubdivisionMesh const& mesh, std::string const& label) {
-  const auto expectedSizes = std::vector<int>{4, 3};
-  const auto expectedVertices = std::vector<int>{0, 1, 2, 3, 3, 2, 4};
-  check(std::string(mesh.schemeName()) == "catmull-clark", label + ": scheme");
-  check(mesh.faceCount() == 2, label + ": face count");
-  check(mesh.faceSizes() == expectedSizes, label + ": face sizes");
-  check(mesh.faceVertices() == expectedVertices, label + ": vertices");
-  check(mesh.tagCount() == 2, label + ": tag count");
-  check(mesh.tagList().size() == 2, label + ": tags held");
-  if (mesh.tagList().size() != 2) {
-    return;
-  }
-  const auto expectedCreaseInts = std::vector<int>{2};
-  const auto expectedCreaseFloats = std::vector<RtFloat>{RtFloat{3.5}};
-  const auto expectedHoleFloats = std::vector<RtFloat>{RtFloat{1.5}, RtFloat{2.5}};
-  auto const& crease = mesh.tagList()[0];
-  auto const& hole = mesh.tagList()[1];
-  check(std::string(crease.name()) == "crease", label + ": tag 0 name");
-  check(crease.intArgs() == expectedCreaseInts, label + ": tag 0 int args");
-  check(crease.floatArgs() == expectedCreaseFloats, label + ": tag 0 float args");
-  check(std::string(hole.name()) == "hole", label + ": tag 1 name");
-  check(hole.intArgs().empty(), label + ": tag 1 int args");
-  check(hole.floatArgs() == expectedHoleFloats, label + ": tag 1 float args");
 }
 
 void checkCopiedArraysAreOwned() {
@@ -651,22 +613,6 @@ void checkCopiedArraysAreOwned() {
         "C4: a blobby copy's string array is its own");
   blobbySource.reset();
   checkBlobbyHolds(*blobbyCopy, "C4: a blobby copy outlives its source");
-
-  int nverts[] = {4, 3};
-  int verts[] = {0, 1, 2, 3, 3, 2, 4};
-  RtToken tags[] = {"crease", "hole"};
-  int numargs[] = {1, 1, 0, 2};
-  int intArgs[] = {2};
-  RtFloat floatArgs[] = {RtFloat{3.5}, RtFloat{1.5}, RtFloat{2.5}};
-  auto meshSource =
-      gman::make<TestSubdivisionMesh>("catmull-clark", 2, nverts, verts, 2, tags, numargs, intArgs, floatArgs, none);
-  auto meshCopy = gman::make<TestSubdivisionMesh>(*meshSource);
-  check(meshCopy->faceSizes().data() != meshSource->faceSizes().data(), "C4: a mesh copy's face-size array is its own");
-  check(meshCopy->faceVertices().data() != meshSource->faceVertices().data(),
-        "C4: a mesh copy's vertex array is its own");
-  check(meshCopy->tagList().data() != meshSource->tagList().data(), "C4: a mesh copy's tag array is its own");
-  meshSource.reset();
-  checkMeshHolds(*meshCopy, "C4: a mesh copy outlives its source");
 }
 
 } // namespace

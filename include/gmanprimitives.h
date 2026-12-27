@@ -438,44 +438,6 @@ public:
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
-////  GMAN_SUBDIVISIONMESH.HH
-///////////////////////////////////////////////////////////////////////////////////////////////
-// Owns its int and float argument arrays through std::vector: copy,
-// assignment and destruction are all compiler-generated.
-class GMANSubdivisionTag {
-private:
-  RtToken tag;
-  std::vector<int> intargs;
-  std::vector<gman::Real> floatargs;
-
-  GMANSubdivisionTag(RtToken t, int isize, int fsize, int* iargs, RtFloat* fargs);
-
-  friend class GMANSubdivisionMesh;
-
-public:
-  RtToken name() const { return tag; }
-  std::vector<int> const& intArgs() const { return intargs; }
-  std::vector<gman::Real> const& floatArgs() const { return floatargs; }
-};
-
-class GMANSubdivisionMesh : public GMANPrimDatStorage {
-protected:
-  RtToken scheme;
-
-  int nfaces;
-  std::vector<int> nvertices;
-  std::vector<int> vertices;
-
-  int ntags;
-  std::vector<GMANSubdivisionTag> tags;
-
-public:
-  GMANSubdivisionMesh(RtToken schm, int nf, int nverts[], int verts[], int ntgs, RtToken tgs[], int numargs[],
-                      int iargs[], RtFloat fltargs[], GMANParameterList p);
-  gman::Owned<GMANPrimitive> clone() const override { return gman::make<GMANSubdivisionMesh>(*this); }
-};
-
-///////////////////////////////////////////////////////////////////////////////////////////////
 ////  GMAN_TORUS.HH
 ///////////////////////////////////////////////////////////////////////////////////////////////
 class GMAN_EXPORT GMANTorus : public GMANPrimDatStorage, public GMANParametric {
