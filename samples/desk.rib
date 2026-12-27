@@ -19,7 +19,8 @@ MakeTexture "samples/desk/bamboo.tif" "bamboo.tex" "periodic" "periodic" "gaussi
 Display "desk.png" "file" "rgb"
 Format 640 480 1
 PixelSamples 3 3
-Exposure 1 1
+# a gamma of 1.3 lifts the shadows and leaves the lamp alone
+Exposure 1 1.3
 Projection "perspective" "fov" [33]
 Clipping 0.5 60
 Option "raytracer" "integer lightsamples" [4]
