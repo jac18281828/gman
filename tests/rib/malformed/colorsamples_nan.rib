@@ -1,4 +1,5 @@
-# ColorSamples with NaN as an element of nRGB in an otherwise valid one-sample pair.
+# ColorSamples with the word NaN, which is not a number, as an element of nRGB in an
+# otherwise valid one-sample pair.
 #
 # A trailing Sphere follows AGENTS.md's "RIB authoring" section, "The
 # desync convention." Not third-party.

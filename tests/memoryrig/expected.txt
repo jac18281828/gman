@@ -22,7 +22,7 @@ malformed/color_bracket_samplecount.rib             * * 1  # RIE_CONSISTENCY
 malformed/color_bracket_short.rib                   * * 1  # RIE_CONSISTENCY
 malformed/colorsamples_empty.rib                    * * 1  # RIE_RANGE
 malformed/colorsamples_infinite.rib                 * * 1  # RIE_RANGE
-malformed/colorsamples_nan.rib                      * * 1  # RIE_RANGE
+malformed/colorsamples_nan.rib                      * * 1  # RIE_SYNTAX
 malformed/colorsamples_notriple.rib                 * * 1  # RIE_CONSISTENCY
 malformed/colorsamples_oneempty.rib                 * * 1  # RIE_CONSISTENCY
 malformed/colorsamples_unequal.rib                  * * 1  # RIE_CONSISTENCY

@@ -363,7 +363,7 @@ void testMalformedPairsAreRejected(std::string const& ribDir) {
   checkPairRejected(ribDir, "oneempty", RIE_CONSISTENCY);
   checkPairRejected(ribDir, "notriple", RIE_CONSISTENCY);
   checkPairRejected(ribDir, "empty", RIE_RANGE);
-  checkPairRejected(ribDir, "nan", RIE_RANGE);
+  checkPairRejected(ribDir, "nan", RIE_SYNTAX);
   checkPairRejected(ribDir, "infinite", RIE_RANGE);
 }
 

@@ -33,8 +33,6 @@
 #include <system_error>
 #include <type_traits>
 
-#include <math.h>
-
 #include "gmanasciicase.h"
 #include "gmanerror.h"
 #include "gmanlog.h"
@@ -135,9 +133,7 @@ const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
 
   const auto request = std::string_view(buffer);
 
-  if (request == "NaN") {
-    return GMANToken((RtFloat)sqrt(-1));
-  } else if (matchesRequest(request, "display")) {
+  if (matchesRequest(request, "display")) {
     return GMANToken(GMANToken::RI_DISPLAY);
   } else if (matchesRequest(request, "projection")) {
     return GMANToken(GMANToken::RI_PROJECTION);
