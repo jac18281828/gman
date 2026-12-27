@@ -741,17 +741,7 @@ std::optional<GMANVector> SubdivisionLevel::sideNormal(std::size_t side,
   if (kind == Rule::Kind::Crease) {
     return creaseNormal(spokes);
   }
-  if (isTwoFaceRing(side)) {
-    return std::nullopt;
-  }
   return cornerNormal(spokes);
-}
-
-// The two products of a ring of two faces cancel. Their sum is zero by this test, where fused multiply-adds would leave
-// noise.
-bool SubdivisionLevel::isTwoFaceRing(std::size_t side) const {
-  auto const faces = sideCorners(side);
-  return faces.size() == 2 && backEdge(faces.back()) == corners[faces.front()].edge;
 }
 
 std::vector<SubdivisionArc> SubdivisionLevel::drawnArcs(std::span<Real const> points) const {

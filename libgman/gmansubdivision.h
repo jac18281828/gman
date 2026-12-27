@@ -236,7 +236,6 @@ private:
   Neighbours neighbours(std::size_t corner) const;
   std::size_t farRow(std::size_t edge, std::size_t v) const;
   std::optional<GMANVector> sideNormal(std::size_t side, std::span<SubdivisionSpoke const> spokes) const;
-  bool isTwoFaceRing(std::size_t side) const;
 
   std::vector<bool> drawnEdges() const; // one per edge
   // The middle of an edge's arc, from the values of the vertices of refined().
