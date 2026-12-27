@@ -28,9 +28,11 @@ Each release opens with its cost to upgrade. **Breaking** means you rebuild, rel
 * `gman --radiosity` bounces the light that a lamp sends through `translucent` cloth and shows bounce light through the cloth, so a room lit only through a cloth window is lit
 * `samples/desk.rib` shows what bounce light adds to a desk by lamplight
 * `GMANDisplacementEnv` has the `texture`, `noise`, `transform` and other built-in functions of `GMANSurfaceEnv` that need no light; no renderer moves a surface by its `Displacement` shader yet
+* `gman::rayStart` in `gmanshading.h` gives the start of a ray that leaves a surface, so a renderer outside the tree starts a reflection or a bounce as the tracers do; it and `gman::shadowStart` take `SurfacePoint::I` as a unit vector
 
 **Fixed**
 
+* The ray and path tracers keep the edge where two walls meet dark when the light stands behind them, where the ray tracer drew a line of lit pixels; a ray-traced scene takes up to 5% more CPU time
 * Each file that one `gman` command renders starts from the default state: the camera, options, attributes, declarations, textures and open blocks of one file no longer carry into the next, and a file that fails no longer stops the next from rendering
 * A scene file that ends inside its world block stops with an error that names the line of its `WorldBegin`, where `gman` wrote no picture and exited 0
 * A fault that stops a scene file prints as an error, where some printed as warnings
