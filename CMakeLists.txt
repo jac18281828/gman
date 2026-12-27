@@ -37,11 +37,13 @@ endif()
 
 # Two equal products subtract to exactly zero. GCC and Clang fuse a multiply
 # with an add when the target has the instruction, as every arm64 one does, and
-# the fused difference is rounding noise that a test for zero misses. MSVC
-# rounds each product, and clang-cl builds for x86-64, whose baseline has no
-# fused instruction.
+# the fused difference is rounding noise that a test for zero misses. clang-cl
+# takes the switch through /clang:. MSVC has no switch for this alone and rounds
+# each product by default since Visual Studio 2022.
 if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+  add_compile_options(/clang:-ffp-contract=off)
 endif()
 
 # Every installed library and plugin carries the same run path, relative to
