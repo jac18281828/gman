@@ -36,8 +36,10 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 endif()
 
 # Two equal products subtract to exactly zero. GCC and Clang fuse a multiply
-# with an add wherever the processor can, as every arm64 one does, and the fused
-# difference is rounding noise that a test for zero misses. MSVC does not fuse.
+# with an add when the target has the instruction, as every arm64 one does, and
+# the fused difference is rounding noise that a test for zero misses. MSVC
+# rounds each product, and clang-cl builds for x86-64, whose baseline has no
+# fused instruction.
 if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
 endif()

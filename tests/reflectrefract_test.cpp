@@ -66,15 +66,8 @@ RtFloat closedFormKr(RtFloat cosI, RtFloat eta) {
 }
 
 // Candidates for check 7's first pin: each normalizes to a v whose
-// magnitude, squared, can round a ulp past 1 in float32 -- the exact
-// amount depends on the platform's own floating-point contraction (FMA
-// fuses a multiply and an add into one rounding step, changing the last
-// ulp), so no single candidate is guaranteed to round past 1 on every
-// compiler. clang and gcc both contract to FMA by default where the target
-// has it: arm64 does, baseline x86-64 does not.
-// Kept deliberately redundant -- several candidates land past 1 under either
-// contraction mode, so a compiler this list was not tested against still has
-// more than one chance.
+// magnitude, squared, can round a ulp past 1 in float32. Several do, so the
+// pin holds under a compiler that rounds one of them otherwise.
 struct ClampPinCandidate {
   RtFloat x, y, z;
 };
