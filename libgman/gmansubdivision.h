@@ -113,7 +113,8 @@ private:
     std::size_t face = 0;
     std::size_t previous = 0;
     std::size_t next = 0;
-    std::optional<std::size_t> twin; // the corner whose half edge runs back along this one, where two faces join
+    // The corner whose half edge runs back along this one, where two faces join.
+    std::optional<std::size_t> twin = std::nullopt;
     std::size_t edge = 0;
   };
 
