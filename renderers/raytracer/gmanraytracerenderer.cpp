@@ -58,7 +58,6 @@
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
-#include "gmanrayoffset.h"
 #include "gmanrayprimitive.h"
 #include "gmanraytracerenderer.h"
 #include "gmanreal.h"
@@ -384,7 +383,7 @@ GMANColor GMANRayTracer::passedFromEveryLight(GMANRay const& ray, GMANHit const&
 
 GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const* light,
                                      gman::Sample2D const& uv) const {
-  const auto start = gman::rayStart({point.P, point.E, point.I, point.Ng, point.surfaceMagnitude}, point.P, wi);
+  const auto start = gman::rayStart(point, wi);
   auto origin = gman::offsetOrigin(start, point.Ng, wi, point.surfaceMagnitude);
   auto running = gman::kWhite;
   auto sum = gman::kBlack;

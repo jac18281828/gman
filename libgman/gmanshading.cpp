@@ -199,21 +199,6 @@ GMANSurfaceEnv fillEnv(Appearance const& appearance, SurfacePoint const& point, 
   return env;
 }
 
-// The start of a shadow ray toward towardLight from P: the one rule behind
-// shadowStart and ShadowStartOccluder. N is the shading normal and Ng the
-// geometric normal that the rule reads.
-ShadowStart startFrom(GMANPoint const& P, GMANPoint const& shadowOrigin, GMANNormal const& N, GMANVector const& Ng,
-                      GMANPrimitive const* primitive, GMANVector const& towardLight) {
-  if (!(towardLight.dot(N) > Real{0})) {
-    return {P};
-  }
-  const auto origin = smoothShadowOrigin(P, shadowOrigin, Ng, towardLight);
-  if (towardLight.dot(Ng) < Real{0}) {
-    return {origin, primitive};
-  }
-  return {origin};
-}
-
 // occluder's answer for the ray that start starts.
 GMANColor transmissionFrom(ShadowStart const& start, Occluder const& occluder, GMANLight const& light,
                            GMANVector const& towardLight, GMANVector const& Ng, Real distance, Real surfaceMagnitude) {
@@ -224,11 +209,15 @@ GMANColor transmissionFrom(ShadowStart const& start, Occluder const& occluder, G
   return occluder.transmission(light, start.origin, towardLight, Ng, distance, surfaceMagnitude);
 }
 
-// The start of a shadow ray toward towardLight from P on the surface of point.
+// The start of a shadow ray toward towardLight from P on the surface of point:
+// the one rule behind shadowStart and ShadowStartOccluder.
 ShadowStart startOn(SurfacePoint const& point, GMANPoint const& P, GMANVector const& Ng, Real surfaceMagnitude,
                     GMANVector const& towardLight) {
-  auto start = point.shadowOrigin ? startFrom(P, *point.shadowOrigin, point.N, Ng, point.primitive, towardLight)
-                                  : ShadowStart{P};
+  auto start = ShadowStart{P};
+  if (point.shadowOrigin && towardLight.dot(point.N) > Real{0}) {
+    start.origin = smoothShadowOrigin(P, *point.shadowOrigin, Ng, towardLight);
+    start.terminatorOrigin = towardLight.dot(Ng) < Real{0} ? point.primitive : nullptr;
+  }
   start.origin = rayStart({P, point.E, point.I, Ng, surfaceMagnitude}, start.origin, towardLight);
   return start;
 }
@@ -269,6 +258,10 @@ void bindRays(GMANSurfaceEnv& env, std::optional<ShadowStartOccluder>& holder, S
 
 ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight) {
   return startOn(point, point.P, point.Ng, point.surfaceMagnitude, towardLight);
+}
+
+GMANPoint rayStart(SurfacePoint const& point, GMANVector const& w) {
+  return rayStart({point.P, point.E, point.I, point.Ng, point.surfaceMagnitude}, point.P, w);
 }
 
 Shading shade(Appearance const& appearance, SurfacePoint const& point, GMANMatrix4 const& cameraToWorld,

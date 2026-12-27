@@ -111,7 +111,7 @@ GMAN_EXPORT Appearance appearanceOf(GMANAttributes const& attributes, GMANTransf
 // camera space. I is the caller's own incident direction, and E its own
 // eye position, rather than both assumed at the camera-space origin: an
 // orthographic ray, or a secondary ray reflection/refraction casts, does
-// not look from there.
+// not look from there. I is a unit vector, or zero where nothing views P.
 struct GMAN_EXPORT SurfacePoint {
   GMANPoint P;
   GMANNormal N;
@@ -191,6 +191,12 @@ struct GMAN_EXPORT ShadowStart {
 // rounding error nearer the viewer, along the surface, so that a P on the edge
 // where two surfaces meet stays on the viewer's side of both.
 GMAN_EXPORT ShadowStart shadowStart(SurfacePoint const& point, GMANVector const& towardLight);
+
+// The start of any other ray that leaves point toward w, such as a reflection
+// or a bounce, before gman::offsetOrigin raises it off the surface. A w toward
+// the side that I arrives from starts a rounding error nearer the viewer, as in
+// shadowStart; any other w starts at P.
+GMAN_EXPORT GMANPoint rayStart(SurfacePoint const& point, GMANVector const& w);
 
 // Fills a GMANSurfaceEnv from appearance and point and returns the
 // shader's Ci, a NaN or infinite channel read as 0, and its Oi, unchanged:
