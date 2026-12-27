@@ -135,7 +135,7 @@ gman --radiosity --progress samples/desk.rib
 
 | Ray traced | With radiosity |
 |---|---|
-| <img src="samples/desk/raytraced.png" width="400" alt="a desk by lamplight: the mug in front of the lamp is black and the book beside it is barely visible"> | <img src="samples/desk/radiosity.png" width="400" alt="the same desk with bounce light: a red mug with the letters L.F.C., tea, and a brown copy of Hamlet"> |
+| <img src="samples/desk/raytraced.png" width="400" alt="a desk by lamplight, the mug and book lost in shadow"> | <img src="samples/desk/radiosity.png" width="400" alt="the same desk with bounce light: a red mug of tea and Hamlet"> |
 
 The second picture takes a minute or two. `gman -r gmanpathtracer samples/desk.rib` follows the same
 light another way and gives nearly the same picture, with some grain.
