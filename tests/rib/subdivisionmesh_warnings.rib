@@ -17,6 +17,7 @@ SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [
 SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "bogus"] [0 0 0 0] [] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
 SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "corner"] [0 0 2 3] [0 1] [1 2 3] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
 SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "hole"] [0 0 1 0] [7] [] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
+SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [0 0 1 1] [0] [10] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
 # a tag with a negative count
 SubdivisionMesh "catmull-clark" [4] [0 1 2 3] ["interpolateboundary" "crease"] [0 0 -1 1] [] [10] "P" [0 0 0 1 0 0 1 1 0 0 1 0]
 # no P and a P of the wrong length

@@ -54,7 +54,7 @@ struct Message {
   std::size_t count;
 };
 
-constexpr auto kWarnings = std::array<Message, 14>{{
+constexpr auto kWarnings = std::array<Message, 15>{{
     {"SubdivisionMesh: \"st\" is facevarying, and the mesh draws without it.", 1},
     {"SubdivisionMesh: the surface sets its own normals in place of \"N\".", 1},
     {"SubdivisionMesh: \"Cs\" holds 4 numbers in place of 12, and the mesh draws without it.", 1},
@@ -65,6 +65,7 @@ constexpr auto kWarnings = std::array<Message, 14>{{
     {"SubdivisionMesh: tag 1, \"bogus\", is unknown, and the mesh draws without it.", 1},
     {"SubdivisionMesh: tag 1, \"corner\", has the wrong number of arguments, and the mesh draws without it.", 1},
     {"SubdivisionMesh: tag 1, \"hole\", names a face the mesh lacks, and the mesh draws without it.", 1},
+    {"SubdivisionMesh: tag 1, \"crease\", has the wrong number of arguments, and the mesh draws without it.", 1},
     {"SubdivisionMesh: tag 1, \"crease\", has a negative count, so the mesh is left out.", 1},
     {"SubdivisionMesh: \"P\" is missing, so the mesh is left out.", 1},
     {"SubdivisionMesh: \"P\" holds 4 numbers in place of 12, so the mesh is left out.", 1},
