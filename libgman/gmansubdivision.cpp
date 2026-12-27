@@ -83,6 +83,10 @@ void addScaled(std::span<Real> sum, std::span<Real const> values, Real weight) {
   std::ranges::transform(sum, values, sum.begin(), [weight](Real total, Real value) { return total + weight * value; });
 }
 
+void setMidpoint(std::span<Real> middle, std::span<Real const> one, std::span<Real const> other) {
+  std::ranges::transform(one, other, middle.begin(), [](Real a, Real b) { return std::midpoint(a, b); });
+}
+
 void scale(std::span<Real> values, Real factor) {
   std::ranges::transform(values, values.begin(), [factor](Real value) { return value * factor; });
 }
@@ -573,13 +577,9 @@ std::vector<Real> SubdivisionLevel::refineFaceVarying(std::span<Real const> valu
     auto const first = kQuadCorners * c;
     auto const own = row(values, c, width);
     std::ranges::copy(own, row(next, first, width).begin());
-    for (auto const end : {own, row(values, corners[c].next, width)}) {
-      addScaled(row(next, first + 1, width), end, Real{0.5});
-    }
+    setMidpoint(row(next, first + 1, width), own, row(values, corners[c].next, width));
     std::ranges::copy(row(means, corners[c].face, width), row(next, first + 2, width).begin());
-    for (auto const end : {own, row(values, corners[c].previous, width)}) {
-      addScaled(row(next, first + 3, width), end, Real{0.5});
-    }
+    setMidpoint(row(next, first + 3, width), own, row(values, corners[c].previous, width));
   }
   return next;
 }

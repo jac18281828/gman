@@ -62,6 +62,10 @@ constexpr auto kPerturbation = Real{0.15};
 constexpr auto kRefinements = 3;
 constexpr auto kShift = Real{1000};
 constexpr auto kInfinite = Real{10};
+constexpr auto kCubeFaces = std::size_t{6};
+constexpr auto kMapCoefficients = std::size_t{6};
+constexpr auto kNormalWidth = std::size_t{3};
+constexpr auto kWideWidth = std::size_t{5};
 // The uniform cubic B-spline's weights at a knot, for the value and for the derivative.
 constexpr auto kPoint = std::array{Real{1} / 6, Real{4} / 6, Real{1} / 6};
 constexpr auto kDerivative = std::array{Real{-0.5}, Real{0}, Real{0.5}};
@@ -1259,8 +1263,8 @@ void checkSeamOnSmoothCube() {
 
 // The st of point p under the affine map of cage face f, whose offset keeps it apart from the other faces' maps.
 std::array<Real, 2> faceMap(std::size_t f, GMANVector const& p) {
-  auto const maps = perturbed(std::vector<Real>(6 * 6), Real{0.25}, 31);
-  auto const rows = std::span(maps).subspan(6 * f, 6);
+  auto const maps = perturbed(std::vector<Real>(kCubeFaces * kMapCoefficients), Real{0.25}, 31);
+  auto const rows = std::span(maps).subspan(kMapCoefficients * f, kMapCoefficients);
   auto const offset = 2 * static_cast<Real>(f);
   return {offset + rows[0] * p.getX() + rows[1] * p.getY() + rows[2] * p.getZ(),
           offset + rows[3] * p.getX() + rows[4] * p.getY() + rows[5] * p.getZ()};
@@ -1336,19 +1340,18 @@ std::vector<Real> channelOf(std::span<Real const> values, std::size_t channel, s
   return result;
 }
 
-void checkFaceVaryingWidth() {
-  constexpr auto kWidth = std::size_t{5};
+void checkFaceVaryingWidth(std::size_t width) {
+  auto const what = "facevarying width " + std::to_string(width) + ":";
   auto const level = levelOf(prism(5));
-  check(level.has_value(), "facevarying width: the cage builds");
+  check(level.has_value(), what + " the cage builds");
   if (!level) {
     return;
   }
-  auto const values = perturbed(std::vector<Real>(kWidth * level->cornerCount()), Real{1}, 43);
-  auto const result = level->refineFaceVarying(values, kWidth);
-  for (auto channel = std::size_t{0}; channel < kWidth; ++channel) {
-    auto const alone = level->refineFaceVarying(channelOf(values, channel, kWidth), 1);
-    check(near(channelOf(result, channel, kWidth), alone, kTolerance),
-          "facevarying width 5: Real " + std::to_string(channel));
+  auto const values = perturbed(std::vector<Real>(width * level->cornerCount()), Real{1}, 43);
+  auto const result = level->refineFaceVarying(values, width);
+  for (auto channel = std::size_t{0}; channel < width; ++channel) {
+    auto const alone = level->refineFaceVarying(channelOf(values, channel, width), 1);
+    check(near(channelOf(result, channel, width), alone, kTolerance), what + " Real " + std::to_string(channel));
   }
 }
 
@@ -1442,7 +1445,8 @@ int main() {
   checkSeamOnSmoothCube();
   checkExactMaps();
   checkFaceVaryingTags();
-  checkFaceVaryingWidth();
+  checkFaceVaryingWidth(kNormalWidth);
+  checkFaceVaryingWidth(kWideWidth);
   checkCreasedCube();
   checkCreasedPrism();
   checkOpenGrid();

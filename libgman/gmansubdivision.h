@@ -92,8 +92,9 @@ public:
   std::size_t sideVertex(std::size_t side) const;
   std::span<std::size_t const> faceSides(std::size_t i) const; // the side at each corner of face(i)
 
-  /// Corners are numbered through the faces in order: corner k of face(i) is firstCorner(i) + k, i < faceCount(). On
-  /// the level of() builds this is the order of its faceVertices, which a facevarying parameter follows.
+  /// Corners are numbered through the faces in order: corner k of face(i) is firstCorner(i) + k, i < faceCount(). On a
+  /// level that of() builds, the corners follow faceVertices, the order in which a facevarying parameter lists its
+  /// values.
   std::size_t cornerCount() const;
   std::size_t firstCorner(std::size_t i) const;
 
