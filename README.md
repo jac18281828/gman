@@ -195,7 +195,7 @@ Three ray tracer options trade time for quality, and each is set above `WorldBeg
 | Option | Default | What it sets |
 |---|---|---|
 | `"integer lightsamples"` | 4 for an area light, 16 for a dome light | Shadow rays per shading point; more rays mean less grain. One value sets both. |
-| `"integer gathersamples"` | 16 | Directions that gather the glow of translucent cloth. At 0 the render is faster and light passes straight through the cloth. |
+| `"integer gathersamples"` | 16 | Directions that gather the glow of translucent cloth; under radiosity every surface gathers. At 0 the render is faster and light passes straight through the cloth. |
 | `"float cutoff"` | 0.005 | The smallest share of a pixel for which a ray through glass or off a mirror is still traced, above 0 and at most 1. |
 
 At the default `cutoff`, three stacked panes of glass read 2% dark and five 6%. At 0.0005 both read true to 0.3% and
@@ -214,8 +214,8 @@ fill the picture several times as long.
   both tracers, and the radiosity pass bounces its light.
 - **Imager.** `background`, which fills each pixel's uncovered part.
 - **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
-  or `Option "render" "string indirect" ["radiosity"]` in the RIB. Light thrown by glass, mirrors
-  and metal needs the path tracer.
+  or `Option "render" "string indirect" ["radiosity"]` in the RIB. The pass carries a lamp's light
+  through `translucent` cloth; light thrown by glass, mirrors and metal needs the path tracer.
 - **Denoising.** `Option "pathtracer" "string denoise" ["atrous"]` smooths a path-traced image with
   an edge-avoiding filter.
 - **Antialiasing.** `PixelSamples` through a box, triangle, Gaussian, Catmull-Rom or sinc filter.

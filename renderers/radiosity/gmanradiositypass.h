@@ -64,12 +64,12 @@
  *
  * irradiance() locates hit's element and corner weights, picks the side
  * facing -I by hit's own normal, and answers the weighted mean of that
- * side's node H_ind -- black before prepare(), after a failed one, or where
- * locate() finds nothing. const and re-entrant: it reads only what
- * prepare() built, and holds no mutable member. The clock prepare() reads
- * feeds only the progress lines it logs. The draws on lamps are hashed from a
- * fixed seed; no clock, worker or address order reaches an answer, so two
- * renders of one scene answer byte-identical.
+ * side's node H_ind, which holds no direct light and no glow -- black before
+ * prepare(), after a failed one, or where locate() finds nothing. const and
+ * re-entrant: it reads only what prepare() built, and holds no mutable member.
+ * The clock prepare() reads feeds only the progress lines it logs. The draws on
+ * lamps are hashed from a fixed seed; no clock, worker or address order reaches
+ * an answer, so two renders of one scene answer byte-identical.
  */
 class GMANRadiosityPass : public gman::IndirectPass {
 public:

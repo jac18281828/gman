@@ -478,6 +478,12 @@ The box of `cornellbox.rib` lit by one black disk lamp near the ceiling in place
 radiosity pass. `tests/radiositylamp_test.cpp` renders it with finer counts and reads four blocks within 6% of the
 path tracer. Not third-party.
 
+## radiositycloth.rib
+
+A room lit by the sun, a distant light, through a `translucent` cloth window in its right wall, naming the radiosity
+pass. `tests/radiositycloth_test.cpp` renders it with finer counts and reads four blocks within 7% of the path tracer,
+with `Option "render" "string indirect"` cleared. Not third-party.
+
 ## radiositywindow.rib, radiositywindow_opaque.rib, radiositywindow_direct.rib
 
 A closed room whose one glazed wall is four opaque polygon sections
@@ -1310,7 +1316,14 @@ convention. Registered in `tests/translucentglow_test.cpp`. Not third-party.
 
 A white translucent sphere (`Kd` 0.4, `"float Kt"` 0.6, `Ka` 0) in a dome light of intensity 0.5, rendered with 256
 paths per sample. `Kd + Kt` is 1, so under `gmanpathtracer` the centre of the sphere equals the dome light: 127.5 of 255
-at `Exposure 1 1`, within one 8-bit level. Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
+at `Exposure 1 1`, within one 8-bit level, under `gmanpathtracer` and under `gman -r gmanraytracer --radiosity`.
+Registered in `tests/translucentfurnace_test.cpp`. Not third-party.
+
+## translucent_furnace_half.rib
+
+The `translucent_furnace.rib` sphere at `Opacity` 0.5. A quarter of the black background shows straight through both
+walls, so under `gman -r gmanraytracer --radiosity` it reads 95.6 of 255, within one 8-bit level. Registered in
+`tests/translucentfurnace_test.cpp`. Not third-party.
 
 ## translucent_sheen_front.rib
 

@@ -114,7 +114,8 @@ struct GMANAreaLights {
   std::uint32_t gatherSamples = gman::kDefaultGatherSamples;
   // Whether a surface of the scene passes light diffusely, as
   // gman::holdsDiffuseTransmitter answers. Only then does a shadow walk that
-  // ends black add to a gather.
+  // ends black add to a gather, and does a hit under an indirect pass gather
+  // every light.
   bool diffuseTransmitters = true;
 };
 
@@ -237,22 +238,31 @@ private:
  * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
  * blocker as the path tracer's does, by its straight-through transmittance
  * alone, and looks past an opaque blocker for a diffuse transmitter, a
- * blocker whose BSDF passes light diffusely. A light is also gathered: whole
- * where its shadow ray crosses one, for an area emitter the ray of any of its
- * draws, and otherwise, in a scene that holds one, by the share of its shadow
- * rays that end black, for an area emitter those of the draws that the hit
- * reflects. The glow of an area emitter so blends across the penumbra of an
+ * blocker whose BSDF passes light diffusely. Bound to no indirect pass, a hit
+ * also gathers each light: whole where its shadow ray crosses one, for an area
+ * emitter the ray of any of its draws, and otherwise, in a scene that holds
+ * one, by the share of its shadow rays that end black, for an area emitter
+ * those of the draws that the hit reflects. The glow of an area emitter so
+ * blends across the penumbra of an
  * opaque blocker, while a light without a shape, of one shadow ray, is gathered
  * whole or not at all. For a gather the BSDF of the hit, frozen toward the
  * viewer, draws as many directions as the sample's gatherSamples(). Each
  * direction passes clear coverage and glass as the shadow ray does, and adds
  * what every diffuse transmitter along it passes toward the hit of that light,
  * when the light arrives on the far side of that surface and, for a light
- * without a shape, is among its lights. Light through two opaque sheets in
- * series is dropped. Where the receiver is lit, the glow steps at the rim of a
- * sheet's straight shadow, for an area emitter where its draws first cross the
- * sheet, and, for a light without a shape, at the rim of an opaque blocker's
- * shadow.
+ * without a shape, is among its lights. The gather drops light through two
+ * opaque sheets in series. Where the receiver is lit, the glow steps at the rim
+ * of a sheet's straight shadow, for an area emitter where its draws first cross
+ * the sheet, and, for a light without a shape, at the rim of an opaque
+ * blocker's shadow.
+ *
+ * Bound to an indirect pass, in a scene that holds a diffuse transmitter and
+ * at a gatherSamples() above 0, a BSDF-lit hit whose lobes are not all mirror
+ * or dielectric instead gathers once for every light together: each direction
+ * adds what every diffuse transmitter along it passes of every light with a
+ * direction among that surface's lights and of every area emitter. The glow so
+ * gathered does not depend on the lights of the hit, its facing or its shadow
+ * rays, and the pass reports the light that goes through further transmitters.
  *
  * Where gatherSamples() is 0 nothing is gathered: the shadow ray also passes a
  * diffuse transmitter's diffuse transmittance, straight on. A tracer bound to
@@ -343,33 +353,41 @@ private:
   // The share of a light's gather to add, crossed true where a shadow ray of the
   // light crosses a diffuse transmitter and black of its cast shadow rays ending
   // black: 1 where crossed, else black over cast in a scene that holds a diffuse
-  // transmitter, else 0. Always 0 with no GMANAreaLightSample and where
-  // gatherOff().
+  // transmitter, else 0. Always 0 with no GMANAreaLightSample, where
+  // gatherOff() and where gathersEveryLight().
   gman::Real gatherShare(bool crossed, std::uint32_t black, std::uint32_t cast) const;
 
-  // direct plus share of what gather() returns for light. A share of 0 casts no
-  // gather ray.
+  // direct plus share of what gather() returns for light alone. A share of 0
+  // casts no gather ray.
   GMANColor withGather(GMANColor const& direct, gman::Real share, gman::BSDFView const& view,
                        gman::SurfacePoint const& point, gman::Emitter const& light) const;
 
   // Whether a count of 0 turned the gather off.
   bool gatherOff() const { return areaSample != nullptr && areaSample->gatherSamples() == 0; }
 
+  // Whether a hit gathers once for every light together rather than once per
+  // light.
+  bool gathersEveryLight() const {
+    return indirectPass != nullptr && areaSample != nullptr && !gatherOff() && areaSample->holdsDiffuseTransmitters();
+  }
+
   // The transmission mode of the shadow walks: straightThrough, and
   // straightAndDiffuse where gatherOff().
   gman::ShadowTransmissionMode walkMode() const;
 
   // What view reflects at point of the light that the diffuse transmitters
-  // about point pass it from light, a mean over the directions view draws.
-  // Requires a GMANAreaLightSample whose gatherSamples() is above 0.
-  GMANColor gather(gman::BSDFView const& view, gman::SurfacePoint const& point, gman::Emitter const& light) const;
+  // about point pass it from light, or from every light where light is null, a
+  // mean over the directions view draws. Requires a GMANAreaLightSample whose
+  // gatherSamples() is above 0.
+  GMANColor gather(gman::BSDFView const& view, gman::SurfacePoint const& point, gman::Emitter const* light) const;
 
   // The radiance that the diffuse transmitters met from point along wi pass
-  // toward point of light, over the density of light's draws at them, which uv
-  // picks. Each passes through the straight-through transmittance of the
-  // surfaces before it. The walk ends at a miss, at a negligible transmittance
-  // or after gman::kMaxCompositeLayers surfaces.
-  GMANColor passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
+  // toward point of light, or of every light where light is null, over the
+  // density of each light's draws at them, which uv picks. Each passes through
+  // the straight-through transmittance of the surfaces before it. The walk ends
+  // at a miss, at a negligible transmittance or after gman::kMaxCompositeLayers
+  // surfaces.
+  GMANColor passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const* light,
                         gman::Sample2D const& uv) const;
 
   // The radiance that the diffuse transmitter of coverage coverage at hit, the
@@ -379,6 +397,11 @@ private:
   // light without a shape, where it is not among the surface's lights.
   GMANColor passedThrough(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
                           GMANColor const& coverage, gman::Emitter const& light, gman::Sample2D const& uv) const;
+
+  // The sum of passedThrough() over every light with a direction among those of
+  // primitive and over every area emitter.
+  GMANColor passedFromEveryLight(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
+                                 GMANColor const& coverage, gman::Sample2D const& uv) const;
 
   // The shadow walk, in walkMode(), from point toward a light without a shape,
   // along arriving. pastOpaque is as in gman::shadowWalk.
@@ -512,10 +535,12 @@ public:
    * or unsupported is logged once.
    *
    * A diffuse transmitter such as a translucent sheet lights a BSDF-lit hit
-   * with its glow, gathered over the directions of the hit's BSDF where the
-   * shadow ray of a light crosses it or ends black, through any clear coverage
-   * and glass before it. An area light none of whose rays crosses it adds that
-   * glow by the share of its rays that end black. Option "raytracer" "integer
+   * with its glow, gathered over the directions of the hit's BSDF, through any
+   * clear coverage and glass before it. With no indirect pass, a light is
+   * gathered where its shadow ray crosses the sheet or ends black, and an area
+   * light none of whose rays crosses it adds its glow by the share of its rays
+   * that end black. Under an indirect pass every BSDF-lit hit but a mirror or
+   * glass gathers, for every light at once. Option "raytracer" "integer
    * gathersamples" sets the number of those directions, with a default of 16. At
    * 0 nothing is gathered and the shadow ray passes the sheet's light straight
    * on, as it does at any count for any other hit. A negative value or one that

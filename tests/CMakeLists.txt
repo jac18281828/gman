@@ -3814,6 +3814,26 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RADIOSITY)
     LABELS integration)
 endif()
 
+# `gman -r gmanraytracer` renders tests/rib/radiositycloth.rib, a room lit by the sun through a
+# cloth window, with the radiosity pass and reads it within 7% of the path tracer. See
+# tests/radiositycloth_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER AND GMAN_BUILD_RADIOSITY)
+  add_executable(gman_radiositycloth radiositycloth_test.cpp)
+  target_link_libraries(gman_radiositycloth PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_radiositycloth gman_raytracer gman_pathtracer gman_radiosity gman_matte gman_translucent)
+
+  set(GMAN_RADIOSITYCLOTH_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/radiositycloth-run")
+  file(MAKE_DIRECTORY "${GMAN_RADIOSITYCLOTH_WORKDIR}")
+
+  add_test(NAME radiositycloth
+    COMMAND gman_radiositycloth $<TARGET_FILE:gman_cli>
+                                "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_RADIOSITYCLOTH_WORKDIR}")
+  set_tests_properties(radiositycloth PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # R5c deferral: the spindle and horn torus (minorradius >= majorradius), a
 # second inverse mapping no fixture in this tree needs yet. Pins the wanted
 # behavior; WILL_FAIL until the second inverse mapping is implemented.
@@ -6572,18 +6592,35 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/translucent_furnace.rib puts a white translucent sphere (Kd 0.4, Kt 0.6) in a
-# dome light of intensity 0.5. Kd + Kt = 1, so under gmanpathtracer the sphere equals the
-# dome light. See tests/translucentfurnace_test.cpp.
+# dome light of intensity 0.5. Kd + Kt = 1, so under gmanpathtracer, and under gmanraytracer
+# with the radiosity pass, the sphere equals the dome light. Under the pass
+# translucent_furnace_half.rib, the sphere at Opacity 0.5, reads three quarters of it. See
+# tests/translucentfurnace_test.cpp.
+set(GMAN_TRANSLUCENTFURNACE_MODES "")
 if(GMAN_BUILD_PATHTRACER)
+  list(APPEND GMAN_TRANSLUCENTFURNACE_MODES gmanpathtracer)
+endif()
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  list(APPEND GMAN_TRANSLUCENTFURNACE_MODES radiosity)
+endif()
+
+if(GMAN_TRANSLUCENTFURNACE_MODES)
   add_executable(gman_translucentfurnace translucentfurnace_test.cpp)
   target_link_libraries(gman_translucentfurnace PRIVATE gman TIFF::TIFF)
-  add_dependencies(gman_translucentfurnace gman_translucent gman_pathtracer)
+  add_dependencies(gman_translucentfurnace gman_translucent)
+  if(GMAN_BUILD_PATHTRACER)
+    add_dependencies(gman_translucentfurnace gman_pathtracer)
+  endif()
+  if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+    add_dependencies(gman_translucentfurnace gman_raytracer gman_radiosity)
+  endif()
 
   set(GMAN_TRANSLUCENTFURNACE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/translucentfurnace-run")
   file(MAKE_DIRECTORY "${GMAN_TRANSLUCENTFURNACE_WORKDIR}")
 
   add_test(NAME translucentfurnace
     COMMAND gman_translucentfurnace $<TARGET_FILE:gman_cli> "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                    ${GMAN_TRANSLUCENTFURNACE_MODES}
     WORKING_DIRECTORY "${GMAN_TRANSLUCENTFURNACE_WORKDIR}")
   set_tests_properties(translucentfurnace PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"

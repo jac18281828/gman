@@ -309,7 +309,7 @@ gman::ShadowTransmissionMode GMANRayTracer::walkMode() const {
 }
 
 gman::Real GMANRayTracer::gatherShare(bool crossed, std::uint32_t black, std::uint32_t cast) const {
-  if (areaSample == nullptr || gatherOff()) {
+  if (areaSample == nullptr || gatherOff() || gathersEveryLight()) {
     return gman::Real{0};
   }
   if (crossed) {
@@ -366,7 +366,22 @@ GMANColor GMANRayTracer::passedThrough(GMANRay const& ray, GMANHit const& hit, G
   return response * arriving.Cl * shadow.v / arriving.pdf;
 }
 
-GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const& light,
+GMANColor GMANRayTracer::passedFromEveryLight(GMANRay const& ray, GMANHit const& hit, GMANRayPrimitive const& primitive,
+                                              GMANColor const& coverage, gman::Sample2D const& uv) const {
+  auto sum = gman::kBlack;
+  for (auto const* light : primitive.getAppearance().lights) {
+    if (light->hasDirection()) {
+      const auto shapeless = gman::Emitter{light, nullptr, gman::Real{0}};
+      sum = sum + passedThrough(ray, hit, primitive, coverage, shapeless, uv);
+    }
+  }
+  for (auto const& emitter : areaSample->emitters()) {
+    sum = sum + passedThrough(ray, hit, primitive, coverage, emitter, uv);
+  }
+  return sum;
+}
+
+GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Emitter const* light,
                                      gman::Sample2D const& uv) const {
   auto origin = gman::offsetOrigin(point.P, point.Ng, wi, point.surfaceMagnitude);
   auto running = gman::kWhite;
@@ -380,7 +395,9 @@ GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector
     }
     const auto blocker = gman::blockerTransmittance(ray, hit, primitive->getAppearance(), cameraToWorld);
     if (blocker.isDiffuseTransmitter) {
-      sum = sum + running * passedThrough(ray, hit, *primitive, blocker.coverage, light, uv);
+      const auto passed = light != nullptr ? passedThrough(ray, hit, *primitive, blocker.coverage, *light, uv)
+                                           : passedFromEveryLight(ray, hit, *primitive, blocker.coverage, uv);
+      sum = sum + running * passed;
     }
     running = running * blocker.transmittance;
     origin = gman::offsetOrigin(hit.point, hit.normal, wi, primitive->getMagnitude());
@@ -389,7 +406,7 @@ GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector
 }
 
 GMANColor GMANRayTracer::gather(gman::BSDFView const& view, gman::SurfacePoint const& point,
-                                gman::Emitter const& light) const {
+                                gman::Emitter const* light) const {
   auto sum = gman::kBlack;
   const auto count = areaSample->gatherSamples();
   const auto dimension = areaSample->claimGather();
@@ -410,7 +427,7 @@ GMANColor GMANRayTracer::withGather(GMANColor const& direct, gman::Real share, g
   if (share == gman::Real{0}) {
     return direct;
   }
-  return direct + gather(view, point, light) * share;
+  return direct + gather(view, point, &light) * share;
 }
 
 GMANRayTracer::EmitterDraws GMANRayTracer::withDraws(GMANColor direct, gman::BSDFView const& view,
@@ -480,8 +497,12 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
     const auto share = gatherShare(shadow.crossedDiffuseTransmitter, black, 1U);
     direct = withGather(direct, share, view, point, gman::Emitter{light, nullptr, gman::Real{0}});
   }
-  if (areaSample != nullptr && !holdsOnlyDeltaLobes(parts.bsdf)) {
+  const auto scatters = !holdsOnlyDeltaLobes(parts.bsdf);
+  if (areaSample != nullptr && scatters) {
     direct = withAreaLights(direct, view, hitPrimitive, point, site);
+  }
+  if (gathersEveryLight() && scatters) {
+    direct = direct + gather(view, point, nullptr);
   }
   const auto behind = lightBehind(parts.bsdf, hit, point.I);
   return {parts.Ci + parts.Oi * (direct + behind), parts.Oi};

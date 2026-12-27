@@ -142,7 +142,11 @@ r5b_quadrics.rib                                    radiosity valgrind skip  # o
 radiosity_box_off.rib                               radiosity valgrind skip  # over 60 s: 3.50 CPU-s native, about 527 s
 radiosity_rim.rib                                   radiosity valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s
 tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 0.68 CPU-s native, about 104 s
+translucent_furnace.rib                             radiosity valgrind skip  # over 60 s: 1.73 CPU-s native, about 262 s
+translucent_furnace_half.rib                        radiosity valgrind skip  # over 60 s: 1.15 CPU-s native, about 175 s
 translucent_indirect.rib                            radiosity valgrind skip  # over 60 s: 2.28 CPU-s native, about 344 s
 translucent_indirect_matte.rib                      radiosity valgrind skip  # over 60 s: 2.30 CPU-s native, about 347 s
+translucent_sheen_furnace.rib                       radiosity valgrind skip  # over 60 s: 1.32 CPU-s native, about 200 s
+translucent_sheen_furnace_ks0.rib                   radiosity valgrind skip  # over 60 s: 1.30 CPU-s native, about 197 s
 translucent_skirt.rib                               radiosity valgrind skip  # over 60 s: 0.86 CPU-s native, about 131 s
 vase_small.rib                                      radiosity valgrind skip  # over 60 s: 3.74 CPU-s native, about 563 s

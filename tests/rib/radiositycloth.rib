@@ -1,0 +1,30 @@
+## A room lit by the sun, a distant light, through a translucent cloth window (Kd 0.3, Kt 0.6) in its right wall,
+## naming the radiosity pass. tests/radiositycloth_test.cpp renders it with finer counts and compares it with the path
+## tracer. Not third-party.
+Display "radiositycloth.tif" "file" "rgba"
+Format 48 48 1
+PixelSamples 1 1
+Option "raytracer" "integer gathersamples" [4]
+Option "pathtracer" "integer samples" [4]
+Option "render" "string indirect" ["radiosity"]
+Option "radiosity" "float elementsize" [2.8]
+Projection "perspective" "fov" [45]
+Clipping 0.5 50
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "from" [1 1.5 0] "to" [0 0 0] "intensity" [4]
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [0.75 0.75 0.75]
+Polygon "P" [-3 -3 -6  -3 -3 4  -3 3 4  -3 3 -6]
+Polygon "P" [-3 -3 -6  3 -3 -6  3 3 -6  -3 3 -6]
+Polygon "P" [-3 -3 4  -3 3 4  3 3 4  3 -3 4]
+Polygon "P" [-3 -3 -6  3 -3 -6  3 -3 4  -3 -3 4]
+Polygon "P" [-3 3 -6  -3 3 4  3 3 4  3 3 -6]
+Polygon "P" [3 -3 -6  3 3 -6  3 3 -1  3 -3 -1]
+Polygon "P" [3 -3 3  3 3 3  3 3 4  3 -3 4]
+Polygon "P" [3 -3 -1  3 -1 -1  3 -1 3  3 -3 3]
+Polygon "P" [3 2 -1  3 3 -1  3 3 3  3 2 3]
+Color [1 0.8 0.5]
+Surface "translucent" "Ka" [0] "Kd" [0.3] "float Kt" [0.6]
+Polygon "P" [3 -1 -1  3 2 -1  3 2 3  3 -1 3]
+WorldEnd

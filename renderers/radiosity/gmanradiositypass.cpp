@@ -228,7 +228,7 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
                                            areaLamps(world), GMANRadiositySolver::kDefaultSamples, 0, progress);
     ready = true;
   } catch (GMANError const& error) {
-    warning("Radiosity: {}; this frame matches a plain ray trace.", error.getMessage());
+    warning("Radiosity: {}; this frame has no bounce light.", error.getMessage());
     return;
   }
 

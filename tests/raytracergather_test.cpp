@@ -37,7 +37,10 @@
  * on.
  *
  * Under an indirect pass, a hit whose BSDF passes light diffusely adds what it
- * passes of the pass's irradiance on its far side.
+ * passes of the pass's irradiance on its far side. In a scene that holds a
+ * sheet, at a count above 0, a hit under a pass gathers once for every light:
+ * each sheet's own lights and every area emitter, whatever the hit's lights,
+ * facing and shadow rays.
  */
 
 #include <algorithm>
@@ -109,6 +112,12 @@ constexpr int kMeanSamples = 1024;
 constexpr double kMeanTolerance = 0.01;
 constexpr double kMaxRelativeDeviation = 0.3;
 constexpr double kMaxBlackShare = 0.01;
+// The axis of the disk sheet beside the shadow ray, and its radius.
+constexpr double kBesideAxis = 14.0;
+constexpr double kBesideRadius = 8.0;
+// Camera samples of 64 directions each bring the mean within this of its closed form.
+constexpr double kBesideTolerance = 0.001;
+constexpr double kFacingAwayTolerance = 0.01;
 
 // A Lambert lobe, a diffuse transmission lobe and a mirror lobe, each grey and each added only when its weight is
 // above 0. computeCi is black and definesBSDF() true.
@@ -270,8 +279,19 @@ public:
   // The same hit under pass.
   gman::Shading shadeUnder(gman::IndirectPass const& pass, int gridX = kGridX) const {
     auto own = sample(gridX);
-    const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, &pass, &own);
+    return shadeUnder(pass, &own);
+  }
+
+  gman::Shading shadeUnder(gman::IndirectPass const& pass, GMANAreaLightSample* bound) const {
+    const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, 0, &pass, bound);
     return tracer.shadeHit(*primitive, ray, hit);
+  }
+
+  // Whether the hit's shading under pass casts a gather ray.
+  bool gathersUnder(gman::IndirectPass const& pass) const {
+    auto own = sample();
+    shadeUnder(pass, &own);
+    return own.claimGather() > 0;
   }
 
   // gman::shade's answer at the hit, with the occluder the tracer shades through.
@@ -600,7 +620,7 @@ Surface blocker() { return {std::make_shared<LobeShader>(0.5, 0.0), pt(0.0, 0.0,
 
 // A sheet beside every shadow ray, which the receiver's directions reach past a blocker.
 Surface sideSheet(std::vector<GMANLight const*> const& lights) {
-  return {sheetShader(), pt(14.0, 0.0, kSheetZ), 8.0, lights};
+  return {sheetShader(), pt(kBesideAxis, 0.0, kSheetZ), kBesideRadius, lights};
 }
 
 void checkBlockedLampGathers() {
@@ -973,6 +993,122 @@ void checkOpaqueSurfaceAsksForNoFarSide() {
   }
 }
 
+// The scene's reading under a pass that answers black, and with no pass.
+void checkUnderPassAndWithout(std::string const& what, Scene const& scene, GMANColor const& under,
+                              GMANColor const& without) {
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  checkColour(what + ", under a pass", scene.shadeUnder(pass).Ci, under);
+  checkColour(what + ", with no pass", scene.shadeHit().Ci, without);
+}
+
+void checkEveryLightFromTheSheet() {
+  const auto lamps = Lamps();
+  const auto other = GMANLight(GMAN_LIGHT_DISTANT, colour(0.5, 1.0, 2.0), GMANPoint(), vec(0.0, 0.0, 1.0));
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto both = std::vector<GMANLight const*>{&lamps.distant, &other};
+  const auto one = lampTimes(kRho * kKt);
+  const auto two = one + colour(0.5, 1.0, 2.0) * real(kRho * kKt);
+  const auto wide = std::vector<Surface>{receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit)};
+  checkUnderPassAndWithout("a lit receiver behind a wide sheet", Scene(wide), one, one);
+  checkUnderPassAndWithout("a receiver with no light behind a wide sheet",
+                           Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, lit)}), one, gman::kBlack);
+  checkUnderPassAndWithout("two lights on the sheet and one on the receiver",
+                           Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, both)}), two, one);
+  const auto uncounted = Scene(wide, 0);
+  checkUnderPassAndWithout("a count of 0 behind a wide sheet", uncounted, one, one);
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  check(!uncounted.hasHit() || !uncounted.gathersUnder(pass), "a count of 0 under a pass casts no gather ray");
+}
+
+// Two opaque sheets in series pass no glow. A real pass reports that light.
+void checkSheetsInSeriesUnderAPass() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto farther = Surface{sheetShader(), pt(0.0, 0.0, kSheetZ - 1.0), kWideRadius, lit};
+  checkUnderPassAndWithout("two opaque sheets in series",
+                           Scene({receiverWith(lambertShader(), lit), sheetOf(kWideRadius, lit), farther}),
+                           gman::kBlack, gman::kBlack);
+}
+
+void checkMirrorGathersNothingUnderAPass() {
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto shader = std::make_shared<LobeShader>(0.0, 0.0, 0.5);
+  const auto scene = Scene({receiverWith(shader, lit), sheetOf(kWideRadius, lit)});
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  check(scene.hasHit() && !scene.gathersUnder(pass) && !scene.gathers(), "a mirror receiver claims no gather");
+}
+
+// The mean green of the hit over kMeanSamples camera samples under a pass that answers black.
+double meanGreenUnderAPass(Scene const& scene) {
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  auto sum = 0.0;
+  for (auto gridX = 0; gridX < kMeanSamples; ++gridX) {
+    sum += scene.shadeUnder(pass, gridX).Ci.getGreen();
+  }
+  return sum / kMeanSamples;
+}
+
+// The form factor of a disk of radius r at height h, its axis a away from the point.
+double besideDiskFormFactor(double a, double h, double r) {
+  const auto sum = a * a + h * h + r * r;
+  return (1.0 - (a * a + h * h - r * r) / std::sqrt(sum * sum - 4.0 * a * a * r * r)) / 2.0;
+}
+
+// A lit receiver gathers the sheet that no shadow ray of its lamp meets.
+void checkSheetBesideTheShadowRayUnderAPass() {
+  const auto what = std::string("a lit receiver beside a sheet its shadow ray misses");
+  const auto lamps = Lamps();
+  const auto lit = std::vector<GMANLight const*>{&lamps.distant};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sideSheet(lit)});
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto formFactor = besideDiskFormFactor(kBesideAxis, kReceiverZ - kSheetZ, kBesideRadius);
+  const auto expected = lampTimes(kRho * (1.0 + kKt * formFactor)).getGreen();
+  const auto mean = meanGreenUnderAPass(scene);
+  check(std::fabs(mean - expected) <= kBesideTolerance * expected,
+        std::format("{}, under a pass: mean {} against rho * I * (1 + Kt * F) = {}", what, mean, expected));
+  checkColour(what + ", with no pass", scene.shadeHit().Ci, lampTimes(kRho));
+}
+
+// The lamp is behind the receiver and beyond a wide sheet in the plane x = 10, half of the receiver's
+// view. Only the gather reaches the sheet's glow.
+void checkReceiverFacingAwayUnderAPass() {
+  const auto what = std::string("a receiver facing away from the lamp, beside a sheet");
+  const auto toward = gman::normalized(vec(2.0, 0.0, 1.0)).value_or(GMANVector());
+  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, colour(2.0, 1.5, 1.0), GMANPoint(), -toward);
+  const auto lit = std::vector<GMANLight const*>{&lamp};
+  const auto sheet = Surface{sheetShader(), pt(10.0, 0.0, 0.0), kWideRadius, lit, std::numbers::pi / 2.0};
+  const auto scene = Scene({receiverWith(lambertShader(), lit), sheet});
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto expected = lampTimes(kRho * kKt * 0.5 * static_cast<double>(toward.getX())).getGreen();
+  const auto mean = meanGreenUnderAPass(scene);
+  check(std::fabs(mean - expected) <= kFacingAwayTolerance * expected,
+        std::format("{}, under a pass: mean {} against {}", what, mean, expected));
+  const auto Ci = scene.shadeHit().Ci;
+  check(gman::isBlack(Ci), what + ", with no pass, is black: " + describe(Ci));
+}
+
+void checkAreaLightThroughASheetUnderAPass() {
+  const auto what = std::string("an area light behind a wide sheet, under a pass as without one");
+  const auto emitting = Emitting();
+  const auto scene = Scene({receiverWith(lambertShader(), {}), sheetOf(kWideRadius, {}),
+                            emitting.surface(pt(0.0, 0.0, kSheetZ - 2.0), 4.0)});
+  if (!scene.hasHit()) {
+    return;
+  }
+  const auto pass = SidedPass(gman::kBlack, gman::kBlack);
+  const auto without = scene.shadeHit().Ci;
+  check(!gman::isBlack(without), what + ": the sheet passes the emitter's light");
+  checkColour(what, scene.shadeUnder(pass).Ci, without);
+}
+
 } // namespace
 
 int main() {
@@ -1010,5 +1146,11 @@ int main() {
   checkTraceLeavesTheHitItsDraws();
   checkLightBehindASheet();
   checkOpaqueSurfaceAsksForNoFarSide();
+  checkEveryLightFromTheSheet();
+  checkSheetsInSeriesUnderAPass();
+  checkMirrorGathersNothingUnderAPass();
+  checkSheetBesideTheShadowRayUnderAPass();
+  checkReceiverFacingAwayUnderAPass();
+  checkAreaLightThroughASheetUnderAPass();
   return checkSummary("raytracergather: a diffuse transmitter's glow lights a BSDF-lit receiver");
 }
