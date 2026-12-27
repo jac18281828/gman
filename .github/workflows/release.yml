@@ -146,7 +146,7 @@ jobs:
           cmake --install build-release --prefix "$stage" --strip
           install -m 755 packaging/install.sh "$stage/install.sh"
           install -d "$stage/samples/desk"
-          for sample in vase.rib floor16.tif materials.rib mug.rib desk.rib; do
+          for sample in vase.rib floor16.tif materials.rib mug.rib dice.rib desk.rib; do
             install -m 644 "samples/$sample" "$stage/samples/$sample"
           done
           install -m 644 samples/desk/*.rib samples/desk/*.tif "$stage/samples/desk"
@@ -275,7 +275,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "cmake --install exited $LASTEXITCODE" }
           $samples = Join-Path $stage 'samples'
           New-Item -ItemType Directory -Path $samples | Out-Null
-          foreach ($sample in 'vase.rib', 'floor16.tif', 'materials.rib', 'mug.rib', 'desk.rib') {
+          foreach ($sample in 'vase.rib', 'floor16.tif', 'materials.rib', 'mug.rib', 'dice.rib', 'desk.rib') {
             Copy-Item -LiteralPath (Join-Path 'samples' $sample) -Destination $samples
           }
           $desk = Join-Path $samples 'desk'
