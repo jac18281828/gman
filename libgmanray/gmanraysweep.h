@@ -40,9 +40,9 @@ template <class Angle> struct SweepPosition {
 };
 
 // The position, in a sweep of sweep radians, of a point azimuth radians from the
-// sweep's start. The sweep turns the way its sign says and ends after its
-// magnitude, and u divides by the whole of it. Empty for a point beyond the end
-// and for a sweep of zero or NaN.
+// sweep's start. A positive sweep turns from +x toward +y and a negative one
+// toward -y, each through its magnitude, and u divides by the whole of it. Empty
+// for a point beyond the end and for a sweep of zero or NaN.
 template <class Angle> std::optional<SweepPosition<Angle>> sweepPosition(Angle azimuth, Angle sweep) {
   constexpr auto kFullTurn = Angle{2} * std::numbers::pi_v<Angle>;
   const auto direction = sweep < Angle{0} ? Angle{-1} : Angle{1};

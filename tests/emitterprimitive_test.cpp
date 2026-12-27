@@ -24,9 +24,10 @@
  * quadrature of the Jacobian; a uniform-by-area sampler proven by binned
  * histograms; a degenerate primitive documented as ineligible; and the
  * sampled normal. A negative thetamax has the area of its magnitude, draws the
- * other way about z and turns its normal over. Also a polygon mesh's emission through gman::emitters and
- * gman::samplePoint: its area, a uniform draw by area, the choice of a fan
- * triangle, the draw's normal and the meshes ineligible to emit.
+ * other way about z and turns its normal over. Also a polygon mesh's emission
+ * through gman::emitters and gman::samplePoint: its area, a uniform draw by
+ * area, the choice of a fan triangle, the draw's normal and the meshes
+ * ineligible to emit.
  */
 
 #include <algorithm>

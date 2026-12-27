@@ -797,7 +797,7 @@ std::optional<SolidAngleDraw> drawDiskBySolidAngle(GMANRayDisk const& disk, Inve
   return SolidAngleDraw{*point, normal, 1.0 / total};
 }
 
-// Whether sphere is its whole surface rather than a zone of it.
+// Whether sphere, of positive thetamax, is its whole surface rather than a zone of it.
 bool fullSphere(GMANRaySphere const& sphere) {
   const auto radius = sphere.getRadius();
   return sphere.getZMin() <= -radius && sphere.getZMax() >= radius && sphere.getThetaMax() >= 360.0f;
