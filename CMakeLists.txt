@@ -414,6 +414,8 @@ generate_export_header(gman_ray
 target_link_libraries(gman_ray PUBLIC gman)
 target_include_directories(gman_ray PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/libgmanray/include>")
+# gmanrayoffset.h, core's private rule for where a ray leaves a surface.
+target_include_directories(gman_ray PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 
 # ---------------------------------------------------------------------------
 # gman_raster — what the rasterizing renderers share: the body, face and

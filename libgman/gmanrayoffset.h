@@ -23,8 +23,11 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
+#include "gmanpoint.h"
 #include "gmanreal.h"
 
 namespace gman {
@@ -45,5 +48,26 @@ inline constexpr Real kSelfShadowOffsetScale = (Real)16.0 * kUnitRoundoff;
 // distance gman::offsetOrigin displaces a ray origin, without that offset's
 // ceiling or floor.
 constexpr Real offsetDistance(Real magnitude) { return kSelfShadowOffsetScale * magnitude; }
+
+// Caps selfShadowOffset at this scale times max|P|, so a large receiver near
+// the camera, whose own magnitude would otherwise widen the offset, keeps its
+// contact shadows.
+inline constexpr Real kSelfShadowOffsetCeiling = (Real)3.0e-5;
+
+// Keeps the offset positive at a point at or near the origin, where the scaled
+// term vanishes.
+inline constexpr Real kSelfShadowOffsetFloor = (Real)1.0e-9;
+
+// The distance a ray leaving a surface at hitPoint displaces its own origin
+// along the surface's geometric normal, keyed on the larger of the point's own
+// coordinate magnitude and the surface's camera-space extent,
+// surfaceMagnitude: a large surface near the camera needs an offset
+// proportional to itself, not to |P|. surfaceMagnitude is 0 for a free point,
+// no surface known.
+inline Real selfShadowOffset(GMANPoint const& hitPoint, Real surfaceMagnitude) {
+  const auto maxP = std::max({std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ())});
+  const auto scaled = std::min(kSelfShadowOffsetCeiling * maxP, offsetDistance(std::max(maxP, surfaceMagnitude)));
+  return std::max(kSelfShadowOffsetFloor, scaled);
+}
 
 } // namespace gman

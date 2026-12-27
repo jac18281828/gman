@@ -21,7 +21,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
-#include <algorithm>
 #include <cmath>
 
 #include "gmanbbox.h"
@@ -45,32 +44,6 @@
 
 namespace {
 
-// The distance a ray continuing past a hit displaces its own origin,
-// along the surface's geometric normal, keyed on the larger of the hit
-// point's own coordinate magnitude and the hit primitive's own
-// camera-space extent (M) -- a primitive's own size, not the camera
-// distance alone, since a large surface near the camera needs an offset
-// proportional to itself, not to |P|. kSelfShadowOffsetFloor keeps a hit
-// point at or near the origin, where the scaled term vanishes, a positive
-// offset. kSelfShadowOffsetCeiling caps the result at
-// kSelfShadowOffsetCeiling * max|P|, so a large receiver near the camera,
-// whose own M would otherwise widen the offset, keeps its contact shadows.
-constexpr gman::Real kSelfShadowOffsetCeiling = (gman::Real)3.0e-5;
-constexpr gman::Real kSelfShadowOffsetFloor = (gman::Real)1.0e-9;
-
-// The self-shadow offset's own magnitude at hitPoint (see
-// gman::offsetDistance/kSelfShadowOffsetFloor); gman::offsetOrigin below
-// scales Ng by this and orients the result, and transmission's own loop
-// guard compares a ray's remaining interval against it directly.
-// surfaceMagnitude is the hit primitive's own M (0 for a free point, no
-// surface known), so max|P| alone applies there.
-gman::Real selfShadowOffsetMagnitude(GMANPoint const& hitPoint, gman::Real surfaceMagnitude) {
-  const auto maxP = std::max({std::fabs(hitPoint.getX()), std::fabs(hitPoint.getY()), std::fabs(hitPoint.getZ())});
-  const auto keyMagnitude = std::max(maxP, surfaceMagnitude);
-  const auto scaled = std::min(kSelfShadowOffsetCeiling * maxP, gman::offsetDistance(keyMagnitude));
-  return std::max(kSelfShadowOffsetFloor, scaled);
-}
-
 GMANColor::ColorSampleType blockedIfNotFinite(GMANColor::ColorSampleType v) {
   return std::isfinite(v) ? v : (GMANColor::ColorSampleType)0.0;
 }
@@ -81,7 +54,7 @@ namespace gman {
 
 GMANPoint offsetOrigin(GMANPoint const& hitPoint, GMANVector const& Ng, GMANVector const& reference,
                        Real surfaceMagnitude) {
-  const auto magnitude = selfShadowOffsetMagnitude(hitPoint, surfaceMagnitude);
+  const auto magnitude = selfShadowOffset(hitPoint, surfaceMagnitude);
   const auto offset = (Ng.dot(reference) < (Real)0.0) ? -magnitude : magnitude;
   return GMANPoint(hitPoint.getX() + Ng.getX() * offset, hitPoint.getY() + Ng.getY() * offset,
                    hitPoint.getZ() + Ng.getZ() * offset);
@@ -233,7 +206,7 @@ gman::ShadowWalkResult GMANRayOccluder::walk(GMANPoint const& P, GMANVector cons
   for (auto layer = 0; layer < gman::kMaxCompositeLayers; ++layer) {
     // A light nearer than the offset itself ends the walk, though at this
     // offset's scale that is vanishingly rare.
-    if (selfShadowOffsetMagnitude(origin, currentMagnitude) >= remaining) {
+    if (gman::selfShadowOffset(origin, currentMagnitude) >= remaining) {
       break;
     }
     const auto shadowRay = GMANRay(origin, towardLight, RI_EPSILON, remaining);
