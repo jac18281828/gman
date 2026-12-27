@@ -3676,7 +3676,7 @@ set_tests_properties(subdivisionmesh PROPERTIES
 # SubdivisionMesh from a RIB: every renderer draws a cage as the patch of its
 # points, a creased cube as the plain one and a texture cut and wrapped by
 # facevarying st without a seam, prints each warning and stop and draws
-# samples/mug.rib and samples/die.rib without a message. See
+# samples/mug.rib and samples/dice.rib without a message. See
 # tests/subdivisionrender_test.cpp.
 add_executable(gman_subdivisionrender subdivisionrender_test.cpp)
 target_link_libraries(gman_subdivisionrender PRIVATE gman TIFF::TIFF)

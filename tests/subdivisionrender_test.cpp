@@ -25,7 +25,7 @@
  * its background, leaves the lighting and the outline as they are and draws as
  * the same values per point or on polygons do. Each warning and each stop
  * prints what it says, the RISpec's example draws without one and
- * samples/mug.rib and samples/die.rib without a message.
+ * samples/mug.rib and samples/dice.rib without a message.
  */
 
 #include <algorithm>
@@ -63,10 +63,10 @@ struct Sample {
 constexpr auto kSamples = std::array<Sample, 2>{{
     {"mug", "Display \"mug.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
             "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\n"},
-    {"die", "FrameBegin 1\nDisplay \"die_net.tif\" \"file\" \"rgb\"\nFormat 48 36 1\n"
-            "Projection \"orthographic\" \"fov\" [90]\nWorldBegin\nWorldEnd\nFrameEnd\n"
-            "FrameBegin 2\nDisplay \"die.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
-            "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\nFrameEnd\n"},
+    {"dice", "FrameBegin 1\nDisplay \"dice_net.tif\" \"file\" \"rgb\"\nFormat 48 36 1\n"
+             "Projection \"orthographic\" \"fov\" [90]\nWorldBegin\nWorldEnd\nFrameEnd\n"
+             "FrameBegin 2\nDisplay \"dice.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
+             "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\nFrameEnd\n"},
 }};
 
 struct Message {
