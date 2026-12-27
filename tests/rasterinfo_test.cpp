@@ -21,10 +21,11 @@
 /*
  * GMANOptions::getRasterInfo sizes the raster. A Format with no FrameAspectRatio
  * set gives its own xres by yres, portrait or landscape, whatever its pixel
- * aspect ratio. An explicit FrameAspectRatio keeps the landscape frame's yres
- * and the portrait frame's xres and rounds the computed side to the nearest
- * pixel. RIB cannot set a FrameAspectRatio that differs from the Format's, so
- * this test reads the options through the interface.
+ * aspect ratio. An explicit FrameAspectRatio gives the largest frame of that
+ * ratio that fits inside the Format, its shortened side rounded to the nearest
+ * pixel, and a CropWindow selects a fraction of that frame. RIB cannot set a
+ * FrameAspectRatio that differs from the Format's, so this test reads the
+ * options through the interface.
  */
 
 #include <string>
@@ -98,6 +99,29 @@ void testExplicitPortraitRatioKeepsThePixelAspect() {
   checkSize(ratioRaster(400, 500, 0.5f, 0.4f), {400, 500}, "Format 400 500 0.5 with FrameAspectRatio 0.4");
 }
 
+void testExplicitRatioFitsInsideTheFormat() {
+  checkSize(ratioRaster(640, 480, 1.0f, 2.0f), {640, 320}, "Format 640 480 1 with FrameAspectRatio 2");
+  checkSize(ratioRaster(640, 480, 1.0f, 1.0f), {480, 480}, "Format 640 480 1 with FrameAspectRatio 1");
+  checkSize(ratioRaster(640, 480, 1.0f, 0.5f), {240, 480}, "Format 640 480 1 with FrameAspectRatio 0.5");
+  checkSize(ratioRaster(480, 640, 1.0f, 0.5f), {320, 640}, "Format 480 640 1 with FrameAspectRatio 0.5");
+  checkSize(ratioRaster(480, 640, 1.0f, 2.0f), {480, 240}, "Format 480 640 1 with FrameAspectRatio 2");
+  checkSize(ratioRaster(640, 480, 0.5f, 1.0f), {640, 320}, "Format 640 480 0.5 with FrameAspectRatio 1");
+}
+
+void testCropWindowIsAFractionOfTheFrame() {
+  OptionReadingRenderMan impl;
+  impl.RiFormat(640, 480, 1.0f);
+  impl.RiFrameAspectRatio(2.0f);
+  const auto whole = impl.options().getRasterInfo();
+  check(whole.rxmin == 0 && whole.rxmax == 639 && whole.rymin == 0 && whole.rymax == 319,
+        "the default CropWindow covers the 640 x 320 frame");
+
+  impl.RiCropWindow(0.5f, 1.0f, 0.5f, 1.0f);
+  const auto quarter = impl.options().getRasterInfo();
+  check(quarter.rxmin == 320 && quarter.rxmax == 639 && quarter.rymin == 160 && quarter.rymax == 319,
+        "CropWindow 0.5 1 0.5 1 is the lower right quarter of the 640 x 320 frame");
+}
+
 } // namespace
 
 int main() {
@@ -107,5 +131,7 @@ int main() {
   testExplicitRatioRoundsTheComputedSide();
   testExplicitRatioKeepsTheFixedSide();
   testExplicitPortraitRatioKeepsThePixelAspect();
+  testExplicitRatioFitsInsideTheFormat();
+  testCropWindowIsAFractionOfTheFrame();
   return checkSummary("rasterinfo: all checks passed");
 }

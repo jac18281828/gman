@@ -84,12 +84,16 @@ void testFiniteRatioIsStored() {
   check(impl.options().getFrameAspectRatio() == 2.0f, "FrameAspectRatio 2 is stored");
 }
 
-void testRasterSizeSaturates() {
+void testRasterSizeStaysInsideTheFormat() {
   OptionReadingRenderMan wide;
   wide.RiFrameAspectRatio(1e30f);
   GMANOptions::RasterInfo const wideRaster = wide.options().getRasterInfo();
-  check(wideRaster.xres == kLargestFloatBelowIntRange && wideRaster.yres == 480,
-        "a frame aspect ratio of 1e30 saturates xres and keeps yres");
+  check(wideRaster.xres == 640 && wideRaster.yres == 1, "a frame aspect ratio of 1e30 keeps xres and one row");
+
+  OptionReadingRenderMan narrow;
+  narrow.RiFrameAspectRatio(1e-30f);
+  GMANOptions::RasterInfo const narrowRaster = narrow.options().getRasterInfo();
+  check(narrowRaster.xres == 1 && narrowRaster.yres == 480, "a frame aspect ratio of 1e-30 keeps yres and one column");
 
   OptionReadingRenderMan negative;
   negative.RiFrameAspectRatio(-1e30f);
@@ -99,9 +103,12 @@ void testRasterSizeSaturates() {
   OptionReadingRenderMan narrowPixels;
   narrowPixels.RiFormat(640, 480, 1e-30f);
   narrowPixels.RiFrameAspectRatio(2.0f);
-  check(narrowPixels.options().getRasterInfo().xres == kLargestFloatBelowIntRange,
-        "a pixel aspect ratio of 1e-30 saturates xres");
+  GMANOptions::RasterInfo const narrowPixelsRaster = narrowPixels.options().getRasterInfo();
+  check(narrowPixelsRaster.xres == 640 && narrowPixelsRaster.yres == 1,
+        "a pixel aspect ratio of 1e-30 keeps xres and one row");
+}
 
+void testCropBoundSaturates() {
   OptionReadingRenderMan widest;
   widest.RiFormat(INT_MAX, 1, 1.0f);
   GMANOptions::RasterInfo const raster = widest.options().getRasterInfo();
@@ -133,7 +140,8 @@ int main() {
   testNonFiniteRatioIsIgnored();
   testNonPositiveRatioIsIgnored();
   testFiniteRatioIsStored();
-  testRasterSizeSaturates();
+  testRasterSizeStaysInsideTheFormat();
+  testCropBoundSaturates();
   testNanPixelAspectReadsAsEmptyFrame();
   testSampleExtentOverflowIsRefused();
   return checkSummary("frameaspectnonfinite: all checks passed");

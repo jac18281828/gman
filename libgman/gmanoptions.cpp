@@ -72,7 +72,9 @@ int toRtInt(gman::Real value) {
   return static_cast<int>(GMANClamp<gman::Real>(value, kSmallest, kLargest));
 }
 
-int toRoundedRtInt(gman::Real value) { return toRtInt(std::round(value)); }
+// The raster side that a frame aspect ratio sets, to the nearest pixel: at least one, so an extreme ratio still has an
+// image, or 0 for a NaN.
+int toFittedSide(gman::Real value) { return toRtInt(std::round(value < 1.0f ? 1.0f : value)); }
 
 } // namespace
 
@@ -195,6 +197,8 @@ const GMANOptions::ScreenWindowStruct GMANOptions::getScreenWindow() const {
   return sw;
 }
 
+// The largest frame of the frame aspect ratio that fits inside the Format, and the crop window's bounds within that
+// frame.
 const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
   RasterInfo ri;
   const auto f = getFormat();
@@ -202,17 +206,17 @@ const GMANOptions::RasterInfo GMANOptions::getRasterInfo() const {
   if (frameAspectRatio == -1 && !std::isnan(f.pixelAspectRatio)) {
     ri.xres = f.xres;
     ri.yres = f.yres;
-  } else if (farDist >= 1) {
-    ri.xres = toRoundedRtInt(f.yres * farDist / f.pixelAspectRatio);
+  } else if (farDist < f.xres * f.pixelAspectRatio / f.yres) {
+    ri.xres = toFittedSide(f.yres * farDist / f.pixelAspectRatio);
     ri.yres = f.yres;
   } else {
     ri.xres = f.xres;
-    ri.yres = toRoundedRtInt(f.xres * f.pixelAspectRatio / farDist);
+    ri.yres = toFittedSide(f.xres * f.pixelAspectRatio / farDist);
   }
-  ri.rxmin = toRtInt(ceil(f.xres * cropWindow.xmin));
-  ri.rxmax = toRtInt(ceil(f.xres * cropWindow.xmax - 1));
-  ri.rymin = toRtInt(ceil(f.yres * cropWindow.ymin));
-  ri.rymax = toRtInt(ceil(f.yres * cropWindow.ymax - 1));
+  ri.rxmin = toRtInt(ceil(ri.xres * cropWindow.xmin));
+  ri.rxmax = toRtInt(ceil(ri.xres * cropWindow.xmax - 1));
+  ri.rymin = toRtInt(ceil(ri.yres * cropWindow.ymin));
+  ri.rymax = toRtInt(ceil(ri.yres * cropWindow.ymax - 1));
   return ri;
 }
 
