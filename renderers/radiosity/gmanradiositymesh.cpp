@@ -978,11 +978,8 @@ bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GM
     found = quadricSurfacePoint(mesh, cell, s, t);
   }
 
-  auto const& front = elements[element].normal;
   if (found.N.dot(found.N) == (gman::Real)0) {
-    found.N = front;
-  } else if (found.N.dot(front) < (gman::Real)0) {
-    found.N = -found.N;
+    found.N = elements[element].normal;
   }
   point = found;
   return true;

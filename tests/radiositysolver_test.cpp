@@ -62,6 +62,7 @@
 #include "gmanradiositypass.h"
 #include "gmanradiositysolver.h"
 #include "gmanraybvh.h"
+#include "gmanraycylinder.h"
 #include "gmanraydisk.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
@@ -167,6 +168,14 @@ constexpr double kOutsideIntensity = 10.0;
 // Nodes sameNode joins across the u seam carry equal H_ind to this
 // relative tolerance.
 constexpr double kSeamTolerance = 1e-5;
+
+// ---- A thin tube ----
+
+// A tube far thinner than the element size, so that one element wraps right round it.
+constexpr double kTubeRadius = 0.5;
+constexpr double kTubeHalfLength = 5.0;
+constexpr double kTubeDepth = 8.0;
+constexpr RtFloat kTubeMaxEdge = 2.5f;
 
 // ---- No direct power ----
 
@@ -353,6 +362,19 @@ std::size_t runEnd(GMANRadiosityMesh const& mesh, std::size_t begin, GMANRayPrim
   return end;
 }
 
+// The solve on one worker, which starts no thread.
+GMANRadiositySolution solveSerial(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                                  std::vector<GMANColor> const& reflectance) {
+  return GMANRadiositySolver().solve(mesh, occluder, reflectance, GMANRadiositySolver::kDefaultSamples, 1);
+}
+
+GMANRadiositySolution solveSerial(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                                  std::vector<GMANColor> const& reflectance,
+                                  std::vector<GMANColor> const& transmittance) {
+  return GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance, GMANRadiositySolver::kDefaultSamples,
+                                     1);
+}
+
 void report(char const* fixture, GMANRadiositySolution const& solution) {
   std::printf("solver: %s elements=%zu shots=%zu stop=%s\n", fixture, solution.getElementCount(),
               solution.getShotCount(), solution.reachedShotCap() ? "cap" : "convergence");
@@ -442,9 +464,8 @@ void testClosedSphere() {
   auto mesh = GMANRadiosityMesh();
   mesh.build(world, kSphereMaxEdge);
 
-  const auto solver = GMANRadiositySolver();
   const auto elementCount = mesh.getElementCount();
-  const auto half = solver.solve(mesh, occluder, uniformReflectance(elementCount, 0.5));
+  const auto half = solveSerial(mesh, occluder, uniformReflectance(elementCount, 0.5));
   report("closed sphere rho=0.5", half);
 
   auto areaSum = double{0};
@@ -465,7 +486,7 @@ void testClosedSphere() {
 
   checkClosedSphere(mesh, half, centre, 0.5, kMeanIndirectToleranceHalf);
 
-  const auto eightTenths = solver.solve(mesh, occluder, uniformReflectance(elementCount, 0.8));
+  const auto eightTenths = solveSerial(mesh, occluder, uniformReflectance(elementCount, 0.8));
   report("closed sphere rho=0.8", eightTenths);
   checkClosedSphere(mesh, eightTenths, centre, 0.8, kMeanIndirectToleranceEightTenths);
 }
@@ -553,7 +574,7 @@ GMANColor transmittedIndirect(bool withMiddle, GMANColor const& middleOs) {
   for (auto e = std::size_t{0}; e < endA; ++e) {
     reflectance[e] = GMANColor(0.5f, 0.5f, 0.5f);
   }
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, reflectance);
+  const auto solution = solveSerial(mesh, occluder, reflectance);
   report(withMiddle ? "transmission with middle" : "transmission without middle", solution);
 
   const auto facingA = GMANPoint(0.5f, 0.5f, 5.0f);
@@ -626,8 +647,8 @@ PanelSolve solveBehindPanel(GMANColor const& tau, bool withTransmittance) {
   for (auto e = endA; e < endPanel; ++e) {
     transmittance[e] = tau;
   }
-  const auto solution = withTransmittance ? GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance)
-                                          : GMANRadiositySolver().solve(mesh, occluder, reflectance);
+  const auto solution = withTransmittance ? solveSerial(mesh, occluder, reflectance, transmittance)
+                                          : solveSerial(mesh, occluder, reflectance);
   report("panel", solution);
 
   const auto facingPanel = GMANPoint(0.5f, 0.5f, 6.0f);
@@ -681,7 +702,7 @@ LitSquare solveLitSquare(bool reversed) {
   mesh.build(world, 0.25f);
 
   const auto count = mesh.getElementCount();
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.5));
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.5));
   report(reversed ? "two sides reversed" : "two sides", solution);
 
   auto result = LitSquare();
@@ -730,7 +751,7 @@ void testLitFromOutside() {
   mesh.build(world, kOutsideSphereMaxEdge);
 
   const auto count = mesh.getElementCount();
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.5));
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.5));
   report("lit from outside", solution);
 
   const auto sphereEnd = runEnd(mesh, 0, sphere);
@@ -791,6 +812,36 @@ void testLitFromOutside() {
   check(worstSeamNode < kSeamTolerance, "lit from outside: joined seam nodes carry equal outer H_ind");
   check(leastSeamElement > 100 * kSeamTolerance,
         "lit from outside: the elements either side of the seam differ, so the seam check can fail");
+}
+
+// A black tube lit by a distant light that comes from -x: its front sides, along its own outward
+// normals, take all the light.
+void testTubeSides() {
+  const auto light = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), GMANVector(1.0f, 0.0f, 0.0f));
+  auto builder = gman::WorldBuilder();
+  auto tube = gman::make<GMANRayCylinder>((RtFloat)kTubeRadius, (RtFloat)-kTubeHalfLength, (RtFloat)kTubeHalfLength,
+                                          360.0f, GMANParameterList(), translation(0, 0, kTubeDepth));
+  tube->setAppearance(opaqueAppearance({&light}));
+  builder.add(std::move(tube));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kTubeMaxEdge);
+
+  const auto count = mesh.getElementCount();
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.0));
+
+  auto front = gman::WideReal{0};
+  auto back = gman::WideReal{0};
+  for (auto e = std::size_t{0}; e < count; ++e) {
+    front += solution.getArea(e) * solution.getDirect(e, GMANRadiositySide::front).getRed();
+    back += solution.getArea(e) * solution.getDirect(e, GMANRadiositySide::back).getRed();
+  }
+  std::printf("tube: elements=%zu front=%.6g back=%.6g\n", count, front, back);
+  check(front > 0, "tube: the front sides hold the light");
+  check(back == 0, "tube: the back sides hold none");
 }
 
 // unshot[k] for k = 0..shots, unshot[0] being 1.
@@ -881,11 +932,11 @@ void testNoDirectPower() {
   mesh.build(world, kNoDirectPowerMaxEdge);
 
   const auto count = mesh.getElementCount();
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0));
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.0));
   report("no direct power", solution);
 
   const auto progressLines = radiosityLinesDuring([&] {
-    GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), GMANRadiositySolver::kDefaultSamples, 0,
+    GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), GMANRadiositySolver::kDefaultSamples, 1,
                                 true);
   });
   check(progressLines.size() == 2 &&
@@ -927,7 +978,7 @@ void testNoDirectPower() {
 bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std::vector<GMANColor> const& reflectance,
              std::size_t samples) {
   try {
-    GMANRadiositySolver().solve(mesh, occluder, reflectance, samples);
+    GMANRadiositySolver().solve(mesh, occluder, reflectance, samples, 1);
   } catch (GMANError const&) {
     return true;
   }
@@ -938,7 +989,7 @@ bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std
 bool rejectsTransmittance(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                           std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance) {
   try {
-    GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance);
+    solveSerial(mesh, occluder, reflectance, transmittance);
   } catch (GMANError const&) {
     return true;
   }
@@ -1295,10 +1346,11 @@ public:
   GMANRadiositySolution solveTransmitting(std::vector<GMANColor> const& transmittance) const {
     const auto occluder = GMANRayOccluder(bvh);
     const auto black = std::vector<GMANColor>(mesh.getElementCount());
-    return GMANRadiositySolver().solve(mesh, occluder, black, transmittance, lamps);
+    return GMANRadiositySolver().solve(mesh, occluder, black, transmittance, lamps,
+                                       GMANRadiositySolver::kDefaultSamples, 1);
   }
 
-  GMANRadiositySolution solve(std::vector<GMANColor> const& reflectance, int workers = 0, bool progress = false,
+  GMANRadiositySolution solve(std::vector<GMANColor> const& reflectance, int workers = 1, bool progress = false,
                               std::chrono::duration<gman::WideReal> heartbeat = kQuietHeartbeat) const {
     const auto occluder = GMANRayOccluder(bvh);
     const auto black = std::vector<GMANColor>(mesh.getElementCount());
@@ -1712,7 +1764,7 @@ void testLampProgressLines() {
   auto const& scene = floor.scene;
   const auto count = scene.getMesh().getElementCount();
   const auto reflectance = uniformReflectance(count, 0.5);
-  const auto lines = radiosityLinesDuring([&] { scene.solve(reflectance, 2, true, kEveryTime); });
+  const auto lines = radiosityLinesDuring([&] { scene.solve(reflectance, 1, true, kEveryTime); });
 
   const auto partial = linesContaining(lines, " of " + std::to_string(count) + " elements, ");
   const auto finished = "direct light at " + std::to_string(count) + " elements in ";
@@ -1749,7 +1801,7 @@ void testShotCap() {
   mesh.build(world, kShotCapMaxEdge);
 
   const auto count = mesh.getElementCount();
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, kShotCapReflectance));
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, kShotCapReflectance));
   std::printf("shot cap: elements=%zu shots=%zu\n", count, solution.getShotCount());
 
   check(solution.reachedShotCap(), "shot cap: a closed sphere at rho 0.999 stops at the shot cap");
@@ -1806,7 +1858,7 @@ GMANColor indirectPastTwoSheets(RtFloat secondTau) {
   for (auto e = endFirst; e < endSecond; ++e) {
     transmittance[e] = GMANColor(secondTau, secondTau, secondTau);
   }
-  const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), transmittance);
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.0), transmittance);
 
   const auto facingSheets = GMANPoint(0.5f, 0.5f, 6.0f);
   return areaMean(solution, endSecond, count,
@@ -1878,6 +1930,7 @@ int main() {
   testClothGlobe();
   testTwoSides();
   testLitFromOutside();
+  testTubeSides();
   testPredictedShots();
   testNoDirectPower();
   testShootingProgressLines();

@@ -70,8 +70,10 @@ struct GMANRadiosityLocation {
 };
 
 // surfacePoint()'s own answer, camera space: the true-surface point P,
-// its unit normal N, sign-agreed with the element's normal, and the area
-// density dA / (ds dt) across the element's grid cell.
+// its unit normal N and the area density dA / (ds dt) across the element's
+// grid cell. A quadric's N keeps the sign of its own normal, which names one
+// side all over the shape; a polygon's N is its plane normal, which is the
+// element's normal too.
 struct GMANRadiositySurfacePoint {
   GMANPoint P;
   GMANVector N;

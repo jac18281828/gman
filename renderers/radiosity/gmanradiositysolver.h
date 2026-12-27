@@ -45,17 +45,17 @@ namespace gman {
 
 // Where an element receives light: surfacePoint at its cell's centre, or,
 // for a clipped polygon cell whose centre lies outside, the element's
-// centre and plane normal. N agrees in sign with the element's normal;
-// surfaceMagnitude is GMANPrimitive::getMagnitude of its primitive.
+// centre and plane normal. N is surfacePoint's, so a polygon's agrees in
+// sign with the element's normal; surfaceMagnitude is
+// GMANPrimitive::getMagnitude of its primitive.
 struct RadiosityReceiver {
   GMANPoint P;
   GMANVector N;
   Real surfaceMagnitude = 0;
 };
 
-// One form-factor sample of a shooter: a true-surface point, its normal
-// (sign-agreed with the element's) and the share of the element's true
-// area it stands for.
+// One form-factor sample of a shooter: a true-surface point, surfacePoint's
+// normal there and the share of the element's true area it stands for.
 struct RadiositySample {
   GMANPoint P;
   GMANVector N;
