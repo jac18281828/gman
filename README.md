@@ -123,7 +123,8 @@ and the glass ball bends light as a real lens does, so the cactus behind it appe
 gold leaf comes from a custom shader.
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
-log one line per whole percent finished, with the time elapsed and an estimate of the time left.
+print one line per whole percent finished to stderr, with the time elapsed and an estimate of the
+time left.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
 unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
 a minute while it shoots, and estimates its time left from the shots it has fired.
@@ -232,12 +233,26 @@ gman -r gmanraytracer scene.rib                  # reflection, refraction and sh
 gman -r gmanpathtracer --bit-depth 16 scene.rib  # path traced, 16-bit output
 gman --radiosity scene.rib                       # ray tracer with bounce light
 GMAN_RADIOSITY=1 gman scene.rib                  # the same, from the environment
-gman --progress -v scene.rib                     # progress lines, and what renders
+gman --progress -vv scene.rib                    # progress lines, and what renders
 ```
 
 `--radiosity` selects the ray tracer when `-r` names none, and fails under any other renderer, since
-only the ray tracer hosts the radiosity pass. Every render logs the renderer it uses; `-v` adds the
-world's primitive count and the settings the render uses.
+only the ray tracer hosts the radiosity pass.
+
+| Flag | Prints |
+|---|---|
+| `-q`, `--quiet` | errors |
+| none | errors and warnings |
+| `-v`, `--verbose` | adds one line per image written: its name, renderer and time |
+| `-vv` | adds the banner, the `Parsing` line and the scene settings |
+| `-d`, `--debug` | everything |
+
+The lines that name images go to stdout and every other message of a render goes to stderr, so a
+script can take the list of finished images:
+
+```sh
+gman -v shot*.rib > images.txt
+```
 
 The image lands where the scene's `Display` names it, relative to the current directory, and
 `gman --help` lists every flag. The Display parameter `"integer compressionlevel"` sets the zlib
@@ -391,7 +406,8 @@ cmake --build build
 ./build/sphere
 ```
 
-This writes `sphere.tif` in the current directory.
+This writes `sphere.tif` in the current directory. The program gets gman's errors and warnings on
+stderr.
 
 ## The GMAN project
 
