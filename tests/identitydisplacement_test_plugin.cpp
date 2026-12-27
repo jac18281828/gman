@@ -37,8 +37,7 @@ namespace gmanshader {
 class identitydisplacement : public GMANDisplacementShader {
 public:
   ShaderType getType() const override { return DISPLACEMENT; }
-  GMANPoint const& computeP(GMANDisplacementEnv& de) override { return de.P; }
-  GMANNormal const& computeN(GMANDisplacementEnv& de) override { return de.N; }
+  GMANDisplaced displace(GMANDisplacementEnv const& de) const override { return {de.P, de.N}; }
 };
 
 } // namespace gmanshader

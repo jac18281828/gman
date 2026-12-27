@@ -109,6 +109,12 @@ private:
   std::shared_ptr<GMANLoadableShader> displacementModule;
   GMANDisplacementShader* displacement;
 
+  // The CTM at the RiDisplacement call, at shutter time 0, and its inverse,
+  // which is empty when the CTM has none. Both are the identity until a
+  // RiDisplacement call records them.
+  GMANMatrix4 displacementToCamera;
+  std::optional<GMANMatrix4> cameraToDisplacement = GMANMatrix4();
+
   gman::Real shadingRate;
   RtToken shadingInterpolation;
   bool matte;
@@ -169,8 +175,16 @@ public:
   void setExterior(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
   const GMANVolumeShader* getExterior(gman::Real /*time*/) const { return exterior; };
 
-  void setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures);
+  // Records displacementTransform, the CTM at the RiDisplacement call, as the
+  // displacement's shader space (RISpec 3.2 Sec 15.7).
+  void setDisplacement(std::string const& name, GMANParameterList const& pl, gman::TextureRegistry& textures,
+                       GMANTransform const& displacementTransform);
   const GMANDisplacementShader* getDisplacement(gman::Real /*time*/) const { return displacement; };
+
+  // The displacement's shader space: the matrix to camera space and its
+  // inverse.
+  GMANMatrix4 const& getDisplacementToCamera() const { return displacementToCamera; }
+  std::optional<GMANMatrix4> const& getCameraToDisplacement() const { return cameraToDisplacement; }
 
   void setShadingRate(gman::Real sz);
   gman::Real getShadingRate() const { return shadingRate; };

@@ -401,7 +401,7 @@ gman_run_consumer(consumer_all WORKING_DIRECTORY "${GMAN_CONSUMER_ALL_DIR}")
 gman_check_image("step 3 (consumer): consumer_all"
   "${GMAN_CONSUMER_ALL_DIR}/consumer_all.tif" ${GMAN_SMOKE_WIDTH} ${GMAN_SMOKE_HEIGHT} LIT)
 
-foreach(plugin shader_plugin renderer_plugin)
+foreach(plugin shader_plugin displacement_plugin renderer_plugin)
   set(GMAN_PLUGIN_FILE "${GMAN_CONSUMER_OUTPUT_DIR}/${GMAN_PLUGIN_PREFIX}${plugin}${GMAN_PLUGIN_SUFFIX}")
   if(NOT EXISTS "${GMAN_PLUGIN_FILE}")
     message(FATAL_ERROR "step 3 (consumer): ${GMAN_PLUGIN_FILE} was not built")

@@ -36,6 +36,7 @@
 #include "gmanoptions.h"
 #include "gmanparameterlist.h"
 #include "gmantexture.h"
+#include "gmantransform.h"
 #include "ri.h"
 
 namespace {
@@ -151,7 +152,7 @@ KindFixture displacementFixture() {
   kind.successName = "identitydisplacement";
   kind.setter = [attr](std::string const& name) {
     auto textures = gman::TextureRegistry();
-    attr->setDisplacement(name, GMANParameterList(), textures);
+    attr->setDisplacement(name, GMANParameterList(), textures, GMANTransform());
   };
   kind.hasValue = [attr]() { return attr->getDisplacement(0.0) != nullptr; };
   return kind;

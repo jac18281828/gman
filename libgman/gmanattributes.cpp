@@ -138,7 +138,9 @@ void GMANAttributes::setSurface(std::string const& name, GMANParameterList const
 }
 
 void GMANAttributes::setDisplacement(std::string const& name, GMANParameterList const& pl,
-                                     gman::TextureRegistry& textures) {
+                                     gman::TextureRegistry& textures, GMANTransform const& displacementTransform) {
+  displacementToCamera = displacementTransform.interpolate(0.0);
+  cameraToDisplacement = gman::InvertibleMatrix::inverseOf(displacementToCamera);
   bindLoadableShader(displacementModule, displacement, "Displacement", name, pl, textures, GMANShader::DISPLACEMENT,
                      &GMANLoadableShader::getDisplacement);
 }

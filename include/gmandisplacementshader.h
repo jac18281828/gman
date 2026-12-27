@@ -25,17 +25,31 @@
 
 #pragma once
 
+#include <optional>
+
 #include "gman/export.h"
 #include "gmannormal.h"
 #include "gmanpoint.h"
 #include "gmanshader.h"
 #include "gmanshaderenvironment.h"
 
+// The moved point and the normal there, in camera space. An empty N means the
+// normal of the moved surface.
+struct GMAN_EXPORT GMANDisplaced {
+  GMANPoint P;
+  std::optional<GMANNormal> N = std::nullopt;
+};
+
 /*
- * RenderMan API GMANDisplacementShader
- *
- * Displacement shader implementation
- *
+ * The base of every displacement shader plugin. A subclass reads its
+ * parameters in its constructor, overrides getType to answer DISPLACEMENT and
+ * overrides displace, which moves one point of a surface. The answer is the
+ * GMANDisplaced that displace returns, in camera space. An empty N means the
+ * normal of the moved surface, RSL's calculatenormal(P): a shader reads one
+ * point and cannot difference its neighbours. A shader that returns de.P with
+ * a new N is a bump map. displace is const: an instance keeps its parameters
+ * and never an answer. The plugin exports GMANGetLoadableInfo
+ * (gmanloadable.h), GMANLoadShader and GMANDestroyShader (gmanshader.h).
  */
 
 class GMAN_EXPORT GMANDisplacementShader : public GMANShader {
@@ -44,10 +58,7 @@ public:
 
   virtual ~GMANDisplacementShader(); // default destructor
 
-  /*
-   * output of displacement shader
-   */
-
-  virtual const GMANPoint& computeP(GMANDisplacementEnv& de) = 0;
-  virtual const GMANNormal& computeN(GMANDisplacementEnv& de) = 0;
+  // Where the point de.P moves to, and the normal there where the shader sets
+  // one.
+  virtual GMANDisplaced displace(GMANDisplacementEnv const& de) const = 0;
 };

@@ -2906,6 +2906,31 @@ set_tests_properties(shadermodulenames PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+# Test-only displacement shader whose parameters pick the one
+# GMANDisplacementEnv builtin an instance calls. See
+# tests/displaceprobe_test_plugin.cpp.
+gman_add_plugin(gman_displaceprobe displaceprobe_test_plugin.cpp)
+set_target_properties(gman_displaceprobe PROPERTIES OUTPUT_NAME "displaceprobe")
+
+# A displacement shader reads a texture, noise and every space through its env
+# and answers a point and an optional normal, and RiDisplacement records the
+# transformation that is its "shader" space. Driven through a
+# GMANRenderManImpl. Runs in a directory of its own. See
+# tests/displaceshader_test.cpp.
+add_executable(gman_displaceshader displaceshader_test.cpp)
+target_link_libraries(gman_displaceshader PRIVATE gman gman_internal_headers TIFF::TIFF)
+add_dependencies(gman_displaceshader gman_displaceprobe gman_matte)
+
+set(GMAN_DISPLACESHADER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/displaceshader-run")
+file(MAKE_DIRECTORY "${GMAN_DISPLACESHADER_WORKDIR}")
+
+add_test(NAME displaceshader
+  COMMAND gman_displaceshader
+  WORKING_DIRECTORY "${GMAN_DISPLACESHADER_WORKDIR}")
+set_tests_properties(displaceshader PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # GMANOptions::imagerModule frees exactly one instance per owner, driven
 # through the real C API with a nested RiFrameBegin/RiImagerV/RiFrameEnd, so
 # an instance lives until its last owning frame releases it. See
@@ -5787,11 +5812,11 @@ target_link_libraries(gman_installimage PRIVATE TIFF::TIFF)
 # into libgman_raster, and one links all three, renders a lit sphere and calls
 # into each library; the include path and core link of the ray and raster
 # programs reach them through the library's public dependency. It also builds,
-# without loading, a shader plugin against libgman and a renderer plugin
-# against libgman and libgman_ray. The parent's CMAKE_MODULE_LINKER_FLAGS reach
-# that project, so its plugins link as the parent's own do. See
-# tests/install_test.cmake for the steps and tests/install/ for the consumer
-# project it builds.
+# without loading, a surface shader plugin and a displacement shader plugin
+# against libgman and a renderer plugin against libgman and libgman_ray. The
+# parent's CMAKE_MODULE_LINKER_FLAGS reach that project, so its plugins link as
+# the parent's own do. See tests/install_test.cmake for the steps and
+# tests/install/ for the consumer project it builds.
 #
 # The script takes the platform facts that name files as arguments: the
 # executable, shared library and plugin names, the folder the plugins install

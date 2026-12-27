@@ -70,11 +70,12 @@ struct GMAN_EXPORT GMANShaderEnv {
   GMANMatrix4 cameraToWorld;
 
   // Object space, the coordinate system current at the primitive, and shader
-  // space, the one current at RiSurface (RISpec 3.2 Sec 15.7). Each is
-  // the matrix that takes a point to camera space and the matrix that takes a
-  // camera-space point back, both at shutter time 0. Every matrix is the
-  // identity by default, so before a primitive fills them each space coincides
-  // with camera space. An inverse is empty where its space's matrix has none.
+  // space, the one current at the request that names the shader, RiSurface or
+  // RiDisplacement (RISpec 3.2 Sec 15.7). Each is the matrix that takes a point
+  // to camera space and the matrix that takes a camera-space point back, both
+  // at shutter time 0. Every matrix is the identity by default, so before a
+  // primitive fills them each space coincides with camera space. An inverse is
+  // empty where its space's matrix has none.
   GMANMatrix4 objectToCamera;
   std::optional<GMANMatrix4> cameraToObject = GMANMatrix4();
   GMANMatrix4 shaderToCamera;
@@ -441,7 +442,14 @@ struct GMANVolumeEnv {
   gman::Real dtime;  // amount of time covered by this shading sample
 };
 
-struct GMANDisplacementEnv {
+/*
+ * The interface a displacement shader reads: one point of a surface. Every
+ * point, vector and normal field is in camera space, RSL's "current", and so is
+ * the shader's answer. The spaces and builtins come from GMANShaderEnv. The
+ * field order is the binary interface within a release; a plugin rebuilds
+ * against each release that changes it.
+ */
+struct GMAN_EXPORT GMANDisplacementEnv : GMANShaderEnv {
   GMANPoint P;     // surface position
   GMANVector dPdu; // derivative of surface position along u.
   GMANVector dPdv; // derivative of surface position along v.
@@ -450,18 +458,18 @@ struct GMANDisplacementEnv {
 
   GMANPoint E; // position of the eye
 
-  gman::Real u; // surface parameters
-  gman::Real v; // surface parameters
+  gman::Real u = 0; // surface parameters
+  gman::Real v = 0; // surface parameters
 
-  gman::Real du; // change in surface parameters
-  gman::Real dv; // change in surface parameters
+  gman::Real du = 0; // change in surface parameters
+  gman::Real dv = 0; // change in surface parameters
 
-  gman::Real s; // change in surface texture coordinates
-  gman::Real t; // change in surface texture coordinates
+  gman::Real s = 0; // surface texture coordinates
+  gman::Real t = 0; // surface texture coordinates
 
-  gman::Real ncomps; // Number of color components
-  gman::Real time;   // current shutter time
-  gman::Real dtime;  // amount of time covered by this shading sample
+  gman::Real ncomps = 3; // Number of color components
+  gman::Real time = 0;   // current shutter time
+  gman::Real dtime = 0;  // amount of time covered by this shading sample
   GMANVector dPdtime;
 };
 

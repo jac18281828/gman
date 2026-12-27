@@ -1159,7 +1159,7 @@ RtVoid GMANRenderManImpl::RiDisplacementV(RtToken name, RtInt n, RtToken tokens[
     return;
   }
   auto p = GMANParameterList(dictionary, n, tokens, parms);
-  getAttributes().setDisplacement(name, p, textures);
+  getAttributes().setDisplacement(name, p, textures, getTransform());
 }
 
 // ***************************************************************

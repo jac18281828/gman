@@ -29,5 +29,8 @@ target_link_libraries(consumer_all PRIVATE gman::gman gman::gman_ray gman::gman_
 add_library(shader_plugin MODULE shader_plugin.cpp)
 target_link_libraries(shader_plugin PRIVATE gman::gman)
 
+add_library(displacement_plugin MODULE displacement_plugin.cpp)
+target_link_libraries(displacement_plugin PRIVATE gman::gman)
+
 add_library(renderer_plugin MODULE renderer_plugin.cpp)
 target_link_libraries(renderer_plugin PRIVATE gman::gman gman::gman_ray)
