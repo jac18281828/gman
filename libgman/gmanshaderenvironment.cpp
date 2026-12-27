@@ -60,7 +60,7 @@ enum class Space { camera, world, object, shader };
 // the sample pattern of a dome light estimate.
 std::uint32_t coordinateBits(gman::Real v) { return std::bit_cast<std::uint32_t>(static_cast<float>(v)); }
 
-// One generator for every GMANSurfaceEnv, matching real SL's noise()
+// One generator for every GMANShaderEnv, matching real SL's noise()
 // being a pure function of its argument, not of shader instance. A fresh
 // instance per shading call would be wasteful: Noise's constructor does
 // real work, shuffling the permutation tables and drawing gradient
@@ -100,7 +100,7 @@ std::optional<Space> shaderSpace(gman::BuiltInSpace space) {
   return std::nullopt;
 }
 
-ResolvedSpace spaceNamed(GMANSurfaceEnv const& env, std::string_view function, std::string_view name) {
+ResolvedSpace spaceNamed(GMANShaderEnv const& env, std::string_view function, std::string_view name) {
   if (const auto builtIn = gman::builtInSpace(name)) {
     if (const auto space = shaderSpace(*builtIn)) {
       return *space;
@@ -114,7 +114,7 @@ ResolvedSpace spaceNamed(GMANSurfaceEnv const& env, std::string_view function, s
   throw GMANError(RIE_BADTOKEN, RIE_ERROR, std::format("{}: unknown space \"{}\"", function, name).c_str());
 }
 
-std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
+std::optional<GMANMatrix4> matrixToCamera(GMANShaderEnv const& env, ResolvedSpace const& resolved) {
   if (auto const* system = std::get_if<gman::CoordinateSystem>(&resolved)) {
     return system->toCamera;
   }
@@ -131,7 +131,7 @@ std::optional<GMANMatrix4> matrixToCamera(GMANSurfaceEnv const& env, ResolvedSpa
   return GMANMatrix4();
 }
 
-std::optional<GMANMatrix4> matrixFromCamera(GMANSurfaceEnv const& env, ResolvedSpace const& resolved) {
+std::optional<GMANMatrix4> matrixFromCamera(GMANShaderEnv const& env, ResolvedSpace const& resolved) {
   if (auto const* system = std::get_if<gman::CoordinateSystem>(&resolved)) {
     return system->fromCamera;
   }
@@ -160,7 +160,7 @@ struct MatrixPair {
   GMANMatrix4 fromCamera;
 };
 
-MatrixPair pairOf(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+MatrixPair pairOf(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                   std::string_view name) {
   return {required(matrixToCamera(env, space), function, name), required(matrixFromCamera(env, space), function, name)};
 }
@@ -168,12 +168,12 @@ MatrixPair pairOf(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::st
 struct Points {
   using Value = GMANPoint;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value intoCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                           std::string_view name, Value const& value) {
     return gman::transformPoint(required(matrixToCamera(env, space), function, name), value);
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value outOfCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                            std::string_view name, Value const& value) {
     return gman::transformPoint(required(matrixFromCamera(env, space), function, name), value);
   }
@@ -182,12 +182,12 @@ struct Points {
 struct Directions {
   using Value = GMANVector;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value intoCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                           std::string_view name, Value const& value) {
     return gman::transformDirection(required(matrixToCamera(env, space), function, name), value);
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value outOfCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                            std::string_view name, Value const& value) {
     if (isBuiltIn(space, Space::world)) {
       return env.toWorld(value);
@@ -199,13 +199,13 @@ struct Directions {
 struct Normals {
   using Value = GMANNormal;
 
-  static Value intoCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value intoCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                           std::string_view name, Value const& value) {
     const auto moved = gman::transformNormalByInverse(pairOf(env, space, function, name).fromCamera, value);
     return GMANNormal(moved.getX(), moved.getY(), moved.getZ());
   }
 
-  static Value outOfCamera(GMANSurfaceEnv const& env, ResolvedSpace const& space, std::string_view function,
+  static Value outOfCamera(GMANShaderEnv const& env, ResolvedSpace const& space, std::string_view function,
                            std::string_view name, Value const& value) {
     const auto moved = gman::transformNormalByInverse(pairOf(env, space, function, name).toCamera, value);
     return GMANNormal(moved.getX(), moved.getY(), moved.getZ());
@@ -213,7 +213,7 @@ struct Normals {
 };
 
 template <typename Kind>
-typename Kind::Value convert(GMANSurfaceEnv const& env, std::string_view function, std::string_view fromName,
+typename Kind::Value convert(GMANShaderEnv const& env, std::string_view function, std::string_view fromName,
                              std::string_view toName, typename Kind::Value const& value) {
   const auto from = spaceNamed(env, function, fromName);
   const auto to = spaceNamed(env, function, toName);
@@ -229,25 +229,25 @@ typename Kind::Value convert(GMANSurfaceEnv const& env, std::string_view functio
 
 } // namespace
 
-gman::Real GMANSurfaceEnv::noise(gman::Real v) const { return noiseGenerator().noise(v); }
+gman::Real GMANShaderEnv::noise(gman::Real v) const { return noiseGenerator().noise(v); }
 
-gman::Real GMANSurfaceEnv::noise(gman::Real u_, gman::Real v_) const { return noiseGenerator().noise(u_, v_); }
+gman::Real GMANShaderEnv::noise(gman::Real u_, gman::Real v_) const { return noiseGenerator().noise(u_, v_); }
 
-gman::Real GMANSurfaceEnv::noise(const GMANPoint& p) const { return noiseGenerator().noise(p); }
+gman::Real GMANShaderEnv::noise(const GMANPoint& p) const { return noiseGenerator().noise(p); }
 
-gman::Real GMANSurfaceEnv::noise(const GMANPoint& p, gman::Real t_) const { return noiseGenerator().noise(p, t_); }
+gman::Real GMANShaderEnv::noise(const GMANPoint& p, gman::Real t_) const { return noiseGenerator().noise(p, t_); }
 
-gman::Real GMANSurfaceEnv::pnoise(gman::Real v, gman::Real pv) const { return noiseGenerator().periodic(v, pv); }
+gman::Real GMANShaderEnv::pnoise(gman::Real v, gman::Real pv) const { return noiseGenerator().periodic(v, pv); }
 
-gman::Real GMANSurfaceEnv::pnoise(const GMANPoint& p, const GMANPoint& pp) const {
+gman::Real GMANShaderEnv::pnoise(const GMANPoint& p, const GMANPoint& pp) const {
   return noiseGenerator().periodic(p, pp);
 }
 
-gman::Real GMANSurfaceEnv::cellnoise(gman::Real v) const { return noiseGenerator().cellnoise(v); }
+gman::Real GMANShaderEnv::cellnoise(gman::Real v) const { return noiseGenerator().cellnoise(v); }
 
-gman::Real GMANSurfaceEnv::cellnoise(const GMANPoint& p) const { return noiseGenerator().cellnoise(p); }
+gman::Real GMANShaderEnv::cellnoise(const GMANPoint& p) const { return noiseGenerator().cellnoise(p); }
 
-GMANColor GMANSurfaceEnv::texture(gman::Texture const& map, gman::Real s, gman::Real t) const {
+GMANColor GMANShaderEnv::texture(gman::Texture const& map, gman::Real s, gman::Real t) const {
   return map.sample(s, t, map.swrap, map.twrap);
 }
 
@@ -279,33 +279,33 @@ GMANColor GMANSurfaceEnv::trace(GMANVector const& R, GMANColor const& weight) co
   return tracer ? tracer->trace(P, R, Ng, surfaceMagnitude, weight) : gman::kBlack;
 }
 
-GMANVector GMANSurfaceEnv::toWorld(GMANVector const& v) const {
+GMANVector GMANShaderEnv::toWorld(GMANVector const& v) const {
   return GMANVector(v.getX() * cameraToWorld[0][0] + v.getY() * cameraToWorld[1][0] + v.getZ() * cameraToWorld[2][0],
                     v.getX() * cameraToWorld[0][1] + v.getY() * cameraToWorld[1][1] + v.getZ() * cameraToWorld[2][1],
                     v.getX() * cameraToWorld[0][2] + v.getY() * cameraToWorld[1][2] + v.getZ() * cameraToWorld[2][2]);
 }
 
-GMANPoint GMANSurfaceEnv::transform(std::string_view toSpace, GMANPoint const& p) const {
+GMANPoint GMANShaderEnv::transform(std::string_view toSpace, GMANPoint const& p) const {
   return transform("current", toSpace, p);
 }
 
-GMANPoint GMANSurfaceEnv::transform(std::string_view fromSpace, std::string_view toSpace, GMANPoint const& p) const {
+GMANPoint GMANShaderEnv::transform(std::string_view fromSpace, std::string_view toSpace, GMANPoint const& p) const {
   return convert<Points>(*this, "transform", fromSpace, toSpace, p);
 }
 
-GMANVector GMANSurfaceEnv::vtransform(std::string_view toSpace, GMANVector const& v) const {
+GMANVector GMANShaderEnv::vtransform(std::string_view toSpace, GMANVector const& v) const {
   return vtransform("current", toSpace, v);
 }
 
-GMANVector GMANSurfaceEnv::vtransform(std::string_view fromSpace, std::string_view toSpace, GMANVector const& v) const {
+GMANVector GMANShaderEnv::vtransform(std::string_view fromSpace, std::string_view toSpace, GMANVector const& v) const {
   return convert<Directions>(*this, "vtransform", fromSpace, toSpace, v);
 }
 
-GMANNormal GMANSurfaceEnv::ntransform(std::string_view toSpace, GMANNormal const& n) const {
+GMANNormal GMANShaderEnv::ntransform(std::string_view toSpace, GMANNormal const& n) const {
   return ntransform("current", toSpace, n);
 }
 
-GMANNormal GMANSurfaceEnv::ntransform(std::string_view fromSpace, std::string_view toSpace, GMANNormal const& n) const {
+GMANNormal GMANShaderEnv::ntransform(std::string_view fromSpace, std::string_view toSpace, GMANNormal const& n) const {
   return convert<Normals>(*this, "ntransform", fromSpace, toSpace, n);
 }
 
@@ -319,7 +319,7 @@ GMANNormal GMANSurfaceEnv::ntransform(std::string_view fromSpace, std::string_vi
 // conversion: the shader selects the space that R is given in, as in RSL.
 // An R with no direction, the zero vector or one with a non-finite
 // component, gives black.
-GMANColor GMANSurfaceEnv::environment(gman::Texture const& map, GMANVector const& R) const {
+GMANColor GMANShaderEnv::environment(gman::Texture const& map, GMANVector const& R) const {
   const auto unit = gman::normalized(R);
   if (!unit) {
     return gman::kBlack;

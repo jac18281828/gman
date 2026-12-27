@@ -53,83 +53,21 @@
 #include "ri.h"
 
 /*
- * The interface a surface shader is written against. A future
- * shading-language VM would target the same interface, since a C++ shader and
- * an SL-compiled shader need the same inputs and the same builtins. Every
- * point, vector and normal field is in camera space. The matrices
- * cameraToWorld, objectToCamera, cameraToObject, shaderToCamera and
- * cameraToShader relate camera space to the other spaces, and transform,
- * vtransform and ntransform convert through them, and through the named
- * coordinate systems of coordinateSystems. Every shadeop below
- * forwards to the SL runtime in gmannoise.cpp and gmanslapi.cpp. The field
- * order is the binary interface within a release; a plugin rebuilds against
- * each release that changes it.
+ * The spaces and builtins that shader environments share. Every point, vector
+ * and normal in an env is in camera space. The matrices cameraToWorld,
+ * objectToCamera, cameraToObject, shaderToCamera and cameraToShader relate
+ * camera space to the other spaces, and transform, vtransform and ntransform
+ * convert through them and through the named coordinate systems of
+ * coordinateSystems. Every shadeop below forwards to the SL runtime in
+ * gmannoise.cpp and gmanslapi.cpp. The field order is the binary interface
+ * within a release; a plugin rebuilds against each release that changes it.
  */
-struct GMAN_EXPORT GMANSurfaceEnv {
-  GMANColor Cs;    // surface color
-  GMANColor Os;    // surface opacity
-  GMANPoint P;     // surface position
-  GMANVector dPdu; // derivative of surface position along u.
-  GMANVector dPdv; // derivative of surface position along v.
-  GMANNormal N;    // surface shading normal
-  GMANNormal Ng;   // surface geometric normal
-
-  gman::Real u; // surface parameters
-  gman::Real v; // surface parameters
-
-  gman::Real du; // change in surface parameters
-  gman::Real dv; // change in surface parameters
-
-  gman::Real s; // change in surface texture coordinates
-  gman::Real t; // change in surface texture coordinates
-
-  GMANPoint E;  // position of the eye
-  GMANVector I; // incident ray direction
-
-  gman::Real ncomps; // Number of color components
-  gman::Real time;   // current shutter time
-  gman::Real dtime;  // amount of time covered by this shading sample
-  GMANVector dPdtime;
-
-  GMANColor Ci; // incident ray color
-  GMANColor Oi; // incident ray opacity
-
-  // Lights active in the attribute scope that this surface is declared in
-  // (RiIlluminate), resolved from handle to light at shading time. The
-  // pointers refer into the storage of gmanLightSourceMgr() and are never
-  // freed through this member.
-  std::vector<const GMANLight*> lights;
-
+struct GMAN_EXPORT GMANShaderEnv {
   // The inverse of world-to-camera (GMANOptions::getCameraToWorld, set at
-  // RiWorldBegin), filled by gman::shade. It is the identity until then, so
-  // for a shader run before RiWorldBegin the two spaces coincide.
+  // RiWorldBegin), copied here by whoever fills the env, as gman::shade does.
+  // It is the identity by default, so for a shader run before RiWorldBegin the
+  // two spaces coincide.
   GMANMatrix4 cameraToWorld;
-
-  // The renderer's occluder (gmanocclude.h), which reports whether light
-  // reaches P. It is null by default. Null means every light is visible: the
-  // z-buffer passes none. diffuse() and specular() call it for every light
-  // with a direction on n's side, and diffuse() calls it domeLightSamples()
-  // times for each dome light. ambient() does not call it.
-  gman::Occluder const* occluder = nullptr;
-
-  // The renderer's tracer, which supplies trace(). It is null by default. Null
-  // means trace() returns black, so a shader's Kr * trace(...) term is zero,
-  // the same degradation as shinymetal with an empty texturename. For a bound
-  // Tracer, a ray that escapes the scene, or whose chain of rays the renderer
-  // ends, returns the renderer's background colour instead.
-  gman::Tracer const* tracer = nullptr;
-
-  // The camera-space magnitude of this surface (the field of
-  // gman::SurfacePoint, copied by gman::shade). It is 0 for a shader run with
-  // no real surface. occludedContribution and trace() below forward it
-  // unchanged to occluder and tracer.
-  gman::Real surfaceMagnitude = 0.0;
-
-  // The indirect light at this point, from gman::IndirectPass::irradiance. It
-  // is null by default. The pointer is never freed through this member and is
-  // valid for one gman::shade or gman::shadeWithBSDF call. Only
-  // indirectDiffuse() uses it.
-  GMANColor const* indirect = nullptr;
 
   // Object space, the coordinate system current at the primitive, and shader
   // space, the one current at RiSurface (RISpec 3.2 Sec 15.7). Each is
@@ -146,19 +84,14 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // primitive was requested, which transform, vtransform and ntransform
   // resolve a name against after the five spaces above. It is null by default,
   // and null names none. The pointer is never freed through this member and is
-  // valid for one gman::shade, gman::shadeWithBSDF, gman::albedo,
-  // gman::bsdf or gman::opacity call.
+  // valid for the shader call the env is filled for: for a surface, one
+  // gman::shade, gman::shadeWithBSDF, gman::albedo, gman::bsdf or
+  // gman::opacity call.
   gman::CoordinateSystems const* coordinateSystems = nullptr;
-
-  // RSL's trace(P, R): the colour along R from the point P of this surface.
-  // weight is the factor by which the shader multiplies that colour, and Ng is
-  // passed for the renderer's self-shadow offset (see gmantrace.h). Black when
-  // no tracer is bound.
-  GMANColor trace(GMANVector const& R, GMANColor const& weight) const;
 
   // ---- noise family (gmannoise.cpp), defined in
   // gmanshaderenvironment.cpp ----
-  // A single generator shared by every GMANSurfaceEnv, matching real SL's
+  // A single generator shared by every GMANShaderEnv, matching real SL's
   // noise() being a pure function of its argument, not of shader
   // instance. gmannoise.cpp's periodic() is RSL's pnoise().
   gman::Real noise(gman::Real v) const;
@@ -197,12 +130,12 @@ struct GMAN_EXPORT GMANSurfaceEnv {
   // The point p moved between the spaces "current", "camera", "world",
   // "object" and "shader", and the names in coordinateSystems, matched exactly
   // and case-sensitively, the five first. "current" is camera space, the space
-  // of every field above. The one-space form converts from "current" to
-  // toSpace. The two-space form converts from fromSpace to "current", then to
-  // toSpace. A name outside the five and coordinateSystems, "screen", "raster"
-  // and "NDC" included, throws GMANError with code RIE_BADTOKEN. A conversion
-  // that must use an empty inverse, or invert a cameraToWorld that has none,
-  // throws GMANError with code RIE_MATH.
+  // of every point, vector and normal in the env. The one-space form converts
+  // from "current" to toSpace. The two-space form converts from fromSpace to
+  // "current", then to toSpace. A name outside the five and coordinateSystems,
+  // "screen", "raster" and "NDC" included, throws GMANError with code
+  // RIE_BADTOKEN. A conversion that must use an empty inverse, or invert a
+  // cameraToWorld that has none, throws GMANError with code RIE_MATH.
   GMANPoint transform(std::string_view toSpace, GMANPoint const& p) const;
   GMANPoint transform(std::string_view fromSpace, std::string_view toSpace, GMANPoint const& p) const;
 
@@ -247,6 +180,83 @@ struct GMAN_EXPORT GMANSurfaceEnv {
       return GMANLinearSpline<T>(value, nvals, fvals);
     throw GMANError(RIE_BADTOKEN, RIE_ERROR, std::format("spline: unknown basis \"{}\"", basis).c_str());
   }
+};
+
+/*
+ * The interface a surface shader is written against. A future
+ * shading-language VM would target the same interface, since a C++ shader and
+ * an SL-compiled shader need the same inputs and the same builtins. Every
+ * point, vector and normal field is in camera space. The spaces and the
+ * builtins that read no light come from GMANShaderEnv. The field order is the
+ * binary interface within a release; a plugin rebuilds against each release
+ * that changes it.
+ */
+struct GMAN_EXPORT GMANSurfaceEnv : GMANShaderEnv {
+  GMANColor Cs;    // surface color
+  GMANColor Os;    // surface opacity
+  GMANPoint P;     // surface position
+  GMANVector dPdu; // derivative of surface position along u.
+  GMANVector dPdv; // derivative of surface position along v.
+  GMANNormal N;    // surface shading normal
+  GMANNormal Ng;   // surface geometric normal
+
+  gman::Real u; // surface parameters
+  gman::Real v; // surface parameters
+
+  gman::Real du; // change in surface parameters
+  gman::Real dv; // change in surface parameters
+
+  gman::Real s; // change in surface texture coordinates
+  gman::Real t; // change in surface texture coordinates
+
+  GMANPoint E;  // position of the eye
+  GMANVector I; // incident ray direction
+
+  gman::Real ncomps; // Number of color components
+  gman::Real time;   // current shutter time
+  gman::Real dtime;  // amount of time covered by this shading sample
+  GMANVector dPdtime;
+
+  GMANColor Ci; // incident ray color
+  GMANColor Oi; // incident ray opacity
+
+  // Lights active in the attribute scope that this surface is declared in
+  // (RiIlluminate), resolved from handle to light at shading time. The
+  // pointers refer into the storage of gmanLightSourceMgr() and are never
+  // freed through this member.
+  std::vector<const GMANLight*> lights;
+
+  // The renderer's occluder (gmanocclude.h), which reports whether light
+  // reaches P. It is null by default. Null means every light is visible: the
+  // z-buffer passes none. diffuse() and specular() call it for every light
+  // with a direction on n's side, and diffuse() calls it domeLightSamples()
+  // times for each dome light. ambient() does not call it.
+  gman::Occluder const* occluder = nullptr;
+
+  // The renderer's tracer, which supplies trace(). It is null by default. Null
+  // means trace() returns black, so a shader's Kr * trace(...) term is zero,
+  // the same degradation as shinymetal with an empty texturename. For a bound
+  // Tracer, a ray that escapes the scene, or whose chain of rays the renderer
+  // ends, returns the renderer's background colour instead.
+  gman::Tracer const* tracer = nullptr;
+
+  // The camera-space magnitude of this surface (the field of
+  // gman::SurfacePoint, copied by gman::shade). It is 0 for a shader run with
+  // no real surface. occludedContribution and trace() below forward it
+  // unchanged to occluder and tracer.
+  gman::Real surfaceMagnitude = 0.0;
+
+  // The indirect light at this point, from gman::IndirectPass::irradiance. It
+  // is null by default. The pointer is never freed through this member and is
+  // valid for one gman::shade or gman::shadeWithBSDF call. Only
+  // indirectDiffuse() uses it.
+  GMANColor const* indirect = nullptr;
+
+  // RSL's trace(P, R): the colour along R from the point P of this surface.
+  // weight is the factor by which the shader multiplies that colour, and Ng is
+  // passed for the renderer's self-shadow offset (see gmantrace.h). Black when
+  // no tracer is bound.
+  GMANColor trace(GMANVector const& R, GMANColor const& weight) const;
 
   // ---- illuminance loop, in the shape of RiSL: ambient(), diffuse() and
   // specular() sum the contributions of the currently active lights at P, so
