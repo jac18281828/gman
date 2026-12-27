@@ -122,6 +122,24 @@ and lenses. Both follow light by the laws of physics: the mirror ball reflects t
 and the glass ball bends light as a real lens does, so the cactus behind it appears upside down. The
 gold leaf comes from a custom shader.
 
+## Let the light bounce
+
+`samples/desk.rib` has one light, a lamp under a cloth shade, and it stands behind the mug. A plain
+ray trace follows light from the lamp alone, so the side of the mug that faces us stays dark. In a
+real room, light also bounces off the desk and the walls. `--radiosity` works out that bounce light:
+
+```sh
+gman -r gmanraytracer samples/desk.rib
+gman --radiosity --progress samples/desk.rib
+```
+
+| Ray traced | With radiosity |
+|---|---|
+| <img src="samples/desk/raytraced.png" width="400" alt="a desk by lamplight: the mug in front of the lamp is black and the book beside it is barely visible"> | <img src="samples/desk/radiosity.png" width="400" alt="the same desk with bounce light: a red mug with the letters L.F.C., tea, and a brown copy of Hamlet"> |
+
+The second picture takes a minute or two. `gman -r gmanpathtracer samples/desk.rib` follows the same
+light another way and gives nearly the same picture, with some grain.
+
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 print to stderr one line per whole percent finished, with the time elapsed and an estimate of the
 time left.

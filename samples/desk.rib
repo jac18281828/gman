@@ -1,0 +1,126 @@
+##
+## desk.rib -- strong tea in the evening: a red mug on a bamboo desk, beside
+## a lamp with a cloth shade and a copy of Hamlet. The lamp is the only light
+## and it stands behind the mug, so the side with the letters is lit by what
+## the desk and the walls bounce back:
+##
+##   gman -r gmanraytracer samples/desk.rib     no bounce light: a dark mug
+##   gman --radiosity samples/desk.rib          bounce light, in a few minutes
+##   gman -r gmanpathtracer samples/desk.rib    bounce light, with some grain
+##
+## The z-buffer draws no light from a lamp that has a shape, so give the scene
+## to one of these. Run from the folder that holds samples/. Y is up; the
+## camera looks down +z.
+##
+
+# the desk's grain, repeated across the desk
+MakeTexture "samples/desk/bamboo.tif" "bamboo.tex" "periodic" "periodic" "gaussian" 2 2
+
+Display "desk.png" "file" "rgb"
+Format 640 480 1
+PixelSamples 3 3
+Exposure 1 1
+Projection "perspective" "fov" [33]
+Clipping 0.5 60
+Option "raytracer" "integer lightsamples" [4]
+# the size of the pieces the bounce light is worked out on: smaller is finer and slower
+Option "radiosity" "float elementsize" [1]
+Translate -0.486 -1.55 11.82
+Rotate -22 1 0 0
+
+WorldBegin
+
+## The bulb: the only light
+AttributeBegin
+  AreaLightSource "arealight" 1 "intensity" [62] "lightcolor" [1 0.85 0.6]
+  Translate -3.7 5.18 2.6
+  Sphere 0.68 -0.68 0.68 360
+AttributeEnd
+
+## The room: a green wall behind the desk, three pale walls and a ceiling
+Surface "matte" "Ka" [0] "Kd" [1]
+Color [0.3 0.5 0.5]
+Polygon "P" [-10 0 7  -10 13 7  10 13 7  10 0 7]
+Color [0.8 0.76 0.68]
+Polygon "P" [-10 0 -13  -10 13 -13  -10 13 7  -10 0 7]
+Polygon "P" [10 0 7  10 13 7  10 13 -13  10 0 -13]
+Polygon "P" [10 0 -13  10 13 -13  -10 13 -13  -10 0 -13]
+Color [0.88 0.87 0.84]
+Polygon "P" [-10 13 -13  10 13 -13  10 13 7  -10 13 7]
+
+## The desk
+AttributeBegin
+  Color [1 1 1]
+  Surface "paintedplastic" "Ka" [0] "Kd" [0.95] "Ks" [0.5] "roughness" [0.1]
+    "texturename" ["bamboo.tex"]
+  Polygon "P" [-10 0 -13  -10 0 7  10 0 7  10 0 -13] "st" [0 0  0 7.1  4.4 7.1  4.4 0]
+AttributeEnd
+
+## The lamp: "Kt" is the share of light the cloth lets through
+AttributeBegin
+  Translate -3.7 0 2.6
+  Scale 0.85 0.85 0.85
+  Rotate -90 1 0 0
+  AttributeBegin
+    Color [0.95 0.84 0.62]
+    Surface "translucent" "Ka" [0] "Kd" [0.5] "float Kt" [0.26]
+    Hyperboloid 2.3 0 4.7 1.6 0 7.5 360
+  AttributeEnd
+  Color [0.17 0.19 0.07]
+  Surface "plastic" "Ka" [0] "Kd" [0.7] "Ks" [1] "roughness" [0.06]
+  ReadArchive "samples/desk/stem.rib"
+  Cylinder 1.15 0 0.16 360
+  Translate 0 0 0.16
+  Hyperboloid 1.15 0 0 0.09 0 0.14 360
+AttributeEnd
+
+## Hamlet
+AttributeBegin
+  Translate 1.65 0 -0.45
+  Rotate 12 0 1 0
+  ReadArchive "samples/desk/hamlet.rib"
+AttributeEnd
+
+AttributeBegin
+  Translate -0.6 0 -0.4
+
+  ## The cork coaster
+  AttributeBegin
+    Color [0.62 0.41 0.24]
+    Surface "matte" "Ka" [0] "Kd" [1]
+    Rotate -90 1 0 0
+    Cylinder 1.45 0 0.1 360
+    Disk 0.1 1.45 360
+  AttributeEnd
+
+  ## The mug: red outside, cream inside
+  Translate 0 0.1 0
+  Rotate -11 0 1 0
+  Surface "plastic" "Ka" [0] "Kd" [0.85] "Ks" [1] "roughness" [0.01]
+  AttributeBegin
+    Color [0.72 0.02 0.045]
+    ReadArchive "samples/desk/rim-and-handle.rib"
+    Rotate -90 1 0 0
+    AttributeBegin
+      Cylinder 1 0.06 2.2 360
+      Translate 0 0 0.06
+      Torus 0.94 0.06 0 360 360
+    AttributeEnd
+    Color [0.93 0.92 0.88]
+    Cylinder 0.91 0.1 2.2 360
+    Disk 0.12 0.91 360
+  AttributeEnd
+  Color [0.93 0.92 0.88]
+  ReadArchive "samples/desk/letters.rib"
+
+  ## Three minutes' brew, no milk: a lower Opacity makes weaker tea
+  AttributeBegin
+    Color [0.4 0.12 0.018]
+    Opacity [0.27 0.62 0.9]
+    Surface "plastic" "Ka" [0] "Kd" [0.8] "Ks" [1] "roughness" [0.004]
+    Translate 0 1.86 0
+    Rotate -90 1 0 0
+    Disk 0 0.905 360
+  AttributeEnd
+AttributeEnd
+WorldEnd
