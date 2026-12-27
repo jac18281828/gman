@@ -681,14 +681,35 @@ std::vector<float> cubeCornerValues(std::size_t width) {
   return values;
 }
 
-// The same map of each vertex's place, on the first face.
-std::vector<float> cubeVertexValues() {
+// The first face's map of each vertex's place.
+std::vector<float> cubeVertexValues(std::size_t width) {
   auto const points = cubePoints();
   auto values = std::vector<float>();
   for (auto v = 0; v < 8; ++v) {
-    values.push_back(cubeValue(0, 0, vectorAt(points, v)));
+    for (auto c = std::size_t{0}; c < width; ++c) {
+      values.push_back(cubeValue(0, c, vectorAt(points, v)));
+    }
   }
   return values;
+}
+
+// Whether each point of each triangle holds what the first face's map gives at its place.
+bool holdsVertexValues(GMANPolygonMesh const& mesh, std::string const& name, std::size_t width) {
+  auto const values = mesh.parameters().floats(name);
+  if (values.size() != pointCount(mesh) * width) {
+    return false;
+  }
+  for (auto const& triangle : trianglesOf(mesh)) {
+    for (auto k = std::size_t{0}; k < triangle.points.size(); ++k) {
+      for (auto c = std::size_t{0}; c < width; ++c) {
+        auto const at = static_cast<std::size_t>(triangle.points[k]) * width + c;
+        if (std::abs(values[at] - cubeValue(0, c, triangle.positions[k])) > kTolerance) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 // Whether each point of each triangle holds what the map of its face gives at its place.
@@ -840,15 +861,15 @@ void checkEachCornerName() {
   }
 }
 
-// On the grid a value that is not affine tells the classes apart. On the creased cube, whose sides outnumber its
-// vertices, an affine one tells a vertex's row from a side's.
-void checkClassesBesideCorners() {
-  auto onGrid = grid();
-  onGrid.parameters.push_back({"vertex float s", gridValues(1)});
-  onGrid.parameters.push_back({"varying float t", gridValues(1)});
-  onGrid.parameters.push_back({"uniform color Cs", faceColors(kGridFaces)});
-  onGrid.parameters.push_back({"facevarying float[2] st", std::vector<float>(2 * kGridFaces * kQuadPoints, 1)});
-  auto const mesh = meshOf(onGrid);
+// On the grid a value that is not affine tells the classes apart.
+void checkClassesBesideCornersOnGrid() {
+  auto request = grid();
+  request.parameters.push_back({"vertex float s", gridValues(1)});
+  request.parameters.push_back({"varying float t", gridValues(1)});
+  request.parameters.push_back({"uniform color Cs", faceColors(kGridFaces)});
+  request.parameters.push_back({"constant color Os", {1, 0.5f, 0}});
+  request.parameters.push_back({"facevarying float[2] st", std::vector<float>(2 * kGridFaces * kQuadPoints, 1)});
+  auto const mesh = meshOf(request);
   check(mesh && follows(*mesh, {"s", 1, Kind::vertex}), "beside corners: a vertex value follows its class");
   check(mesh && follows(*mesh, {"t", 1, Kind::varying}), "beside corners: a varying value follows its class");
   auto const colors = faceColors(kGridFaces);
@@ -858,26 +879,30 @@ void checkClassesBesideCorners() {
     uniform = std::ranges::equal(mesh->parameters().floats("Cs").subspan(3 * i, 3), middle);
   }
   check(uniform, "beside corners: a uniform colour follows its class");
+  check(mesh && mesh->parameters().storageClass("Os") == GMANTokenEntry::CONSTANT &&
+            std::ranges::equal(mesh->parameters().floats("Os"), std::array{Real{1}, Real{0.5f}, Real{0}}),
+        "beside corners: a constant colour follows its class");
+}
 
-  auto onCube = creasedCube();
-  onCube.parameters.push_back({"vertex float s", cubeVertexValues()});
-  onCube.parameters.push_back({"varying float t", cubeVertexValues()});
-  onCube.parameters.push_back({"facevarying float[2] st", cubeCornerValues(2)});
-  auto const creased = meshOf(onCube);
-  check(creased.has_value(), "beside corners: a creased mesh");
-  if (!creased) {
-    return;
-  }
-  for (auto const* const name : {"s", "t"}) {
-    auto const values = creased->parameters().floats(name);
-    auto right = values.size() == pointCount(*creased);
-    for (auto const& triangle : trianglesOf(*creased)) {
-      for (auto k = std::size_t{0}; right && k < triangle.points.size(); ++k) {
-        right = std::abs(values[triangle.points[k]] - cubeValue(0, 0, triangle.positions[k])) <= kTolerance;
-      }
-    }
-    check(right, std::string("beside corners: ") + name + " follows the vertex of each point");
-  }
+// On the creased cube, whose sides outnumber its vertices, an affine value tells a vertex's row from a side's.
+void checkClassesBesideCornersOnCube() {
+  auto request = creasedCube();
+  request.parameters.push_back({"vertex float s", cubeVertexValues(1)});
+  request.parameters.push_back({"varying float t", cubeVertexValues(1)});
+  request.parameters.push_back({"facevarying float[2] st", cubeCornerValues(2)});
+  auto const mesh = meshOf(request);
+  check(mesh && holdsVertexValues(*mesh, "s", 1), "beside corners: s follows the vertex of each point");
+  check(mesh && holdsVertexValues(*mesh, "t", 1), "beside corners: t follows the vertex of each point");
+}
+
+// A facevarying value keeps its corners when a value of another class follows it.
+void checkCornersBeforeVarying() {
+  auto request = creasedCube();
+  request.parameters.push_back({"facevarying color Cs", cubeCornerValues(3)});
+  request.parameters.push_back({"varying float[2] st", cubeVertexValues(2)});
+  auto const mesh = meshOf(request);
+  check(mesh && holdsCubeValues(*mesh, "Cs", 3), "beside corners: facevarying Cs ahead of varying st");
+  check(mesh && holdsVertexValues(*mesh, "st", 2), "beside corners: varying st behind facevarying Cs");
 }
 
 void checkHoleCorners() {
@@ -887,6 +912,8 @@ void checkHoleCorners() {
   auto const mesh = meshOf(request);
   check(mesh && trianglesOnCubeFace(*mesh, 0) == 0 && trianglesOnCubeFace(*mesh, 1) == 8,
         "hole corners: face 0 alone is out");
+  check(mesh && pointCount(*mesh) == kQuadPoints * mesh->faceCount() / kQuadTriangles,
+        "hole corners: the drawn quads alone have points");
   check(mesh && holdsCubeValues(*mesh, "st", 2), "hole corners: the other faces keep their values");
 }
 
@@ -954,7 +981,9 @@ int main() {
   checkGridCorners();
   checkCornersAcrossSizes();
   checkEachCornerName();
-  checkClassesBesideCorners();
+  checkClassesBesideCornersOnGrid();
+  checkClassesBesideCornersOnCube();
+  checkCornersBeforeVarying();
   checkHole();
   checkHoleCorners();
   checkDroppedTags();
