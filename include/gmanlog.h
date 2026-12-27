@@ -113,7 +113,7 @@ template <class... Args> void disaster(std::format_string<Args...> fmt, Args&&..
 // set an output file for logging
 GMAN_EXPORT void setLogFile(const char* path);
 
-// set to true to have log messages go to the terminal
+// set to true to have log messages go to the terminal: info() lines on stdout, every other level on stderr
 GMAN_EXPORT void setScreenOutput(bool output);
 
 // set the current logging level to lvl

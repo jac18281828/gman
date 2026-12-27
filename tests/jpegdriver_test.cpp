@@ -57,11 +57,10 @@
 
 namespace {
 
-// GMANHandleError prints to stdout (gmanerror.cpp's print()), so a caller
-// after a diagnostic reads the result's stdout-only output.
+// A report goes to stderr, so a caller after a diagnostic reads the stderr-only output.
 GMANRunResult runGman(std::string const& gman, std::string const& rib) {
   auto options = GMANRunOptions();
-  options.capture = GMANRunOptions::Capture::stdoutOnly;
+  options.capture = GMANRunOptions::Capture::stderrOnly;
   return ::runGman(gman, {rib}, options);
 }
 
@@ -289,7 +288,7 @@ int main(int argc, char* argv[]) {
   // WARNING: " prefix (only its optional log file gets one), so this
   // checks for the warning's own wording rather than that prefix.
   check(rgbaRun.output.find("JPEG cannot carry alpha samples") != std::string::npos,
-        "stdout names the alpha JPEG cannot carry");
+        "stderr names the alpha JPEG cannot carry");
 
   auto rgbaJpg = readJPEG("jpegdriver_rgba.jpg", JCS_RGB);
   check(rgbaJpg.ok, "the \"rgba\"-requested file still decodes as well-formed JPEG");

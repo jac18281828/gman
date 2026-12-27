@@ -42,9 +42,10 @@
 
 namespace {
 
-GMANRunResult runCaptured(std::string const& gman, std::vector<std::string> const& args) {
+GMANRunResult runCaptured(std::string const& gman, std::vector<std::string> const& args,
+                          GMANRunOptions::Capture capture) {
   GMANRunOptions options;
-  options.capture = GMANRunOptions::Capture::stdoutOnly;
+  options.capture = capture;
   return runGman(gman, args, options);
 }
 
@@ -83,7 +84,7 @@ int main(int argc, char* argv[]) {
   const std::string gman = argv[1];
   const std::string ribDir = argv[2];
 
-  GMANRunResult const version = runCaptured(gman, {"--version"});
+  GMANRunResult const version = runCaptured(gman, {"--version"}, GMANRunOptions::Capture::stdoutOnly);
   check(version.exitStatus == 0, "gman --version exits 0");
 
   const auto pngCompiled = driverCompiled(version.output, "png");
@@ -99,7 +100,8 @@ int main(int argc, char* argv[]) {
   if (!pngCompiled) {
     const std::string output = "x.png";
     std::remove(output.c_str());
-    GMANRunResult const run = runCaptured(gman, {ribDir + "/displaydisabled_png.rib"});
+    GMANRunResult const run =
+        runCaptured(gman, {ribDir + "/displaydisabled_png.rib"}, GMANRunOptions::Capture::stderrOnly);
     check(run.exitStatus != 0, "a disabled PNG driver fails the render");
     check(run.output.find("Display \"png\": built without libpng") != std::string::npos,
           "the failure names the disabled png driver");
@@ -109,7 +111,8 @@ int main(int argc, char* argv[]) {
   if (!jpegCompiled) {
     const std::string output = "x.jpg";
     std::remove(output.c_str());
-    GMANRunResult const run = runCaptured(gman, {ribDir + "/displaydisabled_jpg.rib"});
+    GMANRunResult const run =
+        runCaptured(gman, {ribDir + "/displaydisabled_jpg.rib"}, GMANRunOptions::Capture::stderrOnly);
     check(run.exitStatus != 0, "a disabled JPEG driver fails the render");
     check(run.output.find("Display \"jpg\": built without libjpeg") != std::string::npos,
           "the failure names the disabled jpeg driver");
@@ -119,7 +122,8 @@ int main(int argc, char* argv[]) {
   if (!exrCompiled) {
     const std::string output = "x.exr";
     std::remove(output.c_str());
-    GMANRunResult const run = runCaptured(gman, {ribDir + "/displaydisabled_exr.rib"});
+    GMANRunResult const run =
+        runCaptured(gman, {ribDir + "/displaydisabled_exr.rib"}, GMANRunOptions::Capture::stderrOnly);
     check(run.exitStatus != 0, "a disabled OpenEXR driver fails the render");
     check(run.output.find("Display \"exr\": built without OpenEXR") != std::string::npos,
           "the failure names the disabled exr driver");

@@ -44,6 +44,9 @@ bool logEnabled(GMANLogLevel lvl) {
   return lvl >= logLevel;
 }
 
+// stdout holds the lines that name images written, so a script can read them as a list.
+static FILE* screenFor(GMANLogLevel lvl) { return lvl == LOGLVL_INFO ? stdout : stderr; }
+
 static void writeLocked(GMANLogLevel lvl, std::string_view message) {
   auto const* dispMsg = "";
   switch (lvl) {
@@ -66,19 +69,19 @@ static void writeLocked(GMANLogLevel lvl, std::string_view message) {
     dispMsg = "GMAN DISASTER: ";
     break;
   }
-  auto hasEol = !message.empty() && message.back() == '\n';
+  auto line = std::string(message);
+  if (!line.ends_with('\n')) {
+    line += '\n';
+  }
   if (logFile) {
     std::fprintf(logFile, "%s", dispMsg);
-    std::fwrite(message.data(), 1, message.size(), logFile);
-    if (!hasEol)
-      std::fputc('\n', logFile);
+    std::fwrite(line.data(), 1, line.size(), logFile);
     std::fflush(logFile);
   }
   if (screenOutput) {
-    std::fwrite(message.data(), 1, message.size(), stdout);
-    if (!hasEol)
-      std::fputc('\n', stdout);
-    std::fflush(stdout);
+    auto* const screen = screenFor(lvl);
+    std::fwrite(line.data(), 1, line.size(), screen);
+    std::fflush(screen);
   }
 }
 
