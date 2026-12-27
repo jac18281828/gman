@@ -45,12 +45,6 @@ inline constexpr Real kUnitRoundoff = std::numeric_limits<Real>::epsilon() / (Re
 // x1 and x1000, at 4.
 inline constexpr Real kSelfShadowOffsetScale = (Real)16.0 * kUnitRoundoff;
 
-// The distance beyond the rounding error of a ray walk whose largest absolute
-// coordinate is magnitude: kSelfShadowOffsetScale times magnitude. The
-// distance gman::offsetOrigin displaces a ray origin, without that offset's
-// ceiling or floor.
-constexpr Real offsetDistance(Real magnitude) { return kSelfShadowOffsetScale * magnitude; }
-
 // Caps selfShadowOffset at this scale times max|P|, so a large receiver near
 // the camera, whose own magnitude would otherwise widen the offset, keeps its
 // contact shadows.
@@ -59,6 +53,16 @@ inline constexpr Real kSelfShadowOffsetCeiling = (Real)3.0e-5;
 // Keeps the offset positive at a point at or near the origin, where the scaled
 // term vanishes.
 inline constexpr Real kSelfShadowOffsetFloor = (Real)1.0e-9;
+
+// The least cosine between a viewing ray and a normal that lengthens a slide,
+// so a ray start moves at most 1 / kLeastSlideCosine offsets.
+inline constexpr auto kLeastSlideCosine = Real{0.125};
+
+// The distance beyond the rounding error of a ray walk whose largest absolute
+// coordinate is magnitude: kSelfShadowOffsetScale times magnitude. The
+// distance gman::offsetOrigin displaces a ray origin, without that offset's
+// ceiling or floor.
+constexpr Real offsetDistance(Real magnitude) { return kSelfShadowOffsetScale * magnitude; }
 
 // The distance a ray leaving a surface at hitPoint displaces its own origin
 // along the surface's geometric normal, keyed on the larger of the point's own
@@ -71,10 +75,6 @@ inline Real selfShadowOffset(GMANPoint const& hitPoint, Real surfaceMagnitude) {
   const auto scaled = std::min(kSelfShadowOffsetCeiling * maxP, offsetDistance(std::max(maxP, surfaceMagnitude)));
   return std::max(kSelfShadowOffsetFloor, scaled);
 }
-
-// The least cosine between a viewing ray and a normal that lengthens a slide,
-// so a ray start moves at most 1 / kLeastSlideCosine offsets.
-inline constexpr auto kLeastSlideCosine = Real{0.125};
 
 // value + step as a Real, no nearer value than the exact sum: rounding never
 // gives back what the step gained.
@@ -105,8 +105,10 @@ struct SeenSurface {
 // or past the neighbour, and a ray from there never meets the neighbour. The
 // viewing ray crossed no other surface, so its side is clear: a w on that side
 // starts from start slid along the surface toward E until the origin that
-// offsetOrigin raises lies on the viewing ray. The viewing ray proves nothing of
-// the other side, so a w that crosses to it starts from start itself.
+// offsetOrigin raises lies on the viewing ray. A slide stops at
+// 1 / kLeastSlideCosine offsets, and half way to E, since a second hit can lie
+// nearer its E than the slide is long. The viewing ray proves nothing of the
+// other side, so a w that crosses to it starts from start itself.
 inline GMANPoint rayStart(SeenSurface const& seen, GMANPoint const& start, GMANVector const& w) {
   auto const& I = seen.I;
   auto const& Ng = seen.Ng;
@@ -115,8 +117,8 @@ inline GMANPoint rayStart(SeenSurface const& seen, GMANPoint const& start, GMANV
   }
   const auto along = WideReal{I[0]} * Ng[0] + WideReal{I[1]} * Ng[1] + WideReal{I[2]} * Ng[2];
   const auto cosine = std::max(std::fabs(along), WideReal{kLeastSlideCosine});
-  const auto reach = WideReal{gman::magnitude(GMANVector(seen.E, seen.P))} / 2;
-  const auto distance = std::min(selfShadowOffset(seen.P, seen.surfaceMagnitude) / cosine, reach);
+  const auto halfWay = WideReal{gman::magnitude(GMANVector(seen.E, seen.P))} / 2;
+  const auto distance = std::min(selfShadowOffset(seen.P, seen.surfaceMagnitude) / cosine, halfWay);
   const auto slid = [&](std::size_t axis) { return stepped(start[axis], distance * (along * Ng[axis] - I[axis])); };
   return GMANPoint(slid(0), slid(1), slid(2));
 }

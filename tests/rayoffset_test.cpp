@@ -49,6 +49,10 @@ namespace {
 constexpr int kLowestExponent = -20;
 constexpr int kHighestExponent = 24;
 constexpr double kMinimumUlps = 8.0;
+constexpr auto kMostSlideOffsets = 8.0;
+constexpr auto kSlideTolerance = 0.02;
+
+const auto kUp = GMANVector(0, 0, 1);
 
 static_assert(gman::offsetDistance(1) == gman::kSelfShadowOffsetScale);
 static_assert(gman::offsetDistance(4) == 4 * gman::kSelfShadowOffsetScale);
@@ -72,11 +76,6 @@ void checkClearance(RtFloat magnitude, int exponent, char const* end) {
         std::format("2^{} {}: offsetDistance({}) displaces {} ulps beyond the magnitude, at least {}", exponent, end,
                     static_cast<double>(magnitude), static_cast<double>(ulps), kMinimumUlps));
 }
-
-constexpr auto kMostSlideOffsets = 8.0;
-constexpr auto kSlideTolerance = 0.02;
-
-const auto kUp = GMANVector(0, 0, 1);
 
 // How far a ray up from the origin of the surface z = 0 starts
 // toward an eye at distance, angle radians off the normal.

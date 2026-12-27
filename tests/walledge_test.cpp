@@ -76,6 +76,10 @@ constexpr auto kEdgeLength = gman::Real{10};
 constexpr auto kPointsPerEdge = 61;
 constexpr auto kLeastHits = 200;
 
+// Lights that face the side hit: steep, middling and close to the plane of the
+// side, where a smooth face starts its shadow rays from the shadowOrigin.
+constexpr auto kLightHeights = std::array{gman::Real{2}, gman::Real{0.7f}, gman::Real{0.02f}};
+
 // The profile of a corner in the xy plane, its edge along z through the origin:
 // the unit directions in which the two faces leave the edge, their normals
 // into the room, the room's four eyes and further eyes almost in the plane of
@@ -210,10 +214,6 @@ bool bothWalksGive(GMANRayBVH const& bvh, gman::SurfacePoint const& point, GMANV
   const auto walk = gman::shadowWalk(bvh, origin, wi, RI_INFINITY, true, GMANPoint(), GMANMatrix4(), nullptr);
   return shadingtest::sameColor(delta, expected) && shadingtest::sameColor(walk.v, expected);
 }
-
-// Lights that face the side hit: steep, middling and close to the plane of the
-// side, where a smooth face starts its shadow rays from the shadowOrigin.
-constexpr auto kLightHeights = std::array{gman::Real{2}, gman::Real{0.7f}, gman::Real{0.02f}};
 
 void tallyRay(Corner const& corner, Placement const& placement, Room const& room, GMANRay const& ray, Tally& tally) {
   auto hit = GMANHit();
