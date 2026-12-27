@@ -27,7 +27,7 @@ LightSource "distantlight" 3 "intensity" [0.35] "lightcolor" [0.65 0.8 1]
 
 Surface "matte" "Ka" [1] "Kd" [0.8]
 Color [0.55 0.56 0.6]
-Polygon "P" [-9 -1 -4  -9 -1 9  9 -1 9  9 -1 -4]
+Polygon "P" [-12 -1 -4  -12 -1 30  12 -1 30  12 -1 -4]
 
 # The cage, as polygons.
 AttributeBegin
