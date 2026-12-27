@@ -56,6 +56,7 @@ namespace {
 
 using Reals = std::vector<Real>;
 using Ends = std::array<int, 2>;
+using Quad = std::array<std::size_t, 4>; // the point at each corner of a quad
 
 constexpr auto kScheme = std::string_view{"catmull-clark"};
 constexpr std::size_t kPointWidth = 3;
@@ -114,9 +115,13 @@ struct Surface {
   std::vector<std::size_t> cageFaces; // the cage face of each face of level
 };
 
-struct Triangles {
-  std::vector<int> points;
-  std::vector<std::size_t> cageFaces;
+// The triangles of the polygon mesh and the row that each triangle and each point reads.
+struct Layout {
+  std::vector<int> triangles;         // three points each
+  std::vector<std::size_t> cageFaces; // of each triangle
+  std::vector<std::size_t> vertices;  // of each point
+  std::vector<std::size_t> sides;     // of each point
+  std::vector<std::size_t> corners;   // of each point, where each is a corner
 };
 
 struct Parameter {
@@ -156,8 +161,8 @@ std::optional<Reals> readPoints(GMANParameterList const& list, Cage const& cage)
 }
 
 bool isDrawnAs(GMANTokenEntry::TokenClass storage, bool color) {
-  auto const byPoint = storage == GMANTokenEntry::VERTEX || storage == GMANTokenEntry::VARYING;
-  return byPoint || (color && storage != GMANTokenEntry::FACEVARYING);
+  auto const byFace = storage == GMANTokenEntry::UNIFORM || storage == GMANTokenEntry::CONSTANT;
+  return color || !byFace;
 }
 
 std::size_t elementCount(GMANTokenEntry::TokenClass storage, Cage const& cage) {
@@ -383,6 +388,8 @@ void refineValue(SubdivisionLevel const& level, Value& value) {
     value.values = level.refineVertex(value.values, value.name.width);
   } else if (value.storage == GMANTokenEntry::VARYING) {
     value.values = level.refineVarying(value.values, value.name.width);
+  } else if (value.storage == GMANTokenEntry::FACEVARYING) {
+    value.values = level.refineFaceVarying(value.values, value.name.width);
   }
 }
 
@@ -419,51 +426,81 @@ Surface cageSurface(SubdivisionLevel level, Reals points, std::vector<Value> val
   return {std::move(level), std::move(points), std::move(cameraPoints), std::move(values), std::move(cageFaces)};
 }
 
-// Two triangles for each drawn quad, wound as the quad, over one point per side.
-Triangles trianglesOf(Surface const& surface) {
-  auto triangles = Triangles();
-  for (auto f = std::size_t{0}; f < surface.level.faceCount(); ++f) {
-    if (!surface.level.isDrawn(f)) {
+bool hasFaceVarying(std::span<Value const> values) {
+  return std::ranges::any_of(values, [](Value const& value) { return value.storage == GMANTokenEntry::FACEVARYING; });
+}
+
+// A point for each side, which the faces at it share.
+void addSidePoints(SubdivisionLevel const& level, Layout& layout) {
+  for (auto side = std::size_t{0}; side < level.sideCount(); ++side) {
+    layout.vertices.push_back(level.sideVertex(side));
+    layout.sides.push_back(side);
+  }
+}
+
+// A point for each corner of face f, which no other face shares.
+Quad addCornerPoints(SubdivisionLevel const& level, std::size_t f, Layout& layout) {
+  auto const vertices = level.face(f);
+  auto const sides = level.faceSides(f);
+  auto points = Quad();
+  for (auto k = std::size_t{0}; k < points.size(); ++k) {
+    points[k] = layout.vertices.size();
+    layout.vertices.push_back(static_cast<std::size_t>(vertices[k]));
+    layout.sides.push_back(sides[k]);
+    layout.corners.push_back(level.firstCorner(f) + k);
+  }
+  return points;
+}
+
+// Two triangles over the points of a quad, wound as the quad.
+void addTriangles(std::span<std::size_t const> quad, std::size_t cageFace, Layout& layout) {
+  for (auto const corner : kQuadTriangles) {
+    layout.triangles.push_back(static_cast<int>(quad[corner]));
+  }
+  layout.cageFaces.insert(layout.cageFaces.end(), kQuadTriangles.size() / kTriangleCorners, cageFace);
+}
+
+// The drawn faces of surface. A facevarying value gives each of their corners a point, face by face. Without one each
+// side is a point.
+Layout layoutOf(Surface const& surface) {
+  auto const& level = surface.level;
+  auto const byCorner = hasFaceVarying(surface.values);
+  auto layout = Layout();
+  if (!byCorner) {
+    addSidePoints(level, layout);
+  }
+  for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
+    if (!level.isDrawn(f)) {
       continue;
     }
-    auto const sides = surface.level.faceSides(f);
-    for (auto const corner : kQuadTriangles) {
-      triangles.points.push_back(static_cast<int>(sides[corner]));
+    if (byCorner) {
+      addTriangles(addCornerPoints(level, f, layout), surface.cageFaces[f], layout);
+    } else {
+      addTriangles(level.faceSides(f), surface.cageFaces[f], layout);
     }
-    triangles.cageFaces.insert(triangles.cageFaces.end(), kQuadTriangles.size() / kTriangleCorners,
-                               surface.cageFaces[f]);
   }
-  return triangles;
+  return layout;
 }
 
-// The value of each side's vertex, width numbers a vertex.
-std::vector<RtFloat> atSides(SubdivisionLevel const& level, std::span<Real const> values, std::size_t width) {
+// The rows of values, width numbers each, that rows names, in its order.
+std::vector<RtFloat> atRows(std::span<Real const> values, std::size_t width, std::span<std::size_t const> rows) {
   auto result = std::vector<RtFloat>();
-  result.reserve(level.sideCount() * width);
-  for (auto side = std::size_t{0}; side < level.sideCount(); ++side) {
-    auto const value = values.subspan(level.sideVertex(side) * width, width);
+  result.reserve(rows.size() * width);
+  for (auto const row : rows) {
+    auto const value = values.subspan(row * width, width);
     result.insert(result.end(), value.begin(), value.end());
   }
   return result;
 }
 
-std::vector<RtFloat> atTriangles(std::span<Real const> values, std::size_t width,
-                                 std::span<std::size_t const> cageFaces) {
+// The limit normal of each side that sides names, zero where the side has none.
+std::vector<RtFloat> normalsAt(SubdivisionLevel const& level, std::span<Real const> points,
+                               std::span<std::size_t const> sides) {
+  auto const normals = level.limitNormals(points);
   auto result = std::vector<RtFloat>();
-  result.reserve(cageFaces.size() * width);
-  for (auto const cageFace : cageFaces) {
-    auto const value = values.subspan(cageFace * width, width);
-    result.insert(result.end(), value.begin(), value.end());
-  }
-  return result;
-}
-
-// The limit normal of each side, zero where the side has none.
-std::vector<RtFloat> sideNormals(SubdivisionLevel const& level, std::span<Real const> points) {
-  auto result = std::vector<RtFloat>();
-  result.reserve(level.sideCount() * kPointWidth);
-  for (auto const& normal : level.limitNormals(points)) {
-    auto const n = normal.value_or(GMANVector());
+  result.reserve(sides.size() * kPointWidth);
+  for (auto const side : sides) {
+    auto const n = normals[side].value_or(GMANVector());
     result.push_back(n.getX());
     result.push_back(n.getY());
     result.push_back(n.getZ());
@@ -471,48 +508,49 @@ std::vector<RtFloat> sideNormals(SubdivisionLevel const& level, std::span<Real c
   return result;
 }
 
-Parameter parameterOf(Value const& value, SubdivisionLevel const& level, std::span<std::size_t const> cageFaces) {
+Parameter parameterOf(Value const& value, SubdivisionLevel const& level, Layout const& layout) {
   auto const width = value.name.width;
   auto const name = std::string(value.name.name);
   switch (value.storage) {
   case GMANTokenEntry::VERTEX:
-    return {name, atSides(level, level.limit(value.values, width), width)};
+    return {name, atRows(level.limit(value.values, width), width, layout.vertices)};
   case GMANTokenEntry::VARYING:
-    return {name, atSides(level, value.values, width)};
+    return {name, atRows(value.values, width, layout.vertices)};
   case GMANTokenEntry::UNIFORM:
-    return {std::format("uniform color {}", name), atTriangles(value.values, width, cageFaces)};
+    return {std::format("uniform color {}", name), atRows(value.values, width, layout.cageFaces)};
   case GMANTokenEntry::CONSTANT:
     return {std::format("constant color {}", name), std::vector<RtFloat>(value.values.begin(), value.values.end())};
   case GMANTokenEntry::FACEVARYING:
-    break;
+    return {name, atRows(value.values, width, layout.corners)};
   }
   return {};
 }
 
-std::vector<Parameter> parametersOf(Surface const& surface, std::span<std::size_t const> cageFaces) {
+std::vector<Parameter> parametersOf(Surface const& surface, Layout const& layout) {
   auto const& level = surface.level;
+  auto const points = level.limit(surface.points, kPointWidth);
   auto parameters = std::vector<Parameter>();
-  parameters.push_back({"P", atSides(level, level.limit(surface.points, kPointWidth), kPointWidth)});
-  parameters.push_back({"N", sideNormals(level, surface.points)});
+  parameters.push_back({"P", atRows(points, kPointWidth, layout.vertices)});
+  parameters.push_back({"N", normalsAt(level, surface.points, layout.sides)});
   for (auto const& value : surface.values) {
-    parameters.push_back(parameterOf(value, level, cageFaces));
+    parameters.push_back(parameterOf(value, level, layout));
   }
   return parameters;
 }
 
 std::optional<GMANPolygonMesh> trianglesMesh(Surface const& surface) {
-  auto const triangles = trianglesOf(surface);
-  auto parameters = parametersOf(surface, triangles.cageFaces);
+  auto const layout = layoutOf(surface);
+  auto parameters = parametersOf(surface, layout);
   auto tokens = std::vector<RtToken>();
   auto values = std::vector<RtPointer>();
   for (auto& parameter : parameters) {
     tokens.push_back(parameter.token.c_str());
     values.push_back(parameter.values.data());
   }
-  auto const triangleCount = static_cast<int>(triangles.cageFaces.size());
-  auto const faceSizes = std::vector<int>(triangles.cageFaces.size(), static_cast<int>(kTriangleCorners));
+  auto const triangleCount = static_cast<int>(layout.cageFaces.size());
+  auto const faceSizes = std::vector<int>(layout.cageFaces.size(), static_cast<int>(kTriangleCorners));
   auto dictionary = GMANDictionary();
-  return pointsPolygonsMesh(triangleCount, faceSizes.data(), triangles.points.data(), dictionary,
+  return pointsPolygonsMesh(triangleCount, faceSizes.data(), layout.triangles.data(), dictionary,
                             static_cast<int>(tokens.size()), tokens.data(), values.data(), nullptr);
 }
 

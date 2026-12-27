@@ -88,6 +88,7 @@ malformed/subdivisionmesh_short_floatargs.rib       * * 1  # RIE_CONSISTENCY
 malformed/subdivisionmesh_short_intargs.rib         * * 1  # RIE_CONSISTENCY
 malformed/subdivisionmesh_short_nargs.rib           * * 1  # RIE_CONSISTENCY
 malformed/subdivisionmesh_short_p.rib               * * 1  # RIE_CONSISTENCY
+malformed/subdivisionmesh_short_st.rib              * * 1  # RIE_CONSISTENCY
 malformed/subdivisionmesh_short_vertices.rib        * * 1  # RIE_CONSISTENCY
 malformed/torus_short_n.rib                         * * 1  # RIE_CONSISTENCY
 malformed/unbalanced_bracket.rib                    * * 1  # RIE_SYNTAX

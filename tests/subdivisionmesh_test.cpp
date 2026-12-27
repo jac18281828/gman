@@ -21,8 +21,8 @@
 /*
  * gman::subdivisionMesh: the surface of a 4 by 4 cage against the bicubic
  * B-spline patch of its points, a creased cube, each storage class of each
- * value, each tag, the level the camera asks for and each request that gives
- * no mesh.
+ * value, the points and values of a mesh with facevarying values, each tag,
+ * the level the camera asks for and each request that gives no mesh.
  */
 
 #include <algorithm>
@@ -56,7 +56,13 @@ constexpr auto kSharp = 10.0f;
 constexpr auto kQuadTriangles = std::size_t{2};
 constexpr auto kCubeTriangles = std::size_t{48};
 constexpr auto kGridSide = 4;
+constexpr auto kGridFaces = 9;
+constexpr auto kMiddleFace = std::size_t{4};
 constexpr auto kMiddleFaceCorners = std::array{5, 6, 10, 9};
+constexpr auto kQuadPoints = std::size_t{4};
+// The sides of a cube refined once: 26 vertices, of which a crease splits each on an edge of the cage.
+constexpr auto kSmoothCubeSides = std::size_t{26};
+constexpr auto kCreasedCubeSides = std::size_t{54};
 
 using Parameter = std::pair<std::string, std::vector<float>>;
 
@@ -367,7 +373,7 @@ void checkCreasedCube() {
   check(outward, "creased cube: each triangle is wound as its face");
 }
 
-enum class Kind { vertex, varying };
+enum class Kind { vertex, varying, facevarying };
 
 struct GridValue {
   std::string name;
@@ -387,8 +393,15 @@ std::vector<float> gridValues(std::size_t width) {
   return values;
 }
 
+std::string storageName(Kind kind) {
+  if (kind == Kind::facevarying) {
+    return "facevarying ";
+  }
+  return kind == Kind::vertex ? "vertex " : "varying ";
+}
+
 std::string declaration(GridValue const& value) {
-  auto const storage = std::string(value.kind == Kind::vertex ? "vertex " : "varying ");
+  auto const storage = storageName(value.kind);
   if (value.width == 3) {
     return storage + "color " + value.name;
   }
@@ -446,9 +459,9 @@ void checkPointValues() {
   }
 }
 
-std::vector<float> faceColors() {
+std::vector<float> faceColors(int faceCount = 6) {
   auto colors = std::vector<float>();
-  for (auto f = 0; f < 6; ++f) {
+  for (auto f = 0; f < faceCount; ++f) {
     colors.insert(colors.end(), {0.1f * static_cast<float>(f), 0.5f, 1.0f - 0.1f * static_cast<float>(f)});
   }
   return colors;
@@ -491,23 +504,23 @@ void checkConstantColor() {
 }
 
 void checkLeftOutValues() {
+  auto const cases = std::vector<std::pair<std::string, Parameter>>{
+      {"s", {"uniform float s", std::vector<float>(6, 1)}},
+      {"t", {"constant float t", {1}}},
+      {"Os", {"varying float Os", std::vector<float>(8, 1)}},
+      {"Os", {"facevarying float Os", std::vector<float>(24, 1)}},
+  };
+  for (auto const& [name, parameter] : cases) {
+    auto request = creasedCube();
+    request.parameters.push_back(parameter);
+    auto const mesh = meshOf(request);
+    check(mesh && !mesh->parameters().storageClass(name), "left out: " + parameter.first);
+  }
   auto request = creasedCube();
-  request.parameters.push_back({"uniform float s", std::vector<float>(6, 1)});
-  request.parameters.push_back({"constant float t", {1}});
-  request.parameters.push_back({"facevarying float[2] st", std::vector<float>(48, 1)});
-  request.parameters.push_back({"facevarying color Cs", std::vector<float>(72, 1)});
-  request.parameters.push_back({"varying float Os", std::vector<float>(8, 1)});
   request.parameters.push_back({"N", std::vector<float>(24, 1)});
   auto const mesh = meshOf(request);
-  check(mesh.has_value(), "left out: a mesh");
-  if (!mesh) {
-    return;
-  }
-  for (auto const* const name : {"s", "t", "st", "Cs", "Os"}) {
-    check(!mesh->parameters().storageClass(name), std::string("left out: ") + name);
-  }
   auto const plain = meshOf(creasedCube());
-  check(plain && sameMesh(*mesh, *plain), "left out: the surface's own normals stand in place of \"N\"");
+  check(mesh && plain && sameMesh(*mesh, *plain), "left out: the surface's own normals stand in place of \"N\"");
 }
 
 void checkInlinePoints() {
@@ -644,6 +657,239 @@ void checkUniformColorAcrossSizes() {
         "uniform Cs: faces of five and three corners keep their colours");
 }
 
+std::size_t pointCount(GMANPolygonMesh const& mesh) { return mesh.points().size() / 3; }
+
+// An affine map of a place on a cube, another on each face and channel.
+Real cubeValue(std::size_t face, std::size_t channel, GMANVector const& position) {
+  auto const offset = static_cast<Real>(8 * face + channel);
+  return offset + position.getX() + Real{0.5f} * position.getY() + Real{0.25f} * position.getZ();
+}
+
+// The facevarying values of a cube: at each corner of each face, that face's map of the corner's place.
+std::vector<float> cubeCornerValues(std::size_t width) {
+  auto const points = cubePoints();
+  auto const faces = cubeFaces();
+  auto values = std::vector<float>();
+  for (auto f = std::size_t{0}; f < faces.size(); ++f) {
+    for (auto const vertex : faces[f]) {
+      auto const position = vectorAt(points, vertex);
+      for (auto c = std::size_t{0}; c < width; ++c) {
+        values.push_back(cubeValue(f, c, position));
+      }
+    }
+  }
+  return values;
+}
+
+// The same map of each vertex's place, on the first face.
+std::vector<float> cubeVertexValues() {
+  auto const points = cubePoints();
+  auto values = std::vector<float>();
+  for (auto v = 0; v < 8; ++v) {
+    values.push_back(cubeValue(0, 0, vectorAt(points, v)));
+  }
+  return values;
+}
+
+// Whether each point of each triangle holds what the map of its face gives at its place.
+bool holdsCubeValues(GMANPolygonMesh const& mesh, std::string const& name, std::size_t width) {
+  auto const values = mesh.parameters().floats(name);
+  if (values.size() != pointCount(mesh) * width) {
+    return false;
+  }
+  for (auto const& triangle : trianglesOf(mesh)) {
+    auto const face = cubeFaceOf(triangle);
+    if (!face) {
+      return false;
+    }
+    for (auto k = std::size_t{0}; k < triangle.points.size(); ++k) {
+      for (auto c = std::size_t{0}; c < width; ++c) {
+        auto const at = static_cast<std::size_t>(triangle.points[k]) * width + c;
+        if (std::abs(values[at] - cubeValue(*face, c, triangle.positions[k])) > kTolerance) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// The place and the normal of each corner of each triangle.
+std::vector<Real> shapeOf(GMANPolygonMesh const& mesh) {
+  auto const normals = mesh.parameters().floats("N");
+  auto shape = std::vector<Real>();
+  for (auto const& triangle : trianglesOf(mesh)) {
+    for (auto k = std::size_t{0}; k < triangle.points.size(); ++k) {
+      auto const& position = triangle.positions[k];
+      auto const normal = vectorAt(normals, triangle.points[k]);
+      shape.insert(shape.end(), {position.getX(), position.getY(), position.getZ()});
+      shape.insert(shape.end(), {normal.getX(), normal.getY(), normal.getZ()});
+    }
+  }
+  return shape;
+}
+
+void checkSurfaceWithCorners() {
+  auto request = cube();
+  request.parameters.push_back({"facevarying float[2] st", cubeCornerValues(2)});
+  auto const mesh = meshOf(request);
+  auto const plain = meshOf(cube());
+  check(mesh && plain, "corners: a mesh with st and one without");
+  if (!mesh || !plain) {
+    return;
+  }
+  check(shapeOf(*mesh) == shapeOf(*plain), "corners: the surface is the one without st");
+  check(pointCount(*mesh) == kQuadPoints * mesh->faceCount() / kQuadTriangles, "corners: four points to a quad");
+  check(pointCount(*plain) == kSmoothCubeSides, "without facevarying: a point for each side of the smooth cube");
+
+  auto const creased = meshOf(creasedCube());
+  check(creased && pointCount(*creased) == kCreasedCubeSides,
+        "without facevarying: a point for each side of the creased cube");
+
+  auto wrong = cube();
+  wrong.parameters.push_back({"facevarying float Os", std::vector<float>(24, 1)});
+  auto const left = meshOf(wrong);
+  check(left && pointCount(*left) == kSmoothCubeSides, "facevarying left out: a point for each side");
+}
+
+// A value per corner of the grid: its vertex's on the middle face and far from any of those on its neighbours.
+std::vector<float> gridCornerValues() {
+  auto const faces = gridFaces();
+  auto const vertexValues = gridValues(1);
+  auto values = std::vector<float>();
+  for (auto f = std::size_t{0}; f < faces.size(); ++f) {
+    for (auto k = std::size_t{0}; k < faces[f].size(); ++k) {
+      auto const far = 100.0f + static_cast<float>(4 * f + k);
+      values.push_back(f == kMiddleFace ? vertexValues[faces[f][k]] : far);
+    }
+  }
+  return values;
+}
+
+void checkGridCorners() {
+  auto request = grid();
+  request.parameters.push_back({"facevarying float s", gridCornerValues()});
+  auto const mesh = meshOf(request);
+  check(mesh.has_value(), "grid corners: a mesh");
+  if (!mesh) {
+    return;
+  }
+  auto const values = mesh->parameters().floats("s");
+  auto const middle = gridValues(1);
+  auto right = values.size() == pointCount(*mesh);
+  for (auto const& triangle : trianglesOf(*mesh)) {
+    for (auto k = std::size_t{0}; right && k < triangle.points.size(); ++k) {
+      auto const [u, v] = parametersAt(triangle.positions[k]);
+      right = std::abs(values[triangle.points[k]] - bilinear(middle, 1, 0, u, v)) <= kTolerance;
+    }
+  }
+  check(right, "grid corners: the middle face's own blend and nothing of its neighbours'");
+}
+
+// Each face of the pyramid holds its number at all its corners.
+void checkCornersAcrossSizes() {
+  auto request = pyramid();
+  auto numbers = std::vector<float>();
+  for (auto f = std::size_t{0}; f < request.faceSizes.size(); ++f) {
+    numbers.insert(numbers.end(), request.faceSizes[f], static_cast<float>(f + 1));
+  }
+  request.parameters.push_back({"facevarying float s", numbers});
+  auto const mesh = meshOf(request);
+  check(mesh.has_value(), "pyramid corners: a mesh");
+  if (!mesh) {
+    return;
+  }
+  auto const values = mesh->parameters().floats("s");
+  auto const triangles = trianglesOf(*mesh);
+  auto right = values.size() == pointCount(*mesh);
+  auto t = std::size_t{0};
+  for (auto f = std::size_t{0}; f < request.faceSizes.size(); ++f) {
+    for (auto i = std::size_t{0}; right && i < request.faceSizes[f] * kQuadTriangles; ++i, ++t) {
+      right = std::ranges::all_of(triangles[t].points, [&](int point) { return values[point] == f + 1; });
+    }
+  }
+  check(right, "pyramid corners: every triangle of a face holds its number");
+}
+
+void declare(GMANDictionary& scene, GridValue const& value) {
+  auto const color = value.width == 3;
+  auto const type = color ? GMANTokenEntry::COLOR : GMANTokenEntry::FLOAT;
+  auto const quantity = color ? 1 : static_cast<int>(value.width);
+  scene.addToken(value.name, GMANTokenEntry::FACEVARYING, type, quantity);
+}
+
+void checkEachCornerName() {
+  auto const names = std::vector<GridValue>{{"st", 2, Kind::facevarying},
+                                            {"s", 1, Kind::facevarying},
+                                            {"t", 1, Kind::facevarying},
+                                            {"Cs", 3, Kind::facevarying},
+                                            {"Os", 3, Kind::facevarying}};
+  for (auto const& value : names) {
+    auto const numbers = cubeCornerValues(value.width);
+    auto request = creasedCube();
+    request.parameters.push_back({declaration(value), numbers});
+    auto const mesh = meshOf(request);
+    check(mesh && holdsCubeValues(*mesh, value.name, value.width), "corners: " + declaration(value));
+
+    auto bare = creasedCube();
+    bare.parameters.push_back({value.name, numbers});
+    auto scene = GMANDictionary();
+    declare(scene, value);
+    auto const declared = meshOf(bare, kFar, scene);
+    check(declared && holdsCubeValues(*declared, value.name, value.width), "corners: a declared " + value.name);
+  }
+}
+
+// On the grid a value that is not affine tells the classes apart. On the creased cube, whose sides outnumber its
+// vertices, an affine one tells a vertex's row from a side's.
+void checkClassesBesideCorners() {
+  auto onGrid = grid();
+  onGrid.parameters.push_back({"vertex float s", gridValues(1)});
+  onGrid.parameters.push_back({"varying float t", gridValues(1)});
+  onGrid.parameters.push_back({"uniform color Cs", faceColors(kGridFaces)});
+  onGrid.parameters.push_back({"facevarying float[2] st", std::vector<float>(2 * kGridFaces * kQuadPoints, 1)});
+  auto const mesh = meshOf(onGrid);
+  check(mesh && follows(*mesh, {"s", 1, Kind::vertex}), "beside corners: a vertex value follows its class");
+  check(mesh && follows(*mesh, {"t", 1, Kind::varying}), "beside corners: a varying value follows its class");
+  auto const colors = faceColors(kGridFaces);
+  auto const middle = std::vector<Real>(colors.begin() + 3 * kMiddleFace, colors.begin() + 3 * kMiddleFace + 3);
+  auto uniform = mesh && mesh->parameters().floats("Cs").size() == 3 * mesh->faceCount();
+  for (auto i = std::size_t{0}; uniform && i < mesh->faceCount(); ++i) {
+    uniform = std::ranges::equal(mesh->parameters().floats("Cs").subspan(3 * i, 3), middle);
+  }
+  check(uniform, "beside corners: a uniform colour follows its class");
+
+  auto onCube = creasedCube();
+  onCube.parameters.push_back({"vertex float s", cubeVertexValues()});
+  onCube.parameters.push_back({"varying float t", cubeVertexValues()});
+  onCube.parameters.push_back({"facevarying float[2] st", cubeCornerValues(2)});
+  auto const creased = meshOf(onCube);
+  check(creased.has_value(), "beside corners: a creased mesh");
+  if (!creased) {
+    return;
+  }
+  for (auto const* const name : {"s", "t"}) {
+    auto const values = creased->parameters().floats(name);
+    auto right = values.size() == pointCount(*creased);
+    for (auto const& triangle : trianglesOf(*creased)) {
+      for (auto k = std::size_t{0}; right && k < triangle.points.size(); ++k) {
+        right = std::abs(values[triangle.points[k]] - cubeValue(0, 0, triangle.positions[k])) <= kTolerance;
+      }
+    }
+    check(right, std::string("beside corners: ") + name + " follows the vertex of each point");
+  }
+}
+
+void checkHoleCorners() {
+  auto request = creasedCube();
+  addTag(request, "hole", {0}, {});
+  request.parameters.push_back({"facevarying float[2] st", cubeCornerValues(2)});
+  auto const mesh = meshOf(request);
+  check(mesh && trianglesOnCubeFace(*mesh, 0) == 0 && trianglesOnCubeFace(*mesh, 1) == 8,
+        "hole corners: face 0 alone is out");
+  check(mesh && holdsCubeValues(*mesh, "st", 2), "hole corners: the other faces keep their values");
+}
+
 void checkReflexCorner() {
   auto request = cage({{0, 1, 2, 3, 4, 5}}, {0, 0, 0, 3, 0, 0, 3, 2.5f, 0, 2.5f, 2.5f, 0, 2.5f, 3, 0, 0, 3, 0});
   addTag(request, "crease", {0, 1, 2, 3, 4, 5, 0}, {kSharp});
@@ -704,7 +950,13 @@ int main() {
   checkLeftOutValues();
   checkInlinePoints();
   checkRedeclaredName();
+  checkSurfaceWithCorners();
+  checkGridCorners();
+  checkCornersAcrossSizes();
+  checkEachCornerName();
+  checkClassesBesideCorners();
   checkHole();
+  checkHoleCorners();
   checkDroppedTags();
   checkCorners();
   checkInterpolateBoundary();

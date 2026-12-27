@@ -546,6 +546,22 @@ One mesh for each warning a `SubdivisionMesh` prints and a lit area light beside
 one that `Illuminate` turned off (`tests/subdivisionrender_test.cpp`). Not
 third-party.
 
+## subdivisionmesh_seam.rib, _lit, _plain, _faces, _cut, _corner, _point, _whole, _parts
+
+Meshes with `"facevarying float[2] st"`, each textured one painting its own
+texture in a first frame (`tests/subdivisionrender_test.cpp`):
+
+- `seam`: a cube with a panel of the texture on each face, the panels apart on
+  pure green that no panel holds;
+- `lit` and `plain`: `seam` under plastic, and the same without `st`;
+- `faces` and `cut`: a cube with the whole texture on each face, and the same as
+  `PointsPolygons`, each quad split as the mesh splits it;
+- `corner` and `point`: the same values per face corner and per point;
+- `whole` and `parts`: a ring cut along two loops of its texture, and the ring as
+  two meshes, each with the other's neighbouring faces as holes.
+
+Not third-party.
+
 ## subdivisionmesh_rispec.rib
 
 The RISpec's `interpolateboundary` form, whose `nargs` of `[0 0]` asks for none
@@ -555,7 +571,8 @@ of the `[0]` arrays that follow. Not third-party.
 
 A `vertices` array that does not match the sum of `nvertices`, `nargs`,
 `intargs` or `floatargs` short of what they should hold and a `"P"` short of the
-largest index (`tests/subdivisionrender_test.cpp`). Not third-party.
+largest index and a `facevarying` list short of a hole's face
+(`tests/subdivisionrender_test.cpp`). Not third-party.
 
 ## malformed/
 

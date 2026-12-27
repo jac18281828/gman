@@ -3663,9 +3663,9 @@ set_tests_properties(subdivisionscreen PROPERTIES
   LABELS unit)
 
 # gman::subdivisionMesh: the surface of a 4 by 4 cage against the bicubic
-# B-spline patch of its points, a creased cube, each value's storage class, each
-# tag, the level the camera asks for and each request that gives no mesh. See
-# tests/subdivisionmesh_test.cpp.
+# B-spline patch of its points, a creased cube, each value's storage class, the
+# points of a mesh with facevarying values, each tag, the level the camera asks
+# for and each request that gives no mesh. See tests/subdivisionmesh_test.cpp.
 add_executable(gman_subdivisionmesh subdivisionmesh_test.cpp)
 target_link_libraries(gman_subdivisionmesh PRIVATE gman gman_internal_headers)
 
@@ -3674,12 +3674,12 @@ set_tests_properties(subdivisionmesh PROPERTIES
   LABELS unit)
 
 # SubdivisionMesh from a RIB: every renderer draws a cage as the patch of its
-# points and a creased cube as the plain one, prints each warning and stop and
-# draws samples/mug.rib without a message. See
-# tests/subdivisionrender_test.cpp.
+# points, a creased cube as the plain one and a texture cut and wrapped by
+# facevarying st without a seam, prints each warning and stop and draws
+# samples/mug.rib without a message. See tests/subdivisionrender_test.cpp.
 add_executable(gman_subdivisionrender subdivisionrender_test.cpp)
 target_link_libraries(gman_subdivisionrender PRIVATE gman TIFF::TIFF)
-add_dependencies(gman_subdivisionrender gman_zbuffer gman_matte gman_plastic)
+add_dependencies(gman_subdivisionrender gman_zbuffer gman_matte gman_paintedplastic gman_plastic)
 
 set(GMAN_SUBDIVISIONRENDER_ZBUFFER_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/subdivisionrender-zbuffer-run")
 file(MAKE_DIRECTORY "${GMAN_SUBDIVISIONRENDER_ZBUFFER_WORKDIR}")
