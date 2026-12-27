@@ -61,8 +61,9 @@ public:
   /// zeros, NaN when an entry is NaN, and never finite when an entry is infinite.
   [[nodiscard]] T determinant() const;
 
-  /// The inverse, or empty when an entry is non-finite, a pivot is exactly 0 or an entry of the
-  /// computed inverse is non-finite. Never throws and never holds a non-finite entry.
+  /// The inverse, computed in WideReal and rounded once to T. Empty when an entry is non-finite,
+  /// a WideReal pivot is exactly 0 or an entry of the inverse is non-finite in T. Never throws and
+  /// never holds a non-finite entry.
   [[nodiscard]] std::optional<Matrix> inverted() const;
 
   [[nodiscard]] Matrix transposed() const;

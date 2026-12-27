@@ -840,6 +840,12 @@ The edge of a `matte` wall and ceiling, turned off every axis and framed from
 area lamp above the ceiling. Every pixel must be black under the path tracer
 (`tests/walledgerender_test.cpp`). Not third-party.
 
+## lamp_see_through.rib, lamp_opaque.rib
+
+A `matte` floor under a disk area lamp of radius 8,242, placed 3,000 above it and seen through a rotated camera. The
+two differ in the lamp's `Opacity` alone, and the path tracer's means of the two agree within 2% in each channel
+(`tests/lampopacity_test.cpp`). Not third-party.
+
 ## normalmap_card.rib
 
 A `paintedplastic` card facing the camera under one distant light tilted along

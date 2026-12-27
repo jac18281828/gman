@@ -37,11 +37,16 @@ template <typename T, std::size_t N> Matrix<T, N>::Matrix() {
 template <typename T, std::size_t N> T Matrix<T, N>::determinant() const { return lu::determinant(mtrx); }
 
 template <typename T, std::size_t N> std::optional<Matrix<T, N>> Matrix<T, N>::inverted() const {
-  Matrix inverse;
-  if (!lu::invert(mtrx, inverse.mtrx)) {
+  const auto wide = Matrix<WideReal, N>(*this);
+  WideReal inverse[N][N];
+  if (!lu::invert(wide.get(), inverse)) {
     return std::nullopt;
   }
-  return inverse;
+  const auto rounded = Matrix(inverse);
+  if (!lu::allFinite(rounded.mtrx)) {
+    return std::nullopt;
+  }
+  return rounded;
 }
 
 template <typename T, std::size_t N> Matrix<T, N> Matrix<T, N>::transposed() const {

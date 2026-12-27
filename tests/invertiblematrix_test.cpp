@@ -30,11 +30,14 @@
  * tangents t1 and t2 and n = t1 x t2, det(M) * transformNormal(M, n) equals
  * (t1 M) x (t2 M), the identity (aM) x (bM) = det(M) (a x b) M^-T in the
  * row-vector convention. The identity fixes direction, sign and magnitude,
- * and fails if the transpose is dropped under a shear or a rotation.
+ * and fails if the transpose is dropped under a shear or a rotation. The
+ * inverse of a disk placed far off and seen through a rotated camera keeps the
+ * disk's normal perpendicular to its plane to 1e-6 radian.
  */
 
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <optional>
 #include <string>
@@ -240,6 +243,25 @@ void checkNormalRules() {
       checkNormalRule(matrixCase, pair);
 }
 
+// The placement of the lamp in tests/rib/lamp_see_through.rib under that scene's camera.
+void checkLargePlacementKeepsItsPlane() {
+  const RtFloat camera[4][4] = {
+      {-0.144f, 0, 0.99f, 0}, {0, 1, 0, 0}, {-0.99f, 0, -0.144f, 0}, {10.544f, -6, 135.933f, 1}};
+  const RtFloat lamp[4][4] = {{0, 0, -1, 0}, {1, 0, 0, 0}, {0, -1, 0, 0}, {-40, 3000, 20, 1}};
+  const auto placement = gman::InvertibleMatrix::of(GMANMatrix4(lamp) * GMANMatrix4(camera));
+  if (!placement) {
+    check(false, "large placement: the lamp's placement inverts");
+    return;
+  }
+
+  const auto tangentX = gman::transformDirection(*placement, GMANVector(1.0f, 0.0f, 0.0f));
+  const auto tangentY = gman::transformDirection(*placement, GMANVector(0.0f, 1.0f, 0.0f));
+  const auto face = gman::normalized(tangentX.cross(tangentY)).value();
+  const auto normal = gman::normalized(gman::transformNormal(*placement, GMANVector(0.0f, 0.0f, 1.0f))).value();
+  const auto sine = gman::magnitude(normal.cross(face));
+  check(sine <= 1e-6f, std::format("large placement: the normal is off the disk's plane by sine {}", sine));
+}
+
 } // namespace
 
 int main() {
@@ -251,6 +273,7 @@ int main() {
   checkDefault();
   checkPointAndDirection();
   checkNormalRules();
+  checkLargePlacementKeepsItsPlane();
   return checkSummary(
       "gman::InvertibleMatrix pairs a placement with its inverse and transforms normals by the inverse transpose");
 }

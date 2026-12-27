@@ -4634,6 +4634,25 @@ if(GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
+# Under the path tracer a large see-through lamp lights a floor as the same
+# lamp made opaque does. See tests/lampopacity_test.cpp.
+if(GMAN_BUILD_PATHTRACER)
+  add_executable(gman_lampopacity lampopacity_test.cpp)
+  target_link_libraries(gman_lampopacity PRIVATE gman TIFF::TIFF)
+  add_dependencies(gman_lampopacity gman_matte gman_pathtracer)
+
+  set(GMAN_LAMPOPACITY_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/lampopacity-run")
+  file(MAKE_DIRECTORY "${GMAN_LAMPOPACITY_WORKDIR}")
+
+  add_test(NAME lampopacity
+    COMMAND gman_lampopacity $<TARGET_FILE:gman_cli>
+                             "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+    WORKING_DIRECTORY "${GMAN_LAMPOPACITY_WORKDIR}")
+  set_tests_properties(lampopacity PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # A Surface naming a module that will not load -- missing entirely, opening
 # but exporting no shader, exporting a shader that is not a surface, or
 # missing GMANDestroyShader -- reports RIE_NOSHADER at RIE_ERROR, which

@@ -1,0 +1,22 @@
+Display "lamp_opaque.tif" "file" "rgb"
+Format 60 40 1
+PixelSamples 1 1
+Projection "perspective" "fov" [50]
+Clipping 1 20000
+Transform [-0.144 0 0.99 0 0 1 0 0 -0.99 0 -0.144 0 10.544 -6 135.933 1]
+Option "pathtracer" "integer samples" [32]
+WorldBegin
+Sides 2
+AttributeBegin # sky dome: area-light disks
+Color [0 0 0]
+Surface "matte" "Kd" [0]
+AttributeBegin
+Opacity [1 1 1]
+AreaLightSource "arealight" 900 "intensity" [0.35] "lightcolor" [0.5 0.66 0.93]
+ConcatTransform [0 0 -1 0 1 0 0 0 0 -1 0 0 -40 3000 20 1]
+Disk 0 8242.43 360
+AttributeEnd
+AttributeEnd
+Surface "matte" "Kd" [0.8]
+Polygon "P" [-500 0 -500 500 0 -500 500 0 500 -500 0 500]
+WorldEnd
