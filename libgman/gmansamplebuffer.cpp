@@ -57,7 +57,11 @@ constexpr std::size_t kMaxSamples = std::size_t(1) << 28;
 
 constexpr gman::Real kIndexLimit = 0x1p30f;
 
+// The sample index at position. A NaN position, which a NaN filter width gives, lies before every sample.
 int indexBound(gman::Real position) {
+  if (std::isnan(position)) {
+    return static_cast<int>(-kIndexLimit);
+  }
   return static_cast<int>(std::clamp<gman::Real>(position, -kIndexLimit, kIndexLimit));
 }
 
