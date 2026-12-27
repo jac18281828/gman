@@ -96,6 +96,11 @@ bool anyStarts(std::vector<std::string> const& lines, std::string const& head) {
   return std::ranges::any_of(lines, [&head](std::string const& line) { return line.starts_with(head); });
 }
 
+bool isLoggedImageLine(std::string const& line) {
+  const auto prefix = std::string{"GMAN INFO: "};
+  return line.starts_with(prefix) && imageSeconds(line.substr(prefix.size()), "warns.tif", "gmanzbuffer").has_value();
+}
+
 // The lines a fresh gman -l run of rib leaves in its log.
 std::vector<std::string> logOf(std::string const& gman, std::vector<std::string> const& flags, std::string const& name,
                                std::string const& scratch) {
@@ -117,12 +122,15 @@ void checkLogLevels(std::string const& gman, std::string const& scratch) {
   check(logOf(gman, {"-q"}, "warns", scratch).empty(), "-q leaves a warning out of the log");
   check(logOf(gman, {}, "warns", scratch) == std::vector<std::string>{kFovWarning},
         "the default level logs the warning alone");
-  check(logOf(gman, {"-v"}, "warns", scratch) == std::vector<std::string>{kFovWarning}, "-v logs the warning");
+  const auto named = logOf(gman, {"-v"}, "warns", scratch);
+  check(named.size() == 2 && named.front() == kFovWarning && isLoggedImageLine(named.back()),
+        "-v logs the warning and the image line, each behind its prefix");
 
   const auto verbose = logOf(gman, {"-vv"}, "warns", scratch);
   check(!verbose.empty() && verbose.front() == "GMAN VERBOSE: Setting log: warns.log" && holds(verbose, kFovWarning) &&
             holds(verbose, "GMAN VERBOSE: Rendering with gmanzbuffer"),
         "-vv logs the log's name, the warning and the renderer, each behind its prefix");
+  check(std::ranges::any_of(verbose, isLoggedImageLine), "-vv logs the image line");
   check(!anyStarts(verbose, "GMAN DEBUG: "), "-vv logs no debug line");
   check(std::ranges::none_of(verbose,
                              [](std::string const& line) { return line.find("see COPYING") != std::string::npos; }),

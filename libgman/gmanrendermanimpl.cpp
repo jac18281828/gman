@@ -32,6 +32,7 @@
  */
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdint>
@@ -385,10 +386,12 @@ RtToken GMANRenderManImpl::RiDeclare(const char* name, const char* declaration) 
 RtVoid GMANRenderManImpl::RiBegin(RtToken name) {
   noRendererReported = false;
   releaseRenderer();
+  imageStart = std::chrono::steady_clock::now();
 
   if (name == NULL) {
     name = "gmanzbuffer";
   }
+  rendererName = name;
 
   //
   // Load the renderer from a shared object by name
@@ -524,6 +527,14 @@ void GMANRenderManImpl::renderAndSave(GMANWorld const& world, GMANOutput::Displa
   } else {
     output->save(dMode, exposure.gain, exposure.gamma, gman::quantizeRequest(*output, getOptions(), bitDepth));
   }
+  reportImage();
+}
+
+void GMANRenderManImpl::reportImage() {
+  auto const finished = std::chrono::steady_clock::now();
+  auto const elapsed = std::chrono::duration<gman::Real>(finished - imageStart);
+  info("wrote {} ({}, {:.1f} s)", getOptions().getDisplay().name, rendererName, elapsed.count());
+  imageStart = finished;
 }
 
 RtVoid GMANRenderManImpl::RiWorldEnd(RtVoid) {

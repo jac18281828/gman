@@ -25,7 +25,8 @@
  * the binary is built on. A radiosity request under a renderer that cannot
  * host it exits before any RIB is parsed. Each level prints its lines on its
  * stream, stdout holding the image lines alone, and an error prints and fails
- * the run at every level.
+ * the run at every level. Each image written gives one line that names it, the
+ * renderer and the seconds it took; an image that fails gives none.
  */
 
 #include <algorithm>
@@ -57,8 +58,6 @@ GMANRunResult run(std::string const& gmanPath, Arguments const& arguments, Captu
   options.capture = capture;
   return runGman(gmanPath, arguments, options);
 }
-
-std::string firstLine(std::string const& text) { return text.substr(0, text.find('\n')); }
 
 gman::CommandLineExit expectedExit(std::string const& gmanPath, Arguments const& arguments) {
   auto argv = Arguments{gmanPath};
@@ -137,6 +136,7 @@ void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
 }
 
 const std::string kWarningRib = "levels.rib";
+const std::string kWarningImage = "levels.tif";
 constexpr char const* kWarningScene = R"(Display "levels.tif" "file" "rgba"
 Format 8 6 1
 Projection "perspective"
@@ -177,11 +177,11 @@ void checkQuietLevels(std::string const& gmanPath) {
 
 void checkVerboseLevels(std::string const& gmanPath) {
   const auto once = runApart(gmanPath, {"-v", kWarningRib});
-  check(once.out.empty(), "-v prints nothing on stdout but image lines");
+  check(isImageLineAlone(once.out, kWarningImage, "gmanzbuffer"), "-v prints the image line alone on stdout");
   check(once.err == Lines{kFovWarning}, "-v prints the warning alone on stderr");
 
   const auto twice = runApart(gmanPath, {"-vv", kWarningRib});
-  check(twice.out.empty(), "-vv prints nothing on stdout but image lines");
+  check(isImageLineAlone(twice.out, kWarningImage, "gmanzbuffer"), "-vv prints the image line alone on stdout");
   check(twice.err.size() > 2 && twice.err[0].starts_with("gman ") && twice.err[0].ends_with("see COPYING") &&
             twice.err[1] == "Parsing " + kWarningRib,
         "-vv opens stderr with the banner and the Parsing line");
@@ -192,7 +192,7 @@ void checkVerboseLevels(std::string const& gmanPath) {
   const auto debugging = runApart(gmanPath, {"-d", kWarningRib});
   check(linesHolding(debugging.err, "Keyword token:") > 0, "-d prints debug lines on stderr");
   check(linesHolding(debugging.err, "Parsing " + kWarningRib) == 1, "-d prints what -vv prints");
-  check(debugging.out.empty(), "-d prints nothing on stdout but image lines");
+  check(isImageLineAlone(debugging.out, kWarningImage, "gmanzbuffer"), "-d prints the image line alone on stdout");
 }
 
 void checkErrorAtEveryLevel(std::string const& gmanPath) {
@@ -215,11 +215,120 @@ void checkLevels(std::string const& gmanPath) {
   checkErrorAtEveryLevel(gmanPath);
 }
 
+const std::string kUnwritableRib = "unwritable.rib";
+constexpr char const* kUnwritableScene = R"(Display "no-such-directory/unwritten.tif" "file" "rgba"
+Format 8 6 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+constexpr char const* kSceneAfterDisplay = R"(Format 8 6 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+constexpr char const* kTimedScene = R"(Projection "perspective" "fov" [40]
+Translate 0 0 5
+Option "pathtracer" "integer samples" [2560]
+Display "slow.tif" "file" "rgba"
+Format 48 36 1
+FrameBegin 1
+WorldBegin
+LightSource "distantlight" 1 "intensity" [2.0] "from" [1 2 -3] "to" [0 0 0]
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+FrameEnd
+Option "pathtracer" "integer samples" [1]
+Display "quick.tif" "file" "rgba"
+Format 4 3 1
+FrameBegin 2
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+FrameEnd
+)";
+
+void checkFailedWrite(std::string const& gmanPath) {
+  std::ofstream(kUnwritableRib) << kUnwritableScene;
+  const auto failed = runApart(gmanPath, {"-v", kUnwritableRib});
+  check(failed.exitStatus > 0, "a Display in a missing directory exits nonzero");
+  check(failed.out.empty(), "a write that fails prints no image line");
+  check(linesHolding(failed.err, "Unable to open output file") == 1,
+        "a write that fails names the file it cannot open");
+}
+
+void checkSeveralFiles(std::string const& gmanPath) {
+  std::ofstream("first.rib") << "Display \"first.tif\" \"file\" \"rgba\"\n" << kSceneAfterDisplay;
+  std::ofstream("last.rib") << "Display \"last.tif\" \"file\" \"rgba\"\n" << kSceneAfterDisplay;
+  const auto several = runApart(gmanPath, {"-v", "first.rib", kMissingShaderRib, "last.rib"});
+  check(several.exitStatus > 0, "a run with one faulty file exits nonzero");
+  check(several.out.size() == 2 && imageSeconds(several.out[0], "first.tif", "gmanzbuffer") &&
+            imageSeconds(several.out[1], "last.tif", "gmanzbuffer"),
+        "each file that renders gives its image line, in order");
+  check(linesHolding(several.err, "ERROR: ") == 1, "the faulty file gives one error");
+}
+
+void checkImagesTimedApart(std::string const& gmanPath, std::string const& renderer) {
+  std::ofstream("timed.rib") << kTimedScene;
+  const auto timed = runApart(gmanPath, {"-v", "-r", renderer, "timed.rib"});
+  check(timed.exitStatus == 0 && timed.out.size() == 2, "two images in one file give two lines");
+  if (timed.out.size() != 2) {
+    return;
+  }
+  const auto slow = imageSeconds(timed.out[0], "slow.tif", renderer);
+  const auto quick = imageSeconds(timed.out[1], "quick.tif", renderer);
+  check(slow && quick, "the two lines name the images in order");
+  check(slow && quick && *quick < *slow, "the second image's time leaves out the first's");
+}
+
+struct DisplayCase {
+  std::string rib;
+  std::string displays;
+  std::string written;
+  std::string unwritten;
+};
+
+void checkDisplayLines(std::string const& gmanPath) {
+  const auto cases = std::vector<DisplayCase>{
+      {"added.rib", "Display \"kept.tif\" \"file\" \"rgba\"\nDisplay \"+added.tif\" \"file\" \"rgba\"\n", "kept.tif",
+       "added.tif"},
+      {"replaced.rib", "Display \"replaced.tif\" \"file\" \"rgba\"\nDisplay \"replacing.tif\" \"file\" \"rgba\"\n",
+       "replacing.tif", "replaced.tif"},
+      {"lone.rib", "Display \"+lone.tif\" \"file\" \"rgba\"\n", "lone.tif", "+lone.tif"},
+  };
+  for (auto const& display : cases) {
+    std::filesystem::remove(display.written);
+    std::filesystem::remove(display.unwritten);
+    std::ofstream(display.rib) << display.displays << kSceneAfterDisplay;
+    const auto shown = runApart(gmanPath, {"-v", display.rib});
+    check(shown.exitStatus == 0 && isImageLineAlone(shown.out, display.written, "gmanzbuffer"),
+          display.rib + ": one line, naming " + display.written);
+    check(std::filesystem::exists(display.written) && !std::filesystem::exists(display.unwritten),
+          display.rib + ": " + display.written + " exists, " + display.unwritten + " does not");
+  }
+}
+
+void checkImageLines(std::string const& gmanPath) {
+  checkFailedWrite(gmanPath);
+  checkSeveralFiles(gmanPath);
+  checkDisplayLines(gmanPath);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
   if (argc < 3) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <sphere.rib>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <gman-binary> <sphere.rib> [path tracer]\n", argv[0]);
     return 2;
   }
   const auto gmanPath = std::string(argv[1]);
@@ -252,14 +361,18 @@ int main(int argc, char* argv[]) {
   check(logged.exitStatus == 0, "-l renders and exits 0");
   check(std::filesystem::exists("sphere.log"), "-l writes sphere.log");
 
-  const auto verbose = run(gmanPath, {rib, "-vv"}, Capture::stderrOnly);
-  check(verbose.exitStatus == 0, "a flag after the file renders and exits 0");
-  check(firstLine(verbose.output).ends_with("see COPYING"),
-        "a flag after the file applies: -vv prints the banner first");
+  const auto named = run(gmanPath, {rib, "-v"}, Capture::stdoutOnly);
+  check(named.exitStatus == 0, "a flag after the file renders and exits 0");
+  check(isImageLineAlone(linesOf(named.output), "sphere.tif", "gmanzbuffer"),
+        "a flag after the file applies: -v prints the image line");
 
   checkQuietRunPrintsErrors(gmanPath, rib);
   checkRadiosityNeedsTheRayTracer(gmanPath);
   checkLevels(gmanPath);
+  checkImageLines(gmanPath);
+  if (argc > 3) {
+    checkImagesTimedApart(gmanPath, argv[3]);
+  }
 
   return checkSummary("gman's command-line streams, exit status and files are as the module describes");
 }

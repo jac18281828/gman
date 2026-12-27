@@ -223,6 +223,15 @@ void checkStreams(std::string const& gman, std::string const& ribDir, std::strin
   }
 }
 
+void checkImageLineApart(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
+  const auto workdir = renderer + "-image";
+  makeDirectory(workdir);
+  const auto streams = runApart(gman, {"-v", "--progress", "-r", renderer, ribDir + "/progress_off.rib"}, workdir);
+  check(streams.exitStatus == 0, renderer + ": renders with -v --progress");
+  check(isImageLineAlone(streams.out, "progress.tif", renderer),
+        renderer + ": under -v --progress stdout holds the image line alone");
+}
+
 void checkRadiosityProgress(std::string const& gman, std::string const& ribDir) {
   const auto workdir = std::string{"radiosity-streams"};
   makeDirectory(workdir);
@@ -260,6 +269,7 @@ int main(int argc, char* argv[]) {
       checkRenderer(gman, ribDir, renderer);
     }
     checkStreams(gman, ribDir, renderer);
+    checkImageLineApart(gman, ribDir, renderer);
     checkFlag(gman, ribDir, renderer);
     checkOverride(gman, ribDir, renderer);
     if (renderer == kZBuffer) {

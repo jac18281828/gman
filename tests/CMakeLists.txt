@@ -1689,6 +1689,11 @@ set_tests_properties(commandline PROPERTIES
 
 add_executable(gman_commandlinerun commandlinerun_test.cpp)
 target_link_libraries(gman_commandlinerun PRIVATE gman_commandline_module)
+set(GMAN_COMMANDLINERUN_RENDERERS)
+if(GMAN_BUILD_PATHTRACER)
+  add_dependencies(gman_commandlinerun gman_pathtracer)
+  set(GMAN_COMMANDLINERUN_RENDERERS gmanpathtracer)
+endif()
 
 set(GMAN_COMMANDLINERUN_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/commandlinerun-run")
 file(MAKE_DIRECTORY "${GMAN_COMMANDLINERUN_WORKDIR}")
@@ -1696,6 +1701,7 @@ file(MAKE_DIRECTORY "${GMAN_COMMANDLINERUN_WORKDIR}")
 add_test(NAME commandlinerun
   COMMAND gman_commandlinerun $<TARGET_FILE:gman_cli>
                               "${CMAKE_CURRENT_SOURCE_DIR}/rib/sphere.rib"
+                              ${GMAN_COMMANDLINERUN_RENDERERS}
   WORKING_DIRECTORY "${GMAN_COMMANDLINERUN_WORKDIR}")
 set_tests_properties(commandlinerun PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
@@ -3166,9 +3172,10 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
     LABELS integration)
 endif()
 
-# A render without a warning prints nothing by default. Under -vv it logs the primitive count
-# of the world, the settings held by core, the renderer, for the ray tracer whether radiosity
-# is on, and the sampling options that only the renderer uses. See tests/renderlog_test.cpp.
+# A render without a warning prints nothing by default and under -v one line naming the image
+# and the renderer. Under -vv it logs the primitive count of the world, the settings held by
+# core, the renderer, for the ray tracer whether radiosity is on, and the sampling options that
+# only the renderer uses. See tests/renderlog_test.cpp.
 add_executable(gman_renderlog renderlog_test.cpp)
 add_dependencies(gman_renderlog gman_zbuffer gman_matte)
 set(GMAN_RENDERLOG_RENDERERS gmanzbuffer)
@@ -3179,6 +3186,11 @@ endif()
 if(GMAN_BUILD_PATHTRACER)
   add_dependencies(gman_renderlog gman_pathtracer)
   list(APPEND GMAN_RENDERLOG_RENDERERS gmanpathtracer)
+endif()
+
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_RADIOSITY)
+  add_dependencies(gman_renderlog gman_radiosity)
+  list(APPEND GMAN_RENDERLOG_RENDERERS radiosity)
 endif()
 
 set(GMAN_RENDERLOG_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/renderlog-run")

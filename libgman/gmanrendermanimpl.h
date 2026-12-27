@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -57,6 +58,12 @@ private:
   // the renderer that computes the lighting model and
   // simulates the environment
   std::unique_ptr<GMANRenderer> renderer;
+
+  // the name RiBegin was given, which the line naming each image reports
+  std::string rendererName{};
+
+  // when the time of the next image starts: at RiBegin, then at each image written
+  std::chrono::steady_clock::time_point imageStart{};
 
   // the primitive factory that makes the primitives of the environment; borrowed
   // from renderer, valid exactly while renderer holds a value
@@ -106,8 +113,11 @@ private:
   // systems that were named before it, as every way out of RiWorldEnd does
   void abandonWorld();
 
-  // renders world into the frame's output and saves it in the display mode
+  // renders world into the frame's output, saves it in the display mode and reports the image
   void renderAndSave(GMANWorld const& world, GMANOutput::DisplayMode dMode);
+
+  // names the image just saved, with the renderer and the seconds it took
+  void reportImage();
 
 public:
   GMANRenderManImpl();  // default constructor

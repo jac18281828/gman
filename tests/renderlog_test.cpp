@@ -19,10 +19,11 @@
  */
 
 /*
- * The log lines of a render before it runs. By default and under -v a render without a warning
- * logs none. Under -vv the primitive count of the frozen world, the settings held by core, the
- * renderer, for the ray tracer whether the radiosity pass is on, and the sampling options that
- * only the renderer uses follow, each with the value that the render uses, all on stderr.
+ * What a render without a warning prints. By default it prints nothing. Under -v one line on
+ * stdout names the image and the renderer, and stderr stays empty. Under -vv the primitive count
+ * of the frozen world, the settings held by core, the renderer, for the ray tracer whether the
+ * radiosity pass is on, and the sampling options that only the renderer uses follow, each with the
+ * value that the render uses, all on stderr.
  */
 
 #include <array>
@@ -39,6 +40,9 @@
 namespace {
 
 const std::string kRib = "renderlog.rib";
+const std::string kImage = "renderlog.tif";
+const std::string kRadiosity = "radiosity";
+const std::string kRayTracer = "gmanraytracer";
 
 constexpr char const* kScene = R"(Display "renderlog.tif" "file" "rgba"
 Format 32 24 1
@@ -127,7 +131,8 @@ void checkRenderer(std::string const& gman, Sampling const& sampling) {
   check(byDefault.out.empty() && byDefault.err.empty(), name + ": by default the render prints nothing");
 
   const auto named = render(gman, name, {"-v"});
-  check(named.out.empty() && named.err.empty(), name + ": -v logs no setting and no renderer line");
+  check(isImageLineAlone(named.out, kImage, name), name + ": -v prints one line on stdout, naming the renderer");
+  check(named.err.empty(), name + ": -v prints nothing on stderr");
 
   const auto verbose = render(gman, name, {"-vv"}).err;
   const auto world = indexOf(verbose, kWorldLine);
@@ -143,6 +148,13 @@ void checkRenderer(std::string const& gman, Sampling const& sampling) {
   }
   const auto samplingLine = indexOf(verbose, sampling.samplingLine);
   check(samplingLine > renderLine, name + ": -vv logs the sampling values the RIB sets after the renderer line");
+}
+
+void checkRadiosity(std::string const& gman) {
+  const auto named = render(gman, kRayTracer, {"--radiosity", "-v"});
+  check(isImageLineAlone(named.out, kImage, kRayTracer),
+        "--radiosity -v prints one line on stdout, naming gmanraytracer");
+  check(named.err.empty(), "--radiosity -v prints nothing on stderr");
 }
 
 void checkFilterNames(std::string const& gman) {
@@ -172,6 +184,10 @@ int main(int argc, char* argv[]) {
       {"gmanpathtracer", "Rendering with gmanpathtracer", "gmanpathtracer: samples 7, minsamples 5, denoise atrous"},
   };
   for (auto i = 2; i < argc; ++i) {
+    if (argv[i] == kRadiosity) {
+      checkRadiosity(gman);
+      continue;
+    }
     for (auto const& sampling : known) {
       if (std::string(sampling.renderer) == argv[i]) {
         checkRenderer(gman, sampling);
@@ -181,5 +197,5 @@ int main(int argc, char* argv[]) {
 
   checkFilterNames(gman);
 
-  return checkSummary("a render logs its world, settings and renderer under -vv alone");
+  return checkSummary("a render names its image under -v and its world, settings and renderer under -vv");
 }
