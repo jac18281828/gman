@@ -123,7 +123,7 @@ int main(int argc, char* argv[]) {
   // asks for would land beside us if it were ever written.
   std::remove(image);
 
-  GMANRunResult const first = runGman(gman, {rib});
+  GMANRunResult const first = runGman(gman, {"-vv", rib});
 
   std::printf("--- gman output ---\n%s-------------------\n", first.output.c_str());
 

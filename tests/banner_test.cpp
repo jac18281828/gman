@@ -21,8 +21,8 @@
 /*
  * gman's opening banner: one line, "gman <version> -- LGPL-2.1-or-later,
  * see COPYING", in place of the four-line license recitation GMANLog used
- * to log. Pins that the banner is stdout's first line and that neither the
- * old notice's "redistribute" nor its Pixar attribution survives.
+ * to log. Pins that the banner is the first line of stderr under -vv and that
+ * neither the old notice's "redistribute" nor its Pixar attribution survives.
  */
 
 #include <cstdio>
@@ -34,7 +34,7 @@
 
 namespace {
 
-// stdout's first line, without its terminating newline.
+// The first line of text, without its terminating newline.
 std::string firstLine(std::string const& text) {
   const auto eol = text.find('\n');
   return text.substr(0, eol);
@@ -52,10 +52,10 @@ int main(int argc, char* argv[]) {
   const std::string expected = "gman " + std::string(argv[3]) + " -- LGPL-2.1-or-later, see COPYING";
 
   GMANRunOptions options;
-  options.capture = GMANRunOptions::Capture::stdoutOnly;
-  GMANRunResult const run = runGman(gman, {rib}, options);
+  options.capture = GMANRunOptions::Capture::stderrOnly;
+  GMANRunResult const run = runGman(gman, {"-vv", rib}, options);
   check(run.exitStatus == 0, "gman exits 0");
-  check(firstLine(run.output) == expected, "gman's first stdout line is the banner (\"" + expected + "\")");
+  check(firstLine(run.output) == expected, "gman -vv's first stderr line is the banner (\"" + expected + "\")");
   check(run.output.find("redistribute") == std::string::npos,
         "the retired license recitation's \"redistribute\" is gone");
   check(run.output.find("Pixar") == std::string::npos, "the retired license recitation's Pixar attribution is gone");

@@ -33,7 +33,7 @@
 #include "gmanlog.h"
 
 /* log state */
-static GMANLogLevel logLevel = LOGLVL_INFO;
+static GMANLogLevel logLevel = LOGLVL_WARNING;
 static FILE* logFile = NULL;
 static bool screenOutput = true;
 static std::mutex logMutex;
@@ -113,7 +113,7 @@ void setLogFile(const char* path) {
     }
     logFile = std::fopen(path, "ab");
   }
-  info("Setting log: {}", path);
+  verbose("Setting log: {}", path);
 }
 
 void setScreenOutput(bool output) {

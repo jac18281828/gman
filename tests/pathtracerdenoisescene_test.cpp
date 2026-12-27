@@ -53,7 +53,7 @@ int main(int argc, char* argv[]) {
   }
 
   std::remove(kImage);
-  const auto result = runGman(argv[1], {"-r", "gmanpathtracer", argv[2]});
+  const auto result = runGman(argv[1], {"-vv", "-r", "gmanpathtracer", argv[2]});
 
   check(result.exitStatus == 0, "the path tracer renders the scene and exits 0");
   check(nonEmptyFile(kImage), "the render writes a non-empty image");

@@ -167,9 +167,11 @@ void beginLogCapture(std::string const& path) {
   std::remove(path.c_str());
   setLogFile(path.c_str());
   setScreenOutput(false);
+  setLogLevel(LOGLVL_VERBOSE);
 }
 
 std::string endLogCapture(std::string const& path) {
+  setLogLevel(LOGLVL_WARNING);
   setLogFile("/dev/null");
   setScreenOutput(true);
   return readFile(path);

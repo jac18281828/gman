@@ -262,8 +262,7 @@ using Flags = std::vector<std::string>;
 GMANRunResult render(std::string const& gman, std::string const& ribDir, std::string const& fixture,
                      std::string const& extension, Flags const& flags) {
   std::remove((fixture + "." + extension).c_str());
-  Flags arguments{"-w"};
-  arguments.insert(arguments.end(), flags.begin(), flags.end());
+  Flags arguments{flags};
   arguments.push_back(ribDir + "/" + fixture + ".rib");
   GMANRunOptions options;
   options.timeoutSeconds = 20;
@@ -459,7 +458,7 @@ void checkPNM16(std::string const& label, std::string const& path) {
 void checkEveryRIB(std::string const& gman, std::string const& ribDir) {
   std::remove("bitdepth_pnm.pnm");
   std::remove("bitdepth_second_pnm.pnm");
-  Flags arguments{"-w", "--bit-depth", "16", ribDir + "/bitdepth_pnm.rib", ribDir + "/bitdepth_second_pnm.rib"};
+  Flags arguments{"--bit-depth", "16", ribDir + "/bitdepth_pnm.rib", ribDir + "/bitdepth_second_pnm.rib"};
   GMANRunOptions options;
   options.timeoutSeconds = 20;
   const auto run = ::runGman(gman, arguments, options);

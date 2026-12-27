@@ -19,8 +19,9 @@
  */
 
 /*
- * verbose() reaches the log at LOGLVL_VERBOSE and LOGLVL_DEBUG and stays quiet
- * at LOGLVL_INFO, the default, and above; info() still shows at LOGLVL_VERBOSE.
+ * The library starts at LOGLVL_WARNING. verbose() reaches the log at
+ * LOGLVL_VERBOSE and LOGLVL_DEBUG and stays quiet at LOGLVL_INFO and above;
+ * info() still shows at LOGLVL_VERBOSE.
  */
 
 #include <cstdio>
@@ -47,11 +48,16 @@ std::string logAt(GMANLogLevel level) {
   info("rendering");
 
   setLogFile("/dev/null");
-  setLogLevel(LOGLVL_INFO);
+  setLogLevel(LOGLVL_WARNING);
   setScreenOutput(true);
 
   auto in = std::ifstream{path, std::ios::binary};
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void testLibraryDefault() {
+  check(logEnabled(LOGLVL_WARNING) && !logEnabled(LOGLVL_INFO),
+        "before any call sets the level, warnings are enabled and info is not");
 }
 
 void testVerboseShowsAtVerboseAndDebug() {
@@ -77,10 +83,11 @@ void testLevelOrder() {
 } // namespace
 
 int main() {
+  testLibraryDefault();
   testVerboseShowsAtVerboseAndDebug();
   testVerboseHidesAtInfoAndAbove();
   testInfoShowsAtVerbose();
   testLevelOrder();
 
-  return checkSummary("verbose() shows under -v and -d and not by default");
+  return checkSummary("verbose() shows under -vv and -d and not by default");
 }

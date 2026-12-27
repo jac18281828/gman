@@ -241,7 +241,7 @@ public:
   // workers is gman::parallelFor's worker count for each shot's receivers and
   // for the lamps' light; 0, the default, means the hardware's concurrency.
   //
-  // With progress on, the solve logs at LOGLVL_INFO: the elements whose direct
+  // With progress on, the solve writes progress lines at every log level: the elements whose direct
   // light it has found, once per heartbeat, first from their lights and then,
   // given lamps, from the lamps, and a line when it has all of them; a line
   // before it shoots (elements, sides, shot cap); a line, once shots begin, on

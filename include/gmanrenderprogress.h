@@ -39,6 +39,7 @@ GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 std::string progressLine(std::string_view name, std::string_view noun, int done, int total,
                          std::chrono::seconds elapsed);
 
+// Writes a line at each new whole percent done, on stderr, at every log level: the caller asks progressRequested first.
 class GMAN_EXPORT RowProgress {
 public:
   RowProgress(std::string name, std::string noun, int total);

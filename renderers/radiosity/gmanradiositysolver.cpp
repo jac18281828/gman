@@ -344,7 +344,7 @@ public:
 
   void noDirectPower() const {
     if (enabled) {
-      info("Radiosity: direct light misses every diffuse surface; skipping the solve");
+      logWrite(LOGLVL_VERBOSE, "Radiosity: direct light misses every diffuse surface; skipping the solve");
     }
   }
 
@@ -355,7 +355,8 @@ public:
     shotCap = shotLimit;
     start = std::chrono::steady_clock::now();
     beat.mark();
-    info("Radiosity: shooting {} elements, {} sides, at most {} shots", elements, sides, shotCap);
+    logWrite(LOGLVL_VERBOSE,
+             std::format("Radiosity: shooting {} elements, {} sides, at most {} shots", elements, sides, shotCap));
   }
 
   void shotsFired(std::size_t shots, gman::Real unshotPower) {
@@ -383,12 +384,13 @@ public:
       return;
     }
     const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
-    info("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start));
+    logWrite(LOGLVL_VERBOSE,
+             std::format("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start)));
   }
 
   void averaged(std::chrono::steady_clock::time_point since) const {
     if (enabled) {
-      info("Radiosity: node averages in {}", elapsedSince(since));
+      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: node averages in {}", elapsedSince(since)));
     }
   }
 
@@ -401,13 +403,14 @@ private:
                     perShot, unshotFraction, gman::formatDuration(wholeSeconds(elapsed)));
     const auto predicted = gman::predictedShotsToConverge(unshotAfter, kProgressTarget);
     if (!predicted) {
-      info("Radiosity: {}, estimating time left", head);
+      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: {}, estimating time left", head));
       return;
     }
     const auto total = std::min(*predicted, static_cast<gman::Real>(shotCap));
     const auto remaining = std::max(total - static_cast<gman::Real>(shots), gman::Real{0});
     const auto left = std::chrono::seconds{static_cast<std::int64_t>(remaining * perShot)};
-    info("Radiosity: {}, ~{} left for ~{} more shots", head, gman::formatDuration(left), std::llround(remaining));
+    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: {}, ~{} left for ~{} more shots", head, gman::formatDuration(left),
+                                         std::llround(remaining)));
   }
 
   bool enabled;
@@ -431,12 +434,13 @@ public:
       return;
     }
     beat.mark();
-    info("Radiosity: direct light at {} of {} elements, {} elapsed", done, total, elapsedSince(start));
+    logWrite(LOGLVL_VERBOSE,
+             std::format("Radiosity: direct light at {} of {} elements, {} elapsed", done, total, elapsedSince(start)));
   }
 
   void finished(std::size_t total) const {
     if (enabled) {
-      info("Radiosity: direct light at {} elements in {}", total, elapsedSince(start));
+      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: direct light at {} elements in {}", total, elapsedSince(start)));
     }
   }
 

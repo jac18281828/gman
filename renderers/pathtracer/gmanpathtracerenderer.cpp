@@ -1267,7 +1267,7 @@ void GMANPathtraceRenderer::setWorkers(int workers) { requestedWorkers = workers
 
 void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                    GMANOptions const& options, GMANAttributes const& /*attributes*/) {
-  info("Rendering with gmanpathtracer");
+  verbose("Rendering with gmanpathtracer");
   bvh.build(world);
   warnOfRemovedAmbientOption(options);
   warnOfRemovedFresnelOption(options);
@@ -1332,7 +1332,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   }
   if (pixelVariance > 0.0f) {
     const auto traced = std::accumulate(slotPaths.begin(), slotPaths.end(), std::size_t{0});
-    info("gmanpathtracer: traced {} of {} paths.", traced, static_cast<std::size_t>(N) * slotCount);
+    verbose("gmanpathtracer: traced {} of {} paths.", traced, static_cast<std::size_t>(N) * slotCount);
   }
   if (!options.getIndirectPass().empty()) {
     warning("gmanpathtracer: the path tracer computes indirect light itself; indirect pass \"{}\" not loaded.",
@@ -1356,9 +1356,9 @@ void GMANPathtraceRenderer::denoiseFrame(GMANFrameBuffer* frameBuffer, gman::Atr
       frameBuffer->setPixel(x, y, filtered[static_cast<std::size_t>(y) * static_cast<std::size_t>(guided.width) + x]);
     }
   }
-  info("gmanpathtracer: denoised with the a-trous filter: {} iterations, sigma color {}, normal {}, albedo {}.",
-       parameters.iterations, gman::atrousColorSigma(guided, parameters), parameters.sigmaNormal,
-       parameters.sigmaAlbedo);
+  verbose("gmanpathtracer: denoised with the a-trous filter: {} iterations, sigma color {}, normal {}, albedo {}.",
+          parameters.iterations, gman::atrousColorSigma(guided, parameters), parameters.sigmaNormal,
+          parameters.sigmaAlbedo);
 }
 
 GMANPrimitiveFactory* GMANPathtraceRenderer::getPrimitiveFactory(void) { return &primitiveFactory; }

@@ -38,14 +38,14 @@
  * from anywhere in the tree finds them.
  */
 
-// supported logging levels
+// supported logging levels; a level shows its own messages and those of every level after it in this list
 typedef enum {
-  LOGLVL_DEBUG = 0,   // log every damn thing
-  LOGLVL_VERBOSE = 1, // log what a render is about to do: its scene and settings
-  LOGLVL_INFO = 2,    // log more than the user needs
-  LOGLVL_WARNING = 3, // log possible problems
-  LOGLVL_ERROR = 4,   // log errors that have occurred
-  LOGLVL_DISASTER = 5 // only log critical failures
+  LOGLVL_DEBUG = 0,   // everything, on stderr; gman -d
+  LOGLVL_VERBOSE = 1, // the version, each RIB file and the scene settings, on stderr; gman -vv
+  LOGLVL_INFO = 2,    // a line for each image written, on stdout; gman -v
+  LOGLVL_WARNING = 3, // possible problems, on stderr; the default
+  LOGLVL_ERROR = 4,   // errors that have occurred, on stderr; gman -q
+  LOGLVL_DISASTER = 5 // critical failures, on stderr
 } GMANLogLevel;
 
 // true when lvl would produce output at the current log level
@@ -61,14 +61,15 @@ template <class... Args> void debug(std::format_string<Args...> fmt, Args&&... a
   }
 }
 
-// log a verbose message: the scene and settings a render uses, shown under -v and -d
+// log a verbose message: the scene and settings a render uses, shown under -vv and -d, on stderr
 template <class... Args> void verbose(std::format_string<Args...> fmt, Args&&... args) {
   if (logEnabled(LOGLVL_VERBOSE)) {
     logWrite(LOGLVL_VERBOSE, std::format(fmt, std::forward<Args>(args)...));
   }
 }
 
-// log an info message
+// log the line that names an image written, shown under -v, -vv and -d, on stdout; stdout holds these lines alone,
+// so a plugin's settings belong in verbose()
 template <class... Args> void info(std::format_string<Args...> fmt, Args&&... args) {
   if (logEnabled(LOGLVL_INFO)) {
     logWrite(LOGLVL_INFO, std::format(fmt, std::forward<Args>(args)...));

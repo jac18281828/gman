@@ -433,7 +433,7 @@ void checkRenders(std::string const& gman, std::string const& ribDir, std::strin
                   bool uncoveredReadsZero) {
   auto const file = name + ".exr";
   std::remove(file.c_str());
-  auto const r = runGman(gman, {"-w", ribDir + "/" + name + ".rib"});
+  auto const r = runGman(gman, {ribDir + "/" + name + ".rib"});
   check(r.exitStatus == 0, name + ": renders");
   checkCoveredHalfPlane(name, file);
   if (uncoveredReadsZero) {

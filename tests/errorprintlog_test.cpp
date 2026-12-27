@@ -21,7 +21,7 @@
 /*
  * RiErrorPrint writes "<SEVERITY>: RIE_xxx -- message" through gmanlog, not
  * straight to std::cout: it reaches the log file at the level its severity
- * maps to (RIE_INFO info, RIE_WARNING warning, RIE_ERROR error, RIE_SEVERE
+ * maps to (RIE_INFO verbose, RIE_WARNING warning, RIE_ERROR error, RIE_SEVERE
  * disaster), obeys the log level and the screen-output switch, and still
  * records RiLastError.
  */
@@ -67,7 +67,7 @@ int main() {
 
     setScreenOutput(false);
     setLogFile(logPath);
-    setLogLevel(LOGLVL_INFO);
+    setLogLevel(LOGLVL_VERBOSE);
 
     RiErrorPrint(RIE_NOMEM, RIE_INFO, "info text");
     RiErrorPrint(RIE_RANGE, RIE_WARNING, "warning text");
@@ -83,7 +83,7 @@ int main() {
 
   check(redirected, "stdout redirects to a file while the reports run");
   const auto log = slurp(logPath);
-  check(contains(log, "GMAN INFO: INFO: RIE_NOMEM -- info text\n"), "RIE_INFO is written at info level");
+  check(contains(log, "GMAN VERBOSE: INFO: RIE_NOMEM -- info text\n"), "RIE_INFO is written at verbose level");
   check(contains(log, "GMAN WARNING: WARNING: RIE_RANGE -- warning text\n"), "RIE_WARNING is written at warning level");
   check(contains(log, "GMAN ERROR: ERROR: RIE_BADTOKEN -- error text\n"), "RIE_ERROR is written at error level");
   check(contains(log, "GMAN DISASTER: SEVERE: RIE_BUG -- severe text\n"), "RIE_SEVERE is written at disaster level");

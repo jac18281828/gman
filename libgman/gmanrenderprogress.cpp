@@ -90,7 +90,7 @@ void RowProgress::operator()(int done) {
   }
   lastPercent = percent;
   const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start);
-  info("{}", progressLine(name, noun, done, total, elapsed));
+  logWrite(LOGLVL_VERBOSE, progressLine(name, noun, done, total, elapsed));
 }
 
 } // namespace gman

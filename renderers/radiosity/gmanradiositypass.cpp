@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -179,7 +180,7 @@ public:
     if (!enabled) {
       return;
     }
-    info("Radiosity: meshing the scene at element size {}", elementSize);
+    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: meshing the scene at element size {}", elementSize));
     phaseStart = std::chrono::steady_clock::now();
   }
 
@@ -187,13 +188,14 @@ public:
     if (!enabled) {
       return;
     }
-    info("Radiosity: meshed {} elements in {}", elements, elapsedSince(phaseStart));
+    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: meshed {} elements in {}", elements, elapsedSince(phaseStart)));
     phaseStart = std::chrono::steady_clock::now();
   }
 
   void reflected(std::size_t elements) const {
     if (enabled) {
-      info("Radiosity: reflectance at {} elements in {}", elements, elapsedSince(phaseStart));
+      logWrite(LOGLVL_VERBOSE,
+               std::format("Radiosity: reflectance at {} elements in {}", elements, elapsedSince(phaseStart)));
     }
   }
 

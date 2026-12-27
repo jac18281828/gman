@@ -135,18 +135,15 @@ int main(int argc, char* argv[]) {
     // artificial log object for log settings
     auto logObj = GMANLog();
 
-    // info on by default
-    logObj.setLogLevel(LOGLVL_INFO);
-    // announce the banner
-    info("gman {} -- LGPL-2.1-or-later, see COPYING\n", GMAN_VERSION);
-
     logObj.setLogLevel(commandLine.level);
+    // announce the banner
+    verbose("gman {} -- LGPL-2.1-or-later, see COPYING\n", GMAN_VERSION);
 
     for (auto const& ribFile : commandLine.files) {
       auto renderMan = GMANRenderManImpl();
       applyCommandLine(renderMan, commandLine);
       try {
-        info("Parsing {}", ribFile);
+        verbose("Parsing {}", ribFile);
 
         if (commandLine.writeLog) {
           const auto fileName = logFileNameFor(ribFile);

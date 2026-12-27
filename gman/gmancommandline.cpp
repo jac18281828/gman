@@ -57,6 +57,19 @@ void declareLevelFlag(CLI::App& app, CommandLine& into, std::string const& names
   app.add_flag_callback(names, setLevel, description)->trigger_on_parse()->group(loggingGroup);
 }
 
+// The first -v names each image written. A -v that follows it adds the version, each RIB file and the settings.
+void declareVerboseFlag(CLI::App& app, CommandLine& into) {
+  auto const raiseVerbosity = [&into] {
+    auto const repeated = into.level == LOGLVL_INFO || into.level == LOGLVL_VERBOSE;
+    into.level = repeated ? LOGLVL_VERBOSE : LOGLVL_INFO;
+  };
+  app.add_flag_callback("-v,--verbose", raiseVerbosity,
+                        "Also print a line for each image written; -vv adds the version, each RIB file and the "
+                        "scene settings")
+      ->trigger_on_parse()
+      ->group(loggingGroup);
+}
+
 void matchOptionNamesIgnoringCase([[maybe_unused]] CLI::App& app) {
 #ifdef _WIN32
   app.option_defaults()->ignore_case();
@@ -70,13 +83,11 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
   app.add_flag_callback("--version", printVersion, "Print the version and the drivers built in, then exit")
       ->trigger_on_parse();
 
-  declareLevelFlag(app, into, "-d,--debug", LOGLVL_DEBUG, "Log everything, debug output included");
-  declareLevelFlag(app, into, "-v,--verbose", LOGLVL_VERBOSE,
-                   "Log the scene and settings a render uses, and information and above");
-  declareLevelFlag(app, into, "-i,--info", LOGLVL_INFO, "Log information and above (the default)");
-  declareLevelFlag(app, into, "-w,--warning", LOGLVL_WARNING, "Log warnings and above");
-  declareLevelFlag(app, into, "-e,--error,-q,--quiet", LOGLVL_ERROR, "Log errors only");
-  app.add_flag("-l,--log-file", into.writeLog, "Also write a log named after each RIB file")->group(loggingGroup);
+  declareLevelFlag(app, into, "-q,--quiet", LOGLVL_ERROR, "Print errors only; the default prints errors and warnings");
+  declareVerboseFlag(app, into);
+  declareLevelFlag(app, into, "-d,--debug", LOGLVL_DEBUG, "Print everything");
+  app.add_flag("-l,--log-file", into.writeLog, "Also write what gman prints to a log named after each RIB file")
+      ->group(loggingGroup);
 
   app.add_option("-r,--renderer", into.renderer, "Renderer plugin to load (default: gmanzbuffer)")
       ->type_name("NAME")
@@ -86,7 +97,7 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
       radiosityFlag, into.radiosity,
       "Add the radiosity pass to the ray tracer, the renderer when -r names none; GMAN_RADIOSITY=1 does the same");
   app.add_flag("--progress", into.progress,
-               "Log progress lines as a render runs, as Option \"statistics\" \"integer progress\" [1] does");
+               "Print progress lines as a render runs, as Option \"statistics\" \"integer progress\" [1] does");
   app.add_option("--bit-depth", into.bitDepth,
                  "Sample depth of TIFF, PNG and PNM output when the RIB sets no Quantize: 8 (the default) or 16")
       ->type_name("BITS")

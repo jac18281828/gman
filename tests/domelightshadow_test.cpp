@@ -814,7 +814,7 @@ Rendered renderLogged(GMANWorld const& world, GMANOptions const& options, int re
   renderer.setWorkers(workers);
   renderer.render(world, &frameBuffer, &view, options, GMANAttributes());
 
-  setLogLevel(LOGLVL_INFO);
+  setLogLevel(LOGLVL_WARNING);
   setLogFile("/dev/null");
   setScreenOutput(true);
   return {pixelsOf(frameBuffer), readFile(kRenderLog)};

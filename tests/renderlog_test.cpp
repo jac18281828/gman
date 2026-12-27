@@ -19,10 +19,10 @@
  */
 
 /*
- * The log lines of a render before it runs. By default one line names the renderer, and for the ray
- * tracer it states whether the radiosity pass is on. -w suppresses it. Under -v the primitive count
- * of the frozen world, the settings held by core and the sampling options that only the renderer
- * uses follow, each with the value that the render uses.
+ * The log lines of a render before it runs. By default and under -v a render without a warning
+ * logs none. Under -vv the primitive count of the frozen world, the settings held by core, the
+ * renderer, for the ray tracer whether the radiosity pass is on, and the sampling options that
+ * only the renderer uses follow, each with the value that the render uses, all on stderr.
  */
 
 #include <array>
@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "check.h"
-#include "rungman.h"
+#include "imageline.h"
 
 namespace {
 
@@ -92,16 +92,6 @@ struct Sampling {
   std::string samplingLine;
 };
 
-std::vector<std::string> linesOf(std::string const& text) {
-  auto lines = std::vector<std::string>{};
-  auto in = std::istringstream{text};
-  auto line = std::string{};
-  while (std::getline(in, line)) {
-    lines.push_back(line);
-  }
-  return lines;
-}
-
 std::ptrdiff_t indexOf(std::vector<std::string> const& lines, std::string const& line) {
   for (auto i = std::size_t{0}; i < lines.size(); ++i) {
     if (lines[i] == line) {
@@ -120,52 +110,49 @@ bool mentions(std::vector<std::string> const& lines, std::string const& text) {
   return false;
 }
 
-std::vector<std::string> render(std::string const& gman, std::string const& renderer,
-                                std::vector<std::string> const& flags, std::string const& rib = kRib) {
+GMANStreams render(std::string const& gman, std::string const& renderer, std::vector<std::string> const& flags,
+                   std::string const& rib = kRib) {
   auto arguments = std::vector<std::string>{"-r", renderer};
   arguments.insert(arguments.end(), flags.begin(), flags.end());
   arguments.push_back(rib);
-  const auto result = runGman(gman, arguments);
-  check(result.exitStatus == 0, renderer + ": renders and exits 0");
-  return linesOf(result.output);
+  const auto streams = runApart(gman, arguments);
+  check(streams.exitStatus == 0, renderer + ": renders and exits 0");
+  return streams;
 }
 
 void checkRenderer(std::string const& gman, Sampling const& sampling) {
   const auto name = std::string{sampling.renderer};
 
   const auto byDefault = render(gman, name, {});
-  check(indexOf(byDefault, sampling.renderLine) >= 0, name + ": the default level names the renderer");
-  check(!mentions(byDefault, "World end"), name + ": the default level logs no world line");
-  check(!mentions(byDefault, "Settings:"), name + ": the default level logs no settings line");
-  check(!mentions(byDefault, "samples "), name + ": the default level logs no sampling line");
+  check(byDefault.out.empty() && byDefault.err.empty(), name + ": by default the render prints nothing");
 
-  const auto warnings = render(gman, name, {"-w"});
-  check(!mentions(warnings, "Rendering with"), name + ": -w logs no renderer line");
+  const auto named = render(gman, name, {"-v"});
+  check(named.out.empty() && named.err.empty(), name + ": -v logs no setting and no renderer line");
 
-  const auto verbose = render(gman, name, {"-v"});
+  const auto verbose = render(gman, name, {"-vv"}).err;
   const auto world = indexOf(verbose, kWorldLine);
   const auto settings = indexOf(verbose, kSettingsLine);
   const auto renderLine = indexOf(verbose, sampling.renderLine);
-  check(world >= 0, name + ": -v logs a world line with four primitives");
-  check(settings >= 0, name + ": -v logs the settings the RIB sets");
-  check(renderLine >= 0, name + ": -v keeps the renderer line");
-  check(world < settings && settings < renderLine, name + ": -v logs the world, the settings, then the renderer");
+  check(world >= 0, name + ": -vv logs a world line with four primitives");
+  check(settings >= 0, name + ": -vv logs the settings the RIB sets");
+  check(renderLine >= 0, name + ": -vv logs the renderer line");
+  check(world < settings && settings < renderLine, name + ": -vv logs the world, the settings, then the renderer");
   if (sampling.samplingLine.empty()) {
-    check(!mentions(verbose, "samples "), name + ": -v logs no sampling line");
+    check(!mentions(verbose, "samples "), name + ": -vv logs no sampling line");
     return;
   }
   const auto samplingLine = indexOf(verbose, sampling.samplingLine);
-  check(samplingLine > renderLine, name + ": -v logs the sampling values the RIB sets after the renderer line");
+  check(samplingLine > renderLine, name + ": -vv logs the sampling values the RIB sets after the renderer line");
 }
 
 void checkFilterNames(std::string const& gman) {
   for (auto const* name : kFilters) {
     const auto rib = std::string{"renderlog_"} + name + ".rib";
     std::ofstream(rib) << kFilterScenePrefix << "PixelFilter \"" << name << "\" 2 2\n" << kFilterSceneSuffix;
-    const auto verbose = render(gman, kZBuffer, {"-v"}, rib);
+    const auto verbose = render(gman, kZBuffer, {"-vv"}, rib).err;
     const auto line =
         std::string{"Settings: Format 4x4 aspect 1, PixelSamples 2x2, PixelVariance 0, PixelFilter "} + name + " 2x2";
-    check(indexOf(verbose, line) >= 0, std::string{"-v names the "} + name + " filter in the settings line");
+    check(indexOf(verbose, line) >= 0, std::string{"-vv names the "} + name + " filter in the settings line");
   }
 }
 
@@ -194,5 +181,5 @@ int main(int argc, char* argv[]) {
 
   checkFilterNames(gman);
 
-  return checkSummary("a render logs its renderer, and under -v its world and settings");
+  return checkSummary("a render logs its world, settings and renderer under -vv alone");
 }

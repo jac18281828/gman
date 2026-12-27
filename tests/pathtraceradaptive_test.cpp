@@ -167,6 +167,7 @@ constexpr MeasureRun kMeasureRuns[] = {
 
 char const* const kRenderLog = "pathtraceradaptive_render.log";
 char const* const kInfoPrefix = "gmanpathtracer: traced ";
+char const* const kMinsamplesWarningText = "\"minsamples\" must be";
 
 std::string readFile(std::string const& path) {
   auto in = std::ifstream(path, std::ios::binary);
@@ -189,9 +190,11 @@ void beginLogCapture(std::string const& path) {
   std::remove(path.c_str());
   setLogFile(path.c_str());
   setScreenOutput(false);
+  setLogLevel(LOGLVL_VERBOSE);
 }
 
 std::string endLogCapture(std::string const& path) {
+  setLogLevel(LOGLVL_WARNING);
   setLogFile("/dev/null");
   setScreenOutput(true);
   return readFile(path);
@@ -499,7 +502,7 @@ void checkDefaultPilotSize(FloorScene& flat) {
   const auto shortRun = flat.render(kShortMaximum, kPositiveVariance);
   check(allCountsAre(shortRun, floorSlots, pilotAndFloor(kDefaultPilot)),
         "E: unset minsamples at N 10 sizes flat slots to 8");
-  check(!shortRun.log.empty() && shortRun.log.find("minsamples") == std::string::npos,
+  check(!shortRun.log.empty() && shortRun.log.find(kMinsamplesWarningText) == std::string::npos,
         "E: an unset minsamples logs no warning");
   const auto longRun = flat.render(kMaximum, kPositiveVariance);
   check(allCountsAre(longRun, floorSlots, pilotAndFloor(kDefaultPilot)),
@@ -537,7 +540,7 @@ void checkBadMinsamplesWarns(FloorScene& flat) {
         "E: a minsamples that is not an integer takes the default");
 
   const auto valid = flat.render(kMaximum, kPositiveVariance, integerOption(kSizingPilot));
-  check(valid.log.find("minsamples") == std::string::npos, "E: a valid minsamples logs no warning");
+  check(valid.log.find(kMinsamplesWarningText) == std::string::npos, "E: a valid minsamples logs no warning");
 
   const auto atMaximum = flat.render(kMaximum, kPositiveVariance, integerOption(kMaximum));
   const auto beyond = flat.render(kMaximum, kPositiveVariance, integerOption(kBeyondMaximum));
@@ -878,7 +881,7 @@ int runMeasure(std::string const& gman, std::string const& materialsPath, std::s
     auto options = GMANRunOptions();
     options.workingDirectory = outdir;
     auto const start = std::chrono::steady_clock::now();
-    const auto result = runGman(gman, {"-r", "gmanpathtracer", ribName}, options);
+    const auto result = runGman(gman, {"-vv", "-r", "gmanpathtracer", ribName}, options);
     const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
     auto image = readFloatTIFF(outdir + "/" + run.name + ".tif");

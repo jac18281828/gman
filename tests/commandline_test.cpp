@@ -47,14 +47,13 @@ struct LevelFlag {
   GMANLogLevel level;
 };
 
-constexpr std::array<LevelFlag, 6> levelFlags{{
+constexpr std::array<LevelFlag, 3> levelFlags{{
     {"-d", "--debug", LOGLVL_DEBUG},
-    {"-v", "--verbose", LOGLVL_VERBOSE},
-    {"-i", "--info", LOGLVL_INFO},
-    {"-w", "--warning", LOGLVL_WARNING},
-    {"-e", "--error", LOGLVL_ERROR},
+    {"-v", "--verbose", LOGLVL_INFO},
     {"-q", "--quiet", LOGLVL_ERROR},
 }};
+
+constexpr std::array<char const*, 6> kRemovedFlags{"-i", "--info", "-w", "--warning", "-e", "--error"};
 
 constexpr bool noLog = false;
 constexpr bool withLog = true;
@@ -125,9 +124,9 @@ void expectUnexpected(Arguments const& arguments, std::string const& token) {
 }
 
 void checkFiles() {
-  expectRun({"sphere.rib"}, LOGLVL_INFO, noLog, noRenderer, {"sphere.rib"});
-  expectRun({"a.rib", "b.rib", "c.rib"}, LOGLVL_INFO, noLog, noRenderer, {"a.rib", "b.rib", "c.rib"});
-  expectRun({"--", "-x.rib"}, LOGLVL_INFO, noLog, noRenderer, {"-x.rib"});
+  expectRun({"sphere.rib"}, LOGLVL_WARNING, noLog, noRenderer, {"sphere.rib"});
+  expectRun({"a.rib", "b.rib", "c.rib"}, LOGLVL_WARNING, noLog, noRenderer, {"a.rib", "b.rib", "c.rib"});
+  expectRun({"--", "-x.rib"}, LOGLVL_WARNING, noLog, noRenderer, {"-x.rib"});
 }
 
 void checkLevels() {
@@ -141,9 +140,35 @@ void checkLevels() {
   expectRun({"--quiet", "--debug", "a.rib"}, LOGLVL_DEBUG, noLog, noRenderer, {"a.rib"});
 }
 
+void expectLevel(Arguments const& flags, GMANLogLevel level) {
+  auto arguments = flags;
+  arguments.push_back("a.rib");
+  expectRun(arguments, level, noLog, noRenderer, {"a.rib"});
+}
+
+void checkRepeatedVerbose() {
+  expectLevel({"-vv"}, LOGLVL_VERBOSE);
+  expectLevel({"-vvv"}, LOGLVL_VERBOSE);
+  expectLevel({"-v", "-v"}, LOGLVL_VERBOSE);
+  expectLevel({"-v", "--verbose"}, LOGLVL_VERBOSE);
+  expectLevel({"-vq"}, LOGLVL_ERROR);
+  expectLevel({"-qv"}, LOGLVL_INFO);
+  expectLevel({"-q", "-v"}, LOGLVL_INFO);
+  expectLevel({"-v", "-q"}, LOGLVL_ERROR);
+  expectLevel({"-v", "-q", "-v"}, LOGLVL_INFO);
+  expectLevel({"-v", "-d"}, LOGLVL_DEBUG);
+  expectLevel({"-d", "-v"}, LOGLVL_INFO);
+}
+
+void checkRemovedFlags() {
+  for (const auto flag : kRemovedFlags) {
+    expectUnexpected({flag, "a.rib"}, std::string("The following argument was not expected: ") + flag);
+  }
+}
+
 void checkLog() {
-  expectRun({"-l", "a.rib"}, LOGLVL_INFO, withLog, noRenderer, {"a.rib"});
-  expectRun({"--log-file", "a.rib"}, LOGLVL_INFO, withLog, noRenderer, {"a.rib"});
+  expectRun({"-l", "a.rib"}, LOGLVL_WARNING, withLog, noRenderer, {"a.rib"});
+  expectRun({"--log-file", "a.rib"}, LOGLVL_WARNING, withLog, noRenderer, {"a.rib"});
   expectRun({"-dl", "a.rib"}, LOGLVL_DEBUG, withLog, noRenderer, {"a.rib"});
 }
 
@@ -153,11 +178,11 @@ void checkFlagsAfterFiles() {
 }
 
 void checkRenderer() {
-  expectRun({"-r", "gmanraytracer", "a.rib"}, LOGLVL_INFO, noLog, "gmanraytracer", {"a.rib"});
-  expectRun({"-rgmanraytracer", "a.rib"}, LOGLVL_INFO, noLog, "gmanraytracer", {"a.rib"});
-  expectRun({"--renderer", "gmanraytracer", "a.rib"}, LOGLVL_INFO, noLog, "gmanraytracer", {"a.rib"});
-  expectRun({"--renderer=gmanraytracer", "a.rib"}, LOGLVL_INFO, noLog, "gmanraytracer", {"a.rib"});
-  expectRun({"-r", "first", "-r", "second", "a.rib"}, LOGLVL_INFO, noLog, "second", {"a.rib"});
+  expectRun({"-r", "gmanraytracer", "a.rib"}, LOGLVL_WARNING, noLog, "gmanraytracer", {"a.rib"});
+  expectRun({"-rgmanraytracer", "a.rib"}, LOGLVL_WARNING, noLog, "gmanraytracer", {"a.rib"});
+  expectRun({"--renderer", "gmanraytracer", "a.rib"}, LOGLVL_WARNING, noLog, "gmanraytracer", {"a.rib"});
+  expectRun({"--renderer=gmanraytracer", "a.rib"}, LOGLVL_WARNING, noLog, "gmanraytracer", {"a.rib"});
+  expectRun({"-r", "first", "-r", "second", "a.rib"}, LOGLVL_WARNING, noLog, "second", {"a.rib"});
 }
 
 void checkBitDepth() {
@@ -243,9 +268,12 @@ void checkHelp() {
   check(noneExit != nullptr && helpExit != nullptr && noneExit->out == helpExit->out,
         "no arguments prints what -h prints");
 
-  for (const auto flag : {"--help", "--version", "--debug", "--verbose", "--info", "--warning", "--error", "--quiet",
-                          "--log-file", "--renderer", "--radiosity", "--progress", "--bit-depth"}) {
+  for (const auto flag : {"--help", "--version", "--debug", "--verbose", "--quiet", "--log-file", "--renderer",
+                          "--radiosity", "--progress", "--bit-depth"}) {
     check(helpExit != nullptr && helpExit->out.find(flag) != std::string::npos, "-h lists " + std::string(flag));
+  }
+  for (const auto flag : {"--info", "--warning", "--error"}) {
+    check(helpExit != nullptr && helpExit->out.find(flag) == std::string::npos, "-h omits " + std::string(flag));
   }
 }
 
@@ -286,6 +314,8 @@ void checkEmptyArgv() {
 int main() {
   checkFiles();
   checkLevels();
+  checkRepeatedVerbose();
+  checkRemovedFlags();
   checkLog();
   checkFlagsAfterFiles();
   checkRenderer();

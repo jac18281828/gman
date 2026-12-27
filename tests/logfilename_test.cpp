@@ -22,9 +22,11 @@
  * gman -l names its log by replacing a path's trailing ".xxx" with ".log",
  * or appending ".log" when the path has no such suffix. Exercises every rib
  * name length the rule distinguishes, run out of a scratch directory rather
- * than the checked-in tree.
+ * than the checked-in tree. A log holds what gman prints while it renders its
+ * file, from both streams, at the level asked, each line behind its prefix.
  */
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,9 +34,10 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "check.h"
-#include "rungman.h"
+#include "imageline.h"
 
 namespace {
 
@@ -44,7 +47,7 @@ constexpr char const* kTinyFormat = "Format 8 6 1";
 int runGmanLog(std::string const& gman, std::string const& ribPath, std::string const& workdir) {
   GMANRunOptions options;
   options.workingDirectory = workdir;
-  return runGman(gman, {"-l", ribPath}, options).exitStatus;
+  return runGman(gman, {"-l", "-vv", ribPath}, options).exitStatus;
 }
 
 std::string slurp(std::string const& path) {
@@ -61,6 +64,74 @@ std::string tinyFrame(std::string text) {
   }
   text.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
   return text;
+}
+
+constexpr char const* kWarningScene = R"(Display "warns.tif" "file" "rgba"
+Format 8 6 1
+Projection "perspective"
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+constexpr char const* kCleanScene = R"(Display "clean.tif" "file" "rgba"
+Format 8 6 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+const std::string kFovWarning = "GMAN WARNING: FOV not set, defaulting to 90.0.";
+
+bool holds(std::vector<std::string> const& lines, std::string const& line) {
+  return std::ranges::find(lines, line) != lines.end();
+}
+
+bool anyStarts(std::vector<std::string> const& lines, std::string const& head) {
+  return std::ranges::any_of(lines, [&head](std::string const& line) { return line.starts_with(head); });
+}
+
+// The lines a fresh gman -l run of rib leaves in its log.
+std::vector<std::string> logOf(std::string const& gman, std::vector<std::string> const& flags, std::string const& name,
+                               std::string const& scratch) {
+  std::remove((scratch + "/" + name + ".log").c_str());
+  auto arguments = flags;
+  arguments.insert(arguments.end(), {"-l", name + ".rib"});
+  auto options = GMANRunOptions();
+  options.workingDirectory = scratch;
+  check(runGman(gman, arguments, options).exitStatus == 0, name + ": gman -l renders and exits 0");
+  check(std::filesystem::exists(scratch + "/" + name + ".log"), name + ": the log exists");
+  return linesOf(slurp(scratch + "/" + name + ".log"));
+}
+
+void checkLogLevels(std::string const& gman, std::string const& scratch) {
+  std::ofstream(scratch + "/warns.rib") << kWarningScene;
+  std::ofstream(scratch + "/clean.rib") << kCleanScene;
+
+  check(logOf(gman, {}, "clean", scratch).empty(), "the default level leaves a clean scene's log empty");
+  check(logOf(gman, {"-q"}, "warns", scratch).empty(), "-q leaves a warning out of the log");
+  check(logOf(gman, {}, "warns", scratch) == std::vector<std::string>{kFovWarning},
+        "the default level logs the warning alone");
+  check(logOf(gman, {"-v"}, "warns", scratch) == std::vector<std::string>{kFovWarning}, "-v logs the warning");
+
+  const auto verbose = logOf(gman, {"-vv"}, "warns", scratch);
+  check(!verbose.empty() && verbose.front() == "GMAN VERBOSE: Setting log: warns.log" && holds(verbose, kFovWarning) &&
+            holds(verbose, "GMAN VERBOSE: Rendering with gmanzbuffer"),
+        "-vv logs the log's name, the warning and the renderer, each behind its prefix");
+  check(!anyStarts(verbose, "GMAN DEBUG: "), "-vv logs no debug line");
+  check(std::ranges::none_of(verbose,
+                             [](std::string const& line) { return line.find("see COPYING") != std::string::npos; }),
+        "the banner stays out of the log");
+
+  const auto debugging = logOf(gman, {"-d"}, "warns", scratch);
+  check(anyStarts(debugging, "GMAN DEBUG: Keyword token:") &&
+            holds(debugging, "GMAN VERBOSE: Rendering with gmanzbuffer") && holds(debugging, kFovWarning),
+        "-d logs debug lines with everything else");
 }
 
 } // namespace
@@ -121,6 +192,8 @@ int main(int argc, char* argv[]) {
     check(logContents.find("Setting log:") != std::string::npos,
           std::string(c.name) + ": " + c.logName + " contains \"Setting log:\"");
   }
+
+  checkLogLevels(gman, scratch);
 
   return checkSummary("gman -l names its log file correctly for every path length");
 }

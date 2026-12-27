@@ -28,7 +28,7 @@
  * from there.
  *
  * Check 1 drives that fixture two ways: out of process, capturing its
- * combined output under a timeout (tests/rungman.h), to confirm the file
+ * stderr under -vv and a timeout (tests/rungman.h), to confirm the file
  * parses to completion with no "unterminated array" anywhere in its
  * output; and in process, through a GMANRenderManImpl subclass overriding
  * RiAttributeV, to read the decoded parameter value itself back out during
@@ -37,10 +37,11 @@
  * the override returns, not after.
  *
  * Check 4 drives tests/rib/string_escape_unknown.rib, which has one
- * unknown escape, out of process the same way. gman prints a banner and
- * progress lines at its default level, so an empty output proves nothing;
- * the combined output must equal check 1's with the fixture's name swapped
- * in, which a diagnostic of any wording breaks.
+ * unknown escape, out of process the same way. gman prints a banner, the
+ * file name and the settings under -vv, so the output is never empty; it
+ * must equal check 1's with the fixture's name swapped in, which a
+ * diagnostic of any wording breaks. stdout stays out: it names images, each
+ * with a time that varies from run to run.
  *
  * Checks 2 through 4b drive GMANRIBTokenize::getNext directly on a
  * std::istringstream, reading each result with getString(). parseString
@@ -68,7 +69,8 @@ namespace {
 GMANRunResult runCapturingOutput(std::string const& gman, std::string const& rib, int timeoutSeconds) {
   auto options = GMANRunOptions();
   options.timeoutSeconds = timeoutSeconds;
-  return runGman(gman, {rib}, options);
+  options.capture = GMANRunOptions::Capture::stderrOnly;
+  return runGman(gman, {"-vv", rib}, options);
 }
 
 // Records what RiAttributeV actually received for "note", without keeping

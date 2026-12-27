@@ -20,7 +20,7 @@
 
 /*
  * gmanlog's sink, exercised through its public API only. setLogFile
- * releases logMutex before its own call to info(), which locks the same
+ * releases logMutex before it logs its own line, which locks the same
  * mutex again; holding it across that call would hang. This file is the
  * one place gmanlog's own concurrency invariant (one mutex, taken only
  * inside logEnabled/logWrite) is proven from outside.

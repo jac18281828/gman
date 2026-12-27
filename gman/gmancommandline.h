@@ -34,7 +34,7 @@ namespace gman {
 // RIB files, in order. radiosity is set by --radiosity or a non-empty GMAN_RADIOSITY; either one makes renderer
 // gmanraytracer when none is named, and a renderer other than gmanraytracer is a usage error.
 struct CommandLine {
-  GMANLogLevel level = LOGLVL_INFO;
+  GMANLogLevel level = LOGLVL_WARNING;
   bool writeLog = false;
   std::optional<std::string> renderer;
   std::optional<int> bitDepth; // 8 or 16 when --bit-depth is given

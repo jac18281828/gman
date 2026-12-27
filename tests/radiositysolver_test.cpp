@@ -1139,7 +1139,7 @@ void testShotTrace() {
   auto shots = std::size_t{0};
   setLogLevel(LOGLVL_DEBUG);
   const auto debugLines = radiosityLinesDuring([&] { shots = enclosure.solve(1).getShotCount(); });
-  setLogLevel(LOGLVL_INFO);
+  setLogLevel(LOGLVL_WARNING);
   const auto quietLines = radiosityLinesDuring([&] { enclosure.solve(1); });
 
   auto traces = std::vector<ShotTrace>();

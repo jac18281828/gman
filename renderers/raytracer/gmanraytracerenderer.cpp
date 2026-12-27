@@ -817,7 +817,7 @@ std::string indirectPassLabel(GMANOptions const& options) {
 
 void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                   GMANOptions const& options, GMANAttributes const& /*attributes*/) {
-  info("Rendering with gmanraytracer, {}", indirectPassLabel(options));
+  verbose("Rendering with gmanraytracer, {}", indirectPassLabel(options));
 
   // Rebuilt every call, discarding any tree a prior call built: simpler
   // than tracking whether a stale tree needs invalidating, and a render

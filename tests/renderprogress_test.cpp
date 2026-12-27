@@ -26,7 +26,9 @@
  * whole percent of rows finished, ending at 100%; the same scene without it
  * logs none; and the option leaves the image byte for byte as it was. --progress
  * does the same for a RIB that sets no such option, under every renderer, the
- * z-buffer counting its surfaces; a RIB's own option replaces it.
+ * z-buffer counting its surfaces; a RIB's own option replaces it. Asked for,
+ * the lines print on stderr at every level, -q included, those of the radiosity
+ * solve among them.
  */
 
 #include <cstddef>
@@ -39,7 +41,7 @@
 #include <vector>
 
 #include "check.h"
-#include "rungman.h"
+#include "imageline.h"
 
 namespace {
 
@@ -47,6 +49,7 @@ constexpr int kRows = 48;
 const std::string kLastLine = "100% (48/48 rows)";
 const std::string kZBuffer = "gmanzbuffer";
 const std::string kScratchRib = "progress_override.rib";
+const std::string kRadiosity = "radiosity";
 
 std::vector<int> percentsIn(std::string const& log, std::string const& noun = "rows") {
   const auto progressMark = " " + noun + "), ";
@@ -140,7 +143,7 @@ void checkFlag(std::string const& gman, std::string const& ribDir, std::string c
   const auto on = renderer + "-flag-on";
   const auto off = renderer + "-flag-off";
   const auto rib = ribDir + "/progress_off.rib";
-  const auto flagged = renderWith(gman, {"--progress", "-r", renderer, rib}, on);
+  const auto flagged = renderWith(gman, {"-vv", "--progress", "-r", renderer, rib}, on);
   const auto plain = renderWith(gman, {"-r", renderer, rib}, off);
 
   const auto surfaces = renderer == kZBuffer;
@@ -191,6 +194,53 @@ void checkSurfaces(std::string const& gman, std::string const& ribDir) {
   check(result.output.find("100% (7/7 surfaces)") != std::string::npos, "gmanzbuffer: the box's lines end at 7/7");
 }
 
+std::string joined(std::vector<std::string> const& lines) {
+  auto text = std::string{};
+  for (auto const& line : lines) {
+    text += line + '\n';
+  }
+  return text;
+}
+
+// --progress and the RIB's own option each print on stderr, at the default level and under -q.
+void checkStreams(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
+  const auto workdir = renderer + "-streams";
+  makeDirectory(workdir);
+  const auto noun = std::string{renderer == kZBuffer ? "surfaces" : "rows"};
+  const auto asked =
+      std::vector<std::vector<std::string>>{{"--progress", ribDir + "/progress_off.rib"}, {ribDir + "/progress.rib"}};
+  for (auto const& request : asked) {
+    for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}}) {
+      auto arguments = std::vector<std::string>{"-r", renderer};
+      arguments.insert(arguments.end(), level.begin(), level.end());
+      arguments.insert(arguments.end(), request.begin(), request.end());
+      const auto name = renderer + (level.empty() ? "" : " -q") + (request.size() > 1 ? " --progress" : " option");
+      const auto streams = runApart(gman, arguments, workdir);
+      check(streams.exitStatus == 0, name + ": renders");
+      check(!percentsIn(joined(streams.err), noun).empty(), name + ": progress prints on stderr");
+      check(streams.out.empty(), name + ": progress leaves stdout empty");
+    }
+  }
+}
+
+void checkRadiosityProgress(std::string const& gman, std::string const& ribDir) {
+  const auto workdir = std::string{"radiosity-streams"};
+  makeDirectory(workdir);
+  for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}}) {
+    auto arguments = std::vector<std::string>{"--radiosity", "--progress", ribDir + "/radiosity_box_off.rib"};
+    arguments.insert(arguments.end(), level.begin(), level.end());
+    const auto name = std::string{level.empty() ? "radiosity" : "radiosity -q"};
+    const auto streams = runApart(gman, arguments, workdir);
+    const auto err = joined(streams.err);
+    check(streams.exitStatus == 0, name + ": renders");
+    check(streams.out.empty(), name + ": progress leaves stdout empty");
+    for (const auto line : {"meshing the scene", "meshed ", "reflectance at ", "direct light at ", "shooting ",
+                            " shots, ", "node averages in "}) {
+      check(err.find(line) != std::string::npos, name + ": stderr holds the progress line " + line);
+    }
+  }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -202,9 +252,14 @@ int main(int argc, char* argv[]) {
   const auto ribDir = std::string(argv[2]);
   for (auto i = 3; i < argc; ++i) {
     const auto renderer = std::string{argv[i]};
+    if (renderer == kRadiosity) {
+      checkRadiosityProgress(gman, ribDir);
+      continue;
+    }
     if (renderer != kZBuffer) {
       checkRenderer(gman, ribDir, renderer);
     }
+    checkStreams(gman, ribDir, renderer);
     checkFlag(gman, ribDir, renderer);
     checkOverride(gman, ribDir, renderer);
     if (renderer == kZBuffer) {

@@ -590,7 +590,7 @@ std::vector<GMANSurface const*> surfacesOf(GMANWorld const& world) {
 void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameBuffer, GMANViewingSystem* viewingSys,
                                  const GMANOptions& options, const GMANAttributes& /*attributes*/) {
 
-  info("Rendering with gmanzbuffer");
+  verbose("Rendering with gmanzbuffer");
 
   width = frameBuffer->getWidth();
   height = frameBuffer->getHeight();

@@ -159,7 +159,7 @@ static void print(int code, int severity, const char* msg) {
   switch (severity) {
   case RIE_INFO:
     sev = "INFO: ";
-    level = LOGLVL_INFO;
+    level = LOGLVL_VERBOSE;
     break;
   case RIE_WARNING:
     sev = "WARNING: ";

@@ -3080,8 +3080,8 @@ set_tests_properties(environment PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS integration)
 
-# gmanlog's sink: setLogFile releases logMutex before its own call to
-# info(), so it does not deadlock. Also proves one trailing newline, a
+# gmanlog's sink: setLogFile releases logMutex before it logs its own
+# line, so it does not deadlock. Also proves one trailing newline, a
 # suppressed level skipping formatting, and eight concurrent writers landing
 # 8000 whole lines.
 add_executable(gman_log log_test.cpp)
@@ -3096,7 +3096,7 @@ add_test(NAME log
 set_tests_properties(log PROPERTIES
   LABELS integration)
 
-# verbose() shows at LOGLVL_VERBOSE and LOGLVL_DEBUG, not at the default LOGLVL_INFO.
+# The library starts at LOGLVL_WARNING; verbose() shows at LOGLVL_VERBOSE and LOGLVL_DEBUG alone.
 # See tests/logverbose_test.cpp.
 add_executable(gman_logverbose logverbose_test.cpp)
 target_link_libraries(gman_logverbose PRIVATE gman)
@@ -3142,10 +3142,16 @@ set_tests_properties(renderprogressrows PROPERTIES
 # Option "statistics" "integer progress" [1] makes the ray and path tracers log one
 # line per whole percent of rows, ending at 100%, and leaves the image unchanged;
 # --progress does the same for a RIB that sets no option, under the z-buffer too,
-# which counts surfaces. See tests/renderprogress_test.cpp.
+# which counts surfaces. The lines, the radiosity solve's too, print on stderr at
+# every level. See tests/renderprogress_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_renderprogress renderprogress_test.cpp)
   add_dependencies(gman_renderprogress gman_zbuffer gman_raytracer gman_pathtracer gman_matte)
+  set(GMAN_RENDERPROGRESS_PASSES)
+  if(GMAN_BUILD_RADIOSITY)
+    add_dependencies(gman_renderprogress gman_radiosity)
+    set(GMAN_RENDERPROGRESS_PASSES radiosity)
+  endif()
 
   set(GMAN_RENDERPROGRESS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/renderprogress-run")
   file(MAKE_DIRECTORY "${GMAN_RENDERPROGRESS_WORKDIR}")
@@ -3153,17 +3159,16 @@ if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_test(NAME renderprogress
     COMMAND gman_renderprogress $<TARGET_FILE:gman_cli>
                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib"
-                                gmanraytracer gmanpathtracer gmanzbuffer
+                                gmanraytracer gmanpathtracer gmanzbuffer ${GMAN_RENDERPROGRESS_PASSES}
     WORKING_DIRECTORY "${GMAN_RENDERPROGRESS_WORKDIR}")
   set_tests_properties(renderprogress PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
 
-# A render logs a line that names its renderer by default, and for the ray tracer states
-# whether radiosity is on. Under -v it adds the primitive count of the world, the settings
-# held by core and the sampling options that only the renderer uses. See
-# tests/renderlog_test.cpp.
+# A render without a warning prints nothing by default. Under -vv it logs the primitive count
+# of the world, the settings held by core, the renderer, for the ray tracer whether radiosity
+# is on, and the sampling options that only the renderer uses. See tests/renderlog_test.cpp.
 add_executable(gman_renderlog renderlog_test.cpp)
 add_dependencies(gman_renderlog gman_zbuffer gman_matte)
 set(GMAN_RENDERLOG_RENDERERS gmanzbuffer)

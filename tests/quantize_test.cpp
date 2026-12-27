@@ -43,7 +43,7 @@
 
 namespace {
 
-GMANRunResult runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {"-w", rib}); }
+GMANRunResult runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}); }
 
 // gman's license banner and Projection "orthographic"'s "FOV not set"
 // warning both print regardless of Quantize; this strips the two before
