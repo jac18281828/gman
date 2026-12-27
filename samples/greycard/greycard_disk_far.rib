@@ -13,7 +13,6 @@ AttributeBegin
 Surface "matte" "Kd" [1]
 AreaLightSource "arealight" 1 "intensity" [2602]
 Translate 0 0 -5.1
-Rotate 180 0 1 0
 Disk 0 0.1 360
 AttributeEnd
 AttributeBegin

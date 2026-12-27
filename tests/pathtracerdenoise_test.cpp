@@ -281,6 +281,7 @@ private:
 
   void addEmittingDisk(gman::WorldBuilder& builder) {
     auto place = GMANMatrix4();
+    place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
     place = place * gman::rot<RtFloat>(GMANRadians(kDiskTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(kDiskCentreX, kDiskCentreY, kDiskCentreZ);
     const auto transform = makeTransform(place);

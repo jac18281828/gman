@@ -284,11 +284,10 @@ gman::ParametricEdges GMANCylinder::edges() const { return {.uClosed = sweepsFul
 ////  GMAN_DISK.CPP
 ///////////////////////////////////////////////////////////////////////////////
 GMANPoint GMANDisk::getLocation(double u, double v) const {
-  // A flat plate at z=height: u sweeps the angle, v sweeps the radius out
-  // from the center (v=0) to the rim (v=1), matching the theta convention
-  // every other quadric here uses.
+  // A flat plate at z=height: u sweeps the angle and v runs from the rim
+  // (v=0) in to the centre (v=1), as RISpec 3.2 defines a Disk.
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
-  const auto r = v * radius;
+  const auto r = (1.0 - v) * radius;
   const auto x = r * cos(theta);
   const auto y = r * sin(theta);
 
@@ -296,16 +295,17 @@ GMANPoint GMANDisk::getLocation(double u, double v) const {
 }
 
 GMANVector GMANDisk::getNormal(double /*u*/, double /*v*/) const {
-  // dP/du x dP/dv for this parameterization is (0, 0, -r*radius*dtheta/du);
-  // the disk's normal is that direction's sign, constant everywhere since
-  // the surface is flat.
-  const auto n = GMANVector(0.0, 0.0, -1.0);
-  return n;
+  // The direction of dP/du x dP/dv, constant over a flat disk: +z for a
+  // positive thetamax and -z for a negative one, whatever the radius's sign.
+  if (thetamax < 0.0) {
+    return GMANVector(0.0, 0.0, -1.0);
+  }
+  return GMANVector(0.0, 0.0, 1.0);
 }
 
 gman::Owned<GMANPrimitive> GMANDisk::clone() const { return gman::make<GMANDisk>(*this); }
 
-gman::ParametricEdges GMANDisk::edges() const { return {.uClosed = sweepsFully(thetamax), .vMinCollapsed = true}; }
+gman::ParametricEdges GMANDisk::edges() const { return {.uClosed = sweepsFully(thetamax), .vMaxCollapsed = true}; }
 
 gman::Real GMANDisk::area() const {
   const auto clampedThetaMax = std::min(std::max((double)thetamax, 0.0), 360.0);
@@ -318,7 +318,7 @@ GMANPoint GMANDisk::samplePoint(double u1, double u2, GMANVector& normal) const 
   const auto thetaMaxRadians = clampedThetaMax / 360.0 * 2.0 * std::numbers::pi;
   const auto r = (double)radius * sqrt(u1);
   const auto theta = u2 * thetaMaxRadians;
-  normal = GMANVector(0.0, 0.0, -1.0);
+  normal = getNormal(u1, u2);
   return GMANPoint((gman::Real)(r * cos(theta)), (gman::Real)(r * sin(theta)), height);
 }
 

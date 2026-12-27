@@ -39,7 +39,8 @@
  * RiSides and reads two layers on it. The texture fixture, a full Disk under
  * a checker map, reads the last strip of the disk, between u = 15/16 and
  * u = 1, at the texel its own s names: the closing column shades at u = 1, not
- * as a copy of the first column.
+ * as a copy of the first column. It reads near the rim, where v, and so t, is
+ * small: the map's top row.
  */
 
 #include <algorithm>
@@ -176,14 +177,14 @@ void checkTexture(std::string const& gman, std::string const& ribDir, std::strin
     return;
   }
 
-  const auto white = Rgba{kAmbient * kFullScale, kAmbient * kFullScale, kAmbient * kFullScale, kFullScale};
-  const auto blue = Rgba{0.0, 0.0, kAmbient * kFullScale, kFullScale};
+  const auto green = Rgba{0.0, kAmbient * kFullScale, 0.0, kFullScale};
+  const auto red = Rgba{kAmbient * kFullScale, 0.0, 0.0, kFullScale};
   const auto last = pixelOf(image, kStripColumn, kLastStripRow);
-  check(within(last, white, kTextureTolerance), label + ": the last strip reads the texel for s near 1, got " +
-                                                    describe(last) + ", expected " + describe(white));
+  check(within(last, green, kTextureTolerance), label + ": the last strip reads the texel for s near 1, got " +
+                                                    describe(last) + ", expected " + describe(green));
   const auto first = pixelOf(image, kStripColumn, kFirstStripRow);
-  check(within(first, blue, kTextureTolerance), label + ": the first strip reads the texel for s near 0, got " +
-                                                    describe(first) + ", expected " + describe(blue));
+  check(within(first, red, kTextureTolerance), label + ": the first strip reads the texel for s near 0, got " +
+                                                   describe(first) + ", expected " + describe(red));
 }
 
 } // namespace

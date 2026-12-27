@@ -185,7 +185,7 @@ Then replace the distant light's line with a disk that emits light:
 AttributeBegin
   AreaLightSource "arealight" 2 "intensity" [14]
   Translate -1 2.5 -1
-  Rotate -90 1 0 0
+  Rotate 90 1 0 0
   Disk 0 1.2 360
 AttributeEnd
 ```

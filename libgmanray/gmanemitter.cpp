@@ -680,18 +680,18 @@ std::array<WideVector, 4> rectangleCorners(GMANRayDisk const& disk, InvertibleMa
 }
 
 // How a disk draws from a receiving point: nothing from on or behind its
-// plane, which its object-space normal (0, 0, -1) faces away from, the side
-// that planeSide reads against its placed centre and two points on its placed
-// circle; through its placed bounding rectangle by solid angle, with rejection,
-// nearer it than kDiskNearField times the radius of a full disk of its
-// sector's area; by area beyond.
+// plane, which its normal faces away from, the side that planeSide reads
+// against its placed centre and two points on its placed circle; through its
+// placed bounding rectangle by solid angle, with rejection, nearer it than
+// kDiskNearField times the radius of a full disk of its sector's area; by area
+// beyond.
 enum class DiskStrategy { none, rectangle, area };
 
 // Whether p lies strictly in front of the placed disk's plane, the side its
-// object-space normal (0, 0, -1) faces. The centre and the points (radius, 0)
-// and (0, radius) wind counter-clockwise about object +z, so planeSide returns
-// -1 for that side under a placement of positive determinant and 1 under a
-// mirrored one. It measures from the centre, so a receiver there reads 0.
+// normal faces. The centre and the points (radius, 0) and (0, radius) wind
+// counter-clockwise about object +z, so planeSide returns 1 for the +z side
+// under a placement of positive determinant and -1 under a mirrored one. It
+// measures from the centre, so a receiver there reads 0.
 bool inFrontOfPlacedDisk(GMANRayDisk const& disk, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
   const auto radius = static_cast<WideReal>(disk.getRadius());
   const auto height = static_cast<WideReal>(disk.getHeight());
@@ -699,8 +699,9 @@ bool inFrontOfPlacedDisk(GMANRayDisk const& disk, InvertibleMatrix const& object
   const auto centre = placedPoint(placement, {0.0, 0.0, height});
   const auto alongX = placedPoint(placement, {radius, 0.0, height});
   const auto alongY = placedPoint(placement, {0.0, radius, height});
-  const auto front = objectToCamera.determinant() > 0.0 ? -1 : 1;
-  return planeSide(centre, alongX, alongY, widePoint(p)) == front;
+  const auto facing = disk.getNormal(0.0, 0.0).getZ() > 0.0f ? 1 : -1;
+  const auto handedness = objectToCamera.determinant() > 0.0 ? 1 : -1;
+  return planeSide(centre, alongX, alongY, widePoint(p)) == facing * handedness;
 }
 
 // The single decision that both sample() and lightSolidAnglePdf() use, so
@@ -794,7 +795,7 @@ std::optional<SolidAngleDraw> drawDiskBySolidAngle(GMANRayDisk const& disk, Inve
   if (!inSector(disk, bounds.xMin + s * (bounds.xMax - bounds.xMin), bounds.yMin + t * (bounds.yMax - bounds.yMin))) {
     return std::nullopt;
   }
-  auto normal = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, -1.0f));
+  auto normal = gman::transformNormal(objectToCamera, disk.getNormal(0.0, 0.0));
   normal = gman::normalized(normal).value_or(normal);
   return SolidAngleDraw{*point, normal, 1.0 / total};
 }
@@ -970,15 +971,14 @@ bool emittingShapeCentreAndRadius(GMANRayPrimitive const& shape, GMANPoint& cent
 
 // The camera-space area that emitters() needs for power. It is exact for a
 // disk, whose area Jacobian is constant over its plane and so needs no
-// sampled point, evaluated from its fixed (0, 0, -1) normal. It is an
-// estimate for a sphere, whose Jacobian varies pointwise, via |det L|^(2/3),
-// the area factor that a uniform scale of that same determinant would give,
-// exact under a rigid or uniformly scaled placement. A shape of any type but
-// GMANRayDisk gets the estimate.
+// sampled point, evaluated from the disk's normal. It is an estimate for a
+// sphere, whose Jacobian varies pointwise, via |det L|^(2/3), the area factor
+// that a uniform scale of that same determinant would give, exact under a
+// rigid or uniformly scaled placement. A shape of any type but GMANRayDisk
+// gets the estimate.
 Real emittingShapeCameraArea(GMANRayPrimitive const& shape, InvertibleMatrix const& objectToCamera, Real objectArea) {
-  return std::visit(Overloaded{[&objectToCamera, objectArea](GMANRayDisk const*) {
-                                 const auto diskNormal = GMANVector(0.0f, 0.0f, -1.0f);
-                                 return objectArea * areaJacobian(objectToCamera, diskNormal);
+  return std::visit(Overloaded{[&objectToCamera, objectArea](GMANRayDisk const* disk) {
+                                 return objectArea * areaJacobian(objectToCamera, disk->getNormal(0.0, 0.0));
                                },
                                [&objectToCamera, objectArea](auto) {
                                  const auto linearDet = std::fabs(objectToCamera.determinant());

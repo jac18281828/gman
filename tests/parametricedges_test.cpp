@@ -144,8 +144,8 @@ void testConeCylinderDisk() {
   checkEdges("Cone 1 1 90", GMANCone(1.0, 1.0, 90.0, pl), {.vMaxCollapsed = true});
   checkEdges("Cylinder 1 0 1 360", GMANCylinder(1.0, 0.0, 1.0, 360.0, pl), {.uClosed = true});
   checkEdges("Cylinder 1 0 1 90", GMANCylinder(1.0, 0.0, 1.0, 90.0, pl), {});
-  checkEdges("Disk 0 1 360", GMANDisk(0.0, 1.0, 360.0, pl), {.uClosed = true, .vMinCollapsed = true});
-  checkEdges("Disk 0 1 90", GMANDisk(0.0, 1.0, 90.0, pl), {.vMinCollapsed = true});
+  checkEdges("Disk 0 1 360", GMANDisk(0.0, 1.0, 360.0, pl), {.uClosed = true, .vMaxCollapsed = true});
+  checkEdges("Disk 0 1 90", GMANDisk(0.0, 1.0, 90.0, pl), {.vMaxCollapsed = true});
 }
 
 void testParaboloid() {

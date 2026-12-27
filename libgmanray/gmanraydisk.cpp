@@ -49,7 +49,7 @@ void diskTangents(gman::Real radius, gman::Real thetamaxRad, gman::Real theta, d
   const auto sinTheta = std::sin((double)theta);
   const auto alongU = (double)thetamaxRad;
   dPdu = GMANVector((gman::Real)(-alongU * y), (gman::Real)(alongU * x), 0.0);
-  dPdv = GMANVector((gman::Real)((double)radius * cosTheta), (gman::Real)((double)radius * sinTheta), 0.0);
+  dPdv = GMANVector((gman::Real)(-(double)radius * cosTheta), (gman::Real)(-(double)radius * sinTheta), 0.0);
 }
 
 // The flat plate's z is height exactly, the parameter that directly clips
@@ -118,10 +118,9 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   if (!(theta <= thetamaxRad))
     return false;
 
-  // (0, 0, -1), GMANDisk::getNormal's own value: this flat plate's normal
-  // does not depend on u or v, so there is no per-hit case to compute.
-  const auto objNormal = GMANVector(0.0, 0.0, -1.0);
-  auto normal = gman::transformNormal(placement, objNormal);
+  const auto u = theta / thetamaxRad;
+  const auto v = (gman::Real)(1.0 - r / (double)radius);
+  auto normal = gman::transformNormal(placement, getNormal(u, v));
   normal = gman::normalized(normal).value_or(normal);
 
   const auto objPoint = GMANPoint((gman::Real)x, (gman::Real)y, height);
@@ -135,8 +134,8 @@ bool GMANRayDisk::intersect(GMANRay const& ray, GMANHit& hit) const {
   candidate.t = t;
   candidate.point = gman::transformPoint(placement, objPoint);
   candidate.normal = normal;
-  candidate.u = theta / thetamaxRad;
-  candidate.v = (gman::Real)(r / (double)radius);
+  candidate.u = u;
+  candidate.v = v;
   candidate.dPdu = gman::transformDirection(placement, objDPdu);
   candidate.dPdv = gman::transformDirection(placement, objDPdv);
   candidate.primitive = this;

@@ -132,11 +132,9 @@ GMANRaySphere* addEmitterSphere(gman::WorldBuilder& builder, GMANLight const& ar
   return sphere;
 }
 
-// A disk beside the emitter sphere, rotated 180 degrees about the x-axis so
-// its own fixed (0, 0, -1) object-space normal places at (0, 0, 1) in camera
-// space -- away from the camera, its own back turned toward every camera
-// ray that reaches it -- while staying in the same camera-space z == height
-// plane a bare translation alone would have.
+// A disk beside the emitter sphere, translated only, so that its (0, 0, 1)
+// normal points away from the camera and its back is turned toward every
+// camera ray that reaches it.
 constexpr RtFloat kBackDiskCentreX = 6.0f;
 constexpr RtFloat kBackDiskRadius = 1.0f;
 
@@ -170,7 +168,6 @@ bool cornersAllOnBackDisk(gman::VSPerspective& viewingSys, int px, int py) {
 
 GMANRayDisk* addBackFacingDisk(gman::WorldBuilder& builder, GMANLight const& areaLight) {
   auto place = GMANMatrix4();
-  place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   place = place * gman::trans<RtFloat>(kBackDiskCentreX, 0.0f, kEmitterCentreZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kBackDiskRadius, 360.0f, GMANParameterList(), transform);

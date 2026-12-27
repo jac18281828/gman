@@ -271,7 +271,7 @@ void testTerminator(const std::string& gman) {
 
 // ---- proof item 5: RiSides 1 vs RiSides 2 ----
 void testBackfaceCulling(const std::string& gman) {
-  // Disk, not Sphere: every point of a flat, camera-facing disk shares the
+  // Disk, not Sphere: every point of a flat disk, turned to face the camera, shares the
   // same view-vector/normal angle, so there is no grazing-silhouette
   // region where the cull test's dot product is inherently close to zero
   // (as it is across a good fraction of any sphere's own surface, which
@@ -287,6 +287,7 @@ void testBackfaceCulling(const std::string& gman) {
                             "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
                             "ReverseOrientation\n"
                             "Sides 1\n"
+                            "Rotate 180 0 1 0\n"
                             "Disk 0 1 360\n"
                             "WorldEnd\n";
   writeFile("lighting_sides1.rib", sidesOneRib);
@@ -304,6 +305,7 @@ void testBackfaceCulling(const std::string& gman) {
                             "LightSource \"ambientlight\" 1 \"intensity\" [0.5]\n"
                             "ReverseOrientation\n"
                             "Sides 2\n"
+                            "Rotate 180 0 1 0\n"
                             "Disk 0 1 360\n"
                             "WorldEnd\n";
   writeFile("lighting_sides2.rib", sidesTwoRib);

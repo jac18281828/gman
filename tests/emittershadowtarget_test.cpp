@@ -235,6 +235,12 @@ std::vector<GMANPoint> square(double half, double z) {
 
 GMANMatrix4 facingPositiveZ(double z) {
   auto placement = GMANMatrix4();
+  placement = placement * gman::trans<RtFloat>(0.0f, 0.0f, static_cast<RtFloat>(z));
+  return placement;
+}
+
+GMANMatrix4 facingNegativeZ(double z) {
+  auto placement = GMANMatrix4();
   placement = placement * gman::rot<RtFloat>(GMANRadians(180.0f), 0.0f, 1.0f, 0.0f);
   placement = placement * gman::trans<RtFloat>(0.0f, 0.0f, static_cast<RtFloat>(z));
   return placement;
@@ -282,10 +288,8 @@ Case dominatingDiskCase() {
   auto c = Case();
   c.label = "disk by area at z 50";
   c.scene = std::make_unique<Scene>();
-  auto placement = GMANMatrix4();
-  placement = placement * gman::trans<RtFloat>(0.0f, 0.0f, static_cast<RtFloat>(kFarReceiver));
   auto builder = gman::WorldBuilder();
-  builder.add(disk(placement, c.scene->emitting()));
+  builder.add(disk(facingNegativeZ(kFarReceiver), c.scene->emitting()));
   c.scene->freeze(std::move(builder));
   c.receivers = {{{0.0, 0.0, 0.5}, 0.0}};
   c.strategy = Strategy::area;

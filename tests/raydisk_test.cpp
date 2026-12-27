@@ -51,8 +51,8 @@ void testCentreHit() {
   check(near(hit.t, 5.0), "centre: t == 5");
   check(near(hit.point.getX(), 0.0) && near(hit.point.getY(), 0.0) && near(hit.point.getZ(), 0.0),
         "centre: point == (0, 0, 0)");
-  check(near(hit.normal.getX(), 0.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), -1.0),
-        "centre: normal == (0, 0, -1)");
+  check(near(hit.normal.getX(), 0.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), 1.0),
+        "centre: normal == (0, 0, 1)");
   check(hit.primitive == &disk, "centre: primitive points at the disk hit");
 }
 
@@ -114,6 +114,20 @@ void testUVRoundTrip() {
   check(hit.v >= 0.0 && hit.v <= 1.0, "uv round trip: 0 <= v <= 1");
 }
 
+// ---- a hit's v runs from the rim to the centre and dP/du x dP/dv points
+// along the hit's normal ----
+void testParameterDirection() {
+  auto disk = GMANRayDisk(0.0, 2.0, 360.0, GMANParameterList());
+  auto ray = GMANRay(GMANPoint(0.3, 0.4, -5.0), GMANVector(0.0, 0.0, 1.0));
+  GMANHit hit;
+
+  check(disk.intersect(ray, hit), "direction: the ray at a quarter of the radius hits");
+  check(near(hit.v, 0.75), "direction: v == 0.75 at a quarter of the radius");
+  check(near(hit.dPdv.getX(), -1.2) && near(hit.dPdv.getY(), -1.6) && near(hit.dPdv.getZ(), 0.0),
+        "direction: dP/dv points to the centre with length radius");
+  check(hit.dPdu.cross(hit.dPdv).dot(hit.normal) > 0.0f, "direction: dP/du x dP/dv points along the hit's normal");
+}
+
 // ---- check 6: a rotation exercises the transform's placement of the
 // disk and its hit normal -- but not the inverse-transpose itself, since a
 // rotation matrix is orthogonal (its inverse is its own transpose), so
@@ -125,9 +139,9 @@ void testRotatingTransform() {
   matrix = matrix * gman::rot<RtFloat>(GMANRadians(90.0), 0.0, 1.0, 0.0);
   auto transform = makeTransform(matrix);
 
-  // Rotating the disk (object-space normal (0, 0, -1), plane z == 0) 90
+  // Rotating the disk (object-space normal (0, 0, 1), plane z == 0) 90
   // degrees about the y axis swings its plane to camera-space x == 0,
-  // facing -x.
+  // facing +x.
   auto disk = GMANRayDisk(0.0, 1.0, 360.0, GMANParameterList(), transform);
   auto ray = GMANRay(GMANPoint(-5.0, 0.0, 0.0), GMANVector(1.0, 0.0, 0.0));
   GMANHit hit;
@@ -136,8 +150,8 @@ void testRotatingTransform() {
   check(hitFound && near(hit.t, 5.0), "rotation: t == 5, the disk placed at camera-space x == 0");
   check(near(hit.point.getX(), 0.0) && near(hit.point.getY(), 0.0) && near(hit.point.getZ(), 0.0),
         "rotation: point == (0, 0, 0)");
-  check(near(hit.normal.getX(), -1.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), 0.0),
-        "rotation: normal == (-1, 0, 0), the object normal carried by the inverse transpose");
+  check(near(hit.normal.getX(), 1.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), 0.0),
+        "rotation: normal == (1, 0, 0), the object normal carried by the inverse transpose");
 }
 
 // ---- a shear is the one transform here that is not its own transpose
@@ -161,13 +175,13 @@ void testShearTransform() {
   check(hitFound && near(hit.t, 5.0), "shear: t == 5, the axial ray's own z geometry is unaffected by the shear");
   check(near(hit.point.getX(), 0.0) && near(hit.point.getY(), 0.0) && near(hit.point.getZ(), 0.0),
         "shear: point == (0, 0, 0)");
-  // The correct inverse-transpose gives (0, 0, -1) here (objectToCamera.backward()'s
+  // The correct inverse-transpose gives (0, 0, 1) here (objectToCamera.backward()'s
   // z row is untouched by the shear); transformDirection(objectToCamera,
-  // (0, 0, -1)) -- the naive substitute -- would instead give (-2, 0, -1)'s
+  // (0, 0, 1)) -- the naive substitute -- would instead give (2, 0, 1)'s
   // direction, so this tells the two apart.
-  check(near(hit.normal.getX(), 0.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), -1.0),
-        "shear: normal == (0, 0, -1), the inverse transpose, not transformDirection(objectToCamera, ...)'s "
-        "(-2, 0, -1) direction");
+  check(near(hit.normal.getX(), 0.0) && near(hit.normal.getY(), 0.0) && near(hit.normal.getZ(), 1.0),
+        "shear: normal == (0, 0, 1), the inverse transpose, not transformDirection(objectToCamera, ...)'s "
+        "(2, 0, 1) direction");
 }
 
 // ---- check 7: the ray's interval rejects a hit before tmin and one past
@@ -225,6 +239,7 @@ int main() {
   testParallelRayMisses();
   testPartialThetamaxWedge();
   testUVRoundTrip();
+  testParameterDirection();
   testRotatingTransform();
   testShearTransform();
   testIntervalRejects();

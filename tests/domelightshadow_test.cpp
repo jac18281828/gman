@@ -632,6 +632,7 @@ GMANWorld floorAndWall(gman::Appearance const& look, GMANLight const* emitter) {
   builder.add(std::move(wall));
   if (emitter != nullptr) {
     auto place = GMANMatrix4();
+    place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
     place = place * gman::rot<RtFloat>(GMANRadians(kEmitterTiltDegrees), 1.0f, 0.0f, 0.0f);
     place = place * gman::trans<RtFloat>(0.0f, kEmitterY, kEmitterZ);
     auto disk = gman::make<GMANRayDisk>(0.0f, kEmitterRadius, 360.0f, GMANParameterList(), makeTransform(place));

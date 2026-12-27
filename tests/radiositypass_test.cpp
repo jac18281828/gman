@@ -914,8 +914,10 @@ PairAnswer pairAnswer(std::vector<GMANLight const*> const& lights, GMANLight con
     builder.add(std::move(square));
   }
   if (lamp != nullptr) {
-    auto disk = gman::make<GMANRayDisk>(0.0f, kLampRadius, 360.0f, GMANParameterList(),
-                                        translationTransform(0.5f, 0.5f, kLampDepth));
+    auto facingNear = GMANMatrix4();
+    facingNear = facingNear * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f) *
+                 gman::trans<RtFloat>(0.5f, 0.5f, kLampDepth);
+    auto disk = gman::make<GMANRayDisk>(0.0f, kLampRadius, 360.0f, GMANParameterList(), makeTransform(facingNear));
     auto appearance = gman::Appearance();
     appearance.shader = asAppearanceShader(lampShader);
     appearance.Os = GMANColor(1.0f, 1.0f, 1.0f);

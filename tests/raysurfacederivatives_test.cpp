@@ -287,7 +287,7 @@ void checkUndefinedAxisPoints() {
 
   const auto disk = GMANRayDisk(0.0f, 1.0f, kThetamax, none, transform);
   hit = axisHit("disk centre", disk);
-  check(hit.v == 0.0f, "disk centre: the ray reaches the centre");
+  check(hit.v == 1.0f, "disk centre: the ray reaches the centre");
   checkZero("disk centre", hit);
 
   const auto cone = GMANRayCone(1.0f, 1.0f, kThetamax, none, transform);

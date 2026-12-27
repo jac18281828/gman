@@ -26,7 +26,8 @@ All seven RenderMan quadrics -- Sphere, Cone, Cylinder,
 Hyperboloid, Paraboloid, Torus, Disk -- in one scene, each exercising its own
 `getLocation`/`getNormal` parameterization end to end (tessellation, shading,
 silhouette), not only the isolated finite-difference proof
-`tests/normals_test.cpp` already covers. Not third-party.
+`tests/normals_test.cpp` already covers. `Rotate 180 0 1 0` turns the `Disk` to face the
+camera, since `Sides 1` culls its back. Not third-party.
 
 ## paraboloidradius.rib
 
@@ -859,9 +860,9 @@ outside the frame, which follows the desync convention. Registered in
 
 ## arealight_farcard.rib
 
-A white `matte` card at world z 0 lit head-on by a `Disk` emitter of radius 0.1, turned
-to face it and 0.1 behind the camera plane, so the emitter's camera-space coordinates
-sit far below the card's. On the axis the card's value is 2000 * 0.1^2 / (5.1^2 + 0.1^2)
+A white `matte` card at world z 0 lit head-on by a `Disk` emitter of radius 0.1, facing
+it and 0.1 behind the camera plane, so the emitter's camera-space coordinates sit far
+below the card's. On the axis the card's value is 2000 * 0.1^2 / (5.1^2 + 0.1^2)
 = 0.7686, 196.0 of 255, under `gman -r gmanraytracer` and under `gman -r gmanpathtracer`.
 The card fills the frame. The block ends on a `Sphere` outside the frame, which follows
 the desync convention. Registered in `tests/arealightfarcard_test.cpp`. Not
@@ -888,7 +889,7 @@ ray tracer skips. Not third-party.
 
 ## rayarealight_disk.rib
 
-The sphere fixture with a `Disk` emitter turned to face the wall by `Rotate 180 0 1 0`.
+The sphere fixture with a `Disk` emitter, whose normal faces the wall.
 The ray tracer's lit and penumbra blocks agree with the path tracer's within the same
 1.5% and 4%. Registered in `tests/rayarealight_test.cpp`. Not third-party.
 
@@ -1029,9 +1030,10 @@ reads two layers everywhere on it. Not third-party.
 ## diceweld_texture.rib
 
 `tests/rib/texcoords/disk_texturecoordinates.rib`'s frame and checker map (`tests/checkertexture.h`) around a full
-`Disk 0 1 360` under the default texture corners, so a vertex's `s` is its `u`. The pixel (115, 103), inside the last
-`u` strip at a radius of 0.8, reads the checker's white texel for `s` near 1. A closing column copied whole from the
-first column would shade at `s` 0 and read blue-tinted there. Registered in `tests/diceweldrender_test.cpp` under
+`Disk 0 1 360` under the default texture corners, so a vertex's `s` is its `u` and its `t` is its `v`, 0 on the rim.
+The pixel (115, 103), inside the last `u` strip at a radius of 0.8, reads the checker's green texel for `s` near 1, and
+the pixel (115, 97), inside the first strip, its red texel. A closing column copied whole from the first column would
+shade at `s` 0 and read red-tinted at the first of these. Registered in `tests/diceweldrender_test.cpp` under
 `gmanzbuffer` only. Not third-party.
 
 ## zbufferwatertight_trapezoid.rib

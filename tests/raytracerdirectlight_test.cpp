@@ -133,12 +133,10 @@ public:
   }
 };
 
-// A disk of the given radius about (x, y, z) in a plane of constant z, turned
-// half a turn about its x axis by turn.
-gman::Owned<GMANRayDisk> diskAt(double x, double y, double z, double radius, double turn) {
+// A disk of the given radius about (x, y, z) in a plane of constant z.
+gman::Owned<GMANRayDisk> diskAt(double x, double y, double z, double radius) {
   auto place = GMANMatrix4();
-  place = place * gman::rot<gman::Real>(real(turn), real(1.0), real(0.0), real(0.0)) *
-          gman::trans<gman::Real>(real(x), real(y), real(z));
+  place = place * gman::trans<gman::Real>(real(x), real(y), real(z));
   return gman::make<GMANRayDisk>(real(0.0), real(radius), real(360.0), GMANParameterList(), makeTransform(place));
 }
 
@@ -149,7 +147,7 @@ public:
   Scene(std::shared_ptr<GMANSurfaceShader const> const& shader, std::vector<GMANLight const*> const& lights,
         GMANColor const& os, bool withEmitter) {
     auto builder = gman::WorldBuilder();
-    auto disk = diskAt(0.0, 0.0, kDiskZ, 2.0, 0.0);
+    auto disk = diskAt(0.0, 0.0, kDiskZ, 2.0);
     appearance.shader = shader;
     appearance.Cs = gman::kWhite;
     appearance.Os = os;
@@ -157,7 +155,7 @@ public:
     disk->setAppearance(appearance);
     builder.add(std::move(disk));
     if (withEmitter) {
-      auto emitter = diskAt(2.0, -1.5, 3.0, 0.5, std::numbers::pi);
+      auto emitter = diskAt(2.0, -1.5, 3.0, 0.5);
       auto lit = gman::Appearance();
       lit.shader = shader;
       lit.Os = gman::kWhite;

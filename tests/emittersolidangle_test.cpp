@@ -842,7 +842,7 @@ double turnAngle(Vec const& q) {
 }
 
 // A disk emitter of radius and thetamax at height 0, placed by placement;
-// its emitting side faces object-space -z.
+// its emitting side faces object-space +z.
 struct DiskEmitter {
   GMANLight light{GMAN_LIGHT_AREA, kRadiance, GMANPoint(), GMANVector()};
   GMANRayDisk disk;
@@ -872,7 +872,7 @@ void runDiskCase(DiskEmitter const& emitter, Vec const& objectP, Rectangle const
   auto const& m = emitter.placement();
   const auto radius = static_cast<double>(emitter.disk.getRadius());
   const auto sweep = radians(static_cast<double>(emitter.disk.getThetaMax()));
-  const auto objectNormal = Vec{0.0, 0.0, -1.0};
+  const auto objectNormal = Vec{0.0, 0.0, 1.0};
   const auto normal = normalized(placeNormal(m, objectNormal));
   std::vector<Region> regions;
   for (auto quarter = 0; quarter < 4; ++quarter) {
@@ -926,9 +926,9 @@ std::uint32_t runSwitchCases(DiskEmitter const& emitter, Rectangle const& bounds
     const auto strategy = (factor < 1.0) ? Strategy::solidAngle : Strategy::area;
     const auto side = name + " at " + std::to_string(factor).substr(0, 3) + " times its switch distance";
     const auto middleY = (bounds.yMin + bounds.yMax) / 2.0;
-    runDiskCase(emitter, {(bounds.xMin + bounds.xMax) / 2.0, middleY, -rho}, bounds, true, strategy, side + ", frontal",
+    runDiskCase(emitter, {(bounds.xMin + bounds.xMax) / 2.0, middleY, rho}, bounds, true, strategy, side + ", frontal",
                 dim++);
-    runDiskCase(emitter, {bounds.xMax + rho * std::sin(offNormal), middleY, -rho * std::cos(offNormal)}, bounds, true,
+    runDiskCase(emitter, {bounds.xMax + rho * std::sin(offNormal), middleY, rho * std::cos(offNormal)}, bounds, true,
                 strategy, side + ", 80 degrees off its normal", dim++);
   }
   return dim;
@@ -944,28 +944,28 @@ void testDisks() {
 
   const auto unit = DiskEmitter(1.0f, 360.0f, rigid);
   const auto unitBounds = Rectangle{-1.0, 1.0, -1.0, 1.0};
-  runDiskCase(unit, {0.0, 0.0, -0.5}, unitBounds, true, Strategy::solidAngle, "unit disk, on its axis at 0.5", 30u);
+  runDiskCase(unit, {0.0, 0.0, 0.5}, unitBounds, true, Strategy::solidAngle, "unit disk, on its axis at 0.5", 30u);
 
   const auto quarter = DiskEmitter(1.0f, 90.0f, rigid);
   const auto quarterBounds = Rectangle{0.0, 1.0, 0.0, 1.0};
   const auto quarterCentroid = 4.0 * std::sin(radians(45.0)) / (3.0 * radians(90.0));
-  runDiskCase(quarter, {quarterCentroid * std::cos(radians(45.0)), quarterCentroid * std::sin(radians(45.0)), -0.2},
+  runDiskCase(quarter, {quarterCentroid * std::cos(radians(45.0)), quarterCentroid * std::sin(radians(45.0)), 0.2},
               quarterBounds, true, Strategy::solidAngle, "90-degree sector, 0.2 above its centroid", 31u);
 
   const auto threeQuarter = DiskEmitter(1.0f, 270.0f, rigid);
   const auto threeQuarterCentroid = 4.0 * std::sin(radians(135.0)) / (3.0 * radians(270.0));
   runDiskCase(threeQuarter,
-              {threeQuarterCentroid * std::cos(radians(135.0)), threeQuarterCentroid * std::sin(radians(135.0)), -0.2},
+              {threeQuarterCentroid * std::cos(radians(135.0)), threeQuarterCentroid * std::sin(radians(135.0)), 0.2},
               unitBounds, true, Strategy::solidAngle, "270-degree sector, 0.2 above its centroid", 32u);
 
   const auto scaled = DiskEmitter(1.0f, 360.0f, skewed);
-  runDiskCase(scaled, {0.2, 0.1, -0.5}, unitBounds, false, Strategy::solidAngle,
+  runDiskCase(scaled, {0.2, 0.1, 0.5}, unitBounds, false, Strategy::solidAngle,
               "rotated, non-uniformly scaled disk, within its switch", 33u);
 
   GMANMatrix4 turned;
   turned = turned * gman::rot<RtFloat>(GMANRadians(30.0f), 1.0f, 0.0f, 0.0f);
   const auto large = DiskEmitter(4.0f, 360.0f, turned);
-  runDiskCase(large, {0.0, 0.0, -1.0e-3}, Rectangle{-4.0, 4.0, -4.0, 4.0}, true, Strategy::solidAngle,
+  runDiskCase(large, {0.0, 0.0, 1.0e-3}, Rectangle{-4.0, 4.0, -4.0, 4.0}, true, Strategy::solidAngle,
               "radius-4 disk, 1e-3 above its centre", 34u);
 
   const auto dim = runSwitchCases(unit, unitBounds, "unit disk", 35u);
@@ -975,7 +975,7 @@ void testDisks() {
 void testDegenerateDisk() {
   const auto emitter = DiskEmitter(1.0f, 360.0f, GMANMatrix4());
   checkDegenerate(emitter.emitter(), GMANPoint(0.3f, 0.2f, 0.0f), "unit disk, p in its plane", 25u);
-  checkDegenerate(emitter.emitter(), GMANPoint(0.0f, 0.0f, -1.0e-6f), "unit disk, p 1e-6 above its centre", 26u);
+  checkDegenerate(emitter.emitter(), GMANPoint(0.0f, 0.0f, 1.0e-6f), "unit disk, p 1e-6 above its centre", 26u);
 }
 
 // A sphere emitter of radius and z and theta bounds about the origin, placed

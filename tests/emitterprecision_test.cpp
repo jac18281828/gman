@@ -325,7 +325,7 @@ void checkDegenerate(gman::Emitter const& emitter, GMANPoint const& p, GMANPoint
 void testAccuracy() {
   const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4());
   constexpr RtFloat h = 1.0e-6f;
-  checkSolidAngle(disk.emitter(), GMANPoint(0.0f, 0.0f, -h), GMANPoint(0.5f, 0.25f, 0.0f),
+  checkSolidAngle(disk.emitter(), GMANPoint(0.0f, 0.0f, h), GMANPoint(0.5f, 0.25f, 0.0f),
                   squareAxisSolidAngle(static_cast<WideReal>(h)), kDiskTolerance,
                   "disk, receiver 1e-6 above its centre");
 
@@ -740,7 +740,8 @@ void testDegenerateReceivers() {
   const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4());
   checkDegenerate(disk.emitter(), GMANPoint(0.5f, 0.0f, 0.0f), GMANPoint(-0.5f, 0.0f, 0.0f),
                   "disk, receiver in its plane");
-  checkDegenerate(disk.emitter(), GMANPoint(0.0f, 0.0f, 1.0f), GMANPoint(0.5f, 0.0f, 0.0f), "disk, receiver behind it");
+  checkDegenerate(disk.emitter(), GMANPoint(0.0f, 0.0f, -1.0f), GMANPoint(0.5f, 0.0f, 0.0f),
+                  "disk, receiver behind it");
 
   constexpr WideReal kTurn = 80 * std::numbers::pi_v<WideReal> / 180;
   const auto c = static_cast<RtFloat>(std::cos(kTurn));
@@ -779,7 +780,7 @@ void checkPlaneSides(Frame const& frame, RtFloat mirror, bool exact, std::string
                          {z.getX(), z.getY(), z.getZ(), 0},
                          {origin.getX(), origin.getY(), origin.getZ(), 1}};
   const auto disk = DiskEmitter(1.0f, 360.0f, GMANMatrix4(rows));
-  const auto front = gman::normalized(z).value_or(z) * -1.0f;
+  const auto front = gman::normalized(z).value_or(z);
   check(silentFrom(disk.emitter(), origin, frame.at(0.25, 0.25)), label + ": at its centre draws nothing");
   for (const auto distance : {0.25f, 1.0f}) {
     check(drawsFrom(disk.emitter(), offsetAlong(origin, front, distance), origin), label + ": in front draws");
@@ -797,7 +798,7 @@ void checkPlaneSides(Frame const& frame, RtFloat mirror, bool exact, std::string
 
 void testPlaneSides() {
   const auto raised = DiskEmitter(1.0f, 360.0f, GMANMatrix4(), 2.0f);
-  check(drawsFrom(raised.emitter(), GMANPoint(0.0f, 0.0f, 1.0f), GMANPoint(0.0f, 0.0f, 2.0f)),
+  check(drawsFrom(raised.emitter(), GMANPoint(0.0f, 0.0f, 3.0f), GMANPoint(0.0f, 0.0f, 2.0f)),
         "disk raised to height 2, receiver in front of it draws");
 
   auto generator = Generator(kDiskSeed);

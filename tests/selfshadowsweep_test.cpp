@@ -199,8 +199,8 @@ struct PrimitiveKind {
   GMANVector towardLight;
 };
 
-// The disk's own object-space normal is (0,0,-1) (GMANDisk's own
-// convention); lighting it from -z is the only placement that ever lights
+// The disk's own object-space normal is (0,0,1) (GMANDisk's own
+// convention); lighting it from +z is the only placement that ever lights
 // its face. Every other kind uses the generic off-axis direction.
 PrimitiveKind const kPrimitiveKinds[] = {
     {"sphere", [](RtFloat s, GMANMatrix4 const& p) -> gman::Owned<GMANRayPrimitive> { return buildSphere(s, p); },
@@ -216,7 +216,7 @@ PrimitiveKind const kPrimitiveKinds[] = {
      [](RtFloat s, GMANMatrix4 const& p) -> gman::Owned<GMANRayPrimitive> { return buildHyperboloid(s, p); },
      kGenericTowardLight},
     {"disk", [](RtFloat s, GMANMatrix4 const& p) -> gman::Owned<GMANRayPrimitive> { return buildDisk(s, p); },
-     GMANVector(0.0f, 0.0f, -1.0f)},
+     GMANVector(0.0f, 0.0f, 1.0f)},
     {"torus", [](RtFloat s, GMANMatrix4 const& p) -> gman::Owned<GMANRayPrimitive> { return buildTorus(s, p); },
      kGenericTowardLight},
     {"polygon", [](RtFloat s, GMANMatrix4 const& p) -> gman::Owned<GMANRayPrimitive> { return buildPolygon(s, p); },

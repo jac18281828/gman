@@ -348,11 +348,11 @@ void testSampledNormal() {
     const auto uv = gman::sample2D(kSeed, 3, 0, i, kDraws, 0u);
     auto normal = GMANVector();
     fullDisk.samplePoint(uv.u1, uv.u2, normal);
-    if (normal.getX() != 0.0f || normal.getY() != 0.0f || normal.getZ() != -1.0f) {
+    if (normal.getX() != 0.0f || normal.getY() != 0.0f || normal.getZ() != 1.0f) {
       diskNormalOk = false;
     }
   }
-  check(diskNormalOk, "normal: a full disk's sampled normal is exactly (0, 0, -1) at every draw");
+  check(diskNormalOk, "normal: a full disk's sampled normal is exactly (0, 0, 1) at every draw");
 }
 
 std::size_t meshEmitterCount(std::vector<FaceSpec> const& specs) {

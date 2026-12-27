@@ -187,9 +187,8 @@ public:
   gman::Real area() const;
 
   // A point uniform by area on the thetamax sector, in object space, and
-  // its outward normal -- always (0, 0, -1), the disk's own constant one.
-  // r = radius * sqrt(u1) draws uniform by area; theta = u2 * thetaMax
-  // draws uniform in angle.
+  // the disk's normal, which getNormal gives. r = radius * sqrt(u1) draws
+  // uniform by area; theta = u2 * thetaMax draws uniform in angle.
   GMANPoint samplePoint(double u1, double u2, GMANVector& normal) const;
 };
 

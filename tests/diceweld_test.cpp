@@ -300,7 +300,7 @@ void checkCollapses(Placement const& placement) {
   checkCollapsedRow(labelled(placement, "Sphere 1 -1 1 360"), fullSphere, 0);
   checkCollapsedRow(labelled(placement, "Sphere 1 -1 1 360"), fullSphere, kSegments);
   checkCollapsedRow(labelled(placement, "Cone 1 1 360"), dice(cone(360.0), matrix), kSegments);
-  checkCollapsedRow(labelled(placement, "Disk 0 1 360"), dice(disk(360.0), matrix), 0);
+  checkCollapsedRow(labelled(placement, "Disk 0 1 360"), dice(disk(360.0), matrix), kSegments);
   checkCollapsedRow(labelled(placement, "Paraboloid 1 0 1 360"), dice(paraboloid(0.0, 360.0), matrix), 0);
   checkCollapsedRow(labelled(placement, "Paraboloid 1 -1 1 360"), dice(paraboloid(-1.0, 360.0), matrix), 0);
   checkCollapsedRow(labelled(placement, "Hyperboloid (1,0,0) (0,0,1) 360"), dice(hyperboloid(0.0, 0.0, 360.0), matrix),

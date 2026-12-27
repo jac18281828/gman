@@ -81,7 +81,7 @@ constexpr RtFloat kDiskZ = 5.0f;
 constexpr RtFloat kDiskLe = 100.0f;
 
 // The distant light's own radiance and direction (light travels toward
-// +z, +y): its own cosine to the disk's normal (0, 0, -1) is exactly
+// +z, +y): its own cosine to the disk's placed normal (0, 0, -1) is exactly
 // 0.8, a fixed angle off head-on.
 constexpr RtFloat kDistantCl = 1.0f;
 constexpr RtFloat kCosTheta = 0.8f;
@@ -131,6 +131,7 @@ void renderAndCollectResiduals(std::vector<double> residuals[3], std::vector<dou
   auto builder = gman::WorldBuilder();
 
   auto place = GMANMatrix4();
+  place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, kDiskZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);
@@ -232,6 +233,7 @@ PairRender renderDiskAndSphere(bool misEnabled) {
   renderer.setMultipleImportanceSampling(misEnabled);
 
   auto place = GMANMatrix4();
+  place = place * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   place = place * gman::trans<RtFloat>(0.0f, 0.0f, kDiskZ);
   const auto transform = makeTransform(place);
   auto diskOwner = gman::make<GMANRayDisk>(0.0f, kDiskRadius, 360.0f, GMANParameterList(), transform);

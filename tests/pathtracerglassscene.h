@@ -85,7 +85,10 @@ inline GMANTransform placedAt(GMANPoint const& centre) {
 // A disk in the plane z = centre.z, emitting toward -z.
 inline void addDiskLamp(gman::WorldBuilder& builder, gman::Appearance const& appearance, GMANPoint const& centre,
                         gman::Real radius) {
-  auto disk = gman::make<GMANRayDisk>(0.0f, radius, 360.0f, GMANParameterList(), placedAt(centre));
+  auto place = GMANMatrix4();
+  place = place * gman::rot<gman::Real>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f) *
+          gman::trans<gman::Real>(centre.getX(), centre.getY(), centre.getZ());
+  auto disk = gman::make<GMANRayDisk>(0.0f, radius, 360.0f, GMANParameterList(), makeTransform(place));
   disk->setAppearance(appearance);
   builder.add(std::move(disk));
 }

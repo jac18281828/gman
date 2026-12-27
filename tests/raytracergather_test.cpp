@@ -526,8 +526,8 @@ struct Emitting {
   GMANLight light = GMANLight(GMAN_LIGHT_AREA, radiance, GMANPoint(), GMANVector());
 
   Surface surface(GMANPoint const& centre, double radius) const {
-    // Half a turn, so that the disk emits toward +z.
-    auto disk = Surface{std::make_shared<LobeShader>(0.0, 0.0), centre, radius, {}, std::numbers::pi};
+    // The disk emits toward +z.
+    auto disk = Surface{std::make_shared<LobeShader>(0.0, 0.0), centre, radius, {}};
     disk.areaLight = &light;
     return disk;
   }

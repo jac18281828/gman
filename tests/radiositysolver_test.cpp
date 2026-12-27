@@ -1369,9 +1369,7 @@ struct LampFloor {
 
 // A disk lamp at (x, 0, kDiskDepth) facing +z.
 gman::Owned<GMANRayDisk> lampDisk(double x, GMANLight const& light) {
-  // A disk emits toward its object -z, so a half turn about x faces it at the floor.
-  const auto facingFloor = makeTransform(GMANMatrix4(gman::rot<RtFloat>(std::numbers::pi_v<RtFloat>, 1.0, 0.0, 0.0) *
-                                                     gman::trans<RtFloat>((RtFloat)x, 0.0, (RtFloat)kDiskDepth)));
+  const auto facingFloor = makeTransform(GMANMatrix4(gman::trans<RtFloat>((RtFloat)x, 0.0, (RtFloat)kDiskDepth)));
   auto disk = gman::make<GMANRayDisk>(0.0f, (RtFloat)kDiskRadius, 360.0f, GMANParameterList(), facingFloor);
   disk->setAppearance(lampAppearance(light));
   return disk;

@@ -25,7 +25,8 @@
  * emitter sampling its own shape and placing it by its object-to-camera
  * transform. An area emitter on a shape whose placement is singular, built by
  * hand since gman::emitters skips it, answers weight 0, pdf 0 and zeroed
- * fields from every query. A polygon mesh is one area emitter: enumerated
+ * fields from every query. A disk under a mirrored placement lights the side
+ * its placed normal faces. A polygon mesh is one area emitter: enumerated
  * beside a world's other emitters, with the power its area gives, drawn by
  * face in proportion to area, answering a solid-angle density that integrates
  * to 1, agreeing between sample and lightSolidAnglePdf, emitting on one side
@@ -573,9 +574,9 @@ void testScaledDisk() {
   const auto crossed = placedX.cross(placedY);
   const auto aCam = std::numbers::pi * std::sqrt((double)crossed.dot(crossed));
 
-  // |n'|: the disk's own fixed (0, 0, -1) normal transformed by
-  // transformNormal by the placement, before normalizing.
-  const auto nPrime = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, -1.0f));
+  // |n'|: the disk's own (0, 0, 1) normal transformed by transformNormal by
+  // the placement, before normalizing.
+  const auto nPrime = gman::transformNormal(objectToCamera, GMANVector(0.0f, 0.0f, 1.0f));
   const auto nPrimeMagnitude = (double)gman::magnitude(nPrime);
   std::printf("scaled disk: |n'| %.6f\n", nPrimeMagnitude);
   checkNear(nPrimeMagnitude, 0.791, 0.0, 0.01, "scaled disk: |n'| is close to 0.791, off 1 by the tilt and scale");
@@ -689,9 +690,10 @@ void testLightSolidAnglePdfConsistency() {
   checkLightSolidAnglePdfConsistency({&scaledSphereLight, &scaledSphere, 0.0f}, p, 11u,
                                      "lightSolidAnglePdf consistency, scaled sphere");
 
-  // A unit disk, rotated then scaled as testScaledDisk's own placement is:
-  // |n'| differs from 1.
+  // A unit disk, turned half a turn to face p, then rotated and scaled as
+  // testScaledDisk's own placement is: |n'| differs from 1.
   auto diskPlace = GMANMatrix4();
+  diskPlace = diskPlace * gman::rot<RtFloat>(GMANRadians(180.0f), 1.0f, 0.0f, 0.0f);
   diskPlace = diskPlace * gman::rot<RtFloat>(GMANRadians(45.0f), 0.0f, 1.0f, 0.0f);
   diskPlace = diskPlace * gman::scale<RtFloat>(2.0f, 1.0f, 1.0f);
   const auto diskTransform = makeTransform(diskPlace);
@@ -701,6 +703,68 @@ void testLightSolidAnglePdfConsistency() {
   diskAppearance.areaLight = &diskLight;
   disk.setAppearance(diskAppearance);
   checkLightSolidAnglePdfConsistency({&diskLight, &disk, 0.0f}, p, 12u, "lightSolidAnglePdf consistency, scaled disk");
+}
+
+// Whether every draw from p onto a disk emitter is accepted and lit, or none
+// is, and lightSolidAnglePdf for a hit at the disk's centre whose normal points
+// at p agrees.
+void checkDiskSide(gman::Emitter const& emitter, GMANPoint const& p, GMANVector const& towardP, bool lit,
+                   std::string const& label, std::uint32_t dim) {
+  constexpr std::uint32_t kDraws = 1u << 6;
+  auto accepted = std::uint32_t{0};
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, dim, 0, i, kDraws, 0u);
+    const auto s = gman::sample(emitter, p, uv.u1, uv.u2);
+    if (s.pdf > 0.0f && !isBlack(s.Cl)) {
+      ++accepted;
+    }
+  }
+  const auto pdf = gman::lightSolidAnglePdf(emitter, p, GMANPoint(0.0f, 0.0f, 0.0f),
+                                            GMANNormal(towardP.getX(), towardP.getY(), towardP.getZ()));
+  if (lit) {
+    check(accepted > 0 && pdf > 0.0f, label + ": the side the placed normal faces is lit");
+  } else {
+    check(accepted == 0 && pdf == 0.0f, label + ": the side away from the placed normal is dark");
+  }
+}
+
+// A mirrored placement carries the disk's normal with it, and the lamp lights
+// the side that placed normal faces, near enough to draw by solid angle and
+// far enough to draw by area.
+void testMirroredDisk(GMANMatrix4 const& mirror, std::string const& name, std::uint32_t dim) {
+  const auto light = GMANLight(GMAN_LIGHT_AREA, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(), GMANVector());
+  auto disk = GMANRayDisk(0.0f, 1.0f, 360.0f, GMANParameterList(), makeTransform(mirror));
+  auto appearance = gman::Appearance();
+  appearance.areaLight = &light;
+  disk.setAppearance(appearance);
+  const auto emitter = gman::Emitter{&light, &disk, 1.0f};
+
+  auto const& placement = disk.getObjectToCamera();
+  check(placement.has_value(), name + ": the placement inverts");
+  if (!placement) {
+    return;
+  }
+  auto normal = gman::transformNormal(*placement, disk.getNormal(0.0, 0.0));
+  normal = gman::normalized(normal).value_or(normal);
+
+  for (const auto distance : {0.25f, 4.0f}) {
+    const auto towardFront = normal * distance;
+    const auto towardBack = normal * -distance;
+    const auto label = name + " at " + std::to_string(distance);
+    checkDiskSide(emitter, GMANPoint(towardFront.getX(), towardFront.getY(), towardFront.getZ()), normal, true, label,
+                  dim);
+    checkDiskSide(emitter, GMANPoint(towardBack.getX(), towardBack.getY(), towardBack.getZ()), normal * -1.0f, false,
+                  label, dim);
+  }
+}
+
+void testMirroredDisks() {
+  auto alongZ = GMANMatrix4();
+  alongZ = alongZ * gman::scale<RtFloat>(1.0f, 1.0f, -1.0f);
+  testMirroredDisk(alongZ, "disk mirrored along z", 15u);
+  auto alongX = GMANMatrix4();
+  alongX = alongX * gman::scale<RtFloat>(-1.0f, 1.0f, 1.0f);
+  testMirroredDisk(alongX, "disk mirrored along x", 16u);
 }
 
 // upRectangle wound the other way: its plane normal is -y.
@@ -978,6 +1042,7 @@ int main() {
   testScaledDisk();
   testLightSolidAnglePdfReference();
   testLightSolidAnglePdfConsistency();
+  testMirroredDisks();
   testPolygonEnumeration();
   testPolygonPower();
   testPolygonFaceChoice();
