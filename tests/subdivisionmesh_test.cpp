@@ -104,7 +104,7 @@ gman::ViewingSystemInputs camera() {
           .yres = 200};
 }
 
-std::optional<GMANPolygonMesh> meshOf(Request request, Real depth = kFar) {
+std::optional<GMANPolygonMesh> meshOf(Request request, Real depth = kFar, GMANDictionary dictionary = {}) {
   auto tags = std::vector<RtToken>();
   for (auto const& tag : request.tags) {
     tags.push_back(tag.c_str());
@@ -130,7 +130,6 @@ std::optional<GMANPolygonMesh> meshOf(Request request, Real depth = kFar) {
       .parameterValues = values.data(),
       .counts = nullptr,
   };
-  auto dictionary = GMANDictionary();
   auto placement = GMANOneMatrix(gman::trans<Real>(0, 0, depth));
   auto const toCamera = GMANTransform(placement);
   return gman::subdivisionMesh(borrowed, dictionary, camera(), toCamera);
@@ -519,6 +518,18 @@ void checkInlinePoints() {
   check(mesh && plain && sameMesh(*mesh, *plain), "an inline \"vertex point P\" is \"P\"");
 }
 
+void checkRedeclaredName() {
+  auto request = grid();
+  request.parameters.push_back({"varying color Cs", gridValues(3)});
+  auto scene = GMANDictionary();
+  scene.addToken("Cs", GMANTokenEntry::UNIFORM, GMANTokenEntry::COLOR);
+  auto const redeclared = meshOf(request, kFar, scene);
+  auto const plain = meshOf(request);
+  check(redeclared && plain && redeclared->parameters().storageClass("Cs") == plain->parameters().storageClass("Cs") &&
+            std::ranges::equal(redeclared->parameters().floats("Cs"), plain->parameters().floats("Cs")),
+        "a scene's Declare leaves the mesh's colour as it is");
+}
+
 void checkHole() {
   auto request = cube();
   addTag(request, "bogus", {2, 3}, {7});
@@ -552,10 +563,12 @@ void checkDroppedTags() {
   addTag(request, "corner", {8}, {kSharp});
   addTag(request, "corner", {0, 1}, {kSharp, kSharp, kSharp});
   addTag(request, "nonsense", {0}, {kSharp});
-  addCubeCreases(request);
+  addTag(request, "crease", {4, 5}, {kSharp});
+  auto alone = cube();
+  addTag(alone, "crease", {4, 5}, {kSharp});
   auto const mesh = meshOf(request);
-  auto const creased = meshOf(creasedCube());
-  check(mesh && creased && sameMesh(*mesh, *creased), "a dropped tag costs itself alone");
+  auto const expected = meshOf(alone);
+  check(mesh && expected && sameMesh(*mesh, *expected), "a dropped tag costs itself alone");
 }
 
 void checkCorners() {
@@ -600,16 +613,35 @@ void checkCreaseWithoutEdge() {
   check(mesh && smooth && !sameMesh(*mesh, *smooth), "the other steps stay sharp");
 }
 
+Request pyramid() {
+  return cage({{0, 1, 2, 3, 4}, {1, 0, 5}, {2, 1, 5}, {3, 2, 5}, {4, 3, 5}, {0, 4, 5}},
+              {1, 0, 0, 0.3f, 0, 1, -0.8f, 0, 0.6f, -0.8f, 0, -0.6f, 0.3f, 0, -1, 0, -1, 0});
+}
+
 void checkLevels() {
   auto const closeUp = meshOf(cube(), kNear);
   auto const distant = meshOf(cube(), kFar);
   check(closeUp && distant && closeUp->faceCount() > distant->faceCount(), "a cage near the camera is finer");
 
-  auto const pyramid = cage({{0, 1, 2, 3, 4}, {1, 0, 5}, {2, 1, 5}, {3, 2, 5}, {4, 3, 5}, {0, 4, 5}},
-                            {1, 0, 0, 0.3f, 0, 1, -0.8f, 0, 0.6f, -0.8f, 0, -0.6f, 0.3f, 0, -1, 0, -1, 0});
-  auto const mesh = meshOf(pyramid);
+  auto const mesh = meshOf(pyramid());
   check(mesh && mesh->faceCount() == (5 + 5 * 3) * kQuadTriangles && allTriangles(*mesh),
         "triangles and pentagons far away refine once");
+}
+
+// Each cage face's triangles follow those of the face before it, one quad for each of its corners.
+void checkUniformColorAcrossSizes() {
+  auto request = pyramid();
+  request.parameters.push_back({"uniform color Cs", faceColors()});
+  auto const mesh = meshOf(request);
+  auto const colors = faceColors();
+  auto expected = std::vector<Real>();
+  for (auto f = std::size_t{0}; f < request.faceSizes.size(); ++f) {
+    for (auto t = std::size_t{0}; t < request.faceSizes[f] * kQuadTriangles; ++t) {
+      expected.insert(expected.end(), colors.begin() + 3 * f, colors.begin() + 3 * f + 3);
+    }
+  }
+  check(mesh && std::ranges::equal(mesh->parameters().floats("Cs"), expected),
+        "uniform Cs: faces of five and three corners keep their colours");
 }
 
 void checkReflexCorner() {
@@ -667,9 +699,11 @@ int main() {
   checkCreasedCube();
   checkPointValues();
   checkUniformColor();
+  checkUniformColorAcrossSizes();
   checkConstantColor();
   checkLeftOutValues();
   checkInlinePoints();
+  checkRedeclaredName();
   checkHole();
   checkDroppedTags();
   checkCorners();

@@ -40,7 +40,7 @@
 namespace {
 
 constexpr int kChannelTolerance = 4;
-// The path tracer's sample noise leaves more pixels of the patch apart.
+// The path tracer resolves the outline more finely, so more of its pixels differ.
 constexpr double kPatchMaxFraction = 0.0035;
 constexpr double kPathTracedPatchMaxFraction = 0.007;
 constexpr double kCubeMaxFraction = 0.0005;
