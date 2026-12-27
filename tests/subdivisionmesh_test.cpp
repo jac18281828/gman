@@ -912,8 +912,6 @@ void checkHoleCorners() {
   auto const mesh = meshOf(request);
   check(mesh && trianglesOnCubeFace(*mesh, 0) == 0 && trianglesOnCubeFace(*mesh, 1) == 8,
         "hole corners: face 0 alone is out");
-  check(mesh && pointCount(*mesh) == kQuadPoints * mesh->faceCount() / kQuadTriangles,
-        "hole corners: the drawn quads alone have points");
   check(mesh && holdsCubeValues(*mesh, "st", 2), "hole corners: the other faces keep their values");
 }
 

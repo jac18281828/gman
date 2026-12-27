@@ -56,6 +56,7 @@ namespace {
 
 using Reals = std::vector<Real>;
 using Ends = std::array<int, 2>;
+using Rows = std::vector<std::size_t>;
 using Quad = std::array<std::size_t, 4>; // the point at each corner of a quad
 
 constexpr auto kScheme = std::string_view{"catmull-clark"};
@@ -117,11 +118,11 @@ struct Surface {
 
 // The triangles of the polygon mesh and the row that each triangle and each point reads.
 struct Layout {
-  std::vector<int> triangles;         // three points each
-  std::vector<std::size_t> cageFaces; // of each triangle
-  std::vector<std::size_t> vertices;  // of each point
-  std::vector<std::size_t> sides;     // of each point
-  std::vector<std::size_t> corners;   // of each point, where each is a corner
+  std::vector<int> triangles; // three points each
+  Rows cageFaces;             // of each triangle
+  Rows vertices;              // of each point
+  Rows sides;                 // of each point
+  Rows corners;               // of each point
 };
 
 struct Parameter {
@@ -430,66 +431,35 @@ bool hasFaceVarying(std::span<Value const> values) {
   return std::ranges::any_of(values, [](Value const& value) { return value.storage == GMANTokenEntry::FACEVARYING; });
 }
 
-// A point for each side, which the faces at it share.
-void addSidePoints(SubdivisionLevel const& level, Layout& layout) {
-  for (auto side = std::size_t{0}; side < level.sideCount(); ++side) {
-    layout.vertices.push_back(level.sideVertex(side));
-    layout.sides.push_back(side);
-  }
-}
-
-// A point for each corner of face f, which no other face shares.
-Quad addCornerPoints(SubdivisionLevel const& level, std::size_t f, Layout& layout) {
-  auto const vertices = level.face(f);
-  auto const sides = level.faceSides(f);
-  auto points = Quad();
-  for (auto k = std::size_t{0}; k < points.size(); ++k) {
-    points[k] = layout.vertices.size();
-    layout.vertices.push_back(static_cast<std::size_t>(vertices[k]));
-    layout.sides.push_back(sides[k]);
-    layout.corners.push_back(level.firstCorner(f) + k);
-  }
-  return points;
-}
-
 // Two triangles over the points of a quad, wound as the quad.
-void addTriangles(std::span<std::size_t const> quad, std::size_t cageFace, Layout& layout) {
+void addTriangles(Quad const& quad, std::size_t cageFace, Layout& layout) {
   for (auto const corner : kQuadTriangles) {
     layout.triangles.push_back(static_cast<int>(quad[corner]));
   }
   layout.cageFaces.insert(layout.cageFaces.end(), kQuadTriangles.size() / kTriangleCorners, cageFace);
 }
 
-// Room for the triangles of the drawn faces and for their points, one to a corner or one to a side.
-void reserveRows(SubdivisionLevel const& level, bool byCorner, Layout& layout) {
-  auto const quadCount = drawnFaceCount(level);
-  auto const pointCount = byCorner ? Quad().size() * quadCount : level.sideCount();
-  layout.triangles.reserve(kQuadTriangles.size() * quadCount);
-  layout.cageFaces.reserve(kQuadTriangles.size() / kTriangleCorners * quadCount);
-  layout.vertices.reserve(pointCount);
-  layout.sides.reserve(pointCount);
-  layout.corners.reserve(byCorner ? pointCount : 0);
-}
-
-// The drawn faces of surface. A facevarying value gives each of their corners a point, face by face. Without one each
-// side is a point.
+// The drawn faces of surface. The faces at a side share its point, unless a facevarying value gives each corner its
+// own. A face left out leaves its points unused.
 Layout layoutOf(Surface const& surface) {
   auto const& level = surface.level;
-  auto const byCorner = hasFaceVarying(surface.values);
-  auto layout = Layout();
-  reserveRows(level, byCorner, layout);
-  if (!byCorner) {
-    addSidePoints(level, layout);
-  }
+  auto const pointPerCorner = hasFaceVarying(surface.values);
+  auto const pointCount = pointPerCorner ? level.cornerCount() : level.sideCount();
+  auto layout = Layout{{}, {}, Rows(pointCount), Rows(pointCount), Rows(pointCount)};
   for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
-    if (!level.isDrawn(f)) {
-      continue;
+    auto const vertices = level.face(f);
+    auto const sides = level.faceSides(f);
+    auto quad = Quad();
+    for (auto k = std::size_t{0}; k < quad.size(); ++k) {
+      auto const corner = level.firstCorner(f) + k;
+      auto const point = pointPerCorner ? corner : sides[k];
+      layout.vertices[point] = static_cast<std::size_t>(vertices[k]);
+      layout.sides[point] = sides[k];
+      layout.corners[point] = corner;
+      quad[k] = point;
     }
-    if (byCorner) {
-      auto const quad = addCornerPoints(level, f, layout);
+    if (level.isDrawn(f)) {
       addTriangles(quad, surface.cageFaces[f], layout);
-    } else {
-      addTriangles(level.faceSides(f), surface.cageFaces[f], layout);
     }
   }
   return layout;
