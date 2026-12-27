@@ -705,7 +705,7 @@ void testLightSolidAnglePdfConsistency() {
   checkLightSolidAnglePdfConsistency({&diskLight, &disk, 0.0f}, p, 12u, "lightSolidAnglePdf consistency, scaled disk");
 }
 
-// Whether every draw from p onto a disk emitter is accepted and lit, or none
+// Whether some draw from p onto a disk emitter is accepted and lit, or none
 // is, and lightSolidAnglePdf for a hit at the disk's centre whose normal points
 // at p agrees.
 void checkDiskSide(gman::Emitter const& emitter, GMANPoint const& p, GMANVector const& towardP, bool lit,

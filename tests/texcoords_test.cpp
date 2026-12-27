@@ -183,14 +183,14 @@ void testPatchSOverSt(std::string const& gman, std::string const& ribDir) {
 // TextureCoordinates gives every corner (0.75, 0.75): bilinear
 // interpolation of four identical corners is that same constant
 // regardless of (u,v), so every grid vertex on the Disk samples the white
-// texel exactly. u=0.25 (theta=90 deg of thetamax=360), v=0.25 (r=0.25 of
+// texel exactly. u=0.25 (theta=90 deg of thetamax=360), v=0.75 (r=0.25 of
 // radius=1) lands on a grid vertex (URES=VRES=16) at object (x,y,z) =
 // (r*cos(theta), r*sin(theta), height) = (0, 0.25, 0) -- world position
-// unchanged, camera-facing -- raster (100, 95) by texture.rib's own
-// projection (raster = 20*x+100, 100-20*y).
+// unchanged -- raster (100, 95) by texture.rib's own projection (raster =
+// 20*x+100, 100-20*y).
 //
 // Revert "createParametric shades with u, v again": this pixel's default
-// mapping is s=u=0.25, t=v=0.25 -- the texel centre (0.25,0.25), red, not
+// mapping is s=u=0.25, t=v=0.75 -- the texel centre (0.25,0.75), blue, not
 // white.
 void testDiskTextureCoordinates(std::string const& gman, std::string const& ribDir) {
   Image img = renderFixture(gman, ribDir, "disk_texturecoordinates");

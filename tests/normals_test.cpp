@@ -298,16 +298,16 @@ void testBicubicPatchNormalUnitLengthFarFromOrigin() {
 
 // ---- proof item 5: a Disk's normal follows the sign of thetamax and its v
 // runs from the rim to the centre, as RISpec 3.2 defines them ----
-void checkDiskDirection(RtFloat thetamax, RtFloat normalZ) {
-  auto disk = GMANDisk(0.5, 2.0, thetamax, GMANParameterList());
-  const auto label = "Disk 0.5 2 " + std::to_string(thetamax);
+void checkDiskDirection(RtFloat radius, RtFloat thetamax, RtFloat normalZ) {
+  auto disk = GMANDisk(0.5, radius, thetamax, GMANParameterList());
+  const auto label = "Disk 0.5 " + std::to_string(radius) + " " + std::to_string(thetamax);
   for (auto u : {0.1, 0.4, 0.6, 0.9}) {
     const auto n = disk.getNormal(u, 0.3);
     check(n.getX() == 0.0f && n.getY() == 0.0f && n.getZ() == normalZ,
           label + ": the normal is (0, 0, " + std::to_string(normalZ) + ") at u=" + std::to_string(u));
 
     const auto rim = disk.getLocation(u, 0.0);
-    check(near(std::hypot(rim.getX(), rim.getY()), 2.0f, 1e-5f) && rim.getZ() == 0.5f,
+    check(near(std::hypot(rim.getX(), rim.getY()), std::fabs(radius), 1e-5f) && rim.getZ() == 0.5f,
           label + ": getLocation(u, 0) lies on the rim at u=" + std::to_string(u));
 
     check(disk.getLocation(u, 1.0) == GMANPoint(0.0f, 0.0f, 0.5f),
@@ -316,9 +316,10 @@ void checkDiskDirection(RtFloat thetamax, RtFloat normalZ) {
 }
 
 void testDiskDirection() {
-  checkDiskDirection(360.0f, 1.0f);
-  checkDiskDirection(90.0f, 1.0f);
-  checkDiskDirection(-360.0f, -1.0f);
+  checkDiskDirection(2.0f, 360.0f, 1.0f);
+  checkDiskDirection(2.0f, 90.0f, 1.0f);
+  checkDiskDirection(2.0f, -360.0f, -1.0f);
+  checkDiskDirection(-2.0f, 360.0f, 1.0f);
 }
 
 } // namespace

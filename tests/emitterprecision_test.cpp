@@ -77,7 +77,7 @@
  *    and one behind it or at it draws nothing. A receiver elsewhere in its
  *    plane, inside, on its rim and outside, draws nothing where the placement
  *    is exact; where rounding puts it on either side, it subtends nothing or at
- *    most a hemisphere. A receiver in front of a raised disk draws.
+ *    most a hemisphere. A receiver in front of a disk at height -2 draws.
  */
 
 #include <algorithm>
@@ -797,9 +797,9 @@ void checkPlaneSides(Frame const& frame, RtFloat mirror, bool exact, std::string
 }
 
 void testPlaneSides() {
-  const auto raised = DiskEmitter(1.0f, 360.0f, GMANMatrix4(), 2.0f);
-  check(drawsFrom(raised.emitter(), GMANPoint(0.0f, 0.0f, 3.0f), GMANPoint(0.0f, 0.0f, 2.0f)),
-        "disk raised to height 2, receiver in front of it draws");
+  const auto lowered = DiskEmitter(1.0f, 360.0f, GMANMatrix4(), -2.0f);
+  check(drawsFrom(lowered.emitter(), GMANPoint(0.0f, 0.0f, -1.0f), GMANPoint(0.0f, 0.0f, -2.0f)),
+        "disk at height -2, receiver in front of it draws");
 
   auto generator = Generator(kDiskSeed);
   for (auto const& [corners, cornersName] : kCornerKinds) {
