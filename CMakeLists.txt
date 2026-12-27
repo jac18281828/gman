@@ -35,6 +35,13 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   add_compile_options(/wd4251)
 endif()
 
+# Two equal products subtract to exactly zero. GCC and Clang fuse a multiply
+# with an add wherever the processor can, as every arm64 one does, and the fused
+# difference is rounding noise that a test for zero misses. MSVC does not fuse.
+if(NOT MSVC)
+  add_compile_options(-ffp-contract=off)
+endif()
+
 # Every installed library and plugin carries the same run path, relative to
 # itself: a release tarball is extracted wherever the user puts it, and a path
 # naming the prefix it was configured with would send the loader somewhere

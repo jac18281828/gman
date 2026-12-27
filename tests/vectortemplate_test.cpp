@@ -251,6 +251,14 @@ template <typename T> void testCrossFollowsTheRightHandRule() {
   expectExact(label<T>("cross of x and y is z"), c, {0, 0, 1});
 }
 
+template <typename T> void testCrossOfParallelVectorsIsZero() {
+  for (auto i = 1; i <= 100; ++i) {
+    const auto v = gman::Vector<T>(T(1) / T(i), T(1) / T(i + 2), T(1) / T(i + 5));
+    expectExact(label<T>("cross with twice itself"), v.cross(v * T(2)), {0, 0, 0});
+    expectExact(label<T>("cross with its own negative"), v.cross(-v), {0, 0, 0});
+  }
+}
+
 template <typename T> void testMagnitude() {
   auto v = gman::Vector<T>(3, 4, 12);
   expectExact(label<T>("magnitude"), gman::magnitude(v), 13);
@@ -359,6 +367,7 @@ template <typename T> void runAll() {
   testDotRoundsAtItsOwnPrecision<T>();
   testCross<T>();
   testCrossFollowsTheRightHandRule<T>();
+  testCrossOfParallelVectorsIsZero<T>();
   testMagnitude<T>();
   testMagnitudeRoundsAtItsOwnPrecision<T>();
   testNormalized<T>();
