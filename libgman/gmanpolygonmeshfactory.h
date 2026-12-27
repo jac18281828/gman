@@ -24,6 +24,7 @@
 #pragma once
 
 #include <optional>
+#include <string_view>
 
 #include "gmandictionary.h"
 #include "gmanpolygonmesh.h"
@@ -35,11 +36,14 @@
 // exported because a tests-on build already exports every symbol for
 // gman_internal_headers to reach.
 //
-// Each function runs the same four stages: validate its request's indices,
+// Each mesh function runs the same four stages: validate its request's indices,
 // warning and returning std::nullopt on the first rule broken; build the
 // parameter list; require "P", returning std::nullopt with no warning when
 // absent; then normalise the request into the mesh's faces and loops.
 namespace gman {
+
+// The RISpec's word for a storage class.
+std::string_view storageClassName(GMANTokenEntry::TokenClass storage);
 
 // PointsPolygons' rules for its indices, under request's name. On success sets
 // facevarying to the sum of nverts and vertex to one more than the largest index

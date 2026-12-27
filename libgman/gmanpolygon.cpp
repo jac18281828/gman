@@ -35,6 +35,7 @@
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
+#include "gmanpolygonmeshfactory.h"
 #include "gmanreal.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
@@ -51,6 +52,10 @@ namespace {
 // polygon intends.
 const gman::Real kDegeneracyTolerance = (gman::Real)1.0e-6;
 
+} // namespace
+
+namespace gman {
+
 std::string_view storageClassName(GMANTokenEntry::TokenClass storage) {
   switch (storage) {
   case GMANTokenEntry::CONSTANT:
@@ -66,10 +71,6 @@ std::string_view storageClassName(GMANTokenEntry::TokenClass storage) {
   }
   return "unknown";
 }
-
-} // namespace
-
-namespace gman {
 
 Real boundingBoxExtent(std::vector<GMANPoint> const& ring) {
   auto minX = ring[0].getX();

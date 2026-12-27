@@ -26,6 +26,7 @@
 #include <climits>
 #include <cstddef>
 #include <format>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -83,8 +84,6 @@ struct Tag {
   std::span<RtFloat const> floats;
 };
 
-enum class Spread { vertex, varying, uniform, constant };
-
 // A value the mesh reads. Only a colour spreads by face or over the whole mesh.
 struct ValueName {
   char const* name;
@@ -102,7 +101,7 @@ constexpr auto kValueNames = std::array<ValueName, 5>{{
 
 struct Value {
   ValueName name;
-  Spread spread;
+  GMANTokenEntry::TokenClass storage;
   Reals values;
 };
 
@@ -156,46 +155,21 @@ std::optional<Reals> readPoints(GMANParameterList const& list, Cage const& cage)
   return Reals(points.begin(), points.end());
 }
 
-std::string_view className(GMANTokenEntry::TokenClass storage) {
-  switch (storage) {
-  case GMANTokenEntry::CONSTANT:
-    return "constant";
-  case GMANTokenEntry::UNIFORM:
-    return "uniform";
-  case GMANTokenEntry::VARYING:
-    return "varying";
-  case GMANTokenEntry::VERTEX:
-    return "vertex";
-  case GMANTokenEntry::FACEVARYING:
-    return "facevarying";
-  }
-  return "unknown";
+bool isDrawnAs(GMANTokenEntry::TokenClass storage, bool color) {
+  auto const byPoint = storage == GMANTokenEntry::VERTEX || storage == GMANTokenEntry::VARYING;
+  return byPoint || (color && storage != GMANTokenEntry::FACEVARYING);
 }
 
-std::optional<Spread> spreadOf(GMANTokenEntry::TokenClass storage, bool color) {
+std::size_t elementCount(GMANTokenEntry::TokenClass storage, Cage const& cage) {
   switch (storage) {
   case GMANTokenEntry::VERTEX:
-    return Spread::vertex;
   case GMANTokenEntry::VARYING:
-    return Spread::varying;
-  case GMANTokenEntry::UNIFORM:
-    return color ? std::optional(Spread::uniform) : std::nullopt;
-  case GMANTokenEntry::CONSTANT:
-    return color ? std::optional(Spread::constant) : std::nullopt;
-  case GMANTokenEntry::FACEVARYING:
-    return std::nullopt;
-  }
-  return std::nullopt;
-}
-
-std::size_t elementCount(Spread spread, Cage const& cage) {
-  switch (spread) {
-  case Spread::vertex:
-  case Spread::varying:
     return cage.vertexCount;
-  case Spread::uniform:
+  case GMANTokenEntry::UNIFORM:
     return cage.faceSizes.size();
-  case Spread::constant:
+  case GMANTokenEntry::FACEVARYING:
+    return cage.faceVertices.size();
+  case GMANTokenEntry::CONSTANT:
     return 1;
   }
   return 0;
@@ -206,19 +180,18 @@ std::optional<Value> readValue(GMANParameterList const& list, ValueName const& n
   if (!storage) {
     return std::nullopt;
   }
-  auto const spread = spreadOf(*storage, name.color);
-  if (!spread) {
-    warningOnce("SubdivisionMesh: \"{}\" is {}, and the mesh draws without it.", name.name, className(*storage));
+  if (!isDrawnAs(*storage, name.color)) {
+    warningOnce("SubdivisionMesh: \"{}\" is {}, and the mesh draws without it.", name.name, storageClassName(*storage));
     return std::nullopt;
   }
   auto const values = list.floats(name.name);
-  auto const expected = name.width * elementCount(*spread, cage);
+  auto const expected = name.width * elementCount(*storage, cage);
   if (values.size() != expected) {
     warning("SubdivisionMesh: \"{}\" holds {} numbers in place of {}, and the mesh draws without it.", name.name,
             values.size(), expected);
     return std::nullopt;
   }
-  return Value{name, *spread, Reals(values.begin(), values.end())};
+  return Value{name, *storage, Reals(values.begin(), values.end())};
 }
 
 std::vector<Value> readValues(GMANParameterList const& list, Cage const& cage) {
@@ -365,15 +338,6 @@ SubdivisionTags tagsOf(std::span<Tag const> tags, Cage const& cage) {
   return result;
 }
 
-bool hasDrawnFace(SubdivisionLevel const& level) {
-  for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
-    if (level.isDrawn(f)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 std::size_t drawnFaceCount(SubdivisionLevel const& level) {
   auto count = std::size_t{0};
   for (auto f = std::size_t{0}; f < level.faceCount(); ++f) {
@@ -415,9 +379,9 @@ std::vector<std::size_t> childCageFaces(SubdivisionLevel const& level, std::span
 }
 
 void refineValue(SubdivisionLevel const& level, Value& value) {
-  if (value.spread == Spread::vertex) {
+  if (value.storage == GMANTokenEntry::VERTEX) {
     value.values = level.refineVertex(value.values, value.name.width);
-  } else if (value.spread == Spread::varying) {
+  } else if (value.storage == GMANTokenEntry::VARYING) {
     value.values = level.refineVarying(value.values, value.name.width);
   }
 }
@@ -451,9 +415,7 @@ int refineUntilSmooth(Surface& surface, PixelScale const& scale) {
 Surface cageSurface(SubdivisionLevel level, Reals points, std::vector<Value> values, GMANTransform const& toCamera) {
   auto cameraPoints = cameraPointsOf(points, toCamera);
   auto cageFaces = std::vector<std::size_t>(level.faceCount());
-  for (auto f = std::size_t{0}; f < cageFaces.size(); ++f) {
-    cageFaces[f] = f;
-  }
+  std::iota(cageFaces.begin(), cageFaces.end(), std::size_t{0});
   return {std::move(level), std::move(points), std::move(cameraPoints), std::move(values), std::move(cageFaces)};
 }
 
@@ -512,15 +474,17 @@ std::vector<RtFloat> sideNormals(SubdivisionLevel const& level, std::span<Real c
 Parameter parameterOf(Value const& value, SubdivisionLevel const& level, std::span<std::size_t const> cageFaces) {
   auto const width = value.name.width;
   auto const name = std::string(value.name.name);
-  switch (value.spread) {
-  case Spread::vertex:
+  switch (value.storage) {
+  case GMANTokenEntry::VERTEX:
     return {name, atSides(level, level.limit(value.values, width), width)};
-  case Spread::varying:
+  case GMANTokenEntry::VARYING:
     return {name, atSides(level, value.values, width)};
-  case Spread::uniform:
+  case GMANTokenEntry::UNIFORM:
     return {std::format("uniform color {}", name), atTriangles(value.values, width, cageFaces)};
-  case Spread::constant:
+  case GMANTokenEntry::CONSTANT:
     return {std::format("constant color {}", name), std::vector<RtFloat>(value.values.begin(), value.values.end())};
+  case GMANTokenEntry::FACEVARYING:
+    break;
   }
   return {};
 }
@@ -582,7 +546,7 @@ std::optional<GMANPolygonMesh> subdivisionMesh(SubdivisionRequest const& request
     warning("SubdivisionMesh: a face has fewer than three corners or names a vertex twice, so the mesh is left out.");
     return std::nullopt;
   }
-  if (!hasDrawnFace(*level)) {
+  if (drawnFaceCount(*level) == 0) {
     warning("SubdivisionMesh: every face is a hole or touches an open edge, so nothing is drawn. The tag "
             "\"interpolateboundary\" draws the faces at an open edge.");
     return std::nullopt;
