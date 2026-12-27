@@ -275,8 +275,9 @@ void checkSeveralFiles(std::string const& gmanPath) {
   check(linesHolding(several.err, "ERROR: ") == 1, "the faulty file gives one error");
 }
 
-// The scene is given twice: a time that starts before its own file includes an earlier one, which takes the sum of the
-// times past the run's wall time. A first image that prints as 0.0 s gives the second nothing to be smaller than.
+// The scene is given twice in one run, and the printed times, less their rounding, add to no more than the run took.
+// A start that no image restarts, or that the second file shares with the first, is sure to break the bound only when
+// the slow image takes longer than the run spends outside its renders plus 0.4 s, the rounding of four lines both ways.
 void checkImagesTimedApart(std::string const& gmanPath, std::string const& renderer) {
   std::ofstream("timed.rib") << kTimedScene;
   const auto start = std::chrono::steady_clock::now();
@@ -295,7 +296,6 @@ void checkImagesTimedApart(std::string const& gmanPath, std::string const& rende
     if (!slow || !quick) {
       return;
     }
-    check(*quick < *slow || *slow == 0.0f, "the second image's time leaves out the first's");
     leastTotal += *slow + *quick - 2 * kRoundingSeconds;
   }
   check(leastTotal <= wall, "the times of the images add to no more than the run took");

@@ -185,8 +185,7 @@ void checkExample(Renderer const& renderer) {
         "the RISpec's example draws without a warning");
 }
 
-// The sample prints what an empty scene of its name prints: gman's own progress
-// lines and no message about the scene.
+// The sample prints what an empty scene of its name prints: no message about the scene.
 void checkSample(Renderer const& renderer, std::string const& sample) {
   auto const small = std::string("mug_small.rib");
   std::ofstream(small) << kEmptyScene;

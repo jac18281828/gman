@@ -189,7 +189,7 @@
  * the colour, the lower median of the positive norms of the surface colour
  * over the covered pixels. An invalid value is reported in one warning, and
  * the default applies. The parameters used by the filter, the colour sigma
- * included, appear in one info line. Alpha and depth are unchanged from the
+ * included, appear in one verbose line. Alpha and depth are unchanged from the
  * sampling stage.
  *
  * A plastic, paintedplastic or translucent surface scatters through a coat
