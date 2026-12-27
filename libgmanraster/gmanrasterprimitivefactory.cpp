@@ -220,9 +220,8 @@ gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal cons
   return point;
 }
 
-// A shaded vertex's Oi, read as the GMANAlpha a vertex's alpha channel
-// stores: both share GMANColorBase's own floating-point sample type, so
-// this is a plain repackaging of the same three numbers.
+// A shaded vertex's Oi as the alpha a vertex stores: a NaN channel reads as 1,
+// an infinity as the nearer of 0 and 1 and a finite value as it is.
 GMANAlpha vertexAlpha(GMANColor const& oi) {
   auto const channel = [](GMANColor::ColorSampleType v) {
     if (std::isnan(v)) {
