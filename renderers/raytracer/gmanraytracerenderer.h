@@ -237,24 +237,23 @@ private:
  *
  * The shadow ray of a BSDF-lit hit toward a light with a direction passes each
  * blocker as the path tracer's does, by its straight-through transmittance
- * alone, and looks past an opaque blocker for a diffuse transmitter, a
- * blocker whose BSDF passes light diffusely. Bound to no indirect pass, a hit
- * also gathers each light: whole where its shadow ray crosses one, for an area
+ * alone, and looks past an opaque blocker for a diffuse transmitter, a blocker
+ * whose BSDF passes light diffusely. Bound to no indirect pass, a hit also
+ * gathers each light: whole where its shadow ray crosses one, for an area
  * emitter the ray of any of its draws, and otherwise, in a scene that holds
  * one, by the share of its shadow rays that end black, for an area emitter
  * those of the draws that the hit reflects. The glow of an area emitter so
- * blends across the penumbra of an
- * opaque blocker, while a light without a shape, of one shadow ray, is gathered
- * whole or not at all. For a gather the BSDF of the hit, frozen toward the
- * viewer, draws as many directions as the sample's gatherSamples(). Each
- * direction passes clear coverage and glass as the shadow ray does, and adds
- * what every diffuse transmitter along it passes toward the hit of that light,
- * when the light arrives on the far side of that surface and, for a light
- * without a shape, is among its lights. The gather drops light through two
- * opaque sheets in series. Where the receiver is lit, the glow steps at the rim
- * of a sheet's straight shadow, for an area emitter where its draws first cross
- * the sheet, and, for a light without a shape, at the rim of an opaque
- * blocker's shadow.
+ * blends across the penumbra of an opaque blocker, while a light without a
+ * shape, of one shadow ray, is gathered whole or not at all. For a gather the
+ * BSDF of the hit, frozen toward the viewer, draws as many directions as the
+ * sample's gatherSamples(). Each direction passes clear coverage and glass as
+ * the shadow ray does, and adds what every diffuse transmitter along it passes
+ * toward the hit of that light, when the light arrives on the far side of that
+ * surface and, for a light without a shape, is among its lights. The gather
+ * drops light through two opaque sheets in series. Where the receiver is lit,
+ * the glow steps at the rim of a sheet's straight shadow, for an area emitter
+ * where its draws first cross the sheet, and, for a light without a shape, at
+ * the rim of an opaque blocker's shadow.
  *
  * Bound to an indirect pass, in a scene that holds a diffuse transmitter and
  * at a gatherSamples() above 0, a BSDF-lit hit whose lobes are not all mirror

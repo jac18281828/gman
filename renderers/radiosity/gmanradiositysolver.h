@@ -213,12 +213,12 @@ private:
  * in total, reported by reachedShotCap. With no direct power it shoots
  * nothing, and every glow and H_ind is 0.
  *
- * The result, a GMANRadiositySolution, holds each element's A_i, H_d, H,
- * glow and H_ind = H - H_d - glow per side, a negative left by rounding
- * being 0, and each node's H_ind per side: the
- * A_i-weighted mean over every element touching the node's sameNode
- * group, so a closed quadric's seam and poles carry one value while
- * separate primitives, and separate faces of one mesh, keep their own.
+ * The result, a GMANRadiositySolution, holds each element's A_i, H_d, H, glow
+ * and H_ind = H - H_d - glow per side, a negative left by rounding being 0,
+ * and each node's H_ind per side: the A_i-weighted mean over every element
+ * touching the node's sameNode group, so a closed quadric's seam and poles
+ * carry one value while separate primitives, and separate faces of one mesh,
+ * keep their own.
  *
  * Shots run in sequence and each shot's receivers run in parallel through
  * gman::parallelFor. A receiver's body writes only its own two sides' H,

@@ -41,26 +41,24 @@
  *
  * prepare() dices world at the element size Option "radiosity" "float
  * elementsize" set, or, unset, the largest side of the box bounding every
- * finite-bounded primitive divided by kDefaultElementDivisions -- 0 with
- * no such primitive, in which case prepare() builds nothing and every
- * hit answers black. Each element's reflectance is gman::albedo at the
- * point the ray tracer would shade its receiver, or, failing that, its
- * first form-factor sample that hits, or a synthetic hit at the receiver
- * with u = v = 0. Its transmittance is the tauD() of gman::bsdf there, and
- * both are scaled by gman::clampCoverage of its primitive's Opacity, so a
- * surface sends on at most what arrives. One
- * GMANRadiositySolver::solve, at its default sample
+ * finite-bounded primitive divided by kDefaultElementDivisions -- 0 with no
+ * such primitive, in which case prepare() builds nothing and every hit answers
+ * black. Each element's reflectance is gman::albedo at the point the ray
+ * tracer would shade its receiver, or, failing that, its first form-factor
+ * sample that hits, or a synthetic hit at the receiver with u = v = 0. Its
+ * transmittance is the tauD() of gman::bsdf there, and both are scaled by
+ * gman::clampCoverage of its primitive's Opacity, so a surface sends on at
+ * most what arrives. One GMANRadiositySolver::solve, at its default sample
  * count, given the area emitters of gman::emitters(world) as its lamps, then
  * answers every element side's H_ind. A GMANError anywhere in this -- the
  * build, an albedo or the solve -- logs one warning naming the cause and
  * leaves this pass answering black. A solve that ends before its first shot,
- * because direct light misses every diffuse surface, the mesh's skipped-primitive
- * count, its capped-primitive count and a shot-capped solve each log a warning
- * but keep their answer, as does gman::emitters for an area-light primitive it
- * skips. A second
- * prepare() replaces the first's. Under gman::progressRequested, prepare()
- * logs the meshing, its element count and time, and the reflectance's, and
- * the solve logs the rest.
+ * because direct light misses every diffuse surface, the mesh's
+ * skipped-primitive count, its capped-primitive count and a shot-capped solve
+ * each log a warning but keep their answer, as does gman::emitters for an
+ * area-light primitive it skips. A second prepare() replaces the first's.
+ * Under gman::progressRequested, prepare() logs the meshing, its element count
+ * and time, and the reflectance's, and the solve logs the rest.
  *
  * irradiance() locates hit's element and corner weights, picks the side
  * facing -I by hit's own normal, and answers the weighted mean of that
