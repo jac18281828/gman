@@ -24,11 +24,12 @@
  * way is outward, and a non-uniformly scaled primitive's shading normal
  * stays perpendicular to its (correspondingly scaled) tangent plane --
  * the test a plain forward-transform of the normal passes only for a
- * uniform scale.
+ * uniform scale. A negative thetamax turns every quadric's normal over.
  */
 
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -322,6 +323,105 @@ void testDiskDirection() {
   checkDiskDirection(-2.0f, 360.0f, 1.0f);
 }
 
+// ---- proof item 6: a negative thetamax turns every quadric inside out ----
+constexpr RtFloat kParaboloidRmax = 1.0f;
+constexpr RtFloat kParaboloidZmax = 2.0f;
+constexpr RtFloat kConeRadius = 1.0f;
+constexpr RtFloat kConeHeight = 2.0f;
+constexpr RtFloat kTorusMajorRadius = 2.0f;
+constexpr RtFloat kDirectionTolerance = 1.0e-4f;
+
+using DirectionAt = std::function<GMANVector(GMANPoint const&)>;
+
+GMANVector unit(RtFloat x, RtFloat y, RtFloat z) {
+  const auto n = GMANVector(x, y, z);
+  return gman::normalized(n).value_or(n);
+}
+
+bool nearVector(GMANVector const& a, GMANVector const& b) {
+  return near(a.getX(), b.getX(), kDirectionTolerance) && near(a.getY(), b.getY(), kDirectionTolerance) &&
+         near(a.getZ(), b.getZ(), kDirectionTolerance);
+}
+
+// The normal of a quadric of negative sweep at (u, v) is the finite
+// difference's and the direction the RISpec gives at that point.
+void checkTurnedNormal(GMANParametric& p, const DirectionAt& direction, const std::string& name) {
+  double us[] = {0.1, 0.35, 0.6, 0.9};
+  double vs[] = {0.05, 0.3, 0.7, 0.95};
+  for (auto u : us) {
+    for (auto v : vs) {
+      checkAnalyticMatchesFiniteDifference(p, u, v, name);
+      const auto expected = direction(p.getLocation(u, v));
+      check(nearVector(p.getNormal(u, v), expected),
+            name + ": the normal is turned over at u=" + std::to_string(u) + " v=" + std::to_string(v));
+    }
+  }
+}
+
+void checkNegativeSweep(RtFloat thetamax) {
+  auto pl = GMANParameterList();
+  const auto sweep = " " + std::to_string(thetamax);
+
+  auto sphere = GMANSphere(1.0f, -1.0f, 1.0f, thetamax, pl);
+  checkTurnedNormal(sphere, [](GMANPoint const& p) { return unit(-p.getX(), -p.getY(), -p.getZ()); }, "sphere" + sweep);
+
+  auto cylinder = GMANCylinder(1.0f, -1.0f, 1.0f, thetamax, pl);
+  checkTurnedNormal(cylinder, [](GMANPoint const& p) { return unit(-p.getX(), -p.getY(), 0.0f); }, "cylinder" + sweep);
+
+  auto cone = GMANCone(kConeHeight, kConeRadius, thetamax, pl);
+  checkTurnedNormal(
+      cone,
+      [](GMANPoint const& p) {
+        const auto rho = std::hypot(p.getX(), p.getY());
+        return unit(-p.getX() / rho, -p.getY() / rho, -kConeRadius / kConeHeight);
+      },
+      "cone" + sweep);
+
+  auto paraboloid = GMANParaboloid(kParaboloidRmax, 1.0f, kParaboloidZmax, thetamax, pl);
+  checkTurnedNormal(
+      paraboloid,
+      [](GMANPoint const& p) {
+        const auto rho = std::hypot(p.getX(), p.getY());
+        const auto slope = kParaboloidRmax * std::sqrt(p.getZ() / kParaboloidZmax) / (2.0f * p.getZ());
+        return unit(-p.getX() / rho, -p.getY() / rho, slope);
+      },
+      "paraboloid" + sweep);
+
+  RtPoint lower = {1.0, 0.0, 0.0};
+  RtPoint upper = {0.5, 0.0, 2.0};
+  auto hyperboloid = GMANHyperboloid(lower, upper, thetamax, pl);
+  checkTurnedNormal(
+      hyperboloid,
+      [](GMANPoint const& p) {
+        const auto rho = std::hypot(p.getX(), p.getY());
+        return unit(-p.getX() / rho, -p.getY() / rho, -0.25f);
+      },
+      "hyperboloid" + sweep);
+
+  auto torus = GMANTorus(kTorusMajorRadius, 0.5f, -180.0f, 180.0f, thetamax, pl);
+  checkTurnedNormal(
+      torus,
+      [](GMANPoint const& p) {
+        const auto rho = std::hypot(p.getX(), p.getY());
+        const auto centreX = p.getX() * kTorusMajorRadius / rho;
+        const auto centreY = p.getY() * kTorusMajorRadius / rho;
+        return unit(centreX - p.getX(), centreY - p.getY(), -p.getZ());
+      },
+      "torus" + sweep);
+
+  auto disk = GMANDisk(0.5f, 1.0f, thetamax, pl);
+  checkTurnedNormal(disk, [](GMANPoint const&) { return GMANVector(0.0f, 0.0f, -1.0f); }, "disk" + sweep);
+
+  auto bowl = GMANParaboloid(kParaboloidRmax, 0.0f, kParaboloidZmax, thetamax, pl);
+  check(nearVector(bowl.getNormal(0.3, 0.0), GMANVector(0.0f, 0.0f, 1.0f)),
+        "paraboloid" + sweep + ": the normal at the apex is (0, 0, 1)");
+}
+
+void testNegativeSweeps() {
+  checkNegativeSweep(-360.0f);
+  checkNegativeSweep(-90.0f);
+}
+
 } // namespace
 
 int main() {
@@ -330,6 +430,7 @@ int main() {
   testInverseTransposeUnderNonUniformScale();
   testBicubicPatchNormalUnitLengthFarFromOrigin();
   testDiskDirection();
+  testNegativeSweeps();
 
   return checkSummary("normals hold");
 }

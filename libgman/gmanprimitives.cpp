@@ -137,6 +137,15 @@ JoinedAxes joinedAxes(GMANBasis const& basis) {
 // direction agree across primitives (verified sphere, cylinder and torus
 // against their textbook closed forms).
 
+// outward, the normal of a positive sweep, turned over for a negative
+// thetamax, which reverses dP/du and so turns a quadric inside out.
+GMANVector sweptNormal(GMANVector const& outward, gman::Real thetamax) {
+  if (thetamax < 0.0) {
+    return -outward;
+  }
+  return outward;
+}
+
 void requireNonNegative(char const* name, int count) {
   if (count < 0) {
     throw GMANError(RIE_RANGE, RIE_ERROR, std::format("Blobby: {} {} is negative", name, count).c_str());
@@ -240,7 +249,7 @@ GMANVector GMANCone::getNormal(double u, double /*v*/) const {
 
   auto n = GMANVector(cos(theta), sin(theta), radius / height);
   n = gman::normalized(n).value_or(n);
-  return n;
+  return sweptNormal(n, thetamax);
 }
 
 gman::Owned<GMANPrimitive> GMANCone::clone() const { return gman::make<GMANCone>(*this); }
@@ -273,7 +282,7 @@ GMANVector GMANCylinder::getNormal(double u, double /*v*/) const {
 
   auto n = GMANVector(cos(theta), sin(theta), 0.0);
   n = gman::normalized(n).value_or(n);
-  return n;
+  return sweptNormal(n, thetamax);
 }
 
 gman::Owned<GMANPrimitive> GMANCylinder::clone() const { return gman::make<GMANCylinder>(*this); }
@@ -585,12 +594,14 @@ GMANVector GMANParaboloid::getNormal(double u, double v) const {
   // has a slope, and the axis direction stands in.
   const auto z = zmin + (zmax - zmin) * v;
   if (z * zmax <= 0.0)
-    return GMANVector(0.0, 0.0, -1.0);
+    return sweptNormal(GMANVector(0.0, 0.0, -1.0), thetamax);
 
   const auto theta = u * (thetamax / 360.0) * 2.0 * std::numbers::pi;
   const auto slope = rmax * sqrt(z / zmax) / (2.0 * z);
   const auto scale = 1.0 / std::hypot(1.0, slope);
-  return GMANVector((gman::Real)(cos(theta) * scale), (gman::Real)(sin(theta) * scale), (gman::Real)(-slope * scale));
+  const auto n =
+      GMANVector((gman::Real)(cos(theta) * scale), (gman::Real)(sin(theta) * scale), (gman::Real)(-slope * scale));
+  return sweptNormal(n, thetamax);
 }
 
 gman::Owned<GMANPrimitive> GMANParaboloid::clone() const { return gman::make<GMANParaboloid>(*this); }
@@ -853,7 +864,7 @@ GMANVector GMANSphere::getNormal(double u, double v) const {
   const auto p = getLocation(u, v);
   auto n = GMANVector(p.getX(), p.getY(), p.getZ());
   n = gman::normalized(n).value_or(n);
-  return n;
+  return sweptNormal(n, thetamax);
 }
 
 gman::Owned<GMANPrimitive> GMANSphere::clone() const { return gman::make<GMANSphere>(*this); }
@@ -908,7 +919,7 @@ GMANVector GMANTorus::getNormal(double u, double v) const {
 
   auto n = GMANVector(cosPhi * cos(theta), cosPhi * sin(theta), sin(phi));
   n = gman::normalized(n).value_or(n);
-  return n;
+  return sweptNormal(n, thetamax);
 }
 
 gman::Owned<GMANPrimitive> GMANTorus::clone() const { return gman::make<GMANTorus>(*this); }
