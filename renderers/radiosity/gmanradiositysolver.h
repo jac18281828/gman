@@ -213,11 +213,16 @@ private:
  * from it is each receiver side's glow. The glow bounces on as any other light
  * does, but H_ind leaves it out: the ray tracer draws its first arrival, by
  * the gather where a shader defines its BSDF and by the shadow ray elsewhere.
- * The solve stops once total unshot power falls to kConvergence of the total
- * direct power, the sum of max-channel(initial unshot) A_i, which in a closed
- * enclosure bounds the relative error left in H_ind; or after
- * kMaxShotsPerSide shots per side in total, reported by reachedShotCap. With
- * no direct power it shoots nothing, and every glow and H_ind is 0.
+ * The solve stops once total unshot power is at most the larger of two
+ * amounts: kConvergence of the total direct power, the sum of
+ * max-channel(initial unshot) A_i, and kBounceShare of the bounce light that
+ * the surfaces have absorbed, the sum over the sides of max-channel(H_ind) A_i
+ * times what rho + tau leaves of 1 in their largest channel, never below 0.
+ * Unshot light is absorbed in the end or leaves the scene, so where the second
+ * amount decides, at most about kBounceShare of the bounce is still to come.
+ * The solve also stops after kMaxShotsPerSide shots per side in total,
+ * reported by reachedShotCap. With no direct power it shoots nothing, and every
+ * glow and H_ind is 0.
  *
  * The result, a GMANRadiositySolution, holds each element's A_i and its H_d,
  * glow and H_ind per side, H_ind summed as it arrives, and each node's H_ind
@@ -241,7 +246,10 @@ public:
   // An even root keeps every sample off the receiver point at its cell's
   // centre, so every self ray has positive length.
   static constexpr std::size_t kDefaultSamples = 16;
-  static constexpr double kConvergence = 1e-3;
+  // The shares of the direct power and of the bounce light absorbed at which
+  // the unshot power stops the solve.
+  static constexpr gman::Real kConvergence{1e-3};
+  static constexpr gman::Real kBounceShare{1e-2};
   static constexpr std::size_t kMaxShotsPerSide = 64;
 
   // workers is gman::parallelFor's worker count for the elements' direct light
@@ -251,17 +259,17 @@ public:
   // With progress on, the solve writes progress lines at every log level: the elements whose direct
   // light it has found, once per heartbeat, and a line when it has all of them; a line
   // before it shoots (elements, sides, shot cap); a line, once shots begin, on
-  // each new whole percent of the way from the direct power to kConvergence of
-  // it, measured on a log scale and clamped to [0, 100%], and again whenever
-  // heartbeat has passed since the last line, so a live
-  // solve is never silent for longer; a line when it stops, converged or at
-  // the shot cap; and a line when its node averages are done. Each shooting
-  // line gives the shots fired, the seconds a shot has cost on average, the
-  // unshot fraction, the time elapsed and, from
-  // gman::predictedShotsToConverge over the unshot fractions so far and
-  // clamped to the shot cap, the shots and time left, or says it is still
-  // estimating. A solve with no direct power logs, after its direct light, one
-  // line saying so.
+  // each new whole percent of the progress, and again whenever heartbeat has
+  // passed since the last line, so a live solve is never silent for longer; a
+  // line when it stops, converged or at the shot cap; and a line when its node
+  // averages are done. Progress is the unshot power over the amount that stops
+  // the solve, and its percent is how far the logarithm of the lowest progress
+  // so far has gone from its first value to 0, clamped to [0, 100%]. Each
+  // shooting line gives the shots fired, the seconds a shot has cost on
+  // average, the unshot fraction, the time elapsed and, from
+  // gman::predictedShotsToConverge over the progress so far and clamped to the
+  // shot cap, the shots and time left, or says it is still estimating. A solve
+  // with no direct power logs, after its direct light, one line saying so.
   //
   // At LOGLVL_DEBUG, with or without progress, it logs one line per shot,
   // beginning "Radiosity: trace:": the shot's number, the shooter's side index,

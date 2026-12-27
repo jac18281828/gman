@@ -102,8 +102,8 @@ constexpr double kElementIndirectTolerance = 0.05;
 // The A_i-weighted mean inner H_ind. A closure deficit eps becomes an
 // error of about eps / (1 - rho), so rho = 0.8 amplifies it fivefold over
 // rho = 0.5's twofold; the tolerances scale with that amplification.
-constexpr double kMeanIndirectToleranceHalf = 0.02;
-constexpr double kMeanIndirectToleranceEightTenths = 0.03;
+constexpr double kMeanIndirectToleranceHalf = 0.025;
+constexpr double kMeanIndirectToleranceEightTenths = 0.035;
 
 // ---- Form-factor closure in a cube ----
 
@@ -127,7 +127,7 @@ constexpr double kTransmissionTolerance = 1e-4;
 // ---- Diffuse transmission through a panel ----
 
 // Receiver C's mean H_ind with panel tau against tau times its value at tau 1. The solve
-// stops within kConvergence of the direct power, and the order of shots varies with tau.
+// stops with a little light unshot, and the order of shots varies with tau.
 constexpr double kPanelTolerance = 1e-3;
 
 // The panel's tau for the proportional and the per-channel checks.
@@ -147,8 +147,8 @@ constexpr double kGlobeIntensity = 1.0;
 // forms. The disc approximation reads low, so no mean may exceed its closed form by more than
 // kGlobeExcess.
 constexpr double kGlowTolerance = 0.02;
-constexpr double kGlobeIndirectTolerance = 0.04;
-constexpr double kLosslessIndirectTolerance = 0.08;
+constexpr double kGlobeIndirectTolerance = 0.045;
+constexpr double kLosslessIndirectTolerance = 0.085;
 constexpr double kGlobeExcess = 0.005;
 // The rounding allowed where a closed form is 0.
 constexpr double kGlobeDark = 1e-6;
@@ -243,6 +243,26 @@ constexpr double kPercentTolerance = 1.1;
 // The first shot's unshot fraction against 1: the same sum in the same order, so rounding only.
 constexpr gman::WideReal kTraceTolerance = 1e-9;
 
+// The bounds on the last shot's unshot fraction. A closed box that reflects half absorbs as much
+// bounce light as the direct power, so the solve stops near kBounceShare of the direct power.
+constexpr gman::WideReal kLastUnshotLow = 0.01;
+constexpr gman::WideReal kLastUnshotHigh = 0.015;
+
+// ---- Two white squares ----
+
+// Neither square absorbs, so the direct power alone stops the solve, within this many shots.
+constexpr std::size_t kWhiteShotLimit = 10;
+
+// ---- A closed sphere with a card outside it ----
+
+// A coarse sphere, and a black card of this half edge that far from its centre, which no light
+// reaches.
+constexpr RtFloat kCardedMaxEdge = 1.2f;
+constexpr double kCardedReflectance = 0.7;
+constexpr double kCardDistance = 4.0;
+constexpr double kCardHalfEdge = 8.0;
+constexpr double kCardTolerance = 0.005;
+
 // The worker counts compared against one worker.
 constexpr int kIdentityWorkers[] = {3};
 
@@ -257,7 +277,7 @@ constexpr double kLampOwnReflectances[] = {0.0, 0.6};
 
 // The mean H_d, and the mean H - H_d, against their closed forms.
 constexpr double kLampDirectTolerance = 0.005;
-constexpr double kLampIndirectTolerance = 0.03;
+constexpr double kLampIndirectTolerance = 0.035;
 
 // A disk lamp of radiance 1 above the middle of a square floor.
 constexpr double kDiskRadius = 0.5;
@@ -384,6 +404,13 @@ std::size_t runEnd(GMANRadiosityMesh const& mesh, std::size_t begin, GMANRayPrim
     ++end;
   }
   return end;
+}
+
+gman::Owned<GMANRaySphere> sphereAt(double radius, double z, gman::Appearance const& appearance) {
+  auto sphere = gman::make<GMANRaySphere>((RtFloat)radius, (RtFloat)-radius, (RtFloat)radius, 360.0f,
+                                          GMANParameterList(), translation(0, 0, z));
+  sphere->setAppearance(appearance);
+  return sphere;
 }
 
 // The solve on one worker, which starts no thread.
@@ -1254,8 +1281,6 @@ void testShootingProgressLines() {
   check(!percentLines.empty() && percentLines.size() < shots,
         "shooting progress: with no heartbeat due, a line logs only on a new percent, so some shots log none");
   check(percentsNeverFall(everyShotLines), "shooting progress: the percent never falls between lines");
-  check(percentsMeasureUnshot(everyShotLines),
-        "shooting progress: the percent is the unshot fraction's way to kConvergence on a log scale");
 
   check(!everyShot.empty() && everyShot.front().starts_with("direct light at 1 of "),
         "shooting progress: the first line is the first element's direct light");
@@ -1326,7 +1351,77 @@ void testShotTrace() {
         "shot trace: each share lies in (0, 1] and the first shot starts from all the direct power");
   check(sidesInRange && sidesVary, "shot trace: every shooter side is a side of the mesh, and the shooters differ");
   check(unshotFalls, "shot trace: the unshot fraction after the first shot stays below the first's");
+  check(!traces.empty() && traces.back().unshot > kLastUnshotLow && traces.back().unshot < kLastUnshotHigh,
+        "shot trace: the solve stops at kBounceShare of the bounce light absorbed");
   check(linesContaining(quietLines, "trace: ").empty(), "shot trace: warning level logs no trace line");
+}
+
+// Two white squares, which absorb nothing, facing each other with a point light between them.
+void testWhiteSquares() {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.5f), 1.0);
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  builder.add(polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({&light})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kOneElementEdge);
+
+  auto shots = std::size_t{0};
+  const auto lines = radiosityLinesDuring([&] {
+    shots = GMANRadiositySolver()
+                .solve(mesh, occluder, uniformReflectance(mesh.getElementCount(), 1.0),
+                       GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime)
+                .getShotCount();
+  });
+  std::printf("white squares: elements=%zu shots=%zu\n", mesh.getElementCount(), shots);
+  check(mesh.getElementCount() == 2 && shots > 0 && shots <= kWhiteShotLimit,
+        "white squares: a solve that absorbs nothing stops on the direct power");
+  const auto shootingLines = linesContaining(lines, " shots at ");
+  check(shootingLines.size() == shots && percentsMeasureUnshot(shootingLines),
+        "white squares: the percent is the unshot fraction's way to kConvergence on a log scale");
+}
+
+// The mean H_ind inside a closed sphere lit from its centre, with a black card outside it or without.
+double insideBounce(bool withCard) {
+  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
+  const auto light = pointLight(centre, kSphereIntensity);
+  auto builder = gman::WorldBuilder();
+  auto sphereOwner = sphereAt(kSphereRadius, kSphereCentreZ, opaqueAppearance({&light}));
+  auto const* const sphere = sphereOwner.get();
+  builder.add(std::move(sphereOwner));
+  if (withCard) {
+    builder.add(
+        polygon(squareXY(-kCardHalfEdge, kCardHalfEdge, -kCardHalfEdge, kCardHalfEdge, kSphereCentreZ + kCardDistance),
+                opaqueAppearance({})));
+  }
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kCardedMaxEdge);
+
+  const auto sphereEnd = runEnd(mesh, 0, sphere);
+  auto reflectance = uniformReflectance(mesh.getElementCount(), 0.0);
+  for (auto e = std::size_t{0}; e < sphereEnd; ++e) {
+    reflectance[e] = GMANColor((RtFloat)kCardedReflectance, (RtFloat)kCardedReflectance, (RtFloat)kCardedReflectance);
+  }
+  const auto solution = solveSerial(mesh, occluder, reflectance);
+  report(withCard ? "sphere with card" : "sphere without card", solution);
+  return areaMean(solution, 0, sphereEnd,
+                  [&](std::size_t e) { return solution.getIndirect(e, sideFacing(mesh, e, centre)); })
+      .getRed();
+}
+
+void testCardOutsideSphere() {
+  const auto without = insideBounce(false);
+  const auto with = insideBounce(true);
+  std::printf("card outside a sphere: H_ind=%.6g without, %.6g with\n", without, with);
+  check(without > 0 && relativeError(with, without) < kCardTolerance,
+        "card outside a sphere: a surface no light reaches leaves the sphere's H_ind as it was");
 }
 
 // A lit square reflecting half its light, which the pass meshes, finds the
@@ -1413,13 +1508,6 @@ gman::Appearance lampAppearance(GMANLight const& light) {
   auto appearance = opaqueAppearance({});
   appearance.areaLight = &light;
   return appearance;
-}
-
-gman::Owned<GMANRaySphere> sphereAt(double radius, double z, gman::Appearance const& appearance) {
-  auto sphere = gman::make<GMANRaySphere>((RtFloat)radius, (RtFloat)-radius, (RtFloat)radius, 360.0f,
-                                          GMANParameterList(), translation(0, 0, z));
-  sphere->setAppearance(appearance);
-  return sphere;
 }
 
 // A one-face polygon mesh, as a RIB Polygon is, with appearance on the face and the mesh.
@@ -1527,7 +1615,7 @@ void testLampInClosedSphere() {
                   indirect, expectedIndirect);
       check(relativeError(direct, expectedDirect) < kLampDirectTolerance, label + ": mean H_d is L f within 0.5%");
       check(relativeError(indirect, expectedIndirect) < kLampIndirectTolerance,
-            label + ": mean H - H_d matches the closed form within 3%");
+            label + ": mean H - H_d matches the closed form within 3.5%");
       check(directIsBlack(solution, wallEnd, count), label + ": the lamp's own H_d is 0");
     }
   }
@@ -2048,6 +2136,8 @@ int main() {
   testShootingProgressLines();
   testSetupPhaseLines();
   testShotTrace();
+  testWhiteSquares();
+  testCardOutsideSphere();
   testRejectsBadInput();
   testShotCap();
   testWorkerCountIdentity();
