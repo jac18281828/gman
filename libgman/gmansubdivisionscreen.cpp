@@ -24,9 +24,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <numbers>
 #include <span>
 
+#include "gmanmath.h"
 #include "gmanreal.h"
 #include "gmansubdivision.h"
 #include "gmansubdivisionscreen.h"
@@ -37,7 +37,6 @@ namespace gman {
 
 namespace {
 
-constexpr auto kRadiansPerDegree = std::numbers::pi_v<Real> / 180;
 constexpr auto kHalfPixel = Real{0.5};
 // The share of the length on screen that may lie in coarse edges, 1 less the 99% that must not.
 constexpr auto kCoarseShare = Real{0.01};
@@ -62,7 +61,7 @@ PixelScale::PixelScale(ViewingSystemInputs const& camera) : perspective(camera.p
     return;
   }
   auto const finer = std::max(pixelsAcross(camera.xres, width), pixelsAcross(camera.yres, height));
-  auto const halfFov = camera.fov * kRadiansPerDegree / 2;
+  auto const halfFov = GMANRadians(camera.fov / 2);
   atUnitDistance = perspective ? finer / std::abs(std::tan(halfFov)) : finer;
 }
 

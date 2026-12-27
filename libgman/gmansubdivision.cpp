@@ -58,8 +58,8 @@ constexpr auto kCreaseLimitWeight = Real{4};
 constexpr auto kLimitEdgeWeight = Real{4};
 // The smooth limit of an edge point V, whose four faces give it the edge ends A and B, the face points F1 and F2 and
 // the edge points E1 to E4 beside them: (16V + 4(A + B + F1 + F2) + E1 + E2 + E3 + E4) / 36.
-constexpr auto kEdgeLimitWeight = Real{16};
-constexpr auto kEdgeLimitDivisor = Real{36};
+constexpr auto kEdgePointWeight = Real{16};
+constexpr auto kEdgePointDivisor = Real{36};
 
 struct HalfEdge {
   std::pair<int, int> ends; // the lower vertex first
@@ -794,7 +794,7 @@ GMANVector SubdivisionLevel::arcMiddle(std::size_t edge, std::span<Real const> n
   auto const second = *corners[first].twin;
   auto const faces = pointAt(next, facePoint(first)) + pointAt(next, facePoint(second));
   auto const beside = adjacentEdgePoints(first, next) + adjacentEdgePoints(second, next);
-  return (centre * kEdgeLimitWeight + (ends + faces) * kLimitEdgeWeight + beside) / kEdgeLimitDivisor;
+  return (centre * kEdgePointWeight + (ends + faces) * kLimitEdgeWeight + beside) / kEdgePointDivisor;
 }
 
 // The edge points before and after the corner's edge round its face.
