@@ -108,7 +108,8 @@ inline GMANPoint startNearViewer(SeenSurface const& seen, GMANPoint const& start
   auto const& I = seen.I;
   auto const& Ng = seen.Ng;
   const auto along = WideReal{I[0]} * Ng[0] + WideReal{I[1]} * Ng[1] + WideReal{I[2]} * Ng[2];
-  if (along * w.dot(Ng) >= 0) {
+  const auto towardViewer = along * w.dot(Ng) < 0;
+  if (!towardViewer) {
     return start;
   }
   const auto cosine = std::max(std::fabs(along), WideReal{kLeastSlideCosine});
