@@ -23,7 +23,9 @@
  * emitting faces subtend from the receiving point; a disk's, near it,
  * uniformly in the solid angle of its bounding rectangle, keeping the draws
  * that land on the disk; and a sphere's uniformly in the cone it subtends, a
- * zone near it keeping the draws that land on the zone.
+ * zone near it keeping the draws that land on the zone. A sphere of negative
+ * thetamax emits inward and is drawn by area from every point; a disk of one
+ * emits toward object -z from the sector mirrored across the x axis.
  * gman::lightSolidAnglePdf answers the density each draw reports. Each case
  * builds an emitter by hand in camera space and draws stratified (u1, u2) from
  * one receiving point, 2^8 without arguments and 2^14 with --statistical; a draw
@@ -832,9 +834,15 @@ double linearDeterminant(gman::InvertibleMatrix const& m) {
 
 double radians(double degrees) { return degrees * std::numbers::pi / 180.0; }
 
-// The angle of the object-space point q about its z axis, in [0, 2 pi).
-double turnAngle(Vec const& q) {
-  const auto angle = std::atan2(q.y, q.x);
+// 1 for a positive thetamax and -1 for a negative one: the way a shape sweeps
+// about z, and the sign of a disk's and a sphere's normal against that of a
+// positive sweep.
+double directionOf(double thetamax) { return thetamax < 0.0 ? -1.0 : 1.0; }
+
+// The angle of the object-space point q about its z axis, in [0, 2 pi),
+// measured the way thetamax turns.
+double turnAngle(Vec const& q, double thetamax) {
+  const auto angle = std::atan2(directionOf(thetamax) * q.y, q.x);
   if (angle < 0.0) {
     return angle + 2.0 * std::numbers::pi;
   }
@@ -842,7 +850,7 @@ double turnAngle(Vec const& q) {
 }
 
 // A disk emitter of radius and thetamax at height 0, placed by placement;
-// its emitting side faces object-space +z.
+// its emitting side faces object-space +z, or -z for a negative thetamax.
 struct DiskEmitter {
   GMANLight light{GMAN_LIGHT_AREA, kRadiance, GMANPoint(), GMANVector()};
   GMANRayDisk disk;
@@ -872,7 +880,7 @@ void runDiskCase(DiskEmitter const& emitter, Vec const& objectP, Rectangle const
   auto const& m = emitter.placement();
   const auto radius = static_cast<double>(emitter.disk.getRadius());
   const auto sweep = radians(static_cast<double>(emitter.disk.getThetaMax()));
-  const auto objectNormal = Vec{0.0, 0.0, 1.0};
+  const auto objectNormal = Vec{0.0, 0.0, directionOf(sweep)};
   const auto normal = normalized(placeNormal(m, objectNormal));
   std::vector<Region> regions;
   for (auto quarter = 0; quarter < 4; ++quarter) {
@@ -891,7 +899,7 @@ void runDiskCase(DiskEmitter const& emitter, Vec const& objectP, Rectangle const
   c.scale = length(toVec(c.p)) + length(objectP);
   c.regionIntegrals = integrals(c.emitter, c.p, regions);
   c.regionOf = [&m, sweep](Vec const& point) {
-    const auto quarter = static_cast<std::size_t>(4.0 * turnAngle(unplace(m, point)) / sweep);
+    const auto quarter = static_cast<std::size_t>(4.0 * turnAngle(unplace(m, point), sweep) / std::fabs(sweep));
     return std::min(quarter, std::size_t{3});
   };
   c.strategy = strategy;
@@ -904,7 +912,7 @@ void runDiskCase(DiskEmitter const& emitter, Vec const& objectP, Rectangle const
     const auto c3 = place(m, Vec{bounds.xMin, bounds.yMax, 0.0});
     c.solidAngle = vanOosteromStrackee(p, c0, c1, c2) + vanOosteromStrackee(p, c0, c2, c3);
   }
-  const auto area = radius * radius * sweep / 2.0;
+  const auto area = radius * radius * std::fabs(sweep) / 2.0;
   const auto jacobian = std::fabs(linearDeterminant(m)) * length(placeNormal(m, objectNormal));
   c.areaDensity = [area, jacobian, normal](gman::EmitterSample const& s) {
     const auto cosine = -dot(normal, toVec(s.wi));
@@ -918,18 +926,20 @@ void runDiskCase(DiskEmitter const& emitter, Vec const& objectP, Rectangle const
 // its normal beside its x = xMax edge: near draws by solid angle, far by area.
 std::uint32_t runSwitchCases(DiskEmitter const& emitter, Rectangle const& bounds, std::string const& name,
                              std::uint32_t dim) {
-  const auto switchDistance = kDiskSwitch * static_cast<double>(emitter.disk.getRadius()) *
-                              std::sqrt(static_cast<double>(emitter.disk.getThetaMax()) / 360.0);
+  const auto thetamax = static_cast<double>(emitter.disk.getThetaMax());
+  const auto switchDistance =
+      kDiskSwitch * static_cast<double>(emitter.disk.getRadius()) * std::sqrt(std::fabs(thetamax) / 360.0);
   const auto offNormal = radians(80.0);
+  const auto side = directionOf(thetamax);
   for (double const factor : {0.9, 1.1}) {
     const auto rho = factor * switchDistance;
     const auto strategy = (factor < 1.0) ? Strategy::solidAngle : Strategy::area;
-    const auto side = name + " at " + std::to_string(factor).substr(0, 3) + " times its switch distance";
+    const auto label = name + " at " + std::to_string(factor).substr(0, 3) + " times its switch distance";
     const auto middleY = (bounds.yMin + bounds.yMax) / 2.0;
-    runDiskCase(emitter, {(bounds.xMin + bounds.xMax) / 2.0, middleY, rho}, bounds, true, strategy, side + ", frontal",
-                dim++);
-    runDiskCase(emitter, {bounds.xMax + rho * std::sin(offNormal), middleY, rho * std::cos(offNormal)}, bounds, true,
-                strategy, side + ", 80 degrees off its normal", dim++);
+    runDiskCase(emitter, {(bounds.xMin + bounds.xMax) / 2.0, middleY, side * rho}, bounds, true, strategy,
+                label + ", frontal", dim++);
+    runDiskCase(emitter, {bounds.xMax + rho * std::sin(offNormal), middleY, side * rho * std::cos(offNormal)}, bounds,
+                true, strategy, label + ", 80 degrees off its normal", dim++);
   }
   return dim;
 }
@@ -970,6 +980,36 @@ void testDisks() {
 
   const auto dim = runSwitchCases(unit, unitBounds, "unit disk", 35u);
   runSwitchCases(quarter, quarterBounds, "90-degree sector", dim);
+}
+
+// The disks of testDisks at negative sweeps, whose sectors mirror across the x
+// axis and whose emitting side faces object-space -z: within the switch above
+// each sector's centroid, and at 0.9 and 1.1 times the switch.
+void testNegativeSweepDisks() {
+  GMANMatrix4 rigid;
+  rigid = rigid * gman::rot<RtFloat>(GMANRadians(30.0f), 1.0f, 0.0f, 0.0f);
+  rigid = rigid * gman::trans<RtFloat>(0.3f, -0.2f, 1.5f);
+
+  const auto full = DiskEmitter(1.0f, -360.0f, rigid);
+  const auto fullBounds = Rectangle{-1.0, 1.0, -1.0, 1.0};
+  runDiskCase(full, {0.0, 0.0, -0.5}, fullBounds, true, Strategy::solidAngle, "disk of -360, on its axis at 0.5", 70u);
+
+  const auto quarter = DiskEmitter(1.0f, -90.0f, rigid);
+  const auto quarterBounds = Rectangle{0.0, 1.0, -1.0, 0.0};
+  const auto quarterCentroid = 4.0 * std::sin(radians(45.0)) / (3.0 * radians(90.0));
+  runDiskCase(quarter, {quarterCentroid * std::cos(radians(-45.0)), quarterCentroid * std::sin(radians(-45.0)), -0.2},
+              quarterBounds, true, Strategy::solidAngle, "sector of -90, 0.2 before its centroid", 71u);
+
+  const auto threeQuarter = DiskEmitter(1.0f, -270.0f, rigid);
+  const auto threeQuarterCentroid = 4.0 * std::sin(radians(135.0)) / (3.0 * radians(270.0));
+  runDiskCase(
+      threeQuarter,
+      {threeQuarterCentroid * std::cos(radians(-135.0)), threeQuarterCentroid * std::sin(radians(-135.0)), -0.2},
+      fullBounds, true, Strategy::solidAngle, "sector of -270, 0.2 before its centroid", 72u);
+
+  auto dim = runSwitchCases(full, fullBounds, "disk of -360", 73u);
+  dim = runSwitchCases(quarter, quarterBounds, "sector of -90", dim);
+  runSwitchCases(threeQuarter, fullBounds, "sector of -270", dim);
 }
 
 void testDegenerateDisk() {
@@ -1039,6 +1079,7 @@ double coneIntegral(SphereEmitter const& emitter, GMANPoint const& p) {
 // away from p contributing nothing.
 double zoneIntegral(SphereEmitter const& emitter, GMANPoint const& p, double zLow, double zHigh, double turnLow,
                     double turnHigh) {
+  const auto side = directionOf(static_cast<double>(emitter.sphere.getThetaMax()));
   auto const& m = emitter.placement();
   const auto radius = static_cast<double>(emitter.sphere.getRadius());
   const auto origin = toVec(p);
@@ -1060,9 +1101,9 @@ double zoneIntegral(SphereEmitter const& emitter, GMANPoint const& p, double zLo
         for (auto turnPanel = 0; turnPanel < kTurnPanels; ++turnPanel) {
           const auto turnWidth = (turnHigh - turnLow) / kTurnPanels;
           for (std::size_t k = 0; k < rule.nodes.size(); ++k) {
-            const auto phi = turnLow + turnWidth * (turnPanel + rule.nodes[k]);
+            const auto phi = side * (turnLow + turnWidth * (turnPanel + rule.nodes[k]));
             const auto objectPoint = Vec{ring * std::cos(phi), ring * std::sin(phi), z};
-            const auto placedNormal = placeNormal(m, (1.0 / radius) * objectPoint);
+            const auto placedNormal = placeNormal(m, (side / radius) * objectPoint);
             const auto normal = normalized(placedNormal);
             const auto point = place(m, objectPoint);
             const auto toP = origin - point;
@@ -1083,14 +1124,16 @@ double zoneIntegral(SphereEmitter const& emitter, GMANPoint const& p, double zLo
 }
 
 // A sphere's regions' integrals from p: a full sphere's one region is the whole
-// sphere, integrated over the cone from p when its placement is rigid and over
-// its area otherwise; a zone's regions are its four equal turns.
+// sphere, integrated over the cone from p when its placement is rigid and it
+// emits outward, and over its area otherwise; a zone's regions are its four
+// equal turns.
 std::vector<double> sphereIntegrals(SphereEmitter const& emitter, GMANPoint const& p, bool full, bool rigid) {
   auto const& sphere = emitter.sphere;
-  const auto sweep = radians(static_cast<double>(sphere.getThetaMax()));
+  const auto thetamax = static_cast<double>(sphere.getThetaMax());
+  const auto sweep = radians(std::fabs(thetamax));
   const auto zLow = static_cast<double>(sphere.getZMin());
   const auto zHigh = static_cast<double>(sphere.getZMax());
-  if (full && rigid) {
+  if (full && rigid && thetamax > 0.0) {
     return {coneIntegral(emitter, p)};
   }
   if (full) {
@@ -1112,8 +1155,9 @@ void runSphereCase(SphereEmitter const& emitter, Vec const& objectP, bool rigid,
   auto const& sphere = emitter.sphere;
   const auto radius = static_cast<double>(sphere.getRadius());
   const auto full = sphere.getZMin() <= -sphere.getRadius() && sphere.getZMax() >= sphere.getRadius() &&
-                    sphere.getThetaMax() >= 360.0f;
+                    std::fabs(sphere.getThetaMax()) >= 360.0f;
   const auto sweep = radians(static_cast<double>(sphere.getThetaMax()));
+  const auto side = directionOf(sweep);
   const auto zLow = static_cast<double>(sphere.getZMin());
   const auto zHigh = static_cast<double>(sphere.getZMax());
 
@@ -1129,21 +1173,21 @@ void runSphereCase(SphereEmitter const& emitter, Vec const& objectP, bool rigid,
     if (full) {
       return std::size_t{0};
     }
-    const auto quarter = static_cast<std::size_t>(4.0 * turnAngle(unplace(m, point)) / sweep);
+    const auto quarter = static_cast<std::size_t>(4.0 * turnAngle(unplace(m, point), sweep) / std::fabs(sweep));
     return std::min(quarter, std::size_t{3});
   };
-  c.acceptsEvery = full;
+  c.acceptsEvery = full || side < 0.0;
   c.strategy = strategy;
   c.curvature = 1.0 / radius;
   c.normalAt = [&m](Vec const& point) { return normalized(placeNormal(m, normalized(unplace(m, point)))); };
   if (strategy == Strategy::solidAngle && rigid) {
     c.solidAngle = coneOf(radius, length(objectP)).second;
   }
-  const auto area = radius * (zHigh - zLow) * sweep;
+  const auto area = radius * (zHigh - zLow) * std::fabs(sweep);
   const auto determinant = std::fabs(linearDeterminant(m));
-  c.areaDensity = [&m, area, determinant, origin = toVec(c.p)](gman::EmitterSample const& s) {
+  c.areaDensity = [&m, area, determinant, side, origin = toVec(c.p)](gman::EmitterSample const& s) {
     const auto drawn = origin + (double)s.distance * toVec(s.wi);
-    const auto placedNormal = placeNormal(m, normalized(unplace(m, drawn)));
+    const auto placedNormal = placeNormal(m, side * normalized(unplace(m, drawn)));
     const auto cosine = -dot(normalized(placedNormal), toVec(s.wi));
     return (double)s.distance * (double)s.distance / (area * determinant * length(placedNormal) * cosine);
   };
@@ -1178,6 +1222,22 @@ void testSpheres() {
                 "zone at 1.1 times its switch distance", 56u);
 }
 
+// Spheres of negative sweep, which emit inward: a full one from inside, and a
+// half one, its opening toward +y, from inside and from outside that opening.
+// The whole inner wall faces each point, so every draw is accepted.
+void testNegativeSweepSpheres() {
+  GMANMatrix4 rigid;
+  rigid = rigid * gman::rot<RtFloat>(GMANRadians(30.0f), 1.0f, 0.0f, 0.0f);
+  rigid = rigid * gman::trans<RtFloat>(0.3f, -0.2f, 1.5f);
+
+  const auto closed = SphereEmitter(1.0f, -1.0f, 1.0f, -360.0f, rigid);
+  runSphereCase(closed, {0.3, -0.2, 0.1}, true, Strategy::area, "sphere of -360, from inside", 60u);
+
+  const auto half = SphereEmitter(1.0f, -1.0f, 1.0f, -180.0f, rigid);
+  runSphereCase(half, {0.2, -0.3, 0.1}, true, Strategy::area, "sphere of -180, from inside", 61u);
+  runSphereCase(half, {0.2, 3.0, 0.1}, true, Strategy::area, "sphere of -180, from outside its opening", 62u);
+}
+
 void testDegenerateSphere() {
   const auto emitter = SphereEmitter(1.0f, -1.0f, 1.0f, 360.0f, GMANMatrix4());
   checkDegenerate(emitter.emitter(), GMANPoint(0.6f, 0.0f, -0.8f), "unit sphere, p on its surface", 27u);
@@ -1201,8 +1261,10 @@ int main(int argc, char* argv[]) {
   testRoof();
   testDegenerateMesh();
   testDisks();
+  testNegativeSweepDisks();
   testDegenerateDisk();
   testSpheres();
+  testNegativeSweepSpheres();
   testDegenerateSphere();
 
   return checkSummary("gman::sample draws an area emitter uniformly in the solid angle lightSolidAnglePdf reports");

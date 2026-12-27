@@ -64,9 +64,15 @@
  * partial sphere near the receiving point is drawn through a region that
  * contains it, and only the draws that land on it are kept. Beyond a distance
  * scaled by its size, a disk or a partial sphere is drawn uniformly by area,
- * which has the lower variance there. lightSolidAnglePdf returns the density
- * of the draw that sample selects at the same receiving point. samplePoint
- * draws every area emitter uniformly by area.
+ * which has the lower variance there. A sphere of negative thetamax is drawn
+ * uniformly by area from every receiving point. lightSolidAnglePdf returns the
+ * density of the draw that sample selects at the same receiving point.
+ * samplePoint draws every area emitter uniformly by area.
+ *
+ * A sphere or a disk is eligible with a positive radius and a thetamax of
+ * either sign; a sphere also needs a z range within its surface. Each emits on
+ * the side its normal faces, which a negative thetamax turns over: a disk then
+ * emits toward object -z and a sphere inward, lighting what lies inside it.
  *
  * A polygon mesh is one emitter. Every Polygon, GeneralPolygon, PointsPolygons
  * and PointsGeneralPolygons request builds one. sample fans each face into
@@ -135,12 +141,12 @@ struct GMANRAY_EXPORT EmitterSample {
   bool isDelta;
 };
 
-// One shooting-pass draw. point is a point on the emitter and normal its
-// outward normal, undefined for a delta emitter because it has no surface. Le
-// is the radiance emitted there, without the pi scale that the Cl of an
-// EmitterSample has for a delta emitter. pdf is the density of the drawn point,
-// per unit area for an area emitter. A dome light has no point to start a ray
-// from, so its draw has pdf 0 and every other field zero.
+// One shooting-pass draw. point is a point on the emitter and normal the
+// normal of its emitting side, undefined for a delta emitter because it has no
+// surface. Le is the radiance emitted there, without the pi scale that the Cl
+// of an EmitterSample has for a delta emitter. pdf is the density of the drawn
+// point, per unit area for an area emitter. A dome light has no point to start
+// a ray from, so its draw has pdf 0 and every other field zero.
 struct GMANRAY_EXPORT EmitterPoint {
   GMANPoint point;
   GMANNormal normal;
@@ -205,14 +211,16 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
 // solid angle of the rectangle. Beyond that distance the disk is drawn
 // uniformly by area.
 //
-// Sphere: a full sphere, or a zone within 1.5 times its radius of its full
-// sphere, is drawn uniformly in the cone of directions from p that meet the
-// full sphere, with cos theta = 1 - u1 (1 - cos theta_max) and phi = 2 pi u2,
-// at the point where that direction first meets the sphere. A zone keeps a
-// point only within its z and theta bounds. pdf is |L w|^3 / (|det L| * the
-// solid angle of the cone), with L the linear part of the placement and w the
-// object-space direction. Under a rigid placement it is 1 / the solid angle of
-// the cone. A zone beyond that distance is drawn uniformly by area.
+// Sphere: a sphere of negative thetamax is drawn uniformly by area from every
+// p. A full sphere of positive thetamax, or a zone within 1.5 times its radius
+// of its full sphere, is drawn uniformly in the cone of directions from p that
+// meet the full sphere, with cos theta = 1 - u1 (1 - cos theta_max) and
+// phi = 2 pi u2, at the point where that direction first meets the sphere. A
+// zone keeps a point only within its z and theta bounds. pdf is |L w|^3 /
+// (|det L| * the solid angle of the cone), with L the linear part of the
+// placement and w the object-space direction. Under a rigid placement it is
+// 1 / the solid angle of the cone. A zone beyond that distance is drawn
+// uniformly by area.
 //
 // Draw by area: a point on the shape is drawn uniformly by area and placed by
 // the object-to-camera transform of the shape. pdf is d^2 / (A J cos), and Cl
@@ -222,17 +230,17 @@ GMANRAY_EXPORT std::optional<std::size_t> emitterIndex(std::vector<Emitter> cons
 // shadowTarget and Cl all zero. The cases are a shape with a singular
 // placement (as under Scale 1 1 0), a polygon mesh with no area or one that
 // subtends no solid angle from p (as from behind or within the plane of every
-// face), a disk seen from on or behind its plane, a sphere seen from on or
-// inside it, a draw rejected outside the sector of a disk or a zone and a draw
-// that is not finite.
+// face), a disk seen from on or behind its plane, a sphere of positive
+// thetamax seen from on or inside it, a draw rejected outside the sector of a
+// disk or a zone and a draw that is not finite.
 GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, Real u1, Real u2);
 
 // The solid-angle density that sample() reports in EmitterSample::pdf for a
 // freshly drawn point on emitter, evaluated at a point already known: the
 // hit of a BSDF-sampled bounce, which sample() did not draw. p is the
-// receiving point, hitPoint the known point on emitter and hitNormal its
-// outward normal there (a polygon face's plane normal), all in camera space.
-// It is the density of the draw that sample() selects at the same p,
+// receiving point, hitPoint the known point on emitter and hitNormal the
+// normal of its emitting side there (a polygon face's plane normal), all in
+// camera space. It is the density of the draw that sample() selects at the same p,
 // computed from p and the emitter alone, so the two agree at every p.
 // For a polygon mesh it is 1 / the solid angle that its emitting faces
 // subtend from p, whichever face hitPoint lies on. For a disk near p it is
@@ -247,10 +255,10 @@ GMANRAY_EXPORT EmitterSample sample(Emitter const& emitter, GMANPoint const& p, 
 // that side and no weight computed from either pdf multiplies it.
 // It is also 0 when the shape of emitter has a singular placement, as under
 // Scale 1 1 0, is a polygon mesh with no area or one that subtends no solid
-// angle from p, is a disk seen from on or behind its plane or is a sphere
-// seen from on or inside it. Precondition: emitter.shape != nullptr (only an
-// area emitter has a surface to place a known point against), checked by
-// assert.
+// angle from p, is a disk seen from on or behind its plane or is a sphere of
+// positive thetamax seen from on or inside it. Precondition: emitter.shape !=
+// nullptr (only an area emitter has a surface to place a known point against),
+// checked by assert.
 GMANRAY_EXPORT Real lightSolidAnglePdf(Emitter const& emitter, GMANPoint const& p, GMANPoint const& hitPoint,
                                        GMANNormal const& hitNormal);
 

@@ -23,7 +23,8 @@
  * area matching the analytic formula and an independent finite-difference
  * quadrature of the Jacobian; a uniform-by-area sampler proven by binned
  * histograms; a degenerate primitive documented as ineligible; and the
- * sampled normal. Also a polygon mesh's emission through gman::emitters and
+ * sampled normal. A negative thetamax has the area of its magnitude, draws the
+ * other way about z and turns its normal over. Also a polygon mesh's emission through gman::emitters and
  * gman::samplePoint: its area, a uniform draw by area, the choice of a fan
  * triangle, the draw's normal and the meshes ineligible to emit.
  */
@@ -128,6 +129,14 @@ void testAreaClosedForm() {
 
   auto halfDisk = GMANDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
   check(std::fabs(halfDisk.area() - expectedFullDisk * 0.5) < 1e-5, "area: a half disk's area is half the full disk's");
+
+  auto backwardZone = GMANSphere(2.0f, -1.0f, 1.0f, -180.0f, GMANParameterList());
+  check(std::fabs(backwardZone.area() - expectedZone) < 1e-5,
+        "area: a zone of thetamax -180 has the area of one of 180");
+
+  auto backwardDisk = GMANDisk(0.0f, 3.0f, -180.0f, GMANParameterList());
+  check(std::fabs(backwardDisk.area() - expectedFullDisk * 0.5) < 1e-5,
+        "area: a disk of thetamax -180 has half the full disk's area");
 }
 
 // The thetamax clamp in area(): a value above 360 degrees reads as a full
@@ -142,13 +151,21 @@ void testThetaMaxAreaClamp() {
   const auto expectedDisk = std::numbers::pi;
   check(std::fabs(disk.area() - expectedDisk) / expectedDisk < 1e-5,
         "thetamax clamp: a unit disk at thetamax 720 still reads area pi");
+
+  auto backwardSphere = GMANSphere(1.0f, -1.0f, 1.0f, -720.0f, GMANParameterList());
+  check(std::fabs(backwardSphere.area() - expectedSphere) / expectedSphere < 1e-5,
+        "thetamax clamp: a sphere at thetamax -720 still reads area 4*pi");
+
+  auto backwardDisk = GMANDisk(0.0f, 1.0f, -720.0f, GMANParameterList());
+  check(std::fabs(backwardDisk.area() - expectedDisk) / expectedDisk < 1e-5,
+        "thetamax clamp: a unit disk at thetamax -720 still reads area pi");
 }
 
 // The thetamax clamp in samplePoint(): a raw 720 still wraps the circle
 // exactly twice and so still draws uniformly, hiding a missing clamp; 540
 // does not -- a raw 540 puts two thirds of its draws in the first half of
 // the circle, while the clamped value (360) draws four equal quadrants.
-void testThetaMaxSampleClamp() {
+void testThetaMaxSampleClamp(RtFloat thetamax) {
   constexpr std::uint32_t kDraws = 1u << 16;
   constexpr int kBins = 4;
   const auto expectedPerBin = (double)kDraws / (double)kBins;
@@ -163,7 +180,7 @@ void testThetaMaxSampleClamp() {
     return bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
   };
 
-  auto sphere = GMANSphere(2.0f, -2.0f, 2.0f, 540.0f, GMANParameterList());
+  auto sphere = GMANSphere(2.0f, -2.0f, 2.0f, thetamax, GMANParameterList());
   auto sphereBins = std::vector<std::uint32_t>(kBins, 0);
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 4, 0, i, kDraws, 0u);
@@ -177,10 +194,11 @@ void testThetaMaxSampleClamp() {
       sphereBinsOk = false;
     }
   }
+  const auto sweep = std::to_string((int)thetamax);
   check(sphereBinsOk,
-        "thetamax clamp: a sphere at thetamax 540 draws four equal azimuth bins, each within 5 sigma of N/4");
+        "thetamax clamp: a sphere at thetamax " + sweep + " draws four equal azimuth bins, each within 5 sigma of N/4");
 
-  auto disk = GMANDisk(0.0f, 3.0f, 540.0f, GMANParameterList());
+  auto disk = GMANDisk(0.0f, 3.0f, thetamax, GMANParameterList());
   auto diskBins = std::vector<std::uint32_t>(kBins, 0);
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 5, 0, i, kDraws, 0u);
@@ -194,7 +212,8 @@ void testThetaMaxSampleClamp() {
       diskBinsOk = false;
     }
   }
-  check(diskBinsOk, "thetamax clamp: a disk at thetamax 540 draws four equal azimuth bins, each within 5 sigma of N/4");
+  check(diskBinsOk,
+        "thetamax clamp: a disk at thetamax " + sweep + " draws four equal azimuth bins, each within 5 sigma of N/4");
 }
 
 // An independent quadrature cross-check on the zone and half disk.
@@ -215,32 +234,49 @@ void testQuadratureCrossCheck() {
   check(relHalfDisk < 1e-3, "quadrature: the half disk's quadrature area is within 1e-3 relative of area()");
 }
 
+// The azimuth of p from the +x axis, in [0, 2 pi), measured the way thetamax
+// turns.
+double sweptAzimuth(GMANPoint const& p, double thetamax) {
+  const auto direction = thetamax < 0.0 ? -1.0 : 1.0;
+  auto theta = std::atan2(direction * (double)p.getY(), (double)p.getX());
+  if (theta < 0.0) {
+    theta += 2.0 * std::numbers::pi;
+  }
+  return theta;
+}
+
 // Uniform by area, proven by a 16-bin histogram against the binomial
 // standard deviation.
-void testUniformByArea() {
+void testUniformByArea(RtFloat thetamax) {
   constexpr std::uint32_t kDraws = 1u << 16;
   constexpr int kBins = 16;
+  const auto thetaMaxRadians = std::fabs((double)thetamax) / 360.0 * 2.0 * std::numbers::pi;
+  const auto sweep = std::to_string((int)thetamax);
+  const auto expectedPerBin = (double)kDraws / (double)kBins;
+  const auto sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
+  auto binOf = [](double t) {
+    auto bin = (int)(t * kBins);
+    return bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
+  };
+  auto evenly = [expectedPerBin, sigma](std::vector<std::uint32_t> const& bins) {
+    return std::ranges::all_of(bins, [expectedPerBin, sigma](std::uint32_t count) {
+      return std::fabs((double)count - expectedPerBin) <= 5.0 * sigma;
+    });
+  };
 
-  auto zone = GMANSphere(2.0f, -1.0f, 1.0f, 180.0f, GMANParameterList());
+  auto zone = GMANSphere(2.0f, -1.0f, 1.0f, thetamax, GMANParameterList());
   auto zBins = std::vector<std::uint32_t>(kBins, 0);
+  auto zoneThetaBins = std::vector<std::uint32_t>(kBins, 0);
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 0, 0, i, kDraws, 0u);
     auto normal = GMANVector();
     const auto p = zone.samplePoint(uv.u1, uv.u2, normal);
-    const auto t = ((double)p.getZ() - (-1.0)) / (1.0 - (-1.0));
-    auto bin = (int)(t * kBins);
-    bin = bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
-    ++zBins[bin];
+    ++zBins[binOf(((double)p.getZ() - (-1.0)) / (1.0 - (-1.0)))];
+    ++zoneThetaBins[binOf(sweptAzimuth(p, thetamax) / thetaMaxRadians)];
   }
-  const auto expectedPerBin = (double)kDraws / (double)kBins;
-  const auto sigma = std::sqrt(expectedPerBin * (1.0 - 1.0 / (double)kBins));
-  auto zoneBinsOk = true;
-  for (auto b = 0; b < kBins; ++b) {
-    if (std::fabs((double)zBins[b] - expectedPerBin) > 5.0 * sigma) {
-      zoneBinsOk = false;
-    }
-  }
-  check(zoneBinsOk, "uniform by area: the zone's 16 z-bins are each within 5 sigma of N/16");
+  check(evenly(zBins), "uniform by area: the " + sweep + " zone's 16 z-bins are each within 5 sigma of N/16");
+  check(evenly(zoneThetaBins),
+        "uniform by area: the " + sweep + " zone's 16 theta-bins are each within 5 sigma of N/16");
 
   // The half disk's own draws feed two independent histograms: theta,
   // uniform on [0, thetaMax) regardless of radius, and r^2, uniform on
@@ -248,47 +284,26 @@ void testUniformByArea() {
   // r = radius * sqrt(u1) itself rests on) -- theta alone leaves that
   // identity untested, since a bug confined to the radial draw changes no
   // angle.
-  auto halfDisk = GMANDisk(0.0f, 3.0f, 180.0f, GMANParameterList());
+  auto halfDisk = GMANDisk(0.0f, 3.0f, thetamax, GMANParameterList());
   const auto diskRadius = 3.0;
-  const auto thetaMaxRadians = 180.0 / 360.0 * 2.0 * std::numbers::pi;
   auto thetaBins = std::vector<std::uint32_t>(kBins, 0);
   auto rSquaredBins = std::vector<std::uint32_t>(kBins, 0);
   for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
     const auto uv = gman::sample2D(kSeed, 1, 0, i, kDraws, 0u);
     auto normal = GMANVector();
     const auto p = halfDisk.samplePoint(uv.u1, uv.u2, normal);
-    auto theta = std::atan2((double)p.getY(), (double)p.getX());
-    if (theta < 0.0) {
-      theta += 2.0 * std::numbers::pi;
-    }
-    const auto t = theta / thetaMaxRadians;
-    auto bin = (int)(t * kBins);
-    bin = bin < 0 ? 0 : (bin >= kBins ? kBins - 1 : bin);
-    ++thetaBins[bin];
+    ++thetaBins[binOf(sweptAzimuth(p, thetamax) / thetaMaxRadians)];
 
     const auto rSquared = (double)p.getX() * (double)p.getX() + (double)p.getY() * (double)p.getY();
-    const auto tr = rSquared / (diskRadius * diskRadius);
-    auto rBin = (int)(tr * kBins);
-    rBin = rBin < 0 ? 0 : (rBin >= kBins ? kBins - 1 : rBin);
-    ++rSquaredBins[rBin];
+    ++rSquaredBins[binOf(rSquared / (diskRadius * diskRadius))];
   }
-  auto thetaBinsOk = true;
-  auto rSquaredBinsOk = true;
-  for (auto b = 0; b < kBins; ++b) {
-    if (std::fabs((double)thetaBins[b] - expectedPerBin) > 5.0 * sigma) {
-      thetaBinsOk = false;
-    }
-    if (std::fabs((double)rSquaredBins[b] - expectedPerBin) > 5.0 * sigma) {
-      rSquaredBinsOk = false;
-    }
-  }
-  check(thetaBinsOk, "uniform by area: the half disk's 16 theta-bins are each within 5 sigma of N/16");
-  check(rSquaredBinsOk, "uniform by area: the half disk's 16 r^2-bins are each within 5 sigma of N/16");
+  check(evenly(thetaBins), "uniform by area: the " + sweep + " disk's 16 theta-bins are each within 5 sigma of N/16");
+  check(evenly(rSquaredBins), "uniform by area: the " + sweep + " disk's 16 r^2-bins are each within 5 sigma of N/16");
 }
 
 // Degenerate primitives are ineligible for gman::emitters: a non-positive radius,
 // an empty or reversed z range, a z range reaching outside the sphere's own
-// surface, or a non-positive thetamax, for both a sphere and a disk.
+// surface, or a thetamax of zero or NaN, for both a sphere and a disk.
 void testDegeneratePrimitives() {
   check(emittedCount(gman::make<GMANRaySphere>(0.0f, -1.0f, 1.0f, 360.0f, GMANParameterList())) == 0,
         "degenerate: sphere radius 0 is ineligible");
@@ -300,8 +315,8 @@ void testDegeneratePrimitives() {
         "degenerate: sphere abs(zmin) > radius is ineligible");
   check(emittedCount(gman::make<GMANRaySphere>(2.0f, -1.0f, 1.0f, 0.0f, GMANParameterList())) == 0,
         "degenerate: sphere thetamax 0 is ineligible");
-  check(emittedCount(gman::make<GMANRaySphere>(2.0f, -1.0f, 1.0f, -10.0f, GMANParameterList())) == 0,
-        "degenerate: a negative sphere thetamax is ineligible");
+  check(emittedCount(gman::make<GMANRaySphere>(2.0f, -1.0f, 1.0f, -10.0f, GMANParameterList())) == 1,
+        "degenerate: a negative sphere thetamax is eligible");
   check(emittedCount(gman::make<GMANRaySphere>(2.0f, -2.0f, 2.0f, 360.0f, GMANParameterList())) == 1,
         "degenerate: a full sphere stays eligible, as a control");
 
@@ -311,8 +326,8 @@ void testDegeneratePrimitives() {
         "degenerate: a negative disk radius is ineligible");
   check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, 0.0f, GMANParameterList())) == 0,
         "degenerate: disk thetamax 0 is ineligible");
-  check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, -10.0f, GMANParameterList())) == 0,
-        "degenerate: a negative disk thetamax is ineligible");
+  check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, -10.0f, GMANParameterList())) == 1,
+        "degenerate: a negative disk thetamax is eligible");
   check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, 360.0f, GMANParameterList())) == 1,
         "degenerate: a full disk stays eligible, as a control");
 
@@ -321,6 +336,10 @@ void testDegeneratePrimitives() {
         "degenerate: a NaN sphere radius is ineligible");
   check(emittedCount(gman::make<GMANRayDisk>(0.0f, nan, 360.0f, GMANParameterList())) == 0,
         "degenerate: a NaN disk radius is ineligible");
+  check(emittedCount(gman::make<GMANRaySphere>(2.0f, -1.0f, 1.0f, nan, GMANParameterList())) == 0,
+        "degenerate: a NaN sphere thetamax is ineligible");
+  check(emittedCount(gman::make<GMANRayDisk>(0.0f, 3.0f, nan, GMANParameterList())) == 0,
+        "degenerate: a NaN disk thetamax is ineligible");
 }
 
 // The sampled normal.
@@ -353,6 +372,25 @@ void testSampledNormal() {
     }
   }
   check(diskNormalOk, "normal: a full disk's sampled normal is exactly (0, 0, 1) at every draw");
+
+  auto backwardZone = GMANSphere(2.0f, -1.0f, 1.0f, -180.0f, GMANParameterList());
+  auto backwardDisk = GMANDisk(0.0f, 3.0f, -180.0f, GMANParameterList());
+  auto zoneNormalOk = true;
+  auto backwardDiskNormalOk = true;
+  for (auto i = std::uint32_t{0}; i < kDraws; ++i) {
+    const auto uv = gman::sample2D(kSeed, 11, 0, i, kDraws, 0u);
+    auto normal = GMANVector();
+    const auto p = backwardZone.samplePoint(uv.u1, uv.u2, normal);
+    auto outward = GMANVector(p.getX(), p.getY(), p.getZ());
+    outward = gman::normalized(outward).value_or(outward);
+    zoneNormalOk = zoneNormalOk && std::fabs((double)normal.dot(outward) + 1.0) < 1e-6;
+
+    backwardDisk.samplePoint(uv.u1, uv.u2, normal);
+    backwardDiskNormalOk =
+        backwardDiskNormalOk && normal.getX() == 0.0f && normal.getY() == 0.0f && normal.getZ() == -1.0f;
+  }
+  check(zoneNormalOk, "normal: a zone of thetamax -180 samples -normalize(point) within 1e-6");
+  check(backwardDiskNormalOk, "normal: a disk of thetamax -180 samples exactly (0, 0, -1) at every draw");
 }
 
 std::size_t meshEmitterCount(std::vector<FaceSpec> const& specs) {
@@ -560,8 +598,10 @@ int main() {
   testAreaClosedForm();
   testThetaMaxAreaClamp();
   testQuadratureCrossCheck();
-  testUniformByArea();
-  testThetaMaxSampleClamp();
+  testUniformByArea(180.0f);
+  testUniformByArea(-180.0f);
+  testThetaMaxSampleClamp(540.0f);
+  testThetaMaxSampleClamp(-540.0f);
   testDegeneratePrimitives();
   testSampledNormal();
   testPolygonArea();

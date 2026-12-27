@@ -492,8 +492,9 @@ gman::ShadowWalkResult walkToLight(GMANRayBVH const& bvh, gman::SurfacePoint con
 // along the incoming ray; its response includes the cosine against the shading
 // normal and the terminator factor. misEnabled is true when multiple importance
 // sampling is enabled. hitPrimitive is the primitive of the shading point. It is
-// excluded from the choice, because no light from a primitive reaches a point
-// on that primitive. scope, k and lightWeight go to drawLight.
+// excluded from the choice: it lights no point of its own unless it is a sphere
+// that emits inward, whose light a BSDF draw carries. scope, k and lightWeight
+// go to drawLight.
 //
 // The result is black when drawLight is empty or when the view is black toward
 // the draw. The view is tested before the shadow walk, which costs many times

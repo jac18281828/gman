@@ -19,8 +19,8 @@
  */
 
 /*
- * An emitter cannot light a point on its own surface, so a vertex on an
- * emitter excludes that emitter, both as a next-event light and as the
+ * A flat disk cannot light a point on its own surface, so a vertex on an
+ * emitting disk excludes that emitter, both as a next-event light and as the
  * light an emitter hit's weight reads its choice probability for. Two
  * scenes check it.
  *

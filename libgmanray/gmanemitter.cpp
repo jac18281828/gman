@@ -48,6 +48,7 @@
 #include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
 #include "gmanraysphere.h"
+#include "gmanraysweep.h"
 #include "gmanreal.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
@@ -98,7 +99,7 @@ Real meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.get
 // A degenerate sphere zone emits nothing: a non-positive radius, an empty or
 // reversed z range, a z range reaching outside the surface of the sphere (for
 // such a zone, r = sqrt(max(0, radius^2 - z^2)) in samplePoint would floor at
-// 0 rather than describe a real point) or a non-positive thetamax.
+// 0 rather than describe a real point) or a thetamax of zero or NaN.
 bool sphereEligible(GMANRaySphere const& sphere) {
   const auto radius = sphere.getRadius();
   if (!(radius > 0.0f)) {
@@ -112,11 +113,12 @@ bool sphereEligible(GMANRaySphere const& sphere) {
   if (std::fabs(zmax) > radius || std::fabs(zmin) > radius) {
     return false;
   }
-  return sphere.getThetaMax() > 0.0f;
+  return std::fabs(sphere.getThetaMax()) > 0.0f;
 }
 
-// A degenerate disk sector emits nothing: a non-positive radius or thetamax.
-bool diskEligible(GMANRayDisk const& disk) { return disk.getRadius() > 0.0f && disk.getThetaMax() > 0.0f; }
+// A degenerate disk sector emits nothing: a non-positive radius or a thetamax
+// of zero or NaN.
+bool diskEligible(GMANRayDisk const& disk) { return disk.getRadius() > 0.0f && std::fabs(disk.getThetaMax()) > 0.0f; }
 
 // One lambda per alternative of a variant, or a generic lambda for several,
 // as a std::visit visitor.
@@ -630,16 +632,17 @@ WideVector placedPoint(Matrix4<WideReal> const& objectToCamera, WideVector const
   return WideVector(row);
 }
 
-// thetamax in degrees clamped to [0, 360], as GMANDisk::area and
-// GMANDisk::samplePoint clamp it.
+// thetamax in degrees, signed as given and at most a full turn in magnitude, as
+// GMANDisk::area and GMANDisk::samplePoint clamp it.
 WideReal clampedDegrees(Real thetamax) {
-  return std::min(std::max(static_cast<WideReal>(thetamax), WideReal{0.0}), WideReal{360.0});
+  return std::clamp(static_cast<WideReal>(thetamax), WideReal{-360.0}, WideReal{360.0});
 }
 
 WideReal turnRadians(WideReal degrees) { return degrees / 360.0 * 2.0 * std::numbers::pi_v<WideReal>; }
 
 // The smallest axis-aligned rectangle in a disk's plane holding its sector:
-// the centre, the arc's two ends and each axis point the arc passes.
+// the centre, the arc's two ends and each axis point the arc passes. A
+// negative sweep's sector mirrors the positive one's across the x axis.
 struct SectorBounds {
   WideReal xMin;
   WideReal xMax;
@@ -649,7 +652,7 @@ struct SectorBounds {
 
 SectorBounds sectorBounds(GMANRayDisk const& disk) {
   const auto radius = static_cast<WideReal>(disk.getRadius());
-  const auto degrees = clampedDegrees(disk.getThetaMax());
+  const auto degrees = std::fabs(clampedDegrees(disk.getThetaMax()));
   const auto angle = turnRadians(degrees);
   auto bounds = SectorBounds{0.0, radius, 0.0, 0.0};
   bounds.xMin = std::min(bounds.xMin, radius * std::cos(angle));
@@ -663,6 +666,9 @@ SectorBounds sectorBounds(GMANRayDisk const& disk) {
   }
   if (degrees >= 270.0) {
     bounds.yMin = -radius;
+  }
+  if (disk.getThetaMax() < 0.0f) {
+    return SectorBounds{bounds.xMin, bounds.xMax, -bounds.yMax, -bounds.yMin};
   }
   return bounds;
 }
@@ -717,7 +723,7 @@ DiskStrategy diskStrategy(GMANRayDisk const& disk, InvertibleMatrix const& objec
   const auto dy = q.getY() - std::clamp(q.getY(), bounds.yMin, bounds.yMax);
   const auto distance = gman::magnitude(WideVector(dx, dy, q.getZ() - height));
   const auto equivalentRadius =
-      static_cast<WideReal>(disk.getRadius()) * std::sqrt(clampedDegrees(disk.getThetaMax()) / 360.0);
+      static_cast<WideReal>(disk.getRadius()) * std::sqrt(std::fabs(clampedDegrees(disk.getThetaMax())) / 360.0);
   if (distance < kDiskNearField * equivalentRadius) {
     return DiskStrategy::rectangle;
   }
@@ -735,20 +741,11 @@ WideReal rectangleSolidAngle(std::array<WideVector, 4> const& corners, WideVecto
   return rectangleTriangleSolidAngle(corners, p, 0) + rectangleTriangleSolidAngle(corners, p, 1);
 }
 
-// The angle of the object-space point (x, y) about z from the +x axis, in
-// [0, 2 pi), as GMANDisk::samplePoint and GMANSphere::samplePoint sweep it.
-WideReal turnAngle(WideReal x, WideReal y) {
-  const auto angle = std::atan2(y, x);
-  if (angle < 0.0) {
-    return angle + 2.0 * std::numbers::pi_v<WideReal>;
-  }
-  return angle;
-}
-
-// Whether the object-space point (x, y) lies within thetamax of the +x axis
-// about z.
+// Whether the sweep of thetamax about z from the +x axis reaches the
+// object-space point (x, y), as GMANDisk::samplePoint and
+// GMANSphere::samplePoint sweep it.
 bool withinThetaMax(Real thetamax, WideReal x, WideReal y) {
-  return turnAngle(x, y) <= turnRadians(clampedDegrees(thetamax));
+  return sweepPosition(std::atan2(y, x), turnRadians(clampedDegrees(thetamax))).has_value();
 }
 
 // Whether the object-space point (x, y) of the disk's plane lies within its
@@ -806,15 +803,19 @@ bool fullSphere(GMANRaySphere const& sphere) {
   return sphere.getZMin() <= -radius && sphere.getZMax() >= radius && sphere.getThetaMax() >= 360.0f;
 }
 
-// How a sphere draws from a receiving point: nothing from on or inside it;
-// in the cone its full sphere subtends, a full sphere at every distance and
-// a zone nearer the full sphere than kZoneNearField times its radius; by area
-// beyond.
+// How a sphere draws from a receiving point. One of negative sweep emits
+// inward and draws by area from every point. Otherwise: nothing from on or
+// inside it; in the cone its full sphere subtends, a full sphere at every
+// distance and a zone nearer the full sphere than kZoneNearField times its
+// radius; by area beyond.
 enum class SphereStrategy { none, cone, area };
 
 // The single decision that both sample() and lightSolidAnglePdf() use, so
 // both give the same density at the same p.
 SphereStrategy sphereStrategy(GMANRaySphere const& sphere, InvertibleMatrix const& objectToCamera, GMANPoint const& p) {
+  if (sphere.getThetaMax() < 0.0f) {
+    return SphereStrategy::area;
+  }
   const auto radius = static_cast<WideReal>(sphere.getRadius());
   const auto distance = gman::magnitude(objectPoint(objectToCamera, p));
   if (!(distance > radius)) {

@@ -5829,7 +5829,7 @@ target_link_libraries(gman_greycard PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_greycard gman_zbuffer gman_matte)
 
 set(GMAN_GREYCARDS sun point ambient sun_ambient ambient_ka ambient_box range)
-set(GMAN_AREA_GREYCARDS disk_near disk_far sphere_near sphere_far polygon_near polygon_far)
+set(GMAN_AREA_GREYCARDS disk_near disk_far sphere_near sphere_far polygon_near polygon_far enclosure)
 
 function(gman_add_greycard_tests renderer flag indirect)
   foreach(card IN LISTS ARGN)

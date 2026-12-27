@@ -54,8 +54,12 @@ namespace gman {
 std::vector<bool> emitterScope(std::vector<gman::Emitter> const& emitters, std::vector<GMANLight const*> const& lights);
 
 // The light-choice weights of one vertex at p. An emitter that scope excludes
-// has weight 0, and so does an emitter whose shape is primitive, since a point
-// on the surface of an emitter cannot light itself. Every other emitter has the
+// has weight 0, and so does an emitter whose shape is primitive, the point's
+// own. That loses no light on a disk or on a sphere that emits outward, since no
+// point there faces the lit side. On a sphere that emits inward the light
+// arrives by a BSDF draw instead, whose hit has weight 1 under multiple
+// importance sampling. A mesh is never excluded, because a point on it lies on
+// one of its faces, each a primitive of its own. Every other emitter has the
 // value of gman::lightChoiceWeight. scope is the emitterScope of the vertex,
 // sized to emitters.size(). lightWeight is the per-path buffer of the caller,
 // sized to emitters.size() and overwritten in place.

@@ -68,6 +68,7 @@ front of the card:
   `F = (1 - (a² + h² - r²) / sqrt((a² + h² + r²)² - 4 a² r²)) / 2`; on the axis `F = r² / (h² + r²)`;
 - a sphere of radius `R` whose centre lies `D` from the point, at angle θ from the card's normal: `F = (R / D)² cos θ`,
   exact while the sphere lies wholly in front of the card;
+- a sphere around the point that emits inward, its whole hemisphere: `F = 1`;
 - a rectangle parallel to the card, spanning [x0, x1] × [y0, y1] across it:
   `F = (f(x1, y1) - f(x0, y1) - f(x1, y0) + f(x0, y0)) / (2π)`, with `X = x / h`, `Y = y / h` and
   `f = X / sqrt(1 + X²) · atan(Y / sqrt(1 + X²)) + Y / sqrt(1 + Y²) · atan(X / sqrt(1 + Y²))`.
@@ -77,9 +78,12 @@ beyond the frame's top edge, so it hides no patch. The far emitter is small and 
 camera's eye, at small camera-space coordinates while the card's reach 5: far from the card, where a shadow ray's
 rounding error is largest. Each disk and square lies parallel to the card, which keeps its form factor closed.
 
+The enclosure, a sphere around the camera and the patches, has no near or far card. Its lamp is black, so it returns no
+light to the patches, and only the path tracer carries the light that its wall sends to itself.
+
 Each intensity is the whole number nearest `1 / F` at the 18% patch's read point, so that patch reads 117 on every card,
 as on `greycard_sun.rib`. Each card sets `Option "raytracer" "integer lightsamples" [64]` and `Option "pathtracer"
-"integer samples" [64]`, which hold each reading within 0.15 of its exact level.
+"integer samples" [64]`, which hold each reading within 0.2 of its exact level.
 
 | Card | Emitter, world coordinates | Intensity | Target |
 |---|---|---|---|
@@ -89,6 +93,7 @@ as on `greycard_sun.rib`. Each card sets `Option "raytracer" "integer lightsampl
 | `greycard_sphere_far.rib` | sphere, radius 0.1, centre (0, 0, −5.2) | 2704 | 57 / 117 / 236 |
 | `greycard_polygon_near.rib` | square, side 1 at z −2, x −0.5…0.5, y 1.5…2.5 | 50 | 52 / 117 / 214 |
 | `greycard_polygon_far.rib` | square, side 0.2 at z −5.1, x −0.1…0.1, y −0.1…0.1 | 2044 | 57 / 117 / 233 |
+| `greycard_enclosure.rib` | sphere, radius 10, centre (0, 0, 0), emitting inward | 1 | 59 / 117 / 243 |
 
 The z-buffer renders no area light: it logs that an `AreaLightSource` has no effect, and every area card reads black
 under it. Only the ray tracer, the radiosity frame and the path tracer read these cards. The radiosity pass bounces an
@@ -122,6 +127,7 @@ full scale in stops, `log2(v)`, and the 8-bit target.
 | `sphere_far` | 0.0376, −4.73, 57 | 0.1800, −2.47, 117 | 0.8418, −0.25, 236 |
 | `polygon_near` | 0.0307, −5.03, 52 | 0.1793, −2.48, 117 | 0.6784, −0.56, 214 |
 | `polygon_far` | 0.0367, −4.77, 57 | 0.1800, −2.47, 117 | 0.8205, −0.29, 233 |
+| `enclosure` | 0.0400, −4.64, 59 | 0.1800, −2.47, 117 | 0.9000, −0.15, 243 |
 
 The offsets follow from the cards:
 

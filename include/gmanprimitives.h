@@ -182,13 +182,14 @@ public:
   gman::Real getRadius() const { return radius; }
   gman::Real getThetaMax() const { return thetamax; }
 
-  // The sector's area: half the usual disk-sector formula, radius^2 times
-  // the swept angle, holding for a full disk or any thetamax partial one.
+  // The sector's area: half of radius^2 times the magnitude of the swept angle,
+  // at most a full turn.
   gman::Real area() const;
 
   // A point uniform by area on the thetamax sector, in object space, and
   // the disk's normal, which getNormal gives. r = radius * sqrt(u1) draws
-  // uniform by area; theta = u2 * thetaMax draws uniform in angle.
+  // uniform by area; theta = u2 * thetamax, at most a full turn either way,
+  // draws uniform in angle.
   GMANPoint samplePoint(double u1, double u2, GMANVector& normal) const;
 };
 
@@ -426,13 +427,13 @@ public:
 
   // The zone's area, Archimedes' theorem: it depends only on height, so
   // this closed form holds for a full sphere or any zmin/zmax/thetamax
-  // partial one alike.
+  // partial one alike, by the magnitude of thetamax.
   gman::Real area() const;
 
   // A point uniform by area on the zmin/zmax/thetamax zone, in object
-  // space, and its outward normal. Uniform in z is uniform by area on a
-  // sphere for any thetamax, so z and theta draw directly from u1/u2 with
-  // no rejection.
+  // space, and its normal, which points at the centre for a negative
+  // thetamax. Uniform in z is uniform by area on a sphere for any thetamax,
+  // so z and theta draw directly from u1/u2 with no rejection.
   GMANPoint samplePoint(double u1, double u2, GMANVector& normal) const;
 };
 

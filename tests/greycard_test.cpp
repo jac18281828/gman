@@ -24,7 +24,8 @@
  * range card. Each patch's linear value is
  * Cs * (Ka * ambient + Kd * (sun + point * cos(theta) / d^2 + L * F)), L the
  * intensity of an area emitter and F its form factor to the patch, a closed
- * form for a disk, a sphere or a rectangle parallel to the card. Exposure 1 2.2
+ * form for a disk, a sphere or a rectangle parallel to the card, and 1 for a
+ * sphere around the camera and the card that emits inward. Exposure 1 2.2
  * turns the value into round(255 * v^(1/2.2)). The named renderer, through the
  * gman binary, must read the mean of a 5 x 5 pixel box at each patch's centre
  * within one 8-bit level of that value in every channel. The value is taken
@@ -59,7 +60,7 @@
 
 namespace {
 
-enum class Shape { none, disk, sphere, rectangle };
+enum class Shape { none, disk, sphere, rectangle, enclosure };
 
 struct Emitter {
   Shape shape;
@@ -102,6 +103,8 @@ constexpr Emitter sphere(double intensity, double centreY, double distance, doub
   return {Shape::sphere, intensity, 0, centreY, distance, radius, 0, 0};
 }
 
+constexpr Emitter enclosure(double intensity) { return {Shape::enclosure, intensity, 0, 0, 0, 0, 0, 0}; }
+
 constexpr Emitter rectangle(double intensity, double centreY, double distance, double halfWidth, double halfHeight) {
   return {Shape::rectangle, intensity, 0, centreY, distance, 0, halfWidth, halfHeight};
 }
@@ -120,6 +123,7 @@ constexpr Card kCards[] = {
     {"sphere_far", 0, 0, 0, 1, 1, kStandard, sphere(2704, 0, 5.2, 0.1)},
     {"polygon_near", 0, 0, 0, 1, 1, kStandard, rectangle(50, 2, 2, 0.5, 0.5)},
     {"polygon_far", 0, 0, 0, 1, 1, kStandard, rectangle(2044, 0, 5.1, 0.1, 0.1)},
+    {"enclosure", 0, 0, 0, 1, 1, kStandard, enclosure(1)},
 };
 
 constexpr Patch kPatches[] = {{"black", -1.1}, {"grey", 0}, {"white", 1.1}};
@@ -228,6 +232,8 @@ gman::WideReal formFactor(Emitter const& emitter, Point const& at) {
     return sphereFormFactor(emitter, at);
   case Shape::rectangle:
     return rectangleFormFactor(emitter, at);
+  case Shape::enclosure:
+    return 1;
   case Shape::none:
     break;
   }
