@@ -57,7 +57,12 @@ bool sweepsFully(gman::Real degrees) { return std::fabs(degrees) == kFullSweepDe
 
 bool onAxis(GMANPoint const& p) { return p.getX() == 0.0 && p.getY() == 0.0; }
 
-double clampedSine(gman::Real z, gman::Real radius) { return GMANClamp<double>(z / radius, -1.0, 1.0); }
+double clampedSine(gman::Real z, gman::Real radius) {
+  if (radius == 0.0) {
+    return -1.0;
+  }
+  return GMANClamp<double>(z / radius, -1.0, 1.0);
+}
 
 int total(std::vector<int> const& counts) { return std::accumulate(counts.begin(), counts.end(), int{0}); }
 

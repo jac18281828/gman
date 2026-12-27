@@ -21,6 +21,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <cmath>
+
 #include "gmancolor.h"
 #include "gmancomposite.h"
 #include "gmanmath.h"
@@ -37,6 +39,9 @@ constexpr GMANColorSample kFullCoverage = 1.0;
 constexpr GMANColorSample kNoCoverage = 0.0;
 
 GMANColorSample clampCoverageChannel(GMANColorSample v) {
+  if (std::isnan(v)) {
+    return kFullCoverage;
+  }
   return GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(v, kFullCoverage), kNoCoverage);
 }
 

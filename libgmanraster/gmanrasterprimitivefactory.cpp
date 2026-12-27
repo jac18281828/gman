@@ -226,6 +226,9 @@ gman::SurfacePoint vertexSurfacePoint(GMANPoint const& location, GMANNormal cons
 // this is a plain repackaging of the same three numbers.
 GMANAlpha vertexAlpha(GMANColor const& oi) {
   auto const channel = [](GMANColor::ColorSampleType v) {
+    if (std::isnan(v)) {
+      return GMANColor::ColorSampleType{1};
+    }
     if (std::isfinite(v)) {
       return v;
     }

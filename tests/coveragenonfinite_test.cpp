@@ -25,11 +25,14 @@
  * interpolates, since infinite vertices interpolate to NaN. The plugin
  * tests/nonfinitesurface_test_plugin.cpp answers each, with a finite red Ci, over a sphere at the centre of the frame;
  * the centre pixel's alpha and colour read back from the TIFF. A NaN or infinite Ci shades black rather than reaching
- * the pixel.
+ * the pixel. The z-buffer also renders a polygon shaded only at its corners, where Oi is NaN on the left and one half
+ * on the right, so alpha blends from opaque to one half across the face.
  */
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -41,6 +44,16 @@
 
 namespace {
 
+constexpr std::uint32_t kCentreColumn = 20;
+
+// Alpha along the middle row of the blended polygon, whose screen edges are near columns 5 and 35.
+struct ColumnAlpha {
+  std::uint32_t column;
+  int alpha;
+};
+constexpr auto kBlendedAlpha = std::array<ColumnAlpha, 3>{{{8, 240}, {20, 189}, {32, 138}}};
+constexpr int kBlendTolerance = 3;
+
 struct Pixel {
   bool ok = false;
   int red = 0;
@@ -49,7 +62,7 @@ struct Pixel {
   int alpha = 0;
 };
 
-Pixel centrePixel(std::string const& path) {
+Pixel middleRowPixel(std::string const& path, std::uint32_t column) {
   auto pixel = Pixel{};
   auto* const tif = TIFFOpen(path.c_str(), "r");
   if (tif == nullptr) {
@@ -61,7 +74,7 @@ Pixel centrePixel(std::string const& path) {
   TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height);
   auto raster = std::vector<std::uint32_t>(static_cast<std::size_t>(width) * height);
   if (TIFFReadRGBAImageOriented(tif, width, height, raster.data(), ORIENTATION_TOPLEFT, 0)) {
-    const auto value = raster[static_cast<std::size_t>(height / 2) * width + width / 2];
+    const auto value = raster[static_cast<std::size_t>(height / 2) * width + column];
     pixel.ok = true;
     pixel.red = static_cast<int>(TIFFGetR(value));
     pixel.green = static_cast<int>(TIFFGetG(value));
@@ -88,7 +101,7 @@ Pixel render(std::string const& gman, std::string const& renderer, std::string c
                      << "WorldEnd\n";
   const auto result = runGman(gman, {"-r", renderer, rib});
   check(result.exitStatus == 0, renderer + " renders ci " + ci + " oi " + oi);
-  return centrePixel(tif);
+  return middleRowPixel(tif, kCentreColumn);
 }
 
 void testOpacity(std::string const& gman, std::string const& renderer, std::string const& oi, int expectedAlpha) {
@@ -112,6 +125,29 @@ void testNonFiniteColourShadesBlack(std::string const& gman, std::string const& 
             std::to_string(pixel.green) + ", " + std::to_string(pixel.blue) + ", " + std::to_string(pixel.alpha) + ")");
 }
 
+void testNanCornersBlendFromOpaque(std::string const& gman) {
+  const auto tif = std::string("coverage_blend.tif");
+  const auto rib = std::string("coverage_blend.rib");
+  std::ofstream(rib) << "Display \"" << tif << "\" \"file\" \"rgba\"\n"
+                     << "Format 40 40 1\n"
+                     << "Projection \"perspective\" \"fov\" [30]\n"
+                     << "Translate 0 0 5\n"
+                     << "WorldBegin\n"
+                     << "Color [1 0 0]\n"
+                     << "ShadingRate 1000000\n"
+                     << "Surface \"nonfinitesurface\" \"string oi\" [\"nanleft\"]\n"
+                     << "Polygon \"P\" [-1 -1 0 1 -1 0 1 1 0 -1 1 0]\n"
+                     << "WorldEnd\n";
+  const auto result = runGman(gman, {"-r", "gmanzbuffer", rib});
+  check(result.exitStatus == 0, "gmanzbuffer renders a face with NaN at some corners");
+  for (auto const& expected : kBlendedAlpha) {
+    const auto pixel = middleRowPixel(tif, expected.column);
+    check(pixel.ok && std::abs(pixel.alpha - expected.alpha) <= kBlendTolerance,
+          "column " + std::to_string(expected.column) + " reads alpha near " + std::to_string(expected.alpha) +
+              ", got " + std::to_string(pixel.alpha));
+  }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -133,6 +169,9 @@ int main(int argc, char* argv[]) {
     testNonFiniteColourShadesBlack(gman, renderer, "nan");
     testNonFiniteColourShadesBlack(gman, renderer, "inf");
     testNonFiniteColourShadesBlack(gman, renderer, "-inf");
+  }
+  if (renderer == "gmanzbuffer") {
+    testNanCornersBlendFromOpaque(gman);
   }
   return checkSummary(("coverage reads the same under " + renderer).c_str());
 }

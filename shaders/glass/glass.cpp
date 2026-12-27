@@ -131,7 +131,12 @@ gman::Real sanitizedEta(gman::Real eta) {
   return GMANClamp(eta, kMinEta, kMaxEta);
 }
 
-gman::Real sanitizedScale(gman::Real scale) { return GMANClamp(scale, gman::Real{0}, gman::Real{1}); }
+gman::Real sanitizedScale(gman::Real scale) {
+  if (std::isnan(scale)) {
+    return gman::Real{0};
+  }
+  return GMANClamp(scale, gman::Real{0}, gman::Real{1});
+}
 
 // The unit shading normal, turned against the incident ray.
 GMANVector facedNormal(GMANSurfaceEnv const& se) {

@@ -21,7 +21,8 @@
 /*
  * Test-only surface shader whose Ci and Oi are each either finite (Cs and
  * Os) or a chosen non-finite value, named by its "string ci" and "string oi"
- * parameters: "nan", "inf" or "-inf" in every channel.
+ * parameters: "nan", "inf" or "-inf" in every channel. An "oi" of "nanleft" is
+ * NaN where P has a negative x and one half elsewhere.
  */
 
 #include <limits>
@@ -33,6 +34,12 @@
 #include "gmansurfaceshader.h"
 #include "gmantexture.h"
 
+namespace {
+
+constexpr RtFloat kHalfOpacity = 0.5f;
+
+} // namespace
+
 namespace gmanshader {
 
 class nonfinitesurface : public GMANSurfaceShader {
@@ -41,7 +48,13 @@ public:
       : ciMode(getStringParam(parameters, "ci", "finite")), oiMode(getStringParam(parameters, "oi", "finite")) {}
 
   GMANColor computeCi(GMANSurfaceEnv const& se) const override { return answer(ciMode, se.Cs); }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return answer(oiMode, se.Os); }
+  GMANColor computeOi(GMANSurfaceEnv const& se) const override {
+    if (oiMode == "nanleft") {
+      const auto half = GMANColor(kHalfOpacity, kHalfOpacity, kHalfOpacity);
+      return se.P.getX() < 0 ? answer("nan", se.Os) : half;
+    }
+    return answer(oiMode, se.Os);
+  }
 
 private:
   static GMANColor answer(std::string const& mode, GMANColor const& finite) {

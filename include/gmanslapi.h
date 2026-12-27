@@ -26,6 +26,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 #include "gman/export.h"
 #include "gmanmath.h"
@@ -44,7 +45,8 @@
 GMAN_EXPORT gman::Real GMANSmoothStep(gman::Real min, gman::Real max, gman::Real value);
 
 inline gman::Real GMANSplineSegment(gman::Real value, int nbSeg, int& ptr) {
-  const auto position = GMANClamp(value, gman::Real(0.0), gman::Real(1.0)) * nbSeg;
+  const auto known = std::isnan(value) ? gman::Real{0} : value;
+  const auto position = GMANClamp(known, gman::Real(0.0), gman::Real(1.0)) * nbSeg;
   ptr = std::min((int)position, nbSeg - 1);
   return position - ptr;
 }

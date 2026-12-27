@@ -260,10 +260,7 @@ void GMANSampleBuffer::resolve(GMANFrameBuffer* frameBuffer, RtFilterFunc filter
       // pipeline clamps colour after Exposure.
       frameBuffer->setPixel(px, py, sum);
 
-      auto clampedAlpha = GMANAlpha(GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getRed(), 1.0), 0.0),
-                                    GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getGreen(), 1.0), 0.0),
-                                    GMANMax<GMANColorSample>(GMANMin<GMANColorSample>(alphaSum.getBlue(), 1.0), 0.0));
-      frameBuffer->setAlpha(px, py, clampedAlpha);
+      frameBuffer->setAlpha(px, py, asAlpha(gman::clampCoverage(asColour(alphaSum))));
 
       // The resolved depth stands in for the pixel's z for
       // GMANRenderer::getDepth's existing contract -- the minimum among

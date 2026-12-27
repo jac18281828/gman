@@ -76,6 +76,13 @@ int toRtInt(gman::Real value) {
 // image, or 0 for a NaN.
 int toFittedSide(gman::Real value) { return toRtInt(std::round(value < 1.0f ? 1.0f : value)); }
 
+gman::Real storedSampleCount(gman::Real requested) {
+  if (std::isnan(requested)) {
+    return 1.0;
+  }
+  return GMANClamp<gman::Real>(GMANRound(requested), 1.0, gman::kMaxPixelSamples);
+}
+
 } // namespace
 
 GMANOptions::OutputDefaults GMANOptions::outputDefaults = {GMANDisplayXRES, GMANDisplayYRES, GMANDisplayPAR};
@@ -264,8 +271,8 @@ std::shared_ptr<gman::CoordinateSystems const> const& GMANOptions::getCoordinate
 void GMANOptions::setPixelVariance(gman::Real var) { pixelVariance = var; }
 
 void GMANOptions::setPixelSamples(gman::Real xsamples, gman::Real ysamples) {
-  pixelSamples.xsamples = GMANClamp<gman::Real>(GMANRound(xsamples), 1.0, gman::kMaxPixelSamples);
-  pixelSamples.ysamples = GMANClamp<gman::Real>(GMANRound(ysamples), 1.0, gman::kMaxPixelSamples);
+  pixelSamples.xsamples = storedSampleCount(xsamples);
+  pixelSamples.ysamples = storedSampleCount(ysamples);
 }
 
 void GMANOptions::setPixelFilter(RtFilterFunc ff, gman::Real xw, gman::Real yw) {

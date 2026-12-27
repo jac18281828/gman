@@ -31,6 +31,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -123,6 +124,18 @@ void testSphere() {
              {.uClosed = true, .vMinCollapsed = true, .vMaxCollapsed = true});
   checkEdges("Sphere 1 -0.5 0.5 360", GMANSphere(1.0, -0.5, 0.5, 360.0, pl), {.uClosed = true});
   checkEdges("Sphere 1 -0.5 1 360", GMANSphere(1.0, -0.5, 1.0, 360.0, pl), {.uClosed = true, .vMaxCollapsed = true});
+}
+
+void testZeroRadiusSphere() {
+  const auto sphere = GMANSphere(0.0, 0.0, 0.0, 360.0, GMANParameterList());
+  auto finite = true;
+  for (auto j = 0; j <= kGridSegments; ++j) {
+    for (auto i = 0; i <= kGridSegments; ++i) {
+      const auto point = sphere.getLocation(gridValue(i), gridValue(j));
+      finite = finite && std::isfinite(point.getX()) && std::isfinite(point.getY()) && std::isfinite(point.getZ());
+    }
+  }
+  check(finite, "Sphere 0 0 0 360: every point is finite");
 }
 
 void testConeCylinderDisk() {
@@ -286,6 +299,7 @@ void testPatchesAndNuPatch() {
 
 int main() {
   testSphere();
+  testZeroRadiusSphere();
   testConeCylinderDisk();
   testParaboloid();
   testHyperboloid();
