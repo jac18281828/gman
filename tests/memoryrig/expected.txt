@@ -142,6 +142,15 @@ patch_bilinear_twin.rib                             radiosity valgrind skip  # o
 r5b_quadrics.rib                                    radiosity valgrind skip  # over 60 s: 1.09 CPU-s native, about 166 s
 radiosity_box_off.rib                               radiosity valgrind skip  # over 60 s: 3.50 CPU-s native, about 527 s
 radiosity_rim.rib                                   radiosity valgrind skip  # over 60 s: 0.63 CPU-s native, about 97 s
+subdivisionmesh_corner.rib                          radiosity valgrind skip  # over 60 s: 0.89 CPU-s native, about 135 s
+subdivisionmesh_cut.rib                             radiosity valgrind skip  # over 60 s: 0.81 CPU-s native, about 123 s
+subdivisionmesh_faces.rib                           radiosity valgrind skip  # over 60 s: 0.81 CPU-s native, about 124 s
+subdivisionmesh_lit.rib                             radiosity valgrind skip  # over 60 s: 0.97 CPU-s native, about 148 s
+subdivisionmesh_parts.rib                           radiosity valgrind skip  # over 60 s: 4.46 CPU-s native, about 671 s
+subdivisionmesh_plain.rib                           radiosity valgrind skip  # over 60 s: 1.03 CPU-s native, about 157 s
+subdivisionmesh_point.rib                           radiosity valgrind skip  # over 60 s: 0.87 CPU-s native, about 133 s
+subdivisionmesh_seam.rib                            radiosity valgrind skip  # over 60 s: 0.90 CPU-s native, about 136 s
+subdivisionmesh_whole.rib                           radiosity valgrind skip  # over 60 s: 4.36 CPU-s native, about 656 s
 tessellated_mesh_radiosity.rib                      radiosity valgrind skip  # over 60 s: 0.68 CPU-s native, about 104 s
 translucent_furnace.rib                             radiosity valgrind skip  # over 60 s: 1.73 CPU-s native, about 262 s
 translucent_furnace_half.rib                        radiosity valgrind skip  # over 60 s: 1.15 CPU-s native, about 175 s
