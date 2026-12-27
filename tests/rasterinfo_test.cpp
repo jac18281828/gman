@@ -81,8 +81,10 @@ void testNonpositiveFormatValueTakesItsOwnDefault() {
   checkSize(formatRaster(160, -5, 1.0f), {160, GMANDisplayYRES}, "Format 160 -5 1");
   checkSize(formatRaster(160, 0, 1.0f), {160, GMANDisplayYRES}, "Format 160 0 1");
   checkSize(formatRaster(-5, 200, 1.0f), {GMANDisplayXRES, 200}, "Format -5 200 1");
+  checkSize(formatRaster(0, 200, 1.0f), {GMANDisplayXRES, 200}, "Format 0 200 1");
   checkSize(formatRaster(-1, -1, -1.0f), {GMANDisplayXRES, GMANDisplayYRES}, "Format -1 -1 -1");
   checkSize(ratioRaster(160, -5, 1.0f, 0.5f), {50, 100}, "Format 160 -5 1 with FrameAspectRatio 0.5");
+  checkSize(ratioRaster(640, 480, 0.0f, 2.0f), {640, 320}, "Format 640 480 0 with FrameAspectRatio 2");
 }
 
 void testFormatIsNotRoundedThroughFloat() {
