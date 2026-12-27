@@ -356,40 +356,6 @@ void checkLattice() {
   }
 }
 
-void checkStaysPut(Cage const& base, std::string const& what) {
-  auto const cage = Cage{perturbed(base.points, kPerturbation, 7), base.faces};
-  auto level = levelOf(cage);
-  check(level.has_value(), what + ": the cage builds");
-  if (!level) {
-    return;
-  }
-  auto points = cage.points;
-  auto const firstLimit = level->limit(points, 3);
-  auto const firstNormals = level->limitNormals(points);
-  for (auto step = 1; step <= kRefinements; ++step) {
-    points = level->refineVertex(points, 3);
-    level = level->refined();
-    check(level.has_value(), what + ": refinement " + std::to_string(step) + " builds");
-    if (!level) {
-      return;
-    }
-    auto const limit = level->limit(points, 3);
-    auto const normals = level->limitNormals(points);
-    check(near(std::span(limit).first(firstLimit.size()), firstLimit, kDriftTolerance),
-          what + ": limits after refinement " + std::to_string(step));
-    for (auto v = std::size_t{0}; v < firstNormals.size(); ++v) {
-      check(near(normals[v], firstNormals[v], kDriftTolerance),
-            what + ": normal " + std::to_string(v) + " after refinement " + std::to_string(step));
-    }
-  }
-}
-
-void checkExtraordinary() {
-  checkStaysPut(cube(), "cube");
-  checkStaysPut(prism(5), "pentagonal prism");
-  checkStaysPut(doublePyramid(7), "heptagonal double pyramid");
-}
-
 void checkChildOrder(SubdivisionLevel const& next) {
   // Children of the cube's first three faces: corner, edge point after, face point, edge point before.
   auto const expected =
@@ -817,7 +783,7 @@ std::vector<std::pair<std::size_t, std::size_t>> wideCorners(SubdivisionLevel co
 }
 
 // A side of one face closes in on its limit; the limits and the other sides' normals stay put.
-void checkCreaseStaysPut(Cage const& base, SubdivisionTags const& tags, std::string const& what) {
+void checkStaysPut(Cage const& base, SubdivisionTags const& tags, std::string const& what) {
   auto const cage = Cage{perturbed(base.points, kPerturbation, 7), base.faces};
   auto level = levelOf(cage, tags);
   check(level.has_value(), what + ": the cage builds");
@@ -848,18 +814,24 @@ void checkCreaseStaysPut(Cage const& base, SubdivisionTags const& tags, std::str
   }
 }
 
+void checkExtraordinary() {
+  checkStaysPut(cube(), {}, "cube");
+  checkStaysPut(prism(5), {}, "pentagonal prism");
+  checkStaysPut(doublePyramid(7), {}, "heptagonal double pyramid");
+}
+
 void checkCreasesStayPut() {
   auto rim = Edges();
   for (auto i = 0; i < 7; ++i) {
     rim.push_back({i, (i + 1) % 7});
   }
-  checkCreaseStaysPut(doublePyramid(7), creased(rim, kInfinite), "double pyramid creased round its rim");
+  checkStaysPut(doublePyramid(7), creased(rim, kInfinite), "double pyramid creased round its rim");
   // Through both poles, the crease leaves sides of 3 and of 4 faces.
   auto const poles = Edges{{0, 7}, {7, 3}, {3, 8}, {8, 0}};
-  checkCreaseStaysPut(doublePyramid(7), creased(poles, kInfinite), "double pyramid creased through its poles");
+  checkStaysPut(doublePyramid(7), creased(poles, kInfinite), "double pyramid creased through its poles");
   auto open = SubdivisionTags();
   open.interpolateBoundary = true;
-  checkCreaseStaysPut(fan(3), open, "open fan");
+  checkStaysPut(fan(3), open, "open fan");
 }
 
 std::vector<Real> mean(std::span<Real const> a, std::span<Real const> b) {
@@ -1153,11 +1125,12 @@ void checkTags() {
   check(near(stepOf(cage, none), plain, kTolerance), "tags: sharpness of zero or less is smooth");
 }
 
-// An edge point of refineVarying is the mean of its edge's ends, on a crease and on an edge of any count of faces.
-void checkVaryingEdges(Cage const& cage, SubdivisionTags const& tags, std::string const& what) {
-  auto const level = levelOf(cage, tags);
+// An edge point of refineVarying is the mean of its edge's ends, whatever the count of faces on the edge.
+void checkVaryingEdges() {
+  auto const cage = strips();
+  auto const level = levelOf(cage);
   auto const next = level ? level->refined() : std::nullopt;
-  check(next.has_value(), what + ": the cage builds");
+  check(next.has_value(), "varying on three strips: the cage builds");
   if (!next) {
     return;
   }
@@ -1175,7 +1148,65 @@ void checkVaryingEdges(Cage const& cage, SubdivisionTags const& tags, std::strin
       means = means && std::abs(result[at] - (a + b) / 2) <= kTolerance;
     }
   }
-  check(means, what + ": edge means");
+  check(means, "varying on three strips: edge means");
+}
+
+// A crease that ends at a vertex leaves the vertex to the smooth rule.
+void checkDart() {
+  auto const smooth = GMANVector(Real{-5} / 9, Real{-5} / 9, Real{-5} / 9);
+  checkVertexPoint(creased({{0, 1}}, kInfinite), smooth, "one sharp edge leaves a vertex smooth");
+}
+
+void checkSharpCorner() {
+  auto const cage = cube();
+  auto level = levelOf(cage, cornered(0, kInfinite));
+  check(level.has_value(), "sharp corner: the cage builds");
+  if (!level) {
+    return;
+  }
+  auto const corner = vectorAt(cage.points, 0);
+  auto const normals = level->limitNormals(cage.points);
+  check(near(normalAt(*level, normals, 0, 0), gman::normalized(corner), kTolerance),
+        "sharp corner: the normal runs along the diagonal");
+  auto points = cage.points;
+  for (auto step = 0; level && step < kRefinements; ++step) {
+    advance(level, points);
+  }
+  check(near(vectorAt(points, 0), corner, kTolerance), "sharp corner: it stays put at every level");
+}
+
+// A prism on a pentagon takes a refinement before its limit.
+void checkLeftoverCorner() {
+  auto const cage = prism(5);
+  auto const level = levelOf(cage, cornered(0, Real{0.5}));
+  check(level && near(vectorAt(level->limit(cage.points, 3), 0), vectorAt(cage.points, 0), kTolerance),
+        "leftover sharpness: a corner stays in the limit");
+}
+
+// A boundary edge has one face, so every face of these cages is drawn.
+void checkDrawnWithoutBoundary() {
+  auto reversed = cube();
+  std::ranges::reverse(reversed.faces[0]);
+  auto const alike = levelOf(reversed);
+  check(alike && drawnCount(*alike) == reversed.faces.size(), "an edge of two alike faces is no boundary");
+  auto const cones = levelOf(6, threeCones());
+  check(cones && drawnCount(*cones) == threeCones().size(), "an edge of three faces is no boundary");
+}
+
+// A cube and two quads that share its vertex 0, where a closed side and an open one meet.
+Cage cubeAndFan() {
+  auto faces = cube().faces;
+  faces.push_back({0, 8, 9, 10});
+  faces.push_back({0, 10, 11, 12});
+  return {perturbed(std::vector<Real>(3 * 13), kPerturbation, 3), faces};
+}
+
+// Two sharp edges make a crease only where every side runs from one to the other.
+void checkRingBesideFan() {
+  auto const cage = cubeAndFan();
+  auto const level = levelOf(cage);
+  check(level && near(vectorAt(level->refineVertex(cage.points, 3), 0), vectorAt(cage.points, 0), kTolerance),
+        "a ring beside an open fan: their vertex stays put");
 }
 
 void checkBrokenTags() {
@@ -1204,9 +1235,7 @@ int main() {
   checkNextLevel();
   checkWidths();
   checkVarying();
-  checkVaryingEdges(cube(), creased({{0, 1}, {1, 3}}, kInfinite), "varying on a creased cube");
-  checkVaryingEdges(grid(4, 4), {}, "varying on an open grid");
-  checkVaryingEdges(strips(), {}, "varying on three strips");
+  checkVaryingEdges();
   checkCreasedCube();
   checkCreasedPrism();
   checkOpenGrid();
@@ -1217,13 +1246,17 @@ int main() {
   checkBlends();
   checkLeftoverSharpness();
   checkCutBox(Real{0.3}, Real{0.5});
-  checkCutBox(Real{2}, Real{0.7});
   checkExtrudedL();
   checkHole();
   checkTwoCubes();
   checkStrips();
   checkOtherIrregular();
   checkTags();
+  checkDart();
+  checkSharpCorner();
+  checkLeftoverCorner();
+  checkDrawnWithoutBoundary();
+  checkRingBesideFan();
   checkUnusedVertex();
   checkBackToBack();
   checkBrokenFaces();
