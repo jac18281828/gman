@@ -5629,7 +5629,7 @@ set_tests_properties(denoise PROPERTIES
   LABELS unit)
 
 # The path tracer's denoise stage: Option "pathtracer" "denoise" off by
-# default, the first-hit albedo and normal guides, the info line, the
+# default, the first-hit albedo and normal guides, the verbose line, the
 # parameter warnings and the worker count's bit-for-bit invariance. See
 # tests/pathtracerdenoise_test.cpp.
 add_executable(gman_pathtracerdenoise pathtracerdenoise_test.cpp)

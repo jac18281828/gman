@@ -32,7 +32,7 @@
  * minsamples 3 and a maximum of 16 every count lies in [6, 16].
  * Minsamples is by default the root of the maximum; a bad one warns once and
  * takes the default; a pilot that would reach the maximum is skipped, and
- * the slot renders as at PixelVariance 0. One info line reports the paths
+ * the slot renders as at PixelVariance 0. One verbose line reports the paths
  * traced against the paths allowed. The sizing function is called directly
  * on hand-computed pilots.
  *
@@ -166,7 +166,7 @@ constexpr MeasureRun kMeasureRuns[] = {
 };
 
 char const* const kRenderLog = "pathtraceradaptive_render.log";
-char const* const kInfoPrefix = "gmanpathtracer: traced ";
+char const* const kTracedPrefix = "gmanpathtracer: traced ";
 char const* const kMinsamplesWarningText = "\"minsamples\" must be";
 
 std::string readFile(std::string const& path) {
@@ -356,7 +356,7 @@ std::size_t totalPaths(Frame const& frame) {
   return total;
 }
 
-std::string infoLine(std::size_t traced, std::size_t allowed) {
+std::string tracedLine(std::size_t traced, std::size_t allowed) {
   return std::format("gmanpathtracer: traced {} of {} paths.", traced, allowed);
 }
 
@@ -420,8 +420,9 @@ void checkOffIsToday(FloorScene& flat, FloorScene& noisy) {
     const auto noisyFrame = noisy.render(kMaximum, variance);
     check(allCountsAre(flatFrame, kMaximum) && allCountsAre(noisyFrame, kMaximum),
           label + "traces every slot to the maximum");
-    check(flatFrame.log.find(kInfoPrefix) == std::string::npos && noisyFrame.log.find(kInfoPrefix) == std::string::npos,
-          label + "prints no info line");
+    check(flatFrame.log.find(kTracedPrefix) == std::string::npos &&
+              noisyFrame.log.find(kTracedPrefix) == std::string::npos,
+          label + "prints no verbose line of paths traced");
   }
 }
 
@@ -548,15 +549,15 @@ void checkBadMinsamplesWarns(FloorScene& flat) {
         "E: a minsamples at or beyond the maximum runs every slot to the maximum");
 }
 
-void checkInfoLine(FloorScene& noisy) {
+void checkTracedLine(FloorScene& noisy) {
   const auto frame = noisy.render(kMaximum, kSizingVariance);
   const auto slots = static_cast<std::size_t>(kWidth) * static_cast<std::size_t>(kHeight);
   const auto allowed = static_cast<std::size_t>(kMaximum) * slots;
   const auto traced = totalPaths(frame);
   check(traced < allowed,
         "F setup: the render saved some paths (" + std::to_string(traced) + " of " + std::to_string(allowed) + ")");
-  check(countOccurrences(frame.log, kInfoPrefix) == 1, "F: the info line prints once");
-  check(countOccurrences(frame.log, infoLine(traced, allowed)) == 1,
+  check(countOccurrences(frame.log, kTracedPrefix) == 1, "F: the verbose line prints once");
+  check(countOccurrences(frame.log, tracedLine(traced, allowed)) == 1,
         "F: its two numbers are the sum of slotPathCounts() and N times the slot count");
   check(traced <= allowed, "F: the paths traced are at most the paths allowed");
 }
@@ -701,11 +702,11 @@ std::optional<std::string> measureRib(std::string const& materials, MeasureRun c
 }
 
 std::optional<std::size_t> tracedPaths(std::string const& output) {
-  const auto at = output.find(kInfoPrefix);
+  const auto at = output.find(kTracedPrefix);
   if (at == std::string::npos) {
     return std::nullopt;
   }
-  return static_cast<std::size_t>(std::strtoull(output.c_str() + at + std::strlen(kInfoPrefix), nullptr, 10));
+  return static_cast<std::size_t>(std::strtoull(output.c_str() + at + std::strlen(kTracedPrefix), nullptr, 10));
 }
 
 struct MeasureOutcome {
@@ -913,7 +914,7 @@ int runChecks() {
   checkDefaultPilotSize(flat);
   checkPilotSkippedWhenTwiceReachesMaximum(noisy);
   checkBadMinsamplesWarns(flat);
-  checkInfoLine(noisy);
+  checkTracedLine(noisy);
   checkRequiredPaths();
 
   return checkSummary("the path tracer sizes a slot's fresh batch from a pilot under PixelVariance, bounded by the "

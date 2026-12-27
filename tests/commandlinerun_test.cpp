@@ -30,6 +30,7 @@
  */
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -51,6 +52,67 @@ namespace {
 using Arguments = std::vector<std::string>;
 using Lines = std::vector<std::string>;
 using Capture = GMANRunOptions::Capture;
+
+const std::string kWarningRib = "levels.rib";
+const std::string kWarningImage = "levels.tif";
+constexpr char const* kWarningScene = R"(Display "levels.tif" "file" "rgba"
+Format 8 6 1
+Projection "perspective"
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+const std::string kFovWarning = "FOV not set, defaulting to 90.0.";
+
+const std::string kMissingShaderRib = "missingshader.rib";
+constexpr char const* kMissingShaderScene = R"(Display "missingshader.tif" "file" "rgba"
+Format 8 6 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "nosuchshader"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+const std::string kUnwritableRib = "unwritable.rib";
+
+constexpr char const* kSceneAfterDisplay = R"(Format 8 6 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+constexpr char const* kTimedScene = R"(Projection "perspective" "fov" [40]
+Translate 0 0 5
+Option "pathtracer" "integer samples" [2560]
+Display "slow.tif" "file" "rgba"
+Format 48 36 1
+FrameBegin 1
+WorldBegin
+LightSource "distantlight" 1 "intensity" [2.0] "from" [1 2 -3] "to" [0 0 0]
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+FrameEnd
+Option "pathtracer" "integer samples" [1]
+Display "quick.tif" "file" "rgba"
+Format 4 3 1
+FrameBegin 2
+WorldBegin
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+FrameEnd
+)";
+
+// A printed time has one decimal, so it differs from the time it rounds by at most this.
+constexpr auto kRoundingSeconds = 0.05;
 
 std::string versionText() { return "gman test\ndrivers: tiff"; }
 
@@ -136,30 +198,6 @@ void checkRadiosityNeedsTheRayTracer(std::string const& gmanPath) {
   unsetEnvironment(kRadiosityVariable);
 }
 
-const std::string kWarningRib = "levels.rib";
-const std::string kWarningImage = "levels.tif";
-constexpr char const* kWarningScene = R"(Display "levels.tif" "file" "rgba"
-Format 8 6 1
-Projection "perspective"
-Translate 0 0 5
-WorldBegin
-Surface "matte"
-Sphere 1 -1 1 360
-WorldEnd
-)";
-const std::string kFovWarning = "FOV not set, defaulting to 90.0.";
-
-const std::string kMissingShaderRib = "missingshader.rib";
-constexpr char const* kMissingShaderScene = R"(Display "missingshader.tif" "file" "rgba"
-Format 8 6 1
-Projection "perspective" "fov" [40]
-Translate 0 0 5
-WorldBegin
-Surface "nosuchshader"
-Sphere 1 -1 1 360
-WorldEnd
-)";
-
 std::ptrdiff_t linesHolding(Lines const& lines, std::string const& text) {
   return std::ranges::count_if(lines,
                                [&text](std::string const& line) { return line.find(text) != std::string::npos; });
@@ -216,51 +254,9 @@ void checkLevels(std::string const& gmanPath) {
   checkErrorAtEveryLevel(gmanPath);
 }
 
-const std::string kUnwritableRib = "unwritable.rib";
-constexpr char const* kUnwritableScene = R"(Display "no-such-directory/unwritten.tif" "file" "rgba"
-Format 8 6 1
-Projection "perspective" "fov" [40]
-Translate 0 0 5
-WorldBegin
-Surface "matte"
-Sphere 1 -1 1 360
-WorldEnd
-)";
-
-constexpr char const* kSceneAfterDisplay = R"(Format 8 6 1
-Projection "perspective" "fov" [40]
-Translate 0 0 5
-WorldBegin
-Surface "matte"
-Sphere 1 -1 1 360
-WorldEnd
-)";
-
-constexpr char const* kTimedScene = R"(Projection "perspective" "fov" [40]
-Translate 0 0 5
-Option "pathtracer" "integer samples" [2560]
-Display "slow.tif" "file" "rgba"
-Format 48 36 1
-FrameBegin 1
-WorldBegin
-LightSource "distantlight" 1 "intensity" [2.0] "from" [1 2 -3] "to" [0 0 0]
-Surface "matte"
-Sphere 1 -1 1 360
-WorldEnd
-FrameEnd
-Option "pathtracer" "integer samples" [1]
-Display "quick.tif" "file" "rgba"
-Format 4 3 1
-FrameBegin 2
-WorldBegin
-Surface "matte"
-Sphere 1 -1 1 360
-WorldEnd
-FrameEnd
-)";
-
 void checkFailedWrite(std::string const& gmanPath) {
-  std::ofstream(kUnwritableRib) << kUnwritableScene;
+  std::ofstream(kUnwritableRib) << "Display \"no-such-directory/unwritten.tif\" \"file\" \"rgba\"\n"
+                                << kSceneAfterDisplay;
   const auto failed = runApart(gmanPath, {"-v", kUnwritableRib});
   check(failed.exitStatus > 0, "a Display in a missing directory exits nonzero");
   check(failed.out.empty(), "a write that fails prints no image line");
@@ -279,17 +275,30 @@ void checkSeveralFiles(std::string const& gmanPath) {
   check(linesHolding(several.err, "ERROR: ") == 1, "the faulty file gives one error");
 }
 
+// The scene is given twice: a time that starts before its own file includes an earlier one, which takes the sum of the
+// times past the run's wall time. A first image that prints as 0.0 s gives the second nothing to be smaller than.
 void checkImagesTimedApart(std::string const& gmanPath, std::string const& renderer) {
   std::ofstream("timed.rib") << kTimedScene;
-  const auto timed = runApart(gmanPath, {"-v", "-r", renderer, "timed.rib"});
-  check(timed.exitStatus == 0 && timed.out.size() == 2, "two images in one file give two lines");
-  if (timed.out.size() != 2) {
+  const auto start = std::chrono::steady_clock::now();
+  const auto timed = run(gmanPath, {"-v", "-r", renderer, "timed.rib", "timed.rib"}, Capture::stdoutOnly);
+  const auto wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const auto lines = linesOf(timed.output);
+  check(timed.exitStatus == 0 && lines.size() == 4, "two files of two images give four lines");
+  if (lines.size() != 4) {
     return;
   }
-  const auto slow = imageSeconds(timed.out[0], "slow.tif", renderer);
-  const auto quick = imageSeconds(timed.out[1], "quick.tif", renderer);
-  check(slow && quick, "the two lines name the images in order");
-  check(slow && quick && *quick < *slow, "the second image's time leaves out the first's");
+  auto leastTotal = 0.0;
+  for (auto first = std::size_t{0}; first < lines.size(); first += 2) {
+    const auto slow = imageSeconds(lines[first], "slow.tif", renderer);
+    const auto quick = imageSeconds(lines[first + 1], "quick.tif", renderer);
+    check(slow && quick, "the two lines of a file name its images in order");
+    if (!slow || !quick) {
+      return;
+    }
+    check(*quick < *slow || *slow == 0.0f, "the second image's time leaves out the first's");
+    leastTotal += *slow + *quick - 2 * kRoundingSeconds;
+  }
+  check(leastTotal <= wall, "the times of the images add to no more than the run took");
 }
 
 struct DisplayCase {

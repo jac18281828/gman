@@ -1165,7 +1165,7 @@ void testShotTrace() {
         "shot trace: each share lies in (0, 1] and the first shot starts from all the direct power");
   check(sidesInRange && sidesVary, "shot trace: every shooter side is a side of the mesh, and the shooters differ");
   check(unshotFalls, "shot trace: the unshot fraction after the first shot stays below the first's");
-  check(linesContaining(quietLines, "trace: ").empty(), "shot trace: info level logs no trace line");
+  check(linesContaining(quietLines, "trace: ").empty(), "shot trace: warning level logs no trace line");
 }
 
 // A lit square reflecting half its light, which the pass meshes, finds the

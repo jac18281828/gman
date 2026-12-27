@@ -58,7 +58,8 @@ int main() {
   std::remove(stdoutPath);
 
   // Stdout goes to a file while the reports run, so a report that bypasses
-  // gmanlog and writes to std::cout shows up there.
+  // gmanlog and writes to std::cout shows up there. So does the info line,
+  // the one level gmanlog puts on stdout, if screen output stays on.
   auto redirected = false;
   auto lastError = RiLastError;
   {
@@ -74,6 +75,7 @@ int main() {
     RiErrorPrint(RIE_BADTOKEN, RIE_ERROR, "error text");
     RiErrorPrint(RIE_BUG, RIE_SEVERE, "severe text");
     lastError = RiLastError;
+    info("info line");
 
     setLogLevel(LOGLVL_DISASTER);
     RiErrorPrint(RIE_RANGE, RIE_WARNING, "hidden warning");
@@ -91,7 +93,7 @@ int main() {
   check(!contains(log, "hidden warning"), "a report below the log level is not written");
   check(contains(log, "GMAN DISASTER: SEVERE: RIE_BUG -- shown severe\n"),
         "a report at the log level is still written");
-  check(slurp(stdoutPath).empty(), "no report reaches stdout when screen output is off");
+  check(slurp(stdoutPath).empty(), "nothing reaches stdout when screen output is off");
 
   return checkSummary("RiErrorPrint reports through gmanlog");
 }

@@ -46,28 +46,6 @@ namespace {
 constexpr char const* kFixtureFormat = "Format 640 480 1";
 constexpr char const* kTinyFormat = "Format 8 6 1";
 
-int runGmanLog(std::string const& gman, std::string const& ribPath, std::string const& workdir) {
-  GMANRunOptions options;
-  options.workingDirectory = workdir;
-  return runGman(gman, {"-l", "-vv", ribPath}, options).exitStatus;
-}
-
-std::string slurp(std::string const& path) {
-  std::ifstream in(path, std::ios::binary);
-  std::ostringstream ss;
-  ss << in.rdbuf();
-  return ss.str();
-}
-
-std::string tinyFrame(std::string text) {
-  const auto format = text.find(kFixtureFormat);
-  if (format == std::string::npos) {
-    return {};
-  }
-  text.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
-  return text;
-}
-
 constexpr char const* kWarningScene = R"(Display "warns.tif" "file" "rgba"
 Format 8 6 1
 Projection "perspective"
@@ -89,6 +67,28 @@ WorldEnd
 )";
 
 const std::string kFovWarning = "GMAN WARNING: FOV not set, defaulting to 90.0.";
+
+int runGmanLog(std::string const& gman, std::string const& ribPath, std::string const& workdir) {
+  GMANRunOptions options;
+  options.workingDirectory = workdir;
+  return runGman(gman, {"-l", "-vv", ribPath}, options).exitStatus;
+}
+
+std::string slurp(std::string const& path) {
+  std::ifstream in(path, std::ios::binary);
+  std::ostringstream ss;
+  ss << in.rdbuf();
+  return ss.str();
+}
+
+std::string tinyFrame(std::string text) {
+  const auto format = text.find(kFixtureFormat);
+  if (format == std::string::npos) {
+    return {};
+  }
+  text.replace(format, std::strlen(kFixtureFormat), kTinyFormat);
+  return text;
+}
 
 bool holds(std::vector<std::string> const& lines, std::string const& line) {
   return std::ranges::find(lines, line) != lines.end();

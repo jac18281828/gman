@@ -45,16 +45,16 @@ namespace {
 
 GMANRunResult runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}); }
 
-// gman's license banner and Projection "orthographic"'s "FOV not set"
-// warning both print regardless of Quantize; this strips the two before
-// counting so only Quantize's own output remains.
+// Projection "orthographic"'s "FOV not set" warning prints regardless of
+// Quantize; this strips it before counting so only Quantize's own output
+// remains.
 std::string withoutUnrelatedNoise(std::string const& text) {
   auto result = std::string();
   auto pos = std::size_t{0};
   while (pos < text.size()) {
     auto const eol = text.find('\n', pos);
     auto const line = text.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
-    if (line.find("LGPL-2.1-or-later") == std::string::npos && line.find("FOV not set") == std::string::npos) {
+    if (line.find("FOV not set") == std::string::npos) {
       result += line + "\n";
     }
     if (eol == std::string::npos) {

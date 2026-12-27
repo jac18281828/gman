@@ -32,7 +32,7 @@
  * whose pilot paths contribute nothing to the guides. Under an emitting
  * disk at four paths the frame holds exactly atrousDenoise of the guided
  * image.
- * One info line reports the filter's parameters, the colour sigma included;
+ * One verbose line reports the filter's parameters, the colour sigma included;
  * a bad parameter warns once and takes its default; a black frame returns
  * unchanged. A shader whose albedo throws shows that the guide is computed
  * only when the option asks. The denoised image is bitwise identical at one worker and at
@@ -130,7 +130,7 @@ std::string const kNormalWarning =
     "gmanpathtracer: Option \"pathtracer\" \"denoisenormal\" must be a finite positive float; using 0.5.";
 std::string const kAlbedoWarning =
     "gmanpathtracer: Option \"pathtracer\" \"denoisealbedo\" must be a finite positive float; using 0.2.";
-std::string const kInfoPrefix = "gmanpathtracer: denoised with the a-trous filter: ";
+std::string const kDenoisedPrefix = "gmanpathtracer: denoised with the a-trous filter: ";
 
 using NamedOptions = std::vector<std::pair<std::string, GMANOptions::NamedOptionValue>>;
 
@@ -369,9 +369,9 @@ RtFloat lowerMedianNorm(gman::GuidedImage const& guided) {
   return static_cast<RtFloat>(norms[(norms.size() - 1) / 2]);
 }
 
-std::string infoLine(RtFloat sigmaColor, int iterations = kDefaultIterations, RtFloat sigmaNormal = kDefaultSigmaNormal,
-                     RtFloat sigmaAlbedo = kDefaultSigmaAlbedo) {
-  return std::format("{}{} iterations, sigma color {}, normal {}, albedo {}.", kInfoPrefix, iterations, sigmaColor,
+std::string denoisedLine(RtFloat sigmaColor, int iterations = kDefaultIterations,
+                         RtFloat sigmaNormal = kDefaultSigmaNormal, RtFloat sigmaAlbedo = kDefaultSigmaAlbedo) {
+  return std::format("{}{} iterations, sigma color {}, normal {}, albedo {}.", kDenoisedPrefix, iterations, sigmaColor,
                      sigmaNormal, sigmaAlbedo);
 }
 
@@ -387,7 +387,7 @@ void checkOff() {
   check(guideEmpty(missing.guided), "without the option guidedImage() is empty");
   check(guideEmpty(none.guided), "with \"none\" guidedImage() is empty");
   check(bitwiseEqual(missing.pixels, none.pixels), "\"none\" renders the image an absent option renders");
-  check(occurrences(missing, kInfoPrefix) == 0 && occurrences(none, kInfoPrefix) == 0 &&
+  check(occurrences(missing, kDenoisedPrefix) == 0 && occurrences(none, kDenoisedPrefix) == 0 &&
             occurrences(missing, "must be") == 0 && occurrences(none, "must be") == 0,
         "absent and \"none\" log nothing about denoising");
 
@@ -484,16 +484,16 @@ void checkWiring() {
   check(changed, "the filter changes a measured floor pixel");
 }
 
-void checkInfoLine() {
+void checkDenoisedLine() {
   auto scene = FloorScene(Lighting::emittingDisk);
   auto settings = Settings();
   settings.named = atrous();
   const auto frame = scene.render(settings);
   const auto sigmaColor = lowerMedianNorm(frame.guided);
   check(sigmaColor > 0.0f, "the emitting-disk frame is not black");
-  check(occurrences(frame, kInfoPrefix) == 1, "a denoised render logs one info line");
-  check(occurrences(frame, infoLine(sigmaColor)) == 1,
-        "the info line reports the lower median of the positive colour norms and the default parameters");
+  check(occurrences(frame, kDenoisedPrefix) == 1, "a denoised render logs one verbose line");
+  check(occurrences(frame, denoisedLine(sigmaColor)) == 1,
+        "the verbose line reports the lower median of the positive colour norms and the default parameters");
 
   auto given = Settings();
   given.named = atrous();
@@ -502,7 +502,8 @@ void checkInfoLine() {
   given.named.emplace_back("denoisenormal", real(0.25f));
   given.named.emplace_back("denoisealbedo", real(0.125f));
   const auto givenFrame = scene.render(given);
-  check(occurrences(givenFrame, infoLine(2.5f, 3, 0.25f, 0.125f)) == 1, "the info line reports the given parameters");
+  check(occurrences(givenFrame, denoisedLine(2.5f, 3, 0.25f, 0.125f)) == 1,
+        "the verbose line reports the given parameters");
   check(occurrences(givenFrame, "must be") == 0, "valid parameters log no warning");
 }
 
@@ -531,7 +532,7 @@ void checkParameters() {
     const auto frame = scene.render(settings);
     check(occurrences(frame, bad.warning) == 1, "a bad value warns once: " + bad.name);
     check(occurrences(frame, "must be") == 1, "a bad value logs no other warning: " + bad.name);
-    check(occurrences(frame, infoLine(sigmaColor)) == 1, "a bad value takes the defaults: " + bad.name);
+    check(occurrences(frame, denoisedLine(sigmaColor)) == 1, "a bad value takes the defaults: " + bad.name);
   }
 }
 
@@ -543,7 +544,7 @@ void checkBlackFrame() {
   on.named = atrous();
   const auto frame = scene.render(on);
   check(bitwiseEqual(frame.pixels, plain.pixels), "a black frame denoises to the same black frame");
-  check(occurrences(frame, infoLine(0.0f)) == 1, "a black frame reports a colour sigma of 0");
+  check(occurrences(frame, denoisedLine(0.0f)) == 1, "a black frame reports a colour sigma of 0");
 }
 
 // The radiance of the floor under the distant light and a background of
@@ -650,7 +651,7 @@ int main() {
   checkAlbedoOnlyWhenOn();
   checkGuides();
   checkWiring();
-  checkInfoLine();
+  checkDenoisedLine();
   checkParameters();
   checkBlackFrame();
   checkHorizon();

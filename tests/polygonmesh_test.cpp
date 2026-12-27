@@ -83,9 +83,7 @@ std::size_t countOccurrences(std::string const& haystack, std::string const& nee
   return count;
 }
 
-// Runs fn with warnings captured to a fresh file at path -- setLogFile
-// itself logs one GMAN INFO: line, as checkCreateReturningNullWarns
-// (tests/indirectpass_test.cpp) already relies on -- and returns the
+// Runs fn with warnings captured to a fresh file at path and returns the
 // file's contents.
 template <typename Fn> std::string captureLog(std::string const& path, Fn&& fn) {
   std::remove(path.c_str());
