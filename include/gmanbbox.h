@@ -100,11 +100,13 @@ private:
 
 /// The box holding both a and b: the componentwise min of the mins and max of the maxes.
 template <typename T> BBox<T> unionOf(BBox<T> const& a, BBox<T> const& b) {
-  return BBox<T>(
-      Point<T>(std::min(a.getMin().getX(), b.getMin().getX()), std::min(a.getMin().getY(), b.getMin().getY()),
-               std::min(a.getMin().getZ(), b.getMin().getZ())),
-      Point<T>(std::max(a.getMax().getX(), b.getMax().getX()), std::max(a.getMax().getY(), b.getMax().getY()),
-               std::max(a.getMax().getZ(), b.getMax().getZ())));
+  const auto xmin = std::min(a.getMin().getX(), b.getMin().getX());
+  const auto ymin = std::min(a.getMin().getY(), b.getMin().getY());
+  const auto zmin = std::min(a.getMin().getZ(), b.getMin().getZ());
+  const auto xmax = std::max(a.getMax().getX(), b.getMax().getX());
+  const auto ymax = std::max(a.getMax().getY(), b.getMax().getY());
+  const auto zmax = std::max(a.getMax().getZ(), b.getMax().getZ());
+  return BBox<T>(Point<T>(xmin, ymin, zmin), Point<T>(xmax, ymax, zmax));
 }
 
 namespace boxmath {
