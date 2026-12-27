@@ -122,7 +122,7 @@ and lenses. Both follow light by the laws of physics: the mirror ball reflects t
 and the glass ball bends light as a real lens does, so the cactus behind it appears upside down. The
 gold leaf comes from a custom shader.
 
-## Let the light bounce
+## Try the advanced rendering
 
 `samples/desk.rib` has one light, a lamp under a cloth shade, and it stands behind the mug. A plain
 ray trace follows light from the lamp alone, so the side of the mug that faces us stays dark. In a
