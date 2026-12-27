@@ -193,6 +193,14 @@ constexpr double kPointFloorTolerance = 0.01;
 constexpr double kCardEdges[] = {0.45, 0.55};
 constexpr double kHalfShadeTolerance = 0.1;
 
+// ---- A faint bounce beside strong direct light ----
+
+// The intensity of the light on the reflecting square, and of the black square's own light, whose H_d
+// outweighs its H_ind by more than a Real resolves.
+constexpr double kFaintIntensity = 0.01;
+constexpr double kGlaringIntensity = 1e5;
+constexpr double kFaintBounceTolerance = 1e-3;
+
 // ---- No direct power ----
 
 constexpr RtFloat kNoDirectPowerMaxEdge = 0.5f;
@@ -410,7 +418,6 @@ bool solutionsBitwiseEqual(GMANRadiositySolution const& a, GMANRadiositySolution
   for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
     for (auto e = std::size_t{0}; e < a.getElementCount(); ++e) {
       if (!bitwiseEqual(a.getDirect(e, side), b.getDirect(e, side)) ||
-          !bitwiseEqual(a.getIrradiance(e, side), b.getIrradiance(e, side)) ||
           !bitwiseEqual(a.getGlow(e, side), b.getGlow(e, side)) ||
           !bitwiseEqual(a.getIndirect(e, side), b.getIndirect(e, side))) {
         return false;
@@ -444,8 +451,9 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
     weightedSum += solution.getArea(e) * indirect;
     areaSum += solution.getArea(e);
 
-    auto const& outer = solution.getIrradiance(e, otherSide(inner));
-    outerDark = outerDark && outer.getRed() == 0 && outer.getGreen() == 0 && outer.getBlue() == 0;
+    const auto outer = otherSide(inner);
+    outerDark =
+        outerDark && gman::isBlack(solution.getDirect(e, outer)) && gman::isBlack(solution.getIndirect(e, outer));
   }
   const auto meanError = relativeError(weightedSum / areaSum, expectedIndirect);
 
@@ -726,8 +734,9 @@ LitSquare solveLitSquare(bool reversed) {
   result.litMeanDirect =
       areaMean(solution, 0, count, [&](std::size_t e) { return solution.getDirect(e, result.litSide); }).getRed();
   for (auto e = std::size_t{0}; e < count; ++e) {
-    auto const& unlit = solution.getIrradiance(e, otherSide(result.litSide));
-    result.unlitDark = result.unlitDark && unlit.getRed() == 0 && unlit.getGreen() == 0 && unlit.getBlue() == 0;
+    const auto unlit = otherSide(result.litSide);
+    result.unlitDark = result.unlitDark && gman::isBlack(solution.getDirect(e, unlit)) &&
+                       gman::isBlack(solution.getIndirect(e, unlit));
   }
   return result;
 }
@@ -910,6 +919,44 @@ void testHalfShadedElement() {
   }
 }
 
+// The mean H_ind of a black square under its own light of ownIntensity, facing a square 1 away that
+// reflects half of a faint light.
+GMANColor faintBounce(double ownIntensity) {
+  const auto between = GMANPoint(0.5f, 0.5f, 5.5f);
+  const auto faint = pointLight(between, kFaintIntensity);
+  const auto own = pointLight(between, ownIntensity);
+  auto builder = gman::WorldBuilder();
+  auto reflectingOwner = polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&faint}));
+  auto const* const reflecting = reflectingOwner.get();
+  builder.add(std::move(reflectingOwner));
+  builder.add(polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({&own})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kSquareMaxEdge);
+
+  const auto reflectingEnd = runEnd(mesh, 0, reflecting);
+  const auto count = mesh.getElementCount();
+  auto reflectance = uniformReflectance(count, 0.0);
+  for (auto e = std::size_t{0}; e < reflectingEnd; ++e) {
+    reflectance[e] = GMANColor(0.5f, 0.5f, 0.5f);
+  }
+  const auto solution = solveSerial(mesh, occluder, reflectance);
+  return areaMean(solution, reflectingEnd, count,
+                  [&](std::size_t e) { return solution.getIndirect(e, sideFacing(mesh, e, between)); });
+}
+
+void testFaintBounce() {
+  const auto alone = faintBounce(0).getRed();
+  const auto glared = faintBounce(kGlaringIntensity).getRed();
+  std::printf("faint bounce: H_ind=%.6g, beside its own direct light %.6g\n", alone, glared);
+  check(alone > 0, "faint bounce: the black square gains H_ind");
+  check(relativeError(glared, alone) < kFaintBounceTolerance,
+        "faint bounce: strong direct light on the black square leaves its H_ind as it was");
+}
+
 // unshot[k] for k = 0..shots, unshot[0] being 1.
 template <class Curve> std::vector<gman::Real> unshotCurve(std::size_t shots, Curve curve) {
   auto unshot = std::vector<gman::Real>(shots + 1, 1);
@@ -1012,12 +1059,10 @@ void testNoDirectPower() {
 
   const auto lit = sideFacing(mesh, 0, lightPosition);
   auto litDirect = double{0};
-  auto everyHEqualsHd = true;
   auto everyIndirectZero = true;
   for (auto e = std::size_t{0}; e < count; ++e) {
     litDirect = std::max(litDirect, (double)solution.getDirect(e, lit).getRed());
     for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
-      everyHEqualsHd = everyHEqualsHd && bitwiseEqual(solution.getDirect(e, side), solution.getIrradiance(e, side));
       auto const& indirect = solution.getIndirect(e, side);
       everyIndirectZero =
           everyIndirectZero && indirect.getRed() == 0 && indirect.getGreen() == 0 && indirect.getBlue() == 0;
@@ -1035,7 +1080,6 @@ void testNoDirectPower() {
 
   std::printf("no direct power: elements=%zu litDirect=%.6g\n", count, litDirect);
   check(litDirect > 0, "no direct power: the lit side's H_d is greater than 0");
-  check(everyHEqualsHd, "no direct power: every side's H equals its H_d");
   check(everyIndirectZero, "no direct power: every element side's H_ind is exactly 0");
   check(everyNodeIndirectZero, "no direct power: every node side's H_ind is exactly 0");
 }
@@ -1998,6 +2042,7 @@ int main() {
   testTubeSides();
   testPointLightOverFloor();
   testHalfShadedElement();
+  testFaintBounce();
   testPredictedShots();
   testNoDirectPower();
   testShootingProgressLines();
