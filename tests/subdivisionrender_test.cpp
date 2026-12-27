@@ -21,18 +21,20 @@
 /*
  * SubdivisionMesh from a RIB under the named renderer: a 4 by 4 cage draws the
  * picture of the bicubic B-spline patch of its points and a creased cube that
- * of the plain cube. Each warning and each stop prints what it says and the
- * RISpec's example draws without one.
+ * of the plain cube. Each warning and each stop prints what it says, the
+ * RISpec's example draws without one and samples/mug.rib without a message.
  */
 
 #include <array>
 #include <cstddef>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <string_view>
 
 #include "check.h"
 #include "goldenimage.h"
+#include "ribsmallcopy.h"
 #include "rungman.h"
 
 namespace {
@@ -44,6 +46,8 @@ constexpr double kPathTracedPatchMaxFraction = 0.007;
 constexpr double kCubeMaxFraction = 0.0005;
 
 constexpr auto kScene = std::string_view{"subdivisionmesh_"};
+constexpr auto kEmptyScene = "Display \"mug.tif\" \"file\" \"rgba\"\nFormat 48 36 1\n"
+                             "Projection \"perspective\" \"fov\" [30]\nWorldBegin\nWorldEnd\n";
 
 struct Message {
   char const* text;
@@ -180,19 +184,33 @@ void checkExample(Renderer const& renderer) {
         "the RISpec's example draws without a warning");
 }
 
+// The sample prints what an empty scene of its name prints: gman's own progress
+// lines and no message about the scene.
+void checkSample(Renderer const& renderer, std::string const& sample) {
+  auto const small = std::string("mug_small.rib");
+  std::ofstream(small) << kEmptyScene;
+  auto const empty = renderer.run(small);
+  std::remove("mug.tif");
+  check(writeSmallRibCopy(sample, small), "sample: copies at the small size");
+  auto const result = renderer.run(small);
+  check(result.exitStatus == 0 && coveredPixels("mug.tif") > 0, "sample: draws");
+  check(result.output == empty.output, "sample: draws without a message");
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc < 4) {
-    std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir> <renderer>\n", argv[0]);
+  if (argc < 5) {
+    std::fprintf(stderr, "usage: %s <gman-binary> <rib-dir> <mug.rib> <renderer>\n", argv[0]);
     return 2;
   }
-  auto const renderer = Renderer(argv[1], argv[2], argv[3]);
+  auto const renderer = Renderer(argv[1], argv[2], argv[4]);
   checkPatch(renderer);
   checkCube(renderer);
   checkWarnings(renderer);
   checkLamp(renderer);
   checkStops(renderer);
   checkExample(renderer);
+  checkSample(renderer, argv[3]);
   return checkSummary("SubdivisionMesh draws from a RIB");
 }

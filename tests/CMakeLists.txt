@@ -3657,8 +3657,9 @@ set_tests_properties(subdivisionmesh PROPERTIES
   LABELS unit)
 
 # SubdivisionMesh from a RIB: every renderer draws a cage as the patch of its
-# points and a creased cube as the plain one and prints each warning and stop.
-# See tests/subdivisionrender_test.cpp.
+# points and a creased cube as the plain one, prints each warning and stop and
+# draws samples/mug.rib without a message. See
+# tests/subdivisionrender_test.cpp.
 add_executable(gman_subdivisionrender subdivisionrender_test.cpp)
 target_link_libraries(gman_subdivisionrender PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_subdivisionrender gman_zbuffer gman_matte gman_plastic)
@@ -3668,7 +3669,8 @@ file(MAKE_DIRECTORY "${GMAN_SUBDIVISIONRENDER_ZBUFFER_WORKDIR}")
 
 add_test(NAME subdivisionrender_zbuffer
   COMMAND gman_subdivisionrender $<TARGET_FILE:gman_cli>
-                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib" gmanzbuffer
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                 "${CMAKE_SOURCE_DIR}/samples/mug.rib" gmanzbuffer
   WORKING_DIRECTORY "${GMAN_SUBDIVISIONRENDER_ZBUFFER_WORKDIR}")
 set_tests_properties(subdivisionrender_zbuffer PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
@@ -3682,7 +3684,8 @@ if(GMAN_BUILD_RAYTRACER)
 
   add_test(NAME subdivisionrender_raytracer
     COMMAND gman_subdivisionrender $<TARGET_FILE:gman_cli>
-                                   "${CMAKE_CURRENT_SOURCE_DIR}/rib" gmanraytracer
+                                   "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                   "${CMAKE_SOURCE_DIR}/samples/mug.rib" gmanraytracer
     WORKING_DIRECTORY "${GMAN_SUBDIVISIONRENDER_RAYTRACER_WORKDIR}")
   set_tests_properties(subdivisionrender_raytracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
@@ -3697,7 +3700,8 @@ if(GMAN_BUILD_PATHTRACER)
 
   add_test(NAME subdivisionrender_pathtracer
     COMMAND gman_subdivisionrender $<TARGET_FILE:gman_cli>
-                                   "${CMAKE_CURRENT_SOURCE_DIR}/rib" gmanpathtracer
+                                   "${CMAKE_CURRENT_SOURCE_DIR}/rib"
+                                   "${CMAKE_SOURCE_DIR}/samples/mug.rib" gmanpathtracer
     WORKING_DIRECTORY "${GMAN_SUBDIVISIONRENDER_PATHTRACER_WORKDIR}")
   set_tests_properties(subdivisionrender_pathtracer PROPERTIES
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
