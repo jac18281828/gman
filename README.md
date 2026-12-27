@@ -156,7 +156,7 @@ Color [0.35 0.55 0.9]
 Polygon "P" [-8 -1 5  -8 7 5  8 7 5  8 -1 5]
   "st" [0 0  0 1  1 1  1 0]
 AttributeEnd
-Surface "plastic"
+Surface "plastic" "Ks" [1] "roughness" [0.01]
 Color [0.9 0.25 0.2]
 Sphere 1 -1 1 360
 WorldEnd
@@ -170,23 +170,18 @@ Then change one thing at a time and render again. Each picture starts from the f
 
 | | |
 |---|---|
-| <img src="samples/poke/first.png" width="320" alt="a red plastic sphere on a tiled floor before a tiled blue wall"><br>**The start.** One distant light from the upper left: a hard shadow on the floor. | <img src="samples/poke/glass.png" width="320" alt="the sphere in glass"><br>**Glass.** Make the red sphere's surface `Surface "glass"`. The ray tracer bends the tiles of the wall and floor through the sphere, upside down. |
-| <img src="samples/poke/light.png" width="320" alt="the sphere lit from the right"><br>**Move the light.** `"from" [3 1 -3]` swings the light to the right and low: the shadow lengthens to the left and climbs the wall. | <img src="samples/poke/area.png" width="320" alt="the sphere under a disk area light"><br>**An area light.** Replace the distant light with the disk below, and the shadow goes soft. |
+| <img src="samples/poke/first.png" width="320" alt="a red plastic sphere on a tiled floor before a tiled blue wall"><br>**The start.** One distant light from the upper left: a hard shadow on the floor. A larger `roughness` spreads the sphere's highlight and a smaller `Ks` dims it. | <img src="samples/poke/glass.png" width="320" alt="the sphere in glass"><br>**Glass.** Make the red sphere's surface `Surface "glass"`. The ray tracer bends the tiles of the wall and floor through the sphere, upside down. |
+| <img src="samples/poke/light.png" width="320" alt="the sphere lit from the right"><br>**Move the light.** `"from" [3 1 -3]` swings the light to the right and low: the shadow lengthens to the left and climbs the wall. | <img src="samples/poke/area.png" width="320" alt="the sphere under a disk area light"><br>**An area light.** Make the two edits below, and the shadow goes soft. |
 
-An area light has size, so its shadow has a penumbra. `lightsamples` sets the shadow rays per shading point for
-area lights and dome lights (4 for an area light by default): more rays mean less grain. `gathersamples` sets the
-directions that gather a translucent sheet's glow (16 by default). At 0 the render is faster, and what stands between a
-lamp and cloth throws a hard shadow on it. `cutoff` sets the smallest share of a pixel for which a ray through glass or
-off a mirror is still traced, 0.005 by default. At the default three stacked panes read 2% dark and five 6%; at 0.0005
-both read true to 0.3%, faint reflections of bright lamps are kept too, and glass takes about twice the time. The value
-must be above 0, because rays between panes would otherwise go on without end.
+An area light has size, so its shadow has a penumbra. Add this line above `WorldBegin`:
 
 ```
 Option "raytracer" "integer lightsamples" [32]
-Option "raytracer" "integer gathersamples" [64]
-Option "raytracer" "float cutoff" [0.0005]
-WorldBegin
-LightSource "ambientlight" 1 "intensity" [0.2]
+```
+
+Then replace the distant light's line with a disk that emits light:
+
+```
 AttributeBegin
   AreaLightSource "arealight" 2 "intensity" [14]
   Translate -1 2.5 -1
@@ -194,6 +189,18 @@ AttributeBegin
   Disk 0 1.2 360
 AttributeEnd
 ```
+
+Three ray tracer options trade time for quality, and each is set above `WorldBegin` as `lightsamples` is:
+
+| Option | Default | What it sets |
+|---|---|---|
+| `"integer lightsamples"` | 4 for an area light, 16 for a dome light | Shadow rays per shading point; more rays mean less grain. One value sets both. |
+| `"integer gathersamples"` | 16 | Directions that gather the glow of translucent cloth. At 0 the render is faster and light passes straight through the cloth. |
+| `"float cutoff"` | 0.005 | The smallest share of a pixel for which a ray through glass or off a mirror is still traced, above 0 and at most 1. |
+
+At the default `cutoff`, three stacked panes of glass read 2% dark and five 6%. At 0.0005 both read true to 0.3% and
+faint reflections of bright lamps are kept. One glass ball then takes a little longer to render, and stacked panes that
+fill the picture several times as long.
 
 ## What GMAN renders
 
