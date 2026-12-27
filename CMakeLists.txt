@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(gman
-  VERSION 1.9.2
+  VERSION 1.10.0
   DESCRIPTION "GMAN — a RenderMan-compatible renderer"
   LANGUAGES C CXX)
 

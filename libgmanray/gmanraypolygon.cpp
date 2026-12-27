@@ -69,9 +69,9 @@ constexpr auto kAxes = std::size_t{GMANVector::NCOORDS};
 // one of the three coordinate planes from collapsing into a degenerate 2D
 // shape for the fan's barycentric weights.
 int dominantAxis(GMANVector const& n) {
-  const auto ax = (gman::Real)fabs(n.getX());
-  const auto ay = (gman::Real)fabs(n.getY());
-  const auto az = (gman::Real)fabs(n.getZ());
+  const auto ax = (gman::Real)std::fabs(n.getX());
+  const auto ay = (gman::Real)std::fabs(n.getY());
+  const auto az = (gman::Real)std::fabs(n.getZ());
   if (ax >= ay && ax >= az)
     return 0;
   if (ay >= az)
@@ -399,7 +399,7 @@ bool GMANRayPolygon::intersect(GMANRay const& ray, GMANHit& hit) const {
     return false;
 
   const auto denom = ray.getDirection().dot(normal);
-  if (!((gman::Real)fabs(denom) >= kParallelTolerance))
+  if (!((gman::Real)std::fabs(denom) >= kParallelTolerance))
     return false;
 
   const auto t = GMANVector(ray.getOrigin(), vertices[0]).dot(normal) / denom;

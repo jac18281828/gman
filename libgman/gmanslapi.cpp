@@ -63,7 +63,7 @@ GMANVector GMANRefract(const GMANVector& i, const GMANVector& n, gman::Real eta)
   if (k < 0) {
     return GMANVector(0, 0, 0);
   } else
-    return (i * eta - n * (eta * cphi + sqrt(k)));
+    return (i * eta - n * (eta * cphi + std::sqrt(k)));
 }
 
 // GMANFresnel's eta is RSL's n1/n2, the incident index over the transmitted,

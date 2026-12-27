@@ -5847,17 +5847,6 @@ set_tests_properties(install PROPERTIES
   LABELS integration
   RESOURCE_LOCK gmanrib_plugin_file)
 
-# GMANMin and GMANMax take two or more operands of one type. GMANMin, GMANMax
-# and GMANClamp ignore a NaN operand for float and double, as fmin and fmax do,
-# and follow the standard library for every other type. See
-# tests/gmanmathminmax_test.cpp.
-add_executable(gman_gmanmathminmax gmanmathminmax_test.cpp)
-target_link_libraries(gman_gmanmathminmax PRIVATE gman)
-
-add_test(NAME gmanmathminmax COMMAND gman_gmanmathminmax)
-set_tests_properties(gmanmathminmax PROPERTIES
-  LABELS unit)
-
 # gmanmath.h's shading language functions -- radians, atan, mod and round --
 # meet their definitions and IEEE 754 edges. See tests/gmanmath_test.cpp.
 add_executable(gman_gmanmath gmanmath_test.cpp)

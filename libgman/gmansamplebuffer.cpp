@@ -36,7 +36,6 @@
 #include "gmanparallel.h"
 #include "gmanreal.h"
 #include "gmansamplebuffer.h"
-#include "gmantypes.h"
 #include "ri.h"
 
 /*

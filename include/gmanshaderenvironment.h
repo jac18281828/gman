@@ -357,7 +357,7 @@ struct GMAN_EXPORT GMANSurfaceEnv {
         }
         cl = occludedContribution(*lights[i], l, distance, cl);
         auto exponent = static_cast<gman::Real>((roughness > RI_EPSILON) ? (1.0 / roughness) : (1.0 / RI_EPSILON));
-        cl = cl * ((gman::Real)pow(nDotH, exponent) * bump);
+        cl = cl * ((gman::Real)std::pow(nDotH, exponent) * bump);
         sum = sum + cl;
       }
     }
