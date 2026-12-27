@@ -106,12 +106,18 @@ void forgetWarningsOnce() {
 
 // set an output file for logging
 void setLogFile(const char* path) {
+  auto opened = false;
   {
     const auto guard = std::lock_guard(logMutex);
     if (logFile != NULL) {
       std::fclose(logFile);
     }
     logFile = std::fopen(path, "ab");
+    opened = logFile != NULL;
+  }
+  if (!opened) {
+    warning("cannot open the log file {}; gman prints to the terminal alone.", path);
+    return;
   }
   verbose("Setting log: {}", path);
 }

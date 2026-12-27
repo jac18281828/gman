@@ -23,7 +23,8 @@
  * or appending ".log" when the path has no such suffix. Exercises every rib
  * name length the rule distinguishes, run out of a scratch directory rather
  * than the checked-in tree. A log holds what gman prints while it renders its
- * file, from both streams, at the level asked, each line behind its prefix.
+ * file, from both streams, at the level asked, each line behind its prefix,
+ * the Parsing line included. A log that cannot be opened is a warning.
  */
 
 #include <algorithm>
@@ -127,9 +128,10 @@ void checkLogLevels(std::string const& gman, std::string const& scratch) {
         "-v logs the warning and the image line, each behind its prefix");
 
   const auto verbose = logOf(gman, {"-vv"}, "warns", scratch);
-  check(!verbose.empty() && verbose.front() == "GMAN VERBOSE: Setting log: warns.log" && holds(verbose, kFovWarning) &&
+  check(!verbose.empty() && verbose.front() == "GMAN VERBOSE: Setting log: warns.log" &&
+            holds(verbose, "GMAN VERBOSE: Parsing warns.rib") && holds(verbose, kFovWarning) &&
             holds(verbose, "GMAN VERBOSE: Rendering with gmanzbuffer"),
-        "-vv logs the log's name, the warning and the renderer, each behind its prefix");
+        "-vv logs the log's name, the Parsing line, the warning and the renderer, each behind its prefix");
   check(std::ranges::any_of(verbose, isLoggedImageLine), "-vv logs the image line");
   check(!anyStarts(verbose, "GMAN DEBUG: "), "-vv logs no debug line");
   check(std::ranges::none_of(verbose,
@@ -137,9 +139,42 @@ void checkLogLevels(std::string const& gman, std::string const& scratch) {
         "the banner stays out of the log");
 
   const auto debugging = logOf(gman, {"-d"}, "warns", scratch);
-  check(anyStarts(debugging, "GMAN DEBUG: Keyword token:") &&
-            holds(debugging, "GMAN VERBOSE: Rendering with gmanzbuffer") && holds(debugging, kFovWarning),
+  check(anyStarts(debugging, "GMAN DEBUG: Keyword token:") && holds(debugging, "GMAN VERBOSE: Parsing warns.rib") &&
+            holds(debugging, kFovWarning),
         "-d logs debug lines with everything else");
+}
+
+void checkEachLogKeepsItsFile(std::string const& gman, std::string const& scratch) {
+  std::ofstream(scratch + "/one.rib") << kCleanScene;
+  std::ofstream(scratch + "/two.rib") << kCleanScene;
+  std::remove((scratch + "/one.log").c_str());
+  std::remove((scratch + "/two.log").c_str());
+  auto options = GMANRunOptions();
+  options.workingDirectory = scratch;
+  check(runGman(gman, {"-l", "-vv", "one.rib", "two.rib"}, options).exitStatus == 0,
+        "two files render with a log each");
+  const auto one = linesOf(slurp(scratch + "/one.log"));
+  const auto two = linesOf(slurp(scratch + "/two.log"));
+  const auto parsingOne = std::string{"GMAN VERBOSE: Parsing one.rib"};
+  const auto parsingTwo = std::string{"GMAN VERBOSE: Parsing two.rib"};
+  check(holds(one, parsingOne) && !holds(one, parsingTwo), "one.log holds the Parsing line of one.rib alone");
+  check(holds(two, parsingTwo) && !holds(two, parsingOne), "two.log holds the Parsing line of two.rib alone");
+}
+
+// A directory that bears the log's name makes the open fail on every platform.
+void checkBlockedLog(std::string const& gman, std::string const& scratch) {
+  std::filesystem::create_directories(scratch + "/blocked.log");
+  std::ofstream(scratch + "/blocked.rib") << kCleanScene;
+  std::filesystem::remove(scratch + "/clean.tif");
+  const auto blocked = runApart(gman, {"-l", "blocked.rib"}, scratch);
+  check(blocked.exitStatus == 0, "a log that cannot be opened leaves the run a success");
+  check(blocked.out.empty() &&
+            blocked.err == std::vector<std::string>{"cannot open the log file blocked.log; gman prints to the terminal "
+                                                    "alone."},
+        "a log that cannot be opened is a warning on stderr");
+  check(std::filesystem::exists(scratch + "/clean.tif"), "the scene renders without its log");
+  const auto quiet = runApart(gman, {"-q", "-l", "blocked.rib"}, scratch);
+  check(quiet.exitStatus == 0 && quiet.out.empty() && quiet.err.empty(), "-q hides the warning");
 }
 
 } // namespace
@@ -202,6 +237,8 @@ int main(int argc, char* argv[]) {
   }
 
   checkLogLevels(gman, scratch);
+  checkEachLogKeepsItsFile(gman, scratch);
+  checkBlockedLog(gman, scratch);
 
   return checkSummary("gman -l names its log file correctly for every path length");
 }

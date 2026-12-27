@@ -143,12 +143,11 @@ int main(int argc, char* argv[]) {
       auto renderMan = GMANRenderManImpl();
       applyCommandLine(renderMan, commandLine);
       try {
-        verbose("Parsing {}", ribFile);
-
         if (commandLine.writeLog) {
           const auto fileName = logFileNameFor(ribFile);
           logObj.setLogFile(fileName.c_str());
         }
+        verbose("Parsing {}", ribFile);
 
         const auto parser = makeParser(renderMan, ribFile, commandLine.renderer);
 
