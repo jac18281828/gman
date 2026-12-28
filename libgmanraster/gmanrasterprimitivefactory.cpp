@@ -100,6 +100,10 @@ constexpr auto kBendFactor = gman::Real{2};
 // the picture grown on every side by the length of kPiecesToOverhang pieces.
 constexpr int kPointsPerArea = 8;
 
+// u and v hold as many binary digits each as gman::Real, 24, so a triangle
+// halved this often is filled as it stands: a deeper halving divides nothing.
+constexpr int kMostHalvings = 2 * std::numeric_limits<gman::Real>::digits;
+
 // Positions of a shape nearer each other than this many epsilons of gman::Real,
 // times their distance, differ by rounding alone.
 constexpr int kRoundingEpsilons = 4;
@@ -1496,18 +1500,24 @@ std::optional<std::size_t> sideToHalve(DiceTriangle const& triangle, RasterProje
   return longest;
 }
 
+// A triangle still to dice, and the halvings that made it.
+struct PendingTriangle {
+  DiceTriangle corners;
+  int halvings = 0;
+};
+
 // Halves a triangle until the edges of each part fit, and fills the parts.
 void diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing, ParametricShading const& shading,
                    FacetSink const& sink) {
   const auto makeRow = [&](DicePoint const& a, DicePoint const& b) { return dicedRow(a, b, dicing, shading); };
-  auto pending = std::vector<DiceTriangle>{triangle};
+  auto pending = std::vector<PendingTriangle>{{triangle}};
   while (!pending.empty() && !hasSpentBudget(shading, dicing)) {
-    const auto part = std::move(pending.back());
+    const auto [part, halvings] = std::move(pending.back());
     pending.pop_back();
     if (isOutOfSight(part, dicing, shading)) {
       continue;
     }
-    const auto side = sideToHalve(part, dicing, shading);
+    const auto side = halvings < kMostHalvings ? sideToHalve(part, dicing, shading) : std::nullopt;
     if (!side) {
       auto const& [a, b, c] = part;
       addTriangleFacets<DicePoint>({makeRow(a, b), makeRow(b, c), makeRow(c, a)}, dicing, makeRow, sink);
@@ -1518,8 +1528,8 @@ void diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing,
     auto const& c = part[(*side + 2) % part.size()];
     auto middle = halfwayPoint(a, b, shading);
     shading.shade(middle);
-    pending.push_back({a, middle, c});
-    pending.push_back({middle, b, c});
+    pending.push_back({{a, middle, c}, halvings + 1});
+    pending.push_back({{middle, b, c}, halvings + 1});
   }
 }
 

@@ -523,6 +523,7 @@ std::vector<EyeCase> otherCases() {
   return {{"torus, eye in its tube", ring, moved(0.8f, 0, 0)},
           {"torus, eye on it", ring, moved(1.15f, 0, 0)},
           {"torus, eye just off it", ring, moved(1.15001f, 0, 0)},
+          {"torus, eye a hair off it", ring, moved(1.15f, 2.4e-7f, 0)},
           {"torus, eye in its hole", ring, level},
           {"disk, eye in its plane", plate, level},
           {"disk, eye just above", plate, level * moved(0, -0.00001f, 0)},
