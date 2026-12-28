@@ -27,6 +27,7 @@
 #include <cstddef>
 
 #include "gmanclipedge.h"
+#include "gmanclipplanes.h"
 #include "gmanface.h"
 #include "gmanoptions.h"
 #include "gmanoutputpolygon.h"
@@ -43,21 +44,42 @@ namespace {
 constexpr unsigned planeCount = GMANBOTTOM + 1U;
 constexpr unsigned allPlanes = (1U << planeCount) - 1U;
 
-// The yon plane tests inside with its unscaled normal: a product with 1 or -1
-// is exact, so a vertex with z == w reads exactly 0 and passes, with or
-// without fused multiply-add. A crossing keeps the normalized normal. With no
-// far plane the yon test passes every vertex whose w is not negative.
-void setYonPlane(GMANClipEdge& edge, bool hasFarPlane) {
-  if (!hasFarPlane) {
-    edge.setNormal(GMANVector4(0.0, 0.0, 0.0, 1.0));
-    return;
-  }
-  const auto yonPlane = GMANVector4(0.0, 0.0, -1.0, 1.0);
-  edge.setNormal(gman::normalized(yonPlane).value_or(yonPlane));
-  edge.setInsideNormal(yonPlane);
-}
+GMANVector4 unitPlane(GMANVector4 const& plane) { return gman::normalized(plane).value_or(plane); }
 
 } // namespace
+
+namespace gman {
+
+// The six w-relative half-spaces of the canonical clip volume (-w<=x<=w,
+// -w<=y<=w, -w<=z<=w under the GL-style z mapping gman::prjPersp and
+// gman::prjOrtho produce): each needs a w component, not the 3-vector frustum
+// direction alone, or the "plane" is the coordinate space halved at 0. The side
+// planes follow RiScreenWindow, the window GMANViewingSystem::screenToRaster
+// maps to the raster, under both projections: a window wider than the
+// canonical +-1 square shows more of the projected scene, not less. They stand
+// a whole pixel outside the frame, so rounding does not carry a crossing into
+// it. The yon plane is unscaled: a product with 1 or -1 is exact, so a vertex
+// with z == w reads exactly 0 and passes, with or without fused multiply-add.
+// With no far plane it passes every vertex whose w is not negative.
+std::array<GMANVector4, GMANBOTTOM + 1> clipPlanes(GMANViewingSystem const& camera) {
+  auto const& sw = camera.getScreenWindow();
+  auto left = gman::Real{-1};
+  auto top = gman::Real{-1};
+  camera.rasterToScreen(left, top);
+  const auto right = sw.right + (sw.left - left);
+  const auto bottom = sw.bottom - (top - sw.top);
+
+  auto planes = std::array<GMANVector4, GMANBOTTOM + 1>{};
+  planes[GMANFRONT] = unitPlane(GMANVector4(0.0, 0.0, 1.0, 1.0));
+  planes[GMANBACK] = camera.hasFarPlane() ? GMANVector4(0.0, 0.0, -1.0, 1.0) : GMANVector4(0.0, 0.0, 0.0, 1.0);
+  planes[GMANLEFT] = unitPlane(GMANVector4(1.0, 0.0, 0.0, -left));
+  planes[GMANRIGHT] = unitPlane(GMANVector4(-1.0, 0.0, 0.0, right));
+  planes[GMANTOP] = unitPlane(GMANVector4(0.0, -1.0, 0.0, top));
+  planes[GMANBOTTOM] = unitPlane(GMANVector4(0.0, 1.0, 0.0, -bottom));
+  return planes;
+}
+
+} // namespace gman
 
 /*
  * RenderMan API GMANPolygonClipper
@@ -66,8 +88,6 @@ void setYonPlane(GMANClipEdge& edge, bool hasFarPlane) {
 
 // default constructor
 GMANPolygonClipper::GMANPolygonClipper() {
-  auto vec = GMANVector4();
-
   pclip = &(clipper[GMANFRONT]);
 
   clipper[GMANFRONT].add(&(clipper[GMANBACK]));
@@ -76,37 +96,6 @@ GMANPolygonClipper::GMANPolygonClipper() {
   clipper[GMANRIGHT].add(&(clipper[GMANTOP]));
   clipper[GMANTOP].add(&(clipper[GMANBOTTOM]));
   clipper[GMANBOTTOM].add(NULL);
-
-  // Set plane normals. GMANClipEdge::isInside tests the inside normal's dot
-  // with the vertex's raw (un-divided) homogeneous coordinate against 0, so
-  // these are the six w-relative half-spaces of the canonical clip
-  // volume (-w<=x<=w, -w<=y<=w, -w<=z<=w under the GL-style z mapping
-  // gman::prjPersp and gman::prjOrtho produce) -- each needs a w component
-  // of 1, not the 3-vector frustum direction alone, or the "plane" is
-  // really just the coordinate-space halved at 0, clipping away anything
-  // with that coordinate negative regardless of w.
-  //
-  // LEFT/RIGHT/TOP/BOTTOM here are placeholders; clip() below rebuilds
-  // them from the screen window on every call, for both projections.
-  // FRONT (z, near) is correct for both, so clip() leaves it as set. clip()
-  // sets BACK, the yon plane, on every call: w >= 0 when the viewing system
-  // has no far plane.
-  vec = GMANVector4(0.0, 0.0, 1.0, 1.0);
-  clipper[GMANFRONT].setNormal(gman::normalized(vec).value_or(vec));
-
-  setYonPlane(clipper[GMANBACK], true);
-
-  vec = GMANVector4(1.0, 0.0, 0.0, 1.0);
-  clipper[GMANLEFT].setNormal(gman::normalized(vec).value_or(vec));
-
-  vec = GMANVector4(-1.0, 0.0, 0.0, 1.0);
-  clipper[GMANRIGHT].setNormal(gman::normalized(vec).value_or(vec));
-
-  vec = GMANVector4(0.0, -1.0, 0.0, 1.0);
-  clipper[GMANTOP].setNormal(gman::normalized(vec).value_or(vec));
-
-  vec = GMANVector4(0.0, 1.0, 0.0, 1.0);
-  clipper[GMANBOTTOM].setNormal(gman::normalized(vec).value_or(vec));
 };
 
 // default destructor
@@ -123,27 +112,14 @@ unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
 }
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
-  // Both projections clip against RiScreenWindow, the window
-  // GMANViewingSystem::screenToRaster maps to the raster, grown by one pixel
-  // of the full Format on every side: a crossing lies a whole pixel from the
-  // frame, and rounding does not carry it in. A window wider than the
-  // canonical +-1 square must show more of the projected scene, not less.
-  auto const& sw = vs->getScreenWindow();
-  auto left = gman::Real{-1};
-  auto top = gman::Real{-1};
-  vs->rasterToScreen(left, top);
-  const auto right = sw.right + (sw.left - left);
-  const auto bottom = sw.bottom - (top - sw.top);
-  const auto leftPlane = GMANVector4(1.0, 0.0, 0.0, -left);
-  clipper[GMANLEFT].setNormal(gman::normalized(leftPlane).value_or(leftPlane));
-  const auto rightPlane = GMANVector4(-1.0, 0.0, 0.0, right);
-  clipper[GMANRIGHT].setNormal(gman::normalized(rightPlane).value_or(rightPlane));
-  const auto topPlane = GMANVector4(0.0, -1.0, 0.0, top);
-  clipper[GMANTOP].setNormal(gman::normalized(topPlane).value_or(topPlane));
-  const auto bottomPlane = GMANVector4(0.0, 1.0, 0.0, -bottom);
-  clipper[GMANBOTTOM].setNormal(gman::normalized(bottomPlane).value_or(bottomPlane));
-
-  setYonPlane(clipper[GMANBACK], vs->hasFarPlane());
+  const auto planes = gman::clipPlanes(*vs);
+  for (auto plane = 0U; plane < planeCount; plane++) {
+    clipper[plane].setNormal(planes[plane]);
+  }
+  // The yon plane keeps its unscaled normal for the inside test; a crossing
+  // takes the normalized one.
+  clipper[GMANBACK].setNormal(unitPlane(planes[GMANBACK]));
+  clipper[GMANBACK].setInsideNormal(planes[GMANBACK]);
 
   const auto nVerts = face->getNumVerts();
   auto corners = std::array<GMANVertex4, GMAN_NFACE_VERTS>();

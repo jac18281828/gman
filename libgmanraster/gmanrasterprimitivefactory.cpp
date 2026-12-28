@@ -37,6 +37,8 @@
 #include "gmanattributes.h"
 #include "gmanbasis.h"
 #include "gmanbody.h"
+#include "gmanclipedge.h"
+#include "gmanclipplanes.h"
 #include "gmancolor.h"
 #include "gmanerror.h"
 #include "gmanface.h"
@@ -97,7 +99,7 @@ struct RasterProjection {
   bool perspective = true;
   gman::Real pieceLength = 1;
   gman::Real diagonal = 0;
-  std::array<GMANVector4, 6> planes{};
+  std::array<GMANVector4, GMANBOTTOM + 1> planes{};
 };
 
 // The side, in pixels, of the area one facet takes: ShadingRate, and no less
@@ -108,24 +110,6 @@ gman::Real pieceLengthFor(GMANOptions const& opt, GMANAttributes const& attr) {
   const auto rate = attr.getShadingRate();
   // A rate that is not above 0, NaN included, fails this comparison.
   return std::sqrt(rate > sampleArea ? rate : sampleArea);
-}
-
-// The planes GMANPolygonClipper tests a vertex against, built as it builds them:
-// the screen window grown by one pixel of the full Format on every side, the
-// hither plane and, where the camera has one, the yon plane. The yon normal
-// stays unscaled, so a vertex with z == w reads exactly 0.
-std::array<GMANVector4, 6> picturePlanes(GMANViewingSystem const& camera) {
-  auto const& window = camera.getScreenWindow();
-  auto left = gman::Real{-1};
-  auto top = gman::Real{-1};
-  camera.rasterToScreen(left, top);
-  const auto right = window.right + (window.left - left);
-  const auto bottom = window.bottom - (top - window.top);
-
-  const auto unit = [](GMANVector4 const& plane) { return gman::normalized(plane).value_or(plane); };
-  const auto yon = camera.hasFarPlane() ? GMANVector4(0, 0, -1, 1) : GMANVector4(0, 0, 0, 1);
-  return {unit(GMANVector4(1, 0, 0, -left)),   unit(GMANVector4(-1, 0, 0, right)), unit(GMANVector4(0, -1, 0, top)),
-          unit(GMANVector4(0, 1, 0, -bottom)), unit(GMANVector4(0, 0, 1, 1)),      yon};
 }
 
 // Resolved once per getRSPolygonMesh call: every face has the same camera and
@@ -143,7 +127,7 @@ RasterProjection rasterProjectionFor(GMANOptions const& opt, GMANAttributes cons
   const auto perspective = inputs.projectionName != "orthographic";
   const auto diagonal = std::hypot((gman::Real)inputs.xres, (gman::Real)inputs.yres);
   auto camera = gman::makeViewingSystem(inputs, GMANMatrix4());
-  const auto planes = picturePlanes(*camera);
+  const auto planes = gman::clipPlanes(*camera);
   return RasterProjection{std::move(camera), perspective, pieceLengthFor(opt, attr), diagonal, planes};
 }
 
@@ -595,7 +579,6 @@ DiceRow shownPart(std::array<DicePoint, 3> const& triangle, RasterProjection con
 // What shades the points of one face. vertices owns each vertex made.
 struct FaceShading {
   GMANNormal const& faceNormal;
-  GMANVector const& faceNormalVector;
   gman::Appearance const& appearance;
   GMANMatrix4 const& cameraToWorld;
   std::vector<gman::Owned<GMANVertex>>& vertices;
@@ -603,7 +586,7 @@ struct FaceShading {
   void shade(DicePoint& point) const {
     auto vertex = gman::make<GMANVertex>();
     vertex->setLocation(point.P);
-    vertex->setNormal(faceNormalVector);
+    vertex->setNormal(faceNormal);
     shadeVertex(*vertex, shadingNormalOf(point.normal, faceNormal), faceNormal, point.tc.u, point.tc.v, point.tc.s,
                 point.tc.t, point.own, appearance, cameraToWorld);
     point.vertex = vertex.get();
@@ -798,7 +781,7 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
   auto vertices = std::vector<gman::Owned<GMANVertex>>();
-  const auto shading = FaceShading{normal, normalVec, appearance, cameraToWorld, vertices};
+  const auto shading = FaceShading{normal, appearance, cameraToWorld, vertices};
   auto corners = std::vector<DicePoint>(vertexLocations.size());
   for (auto i = std::size_t{0}; i < corners.size(); i++) {
     const auto cornerNormal = vertexNormals.empty() ? GMANVector(0, 0, 0) : vertexNormals[i];
