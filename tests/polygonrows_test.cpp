@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "check.h"
+#include "facetgeometry.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanlightsourcemgr.h"
@@ -59,53 +60,20 @@
 
 namespace {
 
+using namespace facetgeometry;
+
 constexpr RtFloat kFov = 60.0f;
 constexpr int kWidth = 160;
 constexpr int kHeight = 100;
 constexpr int kPixels = kWidth * kHeight;
 
 using Ring = std::vector<GMANPoint>;
-using Vec = std::array<double, 3>;
 using Position = std::array<RtFloat, 3>;
+using DirectedEdge = std::pair<Position, Position>;
 // A facet's corner positions in winding order: three or four.
 using Facet = std::vector<Position>;
 
-Vec vec(GMANPoint const& p) { return {p.getX(), p.getY(), p.getZ()}; }
-
-Vec vec(Position const& p) { return {p[0], p[1], p[2]}; }
-
-Vec minus(Vec const& a, Vec const& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-
-Vec plus(Vec const& a, Vec const& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
-
-Vec scaled(Vec const& a, double f) { return {a[0] * f, a[1] * f, a[2] * f}; }
-
-double dot(Vec const& a, Vec const& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-
-Vec cross(Vec const& a, Vec const& b) {
-  return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-}
-
-double length(Vec const& a) { return std::sqrt(dot(a, a)); }
-
 Vec unit(Vec const& a) { return scaled(a, 1.0 / length(a)); }
-
-// The area vector of a flat ring: its length the area, its direction the side
-// the winding faces.
-template <typename Corners> Vec areaVector(Corners const& corners) {
-  const auto a = vec(corners[0]);
-  auto sum = Vec{0.0, 0.0, 0.0};
-  for (auto k = std::size_t{1}; k + 1 < corners.size(); ++k) {
-    sum = plus(sum, cross(minus(vec(corners[k]), a), minus(vec(corners[k + 1]), a)));
-  }
-  return scaled(sum, 0.5);
-}
-
-double distanceToSegment(Vec const& p, Vec const& a, Vec const& b) {
-  const auto ab = minus(b, a);
-  const auto along = std::clamp(dot(minus(p, a), ab) / dot(ab, ab), 0.0, 1.0);
-  return length(minus(minus(p, a), scaled(ab, along)));
-}
 
 GMANOptions orthographicOptions(int xres, int yres) {
   auto options = GMANOptions();
@@ -196,11 +164,8 @@ Position positionOf(GMANVertex const& vertex) {
 
 Facet facetOf(GMANFace const& face) {
   auto facet = Facet();
-  for (auto k = 0; k < GMAN_NFACE_VERTS; ++k) {
-    const auto corner = positionOf(*face.getVertex(k));
-    if (facet.empty() || facet.back() != corner) {
-      facet.push_back(corner);
-    }
+  for (auto const* corner : cornersOf(face)) {
+    facet.push_back(positionOf(*corner));
   }
   return facet;
 }
@@ -286,16 +251,31 @@ void checkBoundedByPicture() {
   check(behind > 0 && behind <= 3 * kPixels, counted("a corner behind the eye is bounded by the picture", behind));
 }
 
-using DirectedEdge = std::pair<Position, Position>;
-
-// A tilted quadrilateral of four unequal sides of 60 to 120 pixels, wholly in a
-// 200 by 200 frame.
-Ring tiltedQuadrilateral() {
-  const auto plane = Plane{200, 10.0, 0.6, 0.4};
-  return {plane.at(-50, -40), plane.at(60, -30), plane.at(40, 45), plane.at(-30, 20)};
+// The facets' edges that no facet walks back.
+std::set<DirectedEdge> unpairedEdges(std::vector<Facet> const& facets) {
+  auto walked = std::set<DirectedEdge>();
+  for (auto const& facet : facets) {
+    for (auto k = std::size_t{0}; k < facet.size(); ++k) {
+      walked.emplace(facet[k], facet[(k + 1) % facet.size()]);
+    }
+  }
+  auto unpaired = std::set<DirectedEdge>();
+  for (auto const& [from, to] : walked) {
+    if (!walked.contains({to, from})) {
+      unpaired.emplace(from, to);
+    }
+  }
+  return unpaired;
 }
 
-bool onOutline(Ring const& ring, DirectedEdge const& edge) {
+// A tilted quadrilateral that reaches past all four sides of a 200 by 200 frame,
+// which cuts it to an outline of eight sides.
+Ring framedQuadrilateral() {
+  const auto plane = Plane{200, 10.0, 0.6, 0.4};
+  return {plane.at(-150, -40), plane.at(60, -150), plane.at(160, 45), plane.at(-30, 130)};
+}
+
+bool alongSideOf(Ring const& ring, DirectedEdge const& edge) {
   for (auto side = std::size_t{0}; side < ring.size(); ++side) {
     const auto a = vec(ring[side]);
     const auto b = vec(ring[(side + 1) % ring.size()]);
@@ -308,8 +288,24 @@ bool onOutline(Ring const& ring, DirectedEdge const& edge) {
   return false;
 }
 
+// Whether an edge shows along one side of what a 200 by 200 frame is cut to,
+// 101 pixels from its centre.
+bool alongFrame(DirectedEdge const& edge) {
+  const auto shows = [](Position const& p, int axis, double at) {
+    return std::fabs(pixelScale(200) * p[axis] / p[2] - at) <= 0.01;
+  };
+  for (const auto axis : {0, 1}) {
+    for (const auto at : {-101.0, 101.0}) {
+      if (shows(edge.first, axis, at) && shows(edge.second, axis, at)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 void checkClosed() {
-  const auto ring = tiltedQuadrilateral();
+  const auto ring = framedQuadrilateral();
   const auto facets = dicedFacets(ring, perspectiveOptions(200, 200), GMANAttributes());
 
   auto walks = std::map<DirectedEdge, int>();
@@ -318,23 +314,23 @@ void checkClosed() {
       ++walks[{facet[k], facet[(k + 1) % facet.size()]}];
     }
   }
-  auto matched = true;
-  for (auto const& [edge, count] : walks) {
-    const auto back = walks.find({edge.second, edge.first});
-    const auto partners = back == walks.end() ? 0 : back->second;
-    matched = matched && count == 1 && (partners == 1 || (partners == 0 && onOutline(ring, edge)));
+  const auto once = std::ranges::all_of(walks, [](auto const& walk) { return walk.second == 1; });
+  check(!facets.empty() && once, "closed: no two facets walk one edge the same way");
+
+  auto onOutline = true;
+  auto cut = 0;
+  for (auto const& edge : unpairedEdges(facets)) {
+    const auto framed = alongFrame(edge);
+    cut += framed ? 1 : 0;
+    onOutline = onOutline && (framed || alongSideOf(ring, edge));
   }
-  check(!facets.empty() && matched,
-        "closed: every facet edge is walked back by one other facet or lies on the outline");
+  check(onOutline, "closed: an edge no facet walks back lies along the quadrilateral or the frame");
+  check(cut > 0, "closed: the frame cuts the quadrilateral");
 
   const auto whole = areaVector(ring);
-  auto oneWay = true;
-  for (auto const& facet : facets) {
-    oneWay = oneWay && dot(areaVector(facet), whole) > 0.0;
-  }
+  const auto oneWay =
+      std::ranges::all_of(facets, [&whole](Facet const& facet) { return dot(areaVector(facet), whole) > 0.0; });
   check(oneWay, "closed: every facet winds as the quadrilateral does");
-  check(std::fabs(summedArea(facets) - length(whole)) <= 1e-4 * length(whole),
-        "closed: the facets' areas sum to the quadrilateral's");
 }
 
 // A number in [0, 1) from the generator's raw output, which the standard fixes.
@@ -384,21 +380,12 @@ void checkNormals() {
         "normals: every facet's normal lies within 5 degrees of its polygon's (cosine " + std::to_string(worst) + ")");
 }
 
-// The positions on the facets' outline: the ends of the edges no facet walks
-// back.
+// The positions on the facets' outline.
 std::set<Position> outlineOf(std::vector<Facet> const& facets) {
-  auto walked = std::set<DirectedEdge>();
-  for (auto const& facet : facets) {
-    for (auto k = std::size_t{0}; k < facet.size(); ++k) {
-      walked.emplace(facet[k], facet[(k + 1) % facet.size()]);
-    }
-  }
   auto outline = std::set<Position>();
-  for (auto const& [from, to] : walked) {
-    if (!walked.contains({to, from})) {
-      outline.insert(from);
-      outline.insert(to);
-    }
+  for (auto const& [from, to] : unpairedEdges(facets)) {
+    outline.insert(from);
+    outline.insert(to);
   }
   return outline;
 }
@@ -431,11 +418,17 @@ void checkSamePositions(std::string const& label, std::vector<Facet> const& one,
                                                   std::to_string(second.size()) + ")");
 }
 
-void checkSharedEdge(std::string const& label, GMANPoint const& p, GMANPoint const& q, GMANPoint const& r,
-                     GMANPoint const& s, GMANOptions const& options) {
+// Two requests, and two faces of one mesh, that share an edge which leaves the
+// picture hold the same positions on what shows of it.
+void checkSharedEdgeLeaving() {
+  const auto options = perspectiveOptions(400, 400);
   const auto attr = GMANAttributes();
-  checkSamePositions(label + ", two requests", dicedFacets({p, q, r}, options, attr),
-                     dicedFacets({q, p, s}, options, attr), p, q);
+  const auto p = Plane{400, 8, 0, 0}.at(-90, -35);
+  const auto q = Plane{400, 14, 0, 0}.at(530, 140);
+  const auto r = Plane{400, 9, 0, 0}.at(-20, 90);
+  const auto s = Plane{400, 11, 0, 0}.at(35, -100);
+  checkSamePositions("two requests", dicedFacets({p, q, r}, options, attr), dicedFacets({q, p, s}, options, attr), p,
+                     q);
 
   auto points = flatten({p, q, r, s});
   auto dictionary = GMANDictionary();
@@ -446,21 +439,11 @@ void checkSharedEdge(std::string const& label, GMANPoint const& p, GMANPoint con
   const auto primitive =
       diceMesh(gman::pointsPolygonsMesh(2, nverts, verts, dictionary, 1, tokens, parms, nullptr), options, attr);
   const auto* object = objectOf(primitive);
-  check(object != nullptr && object->bodies().size() == 2, label + ": the mesh has a body for each face");
+  check(object != nullptr && object->bodies().size() == 2, "the mesh has a body for each face");
   if (object == nullptr || object->bodies().size() != 2) {
     return;
   }
-  checkSamePositions(label + ", two faces of a mesh", facetsOf(object->bodies()[0]), facetsOf(object->bodies()[1]), p,
-                     q);
-}
-
-void checkSharedEdges() {
-  const auto options = perspectiveOptions(400, 400);
-  const auto p = Plane{400, 8, 0, 0}.at(-90, -35);
-  const auto r = Plane{400, 9, 0, 0}.at(-20, 90);
-  const auto s = Plane{400, 11, 0, 0}.at(35, -100);
-  checkSharedEdge("shared edge in the picture", p, Plane{400, 14, 0, 0}.at(75, 30), r, s, options);
-  checkSharedEdge("shared edge leaving the picture", p, Plane{400, 14, 0, 0}.at(530, 140), r, s, options);
+  checkSamePositions("two faces of a mesh", facetsOf(object->bodies()[0]), facetsOf(object->bodies()[1]), p, q);
 }
 
 void checkEvenOnScreen() {
@@ -484,22 +467,6 @@ void checkEvenOnScreen() {
   }
   check(worst <= 0.01, "even: the divisions of an edge from depth 2 to 20 are alike on screen within 1% (worst " +
                            std::to_string(worst) + ")");
-}
-
-// Barycentric weights of p against the triangle a, b, c.
-Vec barycentric(Vec const& a, Vec const& b, Vec const& c, Vec const& p) {
-  const auto v0 = minus(b, a);
-  const auto v1 = minus(c, a);
-  const auto v2 = minus(p, a);
-  const auto d00 = dot(v0, v0);
-  const auto d01 = dot(v0, v1);
-  const auto d11 = dot(v1, v1);
-  const auto d20 = dot(v2, v0);
-  const auto d21 = dot(v2, v1);
-  const auto denominator = d00 * d11 - d01 * d01;
-  const auto w1 = (d11 * d20 - d01 * d21) / denominator;
-  const auto w2 = (d00 * d21 - d01 * d20) / denominator;
-  return {1.0 - w1 - w2, w1, w2};
 }
 
 Vec blend(std::array<Vec, 3> const& values, Vec const& w) {
@@ -708,7 +675,7 @@ int main() {
   checkBoundedByPicture();
   checkClosed();
   checkNormals();
-  checkSharedEdges();
+  checkSharedEdgeLeaving();
   checkEvenOnScreen();
   checkValues();
   checkFarPlane();

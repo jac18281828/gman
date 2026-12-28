@@ -57,6 +57,7 @@
 
 #include "check.h"
 #include "checkertexture.h"
+#include "facetgeometry.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanlightsourcemgr.h"
@@ -72,6 +73,8 @@
 
 namespace {
 
+using namespace facetgeometry;
+
 constexpr RtFloat kFov = 60.0f;
 constexpr int kXres = 400;
 constexpr int kYres = 400;
@@ -80,7 +83,6 @@ constexpr RtFloat kSharedEdgeShadingRate = 100.0;
 constexpr RtFloat kEdgeTolerance = 1e-4;
 constexpr RtFloat kTextureColourTolerance = 1e-6;
 
-using Vec = std::array<double, 3>;
 // A facet's distinct corners in winding order: three or four.
 using Facet = std::vector<GMANVertex const*>;
 using Counts = std::array<int, 3>;
@@ -107,22 +109,6 @@ double rasterScale() {
 GMANPoint at(double pixelX, double pixelY) {
   return GMANPoint((RtFloat)(pixelX / rasterScale()), (RtFloat)(pixelY / rasterScale()), kDepth);
 }
-
-Vec vec(GMANPoint const& p) { return {p.getX(), p.getY(), p.getZ()}; }
-
-Vec minus(Vec const& a, Vec const& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-
-Vec plus(Vec const& a, Vec const& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
-
-Vec scaled(Vec const& a, double f) { return {a[0] * f, a[1] * f, a[2] * f}; }
-
-double dot(Vec const& a, Vec const& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-
-Vec cross(Vec const& a, Vec const& b) {
-  return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-}
-
-double length(Vec const& a) { return std::sqrt(dot(a, a)); }
 
 int oracleCount(GMANPoint const& a, GMANPoint const& b, double shadingRate) {
   const auto pixels = rasterScale() * length(minus(vec(a), vec(b)));
@@ -207,22 +193,11 @@ gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<int> nverts, std::vect
       attr);
 }
 
-Facet facetOf(GMANFace const& face) {
-  auto facet = Facet();
-  for (auto k = 0; k < GMAN_NFACE_VERTS; ++k) {
-    auto const* corner = face.getVertex(k);
-    if (facet.empty() || facet.back() != corner) {
-      facet.push_back(corner);
-    }
-  }
-  return facet;
-}
-
 std::vector<Facet> facetsOf(GMANBody const& body) {
   auto facets = std::vector<Facet>();
   for (auto const& surface : body.surfaces()) {
     for (auto const& face : surface.faces()) {
-      facets.push_back(facetOf(face));
+      facets.push_back(cornersOf(face));
     }
   }
   return facets;
@@ -242,33 +217,6 @@ std::vector<GMANVertex const*> chainOf(GMANObject* object) {
     chain.push_back(&v);
   }
   return chain;
-}
-
-// The area vector of a flat facet: its length the area, its direction the side
-// the winding faces.
-Vec areaVector(Facet const& facet) {
-  const auto a = vec(facet[0]->getLocation());
-  auto sum = Vec{0.0, 0.0, 0.0};
-  for (auto k = std::size_t{1}; k + 1 < facet.size(); ++k) {
-    sum = plus(sum, cross(minus(vec(facet[k]->getLocation()), a), minus(vec(facet[k + 1]->getLocation()), a)));
-  }
-  return scaled(sum, 0.5);
-}
-
-// Barycentric weights (w0, w1, w2) of p against the triangle a, b, c.
-Vec barycentric(Vec const& a, Vec const& b, Vec const& c, Vec const& p) {
-  const auto v0 = minus(b, a);
-  const auto v1 = minus(c, a);
-  const auto v2 = minus(p, a);
-  const auto d00 = dot(v0, v0);
-  const auto d01 = dot(v0, v1);
-  const auto d11 = dot(v1, v1);
-  const auto d20 = dot(v2, v0);
-  const auto d21 = dot(v2, v1);
-  const auto denominator = d00 * d11 - d01 * d01;
-  const auto w1 = (d11 * d20 - d01 * d21) / denominator;
-  const auto w2 = (d00 * d21 - d01 * d20) / denominator;
-  return {1.0 - w1 - w2, w1, w2};
 }
 
 using VertexPair = std::pair<GMANVertex const*, GMANVertex const*>;
@@ -350,19 +298,13 @@ double along(GMANVertex const* v, GMANPoint const& a, GMANPoint const& b) {
   return dot(minus(vec(v->getLocation()), vec(a)), ab) / dot(ab, ab);
 }
 
-double distanceToSegment(GMANVertex const* v, GMANPoint const& a, GMANPoint const& b) {
-  const auto ab = minus(vec(b), vec(a));
-  const auto t = std::clamp(along(v, a, b), 0.0, 1.0);
-  return length(minus(minus(vec(v->getLocation()), vec(a)), scaled(ab, t)));
-}
-
 // The vertices lying on the segment a-b, in order along it.
 std::vector<GMANVertex const*> onSegment(std::vector<GMANVertex const*> const& vertices, GMANPoint const& a,
                                          GMANPoint const& b) {
   const auto tolerance = kEdgeTolerance * length(minus(vec(a), vec(b)));
   auto found = std::vector<GMANVertex const*>();
   for (auto const* v : vertices) {
-    if (distanceToSegment(v, a, b) <= tolerance) {
+    if (distanceToSegment(vec(v), vec(a), vec(b)) <= tolerance) {
       found.push_back(v);
     }
   }
