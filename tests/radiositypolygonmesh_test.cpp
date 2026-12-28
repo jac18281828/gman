@@ -39,6 +39,7 @@
 #include <fstream>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -723,6 +724,29 @@ void testCameraLeavesElements() {
   check(scaled == still, "groups: a camera that scales, with the size scaled too, leaves the elements alone");
 }
 
+// The hit of ray, or nothing.
+std::optional<GMANHit> hitOf(GMANRayBVH const& bvh, GMANRay const& ray) {
+  auto hit = GMANHit();
+  auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
+  if (!bvh.nearestHit(ray, hit, primitive)) {
+    return std::nullopt;
+  }
+  return hit;
+}
+
+// The weight that location's nodes whose normals have a dot product below limit with normal take
+// together.
+gman::WideReal shareBeyond(GMANRadiosityMesh const& mesh, GMANRadiosityLocation const& location,
+                           GMANVector const& normal, RtFloat limit) {
+  auto share = gman::WideReal{0};
+  for (auto k = std::size_t{0}; k < location.corners.size(); ++k) {
+    if (mesh.getNode(location.corners[k]).normal.dot(normal) < limit) {
+      share += location.weights[k];
+    }
+  }
+  return share;
+}
+
 struct OtherSides {
   std::size_t missed = 0;
   gman::WideReal share = 0;
@@ -741,22 +765,14 @@ void rayAtSides(Scene const& scene, Cube const& cube, OtherSides& worst) {
           const auto b = (static_cast<RtFloat>(j) - 7) / 7 * 0.999f;
           const auto out = cube.half[axis] * sign;
           const auto on = cube.centre + (out + cube.half[(axis + 1) % 3] * a + cube.half[(axis + 2) % 3] * b);
-          auto hit = GMANHit();
-          auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
+          const auto hit = hitOf(scene.getBvh(), GMANRay(on + out, -out));
           auto location = GMANRadiosityLocation();
-          if (!scene.getBvh().nearestHit(GMANRay(on + out, -out), hit, primitive) || !mesh.locate(hit, location)) {
+          if (!hit || !mesh.locate(*hit, location)) {
             ++worst.missed;
             continue;
           }
-          auto other = gman::WideReal{0};
-          auto sum = gman::WideReal{0};
-          for (auto k = std::size_t{0}; k < location.corners.size(); ++k) {
-            sum += location.weights[k];
-            if (mesh.getNode(location.corners[k]).normal.dot(hit.normal) < 0.9f) {
-              other += location.weights[k];
-            }
-          }
-          worst.share = std::max(worst.share, other);
+          const auto sum = std::accumulate(location.weights.begin(), location.weights.end(), gman::WideReal{0});
+          worst.share = std::max(worst.share, shareBeyond(mesh, location, hit->normal, 0.9f));
           worst.sumError = std::max(worst.sumError, std::fabs(sum - 1));
         }
       }
@@ -793,13 +809,10 @@ void testSixQuadCubeSides() {
     const auto centre =
         GMANPoint(std::fmod(k * 0.1618f, 1.0f), std::fmod(k * 0.2718f, 1.0f), 8 + std::fmod(k * 0.3141f, 1.0f));
     const auto cube = cubeAlong(centre, GMANVector(1, 0.8f, 0.8f), GMANVector(1, -0.625f, -0.625f), 0.49f);
-    const auto quads = cubeFaces(cube, [](Faces& faces, GMANPoint const& corner, GMANVector const& u,
-                                          GMANVector const& v) { addQuads(faces, corner, u, v, 1); });
-    auto copy = Faces();
-    for (auto const& face : quads) {
-      addFace(copy, face->getOuterLoop());
-    }
-    rayAtSides(sceneOf(std::move(copy), 1.0f), cube, worst);
+    auto quads = cubeFaces(cube, [](Faces& faces, GMANPoint const& corner, GMANVector const& u, GMANVector const& v) {
+      addQuads(faces, corner, u, v, 1);
+    });
+    rayAtSides(sceneOf(std::move(quads), 1.0f), cube, worst);
   }
   checkOtherSides("six quad cube", worst);
 }
@@ -827,20 +840,13 @@ void testCreaseShare() {
       const auto out = gman::normalized(normal).value_or(normal);
       for (auto k = 0; k < 40; ++k) {
         const auto on = edge + across * 0.002f + along * ((static_cast<RtFloat>(k) + 0.5f) / 40);
-        auto hit = GMANHit();
-        auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
+        const auto hit = hitOf(scene.getBvh(), GMANRay(on + out, -out));
         auto location = GMANRadiosityLocation();
-        if (!scene.getBvh().nearestHit(GMANRay(on + out, -out), hit, primitive) || !mesh.locate(hit, location)) {
+        if (!hit || !mesh.locate(*hit, location)) {
           ++missed;
           continue;
         }
-        auto other = gman::WideReal{0};
-        for (auto node = std::size_t{0}; node < location.corners.size(); ++node) {
-          if (mesh.getNode(location.corners[node]).normal.dot(hit.normal) < 0.75f) {
-            other += location.weights[node];
-          }
-        }
-        most = std::max(most, other);
+        most = std::max(most, shareBeyond(mesh, location, hit->normal, 0.75f));
       }
     }
   }
@@ -912,10 +918,8 @@ void testBallBounceIsSmooth() {
     for (auto degree = 0; degree < 360; ++degree) {
       const auto radians = static_cast<RtFloat>(degree) * std::numbers::pi_v<RtFloat> / 180;
       const auto out = u * std::cos(radians) + v * std::sin(radians);
-      auto hit = GMANHit();
-      auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
-      if (bvh.nearestHit(GMANRay(centre + out * RtFloat{1.15f}, -out), hit, primitive)) {
-        bounce.push_back(pass.irradiance(hit, -out).getRed());
+      if (const auto hit = hitOf(bvh, GMANRay(centre + out * RtFloat{1.15f}, -out))) {
+        bounce.push_back(pass.irradiance(*hit, -out).getRed());
       }
     }
     for (auto i = std::size_t{0}; i < bounce.size(); ++i) {
@@ -1144,11 +1148,9 @@ Bounce bounceOfSquare(bool allWhite, Faces faces) {
   for (auto line = std::string(); std::getline(log, line);) {
     bounce.warnings += line.find("Radiosity:") != std::string::npos ? 1 : 0;
   }
-  auto hit = GMANHit();
-  auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
   const auto ray = GMANRay(GMANPoint(0.3f, 0.5f, 5.95f), GMANVector(0, 0, 1));
-  if (bvh.nearestHit(ray, hit, primitive)) {
-    bounce.dark = pass.irradiance(hit, ray.getDirection()).getRed();
+  if (const auto hit = hitOf(bvh, ray)) {
+    bounce.dark = pass.irradiance(*hit, ray.getDirection()).getRed();
   }
   return bounce;
 }
