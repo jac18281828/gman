@@ -20,7 +20,7 @@
 
 /*
  * The polygon helpers gmanpolygon.h declares: gman::boundingBoxExtent,
- * gman::floatArray and gman::polygonTexCoords.
+ * gman::floatArray, gman::polygonTexCoords and gman::newellNormal.
  */
 
 #include <cstddef>
@@ -31,6 +31,8 @@
 #include "gmanparameterlist.h"
 #include "gmanpoint.h"
 #include "gmanpolygon.h"
+#include "gmanreal.h"
+#include "gmanvector.h"
 #include "ri.h"
 
 namespace {
@@ -130,6 +132,32 @@ void testSAloneLeavesTDefault() {
         "texcoords s alone: s comes from \"s\", t stays p[3i+1]");
 }
 
+// ---- check 8: a small facet far from the origin keeps its normal ----
+void testNormalOfSmallFacetFarFromTheOrigin() {
+  std::vector<GMANPoint> const facet = {GMANPoint(0.626133025f, 6.77750015f, 44.8918991f),
+                                        GMANPoint(0.640517473f, 6.76140022f, 44.8861237f),
+                                        GMANPoint(0.575026095f, 6.82969999f, 44.9076042f)};
+  auto const normal = gman::newellNormal(facet);
+
+  using WideVector = gman::Vector<gman::WideReal>;
+  auto const first = WideVector(GMANVector(facet[0]));
+  auto const second = WideVector(GMANVector(facet[1]));
+  auto const third = WideVector(GMANVector(facet[2]));
+  auto const expected = gman::normalized((second - first).cross(third - first)).value();
+  auto const unit = WideVector(gman::normalized(normal).value());
+  check(gman::magnitude(unit - expected) <= 1.0e-5,
+        "newell normal: 45 units out, the unit normal is within 1e-5 of the wide cross product's");
+
+  std::vector<GMANPoint> moved;
+  for (auto const& corner : facet) {
+    moved.emplace_back(corner.getX() - facet[0].getX(), corner.getY() - facet[0].getY(),
+                       corner.getZ() - facet[0].getZ());
+  }
+  auto const movedNormal = gman::newellNormal(moved);
+  check(gman::magnitude(normal - movedNormal) == 0.0f,
+        "newell normal: the facet moved to the origin has the same normal");
+}
+
 } // namespace
 
 int main() {
@@ -140,6 +168,7 @@ int main() {
   testStOverridesBoth();
   testSAndTOverrideAfterSt();
   testSAloneLeavesTDefault();
+  testNormalOfSmallFacetFarFromTheOrigin();
 
-  return checkSummary("the polygon helpers: boundingBoxExtent, floatArray and polygonTexCoords");
+  return checkSummary("the polygon helpers: boundingBoxExtent, floatArray, polygonTexCoords and newellNormal");
 }

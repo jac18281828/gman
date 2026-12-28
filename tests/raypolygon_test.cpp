@@ -30,9 +30,13 @@
 #include <cmath>
 
 #include "check.h"
+#include "gmanpoint.h"
 #include "gmanpolygon.h"
 #include "gmanray.h"
+#include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
+#include "gmanshading.h"
+#include "gmanvector.h"
 
 namespace {
 
@@ -339,6 +343,53 @@ void testEdgeIsExactFarFromTheOrigin() {
   check(!square.intersect(beyondRay, beyondHit), "far square: a ray 1e-4 past the edge misses");
 }
 
+// ---- check: two facets that share an edge, far from the camera, shadow no
+// point a camera ray hits beside it ----
+void testNoFalseShadowBesideASharedEdge() {
+  const auto edgeStart = GMANPoint(0.575026095f, 6.82969999f, 44.9076042f);
+  const auto edgeEnd = GMANPoint(0.626133025f, 6.77750015f, 44.8918991f);
+  const auto firstApex = GMANPoint(0.623532891f, 6.85510015f, 44.9599419f);
+  const auto secondApex = GMANPoint(0.640517473f, 6.76140022f, 44.8861237f);
+  const auto first = GMANRayPolygon({firstApex, edgeEnd, edgeStart}, GMANParameterList());
+  const auto second = GMANRayPolygon({edgeEnd, secondApex, edgeStart}, GMANParameterList());
+
+  const auto edge = GMANVector(edgeStart, edgeEnd);
+  const auto across = gman::normalized(GMANVector(-edge.getY(), edge.getX(), 0.0f)).value();
+  const auto towardLight = gman::normalized(GMANVector(-0.6f, 1.1f, -2.0f)).value();
+
+  constexpr int kRays = 200;
+  constexpr RtFloat kOffsets[] = {-7.5e-6f, -2.5e-6f, 2.5e-6f, 7.5e-6f};
+
+  auto missed = 0;
+  auto shadowed = 0;
+  for (auto i = 0; i < kRays; i++) {
+    const auto along = 0.02f + 0.96f * static_cast<RtFloat>(i) / kRays;
+    const auto target = GMANVector(edgeStart) + edge * along + across * kOffsets[i % 4];
+    const auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.0), target);
+
+    auto firstHit = GMANHit();
+    auto secondHit = GMANHit();
+    const auto onFirst = first.intersect(ray, firstHit);
+    const auto onSecond = second.intersect(ray, secondHit);
+    if (!onFirst && !onSecond) {
+      missed++;
+      continue;
+    }
+    const auto secondNearer = onSecond && (!onFirst || secondHit.t < firstHit.t);
+    const auto point = gman::hitSurfacePoint(ray, secondNearer ? secondHit : firstHit);
+
+    const auto start = gman::shadowStart(point, towardLight);
+    const auto origin = gman::offsetOrigin(start.origin, point.Ng, towardLight, point.surfaceMagnitude);
+    const auto shadowRay = GMANRay(origin, towardLight);
+    auto blocker = GMANHit();
+    if (first.intersect(shadowRay, blocker) || second.intersect(shadowRay, blocker)) {
+      shadowed++;
+    }
+  }
+  check(missed == 0, "shared edge: every camera ray beside the edge hits a facet");
+  check(shadowed == 0, "shared edge: neither facet shadows a point hit beside the edge");
+}
+
 } // namespace
 
 int main() {
@@ -356,6 +407,7 @@ int main() {
   testDegenerateFanTriangleSkipped();
   testLoopConstructorHole();
   testEdgeIsExactFarFromTheOrigin();
+  testNoFalseShadowBesideASharedEdge();
 
   return checkSummary("GMANRayPolygon::intersect hits, misses and clips correctly");
 }
