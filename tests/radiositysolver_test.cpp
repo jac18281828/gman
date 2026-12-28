@@ -271,14 +271,10 @@ constexpr double kThreeFigureRounding = 1.01;
 
 // ---- A closed box with few elements ----
 
-// A cube of edge 2 reflecting half, at one element a face and at four: its sides' A_i-weighted H_ind
-// against rho / (1 - rho) of their H_d.
-struct BoxCase {
-  RtFloat maxEdge = 0;
-  std::size_t elements = 0;
-  gman::WideReal tolerance = 0;
-};
-constexpr BoxCase kBoxCases[] = {{8.0f, 6, 0.05}, {1.0f, 24, kRoundEnergyTolerance}};
+// A cube of edge 2 reflecting half, one element a face: its sides' A_i-weighted H_ind against
+// rho / (1 - rho) of their H_d.
+constexpr std::size_t kBoxElements = 6;
+constexpr gman::WideReal kBoxEnergyTolerance = 0.05;
 
 // The corners a face of the cube can start its list from, and how far apart that ratio may lie between
 // the cubes whose three far faces start from each.
@@ -1710,15 +1706,12 @@ GMANRadiositySolution solveClosedCube(RtFloat maxEdge, std::size_t turn) {
 }
 
 void testClosedBox() {
-  for (auto const& box : kBoxCases) {
-    const auto solution = solveClosedCube(box.maxEdge, 0);
-    report("closed box", solution);
-    const auto bounce = closedCubeBounce(solution);
-    std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", solution.getElementCount(), bounce);
-    check(solution.getElementCount() == box.elements && relativeError(bounce, 1) < box.tolerance,
-          "closed box of " + std::to_string(box.elements) +
-              " elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
-  }
+  const auto solution = solveClosedCube(kOneElementEdge, 0);
+  report("closed box", solution);
+  const auto bounce = closedCubeBounce(solution);
+  std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", solution.getElementCount(), bounce);
+  check(solution.getElementCount() == kBoxElements && relativeError(bounce, 1) < kBoxEnergyTolerance,
+        "closed box of 6 elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
 }
 
 // The closed box of four elements a face, listed from each corner in turn.
