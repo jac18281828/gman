@@ -212,13 +212,13 @@ private:
  * each with its own H_d, H_ind, glow and unshot radiosity.
  *
  * An element has samples, the points it shoots from and takes direct light at,
- * and four receiving points, a quarter in from its edges, where it takes bounce
- * light. A point of either kind is covered on one side when a walk along its
- * normal there, a fiftieth of the mesh's element size long, passes less than
- * half the light in every channel. A side's H_d is the mean over the samples
- * open there, and its H_ind, glow and gain of unshot radiosity are the mean over
- * the receiving points open there, both weighted by area; a side with none open
- * takes the mean over them all.
+ * and up to four receiving points, a quarter in from its edges, where it takes
+ * bounce light. A point of either kind is covered on one side when a walk along
+ * its normal there, a fiftieth of the mesh's element size long, passes less
+ * than half the light in every channel. A side's H_d is the mean over the
+ * samples open there, and its H_ind, glow and gain of unshot radiosity are the
+ * mean over the receiving points open there, both weighted by area; a side with
+ * none open takes the mean over them all.
  *
  * What a side receives at a sample is the ray tracer's own diffuse(+N) or
  * diffuse(-N) there, through the element primitive's own lights and the
@@ -235,16 +235,15 @@ private:
  *
  * F(point <- shooter) sums, over shooter samples, a_k |cos_r| |cos_s| T /
  * (pi r^2 + a_k) (Wallace, Elmquist & Haines 1989, the disc approximation), a_k
- * the sample's share of the shooter's true area A_i. The samples follow the
- * distance from the receiving point to the shooter's centre, in units of its
- * reach, the distance from that centre to its farthest sample: all of them under
- * 2, four of them from 2 to 4, one for each receiving point, and one of those
- * four beyond. The sum over a part of the samples is scaled by A_i over the
- * area that part stands for. A sample contributes only when its segment leaves
- * the shooter on the shooting side, and it deposits on whichever receiver side
- * the segment arrives at. A quadric element also shoots to itself; a polygon
- * element does not. Form factors are recomputed at every shot: nothing is kept
- * between shots.
+ * the sample's share of the shooter's true area A_i. The samples a receiving
+ * point takes follow its distance from the shooter's centre, in units of the
+ * shooter's reach, the distance from that centre to its farthest sample: all of
+ * them under 2, its own four from 2 to 4 and one of those beyond. The sum over a
+ * part of the samples is scaled by A_i over the area that part stands for. A
+ * sample contributes only when its segment leaves the shooter on the shooting
+ * side, and it deposits on whichever receiver side the segment arrives at. A
+ * quadric element also shoots to itself; a polygon element does not. Form
+ * factors are recomputed at every shot: nothing is kept between shots.
  *
  * T is GMANRayOccluder::transmission from the receiving point toward the
  * sample, so every surface crossed attenuates by 1 - Os per channel. The
