@@ -1432,7 +1432,7 @@ void testEmptyPartOfABox() {
 // The places of a tilted grid fall on its faces' edges.
 void testSamplesMeetTheirFaces() {
   auto faces = Faces();
-  addQuads(faces, GMANPoint(0.05f, 0.05f, 5.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.72f, 0.54f), 8);
+  addQuads(faces, GMANPoint(0.05f, 0.05f, 20.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.72f, 0.54f), 128);
   const auto scene = sceneOf(std::move(faces), 1.0f);
   auto const& mesh = scene.getMesh();
   auto missed = 0;

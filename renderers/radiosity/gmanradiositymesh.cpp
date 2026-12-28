@@ -109,9 +109,9 @@ constexpr std::size_t kInnerCorners = kLatticeSteps - 1;
 // group's normal is above this.
 constexpr gman::Real kAlongNormal{0.9};
 
-// A face's point is drawn this share of the way to the face's middle, so that one on an edge still
-// lies on that face to a ray's test.
-constexpr gman::Real kOffEdge{1e-4};
+// A face's point is drawn this share of the way to the face's middle, so that one on an edge lies on
+// that face to a ray's test as long as the shift stays above the rounding of the coordinates.
+constexpr gman::Real kOffEdge{1e-2};
 
 using Point2 = std::array<double, 2>;
 
