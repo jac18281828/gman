@@ -104,14 +104,12 @@ Real boundingBoxExtent(std::vector<GMANPoint> const& ring) {
 
 GMANVector newellNormal(std::vector<GMANPoint> const& ring) {
   auto sum = GMANVector();
-  const auto n = ring.size();
+  auto previous = GMANVector();
   // Measured from the first corner, the products hold the ring's own size, not its distance from the origin.
-  for (auto i = std::size_t{0}; i < n; i++) {
-    const auto cur = GMANVector(ring.front(), ring[i]);
-    const auto next = GMANVector(ring.front(), ring[(i + 1) % n]);
-    sum = GMANVector(sum.getX() + (cur.getY() - next.getY()) * (cur.getZ() + next.getZ()),
-                     sum.getY() + (cur.getZ() - next.getZ()) * (cur.getX() + next.getX()),
-                     sum.getZ() + (cur.getX() - next.getX()) * (cur.getY() + next.getY()));
+  for (auto const& corner : ring) {
+    const auto current = GMANVector(ring.front(), corner);
+    sum = sum + previous.cross(current);
+    previous = current;
   }
   return sum;
 }
