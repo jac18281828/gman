@@ -101,8 +101,8 @@ constexpr auto kBendFactor = gman::Real{2};
 // the picture grown on every side by the length of kPiecesToOverhang pieces.
 constexpr int kPointsPerArea = 8;
 
-// u and v hold as many binary digits each as gman::Real, 24, so a triangle
-// halved this often is filled as it stands: a deeper halving divides nothing.
+// Some triangles keep a half with a side that does not fit, however often they
+// are halved. A triangle halved this often is filled as it stands.
 constexpr int kMostHalvings = 2 * std::numeric_limits<gman::Real>::digits;
 
 // Positions of a shape nearer each other than this many epsilons of gman::Real,
@@ -1313,10 +1313,8 @@ std::optional<FaceNodes> buildFace(std::vector<std::vector<GMANPoint>> const& lo
 
 // Appends one surviving face's body and vertices onto a mesh's object, which
 // takes ownership of both, so one object owns every face's worth: one
-// primitive, many bodies. Contrast addFace: that adds a single face to a face
-// list; appendFace joins a whole face's already-built body and vertices onto
-// a mesh. A face contributes more than one vertex, unlike the object's single
-// body per face.
+// primitive, many bodies. A face contributes more than one vertex, unlike the
+// object's single body per face.
 void appendFace(GMANObject& object, FaceNodes face) {
   object.addBody(std::move(face.body));
   adoptVertices(object, face.vertices);
