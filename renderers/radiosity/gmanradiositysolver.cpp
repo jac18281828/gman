@@ -30,6 +30,7 @@
 #include <format>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -410,6 +411,21 @@ sampleQuarters(std::vector<gman::RadiositySample> const& samples) {
   return quarters;
 }
 
+gman::WideReal heightAlong(GMANVector const& normal, GMANPoint const& point) {
+  return gman::WideReal{normal.getX()} * point.getX() + gman::WideReal{normal.getY()} * point.getY() +
+         gman::WideReal{normal.getZ()} * point.getZ();
+}
+
+// The plane of a flat element's samples, which share one normal, shooting from side.
+gman::RadiosityPlane shootingPlane(std::vector<gman::RadiositySample> const& samples, GMANRadiositySide side) {
+  const auto outward = side == GMANRadiositySide::front ? samples.front().N : -samples.front().N;
+  auto height = heightAlong(outward, samples.front().P);
+  for (auto const& sample : samples) {
+    height = std::min(height, heightAlong(outward, sample.P));
+  }
+  return {outward, height};
+}
+
 // The shooters of sides, in their order, each taking what its side has yet to send.
 std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, std::vector<std::size_t> const& sides,
                                                  std::vector<gman::Real> const& areas, std::size_t samples,
@@ -424,6 +440,10 @@ std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, 
     const auto centre = mesh.getElement(element).centre;
     const auto quarters = sampleQuarters(points);
     const auto reach = farthestDistance(centre, points);
+    auto plane = std::optional<gman::RadiosityPlane>();
+    if (!shootsItself) {
+      plane = shootingPlane(points, face);
+    }
     shooters.push_back({.element = element,
                         .side = face,
                         .shootsItself = shootsItself,
@@ -432,6 +452,7 @@ std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, 
                         .centre = centre,
                         .area = areas[element],
                         .reach = reach,
+                        .plane = plane,
                         .shot = std::exchange(unshot[side], {})});
   }
   return shooters;
@@ -857,6 +878,11 @@ std::array<GMANColor, 2> pointFormFactors(GMANRayOccluder const& occluder, gman:
   return {scale * factors[0], scale * factors[1]};
 }
 
+// Whether point lies on plane or behind it, where no segment from a sample leaves the shooting side.
+bool isBehind(std::optional<gman::RadiosityPlane> const& plane, GMANPoint const& point) {
+  return plane && heightAlong(plane->outward, point) <= plane->height;
+}
+
 // F(element <- shooter) on each side, the mean of its receiving points' by their shares there.
 std::array<GMANColor, 2> elementFormFactors(GMANRayOccluder const& occluder,
                                             gman::RadiosityElementReceivers const& receivers,
@@ -864,7 +890,7 @@ std::array<GMANColor, 2> elementFormFactors(GMANRayOccluder const& occluder,
   auto factors = std::array<GMANColor, 2>{};
   for (auto q = std::size_t{0}; q < receivers.points.size(); ++q) {
     auto const& share = receivers.shares.ofPoint[q];
-    if (share[0] == 0 && share[1] == 0) {
+    if ((share[0] == 0 && share[1] == 0) || isBehind(shooter.plane, receivers.points[q].P)) {
       continue;
     }
     const auto atPoint = pointFormFactors(occluder, receivers.points[q], shooter, q);
