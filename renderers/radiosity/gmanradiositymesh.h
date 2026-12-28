@@ -220,14 +220,12 @@ public:
   // and its density the full cell's area; false, with point untouched,
   // where that point lies outside the outer loop or inside a hole.
   //
-  // A group's points lie at the inner corners of a lattice 8 steps across the box that holds its
-  // faces in the plane of its normal, and (s, t) names the nearest. A corner's point is on a face
-  // over it, moved along the group's normal onto that face's plane; faces over one another take
-  // turns, the k-th where row + column, counted from 1, lies in [4k, 4k + 4), counted round. A corner
-  // with no face over it takes the middle of the face whose mean corner is nearest. The point's
-  // normal is its face's and its density the group's area. The box of several faces is turned with
-  // the grid, so neither their order nor that of their corners turns it. A lone face's box lies along
-  // its first edge, and outside its outline the answer is false, as for a cut polygon.
+  // A group answers with a point that build() placed: on the face over (s, t) in the box that holds
+  // its faces, seen along its normal, or at the middle of the nearest face where none lies there.
+  // Faces over one another share the points. Each of s and t is rounded to the nearest eighth from
+  // 1/8 to 7/8, which covers the centres of a 4 x 4 and of a 2 x 2 subgrid and the middle. The
+  // normal is that face's and the density the group's area. A lone face answers false outside its
+  // outline, as a cut polygon does.
   bool surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const;
 
   // True when nodes a and b belong to the same primitive (for a

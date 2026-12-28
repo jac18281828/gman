@@ -681,6 +681,33 @@ GMANRadiositySurfacePoint pointOnFace(GMANRayPolygon const& face, GMANPoint cons
   return {inward + along * distance, normal, density, &face};
 }
 
+// The point of the place (s, t) of basis, from a group's faces and their outlines in basis. The
+// faces whose outlines hold the place lie over one another there, and the turn-th of them, counted
+// round, gives the point. Where none does, a lone face answers nothing, as a cut polygon's cell
+// does, and several faces give the middle of the nearest.
+std::optional<GMANRadiositySurfacePoint> placePoint(std::vector<GMANRayPolygon const*> const& faces,
+                                                    std::vector<std::vector<Point2>> const& outlines,
+                                                    PolygonBasis const& basis, Point2 const& place,
+                                                    GMANRadiosityElement const& element, std::size_t turn) {
+  const auto [s, t] = place;
+  const auto there = basis.origin + basis.e0 * static_cast<gman::Real>(s) + basis.e1 * static_cast<gman::Real>(t);
+  auto over = std::vector<GMANRadiositySurfacePoint>();
+  for (auto f = std::size_t{0}; f < faces.size(); ++f) {
+    if (insidePolygonST(outlines[f], s, t)) {
+      over.push_back(pointOnFace(*faces[f], there, element.normal, element.area));
+    }
+  }
+  if (!over.empty()) {
+    return over[turn % over.size()];
+  }
+  if (faces.size() == 1) {
+    return std::nullopt;
+  }
+  auto const* nearest = *std::ranges::min_element(
+      faces, {}, [&](GMANRayPolygon const* face) { return pointDistance(there, meanCorner(face->getOuterLoop())); });
+  return pointOnFace(*nearest, meanCorner(nearest->getOuterLoop()), nearest->getPlaneNormal(), element.area);
+}
+
 double pointDistanceDouble(GMANPoint const& a, GMANPoint const& b) {
   const auto dx = (double)b.getX() - (double)a.getX();
   const auto dy = (double)b.getY() - (double)a.getY();
@@ -955,9 +982,8 @@ void GMANRadiosityMesh::finishGroup(std::size_t group) {
 void GMANRadiosityMesh::placePoints(Group& group) const {
   auto const& element = elements[group.element];
   auto const& first = group.faces.front()->getOuterLoop();
-  const auto lone = group.faces.size() == 1;
-  const auto basis =
-      lone ? computePolygonBasis(first, element.normal) : gridBasis(element.centre, element.normal, toWorld);
+  const auto basis = group.faces.size() == 1 ? computePolygonBasis(first, element.normal)
+                                             : gridBasis(element.centre, element.normal, toWorld);
   auto outlines = std::vector<std::vector<Point2>>();
   auto vertices = std::vector<GMANPoint>();
   for (auto const* face : group.faces) {
@@ -970,28 +996,11 @@ void GMANRadiosityMesh::placePoints(Group& group) const {
   for (auto k = std::size_t{0}; k < group.points.size(); ++k) {
     const auto row = k / kInnerCorners + 1;
     const auto column = k % kInnerCorners + 1;
-    const auto s = std::lerp(box.sMin, box.sMax, column / gman::WideReal{kLatticeSteps});
-    const auto t = std::lerp(box.tMin, box.tMax, row / gman::WideReal{kLatticeSteps});
-    const auto there = basis.origin + basis.e0 * static_cast<gman::Real>(s) + basis.e1 * static_cast<gman::Real>(t);
-
-    auto over = std::vector<GMANRadiositySurfacePoint>();
-    for (auto f = std::size_t{0}; f < outlines.size(); ++f) {
-      if (insidePolygonST(outlines[f], s, t)) {
-        over.push_back(pointOnFace(*group.faces[f], there, element.normal, element.area));
-      }
-    }
-    // A lone face leaves a corner outside it without a point, as a cut polygon's cell does.
-    if (over.empty() && !lone) {
-      auto const* nearest = *std::ranges::min_element(group.faces, {}, [&](GMANRayPolygon const* face) {
-        return pointDistance(there, meanCorner(face->getOuterLoop()));
-      });
-      over.push_back(
-          pointOnFace(*nearest, meanCorner(nearest->getOuterLoop()), nearest->getPlaneNormal(), element.area));
-    }
+    const auto place = Point2{std::lerp(box.sMin, box.sMax, column / gman::WideReal{kLatticeSteps}),
+                              std::lerp(box.tMin, box.tMax, row / gman::WideReal{kLatticeSteps})};
     // Faces over one another take turns by diagonal bands, which give two of them half each.
-    if (!over.empty()) {
-      group.points[k] = over[(row + column) / (kLatticeSteps / 2) % over.size()];
-    }
+    const auto turn = (row + column) / (kLatticeSteps / 2);
+    group.points[k] = placePoint(group.faces, outlines, basis, place, element, turn);
   }
 }
 
