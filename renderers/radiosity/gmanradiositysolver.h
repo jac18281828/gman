@@ -249,21 +249,21 @@ public:
   //
   // With progress on, the solve writes progress lines at every log level: the
   // elements whose direct light it has found, once per heartbeat, and a line
-  // when it has all of them; a line before it shoots (elements, sides, shot cap); a line, once shots begin, on
-  // each new whole percent of the progress, and again whenever heartbeat has
-  // passed since the last line, so a live solve is never silent for longer; a
-  // line when it stops, converged or at the shot cap; and a line when its node
-  // averages are done. Progress is the unshot power over the amount that stops
-  // the solve, and its percent is how far the logarithm of the lowest progress
-  // so far has gone from its first value to 0, clamped to [0, 100%]. Each
-  // shooting line gives the shots fired, the seconds a shot took over the latest
-  // half of them, the unshot fraction and the time elapsed. It ends with the
-  // time and the shots left to convergence; with the time left until the shot
-  // cap, where that ends the solve first; or, where the progress has not fallen
-  // over the latest half, saying it is still estimating. Both rates are
-  // gman::latestHalfSlope's, of the logarithm of the progress and of the
-  // seconds elapsed. A solve with no direct power logs, after its direct light,
-  // one line saying so.
+  // when it has all of them; a line before it shoots (elements, sides, shot
+  // cap); a line, once shots begin, on each new whole percent of the progress,
+  // and again whenever heartbeat has passed since the last line, so a live
+  // solve is never silent for longer; a line when it stops, converged or at the
+  // shot cap; and a line when its node averages are done. Progress is the
+  // unshot power over the amount that stops the solve, and its percent is how
+  // far the logarithm of the lowest progress so far has gone from its first
+  // value to 0, clamped to [0, 100%]. Each shooting line gives the shots fired,
+  // the seconds a shot took over the latest half of them, the unshot fraction
+  // and the time elapsed. It ends with the time and the shots left to
+  // convergence; with the time left until the shot cap, where that ends the
+  // solve first; or, where the progress has not fallen over the latest half,
+  // saying it is still estimating. Both rates are gman::latestHalfSlope's, of
+  // the logarithm of the progress and of the seconds elapsed. A solve with no
+  // direct power logs, after its direct light, one line saying so.
   //
   // At LOGLVL_DEBUG, with or without progress, it logs one line per shot,
   // beginning "Radiosity: trace:": the shot's number, the shooter's side index,

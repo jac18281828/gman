@@ -281,7 +281,7 @@ constexpr double kLampRadiance = 2.0;
 constexpr double kLampWallReflectances[] = {0.5, 0.8};
 constexpr double kLampOwnReflectances[] = {0.0, 0.6};
 
-// The mean H_d, and the mean H - H_d, against their closed forms.
+// The mean H_d, and the mean H_ind, against their closed forms.
 constexpr double kLampDirectTolerance = 0.005;
 constexpr double kLampIndirectTolerance = 0.035;
 
@@ -500,7 +500,7 @@ void checkClosedSphere(GMANRadiosityMesh const& mesh, GMANRadiositySolution cons
               expectedIndirect, weightedSum / areaSum, meanError, worstElement, worstNode);
   check(worstElement < kElementIndirectTolerance, label + ": each inner side's H_ind is within 5% of rho H_d/(1-rho)");
   check(meanError < meanTolerance, label + ": the A_i-weighted mean inner H_ind is within tolerance");
-  check(outerDark, label + ": every outer side's H is 0");
+  check(outerDark, label + ": every outer side's H_d and H_ind are 0");
   check(worstNode < kElementIndirectTolerance, label + ": every inner node's H_ind is within 5%");
 }
 
@@ -772,7 +772,7 @@ void testTwoSides() {
   std::printf("two sides: lit side %d mean H_d=%.7g; reversed lit side %d mean H_d=%.7g\n", (int)forward.litSide,
               forward.litMeanDirect, (int)reversed.litSide, reversed.litMeanDirect);
   check(forward.litMeanDirect > 0, "two sides: the lit side receives direct light");
-  check(forward.unlitDark && reversed.unlitDark, "two sides: the unlit side's H is 0");
+  check(forward.unlitDark && reversed.unlitDark, "two sides: the unlit side's H_d and H_ind are 0");
   check(reversed.litSide == otherSide(forward.litSide), "two sides: reversing the winding moves the lit side index");
   check(relativeError(reversed.litMeanDirect, forward.litMeanDirect) < kWindingTolerance,
         "two sides: reversing the winding leaves the lit side's mean H_d unchanged");
@@ -1538,8 +1538,8 @@ bool directIsBlack(GMANRadiositySolution const& solution, std::size_t begin, std
 }
 
 // A sphere lamp at the centre of a sphere of radius R, whose inner sides see it under
-// f = (r / R)^2: H_d = L f and H = H_d / (1 - rho (1 - f) - rho rho_l f), rho_l the lamp's own
-// reflectance.
+// f = (r / R)^2: H_d = L f and H_d + H_ind = H_d / (1 - rho (1 - f) - rho rho_l f), rho_l the
+// lamp's own reflectance.
 void testLampInClosedSphere() {
   const auto light = areaLight(kLampRadiance);
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
@@ -1573,11 +1573,11 @@ void testLampInClosedSphere() {
       const auto expectedIndirect = expectedDirect / (1 - rho * (1 - f) - rho * rhoLamp * f) - expectedDirect;
       const auto label =
           "lamp sphere rho=" + std::to_string(rho).substr(0, 3) + " rho_l=" + std::to_string(rhoLamp).substr(0, 3);
-      std::printf("%s: H_d=%.6f expected %.6f, H-H_d=%.6f expected %.6f\n", label.c_str(), direct, expectedDirect,
+      std::printf("%s: H_d=%.6f expected %.6f, H_ind=%.6f expected %.6f\n", label.c_str(), direct, expectedDirect,
                   indirect, expectedIndirect);
       check(relativeError(direct, expectedDirect) < kLampDirectTolerance, label + ": mean H_d is L f within 0.5%");
       check(relativeError(indirect, expectedIndirect) < kLampIndirectTolerance,
-            label + ": mean H - H_d matches the closed form within 3.5%");
+            label + ": mean H_ind matches the closed form within 3.5%");
       check(directIsBlack(solution, wallEnd, count), label + ": the lamp's own H_d is 0");
     }
   }
