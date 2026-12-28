@@ -113,15 +113,25 @@ bool yieldsLight(gman::EmitterSample const& draw) {
   return draw.pdf > 0 && std::isfinite(draw.pdf) && !gman::isBlack(draw.Cl) && isFinite(draw.Cl);
 }
 
-// The light of a draw on lamp that reaches point: Cl times occluder's
-// transmission over a walk that ends short of the lamp.
-GMANColor arrivingLight(gman::Emitter const& lamp, gman::EmitterSample const& draw, gman::RadiositySample const& point,
-                        gman::Real surfaceMagnitude, GMANRayOccluder const& occluder) {
+// Adds the draw at uv on lamp to the side of point that faces it: Cl |cos| T / (pi pdf), T the
+// transmission of env's occluder over a walk that ends short of the lamp.
+void addLampDraw(gman::Emitter const& lamp, gman::RadiositySample const& point, gman::Sample2D const& uv,
+                 GMANSurfaceEnv const& env, std::array<GMANColor, 2>& sides) {
+  const auto draw = gman::sample(lamp, point.P, uv.u1, uv.u2);
+  if (!yieldsLight(draw)) {
+    return;
+  }
   const auto distance = gman::magnitude(GMANVector(point.P, draw.shadowTarget));
   const auto clearance =
       shooterClearance(distance, gman::maxAbsCoordinate(point.P), gman::maxAbsCoordinate(draw.shadowTarget));
   const auto reach = static_cast<gman::Real>(std::fmax(distance - clearance, 0.0));
-  return draw.Cl * occluder.transmission(*lamp.light, point.P, draw.wi, point.N, reach, surfaceMagnitude);
+  const auto arriving =
+      draw.Cl * env.occluder->transmission(*lamp.light, point.P, draw.wi, point.N, reach, env.surfaceMagnitude);
+
+  const auto cosine = point.N.dot(draw.wi);
+  const auto weight = std::fabs(cosine) / (std::numbers::pi_v<gman::Real> * draw.pdf);
+  auto& side = sides[cosine > 0 ? 0 : 1];
+  side = side + weight * arriving;
 }
 
 // H_d on the front and back of element: the mean over points, weighted by their areas, of the ray
@@ -151,25 +161,17 @@ std::array<GMANColor, 2> directIrradiance(GMANRadiosityMesh const& mesh, std::si
     auto const& point = points[k];
     env.P = point.P;
     env.Ng = GMANNormal(point.N.getX(), point.N.getY(), point.N.getZ());
-    auto front = env.diffuse(point.N);
-    auto back = env.diffuse(-point.N);
+    auto sides = std::array<GMANColor, 2>{env.diffuse(point.N), env.diffuse(-point.N)};
     for (auto lamp = std::size_t{0}; lamp < lamps.size(); ++lamp) {
       if (lamp == own) {
         continue;
       }
       const auto uv = gman::sample2D(kLampSeed, static_cast<int>(element), static_cast<int>(lamp), k, count, 0u);
-      const auto draw = gman::sample(lamps[lamp], point.P, uv.u1, uv.u2);
-      if (!yieldsLight(draw)) {
-        continue;
-      }
-      const auto cosine = point.N.dot(draw.wi);
-      const auto weight = std::fabs(cosine) / (std::numbers::pi_v<gman::Real> * draw.pdf);
-      auto& side = cosine > 0 ? front : back;
-      side = side + weight * arrivingLight(lamps[lamp], draw, point, env.surfaceMagnitude, occluder);
+      addLampDraw(lamps[lamp], point, uv, env, sides);
     }
     const auto share = point.weight / area;
-    direct[0] = direct[0] + share * front;
-    direct[1] = direct[1] + share * back;
+    direct[0] = direct[0] + share * sides[0];
+    direct[1] = direct[1] + share * sides[1];
   }
   return direct;
 }
@@ -398,7 +400,7 @@ public:
 
 private:
   void logShooting(std::size_t shots, gman::Real unshotFraction) const {
-    const auto elapsed = secondsSince(start);
+    const auto elapsed = std::chrono::duration<gman::Real>(secondsAfter.back());
     const auto perShot = gman::latestHalfSlope(secondsAfter);
     logWrite(
         LOGLVL_VERBOSE,
