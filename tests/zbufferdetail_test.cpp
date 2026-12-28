@@ -58,9 +58,8 @@ constexpr uint32_t kHeight = 100;
 constexpr uint32_t kStrandTexels = 512;
 constexpr int kStrandCount = 46;
 
-// One view of a floor far larger than the picture, 1.6 below the eye, turned
-// by a tilt about x and a yaw about y, whose corners' cuts to the picture are
-// sensitive to rounding.
+// One view of a polygon far larger than the picture, turned by a tilt about x
+// and a yaw about y, whose cuts to the picture are sensitive to rounding.
 struct HugeFloor {
   std::string name;
   uint32_t width;
@@ -222,7 +221,10 @@ std::vector<HugeFloor> hugeFloors() {
            "-934987.59 -1.6 1151688.98"},
           {"floor2000000b", 640, 400, -0.762, 201.518,
            "-236420.95 -1.6 -1061829.87  1763579.05 -1.6 -1061829.87  1763579.05 -1.6 938170.13  "
-           "-236420.95 -1.6 938170.13"}};
+           "-236420.95 -1.6 938170.13"},
+          {"quad4000000", 160, 100, 0.0, 0.0,
+           "5444943.5 5951076 3009364  1097148.12 1547047.5 -1582200.25  "
+           "-2866645.75 -3072906.75 -1963101.62  1481149.75 1331121.88 2628462.75"}};
 }
 
 std::string hugeFloorRib(HugeFloor const& floor) {

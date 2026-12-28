@@ -342,8 +342,8 @@ Vec turned(Vec const& p, Vec const& axis, double angle) {
   return plus(plus(scaled(p, std::cos(angle)), across), along);
 }
 
-// tiltedQuadrilateral's shape, flat, turned at random about its middle at depth
-// 10.
+// A quadrilateral of four unequal sides, turned at random about its middle at
+// depth 10.
 Ring turnedQuadrilateral(std::mt19937& rng) {
   const auto axis = unit({fraction(rng) - 0.5, fraction(rng) - 0.5, fraction(rng) - 0.5});
   const auto angle = fraction(rng) * 2.0 * std::numbers::pi;
