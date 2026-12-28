@@ -428,6 +428,32 @@ gman::RadiosityPlane shootingPlane(std::vector<gman::RadiositySample> const& sam
   return {outward, height};
 }
 
+// The shooter of side, its element of true area area, sending shot.
+gman::RadiosityShooter shooterOf(GMANRadiosityMesh const& mesh, std::size_t side, gman::Real area, std::size_t samples,
+                                 gman::RadiosityShot const& shot) {
+  const auto element = side / 2;
+  auto const face = static_cast<GMANRadiositySide>(side % 2);
+  const auto shootsItself = !isPolygon(mesh.getElementPrimitive(element));
+  auto points = gman::placeRadiositySamples(mesh, element, area, samples);
+  const auto centre = mesh.getElement(element).centre;
+  const auto quarters = sampleQuarters(points);
+  const auto reach = farthestDistance(centre, points);
+  auto plane = std::optional<gman::RadiosityPlane>();
+  if (!shootsItself) {
+    plane = shootingPlane(points, face);
+  }
+  return {.element = element,
+          .side = face,
+          .shootsItself = shootsItself,
+          .samples = std::move(points),
+          .quarters = quarters,
+          .centre = centre,
+          .area = area,
+          .reach = reach,
+          .plane = plane,
+          .shot = shot};
+}
+
 // The shooters of sides, in their order, each taking what its side has yet to send.
 std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, std::vector<std::size_t> const& sides,
                                                  std::vector<gman::Real> const& areas, std::size_t samples,
@@ -435,27 +461,7 @@ std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, 
   auto shooters = std::vector<gman::RadiosityShooter>();
   shooters.reserve(sides.size());
   for (const auto side : sides) {
-    const auto element = side / 2;
-    auto const face = static_cast<GMANRadiositySide>(side % 2);
-    const auto shootsItself = !isPolygon(mesh.getElementPrimitive(element));
-    auto points = gman::placeRadiositySamples(mesh, element, areas[element], samples);
-    const auto centre = mesh.getElement(element).centre;
-    const auto quarters = sampleQuarters(points);
-    const auto reach = farthestDistance(centre, points);
-    auto plane = std::optional<gman::RadiosityPlane>();
-    if (!shootsItself) {
-      plane = shootingPlane(points, face);
-    }
-    shooters.push_back({.element = element,
-                        .side = face,
-                        .shootsItself = shootsItself,
-                        .samples = std::move(points),
-                        .quarters = quarters,
-                        .centre = centre,
-                        .area = areas[element],
-                        .reach = reach,
-                        .plane = plane,
-                        .shot = std::exchange(unshot[side], {})});
+    shooters.push_back(shooterOf(mesh, side, areas[side / 2], samples, std::exchange(unshot[side], {})));
   }
   return shooters;
 }
