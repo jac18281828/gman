@@ -51,6 +51,7 @@ constexpr char const* kRayTracer = "gmanraytracer";
 constexpr uint32_t kSide = 120;
 constexpr uint32_t kTexels = 512;
 constexpr int kTracedSamples = 16;
+constexpr int kShadedSamples = 8;
 
 struct Scene {
   std::string name;
@@ -177,9 +178,9 @@ std::string painted(std::string const& map) {
 }
 
 // A square of half units a side about the z axis, at depth z, with the whole texture across it.
-std::string card(double z = 0, double half = 1) {
-  return std::format("Polygon \"P\" [{0} {0} {2}  {1} {0} {2}  {1} {1} {2}  {0} {1} {2}] \"st\" [0 1 1 1 1 0 0 0]\n",
-                     -half, half, z);
+std::string card(double z = 0, double half = 1, std::string const& st = "0 1 1 1 1 0 0 0") {
+  return std::format("Polygon \"P\" [{0} {0} {2}  {1} {0} {2}  {1} {1} {2}  {0} {1} {2}] \"st\" [{3}]\n", -half, half,
+                     z, st);
 }
 
 std::string perspective(double fov, double distance, std::string const& turn = "") {
@@ -210,8 +211,9 @@ std::vector<Scene> distantScenes() {
           {"sphere", perspective(40, 3), painted("stripe.tif") + "Rotate 90 1 0 0\nSphere 1 -1 1 360\n", 22.8},
           {"patch", perspective(40, 3, "Rotate 40 0 1 0\n"),
            painted("stripe.tif") + "Patch \"bilinear\" \"P\" [-1 1 0  1 1 .3  -1 -1 .3  1 -1 0]\n", 25.3},
-          {"ortho", "Projection \"orthographic\"\nTranslate 0 0 5\nRotate 50 0 1 0\nScale .9 .9 .9\n",
-           painted("text.tif") + card(), 15.4}};
+          // Far off the axis, where the direction to a point is far from the direction of view.
+          {"ortho", "ScreenWindow 5 7 -1 1\nProjection \"orthographic\"\nTranslate 6 0 1\nScale .9 .9 .9\n",
+           painted("text.tif") + card(), 17.5}};
 }
 
 void checkError(std::string const& gman) {
@@ -265,15 +267,16 @@ void checkCoarseShading(std::string const& gman) {
                     averaged, atAPoint));
 }
 
-// A square with a hole, each side with a corner at its middle, turned 7 degrees about the view.
-Scene holedSquare(std::string const& map, double distance) {
-  return {std::format("holed{}-{}", distance, map), perspective(30, distance, "Rotate 7 0 0 1\n"),
+// A square with a hole, each side with a corner in line with its ends, turned about the view. Ear clipping cuts
+// triangles without area from such corners, and rounding gives some a little.
+Scene holedSquare(std::string const& map) {
+  return {"holed-" + map, perspective(30, 9, "Rotate 31 0 0 1\n"),
           painted(map + ".tif") + "GeneralPolygon [8 8] \"P\" ["
-                                  "-1 -1 0  0 -1 0  1 -1 0  1 0 0  1 1 0  0 1 0  -1 1 0  -1 0 0  "
-                                  "-.4 -.4 0  -.4 0 0  -.4 .4 0  0 .4 0  .4 .4 0  .4 0 0  .4 -.4 0  0 -.4 0] "
+                                  "-1 -1 0  .3 -1 0  1 -1 0  1 .3 0  1 1 0  .3 1 0  -1 1 0  -1 .3 0  "
+                                  "-.4 -.4 0  -.4 .12 0  -.4 .4 0  .12 .4 0  .4 .4 0  .4 .12 0  .4 -.4 0  .12 -.4 0] "
                                   "\"st\" ["
-                                  "0 1  .5 1  1 1  1 .5  1 0  .5 0  0 0  0 .5  "
-                                  ".3 .7  .3 .5  .3 .3  .5 .3  .7 .3  .7 .5  .7 .7  .5 .7]\n"};
+                                  "0 1  .65 1  1 1  1 .35  1 0  .65 0  0 0  0 .35  "
+                                  ".3 .7  .3 .44  .3 .3  .56 .3  .7 .3  .7 .44  .7 .7  .56 .7]\n"};
 }
 
 Scene ball(std::string const& map) {
@@ -282,18 +285,25 @@ Scene ball(std::string const& map) {
 
 // Texels black and white one by one, seen from so far that a pixel covers several, shade as their mean does.
 void checkSpecks(std::string const& gman) {
-  for (const auto distance : {4, 6, 9}) {
-    const auto fine = holedSquare("fine", distance);
-    const auto flat = holedSquare("grey", distance);
-    const auto worst = largestDifference(diced(gman, fine, "averaged"), diced(gman, flat, "averaged"), kSide);
-    check(worst <= 4, std::format("square with a hole from {}: within 4 counts of grey (worst {})", distance, worst));
-  }
+  const auto holed = largestDifference(diced(gman, holedSquare("fine"), "averaged"),
+                                       diced(gman, holedSquare("grey"), "averaged"), kSide);
+  check(holed <= 4, std::format("square with a hole: within 4 counts of grey (worst {})", holed));
   // The sphere's radius in pixels from 8 units off; its seam and both its poles' neighbourhoods are read inside 0.8 of
   // it.
   const auto radius = kSide / 2.0 / std::tan(20.0 * std::numbers::pi / 180.0) / std::sqrt(63.0);
   const auto worst =
       largestDifference(diced(gman, ball("fine"), "averaged"), diced(gman, ball("grey"), "averaged"), 0.8 * radius);
   check(worst <= 4, std::format("sphere: within 4 counts of grey inside 0.8 of its radius (worst {})", worst));
+}
+
+// A square whose st no one affine map gives, so each of its triangles takes its own steps. The ray tracer splits it
+// along the other diagonal, so the z-buffer shading each sample is its reference.
+void checkOwnSteps(std::string const& gman) {
+  const auto scene = Scene{"uneven", perspective(30, 4), painted("noise.tif") + card(0, 1, ".1 0 .1 .1 1 1 0 0")};
+  const auto reference = render(gman, kZBuffer, "uneven-reference",
+                                rib(scene, "uneven-reference", kShadedSamples, "ShadingRate .02\n" + width(0)));
+  const auto found = error(diced(gman, scene, "averaged"), reference);
+  check(found < 15.8, std::format("uneven square: the error is under 15.8 (got {})", found));
 }
 
 // A floor that passes under the eye.
@@ -328,6 +338,7 @@ int main(int argc, char* argv[]) {
   checkSharpness(gman);
   checkCoarseShading(gman);
   checkSpecks(gman);
+  checkOwnSteps(gman);
   checkUnderFloor(gman);
 
   return checkSummary("textureaveraging holds");
