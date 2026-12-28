@@ -666,6 +666,9 @@ struct FaceShading {
     return blendedPoint(lo, hi, along);
   }
 
+  // A polygon has no budget.
+  static bool isSpent(RasterProjection const& /*dicing*/) { return false; }
+
   void shade(DicePoint& point) const {
     auto vertex = gman::make<GMANVertex>();
     vertex->setLocation(point.P);
@@ -677,14 +680,15 @@ struct FaceShading {
   }
 };
 
-// a, the shaded points that divide the way to b into its pieces, and b.
+// a, the shaded points that divide the way to b into its pieces, and b. A row
+// takes no point once its shading is spent, since its shape is then dropped.
 template <typename Shading>
 DiceRow dicedRow(DicePoint const& a, DicePoint const& b, RasterProjection const& dicing, Shading const& shading) {
   const auto count = pieceCount(a.P, b.P, dicing);
   auto row = DiceRow();
   row.reserve(static_cast<std::size_t>(count) + 1);
   row.push_back(a);
-  for (auto k = 1; k < count; k++) {
+  for (auto k = 1; k < count && !shading.isSpent(dicing); k++) {
     auto point = dividingPoint(a, b, k, count, dicing, shading);
     shading.shade(point);
     row.push_back(std::move(point));
@@ -1357,6 +1361,10 @@ struct ParametricShading {
     const auto normal = GMANNormal(point.normal.getX(), point.normal.getY(), point.normal.getZ());
     FaceShading{normal, appearance, cameraToWorld, vertices}.shade(point);
   }
+
+  bool isSpent(RasterProjection const& dicing) const {
+    return static_cast<gman::Real>(vertices.size()) > dicing.pointBudget;
+  }
 };
 
 // The shaded points of the grid every shape starts from.
@@ -1396,37 +1404,6 @@ gman::Real roundingLengthOf(DiceRow const& grid, GMANPoint const& origin) {
     farthest = std::max(farthest, gman::magnitude(GMANVector(eye, point.P)));
   }
   return kRoundingEpsilons * std::numeric_limits<gman::Real>::epsilon() * farthest;
-}
-
-// Whether more further points overrun the budget.
-bool overrunsBudget(std::size_t more, ParametricShading const& shading, RasterProjection const& dicing) {
-  return static_cast<gman::Real>(shading.vertices.size() + more) > dicing.pointBudget;
-}
-
-bool hasSpentBudget(ParametricShading const& shading, RasterProjection const& dicing) {
-  return overrunsBudget(0, shading, dicing);
-}
-
-template <std::size_t N>
-std::array<std::size_t, N> sidePieces(std::array<DicePoint, N> const& corners, RasterProjection const& dicing) {
-  auto pieces = std::array<std::size_t, N>{};
-  for (auto i = std::size_t{0}; i < N; i++) {
-    pieces[i] = static_cast<std::size_t>(pieceCount(corners[i].P, corners[(i + 1) % N].P, dicing));
-  }
-  return pieces;
-}
-
-// About the points that filling a cell shades: its pieces along by its pieces
-// across.
-std::size_t pointsToFill(DiceCell const& cell, RasterProjection const& dicing) {
-  const auto pieces = sidePieces(cell, dicing);
-  return std::max(pieces[0], pieces[2]) * std::max(pieces[1], pieces[3]);
-}
-
-// The rows of a triangle run along its side of fewest pieces.
-std::size_t pointsToFill(DiceTriangle const& triangle, RasterProjection const& dicing) {
-  const auto [fewest, most] = std::ranges::minmax(sidePieces(triangle, dicing));
-  return fewest * most;
 }
 
 // The point that holds the bend of the surface from a to b, as the control point
@@ -1487,8 +1464,10 @@ void addCellQuad(DiceCell const& cell, FacetSink const& sink) {
 // sides of more pieces.
 template <typename MakeRow>
 void addCellRows(DiceCell cell, RasterProjection const& dicing, MakeRow const& makeRow, FacetSink const& sink) {
-  const auto pieces = sidePieces(cell, dicing);
-  if (std::max(pieces[0], pieces[2]) > std::max(pieces[1], pieces[3])) {
+  const auto pieces = [&](std::size_t side) {
+    return pieceCount(cell[side].P, cell[(side + 1) % cell.size()].P, dicing);
+  };
+  if (std::max(pieces(0), pieces(2)) > std::max(pieces(1), pieces(3))) {
     std::ranges::rotate(cell, cell.begin() + 1);
   }
   auto const& [farLeft, farRight, nearRight, nearLeft] = cell;
@@ -1522,13 +1501,12 @@ struct PendingTriangle {
   int halvings = 0;
 };
 
-// Halves a triangle until the edges of each part fit, and fills the parts. False
-// where filling a part would overrun the budget.
-bool diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing, ParametricShading const& shading,
+// Halves a triangle until the edges of each part fit, and fills the parts.
+void diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing, ParametricShading const& shading,
                    FacetSink const& sink) {
   const auto makeRow = [&](DicePoint const& a, DicePoint const& b) { return dicedRow(a, b, dicing, shading); };
   auto pending = std::vector<PendingTriangle>{{triangle}};
-  while (!pending.empty() && !hasSpentBudget(shading, dicing)) {
+  while (!pending.empty() && !shading.isSpent(dicing)) {
     const auto [part, halvings] = std::move(pending.back());
     pending.pop_back();
     if (isOutOfSight(part, dicing, shading)) {
@@ -1536,9 +1514,6 @@ bool diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing,
     }
     const auto side = halvings < kMostHalvings ? sideToHalve(part, dicing, shading) : std::nullopt;
     if (!side) {
-      if (overrunsBudget(pointsToFill(part, dicing), shading, dicing)) {
-        return false;
-      }
       auto const& [a, b, c] = part;
       addTriangleFacets<DicePoint>({makeRow(a, b), makeRow(b, c), makeRow(c, a)}, dicing, makeRow, sink);
       continue;
@@ -1551,42 +1526,27 @@ bool diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing,
     pending.push_back({{a, middle, c}, halvings + 1});
     pending.push_back({{middle, b, c}, halvings + 1});
   }
-  return true;
 }
 
 // Dices what the picture shows of one cell. A cell of one piece an edge is its
-// own facet. False where the budget does not hold the cell.
-bool diceCell(DiceCell const& cell, RasterProjection const& dicing, ParametricShading const& shading,
+// own facet.
+void diceCell(DiceCell const& cell, RasterProjection const& dicing, ParametricShading const& shading,
               FacetSink const& sink) {
   const auto takesOnePiece = [&](DicePoint const& a, DicePoint const& b) { return pieceCount(a.P, b.P, dicing) == 1; };
   if (everySide(cell, takesOnePiece)) {
     addCellQuad(cell, sink);
-    return true;
+    return;
   }
   if (isOutOfSight(cell, dicing, shading)) {
-    return true;
+    return;
   }
   if (everySide(cell, [&](DicePoint const& a, DicePoint const& b) { return fits(a, b, dicing, shading); })) {
     const auto makeRow = [&](DicePoint const& a, DicePoint const& b) { return dicedRow(a, b, dicing, shading); };
-    if (overrunsBudget(pointsToFill(cell, dicing), shading, dicing)) {
-      return false;
-    }
     addCellRows(cell, dicing, makeRow, sink);
-    return true;
+    return;
   }
-  return diceByHalving({cell[0], cell[1], cell[2]}, dicing, shading, sink) &&
-         diceByHalving({cell[0], cell[2], cell[3]}, dicing, shading, sink);
-}
-
-// Dices the cells in turn. False once the shape has spent its budget.
-bool diceCells(std::vector<DiceCell> const& cells, RasterProjection const& dicing, ParametricShading const& shading,
-               FacetSink const& sink) {
-  for (auto const& cell : cells) {
-    if (!diceCell(cell, dicing, shading, sink) || hasSpentBudget(shading, dicing)) {
-      return false;
-    }
-  }
-  return true;
+  diceByHalving({cell[0], cell[1], cell[2]}, dicing, shading, sink);
+  diceByHalving({cell[0], cell[2], cell[3]}, dicing, shading, sink);
 }
 
 // Dices each cell of the grid. A shape that spends its budget drops what it has
@@ -1594,7 +1554,13 @@ bool diceCells(std::vector<DiceCell> const& cells, RasterProjection const& dicin
 void diceGrid(DiceRow const& grid, RasterProjection const& dicing, ParametricShading const& shading,
               FacetSink const& sink) {
   const auto cells = cellsOf(grid);
-  if (diceCells(cells, dicing, shading, sink)) {
+  for (auto const& cell : cells) {
+    if (shading.isSpent(dicing)) {
+      break;
+    }
+    diceCell(cell, dicing, shading, sink);
+  }
+  if (!shading.isSpent(dicing)) {
     return;
   }
   sink.facets.clear();
