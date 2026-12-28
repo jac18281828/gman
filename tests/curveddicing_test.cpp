@@ -479,6 +479,64 @@ void checkBulgingRim() {
   check(inside > 0, "rim: a rim that bulges into the picture gets facets there (" + std::to_string(inside) + ")");
 }
 
+// A bicubic patch whose x is a parabola in u. The cells between u = 1/2 and 9/16
+// have their ends in the picture, at x = 0.9 and 20 pixels apart, and their
+// middles beyond it, at x = 1.5.
+Shape hairpin() {
+  constexpr auto steepness = 614.4f;
+  constexpr auto middle = 17.0f / 32.0f;
+  const auto constant = 1.5f - steepness * middle * middle;
+  const auto linear = 2.0f * steepness * middle;
+  const auto across = std::array<RtFloat, 4>{constant, constant + linear / 3, constant + (2 * linear - steepness) / 3,
+                                             constant + linear - steepness};
+  auto points = std::vector<RtFloat>();
+  for (auto j = 0; j < 4; j++) {
+    for (auto i = 0; i < 4; i++) {
+      const auto u = static_cast<RtFloat>(i) / 3;
+      const auto v = static_cast<RtFloat>(j) / 3;
+      points.push_back(across[static_cast<std::size_t>(i)]);
+      points.push_back(3.2f * (u - middle) + 0.1f * (v - 0.5f));
+      points.push_back(0.0f);
+    }
+  }
+  return std::make_unique<GMANPatch>(RI_BICUBIC, points.data(), GMANAttributes().getUVBasis(), GMANParameterList());
+}
+
+// For each point at x = 0.9, the shortest side, in pixels, from it to a point
+// further out, under an orthographic camera of a square frame.
+std::map<Position, double> finestSidesIntoTheBulge(std::vector<Facet> const& facets) {
+  const auto atAnEnd = [](Position const& p) { return std::fabs(p[0] - 0.9f) < 1e-3f && std::fabs(p[1]) < 1.0f; };
+  auto finest = std::map<Position, double>();
+  for (auto const& facet : facets) {
+    for (auto k = std::size_t{0}; k < facet.corners.size(); k++) {
+      auto a = facet.corners[k];
+      auto b = facet.corners[(k + 1) % facet.corners.size()];
+      if (atAnEnd(b)) {
+        std::swap(a, b);
+      }
+      if (atAnEnd(a) && b[0] > 0.901f) {
+        const auto side = length(minus(vec(a), vec(b))) * kFrame / 2;
+        const auto [at, added] = finest.try_emplace(a, side);
+        at->second = std::min(at->second, side);
+      }
+    }
+  }
+  return finest;
+}
+
+// An edge whose ends show and whose bend does not is halved toward its ends, not
+// divided by the pieces of the straight line between them.
+void checkBulgeOut() {
+  constexpr auto ends = std::size_t{2} * (gman::kParametricDiceCount + 1);
+  const auto shape = hairpin();
+  const auto object = dice(*shape, moved(0, 0, kDistance), orthographicOptions(kFrame, kFrame));
+  const auto finest = finestSidesIntoTheBulge(facetsOf(*object));
+  const auto coarse = std::ranges::count_if(finest, [](auto const& end) { return end.second > 4; });
+  check(finest.size() >= ends && coarse == 0,
+        "bend: each end of an edge that leaves the picture has a side of at most 4 pixels toward it (" +
+            std::to_string(coarse) + " of " + std::to_string(finest.size()) + " have none)");
+}
+
 // ---- the eye in, on and just off a shape ----
 
 struct EyeCase {
@@ -682,6 +740,7 @@ int main() {
   checkSmallShapeStays();
   checkBounded();
   checkBulgingRim();
+  checkBulgeOut();
   checkEyeCases();
   checkVerySmallPictures();
   checkDials();
