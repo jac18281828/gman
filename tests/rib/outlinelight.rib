@@ -1,0 +1,18 @@
+## One facet whose edge normals stand at 40 and 120 degrees under a distant light from +x
+## (tests/outlinelight_test.cpp). Not third-party.
+Display "outlinelight.tif" "file" "rgba"
+Format 48 16 1
+Projection "orthographic"
+ScreenWindow 0.6 0.9 -0.05 0.05
+Clipping 0.5 50
+PixelSamples 1 1
+PixelFilter "box" 1 1
+Translate 0 0 5
+WorldBegin
+LightSource "distantlight" 1 "intensity" [1] "from" [1 0 0] "to" [0 0 0]
+Color [0.8 0.8 0.8]
+Surface "matte" "Ka" [0] "Kd" [1]
+PointsPolygons [4] [0 1 3 2]
+	"P" [0.642788 -1.000000 -0.766044  0.642788 1.000000 -0.766044  0.866025 -1.000000 0.500000  0.866025 1.000000 0.500000]
+	"N" [0.642788 0.000000 -0.766044  0.642788 0.000000 -0.766044  0.866025 0.000000 0.500000  0.866025 0.000000 0.500000]
+WorldEnd

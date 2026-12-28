@@ -73,11 +73,12 @@ public:
  * surface normal and parameters, the camera-space partial derivatives of
  * the hit point along them (dPdu, dPdv: exact for the u and v the hit
  * reports, unnormalized, zero where u is undefined or the parameterization
- * is singular), the unit camera-space normal a shader sees as N
- * (shadingNormal, empty when it equals normal), the camera-space point on
- * the smooth surface the hit's vertex normals imply that a shadow ray into
- * shadingNormal's hemisphere leaves from where the light lies at or near the
- * facet's plane, as gman::smoothShadowOrigin places it (shadowOrigin; any
+ * is singular), the unit camera-space interpolated normal, which
+ * gman::hitSurfacePoint turns to give a shader its N (shadingNormal, empty
+ * when it equals normal), the camera-space point on the smooth surface the
+ * hit's vertex normals imply that a shadow ray into N's hemisphere leaves
+ * from where the light lies at or near the facet's plane, as
+ * gman::smoothShadowOrigin places it (shadowOrigin; any
  * other shadow ray, and every one when it is empty, leaves from point), the
  * primitive's own "Cs" and "Os" at the hit (empty where the primitive
  * carries none, so the attribute's colour and opacity apply) and the
