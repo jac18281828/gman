@@ -2,10 +2,14 @@
 name: ci
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
 permissions:
   contents: read
+# A push cancels the run in progress, so only the newest tip is tested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 # Caps build and test parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4

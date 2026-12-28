@@ -5,8 +5,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches: ["**"]
 permissions:
   contents: read
 jobs:
@@ -24,21 +22,11 @@ jobs:
         run: npm install -g @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4
       # On a pull request, validate the commits between the base and head SHAs
       # the event reports: checkout builds a synthetic merge commit, so counting
-      # back from HEAD would walk the base branch instead. A push to main is a
-      # fast-forward, so the range the push reported is exactly the landed
-      # commits; fall back to the tip commit when `before` is unavailable
-      # (all zeros). A push to any other branch cannot trust `before`: a
-      # force-push, which every rebase is, leaves it outside the new tip's
-      # history and shrinks the range to the tip alone. Validate every
-      # commit since the merge-base with main instead, and fall back to the
-      # tip commit when there is none (an unrelated history). A tip equal to
-      # the merge-base adds no commits and passes.
-      # The step reads the branch name from the environment: it is
-      # attacker-chosen text, unsafe to interpolate into the script.
+      # back from HEAD would walk the base branch instead. On a run started by
+      # hand, validate every commit since the merge-base with main. A tip equal
+      # to the merge-base adds no commits and passes.
       - name: Validate commit messages
         env:
-          REF_NAME: ${{ github.ref_name }}
-          BEFORE: ${{ github.event.before }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -46,14 +34,8 @@ jobs:
           if [ -n "$HEAD_SHA" ]; then
             from="$BASE_SHA"
             to="$HEAD_SHA"
-          elif [ "$REF_NAME" = "main" ]; then
-            if git rev-parse --verify --quiet "${BEFORE}^{commit}" > /dev/null; then
-              from="$BEFORE"
-            else
-              from="HEAD~1"
-            fi
           else
-            from="$(git merge-base origin/main HEAD)" || from="HEAD~1"
+            from="$(git merge-base origin/main HEAD)"
           fi
           if [ "$(git rev-parse "$from")" = "$(git rev-parse "$to")" ]; then
             echo "No commits to lint: $to is already in origin/main."

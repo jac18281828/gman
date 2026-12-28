@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 name: release
-# Every branch push builds the tests-off release and guards its exports.
-# A tag push instead creates a release and attaches the platform
+# A pull request and a push to main build the tests-off release and guard its
+# exports. A tag push instead creates a release and attaches the platform
 # tarballs and the Windows zip. Tags are bare versions -- 0.6.0, no v
 # prefix -- and land on main's release commit, per the checksmix workflow.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["*"]
+  pull_request:
 permissions:
   contents: write
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Caps build parallelism: a bare `--parallel` runs an unbounded `make -j`.
 env:
   BUILD_JOBS: 4
@@ -23,7 +24,7 @@ jobs:
   # the tag path's package build.
   export-guard:
     name: tests-off build, undefined symbols as link errors
-    if: github.ref_type == 'branch'
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: read
