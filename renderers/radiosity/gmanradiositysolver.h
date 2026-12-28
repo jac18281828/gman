@@ -89,8 +89,8 @@ struct RadiosityShot {
   GMANColor radiosity() const { return bounce + glow; }
 };
 
-// The plane of a flat shooter's samples: its unit normal toward the shooting side
-// and the least height of a sample along that normal.
+// The plane of a polygon shooter's samples: its unit normal toward the shooting
+// side and the least height of a sample along that normal.
 struct RadiosityPlane {
   GMANVector outward;
   WideReal height = 0;
@@ -99,7 +99,7 @@ struct RadiosityPlane {
 // One side of a round: its element, the face it shoots from, that face's samples,
 // a quarter of them for each receiving point, the element's centre and area, the
 // distance from that centre to the farthest sample, the samples' plane where the
-// element is flat and the side's shot.
+// element is a polygon and the side's shot.
 struct RadiosityShooter {
   std::size_t element = 0;
   GMANRadiositySide side = GMANRadiositySide::front;

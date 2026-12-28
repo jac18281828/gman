@@ -418,7 +418,7 @@ gman::WideReal heightAlong(GMANVector const& normal, GMANPoint const& point) {
          gman::WideReal{normal.getZ()} * point.getZ();
 }
 
-// The plane of a flat element's samples, which share one normal, shooting from side.
+// The plane of a polygon element's samples, which share one normal, shooting from side.
 gman::RadiosityPlane shootingPlane(std::vector<gman::RadiositySample> const& samples, GMANRadiositySide side) {
   const auto outward = side == GMANRadiositySide::front ? samples.front().N : -samples.front().N;
   auto height = heightAlong(outward, samples.front().P);
