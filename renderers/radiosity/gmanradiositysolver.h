@@ -92,8 +92,8 @@ std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, R
                                               std::vector<RadiositySample> const& shooter,
                                               GMANRadiositySide shootingSide);
 
-// The mean change a shot of after[k], a value read after k shots, over the
-// latest half of them: k from n / 2 to n. after holds at least two values.
+// The mean change from one value of after to the next over the latest half, from
+// after[n / 2] to after[n], its last. after holds at least two values.
 Real latestHalfSlope(std::span<Real const> after);
 
 } // namespace gman
@@ -193,10 +193,14 @@ private:
  * max|P|), the relative term keeping a flat shooter's plane out of it and
  * the floor matching the occluder's own self-shadow offset ceiling.
  *
- * Each shot takes the side of largest unshot power, max-channel(unshot) *
- * A_i, ties to the lowest element and then front. What a side has yet to send
- * is two colours, its bounce and its glow, whose sum U is the radiosity the
- * shot sends. The shot zeroes both, adds bounce * F to every receiver side's
+ * Shots go in rounds. A round takes up to kShotsPerRound sides of largest unshot
+ * power, max-channel(unshot) * A_i, strongest first, ties to the lowest element
+ * and then front. A side without unshot power takes no place, and a round holds
+ * no more shots than the shot cap has left. What a side has yet to send is two
+ * colours, its bounce and its glow, whose sum U is the radiosity its shot sends.
+ * Every side of a round sends what it held when the round began: each gives up
+ * both colours before the first shot, and what it gains during the round waits
+ * for a later one. A shot adds bounce * F to every receiver side's
  * H_ind and glow * F to its glow, and adds rho * U * F to its unshot bounce
  * and tau * U * F to that of its opposite side, so a diffuse transmitting
  * element passes the light it receives on to the far side. The initial bounce
@@ -205,8 +209,8 @@ private:
  * from it is each receiver side's glow. The glow bounces on as any other light
  * does, but H_ind leaves it out: the ray tracer draws its first arrival, by
  * the gather where a shader defines its BSDF and by the shadow ray elsewhere.
- * The solve stops once total unshot power is at most the larger of two
- * amounts: kConvergence of the total direct power, the sum of
+ * The solve stops, between rounds, once total unshot power is at most the larger
+ * of two amounts: kConvergence of the total direct power, the sum of
  * max-channel(initial unshot) A_i, and kBounceShare of the bounce light that
  * the surfaces have absorbed, the sum over the sides of max-channel(H_ind) A_i
  * times what rho + tau leaves of 1 in their largest channel, never below 0.
@@ -223,14 +227,16 @@ private:
  * separate primitives, and separate faces of one mesh, keep their own.
  *
  * The elements' direct light runs in parallel through gman::parallelFor, each
- * body writing its own element's receiver, area and H_d. Shots run in sequence
- * and each shot's receivers run in parallel the same way. A receiver's body
- * writes only its own two sides' H_ind, glow and unshot, once per shot, and
- * sums its samples in a fixed order. So the solution depends only on the mesh's
- * element and node order and the lamps' order, and is the same at any worker
- * count. GMANError on a reflectance or transmittance count other than the mesh's
- * element count, on a channel of either outside [0, 1] or on a sample count that
- * is not a perfect square with an even root.
+ * body writing its own element's receiver, area and H_d. Rounds run in sequence,
+ * one call of gman::parallelFor each, whose bodies are the receivers. A
+ * receiver's body writes only its own two sides' H_ind, glow and unshot, takes
+ * the round's shots in the round's order and sums each shot's samples in a fixed
+ * order. So the solution depends only on the mesh's element and node order and
+ * the lamps' order, and is the same at any worker count. GMANError on a
+ * reflectance or transmittance count other than the mesh's element count, on a
+ * channel of either outside [0, 1], on a sample count that is not a perfect
+ * square with an even root or on light that is not finite, found as unshot power
+ * above the stop that no side holds.
  */
 class GMANRadiositySolver {
 public:
@@ -242,33 +248,36 @@ public:
   static constexpr gman::Real kConvergence{1e-3};
   static constexpr gman::Real kBounceShare{1e-2};
   static constexpr std::size_t kMaxShotsPerSide = 64;
+  // The shots of one round, a call of gman::parallelFor.
+  static constexpr std::size_t kShotsPerRound = 16;
 
   // workers is gman::parallelFor's worker count for the elements' direct light
-  // and for each shot's receivers; 0, the default, means the hardware's
+  // and for each round's receivers; 0, the default, means the hardware's
   // concurrency.
   //
   // With progress on, the solve writes progress lines at every log level: the
   // elements whose direct light it has found, once per heartbeat, and a line
   // when it has all of them; a line before it shoots (elements, sides, shot
-  // cap); a line, once shots begin, on each new whole percent of the progress,
-  // and again whenever heartbeat has passed since the last line, so a live
-  // solve is never silent for longer; a line when it stops, converged or at the
-  // shot cap; and a line when its node averages are done. Progress is the
-  // unshot power over the amount that stops the solve, and its percent is how
-  // far the logarithm of the lowest progress so far has gone from its first
-  // value to 0, clamped to [0, 100%]. Each shooting line gives the shots fired,
-  // the seconds a shot took over the latest half of them, the unshot fraction
-  // and the time elapsed. It ends with the time and the shots left to
-  // convergence; with the time left until the shot cap, where that ends the
-  // solve first; or, where the progress has not fallen over the latest half,
-  // saying it is still estimating. Both rates are gman::latestHalfSlope's, of
-  // the logarithm of the progress and of the seconds elapsed. A solve with no
-  // direct power logs, after its direct light, one line saying so.
+  // cap); a line after a round, on each new whole percent of the progress and
+  // again whenever heartbeat has passed since the last line; a line when it
+  // stops, converged or at the shot cap; and a line when its node averages are
+  // done. Progress is the unshot power over the amount that stops the solve, and
+  // its percent is how far the logarithm of the lowest progress so far has gone
+  // from its first value to 0, clamped to [0, 100%]. Each shooting line gives
+  // the shots fired, the seconds a shot took over the latest half of the rounds,
+  // the unshot fraction and the time elapsed. It ends with the time and the
+  // shots left to convergence; with the time left until the shot cap, where that
+  // ends the solve first; or, where the progress has not fallen over the latest
+  // half, saying it is still estimating. The progress is read once a round, and
+  // the fall of its logarithm, the seconds and the shots a round are
+  // gman::latestHalfSlope's of those readings. A solve with no direct power
+  // logs, after its direct light, one line saying so.
   //
-  // At LOGLVL_DEBUG, with or without progress, it logs one line per shot,
-  // beginning "Radiosity: trace:": the shot's number, the shooter's side index,
-  // its share of the unshot power before it, that unshot power as a fraction
-  // of the direct power, and the seconds the shot took.
+  // At LOGLVL_DEBUG, with or without progress, it logs one line per shot when
+  // its round is over, beginning "Radiosity: trace:": the shot's number from 1,
+  // the shooter's side index, its share of the unshot power before the round,
+  // that unshot power as a fraction of the direct power, and the round's seconds
+  // over its shots.
   //
   // A solve given no transmittance gives the result of one given a black tau
   // for every element.
@@ -307,14 +316,15 @@ private:
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
                                   bool progress, std::chrono::duration<gman::Real> heartbeat);
 
-  // Fires shooterSide's shot at every receiver element (the shooter itself
-  // included when it shoots to itself), adding what its bounce brings to each
-  // receiver side's H_ind and what its glow brings to that side's glow. With dH
-  // the two together, adds rho * dH to the side's unshot bounce and tau * dH to
-  // the unshot bounce of the opposite side.
-  static void fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                       std::vector<gman::RadiosityReceiver> const& receivers, std::vector<GMANColor> const& reflectance,
-                       std::vector<GMANColor> const& transmittance, std::size_t samples, std::size_t shooterSide,
-                       gman::RadiosityShot const& shot, GMANRadiositySolution& solution,
-                       std::vector<gman::RadiosityShot>& unshot, int workers);
+  // Fires shots[k] from side sides[k], in that order, at every receiver element
+  // (the shooter itself included when it shoots to itself), adding what its
+  // bounce brings to each receiver side's H_ind and what its glow brings to that
+  // side's glow. With dH the two together, adds rho * dH to the side's unshot
+  // bounce and tau * dH to the unshot bounce of the opposite side.
+  static void fireRound(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                        std::vector<gman::RadiosityReceiver> const& receivers,
+                        std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
+                        std::size_t samples, std::vector<std::size_t> const& sides,
+                        std::vector<gman::RadiosityShot> const& shots, GMANRadiositySolution& solution,
+                        std::vector<gman::RadiosityShot>& unshot, int workers);
 };

@@ -24,8 +24,9 @@
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, a thin tube, direct light
  * over an element's area, a faint bounce beside strong direct light, the stop
- * with and without absorption, the time left, the shot cap and a progress that
- * rises, an element without area, and bitwise identity across worker counts. Area lamps: a
+ * with and without absorption, shots in rounds, the time left, the shot cap, a
+ * progress that rises, a light that is not finite, an element without area, and
+ * bitwise identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -40,6 +41,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <sstream>
@@ -206,17 +208,34 @@ constexpr double kFaintBounceTolerance = 1e-3;
 
 constexpr RtFloat kNoDirectPowerMaxEdge = 0.5f;
 
+// ---- Shots in rounds ----
+
+// A closed cube of edge 2, four elements a face, of this reflectance.
+constexpr std::size_t kRoundElements = 24;
+constexpr double kRoundReflectance = 0.5;
+
+// The A_i-weighted H_ind of its sides against rho / (1 - rho) of their H_d.
+constexpr double kRoundEnergyTolerance = 0.03;
+
+// The line at this many shots gives the shots left within this factor of those that came.
+constexpr std::size_t kEstimateShots = 64;
+constexpr std::size_t kEstimateFactor = 2;
+
 // ---- The shot cap ----
 
-// A closed cube of one element a face, reflecting almost everything: each shot returns nearly all
-// the power it takes, so the solve cannot converge within kMaxShotsPerSide shots per side.
+// A closed cube of one element a face, reflecting almost everything, beside a black square outside
+// it: each shot returns nearly all the power it takes, so the solve cannot converge within
+// kMaxShotsPerSide shots per side of its 7 elements. Its 6 lit sides never divide that cap.
+constexpr std::size_t kShotCapElements = 7;
 constexpr double kShotCapReflectance = 0.999;
-constexpr std::size_t kShotCapShots = 768;
+constexpr std::size_t kShotCapShots = 896;
 
 // ---- A progress that rises ----
 
-// The reflectance and the transmittance of every face of that cube. A face then sends on more than
-// arrives, so the unshot power rises before it falls.
+// A closed cube of edge 1 inside one of edge 2, one element a face, of this reflectance and
+// transmittance. A face then sends on more than arrives, so the unshot power rises over the first
+// round.
+constexpr std::size_t kRisingElements = 12;
 constexpr double kRisingShare = 0.6;
 
 // ---- Worker-count identity ----
@@ -250,9 +269,10 @@ constexpr double kPercentTolerance = 1.1;
 constexpr gman::WideReal kTraceTolerance = 1e-9;
 
 // The bounds on the last shot's unshot fraction. A closed box that reflects half absorbs as much
-// bounce light as the direct power, so the solve stops near kBounceShare of the direct power.
+// bounce light as the direct power, so the solve stops near kBounceShare of the direct power. The
+// last shot's fraction is the one before its round.
 constexpr gman::WideReal kLastUnshotLow = 0.01;
-constexpr gman::WideReal kLastUnshotHigh = 0.015;
+constexpr gman::WideReal kLastUnshotHigh = 0.02;
 
 // ---- Two white squares ----
 
@@ -1017,6 +1037,109 @@ template <class Solve> std::vector<std::string> radiosityLinesDuring(Solve const
   return lines;
 }
 
+std::vector<std::string> linesContaining(std::vector<std::string> const& lines, std::string_view part) {
+  auto found = std::vector<std::string>();
+  for (auto const& line : lines) {
+    if (line.find(part) != std::string::npos) {
+      found.push_back(line);
+    }
+  }
+  return found;
+}
+
+struct ShotTrace {
+  bool parsed = false;
+  std::size_t shot = 0;
+  std::size_t side = 0;
+  gman::WideReal share = 0;
+  gman::WideReal unshot = 0;
+  gman::WideReal seconds = 0;
+};
+
+ShotTrace parseShotTrace(std::string const& line) {
+  auto in = std::istringstream(line);
+  auto trace = ShotTrace();
+  auto words = std::array<std::string, 6>();
+  in >> words[0] >> words[1] >> trace.shot >> words[2] >> trace.side >> words[3] >> trace.share >> words[4] >>
+      trace.unshot >> words[5] >> trace.seconds;
+  trace.parsed = !in.fail() && words[0] == "trace:" && words[1] == "shot" && words[2] == "side" &&
+                 words[3] == "share" && words[4] == "unshot" && words[5] == "seconds";
+  return trace;
+}
+
+std::vector<ShotTrace> shotTraces(std::vector<std::string> const& lines) {
+  auto traces = std::vector<ShotTrace>();
+  for (auto const& line : linesContaining(lines, "trace: ")) {
+    traces.push_back(parseShotTrace(line));
+  }
+  return traces;
+}
+
+// The shots of each round in order, a round being a run of one unshot fraction.
+std::vector<std::size_t> roundSizes(std::vector<ShotTrace> const& traces) {
+  auto sizes = std::vector<std::size_t>();
+  for (auto i = std::size_t{0}; i < traces.size(); ++i) {
+    if (i == 0 || traces[i].unshot != traces[i - 1].unshot) {
+      sizes.push_back(0);
+    }
+    ++sizes.back();
+  }
+  return sizes;
+}
+
+// The lines solve logs at the debug level, its shot trace among them.
+template <class Solve> std::vector<std::string> debugLinesDuring(Solve const& solve) {
+  setLogLevel(LOGLVL_DEBUG);
+  auto lines = radiosityLinesDuring(solve);
+  setLogLevel(LOGLVL_WARNING);
+  return lines;
+}
+
+struct LoggedSolve {
+  GMANRadiositySolution solution;
+  std::vector<std::string> shootingLines;
+  std::vector<ShotTrace> traces;
+};
+
+// The world of builder meshed at maxEdge and solved on one worker, with progress and the shot trace.
+LoggedSolve solveLogged(gman::WorldBuilder builder, RtFloat maxEdge, std::vector<GMANColor> const& reflectance,
+                        std::vector<GMANColor> const& transmittance, std::chrono::duration<gman::WideReal> heartbeat) {
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, maxEdge);
+
+  auto logged = LoggedSolve();
+  const auto lines = debugLinesDuring([&] {
+    logged.solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance,
+                                                  GMANRadiositySolver::kDefaultSamples, 1, true, heartbeat);
+  });
+  logged.shootingLines = linesContaining(lines, " shots at ");
+  logged.traces = shotTraces(lines);
+  return logged;
+}
+
+LoggedSolve solveCappedCube(std::chrono::duration<gman::WideReal> heartbeat) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
+  builder.add(polygon(squareXY(0, 1, 0, 1, kSphereCentreZ + kCardDistance), opaqueAppearance({})));
+  auto reflectance = uniformReflectance(kShotCapElements, kShotCapReflectance);
+  reflectance.back() = GMANColor();
+  return solveLogged(std::move(builder), kOneElementEdge, reflectance, uniformReflectance(kShotCapElements, 0.0),
+                     heartbeat);
+}
+
+// Two unit squares facing each other, 1 apart.
+gman::WorldBuilder facingSquares(GMANLight const& light) {
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  builder.add(polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({&light})));
+  return builder;
+}
+
 // A lit square with rho = 0 on every element: unshot starts and stays at
 // 0, so the solve returns before its first shot.
 void testNoDirectPower() {
@@ -1193,16 +1316,6 @@ bool isFiniteColor(GMANColor const& c) {
   return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
 }
 
-std::vector<std::string> linesContaining(std::vector<std::string> const& lines, std::string_view part) {
-  auto found = std::vector<std::string>();
-  for (auto const& line : lines) {
-    if (line.find(part) != std::string::npos) {
-      found.push_back(line);
-    }
-  }
-  return found;
-}
-
 // The percent every shooting line leads with never falls: a heartbeat line
 // repeats the high-water mark.
 bool percentsNeverFall(std::vector<std::string> const& shootingLines) {
@@ -1235,65 +1348,46 @@ bool percentsMeasureUnshot(std::vector<std::string> const& shootingLines) {
 void testShootingProgressLines() {
   const auto enclosure = Enclosure(kLoggingMaxEdge);
   auto shots = std::size_t{0};
-  const auto everyShot = radiosityLinesDuring([&] { shots = enclosure.solveLogged(kEveryTime).getShotCount(); });
+  const auto everyRound = debugLinesDuring([&] { shots = enclosure.solveLogged(kEveryTime).getShotCount(); });
   const auto onPercents = radiosityLinesDuring([&] { enclosure.solveLogged(kQuietHeartbeat); });
-  std::printf("shooting progress: elements=%zu shots=%zu\n", enclosure.elementCount(), shots);
+  const auto capped = solveCappedCube(kQuietHeartbeat);
+  const auto rounds = roundSizes(shotTraces(everyRound));
+  const auto cappedRounds = roundSizes(capped.traces);
+  std::printf("shooting progress: elements=%zu shots=%zu rounds=%zu, capped cube %zu lines in %zu rounds\n",
+              enclosure.elementCount(), shots, rounds.size(), capped.shootingLines.size(), cappedRounds.size());
 
-  const auto everyShotLines = linesContaining(everyShot, " shots at ");
-  const auto percentLines = linesContaining(onPercents, " shots at ");
-  check(everyShotLines.size() == shots, "shooting progress: a heartbeat that is always due logs a line at every shot");
-  check(!percentLines.empty() && percentLines.size() < shots,
-        "shooting progress: with no heartbeat due, a line logs only on a new percent, so some shots log none");
-  check(percentsNeverFall(everyShotLines), "shooting progress: the percent never falls between lines");
+  const auto everyRoundLines = linesContaining(everyRound, " shots at ");
+  check(everyRoundLines.size() == rounds.size(),
+        "shooting progress: a heartbeat that is always due logs a line a round");
+  check(!capped.shootingLines.empty() && capped.shootingLines.size() < cappedRounds.size(),
+        "shooting progress: with no heartbeat due, a line logs only on a new percent, so some rounds log none");
+  check(percentsNeverFall(everyRoundLines), "shooting progress: the percent never falls between lines");
 
-  check(!everyShot.empty() && everyShot.front().starts_with("direct light at 1 of "),
+  check(!everyRound.empty() && everyRound.front().starts_with("direct light at 1 of "),
         "shooting progress: the first line is the first element's direct light");
   const auto receiversDone = [](std::vector<std::string> const& lines) {
     return linesContaining(linesContaining(lines, "direct light at "), " elapsed");
   };
-  check(receiversDone(everyShot).size() == enclosure.elementCount() && receiversDone(onPercents).empty(),
+  check(receiversDone(everyRound).size() == enclosure.elementCount() && receiversDone(onPercents).empty(),
         "shooting progress: the receiver count logs at every element when due, and on no element when not");
-  const auto shooting = linesContaining(everyShot, "shooting ");
-  check(shooting.size() == 1 && !everyShotLines.empty() &&
-            everyShotLines.front().find("(1 shots at ") != std::string::npos,
-        "shooting progress: the first shooting line follows the first shot");
-  const auto estimates = linesContaining(everyShotLines, " left for ~");
-  check(!estimates.empty() && estimates.front() == everyShotLines.front() && estimates.back().ends_with(" more shots"),
-        "shooting progress: from the first shot a line gives the time and the shots left");
-}
-
-struct ShotTrace {
-  bool parsed = false;
-  std::size_t shot = 0;
-  std::size_t side = 0;
-  gman::WideReal share = 0;
-  gman::WideReal unshot = 0;
-  gman::WideReal seconds = 0;
-};
-
-ShotTrace parseShotTrace(std::string const& line) {
-  auto in = std::istringstream(line);
-  auto trace = ShotTrace();
-  auto words = std::array<std::string, 6>();
-  in >> words[0] >> words[1] >> trace.shot >> words[2] >> trace.side >> words[3] >> trace.share >> words[4] >>
-      trace.unshot >> words[5] >> trace.seconds;
-  trace.parsed = !in.fail() && words[0] == "trace:" && words[1] == "shot" && words[2] == "side" &&
-                 words[3] == "share" && words[4] == "unshot" && words[5] == "seconds";
-  return trace;
+  const auto shooting = linesContaining(everyRound, "shooting ");
+  check(shooting.size() == 1 && !rounds.empty() && !everyRoundLines.empty() &&
+            everyRoundLines.front().find("(" + std::to_string(rounds.front()) + " shots at ") != std::string::npos,
+        "shooting progress: the first shooting line follows the first round");
+  const auto estimates = linesContaining(everyRoundLines, " left for ~");
+  check(!estimates.empty() && estimates.front() == everyRoundLines.front() && estimates.back().ends_with(" more shots"),
+        "shooting progress: from the first round a line gives the time and the shots left");
 }
 
 void testShotTrace() {
   const auto enclosure = Enclosure(kLoggingMaxEdge);
   auto shots = std::size_t{0};
-  setLogLevel(LOGLVL_DEBUG);
-  const auto debugLines = radiosityLinesDuring([&] { shots = enclosure.solve(1).getShotCount(); });
-  setLogLevel(LOGLVL_WARNING);
+  const auto debugLines = debugLinesDuring([&] { shots = enclosure.solve(1).getShotCount(); });
   const auto quietLines = radiosityLinesDuring([&] { enclosure.solve(1); });
 
-  auto traces = std::vector<ShotTrace>();
-  for (auto const& line : linesContaining(debugLines, "trace: ")) {
-    traces.push_back(parseShotTrace(line));
-  }
+  const auto traces = shotTraces(debugLines);
+  const auto rounds = roundSizes(traces);
+  const auto firstRound = rounds.empty() ? std::size_t{0} : rounds.front();
   auto wellFormed = traces.size() == shots;
   auto sharesValid = true;
   auto sidesInRange = true;
@@ -1304,15 +1398,17 @@ void testShotTrace() {
     sharesValid = sharesValid && traces[i].share > 0 && traces[i].share <= 1 && traces[i].unshot > 0;
     sidesInRange = sidesInRange && traces[i].side < 2 * enclosure.elementCount();
     sidesVary = sidesVary || traces[i].side != traces.front().side;
-    unshotFalls = unshotFalls && (i == 0 || traces[i].unshot < traces.front().unshot);
+    unshotFalls = unshotFalls && (i < firstRound || traces[i].unshot < traces.front().unshot);
   }
-  std::printf("shot trace: shots=%zu\n", shots);
+  std::printf("shot trace: shots=%zu rounds=%zu last unshot=%.6g\n", shots, rounds.size(),
+              traces.empty() ? 0.0 : traces.back().unshot);
   check(shots > 0 && wellFormed,
         "shot trace: debug level logs one numbered trace line per shot, with no progress asked");
   check(sharesValid && !traces.empty() && std::fabs(traces.front().unshot - 1) < kTraceTolerance,
         "shot trace: each share lies in (0, 1] and the first shot starts from all the direct power");
   check(sidesInRange && sidesVary, "shot trace: every shooter side is a side of the mesh, and the shooters differ");
-  check(unshotFalls, "shot trace: the unshot fraction after the first shot stays below the first's");
+  check(rounds.size() > 1 && unshotFalls,
+        "shot trace: the unshot fraction after the first round stays below the first's");
   check(!traces.empty() && traces.back().unshot > kLastUnshotLow && traces.back().unshot < kLastUnshotHigh,
         "shot trace: the solve stops at kBounceShare of the bounce light absorbed");
   check(linesContaining(quietLines, "trace: ").empty(), "shot trace: warning level logs no trace line");
@@ -1321,29 +1417,85 @@ void testShotTrace() {
 // Two white squares, which absorb nothing, facing each other with a point light between them.
 void testWhiteSquares() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.5f), 1.0);
-  auto builder = gman::WorldBuilder();
-  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
-  builder.add(polygon(squareXY(0, 1, 0, 1, 6), opaqueAppearance({&light})));
+  const auto squares = solveLogged(facingSquares(light), kOneElementEdge, uniformReflectance(2, 1.0),
+                                   uniformReflectance(2, 0.0), kEveryTime);
+  const auto shots = squares.solution.getShotCount();
+  std::printf("white squares: elements=%zu shots=%zu\n", squares.solution.getElementCount(), shots);
+  check(squares.solution.getElementCount() == 2 && shots > 0 && shots <= kWhiteShotLimit,
+        "white squares: a solve that absorbs nothing stops on the direct power");
+  check(squares.shootingLines.size() == roundSizes(squares.traces).size() &&
+            percentsMeasureUnshot(squares.shootingLines),
+        "white squares: the percent is the unshot fraction's way to kConvergence on a log scale");
+}
+
+// A light of infinite intensity, under which no side holds unshot power that a solve can compare.
+void testLightNotFinite() {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.5f), std::numeric_limits<double>::infinity());
   auto bvh = GMANRayBVH();
-  const auto world = std::move(builder).freeze();
+  const auto world = facingSquares(light).freeze();
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
   auto mesh = GMANRadiosityMesh();
   mesh.build(world, kOneElementEdge);
 
-  auto shots = std::size_t{0};
-  const auto lines = radiosityLinesDuring([&] {
-    shots = GMANRadiositySolver()
-                .solve(mesh, occluder, uniformReflectance(mesh.getElementCount(), 1.0),
-                       GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime)
-                .getShotCount();
-  });
-  std::printf("white squares: elements=%zu shots=%zu\n", mesh.getElementCount(), shots);
-  check(mesh.getElementCount() == 2 && shots > 0 && shots <= kWhiteShotLimit,
-        "white squares: a solve that absorbs nothing stops on the direct power");
-  const auto shootingLines = linesContaining(lines, " shots at ");
-  check(shootingLines.size() == shots && percentsMeasureUnshot(shootingLines),
-        "white squares: the percent is the unshot fraction's way to kConvergence on a log scale");
+  auto message = std::string();
+  try {
+    const auto solution = solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), 0.5));
+    report("light not finite", solution);
+  } catch (GMANError const& error) {
+    message = error.getMessage();
+  }
+  check(message == "the light is not finite", "light not finite: the solve throws GMANError saying so");
+}
+
+// The A_i-weighted sum of value over every element, both sides.
+template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solution, Value value) {
+  auto sum = gman::WideReal{0};
+  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+      sum += gman::WideReal{solution.getArea(e)} * value(e, side).getRed();
+    }
+  }
+  return sum;
+}
+
+// The shots left that the one line at shots gives, 0 without such a line.
+std::size_t shotsLeftAt(std::vector<std::string> const& shootingLines, std::size_t shots) {
+  constexpr auto mark = std::string_view(" left for ~");
+  const auto lines = linesContaining(linesContaining(shootingLines, "(" + std::to_string(shots) + " shots at "), mark);
+  return lines.size() == 1 ? std::stoul(lines.front().substr(lines.front().find(mark) + mark.size())) : 0;
+}
+
+void testRounds() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  const auto cube =
+      solveLogged(std::move(builder), kUnitElementEdge, uniformReflectance(kRoundElements, kRoundReflectance),
+                  uniformReflectance(kRoundElements, 0.0), kEveryTime);
+  const auto& solution = cube.solution;
+  report("rounds", solution);
+
+  const auto rounds = roundSizes(cube.traces);
+  constexpr auto size = GMANRadiositySolver::kShotsPerRound;
+  check(rounds.size() > 1 && rounds[0] == size && rounds[1] == size &&
+            std::fabs(cube.traces.front().unshot - 1) < kTraceTolerance && cube.traces[size].unshot < 1,
+        "rounds: shots 1 to 16 are one round from all the direct power, 17 to 32 the next from less");
+
+  const auto indirect =
+      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); });
+  const auto direct =
+      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getDirect(e, side); });
+  const auto expected = kRoundReflectance / (1 - kRoundReflectance) * direct;
+  std::printf("rounds: H_ind power %.6g of %.6g\n", indirect, expected);
+  check(relativeError(indirect, expected) < kRoundEnergyTolerance,
+        "rounds: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d within 3%");
+
+  const auto left = shotsLeftAt(cube.shootingLines, kEstimateShots);
+  const auto came = solution.getShotCount() - kEstimateShots;
+  std::printf("rounds: at %zu shots %zu left, %zu came\n", kEstimateShots, left, came);
+  check(left >= came / kEstimateFactor && left <= came * kEstimateFactor,
+        "rounds: the shots left at 64 are between half and twice those that came");
 }
 
 // The mean H_ind inside a closed sphere lit from its centre, with a black card outside it or without.
@@ -1943,56 +2095,31 @@ void testLampProgressLines() {
         "lamp progress: the line that has every element follows the heartbeats");
 }
 
-// A solve with a progress line at every shot, of a closed cube of one element a face lit from its
-// centre.
-struct CubeSolve {
-  std::size_t shots = 0;
-  bool capped = false;
-  std::vector<std::string> shootingLines;
-};
-
-CubeSolve solveLitCube(double rho, double tau) {
-  const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
-  const auto light = pointLight(centre, 1.0);
-  auto builder = gman::WorldBuilder();
-  addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
-  auto bvh = GMANRayBVH();
-  const auto world = std::move(builder).freeze();
-  bvh.build(world);
-  const auto occluder = GMANRayOccluder(bvh);
-  auto mesh = GMANRadiosityMesh();
-  mesh.build(world, kOneElementEdge);
-
-  const auto count = mesh.getElementCount();
-  auto cube = CubeSolve();
-  const auto lines = radiosityLinesDuring([&] {
-    const auto solution =
-        GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, rho), uniformReflectance(count, tau),
-                                    GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime);
-    cube.shots = solution.getShotCount();
-    cube.capped = solution.reachedShotCap();
-  });
-  cube.shootingLines = linesContaining(lines, " shots at ");
-  return cube;
-}
-
 void testShotCap() {
-  const auto cube = solveLitCube(kShotCapReflectance, 0.0);
-  std::printf("shot cap: shots=%zu\n", cube.shots);
-  check(cube.capped && cube.shots == kShotCapShots, "shot cap: a closed cube at rho 0.999 stops at the shot cap");
+  const auto cube = solveCappedCube(kEveryTime);
+  const auto shots = cube.solution.getShotCount();
+  std::printf("shot cap: shots=%zu\n", shots);
+  check(cube.solution.reachedShotCap() && shots == kShotCapShots,
+        "shot cap: a closed cube at rho 0.999 beside a black square stops at the shot cap");
 
+  const auto rounds = roundSizes(cube.traces).size();
   const auto endingAtCap = linesContaining(cube.shootingLines, "left until the shot cap ends the solve at this rate");
-  check(cube.shootingLines.size() == cube.shots && endingAtCap.size() == cube.shots,
+  check(cube.shootingLines.size() == rounds && endingAtCap.size() == rounds,
         "shot cap: every shooting line gives the time left until the cap");
 }
 
 void testRisingProgress() {
-  const auto cube = solveLitCube(kRisingShare, kRisingShare);
-  std::printf("rising progress: shots=%zu\n", cube.shots);
-  auto const& lines = cube.shootingLines;
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  const auto faces = uniformReflectance(kRisingElements, kRisingShare);
+  const auto cubes = solveLogged(std::move(builder), kOneElementEdge, faces, faces, kEveryTime);
+  std::printf("rising progress: shots=%zu\n", cubes.solution.getShotCount());
+  auto const& lines = cubes.shootingLines;
   check(!lines.empty() && lines.front().ends_with("estimating time left"),
         "rising progress: a line before the progress has fallen says it is estimating");
-  check(!cube.capped && !lines.empty() && lines.back().ends_with(" more shots"),
+  check(!cubes.solution.reachedShotCap() && !lines.empty() && lines.back().ends_with(" more shots"),
         "rising progress: the solve converges, and its last line gives the shots left");
   check(percentsNeverFall(lines), "rising progress: the percent never falls between lines");
 }
@@ -2158,6 +2285,8 @@ int main() {
   testSetupPhaseLines();
   testShotTrace();
   testWhiteSquares();
+  testRounds();
+  testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();
   testShotCap();

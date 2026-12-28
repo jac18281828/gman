@@ -266,27 +266,44 @@ gman::WideReal initializeUnshot(std::vector<GMANColor> const& reflectance, std::
   return directPower;
 }
 
-// The side of largest unshot power, max-channel(unshot) * A_i, ties broken
-// by lowest side index (lowest element, then front); and the summed unshot
-// power over every side.
-struct RadiosityShooterPick {
-  std::size_t side = 0;
-  gman::WideReal totalUnshotPower = 0;
+// The sides of one round's shots, and the summed unshot power over every side before them.
+struct RadiosityRound {
+  std::vector<std::size_t> sides;
+  gman::WideReal unshotPower = 0;
 };
 
-RadiosityShooterPick pickShooterSide(std::vector<gman::RadiosityShot> const& unshot,
-                                     std::vector<gman::Real> const& areas) {
-  auto pick = RadiosityShooterPick();
-  auto largest = gman::WideReal{-1};
+// Up to limit of the sides with unshot power, max-channel(unshot) * A_i, those of largest power first,
+// ties broken by lowest side index (lowest element, then front).
+RadiosityRound pickRound(std::vector<gman::RadiosityShot> const& unshot, std::vector<gman::Real> const& areas,
+                         std::size_t limit) {
+  auto round = RadiosityRound();
+  auto powers = std::vector<gman::WideReal>(unshot.size());
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
-    const auto power = maxChannel(unshot[side].radiosity()) * areas[side / 2];
-    pick.totalUnshotPower += power;
-    if (power > largest) {
-      largest = power;
-      pick.side = side;
+    powers[side] = maxChannel(unshot[side].radiosity()) * areas[side / 2];
+    round.unshotPower += powers[side];
+    if (powers[side] > 0) {
+      round.sides.push_back(side);
     }
   }
-  return pick;
+
+  const auto size = std::min(limit, round.sides.size());
+  const auto end = round.sides.begin() + static_cast<std::ptrdiff_t>(size);
+  std::partial_sort(round.sides.begin(), end, round.sides.end(), [&](std::size_t a, std::size_t b) {
+    return powers[a] > powers[b] || (powers[a] == powers[b] && a < b);
+  });
+  round.sides.resize(size);
+  return round;
+}
+
+// What each of sides has yet to send, in their order, leaving them with nothing.
+std::vector<gman::RadiosityShot> takeShots(std::vector<std::size_t> const& sides,
+                                           std::vector<gman::RadiosityShot>& unshot) {
+  auto shots = std::vector<gman::RadiosityShot>();
+  shots.reserve(sides.size());
+  for (const auto side : sides) {
+    shots.push_back(std::exchange(unshot[side], {}));
+  }
+  return shots;
 }
 
 // The bounce light that the surfaces have absorbed: over every side, the largest channel of its H_ind,
@@ -330,13 +347,13 @@ private:
   std::chrono::steady_clock::time_point last;
 };
 
-// Logs a solve's shooting progress when enabled, once shots begin: on each
-// new whole-percent high-water mark of how far the logarithm of the progress
-// has travelled from its first value to 0, since unshot power can rise between
-// shots, and whenever the heartbeat is due. Progress is the unshot power over
-// the amount that stops the solve, falling to 1. The shots left and the seconds
-// a shot takes are gman::latestHalfSlope's, of the logarithm of the progress and
-// of the seconds elapsed.
+// Logs a solve's shooting progress when enabled, read before each round: after a
+// round, on each new whole-percent high-water mark of how far the logarithm of
+// the progress has travelled from its first value to 0, since unshot power can
+// rise over a round, and whenever the heartbeat is due. Progress is the unshot
+// power over the amount that stops the solve, falling to 1. The fall of its
+// logarithm, the seconds and the shots a round takes are gman::latestHalfSlope's
+// of the readings.
 class ShootingProgress {
 public:
   ShootingProgress(bool enabled, gman::Real directPower, std::chrono::duration<gman::Real> heartbeat)
@@ -365,6 +382,7 @@ public:
     }
     logProgressAfter.push_back(std::log(std::max(progress, gman::Real{1})));
     secondsAfter.push_back(secondsSince(start).count());
+    shotsAfter.push_back(static_cast<gman::Real>(shots));
     if (shots == 0) {
       return;
     }
@@ -397,7 +415,7 @@ public:
 private:
   void logShooting(std::size_t shots, gman::Real unshotFraction) const {
     const auto elapsed = std::chrono::duration<gman::Real>(secondsAfter.back());
-    const auto perShot = gman::latestHalfSlope(secondsAfter);
+    const auto perShot = gman::latestHalfSlope(secondsAfter) / gman::latestHalfSlope(shotsAfter);
     logWrite(
         LOGLVL_VERBOSE,
         std::format("Radiosity: {}% ({} shots at {:.3g} s/shot, {:.3g} of the direct power unshot), {} elapsed, {}",
@@ -412,7 +430,8 @@ private:
     if (!(fall > 0)) {
       return "estimating time left";
     }
-    const auto toConverge = logProgressAfter.back() / fall;
+    const auto roundsToConverge = logProgressAfter.back() / fall;
+    const auto toConverge = roundsToConverge * gman::latestHalfSlope(shotsAfter);
     const auto toCap = static_cast<gman::Real>(shotCap - shots);
     const auto remaining = std::min(toConverge, toCap);
     const auto left = std::chrono::seconds{static_cast<std::int64_t>(remaining * perShot)};
@@ -429,6 +448,7 @@ private:
   std::size_t shotCap = 0;
   std::vector<gman::Real> logProgressAfter;
   std::vector<gman::Real> secondsAfter;
+  std::vector<gman::Real> shotsAfter;
   std::chrono::steady_clock::time_point start;
 };
 
@@ -460,10 +480,10 @@ private:
   std::chrono::steady_clock::time_point start;
 };
 
-// Logs one LOGLVL_DEBUG line per shot fired when that level is on: its number,
-// the shooter's side index, its share of the unshot power before it, that
-// unshot power as a fraction of the direct power, and the seconds the shot
-// took. Reads the clock only when on.
+// Logs one LOGLVL_DEBUG line per shot, after its round, when that level is on:
+// its number, the shooter's side index, its share of the unshot power before the
+// round, that unshot power as a fraction of the direct power, and the round's
+// seconds over its shots. Reads the clock only when on.
 class ShotTrace {
 public:
   ShotTrace() : enabled(logEnabled(LOGLVL_DEBUG)) {}
@@ -474,14 +494,19 @@ public:
     }
   }
 
-  void fired(std::size_t number, RadiosityShooterPick const& pick, GMANColor const& shot,
+  void fired(std::size_t shotsBefore, RadiosityRound const& round, std::vector<gman::RadiosityShot> const& shots,
              std::vector<gman::Real> const& areas, gman::Real directPower) const {
     if (!enabled) {
       return;
     }
-    const auto share = maxChannel(shot) * areas[pick.side / 2] / pick.totalUnshotPower;
-    debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", number, pick.side, share,
-          static_cast<gman::Real>(pick.totalUnshotPower) / directPower, secondsSince(start).count());
+    const auto unshotFraction = static_cast<gman::Real>(round.unshotPower) / directPower;
+    const auto seconds = secondsSince(start).count() / static_cast<gman::Real>(shots.size());
+    for (auto shot = std::size_t{0}; shot < shots.size(); ++shot) {
+      const auto side = round.sides[shot];
+      const auto share = maxChannel(shots[shot].radiosity()) * areas[side / 2] / round.unshotPower;
+      debug("Radiosity: trace: shot {} side {} share {:.3g} unshot {:.6g} seconds {:.4g}", shotsBefore + shot + 1, side,
+            share, unshotFraction, seconds);
+    }
   }
 
 private:
@@ -505,6 +530,22 @@ void checkPerElementColors(GMANRadiosityMesh const& mesh, std::vector<GMANColor>
       }
     }
   }
+}
+
+// A shot's side of a round: its element, the face it shoots from and that face's samples.
+struct RadiosityShooter {
+  std::size_t element = 0;
+  GMANRadiositySide side = GMANRadiositySide::front;
+  bool shootsItself = false;
+  std::vector<gman::RadiositySample> samples;
+};
+
+RadiosityShooter placeShooter(GMANRadiosityMesh const& mesh, std::size_t shooterSide, gman::Real area,
+                              std::size_t samples) {
+  const auto element = shooterSide / 2;
+  auto const side = static_cast<GMANRadiositySide>(shooterSide % 2);
+  const auto shootsItself = !isPolygon(mesh.getElementPrimitive(element));
+  return {element, side, shootsItself, gman::placeRadiositySamples(mesh, element, area, samples)};
 }
 
 } // namespace
@@ -698,34 +739,38 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
   receiverProgress.finished(receivers.size());
 }
 
-void GMANRadiositySolver::fireShot(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                                   std::vector<gman::RadiosityReceiver> const& receivers,
-                                   std::vector<GMANColor> const& reflectance,
-                                   std::vector<GMANColor> const& transmittance, std::size_t samples,
-                                   std::size_t shooterSide, gman::RadiosityShot const& shot,
-                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityShot>& unshot,
-                                   int workers) {
-  const auto element = shooterSide / 2;
-  auto const shootingSide = static_cast<GMANRadiositySide>(shooterSide % 2);
-  const auto shooterSamples = gman::placeRadiositySamples(mesh, element, solution.areas[element], samples);
-  const auto shootsItself = !isPolygon(mesh.getElementPrimitive(element));
-  const auto radiosity = shot.radiosity();
+void GMANRadiositySolver::fireRound(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                                    std::vector<gman::RadiosityReceiver> const& receivers,
+                                    std::vector<GMANColor> const& reflectance,
+                                    std::vector<GMANColor> const& transmittance, std::size_t samples,
+                                    std::vector<std::size_t> const& sides,
+                                    std::vector<gman::RadiosityShot> const& shots, GMANRadiositySolution& solution,
+                                    std::vector<gman::RadiosityShot>& unshot, int workers) {
+  auto shooters = std::vector<RadiosityShooter>();
+  shooters.reserve(sides.size());
+  for (const auto side : sides) {
+    shooters.push_back(placeShooter(mesh, side, solution.areas[side / 2], samples));
+  }
   gman::parallelFor(
       static_cast<int>(receivers.size()),
       [&](int index, int) {
         auto const receiver = static_cast<std::size_t>(index);
-        if (receiver == element && !shootsItself) {
-          return;
-        }
-        const auto factors = gman::radiosityFormFactors(occluder, receivers[receiver], shooterSamples, shootingSide);
-        for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
-          const auto side = 2 * receiver + arrival;
-          solution.indirect[side] = solution.indirect[side] + shot.bounce * factors[arrival];
-          solution.glow[side] = solution.glow[side] + shot.glow * factors[arrival];
-          const auto gained = radiosity * factors[arrival];
-          unshot[side].bounce = unshot[side].bounce + reflectance[receiver] * gained;
-          auto& through = unshot[oppositeSide(side)].bounce;
-          through = through + transmittance[receiver] * gained;
+        for (auto k = std::size_t{0}; k < shooters.size(); ++k) {
+          auto const& shooter = shooters[k];
+          if (receiver == shooter.element && !shooter.shootsItself) {
+            continue;
+          }
+          const auto factors = gman::radiosityFormFactors(occluder, receivers[receiver], shooter.samples, shooter.side);
+          const auto radiosity = shots[k].radiosity();
+          for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
+            const auto side = 2 * receiver + arrival;
+            solution.indirect[side] = solution.indirect[side] + shots[k].bounce * factors[arrival];
+            solution.glow[side] = solution.glow[side] + shots[k].glow * factors[arrival];
+            const auto gained = radiosity * factors[arrival];
+            unshot[side].bounce = unshot[side].bounce + reflectance[receiver] * gained;
+            auto& through = unshot[oppositeSide(side)].bounce;
+            through = through + transmittance[receiver] * gained;
+          }
         }
       },
       workers);
@@ -777,12 +822,13 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   shooting.started(elementCount, sideCount, shotCap);
   auto trace = ShotTrace();
   for (;;) {
-    const auto pick = pickShooterSide(unshot, solution.areas);
+    const auto roundLimit = std::min(kShotsPerRound, shotCap - solution.shotCount);
+    const auto round = pickRound(unshot, solution.areas, roundLimit);
     const auto absorbed = absorbedPower(solution.indirect, reflectance, transmittance, solution.areas);
     const auto stopPower = std::max(kConvergence * directPower, kBounceShare * absorbed);
-    shooting.shotsFired(solution.shotCount, static_cast<gman::Real>(pick.totalUnshotPower),
-                        static_cast<gman::Real>(pick.totalUnshotPower / stopPower));
-    if (pick.totalUnshotPower <= stopPower) {
+    shooting.shotsFired(solution.shotCount, static_cast<gman::Real>(round.unshotPower),
+                        static_cast<gman::Real>(round.unshotPower / stopPower));
+    if (round.unshotPower <= stopPower) {
       break;
     }
     if (solution.shotCount == shotCap) {
@@ -790,13 +836,17 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
       break;
     }
 
-    const auto shot = unshot[pick.side];
+    // Unshot power above the stop belongs to some side unless it is not finite.
+    if (round.sides.empty()) {
+      throw GMANError(RIE_MATH, RIE_ERROR, "the light is not finite");
+    }
+
     trace.begin();
-    unshot[pick.side] = {};
-    fireShot(mesh, occluder, receivers, reflectance, transmittance, samples, pick.side, shot, solution, unshot,
-             workers);
-    ++solution.shotCount;
-    trace.fired(solution.shotCount, pick, shot.radiosity(), solution.areas, static_cast<gman::Real>(directPower));
+    const auto shots = takeShots(round.sides, unshot);
+    fireRound(mesh, occluder, receivers, reflectance, transmittance, samples, round.sides, shots, solution, unshot,
+              workers);
+    trace.fired(solution.shotCount, round, shots, solution.areas, static_cast<gman::Real>(directPower));
+    solution.shotCount += shots.size();
   }
 
   shooting.stopped(solution.shotCount, solution.shotCapReached);
