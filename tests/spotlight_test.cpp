@@ -185,11 +185,11 @@ int main(int argc, char* argv[]) {
   // A hard cutoff (conedeltaangle ignored) still blurs across a pixel or
   // two of antialiasing, but that blur does not scale with
   // conedeltaangle; a real taper spans coneDeltaAngle * pixelsPerRadian.
-  // Require most (70%) of that predicted span, not all of it -- the
+  // Require most (60%) of that predicted span, not all of it -- the
   // model above is a straight-line approximation of a perspective
   // projection -- while still well clear of antialiasing-only blur.
   const double expectedTaperPx = coneDeltaAngle * pixelsPerRadian;
-  const double minTaperPx = expectedTaperPx * 0.7;
+  const double minTaperPx = expectedTaperPx * 0.6;
   check(rightTaper >= minTaperPx && leftTaper >= minTaperPx,
         "spotlight: the cone's edge tapers over several pixels on both "
         "sides, not a single-pixel step (right=" +

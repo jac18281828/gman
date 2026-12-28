@@ -19,11 +19,11 @@
  */
 
 /*
- * A textured polygon of any size, before the camera, under it or around it,
- * looks in the z-buffer as it does in the ray tracer. Each scene carries
- * samples/floor16.tif once across each polygon under one ambient light, so the
- * ray tracer adds no shadow and the two renderers differ only where the
- * z-buffer shades too few points. Floors far larger than the picture cover the
+ * A textured polygon or curved shape of any size, before the camera, under it or
+ * around it, looks in the z-buffer as it does in the ray tracer. Each scene
+ * carries samples/floor16.tif once across each polygon or shape under one
+ * ambient light, so the ray tracer adds no shadow and the two renderers differ
+ * only where the z-buffer shades too few points. Floors far larger than the picture cover the
  * pixels the ray tracer covers.
  *
  * usage: zbufferdetail <gman-binary> <samples-dir>
@@ -121,7 +121,11 @@ std::vector<Scene> scenes() {
           {"floor", kPerspective, textured("-4000 -1.6 -6000  4000 -1.6 -6000  4000 -1.6 10000  -4000 -1.6 10000")},
           {"wall", kPerspective + "Translate 0 0 5\n", textured("-4 -3 0  4 -3 0  4 3 0  -4 3 0")},
           {"orthowall", "Projection \"orthographic\"\nClipping .05 100\nTranslate 0 0 5\nRotate 30 0 1 0\n",
-           textured("-2 -1.5 0  2 -1.5 0  2 1.5 0  -2 1.5 0")}};
+           textured("-2 -1.5 0  2 -1.5 0  2 1.5 0  -2 1.5 0")},
+          {"sphere", kPerspective + "Translate 0 0 3\n", "Sphere 1 -1 1 360\n"},
+          {"torus", kPerspective + "Translate 0 0 3\nRotate 60 1 0 0\n", "Torus .8 .35 0 360 360\n"},
+          {"pipe", kPerspective, "Translate 0 .3 0\nCylinder 1 -20 80 360\n"},
+          {"ball", kPerspective, "Sphere 100 -100 100 360\n"}};
 }
 
 double difference(uint32_t a, uint32_t b) {

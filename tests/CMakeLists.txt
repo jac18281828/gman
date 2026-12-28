@@ -1839,6 +1839,17 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 endif()
 
+# The facets a patch or quadric is diced into close it, lie on it and are
+# bounded by the picture. See tests/curveddicing_test.cpp.
+add_executable(gman_curveddicing curveddicing_test.cpp)
+target_link_libraries(gman_curveddicing PRIVATE gman gman_raster)
+add_dependencies(gman_curveddicing gman_matte)
+
+add_test(NAME curveddicing COMMAND gman_curveddicing)
+set_tests_properties(curveddicing PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # The fov warning fires once per RiWorldBegin regardless of polygon count: a
 # two-Polygon perspective scene with no fov prints "FOV not set" exactly
 # once. See tests/polygonfovwarning_test.cpp.

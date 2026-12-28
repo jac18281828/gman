@@ -37,11 +37,11 @@
  *
  * Tolerance: 16 px on a 200x200 render (8%). tests/rib/sphere.rib's own
  * 640x480 render (checked separately, looser tolerance for the same
- * reason) measured within 3% of this formula; the gap here is the sphere's
- * 16x16 quad tessellation approximating a circle with flat chords, which
- * always undershoots the true radius slightly. A tolerance this size would
- * not hide a wrong axis, a swapped sign, a doubled or halved scale, or a
- * dropped aspect/fov term -- the errors this test exists to catch.
+ * reason) measured within 3% of this formula; the sphere's flat facets
+ * approximate a circle with chords, which undershoot the true radius. A
+ * tolerance this size would not hide a wrong axis, a swapped sign, a doubled
+ * or halved scale, or a dropped aspect/fov term -- the errors this test
+ * exists to catch.
  *
  * Revert check: reverting GMANRenderManImpl::RiWorldBegin's fov fix (step
  * 7, restoring the shadowed inner `RtFloat fov = param[0];`) pins FOV at

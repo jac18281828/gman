@@ -170,10 +170,9 @@ void testTerminator(const std::string& gman) {
 
   // Average brightness of the +x half versus the -x half of the
   // silhouette: a single "brightest pixel" is not a robust measure here
-  // -- Gouraud interpolation across a coarse 16x16 tessellation can put
-  // one isolated bright vertex sample near the boundary of a clipped
-  // facet, so a single-pixel maximum is exactly the kind of outlier this
-  // averages away. What must hold, robustly, is that the +x side (the
+  // -- Gouraud interpolation can put one isolated bright vertex sample near
+  // the boundary of a clipped facet, so a single-pixel maximum is exactly
+  // the kind of outlier this averages away. What must hold, robustly, is that the +x side (the
   // light's side) reads brighter overall than the -x side.
   auto silCentreX = (silXmin + silXmax) / 2;
   auto negSum = 0L;
@@ -218,7 +217,7 @@ void testTerminator(const std::string& gman) {
   // arbitrary brightness threshold partway up the ramp -- the sphere is
   // centred on-axis (Translate 0 0 5, no lateral offset), so N.L=0 -- the
   // y-z plane through the sphere's centre -- projects to the
-  // silhouette's own centre column, within one tessellation facet.
+  // silhouette's own centre column.
   // silXmin is the leftmost silhouette column over the *whole* image,
   // not necessarily this row (a circle is narrower off its own widest
   // row); background pixels at (silXmin, midY) read the same black as an
@@ -262,7 +261,7 @@ void testTerminator(const std::string& gman) {
   check(firstLitX >= 0, "terminator: a lit pixel exists on the silhouette's centre scanline");
   if (firstLitX >= 0) {
     auto silCentre = (silXmin + silXmax) / 2.0;
-    auto tol = 10.0; // px, 16x16 tessellation facet width at this scale
+    auto tol = 10.0; // px
     check(std::fabs(firstLitX - silCentre) <= tol, "terminator: the lit/unlit boundary on the centre scanline "
                                                    "falls at the silhouette's own centre (N.L = 0), not offset "
                                                    "toward either side");

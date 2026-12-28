@@ -25,8 +25,9 @@
  * The z-buffer's dicer gives every vertex a parametric surface closes or
  * collapses onto one position, bit for bit. Each case dices one primitive
  * through GMANRasterPrimitiveFactory, once under the identity and once under
- * a rotation, a non-uniform scale and a translation, and walks the vertex
- * chain, vertex (i, j) at index 17 * i + j. A full sweep's closing column
+ * a rotation, a non-uniform scale and a translation, at a ShadingRate that
+ * leaves every cell of the grid whole, and walks the vertex chain, vertex
+ * (i, j) at index 17 * i + j. A full sweep's closing column
  * equals its first, a collapsed row holds one point, and a surface that does
  * not close or collapse an edge keeps it apart. A welded vertex keeps its own
  * normal, and every face holds a unit normal that, on a collapsed edge, points
@@ -65,6 +66,7 @@ namespace {
 constexpr auto kSegments = gman::kParametricDiceCount;
 constexpr auto kSide = kSegments + 1;
 constexpr auto kHalf = kSegments / 2;
+constexpr RtFloat kWholeCells = 1e12f;
 constexpr double kUnitTolerance = 1e-4;
 constexpr double kApart = 0.5;
 constexpr double kSeparated = 1e-2;
@@ -119,9 +121,10 @@ Diced collect(gman::Owned<GMANPrimitive> primitive) {
 using Maker = std::function<gman::Owned<GMANPrimitive>(GMANRasterPrimitiveFactory&, GMANOptions const&,
                                                        GMANAttributes const&, GMANTransform const&)>;
 
-Diced dice(Maker const& make, GMANMatrix4 const& matrix, GMANAttributes const& attr = GMANAttributes()) {
+Diced dice(Maker const& make, GMANMatrix4 const& matrix, GMANAttributes attr = GMANAttributes()) {
   auto factory = GMANRasterPrimitiveFactory();
   const auto options = GMANOptions();
+  attr.setShadingRate(kWholeCells);
   return collect(make(factory, options, attr, makeTransform(matrix)));
 }
 

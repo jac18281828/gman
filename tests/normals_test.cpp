@@ -196,6 +196,8 @@ void testOrientationConsistency() {
 void testInverseTransposeUnderNonUniformScale() {
   auto options = GMANOptions();
   auto attr = GMANAttributes();
+  // Every cell of the grid stays whole, so the vertices are the grid's.
+  attr.setShadingRate(1e12f);
   auto factory = GMANRasterPrimitiveFactory();
   auto pl = GMANParameterList();
 

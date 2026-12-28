@@ -39,8 +39,8 @@
 
 namespace gman {
 
-// Segments along each of u and v of the grid every patch and quadric is
-// diced into.
+// Segments along each of u and v of the grid the tracers draw a patch from and
+// the z-buffer starts a patch or quadric from.
 inline constexpr int kParametricDiceCount = 16;
 
 // Whether n control points along one axis of a bicubic PatchMesh divide into

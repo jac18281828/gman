@@ -41,8 +41,8 @@
  * tan(8.213deg)/tan(22.5deg)*100 = 34.8px. Without the Translate (d=5),
  * the same formula gives tan(asin(0.1))/tan(22.5deg)*100 = 24.3px. A 6px
  * tolerance separates the two with margin either side (34.8-6=28.8 clears
- * 24.3 by 4.5px) while still covering the 16x16 quad-tessellation
- * undershoot silhouette_test.cpp's own sphere measures, and is tight
+ * 24.3 by 4.5px) while still covering the undershoot of flat facets that
+ * silhouette_test.cpp's own tolerance allows for, and is tight
  * enough that the wrong-distance case cannot pass by accident --
  * silhouette_test.cpp's own 16px figure is sized for its ~49px half-extent
  * and is too loose for this fixture's 34.8px one.
