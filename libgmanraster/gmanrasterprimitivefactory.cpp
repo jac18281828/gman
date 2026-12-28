@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -111,6 +112,12 @@ constexpr int kRoundingEpsilons = 4;
 // The lines of the grid along u and along v; grid point (i, j) is at index
 // kGridLines * i + j.
 constexpr int kGridLines = gman::kParametricDiceCount + 1;
+
+// The corners of one facet in winding order, and the facets of one polygon face
+// or one shape, held as corners until it is known which are kept: a face takes
+// three times the memory.
+using FacetCorners = std::array<GMANVertex*, GMAN_NFACE_VERTS>;
+using FacetList = std::deque<FacetCorners>;
 
 // getRSPatchMesh's own corners: RiTextureCoordinates spans a single
 // parametric surface's unit square, and a PatchMesh's sub-patches already
@@ -480,23 +487,14 @@ GMANNormal shadingNormalOf(GMANVector blend, GMANNormal const& faceNormal) {
   return GMANNormal(unit.getX(), unit.getY(), unit.getZ());
 }
 
-// Appends one new GMANFace over corners on surface to faces, after
-// calcNormal(), setSides(sides) and setOrientation(orientation), in that
-// order. Contrast appendFace: this adds a single face to a face list;
-// appendFace joins a whole face's already-built body and vertices onto a
-// mesh.
-void addFace(std::vector<gman::Owned<GMANFace>>& faces, GMANVertex* corners[GMAN_NFACE_VERTS], GMANSurface* surface,
-             int sides, RtToken orientation) {
-  auto face = gman::make<GMANFace>(corners, surface);
-  face->calcNormal();
-  face->setSides(sides);
-  face->setOrientation(orientation);
-  faces.push_back(std::move(face));
-}
-
-// Hands every face in faces to surface, in order, leaving faces empty owners.
-void adoptFaces(GMANSurface& surface, std::vector<gman::Owned<GMANFace>>& faces) {
-  for (auto& face : faces) {
+// Adds to surface a face over each of facets, in order, with its normal, RiSides
+// and RiOrientation.
+void addFaces(GMANSurface& surface, FacetList const& facets, int sides, RtToken orientation) {
+  for (auto corners : facets) {
+    auto face = gman::make<GMANFace>(corners.data(), &surface);
+    face->calcNormal();
+    face->setSides(sides);
+    face->setOrientation(orientation);
     surface.addFace(std::move(face));
   }
 }
@@ -705,17 +703,13 @@ gman::Real doubleArea(GMANVertex const* a, GMANVertex const* b, GMANVertex const
   return gman::magnitude(ab.cross(GMANVector(a->getLocation(), c->getLocation())));
 }
 
-// The faces one polygon face dices into, each with its RiSides and
-// RiOrientation.
+// Takes the facets that dicing makes.
 struct FacetSink {
-  std::vector<gman::Owned<GMANFace>>& faces;
-  GMANSurface* surface;
-  int sides;
-  RtToken orientation;
+  FacetList& facets;
 
   // A face over four corners in winding order. Neighbouring corners at one
   // position leave a triangle, or nothing.
-  void add(std::array<GMANVertex*, GMAN_NFACE_VERTS> corners) const {
+  void add(FacetCorners corners) const {
     auto end = std::unique(corners.begin(), corners.end(), atOnePosition);
     if (end - corners.begin() > 1 && atOnePosition(*(end - 1), corners.front())) {
       --end;
@@ -729,7 +723,7 @@ struct FacetSink {
     if (doubleArea(corners[0], corners[1], corners[2]) < doubleArea(corners[2], corners[3], corners[0])) {
       std::ranges::rotate(corners, corners.begin() + 2);
     }
-    addFace(faces, corners.data(), surface, sides, orientation);
+    facets.push_back(corners);
   }
 };
 
@@ -887,12 +881,12 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
     ringPoints[i] = vertexLocations[ring[i]];
   }
 
-  auto faceList = std::vector<gman::Owned<GMANFace>>();
-  const auto sink = FacetSink{faceList, surface, sides, orientation};
+  auto facets = FacetList();
+  const auto sink = FacetSink{facets};
   for (auto const& tri : triangulateEarClipping(ringPoints, normalVec)) {
     diceTriangle({corners[ring[tri[0]]], corners[ring[tri[1]]], corners[ring[tri[2]]]}, dicing, shading, sink);
   }
-  adoptFaces(*surface, faceList);
+  addFaces(*surface, facets, sides, orientation);
 
   return FaceNodes{std::move(vertices), std::move(body)};
 }
@@ -1603,7 +1597,7 @@ void diceGrid(DiceRow const& grid, RasterProjection const& dicing, ParametricSha
   if (diceCells(cells, dicing, shading, sink)) {
     return;
   }
-  sink.faces.clear();
+  sink.facets.clear();
   shading.vertices.erase(shading.vertices.begin() + static_cast<std::ptrdiff_t>(grid.size()), shading.vertices.end());
   for (auto const& cell : cells) {
     addCellQuad(cell, sink);
@@ -1858,7 +1852,7 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
   const auto cameraToWorld = opt.getCameraToWorld();
 
   auto vertices = std::vector<gman::Owned<GMANVertex>>();
-  auto faces = std::vector<gman::Owned<GMANFace>>();
+  auto facets = FacetList();
   auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
@@ -1866,8 +1860,8 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
   const auto grid = shadedGrid(shading);
   auto dicing = rasterProjectionFor(opt, attr);
   dicing.roundingLength = roundingLengthOf(grid, t.apply(GMANPoint(0, 0, 0)));
-  diceGrid(grid, dicing, shading, FacetSink{faces, surface, sides, orientation});
-  adoptFaces(*surface, faces);
+  diceGrid(grid, dicing, shading, FacetSink{facets});
+  addFaces(*surface, facets, sides, orientation);
 
   auto object = gman::make<GMANObject>();
   adoptVertices(*object, vertices);
