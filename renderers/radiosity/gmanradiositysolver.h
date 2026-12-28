@@ -70,6 +70,15 @@ struct RadiosityShot {
   GMANColor radiosity() const { return bounce + glow; }
 };
 
+// A shot's side of a round: its element, the face it shoots from, that face's samples and the shot.
+struct RadiosityShooter {
+  std::size_t element = 0;
+  GMANRadiositySide side = GMANRadiositySide::front;
+  bool shootsItself = false;
+  std::vector<RadiositySample> samples;
+  RadiosityShot shot;
+};
+
 RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t element);
 
 // An element's true area A_i: a polygon element's clipped area, or a
@@ -316,15 +325,13 @@ private:
                                   GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
                                   bool progress, std::chrono::duration<gman::Real> heartbeat);
 
-  // Fires shots[k] from side sides[k], in that order, at every receiver element
-  // (the shooter itself included when it shoots to itself), adding what its
-  // bounce brings to each receiver side's H_ind and what its glow brings to that
-  // side's glow. With dH the two together, adds rho * dH to the side's unshot
-  // bounce and tau * dH to the unshot bounce of the opposite side.
-  static void fireRound(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                        std::vector<gman::RadiosityReceiver> const& receivers,
+  // Fires each shooter's shot, in their order, at every receiver element (the
+  // shooter itself included when it shoots to itself), adding what its bounce
+  // brings to each receiver side's H_ind and what its glow brings to that side's
+  // glow. With dH the two together, adds rho * dH to the side's unshot bounce
+  // and tau * dH to the unshot bounce of the opposite side.
+  static void fireRound(GMANRayOccluder const& occluder, std::vector<gman::RadiosityReceiver> const& receivers,
                         std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
-                        std::size_t samples, std::vector<std::size_t> const& sides,
-                        std::vector<gman::RadiosityShot> const& shots, GMANRadiositySolution& solution,
+                        std::vector<gman::RadiosityShooter> const& shooters, GMANRadiositySolution& solution,
                         std::vector<gman::RadiosityShot>& unshot, int workers);
 };
