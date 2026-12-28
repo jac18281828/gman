@@ -134,13 +134,41 @@ gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_
   return gman::hitSurfacePoint(receiverRay, fallback);
 }
 
+// The SurfacePoint the ray tracer would shade at sample, on the face of a group that it lies on, or,
+// where the ray onto it misses, a synthetic hit there with u = v = 0.
+gman::SurfacePoint sampleSurfacePoint(gman::RadiositySample const& sample) {
+  const auto magnitude = sample.primitive->getMagnitude();
+  const auto ray = GMANRay(gman::offsetOrigin(sample.P, sample.N, sample.N, magnitude), -sample.N);
+  auto hit = GMANHit();
+  if (!sample.primitive->intersect(ray, hit)) {
+    hit.point = sample.P;
+    hit.normal = sample.N;
+    hit.primitive = sample.primitive;
+  }
+  return gman::hitSurfacePoint(ray, hit);
+}
+
+// The points that element's reflectance and transmittance are means over: a group's samples, since its
+// faces differ, and elementSurfacePoint alone for any other element.
+std::vector<gman::SurfacePoint> shadedPoints(GMANRadiosityMesh const& mesh, std::size_t element) {
+  if (!mesh.getElement(element).grouped) {
+    return {elementSurfacePoint(mesh, element)};
+  }
+  auto points = std::vector<gman::SurfacePoint>();
+  const auto area = mesh.getElement(element).area;
+  for (auto const& sample : gman::placeRadiositySamples(mesh, element, area, GMANRadiositySolver::kDefaultSamples)) {
+    points.push_back(sampleSurfacePoint(sample));
+  }
+  return points;
+}
+
 struct ElementCoefficients {
   std::vector<GMANColor> reflectance;
   std::vector<GMANColor> transmittance;
 };
 
-// Every element's reflectance, gman::albedo, and diffuse transmittance, gman::bsdf's tauD, each at
-// elementSurfacePoint through the element primitive's appearance and scaled by the coverage of its
+// Every element's reflectance, gman::albedo, and diffuse transmittance, gman::bsdf's tauD, each the
+// mean over its shadedPoints through the element primitive's appearance, scaled by the coverage of its
 // Opacity, which is what the shadow walk does not pass. Neither shader answer is clamped: one that
 // breaks either bound fails GMANRadiositySolver::solve's checks rather than being silently clipped here.
 ElementCoefficients elementCoefficients(GMANRadiosityMesh const& mesh, GMANMatrix4 const& cameraToWorld) {
@@ -148,10 +176,18 @@ ElementCoefficients elementCoefficients(GMANRadiosityMesh const& mesh, GMANMatri
                                           std::vector<GMANColor>(mesh.getElementCount())};
   for (auto element = std::size_t{0}; element < mesh.getElementCount(); ++element) {
     auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
-    const auto point = elementSurfacePoint(mesh, element);
+    const auto points = shadedPoints(mesh, element);
+    // A share of 1 or of a sixteenth is exact, so a mean of values in [0, 1] never rounds above 1.
+    const auto share = gman::Real{1} / static_cast<gman::Real>(points.size());
+    auto albedo = GMANColor();
+    auto transmitted = GMANColor();
+    for (auto const& point : points) {
+      albedo = albedo + share * gman::albedo(appearance, point, cameraToWorld);
+      transmitted = transmitted + share * gman::bsdf(appearance, point, cameraToWorld).tauD();
+    }
     const auto coverage = gman::clampCoverage(appearance.Os);
-    coefficients.reflectance[element] = coverage * gman::albedo(appearance, point, cameraToWorld);
-    coefficients.transmittance[element] = coverage * gman::bsdf(appearance, point, cameraToWorld).tauD();
+    coefficients.reflectance[element] = coverage * albedo;
+    coefficients.transmittance[element] = coverage * transmitted;
   }
   return coefficients;
 }
@@ -220,7 +256,7 @@ void GMANRadiosityPass::prepare(GMANWorld const& world, GMANRayOccluder const& o
   auto setup = SetupProgress(progress);
   try {
     setup.meshing(elementSize);
-    mesh.build(world, elementSize);
+    mesh.build(world, elementSize, options.getCameraToWorld());
     setup.meshed(mesh.getElementCount());
 
     const auto coefficients = elementCoefficients(mesh, options.getCameraToWorld());

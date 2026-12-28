@@ -43,10 +43,14 @@
  * elementsize" set, or, unset, the largest side of the box bounding every
  * finite-bounded primitive divided by kDefaultElementDivisions -- 0 with no
  * such primitive, in which case prepare() builds nothing and every hit answers
- * black. Each element's reflectance is gman::albedo at the point the ray
- * tracer would shade its receiver, or, failing that, its first form-factor
- * sample that hits, or a synthetic hit at the receiver with u = v = 0. Its
- * transmittance is the tauD() of gman::bsdf there, and both are scaled by
+ * black. The size is that of an element of a mesh as of a wall: a mesh's small
+ * faces share elements that wide, on a grid fixed in world space through
+ * options' camera-to-world matrix. An element's reflectance is gman::albedo at
+ * the point the ray tracer would shade its receiver, or, failing that, its
+ * first form-factor sample that hits, or a synthetic hit at the receiver with
+ * u = v = 0. A group's is the mean over its samples, each on its own face, with
+ * a synthetic hit at a sample that no ray meets. The transmittance is the
+ * tauD() of gman::bsdf at the same points, and both are scaled by
  * gman::clampCoverage of its primitive's Opacity, so a surface sends on at
  * most what arrives. One GMANRadiositySolver::solve, at its default sample
  * count, given the area emitters of gman::emitters(world) as its lamps, then
@@ -60,7 +64,7 @@
  * Under gman::progressRequested, prepare() logs the meshing, its element count
  * and time, and the reflectance's, and the solve logs the rest.
  *
- * irradiance() locates hit's element and corner weights, picks the side
+ * irradiance() locates the nodes and weights under hit, picks the side
  * facing -I by hit's own normal, and answers the weighted mean of that
  * side's node H_ind, which holds no direct light and no glow -- black before
  * prepare(), after a failed one, or where locate() finds nothing. const and

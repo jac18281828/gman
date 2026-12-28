@@ -140,6 +140,10 @@ gman --radiosity --progress samples/desk.rib
 The second picture takes a minute or two. `gman -r gmanpathtracer samples/desk.rib` follows the same
 light another way and gives nearly the same picture, with some grain.
 
+`Option "radiosity" "float elementsize"`, above `WorldBegin`, sets the size of an element, a patch of
+surface that takes one value of bounce light, on walls and meshes alike. It is an eighth of the
+scene's largest side by default. A smaller size gives finer light and a slower solve.
+
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 print to stderr one line per whole percent finished, with the time elapsed and an estimate of the
 time left.

@@ -25,6 +25,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
+#include <map>
+#include <numeric>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -90,11 +93,32 @@ constexpr double kSweepSlack = 1e-12;
 // under 1e-4 relative across a cell spanning 0.4 rad or less.
 constexpr double kDensityStep = 0.05;
 
+// A face joins a group whose first face has a unit normal with a dot product above this with its own.
+// It is clear of the cosine of 45 degrees, the angle between the facets of an eight-sided tube.
+constexpr gman::Real kGroupAgreement{0.75};
+
+// The weight a hit's own group takes beside its trilinear one: above 0 where the eight cells miss that
+// group, and above a perpendicular group's, whose dot product rounds to about 1e-8 in place of 0.
+constexpr gman::Real kOwnGroupWeight{1e-3};
+
+// Room for the own group and one group in each of the eight cells, so that a hit's blend usually
+// allocates each of its vectors once. A blend may hold more.
+constexpr std::size_t kUsualBlendNodes = 9;
+
+// The share of the way a group's point moves toward the mean of its face's corners, off the corner it
+// would otherwise fall on where faces of equal area number a power of two.
+constexpr gman::Real kCornerPull{0.2};
+
 using Point2 = std::array<double, 2>;
 
 gman::Real length(GMANVector const& v) { return (gman::Real)std::sqrt(v.dot(v)); }
 
 gman::Real pointDistance(GMANPoint const& a, GMANPoint const& b) { return length(GMANVector(a, b)); }
+
+// The floor of each coordinate of a position in cells.
+std::array<gman::Real, 3> cellBelow(GMANPoint const& position) {
+  return {std::floor(position.getX()), std::floor(position.getY()), std::floor(position.getZ())};
+}
 
 // The (nu + 1) x (nv + 1) camera-space node positions of a parametric
 // primitive's own getLocation, through objectToCamera, row-major in v
@@ -584,6 +608,67 @@ void appendPolygonElements(PolygonBasis const& basis, PolygonExtent const& exten
   }
 }
 
+// The mean of loop's corners.
+GMANPoint meanCorner(std::vector<GMANPoint> const& loop) {
+  auto sum = GMANPoint();
+  for (auto const& corner : loop) {
+    sum = sum + corner;
+  }
+  return sum * (gman::Real{1} / static_cast<gman::Real>(loop.size()));
+}
+
+// The triangle from loop's first corner over its corners k - 1 and k, as its area along its normal.
+GMANVector fanArea(std::vector<GMANPoint> const& loop, std::size_t k) {
+  return GMANVector(loop[0], loop[k - 1]).cross(GMANVector(loop[0], loop[k])) * gman::Real{0.5};
+}
+
+// A face's area, the length of its summed fan triangles, so that a concave face's cancel.
+gman::Real faceArea(std::vector<GMANPoint> const& loop) {
+  auto sum = GMANVector();
+  for (auto k = std::size_t{2}; k < loop.size(); ++k) {
+    sum = sum + fanArea(loop, k);
+  }
+  return length(sum);
+}
+
+// A face with no hole, of some area, that dices to a single cell.
+bool isSmallFace(GMANRayPolygon const& face, gman::Real maxEdgeLength) {
+  if (face.isDegenerate() || !face.getHoles().empty()) {
+    return false;
+  }
+  auto const& loop = face.getOuterLoop();
+  const auto basis = computePolygonBasis(loop, face.getPlaneNormal());
+  const auto grid = choosePolygonGrid(projectPolygonExtent(loop, basis), maxEdgeLength);
+  return grid.nu == 1 && grid.nv == 1 && faceArea(loop) > 0;
+}
+
+// The point of loop's fan that two numbers in [0, 1) name: along picks the triangle by running area
+// and the distance from the first corner, across the place between the other two.
+GMANPoint fanPoint(std::vector<GMANPoint> const& loop, gman::WideReal along, gman::WideReal across) {
+  auto total = gman::WideReal{0};
+  for (auto k = std::size_t{2}; k < loop.size(); ++k) {
+    total += length(fanArea(loop, k));
+  }
+  auto left = along * total;
+  auto k = std::size_t{2};
+  for (; k + 1 < loop.size() && left >= length(fanArea(loop, k)); ++k) {
+    left -= length(fanArea(loop, k));
+  }
+  const auto area = gman::WideReal{length(fanArea(loop, k))};
+  const auto share = area > 0 ? std::clamp(left / area, gman::WideReal{0}, gman::WideReal{1}) : gman::WideReal{0};
+  const auto reach = std::sqrt(share);
+  const auto toFirst = GMANVector(loop[0], loop[k - 1]) * static_cast<gman::Real>(reach * (1 - across));
+  const auto toSecond = GMANVector(loop[0], loop[k]) * static_cast<gman::Real>(reach * across);
+  return loop[0] + (toFirst + toSecond);
+}
+
+// A row and column of a 4 x 4 subgrid as one of 16 even steps in (0, 1). Their high bits count first,
+// major before minor, so the steps of a 2 x 2 subgrid's centres are even too.
+gman::WideReal evenStep(std::size_t major, std::size_t minor) {
+  const auto step = 8 * (major / 2) + 4 * (minor / 2) + 2 * (major % 2) + minor % 2;
+  return (static_cast<gman::WideReal>(step) + gman::WideReal{0.5}) / 16;
+}
+
 double pointDistanceDouble(GMANPoint const& a, GMANPoint const& b) {
   const auto dx = (double)b.getX() - (double)a.getX();
   const auto dy = (double)b.getY() - (double)a.getY();
@@ -648,6 +733,20 @@ struct GMANRadiosityMesh::ElementCell {
   std::size_t primitiveMesh = 0;
   std::size_t i = 0;
   std::size_t j = 0;
+  std::optional<std::size_t> group{};
+};
+
+// A face of a group and the group's area from its first face through this one.
+struct GMANRadiosityMesh::GroupFace {
+  GMANRayPolygon const* polygon = nullptr;
+  gman::WideReal areaThrough = 0;
+};
+
+// The faces of one mesh, in mesh order, that share an element.
+struct GMANRadiosityMesh::Group {
+  std::size_t mesh = 0; // the meshCells index of the faces' mesh
+  std::size_t element = 0;
+  std::vector<GroupFace> faces{};
 };
 
 GMANRadiosityMesh::GMANRadiosityMesh() = default;
@@ -810,9 +909,71 @@ void GMANRadiosityMesh::dicePolygon(GMANRayPolygon const& polygon, gman::Real ma
   finishPrimitiveMesh();
 }
 
+GMANPoint GMANRadiosityMesh::gridPosition(GMANPoint const& point) const {
+  return gman::transformPoint(toWorld, point) * (gman::Real{1} / cellSize);
+}
+
+void GMANRadiosityMesh::joinGroup(std::size_t mesh, GMANRayPolygon const& face) {
+  auto const& loop = face.getOuterLoop();
+  auto& here = meshCells[mesh][cellBelow(gridPosition(meanCorner(loop)))];
+  const auto alike = std::ranges::find_if(here, [&](std::size_t group) {
+    return groups[group].faces.front().polygon->getPlaneNormal().dot(face.getPlaneNormal()) > kGroupAgreement;
+  });
+  const auto begins = alike == here.end();
+  const auto group = begins ? groups.size() : *alike;
+  if (begins) {
+    here.push_back(group);
+    groups.push_back({.mesh = mesh, .element = elements.size()});
+    elements.emplace_back();
+  }
+
+  auto& faces = groups[group].faces;
+  const auto before = faces.empty() ? gman::WideReal{0} : faces.back().areaThrough;
+  faces.push_back({&face, before + faceArea(loop)});
+  groupOf.emplace(&face, group);
+}
+
+void GMANRadiosityMesh::finishGroup(std::size_t group) {
+  auto middle = gman::Vector<gman::WideReal>();
+  auto facing = gman::Vector<gman::WideReal>();
+  auto before = gman::WideReal{0};
+  for (auto const& face : groups[group].faces) {
+    const auto area = face.areaThrough - before;
+    before = face.areaThrough;
+    middle = middle + gman::Vector<gman::WideReal>(GMANVector(meanCorner(face.polygon->getOuterLoop()))) * area;
+    facing = facing + gman::Vector<gman::WideReal>(face.polygon->getPlaneNormal()) * area;
+  }
+
+  const auto index = groups[group].element;
+  const auto node = nodes.size();
+  auto& element = elements[index];
+  element.area = static_cast<gman::Real>(before);
+  element.centre = GMANVector(middle / before);
+  element.normal = GMANVector(gman::normalized(facing).value_or(facing));
+  element.corners = {node, node, node, node};
+  element.grouped = true;
+  nodes.push_back({element.centre, element.normal, true});
+  nodeGroups.push_back(node);
+  elementCells[index].group = group;
+}
+
 void GMANRadiosityMesh::diceMesh(GMANRayPolygonMesh const& mesh, gman::Real maxEdgeLength) {
+  const auto firstGroup = groups.size();
+  const auto cells = meshCells.size();
+  meshCells.emplace_back();
   for (auto i = std::size_t{0}; i < mesh.getFaceCount(); ++i) {
-    dicePolygon(mesh.getFace(i), maxEdgeLength);
+    auto const& face = mesh.getFace(i);
+    if (isSmallFace(face, maxEdgeLength)) {
+      joinGroup(cells, face);
+    } else {
+      dicePolygon(face, maxEdgeLength);
+    }
+  }
+
+  // A group gathers faces until its mesh ends.
+  elementCells.resize(elements.size());
+  for (auto group = firstGroup; group < groups.size(); ++group) {
+    finishGroup(group);
   }
 }
 
@@ -845,14 +1006,19 @@ bool GMANRadiosityMesh::diceOne(GMANPrimitive const* primitive, gman::Real maxEd
   return true;
 }
 
-void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength) {
+void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength, GMANMatrix4 const& cameraToWorld) {
   nodes.clear();
   elements.clear();
   primitiveMeshes.clear();
   primitiveMeshOf.clear();
   elementCells.clear();
   nodeGroups.clear();
+  groups.clear();
+  groupOf.clear();
+  meshCells.clear();
   elementSize = maxEdgeLength;
+  toWorld = cameraToWorld;
+  cellSize = maxEdgeLength * length(gman::transformDirection(cameraToWorld, GMANVector(1, 0, 0)));
   skippedCount = 0;
   cappedCount = 0;
 
@@ -867,7 +1033,61 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength) 
   }
 }
 
+void GMANRadiosityMesh::blendGroups(Group const& own, GMANHit const& hit, GMANRadiosityLocation& location) const {
+  auto normal = gman::normalized(hit.shadingNormal.value_or(hit.normal)).value_or(hit.normal);
+  if (normal.dot(hit.normal) < 0) {
+    normal = -normal;
+  }
+
+  location.element = own.element;
+  location.corners.reserve(kUsualBlendNodes);
+  location.weights.reserve(kUsualBlendNodes);
+  location.corners.assign(1, elements[own.element].corners[0]);
+  location.weights.assign(1, kOwnGroupWeight);
+
+  // The cells whose centres surround the point are the corners of a cube of cells that starts half a
+  // cell before it.
+  const auto at = gridPosition(hit.point) + GMANPoint(-0.5f, -0.5f, -0.5f);
+  const auto low = cellBelow(at);
+  auto const& cells = meshCells[own.mesh];
+  for (auto around = std::size_t{0}; around < 8; ++around) {
+    auto cell = low;
+    auto trilinear = gman::Real{1};
+    for (auto axis = std::size_t{0}; axis < cell.size(); ++axis) {
+      const auto past = at[axis] - low[axis];
+      const auto upper = ((around >> axis) & 1) != 0;
+      cell[axis] += upper ? gman::Real{1} : gman::Real{0};
+      trilinear *= upper ? past : 1 - past;
+    }
+    const auto found = cells.find(cell);
+    if (found == cells.end()) {
+      continue;
+    }
+    for (const auto group : found->second) {
+      auto const& element = elements[groups[group].element];
+      const auto agreement = std::max(element.normal.dot(normal), gman::Real{0});
+      const auto square = agreement * agreement;
+      const auto weight = trilinear * square * square;
+      if (groups[group].element == own.element) {
+        location.weights.front() += weight;
+      } else if (weight > 0) {
+        location.corners.push_back(element.corners[0]);
+        location.weights.push_back(weight);
+      }
+    }
+  }
+
+  const auto total = std::accumulate(location.weights.begin(), location.weights.end(), gman::Real{0});
+  for (auto& weight : location.weights) {
+    weight /= total;
+  }
+}
+
 bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& location) const {
+  if (const auto grouped = groupOf.find(hit.primitive); grouped != groupOf.end()) {
+    blendGroups(groups[grouped->second], hit, location);
+    return true;
+  }
   const auto found = primitiveMeshOf.find(hit.primitive);
   if (found == primitiveMeshOf.end()) {
     return false;
@@ -909,16 +1129,35 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
 
   auto const& element = elements[elementIndex];
   location.element = elementIndex;
-  location.corners = element.corners;
-  location.weights[0] = (1 - localU) * (1 - localV);
-  location.weights[1] = localU * (1 - localV);
-  location.weights[2] = localU * localV;
-  location.weights[3] = (1 - localU) * localV;
+  location.corners.assign(element.corners.begin(), element.corners.end());
+  location.weights = {(1 - localU) * (1 - localV), localU * (1 - localV), localU * localV, (1 - localU) * localV};
   return true;
 }
 
 GMANRayPrimitive const* GMANRadiosityMesh::getElementPrimitive(std::size_t element) const {
-  return primitiveMeshes[elementCells[element].primitiveMesh].rayPrimitive;
+  auto const& cell = elementCells[element];
+  if (cell.group) {
+    return groups[*cell.group].faces.front().polygon;
+  }
+  return primitiveMeshes[cell.primitiveMesh].rayPrimitive;
+}
+
+GMANRadiositySurfacePoint GMANRadiosityMesh::groupSurfacePoint(Group const& group, gman::WideReal s,
+                                                               gman::WideReal t) const {
+  const auto row = cellOf(4 * t, 4);
+  const auto column = cellOf(4 * s, 4);
+  const auto target = evenStep(row, column) * group.faces.back().areaThrough;
+  const auto found = std::ranges::upper_bound(group.faces, target, {}, &GroupFace::areaThrough);
+  const auto before = found == group.faces.begin() ? gman::WideReal{0} : std::prev(found)->areaThrough;
+
+  auto const& face = *found->polygon;
+  auto const& loop = face.getOuterLoop();
+  const auto normal = face.getPlaneNormal();
+  auto point = fanPoint(loop, (target - before) / (found->areaThrough - before), evenStep(column, row));
+  // A bent face's corners leave the plane that rays meet.
+  point = point + GMANVector(point, meanCorner(loop)) * kCornerPull;
+  point = point + normal * -GMANVector(loop[0], point).dot(normal);
+  return {point, normal, elements[group.element].area, &face};
 }
 
 bool GMANRadiosityMesh::polygonSurfacePoint(PrimitiveMesh const& mesh, ElementCell const& cell, double s, double t,
@@ -968,6 +1207,10 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 
 bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const {
   auto const& cell = elementCells[element];
+  if (cell.group) {
+    point = groupSurfacePoint(groups[*cell.group], s, t);
+    return true;
+  }
   auto const& mesh = primitiveMeshes[cell.primitiveMesh];
   auto found = GMANRadiositySurfacePoint();
 
@@ -982,6 +1225,7 @@ bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GM
   if (found.N.dot(found.N) == (gman::Real)0) {
     found.N = elements[element].normal;
   }
+  found.primitive = mesh.rayPrimitive;
   point = found;
   return true;
 }

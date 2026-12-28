@@ -25,10 +25,12 @@
 
 #include <array>
 #include <cstddef>
+#include <map>
 #include <unordered_map>
 #include <vector>
 
 #include "gmaninvertiblematrix.h"
+#include "gmanmatrix4.h"
 #include "gmanpoint.h"
 #include "gmanprimitive.h"
 #include "gmanprimitives.h"
@@ -59,31 +61,36 @@ struct GMANRadiosityElement {
   GMANPoint centre;
   GMANVector normal;
   std::array<std::size_t, 4> corners{};
+  // True for a group of a mesh's small faces.
+  bool grouped = false;
 };
 
-// locate()'s own answer: an element and, in the same corner order as
-// GMANRadiosityElement::corners, the four bilinear weights (summing to 1)
-// that reproduce the hit point from its four corner positions.
+// locate()'s own answer: an element, and the nodes whose light the hit takes, each with its weight,
+// the weights summing to 1. A quadric or cut polygon element gives its four corners, in the order of
+// GMANRadiosityElement::corners, with the bilinear weights that reproduce the hit point from their
+// positions. A grouped face gives the node of each group around the hit, and element is its own group.
 struct GMANRadiosityLocation {
   std::size_t element = 0;
-  std::array<std::size_t, 4> corners{};
-  std::array<gman::Real, 4> weights{};
+  std::vector<std::size_t> corners{};
+  std::vector<gman::Real> weights{};
 };
 
 // surfacePoint()'s own answer, camera space: the true-surface point P,
 // its unit normal N and the area density dA / (ds dt) across the element's
 // grid cell. A quadric's N keeps the sign of its own normal, which names one
-// side all over the shape; a polygon's N is its plane normal, which is the
-// element's normal too.
+// side all over the shape; a polygon's N is its plane normal, which is a cut
+// element's normal too. primitive is the one the point lies on, a face of a
+// mesh.
 struct GMANRadiositySurfacePoint {
   GMANPoint P;
   GMANVector N;
   gman::Real density = 0;
+  GMANRayPrimitive const* primitive = nullptr;
 };
 
 /*
  * Dices every ray primitive a world holds into a camera-space
- * element mesh for a radiosity solver, and locates the element and corner
+ * element mesh for a radiosity solver, and locates the element and the node
  * weights under any hit against one. Not GMAN_EXPORT: a test compiles
  * this object library's own sources directly rather than linking an
  * installed one, GMANRayTracer's own reason (renderers/raytracer/
@@ -99,8 +106,22 @@ struct GMANRadiositySurfacePoint {
  * (getSkippedCount()). A degenerate polygon or mesh face is not skipped; it
  * dices to zero elements, since its own intersect() misses it too.
  *
- * Each diced primitive gets an (nu + 1) x (nv + 1) node grid and nu x nv
- * elements. nu and nv are the smallest counts, capped at kMaxDivisions
+ * A small face of a mesh, one with no hole and some area that would dice to
+ * a single cell, shares an element with others: a group. The faces of a
+ * group belong to one mesh, lie in one cell and face nearly the same way. A
+ * cell is a cube of a grid fixed in world space, through build()'s
+ * cameraToWorld, as wide as maxEdgeLength is in the world, and it holds a
+ * face by the mean of the face's corners. In mesh order each face joins the
+ * first group of its cell whose first face has a unit normal with a dot
+ * product above 0.75 with its own, about 41 degrees, and otherwise begins a
+ * group, so any two faces of a group lie under 90 degrees apart. A group's
+ * area is the sum of its faces', its centre and normal their means by area,
+ * and its four corners one node of its own at the centre, which sameNode
+ * joins to no other. Elements are numbered in the order their first faces
+ * come.
+ *
+ * Each other diced primitive or face gets an (nu + 1) x (nv + 1) node grid
+ * and nu x nv elements. nu and nv are the smallest counts, capped at kMaxDivisions
  * each, that keep every element edge at or under build()'s own
  * maxEdgeLength, measured between camera-space corner nodes; an edge
  * collapsing to a point (a pole) is exempt. A quadric's nodes come from
@@ -131,9 +152,13 @@ struct GMANRadiositySurfacePoint {
  * locate() is const and touches no shared mutable state, so a solver and
  * the ray tracer's own shading can call it from concurrent
  * gman::parallelFor workers. For a quadric hit, the element comes from
- * (hit.u, hit.v) clamped into the grid; for a polygon or mesh-face hit,
- * from the hit point's own in-plane coordinates. It returns false for a
- * primitive the mesh does not hold.
+ * (hit.u, hit.v) clamped into the grid; for a polygon or cut mesh-face hit,
+ * from the hit point's own in-plane coordinates. A grouped face's hit
+ * blends the groups of its mesh in the eight cells whose centres surround
+ * the point. Each weighs its cell's trilinear weight times the fourth power
+ * of the cosine between the group's normal and the hit's shading normal, or
+ * 0 past 90 degrees, and the hit's own group weighs 0.001 more. It returns
+ * false for a primitive the mesh does not hold.
  */
 class GMANRadiosityMesh {
 public:
@@ -148,7 +173,8 @@ public:
   GMANRadiosityMesh(GMANRadiosityMesh&&) noexcept;
   GMANRadiosityMesh& operator=(GMANRadiosityMesh&&) noexcept;
 
-  void build(GMANWorld const& world, gman::Real maxEdgeLength);
+  // cameraToWorld places the grid that groups small faces.
+  void build(GMANWorld const& world, gman::Real maxEdgeLength, GMANMatrix4 const& cameraToWorld = GMANMatrix4());
 
   // The maxEdgeLength that build() was given.
   gman::Real getElementSize() const { return elementSize; }
@@ -167,12 +193,13 @@ public:
   // it: each face of a GMANRayPolygonMesh counts as one primitive here.
   std::size_t getCappedCount() const { return cappedCount; }
 
-  // A hit beyond a primitive's own extent, at any finite distance, resolves
-  // to the nearest cell along each axis.
+  // A hit beyond a quadric's or cut polygon's own extent, at any finite
+  // distance, resolves to the nearest cell along each axis.
   bool locate(GMANHit const& hit, GMANRadiosityLocation& location) const;
 
   // The ray primitive element was diced from: for a GMANRayPolygonMesh,
-  // the face, the pointer a GMANRayBVH hit reports.
+  // the face, the pointer a GMANRayBVH hit reports, and for a group its
+  // first face, which carries the mesh's appearance.
   GMANRayPrimitive const* getElementPrimitive(std::size_t element) const;
 
   // The true surface at (s, t) in [0, 1]^2 across element's grid cell.
@@ -182,6 +209,14 @@ public:
   // A polygon's point is the in-plane point, its normal the plane normal
   // and its density the full cell's area; false, with point untouched,
   // where that point lies outside the outer loop or inside a hole.
+  //
+  // A group's point lies on one of its faces, its normal that face's and its
+  // density the group's area. (s, t) names one of 4 x 4 places: the face by the share of the
+  // group's area that lies before the place, in the faces' running order,
+  // and the point across that face by a second share. The centres of a 2 x 2
+  // and of a 4 x 4 subgrid both spread evenly over the area. The point is
+  // pulled a fifth of the way to the mean of the face's corners and moved
+  // onto the face's plane.
   bool surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const;
 
   // True when nodes a and b belong to the same primitive (for a
@@ -194,8 +229,15 @@ public:
 private:
   struct PrimitiveMesh;
 
-  // Where an element came from: its primitiveMeshes index and grid cell.
+  // Where an element came from: its primitiveMeshes index and grid cell, or
+  // its group.
   struct ElementCell;
+
+  struct GroupFace;
+  struct Group;
+
+  // A cube of the grid: the floor of a position in cells.
+  using Cell = std::array<gman::Real, 3>;
 
   // Records each of the latest primitive's own elements' cells, read from
   // its cellToElement.
@@ -238,9 +280,24 @@ private:
                                 std::size_t nu, std::size_t nv, double duStep, double dvStep, std::size_t nodeOffset,
                                 std::size_t elementOffset, PrimitiveMesh& mesh) const;
 
-  // Dices each of mesh's own faces as its own GMANRayPolygon, keyed for
-  // locate() by that face's own address.
+  // Groups mesh's small faces and dices each other one as its own
+  // GMANRayPolygon, each face keyed for locate() by its own address.
   void diceMesh(GMANRayPolygonMesh const& mesh, gman::Real maxEdgeLength);
+
+  // Adds face, of the mesh whose cells are meshCells[mesh], to a group.
+  void joinGroup(std::size_t mesh, GMANRayPolygon const& face);
+
+  // Fills the element of a group that has all its faces, and gives it its node.
+  void finishGroup(std::size_t group);
+
+  // Where a camera-space point lies on the grid, in cells.
+  GMANPoint gridPosition(GMANPoint const& point) const;
+
+  // The group branch of surfacePoint.
+  GMANRadiositySurfacePoint groupSurfacePoint(Group const& group, gman::WideReal s, gman::WideReal t) const;
+
+  // locate()'s answer for a hit on a face of own.
+  void blendGroups(Group const& own, GMANHit const& hit, GMANRadiosityLocation& location) const;
 
   // The polygon branch of surfacePoint: the in-plane point and plane
   // normal, false when the point falls outside the outer loop or inside a
@@ -260,6 +317,14 @@ private:
   // an answer.
   std::unordered_map<GMANPrimitive const*, std::size_t> primitiveMeshOf;
   std::vector<ElementCell> elementCells;
+
+  std::vector<Group> groups;
+  // Each grouped face's groups index, and per mesh the groups of each cell.
+  // Both are looked up and never iterated.
+  std::unordered_map<GMANPrimitive const*, std::size_t> groupOf{};
+  std::vector<std::map<Cell, std::vector<std::size_t>>> meshCells{};
+  GMANMatrix4 toWorld{};
+  gman::Real cellSize = 0;
 
   // Per node, the lowest node index of its sameNode group.
   std::vector<std::size_t> nodeGroups;

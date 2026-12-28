@@ -3795,7 +3795,8 @@ set_tests_properties(radiositymesh PROPERTIES
 # GMANRadiosityMesh over a holed GeneralPolygon, a PointsPolygons mesh and
 # a PointsGeneralPolygons face with a hole: element areas against the
 # analytic outer-minus-hole area, node inside flags around a hole, and
-# locate() against hits a GMANRayBVH reports on a mesh face.
+# locate() against hits a GMANRayBVH reports on a mesh face. Then the groups
+# of a mesh's small faces, through the mesh, the solver and the pass.
 add_executable(gman_radiositypolygonmesh radiositypolygonmesh_test.cpp)
 target_link_libraries(gman_radiositypolygonmesh PRIVATE gman_radiosity_objects gman_internal_headers)
 
