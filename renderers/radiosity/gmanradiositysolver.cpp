@@ -425,6 +425,23 @@ gman::RadiosityPlane shootingPlane(std::vector<gman::RadiositySample> const& sam
   return {outward, height};
 }
 
+// The samples, those at one point of one face joined into one of their summed share: one disc there,
+// whose F stays at most 1, where several small ones would sum past it.
+std::vector<gman::RadiositySample> joinedSamples(std::vector<gman::RadiositySample> const& samples) {
+  auto joined = std::vector<gman::RadiositySample>();
+  for (auto const& sample : samples) {
+    const auto same = std::ranges::find_if(joined, [&](gman::RadiositySample const& other) {
+      return other.primitive == sample.primitive && other.P == sample.P;
+    });
+    if (same == joined.end()) {
+      joined.push_back(sample);
+    } else {
+      same->weight += sample.weight;
+    }
+  }
+  return joined;
+}
+
 // The shooter of side, its element of true area area, sending shot.
 gman::RadiosityShooter shooterOf(GMANRadiosityMesh const& mesh, std::size_t side, gman::Real area, std::size_t samples,
                                  gman::RadiosityShot const& shot) {
@@ -442,7 +459,7 @@ gman::RadiosityShooter shooterOf(GMANRadiosityMesh const& mesh, std::size_t side
   return {.element = element,
           .side = face,
           .shootsItself = shootsItself,
-          .samples = std::move(points),
+          .samples = joinedSamples(points),
           .quarters = quarters,
           .centre = centre,
           .area = area,

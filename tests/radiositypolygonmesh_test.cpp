@@ -28,7 +28,7 @@
  * cameras, the angle that parts two, their centre and normal, the light a hit
  * takes from another side of a cube and across a crease, a hit that no cell
  * around it holds, the bounce round a ball, the energy in a closed ball and in
- * closed cubes, samples on bent quads, the covered points of a group, the mean
+ * closed cubes and octahedra, samples on bent quads, the covered points of a group, the mean
  * reflectance and transmittance of a group of two kinds and where a group's
  * points lie: on a flat square however it is cut, on overlapping sheets, over
  * an empty part of its box and on the faces they name.
@@ -963,11 +963,8 @@ void testBallBounceIsSmooth(Normals vertexNormals) {
                                          : "groups: the bounce round a ball has no step");
 }
 
-void testClosedBallKeepsItsBounce() {
-  const auto centre = GMANPoint(0.0f, 0.0f, 5.0f);
-  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), centre, GMANVector());
-  const auto scene = sceneOf(ball(centre, 1.0f, 48, Normals::none), 0.42f, opaque({&light}));
-  const auto solution = scene.solve(0.5f);
+// The bounce of a closed scene of reflectance rho over its closed form, H_d rho / (1 - rho).
+gman::WideReal overClosedForm(GMANRadiositySolution const& solution, gman::Real rho) {
   auto direct = gman::WideReal{0};
   auto indirect = gman::WideReal{0};
   for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
@@ -976,9 +973,18 @@ void testClosedBallKeepsItsBounce() {
       indirect += solution.getArea(e) * solution.getIndirect(e, side).getRed();
     }
   }
-  std::printf("groups: closed ball of %zu elements, bounce %.4f of the direct light, %zu shots\n",
-              solution.getElementCount(), indirect / direct, solution.getShotCount());
-  check(std::fabs(indirect / direct - 1) < kClosedBallTolerance, "groups: a closed ball keeps its bounce light");
+  return indirect * (1 - rho) / (direct * rho);
+}
+
+void testClosedBallKeepsItsBounce() {
+  const auto centre = GMANPoint(0.0f, 0.0f, 5.0f);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), centre, GMANVector());
+  const auto scene = sceneOf(ball(centre, 1.0f, 48, Normals::none), 0.42f, opaque({&light}));
+  const auto solution = scene.solve(0.5f);
+  const auto bounce = overClosedForm(solution, 0.5f);
+  std::printf("groups: closed ball of %zu elements, bounce %.4f of the closed form, %zu shots\n",
+              solution.getElementCount(), bounce, solution.getShotCount());
+  check(std::fabs(bounce - 1) < kClosedBallTolerance, "groups: a closed ball keeps its bounce light");
 }
 
 // The faces, each loop listed from order places on, the loop reversed first for an order of 4 or more.
@@ -1003,16 +1009,7 @@ gman::WideReal cubeBounce(RtFloat edge, int n, int order) {
   const auto cube = cubeAlong(centre, GMANVector(1, 0, 0), GMANVector(0, 1, 0), edge / 2);
   const auto faces = cubeFaces(cube, [n](Faces& side, GMANPoint const& corner, GMANVector const& u,
                                          GMANVector const& v) { addQuads(side, corner, u, v, n); });
-  const auto solution = sceneOf(listedFrom(faces, order), 1.0f, opaque({&light})).solve(0.5f);
-  auto direct = gman::WideReal{0};
-  auto indirect = gman::WideReal{0};
-  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
-    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
-      direct += solution.getArea(e) * solution.getDirect(e, side).getRed();
-      indirect += solution.getArea(e) * solution.getIndirect(e, side).getRed();
-    }
-  }
-  return indirect / direct;
+  return overClosedForm(sceneOf(listedFrom(faces, order), 1.0f, opaque({&light})).solve(0.5f), 0.5f);
 }
 
 // A cube of six lone faces, and one of 6 x 64 faces whose groups each hold many.
@@ -1030,6 +1027,45 @@ void testCubeBounceByCornerOrder() {
   check(low > 1 - kCubeBounceTolerance && high < 1 + kCubeBounceTolerance,
         "groups: a closed cube keeps its bounce light in any corner order");
   check(high - low < kCubeOrderSpread, "groups: a closed cube's bounce does not follow its corner order");
+}
+
+// The triangle from a over b and c, cut into n * n triangles.
+void addSide(Faces& faces, GMANPoint const& a, GMANPoint const& b, GMANPoint const& c, int n) {
+  const auto at = [&](int i, int j) {
+    return a * (static_cast<RtFloat>(n - i - j) / n) + b * (static_cast<RtFloat>(i) / n) +
+           c * (static_cast<RtFloat>(j) / n);
+  };
+  for (auto i = 0; i < n; ++i) {
+    for (auto j = 0; i + j < n; ++j) {
+      addFace(faces, {at(i, j), at(i + 1, j), at(i, j + 1)});
+      if (i + j + 1 < n) {
+        addFace(faces, {at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)});
+      }
+    }
+  }
+}
+
+// The sides of an octahedron leave half of each group's box empty, so places share the faces' middles.
+void testClosedOctahedronGainsNoLight() {
+  const auto centre = GMANPoint(0.1f, 0.2f, 5.0f);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), centre, GMANVector());
+  auto faces = Faces();
+  for (const auto x : {-1.0f, 1.0f}) {
+    for (const auto y : {-1.0f, 1.0f}) {
+      for (const auto z : {-1.0f, 1.0f}) {
+        const auto first = centre + GMANPoint(x, 0, 0);
+        const auto second = centre + GMANPoint(0, y, 0);
+        const auto third = centre + GMANPoint(0, 0, z);
+        const auto outward = x * y * z > 0;
+        addSide(faces, first, outward ? third : second, outward ? second : third, 3);
+      }
+    }
+  }
+  const auto solution = sceneOf(std::move(faces), 1.0f, opaque({&light})).solve(0.9f);
+  const auto bounce = overClosedForm(solution, 0.9f);
+  std::printf("groups: closed octahedron of %zu elements, bounce %.4f of the closed form\n", solution.getElementCount(),
+              bounce);
+  check(bounce > 0 && bounce < 1 + kCubeBounceTolerance, "groups: a closed octahedron gains no light");
 }
 
 void testBentQuads() {
@@ -1492,6 +1528,7 @@ int main() {
   testBallBounceIsSmooth(Normals::inward);
   testClosedBallKeepsItsBounce();
   testCubeBounceByCornerOrder();
+  testClosedOctahedronGainsNoLight();
   testBentQuads();
   testMixedMesh();
   testGroupUnderACard();

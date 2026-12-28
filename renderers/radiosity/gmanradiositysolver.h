@@ -242,7 +242,9 @@ private:
  * point takes follow its distance from the shooter's centre, in units of the
  * shooter's reach, the distance from that centre to its farthest sample: all of
  * them under 2, its own four from 2 to 4 and one of those beyond. The sum over a
- * part of the samples is scaled by A_i over the area that part stands for. A
+ * part of the samples is scaled by A_i over the area that part stands for.
+ * Samples at one point of one face, as a group's places with no face over them
+ * give, are one of their summed share when all of them are taken. A
  * sample contributes only when its segment leaves the shooter on the shooting
  * side, and it deposits on whichever receiver side the segment arrives at. A
  * quadric element and a group also shoot to themselves, since their faces may
