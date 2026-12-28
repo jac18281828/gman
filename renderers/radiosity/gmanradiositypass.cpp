@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <format>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,7 @@
 #include "gmanreal.h"
 #include "gmanrenderprogress.h"
 #include "gmanshading.h"
+#include "gmanvector.h"
 #include "gmanworld.h"
 
 namespace {
@@ -101,52 +103,58 @@ gman::Real resolveElementSize(GMANWorld const& world, GMANOptions const& options
   return configured > (gman::Real)0 ? configured : defaultElementSize(world);
 }
 
-// The SurfacePoint the ray tracer would shade at the element's receiver:
-// a cast toward gman::radiosityReceiver's point, then toward each of the
-// element's form-factor samples in turn, then a synthetic hit at the
-// receiver with u = v = 0 when every cast misses. Each cast is tested
-// against the element's primitive alone, through its own intersect, along
-// -N from just off the surface on N's side.
-gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_t element) {
-  auto const* primitive = mesh.getElementPrimitive(element);
-  const auto receiver = gman::radiosityReceiver(mesh, element);
+// The ray along -N onto P from just off the surface on N's side.
+GMANRay rayOnto(GMANPoint const& P, GMANVector const& N, gman::Real surfaceMagnitude) {
+  return GMANRay(gman::offsetOrigin(P, N, N, surfaceMagnitude), -N);
+}
 
-  const auto receiverRay =
-      GMANRay(gman::offsetOrigin(receiver.P, receiver.N, receiver.N, receiver.surfaceMagnitude), -receiver.N);
+// The SurfacePoint the ray tracer would shade where rayOnto P meets primitive, or nothing.
+std::optional<gman::SurfacePoint> castOnto(GMANRayPrimitive const& primitive, GMANPoint const& P, GMANVector const& N,
+                                           gman::Real surfaceMagnitude) {
+  const auto ray = rayOnto(P, N, surfaceMagnitude);
   auto hit = GMANHit();
-  if (primitive->intersect(receiverRay, hit)) {
-    return gman::hitSurfacePoint(receiverRay, hit);
+  if (!primitive.intersect(ray, hit)) {
+    return std::nullopt;
+  }
+  return gman::hitSurfacePoint(ray, hit);
+}
+
+// The SurfacePoint of a hit at P with u = v = 0, which stands in where no cast meets primitive.
+gman::SurfacePoint assumedSurfacePoint(GMANRayPrimitive const& primitive, GMANPoint const& P, GMANVector const& N,
+                                       gman::Real surfaceMagnitude) {
+  auto hit = GMANHit();
+  hit.point = P;
+  hit.normal = N;
+  hit.primitive = &primitive;
+  return gman::hitSurfacePoint(rayOnto(P, N, surfaceMagnitude), hit);
+}
+
+// The SurfacePoint the ray tracer would shade at the element's receiver: a cast onto
+// gman::radiosityReceiver's point, then onto each of the element's form-factor samples in turn, each
+// against the element's primitive alone, then an assumed one at the receiver when every cast misses.
+gman::SurfacePoint elementSurfacePoint(GMANRadiosityMesh const& mesh, std::size_t element) {
+  auto const& primitive = *mesh.getElementPrimitive(element);
+  const auto receiver = gman::radiosityReceiver(mesh, element);
+  if (const auto met = castOnto(primitive, receiver.P, receiver.N, receiver.surfaceMagnitude)) {
+    return *met;
   }
 
   const auto area = gman::radiosityElementArea(mesh, element, GMANRadiositySolver::kDefaultSamples);
   const auto samples = gman::placeRadiositySamples(mesh, element, area, GMANRadiositySolver::kDefaultSamples);
   for (auto const& sample : samples) {
-    const auto sampleRay =
-        GMANRay(gman::offsetOrigin(sample.P, sample.N, sample.N, receiver.surfaceMagnitude), -sample.N);
-    if (primitive->intersect(sampleRay, hit)) {
-      return gman::hitSurfacePoint(sampleRay, hit);
+    if (const auto met = castOnto(primitive, sample.P, sample.N, receiver.surfaceMagnitude)) {
+      return *met;
     }
   }
-
-  auto fallback = GMANHit();
-  fallback.point = receiver.P;
-  fallback.normal = receiver.N;
-  fallback.primitive = primitive;
-  return gman::hitSurfacePoint(receiverRay, fallback);
+  return assumedSurfacePoint(primitive, receiver.P, receiver.N, receiver.surfaceMagnitude);
 }
 
-// The SurfacePoint the ray tracer would shade at sample, on the face of a group that it lies on, or,
-// where the ray onto it misses, a synthetic hit there with u = v = 0.
+// The SurfacePoint at sample, on the face of a group that it lies on, assumed where the cast onto it
+// misses.
 gman::SurfacePoint sampleSurfacePoint(gman::RadiositySample const& sample) {
   const auto magnitude = sample.primitive->getMagnitude();
-  const auto ray = GMANRay(gman::offsetOrigin(sample.P, sample.N, sample.N, magnitude), -sample.N);
-  auto hit = GMANHit();
-  if (!sample.primitive->intersect(ray, hit)) {
-    hit.point = sample.P;
-    hit.normal = sample.N;
-    hit.primitive = sample.primitive;
-  }
-  return gman::hitSurfacePoint(ray, hit);
+  const auto met = castOnto(*sample.primitive, sample.P, sample.N, magnitude);
+  return met ? *met : assumedSurfacePoint(*sample.primitive, sample.P, sample.N, magnitude);
 }
 
 // The points that element's reflectance and transmittance are means over: a group's samples, since its
