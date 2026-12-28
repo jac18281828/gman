@@ -89,11 +89,13 @@ constexpr gman::Real kAllSamplesReaches{2};
 constexpr gman::Real kOneSampleReaches{4};
 
 // The samples each receiving point takes of a shooter's 4 x 4, numbered row by row, the one it takes
-// alone first. No two points share a sample. Each point's four, and the four taken alone, hold one of
-// every row and column.
+// alone first. No two points share a sample. Each point's four hold one of every row and column, and
+// so do the four taken alone. The two points on one side of the middle along an axis take lone samples
+// that average to the middle along it, so along neither axis do the lone samples' places follow the
+// points'.
 constexpr std::size_t kGridSamples = 16;
 constexpr std::array<std::array<std::size_t, 4>, gman::kReceivingPoints> kQuarters{
-    {{1, 7, 8, 14}, {6, 0, 9, 15}, {12, 3, 5, 10}, {11, 2, 4, 13}}};
+    {{1, 7, 8, 14}, {15, 0, 6, 9}, {10, 3, 5, 12}, {4, 2, 11, 13}}};
 
 std::size_t sideIndex(std::size_t element, GMANRadiositySide side) {
   return 2 * element + static_cast<std::size_t>(side);

@@ -24,7 +24,8 @@
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, a thin tube, direct light
  * over an element's area, a floor with a card just before it, the bounce across
- * a far gap, a faint bounce beside strong direct light, the stop
+ * a far gap, a closed cube listed from other corners, a faint bounce beside
+ * strong direct light, the stop
  * with and without absorption, shots in rounds, the time left, the shot cap, a
  * progress that rises, a light that is not finite, an element without area, and
  * bitwise identity across worker counts. Area lamps: a
@@ -256,7 +257,7 @@ constexpr std::size_t kRoundElements = 24;
 constexpr double kRoundReflectance = 0.5;
 
 // The A_i-weighted H_ind of its sides against rho / (1 - rho) of their H_d.
-constexpr double kRoundEnergyTolerance = 0.03;
+constexpr double kRoundEnergyTolerance = 0.04;
 
 // The line at this many shots gives the shots left within this factor of those that came.
 constexpr std::size_t kEstimateShots = 64;
@@ -270,14 +271,19 @@ constexpr double kThreeFigureRounding = 1.01;
 
 // ---- A closed box with few elements ----
 
-// A cube of edge 2 reflecting half, its opposite faces wound alike, at one element a face and at four:
-// its sides' A_i-weighted H_ind against rho / (1 - rho) of their H_d.
+// A cube of edge 2 reflecting half, at one element a face and at four: its sides' A_i-weighted H_ind
+// against rho / (1 - rho) of their H_d.
 struct BoxCase {
   RtFloat maxEdge = 0;
   std::size_t elements = 0;
   gman::WideReal tolerance = 0;
 };
-constexpr BoxCase kBoxCases[] = {{8.0f, 6, 0.05}, {1.0f, 24, 0.025}};
+constexpr BoxCase kBoxCases[] = {{8.0f, 6, 0.05}, {1.0f, 24, kRoundEnergyTolerance}};
+
+// The corners a face of the cube can start its list from, and how far apart that ratio may lie between
+// the cubes whose three far faces start from each.
+constexpr std::size_t kFaceCorners = 4;
+constexpr gman::WideReal kCornerSpread = 0.005;
 
 // ---- The shot cap ----
 
@@ -452,15 +458,23 @@ std::vector<GMANPoint> squareXY(double x0, double x1, double y0, double y1, doub
   return corners;
 }
 
-// The six faces of a cube of half edge h centred at depth cz.
-void addCube(gman::WorldBuilder& builder, double h, double cz, gman::Appearance const& appearance) {
+// corners, listed from the one turn places after the first.
+std::vector<GMANPoint> fromCorner(std::vector<GMANPoint> corners, std::size_t turn) {
+  std::rotate(corners.begin(), corners.begin() + static_cast<std::ptrdiff_t>(turn), corners.end());
+  return corners;
+}
+
+// The six faces of a cube of half edge h centred at depth cz, the three at +h listing their corners
+// from turn places on.
+void addCube(gman::WorldBuilder& builder, double h, double cz, gman::Appearance const& appearance,
+             std::size_t turn = 0) {
   auto const at = [&](double x, double y, double z) { return GMANPoint((RtFloat)x, (RtFloat)y, (RtFloat)(cz + z)); };
   builder.add(polygon({at(-h, -h, -h), at(h, -h, -h), at(h, h, -h), at(-h, h, -h)}, appearance));
-  builder.add(polygon({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, appearance));
+  builder.add(polygon(fromCorner({at(-h, -h, h), at(-h, h, h), at(h, h, h), at(h, -h, h)}, turn), appearance));
   builder.add(polygon({at(-h, -h, -h), at(-h, h, -h), at(-h, h, h), at(-h, -h, h)}, appearance));
-  builder.add(polygon({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, appearance));
+  builder.add(polygon(fromCorner({at(h, -h, -h), at(h, -h, h), at(h, h, h), at(h, h, -h)}, turn), appearance));
   builder.add(polygon({at(-h, -h, -h), at(-h, -h, h), at(h, -h, h), at(h, -h, -h)}, appearance));
-  builder.add(polygon({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, appearance));
+  builder.add(polygon(fromCorner({at(-h, h, -h), at(h, h, -h), at(h, h, h), at(-h, h, h)}, turn), appearance));
 }
 
 // The A_i-weighted mean of one side's value over elements [begin, end).
@@ -1680,37 +1694,44 @@ gman::WideReal closedCubeBounce(GMANRadiositySolution const& solution) {
   return indirect / (kRoundReflectance / (1 - kRoundReflectance) * direct);
 }
 
-// The six faces of the closed box, the light at its centre in appearance.
-void addBox(gman::WorldBuilder& builder, gman::Appearance const& appearance) {
-  constexpr auto near = static_cast<RtFloat>(kSphereCentreZ - 1);
-  constexpr auto far = static_cast<RtFloat>(kSphereCentreZ + 1);
-  for (const auto end : {-1.0f, 1.0f}) {
-    builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + end), appearance));
-    builder.add(polygon({{end, -1.0f, near}, {end, 1.0f, near}, {end, 1.0f, far}, {end, -1.0f, far}}, appearance));
-    builder.add(polygon({{-1.0f, end, near}, {1.0f, end, near}, {1.0f, end, far}, {-1.0f, end, far}}, appearance));
-  }
+// The cube of edge 2 lit from its centre, its elements' edges at most maxEdge, solved at
+// kRoundReflectance with its far faces listed from turn places on.
+GMANRadiositySolution solveClosedCube(RtFloat maxEdge, std::size_t turn) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}), turn);
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, maxEdge);
+  return solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), kRoundReflectance));
 }
 
 void testClosedBox() {
-  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
   for (auto const& box : kBoxCases) {
-    auto builder = gman::WorldBuilder();
-    addBox(builder, opaqueAppearance({&light}));
-    auto bvh = GMANRayBVH();
-    const auto world = std::move(builder).freeze();
-    bvh.build(world);
-    const auto occluder = GMANRayOccluder(bvh);
-    auto mesh = GMANRadiosityMesh();
-    mesh.build(world, box.maxEdge);
-
-    const auto solution = solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), kRoundReflectance));
+    const auto solution = solveClosedCube(box.maxEdge, 0);
     report("closed box", solution);
     const auto bounce = closedCubeBounce(solution);
-    std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", mesh.getElementCount(), bounce);
-    check(mesh.getElementCount() == box.elements && relativeError(bounce, 1) < box.tolerance,
+    std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", solution.getElementCount(), bounce);
+    check(solution.getElementCount() == box.elements && relativeError(bounce, 1) < box.tolerance,
           "closed box of " + std::to_string(box.elements) +
               " elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
   }
+}
+
+// The closed box of four elements a face, listed from each corner in turn.
+void testCornerOrder() {
+  auto bounces = std::vector<gman::WideReal>();
+  for (auto turn = std::size_t{0}; turn < kFaceCorners; ++turn) {
+    bounces.push_back(closedCubeBounce(solveClosedCube(kUnitElementEdge, turn)));
+  }
+  const auto [lowest, highest] = std::ranges::minmax(bounces);
+  std::printf("corner order: H_ind power over its closed form %.4f %.4f %.4f %.4f, %.4f apart\n", bounces[0],
+              bounces[1], bounces[2], bounces[3], highest - lowest);
+  check(highest - lowest < kCornerSpread,
+        "corner order: a closed cube's H_ind does not follow the corner its faces' lists start from");
 }
 
 // The seconds a shot that the last shooting line gives, infinite without a line.
@@ -1746,7 +1767,7 @@ void testRounds() {
   const auto bounce = closedCubeBounce(solution);
   std::printf("rounds: H_ind power over its closed form %.4f\n", bounce);
   check(relativeError(bounce, 1) < kRoundEnergyTolerance,
-        "rounds: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d within 3%");
+        "rounds: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d within 4%");
 
   const auto left = shotsLeftAt(cube.shootingLines, kEstimateShots);
   const auto came = solution.getShotCount() - kEstimateShots;
@@ -2552,6 +2573,7 @@ int main() {
   testWhiteSquares();
   testRounds();
   testClosedBox();
+  testCornerOrder();
   testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();

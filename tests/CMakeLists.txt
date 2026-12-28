@@ -3808,8 +3808,9 @@ set_tests_properties(radiositymeshaccessors PROPERTIES
 # inside, form-factor closure in a cube, transmission through a translucent
 # square, two-sided squares, a sphere lit from outside beside a floor, a thin
 # tube, direct light over an element's area, a floor with a card just before it,
-# the bounce across a far gap, the stop, the time left, the shot cap and bitwise
-# identity across worker counts. Linked against gman_radiosity_objects alone.
+# the bounce across a far gap, a closed cube listed from other corners, the stop,
+# the time left, the shot cap and bitwise identity across worker counts. Linked
+# against gman_radiosity_objects alone.
 add_executable(gman_radiositysolver radiositysolver_test.cpp)
 target_link_libraries(gman_radiositysolver PRIVATE gman_radiosity_objects)
 
