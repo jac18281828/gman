@@ -851,6 +851,7 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength) 
   primitiveMeshes.clear();
   elementCells.clear();
   nodeGroups.clear();
+  elementSize = maxEdgeLength;
   skippedCount = 0;
   cappedCount = 0;
 

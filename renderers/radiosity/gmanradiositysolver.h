@@ -42,24 +42,42 @@ enum class GMANRadiositySide : std::size_t { front = 0, back = 1 };
 
 namespace gman {
 
-// Where an element receives light: surfacePoint at its cell's centre, or,
-// for a clipped polygon cell whose centre lies outside, the element's
-// centre and plane normal. N is surfacePoint's, so a polygon's agrees in
-// sign with the element's normal; surfaceMagnitude is
-// GMANPrimitive::getMagnitude of its primitive.
+// The points an element takes bounce light at, placed as that many samples are.
+inline constexpr std::size_t kReceivingPoints = 4;
+
+// A point that receives light, its surfaceMagnitude GMANPrimitive::getMagnitude
+// of its primitive. N is surfacePoint's, so a polygon's agrees in sign with the
+// element's normal.
 struct RadiosityReceiver {
   GMANPoint P;
   GMANVector N;
   Real surfaceMagnitude = 0;
 };
 
-// One form-factor sample of a shooter: a true-surface point, surfacePoint's
-// normal there and the share of the element's true area it stands for.
+// One point of an element: a true-surface point, surfacePoint's normal there and
+// the share of the element's true area it stands for.
 struct RadiositySample {
   GMANPoint P;
   GMANVector N;
   Real weight = 0;
 };
+
+// Per side of an element, each of its points' share of the mean there, and the
+// share of the points' area that is open there.
+struct RadiositySideShares {
+  std::vector<std::array<Real, 2>> ofPoint;
+  std::array<Real, 2> open{};
+};
+
+// Where an element takes its bounce light, and each point's share of it.
+struct RadiosityElementReceivers {
+  std::vector<RadiosityReceiver> points;
+  RadiositySideShares shares;
+};
+
+// Four of a shooter's samples, spread over its element: one quarter for each
+// receiving point.
+using RadiosityQuarter = std::array<RadiositySample, 4>;
 
 // What an element side has yet to send, its bounce apart from its glow, whose
 // first arrival H_ind leaves out.
@@ -70,15 +88,24 @@ struct RadiosityShot {
   GMANColor radiosity() const { return bounce + glow; }
 };
 
-// One side of a round: its element, the face it shoots from, that face's samples and its shot.
+// One side of a round: its element, the face it shoots from, that face's samples,
+// a quarter of them for each receiving point, the element's centre and area, the
+// distance from that centre to the farthest sample and the side's shot.
 struct RadiosityShooter {
   std::size_t element = 0;
   GMANRadiositySide side = GMANRadiositySide::front;
   bool shootsItself = false;
   std::vector<RadiositySample> samples;
+  std::array<RadiosityQuarter, kReceivingPoints> quarters;
+  GMANPoint centre;
+  Real area = 0;
+  Real reach = 0;
   RadiosityShot shot;
 };
 
+// The point at an element's middle: surfacePoint at its cell's centre, or, for a
+// clipped polygon cell whose centre lies outside, the element's centre and plane
+// normal.
 RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t element);
 
 // An element's true area A_i: a polygon element's clipped area, or a
@@ -88,18 +115,17 @@ RadiosityReceiver radiosityReceiver(GMANRadiosityMesh const& mesh, std::size_t e
 // otherwise.
 Real radiosityElementArea(GMANRadiosityMesh const& mesh, std::size_t element, std::size_t samples);
 
-// A shooter's samples at the same subgrid centres, those on the surface
+// An element's samples at the same subgrid centres, those on the surface
 // sharing area in proportion to their densities. With none on the
 // surface, the element's receiver point stands alone with all of area.
 std::vector<RadiositySample> placeRadiositySamples(GMANRadiosityMesh const& mesh, std::size_t element, Real area,
                                                    std::size_t samples);
 
-// F(receiver <- shooter), per channel, indexed by the receiver side each
-// sample arrives on (GMANRadiositySide). Only samples whose segment to
-// the receiver leaves the shooter on shootingSide contribute.
+// F(receiver <- shooter) over these samples of the shooter, per channel, indexed
+// by the receiver side each sample arrives on (GMANRadiositySide). Only samples
+// whose segment to the receiver leaves the shooter on shootingSide contribute.
 std::array<GMANColor, 2> radiosityFormFactors(GMANRayOccluder const& occluder, RadiosityReceiver const& receiver,
-                                              std::vector<RadiositySample> const& shooter,
-                                              GMANRadiositySide shootingSide);
+                                              std::span<RadiositySample const> shooter, GMANRadiositySide shootingSide);
 
 // The mean change from one value of after to the next over the latest half, from
 // after[n / 2] to after[n], its last. after holds at least two values.
@@ -128,8 +154,9 @@ public:
   }
   GMANColor const& getGlow(std::size_t element, GMANRadiositySide side) const { return glow[sideIndex(element, side)]; }
 
-  // The A_i-weighted mean H_ind of that side over every element touching
-  // any node in the node's sameNode group.
+  // The mean H_ind of that side over every element touching any node in the
+  // node's sameNode group, each weighted by A_i times the open share of its
+  // receiving points there, or by A_i alone where none of them is open.
   GMANColor const& getNodeIndirect(std::size_t node, GMANRadiositySide side) const {
     return nodeIndirect[sideIndex(node, side)];
   }
@@ -172,9 +199,18 @@ private:
  * H = H_d / (1 - rho).
  *
  * Every element is two-sided: front along its normal, back against it,
- * each with its own H_d, H_ind, glow and unshot radiosity. A side's H_d is the
- * mean over the element's form-factor samples, weighted by their areas, of what
- * the side receives at each. That is the ray tracer's own diffuse(+N) or
+ * each with its own H_d, H_ind, glow and unshot radiosity.
+ *
+ * An element has samples, the points it shoots from and takes direct light at,
+ * and four receiving points, a quarter in from its edges, where it takes bounce
+ * light. A point of either kind is covered on one side when a walk along its
+ * normal there, a fiftieth of the mesh's element size long, passes less than
+ * half the light in every channel. A side's H_d is the mean over the samples
+ * open there, and its H_ind, glow and gain of unshot radiosity are the mean over
+ * the receiving points open there, both weighted by area; a side with none open
+ * takes the mean over them all.
+ *
+ * What a side receives at a sample is the ray tracer's own diffuse(+N) or
  * diffuse(-N) there, through the element primitive's own lights and the
  * occluder, and the light of the lamps, the area emitters the solve is given:
  * one draw on each lamp by gman::sample, which adds Cl |cos| T / (pi pdf) to
@@ -187,16 +223,20 @@ private:
  * the bounce of that light is missing. Receiver points and form-factor samples
  * lie on the true surface, not on a curved primitive's facet.
  *
- * F(receiver <- shooter) sums, over the shooter's samples, a_k |cos_r|
- * |cos_s| T / (pi r^2 + a_k) (Wallace, Elmquist & Haines 1989, the disc
- * approximation), a_k the sample's share of the shooter's true area A_i.
- * A sample counts only when its segment leaves the shooter on the
- * shooting side, and it deposits on whichever receiver side the segment
- * arrives at. A quadric element also shoots to itself; a polygon element
- * does not. Form factors are recomputed at every shot: nothing is kept
+ * F(point <- shooter) sums, over shooter samples, a_k |cos_r| |cos_s| T /
+ * (pi r^2 + a_k) (Wallace, Elmquist & Haines 1989, the disc approximation), a_k
+ * the sample's share of the shooter's true area A_i. The samples follow the
+ * distance from the receiving point to the shooter's centre, in units of its
+ * reach, the distance from that centre to its farthest sample: all of them under
+ * 2, four of them from 2 to 4, one for each receiving point, and one of those
+ * four beyond. The sum over a part of the samples is scaled by A_i over the
+ * area that part stands for. A sample contributes only when its segment leaves
+ * the shooter on the shooting side, and it deposits on whichever receiver side
+ * the segment arrives at. A quadric element also shoots to itself; a polygon
+ * element does not. Form factors are recomputed at every shot: nothing is kept
  * between shots.
  *
- * T is GMANRayOccluder::transmission from the receiver point toward the
+ * T is GMANRayOccluder::transmission from the receiving point toward the
  * sample, so every surface crossed attenuates by 1 - Os per channel. The
  * walk stops short of the shooter's own surface by max(1e-4 r, 3e-5
  * max|P|), the relative term keeping a flat shooter's plane out of it and
@@ -231,14 +271,16 @@ private:
  *
  * The result, a GMANRadiositySolution, holds each element's A_i and its H_d,
  * glow and H_ind per side, H_ind summed as it arrives, and each node's H_ind
- * per side: the A_i-weighted mean over every element touching the node's
- * sameNode group, so a closed quadric's seam and poles carry one value while
- * separate primitives, and separate faces of one mesh, keep their own.
+ * per side: the mean over every element touching the node's sameNode group,
+ * weighted by A_i times the open share of the element's receiving points on that
+ * side, or by A_i alone where nothing there is open. So a closed quadric's seam
+ * and poles carry one value while separate primitives, and separate faces of one
+ * mesh, keep their own.
  *
  * The elements' direct light runs in parallel through gman::parallelFor, each
- * body writing its own element's receiver, area and H_d. Rounds run in sequence,
- * one call of gman::parallelFor each, whose bodies are the receivers. A
- * receiver's body writes only its own two sides' H_ind, glow and unshot, takes
+ * body writing its own element's receiving points, area and H_d. Rounds run in
+ * sequence, one call of gman::parallelFor each, whose bodies are the receivers.
+ * A receiver's body writes only its own two sides' H_ind, glow and unshot, takes
  * the round's shots in the round's order and sums each shot's samples in a fixed
  * order. So the solution depends only on the mesh's element and node order and
  * the lamps' order, and is the same at any worker count. GMANError on a
@@ -249,8 +291,8 @@ private:
  */
 class GMANRadiositySolver {
 public:
-  // An even root keeps every sample off the receiver point at its cell's
-  // centre, so every self ray has positive length.
+  // A root divisible by 4 keeps every sample off the receiving points and the
+  // cell's centre, so every self ray has positive length.
   static constexpr std::size_t kDefaultSamples = 16;
   // The shares of the direct power and of the bounce light absorbed at which
   // the unshot power stops the solve.
@@ -316,21 +358,22 @@ private:
   // every accumulator zeroed.
   static GMANRadiositySolution makeEmptySolution(std::size_t elementCount, std::size_t nodeCount);
 
-  // Every element's receiver point and area, and each side's direct
+  // Every element's receiving points and area, and each side's direct
   // irradiance, element by element through gman::parallelFor. With progress
   // on, logs the elements done once per heartbeat, and the whole count when
   // finished.
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                   std::vector<gman::Emitter> const& lamps, std::size_t samples, int workers,
-                                  GMANRadiositySolution& solution, std::vector<gman::RadiosityReceiver>& receivers,
-                                  bool progress, std::chrono::duration<gman::Real> heartbeat);
+                                  GMANRadiositySolution& solution,
+                                  std::vector<gman::RadiosityElementReceivers>& receivers, bool progress,
+                                  std::chrono::duration<gman::Real> heartbeat);
 
   // Fires each shooter's shot, in their order, at every receiver element (the
   // shooter itself included when it shoots to itself), adding what its bounce
   // brings to each receiver side's H_ind and what its glow brings to that side's
   // glow. With dH the two together, adds rho * dH to the side's unshot bounce
   // and tau * dH to the unshot bounce of the opposite side.
-  static void fireRound(GMANRayOccluder const& occluder, std::vector<gman::RadiosityReceiver> const& receivers,
+  static void fireRound(GMANRayOccluder const& occluder, std::vector<gman::RadiosityElementReceivers> const& receivers,
                         std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
                         std::vector<gman::RadiosityShooter> const& shooters, GMANRadiositySolution& solution,
                         std::vector<gman::RadiosityShot>& unshot, int workers);

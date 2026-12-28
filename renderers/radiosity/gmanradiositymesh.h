@@ -149,6 +149,9 @@ public:
 
   void build(GMANWorld const& world, gman::Real maxEdgeLength);
 
+  // The maxEdgeLength that build() was given.
+  gman::Real getElementSize() const { return elementSize; }
+
   std::size_t getNodeCount() const { return nodes.size(); }
   std::size_t getElementCount() const { return elements.size(); }
   GMANRadiosityNode const& getNode(std::size_t index) const { return nodes[index]; }
@@ -256,6 +259,7 @@ private:
 
   // Per node, the lowest node index of its sameNode group.
   std::vector<std::size_t> nodeGroups;
+  gman::Real elementSize = 0;
   std::size_t skippedCount = 0;
   std::size_t cappedCount = 0;
 };

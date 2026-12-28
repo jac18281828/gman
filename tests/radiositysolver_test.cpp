@@ -23,7 +23,8 @@
  * inside, form-factor closure in a cube, transmission through a
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, a thin tube, direct light
- * over an element's area, a faint bounce beside strong direct light, the stop
+ * over an element's area, a floor with a card just before it, the bounce across
+ * a far gap, a faint bounce beside strong direct light, the stop
  * with and without absorption, shots in rounds, the time left, the shot cap, a
  * progress that rises, a light that is not finite, an element without area, and
  * bitwise identity across worker counts. Area lamps: a
@@ -196,6 +197,46 @@ constexpr double kPointFloorTolerance = 0.01;
 constexpr double kCardEdges[] = {0.45, 0.55};
 constexpr double kHalfShadeTolerance = 0.1;
 
+// ---- A floor with a card before it ----
+
+// A 2 by 1 floor of two elements at that depth, and a card before it: that near, within a cover walk
+// of the floor, or clear of it. The card reaches from beyond the floor's outer edge to 0.05 past the
+// first element's middle, or over the whole element.
+constexpr gman::WideReal kCardedFloorDepth = 5.0;
+constexpr gman::WideReal kCoveringGap = 0.004;
+constexpr gman::WideReal kClearGap = 0.1;
+constexpr gman::WideReal kShortCardEdge = 0.55;
+constexpr gman::WideReal kWholeCardEdge = 1.0;
+
+// Cards that pass less than half the light and more than half. The first element's H_d under the whole
+// card of the one, and under the short card of the other, which shades half of its samples.
+constexpr gman::WideReal kCoveringOs = 0.6;
+constexpr gman::WideReal kCoveringCardDirect = 0.4;
+constexpr gman::WideReal kOpenOs = 0.4;
+constexpr gman::WideReal kOpenCardDirect = 0.8;
+constexpr gman::WideReal kOpenCardTolerance = 0.02;
+
+// The lit square facing the floor, this far before it, and its point light this far before the square.
+constexpr gman::WideReal kFacingDistance = 3.0;
+constexpr gman::WideReal kFacingLightDistance = 2.0;
+constexpr gman::WideReal kFacingReflectance = 0.5;
+
+// An H_ind against the one it should equal, and the share of its bare value that the first element's
+// keeps under the short card standing clear.
+constexpr gman::WideReal kCoveredBounceTolerance = 0.03;
+constexpr gman::WideReal kClearCardLow = 0.4;
+constexpr gman::WideReal kClearCardHigh = 0.6;
+
+// ---- The bounce across a far gap ----
+
+// A black unit square this far from a lit one, and the form factor to the whole lit square, or to the
+// right triangle under its diagonal.
+constexpr gman::WideReal kFarGap = 6.0;
+constexpr gman::WideReal kFarSquareFactor = 0.008682;
+constexpr gman::WideReal kFarTriangleFactor = 0.004341;
+constexpr gman::WideReal kFarFactorTolerance = 0.03;
+constexpr gman::WideReal kFarReflectance = 0.5;
+
 // ---- A faint bounce beside strong direct light ----
 
 // The intensity of the light on the reflecting square, and of the black square's own light, whose H_d
@@ -226,6 +267,17 @@ constexpr std::size_t kLatestHalfShots = 80;
 
 // The most that printing seconds a shot to three figures can raise it, with room to spare.
 constexpr double kThreeFigureRounding = 1.01;
+
+// ---- A closed box with few elements ----
+
+// A cube of edge 2 reflecting half, its opposite faces wound alike, at one element a face and at four:
+// its sides' A_i-weighted H_ind against rho / (1 - rho) of their H_d.
+struct BoxCase {
+  RtFloat maxEdge = 0;
+  std::size_t elements = 0;
+  gman::WideReal tolerance = 0;
+};
+constexpr BoxCase kBoxCases[] = {{8.0f, 6, 0.05}, {1.0f, 24, 0.025}};
 
 // ---- The shot cap ----
 
@@ -970,6 +1022,153 @@ void testHalfShadedElement() {
   }
 }
 
+// A black card of opacity os, gap before the floor, from beyond its outer edge to x = edge.
+struct FloorCard {
+  gman::WideReal edge = 0;
+  gman::WideReal gap = kCoveringGap;
+  gman::WideReal os = 1;
+};
+
+// What lights a floor: a distant light square to it, or the bounce of a lit square facing it.
+enum class FloorLight { distant, facingSquare };
+
+// The first floor element's H_d and H_ind and the second's, on the side toward the light, and the
+// H_ind at the corner they share.
+struct FloorReading {
+  gman::WideReal direct = 0;
+  gman::WideReal besideDirect = 0;
+  gman::WideReal indirect = 0;
+  gman::WideReal besideIndirect = 0;
+  gman::WideReal corner = 0;
+};
+
+// The floor spans x from 0 to 2 and y from 0 to 1, its first element the half below x = 1. Elements
+// have edge 1.
+FloorReading solveFloor(FloorLight lit, std::optional<FloorCard> const& card) {
+  const auto lightPosition = GMANPoint(1.0f, 0.5f, (RtFloat)(kCardedFloorDepth - 1));
+  const auto distant = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), GMANVector(0.0f, 0.0f, 1.0f));
+  const auto facingDepth = kCardedFloorDepth - kFacingDistance;
+  const auto lamp = pointLight(GMANPoint(1.0f, 0.5f, (RtFloat)(facingDepth + kFacingLightDistance)), 1.0);
+
+  auto builder = gman::WorldBuilder();
+  auto floorLights = std::vector<GMANLight const*>();
+  if (lit == FloorLight::distant) {
+    floorLights.push_back(&distant);
+  }
+  auto floorOwner = polygon(squareXY(0, 2, 0, 1, kCardedFloorDepth), opaqueAppearance(floorLights));
+  auto const* const floor = floorOwner.get();
+  builder.add(std::move(floorOwner));
+  auto const* facing = static_cast<GMANRayPrimitive const*>(nullptr);
+  if (lit == FloorLight::facingSquare) {
+    auto square = polygon(squareXY(-2, 4, -2.5, 3.5, facingDepth), opaqueAppearance({&lamp}));
+    facing = square.get();
+    builder.add(std::move(square));
+  }
+  if (card) {
+    auto appearance = opaqueAppearance({});
+    appearance.Os = GMANColor((RtFloat)card->os, (RtFloat)card->os, (RtFloat)card->os);
+    builder.add(polygon(squareXY(-1, card->edge, -1, 2, kCardedFloorDepth - card->gap), appearance));
+  }
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kUnitElementEdge);
+
+  const auto floorEnd = runEnd(mesh, 0, floor);
+  const auto facingEnd = runEnd(mesh, floorEnd, facing);
+  auto reflectance = uniformReflectance(mesh.getElementCount(), 0.0);
+  if (lit == FloorLight::facingSquare) {
+    for (auto e = std::size_t{0}; e < facingEnd; ++e) {
+      reflectance[e] = GMANColor((RtFloat)kFacingReflectance, (RtFloat)kFacingReflectance, (RtFloat)kFacingReflectance);
+    }
+  }
+  const auto solution = solveSerial(mesh, occluder, reflectance);
+  report("carded floor", solution);
+  check(floorEnd == 2 && mesh.getElement(0).centre.getX() < 1, "carded floor: two elements, the first below x = 1");
+
+  const auto side = sideFacing(mesh, 0, lightPosition);
+  auto reading = FloorReading{solution.getDirect(0, side).getRed(), solution.getDirect(1, side).getRed(),
+                              solution.getIndirect(0, side).getRed(), solution.getIndirect(1, side).getRed(), 0};
+  for (const auto corner : mesh.getElement(0).corners) {
+    if (std::fabs(mesh.getNode(corner).position.getX() - 1) < kDirectTolerance) {
+      reading.corner = solution.getNodeIndirect(corner, side).getRed();
+    }
+  }
+  return reading;
+}
+
+void testDirectUnderACard() {
+  const auto shortCard = solveFloor(FloorLight::distant, FloorCard{.edge = kShortCardEdge});
+  const auto wholeCard = solveFloor(FloorLight::distant, FloorCard{.edge = kWholeCardEdge});
+  const auto coveringCard = solveFloor(FloorLight::distant, FloorCard{.edge = kWholeCardEdge, .os = kCoveringOs});
+  const auto openCard = solveFloor(FloorLight::distant, FloorCard{.edge = kShortCardEdge, .os = kOpenOs});
+  std::printf("direct under a card: short %.6g, whole %.6g beside %.6g, covering %.6g, open %.6g\n", shortCard.direct,
+              wholeCard.direct, wholeCard.besideDirect, coveringCard.direct, openCard.direct);
+
+  check(std::fabs(shortCard.direct - 1) < kDirectTolerance,
+        "direct under a card: a card just before half an element leaves its H_d that of the open half");
+  check(wholeCard.direct == 0 && std::fabs(wholeCard.besideDirect - 1) < kDirectTolerance,
+        "direct under a card: a card over a whole element leaves its H_d 0 and the next element's 1");
+  check(std::fabs(coveringCard.direct - kCoveringCardDirect) < kDirectTolerance,
+        "direct under a card: with every sample covered the mean is over them all");
+  check(std::fabs(openCard.direct - kOpenCardDirect) < kOpenCardTolerance,
+        "direct under a card: a card that passes more than half the light covers no sample");
+}
+
+void testBounceUnderACard() {
+  const auto bare = solveFloor(FloorLight::facingSquare, std::nullopt);
+  const auto shortCard = solveFloor(FloorLight::facingSquare, FloorCard{.edge = kShortCardEdge});
+  const auto wholeCard = solveFloor(FloorLight::facingSquare, FloorCard{.edge = kWholeCardEdge});
+  const auto clearCard = solveFloor(FloorLight::facingSquare, FloorCard{.edge = kShortCardEdge, .gap = kClearGap});
+  std::printf("bounce under a card: bare %.6g, short %.6g, whole %.6g corner %.6g beside %.6g, clear %.6g\n",
+              bare.indirect, shortCard.indirect, wholeCard.indirect, wholeCard.corner, wholeCard.besideIndirect,
+              clearCard.indirect);
+
+  check(bare.indirect > 0 && relativeError(shortCard.indirect, bare.indirect) < kCoveredBounceTolerance,
+        "bounce under a card: a card just before half an element leaves its H_ind as it was");
+  check(relativeError(wholeCard.corner, wholeCard.besideIndirect) < kCoveredBounceTolerance,
+        "bounce under a card: the corner beside a covered element reads the open element's H_ind");
+  check(clearCard.indirect > kClearCardLow * bare.indirect && clearCard.indirect < kClearCardHigh * bare.indirect,
+        "bounce under a card: a card standing clear of half an element halves its H_ind");
+}
+
+// The H_ind of a black unit square over the radiosity of the lit shape, of outline lit, that faces it
+// from kFarGap away.
+gman::WideReal bounceAcrossAGap(std::vector<GMANPoint> lit) {
+  const auto litDepth = kSphereCentreZ;
+  const auto between = GMANPoint(0.5f, 0.5f, (RtFloat)(litDepth + kFarGap / 2));
+  const auto light = pointLight(between, 1.0);
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(std::move(lit), opaqueAppearance({&light})));
+  builder.add(polygon(squareXY(0, 1, 0, 1, litDepth + kFarGap), opaqueAppearance({})));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kOneElementEdge);
+
+  auto reflectance = uniformReflectance(mesh.getElementCount(), 0.0);
+  reflectance[0] = GMANColor((RtFloat)kFarReflectance, (RtFloat)kFarReflectance, (RtFloat)kFarReflectance);
+  const auto solution = solveSerial(mesh, occluder, reflectance);
+  report("far gap", solution);
+  const auto radiosity = kFarReflectance * solution.getDirect(0, sideFacing(mesh, 0, between)).getRed();
+  return solution.getIndirect(1, sideFacing(mesh, 1, between)).getRed() / radiosity;
+}
+
+void testBounceAcrossAGap() {
+  const auto square = bounceAcrossAGap(squareXY(0, 1, 0, 1, kSphereCentreZ));
+  const auto corners = squareXY(0, 1, 0, 1, kSphereCentreZ);
+  const auto triangle = bounceAcrossAGap({corners[0], corners[1], corners[2]});
+  std::printf("far gap: form factor %.6f of a square, %.6f of a triangle\n", square, triangle);
+  check(relativeError(square, kFarSquareFactor) < kFarFactorTolerance,
+        "far gap: the black square's H_ind over the lit square's radiosity is their form factor within 3%");
+  check(relativeError(triangle, kFarTriangleFactor) < kFarFactorTolerance,
+        "far gap: a clipped element of half the square sends half as much, within 3%");
+}
+
 // The mean H_ind of a black square under its own light of ownIntensity, facing a square 1 away that
 // reflects half of a faint light.
 GMANColor faintBounce(double ownIntensity) {
@@ -1471,6 +1670,49 @@ template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solut
   return sum;
 }
 
+// The A_i-weighted H_ind of a closed cube's sides over rho / (1 - rho) of their H_d, rho being
+// kRoundReflectance.
+gman::WideReal closedCubeBounce(GMANRadiositySolution const& solution) {
+  const auto indirect =
+      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); });
+  const auto direct =
+      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getDirect(e, side); });
+  return indirect / (kRoundReflectance / (1 - kRoundReflectance) * direct);
+}
+
+// The six faces of the closed box, the light at its centre in appearance.
+void addBox(gman::WorldBuilder& builder, gman::Appearance const& appearance) {
+  constexpr auto near = static_cast<RtFloat>(kSphereCentreZ - 1);
+  constexpr auto far = static_cast<RtFloat>(kSphereCentreZ + 1);
+  for (const auto end : {-1.0f, 1.0f}) {
+    builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + end), appearance));
+    builder.add(polygon({{end, -1.0f, near}, {end, 1.0f, near}, {end, 1.0f, far}, {end, -1.0f, far}}, appearance));
+    builder.add(polygon({{-1.0f, end, near}, {1.0f, end, near}, {1.0f, end, far}, {-1.0f, end, far}}, appearance));
+  }
+}
+
+void testClosedBox() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  for (auto const& box : kBoxCases) {
+    auto builder = gman::WorldBuilder();
+    addBox(builder, opaqueAppearance({&light}));
+    auto bvh = GMANRayBVH();
+    const auto world = std::move(builder).freeze();
+    bvh.build(world);
+    const auto occluder = GMANRayOccluder(bvh);
+    auto mesh = GMANRadiosityMesh();
+    mesh.build(world, box.maxEdge);
+
+    const auto solution = solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), kRoundReflectance));
+    report("closed box", solution);
+    const auto bounce = closedCubeBounce(solution);
+    std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", mesh.getElementCount(), bounce);
+    check(mesh.getElementCount() == box.elements && relativeError(bounce, 1) < box.tolerance,
+          "closed box of " + std::to_string(box.elements) +
+              " elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
+  }
+}
+
 // The seconds a shot that the last shooting line gives, infinite without a line.
 gman::WideReal lastSecondsAShot(std::vector<std::string> const& shootingLines) {
   constexpr auto mark = std::string_view(" shots at ");
@@ -1501,13 +1743,9 @@ void testRounds() {
             std::fabs(cube.traces.front().unshot - 1) < kTraceTolerance && cube.traces[size].unshot < 1,
         "rounds: shots 1 to 16 are one round from all the direct power, 17 to 32 the next from less");
 
-  const auto indirect =
-      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); });
-  const auto direct =
-      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getDirect(e, side); });
-  const auto expected = kRoundReflectance / (1 - kRoundReflectance) * direct;
-  std::printf("rounds: H_ind power %.6g of %.6g\n", indirect, expected);
-  check(relativeError(indirect, expected) < kRoundEnergyTolerance,
+  const auto bounce = closedCubeBounce(solution);
+  std::printf("rounds: H_ind power over its closed form %.4f\n", bounce);
+  check(relativeError(bounce, 1) < kRoundEnergyTolerance,
         "rounds: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d within 3%");
 
   const auto left = shotsLeftAt(cube.shootingLines, kEstimateShots);
@@ -2302,6 +2540,9 @@ int main() {
   testTubeSides();
   testPointLightOverFloor();
   testHalfShadedElement();
+  testDirectUnderACard();
+  testBounceUnderACard();
+  testBounceAcrossAGap();
   testFaintBounce();
   testLatestHalfSlope();
   testNoDirectPower();
@@ -2310,6 +2551,7 @@ int main() {
   testShotTrace();
   testWhiteSquares();
   testRounds();
+  testClosedBox();
   testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();
