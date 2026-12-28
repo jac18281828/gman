@@ -137,8 +137,9 @@ gman --radiosity --progress samples/desk.rib
 |---|---|
 | <img src="samples/desk/raytraced.png" width="400" alt="a desk by lamplight, the mug and book lost in shadow"> | <img src="samples/desk/radiosity.png" width="400" alt="the same desk with bounce light: a red mug of Yorkshire tea and Hamlet"> |
 
-The second picture takes a minute or two. `gman -r gmanpathtracer samples/desk.rib` follows the same
-light another way and gives nearly the same picture, with some grain.
+The second picture takes about six seconds on a 16-core laptop.
+`gman -r gmanpathtracer samples/desk.rib` follows the same light another way and gives nearly the
+same picture, with some grain.
 
 `Option "radiosity" "float elementsize"`, above `WorldBegin`, sets the size of an element, a patch of
 surface that takes one value of bounce light, on walls and meshes alike. It is an eighth of the

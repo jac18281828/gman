@@ -5,7 +5,7 @@
 ## what the desk and the walls bounce back:
 ##
 ##   gman -r gmanraytracer samples/desk.rib     no bounce light: a dark mug
-##   gman --radiosity samples/desk.rib          bounce light, in a few minutes
+##   gman --radiosity samples/desk.rib          bounce light, in seconds
 ##   gman -r gmanpathtracer samples/desk.rib    bounce light, with some grain
 ##
 ## The z-buffer draws no light from a lamp that has a shape, so give the scene
