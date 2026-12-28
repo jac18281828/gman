@@ -139,7 +139,7 @@ SurfacePoint hitSurfacePoint(GMANRay const& ray, GMANHit const& hit) {
   point.P = hit.point;
   const auto wo = -ray.getDirection();
   const auto shading = hit.shadingNormal ? ensureValidReflection(hit.normal, wo, *hit.shadingNormal) : hit.normal;
-  const auto geometric = hit.normal.dot(shading) < (Real)0.0 ? -hit.normal : hit.normal;
+  const auto geometric = hit.normal.dot(shading) < Real{0} ? -hit.normal : hit.normal;
   point.N = GMANNormal(shading.getX(), shading.getY(), shading.getZ());
   point.Ng = GMANNormal(geometric.getX(), geometric.getY(), geometric.getZ());
   point.I = ray.getDirection();

@@ -278,7 +278,7 @@ public:
   // judged against: gman::bumpShadowing's terminator factor and the side a
   // transmission leaves on measure it. BSDFBuilder::build() sets it to
   // shadingNormal(), so a built BSDF has a terminator factor of exactly 1;
-  // gman::bsdf sets it to the hit's normal, as given.
+  // gman::bsdf sets it to the point's N, as given.
   GMANVector const& baseNormal() const { return base; }
 
   // Summarize with answers that need no sampling: the diffuse reflectance a
