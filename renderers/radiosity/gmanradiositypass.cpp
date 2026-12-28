@@ -162,6 +162,13 @@ std::vector<gman::SurfacePoint> shadedPoints(GMANRadiosityMesh const& mesh, std:
   return points;
 }
 
+// The mean of count values that add to sum. A float sum of count values in [0, 1] never rounds above
+// count, so neither does their mean above 1.
+GMANColor meanOf(GMANColor const& sum, std::size_t count) {
+  const auto n = static_cast<gman::Real>(count);
+  return GMANColor(sum.getRed() / n, sum.getGreen() / n, sum.getBlue() / n);
+}
+
 struct ElementCoefficients {
   std::vector<GMANColor> reflectance;
   std::vector<GMANColor> transmittance;
@@ -177,17 +184,15 @@ ElementCoefficients elementCoefficients(GMANRadiosityMesh const& mesh, GMANMatri
   for (auto element = std::size_t{0}; element < mesh.getElementCount(); ++element) {
     auto const& appearance = mesh.getElementPrimitive(element)->getAppearance();
     const auto points = shadedPoints(mesh, element);
-    // A share of 1 or of a sixteenth is exact, so a mean of values in [0, 1] never rounds above 1.
-    const auto share = gman::Real{1} / static_cast<gman::Real>(points.size());
     auto albedo = GMANColor();
     auto transmitted = GMANColor();
     for (auto const& point : points) {
-      albedo = albedo + share * gman::albedo(appearance, point, cameraToWorld);
-      transmitted = transmitted + share * gman::bsdf(appearance, point, cameraToWorld).tauD();
+      albedo = albedo + gman::albedo(appearance, point, cameraToWorld);
+      transmitted = transmitted + gman::bsdf(appearance, point, cameraToWorld).tauD();
     }
     const auto coverage = gman::clampCoverage(appearance.Os);
-    coefficients.reflectance[element] = coverage * albedo;
-    coefficients.transmittance[element] = coverage * transmitted;
+    coefficients.reflectance[element] = coverage * meanOf(albedo, points.size());
+    coefficients.transmittance[element] = coverage * meanOf(transmitted, points.size());
   }
   return coefficients;
 }

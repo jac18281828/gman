@@ -210,13 +210,16 @@ public:
   // and its density the full cell's area; false, with point untouched,
   // where that point lies outside the outer loop or inside a hole.
   //
-  // A group's point lies on one of its faces, its normal that face's and its
-  // density the group's area. (s, t) names one of 4 x 4 places: the face by the share of the
-  // group's area that lies before the place, in the faces' running order,
-  // and the point across that face by a second share. The centres of a 2 x 2
-  // and of a 4 x 4 subgrid both spread evenly over the area. The point is
-  // pulled a fifth of the way to the mean of the face's corners and moved
-  // onto the face's plane.
+  // A group of one face takes the points of a cut polygon's cell over that
+  // face, false outside its outline. A point of a larger group lies on one of
+  // its faces, its normal that face's and its density the group's area. (s, t)
+  // names two shares in [0, 1]: that of the group's area lying before the point,
+  // in the faces' running order, which picks the face, and that across the face
+  // where the point stands. The 4 x 4 subgrid's centres take the middle of every
+  // sixteenth of the area, and the 2 x 2 subgrid's take 1/8, 3/8, 5/8 and 7/8.
+  // The point is drawn to the mean of the face's corners by one over the
+  // sixteenths of the group's area that the face holds, all the way where it
+  // holds one or less, and moved onto the face's plane.
   bool surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const;
 
   // True when nodes a and b belong to the same primitive (for a
@@ -272,13 +275,6 @@ private:
                                 std::vector<std::size_t>& cellToElement);
 
   void dicePolygon(GMANRayPolygon const& polygon, gman::Real maxEdgeLength);
-
-  // Fills mesh with a polygon primitive's own basis, grid and per-cell
-  // bookkeeping, ready for appendPolygonElements and finishPrimitiveMesh.
-  void fillPolygonPrimitiveMesh(GMANRayPolygon const& polygon, GMANPoint const& basisOrigin, GMANVector const& basisE0,
-                                GMANVector const& basisE1, GMANVector const& normal, double uMin, double vMin,
-                                std::size_t nu, std::size_t nv, double duStep, double dvStep, std::size_t nodeOffset,
-                                std::size_t elementOffset, PrimitiveMesh& mesh) const;
 
   // Groups mesh's small faces and dices each other one as its own
   // GMANRayPolygon, each face keyed for locate() by its own address.

@@ -215,8 +215,8 @@ private:
  *
  * An element has samples, the points it shoots from and takes direct light at,
  * and up to four receiving points, where it takes bounce light: a quarter in
- * from its edges, or for a group spread over its faces by area, where each point
- * of either kind has its own face's normal. A point is covered on one side when a
+ * from its edges, or for a group of several faces spread over them by area. Each
+ * point of a group has its own face's normal. A point is covered on one side when a
  * walk along its normal there, a fiftieth of the mesh's element size long, passes
  * less than half the light in every channel. A side's H_d is the mean over the
  * samples open there, and its H_ind, glow and gain of unshot radiosity are the
@@ -306,8 +306,8 @@ class GMANRadiositySolver {
 public:
   // A root divisible by 4 keeps every sample of a quadric off the receiving points
   // and the cell's centre, so its every self ray has positive length. A group's
-  // receiving points are four of its samples, and a segment of no length adds
-  // nothing.
+  // receiving points can fall on its samples, as where both are drawn to the
+  // middle of a small face, and a segment of no length adds nothing.
   static constexpr std::size_t kDefaultSamples = 16;
   // The shares of the direct power and of the bounce light absorbed at which
   // the unshot power stops the solve.

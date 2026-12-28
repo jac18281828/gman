@@ -105,9 +105,8 @@ constexpr gman::Real kOwnGroupWeight{1e-3};
 // allocates each of its vectors once. A blend may hold more.
 constexpr std::size_t kUsualBlendNodes = 9;
 
-// The share of the way a group's point moves toward the mean of its face's corners, off the corner it
-// would otherwise fall on where faces of equal area number a power of two.
-constexpr gman::Real kCornerPull{0.2};
+// The places of a group's 4 x 4 subgrid, each a sixteenth of the group's area.
+constexpr gman::WideReal kGroupPlaces{16};
 
 using Point2 = std::array<double, 2>;
 
@@ -529,6 +528,26 @@ PolygonGrid choosePolygonGrid(PolygonExtent const& extent, gman::Real maxEdgeLen
   return grid;
 }
 
+// A polygon's basis and loops, and the grid that cuts its extent into cells no longer than a given
+// length.
+struct PolygonLayout {
+  PolygonBasis basis;
+  PolygonExtent extent;
+  PolygonGrid grid;
+  std::vector<std::vector<Point2>> holesST;
+};
+
+PolygonLayout layOut(GMANRayPolygon const& polygon, gman::Real maxEdgeLength) {
+  auto layout = PolygonLayout();
+  layout.basis = computePolygonBasis(polygon.getOuterLoop(), polygon.getPlaneNormal());
+  layout.extent = projectPolygonExtent(polygon.getOuterLoop(), layout.basis);
+  layout.grid = choosePolygonGrid(layout.extent, maxEdgeLength);
+  for (auto const& hole : polygon.getHoles()) {
+    layout.holesST.push_back(projectLoopST(hole, layout.basis));
+  }
+  return layout;
+}
+
 // Appends a polygon's own (nu + 1) x (nv + 1) grid nodes -- every one of
 // them, inside the polygon or not, flagged accordingly, so a clipped
 // cell's own four corners are always there to interpolate between. A node
@@ -636,13 +655,11 @@ bool isSmallFace(GMANRayPolygon const& face, gman::Real maxEdgeLength) {
   if (face.isDegenerate() || !face.getHoles().empty()) {
     return false;
   }
-  auto const& loop = face.getOuterLoop();
-  const auto basis = computePolygonBasis(loop, face.getPlaneNormal());
-  const auto grid = choosePolygonGrid(projectPolygonExtent(loop, basis), maxEdgeLength);
-  return grid.nu == 1 && grid.nv == 1 && faceArea(loop) > 0;
+  const auto grid = layOut(face, maxEdgeLength).grid;
+  return grid.nu == 1 && grid.nv == 1 && faceArea(face.getOuterLoop()) > 0;
 }
 
-// The point of loop's fan that two numbers in [0, 1) name: along picks the triangle by running area
+// The point of loop's fan that two numbers in [0, 1] name: along picks the triangle by running area
 // and the distance from the first corner, across the place between the other two.
 GMANPoint fanPoint(std::vector<GMANPoint> const& loop, gman::WideReal along, gman::WideReal across) {
   auto total = gman::WideReal{0};
@@ -662,11 +679,13 @@ GMANPoint fanPoint(std::vector<GMANPoint> const& loop, gman::WideReal along, gma
   return loop[0] + (toFirst + toSecond);
 }
 
-// A row and column of a 4 x 4 subgrid as one of 16 even steps in (0, 1). Their high bits count first,
-// major before minor, so the steps of a 2 x 2 subgrid's centres are even too.
-gman::WideReal evenStep(std::size_t major, std::size_t minor) {
-  const auto step = 8 * (major / 2) + 4 * (minor / 2) + 2 * (major % 2) + minor % 2;
-  return (static_cast<gman::WideReal>(step) + gman::WideReal{0.5}) / 16;
+// The share, in [0, 1], that a row and column of the 4 x 4 places stand for, each in [0, 4]: the
+// halves count first, then the places within a half. The 4 x 4 subgrid's centres so take the middle
+// of every sixteenth, and the 2 x 2 subgrid's centres take 1/8, 3/8, 5/8 and 7/8.
+gman::WideReal areaShare(gman::WideReal major, gman::WideReal minor) {
+  const auto halves = 8 * static_cast<int>(major >= 2) + 4 * static_cast<int>(minor >= 2);
+  const auto within = 2 * std::fmod(major, gman::WideReal{2}) + std::fmod(minor, gman::WideReal{2});
+  return std::clamp((halves + within - 1) / kGroupPlaces, gman::WideReal{0}, gman::WideReal{1});
 }
 
 double pointDistanceDouble(GMANPoint const& a, GMANPoint const& b) {
@@ -717,6 +736,28 @@ struct GMANRadiosityMesh::PrimitiveMesh {
   double vMin = 0;
   double duStep = 0;
   double dvStep = 0;
+
+  // The record that places a point on polygon, laid out as layout, with no element in any cell.
+  static PrimitiveMesh ofPolygon(GMANRayPolygon const& polygon, PolygonLayout const& layout) {
+    auto mesh = PrimitiveMesh();
+    mesh.primitive = &polygon;
+    mesh.rayPrimitive = &polygon;
+    mesh.isPolygon = true;
+    mesh.nu = layout.grid.nu;
+    mesh.nv = layout.grid.nv;
+    mesh.basisOrigin = layout.basis.origin;
+    mesh.basisE0 = layout.basis.e0;
+    mesh.basisE1 = layout.basis.e1;
+    mesh.uMin = layout.extent.sMin;
+    mesh.vMin = layout.extent.tMin;
+    mesh.duStep = layout.grid.duStep;
+    mesh.dvStep = layout.grid.dvStep;
+    mesh.cellToElement.assign(mesh.nu * mesh.nv, kNoElement);
+    mesh.planeNormal = polygon.getPlaneNormal();
+    mesh.outerST = layout.extent.loopST;
+    mesh.holesST = layout.holesST;
+    return mesh;
+  }
 
   // Polygon only: the plane normal and the loops, in the same (s, t)
   // basis, that surfacePoint tests containment against.
@@ -848,29 +889,6 @@ void GMANRadiosityMesh::diceParametric(GMANPrimitive const* primitive, GMANParam
   finishPrimitiveMesh();
 }
 
-void GMANRadiosityMesh::fillPolygonPrimitiveMesh(GMANRayPolygon const& polygon, GMANPoint const& basisOrigin,
-                                                 GMANVector const& basisE0, GMANVector const& basisE1,
-                                                 GMANVector const& normal, double uMin, double vMin, std::size_t nu,
-                                                 std::size_t nv, double duStep, double dvStep, std::size_t nodeOffset,
-                                                 std::size_t elementOffset, PrimitiveMesh& mesh) const {
-  mesh.primitive = &polygon;
-  mesh.rayPrimitive = &polygon;
-  mesh.isPolygon = true;
-  mesh.nu = nu;
-  mesh.nv = nv;
-  mesh.nodeOffset = nodeOffset;
-  mesh.elementOffset = elementOffset;
-  mesh.basisOrigin = basisOrigin;
-  mesh.basisE0 = basisE0;
-  mesh.basisE1 = basisE1;
-  mesh.uMin = uMin;
-  mesh.vMin = vMin;
-  mesh.duStep = duStep;
-  mesh.dvStep = dvStep;
-  mesh.cellToElement.assign(nu * nv, kNoElement);
-  mesh.planeNormal = normal;
-}
-
 void GMANRadiosityMesh::dicePolygon(GMANRayPolygon const& polygon, gman::Real maxEdgeLength) {
   if (polygon.isDegenerate()) {
     // Its own intersect() misses it too, so locate() has no use for it
@@ -878,32 +896,21 @@ void GMANRadiosityMesh::dicePolygon(GMANRayPolygon const& polygon, gman::Real ma
     return;
   }
 
-  auto const& loop = polygon.getOuterLoop();
-  auto const& holes = polygon.getHoles();
-  const auto normal = polygon.getPlaneNormal();
-
-  const auto basis = computePolygonBasis(loop, normal);
-  const auto extent = projectPolygonExtent(loop, basis);
-  const auto grid = choosePolygonGrid(extent, maxEdgeLength);
-  if (grid.nu == kMaxDivisions || grid.nv == kMaxDivisions) {
+  const auto layout = layOut(polygon, maxEdgeLength);
+  if (layout.grid.nu == kMaxDivisions || layout.grid.nv == kMaxDivisions) {
     ++cappedCount;
   }
 
-  auto holesST = std::vector<std::vector<Point2>>(holes.size());
-  for (auto h = std::size_t{0}; h < holes.size(); ++h) {
-    holesST[h] = projectLoopST(holes[h], basis);
-  }
-
+  const auto normal = polygon.getPlaneNormal();
   const auto nodeOffset = nodes.size();
   const auto elementOffset = elements.size();
-  appendPolygonNodes(basis, extent, grid, holesST, normal, nodes);
+  appendPolygonNodes(layout.basis, layout.extent, layout.grid, layout.holesST, normal, nodes);
 
-  auto mesh = PrimitiveMesh();
-  fillPolygonPrimitiveMesh(polygon, basis.origin, basis.e0, basis.e1, normal, extent.sMin, extent.tMin, grid.nu,
-                           grid.nv, grid.duStep, grid.dvStep, nodeOffset, elementOffset, mesh);
-  appendPolygonElements(basis, extent, grid, holesST, normal, nodeOffset, elements, mesh.cellToElement);
-  mesh.outerST = extent.loopST;
-  mesh.holesST = std::move(holesST);
+  auto mesh = PrimitiveMesh::ofPolygon(polygon, layout);
+  mesh.nodeOffset = nodeOffset;
+  mesh.elementOffset = elementOffset;
+  appendPolygonElements(layout.basis, layout.extent, layout.grid, layout.holesST, normal, nodeOffset, elements,
+                        mesh.cellToElement);
 
   primitiveMeshes.push_back(std::move(mesh));
   finishPrimitiveMesh();
@@ -955,6 +962,14 @@ void GMANRadiosityMesh::finishGroup(std::size_t group) {
   nodes.push_back({element.centre, element.normal, true});
   nodeGroups.push_back(node);
   elementCells[index].group = group;
+
+  // A lone face takes its points as the cell of a cut polygon does: even ones, those outside its
+  // outline dropped.
+  if (groups[group].faces.size() == 1) {
+    auto const& face = *groups[group].faces.front().polygon;
+    elementCells[index].primitiveMesh = primitiveMeshes.size();
+    primitiveMeshes.push_back(PrimitiveMesh::ofPolygon(face, layOut(face, elementSize)));
+  }
 }
 
 void GMANRadiosityMesh::diceMesh(GMANRayPolygonMesh const& mesh, gman::Real maxEdgeLength) {
@@ -1144,18 +1159,27 @@ GMANRayPrimitive const* GMANRadiosityMesh::getElementPrimitive(std::size_t eleme
 
 GMANRadiositySurfacePoint GMANRadiosityMesh::groupSurfacePoint(Group const& group, gman::WideReal s,
                                                                gman::WideReal t) const {
-  const auto row = cellOf(4 * t, 4);
-  const auto column = cellOf(4 * s, 4);
-  const auto target = evenStep(row, column) * group.faces.back().areaThrough;
-  const auto found = std::ranges::upper_bound(group.faces, target, {}, &GroupFace::areaThrough);
+  // The share of the group's area before the point picks its face, and the second share places it
+  // across that face.
+  const auto along = areaShare(4 * t, 4 * s);
+  const auto across = areaShare(4 * s, 4 * t);
+  const auto groupArea = group.faces.back().areaThrough;
+  const auto target = along * groupArea;
+  const auto found = std::ranges::lower_bound(group.faces, target, {}, &GroupFace::areaThrough);
   const auto before = found == group.faces.begin() ? gman::WideReal{0} : std::prev(found)->areaThrough;
+  const auto area = found->areaThrough - before;
 
   auto const& face = *found->polygon;
   auto const& loop = face.getOuterLoop();
   const auto normal = face.getPlaneNormal();
-  auto point = fanPoint(loop, (target - before) / (found->areaThrough - before), evenStep(column, row));
+  const auto middle = meanCorner(loop);
+  const auto onFace = fanPoint(loop, area > 0 ? (target - before) / area : 0, across);
+  // A face that takes few places holds them to one side of its middle, so each point is drawn to the
+  // middle by one over the places its face takes, all the way where it takes one or less. Measured
+  // from the middle, so that points drawn all the way coincide exactly.
+  const auto pull = area > 0 ? std::min(gman::WideReal{1}, groupArea / (kGroupPlaces * area)) : gman::WideReal{1};
+  auto point = middle + GMANVector(middle, onFace) * static_cast<gman::Real>(1 - pull);
   // A bent face's corners leave the plane that rays meet.
-  point = point + GMANVector(point, meanCorner(loop)) * kCornerPull;
   point = point + normal * -GMANVector(loop[0], point).dot(normal);
   return {point, normal, elements[group.element].area, &face};
 }
@@ -1207,7 +1231,7 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 
 bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const {
   auto const& cell = elementCells[element];
-  if (cell.group) {
+  if (cell.group && groups[*cell.group].faces.size() > 1) {
     point = groupSurfacePoint(groups[*cell.group], s, t);
     return true;
   }

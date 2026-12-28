@@ -100,6 +100,11 @@ constexpr gman::WideReal kCreaseShare = 0.15;
 // The largest step of the bounce between hits a degree apart round a ball, as a share of its range.
 constexpr gman::WideReal kBallStep = 0.04;
 
+// A closed cube's bounce against its closed form, and the most its readings differ by over the orders
+// its faces list their corners in.
+constexpr gman::WideReal kCubeBounceTolerance = 0.05;
+constexpr gman::WideReal kCubeOrderSpread = 0.03;
+
 // The sum of A_i H_ind of a closed ball of reflectance 0.5 against its sum of A_i H_d.
 constexpr gman::WideReal kClosedBallTolerance = 0.03;
 
@@ -941,6 +946,57 @@ void testClosedBallKeepsItsBounce() {
   check(std::fabs(indirect / direct - 1) < kClosedBallTolerance, "groups: a closed ball keeps its bounce light");
 }
 
+// The faces, each loop listed from order places on, the loop reversed first for an order of 4 or more.
+Faces listedFrom(Faces const& faces, int order) {
+  auto result = Faces();
+  for (auto const& face : faces) {
+    auto loop = face->getOuterLoop();
+    if (order >= 4) {
+      std::reverse(loop.begin(), loop.end());
+    }
+    std::rotate(loop.begin(), loop.begin() + order % static_cast<int>(loop.size()), loop.end());
+    addFace(result, std::move(loop));
+  }
+  return result;
+}
+
+// A closed cube of six sides, each n by n quads, lit from its centre: its bounce over the closed form
+// H_d rho / (1 - rho), for reflectance 0.5.
+gman::WideReal cubeBounce(RtFloat edge, int n, int order) {
+  const auto centre = GMANPoint(0.1f, 0.2f, 5.0f);
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), centre, GMANVector());
+  const auto cube = cubeAlong(centre, GMANVector(1, 0, 0), GMANVector(0, 1, 0), edge / 2);
+  const auto faces = cubeFaces(cube, [n](Faces& side, GMANPoint const& corner, GMANVector const& u,
+                                         GMANVector const& v) { addQuads(side, corner, u, v, n); });
+  const auto solution = sceneOf(listedFrom(faces, order), 1.0f, opaque({&light})).solve(0.5f);
+  auto direct = gman::WideReal{0};
+  auto indirect = gman::WideReal{0};
+  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+      direct += solution.getArea(e) * solution.getDirect(e, side).getRed();
+      indirect += solution.getArea(e) * solution.getIndirect(e, side).getRed();
+    }
+  }
+  return indirect / direct;
+}
+
+// A cube of six lone faces, and one of 6 x 64 faces whose groups each hold many.
+void testCubeBounceByCornerOrder() {
+  auto low = gman::WideReal{2};
+  auto high = gman::WideReal{0};
+  for (auto const& [edge, n] : {std::pair(0.98f, 1), std::pair(1.9f, 8)}) {
+    for (auto order = 0; order < 8; ++order) {
+      const auto bounce = cubeBounce(edge, n, order);
+      low = std::min(low, bounce);
+      high = std::max(high, bounce);
+    }
+  }
+  std::printf("groups: closed cubes over eight corner orders: bounce %.4f to %.4f of the closed form\n", low, high);
+  check(low > 1 - kCubeBounceTolerance && high < 1 + kCubeBounceTolerance,
+        "groups: a closed cube keeps its bounce light in any corner order");
+  check(high - low < kCubeOrderSpread, "groups: a closed cube's bounce does not follow its corner order");
+}
+
 void testBentQuads() {
   const auto light =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(4.0f, 4.0f, 4.0f), GMANPoint(0.0f, 0.0f, 6.37f), GMANVector());
@@ -1051,16 +1107,14 @@ struct Bounce {
   std::size_t warnings = 0;
 };
 
-// The bounce on a black square that faces a square of 256 faces, one element, half black or all white.
-Bounce bounceOfSquare(bool allWhite) {
+// The bounce on a black square that faces the faces of lit, a mesh of the given shader's colour.
+Bounce bounceOfSquare(bool allWhite, Faces faces) {
   const auto light =
       GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), GMANPoint(0.5f, 0.5f, 5.95f), GMANVector());
   auto lit = opaque({&light});
   lit.shader = std::make_shared<HalfWhiteShader const>(allWhite);
   auto black = opaque({&light});
   black.shader = std::make_shared<HalfWhiteShader const>(false);
-  auto faces = Faces();
-  addQuads(faces, GMANPoint(0.05f, 0.05f, 5.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.9f, 0), 16);
   auto builder = gman::WorldBuilder();
   builder.add(meshOf(std::move(faces), lit));
   auto square = gman::make<GMANRayPolygon>(
@@ -1099,9 +1153,26 @@ Bounce bounceOfSquare(bool allWhite) {
   return bounce;
 }
 
+// A square of 256 faces, one element.
+Faces squareOfFaces() {
+  auto faces = Faces();
+  addQuads(faces, GMANPoint(0.05f, 0.05f, 5.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.9f, 0), 16);
+  return faces;
+}
+
+// A lone face whose outline holds 10 of the 16 places over its box.
+void testLoneWhiteFace() {
+  const auto at = [](RtFloat x, RtFloat y) { return GMANPoint(0.05f + 0.9f * x, 0.05f + 0.9f * y, 5.45f); };
+  auto faces = Faces();
+  addFace(faces, {at(0, 0), at(1, 0), at(1, 0.1f), at(0.1f, 1), at(0, 1)});
+  const auto white = bounceOfSquare(true, std::move(faces));
+  std::printf("groups: bounce off a lone white face %.5f, warnings %zu\n", white.dark, white.warnings);
+  check(white.dark > 0 && white.warnings == 0, "groups: a lone white face bounces light and raises no warning");
+}
+
 void testGroupMeanReflectance() {
-  const auto white = bounceOfSquare(true);
-  const auto half = bounceOfSquare(false);
+  const auto white = bounceOfSquare(true, squareOfFaces());
+  const auto half = bounceOfSquare(false, squareOfFaces());
   std::printf("groups: bounce off a white square %.5f, off a half white one %.5f\n", white.dark, half.dark);
   check(white.dark > 0 && white.warnings == 0, "groups: a white group bounces light and raises no warning");
   check(std::fabs(half.dark - white.dark / 2) < kHalfBounceTolerance * white.dark / 2,
@@ -1127,10 +1198,12 @@ int main() {
   testLoneSquareBeyondItsCells();
   testBallBounceIsSmooth();
   testClosedBallKeepsItsBounce();
+  testCubeBounceByCornerOrder();
   testBentQuads();
   testMixedMesh();
   testGroupUnderACard();
   testGroupMeanReflectance();
+  testLoneWhiteFace();
 
   return checkSummary("GMANRadiosityMesh dices polygon holes and polygon mesh faces and groups the small ones");
 }
