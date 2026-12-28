@@ -1776,9 +1776,10 @@ set_tests_properties(orthowindow PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
-# Pins gmanrasterprimitivefactory.cpp's diceCountFor: one polygon edge's
-# divisions, clamp(ceil(L / sqrt(ShadingRate)), 1, 16), L the edge's own
-# raster-space length. See tests/polygondicecount_test.cpp.
+# Pins gmanrasterprimitivefactory.cpp's pieceCount: one polygon edge's
+# divisions, ceil(L / sqrt(rate)), L the edge's own raster-space length and rate
+# the larger of ShadingRate and one sample's area. See
+# tests/polygondicecount_test.cpp.
 add_executable(gman_polygondicecount polygondicecount_test.cpp)
 target_link_libraries(gman_polygondicecount PRIVATE gman gman_raster gman_internal_headers)
 add_test(NAME polygondicecount COMMAND gman_polygondicecount)
@@ -1804,6 +1805,39 @@ add_test(NAME polygonedgedicing
 set_tests_properties(polygonedgedicing PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
+
+# The facets a polygon is diced into follow the pixels it covers and close it.
+# See tests/polygonrows_test.cpp.
+add_executable(gman_polygonrows polygonrows_test.cpp)
+target_link_libraries(gman_polygonrows PRIVATE gman gman_raster gman_internal_headers TIFF::TIFF)
+add_dependencies(gman_polygonrows gman_matte gman_paintedplastic)
+
+set(GMAN_POLYGONROWS_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/polygonrows-run")
+file(MAKE_DIRECTORY "${GMAN_POLYGONROWS_WORKDIR}")
+
+add_test(NAME polygonrows
+  COMMAND gman_polygonrows
+  WORKING_DIRECTORY "${GMAN_POLYGONROWS_WORKDIR}")
+set_tests_properties(polygonrows PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# A textured polygon of any size looks in the z-buffer as it does in the ray
+# tracer. See tests/zbufferdetail_test.cpp.
+if(GMAN_BUILD_RAYTRACER)
+  add_executable(gman_zbufferdetail zbufferdetail_test.cpp)
+  target_link_libraries(gman_zbufferdetail PRIVATE gman TIFF::TIFF)
+
+  set(GMAN_ZBUFFERDETAIL_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/zbufferdetail-run")
+  file(MAKE_DIRECTORY "${GMAN_ZBUFFERDETAIL_WORKDIR}")
+
+  add_test(NAME zbufferdetail
+    COMMAND gman_zbufferdetail $<TARGET_FILE:gman_cli> "${CMAKE_SOURCE_DIR}/samples"
+    WORKING_DIRECTORY "${GMAN_ZBUFFERDETAIL_WORKDIR}")
+  set_tests_properties(zbufferdetail PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
 
 # The fov warning fires once per RiWorldBegin regardless of polygon count: a
 # two-Polygon perspective scene with no fov prints "FOV not set" exactly

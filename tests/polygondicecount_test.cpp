@@ -19,22 +19,23 @@
  */
 
 /*
- * gmanrasterprimitivefactory.cpp's diceCountFor sizes each polygon edge on
- * its own: clamp(ceil(L / sqrt(ShadingRate)), 1, 16), L the edge's
- * raster-space length. This suite builds a single triangle through the
- * factory (GMANRasterPrimitiveFactory::getRSPolygonMesh, called directly) and
- * counts the vertices that lie on each of its three edges, corners included:
- * an edge of count m carries m + 1. A triangle of counts (a, b, c) emits at
- * most max(a, b, c)^2 facets, exactly that many when the three counts agree.
+ * gmanrasterprimitivefactory.cpp's pieceCount sizes each polygon edge on its
+ * own: ceil(L / sqrt(rate)), at least 1, L the edge's raster-space length and
+ * rate the larger of ShadingRate and the area of one sample. This suite builds
+ * a single triangle through the factory
+ * (GMANRasterPrimitiveFactory::getRSPolygonMesh, called directly) and counts
+ * the vertices that lie on each of its three edges, corners included: an edge
+ * of count m carries m + 1. A triangle of counts (a, b, c) emits at most
+ * max(a, b, c)^2 facets, each with at most two of the boundary's edges.
  *
- * The oracle never calls diceCountFor. Perspective cases are right triangles
- * at a fixed camera-space depth (z=10), legs along x and y, so the projection
- * is exactly affine across them: raster L = (xres / (right-left)) * (1 /
+ * The oracle never calls pieceCount. Perspective cases are right triangles at a
+ * fixed camera-space depth (z=10), legs along x and y, so the projection is
+ * exactly affine across them: raster L = (xres / (right-left)) * (1 /
  * tan(fov/2)) * length / z, with fov 60 rather than 90 so a stray hardcoded 90
- * fails loudly. Each case picks its legs so every edge lands at a target
- * pixel count half a pixel or so off an integer, then reads the expected
- * counts back from the legs as RtFloat stores them. One orthographic case at
- * 64 pixels per world unit puts a leg on an exact integer.
+ * fails loudly. Each case picks its legs so every edge lands at a target pixel
+ * count half a pixel or so off an integer, then reads the expected counts back
+ * from the legs as RtFloat stores them. The orthographic cases at 64 pixels per
+ * world unit put a leg on an exact integer.
  */
 
 #include <algorithm>
@@ -68,7 +69,8 @@ const int kYres = 200;
 const RtFloat kDepth = 10.0f;
 constexpr int kOrthographicRes = 128;
 constexpr RtFloat kOrthographicScale = 64.0;
-constexpr int kDiceCap = 16;
+// One sample of the default 2 by 2 PixelSamples.
+constexpr double kSampleArea = 0.25;
 constexpr RtFloat kEdgeTolerance = 1e-4;
 
 using Corners = std::array<GMANPoint, 3>;
@@ -114,7 +116,7 @@ RtFloat legFor(double targetPixels, bool nonDefaultScreenWindow) {
 
 int oracleCount(double pixels, double shadingRate) {
   const auto divisions = std::ceil(pixels / std::sqrt(shadingRate));
-  return (int)std::clamp(divisions, 1.0, (double)kDiceCap);
+  return std::max(1, (int)divisions);
 }
 
 Corners rightTriangle(RtFloat legX, RtFloat legY, RtFloat z) {
@@ -200,9 +202,8 @@ int verticesOnEdge(std::vector<GMANVertex const*> const& chain, GMANPoint const&
   return count;
 }
 
-// One triangle diced under options and attr: each edge whose endpoints are
-// finite carries counts[edge] + 1 vertices, and the facet count sits within
-// [a + b + c - 2, max^2], at max^2 exactly when the counts agree.
+// One triangle diced under options and attr: each edge carries counts[edge] + 1
+// vertices, and the facet count sits within [(a + b + c - 2) / 2, max^2].
 void checkTriangle(std::string const& label, Corners const& corners, GMANOptions const& options,
                    GMANAttributes const& attr, Counts const& counts) {
   auto prim = runTriangle(corners, options, attr);
@@ -216,10 +217,6 @@ void checkTriangle(std::string const& label, Corners const& corners, GMANOptions
   for (auto edge = 0; edge < 3; ++edge) {
     auto const& a = corners[edge];
     auto const& b = corners[(edge + 1) % 3];
-    const auto finite = std::isfinite(edgeLength(a, b));
-    if (!finite) {
-      continue;
-    }
     const auto onEdge = verticesOnEdge(chain, a, b);
     check(onEdge == counts[edge] + 1, label + ": edge " + std::to_string(edge) + " carries " +
                                           std::to_string(counts[edge] + 1) + " vertices (got " +
@@ -229,15 +226,10 @@ void checkTriangle(std::string const& label, Corners const& corners, GMANOptions
   const auto largest = *std::max_element(counts.begin(), counts.end());
   const auto boundary = counts[0] + counts[1] + counts[2];
   const auto faces = countFaces(object);
-  const auto equalCounts = counts[0] == counts[1] && counts[1] == counts[2];
   check(faces <= largest * largest,
         label + ": at most " + std::to_string(largest * largest) + " facets (got " + std::to_string(faces) + ")");
-  check(faces >= boundary - 2,
-        label + ": at least " + std::to_string(boundary - 2) + " facets (got " + std::to_string(faces) + ")");
-  if (equalCounts) {
-    check(faces == largest * largest, label + ": equal counts dice to " + std::to_string(largest * largest) +
-                                          " facets (got " + std::to_string(faces) + ")");
-  }
+  check(2 * faces >= boundary - 2,
+        label + ": at least " + std::to_string((boundary - 2) / 2) + " facets (got " + std::to_string(faces) + ")");
 }
 
 } // namespace
@@ -247,7 +239,7 @@ int main() {
   const auto defaultAttr = GMANAttributes(); // ShadingRate = 1
   const auto scale = rasterScale(false);
 
-  // Legs and hypotenuse under one pixel: every edge one division, one facet.
+  // Legs and hypotenuse under one pixel: every edge one piece, one facet.
   {
     const auto legX = legFor(0.4, false);
     const auto legY = legFor(0.3, false);
@@ -263,11 +255,15 @@ int main() {
                   rightTriangleCounts(leg, leg, scale, 1.0));
   }
 
-  // 20px legs: every edge capped at 16, the equal-counts grid.
+  // Orthographic at 64 pixels per world unit, legs of exactly 20px take 20
+  // pieces and their 28.3px hypotenuse 29: a count grows with the edge, past any
+  // fixed limit.
   {
-    const auto leg = legFor(20.0, false);
-    checkTriangle("20px legs, capped at 16", rightTriangle(leg, leg, kDepth), options, defaultAttr,
-                  rightTriangleCounts(leg, leg, scale, 1.0));
+    const auto leg = 20.0f / (RtFloat)kOrthographicScale;
+    check(rightTriangleCounts(leg, leg, kOrthographicScale, 1.0) == Counts{20, 29, 20},
+          "20px legs take 20 pieces and the hypotenuse 29");
+    checkTriangle("20px legs", rightTriangle(leg, leg, kDepth), makeOrthographicOptions(), defaultAttr,
+                  rightTriangleCounts(leg, leg, kOrthographicScale, 1.0));
   }
 
   // The three edges of one triangle each divide on their own: 5.4px, 10.75px
@@ -302,47 +298,27 @@ int main() {
                   defaultAttr, rightTriangleCounts(0.125f, 0.125f, kOrthographicScale, 1.0));
   }
 
-  // One corner behind the eye: the two edges at it fall back to 16 and the
-  // third keeps the count its own length gives.
+  // A ShadingRate not above 0 takes the area of one sample: pieces of half a
+  // pixel at the default 2 by 2 samples.
   {
-    const auto leg = legFor(5.4, false);
-    auto corners = rightTriangle(leg, leg, kDepth);
-    corners[2] = GMANPoint(0, leg, -1.0f);
-    const auto counts = Counts{oracleCount((double)leg * scale, 1.0), kDiceCap, kDiceCap};
-    checkTriangle("corner behind the eye", corners, options, defaultAttr, counts);
-  }
-
-  // A non-positive ShadingRate sizes every edge at the cap.
-  {
-    const auto leg = legFor(1.5, false);
+    const auto leg = legFor(1.6, false);
+    const auto counts = rightTriangleCounts(leg, leg, scale, kSampleArea);
+    check(counts == Counts{4, 5, 4}, "1.6px legs take 4 pieces of half a pixel and the hypotenuse 5");
     auto shadingRate0 = GMANAttributes();
     shadingRate0.setShadingRate(0.0f);
-    checkTriangle("ShadingRate 0", rightTriangle(leg, leg, kDepth), options, shadingRate0,
-                  {kDiceCap, kDiceCap, kDiceCap});
+    checkTriangle("ShadingRate 0", rightTriangle(leg, leg, kDepth), options, shadingRate0, counts);
     auto shadingRateNeg1 = GMANAttributes();
     shadingRateNeg1.setShadingRate(-1.0f);
-    checkTriangle("ShadingRate -1", rightTriangle(leg, leg, kDepth), options, shadingRateNeg1,
-                  {kDiceCap, kDiceCap, kDiceCap});
+    checkTriangle("ShadingRate -1", rightTriangle(leg, leg, kDepth), options, shadingRateNeg1, counts);
   }
 
-  // Edges finite and past INT_MAX pixels (a huge but legitimate triangle): the
-  // clamp to [1, 16] happens before the ceil'd ratio becomes an RtInt, or
-  // the conversion is undefined behaviour that only a sanitizer catches.
-  {
-    const auto leg = legFor(3.0e9, false);
-    checkTriangle("edges past INT_MAX pixels, capped at 16", rightTriangle(leg, leg, kDepth), options, defaultAttr,
-                  {kDiceCap, kDiceCap, kDiceCap});
-  }
-
-  // A corner whose y and z are infinite projects to a NaN raster point, as
-  // does every edge at it: those edges take the fallback of 16, and the edge
-  // between the finite corners keeps its own count.
+  // A corner that is not finite in camera space: the face draws nothing.
   {
     const auto leg = legFor(5.4, false);
     const auto inf = std::numeric_limits<RtFloat>::infinity();
     const auto corners = Corners{GMANPoint(0, 0, kDepth), GMANPoint(leg, 0, kDepth), GMANPoint(0, inf, inf)};
-    const auto counts = Counts{oracleCount((double)leg * scale, 1.0), kDiceCap, kDiceCap};
-    checkTriangle("an endpoint projecting to NaN", corners, options, defaultAttr, counts);
+    const auto prim = runTriangle(corners, options, defaultAttr);
+    check(prim == nullptr, "an infinite corner draws nothing");
   }
 
   return checkSummary("polygondicecount holds");

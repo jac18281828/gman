@@ -26,22 +26,22 @@
  * (white-box, mirroring triangulation_test.cpp's own calls), with identity
  * transform and points placed in the test.
  *
- * The oracle (see checkPlacement below) reads triangle vertex positions back
- * out of the returned GMANFace chain, without reimplementing the bridging
- * under test, and checks triangle count, summed unsigned area against
- * the outer loop's own area minus every kept hole's -- both computed via an
- * independent, double-precision Newell's-method area, not the RtFloat
- * arithmetic under test -- per-triangle orientation against the outer
- * loop's normal, and that every vertex on the object's own chain appears in
- * some triangle. Which holes a case expects kept is the test's own
- * decision, supplied per case, exactly as triangulation_test.cpp hardcodes
- * its own expected triangle count rather than rederiving it from the
- * implementation.
+ * The camera holds every loop and the ShadingRate leaves each ear-clipped
+ * triangle one facet. The oracle (see checkPlacement below) reads triangle
+ * vertex positions back out of the returned GMANFace chain, without
+ * reimplementing the bridging under test, and checks triangle count, summed
+ * unsigned area against the outer loop's own area minus every kept hole's --
+ * both computed via an independent, double-precision Newell's-method area,
+ * not the RtFloat arithmetic under test -- per-triangle orientation against
+ * the outer loop's normal, and that every vertex on the object's own chain
+ * appears in some triangle. Which holes a case expects kept is the test's
+ * own decision, supplied per case, exactly as triangulation_test.cpp
+ * hardcodes its own expected triangle count rather than rederiving it from
+ * the implementation.
  *
- * Placements mirror triangulation_test.cpp's own: scales 1e-5, 1 and 1e4, plus 0.05, where a ring's
- * short and long edges project to different division counts, each axis-aligned at z=0 and rotated
- * 37 degrees about the normalized (1,1,1) axis and translated off the origin by an offset
- * proportional to scale, since a fixed offset would swamp a small-scale ring's own extent.
+ * Placements mirror triangulation_test.cpp's own: scales 1e-5, 0.05, 1 and 1e4, each axis-aligned
+ * at z=0 and rotated 37 degrees about the normalized (1,1,1) axis and translated off the origin by
+ * an offset proportional to scale, since a fixed offset would swamp a small-scale ring's own extent.
  */
 
 #include <algorithm>
@@ -158,6 +158,14 @@ double ringArea(const std::vector<GMANPoint>& ring) {
   return 0.5 * std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 }
 
+std::vector<GMANPoint> pointsOf(std::vector<std::vector<GMANPoint>> const& loops) {
+  auto points = std::vector<GMANPoint>();
+  for (auto const& loop : loops) {
+    points.insert(points.end(), loop.begin(), loop.end());
+  }
+  return points;
+}
+
 // Builds "P" and nverts from loops (loop 0 the outer boundary, the rest
 // holes), builds its mesh through the factory and calls getRSPolygonMesh,
 // identity transform.
@@ -185,8 +193,8 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygon(const std::vector<std::vector<
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = optionsHolding(pointsOf(loops));
+  const auto attr = oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSGeneralPolygon: the factory builds a mesh");
@@ -197,9 +205,7 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygon(const std::vector<std::vector<
 }
 
 // Maps only the first chainLength entries of the vertex chain: one
-// GMANVertex per bridged-ring position. Every entry after that is a diced,
-// strictly interior or edge-interior vertex, not a bridged-ring position,
-// so bounding the walk here is what keeps this a 1:1 map.
+// GMANVertex per bridged-ring position.
 std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int chainLength) {
   auto index = std::map<const GMANVertex*, int>();
   auto i = 0;
@@ -221,17 +227,9 @@ std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int chainLeng
 // already recorded as failures) if getRSPolygonMesh did not return a
 // usable object.
 //
-// Most sub-triangles are strictly interior -- none of their three vertices
-// is a pre-dicing chain vertex -- so coverage asks only whether each
-// pre-dicing chain vertex still appears somewhere on the (much larger)
-// chain. Identity is recovered per ear-clipped triangle by recoverEars, and
-// each ear's facet count is checked against the count its three edges' own
-// counts give (earHoldsExpectedFacets).
+// Identity is recovered per ear-clipped triangle by recoverEars.
 std::vector<std::vector<int>> checkPlacement(const std::string& label, const std::vector<std::vector<GMANPoint>>& loops,
                                              const std::vector<bool>& kept) {
-  auto oracleOptions = GMANOptions(); // same default GMANOptions runGetRSGeneralPolygon's own uses
-  auto oracleAttr = GMANAttributes(); // ShadingRate = 1, runGetRSGeneralPolygon's own default
-
   auto prim = runGetRSGeneralPolygon(loops);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
@@ -291,17 +289,15 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
     }
   }
 
-  const auto ears = recoverEars(object, index);
+  const auto ears = recoverEars(*object, index);
   auto triples = std::vector<std::vector<int>>();
   auto cornersOk = true;
-  auto diceCountOk = true;
   for (auto const& ear : ears) {
     auto triple = std::vector<int>();
-    for (auto const& corner : ear.corners) {
+    for (auto const& corner : ear) {
       triple.push_back(corner.first);
     }
-    cornersOk = cornersOk && (triple.size() == 2 || triple.size() == 3);
-    diceCountOk = diceCountOk && earHoldsExpectedFacets(ear, oracleOptions, oracleAttr.getShadingRate());
+    cornersOk = cornersOk && triple.size() == 3;
     triples.push_back(triple);
   }
 
@@ -314,11 +310,7 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
                                              std::to_string(keptHoleCount) + " kept holes yield " +
                                              std::to_string(earCount) + " ear-clipped triangles (got " +
                                              std::to_string(triples.size()) + ")");
-  check(diceCountOk, label + ": each ear-clipped triangle dices to n*n facets when its three edges take the same "
-                             "count n, otherwise to (n_max-3)^2 + 3*(n_max-3) + a+b+c facets for n_max of 3 or "
-                             "more and a+b+c-2 for n_max of 2, each edge's count this suite's own "
-                             "clamp(ceil(L / sqrt(ShadingRate)), 1, 16)");
-  check(cornersOk, label + ": each ear-clipped triangle's own sub-faces touch exactly its own "
+  check(cornersOk, label + ": each ear-clipped triangle's facet touches exactly its own "
                            "three chain corners");
   check(std::fabs(summedArea - expectedArea) <= kAreaRelTol * expectedArea,
         label +
@@ -427,8 +419,8 @@ void runOneLoopParity(const std::string& name, const std::vector<GMANPoint>& can
       RtPointer parms[1] = {p.data()};
       const auto polyMesh = gman::polygonMesh(nverts, dict1, 1, tokens, parms, nullptr);
       const auto generalMesh = gman::generalPolygonMesh(1, &nverts, dict2, 1, tokens, parms, nullptr);
-      auto options = GMANOptions();
-      auto attr = GMANAttributes();
+      const auto options = optionsHolding(ring);
+      const auto attr = oneFacetPerEar();
       auto transform = GMANTransform();
       auto factory = GMANRasterPrimitiveFactory();
 

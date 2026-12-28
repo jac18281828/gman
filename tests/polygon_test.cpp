@@ -51,11 +51,11 @@
  *
  * checkTriangleCount below builds its mesh through the factory and calls
  * GMANRasterPrimitiveFactory::getRSPolygonMesh directly (white-box, mirroring normals_test.cpp and
- * patchmesh_test.cpp) to assert (nverts - 2) * 256 diced sub-triangles come out the other side --
- * concave, reversed winding and collinear vertices included, and a duplicate vertex, whose one ear
- * holds a zero-length edge and so dices to 241 facets in place of 256 -- which distinguishes a
- * finished triangulation from a stalled one; a stalled loop would time out under ctest rather than
- * fail an assertion.
+ * patchmesh_test.cpp), under a camera that holds the ring and a ShadingRate that leaves each
+ * ear-clipped triangle one facet, to assert nverts - 2 facets come out the other side -- concave,
+ * reversed winding and collinear vertices included, and one fewer for a duplicate vertex, whose one
+ * ear has no area -- which distinguishes a finished triangulation from a stalled one; a stalled loop
+ * would time out under ctest rather than fail an assertion.
  *
  * What each of these reverts breaks, traced by hand rather than asserted
  * below:
@@ -273,7 +273,7 @@ void checkFillPattern(const std::string& gman, const std::string& ribDir, const 
   }
 }
 
-// ---- white-box: n - 2 triangles, whatever ear clipping had to do ----
+// ---- white-box: n - 2 ears, whatever ear clipping had to do ----
 //
 // Builds its mesh through the factory and calls
 // GMANRasterPrimitiveFactory::getRSPolygonMesh directly (mirroring
@@ -289,27 +289,19 @@ int countFaces(GMANObject* object) {
   return (int)earrecovery::firstBodyFaces(*object).size();
 }
 
-// Each edge of an ear-clipped triangle dices per its own raster-space length
-// and the current ShadingRate, capped at 16 divisions -- gmanrasterprimitivefactory.cpp's
-// diceCountFor. Every ring below is checked here under GMANOptions' own
-// default (orthographic, 640x480) and an identity transform, where every
-// ring edge projects past several hundred raster pixels, so every ear holds
-// three capped edges and dices to 16 * 16 = 256 sub-triangles. The
-// duplicate-vertex ring's one zero-length edge is the exception: its ear
-// holds edges of 1, 16 and 16 divisions, which dice to 13 * 13 + 3 * 13 + 33
-// = 241 facets.
-const int kSubTrianglesPerEar = 256;
-
-// mixedEars lists the edge counts of each of the ring's ears that hold an
-// edge under the cap; every other ear dices to kSubTrianglesPerEar.
-void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, int nverts,
-                        std::vector<std::array<int, 3>> const& mixedEars = {}) {
+// emptyEars counts the ring's ears whose two corners share a position: they
+// have no area and make no facet.
+void checkTriangleCount(std::string const& label, std::vector<RtFloat> p, int nverts, int emptyEars = 0) {
+  auto points = std::vector<GMANPoint>();
+  for (auto i = std::size_t{0}; i < p.size(); i += 3) {
+    points.emplace_back(p[i], p[i + 1], p[i + 2]);
+  }
   auto dictionary = GMANDictionary();
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = earrecovery::optionsHolding(points);
+  const auto attr = earrecovery::oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
 
@@ -323,14 +315,9 @@ void checkTriangleCount(const std::string& label, std::vector<RtFloat> p, int nv
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
 
   auto faces = countFaces(object);
-  auto expected = (nverts - 2 - (int)mixedEars.size()) * kSubTrianglesPerEar;
-  for (auto const& counts : mixedEars) {
-    expected += earrecovery::expectedEarFacets(counts);
-  }
-  check(faces == expected, label + ": " + std::to_string(nverts) + " vertices yield " + std::to_string(nverts - 2) +
-                               " ear-clipped triangles, " + std::to_string(mixedEars.size()) +
-                               " of them under the cap, diced to " + std::to_string(expected) + " (got " +
-                               std::to_string(faces) + ")");
+  auto expected = nverts - 2 - emptyEars;
+  check(faces == expected, label + ": " + std::to_string(nverts) + " vertices yield " + std::to_string(expected) +
+                               " facets (got " + std::to_string(faces) + ")");
 }
 
 } // namespace
@@ -374,7 +361,7 @@ int main(int argc, char* argv[]) {
   // sit inside the outer square but outside the hole.
   checkFillPattern(gman, ribDir, "polygon_general_hole", {{100, 100}, {104, 104}}, {{114, 100}, {86, 86}, {100, 114}});
 
-  // n - 2 triangles, direct: convex, concave, reversed winding, a star
+  // n - 2 ears, direct: convex, concave, reversed winding, a star
   // with four reflex vertices, a collinear vertex and a duplicate vertex.
   checkTriangleCount("convex pentagon",
                      {0, 1, 0, -0.9510565f, 0.3090170f, 0, -0.5877853f, -0.8090170f, 0, 0.5877853f, -0.8090170f, 0,
@@ -389,7 +376,7 @@ int main(int argc, char* argv[]) {
   checkTriangleCount("concave L with a collinear vertex",
                      {1, -1, 0, 1, -0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, -1, 1, 0, -1, -1, 0}, 7);
   checkTriangleCount("concave L with a duplicate vertex",
-                     {1, -1, 0, 1, -1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, -1, 1, 0, -1, -1, 0}, 7, {{1, 16, 16}});
+                     {1, -1, 0, 1, -1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, -1, 1, 0, -1, -1, 0}, 7, 1);
 
   return checkSummary("polygon holds");
 }

@@ -23,7 +23,8 @@
  * Polygon/GeneralPolygon, gathered through "verts" out of a shared "P"
  * instead of carrying its own. This suite proves that equivalence three
  * ways: direct primitive-factory calls (mirroring
- * tests/generalpolygon_test.cpp's own runGetRSGeneralPolygon), twin-RIB
+ * tests/generalpolygon_test.cpp's own runGetRSGeneralPolygon, with a camera
+ * that holds the points and one facet for each ear), twin-RIB
  * renders compared pixel by pixel (tests/goldenimage.h), and malformed
  * request fixtures (tests/paramclamp_test.cpp's own Fixture shape).
  */
@@ -43,6 +44,7 @@
 #include "check.h"
 #include "checkertexture.h"
 #include "cropwindow.h"
+#include "earrecovery.h"
 #include "gmanattributes.h"
 #include "gmandictionary.h"
 #include "gmanobject.h"
@@ -126,8 +128,8 @@ gman::Owned<GMANPrimitive> runGetRSPolygonDirect(std::vector<GMANPoint> const& r
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = earrecovery::optionsHolding(ring);
+  const auto attr = earrecovery::oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygonDirect: the factory builds a mesh");
@@ -159,8 +161,12 @@ gman::Owned<GMANPrimitive> runGetRSGeneralPolygonDirect(std::vector<std::vector<
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::generalPolygonMesh(nloops, nverts.data(), dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  auto points = std::vector<GMANPoint>();
+  for (auto const& loop : loops) {
+    points.insert(points.end(), loop.begin(), loop.end());
+  }
+  const auto options = earrecovery::optionsHolding(points);
+  const auto attr = earrecovery::oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSGeneralPolygonDirect: the factory builds a mesh");
@@ -186,8 +192,8 @@ gman::Owned<GMANPrimitive> runGetRSPointsPolygon(int npolys, std::vector<int> nv
   RtPointer parms[1] = {p.data()};
   const auto mesh =
       gman::pointsPolygonsMesh(npolys, nverts.data(), verts.data(), dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = earrecovery::optionsHolding(points);
+  const auto attr = earrecovery::oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPointsPolygon: the factory builds a mesh");
@@ -211,8 +217,8 @@ gman::Owned<GMANPrimitive> runGetRSPointsGeneralPolygons(int npolys, std::vector
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::pointsGeneralPolygonsMesh(npolys, nloops.data(), nverts.data(), verts.data(), dictionary, 1,
                                                     tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = earrecovery::optionsHolding(points);
+  const auto attr = earrecovery::oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPointsGeneralPolygons: the factory builds a mesh");
@@ -395,22 +401,9 @@ void testIndicesNotOrder() {
   }
 
   check(countBodies(object) == 2, "indices, not order: two bodies");
-  // Every edge of each quad's two ear-clipped triangles projects past 16px
-  // under GMANOptions' own default (orthographic, 640x480): the sides to
-  // 240px and the shared diagonal to about 339px. Each edge takes the full 16
-  // divisions, so both ears dice at 16 * 16 = 256: 2 * 256 = 512
-  // sub-triangles per quad, 1024 total.
-  check(countFaces(object) == 2 * 256 * 2, "indices, not order: 1024 diced sub-triangles total (two "
-                                           "256-facet ears per quad)");
-  auto chain = vertexChain(object);
-  // Two ear-clipped triangles per quad, dicing independently -- neither
-  // shares a grid vertex with the other along their common diagonal: each
-  // triangle's own grid has (16+1)(16+2)/2 = 153 points, 3 of them its own
-  // original corners, so 150 freshly built. A quad keeps its own 4 original
-  // vertices and adds 2 * 150 = 300 new ones, 304 total; two quads,
-  // sharing nothing with each other, give 608.
-  check(chain.size() == 608, "indices, not order: 608 vertices total (4 original + 300 diced per "
-                             "quad, none shared)");
+  check(countFaces(object) == 2 * 2, "indices, not order: two facets for each quad's two ears");
+  // A quad keeps its own 4 vertices, and two quads share none.
+  check(vertexChain(object).size() == 8, "indices, not order: 8 vertices total (4 for each quad, none shared)");
 
   const auto faceARing = std::vector<GMANPoint>{canonical[0], canonical[1], canonical[4], canonical[3]};
   const auto faceBRing = std::vector<GMANPoint>{canonical[1], canonical[2], canonical[5], canonical[4]};
@@ -472,11 +465,7 @@ void testOneBadFace() {
   if (object != nullptr) {
     check(countBodies(object) == 2, "one bad face: the collinear middle face is skipped, the other "
                                     "two survive");
-    // Every edge of both surviving triangles projects past 16px under
-    // GMANOptions' own default (see the "indices, not order" case above): the
-    // base to 480px and the two sides, sqrt(5) world units, to about 537px.
-    // Each edge takes the full 16 divisions.
-    check(countFaces(object) == 2 * 256, "one bad face: one 256-facet diced triangle per surviving face");
+    check(countFaces(object) == 2, "one bad face: one facet per surviving face");
     const auto face0Ring = std::vector<GMANPoint>{points[0], points[1], points[2]};
     const auto face2Ring = std::vector<GMANPoint>{points[6], points[7], points[8]};
     const auto bodies = object->bodies();

@@ -21,15 +21,13 @@
 /*
  * The z-buffer's polygon dicer puts the same vertices on a shared edge from
  * both sides. This suite calls GMANRasterPrimitiveFactory::getRSPolygonMesh
- * directly under a perspective projection (fov 60, 200 by 200) and reads the
- * vertices and facets of the returned GMANObject.
+ * directly under a perspective projection (fov 60, 400 by 400, so every fixture
+ * shows whole) and reads the vertices and facets of the returned GMANObject.
  *
  * Tessellation: a single triangle of edge counts (a, b, c), n the largest,
- * dices to at most n * n facets that cover it, wind with it, and meet edge to
- * edge: every facet edge is shared by at most two facets and exactly
- * a + b + c of them lie on the boundary. Three equal counts keep the
- * barycentric grid: every vertex at weights (a/n, b/n) of the corners and
- * every facet one of the grid's n * n cells.
+ * dices to at most n * n facets of three or four corners that cover it, wind
+ * with it, and meet edge to edge: every facet edge is shared by at most two
+ * facets and exactly a + b + c of them lie on the boundary.
  *
  * Shared edges: the vertices two triangles put on an edge they share are equal
  * in x, y and z exactly, and number m + 1 on each side, m the edge's own count
@@ -75,16 +73,16 @@
 namespace {
 
 constexpr RtFloat kFov = 60.0f;
-constexpr int kXres = 200;
-constexpr int kYres = 200;
+constexpr int kXres = 400;
+constexpr int kYres = 400;
 constexpr RtFloat kDepth = 10.0f;
-constexpr int kDiceCap = 16;
 constexpr RtFloat kSharedEdgeShadingRate = 100.0;
 constexpr RtFloat kEdgeTolerance = 1e-4;
 constexpr RtFloat kTextureColourTolerance = 1e-6;
 
 using Vec = std::array<double, 3>;
-using Facet = std::array<GMANVertex const*, 3>;
+// A facet's distinct corners in winding order: three or four.
+using Facet = std::vector<GMANVertex const*>;
 using Counts = std::array<int, 3>;
 using Corners = std::array<GMANPoint, 3>;
 
@@ -128,7 +126,7 @@ double length(Vec const& a) { return std::sqrt(dot(a, a)); }
 
 int oracleCount(GMANPoint const& a, GMANPoint const& b, double shadingRate) {
   const auto pixels = rasterScale() * length(minus(vec(a), vec(b)));
-  return (int)std::clamp(std::ceil(pixels / std::sqrt(shadingRate)), 1.0, (double)kDiceCap);
+  return std::max(1, (int)std::ceil(pixels / std::sqrt(shadingRate)));
 }
 
 Counts oracleCounts(Corners const& corners, double shadingRate) {
@@ -209,11 +207,22 @@ gman::Owned<GMANPrimitive> dicePointsPolygons(std::vector<int> nverts, std::vect
       attr);
 }
 
+Facet facetOf(GMANFace const& face) {
+  auto facet = Facet();
+  for (auto k = 0; k < GMAN_NFACE_VERTS; ++k) {
+    auto const* corner = face.getVertex(k);
+    if (facet.empty() || facet.back() != corner) {
+      facet.push_back(corner);
+    }
+  }
+  return facet;
+}
+
 std::vector<Facet> facetsOf(GMANBody const& body) {
   auto facets = std::vector<Facet>();
   for (auto const& surface : body.surfaces()) {
     for (auto const& face : surface.faces()) {
-      facets.push_back({face.getVertex(0), face.getVertex(1), face.getVertex(2)});
+      facets.push_back(facetOf(face));
     }
   }
   return facets;
@@ -235,14 +244,15 @@ std::vector<GMANVertex const*> chainOf(GMANObject* object) {
   return chain;
 }
 
-double facetArea(Facet const& facet) {
+// The area vector of a flat facet: its length the area, its direction the side
+// the winding faces.
+Vec areaVector(Facet const& facet) {
   const auto a = vec(facet[0]->getLocation());
-  return 0.5 * length(cross(minus(vec(facet[1]->getLocation()), a), minus(vec(facet[2]->getLocation()), a)));
-}
-
-Vec facetNormal(Facet const& facet) {
-  const auto a = vec(facet[0]->getLocation());
-  return cross(minus(vec(facet[1]->getLocation()), a), minus(vec(facet[2]->getLocation()), a));
+  auto sum = Vec{0.0, 0.0, 0.0};
+  for (auto k = std::size_t{1}; k + 1 < facet.size(); ++k) {
+    sum = plus(sum, cross(minus(vec(facet[k]->getLocation()), a), minus(vec(facet[k + 1]->getLocation()), a)));
+  }
+  return scaled(sum, 0.5);
 }
 
 // Barycentric weights (w0, w1, w2) of p against the triangle a, b, c.
@@ -268,8 +278,7 @@ VertexPair edgeKey(GMANVertex const* a, GMANVertex const* b) {
 }
 
 // The facets of a diced triangle with edge counts, against the triangle itself:
-// the budget, area, winding, edge-to-edge meeting and, for equal counts,
-// the barycentric grid.
+// the budget, area, winding and edge-to-edge meeting.
 void checkTessellation(std::string const& label, Corners const& corners, Counts const& intended) {
   const auto attr = plainAttributes(1.0);
   check(oracleCounts(corners, 1.0) == intended, label + ": the fixture's edges take their intended counts");
@@ -285,13 +294,12 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
   const auto vertices = verticesOf(facets);
   const auto largest = *std::max_element(intended.begin(), intended.end());
   const auto boundary = intended[0] + intended[1] + intended[2];
-  const auto equalCounts = intended[0] == intended[1] && intended[1] == intended[2];
   const auto faceCount = (int)facets.size();
 
   check(faceCount <= largest * largest,
         label + ": at most " + std::to_string(largest * largest) + " facets (got " + std::to_string(faceCount) + ")");
-  check(faceCount >= boundary - 2,
-        label + ": at least " + std::to_string(boundary - 2) + " facets (got " + std::to_string(faceCount) + ")");
+  check(2 * faceCount >= boundary - 2,
+        label + ": at least " + std::to_string((boundary - 2) / 2) + " facets (got " + std::to_string(faceCount) + ")");
   check(vertices.size() == chainOf(object).size(), label + ": every vertex of the object is a corner of some facet");
 
   const auto a = vec(corners[0]);
@@ -303,8 +311,8 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
   auto summedArea = 0.0;
   auto windsWithTriangle = true;
   for (auto const& facet : facets) {
-    summedArea += facetArea(facet);
-    windsWithTriangle = windsWithTriangle && dot(facetNormal(facet), triangleNormal) > 0.0;
+    summedArea += length(areaVector(facet));
+    windsWithTriangle = windsWithTriangle && dot(areaVector(facet), triangleNormal) > 0.0;
   }
   check(std::fabs(summedArea - triangleArea) <= 1e-4 * triangleArea,
         label + ": facet areas sum to the triangle's (got " + std::to_string(summedArea) + ", expected " +
@@ -322,8 +330,8 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
 
   auto uses = std::map<VertexPair, int>();
   for (auto const& facet : facets) {
-    for (auto k = 0; k < 3; ++k) {
-      ++uses[edgeKey(facet[k], facet[(k + 1) % 3])];
+    for (auto k = std::size_t{0}; k < facet.size(); ++k) {
+      ++uses[edgeKey(facet[k], facet[(k + 1) % facet.size()])];
     }
   }
   auto onBoundary = 0;
@@ -335,53 +343,6 @@ void checkTessellation(std::string const& label, Corners const& corners, Counts 
   check(conforming, label + ": every facet edge is shared by at most two facets");
   check(onBoundary == boundary, label + ": " + std::to_string(boundary) + " facet edges lie on the boundary (got " +
                                     std::to_string(onBoundary) + ")");
-
-  if (!equalCounts) {
-    return;
-  }
-  const auto n = largest;
-  check(faceCount == n * n, label + ": equal counts dice to " + std::to_string(n * n) + " facets");
-  check((int)vertices.size() == (n + 1) * (n + 2) / 2,
-        label + ": equal counts dice to " + std::to_string((n + 1) * (n + 2) / 2) + " vertices");
-
-  const auto longest = std::max({length(minus(a, b)), length(minus(b, c)), length(minus(c, a))});
-  auto latticeId = std::map<GMANVertex const*, int>();
-  auto claimed = std::set<int>();
-  auto onLattice = true;
-  for (auto const* v : vertices) {
-    const auto w = barycentric(a, b, c, vec(v->getLocation()));
-    const auto i = (int)std::lround(w[1] * n);
-    const auto j = (int)std::lround(w[2] * n);
-    const auto expected =
-        plus(plus(scaled(a, 1.0 - (double)i / n - (double)j / n), scaled(b, (double)i / n)), scaled(c, (double)j / n));
-    onLattice =
-        onLattice && i >= 0 && j >= 0 && i + j <= n && length(minus(expected, vec(v->getLocation()))) <= 1e-5 * longest;
-    latticeId[v] = i * (n + 1) + j;
-    claimed.insert(i * (n + 1) + j);
-  }
-  check(onLattice && (int)claimed.size() == (int)vertices.size(),
-        label + ": every vertex sits at the grid's weights (a/n, b/n), one per lattice point");
-
-  auto cells = std::set<std::array<int, 3>>();
-  for (auto i = 0; i < n; ++i) {
-    for (auto j = 0; j < n - i; ++j) {
-      auto up = std::array<int, 3>{i * (n + 1) + j, (i + 1) * (n + 1) + j, i * (n + 1) + j + 1};
-      std::sort(up.begin(), up.end());
-      cells.insert(up);
-      if (j < n - i - 1) {
-        auto down = std::array<int, 3>{(i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1};
-        std::sort(down.begin(), down.end());
-        cells.insert(down);
-      }
-    }
-  }
-  auto emitted = std::set<std::array<int, 3>>();
-  for (auto const& facet : facets) {
-    auto ids = std::array<int, 3>{latticeId[facet[0]], latticeId[facet[1]], latticeId[facet[2]]};
-    std::sort(ids.begin(), ids.end());
-    emitted.insert(ids);
-  }
-  check(emitted == cells, label + ": every facet is one of the grid's n * n cells");
 }
 
 double along(GMANVertex const* v, GMANPoint const& a, GMANPoint const& b) {
@@ -612,16 +573,15 @@ void checkAttributes() {
 } // namespace
 
 int main() {
-  // Equal counts (n, n, n): the barycentric grid.
+  // Equal counts (n, n, n).
   checkTessellation("counts (1, 1, 1)", triangleOf(0.5, 0.5, 0.5), {1, 1, 1});
   checkTessellation("counts (2, 2, 2)", triangleOf(1.5, 1.5, 1.5), {2, 2, 2});
   checkTessellation("counts (3, 3, 3)", triangleOf(2.5, 2.5, 2.5), {3, 3, 3});
   checkTessellation("counts (6, 6, 6)", triangleOf(5.5, 5.5, 5.5), {6, 6, 6});
   checkTessellation("counts (16, 16, 16)", triangleOf(15.5, 15.5, 15.5), {16, 16, 16});
 
-  // Two equal, all distinct, one count 1 beside larger ones, one at 16 beside
-  // smaller ones, and the small largest counts 2, 3 and 4 that the stitched
-  // construction handles apart.
+  // Two equal, all distinct, one count 1 beside larger ones, one larger than the
+  // rest and counts past 16, some of them obtuse.
   checkTessellation("counts (9, 9, 5)", triangleOf(8.5, 8.5, 4.5), {9, 9, 5});
   checkTessellation("counts (6, 10, 13)", triangleOf(5.5, 9.5, 12.5), {6, 10, 13});
   checkTessellation("counts (1, 12, 12)", triangleOf(0.5, 11.5, 11.5), {1, 12, 12});
@@ -633,6 +593,9 @@ int main() {
   checkTessellation("counts (3, 2, 1)", triangleOf(2.4, 1.6, 0.9), {3, 2, 1});
   checkTessellation("counts (3, 3, 1)", triangleOf(2.4, 2.4, 0.8), {3, 3, 1});
   checkTessellation("counts (4, 4, 3)", triangleOf(3.4, 3.4, 2.4), {4, 4, 3});
+  checkTessellation("counts (40, 25, 30)", triangleOf(39.5, 24.5, 29.5), {40, 25, 30});
+  checkTessellation("counts (90, 50, 43)", triangleOf(89.5, 49.5, 42.5), {90, 50, 43});
+  checkTessellation("counts (120, 3, 119)", triangleOf(119.5, 2.5, 118.5), {120, 3, 119});
 
   checkDiagonal();
   checkMesh();

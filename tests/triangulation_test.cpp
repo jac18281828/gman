@@ -45,14 +45,15 @@
  * exercise getRSPolygonMesh's degeneracy guard; an asymmetric
  * self-intersecting bow-tie exercises ear clipping's clipAt<0 fallback.
  *
- * The oracle (see checkPlacement below) is independent of the
- * classification under test: it reads triangle vertex positions back out
- * of the returned GMANFace chain and checks triangle count, summed
- * unsigned area against the polygon's own Newell-derived area, per-
- * triangle orientation against the polygon's normal, and that every ring
- * index appears in some triangle. An inverted or missing-ear triangulation
- * fails the area or orientation check even when the triangle count still
- * happens to be right.
+ * The camera holds the whole ring and the ShadingRate leaves each ear-
+ * clipped triangle one facet. The oracle (see checkPlacement below) is
+ * independent of the classification under test: it reads triangle vertex
+ * positions back out of the returned GMANFace chain and checks triangle
+ * count, summed unsigned area against the polygon's own Newell-derived
+ * area, per-triangle orientation against the polygon's normal, and that
+ * every ring position appears in some triangle. An inverted or missing-ear
+ * triangulation fails the area or orientation check even when the triangle
+ * count still happens to be right.
  *
  * Revert check (verified by actually reverting, not asserted): restoring
  * turnOrientation and getRSPolygonMesh's degeneracy guard to their absolute-
@@ -192,8 +193,8 @@ gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
   RtToken tokens[1] = {RI_P};
   RtPointer parms[1] = {p.data()};
   const auto mesh = gman::polygonMesh(nverts, dictionary, 1, tokens, parms, nullptr);
-  auto options = GMANOptions();
-  auto attr = GMANAttributes();
+  const auto options = optionsHolding(ring);
+  const auto attr = oneFacetPerEar();
   auto transform = GMANTransform();
   auto factory = GMANRasterPrimitiveFactory();
   check(mesh.has_value(), "runGetRSPolygon: the factory builds a mesh");
@@ -204,9 +205,7 @@ gman::Owned<GMANPrimitive> runGetRSPolygon(const std::vector<GMANPoint>& ring) {
 }
 
 // Maps only the first nverts entries of the vertex chain: one GMANVertex
-// per ring position, in ring order. Every entry after that is a diced,
-// strictly interior or edge-interior vertex, not a ring position, so
-// bounding the walk here is what keeps this a 1:1 ring-position map.
+// per ring position, in ring order.
 std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int nverts) {
   auto index = std::map<const GMANVertex*, int>();
   auto i = 0;
@@ -219,13 +218,19 @@ std::map<GMANVertex const*, int> indexVertices(GMANObject* object, int nverts) {
   return index;
 }
 
-bool allEarsHoldExpectedFacets(std::vector<Ear> const& ears, GMANOptions const& options, RtFloat shadingRate) {
-  for (auto const& ear : ears) {
-    if (!earHoldsExpectedFacets(ear, options, shadingRate)) {
-      return false;
-    }
-  }
-  return true;
+bool samePosition(GMANPoint const& a, GMANPoint const& b) {
+  return a.getX() == b.getX() && a.getY() == b.getY() && a.getZ() == b.getZ();
+}
+
+// Whether every ring position is a corner of some facet: a duplicate vertex
+// shares its position with the copy that is one.
+bool coversRing(std::vector<GMANPoint> const& ring, std::vector<Ear> const& ears) {
+  return std::ranges::all_of(ring, [&ears](GMANPoint const& position) {
+    return std::ranges::any_of(ears, [&position](Ear const& ear) {
+      return std::ranges::any_of(ear,
+                                 [&position](auto const& corner) { return samePosition(corner.second, position); });
+    });
+  });
 }
 
 // Runs the full oracle -- count, area, orientation, coverage -- against
@@ -234,17 +239,11 @@ bool allEarsHoldExpectedFacets(std::vector<Ear> const& ears, GMANOptions const& 
 // vector (with assertions already recorded as failures) if getRSPolygonMesh
 // did not return a usable object.
 //
-// Most sub-triangles are strictly interior -- none of their three vertices
-// is an original ring vertex -- so coverage asks only whether each
-// original ring vertex's own GMANVertex still appears somewhere on the
-// chain. Identity is recovered per ear-clipped triangle by recoverEars, and
-// each ear's facet count is checked against the count its three edges' own
-// counts give (earHoldsExpectedFacets).
-std::vector<std::vector<int>> checkPlacement(const std::string& label, const std::vector<GMANPoint>& ring) {
+// Each ear-clipped triangle is one facet, except the emptyEars whose two
+// corners share a position: they have no area and make none.
+std::vector<std::vector<int>> checkPlacement(const std::string& label, const std::vector<GMANPoint>& ring,
+                                             int emptyEars = 0) {
   const auto nverts = (int)ring.size();
-  auto oracleOptions = GMANOptions(); // same default GMANOptions runGetRSPolygon's own uses
-  auto oracleAttr = GMANAttributes(); // ShadingRate = 1, runGetRSPolygon's own default
-
   auto prim = runGetRSPolygon(ring);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, label + ": getRSPolygonMesh returns an object");
@@ -252,14 +251,12 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
     return {};
   }
 
-  const auto earCount = nverts - 2;
+  const auto earCount = nverts - 2 - emptyEars;
 
   auto polyNormal = newellNormal(ring);
   const auto polyArea =
       0.5 * std::sqrt(polyNormal[0] * polyNormal[0] + polyNormal[1] * polyNormal[1] + polyNormal[2] * polyNormal[2]);
 
-  auto index = indexVertices(object, nverts);
-  auto covered = std::vector<bool>(nverts, false);
   auto summedArea = 0.0;
   auto orientationOk = true;
 
@@ -284,30 +281,18 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
     if (triArea > kOrientationAreaExemption * polyArea && sign < 0.0) {
       orientationOk = false;
     }
-
-    for (auto k = 0; k < 3; ++k) {
-      auto it = index.find(face->getVertex(k));
-      if (it != index.end()) {
-        covered[it->second] = true;
-      }
-    }
   }
 
-  const auto ears = recoverEars(object, index);
+  const auto ears = recoverEars(*object, indexVertices(object, nverts));
   auto triples = std::vector<std::vector<int>>();
   auto cornersOk = true;
   for (auto const& ear : ears) {
     auto triple = std::vector<int>();
-    for (auto const& corner : ear.corners) {
+    for (auto const& corner : ear) {
       triple.push_back(corner.first);
     }
-    cornersOk = cornersOk && (triple.size() == 2 || triple.size() == 3);
+    cornersOk = cornersOk && triple.size() == 3;
     triples.push_back(triple);
-  }
-
-  auto coverageOk = true;
-  for (bool c : covered) {
-    coverageOk = coverageOk && c;
   }
 
   check((int)triples.size() == earCount, label + ": " + std::to_string(nverts) + " vertices yield " +
@@ -315,18 +300,14 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
                                              " ear-clipped "
                                              "triangles (got " +
                                              std::to_string(triples.size()) + ")");
-  check(allEarsHoldExpectedFacets(ears, oracleOptions, oracleAttr.getShadingRate()),
-        label + ": each ear-clipped triangle dices to n*n facets when its three edges take the same count n, "
-                "otherwise to (n_max-3)^2 + 3*(n_max-3) + a+b+c facets for n_max of 3 or more and a+b+c-2 for "
-                "n_max of 2, each edge's count this suite's own clamp(ceil(L / sqrt(ShadingRate)), 1, 16)");
-  check(cornersOk, label + ": each ear-clipped triangle's own sub-faces touch exactly its own "
+  check(cornersOk, label + ": each ear-clipped triangle's facet touches exactly its own "
                            "three original corners");
   check(std::fabs(summedArea - polyArea) <= kAreaRelTol * polyArea,
         label + ": triangle areas sum to the polygon's area (got " + std::to_string(summedArea) + ", expected " +
             std::to_string(polyArea) + ")");
   check(orientationOk, label + ": every non-exempt triangle agrees with the polygon's "
                                "orientation");
-  check(coverageOk, label + ": every ring index appears in some triangle");
+  check(coversRing(ring, ears), label + ": every ring position appears in some triangle");
 
   return triples;
 }
@@ -336,7 +317,8 @@ std::vector<std::vector<int>> checkPlacement(const std::string& label, const std
 // requested, that every placement of the same ring emits the identical
 // sequence of index triples -- the invariant this whole task exists to
 // establish.
-void runRing(const std::string& name, const std::vector<GMANPoint>& canonical, bool assertTripleIdentity) {
+void runRing(const std::string& name, const std::vector<GMANPoint>& canonical, bool assertTripleIdentity,
+             int emptyEars = 0) {
   auto reference = std::vector<std::vector<int>>();
   auto haveReference = false;
 
@@ -345,7 +327,7 @@ void runRing(const std::string& name, const std::vector<GMANPoint>& canonical, b
       char buf[256];
       std::snprintf(buf, sizeof(buf), "%s (scale=%.0e, %s)", name.c_str(), scale, rotated ? "rotated" : "axis-aligned");
       auto ring = placeRing(canonical, scale, rotated);
-      auto triples = checkPlacement(buf, ring);
+      auto triples = checkPlacement(buf, ring, emptyEars);
 
       if (!assertTripleIdentity) {
         continue;
@@ -458,7 +440,7 @@ void runCaseTable() {
   runRing("concave L starting at the reflex vertex", concaveLFromReflex(), true);
   runRing("4-pointed star", fourPointedStar(), true);
   runRing("concave L with a collinear vertex at t=1/3", concaveLCollinear(), true);
-  runRing("concave L with a duplicate vertex", concaveLDuplicate(), true);
+  runRing("concave L with a duplicate vertex", concaveLDuplicate(), true, 1);
   runRing("comb", comb(), true);
   // Every placement of this ring independently satisfies the oracle --
   // count, area, orientation, coverage all hold -- but at scale=1e6,
@@ -541,18 +523,14 @@ void runDegenerateInput() {
   // would otherwise return an empty owner before the triangulator ever
   // runs.
   auto bowtie = std::vector<GMANPoint>{{0, 0, 0}, {10, 10, 0}, {10, 0, 0}, {0, 3, 0}};
-  auto bowtieOptions = GMANOptions(); // same default GMANOptions runGetRSPolygon's own uses
-  auto bowtieAttr = GMANAttributes(); // ShadingRate = 1, runGetRSPolygon's own default
   prim = runGetRSPolygon(bowtie);
   auto* object = dynamic_cast<GMANObject*>(prim.get());
   check(object != nullptr, "asymmetric bow-tie: getRSPolygonMesh returns an object");
   if (object != nullptr) {
-    const auto ears = recoverEars(object, indexVertices(object, (int)bowtie.size()));
-    check(ears.size() == bowtie.size() - 2 &&
-              allEarsHoldExpectedFacets(ears, bowtieOptions, bowtieAttr.getShadingRate()),
-          "asymmetric bow-tie: the clipAt<0 fallback still emits n-2 ear-clipped "
-          "triangles, each diced to the facets its three edges' own counts give (got " +
-              std::to_string(ears.size()) + " ears)");
+    const auto ears = recoverEars(*object, indexVertices(object, (int)bowtie.size()));
+    check(ears.size() == bowtie.size() - 2, "asymmetric bow-tie: the clipAt<0 fallback still emits n-2 ear-clipped "
+                                            "triangles (got " +
+                                                std::to_string(ears.size()) + " ears)");
   }
 }
 

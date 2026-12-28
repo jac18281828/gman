@@ -19,12 +19,12 @@
  */
 
 /*
- * Guards buildPolygonObject's own dicing resolution (kPolygonDiceN,
- * gmanrasterprimitivefactory.cpp) against a future, silent coarsening: one
+ * Guards buildPolygonObject's own dicing resolution
+ * (gmanrasterprimitivefactory.cpp) against a future, silent coarsening: one
  * textured square, rendered two ways over the identical geometry and
  * texture -- once as a single Polygon (ordinary dicing), once as a grid of
- * kGroundTruthGrid^2 small Polygon requests tiling the same square (a much
- * finer hand-diced equivalent). Every vertex, in either fixture, defaults
+ * kGroundTruthGrid^2 small Polygon requests tiling the same square (a
+ * hand-diced equivalent). Every vertex, in either fixture, defaults
  * its own s, t to its own object x, y, so both fixtures shade the
  * identical continuous texture-mapped surface; only how many vertices
  * sample it before Gouraud interpolation takes over differs. At the
@@ -44,15 +44,9 @@
 
 namespace {
 
-// Nine times finer per edge than buildPolygonObject's own dicing cap
-// (kPolygonDiceN, 16 divisions per edge) -- every triangle in both
-// fixtures projects well past 15 raster pixels on its longest edge (this
-// file's own commonHeader comment), so both still hit that cap
-// (gmanrasterprimitivefactory.cpp's diceCountFor), and each of this grid's
-// own small quads is diced again at the same 16 once it reaches the
-// shared tail. The ground truth then samples the texture roughly 8*16
-// times across the square's own width, comfortably past where further
-// refinement would move a rendered pixel.
+// The ground truth tiles the square with this many polygons a side. Each is
+// diced on its own, so its corners sample the texture whatever the dicing of one
+// large polygon does.
 const int kGroundTruthGrid = 8;
 
 int runGman(std::string const& gman, std::string const& rib) { return ::runGman(gman, {rib}).exitStatus; }
