@@ -3,7 +3,7 @@
 #
 # LLVM-based style at 120 columns. The whole tree is formatted to this file
 # by clang-format 23. `format-check` (CMakeLists.txt) checks every
-# `.c`, `.cpp` and `.h` under the eight source directories on every push.
+# `.c`, `.cpp` and `.h` under the eight source directories on every pull request.
 # Includes sort by the categories below.
 Language: Cpp
 BasedOnStyle: LLVM

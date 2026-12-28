@@ -7,6 +7,10 @@ on:
       - main
 permissions:
   contents: read
+# A push cancels the run in progress, so only the newest tip is tested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   commitlint:
     runs-on: ubuntu-latest

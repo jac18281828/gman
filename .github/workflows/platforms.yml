@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 name: platforms
 # Builds gman and runs the whole test suite on Windows (cl and clang-cl) and on
-# macOS. It runs on pushes to main alone: ci.yml covers every branch and pull
-# request on Linux, and a Windows build takes about a quarter of an hour, so a
-# break on Windows or macOS shows on main within one run and is fixed forward.
+# macOS. It runs on pushes to main alone: ci.yml covers every pull request on
+# Linux, and a Windows build takes about a quarter of an hour, so a break on
+# Windows or macOS shows on main within one run and is fixed forward.
 # workflow_dispatch runs every leg on any branch, to check a branch before it
 # lands.
 on:
