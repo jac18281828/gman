@@ -252,7 +252,10 @@ fill the picture several times as long.
 - **Denoising.** `Option "pathtracer" "string denoise" ["atrous"]` smooths a path-traced image with
   an edge-avoiding filter.
 - **Antialiasing.** `PixelSamples` through a box, triangle, Gaussian, Catmull-Rom or sinc filter.
-- **Textures.** Maps written by `MakeTexture` and `MakeLatLongEnvironment`.
+- **Textures.** Maps written by `MakeTexture` and `MakeLatLongEnvironment`. The z-buffer averages a
+  texture over the pixel. `Option "texture" "float width" [1]`, set above `WorldBegin`, scales the
+  width it averages over: 0.5 is sharper, 2 softer and 0 reads a single point. Colour and opacity maps
+  are averaged apart, so give the clear texels of a cut-out the colour of the strands beside them.
 - **RIB.** Plain or gzip'd, with `ReadArchive`.
 - **Output.** TIFF at 8 bits, 16 bits or float, PNG and PNM at 8 or 16 bits, JPEG, and OpenEXR as an
   opt-in beta build option.

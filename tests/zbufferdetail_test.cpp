@@ -36,9 +36,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <format>
-#include <fstream>
-#include <numbers>
-#include <random>
 #include <string>
 #include <vector>
 
@@ -46,7 +43,7 @@
 
 #include "check.h"
 #include "goldenimage.h"
-#include "rungman.h"
+#include "rendercompare.h"
 
 namespace {
 
@@ -55,8 +52,6 @@ constexpr char const* kRayTracer = "gmanraytracer";
 constexpr double kLargestRms = 0.05;
 constexpr uint32_t kWidth = 160;
 constexpr uint32_t kHeight = 100;
-constexpr uint32_t kStrandTexels = 512;
-constexpr int kStrandCount = 46;
 
 // One view of a polygon far larger than the picture, turned by a tilt about x
 // and a yaw about y, whose cuts to the picture are sensitive to rounding.
@@ -74,19 +69,6 @@ struct Scene {
   std::string camera;
   std::string world;
 };
-
-void writeText(std::string const& path, std::string const& contents) {
-  auto file = std::ofstream(path, std::ios::binary | std::ios::trunc);
-  file << contents;
-}
-
-GmanImage render(std::string const& gman, std::string const& renderer, std::string const& name,
-                 std::string const& rib) {
-  writeText(name + ".rib", rib);
-  const auto run = runGman(gman, {"-r", renderer, name + ".rib"});
-  check(run.exitStatus == 0, name + " renders under " + renderer);
-  return readGmanTIFF(name + ".tif");
-}
 
 std::string sceneRib(Scene const& scene, std::string const& samples) {
   return std::format(
@@ -126,26 +108,6 @@ std::vector<Scene> scenes() {
           {"torus", kPerspective + "Translate 0 0 3\nRotate 60 1 0 0\n", "Torus .8 .35 0 360 360\n"},
           {"pipe", kPerspective, "Translate 0 .3 0\nCylinder 1 -20 80 360\n"},
           {"ball", kPerspective, "Sphere 100 -100 100 360\n"}};
-}
-
-double difference(uint32_t a, uint32_t b) {
-  const auto channel = [](int x, int y) { return (x - y) / 255.0; };
-  const auto red = channel(TIFFGetR(a), TIFFGetR(b));
-  const auto green = channel(TIFFGetG(a), TIFFGetG(b));
-  const auto blue = channel(TIFFGetB(a), TIFFGetB(b));
-  const auto alpha = channel(TIFFGetA(a), TIFFGetA(b));
-  return red * red + green * green + blue * blue + alpha * alpha;
-}
-
-double rms(GmanImage const& a, GmanImage const& b) {
-  if (!a.ok || !b.ok || a.raster.size() != b.raster.size()) {
-    return 1.0;
-  }
-  auto sum = 0.0;
-  for (auto i = std::size_t{0}; i < a.raster.size(); ++i) {
-    sum += difference(a.raster[i], b.raster[i]);
-  }
-  return std::sqrt(sum / (4.0 * static_cast<double>(a.raster.size())));
 }
 
 void checkAgainstRayTracer(std::string const& gman, std::string const& samples) {
@@ -266,66 +228,6 @@ void checkHugeFloors(std::string const& gman) {
     check(off <= 8,
           std::format("{}: all but 8 pixels are covered as the ray tracer covers them ({} off)", floor.name, off));
   }
-}
-
-bool writeRgb(std::string const& path, std::vector<unsigned char>& pixels) {
-  auto* tif = TIFFOpen(path.c_str(), "w");
-  if (tif == nullptr) {
-    return false;
-  }
-  TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, kStrandTexels);
-  TIFFSetField(tif, TIFFTAG_IMAGELENGTH, kStrandTexels);
-  TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
-  TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, 3);
-  TIFFSetField(tif, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT);
-  TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
-  TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
-  TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, 1);
-  auto ok = true;
-  for (auto y = uint32_t{0}; y < kStrandTexels && ok; ++y) {
-    ok = TIFFWriteScanline(tif, pixels.data() + std::size_t{3} * kStrandTexels * y, y, 0) >= 0;
-  }
-  TIFFClose(tif);
-  return ok;
-}
-
-// An opacity map of wavy vertical strands, 3 to 9 texels wide, over
-// kStrandTexels a side, and the colour of the strand on top at each texel.
-void writeStrandMaps() {
-  auto rng = std::mt19937(3);
-  const auto uniform = [&rng](double lo, double hi) { return lo + (hi - lo) * (rng() / 4294967296.0); };
-  const auto size = static_cast<double>(kStrandTexels);
-  auto opacity = std::vector<double>(std::size_t{kStrandTexels} * kStrandTexels, 0.0);
-  auto tone = opacity;
-  for (auto strand = 0; strand < kStrandCount; ++strand) {
-    const auto middle = uniform(0.0, size);
-    const auto sway = uniform(2.0, 8.0);
-    const auto waves = uniform(0.5, 2.0);
-    const auto phase = uniform(0.0, 1.0);
-    const auto half = uniform(1.5, 4.5);
-    const auto shade = uniform(0.25, 1.0);
-    for (auto y = uint32_t{0}; y < kStrandTexels; ++y) {
-      const auto centre = middle + sway * std::sin(2.0 * std::numbers::pi * (y / size * waves + phase));
-      for (auto x = uint32_t{0}; x < kStrandTexels; ++x) {
-        const auto across = std::fabs(std::remainder(x - centre, size));
-        const auto cover = std::clamp(half - across + 0.5, 0.0, 1.0);
-        const auto at = std::size_t{kStrandTexels} * y + x;
-        if (cover > opacity[at]) {
-          tone[at] = shade;
-          opacity[at] = cover;
-        }
-      }
-    }
-  }
-  auto colour = std::vector<unsigned char>();
-  auto alpha = std::vector<unsigned char>();
-  for (auto i = std::size_t{0}; i < opacity.size(); ++i) {
-    for (const auto tint : {0.75, 0.5, 0.6}) {
-      colour.push_back(static_cast<unsigned char>(255.0 * tint * tone[i]));
-      alpha.push_back(static_cast<unsigned char>(255.0 * opacity[i]));
-    }
-  }
-  check(writeRgb("strand-colour.tif", colour) && writeRgb("strand-opacity.tif", alpha), "strands: the maps write");
 }
 
 // Cards of 3 by 12 pixels, slightly tilted, over a region 120 pixels square of a

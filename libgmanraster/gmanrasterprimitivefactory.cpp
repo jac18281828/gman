@@ -62,6 +62,7 @@
 #include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmansurface.h"
+#include "gmantexturearea.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvector4.h"
@@ -129,8 +130,8 @@ const GMANTextureCoordinates kIdentityCorners = {0, 0, 1, 0, 0, 1, 1, 1};
 // What the picture gives dicing: the renderer's camera, the length in pixels of
 // one piece of an edge, the length no edge exceeds, the planes, in clip
 // coordinates, that bound what the picture shows, the points a curved shape may
-// shade and the length, in camera space, no longer than which two of a shape's
-// positions differ by rounding alone.
+// shade, the width a vertex covers and the length, in camera space, no longer
+// than which two of a shape's positions differ by rounding alone.
 struct RasterProjection {
   std::unique_ptr<GMANViewingSystem> camera;
   bool perspective = true;
@@ -138,6 +139,7 @@ struct RasterProjection {
   gman::Real diagonal = 0;
   std::array<GMANVector4, GMANBOTTOM + 1> planes{};
   gman::Real pointBudget = 0;
+  gman::SampleWidth sampleWidth;
   gman::Real roundingLength = 0;
 };
 
@@ -176,7 +178,10 @@ RasterProjection rasterProjectionFor(GMANOptions const& opt, GMANAttributes cons
   const auto pieceLength = pieceLengthFor(opt, attr);
   const auto pointBudget =
       pointBudgetFor(static_cast<gman::Real>(inputs.xres), static_cast<gman::Real>(inputs.yres), pieceLength);
-  return RasterProjection{std::move(camera), perspective, pieceLength, diagonal, planes, pointBudget};
+  // A vertex covers a pixel, or a piece where that is shorter.
+  const auto verticesPerPixel = 1 / std::min(gman::Real{1}, pieceLength * pieceLength);
+  const auto sampleWidth = gman::sampleWidth(*camera, opt, verticesPerPixel);
+  return RasterProjection{std::move(camera), perspective, pieceLength, diagonal, planes, pointBudget, sampleWidth};
 }
 
 // The raster-space distance between two of project()'s own return points --
@@ -655,12 +660,30 @@ DiceRow shownPart(std::array<DicePoint, 3> const& triangle, RasterProjection con
   return shown;
 }
 
-// What shades the points of one face. vertices owns each vertex made.
+// Two steps along a surface, which give the area a texture is averaged over.
+struct TextureSteps {
+  gman::TextureStep u;
+  gman::TextureStep v;
+};
+
+gman::TextureStep stepBetween(DicePoint const& a, DicePoint const& b) {
+  return {GMANVector(a.P, b.P), b.tc.s - a.tc.s, b.tc.t - a.tc.t};
+}
+
+// The two edges of the triangle a, b, c from a.
+TextureSteps edgeSteps(DicePoint const& a, DicePoint const& b, DicePoint const& c) {
+  return {stepBetween(a, b), stepBetween(a, c)};
+}
+
+// What shades the points of one face. vertices owns each vertex made, and steps
+// are those of the face where the points lie.
 struct FaceShading {
   GMANNormal const& faceNormal;
   gman::Appearance const& appearance;
   GMANMatrix4 const& cameraToWorld;
   std::vector<gman::Owned<GMANVertex>>& vertices;
+  RasterProjection const& dicing;
+  TextureSteps steps;
 
   DicePoint between(DicePoint const& lo, DicePoint const& hi, gman::Real along) const {
     return blendedPoint(lo, hi, along);
@@ -669,10 +692,18 @@ struct FaceShading {
   // A polygon has no budget.
   static bool isSpent(RasterProjection const& /*dicing*/) { return false; }
 
+  // What the vertex at p covers.
+  gman::TextureArea areaAt(GMANPoint const& p) const {
+    const auto seenAlong = dicing.perspective ? GMANVector(p) : GMANVector(0, 0, 1);
+    return {steps.u, steps.v, seenAlong, dicing.sampleWidth.at(p.getZ())};
+  }
+
   void shade(DicePoint& point) const {
     auto vertex = gman::make<GMANVertex>();
     vertex->setLocation(point.P);
     vertex->setNormal(faceNormal);
+    const auto area = areaAt(point.P);
+    const auto areaScope = gman::TextureAreaScope(&area);
     shadeVertex(*vertex, shadingNormalOf(point.normal, faceNormal), faceNormal, point.tc.u, point.tc.v, point.tc.s,
                 point.tc.t, point.own, appearance, cameraToWorld);
     point.vertex = vertex.get();
@@ -819,8 +850,9 @@ void addTriangleFacets(std::array<std::vector<Point>, 3> sides, RasterProjection
 // Dices what the picture shows of one triangle: cuts it to the picture, shades
 // the points of the cut, fans the outline from its first point and fills each
 // triangle of the fan.
-void diceTriangle(std::array<DicePoint, 3> const& triangle, RasterProjection const& dicing, FaceShading const& shading,
+void diceTriangle(std::array<DicePoint, 3> const& triangle, RasterProjection const& dicing, FaceShading shading,
                   FacetSink const& sink) {
+  shading.steps = edgeSteps(triangle[0], triangle[1], triangle[2]);
   auto outline = shownPart(triangle, dicing);
   for (auto& point : outline) {
     if (point.vertex == nullptr) {
@@ -845,6 +877,27 @@ struct FaceNodes {
   std::vector<gman::Owned<GMANVertex>> vertices;
   gman::Owned<GMANBody> body;
 };
+
+// The steps of each corner: two edges of the largest of the triangles of ring
+// that hold it. Ear clipping cuts triangles without area from collinear
+// corners, and rounding would give one a wild texture area.
+std::vector<TextureSteps> cornerSteps(std::vector<DicePoint> const& corners, std::vector<int> const& ring,
+                                      std::vector<std::array<int, 3>> const& triangles) {
+  auto steps = std::vector<TextureSteps>(corners.size());
+  auto largest = std::vector<gman::Real>(corners.size(), 0);
+  for (auto const& tri : triangles) {
+    const auto edges = edgeSteps(corners[ring[tri[0]]], corners[ring[tri[1]]], corners[ring[tri[2]]]);
+    const auto doubleSize = gman::magnitude(edges.u.P.cross(edges.v.P));
+    for (const auto at : tri) {
+      const auto corner = ring[at];
+      if (doubleSize > largest[corner]) {
+        largest[corner] = doubleSize;
+        steps[corner] = edges;
+      }
+    }
+  }
+  return steps;
+}
 
 // buildFace's own tail, one face at a time: one shaded GMANVertex per entry in
 // vertexLocations, triangulated over ring (which may repeat an entry at a bridge
@@ -872,12 +925,11 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
   auto vertices = std::vector<gman::Owned<GMANVertex>>();
-  const auto shading = FaceShading{normal, appearance, cameraToWorld, vertices};
+  auto shading = FaceShading{normal, appearance, cameraToWorld, vertices, dicing, {}};
   auto corners = std::vector<DicePoint>(vertexLocations.size());
   for (auto i = std::size_t{0}; i < corners.size(); i++) {
     const auto cornerNormal = vertexNormals.empty() ? GMANVector(0, 0, 0) : vertexNormals[i];
     corners[i] = {vertexLocations[i], texCoords[i], vertexColors[i], cornerNormal};
-    shading.shade(corners[i]);
   }
 
   auto ringPoints = std::vector<GMANPoint>(ring.size());
@@ -885,9 +937,16 @@ FaceNodes buildPolygonObject(std::vector<GMANPoint> const& vertexLocations, std:
     ringPoints[i] = vertexLocations[ring[i]];
   }
 
+  const auto triangles = triangulateEarClipping(ringPoints, normalVec);
+  const auto steps = cornerSteps(corners, ring, triangles);
+  for (auto i = std::size_t{0}; i < corners.size(); i++) {
+    shading.steps = steps[i];
+    shading.shade(corners[i]);
+  }
+
   auto facets = FacetList();
   const auto sink = FacetSink{facets};
-  for (auto const& tri : triangulateEarClipping(ringPoints, normalVec)) {
+  for (auto const& tri : triangles) {
     diceTriangle({corners[ring[tri[0]]], corners[ring[tri[1]]], corners[ring[tri[2]]]}, dicing, shading, sink);
   }
   addFaces(*surface, facets, sides, orientation);
@@ -1333,6 +1392,17 @@ struct ParametricShading {
   gman::Appearance const& appearance;
   GMANMatrix4 const& cameraToWorld;
   std::vector<gman::Owned<GMANVertex>>& vertices;
+  RasterProjection const& dicing;
+  // The steps of each cell of the grid, in the order of cellsOf.
+  std::vector<TextureSteps> cellSteps;
+
+  // The steps of the cell of the grid that holds point.
+  TextureSteps const& stepsAt(DicePoint const& point) const {
+    const auto lineBelow = [](gman::Real x) {
+      return std::min(gman::kParametricDiceCount - 1, static_cast<int>(x * gman::kParametricDiceCount));
+    };
+    return cellSteps[gman::kParametricDiceCount * lineBelow(point.tc.u) + lineBelow(point.tc.v)];
+  }
 
   GMANPoint position(gman::Real u, gman::Real v) const {
     const auto onCollapsedEdge = (edges.vMinCollapsed && v == 0) || (edges.vMaxCollapsed && v == 1);
@@ -1357,29 +1427,13 @@ struct ParametricShading {
 
   void shade(DicePoint& point) const {
     const auto normal = GMANNormal(point.normal.getX(), point.normal.getY(), point.normal.getZ());
-    FaceShading{normal, appearance, cameraToWorld, vertices}.shade(point);
+    FaceShading{normal, appearance, cameraToWorld, vertices, dicing, stepsAt(point)}.shade(point);
   }
 
   bool isSpent(RasterProjection const& dicing) const {
     return static_cast<gman::Real>(vertices.size()) > dicing.pointBudget;
   }
 };
-
-// The shaded points of the grid every shape starts from.
-DiceRow shadedGrid(ParametricShading const& shading) {
-  auto grid = DiceRow();
-  grid.reserve(static_cast<std::size_t>(kGridLines) * kGridLines);
-  for (auto i = 0; i < kGridLines; i++) {
-    for (auto j = 0; j < kGridLines; j++) {
-      const auto u = static_cast<gman::Real>(i) / gman::kParametricDiceCount;
-      const auto v = static_cast<gman::Real>(j) / gman::kParametricDiceCount;
-      auto point = shading.at(u, v);
-      shading.shade(point);
-      grid.push_back(std::move(point));
-    }
-  }
-  return grid;
-}
 
 std::vector<DiceCell> cellsOf(DiceRow const& grid) {
   auto cells = std::vector<DiceCell>();
@@ -1390,6 +1444,36 @@ std::vector<DiceCell> cellsOf(DiceRow const& grid) {
     }
   }
   return cells;
+}
+
+// The two diagonals of each cell, which span it even at a pole, where one of its
+// edges has no length.
+std::vector<TextureSteps> diagonalSteps(std::vector<DiceCell> const& cells) {
+  auto steps = std::vector<TextureSteps>();
+  steps.reserve(cells.size());
+  for (auto const& cell : cells) {
+    steps.push_back({stepBetween(cell[0], cell[2]), stepBetween(cell[1], cell[3])});
+  }
+  return steps;
+}
+
+// The shaded points of the grid every shape starts from. All their positions
+// stand before the first is shaded, since shading reads the cells.
+DiceRow shadedGrid(ParametricShading& shading) {
+  auto grid = DiceRow();
+  grid.reserve(static_cast<std::size_t>(kGridLines) * kGridLines);
+  for (auto i = 0; i < kGridLines; i++) {
+    for (auto j = 0; j < kGridLines; j++) {
+      const auto u = static_cast<gman::Real>(i) / gman::kParametricDiceCount;
+      const auto v = static_cast<gman::Real>(j) / gman::kParametricDiceCount;
+      grid.push_back(shading.at(u, v));
+    }
+  }
+  shading.cellSteps = diagonalSteps(cellsOf(grid));
+  for (auto& point : grid) {
+    shading.shade(point);
+  }
+  return grid;
 }
 
 // The length no longer than which two positions of a shape differ by rounding
@@ -1820,9 +1904,10 @@ gman::Owned<GMANObject> GMANRasterPrimitiveFactory::createParametric(GMANParamet
   auto body = gman::make<GMANBody>(GMANColor(), GMANColor());
   auto* surface = body->addSurface(gman::make<GMANSurface>(body.get()));
 
-  const auto shading = ParametricShading{*p, t, *ctmInverse, corners, p->edges(), appearance, cameraToWorld, vertices};
-  const auto grid = shadedGrid(shading);
   auto dicing = rasterProjectionFor(opt, attr);
+  auto shading =
+      ParametricShading{*p, t, *ctmInverse, corners, p->edges(), appearance, cameraToWorld, vertices, dicing, {}};
+  const auto grid = shadedGrid(shading);
   dicing.roundingLength = roundingLengthOf(grid, t.apply(GMANPoint(0, 0, 0)));
   diceGrid(grid, dicing, shading, FacetSink{facets});
   addFaces(*surface, facets, sides, orientation);

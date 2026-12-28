@@ -271,6 +271,7 @@ add_library(gman SHARED
   libgman/gmansubdivisionscreen.cpp
   libgman/gmansurfaceshader.cpp
   libgman/gmantexture.cpp
+  libgman/gmantexturearea.cpp
   libgman/gmantiff.cpp
   libgman/gmantoken.cpp
   libgman/gmantransform.cpp
@@ -444,6 +445,7 @@ generate_export_header(gman_raster
 # so the install interface needs no entry of its own: libgman's install
 # include root, which this link carries, serves them.
 target_link_libraries(gman_raster PUBLIC gman)
+target_include_directories(gman_raster PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
 target_include_directories(gman_raster PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/libgmanraster/include>")
 

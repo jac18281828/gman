@@ -41,8 +41,8 @@ namespace gman {
 enum TextureWrap { TEXTURE_CLAMP, TEXTURE_PERIODIC, TEXTURE_BLACK };
 
 /*
- * One decoded texture: the RGBA pixels of a single named file, and the
- * bilinear sampler over them. A missing, unreadable or unsupported file
+ * One decoded texture: the RGBA pixels of a single named file, its halved
+ * copies and the sampler over them. A missing, unreadable or unsupported file
  * decodes to a single opaque black texel and warns at construction, through
  * warningOnce, so the same warning reaches the log once per world block no
  * matter how many registries or how many lookups in each build it.
@@ -54,7 +54,9 @@ class GMAN_EXPORT Texture {
 public:
   explicit Texture(std::string const& name);
 
-  // Bilinear sample at (s, t); t=0 is the image's top row. wrap resolves
+  // The colour at (s, t); t=0 is the image's top row. Where the renderer
+  // publishes the area that the calling thread's sample covers, the mean over
+  // that area, and otherwise a bilinear read at the point. wrap resolves
   // both s and t identically outside [0, 1], at any finite distance. A NaN or
   // infinite s or t answers NaN in every channel.
   GMANColor sample(Real s, Real t, TextureWrap wrap) const;
@@ -73,7 +75,7 @@ private:
   int width;
   int height;
 
-  std::vector<GMANColor> texels; // row-major, texels[0] is the top-left
+  std::vector<GMANColor> texels; // row-major, texels[0] is the top-left; the halved copies follow
 
   GMANColor texel(int x, int y) const { return texels[y * width + x]; }
 };

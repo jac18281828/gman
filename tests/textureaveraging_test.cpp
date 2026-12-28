@@ -1,0 +1,334 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Copyright (c) 2026 John Cairns <john@2ad.com>
+ */
+/*
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ */
+
+/*
+ * A texture finer than a pixel looks in the z-buffer as it does in the ray
+ * tracer at 16 by 16 samples, which reads each at a point. One ambient light
+ * lights every scene, so the pictures differ only in how they read textures and
+ * cover edges. Errors are RMS differences in counts of 255.
+ *
+ * usage: textureaveraging <gman-binary>
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <format>
+#include <numbers>
+#include <random>
+#include <string>
+#include <vector>
+
+#include <tiffio.h>
+
+#include "check.h"
+#include "goldenimage.h"
+#include "rendercompare.h"
+
+namespace {
+
+constexpr char const* kZBuffer = "gmanzbuffer";
+constexpr char const* kRayTracer = "gmanraytracer";
+constexpr uint32_t kSide = 120;
+constexpr uint32_t kTexels = 512;
+constexpr int kTracedSamples = 16;
+
+struct Scene {
+  std::string name;
+  std::string camera;
+  std::string world;
+  // For a distant scene, halfway between the error of a read at a point and that of the average.
+  double largestError = 0;
+};
+
+std::string width(double value) { return std::format("Option \"texture\" \"float width\" [{}]\n", value); }
+
+std::string rib(Scene const& scene, std::string const& name, int samples, std::string const& settings) {
+  return std::format("Display \"{}.tif\" \"file\" \"rgba\"\n"
+                     "Format {} {} 1\n"
+                     "PixelSamples {} {}\n"
+                     "{}{}"
+                     "WorldBegin\n"
+                     "LightSource \"ambientlight\" 1 \"intensity\" [1]\n"
+                     "{}"
+                     "WorldEnd\n",
+                     name, kSide, kSide, samples, samples, settings, scene.camera, scene.world);
+}
+
+GmanImage diced(std::string const& gman, Scene const& scene, std::string const& tag, std::string const& settings = "") {
+  const auto name = scene.name + "-" + tag;
+  return render(gman, kZBuffer, name, rib(scene, name, 2, settings));
+}
+
+GmanImage traced(std::string const& gman, Scene const& scene) {
+  const auto name = scene.name + "-traced";
+  return render(gman, kRayTracer, name, rib(scene, name, kTracedSamples, ""));
+}
+
+double error(GmanImage const& a, GmanImage const& b) { return 255.0 * rms(a, b); }
+
+double grey(GmanImage const& image, uint32_t x, uint32_t y) {
+  const auto pixel = image.at(x, y);
+  return (TIFFGetR(pixel) + TIFFGetG(pixel) + TIFFGetB(pixel)) / 3.0;
+}
+
+// The mean step between neighbouring pixels, along rows and down columns.
+double contrast(GmanImage const& image) {
+  if (!image.ok) {
+    return 0.0;
+  }
+  auto sum = 0.0;
+  for (auto y = uint32_t{1}; y < image.height; ++y) {
+    for (auto x = uint32_t{1}; x < image.width; ++x) {
+      sum +=
+          std::fabs(grey(image, x, y) - grey(image, x - 1, y)) + std::fabs(grey(image, x, y) - grey(image, x, y - 1));
+    }
+  }
+  return sum / (static_cast<double>(image.width - 1) * (image.height - 1));
+}
+
+// The largest difference of a channel between two pictures, within radius pixels of the middle; 255 where either is
+// missing.
+int largestDifference(GmanImage const& a, GmanImage const& b, double radius) {
+  if (!a.ok || !b.ok || a.raster.size() != b.raster.size()) {
+    return 255;
+  }
+  auto largest = 0;
+  for (auto y = uint32_t{0}; y < a.height; ++y) {
+    for (auto x = uint32_t{0}; x < a.width; ++x) {
+      if (std::hypot(x + 0.5 - a.width / 2.0, y + 0.5 - a.height / 2.0) <= radius) {
+        largest = std::max(largest, largestChannelDifference(a.at(x, y), b.at(x, y)));
+      }
+    }
+  }
+  return largest;
+}
+
+template <typename Grey> void writeGrey(std::string const& path, uint32_t side, Grey const& greyAt) {
+  auto pixels = std::vector<unsigned char>();
+  for (auto y = uint32_t{0}; y < side; ++y) {
+    for (auto x = uint32_t{0}; x < side; ++x) {
+      pixels.insert(pixels.end(), 3, static_cast<unsigned char>(greyAt(x, y)));
+    }
+  }
+  check(writeRgb(path, side, side, pixels), path + " writes");
+}
+
+// Rows of black blocks of uneven widths on white, as sharp as text.
+void writeTextMap() {
+  auto rng = std::mt19937(3);
+  auto black = std::vector<bool>(std::size_t{kTexels} * kTexels, false);
+  constexpr auto rowHeight = 32u;
+  for (auto row = 0u; row < kTexels / rowHeight; ++row) {
+    for (auto x = 5u; x < kTexels - 20;) {
+      const auto wide = 3 + rng() % 15;
+      const auto top = row * rowHeight + 6 + rng() % 7;
+      for (auto y = top; y < row * rowHeight + 27; ++y) {
+        for (auto i = x; i <= x + wide; ++i) {
+          black[std::size_t{kTexels} * y + i] = true;
+        }
+      }
+      x += wide + 3 + rng() % 9;
+    }
+  }
+  writeGrey("text.tif", kTexels, [&](uint32_t x, uint32_t y) { return black[std::size_t{kTexels} * y + x] ? 0 : 255; });
+}
+
+void writeMaps() {
+  auto rng = std::mt19937(7);
+  writeStrandMaps();
+  writeTextMap();
+  writeGrey("stripe.tif", kTexels, [](uint32_t x, uint32_t) { return x / 2 % 2 * 255; });
+  writeGrey("check.tif", kTexels, [](uint32_t x, uint32_t y) { return (x / 16 + y / 16) % 2 * 200 + 30; });
+  writeGrey("fine.tif", kTexels, [](uint32_t x, uint32_t y) { return (x + y) % 2 * 255; });
+  writeGrey("noise.tif", kTexels, [&](uint32_t, uint32_t) { return rng() % 2 * 255; });
+  writeGrey("coarse.tif", 28, [&](uint32_t, uint32_t) { return rng() % 2 * 255; });
+  writeGrey("grey.tif", 4, [](uint32_t, uint32_t) { return 128; });
+  // One brown under the strands and between them: averaged colour keeps it.
+  auto brown = std::vector<unsigned char>();
+  for (auto i = std::size_t{0}; i < 4 * 4; ++i) {
+    brown.insert(brown.end(), {60, 38, 22});
+  }
+  check(writeRgb("brown.tif", 4, 4, brown), "brown.tif writes");
+}
+
+std::string painted(std::string const& map) {
+  return std::format("Surface \"paintedplastic\" \"Ka\" [1] \"Kd\" [0] \"Ks\" [0] \"string texturename\" [\"{}\"]\n",
+                     map);
+}
+
+// A square of half units a side about the z axis, at depth z, with the whole texture across it.
+std::string card(double z = 0, double half = 1) {
+  return std::format("Polygon \"P\" [{0} {0} {2}  {1} {0} {2}  {1} {1} {2}  {0} {1} {2}] \"st\" [0 1 1 1 1 0 0 0]\n",
+                     -half, half, z);
+}
+
+std::string perspective(double fov, double distance, std::string const& turn = "") {
+  return std::format("Projection \"perspective\" \"fov\" [{}]\nTranslate 0 0 {}\n{}", fov, distance, turn);
+}
+
+std::string const kWideAngle = "Projection \"perspective\" \"fov\" [50]\n";
+
+Scene nearText() { return {"text", perspective(40, 3), painted("text.tif") + card()}; }
+
+// Strands of hair before a grey card, far enough that a pixel covers about 17 texels.
+Scene hair() {
+  return {"hair", perspective(40, 9),
+          "Surface \"matte\" \"Ka\" [1] \"Kd\" [0]\nColor [.5 .5 .5]\n" + card(0.5, 1.5) + "Color [1 1 1]\n" +
+              "Surface \"paintedplastic\" \"Ka\" [1] \"Kd\" [0] \"Ks\" [0] \"string texturename\" [\"brown.tif\"]"
+              " \"string opacityname\" [\"strand-opacity.tif\"]\n" +
+              card(),
+          3.0};
+}
+
+std::vector<Scene> distantScenes() {
+  return {hair(),
+          {"stripe", perspective(40, 3, "Rotate 7 0 0 1\n"), painted("stripe.tif") + card(), 25.7},
+          {"floor", kWideAngle,
+           painted("check.tif") + "Polygon \"P\" [-8 -1 .5  8 -1 .5  8 -1 30  -8 -1 30] \"st\" [0 0 1 0 1 1 0 1]\n",
+           8.7},
+          {"textfar", perspective(40, 9, "Rotate 5 0 0 1\n"), painted("text.tif") + card(), 8.7},
+          {"sphere", perspective(40, 3), painted("stripe.tif") + "Rotate 90 1 0 0\nSphere 1 -1 1 360\n", 22.8},
+          {"patch", perspective(40, 3, "Rotate 40 0 1 0\n"),
+           painted("stripe.tif") + "Patch \"bilinear\" \"P\" [-1 1 0  1 1 .3  -1 -1 .3  1 -1 0]\n", 25.3},
+          {"ortho", "Projection \"orthographic\"\nTranslate 0 0 5\nRotate 50 0 1 0\nScale .9 .9 .9\n",
+           painted("text.tif") + card(), 15.4}};
+}
+
+void checkError(std::string const& gman) {
+  for (auto const& scene : distantScenes()) {
+    const auto reference = traced(gman, scene);
+    const auto found = error(diced(gman, scene, "averaged"), reference);
+    const auto atAPoint = error(diced(gman, scene, "point", width(0)), reference);
+    check(found < scene.largestError, std::format("{}: the error is under {} (got {}, at a point {})", scene.name,
+                                                  scene.largestError, found, atAPoint));
+    if (scene.name == "hair") {
+      check(atAPoint > 2 * found,
+            std::format("hair: a width of 0 has over twice the error of 1 ({} against {})", atAPoint, found));
+    }
+  }
+}
+
+void checkSharpness(std::string const& gman) {
+  const auto scene = nearText();
+  const auto reference = traced(gman, scene);
+  const auto averaged = diced(gman, scene, "averaged");
+  const auto atAPoint = diced(gman, scene, "point", width(0));
+  const auto soft = diced(gman, scene, "soft", width(2));
+  check(error(soft, reference) > 1.3 * error(averaged, reference),
+        std::format("text: a width of 2 has over 1.3 times the error of 1 ({} against {})", error(soft, reference),
+                    error(averaged, reference)));
+  check(contrast(averaged) >= 0.85 * contrast(atAPoint),
+        std::format("text: the step between pixels keeps 0.85 of its value at a width of 0 ({} of {})",
+                    contrast(averaged), contrast(atAPoint)));
+
+  const auto magnified = Scene{"magnified", perspective(40, 3), painted("coarse.tif") + card()};
+  const auto same = diced(gman, magnified, "averaged");
+  const auto point = diced(gman, magnified, "point", width(0));
+  check(same.ok && same.raster == point.raster, "magnified: the picture is that of a width of 0, to the bit");
+
+  const auto quarter = "ShadingRate .25\n";
+  const auto fineAveraged = error(diced(gman, scene, "quarter", quarter), reference);
+  const auto finePoint = error(diced(gman, scene, "quarterpoint", quarter + width(0)), reference);
+  check(fineAveraged < 1.2 * finePoint,
+        std::format("text, ShadingRate .25: the error is under 1.2 times that of a width of 0 ({} against {})",
+                    fineAveraged, finePoint));
+}
+
+// A ShadingRate above 1 still averages over one pixel.
+void checkCoarseShading(std::string const& gman) {
+  const auto scene = Scene{"coarseshading", perspective(40, 4), painted("noise.tif") + card()};
+  const auto coarse = "ShadingRate 4\n";
+  const auto averaged = contrast(diced(gman, scene, "averaged", coarse));
+  const auto atAPoint = contrast(diced(gman, scene, "point", coarse + width(0)));
+  check(averaged > 0.24 * atAPoint,
+        std::format("ShadingRate 4: the step between pixels is over 0.24 of its value at a width of 0 ({} of {})",
+                    averaged, atAPoint));
+}
+
+// A square with a hole, each side with a corner at its middle, turned 7 degrees about the view.
+Scene holedSquare(std::string const& map, double distance) {
+  return {std::format("holed{}-{}", distance, map), perspective(30, distance, "Rotate 7 0 0 1\n"),
+          painted(map + ".tif") + "GeneralPolygon [8 8] \"P\" ["
+                                  "-1 -1 0  0 -1 0  1 -1 0  1 0 0  1 1 0  0 1 0  -1 1 0  -1 0 0  "
+                                  "-.4 -.4 0  -.4 0 0  -.4 .4 0  0 .4 0  .4 .4 0  .4 0 0  .4 -.4 0  0 -.4 0] "
+                                  "\"st\" ["
+                                  "0 1  .5 1  1 1  1 .5  1 0  .5 0  0 0  0 .5  "
+                                  ".3 .7  .3 .5  .3 .3  .5 .3  .7 .3  .7 .5  .7 .7  .5 .7]\n"};
+}
+
+Scene ball(std::string const& map) {
+  return {"ball-" + map, perspective(40, 8), painted(map + ".tif") + "Sphere 1 -1 1 360\n"};
+}
+
+// Texels black and white one by one, seen from so far that a pixel covers several, shade as their mean does.
+void checkSpecks(std::string const& gman) {
+  for (const auto distance : {4, 6, 9}) {
+    const auto fine = holedSquare("fine", distance);
+    const auto flat = holedSquare("grey", distance);
+    const auto worst = largestDifference(diced(gman, fine, "averaged"), diced(gman, flat, "averaged"), kSide);
+    check(worst <= 4, std::format("square with a hole from {}: within 4 counts of grey (worst {})", distance, worst));
+  }
+  // The sphere's radius in pixels from 8 units off; its seam and both its poles' neighbourhoods are read inside 0.8 of
+  // it.
+  const auto radius = kSide / 2.0 / std::tan(20.0 * std::numbers::pi / 180.0) / std::sqrt(63.0);
+  const auto worst =
+      largestDifference(diced(gman, ball("fine"), "averaged"), diced(gman, ball("grey"), "averaged"), 0.8 * radius);
+  check(worst <= 4, std::format("sphere: within 4 counts of grey inside 0.8 of its radius (worst {})", worst));
+}
+
+// A floor that passes under the eye.
+Scene underFloor(std::string const& map) {
+  return {"underfloor-" + map, kWideAngle,
+          painted(map + ".tif") +
+              "Polygon \"P\" [-40 -1 -40  40 -1 -40  40 -1 40  -40 -1 40] \"st\" [0 0 1 0 1 1 0 1]\n"};
+}
+
+void checkUnderFloor(std::string const& gman) {
+  const auto scene = underFloor("noise");
+  const auto found = error(diced(gman, scene, "averaged"), traced(gman, scene));
+  // Halfway between the error of an area ten times too small and that of this one.
+  check(found < 9.1, std::format("floor under the eye: the error is under 9.1 (got {})", found));
+
+  const auto flat = underFloor("grey");
+  const auto worst = largestDifference(diced(gman, flat, "averaged"), diced(gman, flat, "point", width(0)), kSide);
+  check(worst <= 1, std::format("floor under the eye: a constant texture stays constant (worst {})", worst));
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+  if (argc < 2) {
+    std::fprintf(stderr, "usage: %s <gman-binary>\n", argv[0]);
+    return 2;
+  }
+  const auto gman = std::string(argv[1]);
+
+  writeMaps();
+  checkError(gman);
+  checkSharpness(gman);
+  checkCoarseShading(gman);
+  checkSpecks(gman);
+  checkUnderFloor(gman);
+
+  return checkSummary("textureaveraging holds");
+}

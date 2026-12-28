@@ -109,8 +109,10 @@ struct GMAN_EXPORT GMANShaderEnv {
   // ---- texture() (gmantexture.cpp), defined in
   // gmanshaderenvironment.cpp ----
   // Samples map at (s, t) with the wrap modes that RiMakeTexture recorded in
-  // its file, or clamp when the file records none. A shader holds map from
-  // gman::TextureResolver::resolve, called once when the shader is built.
+  // its file, or clamp when the file records none. The z-buffer averages map
+  // over what the shaded point covers; the ray tracer and path tracer read it
+  // at the point. A shader holds map from gman::TextureResolver::resolve,
+  // called once when the shader is built.
   GMANColor texture(gman::Texture const& map, gman::Real s, gman::Real t) const;
 
   // ---- environment() (gmantexture.cpp) and its world-space transform,
@@ -122,8 +124,9 @@ struct GMAN_EXPORT GMANShaderEnv {
 
   // RISpec 3.2 Sec 15.7.2: the map's colour in world-space direction R,
   // where "the length of this vector is unimportant." environment() does no
-  // space conversion: the shader selects the space, as in RSL. It samples map
-  // as texture() above does, at the lat-long coordinates of R.
+  // space conversion: the shader selects the space, as in RSL. It reads map
+  // at one point, bilinearly, with the wrap modes of texture() above, at the
+  // lat-long coordinates of R.
   GMANColor environment(gman::Texture const& map, GMANVector const& R) const;
 
   // ---- RSL's transform, vtransform and ntransform (RISpec 3.2 Sec 15.7),

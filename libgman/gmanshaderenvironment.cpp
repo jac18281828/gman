@@ -46,6 +46,7 @@
 #include "gmanshaderenvironment.h"
 #include "gmanshadingnormal.h"
 #include "gmantexture.h"
+#include "gmantexturearea.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -337,5 +338,6 @@ GMANColor GMANShaderEnv::environment(gman::Texture const& map, GMANVector const&
   }
   auto s = lon / (gman::Real(2.0) * std::numbers::pi_v<gman::Real>);
   auto t = (std::numbers::pi_v<gman::Real> / gman::Real(2.0) - lat) / std::numbers::pi_v<gman::Real>;
+  const auto unknownArea = gman::TextureAreaScope(nullptr);
   return texture(map, s, t);
 }

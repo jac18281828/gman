@@ -1840,6 +1840,23 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 endif()
 
+# A texture finer than a pixel looks in the z-buffer as it does in the finely
+# sampled ray tracer. See tests/textureaveraging_test.cpp.
+if(GMAN_BUILD_RAYTRACER)
+  add_executable(gman_textureaveraging textureaveraging_test.cpp)
+  target_link_libraries(gman_textureaveraging PRIVATE gman TIFF::TIFF)
+
+  set(GMAN_TEXTUREAVERAGING_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/textureaveraging-run")
+  file(MAKE_DIRECTORY "${GMAN_TEXTUREAVERAGING_WORKDIR}")
+
+  add_test(NAME textureaveraging
+    COMMAND gman_textureaveraging $<TARGET_FILE:gman_cli>
+    WORKING_DIRECTORY "${GMAN_TEXTUREAVERAGING_WORKDIR}")
+  set_tests_properties(textureaveraging PROPERTIES
+    ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+    LABELS integration)
+endif()
+
 # The facets a patch or quadric is diced into close it, lie on it and are
 # bounded by the picture. See tests/curveddicing_test.cpp.
 add_executable(gman_curveddicing curveddicing_test.cpp)
@@ -2026,6 +2043,21 @@ add_test(NAME texture
                         "${CMAKE_CURRENT_SOURCE_DIR}/rib"
   WORKING_DIRECTORY "${GMAN_TEXTURE_WORKDIR}")
 set_tests_properties(texture PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# texture() under a published area, the Option "texture" "float width" and the
+# width of a sample. See tests/texturearea_test.cpp.
+add_executable(gman_texturearea texturearea_test.cpp)
+target_link_libraries(gman_texturearea PRIVATE gman TIFF::TIFF gman_internal_headers)
+
+set(GMAN_TEXTUREAREA_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/texturearea-run")
+file(MAKE_DIRECTORY "${GMAN_TEXTUREAREA_WORKDIR}")
+
+add_test(NAME texturearea
+  COMMAND gman_texturearea
+  WORKING_DIRECTORY "${GMAN_TEXTUREAREA_WORKDIR}")
+set_tests_properties(texturearea PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
