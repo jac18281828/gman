@@ -137,13 +137,9 @@ void addLampDraw(gman::Emitter const& lamp, gman::RadiositySample const& point, 
 // H_d on the front and back of element: the mean over points, weighted by their areas, of the ray
 // tracer's own diffuse() at each point and of Cl |cos| T / (pi pdf) for one draw on each lamp there,
 // on the side of the point that faces the draw. The lamp that element belongs to adds nothing.
-std::array<GMANColor, 2> directIrradiance(GMANRadiosityMesh const& mesh, std::size_t element,
+std::array<GMANColor, 2> directIrradiance(GMANRadiosityMesh const& mesh, std::size_t element, gman::Real area,
                                           std::vector<gman::RadiositySample> const& points,
                                           std::vector<gman::Emitter> const& lamps, GMANRayOccluder const& occluder) {
-  auto area = gman::Real{0};
-  for (auto const& point : points) {
-    area += point.weight;
-  }
   if (!(area > 0)) {
     return {};
   }
@@ -694,7 +690,7 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
         receivers[element] = gman::radiosityReceiver(mesh, element);
         solution.areas[element] = gman::radiosityElementArea(mesh, element, samples);
         const auto points = gman::placeRadiositySamples(mesh, element, solution.areas[element], samples);
-        const auto direct = directIrradiance(mesh, element, points, lamps, occluder);
+        const auto direct = directIrradiance(mesh, element, solution.areas[element], points, lamps, occluder);
         solution.direct[sideIndex(element, GMANRadiositySide::front)] = direct[0];
         solution.direct[sideIndex(element, GMANRadiositySide::back)] = direct[1];
       },
