@@ -76,7 +76,7 @@ struct RadiosityElementReceivers {
 };
 
 // Four of a shooter's samples, spread over its element: one quarter for each
-// receiving point.
+// receiving point, the one that point takes alone first.
 using RadiosityQuarter = std::array<RadiositySample, 4>;
 
 // What an element side has yet to send, its bounce apart from its glow, whose

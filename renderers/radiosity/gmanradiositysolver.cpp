@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <format>
 #include <numbers>
+#include <numeric>
 #include <span>
 #include <string>
 #include <string_view>
@@ -86,8 +87,12 @@ constexpr gman::Real kOpenTransmission{0.5};
 constexpr gman::Real kAllSamplesReaches{2};
 constexpr gman::Real kOneSampleReaches{4};
 
-// The column that quarter 0 takes in each row of a shooter's 4 x 4 samples.
-constexpr std::array<std::size_t, 4> kQuarterColumns{1, 3, 0, 2};
+// The samples each receiving point takes of a shooter's 4 x 4, numbered row by row, the one it takes
+// alone first. No two points share a sample. Each point's four, and the four taken alone, hold one of
+// every row and column.
+constexpr std::size_t kGridSamples = 16;
+constexpr std::array<std::array<std::size_t, 4>, gman::kReceivingPoints> kQuarters{
+    {{1, 7, 8, 14}, {6, 0, 9, 15}, {12, 3, 5, 10}, {11, 2, 4, 13}}};
 
 std::size_t sideIndex(std::size_t element, GMANRadiositySide side) {
   return 2 * element + static_cast<std::size_t>(side);
@@ -155,39 +160,48 @@ bool isOpen(GMANRayOccluder const& occluder, gman::RadiositySample const& point,
   return maxChannel(passed) >= kOpenTransmission;
 }
 
+// The area of each of points, those of element, that is open on side: 0 where the point is covered.
+std::vector<gman::Real> openAreas(GMANRadiosityMesh const& mesh, std::size_t element,
+                                  std::vector<gman::RadiositySample> const& points, std::size_t side,
+                                  GMANRayOccluder const& occluder) {
+  const auto walk = mesh.getElementSize() * kCoverWalkShare;
+  const auto surfaceMagnitude = mesh.getElementPrimitive(element)->getMagnitude();
+  auto areas = std::vector<gman::Real>(points.size());
+  for (auto k = std::size_t{0}; k < points.size(); ++k) {
+    const auto outward = side == 0 ? points[k].N : -points[k].N;
+    if (isOpen(occluder, points[k], outward, walk, surfaceMagnitude)) {
+      areas[k] = points[k].weight;
+    }
+  }
+  return areas;
+}
+
+gman::WideReal total(std::vector<gman::Real> const& areas) {
+  return std::accumulate(areas.begin(), areas.end(), gman::WideReal{0});
+}
+
 // The shares of points, the samples or receiving points of element. On each side the points open
 // there share the mean by area, or every point where none is open. Points of no area have no share.
 gman::RadiositySideShares sideShares(GMANRadiosityMesh const& mesh, std::size_t element,
                                      std::vector<gman::RadiositySample> const& points,
                                      GMANRayOccluder const& occluder) {
   auto shares = gman::RadiositySideShares{std::vector<std::array<gman::Real, 2>>(points.size()), {}};
-  auto area = gman::WideReal{0};
+  auto areas = std::vector<gman::Real>();
   for (auto const& point : points) {
-    area += point.weight;
+    areas.push_back(point.weight);
   }
+  const auto area = total(areas);
   if (!(area > 0)) {
     return shares;
   }
 
-  const auto walk = mesh.getElementSize() * kCoverWalkShare;
-  const auto surfaceMagnitude = mesh.getElementPrimitive(element)->getMagnitude();
   for (auto side = std::size_t{0}; side < 2; ++side) {
-    auto open = std::vector<bool>(points.size());
-    auto openArea = gman::WideReal{0};
+    const auto open = openAreas(mesh, element, points, side, occluder);
+    const auto openArea = total(open);
+    auto const& averaged = openArea > 0 ? open : areas;
+    const auto averagedArea = openArea > 0 ? openArea : area;
     for (auto k = std::size_t{0}; k < points.size(); ++k) {
-      const auto outward = side == 0 ? points[k].N : -points[k].N;
-      open[k] = isOpen(occluder, points[k], outward, walk, surfaceMagnitude);
-      if (open[k]) {
-        openArea += points[k].weight;
-      }
-    }
-
-    const auto noneOpen = !(openArea > 0);
-    const auto meanArea = noneOpen ? area : openArea;
-    for (auto k = std::size_t{0}; k < points.size(); ++k) {
-      if (noneOpen || open[k]) {
-        shares.ofPoint[k][side] = static_cast<gman::Real>(points[k].weight / meanArea);
-      }
+      shares.ofPoint[k][side] = static_cast<gman::Real>(averaged[k] / averagedArea);
     }
     shares.open[side] = static_cast<gman::Real>(openArea / area);
   }
@@ -383,16 +397,14 @@ gman::Real farthestDistance(GMANPoint const& centre, std::vector<gman::Radiosity
   return farthest;
 }
 
-// A quarter of samples for each receiving point. Quarter q holds in each row r of a 4 x 4 subgrid the
-// sample of column kQuarterColumns[r] ^ q; a shorter list, packed in the same order, gives the sample
-// at the same fraction of its length.
+// A quarter of samples for each receiving point, as kQuarters lists them. A clipped element has fewer
+// samples than a full grid, in the same order, and gives those at the same fractions of its list.
 std::array<gman::RadiosityQuarter, gman::kReceivingPoints>
 sampleQuarters(std::vector<gman::RadiositySample> const& samples) {
   auto quarters = std::array<gman::RadiosityQuarter, gman::kReceivingPoints>{};
   for (auto q = std::size_t{0}; q < quarters.size(); ++q) {
-    for (auto row = std::size_t{0}; row < kQuarterColumns.size(); ++row) {
-      const auto place = kQuarterColumns.size() * row + (kQuarterColumns[row] ^ q);
-      quarters[q][row] = samples[place * samples.size() / (kQuarterColumns.size() * kQuarterColumns.size())];
+    for (auto k = std::size_t{0}; k < quarters[q].size(); ++k) {
+      quarters[q][k] = samples[kQuarters[q][k] * samples.size() / kGridSamples];
     }
   }
   return quarters;
@@ -412,8 +424,15 @@ std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, 
     const auto centre = mesh.getElement(element).centre;
     const auto quarters = sampleQuarters(points);
     const auto reach = farthestDistance(centre, points);
-    shooters.push_back({element, face, shootsItself, std::move(points), quarters, centre, areas[element], reach,
-                        std::exchange(unshot[side], {})});
+    shooters.push_back({.element = element,
+                        .side = face,
+                        .shootsItself = shootsItself,
+                        .samples = std::move(points),
+                        .quarters = quarters,
+                        .centre = centre,
+                        .area = areas[element],
+                        .reach = reach,
+                        .shot = std::exchange(unshot[side], {})});
   }
   return shooters;
 }
@@ -818,7 +837,7 @@ std::span<gman::RadiositySample const> takenSamples(gman::RadiosityShooter const
   if (distance <= kOneSampleReaches * shooter.reach) {
     return quarter;
   }
-  return quarter.subspan(q ^ (q >> 1), 1);
+  return quarter.first(1);
 }
 
 // F(point <- shooter) for receiving point number q: the sum over the samples it takes, scaled from
