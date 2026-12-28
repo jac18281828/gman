@@ -224,6 +224,9 @@ constexpr std::size_t kEstimateFactor = 2;
 // The shots of the latest half of the last line's readings, rounds 5 to 9.
 constexpr std::size_t kLatestHalfShots = 80;
 
+// The most that printing seconds a shot to three figures can raise it, with room to spare.
+constexpr double kThreeFigureRounding = 1.01;
+
 // ---- The shot cap ----
 
 // A closed cube of one element a face, reflecting almost everything, beside a black square outside
@@ -1437,7 +1440,7 @@ void testWhiteSquares() {
         "white squares: of two sides of one unshot power, the lower shoots first");
 }
 
-// A light of infinite intensity, whose power turns to NaN after one round.
+// A light of infinite intensity, which leaves no side a power to compare after one round.
 void testLightNotFinite() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.5f), std::numeric_limits<double>::infinity());
   auto bvh = GMANRayBVH();
@@ -1515,7 +1518,7 @@ void testRounds() {
 
   const auto latestHalf = lastSecondsAShot(cube.shootingLines) * kLatestHalfShots;
   std::printf("rounds: latest half %.3g s of %.3g s\n", latestHalf, cube.seconds);
-  check(latestHalf <= cube.seconds,
+  check(latestHalf <= kThreeFigureRounding * cube.seconds,
         "rounds: the last line's seconds a shot, over its latest half, is within the solve's time");
 }
 
