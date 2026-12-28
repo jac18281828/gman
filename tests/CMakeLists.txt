@@ -252,8 +252,9 @@ set_tests_properties(bbox PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
-# gman::boundingBoxExtent, gman::floatArray and gman::polygonTexCoords, as
-# gmanpolygon.h declares them. See tests/polygonhelpers_test.cpp.
+# gman::boundingBoxExtent, gman::floatArray, gman::polygonTexCoords and
+# gman::newellNormal, as gmanpolygon.h declares them. See
+# tests/polygonhelpers_test.cpp.
 add_executable(gman_polygonhelpers polygonhelpers_test.cpp)
 target_link_libraries(gman_polygonhelpers PRIVATE gman)
 

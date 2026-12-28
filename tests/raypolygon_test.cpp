@@ -35,6 +35,7 @@
 #include "gmanray.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
+#include "gmanreal.h"
 #include "gmanshading.h"
 #include "gmanvector.h"
 
@@ -357,13 +358,13 @@ void testNoFalseShadowBesideASharedEdge() {
   const auto across = gman::normalized(GMANVector(-edge.getY(), edge.getX(), 0.0f)).value();
   const auto towardLight = gman::normalized(GMANVector(-0.6f, 1.1f, -2.0f)).value();
 
-  constexpr int kRays = 200;
-  constexpr RtFloat kOffsets[] = {-7.5e-6f, -2.5e-6f, 2.5e-6f, 7.5e-6f};
+  constexpr auto kRays = 200;
+  constexpr gman::Real kOffsets[] = {-7.5e-6f, -2.5e-6f, 2.5e-6f, 7.5e-6f};
 
   auto missed = 0;
   auto shadowed = 0;
   for (auto i = 0; i < kRays; i++) {
-    const auto along = 0.02f + 0.96f * static_cast<RtFloat>(i) / kRays;
+    const auto along = 0.02f + 0.96f * static_cast<gman::Real>(i) / kRays;
     const auto target = GMANVector(edgeStart) + edge * along + across * kOffsets[i % 4];
     const auto ray = GMANRay(GMANPoint(0.0, 0.0, 0.0), target);
 

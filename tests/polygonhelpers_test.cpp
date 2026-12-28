@@ -134,9 +134,9 @@ void testSAloneLeavesTDefault() {
 
 // ---- check 8: a small facet far from the origin keeps its normal ----
 void testNormalOfSmallFacetFarFromTheOrigin() {
-  std::vector<GMANPoint> const facet = {GMANPoint(0.626133025f, 6.77750015f, 44.8918991f),
-                                        GMANPoint(0.640517473f, 6.76140022f, 44.8861237f),
-                                        GMANPoint(0.575026095f, 6.82969999f, 44.9076042f)};
+  auto const facet = std::vector<GMANPoint>{GMANPoint(0.626133025f, 6.77750015f, 44.8918991f),
+                                            GMANPoint(0.640517473f, 6.76140022f, 44.8861237f),
+                                            GMANPoint(0.575026095f, 6.82969999f, 44.9076042f)};
   auto const normal = gman::newellNormal(facet);
 
   using WideVector = gman::Vector<gman::WideReal>;
@@ -148,7 +148,7 @@ void testNormalOfSmallFacetFarFromTheOrigin() {
   check(gman::magnitude(unit - expected) <= 1.0e-5,
         "newell normal: 45 units out, the unit normal is within 1e-5 of the wide cross product's");
 
-  std::vector<GMANPoint> moved;
+  auto moved = std::vector<GMANPoint>();
   for (auto const& corner : facet) {
     moved.emplace_back(corner.getX() - facet[0].getX(), corner.getY() - facet[0].getY(),
                        corner.getZ() - facet[0].getZ());
