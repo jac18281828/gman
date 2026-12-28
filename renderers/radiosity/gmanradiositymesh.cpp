@@ -25,7 +25,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <iterator>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -101,8 +100,18 @@ constexpr gman::Real kGroupAgreement{0.75};
 // group, and above a perpendicular group's, whose dot product rounds to about 1e-8 in place of 0.
 constexpr gman::Real kOwnGroupWeight{1e-3};
 
-// The places of a group's 4 x 4 subgrid, each a sixteenth of the group's area.
-constexpr gman::WideReal kGroupPlaces{16};
+// A group's points lie at the inner corners of a lattice this many steps across its box each way,
+// which holds the centres of a 4 x 4 and of a 2 x 2 subgrid.
+constexpr std::size_t kLatticeSteps = 8;
+constexpr std::size_t kInnerCorners = kLatticeSteps - 1;
+
+// A group's box is turned by the world's x axis, or by its y axis where the cosine between x and the
+// group's normal is above this.
+constexpr gman::Real kAlongNormal{0.9};
+
+// A face's point is drawn this share of the way to the face's middle, so that one on an edge still
+// lies on that face to a ray's test.
+constexpr gman::Real kOffEdge{1e-4};
 
 using Point2 = std::array<double, 2>;
 
@@ -632,18 +641,13 @@ GMANPoint meanCorner(std::vector<GMANPoint> const& loop) {
   return sum * (gman::Real{1} / static_cast<gman::Real>(loop.size()));
 }
 
-// The triangle from loop's first corner over its corners k - 1 and k, as its area along its normal.
-GMANVector fanArea(std::vector<GMANPoint> const& loop, std::size_t k) {
-  return GMANVector(loop[0], loop[k - 1]).cross(GMANVector(loop[0], loop[k])) * gman::Real{0.5};
-}
-
 // A face's area, the length of its summed fan triangles, so that a concave face's cancel.
 gman::Real faceArea(std::vector<GMANPoint> const& loop) {
   auto sum = GMANVector();
   for (auto k = std::size_t{2}; k < loop.size(); ++k) {
-    sum = sum + fanArea(loop, k);
+    sum = sum + GMANVector(loop[0], loop[k - 1]).cross(GMANVector(loop[0], loop[k]));
   }
-  return length(sum);
+  return length(sum) * gman::Real{0.5};
 }
 
 // A face with no hole, of some area, that dices to a single cell.
@@ -655,33 +659,26 @@ bool isSmallFace(GMANRayPolygon const& face, gman::Real maxEdgeLength) {
   return grid.nu == 1 && grid.nv == 1 && faceArea(face.getOuterLoop()) > 0;
 }
 
-// The point of loop's fan that two numbers in [0, 1] name: along picks the triangle by running area
-// and the distance from the first corner, across the place between the other two.
-GMANPoint fanPoint(std::vector<GMANPoint> const& loop, gman::WideReal along, gman::WideReal across) {
-  auto total = gman::WideReal{0};
-  for (auto k = std::size_t{2}; k < loop.size(); ++k) {
-    total += length(fanArea(loop, k));
-  }
-  auto left = along * total;
-  auto k = std::size_t{2};
-  for (; k + 1 < loop.size() && left >= length(fanArea(loop, k)); ++k) {
-    left -= length(fanArea(loop, k));
-  }
-  const auto area = gman::WideReal{length(fanArea(loop, k))};
-  const auto share = area > 0 ? std::clamp(left / area, gman::WideReal{0}, gman::WideReal{1}) : gman::WideReal{0};
-  const auto reach = std::sqrt(share);
-  const auto toFirst = GMANVector(loop[0], loop[k - 1]) * static_cast<gman::Real>(reach * (1 - across));
-  const auto toSecond = GMANVector(loop[0], loop[k]) * static_cast<gman::Real>(reach * across);
-  return loop[0] + (toFirst + toSecond);
+// A basis of the plane through origin across a unit normal, turned with the grid of cells: e1 runs
+// along the cut that a wall of the grid makes in the plane.
+PolygonBasis gridBasis(GMANPoint const& origin, GMANVector const& normal, GMANMatrix4 const& toWorld) {
+  // The transpose takes a world axis to the normal of its walls in camera space.
+  const auto toCamera = GMANMatrix4(toWorld.transposed());
+  const auto x = gman::transformDirection(toCamera, GMANVector(1, 0, 0));
+  const auto y = gman::transformDirection(toCamera, GMANVector(0, 1, 0));
+  const auto wall = std::fabs(x.dot(normal)) > kAlongNormal * length(x) ? y : x;
+  const auto cut = normal.cross(wall);
+  const auto e1 = gman::normalized(cut).value_or(cut);
+  return {origin, e1.cross(normal), e1};
 }
 
-// The share, in [0, 1], that a row and column of the 4 x 4 places stand for, each in [0, 4]: the
-// halves count first, then the places within a half. The 4 x 4 subgrid's centres so take the middle
-// of every sixteenth, and the 2 x 2 subgrid's centres take 1/8, 3/8, 5/8 and 7/8.
-gman::WideReal areaShare(gman::WideReal major, gman::WideReal minor) {
-  const auto halves = 8 * static_cast<int>(major >= 2) + 4 * static_cast<int>(minor >= 2);
-  const auto within = 2 * std::fmod(major, gman::WideReal{2}) + std::fmod(minor, gman::WideReal{2});
-  return std::clamp((halves + within - 1) / kGroupPlaces, gman::WideReal{0}, gman::WideReal{1});
+// The surface point of face where the line from point along a unit vector meets the face's plane.
+GMANRadiositySurfacePoint pointOnFace(GMANRayPolygon const& face, GMANPoint const& point, GMANVector const& along,
+                                      gman::Real density) {
+  const auto normal = face.getPlaneNormal();
+  const auto inward = point + GMANVector(point, meanCorner(face.getOuterLoop())) * kOffEdge;
+  const auto distance = GMANVector(inward, face.getOuterLoop()[0]).dot(normal) / along.dot(normal);
+  return {inward + along * distance, normal, density, &face};
 }
 
 double pointDistanceDouble(GMANPoint const& a, GMANPoint const& b) {
@@ -773,17 +770,13 @@ struct GMANRadiosityMesh::ElementCell {
   std::optional<std::size_t> group{};
 };
 
-// A face of a group and the group's area from its first face through this one.
-struct GMANRadiosityMesh::GroupFace {
-  GMANRayPolygon const* polygon = nullptr;
-  gman::WideReal areaThrough = 0;
-};
-
 // The faces of one mesh, in mesh order, that share an element.
 struct GMANRadiosityMesh::Group {
   std::size_t mesh = 0; // the meshCells index of the faces' mesh
   std::size_t element = 0;
-  std::vector<GroupFace> faces{};
+  std::vector<GMANRayPolygon const*> faces{};
+  // The point at each inner corner of the group's lattice, row by row.
+  std::vector<std::optional<GMANRadiositySurfacePoint>> points{};
 };
 
 GMANRadiosityMesh::GMANRadiosityMesh() = default;
@@ -920,7 +913,7 @@ void GMANRadiosityMesh::joinGroup(std::size_t mesh, GMANRayPolygon const& face) 
   auto const& loop = face.getOuterLoop();
   auto& here = meshCells[mesh][cellBelow(gridPosition(meanCorner(loop)))];
   const auto alike = std::ranges::find_if(here, [&](std::size_t group) {
-    return groups[group].faces.front().polygon->getPlaneNormal().dot(face.getPlaneNormal()) > kGroupAgreement;
+    return groups[group].faces.front()->getPlaneNormal().dot(face.getPlaneNormal()) > kGroupAgreement;
   });
   const auto begins = alike == here.end();
   const auto group = begins ? groups.size() : *alike;
@@ -930,41 +923,75 @@ void GMANRadiosityMesh::joinGroup(std::size_t mesh, GMANRayPolygon const& face) 
     elements.emplace_back();
   }
 
-  auto& faces = groups[group].faces;
-  const auto before = faces.empty() ? gman::WideReal{0} : faces.back().areaThrough;
-  faces.push_back({&face, before + faceArea(loop)});
+  groups[group].faces.push_back(&face);
   ownerOf.try_emplace(&face, Owner{group, true});
 }
 
 void GMANRadiosityMesh::finishGroup(std::size_t group) {
   auto middle = gman::Vector<gman::WideReal>();
   auto facing = gman::Vector<gman::WideReal>();
-  auto before = gman::WideReal{0};
-  for (auto const& face : groups[group].faces) {
-    const auto area = face.areaThrough - before;
-    before = face.areaThrough;
-    middle = middle + gman::Vector<gman::WideReal>(GMANVector(meanCorner(face.polygon->getOuterLoop()))) * area;
-    facing = facing + gman::Vector<gman::WideReal>(face.polygon->getPlaneNormal()) * area;
+  auto total = gman::WideReal{0};
+  for (auto const* face : groups[group].faces) {
+    const auto area = gman::WideReal{faceArea(face->getOuterLoop())};
+    total += area;
+    middle = middle + gman::Vector<gman::WideReal>(GMANVector(meanCorner(face->getOuterLoop()))) * area;
+    facing = facing + gman::Vector<gman::WideReal>(face->getPlaneNormal()) * area;
   }
 
   const auto index = groups[group].element;
   const auto node = nodes.size();
   auto& element = elements[index];
-  element.area = static_cast<gman::Real>(before);
-  element.centre = GMANVector(middle / before);
+  element.area = static_cast<gman::Real>(total);
+  element.centre = GMANVector(middle / total);
   element.normal = GMANVector(gman::normalized(facing).value_or(facing));
   element.corners = {node, node, node, node};
   element.grouped = true;
   nodes.push_back({element.centre, element.normal, true});
   nodeGroups.push_back(node);
   elementCells[index].group = group;
+  placePoints(groups[group]);
+}
 
-  // A lone face takes its points as the cell of a cut polygon does: even ones, those outside its
-  // outline dropped.
-  if (groups[group].faces.size() == 1) {
-    auto const& face = *groups[group].faces.front().polygon;
-    elementCells[index].primitiveMesh = primitiveMeshes.size();
-    primitiveMeshes.push_back(PrimitiveMesh::ofPolygon(face, layOut(face, elementSize)));
+void GMANRadiosityMesh::placePoints(Group& group) const {
+  auto const& element = elements[group.element];
+  auto const& first = group.faces.front()->getOuterLoop();
+  const auto lone = group.faces.size() == 1;
+  const auto basis =
+      lone ? computePolygonBasis(first, element.normal) : gridBasis(element.centre, element.normal, toWorld);
+  auto outlines = std::vector<std::vector<Point2>>();
+  auto vertices = std::vector<GMANPoint>();
+  for (auto const* face : group.faces) {
+    outlines.push_back(projectLoopST(face->getOuterLoop(), basis));
+    vertices.insert(vertices.end(), face->getOuterLoop().begin(), face->getOuterLoop().end());
+  }
+  const auto box = projectPolygonExtent(vertices, basis);
+
+  group.points.resize(kInnerCorners * kInnerCorners);
+  for (auto k = std::size_t{0}; k < group.points.size(); ++k) {
+    const auto row = k / kInnerCorners + 1;
+    const auto column = k % kInnerCorners + 1;
+    const auto s = std::lerp(box.sMin, box.sMax, column / gman::WideReal{kLatticeSteps});
+    const auto t = std::lerp(box.tMin, box.tMax, row / gman::WideReal{kLatticeSteps});
+    const auto there = basis.origin + basis.e0 * static_cast<gman::Real>(s) + basis.e1 * static_cast<gman::Real>(t);
+
+    auto over = std::vector<GMANRadiositySurfacePoint>();
+    for (auto f = std::size_t{0}; f < outlines.size(); ++f) {
+      if (insidePolygonST(outlines[f], s, t)) {
+        over.push_back(pointOnFace(*group.faces[f], there, element.normal, element.area));
+      }
+    }
+    // A lone face leaves a corner outside it without a point, as a cut polygon's cell does.
+    if (over.empty() && !lone) {
+      auto const* nearest = *std::ranges::min_element(group.faces, {}, [&](GMANRayPolygon const* face) {
+        return pointDistance(there, meanCorner(face->getOuterLoop()));
+      });
+      over.push_back(
+          pointOnFace(*nearest, meanCorner(nearest->getOuterLoop()), nearest->getPlaneNormal(), element.area));
+    }
+    // Faces over one another take turns by diagonal bands, which give two of them half each.
+    if (!over.empty()) {
+      group.points[k] = over[(row + column) / (kLatticeSteps / 2) % over.size()];
+    }
   }
 }
 
@@ -1159,36 +1186,9 @@ std::optional<std::size_t> GMANRadiosityMesh::visitNodes(GMANHit const& hit, Tak
 GMANRayPrimitive const* GMANRadiosityMesh::getElementPrimitive(std::size_t element) const {
   auto const& cell = elementCells[element];
   if (cell.group) {
-    return groups[*cell.group].faces.front().polygon;
+    return groups[*cell.group].faces.front();
   }
   return primitiveMeshes[cell.primitiveMesh].rayPrimitive;
-}
-
-GMANRadiositySurfacePoint GMANRadiosityMesh::groupSurfacePoint(Group const& group, gman::WideReal s,
-                                                               gman::WideReal t) const {
-  // The share of the group's area before the point picks its face, and the second share places it
-  // across that face.
-  const auto along = areaShare(4 * t, 4 * s);
-  const auto across = areaShare(4 * s, 4 * t);
-  const auto groupArea = group.faces.back().areaThrough;
-  const auto target = along * groupArea;
-  const auto found = std::ranges::lower_bound(group.faces, target, {}, &GroupFace::areaThrough);
-  const auto before = found == group.faces.begin() ? gman::WideReal{0} : std::prev(found)->areaThrough;
-  const auto area = found->areaThrough - before;
-
-  auto const& face = *found->polygon;
-  auto const& loop = face.getOuterLoop();
-  const auto normal = face.getPlaneNormal();
-  const auto middle = meanCorner(loop);
-  const auto onFace = fanPoint(loop, area > 0 ? (target - before) / area : 0, across);
-  // A face that takes few places holds them to one side of its middle, so each point is drawn to the
-  // middle by one over the places its face takes, all the way where it takes one or less. Measured
-  // from the middle, so that points drawn all the way coincide exactly.
-  const auto pull = area > 0 ? std::min(gman::WideReal{1}, groupArea / (kGroupPlaces * area)) : gman::WideReal{1};
-  auto point = middle + GMANVector(middle, onFace) * static_cast<gman::Real>(1 - pull);
-  // A bent face's corners leave the plane that rays meet.
-  point = point + normal * -GMANVector(loop[0], point).dot(normal);
-  return {point, normal, elements[group.element].area, &face};
 }
 
 bool GMANRadiosityMesh::polygonSurfacePoint(PrimitiveMesh const& mesh, ElementCell const& cell, double s, double t,
@@ -1238,9 +1238,12 @@ GMANRadiositySurfacePoint GMANRadiosityMesh::quadricSurfacePoint(PrimitiveMesh c
 
 bool GMANRadiosityMesh::surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const {
   auto const& cell = elementCells[element];
-  if (cell.group && groups[*cell.group].faces.size() > 1) {
-    point = groupSurfacePoint(groups[*cell.group], s, t);
-    return true;
+  if (cell.group) {
+    const auto row = cellOf(kLatticeSteps * t - 0.5, kInnerCorners);
+    const auto column = cellOf(kLatticeSteps * s - 0.5, kInnerCorners);
+    auto const& found = groups[*cell.group].points[row * kInnerCorners + column];
+    point = found.value_or(point);
+    return found.has_value();
   }
   auto const& mesh = primitiveMeshes[cell.primitiveMesh];
   auto found = GMANRadiositySurfacePoint();

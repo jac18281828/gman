@@ -220,16 +220,14 @@ public:
   // and its density the full cell's area; false, with point untouched,
   // where that point lies outside the outer loop or inside a hole.
   //
-  // A group of one face takes the points of a cut polygon's cell over that
-  // face, false outside its outline. A point of a larger group lies on one of
-  // its faces, its normal that face's and its density the group's area. (s, t)
-  // names two shares in [0, 1]: that of the group's area lying before the point,
-  // in the faces' running order, which picks the face, and that across the face
-  // where the point stands. The 4 x 4 subgrid's centres take the middle of every
-  // sixteenth of the area, and the 2 x 2 subgrid's take 1/8, 3/8, 5/8 and 7/8.
-  // The point is drawn to the mean of the face's corners by one over the
-  // sixteenths of the group's area that the face holds, all the way where it
-  // holds one or less, and moved onto the face's plane.
+  // A group's points lie at the inner corners of a lattice 8 steps across the box that holds its
+  // faces in the plane of its normal, and (s, t) names the nearest. A corner's point is on a face
+  // over it, moved along the group's normal onto that face's plane; faces over one another take
+  // turns, the k-th where row + column, counted from 1, lies in [4k, 4k + 4), counted round. A corner
+  // with no face over it takes the middle of the face whose mean corner is nearest. The point's
+  // normal is its face's and its density the group's area. The box of several faces is turned with
+  // the grid, so neither their order nor that of their corners turns it. A lone face's box lies along
+  // its first edge, and outside its outline the answer is false, as for a cut polygon.
   bool surfacePoint(std::size_t element, double s, double t, GMANRadiositySurfacePoint& point) const;
 
   // True when nodes a and b belong to the same primitive (for a
@@ -246,7 +244,6 @@ private:
   // its group.
   struct ElementCell;
 
-  struct GroupFace;
   struct Group;
 
   // A cube of the grid: the floor of a position in cells.
@@ -299,8 +296,8 @@ private:
   // Where a camera-space point lies on the grid, in cells.
   GMANPoint gridPosition(GMANPoint const& point) const;
 
-  // The group branch of surfacePoint.
-  GMANRadiositySurfacePoint groupSurfacePoint(Group const& group, gman::WideReal s, gman::WideReal t) const;
+  // Finds group's point at each inner corner of its lattice.
+  void placePoints(Group& group) const;
 
   // visitNodes() for a hit on a face of own.
   void blendGroups(Group const& own, GMANHit const& hit, TakeNode const& take) const;

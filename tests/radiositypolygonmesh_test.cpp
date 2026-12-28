@@ -28,8 +28,10 @@
  * cameras, the angle that parts two, their centre and normal, the light a hit
  * takes from another side of a cube and across a crease, a hit that no cell
  * around it holds, the bounce round a ball, the energy in a closed ball and in
- * closed cubes, samples on bent quads, the covered points of a group and the
- * mean reflectance and transmittance of a group of two kinds.
+ * closed cubes, samples on bent quads, the covered points of a group, the mean
+ * reflectance and transmittance of a group of two kinds and where a group's
+ * points lie: on a flat square however it is cut, on overlapping sheets, over
+ * an empty part of its box and on the faces they name.
  */
 
 #include <algorithm>
@@ -42,6 +44,7 @@
 #include <numbers>
 #include <numeric>
 #include <optional>
+#include <random>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -121,6 +124,9 @@ constexpr gman::WideReal kHalfBounceTolerance = 0.01;
 
 // A group's bounce under a camera that moved against that under one that did not.
 constexpr gman::WideReal kCameraBounceTolerance = 1e-3;
+
+// The bounce of a flat square's group against that of the square as one quad.
+constexpr gman::WideReal kFlatSquareTolerance = 0.01;
 
 // ---------------------------------------------------------------------
 // Fixture construction, through the factory and GMANRayPrimitiveFactory's own
@@ -715,17 +721,25 @@ void testCubeCount() {
   }
 }
 
-// The element count of a ball of radius 1, seen by the camera that toWorld places.
-std::size_t ballElements(GMANMatrix4 const& toWorld, RtFloat elementSize) {
-  const auto toCamera = GMANMatrix4(toWorld.inverted().value_or(GMANMatrix4()));
-  auto faces = Faces();
-  for (auto const& face : ball(GMANPoint(0.2f, 0.1f, 8.0f), 1.0f, 24, Normals::none)) {
+// The camera space of the camera that toWorld places.
+GMANMatrix4 cameraSpace(GMANMatrix4 const& toWorld) { return GMANMatrix4(toWorld.inverted().value_or(GMANMatrix4())); }
+
+// The faces, their corners taken by toCamera.
+Faces seenBy(Faces const& faces, GMANMatrix4 const& toCamera) {
+  auto result = Faces();
+  for (auto const& face : faces) {
     auto loop = std::vector<GMANPoint>();
     for (auto const& corner : face->getOuterLoop()) {
       loop.push_back(gman::transformPoint(toCamera, corner));
     }
-    addFace(faces, std::move(loop));
+    addFace(result, std::move(loop));
   }
+  return result;
+}
+
+// The element count of a ball of radius 1, seen by the camera that toWorld places.
+std::size_t ballElements(GMANMatrix4 const& toWorld, RtFloat elementSize) {
+  auto faces = seenBy(ball(GMANPoint(0.2f, 0.1f, 8.0f), 1.0f, 24, Normals::none), cameraSpace(toWorld));
   return sceneOf(std::move(faces), elementSize, opaque(), toWorld).getMesh().getElementCount();
 }
 
@@ -1187,6 +1201,13 @@ void testLoneWhiteFace() {
   const auto white = bounceOfSquare(true, std::move(faces));
   std::printf("groups: bounce off a lone white face %.5f, warnings %zu\n", white.dark, white.warnings);
   check(white.dark > 0 && white.warnings == 0, "groups: a lone white face bounces light and raises no warning");
+
+  auto alone = Faces();
+  addFace(alone, {at(0, 0), at(1, 0), at(1, 0.1f), at(0.1f, 1), at(0, 1)});
+  const auto scene = sceneOf(std::move(alone), 1.0f);
+  auto const& mesh = scene.getMesh();
+  const auto samples = gman::placeRadiositySamples(mesh, 0, mesh.getElement(0).area, 16);
+  check(samples.size() == 10, "groups: a lone face has no sample outside its outline");
 }
 
 void testGroupMeanReflectance() {
@@ -1247,16 +1268,33 @@ void testCentreAndNormalByArea() {
         "groups: a group's centre and normal are its faces' means by area");
 }
 
-// The bounce at two ends of a mesh of 225 faces that faces a lit white wall set to one side of it,
-// with the camera shift along x from the world's origin. No place of a group of 225 equal faces falls
-// between two of them.
-std::array<gman::WideReal, 2> bounceUnderCamera(RtFloat shift) {
-  const auto at = [shift](RtFloat x, RtFloat y, RtFloat z) { return GMANPoint(x + shift, y, z); };
-  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), at(0.1f, 0.5f, 5.95f), GMANVector());
+// A square of side 0.9, n by n quads or twice as many triangles.
+Faces flatSquare(int n, bool triangles) {
+  const auto corner = GMANPoint(0.05f, 0.05f, 5.45f);
+  const auto u = GMANVector(0.9f, 0, 0);
+  const auto v = GMANVector(0, 0.9f, 0);
   auto faces = Faces();
-  addQuads(faces, at(0.05f, 0.05f, 5.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.9f, 0), 15);
+  if (triangles) {
+    addTriangles(faces, corner, u, v, n);
+  } else {
+    addQuads(faces, corner, u, v, n);
+  }
+  return faces;
+}
+
+Faces shuffled(Faces faces) {
+  std::ranges::shuffle(faces, std::minstd_rand(1));
+  return faces;
+}
+
+// The bounce at two ends of square, a mesh that faces a lit white wall set to one side of it, all
+// seen by the camera that toWorld places.
+std::array<gman::WideReal, 2> bounceUnderCamera(Faces const& square, GMANMatrix4 const& toWorld) {
+  const auto toCamera = cameraSpace(toWorld);
+  const auto at = [&](RtFloat x, RtFloat y, RtFloat z) { return gman::transformPoint(toCamera, GMANPoint(x, y, z)); };
+  const auto light = GMANLight(GMAN_LIGHT_POINT, GMANColor(1.0f, 1.0f, 1.0f), at(0.1f, 0.5f, 5.95f), GMANVector());
   auto builder = gman::WorldBuilder();
-  builder.add(meshOf(std::move(faces), opaque({&light})));
+  builder.add(meshOf(seenBy(square, toCamera), opaque({&light})));
   auto wall = gman::make<GMANRayPolygon>(std::vector<GMANPoint>{at(-0.45f, 0.05f, 6.45f), at(0.45f, 0.05f, 6.45f),
                                                                 at(0.45f, 0.95f, 6.45f), at(-0.45f, 0.95f, 6.45f)},
                                          GMANParameterList());
@@ -1268,13 +1306,14 @@ std::array<gman::WideReal, 2> bounceUnderCamera(RtFloat shift) {
   const auto occluder = GMANRayOccluder(bvh);
   auto options = GMANOptions();
   options.setRadiosityElementSize(1.0f);
-  options.setCameraToWorld(gman::trans<RtFloat>(-shift, 0.0f, 0.0f));
+  options.setCameraToWorld(toWorld);
   auto pass = GMANRadiosityPass();
   pass.prepare(world, occluder, options);
 
+  const auto towards = gman::transformDirection(toCamera, GMANVector(0, 0, -1));
   auto bounce = std::array<gman::WideReal, 2>{};
   for (auto end = std::size_t{0}; end < bounce.size(); ++end) {
-    const auto ray = GMANRay(at(end == 0 ? 0.1f : 0.9f, 0.5f, 5.95f), GMANVector(0, 0, -1));
+    const auto ray = GMANRay(at(end == 0 ? 0.1f : 0.9f, 0.5f, 5.95f), towards);
     if (const auto hit = hitOf(bvh, ray)) {
       bounce[end] = pass.irradiance(*hit, ray.getDirection()).getRed();
     }
@@ -1282,14 +1321,94 @@ std::array<gman::WideReal, 2> bounceUnderCamera(RtFloat shift) {
   return bounce;
 }
 
+void testFlatSquareBounce() {
+  const auto whole = bounceUnderCamera(flatSquare(1, false), GMANMatrix4());
+  const auto turned = gman::trans<RtFloat>(-0.5f, 0.0f, 0.0f) * gman::rot<RtFloat>(0.5f, 0.0f, 0.0f, 1.0f);
+  struct Case {
+    char const* what;
+    Faces faces;
+    GMANMatrix4 toWorld;
+  };
+  Case cases[] = {{"64 quads", flatSquare(8, false), GMANMatrix4()},
+                  {"256 quads", flatSquare(16, false), GMANMatrix4()},
+                  {"256 quads in shuffled order", shuffled(flatSquare(16, false)), GMANMatrix4()},
+                  {"128 triangles in shuffled order", shuffled(flatSquare(8, true)), GMANMatrix4()},
+                  {"256 quads under a moved and turned camera", flatSquare(16, false), turned}};
+  for (auto const& [what, faces, toWorld] : cases) {
+    const auto bounce = bounceUnderCamera(faces, toWorld);
+    std::printf("groups: flat square, %s: bounce %.5f and %.5f, one quad %.5f and %.5f\n", what, bounce[0], bounce[1],
+                whole[0], whole[1]);
+    check(whole[0] > 0 && std::fabs(bounce[0] - whole[0]) < kFlatSquareTolerance * whole[0] &&
+              std::fabs(bounce[1] - whole[1]) < kFlatSquareTolerance * whole[1],
+          std::string("groups: a flat square of ") + what + " bounces the light of one quad");
+  }
+}
+
 void testMovedCameraLeavesTheBounce() {
-  const auto still = bounceUnderCamera(0);
-  const auto moved = bounceUnderCamera(0.5f);
+  const auto still = bounceUnderCamera(flatSquare(16, false), GMANMatrix4());
+  const auto moved = bounceUnderCamera(flatSquare(16, false), gman::trans<RtFloat>(-0.5f, 0.0f, 0.0f));
   std::printf("groups: bounce at the mesh's ends %.5f and %.5f, under a moved camera %.5f and %.5f\n", still[0],
               still[1], moved[0], moved[1]);
   check(still[0] > 0 && std::fabs(moved[0] - still[0]) < kCameraBounceTolerance * still[0] &&
             std::fabs(moved[1] - still[1]) < kCameraBounceTolerance * still[0],
         "groups: a camera that moved leaves a group's bounce as it was");
+}
+
+void testSheetsShareThePoints() {
+  auto faces = Faces();
+  for (const auto depth : {5.45f, 5.55f}) {
+    addQuads(faces, GMANPoint(0.1f, 0.1f, depth), GMANVector(0.8f, 0, 0), GMANVector(0, 0.8f, 0), 1);
+  }
+  const auto sheets = addresses(faces);
+  const auto scene = sceneOf(std::move(faces), 1.0f);
+  auto const& mesh = scene.getMesh();
+  check(mesh.getElementCount() == 1, "groups: two sheets in one cell share an element");
+  for (const auto count : {std::size_t{16}, std::size_t{4}}) {
+    const auto samples = gman::placeRadiositySamples(mesh, 0, mesh.getElement(0).area, count);
+    const auto lower = std::ranges::count(samples, sheets[0], &gman::RadiositySample::primitive);
+    const auto upper = std::ranges::count(samples, sheets[1], &gman::RadiositySample::primitive);
+    check(lower == static_cast<std::ptrdiff_t>(count / 2) && upper == lower,
+          "groups: two overlapping sheets take half of a group's points each");
+  }
+}
+
+// Three squares in an L, which leave a quarter of their group's box empty.
+void testEmptyPartOfABox() {
+  auto faces = Faces();
+  for (auto const& [x, y] : {std::pair(0, 0), std::pair(1, 0), std::pair(0, 1)}) {
+    addQuads(faces, GMANPoint(0.1f + 0.2f * x, 0.1f + 0.2f * y, 5.45f), GMANVector(0.2f, 0, 0), GMANVector(0, 0.2f, 0),
+             1);
+  }
+  const auto scene = sceneOf(std::move(faces), 1.0f);
+  auto const& mesh = scene.getMesh();
+  const auto area = mesh.getElement(0).area;
+  check(gman::placeRadiositySamples(mesh, 0, area, 4).size() == 4, "groups: every receiving point answers");
+
+  const auto samples = gman::placeRadiositySamples(mesh, 0, area, 16);
+  const auto beside = std::array{GMANPoint(0.4f, 0.2f, 5.45f), GMANPoint(0.2f, 0.4f, 5.45f)};
+  const auto atMiddle = std::ranges::count_if(samples, [&](gman::RadiositySample const& sample) {
+    return pointDistance(sample.P, beside[0]) < 1e-5f || pointDistance(sample.P, beside[1]) < 1e-5f;
+  });
+  check(samples.size() == 16 && atMiddle == 4,
+        "groups: a place with no face over it takes the middle of the nearest face");
+}
+
+// The places of a tilted grid fall on its faces' edges.
+void testSamplesMeetTheirFaces() {
+  auto faces = Faces();
+  addQuads(faces, GMANPoint(0.05f, 0.05f, 5.45f), GMANVector(0.9f, 0, 0), GMANVector(0, 0.72f, 0.54f), 8);
+  const auto scene = sceneOf(std::move(faces), 1.0f);
+  auto const& mesh = scene.getMesh();
+  auto missed = 0;
+  for (auto e = std::size_t{0}; e < mesh.getElementCount(); ++e) {
+    for (auto const& sample : gman::placeRadiositySamples(mesh, e, mesh.getElement(e).area, 16)) {
+      auto hit = GMANHit();
+      const auto ray = GMANRay(sample.P + sample.N, -sample.N);
+      missed += sample.primitive->intersect(ray, hit) ? 0 : 1;
+    }
+  }
+  std::printf("groups: tilted grid: %d samples off the face they name\n", missed);
+  check(missed == 0, "groups: a ray along its normal meets the face a sample names");
 }
 
 // Black, passing light through diffusely from x = 0.5 on, or everywhere.
@@ -1383,6 +1502,10 @@ int main() {
   testMeshesKeepTheirOwnGroups();
   testCentreAndNormalByArea();
   testMovedCameraLeavesTheBounce();
+  testFlatSquareBounce();
+  testSheetsShareThePoints();
+  testEmptyPartOfABox();
+  testSamplesMeetTheirFaces();
 
   return checkSummary("GMANRadiosityMesh dices polygon holes and polygon mesh faces and groups the small ones");
 }
