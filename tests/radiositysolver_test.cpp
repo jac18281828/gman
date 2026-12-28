@@ -221,6 +221,9 @@ constexpr double kRoundEnergyTolerance = 0.03;
 constexpr std::size_t kEstimateShots = 64;
 constexpr std::size_t kEstimateFactor = 2;
 
+// The shots of the latest half of the last line's readings, rounds 5 to 9.
+constexpr std::size_t kLatestHalfShots = 80;
+
 // ---- The shot cap ----
 
 // A closed cube of one element a face, reflecting almost everything, beside a black square outside
@@ -1099,6 +1102,7 @@ struct LoggedSolve {
   GMANRadiositySolution solution;
   std::vector<std::string> shootingLines;
   std::vector<ShotTrace> traces;
+  gman::WideReal seconds = 0;
 };
 
 // The world of builder meshed at maxEdge and solved on one worker, with progress and the shot trace.
@@ -1113,8 +1117,10 @@ LoggedSolve solveLogged(gman::WorldBuilder builder, RtFloat maxEdge, std::vector
 
   auto logged = LoggedSolve();
   const auto lines = debugLinesDuring([&] {
+    const auto start = std::chrono::steady_clock::now();
     logged.solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance,
                                                   GMANRadiositySolver::kDefaultSamples, 1, true, heartbeat);
+    logged.seconds = std::chrono::duration<gman::WideReal>(std::chrono::steady_clock::now() - start).count();
   });
   logged.shootingLines = linesContaining(lines, " shots at ");
   logged.traces = shotTraces(lines);
@@ -1426,6 +1432,9 @@ void testWhiteSquares() {
   check(squares.shootingLines.size() == roundSizes(squares.traces).size() &&
             percentsMeasureUnshot(squares.shootingLines),
         "white squares: the percent is the unshot fraction's way to kConvergence on a log scale");
+  auto const& traces = squares.traces;
+  check(traces.size() > 1 && traces[0].share == traces[1].share && traces[0].side < traces[1].side,
+        "white squares: of two sides of one unshot power, the lower shoots first");
 }
 
 // A light of infinite intensity, under which no side holds unshot power that a solve can compare.
@@ -1457,6 +1466,13 @@ template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solut
     }
   }
   return sum;
+}
+
+// The seconds a shot that the last shooting line gives, infinite without a line.
+gman::WideReal lastSecondsAShot(std::vector<std::string> const& shootingLines) {
+  constexpr auto mark = std::string_view(" shots at ");
+  return shootingLines.empty() ? std::numeric_limits<gman::WideReal>::infinity()
+                               : std::stod(shootingLines.back().substr(shootingLines.back().find(mark) + mark.size()));
 }
 
 // The shots left that the one line at shots gives, 0 without such a line.
@@ -1496,6 +1512,11 @@ void testRounds() {
   std::printf("rounds: at %zu shots %zu left, %zu came\n", kEstimateShots, left, came);
   check(left >= came / kEstimateFactor && left <= came * kEstimateFactor,
         "rounds: the shots left at 64 are between half and twice those that came");
+
+  const auto latestHalf = lastSecondsAShot(cube.shootingLines) * kLatestHalfShots;
+  std::printf("rounds: latest half %.3g s of %.3g s\n", latestHalf, cube.seconds);
+  check(latestHalf <= cube.seconds,
+        "rounds: the last line's seconds a shot, over its latest half, is within the solve's time");
 }
 
 // The mean H_ind inside a closed sphere lit from its centre, with a black card outside it or without.
