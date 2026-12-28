@@ -158,6 +158,16 @@ void testNormalOfSmallFacetFarFromTheOrigin() {
         "newell normal: the facet moved to the origin has the same normal");
 }
 
+// ---- check 9: the normal of a concave ring is twice its area long ----
+void testNormalIsTwiceTheAreaLong() {
+  auto const ring =
+      std::vector<GMANPoint>{GMANPoint(0.0f, 0.0f, 45.0f), GMANPoint(2.0f, 0.0f, 45.0f), GMANPoint(2.0f, 1.0f, 45.0f),
+                             GMANPoint(1.0f, 1.0f, 45.0f), GMANPoint(1.0f, 2.0f, 45.0f), GMANPoint(0.0f, 2.0f, 45.0f)};
+  auto const twiceTheArea = GMANVector(0.0f, 0.0f, 6.0f);
+  check(gman::magnitude(gman::newellNormal(ring) - twiceTheArea) == 0.0f,
+        "newell normal: an L of area 3 has a normal 6 long, toward +z");
+}
+
 } // namespace
 
 int main() {
@@ -169,6 +179,7 @@ int main() {
   testSAndTOverrideAfterSt();
   testSAloneLeavesTDefault();
   testNormalOfSmallFacetFarFromTheOrigin();
+  testNormalIsTwiceTheAreaLong();
 
   return checkSummary("the polygon helpers: boundingBoxExtent, floatArray, polygonTexCoords and newellNormal");
 }
