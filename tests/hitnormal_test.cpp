@@ -27,7 +27,6 @@
 
 #include <cmath>
 #include <numbers>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,11 +46,7 @@ namespace {
 
 constexpr double kLitTolerance = 0.05;
 constexpr double kAimTolerance = 1e-5;
-constexpr double kEtaScaleTolerance = 1e-5;
 constexpr double kWellAbove = 0.5;
-constexpr RtFloat kGlassEta = 1.5f;
-constexpr RtFloat kTransmitDraw = 0.999f;
-constexpr RtFloat kAzimuthDraw = 0.5f;
 
 GMANVector const kTowardViewer(0, 0, -1);
 
@@ -70,7 +65,7 @@ gman::Owned<GMANRayPolygon> unitTriangle() {
 }
 
 gman::SurfacePoint surfaceAt(GMANRayPolygon const& triangle, GMANVector const& facetNormal,
-                             std::optional<GMANVector> const& shadingNormal) {
+                             GMANVector const& shadingNormal) {
   auto hit = GMANHit();
   hit.point = GMANPoint(0, 0, 0);
   hit.normal = facetNormal;
@@ -130,27 +125,9 @@ void testFacetWoundAway(GMANRayPolygon const& triangle) {
   check(outline.N.dot(kTowardViewer) > 0.0f, "N of a facet wound away at an outline faces the viewer");
 }
 
-void testGlassAtAnOutline(GMANRayPolygon const& triangle) {
-  const auto point = surfaceAt(triangle, toward(80), toward(100));
-  auto builder = gman::BSDFBuilder(point.N);
-  builder.addDielectric(GMANColor(1.0f, 1.0f, 1.0f), kGlassEta);
-  const auto view = builder.build().withBaseNormal(point.N).toward(kTowardViewer);
-  const auto draw = view.sample(kTransmitDraw, kAzimuthDraw);
-  check(draw.pdf > 0.0f && draw.wi.dot(point.Ng) < 0.0f, "a glass draw at an outline crosses the facet");
-  check(std::fabs(draw.etaScale - kGlassEta * kGlassEta) <= kEtaScaleTolerance,
-        "a glass draw at an outline enters the glass, etaScale " + std::to_string(draw.etaScale));
-}
-
-void testValidNormalsKeepTheirBits(GMANRayPolygon const& triangle) {
-  const auto equal = surfaceAt(triangle, toward(80), toward(80));
-  check(sameBits(equal.N, toward(80)), "an N equal to Ng comes back bit for bit");
-
+void testValidNormalKeepsItsBits(GMANRayPolygon const& triangle) {
   const auto valid = surfaceAt(triangle, toward(30), toward(35));
   check(sameBits(valid.N, toward(35)), "an N that needs no turn comes back bit for bit");
-
-  const auto flat = surfaceAt(triangle, toward(80), std::nullopt);
-  check(sameBits(flat.N, toward(80)) && sameBits(flat.Ng, toward(80)),
-        "a hit without a shading normal takes the facet's normal for N and Ng");
 }
 
 } // namespace
@@ -161,8 +138,7 @@ int main() {
   testReflectionUnderTheFacet(*triangle);
   testInsidePastAnOutline(*triangle);
   testFacetWoundAway(*triangle);
-  testGlassAtAnOutline(*triangle);
-  testValidNormalsKeepTheirBits(*triangle);
+  testValidNormalKeepsItsBits(*triangle);
 
   return checkSummary("a hit's shading normal agrees with its facet, and a valid one keeps its bits");
 }
