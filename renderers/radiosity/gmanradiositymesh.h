@@ -25,7 +25,9 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <map>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -149,8 +151,8 @@ struct GMANRadiositySurfacePoint {
  * average of its corners' normals; its centre is the pair's
  * area-weighted centroid.
  *
- * locate() is const and touches no shared mutable state, so a solver and
- * the ray tracer's own shading can call it from concurrent
+ * locate() and visitNodes() are const and touch no shared mutable state, so
+ * a solver and the ray tracer's own shading can call them from concurrent
  * gman::parallelFor workers. For a quadric hit, the element comes from
  * (hit.u, hit.v) clamped into the grid; for a polygon or cut mesh-face hit,
  * from the hit point's own in-plane coordinates. A grouped face's hit
@@ -196,6 +198,14 @@ public:
   // A hit beyond a quadric's or cut polygon's own extent, at any finite
   // distance, resolves to the nearest cell along each axis.
   bool locate(GMANHit const& hit, GMANRadiosityLocation& location) const;
+
+  // Takes one node of a hit's light and its weight.
+  using TakeNode = std::function<void(std::size_t node, gman::Real weight)>;
+
+  // locate() without its location: calls take once for each node whose light
+  // the hit takes, with weights not yet scaled to sum to 1, and returns the
+  // hit's element. Nothing, with no call, where locate() returns false.
+  std::optional<std::size_t> visitNodes(GMANHit const& hit, TakeNode const& take) const;
 
   // The ray primitive element was diced from: for a GMANRayPolygonMesh,
   // the face, the pointer a GMANRayBVH hit reports, and for a group its
@@ -277,7 +287,7 @@ private:
   void dicePolygon(GMANRayPolygon const& polygon, gman::Real maxEdgeLength);
 
   // Groups mesh's small faces and dices each other one as its own
-  // GMANRayPolygon, each face keyed for locate() by its own address.
+  // GMANRayPolygon, each face keyed for visitNodes() by its own address.
   void diceMesh(GMANRayPolygonMesh const& mesh, gman::Real maxEdgeLength);
 
   // Adds face, of the mesh whose cells are meshCells[mesh], to a group.
@@ -292,8 +302,8 @@ private:
   // The group branch of surfacePoint.
   GMANRadiositySurfacePoint groupSurfacePoint(Group const& group, gman::WideReal s, gman::WideReal t) const;
 
-  // locate()'s answer for a hit on a face of own.
-  void blendGroups(Group const& own, GMANHit const& hit, GMANRadiosityLocation& location) const;
+  // visitNodes() for a hit on a face of own.
+  void blendGroups(Group const& own, GMANHit const& hit, TakeNode const& take) const;
 
   // The polygon branch of surfacePoint: the in-plane point and plane
   // normal, false when the point falls outside the outer loop or inside a
@@ -309,15 +319,18 @@ private:
   std::vector<GMANRadiosityNode> nodes;
   std::vector<GMANRadiosityElement> elements;
   std::vector<PrimitiveMesh> primitiveMeshes;
-  // Each diced primitive's primitiveMeshes index. Looked up and never iterated, so no address reaches
-  // an answer.
-  std::unordered_map<GMANPrimitive const*, std::size_t> primitiveMeshOf;
+  // What a hit primitive leads to: a primitiveMeshes index, or a groups index.
+  struct Owner {
+    std::size_t index = 0;
+    bool isGroup = false;
+  };
+  // Each diced primitive's and grouped face's Owner. Looked up and never iterated, so no address
+  // reaches an answer.
+  std::unordered_map<GMANPrimitive const*, Owner> ownerOf{};
   std::vector<ElementCell> elementCells;
 
   std::vector<Group> groups;
-  // Each grouped face's groups index, and per mesh the groups of each cell.
-  // Both are looked up and never iterated.
-  std::unordered_map<GMANPrimitive const*, std::size_t> groupOf{};
+  // Per mesh, the groups of each cell, looked up and never iterated.
   std::vector<std::map<Cell, std::vector<std::size_t>>> meshCells{};
   GMANMatrix4 toWorld{};
   gman::Real cellSize = 0;

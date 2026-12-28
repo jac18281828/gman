@@ -25,6 +25,7 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -296,21 +297,18 @@ GMANColor GMANRadiosityPass::irradiance(GMANHit const& hit, GMANVector const& I)
     return gman::kBlack;
   }
 
-  auto location = GMANRadiosityLocation();
-  if (!mesh.locate(hit, location)) {
-    return gman::kBlack;
-  }
-
   // The side is judged against the surface's normal at the hit: a diced
   // facet's chord normal can fall on the other side of I at a silhouette.
   const auto facing = hit.normal.dot(I);
   const auto side = facing <= (gman::Real)0 ? GMANRadiositySide::front : GMANRadiositySide::back;
 
   auto sum = GMANColor();
-  for (auto corner = std::size_t{0}; corner < location.corners.size(); ++corner) {
-    auto term = solution.getNodeIndirect(location.corners[corner], side);
-    term = term * location.weights[corner];
-    sum = sum + term;
-  }
-  return sum;
+  auto total = gman::Real{0};
+  const auto add = [&](std::size_t node, gman::Real weight) {
+    sum = sum + weight * solution.getNodeIndirect(node, side);
+    total += weight;
+  };
+  // A std::function holds this reference to add without allocating.
+  mesh.visitNodes(hit, std::cref(add));
+  return total > 0 ? (gman::Real{1} / total) * sum : gman::kBlack;
 }

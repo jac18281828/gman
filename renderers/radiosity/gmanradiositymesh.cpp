@@ -101,10 +101,6 @@ constexpr gman::Real kGroupAgreement{0.75};
 // group, and above a perpendicular group's, whose dot product rounds to about 1e-8 in place of 0.
 constexpr gman::Real kOwnGroupWeight{1e-3};
 
-// Room for the own group and one group in each of the eight cells, so that a hit's blend usually
-// allocates each of its vectors once. A blend may hold more.
-constexpr std::size_t kUsualBlendNodes = 9;
-
 // The places of a group's 4 x 4 subgrid, each a sixteenth of the group's area.
 constexpr gman::WideReal kGroupPlaces{16};
 
@@ -937,7 +933,7 @@ void GMANRadiosityMesh::joinGroup(std::size_t mesh, GMANRayPolygon const& face) 
   auto& faces = groups[group].faces;
   const auto before = faces.empty() ? gman::WideReal{0} : faces.back().areaThrough;
   faces.push_back({&face, before + faceArea(loop)});
-  groupOf.emplace(&face, group);
+  ownerOf.try_emplace(&face, Owner{group, true});
 }
 
 void GMANRadiosityMesh::finishGroup(std::size_t group) {
@@ -1025,11 +1021,10 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength, 
   nodes.clear();
   elements.clear();
   primitiveMeshes.clear();
-  primitiveMeshOf.clear();
+  ownerOf.clear();
   elementCells.clear();
   nodeGroups.clear();
   groups.clear();
-  groupOf.clear();
   meshCells.clear();
   elementSize = maxEdgeLength;
   toWorld = cameraToWorld;
@@ -1048,17 +1043,13 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength, 
   }
 }
 
-void GMANRadiosityMesh::blendGroups(Group const& own, GMANHit const& hit, GMANRadiosityLocation& location) const {
+void GMANRadiosityMesh::blendGroups(Group const& own, GMANHit const& hit, TakeNode const& take) const {
   auto normal = gman::normalized(hit.shadingNormal.value_or(hit.normal)).value_or(hit.normal);
   if (normal.dot(hit.normal) < 0) {
     normal = -normal;
   }
 
-  location.element = own.element;
-  location.corners.reserve(kUsualBlendNodes);
-  location.weights.reserve(kUsualBlendNodes);
-  location.corners.assign(1, elements[own.element].corners[0]);
-  location.weights.assign(1, kOwnGroupWeight);
+  auto ownWeight = kOwnGroupWeight;
 
   // The cells whose centres surround the point are the corners of a cube of cells that starts half a
   // cell before it.
@@ -1084,30 +1075,45 @@ void GMANRadiosityMesh::blendGroups(Group const& own, GMANHit const& hit, GMANRa
       const auto square = agreement * agreement;
       const auto weight = trilinear * square * square;
       if (groups[group].element == own.element) {
-        location.weights.front() += weight;
+        ownWeight += weight;
       } else if (weight > 0) {
-        location.corners.push_back(element.corners[0]);
-        location.weights.push_back(weight);
+        take(element.corners[0], weight);
       }
     }
   }
+  take(elements[own.element].corners[0], ownWeight);
+}
 
+bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& location) const {
+  location.corners.clear();
+  location.weights.clear();
+  const auto element = visitNodes(hit, [&](std::size_t node, gman::Real weight) {
+    location.corners.push_back(node);
+    location.weights.push_back(weight);
+  });
+  if (!element) {
+    return false;
+  }
+
+  location.element = *element;
   const auto total = std::accumulate(location.weights.begin(), location.weights.end(), gman::Real{0});
   for (auto& weight : location.weights) {
     weight /= total;
   }
+  return true;
 }
 
-bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& location) const {
-  if (const auto grouped = groupOf.find(hit.primitive); grouped != groupOf.end()) {
-    blendGroups(groups[grouped->second], hit, location);
-    return true;
+std::optional<std::size_t> GMANRadiosityMesh::visitNodes(GMANHit const& hit, TakeNode const& take) const {
+  const auto found = ownerOf.find(hit.primitive);
+  if (found == ownerOf.end()) {
+    return std::nullopt;
   }
-  const auto found = primitiveMeshOf.find(hit.primitive);
-  if (found == primitiveMeshOf.end()) {
-    return false;
+  const auto index = found->second.index;
+  if (found->second.isGroup) {
+    blendGroups(groups[index], hit, take);
+    return groups[index].element;
   }
-  auto const& mesh = primitiveMeshes[found->second];
+  auto const& mesh = primitiveMeshes[index];
 
   double s, t;
   double originU, originV, stepU, stepV;
@@ -1136,17 +1142,18 @@ bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& locati
 
   const auto elementIndex = mesh.cellToElement[j * mesh.nu + i];
   if (elementIndex == kNoElement) {
-    return false;
+    return std::nullopt;
   }
 
   const auto localU = std::clamp((gman::Real)(fu - (double)i), (gman::Real)0, (gman::Real)1);
   const auto localV = std::clamp((gman::Real)(fv - (double)j), (gman::Real)0, (gman::Real)1);
 
-  auto const& element = elements[elementIndex];
-  location.element = elementIndex;
-  location.corners.assign(element.corners.begin(), element.corners.end());
-  location.weights = {(1 - localU) * (1 - localV), localU * (1 - localV), localU * localV, (1 - localU) * localV};
-  return true;
+  auto const& corners = elements[elementIndex].corners;
+  take(corners[0], (1 - localU) * (1 - localV));
+  take(corners[1], localU * (1 - localV));
+  take(corners[2], localU * localV);
+  take(corners[3], (1 - localU) * localV);
+  return elementIndex;
 }
 
 GMANRayPrimitive const* GMANRadiosityMesh::getElementPrimitive(std::size_t element) const {
@@ -1258,7 +1265,7 @@ bool GMANRadiosityMesh::sameNode(std::size_t a, std::size_t b) const { return no
 
 // Common tail of diceParametric and dicePolygon.
 void GMANRadiosityMesh::finishPrimitiveMesh() {
-  primitiveMeshOf.try_emplace(primitiveMeshes.back().primitive, primitiveMeshes.size() - 1);
+  ownerOf.try_emplace(primitiveMeshes.back().primitive, Owner{primitiveMeshes.size() - 1, false});
   recordElementCells();
   groupCoincidentNodes();
 }
