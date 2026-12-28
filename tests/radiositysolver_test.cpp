@@ -24,8 +24,8 @@
  * translucent square, diffuse transmission through a panel, two-sided
  * squares, a sphere lit from outside beside a floor, a thin tube, direct light
  * over an element's area, a faint bounce beside strong direct light, the stop
- * with and without absorption, the time left and the shot cap, and bitwise
- * identity across worker counts. Area lamps: a
+ * with and without absorption, the time left, the shot cap and a progress that
+ * rises, an element without area, and bitwise identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -212,6 +212,12 @@ constexpr RtFloat kNoDirectPowerMaxEdge = 0.5f;
 // the power it takes, so the solve cannot converge within kMaxShotsPerSide shots per side.
 constexpr double kShotCapReflectance = 0.999;
 constexpr std::size_t kShotCapShots = 768;
+
+// ---- A progress that rises ----
+
+// The reflectance and the transmittance of every face of that cube. A face then sends on more than
+// arrives, so the unshot power rises before it falls.
+constexpr double kRisingShare = 0.6;
 
 // ---- Worker-count identity ----
 
@@ -1183,6 +1189,10 @@ private:
   std::vector<GMANColor> reflectance;
 };
 
+bool isFiniteColor(GMANColor const& c) {
+  return std::isfinite(c.getRed()) && std::isfinite(c.getGreen()) && std::isfinite(c.getBlue());
+}
+
 std::vector<std::string> linesContaining(std::vector<std::string> const& lines, std::string_view part) {
   auto found = std::vector<std::string>();
   for (auto const& line : lines) {
@@ -1933,7 +1943,15 @@ void testLampProgressLines() {
         "lamp progress: the line that has every element follows the heartbeats");
 }
 
-void testShotCap() {
+// A solve with a progress line at every shot, of a closed cube of one element a face lit from its
+// centre.
+struct CubeSolve {
+  std::size_t shots = 0;
+  bool capped = false;
+  std::vector<std::string> shootingLines;
+};
+
+CubeSolve solveLitCube(double rho, double tau) {
   const auto centre = GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ);
   const auto light = pointLight(centre, 1.0);
   auto builder = gman::WorldBuilder();
@@ -1946,21 +1964,65 @@ void testShotCap() {
   mesh.build(world, kOneElementEdge);
 
   const auto count = mesh.getElementCount();
-  auto shots = std::size_t{0};
-  auto capped = false;
+  auto cube = CubeSolve();
   const auto lines = radiosityLinesDuring([&] {
-    const auto solution = GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, kShotCapReflectance),
-                                                      GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime);
-    shots = solution.getShotCount();
-    capped = solution.reachedShotCap();
+    const auto solution =
+        GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, rho), uniformReflectance(count, tau),
+                                    GMANRadiositySolver::kDefaultSamples, 1, true, kEveryTime);
+    cube.shots = solution.getShotCount();
+    cube.capped = solution.reachedShotCap();
   });
-  std::printf("shot cap: elements=%zu shots=%zu\n", count, shots);
-  check(capped && shots == kShotCapShots, "shot cap: a closed cube at rho 0.999 stops at the shot cap");
+  cube.shootingLines = linesContaining(lines, " shots at ");
+  return cube;
+}
 
-  const auto shootingLines = linesContaining(lines, " shots at ");
-  const auto endingAtCap = linesContaining(shootingLines, "left until the shot cap ends the solve at this rate");
-  check(shootingLines.size() == shots && endingAtCap.size() == shots,
+void testShotCap() {
+  const auto cube = solveLitCube(kShotCapReflectance, 0.0);
+  std::printf("shot cap: shots=%zu\n", cube.shots);
+  check(cube.capped && cube.shots == kShotCapShots, "shot cap: a closed cube at rho 0.999 stops at the shot cap");
+
+  const auto endingAtCap = linesContaining(cube.shootingLines, "left until the shot cap ends the solve at this rate");
+  check(cube.shootingLines.size() == cube.shots && endingAtCap.size() == cube.shots,
         "shot cap: every shooting line gives the time left until the cap");
+}
+
+void testRisingProgress() {
+  const auto cube = solveLitCube(kRisingShare, kRisingShare);
+  std::printf("rising progress: shots=%zu\n", cube.shots);
+  auto const& lines = cube.shootingLines;
+  check(!lines.empty() && lines.front().ends_with("estimating time left"),
+        "rising progress: a line before the progress has fallen says it is estimating");
+  check(!cube.capped && !lines.empty() && lines.back().ends_with(" more shots"),
+        "rising progress: the solve converges, and its last line gives the shots left");
+  check(percentsNeverFall(lines), "rising progress: the percent never falls between lines");
+}
+
+// A lit square beside a disk of radius 0, whose one element has no area.
+void testElementWithoutArea() {
+  const auto light = pointLight(GMANPoint(0.5f, 0.5f, 4.0f), 1.0);
+  auto builder = gman::WorldBuilder();
+  builder.add(polygon(squareXY(0, 1, 0, 1, 5), opaqueAppearance({&light})));
+  auto disk = gman::make<GMANRayDisk>(0.0f, 0.0f, 360.0f, GMANParameterList(), translation(2, 0.5, 4.5));
+  disk->setAppearance(opaqueAppearance({&light}));
+  builder.add(std::move(disk));
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kOneElementEdge);
+
+  const auto count = mesh.getElementCount();
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.5));
+  auto finite = true;
+  for (auto e = std::size_t{0}; e < count; ++e) {
+    for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
+      finite = finite && isFiniteColor(solution.getDirect(e, side)) && isFiniteColor(solution.getIndirect(e, side));
+    }
+  }
+  report("element without area", solution);
+  check(count == 2 && solution.getArea(1) == 0, "element without area: the disk meshes to one element of area 0");
+  check(!solution.reachedShotCap() && finite, "element without area: the solve converges, every side finite");
 }
 
 void testWorkerCountIdentity() {
@@ -2099,6 +2161,8 @@ int main() {
   testCardOutsideSphere();
   testRejectsBadInput();
   testShotCap();
+  testRisingProgress();
+  testElementWithoutArea();
   testWorkerCountIdentity();
   testLampInClosedSphere();
   testLampNearFloor();
