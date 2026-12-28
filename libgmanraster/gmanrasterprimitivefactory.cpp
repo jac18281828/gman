@@ -1324,9 +1324,10 @@ void appendFace(GMANObject& object, FaceNodes face) {
   adoptVertices(object, face.vertices);
 }
 
-// A patch or quadric as the camera sees it. A closed seam and a collapsed edge
-// have one position, whichever parameters name it; a point keeps the normal and
-// texture coordinates of its own u and v. vertices owns each vertex made.
+// The points of a patch or quadric in camera space. A closed seam and a
+// collapsed edge have one position, whichever parameters name it; a point keeps
+// the normal and texture coordinates of its own u and v. vertices owns each
+// vertex made.
 struct ParametricShading {
   GMANParametric const& shape;
   GMANTransform const& objectToCamera;
@@ -1434,17 +1435,13 @@ std::size_t pointsToFill(DiceTriangle const& triangle, RasterProjection const& d
   return fewest * most;
 }
 
-// The surface halfway in u and v between a and b, the same from either end.
-DicePoint halfwayPoint(DicePoint const& a, DicePoint const& b, ParametricShading const& shading) {
-  const auto reversed = locationPrecedes(b.P, a.P);
-  return shading.between(reversed ? b : a, reversed ? a : b, kHalfway);
-}
-
 // The point that holds the bend of the surface from a to b, as the control point
 // of a parabola does.
 GMANPoint bendPoint(DicePoint const& a, DicePoint const& b, ParametricShading const& shading) {
+  const auto u = valueBetween(a.tc.u, b.tc.u, kHalfway);
+  const auto v = valueBetween(a.tc.v, b.tc.v, kHalfway);
   const auto chordMiddle = (a.P + b.P) * kHalfway;
-  return positionBetween(chordMiddle, halfwayPoint(a, b, shading).P, kBendFactor);
+  return positionBetween(chordMiddle, shading.position(u, v), kBendFactor);
 }
 
 bool isShown(GMANPoint const& p, RasterProjection const& dicing) {
@@ -1555,7 +1552,7 @@ bool diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing,
     auto const& a = part[*side];
     auto const& b = part[(*side + 1) % part.size()];
     auto const& c = part[(*side + 2) % part.size()];
-    auto middle = halfwayPoint(a, b, shading);
+    auto middle = shading.between(a, b, kHalfway);
     shading.shade(middle);
     pending.push_back({{a, middle, c}, halvings + 1});
     pending.push_back({{middle, b, c}, halvings + 1});
