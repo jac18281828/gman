@@ -23,7 +23,8 @@
  * looks in the z-buffer as it does in the ray tracer. Each scene carries
  * samples/floor16.tif once across each polygon under one ambient light, so the
  * ray tracer adds no shadow and the two renderers differ only where the
- * z-buffer shades too few points.
+ * z-buffer shades too few points. Floors far larger than the picture cover the
+ * pixels the ray tracer covers.
  *
  * usage: zbufferdetail <gman-binary> <samples-dir>
  */
@@ -33,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <numbers>
@@ -55,6 +57,18 @@ constexpr uint32_t kWidth = 160;
 constexpr uint32_t kHeight = 100;
 constexpr uint32_t kStrandTexels = 512;
 constexpr int kStrandCount = 46;
+
+// One view of a floor far larger than the picture, 1.6 below the eye, turned
+// by a tilt about x and a yaw about y, whose corners' cuts to the picture are
+// sensitive to rounding.
+struct HugeFloor {
+  std::string name;
+  uint32_t width;
+  uint32_t height;
+  double tilt;
+  double yaw;
+  std::string points;
+};
 
 struct Scene {
   std::string name;
@@ -193,6 +207,58 @@ void checkRedeclaredFov(std::string const& gman, std::string const& samples) {
     const auto covered = pixelsWithAlpha(render(gman, kZBuffer, scene.name, sceneRib(scene, samples)), 255);
     check(covered == std::size_t{kWidth} * kHeight,
           std::format("redeclared fov {}: the wall fills the picture (covered {})", fov, covered));
+  }
+}
+
+std::vector<HugeFloor> hugeFloors() {
+  return {{"floor200000", 1280, 800, 3.173, 72.868,
+           "-69049.84 -1.6 -173299.15  130950.16 -1.6 -173299.15  130950.16 -1.6 26700.85  -69049.84 -1.6 26700.85"},
+          {"floor200000b", 640, 400, -6.303, 265.340,
+           "-118257 -1.6 -62692.01  81743 -1.6 -62692.01  81743 -1.6 137307.99  -118257 -1.6 137307.99"},
+          {"floor600000", 640, 400, 5.794, 96.675,
+           "-532680.16 -1.6 -565031.99  67319.84 -1.6 -565031.99  67319.84 -1.6 34968.01  -532680.16 -1.6 34968.01"},
+          {"floor2000000", 640, 400, -6.201, 101.422,
+           "-934987.59 -1.6 -848311.02  1065012.41 -1.6 -848311.02  1065012.41 -1.6 1151688.98  "
+           "-934987.59 -1.6 1151688.98"},
+          {"floor2000000b", 640, 400, -0.762, 201.518,
+           "-236420.95 -1.6 -1061829.87  1763579.05 -1.6 -1061829.87  1763579.05 -1.6 938170.13  "
+           "-236420.95 -1.6 938170.13"}};
+}
+
+std::string hugeFloorRib(HugeFloor const& floor) {
+  return std::format("Display \"{}.tif\" \"file\" \"rgba\"\n"
+                     "Format {} {} 1\n"
+                     "Projection \"perspective\" \"fov\" [60]\n"
+                     "Rotate {} 1 0 0\n"
+                     "Rotate {} 0 1 0\n"
+                     "WorldBegin\n"
+                     "LightSource \"ambientlight\" 1 \"intensity\" [1]\n"
+                     "Polygon \"P\" [{}]\n"
+                     "WorldEnd\n",
+                     floor.name, floor.width, floor.height, floor.tilt, floor.yaw, floor.points);
+}
+
+// The pixels whose alpha differs by more than 32 of 255.
+std::size_t pixelsOffInAlpha(GmanImage const& a, GmanImage const& b) {
+  if (!a.ok || !b.ok || a.raster.size() != b.raster.size()) {
+    return a.raster.size() + 1;
+  }
+  auto off = std::size_t{0};
+  for (auto i = std::size_t{0}; i < a.raster.size(); ++i) {
+    off += std::abs(static_cast<int>(TIFFGetA(a.raster[i])) - static_cast<int>(TIFFGetA(b.raster[i]))) > 32 ? 1 : 0;
+  }
+  return off;
+}
+
+// A very large floor cut to the picture covers it to the edge, as the ray tracer
+// does.
+void checkHugeFloors(std::string const& gman) {
+  for (auto const& floor : hugeFloors()) {
+    const auto rib = hugeFloorRib(floor);
+    const auto traced = render(gman, kRayTracer, floor.name, rib);
+    const auto off = pixelsOffInAlpha(render(gman, kZBuffer, floor.name, rib), traced);
+    check(off <= 8,
+          std::format("{}: all but 8 pixels are covered as the ray tracer covers them ({} off)", floor.name, off));
   }
 }
 
@@ -335,6 +401,7 @@ int main(int argc, char* argv[]) {
   const auto samples = std::string(argv[2]);
 
   checkAgainstRayTracer(gman, samples);
+  checkHugeFloors(gman);
   checkCrop(gman, samples);
   checkEyeAtFloor(gman, samples);
   checkRedeclaredFov(gman, samples);

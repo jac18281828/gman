@@ -151,14 +151,16 @@ bool sameLocation(GMANPoint const& a, GMANPoint const& b) {
   return a.getX() == b.getX() && a.getY() == b.getY() && a.getZ() == b.getZ();
 }
 
-bool locationPrecedes(GMANPoint const& a, GMANPoint const& b) {
+// Depth orders two positions first, so a blend from the earlier of the two
+// starts at the nearer, where its rounding shows most.
+template <typename T> bool locationPrecedes(gman::Point<T> const& a, gman::Point<T> const& b) {
+  if (a.getZ() != b.getZ()) {
+    return a.getZ() < b.getZ();
+  }
   if (a.getX() != b.getX()) {
     return a.getX() < b.getX();
   }
-  if (a.getY() != b.getY()) {
-    return a.getY() < b.getY();
-  }
-  return a.getZ() < b.getZ();
+  return a.getY() < b.getY();
 }
 
 // The pieces of the edge a-b: one for each pieceLength of its length on screen,
@@ -476,7 +478,12 @@ using DiceRow = std::vector<DicePoint>;
 
 // lo + (hi - lo) * along, so a value equal at both ends stays exact. std::fma
 // fixes the rounding whatever the compiler contracts.
-gman::Real valueBetween(gman::Real lo, gman::Real hi, gman::Real along) { return std::fma(hi - lo, along, lo); }
+template <typename T> T valueBetween(T lo, T hi, T along) { return std::fma(hi - lo, along, lo); }
+
+template <typename T> gman::Point<T> positionBetween(gman::Point<T> const& lo, gman::Point<T> const& hi, T along) {
+  return gman::Point<T>(valueBetween(lo.getX(), hi.getX(), along), valueBetween(lo.getY(), hi.getY(), along),
+                        valueBetween(lo.getZ(), hi.getZ(), along));
+}
 
 std::optional<GMANColor> colorBetween(std::optional<GMANColor> const& lo, std::optional<GMANColor> const& hi,
                                       gman::Real along) {
@@ -491,24 +498,12 @@ std::optional<GMANColor> colorBetween(std::optional<GMANColor> const& lo, std::o
 DicePoint blendedPoint(DicePoint const& lo, DicePoint const& hi, gman::Real along) {
   const auto blend = [along](gman::Real a, gman::Real b) { return valueBetween(a, b, along); };
   auto point = DicePoint();
-  point.P =
-      GMANPoint(blend(lo.P.getX(), hi.P.getX()), blend(lo.P.getY(), hi.P.getY()), blend(lo.P.getZ(), hi.P.getZ()));
+  point.P = positionBetween(lo.P, hi.P, along);
   point.tc = {blend(lo.tc.u, hi.tc.u), blend(lo.tc.v, hi.tc.v), blend(lo.tc.s, hi.tc.s), blend(lo.tc.t, hi.tc.t)};
   point.own = {colorBetween(lo.own.Cs, hi.own.Cs, along), colorBetween(lo.own.Os, hi.own.Os, along)};
   point.normal = GMANVector(blend(lo.normal.getX(), hi.normal.getX()), blend(lo.normal.getY(), hi.normal.getY()),
                             blend(lo.normal.getZ(), hi.normal.getZ()));
   return point;
-}
-
-// Makes every point between two others, with the ends ordered by position, so
-// two triangles that walk an edge in opposite directions get the same bits.
-// alongFrom takes the ordered ends, and whether b comes first, and gives the
-// fraction of the way from the first.
-template <typename Along> DicePoint pointBetween(DicePoint const& a, DicePoint const& b, Along const& alongFrom) {
-  const auto reversed = locationPrecedes(b.P, a.P);
-  auto const& lo = reversed ? b : a;
-  auto const& hi = reversed ? a : b;
-  return blendedPoint(lo, hi, alongFrom(lo.P, hi.P, reversed));
 }
 
 // The fraction of the way in space from a to b that shows at the fraction shown
@@ -524,36 +519,62 @@ gman::Real fractionInSpace(GMANPoint const& a, GMANPoint const& b, gman::Real sh
 }
 
 // The k-th of count points that divide the way from a to b evenly on screen.
+// The ends are taken in the order of their positions, so two triangles that walk
+// an edge in opposite directions get the same bits.
 DicePoint dividingPoint(DicePoint const& a, DicePoint const& b, int k, int count, RasterProjection const& dicing) {
-  return pointBetween(a, b, [&](GMANPoint const& lo, GMANPoint const& hi, bool reversed) {
-    const auto shown = static_cast<gman::Real>(reversed ? count - k : k) / static_cast<gman::Real>(count);
-    return fractionInSpace(lo, hi, shown, dicing);
-  });
+  const auto reversed = locationPrecedes(b.P, a.P);
+  auto const& lo = reversed ? b : a;
+  auto const& hi = reversed ? a : b;
+  const auto shown = static_cast<gman::Real>(reversed ? count - k : k) / static_cast<gman::Real>(count);
+  return blendedPoint(lo, hi, fractionInSpace(lo.P, hi.P, shown, dicing));
 }
 
-// How far inside plane p lies, negative outside: the value
-// GMANClipEdge::isInside tests.
-gman::Real planeDistance(GMANVector4 const& plane, GMANPoint const& p, RasterProjection const& dicing) {
-  return plane.dot(GMANVector4::projTransform(p, dicing.camera->getProjMatrix()));
+using WidePoint = gman::Point<gman::WideReal>;
+
+// A corner of the outline a triangle is cut to. position stays wide through all
+// the cuts and point.P holds it rounded: a position rounded between cuts passes
+// the rounding of a far point on to a near one.
+struct OutlinePoint {
+  WidePoint position;
+  DicePoint point;
+};
+
+using Outline = std::vector<OutlinePoint>;
+
+// How far inside plane p lies, negative outside, in the precision of p. In
+// gman::Real it is the value GMANClipEdge::isInside tests.
+template <typename T>
+T planeDistance(GMANVector4 const& plane, gman::Point<T> const& p, RasterProjection const& dicing) {
+  const auto normal = gman::Vector4<T>(plane.getX(), plane.getY(), plane.getZ(), plane.getW());
+  return normal.dot(gman::Vector4<T>::projTransform(p, dicing.camera->getProjMatrix()));
 }
 
 // Where the way from a to b, whose ends lie on opposite sides, crosses plane.
-DicePoint crossingPoint(DicePoint const& a, DicePoint const& b, GMANVector4 const& plane,
-                        RasterProjection const& dicing) {
-  return pointBetween(a, b, [&](GMANPoint const& lo, GMANPoint const& hi, bool) {
-    const auto atLo = planeDistance(plane, lo, dicing);
-    const auto atHi = planeDistance(plane, hi, dicing);
-    return atLo / (atLo - atHi);
-  });
+OutlinePoint crossingPoint(OutlinePoint const& a, OutlinePoint const& b, GMANVector4 const& plane,
+                           RasterProjection const& dicing) {
+  const auto reversed = locationPrecedes(b.position, a.position);
+  auto const& lo = reversed ? b : a;
+  auto const& hi = reversed ? a : b;
+  const auto atLo = planeDistance(plane, lo.position, dicing);
+  const auto atHi = planeDistance(plane, hi.position, dicing);
+  // The sides are read in gman::Real. Where gman::WideReal finds the two ends
+  // level, the crossing is lo.
+  const auto gap = atLo - atHi;
+  const auto along = gap != 0 ? std::clamp(atLo / gap, gman::WideReal{0}, gman::WideReal{1}) : gman::WideReal{0};
+  const auto position = positionBetween(lo.position, hi.position, along);
+  auto point = blendedPoint(lo.point, hi.point, static_cast<gman::Real>(along));
+  point.P = GMANPoint(static_cast<gman::Real>(position.getX()), static_cast<gman::Real>(position.getY()),
+                      static_cast<gman::Real>(position.getZ()));
+  return {position, std::move(point)};
 }
 
 // The part of a convex outline inside plane, by Sutherland-Hodgman.
-DiceRow cutBy(GMANVector4 const& plane, DiceRow outline, RasterProjection const& dicing) {
-  const auto inside = [&](DicePoint const& point) { return planeDistance(plane, point.P, dicing) >= 0; };
+Outline cutBy(GMANVector4 const& plane, Outline outline, RasterProjection const& dicing) {
+  const auto inside = [&](OutlinePoint const& corner) { return planeDistance(plane, corner.point.P, dicing) >= 0; };
   if (std::ranges::all_of(outline, inside)) {
     return outline;
   }
-  auto kept = DiceRow();
+  auto kept = Outline();
   for (auto i = std::size_t{0}; i < outline.size(); i++) {
     auto const& a = outline[i];
     auto const& b = outline[(i + 1) % outline.size()];
@@ -569,11 +590,19 @@ DiceRow cutBy(GMANVector4 const& plane, DiceRow outline, RasterProjection const&
 
 // The outline of what the picture shows of a triangle, wound as the triangle is.
 DiceRow shownPart(std::array<DicePoint, 3> const& triangle, RasterProjection const& dicing) {
-  auto outline = DiceRow(triangle.begin(), triangle.end());
+  auto outline = Outline();
+  for (auto const& point : triangle) {
+    outline.push_back({WidePoint(point.P.getX(), point.P.getY(), point.P.getZ()), point});
+  }
   for (auto const& plane : dicing.planes) {
     outline = cutBy(plane, std::move(outline), dicing);
   }
-  return outline;
+  auto shown = DiceRow();
+  shown.reserve(outline.size());
+  for (auto& corner : outline) {
+    shown.push_back(std::move(corner.point));
+  }
+  return shown;
 }
 
 // What shades the points of one face. vertices owns each vertex made.
