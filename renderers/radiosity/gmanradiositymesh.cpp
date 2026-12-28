@@ -849,6 +849,7 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength) 
   nodes.clear();
   elements.clear();
   primitiveMeshes.clear();
+  primitiveMeshOf.clear();
   elementCells.clear();
   nodeGroups.clear();
   elementSize = maxEdgeLength;
@@ -867,12 +868,11 @@ void GMANRadiosityMesh::build(GMANWorld const& world, gman::Real maxEdgeLength) 
 }
 
 bool GMANRadiosityMesh::locate(GMANHit const& hit, GMANRadiosityLocation& location) const {
-  auto const it = std::find_if(primitiveMeshes.begin(), primitiveMeshes.end(),
-                               [&](PrimitiveMesh const& mesh) { return mesh.primitive == hit.primitive; });
-  if (it == primitiveMeshes.end()) {
+  const auto found = primitiveMeshOf.find(hit.primitive);
+  if (found == primitiveMeshOf.end()) {
     return false;
   }
-  auto const& mesh = *it;
+  auto const& mesh = primitiveMeshes[found->second];
 
   double s, t;
   double originU, originV, stepU, stepV;
@@ -990,6 +990,7 @@ bool GMANRadiosityMesh::sameNode(std::size_t a, std::size_t b) const { return no
 
 // Common tail of diceParametric and dicePolygon.
 void GMANRadiosityMesh::finishPrimitiveMesh() {
+  primitiveMeshOf.try_emplace(primitiveMeshes.back().primitive, primitiveMeshes.size() - 1);
   recordElementCells();
   groupCoincidentNodes();
 }

@@ -25,6 +25,7 @@
 
 #include <array>
 #include <cstddef>
+#include <unordered_map>
 #include <vector>
 
 #include "gmaninvertiblematrix.h"
@@ -255,6 +256,9 @@ private:
   std::vector<GMANRadiosityNode> nodes;
   std::vector<GMANRadiosityElement> elements;
   std::vector<PrimitiveMesh> primitiveMeshes;
+  // Each diced primitive's primitiveMeshes index. Looked up and never iterated, so no address reaches
+  // an answer.
+  std::unordered_map<GMANPrimitive const*, std::size_t> primitiveMeshOf;
   std::vector<ElementCell> elementCells;
 
   // Per node, the lowest node index of its sameNode group.
