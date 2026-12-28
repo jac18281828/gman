@@ -38,8 +38,8 @@ struct GMAN_EXPORT TextureStep {
   Real t = 0;
 };
 
-// What one sample covers of a surface: a width across the direction ray that the point is seen from, ray of any length,
-// and two steps u and v along the surface there.
+// What one sample covers of a surface: two steps u and v along the surface, the direction ray from which the point is
+// seen, of any length, and the width across it.
 struct GMAN_EXPORT TextureArea {
   TextureStep u;
   TextureStep v;

@@ -137,8 +137,8 @@ Level halved(Level const& level) {
           std::max(1, level.height / 2)};
 }
 
-// What texel i of a side of from texels shares with texel k of the same side cut into to, exactly, in to-ths of the
-// texel i.
+// A side is cut into from texels and again into to. The length that texel i of the first shares with texel k of the
+// second, where a texel of the first is to long: exact in integers.
 std::int64_t sharedLength(std::int64_t i, std::int64_t k, std::int64_t from, std::int64_t to) {
   return std::min((i + 1) * to, (k + 1) * from) - std::max(i * to, k * from);
 }
@@ -155,6 +155,18 @@ GMANColor meanOver(std::vector<GMANColor> const& texels, Level const& from, Leve
     }
   }
   return sum / (static_cast<Real>(from.width) * static_cast<Real>(from.height));
+}
+
+// Appends to texels, which end with those of level, each copy that follows it.
+void appendCopies(std::vector<GMANColor>& texels, Level level) {
+  for (; !isOneTexel(level); level = halved(level)) {
+    const auto next = halved(level);
+    for (auto y = 0; y < next.height; ++y) {
+      for (auto x = 0; x < next.width; ++x) {
+        texels.push_back(meanOver(texels, level, next, x, y));
+      }
+    }
+  }
 }
 
 // A texture's texels, the copies after the full-size ones, and how a coordinate outside [0, 1] resolves in each.
@@ -447,14 +459,7 @@ Texture::Texture(std::string const& name) : width(1), height(1) {
     texels.push_back(GMANColor(static_cast<Real>(rgb[i + 0]) / maxSample, static_cast<Real>(rgb[i + 1]) / maxSample,
                                static_cast<Real>(rgb[i + 2]) / maxSample));
   }
-  for (auto level = whole; !isOneTexel(level); level = halved(level)) {
-    const auto next = halved(level);
-    for (auto y = 0; y < next.height; ++y) {
-      for (auto x = 0; x < next.width; ++x) {
-        texels.push_back(meanOver(texels, level, next, x, y));
-      }
-    }
-  }
+  appendCopies(texels, whole);
 }
 
 GMANColor Texture::sample(Real s, Real t, TextureWrap wrap) const { return sample(s, t, wrap, wrap); }

@@ -109,10 +109,10 @@ struct GMAN_EXPORT GMANShaderEnv {
   // ---- texture() (gmantexture.cpp), defined in
   // gmanshaderenvironment.cpp ----
   // Samples map at (s, t) with the wrap modes that RiMakeTexture recorded in
-  // its file, or clamp when the file records none. The z-buffer averages map
-  // over what the shaded point covers; the ray tracer and path tracer read it
-  // at the point. A shader holds map from gman::TextureResolver::resolve,
-  // called once when the shader is built.
+  // its file, or clamp when the file records none. Averages map over the area
+  // that the renderer publishes for the shaded point, and reads it at the
+  // point where none is published. A shader holds map from
+  // gman::TextureResolver::resolve, called once when the shader is built.
   GMANColor texture(gman::Texture const& map, gman::Real s, gman::Real t) const;
 
   // ---- environment() (gmantexture.cpp) and its world-space transform,

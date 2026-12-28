@@ -690,7 +690,7 @@ struct FaceShading {
   }
 
   // A polygon has no budget.
-  static bool isSpent(RasterProjection const& /*dicing*/) { return false; }
+  static bool isSpent() { return false; }
 
   // What the vertex at p covers.
   gman::TextureArea areaAt(GMANPoint const& p) const {
@@ -719,7 +719,7 @@ DiceRow dicedRow(DicePoint const& a, DicePoint const& b, RasterProjection const&
   auto row = DiceRow();
   row.reserve(static_cast<std::size_t>(count) + 1);
   row.push_back(a);
-  for (auto k = 1; k < count && !shading.isSpent(dicing); k++) {
+  for (auto k = 1; k < count && !shading.isSpent(); k++) {
     auto point = dividingPoint(a, b, k, count, dicing, shading);
     shading.shade(point);
     row.push_back(std::move(point));
@@ -1393,15 +1393,17 @@ struct ParametricShading {
   GMANMatrix4 const& cameraToWorld;
   std::vector<gman::Owned<GMANVertex>>& vertices;
   RasterProjection const& dicing;
-  // The steps of each cell of the grid, in the order of cellsOf.
-  std::vector<TextureSteps> cellSteps;
+  // The grid every shape starts from.
+  std::span<DicePoint const> grid;
 
-  // The steps of the cell of the grid that holds point.
-  TextureSteps const& stepsAt(DicePoint const& point) const {
+  // The diagonals of the grid's cell that holds point. They span a cell even at
+  // a pole, where one of its edges has no length.
+  TextureSteps stepsAt(DicePoint const& point) const {
     const auto lineBelow = [](gman::Real x) {
       return std::min(gman::kParametricDiceCount - 1, static_cast<int>(x * gman::kParametricDiceCount));
     };
-    return cellSteps[gman::kParametricDiceCount * lineBelow(point.tc.u) + lineBelow(point.tc.v)];
+    const auto cell = grid.subspan(kGridLines * lineBelow(point.tc.u) + lineBelow(point.tc.v));
+    return {stepBetween(cell[0], cell[kGridLines + 1]), stepBetween(cell[1], cell[kGridLines])};
   }
 
   GMANPoint position(gman::Real u, gman::Real v) const {
@@ -1430,35 +1432,11 @@ struct ParametricShading {
     FaceShading{normal, appearance, cameraToWorld, vertices, dicing, stepsAt(point)}.shade(point);
   }
 
-  bool isSpent(RasterProjection const& dicing) const {
-    return static_cast<gman::Real>(vertices.size()) > dicing.pointBudget;
-  }
+  bool isSpent() const { return static_cast<gman::Real>(vertices.size()) > dicing.pointBudget; }
 };
 
-std::vector<DiceCell> cellsOf(DiceRow const& grid) {
-  auto cells = std::vector<DiceCell>();
-  for (auto i = 0; i < gman::kParametricDiceCount; i++) {
-    for (auto j = 0; j < gman::kParametricDiceCount; j++) {
-      const auto at = kGridLines * i + j;
-      cells.push_back({grid[at], grid[at + 1], grid[at + kGridLines + 1], grid[at + kGridLines]});
-    }
-  }
-  return cells;
-}
-
-// The two diagonals of each cell, which span it even at a pole, where one of its
-// edges has no length.
-std::vector<TextureSteps> diagonalSteps(std::vector<DiceCell> const& cells) {
-  auto steps = std::vector<TextureSteps>();
-  steps.reserve(cells.size());
-  for (auto const& cell : cells) {
-    steps.push_back({stepBetween(cell[0], cell[2]), stepBetween(cell[1], cell[3])});
-  }
-  return steps;
-}
-
 // The shaded points of the grid every shape starts from. All their positions
-// stand before the first is shaded, since shading reads the cells.
+// stand before the first is shaded, since shading reads its cells.
 DiceRow shadedGrid(ParametricShading& shading) {
   auto grid = DiceRow();
   grid.reserve(static_cast<std::size_t>(kGridLines) * kGridLines);
@@ -1469,11 +1447,22 @@ DiceRow shadedGrid(ParametricShading& shading) {
       grid.push_back(shading.at(u, v));
     }
   }
-  shading.cellSteps = diagonalSteps(cellsOf(grid));
+  shading.grid = grid;
   for (auto& point : grid) {
     shading.shade(point);
   }
   return grid;
+}
+
+std::vector<DiceCell> cellsOf(DiceRow const& grid) {
+  auto cells = std::vector<DiceCell>();
+  for (auto i = 0; i < gman::kParametricDiceCount; i++) {
+    for (auto j = 0; j < gman::kParametricDiceCount; j++) {
+      const auto at = kGridLines * i + j;
+      cells.push_back({grid[at], grid[at + 1], grid[at + kGridLines + 1], grid[at + kGridLines]});
+    }
+  }
+  return cells;
 }
 
 // The length no longer than which two positions of a shape differ by rounding
@@ -1588,7 +1577,7 @@ void diceByHalving(DiceTriangle const& triangle, RasterProjection const& dicing,
                    FacetSink const& sink) {
   const auto makeRow = [&](DicePoint const& a, DicePoint const& b) { return dicedRow(a, b, dicing, shading); };
   auto pending = std::vector<PendingTriangle>{{triangle}};
-  while (!pending.empty() && !shading.isSpent(dicing)) {
+  while (!pending.empty() && !shading.isSpent()) {
     const auto [part, halvings] = std::move(pending.back());
     pending.pop_back();
     if (isOutOfSight(part, dicing, shading)) {
@@ -1637,12 +1626,12 @@ void diceGrid(DiceRow const& grid, RasterProjection const& dicing, ParametricSha
               FacetSink const& sink) {
   const auto cells = cellsOf(grid);
   for (auto const& cell : cells) {
-    if (shading.isSpent(dicing)) {
+    if (shading.isSpent()) {
       break;
     }
     diceCell(cell, dicing, shading, sink);
   }
-  if (!shading.isSpent(dicing)) {
+  if (!shading.isSpent()) {
     return;
   }
   sink.facets.clear();
