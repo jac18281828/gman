@@ -2,6 +2,24 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.10.1 (2026-12-28)
+
+**Incremental.** Radiosity solves dense meshes in seconds and spreads its bounce light more accurately, the z-buffer draws large and curved shapes sharp and the tracers no longer draw black pixels at outlines or beside the edges of a dense mesh.
+
+**Fixed**
+
+* The ray and path tracers light the outline of a mesh with smooth vertex normals as they light the surface beside it, where they drew black pixels; the thin dark band that 1.9.0 announced is gone. A very coarse smooth shape, such as a cube with averaged corner normals, brightens toward its edges (#225)
+* A small polygon far from the camera keeps its true normal, so the ray tracer lights a dense mesh evenly, where it drew black pixels beside some of its edges
+* `gman --radiosity` finishes on a dense mesh: the faces of a mesh that are smaller than `Option "radiosity" "float elementsize"` share elements of that size, so a dense mesh solves in seconds, and a smaller value gives it finer bounce light
+* Under `--radiosity`, a point, spot, distant or dome light lights each element over its whole area, so a lamp close to a surface gives the bounce light that the path tracer finds
+* Under `--radiosity`, bounce light is smooth round a coarse curved mesh, which showed its facets, and light on one side of a thin tube stays on that side
+* Under `--radiosity`, a shape that stands just in front of a wall no longer darkens a whole element of it. An object about the size of an element loses the shadow at its foot from the bounce light, and a floor mesh that runs on under a wall between a lit room and a dark one shows a bright band there; a smaller `elementsize` cures both
+* The radiosity solve stops when about 1% of its bounce light is still to come, and its progress line estimates the time left from the latest shots
+* A light too bright to represent can stop the radiosity solve with `Radiosity: the light is not finite; this frame has no bounce light.`, and the frame renders without bounce light
+* The z-buffer shades a large polygon once a pixel at `ShadingRate 1`, however large it is, so its texture is sharp, and draws quadrics and patches round. Such shapes cost more memory and time: a house of 15 textured rooms at 1920 by 1080 takes about 1.8 GB and 4.4 s of CPU in place of 0.35 GB and 1.1 s. A higher `ShadingRate` lowers the cost, and one far below 1 with many samples a pixel raises it (#129)
+* A large shape placed far off keeps its plane, so a large see-through area light lights a scene as the same light made opaque does
+* The path tracer renders faster, since it copies no light list to read a material or an opacity; `gman::bsdf` and `gman::opacity` give a surface shader whose `definesBSDF()` is true an empty `GMANSurfaceEnv::lights`
+
 1.10.0 (2026-12-27)
 
 **Breaking.** Rebuild every plugin and program that links gman, turn each `Disk` lamp round and read messages from stderr: this release draws subdivision surfaces in every renderer, faces a disk the way the RenderMan specification does and prints only errors and warnings unless asked for more.
