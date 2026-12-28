@@ -70,7 +70,7 @@ struct RadiosityShot {
   GMANColor radiosity() const { return bounce + glow; }
 };
 
-// A shot's side of a round: its element, the face it shoots from, that face's samples and the shot.
+// One side of a round: its element, the face it shoots from, that face's samples and its shot.
 struct RadiosityShooter {
   std::size_t element = 0;
   GMANRadiositySide side = GMANRadiositySide::front;

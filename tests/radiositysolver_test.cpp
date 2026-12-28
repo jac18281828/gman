@@ -1437,7 +1437,7 @@ void testWhiteSquares() {
         "white squares: of two sides of one unshot power, the lower shoots first");
 }
 
-// A light of infinite intensity, under which no side holds unshot power that a solve can compare.
+// A light of infinite intensity, whose power turns to NaN after one round.
 void testLightNotFinite() {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 5.5f), std::numeric_limits<double>::infinity());
   auto bvh = GMANRayBVH();

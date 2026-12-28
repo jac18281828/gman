@@ -352,13 +352,13 @@ private:
   std::chrono::steady_clock::time_point last;
 };
 
-// Logs a solve's shooting progress when enabled, read before each round: after a
-// round, on each new whole-percent high-water mark of how far the logarithm of
-// the progress has travelled from its first value to 0, since unshot power can
-// rise over a round, and whenever the heartbeat is due. Progress is the unshot
-// power over the amount that stops the solve, falling to 1. The fall of its
-// logarithm, the seconds and the shots a round takes are gman::latestHalfSlope's
-// of the readings.
+// Logs a solve's shooting progress when enabled. It is read before each round,
+// and a line follows a round on each new whole-percent high-water mark of how far
+// the logarithm of the progress has travelled from its first value to 0, since
+// unshot power can rise over a round, and whenever the heartbeat is due. Progress
+// is the unshot power over the amount that stops the solve, falling to 1. The
+// fall of its logarithm, the seconds and the shots a round takes are
+// gman::latestHalfSlope's of the readings.
 class ShootingProgress {
 public:
   ShootingProgress(bool enabled, gman::Real directPower, std::chrono::duration<gman::Real> heartbeat)
