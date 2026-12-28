@@ -23,8 +23,8 @@
  * into facets that close it, lie on it, face one way and are bounded by the
  * picture, wherever the eye stands. Each case dices a shape through
  * GMANRasterPrimitiveFactory and reads the facets of the returned GMANObject.
- * It counts facets, never bytes or seconds, so the answers are the same on
- * every machine.
+ * It counts facets and shaded points, never bytes or seconds, so the answers
+ * are the same on every machine.
  */
 
 #include <algorithm>
@@ -206,12 +206,24 @@ RtFloat drawn(std::mt19937& generator, RtFloat low, RtFloat high) {
   return low + (high - low) * unit;
 }
 
+// A patch mesh that counts the normals read from it, one for each point shaded.
+struct CountedMesh : GMANPatchMesh {
+  using GMANPatchMesh::GMANPatchMesh;
+
+  GMANVector getNormal(double u, double v) const override {
+    ++shaded;
+    return GMANPatchMesh::getNormal(u, v);
+  }
+
+  mutable std::size_t shaded = 0;
+};
+
 // A patch mesh of 40 by 40 points on a square of 6 units around the eye, each
 // point moved at random, so that it folds many times within a cell.
-Shape foldedMesh() {
+std::unique_ptr<CountedMesh> foldedMesh(std::mt19937::result_type seed) {
   constexpr auto lines = 40;
   constexpr auto moved = 2.0f;
-  auto generator = std::mt19937(1);
+  auto generator = std::mt19937(seed);
   auto points = std::vector<RtFloat>();
   for (auto j = 0; j < lines; j++) {
     for (auto i = 0; i < lines; i++) {
@@ -220,8 +232,8 @@ Shape foldedMesh() {
       points.push_back(1.0f + drawn(generator, -1.5f * moved, 1.5f * moved));
     }
   }
-  return std::make_unique<GMANPatchMesh>(RI_BICUBIC, points.data(), lines, RI_NONPERIODIC, lines, RI_NONPERIODIC,
-                                         bSplineBasis(), GMANParameterList());
+  return std::make_unique<CountedMesh>(RI_BICUBIC, points.data(), lines, RI_NONPERIODIC, lines, RI_NONPERIODIC,
+                                       bSplineBasis(), GMANParameterList());
 }
 
 GMANMatrix4 moved(RtFloat x, RtFloat y, RtFloat z) { return gman::trans<RtFloat>(x, y, z); }
@@ -479,13 +491,12 @@ void checkBulgingRim() {
   check(inside > 0, "rim: a rim that bulges into the picture gets facets there (" + std::to_string(inside) + ")");
 }
 
-// A bicubic patch whose x is a parabola in u. The cells between u = 1/2 and 9/16
-// have their ends in the picture, at x = 0.9 and 20 pixels apart, and their
-// middles beyond it, at x = 1.5.
-Shape hairpin() {
-  constexpr auto steepness = 614.4f;
+// A bicubic patch whose x is a parabola in u, at x = tip where u = 17/32. The
+// cells between u = 1/2 and 9/16 have their ends 20 pixels apart, at
+// x = tip - steepness / 1024.
+Shape hairpin(RtFloat tip, RtFloat steepness) {
   constexpr auto middle = 17.0f / 32.0f;
-  const auto constant = 1.5f - steepness * middle * middle;
+  const auto constant = tip - steepness * middle * middle;
   const auto linear = 2.0f * steepness * middle;
   const auto across = std::array<RtFloat, 4>{constant, constant + linear / 3, constant + (2 * linear - steepness) / 3,
                                              constant + linear - steepness};
@@ -502,10 +513,10 @@ Shape hairpin() {
   return std::make_unique<GMANPatch>(RI_BICUBIC, points.data(), GMANAttributes().getUVBasis(), GMANParameterList());
 }
 
-// For each point at x = 0.9, the shortest side, in pixels, from it to a point
+// For each point at x = end, the shortest side, in pixels, from it to a point
 // further out, under an orthographic camera of a square frame.
-std::map<Position, double> finestSidesIntoTheBulge(std::vector<Facet> const& facets) {
-  const auto atAnEnd = [](Position const& p) { return std::fabs(p[0] - 0.9f) < 1e-3f && std::fabs(p[1]) < 1.0f; };
+std::map<Position, double> finestSidesIntoTheBulge(std::vector<Facet> const& facets, RtFloat end) {
+  const auto atAnEnd = [end](Position const& p) { return std::fabs(p[0] - end) < 1e-3f && std::fabs(p[1]) < 1.0f; };
   auto finest = std::map<Position, double>();
   for (auto const& facet : facets) {
     for (auto k = std::size_t{0}; k < facet.corners.size(); k++) {
@@ -514,7 +525,7 @@ std::map<Position, double> finestSidesIntoTheBulge(std::vector<Facet> const& fac
       if (atAnEnd(b)) {
         std::swap(a, b);
       }
-      if (atAnEnd(a) && b[0] > 0.901f) {
+      if (atAnEnd(a) && b[0] > end + 1e-3f) {
         const auto side = length(minus(vec(a), vec(b))) * kFrame / 2;
         const auto [at, added] = finest.try_emplace(a, side);
         at->second = std::min(at->second, side);
@@ -524,17 +535,24 @@ std::map<Position, double> finestSidesIntoTheBulge(std::vector<Facet> const& fac
   return finest;
 }
 
-// An edge whose ends show and whose bend does not is halved toward its ends, not
-// divided by the pieces of the straight line between them.
-void checkBulgeOut() {
+void checkHairpin(std::string const& edge, RtFloat tip, RtFloat steepness) {
   constexpr auto ends = std::size_t{2} * (gman::kParametricDiceCount + 1);
-  const auto shape = hairpin();
+  const auto shape = hairpin(tip, steepness);
   const auto object = dice(*shape, moved(0, 0, kDistance), orthographicOptions(kFrame, kFrame));
-  const auto finest = finestSidesIntoTheBulge(facetsOf(*object));
+  const auto finest = finestSidesIntoTheBulge(facetsOf(*object), tip - steepness / 1024);
   const auto coarse = std::ranges::count_if(finest, [](auto const& end) { return end.second > 4; });
   check(finest.size() >= ends && coarse == 0,
-        "bend: each end of an edge that leaves the picture has a side of at most 4 pixels toward it (" +
-            std::to_string(coarse) + " of " + std::to_string(finest.size()) + " have none)");
+        "bend: each end of " + edge + " has a side of at most 4 pixels toward its bulge (" + std::to_string(coarse) +
+            " of " + std::to_string(finest.size()) + " have none)");
+}
+
+// An edge whose ends show and whose bend does not is halved toward its ends, not
+// divided by the pieces of the straight line between them. The bend is twice as
+// far from that line as the surface's middle, so it can leave the picture while
+// the middle shows.
+void checkBends() {
+  checkHairpin("an edge whose middle leaves the picture", 1.5f, 614.4f);
+  checkHairpin("an edge whose bend alone leaves the picture", 0.8f, 819.2f);
 }
 
 // ---- the eye in, on and just off a shape ----
@@ -617,11 +635,23 @@ void checkVerySmallPictures() {
 }
 
 void checkSpentBudget() {
-  const auto mesh = foldedMesh();
+  const auto mesh = foldedMesh(1);
   const auto object = dice(*mesh, GMANMatrix4(), perspectiveOptions(160, 100, kEyeFov));
   check(vertexCount(*object) == kGridVertices && facetCount(*object) == kGridFacets,
         counted("budget: a mesh that spends it keeps its grid, " + std::to_string(vertexCount(*object)) + " vertices",
                 facetCount(*object)));
+}
+
+// A row takes no point once its shape has spent the budget, 8 points for each
+// pixel of the picture, grown by 16 pixels on every side. This mesh's rows are
+// long enough to pass it several times over.
+void checkRowStops() {
+  constexpr auto budget = std::size_t{8} * (1 + 32) * (1000 + 32);
+  const auto mesh = foldedMesh(3);
+  dice(*mesh, GMANMatrix4(), perspectiveOptions(1, 1000, kEyeFov));
+  check(mesh->shaded > budget && mesh->shaded < budget * 3 / 2,
+        "budget: a shape that spends it shades under one and a half budgets, " + std::to_string(mesh->shaded) +
+            " points of " + std::to_string(budget));
 }
 
 // ---- dials ----
@@ -740,9 +770,10 @@ int main() {
   checkSmallShapeStays();
   checkBounded();
   checkBulgingRim();
-  checkBulgeOut();
+  checkBends();
   checkEyeCases();
   checkVerySmallPictures();
+  checkRowStops();
   checkDials();
   checkNormals();
   return checkSummary("a curved shape is diced by what the picture shows of it");
