@@ -324,22 +324,24 @@ public:
   // concurrency.
   //
   // With progress on, the solve writes progress lines at every log level: the
-  // elements whose direct light it has found, once per heartbeat, and a line
-  // when it has all of them; a line before it shoots (elements, sides, shot
-  // cap); a line after a round, on each new whole percent of the progress and
-  // again whenever heartbeat has passed since the last line; a line when it
-  // stops, converged or at the shot cap; and a line when its node averages are
-  // done. Progress is the unshot power over the amount that stops the solve, and
-  // its percent is how far the logarithm of the lowest progress so far has gone
-  // from its first value to 0, clamped to [0, 100%]. Each shooting line gives
-  // the shots fired, the seconds a shot took over the latest half of the rounds,
-  // the unshot fraction and the time elapsed. It ends with the time and the
-  // shots left to convergence; with the time left until the shot cap, where that
-  // ends the solve first; or, where the progress has not fallen over the latest
-  // half, saying it is still estimating. The progress is read once a round, and
-  // the fall of its logarithm, the seconds and the shots a round are
-  // gman::latestHalfSlope's of those readings. A solve with no direct power
-  // logs, after its direct light, one line saying so.
+  // elements whose direct light it has found, once per heartbeat; a line after a
+  // round, when gman::ProgressPace finds one due on a multiple of its stride or
+  // once heartbeat has passed since the last line; and a line for each of its
+  // steps that takes gman::kProgressInterval or longer: the direct light of all
+  // the elements, the shooting, converged or at the shot cap, and the node
+  // averages. Progress is the unshot power over the amount that stops the solve,
+  // and its percent is how far the logarithm of the lowest progress so far has
+  // gone from its first value to 0, clamped to [0, 100%]. Each shooting line
+  // gives the shots fired, the seconds a shot took over the latest half of the
+  // rounds, the unshot fraction and the time elapsed. It ends with the time and
+  // the shots left to convergence; with the time left until the shot cap, where
+  // that ends the solve first; or, where the progress has not fallen over the
+  // latest half, saying it is still estimating. The progress is read once a
+  // round, and the fall of its logarithm, the seconds and the shots a round are
+  // gman::latestHalfSlope's of those readings. At LOGLVL_DEBUG every such line
+  // is written, one for each new whole percent and each heartbeat, with a line
+  // before the solve shoots (elements, sides, shot cap), or one saying that a
+  // solve with no direct power is skipped.
   //
   // At LOGLVL_DEBUG, with or without progress, it logs one line per shot when
   // its round is over, beginning "Radiosity: trace:": the shot's number from 1,
@@ -378,7 +380,7 @@ private:
   // Every element's receiving points and area, and each side's direct
   // irradiance, element by element through gman::parallelFor. With progress
   // on, logs the elements done once per heartbeat, and the whole count when
-  // finished.
+  // finished, the latter as gman::ProgressPace writes a closing line.
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
                                   std::vector<gman::Emitter> const& lamps, std::size_t samples, int workers,
                                   GMANRadiositySolution& solution,

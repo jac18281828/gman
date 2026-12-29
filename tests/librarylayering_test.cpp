@@ -103,6 +103,7 @@ const std::vector<PrivateHeaderException> kPrivateHeaderExceptions = {
     {"libgmanraster", "libgman/gmantexturearea.h"},
     {"libgmanray", "libgman/gmantexturearea.h"},
     {"renderers/raytracer", "libgman/gmantexturearea.h"},
+    {"renderers/radiosity", "libgman/gmanprogresspace.h"},
     {"renderers/pathtracer", "libgman/gmantexturearea.h"},
 };
 

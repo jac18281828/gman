@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -32,6 +33,7 @@
 
 #include "gmanlog.h"
 #include "gmanoptions.h"
+#include "gmanprogresspace.h"
 #include "gmanrenderprogress.h"
 
 namespace gman {
@@ -40,11 +42,19 @@ namespace {
 
 constexpr std::int64_t kPercentWhole = 100;
 
+// The pace of the loop that the latest RowProgress counts, kept here because the class's installed layout is fixed.
+auto rowPace = ProgressPace();
+
 int percentDone(int done, int total) {
   if (total <= 0) {
     return static_cast<int>(kPercentWhole);
   }
   return static_cast<int>(static_cast<std::int64_t>(done) * kPercentWhole / total);
+}
+
+// The time the items left take at the rate of those done; done is above 0.
+std::chrono::seconds timeLeft(int done, int total, std::chrono::seconds elapsed) {
+  return std::chrono::seconds{elapsed.count() * (total - done) / done};
 }
 
 } // namespace
@@ -76,12 +86,55 @@ std::string progressLine(std::string_view name, std::string_view noun, int done,
   if (done <= 0 || done >= total) {
     return head;
   }
-  const auto left = std::chrono::seconds{elapsed.count() * (total - done) / done};
-  return std::format("{}, ~{} left", head, formatDuration(left));
+  return std::format("{}, ~{} left", head, formatDuration(timeLeft(done, total, elapsed)));
+}
+
+bool ProgressPace::passesStride(int percent, Clock::time_point now) {
+  const auto passes = [&] { return percent / stride > lastPercent / stride; };
+  while (!passes() && stride > 1 && now - lastPass >= kStridePatience) {
+    stride /= kStrideRatio;
+    lastPass += kStridePatience;
+  }
+  const auto passed = passes();
+  if (passed) {
+    lastPass = now;
+  }
+  lastPercent = percent;
+  return passed;
+}
+
+bool ProgressPace::line(std::string_view text, bool wanted, std::optional<std::chrono::seconds> left,
+                        Clock::time_point now) {
+  const auto due = wanted && now - lastLine >= kProgressInterval && (!left || *left >= kLeastTimeLeft);
+  if (!due && !logEnabled(LOGLVL_DEBUG)) {
+    return false;
+  }
+  lastLine = now;
+  logWrite(LOGLVL_VERBOSE, text);
+  return true;
+}
+
+void ProgressPace::closingLine(std::string_view text, Clock::time_point now) const {
+  if (now - start >= kProgressInterval || logEnabled(LOGLVL_DEBUG)) {
+    logWrite(LOGLVL_VERBOSE, text);
+  }
+}
+
+void ProgressPace::counted(std::string_view name, std::string_view noun, int done, int total, Clock::time_point now) {
+  const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - start);
+  const auto text = progressLine(name, noun, done, total, elapsed);
+  if (done >= total) {
+    closingLine(text, now);
+    return;
+  }
+  const auto passed = passesStride(percentDone(done, total), now);
+  line(text, passed, timeLeft(done, total, elapsed), now);
 }
 
 RowProgress::RowProgress(std::string name, std::string noun, int total)
-    : name(std::move(name)), noun(std::move(noun)), total(total), start(std::chrono::steady_clock::now()) {}
+    : name(std::move(name)), noun(std::move(noun)), total(total), start(std::chrono::steady_clock::now()) {
+  rowPace = ProgressPace(start);
+}
 
 void RowProgress::operator()(int done) {
   const auto percent = percentDone(done, total);
@@ -89,8 +142,7 @@ void RowProgress::operator()(int done) {
     return;
   }
   lastPercent = percent;
-  const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start);
-  logWrite(LOGLVL_VERBOSE, progressLine(name, noun, done, total, elapsed));
+  rowPace.counted(name, noun, done, total);
 }
 
 } // namespace gman

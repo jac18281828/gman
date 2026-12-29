@@ -22,13 +22,13 @@
  */
 
 /*
- * Option "statistics" "integer progress" [1] makes a tracer log one line per
- * whole percent of rows finished, ending at 100%; the same scene without it
- * logs none; and the option leaves the image byte for byte as it was. --progress
- * does the same for a RIB that sets no such option, under every renderer, the
- * z-buffer counting its surfaces; a RIB's own option replaces it. Asked for,
- * the lines print on stderr at every level, -q included, those of the radiosity
- * solve among them.
+ * Option "statistics" "integer progress" [1] makes a tracer log, at the debug
+ * level, one line per whole percent of rows finished, ending at 100%; the same
+ * scene without it logs none; and the option leaves the image byte for byte as it
+ * was. --progress does the same for a RIB that sets no such option, under every
+ * renderer, the z-buffer counting its surfaces; a RIB's own option replaces it.
+ * Asked for, the lines print on stderr, those of the radiosity solve among them.
+ * Below the debug level a quick render prints none.
  */
 
 #include <cstddef>
@@ -101,7 +101,7 @@ GMANRunResult renderIn(std::string const& gman, std::string const& renderer, std
   makeDirectory(workdir);
   auto options = GMANRunOptions();
   options.workingDirectory = workdir;
-  return runGman(gman, {"-r", renderer, rib}, options);
+  return runGman(gman, {"-d", "-r", renderer, rib}, options);
 }
 
 void checkRenderer(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
@@ -144,8 +144,8 @@ void checkFlag(std::string const& gman, std::string const& ribDir, std::string c
   const auto on = renderer + "-flag-on";
   const auto off = renderer + "-flag-off";
   const auto rib = ribDir + "/progress_off.rib";
-  const auto flagged = renderWith(gman, {"-vv", "--progress", "-r", renderer, rib}, on);
-  const auto plain = renderWith(gman, {"-r", renderer, rib}, off);
+  const auto flagged = renderWith(gman, {"-d", "--progress", "-r", renderer, rib}, on);
+  const auto plain = renderWith(gman, {"-d", "-r", renderer, rib}, off);
 
   const auto surfaces = renderer == kZBuffer;
   const auto noun = std::string{surfaces ? "surfaces" : "rows"};
@@ -179,7 +179,7 @@ void checkOverride(std::string const& gman, std::string const& ribDir, std::stri
   text.insert(at, "Option \"statistics\" \"integer progress\" [0]\n");
   std::ofstream(workdir + "/" + kScratchRib) << text;
 
-  const auto result = renderWith(gman, {"--progress", "-r", renderer, kScratchRib}, workdir);
+  const auto result = renderWith(gman, {"-d", "--progress", "-r", renderer, kScratchRib}, workdir);
   check(result.exitStatus == 0, renderer + ": renders a RIB that turns progress off under --progress");
   check(percentsIn(result.output, "rows").empty() && percentsIn(result.output, "surfaces").empty(),
         renderer + ": a RIB's own progress option replaces --progress");
@@ -188,22 +188,23 @@ void checkOverride(std::string const& gman, std::string const& ribDir, std::stri
 void checkSurfaces(std::string const& gman, std::string const& ribDir) {
   constexpr auto kBoxSurfaces = 7;
   const auto result =
-      renderWith(gman, {"--progress", "-r", kZBuffer, ribDir + "/radiosity_box_off.rib"}, "gmanzbuffer-surfaces");
+      renderWith(gman, {"-d", "--progress", "-r", kZBuffer, ribDir + "/radiosity_box_off.rib"}, "gmanzbuffer-surfaces");
   check(result.exitStatus == 0, "gmanzbuffer: renders the box under --progress");
   check(percentsIn(result.output, "surfaces") == wholePercentsOf(kBoxSurfaces),
         "gmanzbuffer: one line per surface of the box's seven, at each surface's whole percent");
   check(result.output.find("100% (7/7 surfaces)") != std::string::npos, "gmanzbuffer: the box's lines end at 7/7");
 }
 
-std::string joined(std::vector<std::string> const& lines) {
+std::string joined(std::vector<std::string> const& lines, char end = '\n') {
   auto text = std::string{};
   for (auto const& line : lines) {
-    text += line + '\n';
+    text += line + end;
   }
   return text;
 }
 
-// --progress and the RIB's own option each print on stderr, at the default level and under -q.
+// Under --progress and under the RIB's own option alike, a quick render prints nothing at the default level or under
+// -q, and prints its progress on stderr under -d.
 void checkStreams(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
   const auto workdir = renderer + "-streams";
   makeDirectory(workdir);
@@ -211,15 +212,20 @@ void checkStreams(std::string const& gman, std::string const& ribDir, std::strin
   const auto asked =
       std::vector<std::vector<std::string>>{{"--progress", ribDir + "/progress_off.rib"}, {ribDir + "/progress.rib"}};
   for (auto const& request : asked) {
-    for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}}) {
+    for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}, {"-d"}}) {
+      const auto debugging = level == std::vector<std::string>{"-d"};
       auto arguments = std::vector<std::string>{"-r", renderer};
       arguments.insert(arguments.end(), level.begin(), level.end());
       arguments.insert(arguments.end(), request.begin(), request.end());
-      const auto name = renderer + (level.empty() ? "" : " -q") + (request.size() > 1 ? " --progress" : " option");
+      const auto name = renderer + " " + joined(level, ' ') + (request.size() > 1 ? "--progress" : "option");
       const auto streams = runApart(gman, arguments, workdir);
       check(streams.exitStatus == 0, name + ": renders");
-      check(!percentsIn(joined(streams.err), noun).empty(), name + ": progress prints on stderr");
-      check(streams.out.empty(), name + ": progress leaves stdout empty");
+      check(percentsIn(joined(streams.out), noun).empty(), name + ": no progress line prints on stdout");
+      if (debugging) {
+        check(!percentsIn(joined(streams.err), noun).empty(), name + ": progress prints on stderr");
+      } else {
+        check(streams.err.empty() && streams.out.empty(), name + ": a quick render prints nothing");
+      }
     }
   }
 }
@@ -227,23 +233,29 @@ void checkStreams(std::string const& gman, std::string const& ribDir, std::strin
 void checkImageLineApart(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
   const auto workdir = renderer + "-image";
   makeDirectory(workdir);
-  const auto streams = runApart(gman, {"-v", "--progress", "-r", renderer, ribDir + "/progress_off.rib"}, workdir);
-  check(streams.exitStatus == 0, renderer + ": renders with -v --progress");
+  const auto streams = runApart(gman, {"-d", "--progress", "-r", renderer, ribDir + "/progress_off.rib"}, workdir);
+  check(streams.exitStatus == 0, renderer + ": renders with -d --progress");
   check(isImageLineAlone(streams.out, "progress.tif", renderer),
-        renderer + ": under -v --progress stdout holds the image line alone");
+        renderer + ": under -d --progress stdout holds the image line alone");
 }
 
 void checkRadiosityProgress(std::string const& gman, std::string const& ribDir) {
   const auto workdir = std::string{"radiosity-streams"};
   makeDirectory(workdir);
-  for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}}) {
+  for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}, {"-d"}}) {
+    const auto debugging = level == std::vector<std::string>{"-d"};
     auto arguments = std::vector<std::string>{"--radiosity", "--progress", ribDir + "/radiosity_box_off.rib"};
     arguments.insert(arguments.end(), level.begin(), level.end());
-    const auto name = std::string{level.empty() ? "radiosity" : "radiosity -q"};
+    const auto name = "radiosity " + joined(level, ' ');
     const auto streams = runApart(gman, arguments, workdir);
     const auto err = joined(streams.err);
     check(streams.exitStatus == 0, name + ": renders");
-    check(streams.out.empty(), name + ": progress leaves stdout empty");
+    if (!debugging) {
+      check(streams.err.empty() && streams.out.empty(), name + ": a quick solve prints nothing");
+      continue;
+    }
+    check(isImageLineAlone(streams.out, "radiosity_box_off.tif", "gmanraytracer"),
+          name + ": stdout holds the image line alone");
     for (const auto line : {"meshing the scene", "meshed ", "reflectance at ", "direct light at ", "shooting ",
                             " shots, ", "node averages in "}) {
       check(err.find(line) != std::string::npos, name + ": stderr holds the progress line " + line);

@@ -1376,7 +1376,7 @@ void testNoDirectPower() {
   const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, 0.0));
   report("no direct power", solution);
 
-  const auto progressLines = radiosityLinesDuring([&] {
+  const auto progressLines = debugLinesDuring([&] {
     GMANRadiositySolver().solve(mesh, occluder, uniformReflectance(count, 0.0), GMANRadiositySolver::kDefaultSamples, 1,
                                 true);
   });
@@ -1567,7 +1567,7 @@ void testShootingProgressLines() {
   const auto enclosure = Enclosure(kLoggingMaxEdge);
   auto shots = std::size_t{0};
   const auto everyRound = debugLinesDuring([&] { shots = enclosure.solveLogged(kEveryTime).getShotCount(); });
-  const auto onPercents = radiosityLinesDuring([&] { enclosure.solveLogged(kQuietHeartbeat); });
+  const auto onPercents = debugLinesDuring([&] { enclosure.solveLogged(kQuietHeartbeat); });
   const auto capped = solveCappedCube(kQuietHeartbeat);
   const auto rounds = roundSizes(shotTraces(everyRound));
   const auto cappedRounds = roundSizes(capped.traces);
@@ -1815,8 +1815,9 @@ void testCardOutsideSphere() {
 }
 
 // A lit square reflecting half its light, which the pass meshes, finds the
-// reflectance of and solves, with progress requested or not.
-std::vector<std::string> passLines(bool progress) {
+// reflectance of and solves, with progress requested or not, at the debug level
+// or at the default.
+std::vector<std::string> passLines(bool progress, bool debugging) {
   const auto light = pointLight(GMANPoint(0.5f, 0.5f, 6.0f), 1.0);
   auto appearance = opaqueAppearance({&light});
   appearance.Cs = GMANColor(0.5f, 0.5f, 0.5f);
@@ -1829,13 +1830,18 @@ std::vector<std::string> passLines(bool progress) {
   auto options = GMANOptions();
   options.setRadiosityElementSize(kPassElementSize);
   options.setNamedOption("statistics", "progress", std::vector<int>{progress ? 1 : 0});
-  return radiosityLinesDuring([&] { GMANRadiosityPass().prepare(world, occluder, options); });
+  const auto prepare = [&] { GMANRadiosityPass().prepare(world, occluder, options); };
+  return debugging ? debugLinesDuring(prepare) : radiosityLinesDuring(prepare);
 }
 
 void testSetupPhaseLines() {
-  check(passLines(false).empty(), "setup phases: a pass without progress requested logs no radiosity line");
+  check(passLines(false, false).empty(), "setup phases: a pass without progress requested logs no radiosity line");
+  check(passLines(true, false).empty(), "setup phases: a quick pass with progress requested logs nothing by default");
+  const auto unasked = passLines(false, true);
+  check(linesContaining(unasked, "trace: ").size() == unasked.size(),
+        "setup phases: without progress requested the debug level logs the shot trace alone");
 
-  const auto lines = passLines(true);
+  const auto lines = passLines(true, true);
   const auto positionOf = [&](std::string_view prefix) {
     for (auto i = std::size_t{0}; i < lines.size(); ++i) {
       if (lines[i].starts_with(prefix)) {
@@ -2352,7 +2358,7 @@ void testLampProgressLines() {
   auto const& scene = floor.scene;
   const auto count = scene.getMesh().getElementCount();
   const auto reflectance = uniformReflectance(count, 0.5);
-  const auto lines = radiosityLinesDuring([&] { scene.solve(reflectance, 1, true, kEveryTime); });
+  const auto lines = debugLinesDuring([&] { scene.solve(reflectance, 1, true, kEveryTime); });
 
   const auto partial = linesContaining(lines, " of " + std::to_string(count) + " elements, ");
   const auto finished = "direct light at " + std::to_string(count) + " elements in ";

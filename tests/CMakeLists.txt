@@ -3271,20 +3271,22 @@ add_test(NAME renderprogressformat COMMAND gman_renderprogressformat)
 set_tests_properties(renderprogressformat PROPERTIES
   LABELS unit)
 
-# RowProgress logs one line per whole percent, however many rows finish between two.
-# See tests/renderprogressrows_test.cpp.
+# At the debug level RowProgress logs one line per whole percent, however many rows
+# finish between two, and gman::ProgressPace logs the lines due by the times it is
+# given. See tests/renderprogressrows_test.cpp.
 add_executable(gman_renderprogressrows renderprogressrows_test.cpp)
-target_link_libraries(gman_renderprogressrows PRIVATE gman)
+target_link_libraries(gman_renderprogressrows PRIVATE gman gman_internal_headers)
 
 add_test(NAME renderprogressrows COMMAND gman_renderprogressrows)
 set_tests_properties(renderprogressrows PROPERTIES
   LABELS integration)
 
-# Option "statistics" "integer progress" [1] makes the ray and path tracers log one
-# line per whole percent of rows, ending at 100%, and leaves the image unchanged;
-# --progress does the same for a RIB that sets no option, under the z-buffer too,
-# which counts surfaces. The lines, the radiosity solve's too, print on stderr at
-# every level. See tests/renderprogress_test.cpp.
+# Option "statistics" "integer progress" [1] makes the ray and path tracers log, at
+# the debug level, one line per whole percent of rows, ending at 100%, and leaves
+# the image unchanged; --progress does the same for a RIB that sets no option, under
+# the z-buffer too, which counts surfaces. The lines, the radiosity solve's too,
+# print on stderr, and a quick render prints none below the debug level. See
+# tests/renderprogress_test.cpp.
 if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_renderprogress renderprogress_test.cpp)
   add_dependencies(gman_renderprogress gman_zbuffer gman_raytracer gman_pathtracer gman_matte)

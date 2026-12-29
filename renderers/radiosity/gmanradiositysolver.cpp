@@ -44,6 +44,7 @@
 #include "gmanlog.h"
 #include "gmannormal.h"
 #include "gmanparallel.h"
+#include "gmanprogresspace.h"
 #include "gmanradiositygrouping.h"
 #include "gmanradiositymesh.h"
 #include "gmanradiositysolver.h"
@@ -521,12 +522,13 @@ private:
   std::chrono::steady_clock::time_point last;
 };
 
-// Logs a solve's shooting progress when enabled. It is read before each round,
-// and a line follows a round on each new whole-percent high-water mark of how far
+// Logs a solve's shooting progress when enabled. It is read before each round.
+// A line may follow a round on each new whole-percent high-water mark of how far
 // the logarithm of the progress has travelled from its first value to 0, since
-// unshot power can rise over a round, and whenever the heartbeat is due. Progress
-// is the unshot power over the amount that stops the solve, falling to 1. The
-// fall of its logarithm, the seconds and the shots a round takes are
+// unshot power can rise over a round, and whenever a heartbeat has passed since
+// the last line; gman::ProgressPace drops the lines that are not due. Progress is
+// the unshot power over the amount that stops the solve, falling to 1. The fall
+// of its logarithm, the seconds and the shots a round takes are
 // gman::latestHalfSlope's of the readings.
 class ShootingProgress {
 public:
@@ -535,7 +537,7 @@ public:
 
   void noDirectPower() const {
     if (enabled) {
-      logWrite(LOGLVL_VERBOSE, "Radiosity: direct light misses every diffuse surface; skipping the solve");
+      debug("Radiosity: direct light misses every diffuse surface; skipping the solve");
     }
   }
 
@@ -545,9 +547,9 @@ public:
     }
     shotCap = shotLimit;
     start = std::chrono::steady_clock::now();
+    pace = gman::ProgressPace(start);
     beat.mark();
-    logWrite(LOGLVL_VERBOSE,
-             std::format("Radiosity: shooting {} elements, {} sides, at most {} shots", elements, sides, shotCap));
+    debug("Radiosity: shooting {} elements, {} sides, at most {} shots", elements, sides, shotCap);
   }
 
   void shotsFired(std::size_t shots, gman::Real unshotPower, gman::Real progress) {
@@ -563,12 +565,15 @@ public:
     const auto travelled =
         std::clamp(1 - logProgressAfter.back() / logProgressAfter.front(), gman::Real{0}, gman::Real{1});
     const auto percent = static_cast<int>(travelled * kPercentWhole);
-    if (percent <= highWater && !beat.due()) {
+    const auto overdue = beat.due();
+    if (percent <= highWater && !overdue) {
       return;
     }
     highWater = std::max(highWater, percent);
-    beat.mark();
-    logShooting(shots, unshotPower / directPower);
+    const auto passed = pace.passesStride(highWater);
+    if (logShooting(shots, unshotPower / directPower, passed || overdue)) {
+      beat.mark();
+    }
   }
 
   void stopped(std::size_t shots, bool atShotCap) const {
@@ -576,33 +581,39 @@ public:
       return;
     }
     const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
-    logWrite(LOGLVL_VERBOSE,
-             std::format("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start)));
+    pace.closingLine(std::format("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start)));
   }
 
   void averaged(std::chrono::steady_clock::time_point since) const {
     if (enabled) {
-      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: node averages in {}", elapsedSince(since)));
+      gman::ProgressPace(since).closingLine(std::format("Radiosity: node averages in {}", elapsedSince(since)));
     }
   }
 
 private:
-  void logShooting(std::size_t shots, gman::Real unshotFraction) const {
+  // How a shooting line ends, and the time left it gives, if it gives one.
+  struct Estimate {
+    std::string words;
+    std::optional<std::chrono::seconds> left;
+  };
+
+  // Returns whether the line was written.
+  bool logShooting(std::size_t shots, gman::Real unshotFraction, bool wanted) {
     const auto elapsed = std::chrono::duration<gman::Real>(secondsAfter.back());
     const auto perShot = gman::latestHalfSlope(secondsAfter) / gman::latestHalfSlope(shotsAfter);
-    logWrite(
-        LOGLVL_VERBOSE,
+    const auto estimate = timeLeft(shots, perShot);
+    return pace.line(
         std::format("Radiosity: {}% ({} shots at {:.3g} s/shot, {:.3g} of the direct power unshot), {} elapsed, {}",
                     highWater, shots, perShot, unshotFraction, gman::formatDuration(wholeSeconds(elapsed)),
-                    timeLeft(shots, perShot)));
+                    estimate.words),
+        wanted, estimate.left);
   }
 
-  // How a shooting line ends: the time left to whichever comes first of
-  // convergence and the shot cap.
-  std::string timeLeft(std::size_t shots, gman::Real perShot) const {
+  // The time left to whichever comes first of convergence and the shot cap.
+  Estimate timeLeft(std::size_t shots, gman::Real perShot) const {
     const auto fall = -gman::latestHalfSlope(logProgressAfter);
     if (!(fall > 0)) {
-      return "estimating time left";
+      return {"estimating time left", std::nullopt};
     }
     const auto roundsToConverge = logProgressAfter.back() / fall;
     const auto toConverge = roundsToConverge * gman::latestHalfSlope(shotsAfter);
@@ -610,14 +621,15 @@ private:
     const auto remaining = std::min(toConverge, toCap);
     const auto left = std::chrono::seconds{static_cast<std::int64_t>(remaining * perShot)};
     if (toConverge > toCap) {
-      return std::format("~{} left until the shot cap ends the solve at this rate", gman::formatDuration(left));
+      return {std::format("~{} left until the shot cap ends the solve at this rate", gman::formatDuration(left)), left};
     }
-    return std::format("~{} left for ~{} more shots", gman::formatDuration(left), std::llround(remaining));
+    return {std::format("~{} left for ~{} more shots", gman::formatDuration(left), std::llround(remaining)), left};
   }
 
   bool enabled;
   gman::Real directPower;
   Heartbeat beat;
+  gman::ProgressPace pace;
   int highWater = 0;
   std::size_t shotCap = 0;
   std::vector<gman::Real> logProgressAfter;
@@ -644,7 +656,8 @@ public:
 
   void finished(std::size_t total) const {
     if (enabled) {
-      logWrite(LOGLVL_VERBOSE, std::format("Radiosity: direct light at {} elements in {}", total, elapsedSince(start)));
+      gman::ProgressPace(start).closingLine(
+          std::format("Radiosity: direct light at {} elements in {}", total, elapsedSince(start)));
     }
   }
 

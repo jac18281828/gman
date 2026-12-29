@@ -61,8 +61,10 @@
  * skipped-primitive count, its capped-primitive count and a shot-capped solve
  * each log a warning but keep their answer, as does gman::emitters for an
  * area-light primitive it skips. A second prepare() replaces the first's.
- * Under gman::progressRequested, prepare() logs the meshing, its element count
- * and time, and the reflectance's, and the solve logs the rest.
+ * Under gman::progressRequested, prepare() logs the meshing's element count and
+ * time, and the reflectance's, each where the phase takes gman::kProgressInterval
+ * or longer, and the solve logs the rest. At LOGLVL_DEBUG it logs both however
+ * long they take, and the meshing's start.
  *
  * irradiance() locates the nodes and weights under hit, picks the side
  * facing -I by hit's own normal, and answers the weighted mean of that

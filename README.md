@@ -146,12 +146,15 @@ surface that takes one value of bounce light, on walls and meshes alike. It is a
 scene's largest side by default. A smaller size gives finer light and a slower solve.
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
-print to stderr one line per whole percent finished, with the time elapsed and an estimate of the
-time left.
+report on stderr any step that takes 2 seconds or longer. A line gives the percent finished, the time
+elapsed and an estimate of the time left. It comes as the percent passes a multiple of 25, 2 seconds
+or more after the step's start and the line before, while at least a second is left. After 10 seconds
+without passing a multiple, lines come at multiples of 5, and later at every percent. A last line
+says how long the step took. `-d` prints a line at every new percent.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
-unshot light has fallen toward convergence. The solve also logs each setup phase and at least once
-a minute while it shoots, and estimates its time left from its latest shots. A solve that will
-reach its shot cap first says so.
+unshot light has fallen toward convergence. The solve also reports each setup phase that takes 2
+seconds or longer, writes a line at least once a minute while it shoots and estimates its time left
+from its latest shots. A solve that will reach its shot cap first says so.
 
 Next, try a subdivision surface, which turns a coarse cage of flat faces into a smooth shape. The mug
 sample sets a cage beside its smooth surface, and the dice sample wraps a texture around two dice:

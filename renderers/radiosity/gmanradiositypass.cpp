@@ -40,6 +40,7 @@
 #include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanpoint.h"
+#include "gmanprogresspace.h"
 #include "gmanradiositymesh.h"
 #include "gmanradiositypass.h"
 #include "gmanradiositysolver.h"
@@ -221,7 +222,8 @@ std::vector<gman::Emitter> areaLamps(GMANWorld const& world) {
   return lamps;
 }
 
-// Logs the pass's setup phases when enabled, each with the seconds it took.
+// Logs the pass's setup phases when enabled: the meshing's start at LOGLVL_DEBUG, and each phase that ends, with the
+// seconds it took, as gman::ProgressPace writes a closing line.
 class SetupProgress {
 public:
   explicit SetupProgress(bool enabled) : enabled(enabled) {}
@@ -230,7 +232,7 @@ public:
     if (!enabled) {
       return;
     }
-    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: meshing the scene at element size {}", elementSize));
+    debug("Radiosity: meshing the scene at element size {}", elementSize);
     phaseStart = std::chrono::steady_clock::now();
   }
 
@@ -238,14 +240,15 @@ public:
     if (!enabled) {
       return;
     }
-    logWrite(LOGLVL_VERBOSE, std::format("Radiosity: meshed {} elements in {}", elements, elapsedSince(phaseStart)));
+    gman::ProgressPace(phaseStart)
+        .closingLine(std::format("Radiosity: meshed {} elements in {}", elements, elapsedSince(phaseStart)));
     phaseStart = std::chrono::steady_clock::now();
   }
 
   void reflected(std::size_t elements) const {
     if (enabled) {
-      logWrite(LOGLVL_VERBOSE,
-               std::format("Radiosity: reflectance at {} elements in {}", elements, elapsedSince(phaseStart)));
+      gman::ProgressPace(phaseStart)
+          .closingLine(std::format("Radiosity: reflectance at {} elements in {}", elements, elapsedSince(phaseStart)));
     }
   }
 

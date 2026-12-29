@@ -39,7 +39,11 @@ GMAN_EXPORT std::string formatDuration(std::chrono::seconds duration);
 std::string progressLine(std::string_view name, std::string_view noun, int done, int total,
                          std::chrono::seconds elapsed);
 
-// Writes a line at each new whole percent done, on stderr, at every log level: the caller asks progressRequested first.
+// Reports one loop's progress on stderr, at every log level: the caller asks progressRequested first. A loop that ends
+// within 2 seconds writes nothing. A longer one writes a line as the percent done passes a multiple of 25, at least 2
+// seconds after the start and the line before and with a second or more left, then a line at 100%. After 10 seconds
+// without passing a multiple, the multiples are of 5, and later of 1. LOGLVL_DEBUG writes a line at each new whole
+// percent. One RowProgress counts at a time.
 class GMAN_EXPORT RowProgress {
 public:
   RowProgress(std::string name, std::string noun, int total);

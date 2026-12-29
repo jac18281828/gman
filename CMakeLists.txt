@@ -527,6 +527,7 @@ if(GMAN_BUILD_RADIOSITY OR BUILD_TESTING)
   target_link_libraries(gman_radiosity_objects PUBLIC gman gman_ray)
   target_include_directories(gman_radiosity_objects PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/renderers/radiosity")
+  target_include_directories(gman_radiosity_objects PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libgman")
   set_target_properties(gman_radiosity_objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON)
 endif()

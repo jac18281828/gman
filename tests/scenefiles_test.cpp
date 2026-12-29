@@ -206,7 +206,7 @@ void checkCommandLine(std::string const& gman) {
   const auto label = std::string{"--bit-depth 16 --progress: "};
   const auto first = sceneLeavingNoCamera(kFirstPicture, kBall);
   const auto renders = renderBothWays(gman, label, "flags", {std::nullopt, first, plainSecondScene()},
-                                      {"--bit-depth", "16", "--progress"});
+                                      {"-d", "--bit-depth", "16", "--progress"});
   checkSucceeds(label, renders);
   check(renders.after && renders.after->substr(0, kHeaderBytes).find(kSixteenBitMaximum) != std::string::npos,
         label + "the second picture holds 16-bit samples");
