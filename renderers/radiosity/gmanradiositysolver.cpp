@@ -961,6 +961,11 @@ void GMANRadiositySolver::fireRound(GMANRayOccluder const& occluder,
       static_cast<int>(receivers.size()),
       [&](int index, int) {
         auto const receiver = static_cast<std::size_t>(index);
+        auto const front = 2 * receiver;
+        // Neighbouring receivers share a cache line, so the sums are local and stored once.
+        auto indirect = std::array{solution.indirect[front], solution.indirect[front + 1]};
+        auto glow = std::array{solution.glow[front], solution.glow[front + 1]};
+        auto bounce = std::array{unshot[front].bounce, unshot[front + 1].bounce};
         for (auto const& shooter : shooters) {
           if (receiver == shooter.element && !shooter.shootsItself) {
             continue;
@@ -968,14 +973,18 @@ void GMANRadiositySolver::fireRound(GMANRayOccluder const& occluder,
           const auto factors = elementFormFactors(occluder, receivers[receiver], shooter);
           const auto radiosity = shooter.shot.radiosity();
           for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
-            const auto side = 2 * receiver + arrival;
-            solution.indirect[side] = solution.indirect[side] + shooter.shot.bounce * factors[arrival];
-            solution.glow[side] = solution.glow[side] + shooter.shot.glow * factors[arrival];
+            indirect[arrival] = indirect[arrival] + shooter.shot.bounce * factors[arrival];
+            glow[arrival] = glow[arrival] + shooter.shot.glow * factors[arrival];
             const auto gained = radiosity * factors[arrival];
-            unshot[side].bounce = unshot[side].bounce + reflectance[receiver] * gained;
-            auto& through = unshot[oppositeSide(side)].bounce;
+            bounce[arrival] = bounce[arrival] + reflectance[receiver] * gained;
+            auto& through = bounce[oppositeSide(arrival)];
             through = through + transmittance[receiver] * gained;
           }
+        }
+        for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
+          solution.indirect[front + arrival] = indirect[arrival];
+          solution.glow[front + arrival] = glow[arrival];
+          unshot[front + arrival].bounce = bounce[arrival];
         }
       },
       workers);
