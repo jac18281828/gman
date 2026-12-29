@@ -221,8 +221,8 @@ struct TexelArea {
   Real alongT = 0;
 };
 
-// The part of whole that area covers, or nothing where that is unknown: its steps span no surface seen along its ray,
-// or the result is not finite.
+// The part of whole that area covers, to average over, or nothing where a read at a point serves: the part is no wider
+// than one read, or is unknown, its steps spanning no surface seen along its ray or the result not finite.
 std::optional<TexelArea> texelArea(TextureArea const& area, Level const& whole) {
   // A point offset q across the ray lies q.acrossU / det steps along u and q.acrossV / det steps along v.
   const auto acrossU = area.v.P.cross(area.ray);
@@ -246,6 +246,9 @@ std::optional<TexelArea> texelArea(TextureArea const& area, Level const& whole) 
   const auto middle = (xx + yy) * kHalf;
   const auto radius = std::hypot((xx - yy) * kHalf, xy);
   const auto longSquared = middle + radius;
+  if (longSquared <= kReadSpread) {
+    return std::nullopt;
+  }
   const auto longSide = std::sqrt(longSquared);
   const auto angle = std::atan2(2 * xy, xx - yy) * kHalf;
   return TexelArea{longSquared, std::max(Real{0}, middle - radius), std::cos(angle) * longSide / width,
@@ -473,7 +476,7 @@ GMANColor Texture::sample(Real s, Real t, TextureWrap swrap, TextureWrap twrap) 
   const auto copies = Copies{texels, swrap, twrap};
   auto const* const published = publishedTextureArea();
   const auto area = published != nullptr ? texelArea(*published, whole) : std::nullopt;
-  if (!area || area->longSquared <= kReadSpread) {
+  if (!area) {
     return readLevel(copies, whole, s, t);
   }
   return averaged(copies, whole, *area, s, t);

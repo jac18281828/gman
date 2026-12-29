@@ -49,7 +49,7 @@ struct GMAN_EXPORT TextureArea {
 };
 
 // Publishes area to the texture lookups of the calling thread until destroyed, when the area published before it
-// returns. A null area publishes none.
+// returns. A null area, or one of width 0, publishes none.
 class GMAN_EXPORT TextureAreaScope {
 public:
   explicit TextureAreaScope(TextureArea const* area);

@@ -277,6 +277,13 @@ void checkScopes() {
       check(same(read(), point), "an inner scope hides the outer one");
     }
     check(same(read(), mean), "an inner scope gives the outer one back");
+    {
+      auto zeroWidth = wide;
+      zeroWidth.width = 0;
+      const auto inner = gman::TextureAreaScope(&zeroWidth);
+      check(same(read(), point), "an inner scope of width 0 reads at the point");
+      check(gman::publishedTextureArea() == nullptr, "a scope of width 0 publishes none");
+    }
     try {
       const auto inner = gman::TextureAreaScope(nullptr);
       throw std::runtime_error("leaves the scope");

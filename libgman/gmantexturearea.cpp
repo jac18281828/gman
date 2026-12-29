@@ -51,7 +51,9 @@ thread_local Published published;
 
 } // namespace
 
-TextureAreaScope::TextureAreaScope(TextureArea const* area) : slot(published.area), previous(slot) { slot = area; }
+TextureAreaScope::TextureAreaScope(TextureArea const* area) : slot(published.area), previous(slot) {
+  slot = area != nullptr && area->width == 0 ? nullptr : area;
+}
 
 TextureArea const* publishedTextureArea() { return published.area; }
 
