@@ -166,18 +166,26 @@ void checkFlag(std::string const& gman, std::string const& ribDir, std::string c
         renderer + ": --progress leaves the image byte for byte as it was");
 }
 
+// Writes to path the RIB at source with option before its Translate. False when source has none.
+bool writeWithOption(std::string const& source, std::string const& option, std::string const& path) {
+  auto text = slurp(source);
+  const auto at = text.find("Translate 0 0 5");
+  check(at != std::string::npos, source + " has a Translate to follow");
+  if (at == std::string::npos) {
+    return false;
+  }
+  text.insert(at, option + "\n");
+  std::ofstream(path) << text;
+  return true;
+}
+
 void checkOverride(std::string const& gman, std::string const& ribDir, std::string const& renderer) {
   const auto workdir = renderer + "-override";
   makeDirectory(workdir);
-  auto text = slurp(ribDir + "/progress_off.rib");
-  const auto anchor = std::string{"Translate 0 0 5"};
-  const auto at = text.find(anchor);
-  check(at != std::string::npos, renderer + ": progress_off.rib has a Translate to follow");
-  if (at == std::string::npos) {
+  if (!writeWithOption(ribDir + "/progress_off.rib", "Option \"statistics\" \"integer progress\" [0]",
+                       workdir + "/" + kScratchRib)) {
     return;
   }
-  text.insert(at, "Option \"statistics\" \"integer progress\" [0]\n");
-  std::ofstream(workdir + "/" + kScratchRib) << text;
 
   const auto result = renderWith(gman, {"-d", "--progress", "-r", renderer, kScratchRib}, workdir);
   check(result.exitStatus == 0, renderer + ": renders a RIB that turns progress off under --progress");
@@ -195,10 +203,10 @@ void checkSurfaces(std::string const& gman, std::string const& ribDir) {
   check(result.output.find("100% (7/7 surfaces)") != std::string::npos, "gmanzbuffer: the box's lines end at 7/7");
 }
 
-std::string joined(std::vector<std::string> const& lines, char end = '\n') {
+std::string joined(std::vector<std::string> const& lines) {
   auto text = std::string{};
   for (auto const& line : lines) {
-    text += line + end;
+    text += line + '\n';
   }
   return text;
 }
@@ -217,7 +225,8 @@ void checkStreams(std::string const& gman, std::string const& ribDir, std::strin
       auto arguments = std::vector<std::string>{"-r", renderer};
       arguments.insert(arguments.end(), level.begin(), level.end());
       arguments.insert(arguments.end(), request.begin(), request.end());
-      const auto name = renderer + " " + joined(level, ' ') + (request.size() > 1 ? "--progress" : "option");
+      const auto name =
+          renderer + (level.empty() ? "" : " " + level.front()) + (request.size() > 1 ? " --progress" : " option");
       const auto streams = runApart(gman, arguments, workdir);
       check(streams.exitStatus == 0, name + ": renders");
       check(percentsIn(joined(streams.out), noun).empty(), name + ": no progress line prints on stdout");
@@ -239,14 +248,19 @@ void checkImageLineApart(std::string const& gman, std::string const& ribDir, std
         renderer + ": under -d --progress stdout holds the image line alone");
 }
 
+// The box at coarse elements, whose solve stays well within 2 seconds on a slow machine.
 void checkRadiosityProgress(std::string const& gman, std::string const& ribDir) {
   const auto workdir = std::string{"radiosity-streams"};
   makeDirectory(workdir);
+  if (!writeWithOption(ribDir + "/radiosity_box_off.rib", "Option \"radiosity\" \"float elementsize\" [4]",
+                       workdir + "/" + kScratchRib)) {
+    return;
+  }
   for (auto const& level : std::vector<std::vector<std::string>>{{}, {"-q"}, {"-d"}}) {
     const auto debugging = level == std::vector<std::string>{"-d"};
-    auto arguments = std::vector<std::string>{"--radiosity", "--progress", ribDir + "/radiosity_box_off.rib"};
+    auto arguments = std::vector<std::string>{"--radiosity", "--progress", kScratchRib};
     arguments.insert(arguments.end(), level.begin(), level.end());
-    const auto name = "radiosity " + joined(level, ' ');
+    const auto name = "radiosity" + (level.empty() ? "" : " " + level.front());
     const auto streams = runApart(gman, arguments, workdir);
     const auto err = joined(streams.err);
     check(streams.exitStatus == 0, name + ": renders");

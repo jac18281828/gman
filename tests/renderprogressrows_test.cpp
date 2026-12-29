@@ -27,12 +27,13 @@
  * there are. gman::ProgressPace, given the times at which 100 rows finish, logs
  * only the lines that are due: none for a step under 2 seconds, then round
  * percents at least 2 seconds apart, narrowing from 25 to 5 to 1, and the 100%
- * line.
+ * line. Its line() says whether it wrote what it was given.
  */
 
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -206,6 +207,21 @@ void testStride() {
         "a slow first row narrows to 1 percent at once, and the fast rows after it log no burst");
 }
 
+void testLine() {
+  using namespace std::chrono_literals;
+
+  linesDuring("renderprogresspace_line.log", LOGLVL_WARNING, [] {
+    const auto start = gman::ProgressPace::Clock::time_point();
+    auto pace = gman::ProgressPace(start);
+    const auto text = kNamePrefix + "a line";
+    check(!pace.line(text, true, 9s, start + 1s), "no line is written within 2 seconds of the start");
+    check(!pace.line(text, true, 0s, start + 3s), "no line is written with under a second left");
+    check(pace.line(text, true, std::nullopt, start + 4s), "a line without an estimate is written");
+    check(!pace.line(text, true, std::nullopt, start + 5s), "no line is written within 2 seconds of the last");
+    check(!pace.line(text, false, 9s, start + 9s), "no line is written unless wanted");
+  });
+}
+
 } // namespace
 
 int main() {
@@ -214,6 +230,7 @@ int main() {
   testOneRowLogsOnlyTheLastLine();
   testDueLines();
   testStride();
+  testLine();
 
   return checkSummary("RowProgress logs each whole percent at the debug level, and ProgressPace the lines due");
 }
