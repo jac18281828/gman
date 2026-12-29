@@ -41,3 +41,6 @@ prompts/
 
 # Per-developer editor settings
 .dir-locals.el
+
+# The texture samples/desk.rib makes
+/samples/desk/bamboo.tex
