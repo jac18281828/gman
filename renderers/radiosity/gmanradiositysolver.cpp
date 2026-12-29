@@ -639,7 +639,8 @@ private:
 };
 
 // Logs the elements whose direct light is found, once per heartbeat when
-// enabled, and the whole count when done.
+// enabled, and the whole count when done, as gman::ProgressPace writes a
+// closing line.
 class ReceiverProgress {
 public:
   ReceiverProgress(bool enabled, std::chrono::duration<gman::Real> heartbeat)

@@ -147,10 +147,10 @@ scene's largest side by default. A smaller size gives finer light and a slower s
 
 `gman --progress`, or `Option "statistics" "integer progress" [1]` in the RIB, tells the renderer to
 report on stderr any step that takes 2 seconds or longer. A line gives the percent finished, the time
-elapsed and an estimate of the time left. It comes as the percent passes a multiple of 25, 2 seconds
-or more after the step's start and the line before, while at least a second is left. After 10 seconds
-without passing a multiple, lines come at multiples of 5, and later at every percent. A last line
-says how long the step took. `-d` prints a line at every new percent.
+elapsed and an estimate of the time left. A line comes when the percent passes a multiple of 25. It
+comes at least 2 seconds after the step began and after the line before, and only while a second or
+more is left. After 10 seconds without passing a multiple, lines come at multiples of 5, and later at
+every percent. A last line says how long the step took. `-d` prints a line at every new percent.
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
 unshot light has fallen toward convergence. The solve also reports each setup phase that takes 2
 seconds or longer, writes a line at least once a minute while it shoots and estimates its time left

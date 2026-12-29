@@ -43,7 +43,7 @@ inline constexpr int kStrideRatio = 5;
 
 // A stride that passes no multiple for this long narrows. At that pace the next stride's multiples come more than
 // kProgressInterval apart.
-inline constexpr auto kStridePatience = kStrideRatio * kProgressInterval;
+inline constexpr auto kNarrowingTime = kStrideRatio * kProgressInterval;
 
 // Writes the progress lines of one step, at every log level; LOGLVL_DEBUG writes every line it is given. Each member
 // takes the time it is called at.
@@ -53,8 +53,8 @@ public:
 
   explicit ProgressPace(Clock::time_point start = Clock::now()) : start(start), lastLine(start), lastPass(start) {}
 
-  // True when percent passes a multiple of the stride, which this first narrows as far as the time since the last
-  // multiple passed asks.
+  // Narrows the stride when kNarrowingTime has passed since the last multiple, then returns whether percent passes a
+  // multiple of it.
   bool passesStride(int percent, Clock::time_point now = Clock::now());
 
   // Writes a line in progress when it is wanted, kProgressInterval after the start and the line before, with at least

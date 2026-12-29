@@ -91,9 +91,9 @@ std::string progressLine(std::string_view name, std::string_view noun, int done,
 
 bool ProgressPace::passesStride(int percent, Clock::time_point now) {
   const auto passes = [&] { return percent / stride > lastPercent / stride; };
-  while (!passes() && stride > 1 && now - lastPass >= kStridePatience) {
+  while (!passes() && stride > 1 && now - lastPass >= kNarrowingTime) {
     stride /= kStrideRatio;
-    lastPass += kStridePatience;
+    lastPass += kNarrowingTime;
   }
   const auto passed = passes();
   if (passed) {
