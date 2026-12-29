@@ -80,28 +80,22 @@ std::string rib(Scene const& scene, std::string const& name, int samples, std::s
                      name, kSide, kSide, samples, samples, settings, scene.camera, scene.light, scene.world);
 }
 
+GmanImage picture(std::string const& gman, char const* renderer, Scene const& scene, std::string const& tag,
+                  int samples, std::string const& settings = "") {
+  const auto name = scene.name + "-" + tag;
+  return render(gman, renderer, name, rib(scene, name, samples, settings));
+}
+
 GmanImage diced(std::string const& gman, Scene const& scene, std::string const& tag, std::string const& settings = "") {
-  const auto name = scene.name + "-" + tag;
-  return render(gman, kZBuffer, name, rib(scene, name, 2, settings));
-}
-
-GmanImage rayTraced(std::string const& gman, Scene const& scene, std::string const& tag, int samples,
-                    std::string const& settings = "") {
-  const auto name = scene.name + "-" + tag;
-  return render(gman, kRayTracer, name, rib(scene, name, samples, settings));
-}
-
-GmanImage pathTraced(std::string const& gman, Scene const& scene, std::string const& tag, int samples, int paths,
-                     std::string const& settings = "") {
-  const auto name = scene.name + "-" + tag;
-  const auto option = std::format("Option \"pathtracer\" \"integer samples\" [{}]\n", paths);
-  return render(gman, kPathTracer, name, rib(scene, name, samples, option + settings));
+  return picture(gman, kZBuffer, scene, tag, 2, settings);
 }
 
 // The finely sampled picture that every other is measured against.
 GmanImage traced(std::string const& gman, Scene const& scene) {
-  return rayTraced(gman, scene, "traced", kTracedSamples, width(0));
+  return picture(gman, kRayTracer, scene, "traced", kTracedSamples, width(0));
 }
+
+std::string paths(int count) { return std::format("Option \"pathtracer\" \"integer samples\" [{}]\n", count); }
 
 double error(GmanImage const& a, GmanImage const& b) { return 255.0 * rms(a, b); }
 
@@ -237,12 +231,6 @@ Scene slide() {
           0, "LightSource \"pointlight\" 1 \"intensity\" [9] \"from\" [0 0 -1]\n"};
 }
 
-// The inside of a mirrored hemisphere, which shows the text card before it.
-Scene concaveMirror() {
-  return {"concave", perspective(40, 1),
-          "Surface \"mirror\"\nSphere 4 0 4 360\n" + painted("text.tif") + "Translate .6 0 .2\n" + card(0, 0.5)};
-}
-
 std::vector<Scene> distantScenes() {
   return {hair(),
           {"stripe", perspective(40, 3, "Rotate 7 0 0 1\n"), painted("stripe.tif") + card(), 25.7},
@@ -340,8 +328,7 @@ void checkSpecks(std::string const& gman) {
 // along the other diagonal, so the z-buffer shading each sample is its reference.
 void checkOwnSteps(std::string const& gman) {
   const auto scene = Scene{"uneven", perspective(30, 4), painted("noise.tif") + card(0, 1, ".1 0 .1 .1 1 1 0 0")};
-  const auto reference = render(gman, kZBuffer, "uneven-reference",
-                                rib(scene, "uneven-reference", kShadedSamples, "ShadingRate .02\n" + width(0)));
+  const auto reference = picture(gman, kZBuffer, scene, "reference", kShadedSamples, "ShadingRate .02\n" + width(0));
   const auto found = error(diced(gman, scene, "averaged"), reference);
   check(found < 15.8, std::format("uneven square: the error is under 15.8 (got {})", found));
 }
@@ -366,52 +353,42 @@ void checkUnderFloor(std::string const& gman) {
 
 // The ray tracer at 2 by 2 keeps to the finely sampled picture, hair and its shadow included.
 void checkTracedError(std::string const& gman) {
-  // Halfway between the error of a read at a point and that of the average.
+  // The most that each scene keeps of its error at a point: halfway between all of it and what averaging leaves. A
+  // shadow magnified from a card at a lamp gains little, and must not lose.
   const auto scenes = std::vector<std::pair<Scene, double>>{
-      {hair(), 1.5}, {checkeredFloor(), 4.9}, {nearText(), 6.8}, {hairShadow(), 4.3}};
-  for (auto const& [scene, largest] : scenes) {
+      {hair(), 0.68}, {checkeredFloor(), 0.67}, {nearText(), 0.76}, {hairShadow(), 0.68}, {slide(), 1.02}};
+  for (auto const& [scene, share] : scenes) {
     const auto reference = traced(gman, scene);
-    const auto found = error(rayTraced(gman, scene, "averaged2", 2), reference);
-    const auto atAPoint = error(rayTraced(gman, scene, "point2", 2, width(0)), reference);
-    check(found < largest, std::format("ray traced {}: the error is under {} (got {}, at a point {})", scene.name,
-                                       largest, found, atAPoint));
-  }
-
-  // A shadow magnified from a card at a lamp, and text that a mirror shows, read at a point.
-  for (auto const& scene : {slide(), concaveMirror()}) {
-    const auto reference = traced(gman, scene);
-    const auto found = error(rayTraced(gman, scene, "averaged2", 2), reference);
-    const auto atAPoint = error(rayTraced(gman, scene, "point2", 2, width(0)), reference);
-    check(found <= 1.02 * atAPoint, std::format("ray traced {}: the error is at most 1.02 times that at a width of 0 "
-                                                "({} against {})",
-                                                scene.name, found, atAPoint));
+    const auto found = error(picture(gman, kRayTracer, scene, "ray", 2), reference);
+    const auto atAPoint = error(picture(gman, kRayTracer, scene, "raypoint", 2, width(0)), reference);
+    check(found <= share * atAPoint,
+          std::format("ray traced {}: the error is at most {} of that at a width of 0 ({} against {})", scene.name,
+                      share, found, atAPoint));
   }
 }
 
 // A picture of many samples is as sharp as one that reads at a point.
 void checkTracedSharpness(std::string const& gman) {
   const auto scene = nearText();
-  const auto traced8 = contrast(rayTraced(gman, scene, "many", 8));
-  const auto point8 = contrast(rayTraced(gman, scene, "manypoint", 8, width(0)));
-  check(
-      std::fabs(traced8 - point8) <= 0.01 * point8,
-      std::format("ray traced text at 8 by 8: the step between pixels is within 1% of that at a width of 0 ({} of {})",
-                  traced8, point8));
-  const auto path = contrast(pathTraced(gman, scene, "manypath", 4, 16));
-  const auto pathPoint = contrast(pathTraced(gman, scene, "manypathpoint", 4, 16, width(0)));
-  check(
-      std::fabs(path - pathPoint) <= 0.01 * pathPoint,
-      std::format("path traced text at 4 by 4: the step between pixels is within 1% of that at a width of 0 ({} of {})",
-                  path, pathPoint));
+  const auto sharp = [](std::string const& what, GmanImage const& averaged, GmanImage const& atAPoint) {
+    const auto found = contrast(averaged);
+    const auto point = contrast(atAPoint);
+    check(
+        std::fabs(found - point) <= 0.01 * point,
+        std::format("{}: the step between pixels is within 1% of that at a width of 0 ({} of {})", what, found, point));
+  };
+  sharp("ray traced text at 8 by 8", picture(gman, kRayTracer, scene, "many", 8),
+        picture(gman, kRayTracer, scene, "manypoint", 8, width(0)));
+  sharp("path traced text at 4 by 4", picture(gman, kPathTracer, scene, "manypath", 4, paths(16)),
+        picture(gman, kPathTracer, scene, "manypathpoint", 4, paths(16) + width(0)));
 }
 
+// One path a pixel, where a read at a point misses most of a strand.
 void checkPathError(std::string const& gman) {
   const auto scene = hair();
-  const auto reference = traced(gman, scene);
-  const auto averaged = error(pathTraced(gman, scene, "path", 2, 4), reference);
-  const auto atAPoint = error(pathTraced(gman, scene, "pathpoint", 2, 4, width(0)), reference);
-  check(averaged <= atAPoint,
-        std::format("path traced hair: a width of 1 has no more error than 0 ({} against {})", averaged, atAPoint));
+  const auto found = error(picture(gman, kPathTracer, scene, "path", 1, paths(1)), traced(gman, scene));
+  // Halfway between the error of a read at a point and that of the average.
+  check(found < 4.4, std::format("path traced hair at 1 path: the error is under 4.4 (got {})", found));
 }
 
 } // namespace

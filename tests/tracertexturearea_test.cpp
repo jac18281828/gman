@@ -31,11 +31,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <numbers>
-#include <optional>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -97,6 +96,8 @@ constexpr double kLampDistance = 10.0;
 constexpr double kFarDistance = 1000.0;
 constexpr double kJustBefore = 0.01;
 constexpr int kDraws = 64;
+// Radians off the normal at which a ray covers 29 times as much across a card as along it.
+constexpr double kSteep = 88.0 * std::numbers::pi / 180.0;
 
 struct Maps {
   Map stripes;
@@ -126,132 +127,82 @@ gman::TextureArea squareArea(double width) {
   return {{vec(2, 0, 0), 1, 0}, {vec(0, 2, 0), 0, 1}, vec(0, 0, 1), real(width)};
 }
 
-// Its colour is its map, which lit by the ambient lights alone is scaled by them.
-class Painted : public GMANSurfaceShader {
-public:
-  explicit Painted(Map map, bool lit = false) : map(std::move(map)), lit(lit) {}
+// A unit direction 45 degrees off the z axis, in the x z plane, on the sides x and z.
+GMANVector aslant(double x, double z) { return vec(x * std::numbers::sqrt2 / 2, 0, z * std::numbers::sqrt2 / 2); }
 
-  GMANColor computeCi(GMANSurfaceEnv const& se) const override {
-    const auto colour = se.texture(*map, se.s, se.t);
-    return lit ? se.ambient() * colour : colour;
+GMANLight lampToward(GMANVector const& toward) {
+  return GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
+}
+
+// What a shader of the tests answers at a point: its colour, black where there is none; its coverage, scaled by its
+// map where it has one; and, where it adds lobes, a BSDF of them.
+struct Look {
+  std::function<GMANColor(GMANSurfaceEnv const&)> colour{};
+  Map coverage{};
+  std::function<void(gman::BSDFBuilder&, GMANSurfaceEnv const&)> lobes{};
+};
+
+class Looking : public GMANSurfaceShader {
+public:
+  explicit Looking(Look look) : look(std::move(look)) {}
+
+  GMANColor computeCi(GMANSurfaceEnv const& se) const override { return look.colour ? look.colour(se) : gman::kBlack; }
+
+  GMANColor computeOi(GMANSurfaceEnv const& se) const override {
+    return look.coverage ? se.Os * grey(look.coverage, se) : se.Os;
   }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
+
+  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+    if (!look.lobes) {
+      return GMANSurfaceShader::bsdf(se);
+    }
+    auto builder = gman::BSDFBuilder(se.N);
+    look.lobes(builder, se);
+    return builder.build();
+  }
+
+  bool definesBSDF() const override { return static_cast<bool>(look.lobes); }
 
 private:
-  Map map;
-  bool lit;
+  Look look;
 };
+
+Shader shader(Look look) { return std::make_shared<Looking>(std::move(look)); }
+
+// Its map, scaled by the ambient lights where lit.
+Shader painted(Map map, bool lit = false) {
+  return shader({.colour = [map = std::move(map), lit](GMANSurfaceEnv const& se) {
+    const auto read = se.texture(*map, se.s, se.t);
+    return lit ? se.ambient() * read : read;
+  }});
+}
 
 // Black, its coverage its map.
-class Cutout : public GMANSurfaceShader {
-public:
-  explicit Cutout(Map map) : map(std::move(map)) {}
+Shader cutout(Map map) { return shader({.coverage = std::move(map)}); }
 
-  GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return gman::kBlack; }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os * grey(map, se); }
-
-private:
-  Map map;
-};
-
-// What a ray it casts along direction meets, or, with a map, that map after the ray has returned.
-class Tracing : public GMANSurfaceShader {
-public:
-  explicit Tracing(GMANVector const& direction, Map map = nullptr) : direction(direction), map(std::move(map)) {}
-
-  GMANColor computeCi(GMANSurfaceEnv const& se) const override {
+// What a ray cast along direction meets, or, with a map, that map after the ray has returned.
+Shader tracing(GMANVector const& direction, Map map = nullptr) {
+  return shader({.colour = [direction, map = std::move(map)](GMANSurfaceEnv const& se) {
     const auto seen = se.trace(direction, gman::kWhite);
     return map ? se.texture(*map, se.s, se.t) : seen;
-  }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
+  }});
+}
 
-private:
-  GMANVector direction;
-  Map map;
-};
-
-enum class Reading { own, fromGrey };
-
-// A Lambert surface whose reflectance is its map, or how far that is from grey: 0 of a mean, 1 of a stripe.
-class Matte : public GMANSurfaceShader {
-public:
-  explicit Matte(Map map = nullptr, Reading reading = Reading::own) : map(std::move(map)), reading(reading) {}
-
-  GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return gman::kBlack; }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
-
-  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
+// A Lambert surface whose reflectance is 1, or its map, or, fromGrey, how far that is from grey: 0 of a mean and 1 of a
+// stripe.
+Shader matte(Map map = nullptr, bool fromGrey = false) {
+  return shader({.lobes = [map = std::move(map), fromGrey](gman::BSDFBuilder& builder, GMANSurfaceEnv const& se) {
     auto value = map ? grey(map, se) : gman::Real{1};
-    if (reading == Reading::fromGrey) {
+    if (fromGrey) {
       value = std::fabs(2 * value - 1);
     }
-    auto builder = gman::BSDFBuilder(se.N);
     builder.addLambert(colour(value, value, value));
-    return builder.build();
-  }
+  }});
+}
 
-  bool definesBSDF() const override { return true; }
-
-private:
-  Map map;
-  Reading reading;
-};
-
-class Mirror : public GMANSurfaceShader {
-public:
-  GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return gman::kBlack; }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
-
-  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto builder = gman::BSDFBuilder(se.N);
-    builder.addMirror(gman::kWhite);
-    return builder.build();
-  }
-
-  bool definesBSDF() const override { return true; }
-};
-
-// Passes light diffusely through the coverage of its map.
-class Translucent : public GMANSurfaceShader {
-public:
-  explicit Translucent(Map map) : map(std::move(map)) {}
-
-  GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return gman::kBlack; }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os * grey(map, se); }
-
-  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto builder = gman::BSDFBuilder(se.N);
-    builder.addDiffuseTransmission(gman::kWhite);
-    return builder.build();
-  }
-
-  bool definesBSDF() const override { return true; }
-
-private:
-  Map map;
-};
-
-// White, and glass where its map reads above a quarter.
-class Seeping : public GMANSurfaceShader {
-public:
-  explicit Seeping(Map map) : map(std::move(map)) {}
-
-  GMANColor computeCi(GMANSurfaceEnv const& /*se*/) const override { return gman::kWhite; }
-  GMANColor computeOi(GMANSurfaceEnv const& se) const override { return se.Os; }
-
-  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto builder = gman::BSDFBuilder(se.N);
-    if (grey(map, se) > real(0.25)) {
-      builder.addDielectric(gman::kWhite, real(1.5));
-    }
-    return builder.build();
-  }
-
-  bool definesBSDF() const override { return true; }
-
-private:
-  Map map;
-};
+Shader mirror() {
+  return shader({.lobes = [](gman::BSDFBuilder& builder, GMANSurfaceEnv const&) { builder.addMirror(gman::kWhite); }});
+}
 
 // A square of half a side half about centre, its s along u and its t along v, facing the camera. s and t run from 0 to
 // repeat.
@@ -286,13 +237,33 @@ gman::Owned<GMANRayPolygon> squareOf(Card const& card) {
   return polygon;
 }
 
-// The disk of an area lamp of radius about centre, turned by turn about the y axis.
-gman::Owned<GMANRayDisk> lampDisk(GMANPoint const& centre, double radius, double turn, GMANLight const& light) {
+// A matte square about (0, 0, z) that the camera ray meets.
+Card receiver(Lights lights, double z = kReceiverZ) { return {matte(), pt(0, 0, z), 3.0, std::move(lights)}; }
+
+// Black, striped in coverage. A shadow ray aslant from (0, 0, z - 7) or (0, 0, z + 7) crosses it at x = 7, where s is
+// 6/64.
+Card stripedCard(Maps const& maps, double z) {
+  return {cutout(maps.stripes), pt(7.0 + kWhiteStripe, 0, z), 1.0, {}, 1.0, 0.0};
+}
+
+// Half clear, black, and so large that a sample covers less than a texel of its map.
+Card halfClear(Maps const& maps) { return {cutout(maps.white), pt(0, 0, 9.9), 100.0, {}, 0.5, 0.0}; }
+
+gman::WorldBuilder builderOf(std::vector<Card> const& cards) {
+  auto builder = gman::WorldBuilder();
+  for (auto const& card : cards) {
+    builder.add(squareOf(card));
+  }
+  return builder;
+}
+
+// The disk of an area lamp about centre, facing back along a direction aslant.
+gman::Owned<GMANRayDisk> lampDisk(GMANPoint const& centre, GMANLight const& light) {
   auto place = GMANMatrix4();
-  place = place * gman::rot<gman::Real>(real(turn), real(0), real(1), real(0)) *
+  place = place * gman::rot<gman::Real>(real(-std::numbers::pi / 4), real(0), real(1), real(0)) *
           gman::trans<gman::Real>(centre.getX(), centre.getY(), centre.getZ());
   auto disk =
-      gman::make<GMANRayDisk>(real(0), real(radius), real(360), GMANParameterList(), makeTransform(std::move(place)));
+      gman::make<GMANRayDisk>(real(0), real(10), real(360), GMANParameterList(), makeTransform(std::move(place)));
   auto appearance = gman::Appearance();
   appearance.areaLight = &light;
   disk->setAppearance(appearance);
@@ -303,12 +274,9 @@ class Scene {
 public:
   explicit Scene(std::vector<Card> const& cards, GMANLight const* lamp = nullptr,
                  GMANPoint const& lampAt = GMANPoint()) {
-    auto builder = gman::WorldBuilder();
-    for (auto const& card : cards) {
-      builder.add(squareOf(card));
-    }
+    auto builder = builderOf(cards);
     if (lamp != nullptr) {
-      builder.add(lampDisk(lampAt, 10.0, -std::numbers::pi / 4.0, *lamp));
+      builder.add(lampDisk(lampAt, *lamp));
     }
     world = std::move(builder).freeze();
     bvh.build(world);
@@ -318,15 +286,9 @@ public:
     areaLights.diffuseTransmitters = false;
   }
 
-  // The composite along the z axis of a tracer at depth, under a sample width.
-  gman::Real seen(int depth, gman::SampleWidth const& width, std::uint32_t gatherSamples = gman::kDefaultGatherSamples,
-                  int gridX = 0) const {
-    const auto ray = GMANRay(pt(0, 0, 0), vec(0, 0, 1), RI_EPSILON, RI_INFINITY);
-    return along(ray, depth, width, gatherSamples, gridX);
-  }
-
-  gman::Real along(GMANRay const& ray, int depth, gman::SampleWidth const& width, std::uint32_t gatherSamples,
-                   int gridX) const {
+  // The composite along ray of a tracer at depth, under a sample width.
+  gman::Real along(GMANRay const& ray, int depth, gman::SampleWidth const& width,
+                   std::uint32_t gatherSamples = gman::kDefaultGatherSamples, int gridX = 0) const {
     auto hit = GMANHit();
     auto const* primitive = static_cast<GMANRayPrimitive const*>(nullptr);
     if (!bvh.nearestHit(ray, hit, primitive)) {
@@ -341,9 +303,9 @@ public:
     return tracer.compositeLayers(ray, hit, *primitive).colour.getRed();
   }
 
-  gman::Real traced(GMANPoint const& from, GMANVector const& toward, int depth) const {
-    const auto tracer = GMANRayTracer(bvh, occluder, identity, gman::kBlack, depth);
-    return tracer.trace(from, toward, vec(0, 0, -1), gman::Real{0}, gman::kWhite).getRed();
+  // The same along the z axis from the origin.
+  gman::Real seen(int depth, gman::SampleWidth const& width) const {
+    return along(GMANRay(pt(0, 0, 0), vec(0, 0, 1), RI_EPSILON, RI_INFINITY), depth, width);
   }
 
   GMANWorld world;
@@ -359,46 +321,91 @@ void checkRead(double got, double expected, std::string const& what) {
   check(std::fabs(got - expected) <= kTolerance, std::format("{}: {} (got {})", what, expected, got));
 }
 
+GMANOptions::ScreenWindowStruct squareWindow() {
+  auto screen = GMANOptions::ScreenWindowStruct();
+  screen.left = -1;
+  screen.right = 1;
+  screen.bottom = -1;
+  screen.top = 1;
+  return screen;
+}
+
+// The samples of a picture: along each side of a pixel, and the paths of each in the path tracer.
+struct Samples {
+  int side = 1;
+  int paths = 16;
+};
+
+// The one pixel of a picture that Renderer makes of cards, where a sample at depth covers width. The pixel is a texel
+// of a card at depth 10 wide, so that the jitter of a sample stays within a stripe.
+template <typename Renderer>
+double onePixel(std::vector<Card> const& cards, double width = kWideWidth, double depth = 10.0, Samples samples = {}) {
+  auto options = GMANOptions();
+  options.setFormat(1, 1, 1.0f);
+  options.setPixelSamples(real(samples.side), real(samples.side));
+  options.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
+  options.setPathtracerSamples(samples.paths);
+  const auto share =
+      kTexel * depth / 10.0 / std::sqrt(static_cast<double>(samples.side * samples.side * samples.paths));
+  options.setNamedOption("texture", "width", std::vector<gman::Real>{real(width / share)});
+
+  const auto degrees = 2.0 * std::atan(kTexel / 20.0) * 180.0 / std::numbers::pi;
+  auto view = gman::VSPerspective(1, 1, squareWindow(), GMANMatrix4(), real(degrees), real(0.01), real(2000));
+  auto picture = GMANFrameBuffer(1, 1, options.getBackground());
+  auto renderer = Renderer();
+  renderer.render(builderOf(cards).freeze(), &picture, &view, options, GMANAttributes());
+  return picture.getPixel(0, 0).getRed();
+}
+
 void checkCameraRays(Maps const& maps) {
-  const auto striped = std::make_shared<Painted>(maps.stripes);
+  const auto striped = painted(maps.stripes);
   const auto card = Scene({{striped, pt(kWhiteStripe, 0, 10)}});
   checkRead(card.seen(0, constant(kWideWidth)), 0.5, "a camera ray reads the mean of the stripes");
   checkRead(card.seen(1, constant(kWideWidth)), 1.0, "a tracer at depth 1 reads a stripe's own value");
 
-  // The first layer is so near that a sample covers less than a texel of it, the second so far that it covers 48.
-  const auto halfClear =
-      Scene({{std::make_shared<Cutout>(maps.white), pt(0, 0, 1), 1.0, {}, 0.5}, {striped, pt(kWhiteStripe, 0, 10)}});
-  checkRead(halfClear.seen(0, {real(0), real(kWideWidth / 10.0)}), 0.25,
+  // Steep across the stripes, a narrow sample covers 48 texels across them and under 2 along them. s is 38/64 where the
+  // ray meets the card, at x = 1.
+  const auto steep = vec(std::sin(kSteep), 0, std::cos(kSteep));
+  const auto from = pt(1.0 - 5 * std::sin(kSteep), 0, 10 - 5 * std::cos(kSteep));
+  checkRead(card.along(GMANRay(from, steep, RI_EPSILON, RI_INFINITY), 0, constant(kWideWidth * std::cos(kSteep))), 0.5,
+            "a steep ray reads along the stripes' own steps, as seen along the ray");
+
+  auto behind = Card{striped, pt(kWhiteStripe, 0, 10)};
+  checkRead(Scene({halfClear(maps), behind}).seen(0, {real(0), real(kWideWidth / 10.0)}), 0.25,
             "a second layer reads its own mean behind a half-clear one");
 }
 
 void checkThroughTrace(Maps const& maps) {
-  const auto striped = std::make_shared<Painted>(maps.stripes);
   const auto back = vec(0, 0, -1);
-  const auto mirrored = Scene({{std::make_shared<Tracing>(back), pt(0, 0, 10)}, {striped, pt(kWhiteStripe, 0, -5)}});
+  const auto striped = Card{painted(maps.stripes), pt(kWhiteStripe, 0, -5)};
+  const auto mirrored = Scene({{tracing(back), pt(0, 0, 10)}, striped});
   checkRead(mirrored.seen(0, constant(kWideWidth)), 1.0, "a stripe seen in a mirror shows its own value");
 
-  const auto after = Scene(
-      {{std::make_shared<Tracing>(back, maps.stripes), pt(kWhiteStripe, 0, 10)}, {striped, pt(kWhiteStripe, 0, -5)}});
+  const auto after = Scene({{tracing(back, maps.stripes), pt(kWhiteStripe, 0, 10)}, striped});
   checkRead(after.seen(0, constant(kWideWidth)), 0.5, "a texture read after trace() returns reads the mean");
 
   // The receiver behind the camera is met in the mirror alone, and the card on its way to the lamp covers it at a
-  // point. s is 6/64 where its shadow ray, at x = 7, crosses z = 2.
-  const auto toward = vec(std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2);
-  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
-  const auto mirror = Card{std::make_shared<Tracing>(back), pt(0, 0, 10)};
-  const auto receiver = Card{std::make_shared<Matte>(), pt(0, 0, -5), 3.0, {&lamp}};
-  const auto cut = Card{std::make_shared<Cutout>(maps.stripes), pt(7.0 + kWhiteStripe, 0, 2), 1.0, {}, 1.0, 0.0};
-  const auto open = Scene({mirror, receiver}).seen(0, constant(kWideWidth));
+  // point.
+  const auto lamp = lampToward(aslant(1, 1));
+  const auto glass = Card{tracing(back), pt(0, 0, 10)};
+  const auto open = Scene({glass, receiver({&lamp}, -5)}).seen(0, constant(kWideWidth));
   check(open > real(0.01), std::format("setup: the lamp lights the mirrored receiver ({})", open));
-  checkRead(Scene({mirror, receiver, cut}).seen(0, constant(kWideWidth)), 0.0,
+  checkRead(Scene({glass, receiver({&lamp}, -5), stripedCard(maps, 2)}).seen(0, constant(kWideWidth)), 0.0,
             "a shadow ray from a point seen in a mirror reads at a point");
 
   // At the last depth trace() reads each surface for whether it passes light, under no area of the caller's.
-  const auto seeping = Scene({{std::make_shared<Seeping>(maps.stripes), pt(kBlackStripe, 0, 10)}});
+  const auto white = [](GMANSurfaceEnv const&) { return gman::kWhite; };
+  const auto glassWhereWhite = [map = maps.stripes](gman::BSDFBuilder& builder, GMANSurfaceEnv const& se) {
+    if (grey(map, se) > real(0.25)) {
+      builder.addDielectric(gman::kWhite, real(1.5));
+    }
+  };
+  const auto seeping = Scene({{shader({.colour = white, .lobes = glassWhereWhite}), pt(kBlackStripe, 0, 10)}});
+  const auto tracer =
+      GMANRayTracer(seeping.bvh, seeping.occluder, seeping.identity, gman::kBlack, GMANRayTracer::kMaxTraceDepth);
   const auto area = squareArea(kWideWidth);
   const auto published = gman::TextureAreaScope(&area);
-  checkRead(seeping.traced(pt(0, 0, 0), vec(0, 0, 1), GMANRayTracer::kMaxTraceDepth), 1.0,
+  checkRead(tracer.trace(pt(0, 0, 0), vec(0, 0, 1), vec(0, 0, -1), gman::Real{0}, gman::kWhite).getRed(), 1.0,
             "trace() reads a surface at a point under a caller's area");
 }
 
@@ -407,7 +414,6 @@ void checkThroughTrace(Maps const& maps) {
 struct Walk {
   GMANRayBVH const& bvh;
   double receiverWidth = 0;
-  GMANMatrix4 identity{};
 
   template <typename Cast> gman::Real from(Cast const& cast) const {
     const auto area = squareArea(receiverWidth);
@@ -416,6 +422,7 @@ struct Walk {
   }
 
   gman::Real occluderWalk(double distance) const {
+    const auto identity = GMANMatrix4();
     const auto occluder = GMANRayOccluder(bvh, identity);
     return from([&] {
       return occluder
@@ -431,7 +438,7 @@ struct Walk {
     const auto origin = gman::offsetOrigin(pt(0, 0, kReceiverZ), toward, toward, gman::Real{0});
     const auto target = pt(0, 0, kReceiverZ - distance);
     const auto length = gman::magnitude(GMANVector(origin, target));
-    return from([&] { return gman::shadowWalk(bvh, origin, toward, length, false, target, identity, nullptr).v; });
+    return from([&] { return gman::shadowWalk(bvh, origin, toward, length, false, target, GMANMatrix4(), nullptr).v; });
   }
 };
 
@@ -443,7 +450,7 @@ double coverage(Map const& map, double width) {
 }
 
 void checkWalks(Maps const& maps) {
-  const auto cut = std::make_shared<Cutout>(maps.stripes);
+  const auto cut = cutout(maps.stripes);
   const auto at = [](double fromReceiver, double stripe) { return pt(stripe, 0, kReceiverZ - fromReceiver); };
   const auto card = Scene({{cut, at(10, kWhiteStripe)}});
   const auto lit = Walk{card.bvh, kWideWidth};
@@ -472,43 +479,46 @@ void checkWalks(Maps const& maps) {
   checkRead(both.reaimedWalk(kLampDistance), passed, "two cards narrow by the whole area walk");
 }
 
-// A receiver that the camera ray meets at (0, 0, kReceiverZ), lit from the camera's side and aslant, with a striped
-// card that the camera ray passes on the way to the lamp.
-void checkTracedShadows(Maps const& maps) {
-  const auto toward = vec(std::numbers::sqrt2 / 2, 0, -std::numbers::sqrt2 / 2);
-  const auto distant = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
+// A striped card halves what a lamp aslant gives a receiver: a distant lamp and an area lamp far away through the two
+// walks of the ray tracer, and a distant lamp in the path tracer.
+void checkShadows(Maps const& maps) {
+  const auto toward = aslant(1, -1);
+  const auto distant = lampToward(toward);
   const auto radiance = GMANLight(GMAN_LIGHT_AREA, colour(2000, 2000, 2000), GMANPoint(), GMANVector());
   const auto far = pt(kFarDistance * toward.getX(), 0, kReceiverZ + kFarDistance * toward.getZ());
-  const auto receiver = Card{std::make_shared<Matte>(), pt(0, 0, kReceiverZ), 3.0, {&distant}};
-  // The shadow ray is at x = 7 where it crosses z = 13, and s is 6/64 there.
-  const auto cut = Card{std::make_shared<Cutout>(maps.stripes), pt(7.0 + kWhiteStripe, 0, 13), 1.0, {}, 1.0, 0.0};
+  const auto cut = stripedCard(maps, kReceiverZ - 7);
+  const auto halves = [](std::string const& what, double open, double shaded) {
+    check(open > 0.01, std::format("setup: {} lights the receiver ({})", what, open));
+    checkRead(shaded / open, 0.5, "a striped card halves the light of " + what);
+  };
 
-  const auto lampless = Card{std::make_shared<Matte>(), pt(0, 0, kReceiverZ), 3.0};
-  for (auto const& [name, lamp, surface] : {std::tuple{"distant", static_cast<GMANLight const*>(nullptr), receiver},
-                                            std::tuple{"area", &radiance, lampless}}) {
-    const auto open = Scene({surface}, lamp, far).seen(0, constant(kWideWidth));
-    const auto shaded = Scene({surface, cut}, lamp, far).seen(0, constant(kWideWidth));
-    check(open > real(0.01), std::format("setup: a {} lamp lights the receiver ({})", name, open));
-    checkRead(shaded / open, 0.5, std::format("a striped card halves the light of a {} lamp", name));
-  }
+  halves("a ray traced distant lamp", Scene({receiver({&distant})}).seen(0, constant(kWideWidth)),
+         Scene({receiver({&distant}), cut}).seen(0, constant(kWideWidth)));
+  halves("a ray traced area lamp", Scene({receiver({})}, &radiance, far).seen(0, constant(kWideWidth)),
+         Scene({receiver({}), cut}, &radiance, far).seen(0, constant(kWideWidth)));
+  halves("a path traced distant lamp", onePixel<GMANPathtraceRenderer>({receiver({&distant})}, kWideWidth, kReceiverZ),
+         onePixel<GMANPathtraceRenderer>({receiver({&distant}), cut}, kWideWidth, kReceiverZ));
 }
 
 // The glow a sheet between a receiver and a lamp passes is gathered at a point, whatever the area of the hit: each
 // gather reads it as clear or covered.
 void checkGather(Maps const& maps) {
-  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), vec(0, 0, 1));
-  const auto receiver = Card{std::make_shared<Matte>(), pt(0, 0, kReceiverZ), 1.0, {&lamp}};
+  const auto lamp = lampToward(vec(0, 0, -1));
+  const auto met = Card{matte(), pt(0, 0, kReceiverZ), 1.0, {&lamp}};
+  // Passes light diffusely through the coverage of its map.
   const auto sheetOf = [&](Map const& map) {
-    auto sheet = Card{std::make_shared<Translucent>(map), pt(0, 0, 10), 1000.0, {&lamp}};
-    sheet.repeat = 1000.0;
-    return sheet;
+    const auto lobes = [](gman::BSDFBuilder& builder, GMANSurfaceEnv const&) {
+      builder.addDiffuseTransmission(gman::kWhite);
+    };
+    const auto sheet = shader({.coverage = map, .lobes = lobes});
+    return Card{sheet, pt(0, 0, 10), 1000.0, {&lamp}, 1.0, 1.0, 1000.0};
   };
   const auto ray = GMANRay(pt(0, 0, 15), vec(0, 0, 1), RI_EPSILON, RI_INFINITY);
 
   const auto wide = constant(128.0 / kTexelsAUnit);
-  const auto clear = Scene({receiver, sheetOf(maps.black)});
-  const auto covered = Scene({receiver, sheetOf(maps.white)});
-  const auto striped = Scene({receiver, sheetOf(maps.wideStripes)});
+  const auto clear = Scene({met, sheetOf(maps.black)});
+  const auto covered = Scene({met, sheetOf(maps.white)});
+  const auto striped = Scene({met, sheetOf(maps.wideStripes)});
   for (auto gridX = 0; gridX < 8; ++gridX) {
     const auto open = clear.along(ray, 0, wide, 1, gridX);
     const auto glow = covered.along(ray, 0, wide, 1, gridX);
@@ -519,80 +529,30 @@ void checkGather(Maps const& maps) {
   }
 }
 
-GMANOptions::ScreenWindowStruct squareWindow() {
-  auto screen = GMANOptions::ScreenWindowStruct();
-  screen.left = -1;
-  screen.right = 1;
-  screen.bottom = -1;
-  screen.top = 1;
-  return screen;
-}
-
-// A picture of one pixel a texel wide at depth 10, so that the jitter of a sample stays within a stripe.
-struct OnePixel {
-  int pixelSamples = 1;
-  int paths = 16;
-
-  GMANOptions options(double width, double depth) const {
-    auto result = GMANOptions();
-    result.setFormat(1, 1, 1.0f);
-    result.setPixelSamples(real(pixelSamples), real(pixelSamples));
-    result.setPixelFilter(RiBoxFilter, 1.0f, 1.0f);
-    result.setPathtracerSamples(paths);
-    const auto share = kTexel * depth / 10.0 / std::sqrt(static_cast<double>(pixelSamples * pixelSamples * paths));
-    result.setNamedOption("texture", "width", std::vector<gman::Real>{real(width / share)});
-    return result;
-  }
-
-  gman::VSPerspective view() const {
-    const auto degrees = 2.0 * std::atan(kTexel / 20.0) * 180.0 / std::numbers::pi;
-    return gman::VSPerspective(1, 1, squareWindow(), GMANMatrix4(), real(degrees), real(0.01), real(2000));
-  }
-};
-
-// The mean of the one pixel of a picture that the path tracer makes of cards.
-class PathScene {
-public:
-  explicit PathScene(std::vector<Card> const& cards, OnePixel pixel = {}) : pixelOf(pixel) {
-    auto builder = gman::WorldBuilder();
-    for (auto const& card : cards) {
-      builder.add(squareOf(card));
-    }
-    world = std::move(builder).freeze();
-  }
-
-  // The pixel's value where a sample covers width at depth.
-  double pixel(double width, double depth = 10.0) const {
-    const auto options = pixelOf.options(width, depth);
-    auto view = pixelOf.view();
-    auto picture = GMANFrameBuffer(1, 1, options.getBackground());
-    auto renderer = GMANPathtraceRenderer();
-    renderer.render(world, &picture, &view, options, GMANAttributes());
-    return picture.getPixel(0, 0).getRed();
-  }
-
-private:
-  GMANWorld world;
-  OnePixel pixelOf;
-};
-
 void checkPathBounces(Maps const& maps) {
-  const auto toward = vec(std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2);
-  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
-  const auto behind = vec(-std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2);
-  const auto front = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), behind);
-  const auto matte = [&](Map const& map, double z, Lights const& lights, Reading reading = Reading::own,
-                         double half = 1.0) {
-    return Card{std::make_shared<Matte>(map, reading), pt(half * kWhiteStripe, 0, z), half, lights};
+  const auto behind = lampToward(aslant(1, 1));
+  const auto front = lampToward(aslant(1, -1));
+  const auto card = [](Map const& map, double z, GMANLight const& lamp, double half = 1.0, bool fromGrey = false) {
+    return Card{matte(map, fromGrey), pt(half * kWhiteStripe, 0, z), half, {&lamp}};
   };
 
-  const auto direct = PathScene({matte(maps.stripes, 10, {&front})}).pixel(kWideWidth);
-  const auto directWhite = PathScene({matte(maps.white, 10, {&front})}).pixel(kWideWidth);
-  check(directWhite > 0.01, std::format("setup: the lamp lights the card ({})", directWhite));
-  checkRead(direct / directWhite, 0.5, "a camera path reads the mean of the stripes");
+  const auto passed = [&](Map const& map) {
+    return onePixel<GMANPathtraceRenderer>({halfClear(maps), card(map, 10, front)});
+  };
+  const auto passedWhite = passed(maps.white);
+  check(passedWhite > 0.01, std::format("setup: the lamp lights the card ({})", passedWhite));
+  checkRead(passed(maps.stripes) / passedWhite, 0.5, "a path behind a half-clear card reads the mean of the stripes");
+
+  // The lamp is aslant, so the shadow ray of the wall misses the striped card before it.
+  const auto wall = Card{matte(), pt(0, 0, 12), 1.0, {&front}};
+  const auto striped = Card{cutout(maps.stripes), pt(kWhiteStripe, 0, 10), 1.0, {}, 1.0, 0.0};
+  const auto bare = onePixel<GMANPathtraceRenderer>({wall}, kWideWidth, 10.0, {1, 256});
+  const auto covered = onePixel<GMANPathtraceRenderer>({striped, wall}, kWideWidth, 10.0, {1, 256});
+  check(bare > 0.01 && std::fabs(covered / bare - 0.5) <= 0.05,
+        std::format("a path passes a striped card by its mean coverage (got {} of {})", covered, bare));
 
   const auto mirrored = [&](Map const& map) {
-    return PathScene({{std::make_shared<Mirror>(), pt(0, 0, 10)}, matte(map, -5, {&lamp})}).pixel(kWideWidth);
+    return onePixel<GMANPathtraceRenderer>({{mirror(), pt(0, 0, 10)}, card(map, -5, behind)});
   };
   const auto mirroredWhite = mirrored(maps.white);
   check(mirroredWhite > 0.01, std::format("setup: the lamp lights the mirrored card ({})", mirroredWhite));
@@ -601,9 +561,8 @@ void checkPathBounces(Maps const& maps) {
   // Bounces from a wall meet a wide card of fine stripes behind the camera. Each read is as far from grey as a
   // stripe is, or 0 of their mean.
   const auto bounced = [&](Map const& map) {
-    return PathScene({{std::make_shared<Matte>(), pt(0, 0, 10)}, matte(map, -5, {&lamp}, Reading::fromGrey, 20.0)},
-                     {1, 256})
-        .pixel(6.0);
+    return onePixel<GMANPathtraceRenderer>({{matte(), pt(0, 0, 10)}, card(map, -5, behind, 20.0, true)}, 6.0, 10.0,
+                                           {1, 256});
   };
   const auto bouncedWhite = bounced(maps.white);
   const auto bouncedShare = bounced(maps.fineStripes) / bouncedWhite;
@@ -613,7 +572,7 @@ void checkPathBounces(Maps const& maps) {
 
 // The straight walk that follows a draw reads at a point, whatever area the departure has.
 void checkStraightWalk(Maps const& maps) {
-  const auto card = Scene({{std::make_shared<Cutout>(maps.stripes), pt(kBlackStripe, 0, 16)}});
+  const auto card = Scene({{cutout(maps.stripes), pt(kBlackStripe, 0, 16)}});
   auto point = gman::SurfacePoint();
   point.P = pt(0, 0, kReceiverZ);
   point.N = nrm(0, 0, -1);
@@ -628,57 +587,33 @@ void checkStraightWalk(Maps const& maps) {
 // An ambient light reaches the layers along a camera path, each reading over its own area.
 void checkPathAmbientLayers(Maps const& maps) {
   const auto ambient = GMANLight(GMAN_LIGHT_AMBIENT, gman::kWhite, GMANPoint(), GMANVector());
-  auto scene = PathScene({{std::make_shared<Cutout>(maps.white), pt(0, 0, 1), 0.01, {}, 0.5},
-                          {std::make_shared<Painted>(maps.stripes, true), pt(kWhiteStripe, 0, 10), 1.0, {&ambient}}});
-  checkRead(scene.pixel(kWideWidth, 10.0), 0.25, "each ambient layer reads its own mean");
-}
-
-// The path tracer's shadows of a distant and a far area lamp on a receiver it meets directly.
-void checkPathShadows(Maps const& maps) {
-  const auto toward = vec(std::numbers::sqrt2 / 2, 0, -std::numbers::sqrt2 / 2);
-  const auto distant = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
-  const auto receiver = Card{std::make_shared<Matte>(), pt(0, 0, kReceiverZ), 3.0, {&distant}};
-  const auto cut = Card{std::make_shared<Cutout>(maps.stripes), pt(7.0 + kWhiteStripe, 0, 13), 1.0, {}, 1.0, 0.0};
-  const auto open = PathScene({receiver}).pixel(kWideWidth, kReceiverZ);
-  const auto shaded = PathScene({receiver, cut}).pixel(kWideWidth, kReceiverZ);
-  check(open > 0.01, std::format("setup: the path tracer's receiver is lit ({})", open));
-  checkRead(shaded / open, 0.5, "a striped card halves the light of a path's shadow ray");
+  const auto striped = Card{painted(maps.stripes, true), pt(kWhiteStripe, 0, 10), 1.0, {&ambient}};
+  checkRead(onePixel<GMANPathtraceRenderer>({halfClear(maps), striped}), 0.25, "each ambient layer reads its own mean");
 }
 
 // Each sample covers its share of the pixel: the pixel over the square root of the samples that share it, so a share
 // of 3 texels reads a stripe's own value where a whole pixel would read toward the mean.
 void checkShares(Maps const& maps) {
-  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(),
-                              vec(-std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2));
+  const auto lamp = lampToward(aslant(1, -1));
   const auto width = 3.0 / kTexelsAUnit;
-  const auto shared = OnePixel{2, 4};
   const auto traced = [&](Map const& map) {
-    return PathScene({{std::make_shared<Matte>(map), pt(kWhiteStripe, 0, 10), 1.0, {&lamp}}}, shared).pixel(width);
+    return onePixel<GMANPathtraceRenderer>({{matte(map), pt(kWhiteStripe, 0, 10), 1.0, {&lamp}}}, width, 10.0, {2, 4});
   };
   // The paths jitter over the pixel, so a few reach the edge of the stripe.
   const auto share = traced(maps.stripes) / traced(maps.white);
   check(share > 0.97, std::format("a path's share of a pixel is over its paths too (got {})", share));
 
-  auto builder = gman::WorldBuilder();
-  builder.add(squareOf({std::make_shared<Painted>(maps.stripes), pt(kWhiteStripe, 0, 10)}));
-  const auto world = std::move(builder).freeze();
-  const auto cameraOnly = OnePixel{2, 1};
-  const auto options = cameraOnly.options(width, 10.0);
-  auto view = cameraOnly.view();
-  auto picture = GMANFrameBuffer(1, 1, options.getBackground());
-  auto renderer = GMANRaytraceRenderer();
-  renderer.render(world, &picture, &view, options, GMANAttributes());
-  checkRead(picture.getPixel(0, 0).getRed(), 1.0, "a camera ray's share of a pixel is over its samples");
+  const auto card = Card{painted(maps.stripes), pt(kWhiteStripe, 0, 10)};
+  checkRead(onePixel<GMANRaytraceRenderer>({card}, width, 10.0, {2, 1}), 1.0,
+            "a camera ray's share of a pixel is over its samples");
 }
 
 // The same picture from one worker and from eight.
 void checkThreads(Maps const& maps) {
-  const auto toward = vec(std::numbers::sqrt2 / 2, 0, -std::numbers::sqrt2 / 2);
-  const auto lamp = GMANLight(GMAN_LIGHT_DISTANT, gman::kWhite, GMANPoint(), -toward);
-  auto builder = gman::WorldBuilder();
-  builder.add(squareOf({std::make_shared<Matte>(maps.stripes), pt(0, 0, kReceiverZ), 8.0, {&lamp}}));
-  builder.add(squareOf({std::make_shared<Cutout>(maps.stripes), pt(4, 0, 16), 2.0, {}, 1.0, 0.0}));
-  const auto world = std::move(builder).freeze();
+  const auto lamp = lampToward(aslant(1, -1));
+  const auto world = builderOf({{matte(maps.stripes), pt(0, 0, kReceiverZ), 8.0, {&lamp}},
+                                {cutout(maps.stripes), pt(4, 0, 16), 2.0, {}, 1.0, 0.0}})
+                         .freeze();
 
   auto options = GMANOptions();
   options.setFormat(32, 32, 1.0f);
@@ -711,12 +646,11 @@ int main() {
   checkCameraRays(maps);
   checkThroughTrace(maps);
   checkWalks(maps);
-  checkTracedShadows(maps);
+  checkShadows(maps);
   checkGather(maps);
   checkStraightWalk(maps);
   checkPathBounces(maps);
   checkPathAmbientLayers(maps);
-  checkPathShadows(maps);
   checkShares(maps);
   checkThreads(maps);
 
