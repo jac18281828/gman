@@ -73,7 +73,8 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - No test scans the source for a style rule or injects an allocation failure.
 - Avoid vacuous tests: breaking the target code must fail a test.
 - Prove several breaks from one build: in a throwaway copy, put each behind a
-  runtime switch.
+  runtime switch that is read once, at load. A `getenv` in a render loop makes
+  every thread wait on one lock.
 - Add or update tests for every behavior change.
 - Tests are hermetic: no network, no files outside the tree.
 - A unit test proves one function or API. It runs far below 1 s and does no I/O.
