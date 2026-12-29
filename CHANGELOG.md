@@ -1,7 +1,5 @@
 # Changelog
 
-Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
-
 1.10.2 (2026-12-29)
 
 **Incremental.** Every renderer averages a texture over the area a pixel or a sample covers, so distant hair, text and floors no longer break into speckle, radiosity lights a dim room beside a bright one, and `gman` says why a file makes no picture.

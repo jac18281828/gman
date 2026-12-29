@@ -139,23 +139,18 @@ If a gate stays red after a genuine fix attempt, stop and report the error.
   raises the minor version in the same pull request.
 
 ### Changelog
-- An entry is written when its release is cut, and it becomes the GitHub release
-  notes. It says what breaks, what is new and how risky the upgrade is.
-- The heading is `X.Y.Z (YYYY-MM-DD)` at the start of a line. `release.yml` cuts
-  the notes at these headings, so no other line starts with a version and a
-  parenthesis.
-- The first line is **Breaking.** or **Incremental.** and one sentence: what a
-  user must change, or what the release brings when nothing needs changing.
-- A **Breaking.** release raises the minor version, and a patch release is
-  **Incremental.** A plugin loads into every gman of its major and minor version
-  and into no other.
-- **Breaking changes**, **New** and **Fixed** follow in that order; leave out an
-  empty one.
-- A change goes under **Breaking changes** when it makes a user rebuild, relink
-  or edit a scene or script, or when it changes by design how an existing scene
-  renders something it already rendered. A release with any is **Breaking.** A
-  bug fix that moves pixels goes under **Fixed**.
-- Each bullet states one change as it now stands, in the present tense, and names
-  the request, option, header, symbol or message the user meets.
-- Leave out how a change was found or built, tests, CI, refactors and
-  documentation, unless a user acts on them.
+- Write the entry when cutting the release; it becomes the GitHub release notes.
+- Head it `X.Y.Z (YYYY-MM-DD)`. `release.yml` cuts the notes at these headings,
+  so start no other line with a version and a parenthesis.
+- Open with **Breaking.** or **Incremental.** and one sentence: what a user must
+  change, or else what the release brings.
+- A **Breaking.** release raises the minor version; a patch release is
+  **Incremental.** A plugin is compatible with every gman of its major and minor
+  version.
+- Order the sections **Breaking changes**, **New**, **Fixed**; omit empty ones.
+- A change is breaking when a user must rebuild, relink or modify a RenderMan
+  scene or script. A bug fix that moves pixels goes under **Fixed**.
+- Each bullet states one change in the present tense and names the request,
+  option, header, symbol or message the user meets.
+- Omit how a change was found or built, tests, CI, refactors and documentation,
+  unless a user acts on them.
