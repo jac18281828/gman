@@ -66,6 +66,7 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
+#include "gmantexturearea.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -286,6 +287,8 @@ GMANColor GMANRayTracer::trace(GMANPoint const& P, GMANVector const& R, GMANVect
     return background;
   }
 
+  // What this ray meets is read under its own area or none, never the caller's.
+  const auto noArea = gman::TextureAreaScope(nullptr);
   const auto origin = gman::offsetOrigin(P, Ng, R, surfaceMagnitude);
   auto ray = GMANRay(origin, R, RI_EPSILON, RI_INFINITY);
   auto hit = GMANHit();
@@ -408,6 +411,8 @@ GMANColor GMANRayTracer::passedAlong(gman::SurfacePoint const& point, GMANVector
 
 GMANColor GMANRayTracer::gather(gman::BSDFView const& view, gman::SurfacePoint const& point,
                                 gman::Emitter const* light) const {
+  // The sheets a gather meets are read at a point, not over the area of point.
+  const auto noArea = gman::TextureAreaScope(nullptr);
   auto sum = gman::kBlack;
   const auto count = areaSample->gatherSamples();
   const auto dimension = areaSample->claimGather();
@@ -558,6 +563,8 @@ std::optional<GMANColor> GMANRayTracer::emitterRadiance(GMANRayPrimitive const& 
 gman::Shading GMANRayTracer::shadeHit(GMANRayPrimitive const& hitPrimitive, GMANRay const& ray,
                                       GMANHit const& hit) const {
   const auto indirect = PassIrradiance(indirectPass, hit, ray.getDirection());
+  const auto area = gman::hitTextureArea(ray, hit, sampleWidth.at(hit.point.getZ()));
+  const auto areaScope = gman::TextureAreaScope(&area);
   auto shading = shadeLit(hitPrimitive, hit, gman::hitSurfacePoint(ray, hit), indirect.ptr);
   const auto radiance = emitterRadiance(hitPrimitive, ray, hit);
   if (radiance) {
@@ -632,8 +639,8 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   // a child GMANRayTracer at depth 1 (see GMANRayTracer::trace()), passing
   // indirectPass and areaSample on so a reflected or refracted hit has
   // indirect light too and draws on the area emitters of the same sample.
-  const auto tracer =
-      GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, &areaSample, cutoff);
+  const auto tracer = GMANRayTracer(bvh, shadingOccluder, cameraToWorld, background, 0, indirectPass, &areaSample,
+                                    cutoff, gman::kWhite, sampleWidth);
 
   const auto composited = tracer.compositeLayers(ray, hit.hit, *hit.primitive);
   auto accumulated = composited.colour;
@@ -854,6 +861,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   auto const& ps = options.getPixelSamples();
   const auto xsamples = std::max(1, (int)GMANRound(ps.xsamples));
   const auto ysamples = std::max(1, (int)GMANRound(ps.ysamples));
+  sampleWidth = gman::sampleWidth(*viewingSys, options, static_cast<gman::Real>(xsamples * ysamples));
 
   // Every sample starts at the frame's background colour and infinite
   // depth, so an uncovered sample resolves to background rather than to

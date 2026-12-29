@@ -39,6 +39,7 @@
 #include "gmanrayprimitive.h"
 #include "gmanreal.h"
 #include "gmanshading.h"
+#include "gmantexturearea.h"
 #include "gmanvector.h"
 #include "ri.h"
 
@@ -46,6 +47,15 @@ namespace {
 
 GMANColor::ColorSampleType blockedIfNotFinite(GMANColor::ColorSampleType v) {
   return std::isfinite(v) ? v : (GMANColor::ColorSampleType)0.0;
+}
+
+// What a shadow ray covers of the blocker at hit: the width published for the receiver, narrowed in proportion to the
+// distance left to the light, to 0 there. walkDistance is that of the whole walk, and shadowRay ends at the light.
+gman::TextureArea blockerArea(GMANRay const& shadowRay, GMANHit const& hit, gman::Real walkDistance) {
+  auto const* const receiver = gman::publishedTextureArea();
+  const auto receiverWidth = receiver != nullptr ? receiver->width : gman::Real{0};
+  const auto left = (shadowRay.getTMax() - hit.t) / walkDistance;
+  return gman::hitTextureArea(shadowRay, hit, receiverWidth * left);
 }
 
 } // namespace
@@ -114,6 +124,8 @@ ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector 
     const auto passesTerminator =
         layer == 0 && terminatorOrigin != nullptr && passesTerminatorExit(hit, *hitPrimitive, wi, *terminatorOrigin);
     if (!passesTerminator) {
+      const auto area = blockerArea(shadowRay, hit, maxDistance);
+      const auto areaScope = TextureAreaScope(&area);
       const auto blocker = blockerTransmittance(shadowRay, hit, hitPrimitive->getAppearance(), cameraToWorld, mode);
       result.crossedDiffuseTransmitter = result.crossedDiffuseTransmitter || blocker.isDiffuseTransmitter;
       if (!isBlack(result.v)) {
@@ -218,6 +230,8 @@ gman::ShadowWalkResult GMANRayOccluder::walk(GMANPoint const& P, GMANVector cons
     const auto passesTerminator = layer == 0 && terminatorOrigin != nullptr &&
                                   gman::passesTerminatorExit(hit, *hitPrimitive, towardLight, *terminatorOrigin);
     if (!passesTerminator) {
+      const auto area = blockerArea(shadowRay, hit, distance);
+      const auto areaScope = gman::TextureAreaScope(&area);
       const auto blocker = blockerFactor(shadowRay, hit, *hitPrimitive, mode);
       result.crossedDiffuseTransmitter = result.crossedDiffuseTransmitter || blocker.isDiffuseTransmitter;
       if (!gman::isBlack(result.v)) {

@@ -25,6 +25,7 @@
 
 #include "gman/export.h"
 #include "gmanoptions.h"
+#include "gmanray.h"
 #include "gmanreal.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
@@ -64,6 +65,10 @@ private:
 
 // The area that the calling thread publishes, or null.
 GMAN_EXPORT TextureArea const* publishedTextureArea();
+
+// What a sample width wide across ray covers of the surface at hit, its steps those over which s and t change by 1
+// as hitSurfacePoint maps them.
+GMAN_EXPORT TextureArea hitTextureArea(GMANRay const& ray, GMANHit const& hit, Real width);
 
 // Option "texture" "float width": the factor on the width that a texture is averaged over, 1 unless set. 0 reads at a
 // point. A value below 0, of another type or empty logs one warning and gives 1.

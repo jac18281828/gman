@@ -102,6 +102,17 @@ inline bool writeRgb(std::string const& path, uint32_t width, uint32_t height, s
   return ok;
 }
 
+// Writes a grey map of side texels a side, its texel (x, y) greyAt(x, y).
+template <typename Grey> inline void writeGrey(std::string const& path, uint32_t side, Grey const& greyAt) {
+  auto pixels = std::vector<unsigned char>();
+  for (auto y = uint32_t{0}; y < side; ++y) {
+    for (auto x = uint32_t{0}; x < side; ++x) {
+      pixels.insert(pixels.end(), 3, static_cast<unsigned char>(greyAt(x, y)));
+    }
+  }
+  check(writeRgb(path, side, side, pixels), path + " writes");
+}
+
 // Writes strand-colour.tif and strand-opacity.tif: an opacity map of wavy vertical
 // strands, 3 to 9 texels wide, over kStrandTexels a side, and the colour of the
 // strand on top at each texel.

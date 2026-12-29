@@ -66,6 +66,7 @@
 #include "gmansampling.h"
 #include "gmanshading.h"
 #include "gmanstraightwalk.h"
+#include "gmantexturearea.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -311,15 +312,19 @@ GMANColor layerAmbient(gman::Appearance const& appearance, gman::SurfacePoint co
 // nearest hit is hit on hitPrimitive: each layer's ambient Ci, composited
 // front to back as GMANRayTracer::compositeLayers composites a run, ending
 // where it ends: at a layer with no transmission, at no further hit
-// or after gman::kMaxCompositeLayers layers.
+// or after gman::kMaxCompositeLayers layers. Each layer's textures are read
+// over what a sample of sampleWidth covers of it.
 GMANColor ambientAlongRun(GMANRayBVH const& bvh, GMANRay const& ray, GMANHit const& hit,
-                          GMANRayPrimitive const& hitPrimitive, GMANMatrix4 const& cameraToWorld) {
+                          GMANRayPrimitive const& hitPrimitive, GMANMatrix4 const& cameraToWorld,
+                          gman::SampleWidth const& sampleWidth) {
   auto running = gman::Composite{};
   auto layerRay = ray;
   auto layerHit = hit;
   auto const* layerPrimitive = &hitPrimitive;
   for (auto layer = 0; layer < gman::kMaxCompositeLayers && layerPrimitive != nullptr; ++layer) {
     const auto point = gman::hitSurfacePoint(layerRay, layerHit);
+    const auto area = gman::hitTextureArea(layerRay, layerHit, sampleWidth.at(point.P.getZ()));
+    const auto areaScope = gman::TextureAreaScope(&area);
     auto const& appearance = layerPrimitive->getAppearance();
     const auto oi = gman::opacity(appearance, point, cameraToWorld);
     running = gman::composeBehind(running, layerAmbient(appearance, point, cameraToWorld), oi);
@@ -650,7 +655,8 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 //
 // lightWeight is the chooseLight scratch buffer, sized once to emitters.size()
 // and reused at every vertex. guided is true when the path records the guides
-// of its first hit.
+// of its first hit. sampleWidth is the width of the path's sample, 0 once the
+// path has scattered.
 //
 // onEyeChain holds until the first non-delta bounce of the path. ambientDue
 // holds from the start of each straight run on the eye chain until the first
@@ -678,6 +684,7 @@ struct PathState {
   GMANRay ray;
   std::vector<gman::Real> lightWeight;
   bool guided;
+  gman::SampleWidth sampleWidth{};
 
   PathState(GMANRay const& cameraRay, std::size_t emitterCount, bool wantsGuides, bool sceneHasAmbient)
       : ambientDue(sceneHasAmbient), ambientPresent(sceneHasAmbient), ray(cameraRay), lightWeight(emitterCount),
@@ -692,8 +699,8 @@ void addRunAmbient(PathState& state, GMANRayBVH const& bvh, GMANHit const& hit, 
     return;
   }
   state.ambientDue = false;
-  state.result.L =
-      state.result.L + state.beta * state.etaScale * ambientAlongRun(bvh, state.ray, hit, hitPrimitive, cameraToWorld);
+  const auto ambient = ambientAlongRun(bvh, state.ray, hit, hitPrimitive, cameraToWorld, state.sampleWidth);
+  state.result.L = state.result.L + state.beta * state.etaScale * ambient;
 }
 
 // Ends the current straight run with a bounce: the path stays on its eye chain
@@ -728,6 +735,9 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto point = gman::hitSurfacePoint(state.ray, hit);
   auto const& appearance = hitPrimitive->getAppearance();
   const auto surfaceMagnitude = point.surfaceMagnitude;
+  // What the sample covers of this vertex, for every texture read until the path leaves it.
+  const auto area = gman::hitTextureArea(state.ray, hit, state.sampleWidth.at(point.P.getZ()));
+  const auto areaScope = gman::TextureAreaScope(&area);
 
   if (k == 0 && state.guided) {
     recordGuides(state.result, appearance, point, cameraToWorld);
@@ -750,6 +760,8 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   // Coverage: scatter.
   state.passThroughRun = 0;
   state.hasScattered = true;
+  // A scattered ray reads at a point.
+  state.sampleWidth = {};
   state.beta = state.beta * (os / ((gman::Real)1.0 - qPass));
   const auto wo = -point.I;
   const auto bsdf = gman::bsdf(appearance, point, cameraToWorld);
@@ -844,8 +856,9 @@ GMANColor escapedDome(std::vector<gman::Emitter> const& emitters, PathState& sta
 PathResult tracePath(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters, EmitterScopes const& scopes,
                      GMANMatrix4 const& cameraToWorld, GMANColor const& background, GMANRay cameraRay,
                      std::uint32_t seed, int sx, int sy, std::uint32_t i, std::uint32_t N, bool misEnabled, bool guided,
-                     bool ambientPresent) {
+                     bool ambientPresent, gman::SampleWidth const& sampleWidth) {
   auto state = PathState(cameraRay, emitters.size(), guided, ambientPresent);
+  state.sampleWidth = sampleWidth;
   state.walksDraws = misEnabled && std::ranges::any_of(emitters, isAreaOrDome);
   auto escaped = false;
   for (auto k = std::uint32_t{0};; ++k) {
@@ -925,6 +938,7 @@ struct SlotTrace {
   bool misEnabled;
   bool guided;
   bool ambientPresent;
+  gman::SampleWidth sampleWidth{};
 };
 
 // The sample buffers the guides accumulate into, both null when the render
@@ -941,7 +955,7 @@ PathResult tracePathInSlot(SlotTrace const& slot, std::uint32_t seed, std::uint3
   const auto rasterY = ((gman::Real)slot.sy + uv0.u2) / (gman::Real)slot.ysamples;
   const auto cameraRay = slot.viewingSys->cameraRay(rasterX, rasterY);
   return tracePath(slot.bvh, slot.emitters, slot.scopes, slot.cameraToWorld, slot.background, cameraRay, seed, slot.sx,
-                   slot.sy, i, patternSize, slot.misEnabled, slot.guided, slot.ambientPresent);
+                   slot.sy, i, patternSize, slot.misEnabled, slot.guided, slot.ambientPresent, slot.sampleWidth);
 }
 
 void accumulateEstimate(SlotResult& result, PathResult const& path) {
@@ -1149,7 +1163,7 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
                GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, std::uint32_t N,
                SamplingPlan const& plan, GMANColor const& background, int py, GMANSampleBuffer& sampleBuffer,
                GuideSamples const& guides, std::vector<std::uint32_t>& slotPaths, std::size_t& dropped, bool misEnabled,
-               bool ambientPresent) {
+               bool ambientPresent, gman::SampleWidth const& sampleWidth) {
   const auto subsPerColumn = xsamples * ysamples;
   for (auto px = 0; px < width; ++px) {
     for (auto sub = 0; sub < subsPerColumn; ++sub) {
@@ -1160,10 +1174,20 @@ void renderRow(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& emitters
       const auto sx = raster.rxmin * xsamples + sampleX;
       const auto sy = raster.rymin * ysamples + sampleY;
 
-      const auto trace = SlotTrace{bvh,           emitters,   scopes,     viewingSys,
-                                   cameraToWorld, background, sx,         sy,
-                                   xsamples,      ysamples,   misEnabled, guides.albedo != nullptr,
-                                   ambientPresent};
+      const auto trace = SlotTrace{bvh,
+                                   emitters,
+                                   scopes,
+                                   viewingSys,
+                                   cameraToWorld,
+                                   background,
+                                   sx,
+                                   sy,
+                                   xsamples,
+                                   ysamples,
+                                   misEnabled,
+                                   guides.albedo != nullptr,
+                                   ambientPresent,
+                                   sampleWidth};
       const auto slot = renderSlot(trace, N, plan);
       slotPaths[static_cast<std::size_t>(sampleY) * static_cast<std::size_t>(width * xsamples) +
                 static_cast<std::size_t>(sampleX)] = slot.paths;
@@ -1194,6 +1218,8 @@ namespace gman {
 std::optional<ShadowWalkResult> straightWalk(GMANRayBVH const& bvh, std::vector<Emitter> const& emitters,
                                              GMANMatrix4 const& cameraToWorld, SurfacePoint const& point,
                                              GMANVector const& wi, LampVisit const& visit) {
+  // The surfaces of the walk are read at a point, not over the area of the departure.
+  const auto noArea = TextureAreaScope(nullptr);
   const auto start = shadowStart(point, wi);
   auto origin = offsetOrigin(start.origin, point.Ng, wi, point.surfaceMagnitude);
   auto crossed = ShadowWalkResult();
@@ -1290,6 +1316,9 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   const auto ysamples = std::max(1, (int)GMANRound(ps.ysamples));
   const auto N = (std::uint32_t)std::max(1, options.getPathtracerSamples());
   const auto pixelVariance = options.getPixelVariance();
+  // Every path a slot may trace shares its pixel, whether PixelVariance traces them all or not.
+  const auto pixelPaths = static_cast<gman::Real>(xsamples * ysamples) * static_cast<gman::Real>(N);
+  const auto sampleWidth = gman::sampleWidth(*viewingSys, options, pixelPaths);
   const auto plan = SamplingPlan{pixelVariance, pilotSize(options, N)};
   verbose("gmanpathtracer: samples {}, minsamples {}, denoise {}", N, plan.pilotSize,
           denoise ? kDenoiseAtrous : kDenoiseNone);
@@ -1316,7 +1345,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
     renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
-              row, *sampleBuffer, guides, slotPaths, droppedPerRow[rowIndex], misEnabled, ambientPresent);
+              row, *sampleBuffer, guides, slotPaths, droppedPerRow[rowIndex], misEnabled, ambientPresent, sampleWidth);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanpathtracer", "rows", height);

@@ -151,7 +151,9 @@ struct GMANRAY_EXPORT ShadowWalkResult {
 // new origin. A non-null terminatorOrigin is the primitive whose facets a shadow
 // ray starts inside: the first hit of the walk then passes without compositing
 // when gman::passesTerminatorExit accepts it. cameraToWorld and mode are
-// arguments of gman::blockerTransmittance.
+// arguments of gman::blockerTransmittance. A blocker's textures are averaged
+// over the width published for the receiver, narrowed in proportion to the
+// distance left of maxDistance, and read at a point where none is published.
 GMANRAY_EXPORT ShadowWalkResult shadowWalk(GMANRayBVH const& bvh, GMANPoint origin, GMANVector wi, Real maxDistance,
                                            bool isDelta, GMANPoint const& shadowTarget,
                                            GMANMatrix4 const& cameraToWorld, GMANPrimitive const* terminatorOrigin,
@@ -226,7 +228,10 @@ public:
   // what transmission returns or, with a terminatorOrigin,
   // transmissionFromTerminator. terminatorOrigin and pastOpaque are as in
   // gman::shadowWalk. No blocker past the first gman::kMaxCompositeLayers is
-  // composited, and v and p keep the light left.
+  // composited, and v and p keep the light left. A blocker's textures are
+  // averaged over the width published for the receiver, narrowed in proportion
+  // to the distance left of distance, and read at a point where none is
+  // published.
   gman::ShadowWalkResult walk(GMANPoint const& P, GMANVector const& towardLight, GMANVector const& Ng,
                               gman::Real distance, gman::Real surfaceMagnitude, GMANPrimitive const* terminatorOrigin,
                               gman::ShadowTransmissionMode mode, bool pastOpaque = false) const;

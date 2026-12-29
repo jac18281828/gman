@@ -55,6 +55,10 @@ TextureAreaScope::TextureAreaScope(TextureArea const* area) : slot(published.are
 
 TextureArea const* publishedTextureArea() { return published.area; }
 
+TextureArea hitTextureArea(GMANRay const& ray, GMANHit const& hit, Real width) {
+  return {{hit.dPdu, 1, 0}, {hit.dPdv, 0, 1}, ray.getDirection(), width};
+}
+
 Real textureWidth(GMANOptions const& options) {
   auto const* const named = options.getNamedOption("texture", "width");
   if (named == nullptr) {

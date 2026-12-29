@@ -73,6 +73,13 @@
  * background. Once the path has scattered, an escaped ray also adds the dome
  * light term described below.
  *
+ * Until a path scatters, a texture is read over what its sample covers of the
+ * surface: the pixel's width over the square root of the paths that share the
+ * pixel, PixelSamples times Option "pathtracer" "integer samples", times Option
+ * "texture" "float width". A shadow ray from such a vertex carries that width,
+ * narrowing toward the light. From the first scatter on, textures are read at a
+ * point.
+ *
  * The emitter set is gman::emitters(world), built once at the top of render().
  * An ambientlight is not an emitter. A surface receives direct light only from
  * the emitters that its light list includes, as in the ray tracer. RiIlluminate

@@ -53,6 +53,7 @@
 #include "gmansamplebuffer.h"
 #include "gmansampling.h"
 #include "gmanshading.h"
+#include "gmantexturearea.h"
 #include "gmantrace.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
@@ -213,6 +214,12 @@ private:
  * background when no other surface follows or after gman::kMaxCompositeLayers
  * such surfaces.
  *
+ * A tracer at depth 0 given the width of a camera sample publishes at each hit
+ * it shades what the sample covers there, over which a texture is read and the
+ * width of which its shadow rays carry. A tracer at any other depth holds no
+ * width, so a ray that trace() casts, and the shadow rays from its hits, read at
+ * a point. So does what a gather reads, whatever the depth.
+ *
  * A public, standalone class so a unit test can
  * build one directly, against a GMANRayBVH and GMANRayOccluder that the test
  * builds. Not GMAN_EXPORT: only tests of this plugin use it, and they compile
@@ -281,9 +288,10 @@ public:
   GMANRayTracer(GMANRayBVH const& bvh, GMANRayOccluder const& occluder, GMANMatrix4 const& cameraToWorld,
                 GMANColor const& background, int depth, gman::IndirectPass const* indirectPass = nullptr,
                 GMANAreaLightSample* areaSample = nullptr, gman::Real cutoff = gman::kDefaultWeightCutoff,
-                GMANColor const& weight = gman::kWhite)
+                GMANColor const& weight = gman::kWhite, gman::SampleWidth const& sampleWidth = {})
       : bvh(bvh), occluder(occluder), cameraToWorld(cameraToWorld), background(background), depth(depth),
-        indirectPass(indirectPass), areaSample(areaSample), cutoff(cutoff), pathWeight(weight) {}
+        indirectPass(indirectPass), areaSample(areaSample), cutoff(cutoff), pathWeight(weight),
+        sampleWidth(depth == 0 ? sampleWidth : gman::SampleWidth{}) {}
 
   GMANColor trace(GMANPoint const& P, GMANVector const& R, GMANVector const& Ng, gman::Real surfaceMagnitude,
                   GMANColor const& weight) const override;
@@ -309,7 +317,8 @@ public:
 private:
   // This tracer at atDepth, its hits reaching the camera ray with reached.
   GMANRayTracer derived(int atDepth, GMANColor const& reached) const {
-    return GMANRayTracer(bvh, occluder, cameraToWorld, background, atDepth, indirectPass, areaSample, cutoff, reached);
+    return GMANRayTracer(bvh, occluder, cameraToWorld, background, atDepth, indirectPass, areaSample, cutoff, reached,
+                         sampleWidth);
   }
 
   // Moves ray, hit and primitive, the nearest hit of ray, on past each surface
@@ -439,6 +448,9 @@ private:
 
   // The weight this tracer's hits have reached the camera ray with.
   GMANColor pathWeight;
+
+  // The width of a camera sample at a depth, 0 unless depth is 0.
+  gman::SampleWidth sampleWidth{};
 };
 
 /*
@@ -459,6 +471,10 @@ private:
   // The real per-sample visibility test and colour store; resolved into
   // frameBuffer at the end of render(). getDepth returns its resolved depth.
   std::unique_ptr<GMANSampleBuffer> sampleBuffer;
+
+  // The width of each camera sample, set by render() before its rows run and
+  // read by all of them.
+  gman::SampleWidth sampleWidth{};
 
   // The nearest ray-primitive hit and the ray primitive it lies on; both
   // null (hit.primitive null, primitive null) when nothing is hit. Carrying

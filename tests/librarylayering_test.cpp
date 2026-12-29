@@ -94,10 +94,16 @@ struct PrivateHeaderException {
 };
 
 const std::vector<PrivateHeaderException> kPrivateHeaderExceptions = {
-    {"gman", "libgman/gmanfiledrivers.h"},          {"gman", "libgman/gmanribparse.h"},
-    {"gman", "libgman/gmanrendermanimpl.h"},        {"shaders/glass", "libgman/gmanuntraced.h"},
-    {"shaders/mirror", "libgman/gmanuntraced.h"},   {"libgmanray", "libgman/gmanrayoffset.h"},
+    {"gman", "libgman/gmanfiledrivers.h"},
+    {"gman", "libgman/gmanribparse.h"},
+    {"gman", "libgman/gmanrendermanimpl.h"},
+    {"shaders/glass", "libgman/gmanuntraced.h"},
+    {"shaders/mirror", "libgman/gmanuntraced.h"},
+    {"libgmanray", "libgman/gmanrayoffset.h"},
     {"libgmanraster", "libgman/gmantexturearea.h"},
+    {"libgmanray", "libgman/gmantexturearea.h"},
+    {"renderers/raytracer", "libgman/gmantexturearea.h"},
+    {"renderers/pathtracer", "libgman/gmantexturearea.h"},
 };
 
 const std::vector<std::string> kExportMacros = {"GMAN_EXPORT", "GMANRAY_EXPORT", "GMANRASTER_EXPORT"};

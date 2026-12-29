@@ -1840,9 +1840,10 @@ if(GMAN_BUILD_RAYTRACER)
     LABELS integration)
 endif()
 
-# A texture finer than a pixel looks in the z-buffer as it does in the finely
-# sampled ray tracer. See tests/textureaveraging_test.cpp.
-if(GMAN_BUILD_RAYTRACER)
+# A texture finer than a pixel looks in the z-buffer, the ray tracer and the
+# path tracer as it does in the finely sampled ray tracer. See
+# tests/textureaveraging_test.cpp.
+if(GMAN_BUILD_RAYTRACER AND GMAN_BUILD_PATHTRACER)
   add_executable(gman_textureaveraging textureaveraging_test.cpp)
   target_link_libraries(gman_textureaveraging PRIVATE gman TIFF::TIFF)
 
@@ -1856,6 +1857,24 @@ if(GMAN_BUILD_RAYTRACER)
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 endif()
+
+# Which ray of the ray tracer and the path tracer carries which width to a
+# texture: camera rays, the walks of their shadow rays, what trace() and a
+# gather meet and what a path meets after it scatters. Loads no plugin. See
+# tests/tracertexturearea_test.cpp.
+add_executable(gman_tracertexturearea tracertexturearea_test.cpp)
+target_link_libraries(gman_tracertexturearea PRIVATE gman gman_internal_headers gman_raytracer_objects
+  gman_pathtracer_objects TIFF::TIFF)
+
+set(GMAN_TRACERTEXTUREAREA_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/tracertexturearea-run")
+file(MAKE_DIRECTORY "${GMAN_TRACERTEXTUREAREA_WORKDIR}")
+
+add_test(NAME tracertexturearea
+  COMMAND gman_tracertexturearea
+  WORKING_DIRECTORY "${GMAN_TRACERTEXTUREAREA_WORKDIR}")
+set_tests_properties(tracertexturearea PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
 
 # The facets a patch or quadric is diced into close it, lie on it and are
 # bounded by the picture. See tests/curveddicing_test.cpp.
