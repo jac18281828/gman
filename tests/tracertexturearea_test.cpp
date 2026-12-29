@@ -536,6 +536,11 @@ void checkPathBounces(Maps const& maps) {
     return Card{matte(map, fromGrey), pt(half * kWhiteStripe, 0, z), half, {&lamp}};
   };
 
+  const auto direct = onePixel<GMANPathtraceRenderer>({card(maps.stripes, 10, front)});
+  const auto directWhite = onePixel<GMANPathtraceRenderer>({card(maps.white, 10, front)});
+  check(directWhite > 0.01, std::format("setup: the lamp lights the card a camera path meets ({})", directWhite));
+  checkRead(direct / directWhite, 0.5, "a camera path reads the mean of the stripes");
+
   const auto passed = [&](Map const& map) {
     return onePixel<GMANPathtraceRenderer>({halfClear(maps), card(map, 10, front)});
   };
