@@ -505,6 +505,11 @@ file is the reproduction: attach it and the image you got.
 Conventional Commits and the rebase-only history. `AGENTS.md` briefs an AI agent working in the
 tree.
 
+## License
+
+GMAN is free software: you may use, change and share it under the GNU Lesser General Public License,
+version 2.1 or later. [`COPYING`](COPYING) holds the full text.
+
 ## Benchmark
 
 `bench/bench.sh` times the whole machine on `samples/materials.rib`. The script renders a queue of
