@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <numbers>
 #include <numeric>
 #include <optional>
@@ -75,6 +76,9 @@ constexpr double kClearanceFloor = 3e-5;
 constexpr double kNodeSearchScale = 1e-5;
 
 constexpr gman::Real kPercentWhole = 100;
+
+// Ends a line of the shooting that another step follows, so that its time reads as the shooting's alone.
+constexpr std::string_view kThenDimSurfaces{", then the dim surfaces"};
 
 // The sample2D seed of every draw on a lamp.
 constexpr std::uint32_t kLampSeed = 0x8d3a51c7u;
@@ -359,22 +363,44 @@ gman::WideReal initializeUnshot(std::vector<GMANColor> const& reflectance, std::
   return directPower;
 }
 
-// The sides of one round's shots, and the summed unshot power over every side before them.
+// The unshot power over which each side shoots again once the solve has converged: kBounceShare of its
+// light, the largest channel of its H_d, glow and H_ind together, times its area. Light under Real's
+// epsilon times the brightest side's counts as that much. Light that leaks into a sealed shape is that
+// faint, and would take thousands of shots.
+std::vector<gman::WideReal> leastPowers(GMANRadiositySolution const& solution) {
+  auto light = std::vector<gman::WideReal>(2 * solution.getElementCount());
+  for (auto side = std::size_t{0}; side < light.size(); ++side) {
+    const auto element = side / 2;
+    const auto face = static_cast<GMANRadiositySide>(side % 2);
+    light[side] = maxChannel(solution.getDirect(element, face) + solution.getGlow(element, face) +
+                             solution.getIndirect(element, face));
+  }
+  const auto faintest = std::numeric_limits<gman::Real>::epsilon() * std::ranges::max(light);
+
+  auto powers = std::vector<gman::WideReal>(light.size());
+  for (auto side = std::size_t{0}; side < light.size(); ++side) {
+    powers[side] = GMANRadiositySolver::kBounceShare * std::max(light[side], faintest) * solution.getArea(side / 2);
+  }
+  return powers;
+}
+
+// The sides of one round's shots, and the summed unshot power before them over every side, those left
+// out of the round included.
 struct RadiosityRound {
   std::vector<std::size_t> sides;
   gman::WideReal unshotPower = 0;
 };
 
-// Up to limit of the sides with unshot power, max-channel(unshot) * A_i, those of largest power first,
-// ties broken by lowest side index (lowest element, then front).
+// Up to limit of the sides whose unshot power, max-channel(unshot) * A_i, is over their leastPower, those
+// of largest power first, ties broken by lowest side index (lowest element, then front).
 RadiosityRound pickRound(std::vector<gman::RadiosityShot> const& unshot, std::vector<gman::Real> const& areas,
-                         std::size_t limit) {
+                         std::vector<gman::WideReal> const& leastPower, std::size_t limit) {
   auto round = RadiosityRound();
   auto powers = std::vector<gman::WideReal>(unshot.size());
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
     powers[side] = maxChannel(unshot[side].radiosity()) * areas[side / 2];
     round.unshotPower += powers[side];
-    if (powers[side] > 0) {
+    if (powers[side] > leastPower[side]) {
       round.sides.push_back(side);
     }
   }
@@ -529,7 +555,8 @@ private:
 // the last line; gman::ProgressPace drops the lines that are not due. Progress is
 // the unshot power over the amount that stops the solve, falling to 1. The fall
 // of its logarithm, the seconds and the shots a round takes are
-// gman::latestHalfSlope's of the readings.
+// gman::latestHalfSlope's of the readings. A line that gives the shots left, and
+// the closing line of a shooting that converged, end kThenDimSurfaces.
 class ShootingProgress {
 public:
   ShootingProgress(bool enabled, gman::Real directPower, std::chrono::duration<gman::Real> heartbeat)
@@ -581,7 +608,9 @@ public:
       return;
     }
     const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
-    pace.closingLine(std::format("Radiosity: {} after {} shots, {} elapsed", reason, shots, elapsedSince(start)));
+    const auto next = atShotCap ? std::string_view() : kThenDimSurfaces;
+    pace.closingLine(
+        std::format("Radiosity: {} after {} shots, {} elapsed{}", reason, shots, elapsedSince(start), next));
   }
 
   void averaged(std::chrono::steady_clock::time_point since) const {
@@ -623,7 +652,9 @@ private:
     if (toConverge > toCap) {
       return {std::format("~{} left until the shot cap ends the solve at this rate", gman::formatDuration(left)), left};
     }
-    return {std::format("~{} left for ~{} more shots", gman::formatDuration(left), std::llround(remaining)), left};
+    return {std::format("~{} left for ~{} more shots{}", gman::formatDuration(left), std::llround(remaining),
+                        kThenDimSurfaces),
+            left};
   }
 
   bool enabled;
@@ -636,6 +667,44 @@ private:
   std::vector<gman::Real> secondsAfter;
   std::vector<gman::Real> shotsAfter;
   std::chrono::steady_clock::time_point start;
+};
+
+// Logs the finish of the dim surfaces when enabled: its shots so far once per
+// heartbeat, and all of them when done, as gman::ProgressPace writes a line in
+// progress and a closing line. No line gives a time left, since light that
+// reaches a dark room late starts new shots.
+class FinishProgress {
+public:
+  FinishProgress(bool enabled, std::size_t solveShots, std::chrono::duration<gman::Real> heartbeat)
+      : enabled(enabled), solveShots(solveShots), beat(heartbeat), start(std::chrono::steady_clock::now()),
+        pace(start) {}
+
+  void shotsFired(std::size_t shots) {
+    if (!enabled || !beat.due()) {
+      return;
+    }
+    const auto text = std::format("Radiosity: dim surfaces, {} more shots in {}, time left unknown", shots - solveShots,
+                                  elapsedSince(start));
+    if (pace.line(text, true, std::nullopt)) {
+      beat.mark();
+    }
+  }
+
+  void finished(std::size_t shots, bool atShotCap) const {
+    if (!enabled) {
+      return;
+    }
+    const auto reason = std::string_view(atShotCap ? "stopped at the shot cap" : "converged");
+    pace.closingLine(std::format("Radiosity: dim surfaces {} after {} more shots in {}", reason, shots - solveShots,
+                                 elapsedSince(start)));
+  }
+
+private:
+  bool enabled;
+  std::size_t solveShots;
+  Heartbeat beat;
+  std::chrono::steady_clock::time_point start;
+  gman::ProgressPace pace;
 };
 
 // Logs the elements whose direct light is found, once per heartbeat when
@@ -1049,9 +1118,22 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   const auto shotCap = kMaxShotsPerSide * sideCount;
   shooting.started(elementCount, sideCount, shotCap);
   auto trace = ShotTrace();
+  // At the cap a round still holds one side, to tell whether any is left to shoot.
+  const auto pick = [&](std::vector<gman::WideReal> const& leastPower) {
+    const auto limit = std::clamp(shotCap - solution.shotCount, std::size_t{1}, kShotsPerRound);
+    return pickRound(unshot, solution.areas, leastPower, limit);
+  };
+  const auto fire = [&](RadiosityRound const& round) {
+    trace.begin();
+    const auto shooters = takeShooters(mesh, round.sides, solution.areas, samples, unshot);
+    fireRound(occluder, receivers, reflectance, transmittance, shooters, solution, unshot, workers);
+    trace.fired(solution.shotCount, round, shooters, solution.areas, static_cast<gman::Real>(directPower));
+    solution.shotCount += shooters.size();
+  };
+
+  const auto zeroLeast = std::vector<gman::WideReal>(sideCount);
   for (;;) {
-    const auto roundLimit = std::min(kShotsPerRound, shotCap - solution.shotCount);
-    const auto round = pickRound(unshot, solution.areas, roundLimit);
+    const auto round = pick(zeroLeast);
     const auto absorbed = absorbedPower(solution.indirect, reflectance, transmittance, solution.areas);
     const auto stopPower = std::max(kConvergence * directPower, kBounceShare * absorbed);
     shooting.shotsFired(solution.shotCount, static_cast<gman::Real>(round.unshotPower),
@@ -1068,15 +1150,28 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
     if (round.sides.empty()) {
       throw GMANError(RIE_MATH, RIE_ERROR, "the light is not finite");
     }
-
-    trace.begin();
-    const auto shooters = takeShooters(mesh, round.sides, solution.areas, samples, unshot);
-    fireRound(occluder, receivers, reflectance, transmittance, shooters, solution, unshot, workers);
-    trace.fired(solution.shotCount, round, shooters, solution.areas, static_cast<gman::Real>(directPower));
-    solution.shotCount += shooters.size();
+    fire(round);
   }
-
   shooting.stopped(solution.shotCount, solution.shotCapReached);
+
+  // The stop above is the whole scene's, which leaves a dim room beside a bright surface short of its
+  // bounce light.
+  if (!solution.shotCapReached) {
+    auto finish = FinishProgress(progress, solution.shotCount, heartbeat);
+    for (;;) {
+      const auto round = pick(leastPowers(solution));
+      if (round.sides.empty()) {
+        break;
+      }
+      if (solution.shotCount == shotCap) {
+        solution.shotCapReached = true;
+        break;
+      }
+      fire(round);
+      finish.shotsFired(solution.shotCount);
+    }
+    finish.finished(solution.shotCount, solution.shotCapReached);
+  }
   const auto finalizeStart = std::chrono::steady_clock::now();
   solution.nodeIndirect = nodeIndirectMeans(mesh, nodeGroupRoots(mesh), solution.areas, receivers, solution.indirect);
   shooting.averaged(finalizeStart);

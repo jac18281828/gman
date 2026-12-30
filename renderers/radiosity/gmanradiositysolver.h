@@ -257,22 +257,24 @@ private:
  * max|P|), the relative term keeping a flat shooter's plane out of it and
  * the floor matching the occluder's own self-shadow offset ceiling.
  *
- * Shots go in rounds. A round takes up to kShotsPerRound sides of largest unshot
- * power, max-channel(unshot) * A_i, strongest first, ties to the lowest element
- * and then front. A side without unshot power takes no place, and a round holds
- * no more shots than the shot cap has left. What a side has yet to send is two
- * colours, its bounce and its glow, whose sum U is the radiosity its shot sends.
- * Every side of a round sends what it held when the round began: each gives up
- * both colours before the first shot, and what it gains during the round waits
- * for a later one. A shot adds bounce * F to every receiver side's
- * H_ind and glow * F to its glow, and adds rho * U * F to its unshot bounce
- * and tau * U * F to that of its opposite side, so a diffuse transmitting
- * element passes the light it receives on to the far side. The initial bounce
- * of a side is rho * H_d of that side and its initial glow tau * H_d of the
- * opposite side. A side sends its glow with its first shot, and what arrives
- * from it is each receiver side's glow. The glow bounces on as any other light
- * does, but H_ind leaves it out: the ray tracer draws its first arrival, by
- * the gather where a shader defines its BSDF and by the shadow ray elsewhere.
+ * Shots go in rounds. A round takes up to kShotsPerRound sides of largest
+ * unshot power, max-channel(unshot) * A_i, strongest first, ties to the lowest
+ * element and then front. A side takes a place only when that power is over its
+ * least, which is 0 until the solve converges, so a side without unshot power
+ * takes none, and a round holds no more shots than the shot cap has left. What
+ * a side has yet to send is two colours, its bounce and its glow, whose sum U
+ * is the radiosity its shot sends. Every side of a round sends what it held
+ * when the round began: each gives up both colours before the first shot, and
+ * what it gains during the round waits for a later one. A shot adds bounce * F
+ * to every receiver side's H_ind and glow * F to its glow, and adds rho * U * F
+ * to its unshot bounce and tau * U * F to that of its opposite side, so a
+ * diffuse transmitting element passes the light it receives on to the far side.
+ * The initial bounce of a side is rho * H_d of that side and its initial glow
+ * tau * H_d of the opposite side. A side sends its glow with its first shot,
+ * and what arrives from it is each receiver side's glow. The glow bounces on as
+ * any other light does, but H_ind leaves it out: the ray tracer draws its first
+ * arrival, by the gather where a shader defines its BSDF and by the shadow ray
+ * elsewhere.
  * The solve stops, between rounds, once total unshot power is at most the larger
  * of two amounts: kConvergence of the total direct power, the sum of
  * max-channel(initial unshot) A_i, and kBounceShare of the bounce light that
@@ -280,9 +282,21 @@ private:
  * times what rho + tau leaves of 1 in their largest channel, never below 0.
  * Unshot light is absorbed in the end or leaves the scene, so where the second
  * amount decides, at most about kBounceShare of the bounce is still to come.
- * The solve also stops after kMaxShotsPerSide shots per side in total,
- * reported by reachedShotCap. With no direct power it shoots nothing, and every
- * glow and H_ind is 0.
+ *
+ * That stop measures the whole scene, so a dim room beside a sunlit roof would
+ * still wait for its bounce light. A solve that converged therefore goes on to
+ * finish the dim surfaces. A side's light is the largest channel of the sum of
+ * its H_d, glow and H_ind, and its least is kBounceShare of that light times
+ * A_i, found afresh before every round of the finish. The finish ends when no
+ * side is over its least, and never returns to the solve's stop. Light under
+ * Real's epsilon times the brightest side's light counts as that much: light
+ * that leaks into a sealed shape is that faint, and following it would take
+ * thousands of shots.
+ *
+ * The solve and the finish together stop after kMaxShotsPerSide shots per side,
+ * reported by reachedShotCap where the solve has not converged or a side is
+ * still over its least. A solve that meets the cap has no finish. With no direct
+ * power the solve shoots nothing, and every glow and H_ind is 0.
  *
  * The result, a GMANRadiositySolution, holds each element's A_i and its H_d,
  * glow and H_ind per side, H_ind summed as it arrives, and each node's H_ind
@@ -312,7 +326,8 @@ public:
   // one face, and a segment of no length adds nothing.
   static constexpr std::size_t kDefaultSamples = 16;
   // The shares of the direct power and of the bounce light absorbed at which
-  // the unshot power stops the solve.
+  // the unshot power stops the solve. kBounceShare is also the share of a
+  // side's own light over which its unshot power makes it shoot in the finish.
   static constexpr gman::Real kConvergence{1e-3};
   static constexpr gman::Real kBounceShare{1e-2};
   static constexpr std::size_t kMaxShotsPerSide = 64;
@@ -324,22 +339,28 @@ public:
   // concurrency.
   //
   // With progress on, the solve writes progress lines at every log level: the
-  // elements whose direct light it has found, once per heartbeat; a line after a
-  // round, when gman::ProgressPace finds one due on a multiple of its stride or
-  // once heartbeat has passed since the last line; and a line for each of its
-  // steps that takes gman::kProgressInterval or longer: the direct light of all
-  // the elements, the shooting, converged or at the shot cap, and the node
-  // averages. Progress is the unshot power over the amount that stops the solve,
-  // and its percent is how far the logarithm of the lowest progress so far has
-  // gone from its first value to 0, clamped to [0, 100%]. Each shooting line
-  // gives the shots fired, the seconds a shot took over the latest half of the
-  // rounds, the unshot fraction and the time elapsed. It ends with the time and
-  // the shots left to convergence; with the time left until the shot cap, where
-  // that ends the solve first; or, where the progress has not fallen over the
-  // latest half, saying it is still estimating. The progress is read once a
-  // round, and the fall of its logarithm, the seconds and the shots a round are
-  // gman::latestHalfSlope's of those readings. At LOGLVL_DEBUG every such line
-  // is written, one for each new whole percent and each heartbeat, with a line
+  // elements whose direct light it has found, once per heartbeat; a line after
+  // a round, when gman::ProgressPace finds one due on a multiple of its stride
+  // or once heartbeat has passed since the last line; and a line for each of
+  // its steps that takes gman::kProgressInterval or longer: the direct light of
+  // all the elements, the shooting, converged or at the shot cap, the finish of
+  // the dim surfaces and the node averages. Progress is the unshot power over
+  // the amount that stops the solve, and its percent is how far the logarithm
+  // of the lowest progress so far has gone from its first value to 0, clamped
+  // to [0, 100%]. Each shooting line gives the shots fired, the seconds a shot
+  // took over the latest half of the rounds, the unshot fraction and the time
+  // elapsed. It ends with the time and the shots left to convergence, then
+  // "then the dim surfaces"; with the time left until the shot cap, where that
+  // ends the solve first; or, where the progress has not fallen over the latest
+  // half, saying it is still estimating. The progress is read once a round, and
+  // the fall of its logarithm, the seconds and the shots a round are
+  // gman::latestHalfSlope's of those readings. The closing line of a shooting
+  // that converged ends "then the dim surfaces" too. In the finish a line after
+  // a round, once heartbeat has passed since the finish began or since its last
+  // line, gives the finish's shots and time, with the time left unknown, and
+  // its closing line gives both and whether it met the shot cap. A solve that
+  // met the cap has no line of a finish. At LOGLVL_DEBUG every such line is
+  // written, one for each new whole percent and each heartbeat, with a line
   // before the solve shoots (elements, sides, shot cap), or one saying that a
   // solve with no direct power is skipped.
   //

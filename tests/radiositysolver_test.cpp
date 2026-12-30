@@ -27,8 +27,9 @@
  * a far gap, a closed cube listed from other corners, a faint bounce beside
  * strong direct light, the stop
  * with and without absorption, shots in rounds, the time left, the shot cap, a
- * progress that rises, a light that is not finite, an element without area, and
- * bitwise identity across worker counts. Area lamps: a
+ * progress that rises, a dim cube beside a bright shape, light that grows, light
+ * that leaks into a sealed cube, a light that is not finite, an element without
+ * area, and bitwise identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -43,6 +44,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -280,6 +282,36 @@ constexpr gman::WideReal kBoxEnergyTolerance = 0.05;
 // the cubes whose three far faces start from each.
 constexpr std::size_t kFaceCorners = 4;
 constexpr gman::WideReal kCornerSpread = 0.005;
+
+// ---- A dim cube beside a bright shape ----
+
+// A closed cube of edge 2 lit from its centre with intensity 1, and a card or a cube of this reflectance
+// this far from it, lit this many times as brightly. The dim cube's H_ind may differ this much from a lone
+// cube's.
+constexpr double kBrightIntensity = 3e5;
+constexpr double kBrightReflectance = 0.8;
+constexpr double kBrightDistance = 6.0;
+constexpr gman::WideReal kDimTolerance = 0.03;
+
+// More shots than the two cubes take, and fewer than they take when every side shoots while any side has
+// light to send.
+constexpr std::size_t kDimShotLimit = 800;
+
+// ---- Light that grows ----
+
+// Two cubes, one in the other, whose faces reflect and transmit this share each, and the shots of the cap on
+// their 12 elements and the card's one.
+constexpr double kGrowingShare = 0.8;
+constexpr std::size_t kGrowingElements = 13;
+constexpr std::size_t kGrowingShots = 1664;
+
+// ---- Light that leaks into a sealed shape ----
+
+// A cube that reflects nearly all of its light and passes this share of it inside, where it is fainter than a
+// Real's rounding of the light outside, and more shots than its solve takes.
+constexpr double kSealedReflectance = 0.9;
+constexpr double kLeakShare = 1e-9;
+constexpr std::size_t kSealedShotLimit = 30;
 
 // ---- The shot cap ----
 
@@ -1313,13 +1345,22 @@ template <class Solve> std::vector<std::string> debugLinesDuring(Solve const& so
 struct LoggedSolve {
   GMANRadiositySolution solution;
   std::vector<std::string> shootingLines;
+  std::vector<std::string> lines;
   std::vector<ShotTrace> traces;
   gman::WideReal seconds = 0;
 };
 
-// The world of builder meshed at maxEdge and solved on one worker, with progress and the shot trace.
+std::vector<std::string> linesStarting(std::vector<std::string> const& lines, std::string_view prefix) {
+  auto found = std::vector<std::string>();
+  std::ranges::copy_if(lines, std::back_inserter(found),
+                       [&](std::string const& line) { return line.starts_with(prefix); });
+  return found;
+}
+
+// The world of builder meshed at maxEdge and solved, with progress and the shot trace.
 LoggedSolve solveLogged(gman::WorldBuilder builder, RtFloat maxEdge, std::vector<GMANColor> const& reflectance,
-                        std::vector<GMANColor> const& transmittance, std::chrono::duration<gman::WideReal> heartbeat) {
+                        std::vector<GMANColor> const& transmittance, std::chrono::duration<gman::WideReal> heartbeat,
+                        int workers = 1) {
   auto bvh = GMANRayBVH();
   const auto world = std::move(builder).freeze();
   bvh.build(world);
@@ -1328,14 +1369,14 @@ LoggedSolve solveLogged(gman::WorldBuilder builder, RtFloat maxEdge, std::vector
   mesh.build(world, maxEdge);
 
   auto logged = LoggedSolve();
-  const auto lines = debugLinesDuring([&] {
+  logged.lines = debugLinesDuring([&] {
     const auto start = std::chrono::steady_clock::now();
     logged.solution = GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance,
-                                                  GMANRadiositySolver::kDefaultSamples, 1, true, heartbeat);
+                                                  GMANRadiositySolver::kDefaultSamples, workers, true, heartbeat);
     logged.seconds = std::chrono::duration<gman::WideReal>(std::chrono::steady_clock::now() - start).count();
   });
-  logged.shootingLines = linesContaining(lines, " shots at ");
-  logged.traces = shotTraces(lines);
+  logged.shootingLines = linesContaining(logged.lines, " shots at ");
+  logged.traces = shotTraces(logged.lines);
   return logged;
 }
 
@@ -1593,7 +1634,8 @@ void testShootingProgressLines() {
             everyRoundLines.front().find("(" + std::to_string(rounds.front()) + " shots at ") != std::string::npos,
         "shooting progress: the first shooting line follows the first round");
   const auto estimates = linesContaining(everyRoundLines, " left for ~");
-  check(!estimates.empty() && estimates.front() == everyRoundLines.front() && estimates.back().ends_with(" more shots"),
+  check(!estimates.empty() && estimates.front() == everyRoundLines.front() &&
+            estimates.back().ends_with(" more shots, then the dim surfaces"),
         "shooting progress: from the first round a line gives the time and the shots left");
 }
 
@@ -1669,10 +1711,10 @@ void testLightNotFinite() {
   check(message == "the light is not finite", "light not finite: the solve throws GMANError saying so");
 }
 
-// The A_i-weighted sum of value over every element, both sides.
-template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solution, Value value) {
+// The A_i-weighted sum of value over the first count elements, both sides.
+template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solution, std::size_t count, Value value) {
   auto sum = gman::WideReal{0};
-  for (auto e = std::size_t{0}; e < solution.getElementCount(); ++e) {
+  for (auto e = std::size_t{0}; e < count; ++e) {
     for (const auto side : {GMANRadiositySide::front, GMANRadiositySide::back}) {
       sum += gman::WideReal{solution.getArea(e)} * value(e, side).getRed();
     }
@@ -1680,13 +1722,13 @@ template <class Value> gman::WideReal areaSum(GMANRadiositySolution const& solut
   return sum;
 }
 
-// The A_i-weighted H_ind of a closed cube's sides over rho / (1 - rho) of their H_d, rho being
-// kRoundReflectance.
-gman::WideReal closedCubeBounce(GMANRadiositySolution const& solution) {
+// The A_i-weighted H_ind of a closed cube's sides, those of the first count elements, over rho / (1 - rho)
+// of their H_d, rho being kRoundReflectance.
+gman::WideReal closedCubeBounce(GMANRadiositySolution const& solution, std::size_t count) {
   const auto indirect =
-      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); });
+      areaSum(solution, count, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); });
   const auto direct =
-      areaSum(solution, [&](std::size_t e, GMANRadiositySide side) { return solution.getDirect(e, side); });
+      areaSum(solution, count, [&](std::size_t e, GMANRadiositySide side) { return solution.getDirect(e, side); });
   return indirect / (kRoundReflectance / (1 - kRoundReflectance) * direct);
 }
 
@@ -1708,17 +1750,139 @@ GMANRadiositySolution solveClosedCube(RtFloat maxEdge, std::size_t turn) {
 void testClosedBox() {
   const auto solution = solveClosedCube(kOneElementEdge, 0);
   report("closed box", solution);
-  const auto bounce = closedCubeBounce(solution);
+  const auto bounce = closedCubeBounce(solution, solution.getElementCount());
   std::printf("closed box: elements=%zu H_ind power over its closed form %.4f\n", solution.getElementCount(), bounce);
   check(solution.getElementCount() == kBoxElements && relativeError(bounce, 1) < kBoxEnergyTolerance,
         "closed box of 6 elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
+}
+
+// The first count elements of total reflecting kRoundReflectance, the rest kBrightReflectance.
+std::vector<GMANColor> dimAndBright(std::size_t count, std::size_t total) {
+  auto reflectance = uniformReflectance(total, kBrightReflectance);
+  std::ranges::copy(uniformReflectance(count, kRoundReflectance), reflectance.begin());
+  return reflectance;
+}
+
+// The dim cube, one element a face, before a card lit on the side turned away from it.
+LoggedSolve solveBesideCard(std::chrono::duration<gman::WideReal> heartbeat) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + kBrightDistance - 1), opaqueAppearance({&bright})));
+  return solveLogged(std::move(builder), kOneElementEdge, dimAndBright(kBoxElements, kBoxElements + 1),
+                     uniformReflectance(kBoxElements + 1, 0.0), heartbeat);
+}
+
+// The dim cube beside a bright one, both of four elements a face.
+LoggedSolve solveBesideCube(int workers) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  addCube(builder, kCubeEdge, kSphereCentreZ + kBrightDistance, opaqueAppearance({&bright}));
+  return solveLogged(std::move(builder), kUnitElementEdge, dimAndBright(kRoundElements, 2 * kRoundElements),
+                     uniformReflectance(2 * kRoundElements, 0.0), kEveryTime, workers);
+}
+
+void testDimCubes() {
+  const auto card = solveBesideCard(kEveryTime);
+  const auto cube = solveBesideCube(1);
+  report("dim cube, bright card", card.solution);
+  report("dim cube, bright cube", cube.solution);
+  const auto byCard = closedCubeBounce(card.solution, kBoxElements);
+  const auto byCube = closedCubeBounce(cube.solution, kRoundElements);
+  const auto lone = closedCubeBounce(solveClosedCube(kOneElementEdge, 0), kBoxElements);
+  const auto loneFine = closedCubeBounce(solveClosedCube(kUnitElementEdge, 0), kRoundElements);
+  std::printf("dim cube: H_ind power over its closed form %.4f by a card, %.4f alone; %.4f by a cube, %.4f alone\n",
+              byCard, lone, byCube, loneFine);
+  check(relativeError(byCard, lone) < kDimTolerance, "dim cube: a bright card beside it leaves its H_ind as it was");
+  check(relativeError(byCube, loneFine) < kDimTolerance,
+        "dim cube: a bright cube beside it leaves its H_ind as it was");
+  check(cube.solution.getShotCount() < kDimShotLimit, "dim cube: only the sides over their own least shoot again");
+
+  for (const auto workers : kIdentityWorkers) {
+    check(solutionsBitwiseEqual(cube.solution, solveBesideCube(workers).solution),
+          "dim cube: " + std::to_string(workers) + " workers match one bit for bit");
+  }
+}
+
+// The finish's lines, a round each and one to close, after the solve's closing line.
+void testDimSurfaceLines() {
+  const auto every = solveBesideCard(kEveryTime);
+  const auto rounds = roundSizes(every.traces);
+  const auto solveRounds = every.shootingLines.size();
+  auto solveShots = std::size_t{0};
+  for (auto round = std::size_t{0}; round < solveRounds && round < rounds.size(); ++round) {
+    solveShots += rounds[round];
+  }
+  const auto lines = linesStarting(every.lines, "dim surfaces");
+  const auto finishShots = every.solution.getShotCount() - solveShots;
+  std::printf("dim surface lines: %zu rounds of the solve, %zu of the finish\n", solveRounds,
+              rounds.size() - solveRounds);
+
+  const auto solved = linesStarting(every.lines, "converged after " + std::to_string(solveShots) + " shots, ");
+  check(solved.size() == 1 && solved.front().ends_with(", then the dim surfaces"),
+        "dim surface lines: a solve that converged closes saying the dim surfaces follow");
+  check(rounds.size() > solveRounds && lines.size() == rounds.size() - solveRounds + 1 &&
+            std::all_of(lines.begin(), lines.end() - 1,
+                        [](std::string const& line) {
+                          return line.starts_with("dim surfaces, ") && line.ends_with(", time left unknown");
+                        }),
+        "dim surface lines: a heartbeat that is always due gives a line a round, with no time left");
+  check(!lines.empty() &&
+            lines.back().starts_with("dim surfaces converged after " + std::to_string(finishShots) + " more shots in "),
+        "dim surface lines: the closing line gives the finish's own shots and time");
+
+  const auto quiet = linesStarting(solveBesideCard(kQuietHeartbeat).lines, "dim surfaces");
+  check(quiet.size() == 1 && quiet.front().starts_with("dim surfaces converged after "),
+        "dim surface lines: with no heartbeat due, the closing line alone reports the finish");
+}
+
+// Two cubes, one in the other, whose faces send on more than arrives, before a bright card: the card's light is
+// soon spent and the cubes' own grows for as long as it is shot.
+LoggedSolve solveGrowingCubes() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + kBrightDistance - 1), opaqueAppearance({&bright})));
+  auto transmittance = uniformReflectance(kGrowingElements, kGrowingShare);
+  transmittance.back() = GMANColor();
+  return solveLogged(std::move(builder), kOneElementEdge, uniformReflectance(kGrowingElements, kGrowingShare),
+                     transmittance, kEveryTime);
+}
+
+void testGrowingCubesAtShotCap() {
+  const auto capped = solveGrowingCubes();
+  report("growing cubes", capped.solution);
+  const auto lines = linesStarting(capped.lines, "dim surfaces");
+  check(capped.solution.getElementCount() == kGrowingElements && capped.solution.reachedShotCap() &&
+            capped.solution.getShotCount() == kGrowingShots &&
+            linesStarting(capped.lines, "converged after ").size() == 1,
+        "growing light: the solve converges, and the finish stops at the shot cap and reports it");
+  check(!lines.empty() && lines.back().starts_with("dim surfaces stopped at the shot cap after "),
+        "growing light: the finish's closing line says the shot cap stopped it");
+}
+
+void testLeakIntoASealedCube() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, 1.0f), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  const auto sealed =
+      solveLogged(std::move(builder), kOneElementEdge, uniformReflectance(kBoxElements, kSealedReflectance),
+                  uniformReflectance(kBoxElements, kLeakShare), kEveryTime);
+  report("leak into a sealed cube", sealed.solution);
+  check(sealed.solution.getShotCount() < kSealedShotLimit,
+        "sealed cube: light fainter than a Real's rounding takes few shots");
 }
 
 // The closed box of four elements a face, listed from each corner in turn.
 void testCornerOrder() {
   auto bounces = std::vector<gman::WideReal>();
   for (auto turn = std::size_t{0}; turn < kFaceCorners; ++turn) {
-    bounces.push_back(closedCubeBounce(solveClosedCube(kUnitElementEdge, turn)));
+    bounces.push_back(closedCubeBounce(solveClosedCube(kUnitElementEdge, turn), kRoundElements));
   }
   const auto [lowest, highest] = std::ranges::minmax(bounces);
   std::printf("corner order: H_ind power over its closed form %.4f %.4f %.4f %.4f, %.4f apart\n", bounces[0],
@@ -1757,7 +1921,7 @@ void testRounds() {
             std::fabs(cube.traces.front().unshot - 1) < kTraceTolerance && cube.traces[size].unshot < 1,
         "rounds: shots 1 to 16 are one round from all the direct power, 17 to 32 the next from less");
 
-  const auto bounce = closedCubeBounce(solution);
+  const auto bounce = closedCubeBounce(solution, solution.getElementCount());
   std::printf("rounds: H_ind power over its closed form %.4f\n", bounce);
   check(relativeError(bounce, 1) < kRoundEnergyTolerance,
         "rounds: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d within 4%");
@@ -2388,6 +2552,10 @@ void testShotCap() {
   const auto endingAtCap = linesContaining(cube.shootingLines, "left until the shot cap ends the solve at this rate");
   check(cube.shootingLines.size() == rounds && endingAtCap.size() == rounds,
         "shot cap: every shooting line gives the time left until the cap");
+  const auto closing = linesStarting(cube.lines, "stopped at the shot cap after ");
+  check(closing.size() == 1 && closing.front().ends_with(" elapsed") &&
+            linesStarting(cube.lines, "dim surfaces").empty(),
+        "shot cap: a solve that meets it says nothing of dim surfaces and has no finish");
 }
 
 void testRisingProgress() {
@@ -2401,7 +2569,8 @@ void testRisingProgress() {
   auto const& lines = cubes.shootingLines;
   check(!lines.empty() && lines.front().ends_with("estimating time left"),
         "rising progress: a line before the progress has fallen says it is estimating");
-  check(!cubes.solution.reachedShotCap() && !lines.empty() && lines.back().ends_with(" more shots"),
+  check(!cubes.solution.reachedShotCap() && !lines.empty() &&
+            lines.back().ends_with(" more shots, then the dim surfaces"),
         "rising progress: the solve converges, and its last line gives the shots left");
   check(percentsNeverFall(lines), "rising progress: the percent never falls between lines");
 }
@@ -2573,6 +2742,10 @@ int main() {
   testRounds();
   testClosedBox();
   testCornerOrder();
+  testDimCubes();
+  testDimSurfaceLines();
+  testGrowingCubesAtShotCap();
+  testLeakIntoASealedCube();
   testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();

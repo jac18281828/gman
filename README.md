@@ -154,7 +154,8 @@ every percent. A last line says how long the step took. `-d` prints a line at ev
 The tracers count rows, the z-buffer counts surfaces and the radiosity solve counts how far its
 unshot light has fallen toward convergence. The solve also reports each setup phase that takes 2
 seconds or longer, writes a line at least once a minute while it shoots and estimates its time left
-from its latest shots. A solve that will reach its shot cap first says so.
+from its latest shots. A solve that will reach its shot cap first says so. A solve that converges
+goes on to finish the dim surfaces, a step that reports its shots and no time left.
 
 Next, try a subdivision surface, which turns a coarse cage of flat faces into a smooth shape. The mug
 sample sets a cage beside its smooth surface, and the dice sample wraps a texture around two dice:
