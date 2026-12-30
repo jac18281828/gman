@@ -243,12 +243,13 @@ fill the picture several times as long.
 
 - **Renderers.** The default `gmanzbuffer`, `gmanraytracer`, `gmanraytracer` with radiosity
   (`gman --radiosity`) and `gmanpathtracer`.
-- **Geometry.** Polygons, the seven quadrics, and bilinear and bicubic patches under every renderer;
-  NURBS patches under the z-buffer. Per-vertex `"N"` shades smoothly.
+- **Geometry.** Polygons, the seven quadrics, bilinear and bicubic patches, and Catmull-Clark
+  subdivision surfaces under every renderer; NURBS patches under the z-buffer. Per-vertex `"N"`
+  shades smoothly.
 - **Surfaces.** `matte`, `translucent`, `plastic`, `metal`, `shinymetal`, `glass`, `mirror` and
   `paintedplastic`, which takes texture, opacity and normal maps.
-- **Lights.** Ambient, distant, point, spot and area lights; a sphere, disk or polygon emits under
-  both tracers, and the radiosity pass bounces its light.
+- **Lights.** Ambient, distant, point, spot, dome and area lights; a sphere, disk or polygon emits
+  under both tracers, and the radiosity pass bounces its light.
 - **Imager.** `background`, which fills each pixel's uncovered part.
 - **Bounce light.** The path tracer, or a radiosity pass under the ray tracer: `gman --radiosity`,
   or `Option "render" "string indirect" ["radiosity"]` in the RIB. The pass carries a lamp's light
@@ -266,6 +267,9 @@ fill the picture several times as long.
   `/dev/stdin`.
 - **Output.** TIFF at 8 bits, 16 bits or float, PNG and PNM at 8 or 16 bits, JPEG, and OpenEXR as an
   opt-in beta build option.
+
+[RenderMan requests in GMAN](doc/ri-support.md) lists every request, whether gman reads it and
+whether gman carries it out.
 
 ## Render
 
@@ -464,7 +468,7 @@ shaders/       loadable shading modules
 gman/          the gman command line utility
 samples/       demo scenes and their renders
 tests/         the test suite and its RIB corpus
-doc/           the 1999 design document
+doc/           the RenderMan request table and the 1999 design document
 ```
 
 `tests/rib/` holds 242 more scenes, the test suite's own and its corpus.
