@@ -33,6 +33,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -46,7 +47,6 @@
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
-#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -251,24 +251,25 @@ void checkNamedPipe(std::string const& gman, std::string const& bytes, std::stri
     feedPipe(bytes);
   }
   check(writer > 0, what + " has its writer");
-  if (writer < 0) {
-    return;
+  if (writer > 0) {
+    checkDraws(run(gman, {kPipe}), what, reference, pictures);
+    waitpid(writer, nullptr, 0);
   }
-  checkDraws(run(gman, {kPipe}), what, reference, pictures);
-  auto status = 0;
-  waitpid(writer, &status, 0);
+  // A recursive grep of the build tree can hang on a named pipe.
+  std::remove(kPipe);
 }
 
 void checkStandardInput(std::string const& gman, std::string const& reference) {
-  constexpr auto kFromPipe = R"(cat "$1" | "$0" /dev/stdin)";
-  constexpr auto kFromFile = R"(exec "$0" /dev/stdin < "$1")";
+  // The runner kills only sh, so a CPU limit ends a gman that spins behind it.
+  auto const limit = std::format("ulimit -t {}; ", kTimeoutSeconds);
+  auto const fromPipe = limit + R"(cat "$1" | "$0" /dev/stdin)";
+  auto const fromFile = limit + R"(exec "$0" /dev/stdin < "$1")";
 
-  checkDraws(run("/bin/sh", {"-c", kFromPipe, gman, "short.rib"}), "/dev/stdin from a pipe, short,", reference,
+  checkDraws(run("/bin/sh", {"-c", fromPipe, gman, "short.rib"}), "/dev/stdin from a pipe, short,", reference,
              Pictures::first);
-  checkDraws(run("/bin/sh", {"-c", kFromPipe, gman, "long.rib"}), "/dev/stdin from a pipe, long,", reference,
+  checkDraws(run("/bin/sh", {"-c", fromPipe, gman, "long.rib"}), "/dev/stdin from a pipe, long,", reference,
              Pictures::both);
-  checkDraws(run("/bin/sh", {"-c", kFromFile, gman, "short.rib"}), "/dev/stdin from a file", reference,
-             Pictures::first);
+  checkDraws(run("/bin/sh", {"-c", fromFile, gman, "short.rib"}), "/dev/stdin from a file", reference, Pictures::first);
 }
 
 #endif

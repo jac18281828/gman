@@ -306,8 +306,7 @@ protected:
       setg(buffer.data(), buffer.data(), buffer.data() + count);
       return traits_type::to_int_type(buffer.front());
     }
-    // zlib keeps an error that came with bytes, so the bytes before a fault
-    // are read before the fault is reported.
+    // zlib returns the bytes before a cut and gives its error on the next call.
     auto status = Z_OK;
     auto const* const message = gzerror(file.get(), &status);
     if (count < 0 || status != Z_OK) {
