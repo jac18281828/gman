@@ -6228,6 +6228,7 @@ set_tests_properties(invertiblematrix PROPERTIES
   LABELS unit)
 
 # A request out of place is reported by name and ignored; a block request out of place stops the file.
+# A file that makes no picture ends with one line saying so.
 add_executable(gman_outofmode outofmode_test.cpp)
 target_link_libraries(gman_outofmode PRIVATE gman gman_internal_headers TIFF::TIFF)
 add_dependencies(gman_outofmode gman_zbuffer)

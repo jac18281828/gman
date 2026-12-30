@@ -153,6 +153,10 @@ int main(int argc, char* argv[]) {
 
         // just parse it...
         parser->parse();
+        if (!parser->hasSomethingToMake()) {
+          warning("{} has no WorldBegin, so it makes no picture. Render a scene that reads it with ReadArchive.",
+                  ribFile);
+        }
 
       } catch (ReportedStop&) {
         rc = EXIT_FAILURE;

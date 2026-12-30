@@ -28,10 +28,13 @@
  * GMANRenderManImpl directly, an Imager after RiWorldBegin throws nothing,
  * reaches the handler once with the same report and leaves the options
  * without an imager, and a table of requests, each in its blocks, holds every
- * wording.
+ * wording. gman ends a file that has no WorldBegin and asks for no map with one
+ * closing line naming it as given, and exits 0; -q hides the line, and a file
+ * that fails gets none.
  */
 
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -247,6 +250,62 @@ void checkOutOfPlace(OutOfPlace const& outOfPlace) {
         label);
 }
 
+std::string const noPicture = " has no WorldBegin, so it makes no picture. ";
+
+std::string closingLine(std::string const& file) {
+  return file + noPicture + "Render a scene that reads it with ReadArchive.\n";
+}
+
+void writeFile(std::string const& name, std::string const& text) { std::ofstream(name) << text; }
+
+void checkRun(std::string const& gman, std::string const& renderer, std::string const& file, int exitStatus,
+              int closingLines) {
+  auto const result = runGman(gman, {"-r", renderer, file});
+  check(result.exitStatus == exitStatus, file + ": exits " + std::to_string(exitStatus));
+  check(countOccurrences(result.output, noPicture) == closingLines,
+        file + ": prints " + std::to_string(closingLines) + " closing line(s)");
+}
+
+void checkMapRun(std::string const& gman, std::string const& renderer, std::string const& file, std::string const& map,
+                 std::string const& request) {
+  writeFile(file, request);
+  std::remove(map.c_str());
+  checkRun(gman, renderer, file, 0, 0);
+  check(std::ifstream(map).good(), file + ": writes " + map);
+}
+
+void checkClosingLines(std::string const& gman, std::string const& renderer, std::string const& ribDir) {
+  std::string const asset = ribDir + "/archive/child.rib";
+  std::string const scene = ribDir + "/outofmode_control.rib";
+  std::string const options = ribDir + "/hider.rib";
+
+  std::remove("outofmode_control.tif");
+  auto const several = runGman(gman, {"-r", renderer, asset, scene, options});
+  check(several.exitStatus == 0, "several files: exits 0");
+  check(countOccurrences(several.output, noPicture) == 2, "several files: prints two closing lines");
+  check(several.output.find(closingLine(asset)) != std::string::npos &&
+            several.output.find(closingLine(options)) != std::string::npos,
+        "several files: names the first and the third as given");
+  check(readGmanTIFF("outofmode_control.tif").ok, "several files: writes the scene's picture");
+
+  auto const quiet = runGman(gman, {"-r", renderer, "-q", asset});
+  check(quiet.exitStatus == 0, "-q: exits 0");
+  check(quiet.output.empty(), "-q: prints nothing");
+
+  writeFile("outofmode_empty.rib", "");
+  checkRun(gman, renderer, "outofmode_empty.rib", 0, 1);
+
+  checkMapRun(gman, renderer, "outofmode_texture.rib", "outofmode_made.tex",
+              "MakeTexture \"outofmode_control.tif\" \"outofmode_made.tex\" \"periodic\" \"periodic\" \"box\" 1 1\n");
+  checkMapRun(gman, renderer, "outofmode_latlong.rib", "outofmode_made.env",
+              "MakeLatLongEnvironment \"outofmode_control.tif\" \"outofmode_made.env\" \"box\" 1 1\n");
+
+  writeFile("outofmode_readarchive.rib", "ReadArchive \"" + scene + "\"\n");
+  checkRun(gman, renderer, "outofmode_readarchive.rib", 0, 0);
+
+  checkRun(gman, renderer, ribDir + "/malformed/display_badtype.rib", 1, 0);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -270,6 +329,7 @@ int main(int argc, char* argv[]) {
   for (auto const& outOfPlace : outOfPlaceCases()) {
     checkOutOfPlace(outOfPlace);
   }
+  checkClosingLines(gman, renderer, ribDir);
 
-  return checkSummary("a request out of mode is reported and ignored, and a block request out of place stops the file");
+  return checkSummary("a request out of place is named, and a file that makes no picture says so");
 }

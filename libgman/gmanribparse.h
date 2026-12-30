@@ -100,6 +100,8 @@ private:
   // where the world block now open began, in the RIB or in an archive it reads
   std::optional<gman::SourceLocation> openWorld;
 
+  bool somethingToMake{false};
+
   // request names skipped by skipUnknownRequest, reported once at end of
   // parse rather than once per occurrence
   std::set<std::string> skippedRequests;
@@ -177,6 +179,10 @@ public:
    * the RIB ends inside its world block: only WorldEnd renders the picture.
    */
   void parse();
+
+  // Whether the RIB, or an archive it read, held a WorldBegin or a map request,
+  // so that the file had something to make.
+  bool hasSomethingToMake() const { return somethingToMake; }
 
 private:
   const GMANToken& peekToken();

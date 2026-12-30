@@ -501,6 +501,7 @@ void GMANRIBParse::parseStatements() {
       parseAttribute();
       break;
     case GMANToken::RI_WORLD_BEGIN:
+      somethingToMake = true;
       renderMan.RiWorldBegin();
       openWorld = gman::publishedLocation();
       break;
@@ -1834,6 +1835,7 @@ void GMANRIBParse::parseMakeTexture() {
 
   // RiMakeTextureV's pic/tex parameters are char* rather than const
   // char* for historical reasons; it only reads through them.
+  somethingToMake = true;
   renderMan.RiMakeTextureV(const_cast<char*>(picture.c_str()), const_cast<char*>(texture.c_str()), swrap.c_str(),
                            twrap.c_str(), filterfunc, swidth, twidth, n, tokens, parms);
 }
@@ -1870,6 +1872,7 @@ void GMANRIBParse::parseMakeLatLongEnvironment() {
 
   // RiMakeLatLongEnvironmentV's pic/tex parameters are char* rather than
   // const char* for historical reasons; it only reads through them.
+  somethingToMake = true;
   renderMan.RiMakeLatLongEnvironmentV(const_cast<char*>(picture.c_str()), const_cast<char*>(texture.c_str()),
                                       filterfunc, swidth, twidth, n, tokens, parms);
 }
