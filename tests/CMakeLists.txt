@@ -5801,6 +5801,16 @@ set_tests_properties(pathtracerstraightwalk PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# Each path through partly opaque surfaces carries its closed form. See
+# tests/pathtraceropacity_test.cpp.
+add_executable(gman_pathtraceropacity pathtraceropacity_test.cpp)
+target_link_libraries(gman_pathtraceropacity PRIVATE gman gman_internal_headers gman_pathtracer_objects)
+
+add_test(NAME pathtraceropacity COMMAND gman_pathtraceropacity)
+set_tests_properties(pathtraceropacity PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # An index-matched pane keeps the mean and the noise of the floor behind it. See
 # tests/pathtracerinvisiblepane_test.cpp.
 add_executable(gman_pathtracerinvisiblepane pathtracerinvisiblepane_test.cpp)
