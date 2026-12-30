@@ -1,4 +1,5 @@
-## Grey card: range. The patches read 0, 117 and 255: the black level, middle grey and full scale.
+##RenderMan RIB-Structure 1.1
+# Grey card: range. The patches read 0, 117 and 255: the black level, middle grey and full scale.
 Format 200 100 1
 Display "greycard_range.tif" "file" "rgb"
 PixelSamples 1 1

@@ -1,15 +1,15 @@
-##
-## mug.rib -- subdivision in one look: a coarse cage of 82 faces on the left
-## and, on the right, the Catmull-Clark surface that the same numbers draw. The
-## handle grows out of the wall in one piece, which no patch does. The foot is
-## creased at 10, so it stays a hard edge, and the lip at 2, so it stays soft
-## but tight: change the two sharpnesses below the chains to try others. Y is
-## up; the camera looks down +z.
-##
-##   gman samples/mug.rib
-##   gman -r gmanraytracer samples/mug.rib
-##   gman -r gmanpathtracer samples/mug.rib
-##
+##RenderMan RIB-Structure 1.1
+# mug.rib -- subdivision in one look: a coarse cage of 82 faces on the left
+# and, on the right, the Catmull-Clark surface that the same numbers draw. The
+# handle grows out of the wall in one piece, which no patch does. The foot is
+# creased at 10, so it stays a hard edge, and the lip at 2, so it stays soft
+# but tight: change the two sharpnesses below the chains to try others. Y is
+# up; the camera looks down +z.
+#
+#   gman samples/mug.rib
+#   gman -r gmanraytracer samples/mug.rib
+#   gman -r gmanpathtracer samples/mug.rib
+#
 
 Display "mug.tif" "file" "rgba"
 Format 720 480 1

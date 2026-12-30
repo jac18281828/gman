@@ -1,4 +1,5 @@
-## Hamlet: brown boards, cream pages, and gold letters cut from flat strips.
+##RenderMan RIB-Structure 1.1 Entity
+# Hamlet: brown boards, cream pages, and gold letters cut from flat strips.
 Color [0.24 0.105 0.045]
 Surface "plastic" "Ka" [0] "Kd" [0.85] "Ks" [0.6] "roughness" [0.15]
 Polygon "P" [0 0 0  0 0.06 0  2.7 0.06 0  2.7 0 0]

@@ -1,12 +1,12 @@
-##
-## materials.rib -- four materials on a floor before a clay wall, lit by
-## two area lights: a warm disk overhead, out of frame, and a small blue
-## sphere lamp at the left. From left, a gold shinymetal ball, a glass
-## ball, a mirror ball and a blue plastic torus. Y is up; the camera
-## looks down +z. Area lights glow only under the path tracer:
-##
-##   gman -r gmanpathtracer samples/materials.rib
-##
+##RenderMan RIB-Structure 1.1
+# materials.rib -- four materials on a floor before a clay wall, lit by
+# two area lights: a warm disk overhead, out of frame, and a small blue
+# sphere lamp at the left. From left, a gold shinymetal ball, a glass
+# ball, a mirror ball and a blue plastic torus. Y is up; the camera
+# looks down +z. Area lights glow only under the path tracer:
+#
+#   gman -r gmanpathtracer samples/materials.rib
+#
 
 Display "materials.png" "file" "rgba"
 Format 640 400 1

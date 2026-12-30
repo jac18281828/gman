@@ -1,22 +1,22 @@
-##
-## dice.rib -- snake eyes: two dice with rounded edges, each a SubdivisionMesh
-## wrapped in one texture. The first frame paints the texture, the faces of a
-## die laid flat as a cross of six squares with their dots, and MakeTexture
-## reads it. The second frame wraps it round two meshes of six faces, creased
-## at 2.4 so the edges stay round.
-##
-## "facevarying float[2] st" gives s and t at each corner of each face, in the
-## order of the face's vertices. s runs right across the cross and t down it. A
-## point on a cut has a value for each face that meets there, so a die's eight
-## points carry twenty-four. The paint runs a little past each cut, as a
-## printer's does: a lookup beside a cut then blends ivory with ivory.
-##
-##   gman samples/dice.rib
-##   gman -r gmanraytracer samples/dice.rib
-##   gman -r gmanpathtracer samples/dice.rib
-##
-## It writes dice_net.tif, dice_net.tex and dice.tif in the working directory.
-##
+##RenderMan RIB-Structure 1.1
+# dice.rib -- snake eyes: two dice with rounded edges, each a SubdivisionMesh
+# wrapped in one texture. The first frame paints the texture, the faces of a
+# die laid flat as a cross of six squares with their dots, and MakeTexture
+# reads it. The second frame wraps it round two meshes of six faces, creased
+# at 2.4 so the edges stay round.
+#
+# "facevarying float[2] st" gives s and t at each corner of each face, in the
+# order of the face's vertices. s runs right across the cross and t down it. A
+# point on a cut has a value for each face that meets there, so a die's eight
+# points carry twenty-four. The paint runs a little past each cut, as a
+# printer's does: a lookup beside a cut then blends ivory with ivory.
+#
+#   gman samples/dice.rib
+#   gman -r gmanraytracer samples/dice.rib
+#   gman -r gmanpathtracer samples/dice.rib
+#
+# It writes dice_net.tif, dice_net.tex and dice.tif in the working directory.
+#
 
 # The cross, seen square on: one unit is one face of a die.
 FrameBegin 1

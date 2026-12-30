@@ -1,6 +1,7 @@
-## Grey card: enclosure. The 18% patch reads 0.1800 linear, 117 at gamma 2.2.
-## The lamp is black: a black wall returns no light to the patches, and only the
-## path tracer carries the light that a lamp's wall sends to itself.
+##RenderMan RIB-Structure 1.1
+# Grey card: enclosure. The 18% patch reads 0.1800 linear, 117 at gamma 2.2.
+# The lamp is black: a black wall returns no light to the patches, and only the
+# path tracer carries the light that a lamp's wall sends to itself.
 Format 200 100 1
 Display "greycard_enclosure.tif" "file" "rgb"
 PixelSamples 1 1

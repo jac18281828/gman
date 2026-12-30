@@ -1,15 +1,15 @@
-##
-## vase.rib -- a room with a table, a vase of flowers and water, and a
-## small robot on six wheels that just drove into the table. World is Z-up
-## (floor at z=0); x is left/right, y is depth (back wall at y=-4, camera
-## outside the open front), z is up. Table height, vase height and flower
-## height each follow the golden ratio. A lamp hangs over the table, a
-## cool distant light fills from above, a soft distant light shines in
-## through the open front and an ambient light stands for the sky. The vase
-## and the water carry a partial Opacity, so the ray-traced render shows the
-## table through them. The spilled water is glass: a tracer bends light
-## through it, and the z-buffer draws it see-through with a highlight.
-##
+##RenderMan RIB-Structure 1.1
+# vase.rib -- a room with a table, a vase of flowers and water, and a
+# small robot on six wheels that just drove into the table. World is Z-up
+# (floor at z=0); x is left/right, y is depth (back wall at y=-4, camera
+# outside the open front), z is up. Table height, vase height and flower
+# height each follow the golden ratio. A lamp hangs over the table, a
+# cool distant light fills from above, a soft distant light shines in
+# through the open front and an ambient light stands for the sky. The vase
+# and the water carry a partial Opacity, so the ray-traced render shows the
+# table through them. The spilled water is glass: a tracer bends light
+# through it, and the z-buffer draws it see-through with a highlight.
+#
 
 Display "vase.png" "file" "rgba"
 Format 1280 800 1
@@ -36,11 +36,11 @@ LightSource "distantlight" 4 "intensity" [0.4]
 
 Sides 2
 
-## Room: floor + back/left/right walls, open front and ceiling
+# Room: floor + back/left/right walls, open front and ceiling
 Surface "matte" "Ka" [0.35] "Kd" [0.65]
 
-## The floor carries samples/floor16.tif, a 16-bit TIFF read at full depth;
-## run from the folder that holds samples/.
+# The floor carries samples/floor16.tif, a 16-bit TIFF read at full depth;
+# run from the folder that holds samples/.
 AttributeBegin
 	Surface "paintedplastic" "Ka" [0.35] "Kd" [0.65] "Ks" [0]
 		"texturename" ["samples/floor16.tif"]
@@ -55,7 +55,7 @@ Color [0.54 0.64 0.8]
 Polygon "P" [-3 -4 0  -3 8 0  -3 8 7.5  -3 -4 7.5]
 Polygon "P" [3 8 0  3 -4 0  3 -4 7.5  3 8 7.5]
 
-## Table: square top on 4 square legs, knocked up off the floor mid-bump
+# Table: square top on 4 square legs, knocked up off the floor mid-bump
 AttributeBegin
 	Surface "plastic" "Ka" [0.25] "Kd" [0.6] "Ks" [0.25] "roughness" [0.2]
 		"specularcolor" [1 1 1]
@@ -105,7 +105,7 @@ AttributeBegin
 	Polygon "P" [-0.73 -0.95 0  -0.73 -0.95 0.72  -0.73 -0.73 0.72  -0.73 -0.73 0]
 AttributeEnd
 
-## Vase: tipped well past the table's own tilt, base lifted clear of the top
+# Vase: tipped well past the table's own tilt, base lifted clear of the top
 AttributeBegin
 	Surface "plastic" "Ka" [0.25] "Kd" [0.55] "Ks" [1] "roughness" [0.03]
 		"specularcolor" [1 1 1]
@@ -134,9 +134,9 @@ AttributeBegin
 	AttributeEnd
 AttributeEnd
 
-## Water that got out, clear glass at water's index: a slosh thrown from the
-## mouth, drops flung clear of it and a puddle on the tabletop. Move or stretch a
-## drop, or delete the slosh's block and keep the drops alone.
+# Water that got out, clear glass at water's index: a slosh thrown from the
+# mouth, drops flung clear of it and a puddle on the tabletop. Move or stretch a
+# drop, or delete the slosh's block and keep the drops alone.
 AttributeBegin
 	Surface "glass" "float eta" [1.33]
 	# the slosh: one smooth skin shaped by ten rings of eight points, a ring a line,
@@ -199,7 +199,7 @@ AttributeBegin
 	AttributeEnd
 AttributeEnd
 
-## Flowers: ejected to the right along the vase's own axis, fanning apart
+# Flowers: ejected to the right along the vase's own axis, fanning apart
 AttributeBegin
 	Surface "matte" "Ka" [0.3] "Kd" [0.65]
 	Translate 1.0 0.0 1.9
@@ -233,9 +233,9 @@ AttributeBegin
 	Sphere 0.09 -0.09 0.09 360
 AttributeEnd
 
-## Robot: bubble-domed helper on six wheels, leaning back from the impact
-## with its left hand braced on the tabletop's edge. Built upright facing
-## local +y, then yawed to its driving direction and pitched back.
+# Robot: bubble-domed helper on six wheels, leaning back from the impact
+# with its left hand braced on the tabletop's edge. Built upright facing
+# local +y, then yawed to its driving direction and pitched back.
 AttributeBegin
 	Surface "plastic" "Ka" [0.25] "Kd" [0.6] "Ks" [1] "roughness" [0.1]
 		"specularcolor" [1 1 1]

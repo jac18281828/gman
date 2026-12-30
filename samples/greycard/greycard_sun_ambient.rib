@@ -1,4 +1,5 @@
-## Grey card: sun_ambient. The 18% patch reads 0.18 linear, 117 at gamma 2.2.
+##RenderMan RIB-Structure 1.1
+# Grey card: sun_ambient. The 18% patch reads 0.18 linear, 117 at gamma 2.2.
 Format 200 100 1
 Display "greycard_sun_ambient.tif" "file" "rgb"
 PixelSamples 1 1
