@@ -78,8 +78,8 @@ gman::Appearance black(GMANColor const& os) {
   return appearance;
 }
 
-gman::Appearance mirror(GMANColor const& os) {
-  auto appearance = lobeAppearance([](gman::BSDFBuilder& builder) { builder.addMirror(gman::kWhite); });
+gman::Appearance mirror(GMANColor const& os, GMANColor const& reflectance = gman::kWhite) {
+  auto appearance = lobeAppearance([reflectance](gman::BSDFBuilder& builder) { builder.addMirror(reflectance); });
   appearance.Os = os;
   return appearance;
 }
@@ -202,7 +202,10 @@ void checkCases() {
              {black(GMANColor(0.0f, 1.0f, 1.0f)), black(GMANColor(1.0f, 0.0f, 0.5f))},
              gman::kBlack});
   checkCase({"a mirror behind a sheet", {black(a), mirror(gman::kWhite)}, passA * passA});
-  checkCase({"a coloured mirror behind a sheet", {black(a), mirror(b), black(gman::kWhite)}, passA * b * passA});
+  checkCase({"a partly clear mirror behind a sheet", {black(a), mirror(b), black(gman::kWhite)}, passA * b * passA});
+  const auto tint = GMANColor(0.2f, 0.5f, 1.0f);
+  checkCase(
+      {"a tinted mirror behind a sheet", {black(a), mirror(gman::kWhite, tint)}, passA * passA, gman::kWhite, tint});
   checkCase({"a sunlit sheet behind two",
              {black(a), black(b), sunlit(a)},
              passA * passB * a,

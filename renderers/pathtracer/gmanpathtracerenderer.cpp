@@ -270,16 +270,10 @@ void recordGuides(PathResult& result, gman::Appearance const& appearance, gman::
 }
 
 // The pass-through branch of coverage: the path continues straight along its
-// direction, and both beta and share, the factor that opacity alone has put
-// into beta, are weighted by (1 - Os)/qPass. qPass is the mean channel of
-// share * (1 - Os) over that of share, which leaves the mean channel of share at
-// 1 up to rounding, so no channel of it exceeds 3. Returns false once a
-// straight run of more than kMaxCompositeLayers such vertices ends the path.
-bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, GMANColor const& os, gman::Real qPass,
-                 gman::Real surfaceMagnitude, GMANColor& beta, GMANColor& share, int& passThroughRun, GMANRay& ray) {
-  const auto weight = (gman::kWhite - os) / qPass;
-  beta = beta * weight;
-  share = share * weight;
+// direction. Returns false once a straight run of more than
+// kMaxCompositeLayers such vertices ends the path.
+bool passThrough(GMANHit const& hit, gman::SurfacePoint const& point, gman::Real surfaceMagnitude, int& passThroughRun,
+                 GMANRay& ray) {
   ++passThroughRun;
   if (passThroughRun > gman::kMaxCompositeLayers) {
     return false;
@@ -643,13 +637,15 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 // The mutable state of one path as it walks its vertices.
 //
 // result accumulates the radiance and coverage of the path. beta and etaScale
-// are its throughput and eta-scale. share is the factor that opacity alone has
-// put into beta, white at the camera: each pass and scatter weighs beta and
-// share alike, and no colour of a surface enters share. Its mean channel stays 1
-// up to rounding, so no channel of it exceeds 3, over the whole path. It sets
-// the probability of the coverage draw. hasScattered records whether the path
-// has scattered yet. ray is the current ray, and passThroughRun is the length of
-// its run of straight pass-through vertices.
+// are its throughput and eta-scale. hasScattered records whether the path has
+// scattered yet. ray is the current ray, and passThroughRun is the length of its
+// run of straight pass-through vertices.
+//
+// share is the factor that opacity alone has put into beta, white at the camera.
+// No colour of a surface enters it. A path passes a surface with probability
+// mean(share * (1 - Os)) / mean(share), and each branch divides beta and share by
+// its own probability. That keeps the mean channel of share at 1, up to rounding,
+// so no channel of it exceeds 3 over the whole path.
 //
 // eligibility is the current emitter-hit eligibility. After a non-delta
 // departure, departureP, departurePrimitive, departureScope and departurePdf
@@ -763,9 +759,12 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   const auto os = gman::clampCoverage(gman::opacity(appearance, point, cameraToWorld));
   const auto qPass = meanChannel(state.share * (gman::kWhite - os)) / meanChannel(state.share);
   const auto coverageU = gman::sample1D(seed, sx, sy, i, N, 1u + 5u * k);
-  if (coverageU < qPass) {
-    return passThrough(hit, point, os, qPass, surfaceMagnitude, state.beta, state.share, state.passThroughRun,
-                       state.ray);
+  const auto passes = coverageU < qPass;
+  const auto weight = passes ? (gman::kWhite - os) / qPass : os / ((gman::Real)1.0 - qPass);
+  state.beta = state.beta * weight;
+  state.share = state.share * weight;
+  if (passes) {
+    return passThrough(hit, point, surfaceMagnitude, state.passThroughRun, state.ray);
   }
 
   // Coverage: scatter.
@@ -773,9 +772,6 @@ bool tracePathVertex(GMANRayBVH const& bvh, std::vector<gman::Emitter> const& em
   state.hasScattered = true;
   // A scattered ray reads at a point.
   state.sampleWidth = {};
-  const auto weight = os / ((gman::Real)1.0 - qPass);
-  state.beta = state.beta * weight;
-  state.share = state.share * weight;
   const auto wo = -point.I;
   const auto bsdf = gman::bsdf(appearance, point, cameraToWorld);
   const auto view = bsdf.toward(wo);
