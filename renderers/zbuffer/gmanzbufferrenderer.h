@@ -25,7 +25,6 @@
 
 #pragma once
 
-#include <memory>
 #include <vector>
 
 #include "gman/export.h"
@@ -41,7 +40,6 @@
 #include "gmanrasterprimitivefactory.h"
 #include "gmanreal.h"
 #include "gmanrenderer.h"
-#include "gmansamplebuffer.h"
 #include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
@@ -70,11 +68,6 @@ private:
   int ysamples;
   int sampleWidth;
   int sampleHeight;
-
-  // Each sample's nearest opaque surface and the partly opaque surfaces in
-  // front of it, composited and resolved into frameBuffer, and into zbuffer
-  // below, at the end of render().
-  std::unique_ptr<GMANSampleBuffer> sampleBuffer;
 
   // The frame buffer holds only the CropWindow rectangle, but
   // GMANViewingSystem::screenToRaster (built from the full, uncropped

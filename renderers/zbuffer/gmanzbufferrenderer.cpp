@@ -28,7 +28,6 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -621,7 +620,7 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
   // depth: frameBuffer is already erased to background at construction,
   // so this is a plain read of known-good state, not a new ordering
   // dependency.
-  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, frameBuffer->getPixel(0, 0));
+  auto sampleBuffer = GMANSampleBuffer(width, height, xsamples, ysamples, frameBuffer->getPixel(0, 0));
 
   debug("GMANZBufferRenderer::render");
 
@@ -643,7 +642,7 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
                                ysamples,
                                sampleWidth,
                                sampleHeight};
-  auto rasterizer = BandedRasterizer(grid, *sampleBuffer);
+  auto rasterizer = BandedRasterizer(grid, sampleBuffer);
   auto faces = std::vector<GMANFace const*>();
   auto cursor = FaceCursor();
   while (cursor.surface < surfaces.size()) {
@@ -663,11 +662,11 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
   // unchanged for any external caller. The sample buffer stays the real
   // visibility test every polygon above went through.
   auto const& pf = options.getPixelFilter();
-  sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
+  sampleBuffer.resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
 
   for (auto y = 0; y < height; y++) {
     for (auto x = 0; x < width; x++) {
-      setZBuffer(x, y, sampleBuffer->getResolvedDepth(x, y));
+      setZBuffer(x, y, sampleBuffer.getResolvedDepth(x, y));
     }
   }
 }

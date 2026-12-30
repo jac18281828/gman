@@ -4061,6 +4061,17 @@ set_tests_properties(raydepth PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 
+add_executable(gman_zbufferdepth zbufferdepth_test.cpp
+  "${CMAKE_SOURCE_DIR}/renderers/zbuffer/gmanzbufferrenderer.cpp")
+target_include_directories(gman_zbufferdepth PRIVATE "${CMAKE_SOURCE_DIR}/renderers/zbuffer")
+target_link_libraries(gman_zbufferdepth PRIVATE gman gman_internal_headers gman_raster)
+add_dependencies(gman_zbufferdepth gman_matte)
+
+add_test(NAME zbufferdepth COMMAND gman_zbufferdepth)
+set_tests_properties(zbufferdepth PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
 # GMANRayOccluder::transmission, linked against gman_ray, where
 # GMANRayOccluder lives; carries raydepth's own ENVIRONMENT for the
 # same reason too.
