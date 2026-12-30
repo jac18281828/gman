@@ -4154,6 +4154,16 @@ set_tests_properties(raytracerdirectlight PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS unit)
 
+# GMANRayTracer::shadeHit on a glossy surface under area emitters keeps the mean of the quadrature
+# over each emitter with little noise. See tests/raytracerglosslamp_test.cpp.
+add_executable(gman_raytracerglosslamp raytracerglosslamp_test.cpp)
+target_link_libraries(gman_raytracerglosslamp PRIVATE gman gman_internal_headers gman_raytracer_objects)
+
+add_test(NAME raytracerglosslamp COMMAND gman_raytracerglosslamp)
+set_tests_properties(raytracerglosslamp PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS unit)
+
 # GMANRayTracer::shadeHit gathers the glow of a diffuse transmitter for a hit of a shader that
 # defines its BSDF, as its closed form, from the far side of the sheet alone, at the sheet's
 # coverage and through the surfaces before it. See tests/raytracergather_test.cpp.
